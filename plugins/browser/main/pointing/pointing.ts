@@ -7,6 +7,7 @@ import { PointingSession } from './pointing-session.js';
 
 export interface PointingDeps {
   pageOf(tabId: BrowserTabId): WebContents | undefined;
+  originOf(tabId: BrowserTabId): { readonly x: number; readonly y: number };
   scripts(): Promise<PageScripts>;
   send(event: PointingEvent): void;
   /** The keyboard goes back to Drey's window: to the note, or to the button. */
@@ -25,9 +26,12 @@ export class Pointing {
     }
     const session = new PointingSession(page, {
       scripts: () => this.deps.scripts(),
-      ended: (picked) => {
+      origin: () => this.deps.originOf(tabId),
+      ended: (picked, byOwner) => {
         this.sessions.delete(tabId);
-        this.deps.focusWindow();
+        if (byOwner) {
+          this.deps.focusWindow();
+        }
         this.deps.send(picked === null ? { tabId, kind: 'pointing', on: false } : { tabId, kind: 'picked', picked });
       },
     });
@@ -37,6 +41,6 @@ export class Pointing {
   }
 
   stop(tabId: BrowserTabId): void {
-    this.sessions.get(tabId)?.end();
+    this.sessions.get(tabId)?.end(null, 'window');
   }
 }

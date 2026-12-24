@@ -2,6 +2,12 @@ import { Injectable } from '@angular/core';
 import { elementNoteText } from '../../../shared/element-note-text';
 import type { ElementNote, ElementNoteOutcome, ElementNoteReceiver, ElementNotesApi } from '../../../shared/plugin-api/renderer';
 
+/** What a plugin answered, as the type promises it; anything unclear is not taken. */
+function outcomeOf(answer: unknown): ElementNoteOutcome {
+  const { taken, reason } = (answer ?? {}) as { readonly taken?: unknown; readonly reason?: unknown };
+  return taken === true ? { taken } : { taken: false, reason: typeof reason === 'string' ? reason.slice(0, 300) : '' };
+}
+
 /**
  * Who takes a note about an element of a web page (SDK 1.228, ADR-0158). The browser asks here whether there is anybody
  * at all, and hands a finished note to the receiver the owner chose; the base reads nothing of it.
@@ -45,7 +51,7 @@ export class ElementNotesService {
   private async send(receiverId: string, note: ElementNote): Promise<ElementNoteOutcome> {
     try {
       const receiver = this.receivers.get(receiverId);
-      return receiver === undefined ? { taken: false, reason: '' } : await receiver.receive(note);
+      return outcomeOf(receiver === undefined ? null : await receiver.receive(note));
     } catch (error) {
       return { taken: false, reason: error instanceof Error ? error.message : String(error) };
     }
@@ -53,7 +59,11 @@ export class ElementNotesService {
 
   private changed(): void {
     for (const listener of [...this.listeners]) {
-      listener();
+      try {
+        listener();
+      } catch (error) {
+        console.error('element notes: a listener failed', error);
+      }
     }
   }
 }

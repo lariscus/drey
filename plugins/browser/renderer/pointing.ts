@@ -17,6 +17,9 @@ export interface OpenNote {
   readonly failure: string;
 }
 
+/** A receiver that says nothing for so long: the note is his again. */
+const ANSWER_MS = 60_000;
+
 type Receiver = Pick<ElementNoteReceiver, 'id' | 'label'>;
 
 export class PointingStore {
@@ -110,20 +113,35 @@ export class PointingStore {
     }
     this.patch(tabId, { sending: true, failure: '' });
     const { element, picture } = note.picked;
-    const outcome = await this.door.send(receiver.id, { words: note.words.trim(), foreign: element, foreignSource: sourceNameOf(element.page.address), picture });
-    if (this.note(tabId)?.picked !== note.picked) {
-      return; // closed meanwhile, or another element was picked since
-    }
-    if (outcome.taken) {
-      this.close(tabId);
-    } else {
-      this.patch(tabId, { sending: false, failure: outcome.reason || this.i18n.t('browser.note.not_taken', { receiver: receiver.label }) });
-    }
+    const answer = this.door.send(receiver.id, { words: note.words.trim(), foreign: element, foreignSource: sourceNameOf(element.page.address), picture });
+    const late = setTimeout(() => this.ifStill(tabId, note, () => this.patch(tabId, { sending: false, failure: this.i18n.t('browser.note.no_answer', { receiver: receiver.label }) })), ANSWER_MS);
+    const outcome = await answer;
+    clearTimeout(late);
+    this.ifStill(tabId, note, () => {
+      if (outcome.taken) {
+        this.close(tabId);
+      } else {
+        this.patch(tabId, { sending: false, failure: outcome.reason || this.i18n.t('browser.note.not_taken', { receiver: receiver.label }) });
+      }
+    });
+  }
+
+  /** His words that are not sent yet; the page is not left under them. */
+  hasWords(tabId: string): boolean {
+    return (this.note(tabId)?.words ?? '').trim() !== '';
   }
 
   onChange(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /** Not when it was closed meanwhile, another element was picked, or he wrote on since. */
+  private ifStill(tabId: string, sent: OpenNote, then: () => void): void {
+    const now = this.note(tabId);
+    if (now?.picked === sent.picked && now.words === sent.words) {
+      then();
+    }
   }
 
   private patch(tabId: string, change: Partial<OpenNote>): void {

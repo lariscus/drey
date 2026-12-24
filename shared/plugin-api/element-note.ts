@@ -19,7 +19,7 @@ export interface ElementSourceHint {
 
 /** Text from others (ADR-0152): every field may say anything. Types are checked and lengths limited, nothing more. */
 export interface PageElement {
-  /** The address the browser shows, without a user name and password. */
+  /** The address without a user name and password, and with `*` for every value behind the question mark. */
   readonly page: { readonly address: string; readonly title: string };
   /** CSS selector; ` >>> ` steps into an open shadow root. */
   readonly selector: string;

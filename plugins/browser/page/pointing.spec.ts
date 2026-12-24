@@ -24,6 +24,17 @@ describe('what is taken of an element', () => {
   });
 });
 
+describe('what is typed where no form field is', () => {
+  it('is not taken either: roles, boxes over an unseen input', () => {
+    document.body.innerHTML = `
+      <section><p>Hello</p><div role="textbox"><span>secret draft</span></div>
+      <div id="code"><i>4</i><i>7</i><i>1</i><input autocomplete="one-time-code"></div></section>`;
+    expect(describeElement(document.querySelector('section')!)['text']).toBe('Hello');
+    expect(describeElement(document.querySelector('span')!)['text']).toBe('');
+    expect(describeElement(document.querySelector('#code i')!)['text']).toBe('');
+  });
+});
+
 describe('where an element comes from', () => {
   it('is read from what a development build leaves on the page, the nearest one', () => {
     document.body.innerHTML = '<main data-astro-source-file="src/Page.astro" data-astro-source-loc="7:3"><p><b></b></p></main>';

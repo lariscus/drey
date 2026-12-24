@@ -61,18 +61,25 @@ also when nobody points, and it is the bridge the first condition excludes.
   page's scripts share the elements with that world, not its variables and
   functions.
 - The first pick ends it. So do Escape, another tab, a page that goes elsewhere or
-  loads again, a crash and closing the tab.
+  loads again, a crash and closing the tab. When it ends without his doing, or with
+  a pick, the page gets no click and no key for a moment more: they were meant for Drey.
 
 **What is taken**
 
-- Address and title, which Drey knows itself; a selector, tag, role, accessible
+- The address, without the values of its parameters and without what stands behind
+  `#`, unless that is a plain place inside an app. The title, which Drey knows itself; a selector, tag, role, accessible
   name, visible text, size and place, a fixed list of styles.
 - Hints at the source that a development build leaves on the page. The objects of
   a framework can be seen only in the page's own world, so one script asks there.
   It has no more rights than the page, and its answer is only ever a hint.
 - A picture of the element with a little around it. The main process paints over
   every form field and every frame inside the page before anybody gets the picture.
-  If the page does not say clearly where they are, there is no picture.
+  A part of the page with the role of a text field counts as one, and so do the boxes
+  over an unseen input. If it is not clear where they are, there is no picture: on a
+  page that keeps moving, or one that can be typed into as a whole.
+- A component that hides its inside (a closed shadow root) is painted over as a whole.
+  No script can find it, so for this one question the main process asks the debugger
+  protocol, while the picture is taken, and keeps only the places.
 
 **How it is read**
 
@@ -95,9 +102,11 @@ also when nobody points, and it is the bridge the first condition excludes.
   owner points, not what he writes.
 - A page that lies can describe an element that is not there, or name a wrong file.
   Whoever opens such a file has to check that it belongs to the project.
-- A page can draw text that looks like a field but is none. That text is taken like
-  any other text of the page.
-- The address is handed on with everything behind the question mark.
+- A page can draw what somebody types as plain text, without a field or a role that
+  says so. That text is taken like any other text of the page.
+- A code that stands in the path of the address is handed on. Nothing tells it from
+  the name of a page.
+- A page with a field that never stands still gives a note without a picture.
 - The state of a checkbox or a radio button can be seen in the picture.
 - Elements in a closed shadow root and in a frame cannot be picked one by one, only
   the element that holds them.

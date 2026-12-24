@@ -138,14 +138,19 @@ export function mountBrowserTab(
     if (s === undefined) {
       return;
     }
-    backBtn.disabled = !s.canGoBack;
-    forwardBtn.disabled = !s.canGoForward;
+    // Words he wrote are not lost to a click in the toolbar.
+    const held = pointing.hasWords(tabId);
+    backBtn.disabled = held || !s.canGoBack;
+    forwardBtn.disabled = held || !s.canGoForward;
+    reloadBtn.disabled = held && !s.loading;
+    backBtn.title = i18n.t(held ? 'browser.note.first' : 'browser.nav.back');
+    forwardBtn.title = i18n.t(held ? 'browser.note.first' : 'browser.nav.forward');
     const wantIcon = s.loading ? 'x' : 'refresh-cw';
     if (reloadBtn.dataset['icon'] !== wantIcon) {
       reloadBtn.dataset['icon'] = wantIcon;
       reloadBtn.replaceChildren(iconSvg(wantIcon));
     }
-    reloadBtn.title = i18n.t(s.loading ? 'browser.nav.stop' : 'browser.reload');
+    reloadBtn.title = i18n.t(reloadBtn.disabled ? 'browser.note.first' : s.loading ? 'browser.nav.stop' : 'browser.reload');
     reloadBtn.setAttribute('aria-label', reloadBtn.title);
     if (!editingAddress) {
       address.value = s.url === 'about:blank' ? '' : s.url;
@@ -224,6 +229,10 @@ export function mountBrowserTab(
     address.value = s?.url === 'about:blank' ? '' : (s?.url ?? '');
   };
   const submitAddress = (): void => {
+    if (pointing.hasWords(tabId)) {
+      noteBox.focus();
+      return;
+    }
     editingAddress = false;
     leavePage();
     store.navigate(tabId, address.value);

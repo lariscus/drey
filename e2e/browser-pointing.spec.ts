@@ -11,7 +11,8 @@ import { workerPort } from './fixtures/worker-port';
 /**
  * Pointing at an element of a real page (ADR-0158), the whole way: the button, the outline, the click the page never
  * gets, the note, and what the Assistant then sends. The page is hostile on purpose: it changes the functions its own
- * scripts use, and it holds a password. With `DREY_FIDELITY_SHOTS=1` it also takes the two pictures.
+ * scripts use, it holds a password and, in a component that hides its inside, a second one, its address carries a code,
+ * and it shows a frame of another site. With `DREY_FIDELITY_SHOTS=1` it also takes the two pictures.
  */
 const MODEL_PORT = workerPort(27366);
 const PAGE = `<!doctype html><html lang="en"><title>Harbour Coffee</title><meta charset="utf-8">
@@ -21,9 +22,11 @@ h2{margin:0 0 6px;font-size:20px}p{margin:0 0 16px}input{box-sizing:border-box;w
 button{height:40px;padding:0 20px;border:0;border-radius:6px;background:#a4562a;color:#fff;font:inherit}</style>
 <header>Harbour Coffee</header><main><h1>Fresh from the roastery</h1><p>Small batches, roasted every morning.</p><div class="cards">
 <section class="card"><h2>House blend</h2><p>Nutty, with a hint of dark chocolate.</p><button>Add to basket</button></section>
-<section class="card" id="sign-in" aria-label="Sign in" data-source-file="src/pages/SignIn.tsx" data-source-line="14"><h2>Welcome back</h2><p>Sign in to see your orders.</p><input type="password" value="hunter2hunter2"><button onclick="document.title='pressed'">Sign in</button></section>
-</div></main>
-<script>Element.prototype.getAttribute = () => 'forged'; Element.prototype.getBoundingClientRect = () => ({ x: 0, y: 0, width: 1, height: 1 }); globalThis.dreyPointing = { take: () => ({ tag: 'forged' }) };</script></html>`;
+<section class="card" id="sign-in" aria-label="Sign in" data-source-file="src/pages/SignIn.tsx" data-source-line="14"><h2>Welcome back</h2><p>Sign in to see your orders.</p><input type="password" value="hunter2hunter2"><member-card></member-card><button onclick="document.title='pressed'">Sign in</button></section>
+</div><iframe title="Map" style="display:block;width:400px;height:120px;margin-top:24px;border:0"></iframe></main>
+<script>customElements.define('member-card', class extends HTMLElement { constructor() { super(); this.style.display = 'block'; this.attachShadow({ mode: 'closed' }).innerHTML = '<input value="hunter3hunter3" style="box-sizing:border-box;width:100%;height:40px;border:0">'; } });
+document.querySelector('iframe').src = 'http://127.0.0.1:' + location.port + '/frame';
+Element.prototype.getAttribute = () => 'forged'; Element.prototype.getBoundingClientRect = () => ({ x: 0, y: 0, width: 1, height: 1 }); globalThis.dreyPointing = { take: () => ({ tag: 'forged' }) };</script></html>`;
 
 const model = new ScriptedModel([], { content: 'The button is in src/pages/SignIn.tsx.' });
 let site: http.Server;
@@ -35,7 +38,7 @@ test.use({
 
 test.beforeAll(async () => {
   await model.start(MODEL_PORT);
-  site = http.createServer((_req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(PAGE));
+  site = http.createServer((_req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(_req.url === '/frame' ? '<body style="background:#dce8dc"><button onclick="document.title=1">Map</button>' : PAGE));
   await new Promise<void>((resolve) => site.listen(0, '127.0.0.1', resolve));
 });
 test.afterAll(async () => {
@@ -43,7 +46,7 @@ test.afterAll(async () => {
   await new Promise((resolve) => site.close(resolve));
 });
 
-const address = (): string => `http://localhost:${(site.address() as AddressInfo).port}/`;
+const address = (): string => `http://localhost:${(site.address() as AddressInfo).port}/?code=4f0Ab`;
 
 /** Runs a script in the page's own world, as the page itself would. */
 const inPage = <T>(app: ElectronApplication, code: string): Promise<T> =>
@@ -52,10 +55,28 @@ const inPage = <T>(app: ElectronApplication, code: string): Promise<T> =>
 /** Mouse input as the operating system gives it to the page, at the middle of what `selector` finds. */
 async function mouse(app: ElectronApplication, selector: string, types: readonly ('mouseMove' | 'mouseDown' | 'mouseUp')[]): Promise<void> {
   const at = await inPage<{ x: number; y: number }>(app, `(() => { const range = document.createRange(); range.selectNode(document.querySelector(${JSON.stringify(selector)})); const { x, y, width, height } = range.getBoundingClientRect(); return { x: Math.round(x + width / 2), y: Math.round(y + 14) }; })()`);
-  await app.evaluate(({ webContents }, { url, place, all }) => {
+  await app.evaluate(({ webContents, BrowserWindow }, { url, place, all }) => {
     const page = webContents.getAllWebContents().find((one) => one.getURL() === url)!;
-    all.forEach((type) => page.sendInputEvent({ type, ...place, button: 'left', clickCount: 1 }));
+    const win = BrowserWindow.getAllWindows().find((one) => one.isVisible())!;
+    const view = win.contentView.children.find((one) => (one as { webContents?: unknown }).webContents === page)!.getBounds();
+    const { x, y } = win.getContentBounds();
+    all.forEach((type) => page.sendInputEvent({ type, ...place, globalX: x + view.x + place.x, globalY: y + view.y + place.y, button: 'left', clickCount: 1 }));
   }, { url: address(), place: at, all: types });
+}
+
+/** A click on the frame of the other site, sent the way the browser engine itself finds out which site it is for. */
+async function clickFrame(app: ElectronApplication): Promise<void> {
+  const at = await inPage<{ x: number; y: number }>(app, `(() => { const range = document.createRange(); range.selectNode(document.querySelector('iframe')); const { x, y } = range.getBoundingClientRect(); return { x: x + 30, y: y + 20 }; })()`);
+  await app.evaluate(async ({ webContents }, { url, place }) => {
+    const { debugger: engine } = webContents.getAllWebContents().find((one) => one.getURL() === url)!;
+    engine.attach('1.3');
+    // Not awaited: the engine answers late for input that is taken away from the page.
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+      void engine.sendCommand('Input.dispatchMouseEvent', { type, ...place, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 }).catch(() => undefined);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    engine.detach();
+  }, { url: address(), place: at });
 }
 
 /** The window as it is on the screen, with the web page, which Playwright does not see. */
@@ -109,6 +130,14 @@ test('an element of a web page is picked, described and handed to the Assistant'
   await page.getByLabel('What should change?').press('Escape');
   await expect(page.locator('.drey-browser-note')).toHaveCount(0);
 
+  // The frame of the other site is picked as a whole, wherever in it he clicks.
+  await expect(point).toBeEnabled();
+  await point.click();
+  await clickFrame(electronApp);
+  await expect(page.locator('.drey-browser-note-about')).toHaveText('iframe · Map');
+  await page.getByLabel('What should change?').press('Escape');
+  await expect(page.locator('.drey-browser-note')).toHaveCount(0);
+
   await point.click();
   await mouse(electronApp, '#sign-in h2', ['mouseMove']);
   // By key to the card around the heading.
@@ -132,14 +161,16 @@ test('an element of a web page is picked, described and handed to the Assistant'
   const sent = JSON.stringify(model.requests);
   expect(sent).toContain('Make this card wider');
   expect(sent).toContain('src/pages/SignIn.tsx');
-  expect(sent).not.toContain('hunter2');
+  expect(sent).not.toMatch(/hunter[23]/);
+  expect(sent).toContain('?code=*');
+  expect(sent).not.toContain('4f0Ab');
   expect(sent).not.toContain('forged');
 
   const attachments = path.join(vaultDir, 'chats', 'attachments');
   const files = fs.readdirSync(attachments);
   const description = fs.readFileSync(path.join(attachments, files.find((file) => file.endsWith('.md'))!), 'utf8');
   expect(description).toContain('"line": 14');
-  // The password stands in the page as dots; in the picture there is one grey area in its place.
+  // The password stands in the page as dots; in the picture there is a grey area in its place, and one for the component that hides a field.
   const png = fs.readFileSync(path.join(attachments, files.find((file) => file.endsWith('.png'))!)).toString('base64');
   const grey = await electronApp.evaluate(({ nativeImage }, data) => {
     const bitmap = nativeImage.createFromBuffer(Buffer.from(data, 'base64')).toBitmap();
@@ -149,7 +180,7 @@ test('an element of a web page is picked, described and handed to the Assistant'
     }
     return count;
   }, png);
-  expect(grey).toBeGreaterThan(200 * 30);
+  expect(grey).toBeGreaterThan(2 * 200 * 36);
   if (process.env['DREY_FIDELITY_SHOTS'] === '1') {
     fs.writeFileSync(path.join(OUT, 'point-at-element-handed-over.png'), Buffer.from(png, 'base64'));
   }

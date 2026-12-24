@@ -10,6 +10,8 @@ const GAP = 8;
 
 export interface NoteBox {
   render(): void;
+  /** To his words, when something waits for them. */
+  focus(): void;
   /** The page's area changed its size. */
   place(): void;
   dispose(): void;
@@ -19,7 +21,7 @@ export interface NoteBox {
 const nameOf = ({ picked }: OpenNote): string => [picked.element.tag, picked.element.name || picked.element.text].filter((part) => part !== '').join(' · ');
 
 export function createNoteBox(viewport: HTMLElement, tabId: string, store: PointingStore, i18n: Pick<PluginI18nApi, 't'>): NoteBox {
-  let shown: { readonly note: OpenNote; readonly root: HTMLElement; readonly url: string | null; update(): void; place(): void } | null = null;
+  let shown: { readonly note: OpenNote; readonly root: HTMLElement; readonly url: string | null; update(): void; place(): void; focus(): void } | null = null;
 
   const clear = (): void => {
     shown?.root.remove();
@@ -48,7 +50,7 @@ export function createNoteBox(viewport: HTMLElement, tabId: string, store: Point
       placeStill(root);
       placeBeside(form.element, note.picked.element, root);
     };
-    shown = { note, root, url, update: form.update, place };
+    shown = { note, root, url, update: form.update, place, focus: form.focus };
     form.update();
     place();
     form.focus();
@@ -67,6 +69,7 @@ export function createNoteBox(viewport: HTMLElement, tabId: string, store: Point
         shown?.place();
       }
     },
+    focus: () => shown?.focus(),
     place: () => shown?.place(),
     dispose: clear,
   };
@@ -106,6 +109,8 @@ function noteForm(tabId: string, store: PointingStore, i18n: Pick<PluginI18nApi,
   words.rows = 3;
   words.placeholder = i18n.t('browser.note.words');
   words.setAttribute('aria-label', words.placeholder);
+  const pictureless = make('p', 'drey-browser-note-about');
+  pictureless.textContent = i18n.t('browser.note.no_picture');
   const failure = make('p', 'drey-browser-note-failure status-error');
   failure.setAttribute('role', 'alert');
 
@@ -116,7 +121,7 @@ function noteForm(tabId: string, store: PointingStore, i18n: Pick<PluginI18nApi,
   const cancel = button('quiet', i18n.t('browser.note.cancel'));
   const send = button('primary', i18n.t('browser.note.send'));
   foot.append(toLabel, cancel, send);
-  box.append(about, words, failure, foot);
+  box.append(about, words, pictureless, failure, foot);
 
   words.addEventListener('input', () => store.write(tabId, words.value));
   to.addEventListener('change', () => store.sendTo(tabId, to.value));
@@ -143,6 +148,7 @@ function noteForm(tabId: string, store: PointingStore, i18n: Pick<PluginI18nApi,
       words.value = note.words;
     }
     words.readOnly = note.sending;
+    pictureless.hidden = note.picked.picture !== null;
     to.replaceChildren(...receivers.map(({ id, label }) => new Option(label, id)));
     to.value = store.receiverOf(tabId)?.id ?? '';
     to.disabled = note.sending || receivers.length < 2;

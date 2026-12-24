@@ -19,6 +19,7 @@ export class Outline {
     // Two lines, a dark and a light one, so that it shows on every page.
     set(this.frame, { position: 'absolute', display: 'none', 'box-sizing': 'border-box', border: '2px solid #1a73e8', outline: '1px solid #ffffff', 'border-radius': '2px' });
     this.host.setAttribute('aria-hidden', 'true');
+    this.host.setAttribute('data-drey-pointing', ''); // known to `closed-roots.ts`
     this.host.attachShadow({ mode: 'closed' }).append(this.frame);
   }
 

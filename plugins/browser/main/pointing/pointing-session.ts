@@ -9,6 +9,8 @@ import { randomUUID } from 'node:crypto';
 import type { Input, MouseInputEvent, NativeImage, WebContents } from 'electron';
 import type { PickedElement } from '../../shared/pointing.js';
 import type { PageScripts } from './page-scripts.js';
+import { closedPlaces } from './closed-roots.js';
+import { holdMouse } from './mouse-hold.js';
 import { pictureOf } from './picture.js';
 import { readPicked, readPlaces } from './read-picked.js';
 
@@ -16,6 +18,8 @@ import { readPicked, readPlaces } from './read-picked.js';
 const WORLD = 1158;
 /** A page that does not answer in this time is stuck; pointing then ends or goes without that part. */
 const ANSWER_MS = 3000;
+/** So often a picture is tried on a page that moves. */
+const TRIES = 3;
 
 const STEPS: Readonly<Record<string, string>> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 /** Keys that only move the page (i18n-ignore: names of keys). */
@@ -23,12 +27,14 @@ const SCROLLS = new Set(['PageUp', 'PageDown', 'Home', 'End']);
 
 type Preventable = { preventDefault(): void };
 /** What a session needs of the page's `WebContents`. */
-export type PointedPage = Pick<WebContents, 'on' | 'removeListener' | 'executeJavaScript' | 'executeJavaScriptInIsolatedWorld' | 'capturePage' | 'getURL' | 'getTitle' | 'getZoomFactor' | 'focus' | 'isDestroyed'>;
+export type PointedPage = Pick<WebContents, 'on' | 'removeListener' | 'debugger' | 'executeJavaScript' | 'executeJavaScriptInIsolatedWorld' | 'capturePage' | 'getURL' | 'getTitle' | 'getZoomFactor' | 'focus' | 'isDestroyed'>;
 
 export interface PointingPorts {
   scripts(): Promise<PageScripts>;
-  /** Null: it ended without a pick. Called once. */
-  ended(picked: PickedElement | null): void;
+  /** Where the page's upper left corner stands on the screen. */
+  origin(): { readonly x: number; readonly y: number };
+  /** Null: it ended without a pick. `byOwner`: he picked or pressed Escape. Called once. */
+  ended(picked: PickedElement | null, byOwner: boolean): void;
 }
 
 function within<T>(work: Promise<T>): Promise<T> {
@@ -42,6 +48,7 @@ function within<T>(work: Promise<T>): Promise<T> {
 export class PointingSession {
   private over = false;
   private picking = false;
+  private pressed = false;
   /** The last place of the mouse not asked about yet, and the question under way: a fast mouse asks no more than the page answers. */
   private wanted: { readonly x: number; readonly y: number } | null = null;
   private looking: Promise<void> | null = null;
@@ -57,12 +64,13 @@ export class PointingSession {
     const { page } = this;
     const mouse = (event: Preventable, input: MouseInputEvent): void => this.mouse(event, input);
     const key = (event: Preventable, input: Input): void => this.key(event, input);
-    const leaves = (details: { readonly isMainFrame: boolean }): void => {
-      if (details.isMainFrame) {
-        this.end();
+    const leaves = (details: { readonly isMainFrame: boolean; readonly isSameDocument: boolean }): void => {
+      // Another place of the same page, as an app shows it: he goes on pointing.
+      if (details.isMainFrame && !details.isSameDocument) {
+        this.end(null, 'page');
       }
     };
-    const gone = (): void => this.end();
+    const gone = (): void => this.end(null, 'page');
     page.on('before-mouse-event', mouse);
     page.on('before-input-event', key);
     page.on('did-start-navigation', leaves);
@@ -76,11 +84,12 @@ export class PointingSession {
       () => page.removeListener('destroyed', gone),
     );
     this.ready = this.ports.scripts().then((scripts) => (this.over ? undefined : this.run(scripts.pointing)));
-    void this.ready.catch(() => this.end());
+    void this.ready.catch(() => this.end(null, 'page'));
     page.focus();
   }
 
-  end(picked: PickedElement | null = null): void {
+  /** `by` the owner in the page, the window (its button, another tab), or something he did not do. */
+  end(picked: PickedElement | null = null, by: 'owner' | 'window' | 'page' = 'owner'): void {
     if (this.over) {
       return;
     }
@@ -89,7 +98,10 @@ export class PointingSession {
     if (!this.page.isDestroyed()) {
       void this.run('dreyPointing.end()').catch(() => undefined);
     }
-    this.ports.ended(picked);
+    if (picked !== null || by === 'page') {
+      holdMouse(this.page, this.pressed);
+    }
+    this.ports.ended(picked, by === 'owner');
   }
 
   private mouse(event: Preventable, input: MouseInputEvent): void {
@@ -97,9 +109,12 @@ export class PointingSession {
       return; // he may scroll to what he is looking for
     }
     event.preventDefault();
+    this.pressed = input.type === 'mouseDown' || (this.pressed && input.type !== 'mouseUp');
     if (input.type === 'mouseMove' || input.type === 'mouseUp') {
       const zoom = this.page.getZoomFactor() || 1;
-      this.wanted = { x: input.x / zoom, y: input.y / zoom };
+      // Over a frame of another site `x` and `y` count from that frame, so the place on the screen is taken.
+      const { x, y } = this.ports.origin();
+      this.wanted = { x: ((input.globalX ?? input.x + x) - x) / zoom, y: ((input.globalY ?? input.y + y) - y) / zoom };
       const asked = this.look();
       if (input.type === 'mouseUp' && input.button === 'left') {
         void asked.then(() => this.pick());
@@ -139,7 +154,7 @@ export class PointingSession {
         await this.ask(`dreyPointing.at(${x}, ${y})`);
       }
     } catch {
-      this.end();
+      this.end(null, 'page');
     }
   }
 
@@ -155,24 +170,40 @@ export class PointingSession {
       if (element === null) {
         return; // nothing under the mouse: he goes on pointing
       }
-      const before = readPlaces(await this.ask('dreyPointing.fields()'));
-      const shot = await within(this.page.capturePage()).catch(() => null);
-      // Asked again: a field that moved while the picture was taken is painted over at both places.
-      const after = readPlaces(await this.ask('dreyPointing.fields()'));
-      if (!this.over) {
-        this.end({ element, ...this.pictures(shot, element, before === null || after === null ? null : [...before, ...after]) });
-      }
+      const pictures = await this.pictures(element);
+      this.end({ element, ...pictures });
     } catch {
-      this.end();
+      this.end(null, 'page');
     } finally {
       this.picking = false;
     }
   }
 
-  private pictures(shot: NativeImage | null, element: PickedElement['element'], fields: Parameters<typeof pictureOf>[3] | null): Pick<PickedElement, 'picture' | 'still'> {
-    return shot === null || shot.isEmpty()
-      ? { picture: null, still: null }
-      : { still: shot.toPNG(), picture: fields === null ? null : pictureOf(shot, element.box, element.viewport.width, fields) };
+  /** Without a picture when it is not certain where everything typed stands, on a page that keeps moving too. */
+  private async pictures(element: PickedElement['element']): Promise<Pick<PickedElement, 'picture' | 'still'>> {
+    let shot: NativeImage | null = null;
+    for (let left = TRIES; left > 0 && !this.over; left -= 1) {
+      const before = await this.places();
+      shot = await within(this.page.capturePage()).catch(() => null);
+      if (before === null || shot === null || shot.isEmpty()) {
+        break;
+      }
+      // Nothing moved while it was taken, or a field could stand where nobody paints.
+      if (JSON.stringify(before) === JSON.stringify(await this.places())) {
+        return { still: shot.toPNG(), picture: pictureOf(shot, before.box, element.viewport.width, before.fields) };
+      }
+    }
+    return { still: shot === null || shot.isEmpty() ? null : shot.toPNG(), picture: null };
+  }
+
+  private async places(): Promise<ReturnType<typeof readPlaces>> {
+    try {
+      const seen = readPlaces(await this.ask('dreyPointing.places()'));
+      const closed = seen === null ? [] : await within(closedPlaces(this.page.debugger));
+      return seen === null ? null : { box: seen.box, fields: [...seen.fields, ...closed] };
+    } catch {
+      return null;
+    }
   }
 
   /** The page's own world is told two names nobody can guess, and answers through the isolated one, which cuts the answer. */

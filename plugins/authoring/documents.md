@@ -170,5 +170,6 @@ api.elementNotes.registerReceiver({
 - One plugin can register several receivers, for example one for a small change and one for a ticket. While nobody registers, the Browser shows no button for pointing.
 - `note.words` are his. `note.foreign` is text of the page and `note.foreignSource` names that page. Never put a field of it before a model as it is: `asText` gives the description between marks, with the sentence that it is data. Hand `foreignSource` to your model call as text from others (`vaultToolsForeign`).
 - `note.foreign.source` holds hints at the place in the code, often none. The page can make them up: check that a file lies in the project before you open it.
+- `note.foreign.page.address` has `*` in place of every parameter value, so it does not always open the same page again.
 - `note.picture` is a PNG with form fields painted over, or null.
 - Answer when the note is safe with you, not when the work is done. With `taken: false` his text stays in the box and he reads your reason.

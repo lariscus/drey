@@ -45,8 +45,14 @@ class Pointing {
     return this.element === null || !isAttached(this.element) ? null : describe(this.element);
   }
 
-  fields(): readonly Place[] | null {
-    return fieldPlaces();
+  /** Where the element and all fields stand, once what the page shows has caught up with what it says. */
+  async places(): Promise<{ readonly box: Place; readonly fields: readonly Place[] | null } | null> {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (this.element === null || !isAttached(this.element)) {
+      return null;
+    }
+    const { x, y, width, height } = rectOf(this.element);
+    return { box: { x, y, width, height }, fields: fieldPlaces() };
   }
 
   /** Asks the page's own world where the element comes from (`hints.ts`); events are the one thing both worlds share. */

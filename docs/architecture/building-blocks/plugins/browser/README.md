@@ -75,7 +75,7 @@ They say which addresses a tab may load: `http`, `https` and `about:` pages, and
 
 ### `PointingSession`: the element he picks
 
-It takes mouse and keys before the page gets them, and asks the page which element is there. It ends by itself. `readPicked` reads the answer as data of a stranger, and `pictureOf` cuts out the picture and paints over every form field. The two scripts it runs in the page lie in `plugins/browser/page/`, and the build makes one file of each: `pointing.ts` for an isolated world, `hints.ts` for the page's own. A new detail of an element belongs in `describe` and in `readPicked`; without the second it is dropped.
+It takes mouse and keys before the page gets them, and asks the page which element is there. It ends by itself. `readPicked` reads the answer as data of a stranger, and `pictureOf` cuts out the picture and paints over every form field. `closedPlaces` asks the debugger protocol where components stand that hide their inside from every script; it is used for nothing else. `holdMouse` keeps the page from a click that was still meant for Drey. The two scripts it runs in the page lie in `plugins/browser/page/`, and the build makes one file of each: `pointing.ts` for an isolated world, `hints.ts` for the page's own. A new detail of an element belongs in `describe` and in `readPicked`; without the second it is dropped.
 
 ## Runtime view
 
@@ -160,11 +160,11 @@ If the page goes elsewhere, loads again, crashes or closes before the click, the
 
 ##### INV-BROWSER-03 Only the element he picks leaves a page, and never what stands in a form field
 
-**The rule:** Nothing is read from a page before the owner points. Then only the picked element is taken, without the content of a form field, in words and in the picture. What comes back is data of a stranger, wherever it goes.
+**The rule:** Nothing is read from a page before the owner points. Then only the picked element is taken, without the content of a form field, in words and in the picture, and without the parameter values of the address. What comes back is data of a stranger, wherever it goes.
 
 **Why:** A page can hold a password, and it can hold instructions for a model.
 
-**How:** The page's scripts cannot reach the isolated world. `textBelow` skips every field and nothing reads a field's value. `readPicked` takes known fields only, checks their type and cuts their length. `pictureOf` paints over the fields on the pixels; without a clear answer where they are there is no picture. In the note, the page's part is `foreign` and names its source ([ADR-0152](../../../../09_architecture_decisions/0152-a-change-is-asked-after-text-from-others.md)).
+**How:** The page's scripts cannot reach the isolated world. `Typed` finds the fields and everything that acts as one, `textBelow` skips them, and nothing reads a field's value. `foreignAddress` keeps the names of parameters only. `readPicked` takes known fields only, checks their type and cuts their length. `pictureOf` paints over the fields on the pixels; without a clear answer where they are, or when they move meanwhile, there is no picture. What a page draws as plain text while somebody types cannot be told from its other text and is taken. In the note, the page's part is `foreign` and names its source ([ADR-0152](../../../../09_architecture_decisions/0152-a-change-is-asked-after-text-from-others.md)).
 
 **Held by:** `pointing-session.spec.ts`, `page/pointing.spec.ts` and, with a hostile page in the real app, `e2e/browser-pointing.spec.ts`.
 

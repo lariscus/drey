@@ -1260,7 +1260,10 @@ chat with your words, a picture of the element and its description. If the page
 is a development build that says so, the file and line are in the description
 too.
 
-What stands in form fields is never taken, and it is painted over in the picture.
+Drey leaves out what stands in form fields and paints over them in the picture. If
+it cannot tell where they are, the note goes without a picture. Text that a page
+shows outside of a field is taken, even if you typed it, so look at what you point
+at. Of the address, the values behind the question mark are left out.
 
 ---
 

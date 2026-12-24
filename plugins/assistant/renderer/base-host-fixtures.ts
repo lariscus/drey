@@ -192,7 +192,7 @@ export function assistantWorld(options: WorldOptions = {}) {
         onChange: (listener: (event: { type: string }) => void) => (docListeners.add(listener), () => docListeners.delete(listener)),
         open: () => Promise.resolve(),
       },
-      vault: { listVaults: () => Promise.resolve(VAULTS), listFiles: () => Promise.resolve([{ name: 'plan.md', relativePath: 'notes/plan.md', type: 'file' }]), onChanged: () => off, readFile: () => Promise.resolve({ content: 'From disk.' }), writeFile: (path: string, text: string) => Promise.resolve(void files.set(path, text)), saveAsset: () => Promise.resolve('chats/attachments/shot.png') },
+      vault: { listVaults: () => Promise.resolve(VAULTS), listFiles: () => Promise.resolve([{ name: 'plan.md', relativePath: 'notes/plan.md', type: 'file' }, ...[...files.keys()].map((path) => ({ name: path.slice(path.lastIndexOf('/') + 1), relativePath: path, type: 'file' }))]), onChanged: () => off, readFile: (path: string) => Promise.resolve({ content: files.get(path) ?? 'From disk.' }), writeFile: (path: string, text: string) => Promise.resolve(void files.set(path, text)), saveAsset: () => Promise.resolve('chats/attachments/shot.png') },
       appConfig: { get: () => Promise.resolve({ templates: { promptsDir: 'prompts' }, tools: {} }) },
       llm: { enabled: () => true, onCapabilitiesChanged: () => off, cancelTask: () => Promise.resolve(true), listModels: () => Promise.resolve([]) },
       settings: { get: () => Promise.resolve(false), set: () => Promise.resolve() },

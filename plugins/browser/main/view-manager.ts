@@ -260,6 +260,13 @@ export class BrowserViewManager {
     return this.entries.get(tabId)?.view.webContents;
   }
 
+  /** The upper left corner of a tab's page on the screen. */
+  originOf(tabId: BrowserTabId): { readonly x: number; readonly y: number } {
+    const window = (this.win ?? this.getMainWindow())?.getContentBounds();
+    const view = this.entries.get(tabId)?.view.getBounds();
+    return { x: (window?.x ?? 0) + (view?.x ?? 0), y: (window?.y ?? 0) + (view?.y ?? 0) };
+  }
+
   // --- internals --------------------------------------------------------
 
   private applyBounds(entry: Entry, rect: BrowserRect): void {

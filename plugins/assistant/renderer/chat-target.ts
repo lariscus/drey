@@ -22,10 +22,13 @@ export interface ChatTarget {
   /**
    * A new chat bound to `work`, shown in the panel — empty, or with the owner's first message sent at once (req-806).
    * A turn that runs is not interrupted: with an opening the chat waits for its end, without one nothing happens. An
-   * opening that could not go out stands in the composer, and the answer is false. `attachments` ride the opening
-   * instead of what is attached in the composer.
+   * opening that could not go out stands in the composer, and the answer is false. With `attachments` they
+   * ride the opening instead of what is attached in the composer, it goes out now or not at all, and its words stay the
+   * caller's.
    */
   startOn(work: PanelWork, opening?: string, attachments?: readonly TurnAttachment[]): Promise<boolean>;
+  /** Puts words that could not go out into the composer. */
+  giveBack(words: string): void;
   dispose(): void;
 }
 
@@ -106,9 +109,9 @@ class ModelChatTarget implements ChatTarget {
   async startOn(work: PanelWork, opening?: string, attachments?: readonly TurnAttachment[]): Promise<boolean> {
     const { state } = this.deps;
     if (state.asking()) {
-      if (opening !== undefined) {
+      if (opening !== undefined && attachments === undefined) {
         await this.idle();
-        return this.startOn(work, opening, attachments);
+        return this.startOn(work, opening);
       }
       return false;
     }
@@ -125,15 +128,21 @@ class ModelChatTarget implements ChatTarget {
     }
     if (state.asking()) {
       // A turn began while the chat was placed: wait, as above.
-      return this.startOn(work, opening, attachments);
+      return attachments === undefined ? this.startOn(work, opening) : false;
     }
     const carried = attachments === undefined ? {} : { turn: { turnId: uid(), conversation: { id: null }, text: opening, attachments } };
     if (state.work() !== work || state.activeChatPath() !== null || !(await state.ask(opening, carried))) {
       // Not its chat (another was opened, or the chats could not be read), or not taken: never sent elsewhere.
-      this.words.fire(opening);
+      if (attachments === undefined) {
+        this.giveBack(opening);
+      }
       return false;
     }
     return true;
+  }
+
+  giveBack(words: string): void {
+    this.words.fire(words);
   }
 
   dispose(): void {

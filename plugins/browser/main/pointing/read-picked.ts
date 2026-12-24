@@ -5,6 +5,7 @@
  * along is left behind.
  */
 import type { ElementSourceHint, PageElement } from '../../../../shared/plugin-api';
+import { foreignAddress, foreignFile, withoutSecrets } from './foreign-address.js';
 
 const LENGTH = { address: 2000, title: 200, selector: 1000, tag: 60, role: 60, name: 200, text: 500, style: 120, source: 300 } as const;
 const STYLES = [
@@ -34,7 +35,7 @@ export function foreignLine(value: unknown, most: number): string {
     : value
         .slice(0, most * 4)
         .replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' ')
-        .replace(/[\p{Cf}\p{Cs}\p{Co}]/gu, '')
+        .replace(/[\p{Cf}\p{Cs}\p{Co}\p{Default_Ignorable_Code_Point}\u2800]/gu, '')
         .trim()
         .slice(0, most);
 }
@@ -45,22 +46,13 @@ const placeOf = (value: unknown): Place => {
   return { x: pixels(x), y: pixels(y), width: Math.max(0, pixels(width)), height: Math.max(0, pixels(height)) };
 };
 
-/** The address without a user name and password in it. */
-function addressOf(url: string): string {
-  try {
-    const address = new URL(url);
-    address.username = '';
-    address.password = '';
-    return foreignLine(address.href, LENGTH.address);
-  } catch {
-    return '';
-  }
-}
+/** The same for words a person reads, in which an address can stand. */
+const foreignText = (value: unknown, most: number): string => withoutSecrets(foreignLine(value, most * 4)).slice(0, most);
 
 function hintOf(value: unknown): ElementSourceHint | null {
   const { from, component, file, line, column } = bag(value);
   const known = FROM.find((one) => one === from);
-  const place = { component: foreignLine(component, LENGTH.source), file: foreignLine(file, LENGTH.source) };
+  const place = { component: foreignLine(component, LENGTH.source), file: foreignLine(typeof file === 'string' ? foreignFile(file.slice(0, 2000)) : '', LENGTH.source) };
   if (known === undefined || (place.component === '' && place.file === '')) {
     return null;
   }
@@ -98,12 +90,12 @@ export function readPicked(value: unknown, said: unknown, page: { readonly url: 
   const styles = bag(answer['styles']);
   const { width, height } = placeOf(answer['viewport']);
   return {
-    page: { address: addressOf(page.url), title: foreignLine(page.title, LENGTH.title) },
+    page: { address: foreignLine(foreignAddress(page.url), LENGTH.address), title: foreignText(page.title, LENGTH.title) },
     selector: foreignLine(answer['selector'], LENGTH.selector),
     tag,
     role: foreignLine(answer['role'], LENGTH.role),
-    name: foreignLine(answer['name'], LENGTH.name),
-    text: foreignLine(answer['text'], LENGTH.text),
+    name: foreignText(answer['name'], LENGTH.name),
+    text: foreignText(answer['text'], LENGTH.text),
     box: placeOf(answer['box']),
     viewport: { width, height },
     styles: Object.fromEntries(STYLES.map((name) => [name, foreignLine(styles[name], LENGTH.style)]).filter(([, style]) => style !== '')),
@@ -111,7 +103,8 @@ export function readPicked(value: unknown, said: unknown, page: { readonly url: 
   };
 }
 
-/** The places to paint over; null when the answer is no such list, and then there is no picture. */
-export function readPlaces(value: unknown): readonly Place[] | null {
-  return Array.isArray(value) && value.length <= MOST_FIELDS ? value.map(placeOf) : null;
+/** Where the element and the form fields stand; null when the answer does not say it clearly, and then there is no picture. */
+export function readPlaces(value: unknown): { readonly box: Place; readonly fields: readonly Place[] } | null {
+  const { box, fields } = bag(value);
+  return Array.isArray(fields) && fields.length <= MOST_FIELDS ? { box: placeOf(box), fields: fields.map(placeOf) } : null;
 }

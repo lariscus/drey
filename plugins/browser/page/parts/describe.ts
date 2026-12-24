@@ -2,9 +2,11 @@
 import { attribute, collapsed, findIn, matches, rectOf, rootOf, tagOf, textBelow } from './dom.js';
 import { selectorOf } from './selector.js';
 import { sourceInAttributes } from './source-attributes.js';
+import { Typed } from './typed.js';
 
 const TEXT_MAX = 500;
 const NAME_MAX = 200;
+const SHORT = 60;
 const STYLES = [
   'display', 'color', 'background-color', 'font-family', 'font-size', 'font-weight', 'line-height', 'text-align', 'padding', 'margin', 'gap',
   'border', 'border-radius', 'box-shadow', 'opacity',
@@ -19,21 +21,21 @@ const NAMED_BY_CONTENT = 'a, button, summary, h1, h2, h3, h4, h5, h6, label, opt
 
 const inQuotes = (value: string): string => value.replace(/["\\]/g, '\\$&').replace(/[\n\r\f]/g, ' ');
 
-const roleOf = (element: Element): string => collapsed(attribute(element, 'role') ?? '') || (ROLES.find(([selector]) => matches(element, selector))?.[1] ?? '');
+const roleOf = (element: Element): string => collapsed((attribute(element, 'role') ?? '').slice(0, SHORT)) || (ROLES.find(([selector]) => matches(element, selector))?.[1] ?? '');
 
 /** The accessible name, short of what stands in a field: a submit button's own `value` is left to the picture. */
-function nameOf(element: Element): string {
+function nameOf(element: Element, typed: Typed | null): string {
   const root = rootOf(element);
   const byId = (attribute(element, 'aria-labelledby') ?? '').split(/\s+/).filter((id) => id !== '').slice(0, 5);
-  const labels = byId.flatMap((id) => findIn(root, `[id="${inQuotes(id)}"]`).slice(0, 1)).map((one) => textBelow(one, NAME_MAX));
+  const labels = byId.flatMap((id) => findIn(root, `[id="${inQuotes(id)}"]`).slice(0, 1)).map((one) => textBelow(one, NAME_MAX, typed));
   const id = attribute(element, 'id');
   const label = matches(element, 'input, textarea, select') ? (id === null || id === '' ? null : findIn(root, `label[for="${inQuotes(id)}"]`)[0]) ?? Element.prototype.closest.call(element, 'label') : null;
   const candidates = [
     () => labels.join(' '),
     () => attribute(element, 'aria-label') ?? '',
-    () => (label === null ? '' : textBelow(label, NAME_MAX)),
+    () => (label === null ? '' : textBelow(label, NAME_MAX, typed)),
     () => attribute(element, 'alt') ?? '',
-    () => (matches(element, NAMED_BY_CONTENT) ? textBelow(element, NAME_MAX) : ''),
+    () => (matches(element, NAMED_BY_CONTENT) ? textBelow(element, NAME_MAX, typed) : ''),
     () => attribute(element, 'title') ?? '',
     () => attribute(element, 'placeholder') ?? '',
   ];
@@ -50,12 +52,13 @@ function nameOf(element: Element): string {
 export function describe(element: Element): Record<string, unknown> {
   const { x, y, width, height } = rectOf(element);
   const computed = getComputedStyle(element);
+  const typed = Typed.of();
   return {
-    selector: selectorOf(element),
-    tag: tagOf(element),
+    selector: selectorOf(element).slice(0, 2000),
+    tag: tagOf(element).slice(0, SHORT),
     role: roleOf(element),
-    name: nameOf(element),
-    text: textBelow(element, TEXT_MAX),
+    name: nameOf(element, typed),
+    text: textBelow(element, TEXT_MAX, typed),
     box: { x, y, width, height },
     viewport: { width: innerWidth, height: innerHeight },
     source: sourceInAttributes(element),

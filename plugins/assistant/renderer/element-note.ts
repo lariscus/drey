@@ -11,8 +11,8 @@ import { localToday } from './work.js';
 
 export interface ElementNoteDeps {
   readonly api: Pick<DreyPluginApi, 'elementNotes' | 'i18n' | 'llm' | 'vault'>;
-  readonly state: Pick<AssistantState, 'parts'>;
-  readonly chat: Pick<ChatTarget, 'startOn'>;
+  readonly state: Pick<AssistantState, 'parts' | 'asking' | 'error'>;
+  readonly chat: Pick<ChatTarget, 'startOn' | 'giveBack'>;
   /** The folder of the chats, whose `attachments/` takes the files. */
   chatsDir(): string;
 }
@@ -23,14 +23,66 @@ export function elementNoteReceiver(deps: ElementNoteDeps): ElementNoteReceiver 
     id: 'assistant.chat',
     label: api.i18n.t('assistant.responder.label'),
     receive: async (note): Promise<ElementNoteOutcome> => {
-      if (!api.llm.enabled()) {
-        return { taken: false, reason: api.i18n.t('assistant.element_note.off') };
-      }
-      const attachments = await stage(deps, note);
-      void start(deps, note.words, attachments);
-      return { taken: true };
+      const refused = !api.llm.enabled() ? 'assistant.element_note.off' : deps.state.asking() ? 'assistant.element_note.busy' : null;
+      return refused === null ? send(deps, note) : { taken: false, reason: api.i18n.t(refused) };
     },
   };
+}
+
+/** How often it is looked whether the chat has the note. */
+const LOOK_EVERY_MS = 500;
+
+/**
+ * Taken once his words stand in a chat note, which is before the model answers. Until then the note stays open in the
+ * browser, and when nothing went out it keeps them. If the answer fails later, the chat loses the message again, and
+ * his words and the files wait in the composer.
+ */
+async function send(deps: ElementNoteDeps, note: ElementNote): Promise<ElementNoteOutcome> {
+  const { state, chat } = deps;
+  const attachments = await stage(deps, note);
+  const before = new Set(await chatNotes(deps));
+  let sent: boolean | null = null;
+  const done = chat
+    .startOn({ kind: 'day', day: localToday() }, note.words, attachments)
+    .catch(() => false)
+    .then((went) => (sent = went));
+  while (sent === null) {
+    await Promise.race([done, new Promise((resolve) => setTimeout(resolve, LOOK_EVERY_MS))]);
+    if (sent === null && (await stands(deps, before, attachments))) {
+      void done.then((went) => (went ? undefined : giveBack(deps, note.words, attachments)));
+      return { taken: true };
+    }
+  }
+  return sent ? { taken: true } : { taken: false, reason: state.error() ?? '' };
+}
+
+const chatNotes = async ({ api, chatsDir }: ElementNoteDeps): Promise<readonly string[]> =>
+  (await api.vault.listFiles()).filter((entry) => entry.type === 'file' && entry.relativePath.startsWith(`${chatsDir()}/`) && entry.relativePath.endsWith('.md')).map((entry) => entry.relativePath);
+
+/** Whether a new chat note names the files of this note: main writes his message with them in one step. */
+async function stands(deps: ElementNoteDeps, before: ReadonlySet<string>, attachments: readonly TurnAttachment[]): Promise<boolean> {
+  const file = attachments.find((one) => one.kind === 'file')?.path ?? '';
+  try {
+    for (const path of (await chatNotes(deps)).filter((one) => !before.has(one) && one !== file)) {
+      if ((await deps.api.vault.readFile(path)).content.includes(file.slice(file.lastIndexOf('/') + 1))) {
+        return true;
+      }
+    }
+  } catch {
+    // Not readable now: looked at again.
+  }
+  return false;
+}
+
+function giveBack({ state, chat }: ElementNoteDeps, words: string, attachments: readonly TurnAttachment[]): void {
+  chat.giveBack(words);
+  for (const one of attachments) {
+    if (one.kind === 'image') {
+      state.parts.addImage(one.path);
+    } else if (one.kind === 'file') {
+      state.parts.addFile(one.path);
+    }
+  }
 }
 
 /** Both files lie beside the chats, like a picture pasted into the composer, so that the chat still has them tomorrow. */
@@ -44,18 +96,4 @@ async function stage({ api, state, chatsDir }: ElementNoteDeps, note: ElementNot
   // Said before anything can attach them: whatever chat carries one of them read text from others.
   [file, ...image].forEach((path) => state.parts.markForeign(path, note.foreignSource));
   return [...image.map((path): TurnAttachment => ({ kind: 'image', path })), { kind: 'file', path: file }];
-}
-
-/** Waits for a running answer. What could not go out stands in the composer, his words with the attachments. */
-async function start({ state, chat }: ElementNoteDeps, words: string, attachments: readonly TurnAttachment[]): Promise<void> {
-  const sent = await chat.startOn({ kind: 'day', day: localToday() }, words, attachments).catch(() => false);
-  if (!sent) {
-    for (const one of attachments) {
-      if (one.kind === 'image') {
-        state.parts.addImage(one.path);
-      } else if (one.kind === 'file') {
-        state.parts.addFile(one.path);
-      }
-    }
-  }
 }

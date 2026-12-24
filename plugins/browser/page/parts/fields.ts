@@ -2,13 +2,8 @@
  * Where something typed or chosen can be seen: these places are painted over in the picture. A frame is one of them as a
  * whole, because nobody can look inside another site's.
  */
-import { childrenOf, htmlOf, matches, rectOf, shadowOf } from './dom.js';
-
-const FIELDS =
-  'input:not([type=button], [type=submit], [type=reset], [type=image], [type=checkbox], [type=radio], [type=range], [type=color], [type=hidden]), ' +
-  'textarea, select, [contenteditable]:not([contenteditable="false"]), iframe, frame, object, embed';
-/** More than this and the page counts as unreadable: then there is no picture at all. */
-const MOST_ELEMENTS = 60_000;
+import { childrenOf, matches, rectOf } from './dom.js';
+import { Typed } from './typed.js';
 
 export interface Place {
   readonly x: number;
@@ -17,25 +12,26 @@ export interface Place {
   readonly height: number;
 }
 
-/** Null when the page is too large to be sure of all of them. */
+/** Null when nobody can be sure of all of them. */
 export function fieldPlaces(): readonly Place[] | null {
-  const places: Place[] = [];
-  const open: Element[] = [htmlOf()];
-  for (let seen = 0; open.length > 0; seen += 1) {
-    if (seen > MOST_ELEMENTS) {
-      return null;
-    }
-    const element = open.pop() as Element;
-    if (matches(element, FIELDS)) {
-      // An empty field that shows its placeholder holds nothing of his.
-      if (!matches(element, ':placeholder-shown')) {
-        places.push(placeOf(element));
-      }
-      continue;
-    }
-    open.push(...childrenOf(element), ...(shadowOf(element) === null ? [] : [...(shadowOf(element) as ShadowRoot).children]));
+  const typed = Typed.of();
+  if (typed === null) {
+    return null;
   }
+  // An empty field that shows its placeholder holds nothing of his.
+  const places = [...typed.elements].flatMap((element) => (matches(element, ':placeholder-shown') ? [] : placesOf(element)));
   return places.filter(({ x, y, width, height }) => width > 0 && height > 0 && x < innerWidth && y < innerHeight && x + width > 0 && y + height > 0);
+}
+
+/** The field itself, and what stands in it, which can reach over its edge. */
+function placesOf(element: Element): readonly Place[] {
+  if (childrenOf(element).length === 0 && !matches(element, '[contenteditable], [role]')) {
+    return [placeOf(element)];
+  }
+  const content = document.createRange();
+  content.selectNodeContents(element);
+  const { x, y, width, height } = content.getBoundingClientRect();
+  return [placeOf(element), { x, y, width, height }];
 }
 
 /** Inside its border, so that the picture still shows how the field looks; as a whole where the page scales it. */

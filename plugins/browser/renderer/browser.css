@@ -187,10 +187,15 @@
 }
 
 .drey-browser-note-about {
+  margin: 0;
   overflow: hidden;
   color: var(--text-4);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.drey-browser-note-about[hidden] {
+  display: none;
 }
 
 .drey-browser-note-words {

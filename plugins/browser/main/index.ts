@@ -47,6 +47,7 @@ const plugin: MainPluginModule = {
 
     const pointing = new Pointing({
       pageOf: (tabId) => manager.pageOf(tabId),
+      originOf: (tabId) => manager.originOf(tabId),
       scripts: pageScripts,
       send: (event) => ctx.ipc.emit('event', event),
       focusWindow: () => ctx.app.getMainWindow()?.webContents.focus(),

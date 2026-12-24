@@ -14,26 +14,37 @@ class FakePage extends EventEmitter {
   readonly asked: string[] = [];
   take: unknown = HONEST;
   hints: unknown = '[]';
-  fields: unknown = [];
+  places: unknown = { box: HONEST.box, fields: [] };
+  /** What stands on the page in turn, before it is always `places`. */
+  moving: unknown[] = [];
+  tree: unknown = { nodeType: 9, backendNodeId: 1 };
+  readonly debugger = {
+    isAttached: (): boolean => false,
+    attach: (): void => undefined,
+    detach: (): void => undefined,
+    sendCommand: (name: string): Promise<unknown> => Promise.resolve(name === 'DOM.getDocument' ? { root: this.tree } : { model: { border: [2, 3, 12, 3, 12, 9, 2, 9] } }),
+  };
   executeJavaScript = (): Promise<unknown> => Promise.resolve();
   executeJavaScriptInIsolatedWorld = (_world: number, [{ code }]: { code: string }[]): Promise<unknown> => {
     this.asked.push(code);
-    return Promise.resolve(code.includes('.take') ? this.take : code.includes('.hints') ? this.hints : code.includes('.fields') ? this.fields : undefined);
+    return Promise.resolve(code.includes('.take') ? this.take : code.includes('.hints') ? this.hints : code.includes('.places') ? (this.moving.shift() ?? this.places) : undefined);
   };
   capturePage = () =>
     Promise.resolve({
       isEmpty: () => false,
       getSize: () => ({ width: 100, height: 100 }),
-      crop: ({ width, height }: { width: number; height: number }) => ({ toBitmap: () => Buffer.alloc(width * height * 4) }),
+      crop: ({ width, height }: { width: number; height: number }) => ({ toBitmap: () => (bitmap = Buffer.alloc(width * height * 4)) }),
       toPNG: () => new Uint8Array([2]),
     });
-  getURL = (): string => 'http://owner:secret@localhost:3000/shop';
+  url = 'http://owner:secret@localhost:3000/shop';
+  getURL = (): string => this.url;
   getTitle = (): string => 'Shop';
   getZoomFactor = (): number => 1;
   focus = (): void => undefined;
   isDestroyed = (): boolean => false;
 }
 
+let bitmap: Buffer;
 let page: FakePage;
 let ends: (PickedElement | null)[];
 const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
@@ -41,7 +52,7 @@ const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve
 beforeEach(() => {
   page = new FakePage();
   ends = [];
-  new PointingSession(page as never, { scripts: () => Promise.resolve({ pointing: '', hints: '' }), ended: (picked) => ends.push(picked) }).start();
+  new PointingSession(page as never, { scripts: () => Promise.resolve({ pointing: '', hints: '' }), origin: () => ({ x: 100, y: 50 }), ended: (picked) => void ends.push(picked) }).start();
 });
 
 async function click(): Promise<boolean> {
@@ -60,10 +71,17 @@ describe('pointing at an element', () => {
   });
 
   it('ends when the page goes elsewhere, and takes nothing from the next one', async () => {
-    page.emit('did-start-navigation', { isMainFrame: false });
+    page.emit('did-start-navigation', { isMainFrame: false, isSameDocument: false });
+    page.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true });
     expect(ends).toEqual([]);
-    page.emit('did-start-navigation', { isMainFrame: true });
+    page.emit('before-mouse-event', { preventDefault: () => undefined }, { type: 'mouseDown', button: 'left', x: 5, y: 5 });
+    page.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false });
     expect(ends).toEqual([null]);
+    // The button is still down, and a second click may follow: neither reaches the page.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(await click()).toBe(true);
+    expect(await click()).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 600));
     expect(await click()).toBe(false);
     expect(page.asked.some((code) => code.includes('.take'))).toBe(false);
     expect(page.eventNames()).toEqual([]);
@@ -81,7 +99,7 @@ describe('pointing at an element', () => {
       styles: { color: 'c'.repeat(9999), behavior: 'url(x)' },
     };
     page.hints = JSON.stringify([{ from: 'react', file: 'f'.repeat(900), line: 1.5, extra: 'more' }, { from: 'drey', file: 'x' }, { from: 'attribute', file: 'y' }]);
-    page.fields = 'none';
+    page.places = { box: HONEST.box, fields: 'none' };
     await click();
     const { element, picture } = ends[0]!;
     expect(Object.keys(element).sort()).toEqual(['box', 'name', 'page', 'role', 'selector', 'source', 'styles', 'tag', 'text', 'viewport']);
@@ -96,6 +114,49 @@ describe('pointing at an element', () => {
     // It would not say where its form fields are, so nobody gets a picture that may show them.
     expect(picture).toBeNull();
   });
+});
+
+describe('what may be a secret', () => {
+  it.each([
+    ['https://a:b@app.test/cb?code=4%2F0Ab&state=x&eyJhbGciOi&flag=#access_token=t', 'https://app.test/cb?code=*&state=*&*&*'],
+    ['https://app.test/files;jsessionid=9A/list#/orders/open', 'https://app.test/files;jsessionid=*/list#/orders/open'],
+    ['https://app.test/#/reset?token=abc', 'https://app.test/'],
+    ['file:///C:/Users/me/a.html', ''],
+  ])('does not leave with the address %s', async (url, handedOn) => {
+    page.url = url;
+    page.take = { ...HONEST, text: `see ${url.replace('a:b@', '')}` };
+    page.hints = JSON.stringify([{ from: 'vue', file: 'http://localhost:3000/src/A.vue?t=17&token=abc' }]);
+    await click();
+    const { element } = ends[0]!;
+    expect(element.page.address).toBe(handedOn);
+    expect(element.source).toEqual([{ from: 'vue', file: 'http://localhost:3000/src/A.vue' }]);
+    expect(JSON.stringify(element)).not.toMatch(/4%2F0Ab|eyJhb|=t\b|9A|abc/);
+  });
+
+  it('is painted over where a component hides its inside, and there is no picture when nobody can tell', async () => {
+    page.tree = { nodeType: 9, backendNodeId: 1, children: [{ nodeType: 1, backendNodeId: 2, shadowRoots: [{ nodeType: 11, backendNodeId: 3, shadowRootType: 'closed' }] }] };
+    await click();
+    expect(ends[0]?.picture).not.toBeNull();
+    expect(bitmap.includes(190)).toBe(true);
+    page.debugger.sendCommand = () => Promise.reject(new Error('gone'));
+    new PointingSession(page as never, { scripts: () => Promise.resolve({ pointing: '', hints: '' }), origin: () => ({ x: 0, y: 0 }), ended: (picked) => void ends.push(picked) }).start();
+    await click();
+    expect(ends[1]?.element.tag).toBe('button');
+    expect(ends[1]?.picture).toBeNull();
+  });
+
+  it('is on no picture of a page whose fields move while it is taken', async () => {
+    page.moving = Array.from({ length: 6 }, (_, at) => ({ box: HONEST.box, fields: [{ x: at, y: 0, width: 5, height: 5 }] }));
+    await click();
+    expect(ends[0]?.element.tag).toBe('button');
+    expect(ends[0]?.picture).toBeNull();
+  });
+});
+
+it('looks at the place on the screen, for over a frame of another site x and y count from that frame', async () => {
+  page.emit('before-mouse-event', { preventDefault: () => undefined }, { type: 'mouseMove', x: 30, y: 30, globalX: 230, globalY: 230 });
+  await settled();
+  expect(page.asked).toContain('dreyPointing.at(130, 180)');
 });
 
 describe('a form field in the picture', () => {
