@@ -19,6 +19,12 @@ export function confirmReplace(api: DreyPluginApi, asked: ReplaceConfirmation): 
   const places = asked.ops.reduce((sum, op) => sum + op.occurrences, 0);
   const close = api.ui.showModal((box) => {
     box.classList.add('tag-search-modal');
+    box.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        close();
+      }
+    });
     box.append(
       el('h3', 'tag-search-modal-title', t('search.confirm.title', { places, notes: asked.ops.length })),
       el('p', 'tag-search-modal-hint', t('search.confirm.hint')),

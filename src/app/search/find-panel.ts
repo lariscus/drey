@@ -217,7 +217,7 @@ export class FindPanel {
       return t('search.empty.no_note');
     }
     if (!state.ran) {
-      return session.hasQuery() && !session.enough() ? t('search.empty.not_run') : null;
+      return state.waitsForEnter && session.hasQuery() ? t('search.empty.not_run') : null;
     }
     // "No matches" would be a claim that an index with gaps cannot make.
     if (state.hits.length > 0 || state.indexing || state.unread.length > 0) {

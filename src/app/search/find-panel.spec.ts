@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DreyPluginApi, FindChange, FindHeaderOptions, FindQuery, SectionHit } from '../../../shared/plugin-api/renderer';
 import { FindPanel } from './find-panel';
 import type { SearchReplace } from './search-replace';
-import { createSearchSession, LIVE_AFTER_MS, type SearchSession } from './search-session';
+import { createSearchSession, HINT_AFTER_MS, LIVE_AFTER_MS, type SearchSession } from './search-session';
 
 const HIT: SectionHit = { path: 'a.md', line: 1, heading: 'H', snippet: 'alpha', vaultId: 'v2' };
 
@@ -79,7 +79,11 @@ describe('the Search panel', () => {
 
   it('says that Enter starts the search for a single letter, and keeps the list of before', async () => {
     const { session, body, type } = await mount();
+    vi.useFakeTimers();
     type('a');
+    expect(body.textContent).not.toContain('search.empty.not_run');
+    await vi.advanceTimersByTimeAsync(HINT_AFTER_MS);
+    vi.useRealTimers();
     expect(body.textContent).toContain('search.empty.not_run');
     Object.assign(session.state, { ran: true, hits: [HIT], total: 1, files: 1, revision: 9 });
     type('b');
@@ -100,6 +104,16 @@ describe('the Search panel', () => {
     type('alp(');
     expect(body.querySelector('.find-foot')!.textContent).toContain('alp(');
     expect(body.querySelector('.find-list')!.textContent).toBe('search.empty.hits');
+  });
+
+  it('still says that a pattern is unfinished when an earlier search ends after it was typed', async () => {
+    const { session, body, type } = await mount();
+    session.prefs.regex = true;
+    session.state.queryText = 'alp';
+    const earlier = session.run();
+    type('alp(');
+    await earlier;
+    expect(body.querySelector('.find-foot')!.textContent).toContain('alp(');
   });
 
   it('shows with Replace open what goes and what comes, and marks what Replace leaves alone', async () => {

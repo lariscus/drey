@@ -27,6 +27,8 @@ export const FIND_PAGE_SIZE = 100;
 const EXPORT_PAGE_SIZE = 500;
 /** How long the typing rests before a search runs. */
 export const LIVE_AFTER_MS = 150;
+/** After this long with one letter in the field, the empty list says that Enter searches; while typing on it stays quiet. */
+export const HINT_AFTER_MS = 800;
 /** In these scripts one sign is a word. */
 const ONE_SIGN_WORDS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 
@@ -65,6 +67,8 @@ export interface SearchState {
   files: number;
   /** The list holds an answer (which may be empty). */
   ran: boolean;
+  /** The typing stopped at one letter, which is not searched by itself. */
+  waitsForEnter: boolean;
   /** Counts up whenever the hits are other ones, so that the panel draws them anew only then. */
   revision: number;
   /** What the list answers: the query, the options and the scope. */
@@ -168,6 +172,7 @@ export function createSearchSession(api: DreyPluginApi): SearchSession {
     total: 0,
     files: 0,
     ran: false,
+    waitsForEnter: false,
     revision: 0,
     answers: '',
     indexing: false,
@@ -416,17 +421,25 @@ export function createSearchSession(api: DreyPluginApi): SearchSession {
     if (error !== null) {
       resetHits();
     }
-    Object.assign(state, { ran: true, answers, error, unfinished: null, notice: null });
+    // Typed on meanwhile: what the field holds now may be half a pattern.
+    const unfinished = answers === asked() ? null : patternError(currentQuery());
+    Object.assign(state, { ran: true, answers, error, unfinished, notice: null });
     notify();
   };
 
   const typed = (): void => {
     window.clearTimeout(resting);
+    state.waitsForEnter = false;
     state.unfinished = patternError(currentQuery());
     if (!hasQuery()) {
       empty();
     } else if (enough() && state.unfinished === null) {
       resting = window.setTimeout(() => void run(), LIVE_AFTER_MS);
+    } else if (!enough()) {
+      resting = window.setTimeout(() => {
+        state.waitsForEnter = true;
+        notify();
+      }, HINT_AFTER_MS);
     }
     notify();
   };
