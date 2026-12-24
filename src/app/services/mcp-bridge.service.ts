@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { McpWriteRequest } from '../../../shared/ipc-api';
 import { pickPreviewStyle } from '../../../shared/text-diff';
+import { visibleLine } from '../../../shared/visible-text';
 import { I18nService } from '../i18n';
 import { ConfirmationService, foreignReason } from '../llm';
 import { VaultService } from '../vault';
@@ -52,7 +53,9 @@ export class McpBridgeService {
             ? this.i18n.t('confirm.reply_title')
             : request.origin === 'assistant'
             ? 'Apply a change from the assistant'
-            : 'Apply a change from an MCP client',
+            : request.program
+            ? this.i18n.t('confirm.program_title', { program: visibleLine(request.program) })
+            : this.i18n.t('confirm.program_unnamed_title'),
         summary:
           request.mode === 'reply'
             ? this.i18n.t('confirm.reply_summary', { note: target })

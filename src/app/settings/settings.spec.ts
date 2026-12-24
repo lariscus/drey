@@ -87,6 +87,17 @@ describe('Settings screen (E13-22)', () => {
     expect(entries()).toHaveLength(2);
   });
 
+  it('keeps the category lit while a page scrolls whose sections the list does not name', () => {
+    TestBed.inject(SettingsCategoryRegistry).registerPluginPage({ id: 'plain', label: 'Plain', hint: 'No sections', mount: () => () => undefined }, LongPage);
+    fixture.detectChanges();
+    click(category('Plain'));
+    const detail = root.querySelector<HTMLElement>('.detail')!;
+    detail.scrollTop = 10;
+    detail.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    expect(root.querySelector('.category.active')?.textContent).toContain('Plain');
+  });
+
   it('highlights the section in view while the page scrolls (scroll-spy)', () => {
     const detail = root.querySelector<HTMLElement>('.detail')!;
     const anchors = [...detail.querySelectorAll<HTMLElement>('[data-settings-section]')];

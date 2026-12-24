@@ -1,0 +1,46 @@
+<!-- i18n: catalog -->
+<app-set-card [title]="'settings.mcp.keys' | t" section="keys">
+  @for (row of rows(); track row.name) {
+    <app-set-row [label]="row.name" [attr.data-mcp-key]="row.name">
+      <p sc-desc class="sc-desc" [class.status-error]="row.unreadable">{{ row.line }}</p>
+      <span class="key-actions">
+        <button type="button" class="ghost" data-action="copy" [disabled]="row.unreadable" [title]="row.reason" (click)="onCopy(row.name)">
+          {{ (copied() === row.name ? 'settings.mcp.copied' : 'settings.mcp.key_copy') | t }}
+        </button>
+        <button type="button" class="ghost" data-action="show" [disabled]="row.unreadable" [title]="row.reason" [attr.aria-pressed]="isShown(row.name)" (click)="onShow(row.name)">
+          {{ (isShown(row.name) ? 'settings.mcp.key_hide' : 'settings.mcp.key_show') | t }}
+        </button>
+        <button type="button" class="ghost" data-action="renew" [disabled]="!canStore()" [title]="unstorable()" (click)="onRenew(row.name)">
+          {{ 'settings.mcp.key_new' | t }}
+        </button>
+        <button type="button" class="ghost" data-action="remove" (click)="onRemove(row.name)">
+          {{ 'settings.mcp.key_remove' | t }}
+        </button>
+      </span>
+    </app-set-row>
+  } @empty {
+    <div class="sc-block" data-mcp-keys-empty>
+      <p class="sc-desc" [class.status-error]="asked()">
+        {{ (asked() ? 'settings.mcp.keys_none_refused' : 'settings.mcp.keys_none') | t }}
+      </p>
+    </div>
+  }
+  <app-set-row key="mcp.keys" for="mcp-key-name" [label]="'settings.mcp.key_add_label' | t">
+    <p sc-desc class="sc-desc" [class.status-error]="failed() || problem() === 'taken'">{{ addLine() }}</p>
+    <input
+      id="mcp-key-name"
+      type="text"
+      spellcheck="false"
+      autocomplete="off"
+      [maxLength]="nameMax"
+      [disabled]="!canStore()"
+      [title]="unstorable()"
+      [value]="typed()"
+      (input)="onType($any($event.target).value)"
+      (keydown.enter)="onAdd()"
+    />
+    <button id="mcp-key-add" type="button" class="ghost" [disabled]="addOff() !== null" [title]="addOff() ?? ''" (click)="onAdd()">
+      {{ 'settings.mcp.key_add' | t }}
+    </button>
+  </app-set-row>
+</app-set-card>

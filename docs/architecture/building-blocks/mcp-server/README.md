@@ -41,7 +41,7 @@ This page opens the block *MCP server* of [Drey](../../README.md#5-building-bloc
 | [Read point](../read-point/README.md) | Build the rights of an untrusted caller for each call. |
 | Plugin host | Receive the tool groups of plugins that are marked for MCP. |
 | Shell | Ask the owner before a change. |
-| Settings | Switches, port, the key and the choice to write without asking. |
+| Settings | Switches, port, the keys and the choice to write without asking. |
 
 ## Building block view
 
@@ -53,7 +53,11 @@ This page opens the block *MCP server* of [Drey](../../README.md#5-building-bloc
 
 `McpHttpTransport` listens only on the loopback address, so only programs on this computer reach it. It refuses a request whose Host header is not this endpoint, or that comes from a web page of another origin (`isLocalHost`, `isLocalOrigin`). Each request gets a new protocol server and keeps no session.
 
-The owner can ask for a key. Then every request without it, whatever its path or method, gets a bare 401 before anything else about it is looked at. The key is sent as `Authorization: Bearer` and compared in constant time (`admits`). It is read anew for every request, and a key newly asked for ends the connections that were let in without it. If the key is asked for but cannot be read, nobody is let in.
+The owner can ask for a key. Each program has its own, under a name the owner gave it. Then every request without one of these keys, whatever its path or method, gets a bare 401 before anything else about it is looked at. A key is sent as `Authorization: Bearer` and compared with every entry in constant time (`keySent`), so the time does not tell which one matched. The list is read anew for every request. Removing or replacing a key ends the connections that used it and no others. An entry whose key cannot be read lets nobody in; with an empty list nobody gets in.
+
+### `McpCaller`: who is calling
+
+The name of the key goes with the call (`runAsCaller`), so a question to the owner and a comment in a note name the program. It never comes from what the program says about itself. A program that sends no key has no name. If its key is removed while a question is open, a yes no longer counts (`askForCaller`). `noteMcpKeyUse` keeps the day a key was last used, with one write of the settings per key and day at most.
 
 ### `stdio-bridge.ts`: the way for clients that start a process
 
@@ -69,7 +73,7 @@ The stdio bridge is a small script that a client starts itself. It passes each l
 
 ### `McpWriteBridge` and `ToolApprovalBridge`: asking the owner
 
-`McpWriteBridge` asks the owner before a change, with the text before and after. If no window is open, or nobody answers within two minutes, the change is refused. A deletion and a move that needs an answer go through `ToolApprovalBridge`, which shows the tool and its arguments; the [model connection](../model-connection/README.md) uses the same bridge for its external tools. The setting "write without asking" skips the question for changes until a program has read [text from others](../../capabilities/text-from-others.md) through Drey (`ForeignReads`, for all programs until Drey ends), but not for deletions, nor for a move whose target cannot be told.
+`McpWriteBridge` asks the owner before a change, with the text before and after and the name of the program's key. If no window is open, or nobody answers within two minutes, the change is refused. A deletion and a move that needs an answer go through `ToolApprovalBridge`, which shows the tool and its arguments; the [model connection](../model-connection/README.md) uses the same bridge for its external tools. The setting "write without asking" skips the question for changes until a program has read [text from others](../../capabilities/text-from-others.md) through Drey (`ForeignReads`, for all programs until Drey ends), but not for deletions, nor for a move whose target cannot be told.
 
 ### `syncMcpHttpTransport`: on or off
 
@@ -107,7 +111,7 @@ A closed path is refused before anyone is asked. No window and no answer count a
 | Data | Kept where | Lifetime or what happens if it is lost |
 |---|---|---|
 | Switches, port, write without asking | Settings | Missing values mean off. |
-| Key | Settings, encrypted by the operating system; readable in the configuration of each client | Never written in plain text by Drey: where it cannot be encrypted, it is not made. A lost key refuses every program until the owner makes a new one. |
+| Keys, each with its name and the day of its last use | Settings, the key encrypted by the operating system; readable in the configuration of its client | Never written in plain text by Drey: where a key cannot be encrypted, it is not made. A lost key refuses its program until the owner makes a new one. |
 | Registered plugin tools | Memory | Gone at quit, plugins register again. |
 | Open questions to the owner | Memory | Refused after two minutes or when no window exists. |
 
@@ -119,7 +123,8 @@ The server keeps no sessions and no log of calls.
 |---|---|---|
 | A caller reads no Private or Deny folder and no secret file. | [INV-SYS-05](../../README.md#inv-sys-05-the-core-decides-what-may-reach-a-model-connection) | `electron/mcp/server-access.spec.ts` |
 | Only a local Host and a local or absent Origin are accepted. | A web page must not reach the vault. | `electron/mcp/vault-tools.spec.ts` (the check itself), `electron/mcp/http-transport.spec.ts` (the endpoint applies it to Origin) |
-| While a key is asked for, a request without it is refused before a protocol server is made. | It keeps out programs that were not given the key. | `electron/mcp/http-transport.spec.ts` |
+| While a key is asked for, a request without a key of the list is refused before a protocol server is made. | It keeps out programs that were not given a key. | `electron/mcp/http-transport.spec.ts` |
+| Removing or replacing a key ends the access of its program alone. | Programs share no secret. | `electron/mcp/http-transport.spec.ts` |
 | The server offers tools only. | Fewer ways in. | `electron/mcp/vault-tools.spec.ts` |
 
 ## Architecture decisions
@@ -136,8 +141,8 @@ The server keeps no sessions and no log of calls.
 
 ## Risks and technical debt
 
-- The key is off at first. Without it, any program of any user on this computer that reaches the port can read open folders and ask to write.
-- The key does not keep out a program that runs under the owner's account or as administrator: it can read the key in a client's configuration. A program that takes the port while Drey does not listen on it is sent the key by the clients.
+- No key is asked for at first. Then any program of any user on this computer that reaches the port can read open folders and ask to write.
+- A key does not keep out a program that runs under the owner's account or as administrator: it can read a key in a client's configuration. A program that takes the port while Drey does not listen on it is sent the keys by the clients.
 - Comment tools write to comment files without a question, also when changes are asked. Only after text from others are they asked.
 - What a program reads outside Drey, for example on the web, is unknown here, so no change is asked for it. A tool that a plugin registered is not asked either.
 - Plugin tools are not judged by the read point and not confirmed by the server ([chapter 11](../../README.md#11-risks-and-technical-debt), row 5).

@@ -16,6 +16,7 @@ export type {
 } from './vault-tools';
 export { createVaultMcpServer, ForeignReads, MCP_SERVER_NAME } from './server';
 export { newAccessKey } from './access-key';
+export { askForCaller, mcpCaller } from './caller';
 export { McpHttpTransport } from './http-transport';
 export { PluginMcpTools } from './plugin-tools';
 export { LinkGuardedVault } from './link-guarded-vault';

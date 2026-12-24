@@ -32,6 +32,15 @@ describe('a question with hostile names', () => {
     expect(shown(ToolApprovalDialog)).toContain('in your vault:');
   });
 
+  it('says who asks: the assistant, or a connected program by the name of its key', () => {
+    const approvals = TestBed.inject(ToolApprovalService);
+    for (const [program, who] of [[undefined, 'The assistant'], ['Cursor', 'Cursor'], [null, 'A connected program']] as const) {
+      approvals.enqueue({ id: 1, source: 'vault', sourceName: 'Vault', tool: 'vault_delete', args: {}, once: true, ...(program === undefined ? {} : { program }) });
+      expect(shown(ToolApprovalDialog)).toContain(`${who} wants to run`);
+      approvals.withdraw(1);
+    }
+  });
+
   it('writes them out in a change', () => {
     void TestBed.inject(ConfirmationService).request({ title: 'Apply', summary: `Create a${TURNED}dm.exe`, reason: `x${TURNED}`, previewStyle: 'document', before: '', after: `safe${TURNED}\n` });
     const text = shown(ConfirmationDialog);

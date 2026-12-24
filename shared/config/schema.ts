@@ -497,19 +497,26 @@ export interface McpConfig {
   httpEnabled: boolean;
   /** Port for the localhost HTTP endpoint. */
   httpPort: number;
-  /** Refuse every request that does not send `key`. */
+  /** Refuse every request that does not send one of `keys`. */
   askKey: boolean;
-  /**
-   * The key, made by main when it is first asked for; empty before that. Sealed on disk, and never written there in
-   * plain text (`electron/config-secrets.ts`).
-   */
-  key: string;
+  /** One key per program, in the order they were added. Main makes them (`electron/mcp-keys.ts`). */
+  keys: McpKey[];
   /**
    * "YOLO mode": apply an MCP client's `vault_write` WITHOUT the
    * confirmation diff. Off by default and meant to stay off. The
    * assistant's own writes follow `tools.vault.write`.
    */
   yolo: boolean;
+}
+
+/** The key of one program that uses Drey's MCP server. */
+export interface McpKey {
+  /** What the owner calls the program; unique in the list whatever the case. */
+  name: string;
+  /** Sealed on disk and never written there in plain text (`electron/config-secrets.ts`); empty when it cannot be read. */
+  key: string;
+  /** The day it was last used, `YYYY-MM-DD`; null before that. */
+  lastUsed: string | null;
 }
 
 /** Whether a tool group's writes show the diff first. */
