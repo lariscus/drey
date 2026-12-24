@@ -716,9 +716,9 @@ Type into the field at the bottom and press `Enter`; `Shift+Enter` starts a new
 line.
 
 - **The open note goes along.** A chip above the field shows it; its × leaves it
-  out of the next message. The Assistant is told its name and size and reads what
-  it needs, unsaved changes included; you see each read in the answer. Attached
-  notes work the same way.
+  out of the next message. A short note is sent whole. Of a long one the Assistant is
+  told the name and size, and it reads what it needs, unsaved changes included;
+  you see each read in the answer. Attached notes work the same way.
 - **A selection goes along too.** Select text in the note, and the chip
   *Selection · n lines* appears. The Assistant then knows which passage you
   mean.

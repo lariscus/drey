@@ -13,7 +13,7 @@ import { workerPort } from '../fixtures/worker-port';
  * owner works on a concept with the Assistant in the concept's chat, on an install WITHOUT the tickets plugin. The
  * real app and real git; only the model is scripted.
  *
- * 1. The message names the open concept, and the Assistant reads it with `vault_read` as the tab shows it, a line
+ * 1. The message names the open concept, which is too long to ride along, and the Assistant reads it with `vault_read` as the tab shows it, a line
  *    that is not saved yet included. req-674: the owner edits it between two turns, and the next call carries what
  *    changed as a section diff before the document's name.
  * 2. req-675: the Assistant's edit to the open concept arrives as a tracked change (a suggestion in its sidecar);
@@ -25,7 +25,12 @@ import { workerPort } from '../fixtures/worker-port';
 const PORT = workerPort(41917);
 const NOTE = 'concepts/nuts.md';
 const UNIQUE = 'A squirrel stores nuts in holes in the treetops.';
-const CONCEPT = ['# Nuts', '', UNIQUE, '', '## Goals', '', 'One level.', '', '## Controls', '', 'Arrow keys move the basket.', ''].join('\n');
+/** Makes the concept too long to ride along. */
+const LEVELS = Array.from({ length: 70 }, (_, i) => `- Tree ${i + 1}: the branches are ${10 + i} pixels thinner than the player expects, so a jump needs a run-up.`);
+const CONCEPT = ['# Nuts', '', UNIQUE, '', '## Goals', '', 'One level.', '', '## Trees', '', ...LEVELS, '', '## Controls', '', 'Arrow keys move the basket.', ''].join('\n');
+/** Rides along with its text. */
+const SHORT = 'concepts/basket.md';
+const SHORT_TEXT = 'The basket is woven from willow.';
 const UNSAVED_LINE = 'The basket holds five nuts.';
 const OWNER_LINE = 'Space collects the nut.';
 
@@ -40,6 +45,8 @@ const model = new ScriptedModel([
   { name: 'edit-answer', when: { afterTool: 'vault_edit' }, reply: { content: 'I changed the goal to three levels.' } },
   // Turn 4 (notes only): "implement this concept" is a question like any other, for nothing here takes orders.
   { name: 'implement', when: { user: /setze das konzept um/i, test: (r) => r.messages.at(-1)?.role === 'user' }, reply: { content: 'I can work on the note, and nothing here builds it.' } },
+  // The short note: its text is in the message, so the answer needs no tool.
+  { name: 'short', when: { user: /what is the basket made of/i }, reply: { content: 'Of willow, says the note.' } },
   // Turn 1: a plain question; the message only names the concept, so the Assistant reads it.
   { name: 'read', when: { offers: 'vault_read', user: /what do you think/i, test: (r) => r.messages.at(-1)?.role === 'user' }, reply: { toolCalls: [{ name: 'vault_read', args: { path: NOTE } }] } },
   { name: 'first', when: { afterTool: 'vault_read' }, reply: { content: 'The goal is clear; the controls need a launch key.' } },
@@ -78,13 +85,13 @@ test.use({
 /** The calls the Assistant made for the owner's turns (not titles), in order. */
 const turns = (): ModelRequest[] => model.requests.filter((r) => r.tools.length > 0);
 
-async function openNote(page: Page): Promise<void> {
+async function openNote(page: Page, name = 'nuts', text = 'One level.'): Promise<void> {
   await expect(async () => {
     await page.keyboard.press('Control+P');
-    await page.locator('.palette input').fill('nuts');
-    await expect(page.locator('.palette')).toContainText('nuts', { timeout: 2_000 });
+    await page.locator('.palette input').fill(name);
+    await expect(page.locator('.palette')).toContainText(name, { timeout: 2_000 });
     await page.keyboard.press('Enter');
-    await expect(page.locator('app-editor .cm-content')).toContainText('One level.', { timeout: 5_000 });
+    await expect(page.locator('app-editor .cm-content')).toContainText(text, { timeout: 5_000 });
   }).toPass({ timeout: 60_000 });
 }
 
@@ -109,6 +116,7 @@ test('design phase: the Assistant reads the open concept, gets the diff of the o
   const notePath = path.join(ws!.mainFolder, ...NOTE.split('/'));
   fs.mkdirSync(path.dirname(notePath), { recursive: true });
   fs.writeFileSync(notePath, CONCEPT);
+  fs.writeFileSync(path.join(ws!.mainFolder, ...SHORT.split('/')), `# Basket\n\n${SHORT_TEXT}\n`);
   await page.evaluate((id) => window.dreyApi.switchWorkspace(id), made.id ?? '');
   await reloadApp(page);
 
@@ -178,4 +186,10 @@ test('design phase: the Assistant reads the open concept, gets the diff of the o
   await expect(thread).not.toContainText('Drey Service');
   await expect(page.locator('.assistant-panel .build-line')).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('design-phase.png') });
+
+  // A short note rides along: one call, with its text and without a read.
+  await openNote(page, 'basket', SHORT_TEXT);
+  await ask(page, 'What is the basket made of?');
+  await expect(page.locator('.assistant-panel .assistant-thread').first()).toContainText('Of willow', { timeout: 30_000 });
+  expect(lastOf(model.answersOf('short')[0]!, 'user')).toMatch(/DOCUMENT \(concepts\/basket\.md\):\n[^]*woven from willow/);
 });

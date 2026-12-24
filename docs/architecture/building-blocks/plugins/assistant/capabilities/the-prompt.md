@@ -10,15 +10,17 @@ You ask the third question about `winter-mode.md`: "Is ten centimetres of snow r
 |---|---|
 | **Instructions** | Who you are, how you work with a note. Today is 14 November. You can use these tools, and these are the rules for them. |
 | **The conversation so far** | Your first two questions with the answers, and what the tools found |
-| **Your message** | "Is ten centimetres of snow realistic?", then what you changed in the note since the last answer, then the name of the note and its size |
+| **Your message** | "Is ten centimetres of snow realistic?", then what you changed in the note since the last answer, then the note, or its name and size if it is long |
 
 Three things are not obvious.
 
 **What stays the same comes first, what is new comes last.** Many providers keep the beginning of a prompt ready and charge less for it when the next one starts in the same way. So nothing that changes from question to question may be in the instructions. The date is there without the time, and the number of open comments is in your message, not above.
 
-**Your note is named, not sent.** Your message says that `winter-mode.md` is open, that it is a Markdown note of 120 lines, and whether it has changes you have not saved. The model reads what it needs with `vault_read`, and that tool gives it the text you see in the tab. Attached files are named in the same way. A long note does not fill the prompt when the question is about one paragraph.
+**A long note is named, not sent.** Your message says that `winter-mode.md` is open, that it is a Markdown note of 400 lines, and whether it has changes you have not saved. The model reads what it needs with `vault_read`, and that tool gives it the text you see in the tab. Attached files are named in the same way. So a long note does not fill the prompt when the question is about one paragraph.
 
-A text goes along in full where no tool can fetch it: a tab that was never saved, a file outside the vaults, the note of a review, whose task is about all of it, and everything for a model that cannot use tools. The passage you selected is always text, because it is exactly what you mean. A note sent in full is in the prompt once, with the newest message. In older messages, one line stands in its place.
+A short text goes along (`ridesAlong`): a file of up to 6,000 characters, and up to 10,000 for the note and all files together, in their order. Whatever no longer fits is named, and so is everything after it. Reading a file costs a further round, in which the whole prompt is sent again, about 12,000 characters before anything is attached, and you wait for it. For a short file that saves nothing.
+
+A text goes along at any length where no tool can fetch it: a tab that was never saved, a file outside the vaults, the note of a review, whose task is about all of it, and everything for a model that cannot use tools. The passage you selected is always text, because it is exactly what you mean. A note sent in full is in the prompt once, with the newest message. In older messages, one line stands in its place.
 
 **The instructions are made for this one request.** They name `web_search` only if the model can really call it now. The same goes for every other tool.
 
@@ -48,7 +50,7 @@ flowchart TB
 | `systemLayers` | the text of the instructions, from the list of tools | which tools there are |
 | `buildReplayMessages` | how an earlier turn is sent again | how many turns fit |
 | `buildAskUserMessage` | the order inside your message | what may be attached |
-| `namingOf` | which files this request only names | whether the model may read them |
+| `namingOf` | which files this request only names | whether the model may read them, and how long a short text is (`ridesAlong` in `shared/conversation`) |
 | `buildNotePrompt` | what goes in at all | the length |
 | `assemble` | the order of the parts, and what is dropped | what a part says |
 | `AssistantPromptLayers` | whether a text of yours replaces or extends one of Drey's | when that text is used |
@@ -69,7 +71,7 @@ flowchart TB
 | Tools, and rules for them | One line for each kind of tool in this request, and when it asks you first |
 | Links | How to write a link to a note |
 
-**3. The conversation is read from the chat note** and turned back into messages. If Drey still has a message of yours in memory (`ChatSessions`), it sends the same text again, with one line in place of the note. Otherwise, or if one of its files is now closed to this model, `replayUserTurn` builds the message again. It names the files that the model can read itself and reads the others anew. A model without tools never gets a message that only names a file: it is built again with the text. The model's answers always come from the chat note. Long results of tools are cut to 2,000 characters, with a remark that the tool can be called again. The model's own thinking is not sent again, and an old picture is only mentioned. The full list is on [Conversations](../../../../capabilities/conversations/what-the-model-remembers.md#what-is-sent-again).
+**3. The conversation is read from the chat note** and turned back into messages. If Drey still has a message of yours in memory (`ChatSessions`), it sends the same text again, with one line in place of the note. Otherwise, or if one of its files is now closed to this model, `replayUserTurn` builds the message again. It reads the files anew, and names the long ones that the model can read itself. A model without tools never gets a message that only names a file: it is built again with the text. The model's answers always come from the chat note. Long results of tools are cut to 2,000 characters, with a remark that the tool can be called again. The model's own thinking is not sent again, and an old picture is only mentioned. The full list is on [Conversations](../../../../capabilities/conversations/what-the-model-remembers.md#what-is-sent-again).
 
 **4. Your message is put together** in this order: your question, your answers to cards of the last turn, the comment you replied to or the task of a review (`reviewHandOver`), the passage you selected, what you changed since the last answer, the note, the other files. `namingOf` decides for each request which of them are only named, so a model that turns out to know no tools is asked again with the texts. If you asked in the chat panel and comments on the note are waiting, a last block gives their number and says how to deal with them.
 
@@ -103,6 +105,7 @@ If no size is set for a model in Settings, Drey assumes (`defaultContextWindow`)
 | **Never cut who the model is, or what you just wrote.** | An answer to half a question is worse than a refusal. | `context-assembler.spec.ts` |
 | **Drop an old turn whole.** | A result without its call is refused by some providers. | `context-assembler.spec.ts` |
 | **Name a file only where `vault_read` reaches it in this request.** | The model would be sent to a file it cannot open, and would answer without it. | `chat-engine-naming.spec.ts` |
+| **A short text goes along, and one place says what is short.** | A read of a few lines costs you seconds and saves nothing. | `named-file.spec.ts`, `chat-engine-naming.spec.ts` |
 | **There is one place that builds prompts, `assemble`.** Do not join texts beside it. | Length and order would no longer be right, and the record of the turn would be wrong. | Nothing |
 
 ## Where a change goes

@@ -9,7 +9,7 @@
 import { turnAttachments, type RefusedAttachment, type TurnAttachment } from './attachments';
 import { scopedTurn } from './remote-turn';
 import { BASE_SELECTION_CONTEXT, flattenContext } from './context';
-import { namedOnly, readableByName, readablePath } from './named-file';
+import { namedOnly, readableByName, readablePath, ridesAlong } from './named-file';
 import type { ConversationModels, ConversationRef, ConversationResponder, ModelChoice, TurnRequest, TurnResult } from './responder';
 
 /**
@@ -72,18 +72,20 @@ async function chooseOnTarget(target: AdaptedTarget, choice: ModelChoice): Promi
  * file rides with the text main read for it when it admitted it; one without that text was not admitted (an excluded
  * folder, the deny list, a path outside the vault) and is neither read nor named. A vault image is named; an image a
  * client sent is named as one the target cannot see. SDK 1.230: a text file of a vault in `readable`, whose tools the
- * target's model has, is named only; one with changes not saved yet keeps its text, for the file does not hold them.
+ * target's model has, is named only when it is too long to ride along (`ridesAlong`); one with changes not saved yet keeps its
+ * text, for the file does not hold them.
  */
 export function attachedText(attachments: readonly TurnAttachment[], readable: readonly string[] = []): string {
+  const rides = ridesAlong(attachments.map((one) => (one.kind === 'file' && one.edited !== true && readable.includes(one.vaultId ?? '') && readableByName(one.path) ? (one.text ?? null) : null)));
   return attachments
-    .map((attachment) => {
+    .map((attachment, index) => {
       if (attachment.kind === 'image-data') {
         return 'ATTACHED IMAGE — the owner sent an image this conversation cannot show you.';
       }
       if (attachment.kind === 'image') {
         return `ATTACHED IMAGE ${attachment.path} — an image in the vault.`;
       }
-      if (attachment.kind === 'file' && attachment.text !== undefined && attachment.edited !== true && readable.includes(attachment.vaultId ?? '') && readableByName(attachment.path)) {
+      if (attachment.kind === 'file' && attachment.text !== undefined && rides[index] === false) {
         return `ATTACHED FILE ${readablePath(attachment.path, attachment.vaultId)} ${namedOnly(attachment.path, attachment.text)}. Read what you need of it with vault_read.`;
       }
       const path = attachment.kind === 'scratch' ? (attachment.snapshot ?? attachment.path) : attachment.path;

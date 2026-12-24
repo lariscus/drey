@@ -34,7 +34,6 @@ import type {
   ChatNoteStore,
   ConversationTitles,
 } from '../../../shared/conversation';
-import { readableByName } from '../../../shared/conversation';
 import { SEED_IDENTITY } from '../../../packages/companion/src';
 import { BOUND_KEY, BUILD_BOUND, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY, EXTERNAL_BOUND, FOREIGN_UNRECORDED_KEY, MEMORY_LINE_BOUND, UNRECORDED_KEY, bindTurn, isBound, recordedAttachments, type AskRefusalKey } from './conversation-binding.js';
 import { ForeignReads, type ForeignTurn } from './foreign-reads.js';
@@ -80,7 +79,7 @@ import { ChatSessions } from './chat-sessions';
 import { buildNotePrompt, historyTurnsOf } from './note-prompt';
 import { TurnClock } from './turn-clock';
 import { buildAskUserMessage, openCommentsBlock } from './ask-prompts';
-import { CARRIED, namingOf, readInTrace, VAULT_READ_TOOL, type Naming } from './naming';
+import { CARRIED, documentNamed, namingOf, readInTrace, VAULT_READ_TOOL, type Naming } from './naming';
 import { sectionChangesBlock } from '../../../shared/markdown/section-changes';
 import type { SeenDocument } from './document-seen-store';
 import { isConceptNote } from '../../../shared/markdown/note-kind';
@@ -756,8 +755,8 @@ export class ChatEngine {
         : {},
       ...(withTools && action !== 'review' && noteFile !== null && (offered === undefined || offered.some((tool) => tool.name === VAULT_EDIT_TOOL))
         ? {
-            // Read by name where `vault_read` rides too; a tab that was never saved has no name in the vault.
-            document: { path: noteFile.path, named: noteFile.vaultId !== null && readableByName(noteFile.path) && (offered === undefined || offered.some((tool) => tool.name === VAULT_READ_TOOL)) },
+            // A long one is read by name where `vault_read` rides too; a tab that was never saved has no name in the vault.
+            document: { path: noteFile.path, named: note !== null && documentNamed(note, noteFile.vaultId !== null) && (offered === undefined || offered.some((tool) => tool.name === VAULT_READ_TOOL)) },
           }
         : {}),
       vaults,
@@ -953,7 +952,7 @@ export class ChatEngine {
       const merged = this.ports.toolSpecs?.(callOptions);
       const offered = merged ?? ((callOptions as { tools?: readonly ToolSpec[] }).tools ?? []);
       const prompt = systemInput(withTools, merged);
-      naming = action === 'review' ? CARRIED : namingOf({ withTools, offered: merged, document: prompt.document, vaults: vaultOn ? targets : Object.keys(access?.vaults ?? {}) });
+      naming = action === 'review' ? CARRIED : namingOf({ withTools, offered: merged, document: prompt.document, request: outgoing, vaults: vaultOn ? targets : Object.keys(access?.vaults ?? {}) });
       const { label } = naming;
       const userBody = buildAskUserMessage(outgoing, { changes, questions: questionsLine, naming });
       const replay = useSession
@@ -1239,7 +1238,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     // (req-674), which a past turn names in one line: one call carries the document once, in its newest message.
     this.sessions.record(chatPath, userTurnIndex, {
       message: buildAskUserMessage(outgoing, { changes, documentInline: false, naming }),
-      naming: request.extraFiles.some((file) => naming.label(file.path, file.vaultId) !== null),
+      naming: naming.files.some((name) => name !== null),
     });
     // The document's text reached the model: it rode the message, it was read, or the model's own changes made it.
     const documentSeen = !naming.document || noteChanges.length > 0 || (note !== null && readInTrace(result.toolTrace, note));

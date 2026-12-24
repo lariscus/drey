@@ -144,8 +144,8 @@ export function buildAskUserMessage(request: AskRequest, extras: AskMessageParts
   }
   // The renderer already caps the count (`MAX_EXTRA_FILES`); the slice is
   // defence in depth against an over-long payload.
-  for (const file of request.extraFiles.slice(0, MAX_EXTRA_FILES)) {
-    const name = naming.label(file.path, file.vaultId);
+  for (const [index, file] of request.extraFiles.slice(0, MAX_EXTRA_FILES).entries()) {
+    const name = naming.files[index] ?? null;
     parts.push(name === null ? `FILE (${file.path}):\n${file.body}` : `FILE (${name}): ${namedOnly(file.path, file.body, file.edited)}`);
   }
   return parts.join('\n\n');

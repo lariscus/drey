@@ -46,7 +46,7 @@ The Assistant sends the whole chat, but not everything in the form it once had:
 |---|---|
 | Your words | unchanged |
 | The open note | one line that names it |
-| An attached file | its name, if the model reads files itself. Otherwise the text of then, as long as Drey still has the message in memory, and after that the file as it is now, or a remark that it is gone |
+| An attached file | its text, or its name if it is long and the model reads files itself. The text is that of then, as long as Drey still has the message in memory, and after that the file as it is now, or a remark that it is gone |
 | A picture | its path |
 | The answer | unchanged, from the note. If it was a change to a note, a line that says so, with the whole new text only if no tool was used |
 | The result of a tool | the first 2,000 characters, and a remark that the tool can be called again |

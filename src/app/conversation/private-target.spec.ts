@@ -50,8 +50,8 @@ describe('a target turn with a Private attachment (SDK 1.189)', () => {
     expect((seen[0] as { context?: string }).context).toContain('secret');
   });
 
-  it('names a Private file to a model that reads files itself, and still binds the conversation', async () => {
-    const { seen } = await run({ admitted: [{ kind: 'file', path: 'diary/d.md', text: 'secret', vaultId: 'v1' }], refused: [], private: true });
+  it('names a long Private file to a model that reads files itself, and still binds the conversation', async () => {
+    const { seen } = await run({ admitted: [{ kind: 'file', path: 'diary/d.md', text: 'secret '.repeat(1000), vaultId: 'v1' }], refused: [], private: true });
     expect(seen[0]).toMatchObject({ readPrivate: true, context: expect.stringContaining('ATTACHED FILE v1:diary/d.md [named only') });
     expect((seen[0] as { context?: string }).context).not.toContain('secret');
   });

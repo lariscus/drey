@@ -9,15 +9,18 @@ import type { AccessWorkspace } from '../../../shared/vault-tools';
 import { DEFAULT_APP_CONFIG } from '../../../shared/config/defaults';
 
 /**
- * What lies open or is attached travels by name: the message says the path, kind and size, and the model reads it with
- * `vault_read`. What that tool cannot reach keeps its text, a call without tools carries all of it, and the name of a
+ * A short text rides along, a longer one travels by name: the message says the path, kind and size, and the model reads
+ * it with `vault_read`. What that tool cannot reach keeps its text, a call without tools carries all of it, and the name of a
  * file a reader may not read rides no more than its text.
  */
 const VAULTS = [{ id: 'v1', name: 'Home', active: true }] as const;
 const WORKSPACES: AccessWorkspace[] = [{ active: true, pia: { default: 'open', folders: { 'main/private': 'local' } }, sources: [{ name: 'Home', kind: 'main', vaultId: 'v1' }] }];
-const NOTE = { path: 'open/plan.md', body: '# Plan\n\nNOTE-TEXT\n', vaultId: 'v1' };
-const FILE = { path: 'open/ref.md', body: 'FILE-TEXT', vaultId: 'v1' };
-const PRIVATE = { path: 'private/health.md', body: 'PRIVATE-TEXT', vaultId: 'v1' };
+/** Lines that make a text too long to ride along. */
+const LONG = `\n${'More words here.\n'.repeat(400)}`;
+const NOTE = { path: 'open/plan.md', body: '# Plan\n\nNOTE-TEXT\n' + LONG, vaultId: 'v1' };
+const FILE = { path: 'open/ref.md', body: 'FILE-TEXT' + LONG, vaultId: 'v1' };
+const PRIVATE = { path: 'private/health.md', body: 'PRIVATE-TEXT' + LONG, vaultId: 'v1' };
+const SHORT = { path: 'open/short.md', body: 'SHORT-TEXT', vaultId: 'v1' };
 const READ: ChatMessage[] = [
   { role: 'assistant', content: null, tool_calls: [{ id: 'r1', type: 'function', function: { name: 'vault_read', arguments: JSON.stringify({ path: NOTE.path }) } }] },
   { role: 'tool', tool_call_id: 'r1', content: '1: # Plan' },
@@ -39,7 +42,7 @@ function harness(over: { tools?: boolean; mayReadPrivate?: boolean; workspaces?:
     llm: { ...DEFAULT_APP_CONFIG.llm, enabled: true, provider: 'openai-compat', model: 'm1', mayReadPrivate: over.mayReadPrivate ?? false },
   };
   const ports: ChatEnginePorts = {
-    readVaultText: async (path) => (reads.push(path), `AGAIN ${path}`),
+    readVaultText: async (path) => (reads.push(path), `AGAIN ${path}${path === SHORT.path ? '' : LONG}`),
     listVaults: async () => VAULTS,
     workspaces: async () => over.workspaces ?? WORKSPACES,
     activeVaultId: async () => 'v1',
@@ -65,12 +68,12 @@ function harness(over: { tools?: boolean; mayReadPrivate?: boolean; workspaces?:
   return { ask, calls, reads, seen, state, files, restart: () => (engine = start()), last: () => String(calls.at(-1)?.at(-1)?.content), sent: () => JSON.stringify(calls.at(-1)) };
 }
 
-describe('a turn names what lies open or is attached', () => {
+describe('a turn names what is too long to ride along', () => {
   it('says path, kind, size and unsaved changes, and tells the model to read it', async () => {
     const h = harness();
     await h.ask({ note: { ...NOTE, edited: true }, extraFiles: [FILE] });
-    expect(h.last()).toContain('DOCUMENT (open/plan.md): [named only: Markdown note, 3 lines, 18 characters, with changes that are not saved yet]');
-    expect(h.last()).toContain('FILE (open/ref.md): [named only: Markdown note, 1 line, 9 characters]');
+    expect(h.last()).toContain('DOCUMENT (open/plan.md): [named only: Markdown note, 404 lines, 6819 characters, with changes that are not saved yet]');
+    expect(h.last()).toContain('FILE (open/ref.md): [named only: Markdown note, 401 lines, 6810 characters]');
     expect(h.sent()).not.toMatch(/NOTE-TEXT|FILE-TEXT/);
     expect(String(h.calls[0]?.[0]?.content)).toContain('The user message names it without its text');
   });
@@ -93,6 +96,24 @@ describe('a turn names what lies open or is attached', () => {
     await alone.ask({ note: NOTE, extraFiles: [FILE], vaultIds: [] });
     expect(alone.last()).toContain('DOCUMENT (open/plan.md): [named only');
     expect(alone.last()).toContain('FILE-TEXT');
+  });
+
+  it('carries a short note and a short file, and says so to the model', async () => {
+    const h = harness();
+    await h.ask({ note: { ...NOTE, body: '# Plan\n\nBRIEF' }, extraFiles: [SHORT, FILE] });
+    expect(h.last()).toContain('DOCUMENT (open/plan.md):\n# Plan\n\nBRIEF');
+    expect(h.last()).toContain('FILE (open/short.md):\nSHORT-TEXT');
+    expect(h.last()).toContain('FILE (open/ref.md): [named only');
+    expect(String(h.calls[0]?.[0]?.content)).toContain('Its current text is in the user message.');
+  });
+
+  it('names the rest once the short ones fill the room, the note counted first', async () => {
+    const h = harness();
+    const files = ['a', 'b', 'c', 'd'].map((name) => ({ path: `open/${name}.md`, body: `TEXT-${name}`.padEnd(3000, '.'), vaultId: 'v1' }));
+    await h.ask({ note: { ...NOTE, body: 'x'.repeat(3500) }, extraFiles: files });
+    expect(h.last()).toMatch(/TEXT-a[\s\S]*TEXT-b/);
+    expect(h.last()).not.toMatch(/TEXT-[cd]/);
+    expect(h.last()).toContain('FILE (open/d.md): [named only: Markdown note, 1 line, 3000 characters]');
   });
 
   it('a review pass carries its document, for its order is about all of it', async () => {
@@ -125,15 +146,35 @@ describe('a model without tools', () => {
 });
 
 describe('an earlier turn', () => {
-  it('replays the names as sent, and after a restart names the file without reading it', async () => {
+  it('replays the names as sent, and after a restart names the file again', async () => {
     const h = harness();
     const { chatPath } = await h.ask({ extraFiles: [FILE] });
     await h.ask({ chatPath });
     expect(h.calls[1]?.[1]?.content).toBe(h.calls[0]?.[1]?.content);
     h.restart();
     await h.ask({ chatPath });
-    expect(h.sent()).toContain('FILE (open/ref.md): [named only: Markdown note]');
-    expect(h.reads).toEqual([]);
+    expect(h.sent()).toContain('FILE (open/ref.md): [named only: Markdown note, 401 lines');
+    expect(h.sent()).not.toContain('AGAIN open/ref.md');
+  });
+
+  it('sends a short file again after a restart, and one that grew too long since by its name', async () => {
+    const h = harness();
+    const { chatPath } = await h.ask({ extraFiles: [SHORT, { ...FILE, body: 'was short' }] });
+    h.restart();
+    await h.ask({ chatPath });
+    expect(h.sent()).toContain('AGAIN open/short.md');
+    expect(h.sent()).toContain('FILE (open/ref.md): [named only: Markdown note, 401 lines');
+  });
+
+  it('says what changed in a note that grew too long to ride along between two turns', async () => {
+    const h = harness();
+    const { chatPath } = await h.ask({ note: { ...NOTE, body: '# Plan\n\nOLD-LINE\n' } });
+    expect(h.seen.get(`v1|${chatPath}`)?.text).toContain('OLD-LINE');
+    await h.ask({ note: { ...NOTE, body: `# Plan\n\nOLD-LINE\nNEW-LINE\n\n# Rest\n${LONG}` }, chatPath });
+    expect(h.last()).toMatch(/CHANGES SINCE YOUR LAST TURN[\s\S]*\+NEW-LINE[\s\S]*DOCUMENT \(open\/plan\.md\): \[named only/);
+    expect(String(h.calls[1]?.[1]?.content)).toContain('[not repeated here');
+    // Not read: the next turn still says it.
+    expect(h.seen.get(`v1|${chatPath}`)?.text).not.toContain('NEW-LINE');
   });
 
   it('counts as having seen the document only when the model read it', async () => {

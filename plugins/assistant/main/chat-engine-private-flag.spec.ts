@@ -116,6 +116,6 @@ describe('req-1007: the flag May read private folders, never the address, opens 
     await on.engine.ask(askRequest({ note: open }));
     await off.engine.ask(askRequest({ note: open }));
     expect(off.outbound).toEqual(on.outbound);
-    expect(on.outbound.join('\n')).toContain('DOCUMENT (open/a.md): [named only');
+    expect(on.outbound.join('\n')).toContain('An open note.');
   });
 });
