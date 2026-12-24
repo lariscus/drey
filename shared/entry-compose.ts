@@ -15,6 +15,8 @@
  * The built-in "Classic" template (`CLASSIC_ENTRY_PATTERN`) reproduces the
  * pre-template shape exactly.
  */
+import { CLASSIC_ENTRY_PATTERN } from './app-config';
+import { frontmatterEnd } from './frontmatter-end';
 import { substitutePlaceholders } from './placeholders';
 import { formatDate, formatDateTime, formatTime } from './timestamp';
 
@@ -109,6 +111,33 @@ export function composeEntry(draft: EntryDraft, pattern: string, now: Date = new
     tags: formatEntryMeta(draft),
     content: draft.text.replace(/\r\n/g, '\n').replace(/\s+$/, ''),
   });
+}
+
+/** A file's text as an entry pattern: frontmatter and trailing whitespace dropped, `\n` line ends. */
+export function entryPatternFrom(content: string): string {
+  const text = content.replace(/\r\n/g, '\n');
+  const body = text.slice(frontmatterEnd(text)).replace(/^\n+/, '').replace(/\s+$/, '');
+  return body === '' ? CLASSIC_ENTRY_PATTERN : body;
+}
+
+/** Stands for the text while the block is composed: the composer folds blank lines, and a text is kept as it was typed. */
+const TEXT_MARK = '\uE000';
+
+/**
+ * The entry block of a quick capture: `text` exactly as it was typed, blank edges aside. A block without
+ * `{{content}}` gets the text below it, so nothing typed can go missing.
+ */
+export function composeCapture(text: string, pattern: string, now: Date): string {
+  const withText = pattern.includes('{{content}}') ? pattern : `${pattern}\n{{content}}`;
+  const block = composeEntry({ ...EMPTY_ENTRY_DRAFT, text: TEXT_MARK }, withText, now);
+  const typed = text.replace(/\r\n/g, '\n').replace(/^(?:[ \t]*\n)+/, '').replace(/\s+$/, '');
+  return block.replaceAll(TEXT_MARK, () => typed);
+}
+
+/** `text` with `block` at its end, after one blank line; what is there stays as it is. */
+export function withEntryAtEnd(text: string, block: string): string {
+  const gap = text === '' || text.endsWith('\n\n') ? '' : text.endsWith('\n') ? '\n' : '\n\n';
+  return `${text}${gap}${block}\n`;
 }
 
 function clean(list: readonly string[]): string[] {

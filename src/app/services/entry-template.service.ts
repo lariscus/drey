@@ -5,14 +5,7 @@ import { docKey } from './open-doc';
 import { EditorService } from './editor.service';
 import { OpenDocsStore } from './open-docs.store';
 import { SettingsService } from './settings.service';
-import { frontmatterEnd } from '../../../shared/frontmatter-end';
-
-/** A file's text as an entry pattern: frontmatter and trailing whitespace dropped, `\n` line ends. */
-export function entryPatternFrom(content: string): string {
-  const text = content.replace(/\r\n/g, '\n');
-  const body = text.slice(frontmatterEnd(text)).replace(/^\n+/, '').replace(/\s+$/, '');
-  return body === '' ? CLASSIC_ENTRY_PATTERN : body;
-}
+import { entryPatternFrom } from '../../../shared/entry-compose';
 
 /**
  * The entry block (req-527): the file `<templates>/entry.md` of
