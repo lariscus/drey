@@ -1,18 +1,22 @@
 import { lineEndingOf } from '../line-endings';
 import { findingOf, type Finding, type FindingKind } from './findings';
-import { isBlank, nameOf, readMarkdownPage, textIn, introRange, withoutEnd, type MarkdownPage, type PageHeading } from './markdown-page';
+import { append, introRange, isBlank, nameOf, readMarkdownPage, textIn, withoutEnd, type LineRange, type MarkdownPage, type PageHeading } from './markdown-page';
 import { droppedHeadings, isWithin, overlaps, type Place } from './weave-places';
 import type { Woven } from './weave';
 
 const pathOf = ({ above, ...own }: PageHeading): string => [...above, own].map(nameOf).join(' > ');
+/** So much of a line names a place. */
+const SHOWN = 120;
 
 /** Puts the texts of the steps into a page, and gives it only when the rest of the page is still read as before. */
 export class WovenPage {
   private readonly out: string[] = [];
   /** The headings the new page has to have, in their order. */
   private readonly expected: string[] = [];
-  /** Where the text of a step ends, by the index of its place. */
-  private readonly ends = new Map<Place, { readonly from: number; readonly to: number }>();
+  /** The lines that stay: where they stood, and where they stand now. */
+  private readonly stayed: { readonly before: LineRange; readonly after: LineRange }[] = [];
+  /** Where the text of a step stands now. */
+  private readonly put = new Map<Place, LineRange>();
   private readonly eol: string;
   private readonly places: readonly Place[];
 
@@ -32,7 +36,7 @@ export class WovenPage {
     let next = 0;
     for (const place of this.places) {
       this.keep(next, place.from);
-      this.put(place);
+      this.write(place);
       next = place.to;
     }
     this.keep(next, this.page.lines.length);
@@ -49,12 +53,14 @@ export class WovenPage {
       if (this.places.some((place) => place.to === from)) {
         this.emptyLine();
       }
-      this.out.push(...lines.slice(from, to));
-      this.expected.push(...headings.filter(({ at }) => at >= from && at < to).map(nameOf));
+      const start = this.out.length;
+      append(this.out, lines.slice(from, to));
+      this.stayed.push({ before: { from, to }, after: { from: start, to: this.out.length } });
+      append(this.expected, headings.filter(({ at }) => at >= from && at < to).map(nameOf));
     }
   }
 
-  private put(place: Place): void {
+  private write(place: Place): void {
     const { step, from, to } = place;
     if (step.text === '') {
       return;
@@ -66,14 +72,14 @@ export class WovenPage {
       this.closeLine();
     }
     const start = this.out.length;
-    this.out.push(...step.text.split('\n').map((line) => line + this.eol));
-    this.ends.set(place, { from: start, to: this.out.length });
-    this.expected.push(...readMarkdownPage(step.text).headings.map(nameOf));
+    append(this.out, step.text.split('\n').map((line) => line + this.eol));
+    this.put.set(place, { from: start, to: this.out.length });
+    append(this.expected, readMarkdownPage(step.text).headings.map(nameOf));
     let end = to;
     while (end > from && isBlank(this.page.lines[end - 1])) {
       end--;
     }
-    this.out.push(...this.page.lines.slice(end, to));
+    append(this.out, this.page.lines.slice(end, to));
   }
 
   private emptyLine(): void {
@@ -108,39 +114,73 @@ export class WovenPage {
     }
   }
 
-  /** A code block or a comment that is not closed, or an underline, would turn text of the page into something else. */
+  /** Text that is not closed, an underline or a link definition would turn a place that stays into something else. */
   private misread(after: MarkdownPage): readonly Finding[] {
     const names = after.headings.map(nameOf);
     const at = [...names, ''].findIndex((name, i) => name !== (this.expected[i] ?? ''));
-    return at < 0 ? [] : [this.finding('breaks_page', this.expected[at] ?? names[at] ?? '')];
+    if (at >= 0) {
+      return [this.finding('breaks_page', this.expected[at] ?? names[at] ?? '')];
+    }
+    const [was, is] = [readingOf(this.page, this.stayed.map((one) => one.before)), readingOf(after, this.stayed.map((one) => one.after))];
+    const other = was.findIndex(({ reading }, i) => reading !== is[i]?.reading);
+    return other < 0 ? [] : [this.finding('breaks_page', was[other]?.line ?? '')];
   }
 
   /** What follows a new text must not come to stand below it. */
   private misplaced(after: MarkdownPage): readonly Finding[] {
-    return [...this.ends].flatMap(([{ step, heading }, { from, to }]) => {
-      const own = after.headings.find(({ at }) => at >= from && at < to);
-      const next = after.headings.find(({ at }) => at >= to);
-      const isWrong = own !== undefined && (step.place === 'intro' ? own.level !== heading.level : next !== undefined && next.level > own.level);
+    const byLine = new Map(after.headings.map((heading, i) => [heading.at, i]));
+    return [...this.put].flatMap(([{ step, heading }, { from, to }]) => {
+      const own = after.headings[byLine.get(from) ?? -1];
+      if (own === undefined) {
+        return [];
+      }
+      const isWrong = step.place === 'intro' ? own.level !== heading.level : own.sectionEnd > to && !isBlankBetween(after, to, own.sectionEnd);
       return isWrong ? [findingOf('splits_section', step.line, { name: nameOf(own), other: step.page })] : [];
     });
   }
 
   /** A section that would stand twice below one heading, or word for word at two places. */
   private doubled(after: MarkdownPage): readonly Finding[] {
-    const keysOf = (page: MarkdownPage): readonly { readonly key: string; readonly heading: PageHeading }[] =>
-      page.headings.flatMap((heading) => {
-        const [, ...body] = textIn(page, introRange(page, heading)).split('\n');
-        const words = body.join('\n').trim();
-        return [{ key: pathOf(heading), heading }, ...(words === '' ? [] : [{ key: `${heading.text}\n${words}`, heading }])];
-      });
-    const count = (keys: readonly { readonly key: string }[], key: string): number => keys.filter((one) => one.key === key).length;
-    const [before, now] = [keysOf(this.page), keysOf(after)];
-    const twice = now.filter(({ key }) => count(now, key) > Math.max(1, count(before, key)));
-    return [...new Set(twice.map(({ heading }) => nameOf(heading)))].map((name) => this.finding('section_there', name));
+    const [before, now] = [sectionKeys(this.page), sectionKeys(after)];
+    const twice = [...now].filter(([key, { times }]) => times > Math.max(1, before.get(key)?.times ?? 0));
+    return [...new Set(twice.map(([, { name }]) => name))].map((name) => this.finding('section_there', name));
   }
 
   private finding(kind: FindingKind, name: string): Finding {
-    const step = (this.places.find((place) => readMarkdownPage(place.step.text).headings.some((heading) => nameOf(heading) === name)) ?? this.places[0])?.step;
-    return findingOf(kind, step?.line ?? 1, { name, other: step?.page ?? '' });
+    const step = (this.places.find((place) => readMarkdownPage(place.step.text).byName.has(name)) ?? this.places[0])?.step;
+    return findingOf(kind, step?.line ?? 1, { name: name.slice(0, SHOWN), other: step?.page ?? '' });
   }
+}
+
+function isBlankBetween({ lines }: MarkdownPage, from: number, to: number): boolean {
+  return lines.slice(from, to).every(isBlank);
+}
+
+/** How often each section stands on a page, by its path of headings and by its words. */
+function sectionKeys(page: MarkdownPage): ReadonlyMap<string, { readonly name: string; readonly times: number }> {
+  const keys = new Map<string, { name: string; times: number }>();
+  for (const heading of page.headings) {
+    const [, ...body] = textIn(page, introRange(heading)).split('\n');
+    const words = body.join('\n').trim();
+    for (const key of [pathOf(heading), ...(words === '' ? [] : [`${heading.text}\n${words}`])]) {
+      keys.set(key, { name: nameOf(heading), times: (keys.get(key)?.times ?? 0) + 1 });
+    }
+  }
+  return keys;
+}
+
+/** What Markdown makes of some lines of a page: the words with their look and their links, block by block. */
+function readingOf({ tokens, lines, bodyAt }: MarkdownPage, ranges: readonly LineRange[]): readonly { readonly reading: string; readonly line: string }[] {
+  let [at, range] = [0, 0];
+  return tokens.flatMap((token) => {
+    at = token.map ? bodyAt + token.map[0] : at;
+    while (range < ranges.length && at >= (ranges[range]?.to ?? 0)) {
+      range++;
+    }
+    if (at < (ranges[range]?.from ?? lines.length) || range >= ranges.length) {
+      return [];
+    }
+    const parts = (token.children ?? [token]).map(({ type, content, info, attrs }) => [type, content, info, ...(attrs ?? []).flat()].join('\u0000'));
+    return [{ reading: `${token.type}\u0001${parts.join('\u0001')}`, line: withoutEnd(lines[at] ?? '').trim() }];
+  });
 }

@@ -18,16 +18,16 @@ export function placesOf(page: MarkdownPage, steps: readonly PageStep[]): { read
       findings.push(findingOf(heading === undefined ? 'no_section' : 'section_twice', step.line, { name: step.heading, other: step.page }));
       return [];
     }
-    return [{ step, heading, ...rangeOf(page, step, heading) }];
+    return [{ step, heading, ...rangeOf(step, heading) }];
   });
   return { places: places.sort((a, b) => a.from - b.from || a.to - b.to), findings };
 }
 
-function rangeOf(page: MarkdownPage, { place }: PageStep, heading: PageHeading): LineRange {
-  const whole = sectionRange(page, heading);
+function rangeOf({ place }: PageStep, heading: PageHeading): LineRange {
+  const whole = sectionRange(heading);
   switch (place) {
     case 'intro':
-      return introRange(page, heading);
+      return introRange(heading);
     case 'after':
       return { from: whole.to, to: whole.to };
     case 'before':
@@ -43,7 +43,7 @@ export const isWithin = (inner: Place, outer: Place): boolean => inner.step.plac
 /** Steps that would change the same lines. */
 export function overlaps(places: readonly Place[]): readonly Finding[] {
   return places.flatMap((place, i) => {
-    const other = places.slice(0, i).find((before) => isTouching(before, place) && !isWithin(place, before));
+    const other = places.find((before, j) => j < i && isTouching(before, place) && !isWithin(place, before));
     return other === undefined ? [] : [findingOf('overlap', place.step.line, { name: place.step.heading, other: place.step.page })];
   });
 }

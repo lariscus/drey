@@ -1,78 +1,122 @@
 import { findingOf, type Finding } from './findings';
-import { hasOpenFence, isBlank, nameOf, readMarkdownPage, withoutEnd, type MarkdownPage } from './markdown-page';
+import { hasOpenFence, isBlank, isOpenFence, nameOf, readMarkdownPage, withoutEnd, type LineRange, type MarkdownPage, type MarkdownToken } from './markdown-page';
+import { isPagePath } from './page-path';
 import type { PagePlace, PageStep } from './planned-change';
 
-const BEGINS = /^\s*<!--\s*(?:page:|end of pages)/;
-const PAGE = /^<!-- page: (\S+?)(?:; (?:(new|gone)|(was|intro|after|before|gone): (#{1,6} .+?)))? -->\s*$/;
-export const END = '<!-- end of pages -->';
-const PLACES = { was: 'section', intro: 'intro', after: 'after', before: 'before', gone: 'gone' } as const;
+/** Every comment that begins with the word: one that is written wrongly must not pass for an ordinary comment. */
+const BEGINS = /^\s*<!--\s*pages?\b/i;
+const PAGE = /^<!--\s*page:\s*(.+?\.md)\s*(?:;\s*(?:(new|gone)|(was|intro|after|before|gone):\s*(#{1,6} .+?)))?\s*-->\s*$/i;
+/** The same without a slip of form. */
+const EXACT = /^<!-- page: .+?\.md(?:; (?:new|gone|(?:was|intro|after|before|gone): #{1,6} .+?))? -->$/;
+const PLACES: Readonly<Record<string, PagePlace>> = { was: 'section', intro: 'intro', after: 'after', before: 'before', gone: 'gone' };
+/** What the fence around a page text may be called. */
+const TEXT_FENCE = /^(?:markdown|md)?$/i;
+/** A fence as every reader of a host text may see it, also behind a list mark or a quotation mark. */
+const FENCE_LINE = /^[ \t>*+\-\d.)]*(`{3,}|~{3,})/;
 
-/** A line of its own that says which place of which page the text below it is for, or that the texts end. */
-export interface PageMark {
-  readonly at: number;
-  readonly text: string;
+/** The first page line of the chapter; the list ends there. */
+export function firstMark({ lines }: MarkdownPage, { from, to }: LineRange): number {
+  const at = lines.slice(from, to).findIndex((line) => BEGINS.test(line));
+  return at < 0 ? to : from + at;
 }
 
-/** The page lines Markdown reads as comments of their own, and those that lie in something else. */
-export function pageMarks({ tokens, lines, bodyAt }: MarkdownPage): { readonly marks: readonly PageMark[]; readonly hidden: readonly PageMark[] } {
-  const own = new Set(tokens.flatMap(({ type, level, map }) => (type === 'html_block' && level === 0 && map ? [bodyAt + map[0]] : [])));
-  const all = lines.flatMap((line, at) => (BEGINS.test(line) ? [{ at, text: withoutEnd(line).trim() }] : []));
-  return { marks: all.filter(({ at }) => own.has(at)), hidden: all.filter(({ at }) => !own.has(at)) };
+/** Page lines outside the chapter, but for those in a code block, where they are an example. */
+export function strayMarks({ lines, tokens, bodyAt }: MarkdownPage, chapter: LineRange): readonly Finding[] {
+  const own = tokens.flatMap(({ type, level, map }) => (type === 'html_block' && level === 0 && map ? [bodyAt + map[0]] : []));
+  return own
+    .filter((at) => (at < chapter.from || at >= chapter.to) && BEGINS.test(lines[at] ?? ''))
+    .map((at) => findingOf('stray_page', at + 1, { name: withoutEnd(lines[at] ?? '').trim() }));
 }
 
-/** Where a page may lie: below the project, and nothing but Markdown. The path is written to when the text is woven in. */
-const isPagePath = (path: string): boolean => /^[^\\:*?"<>|]+\.md$/i.test(path) && path.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
+/** Reads the page lines and the text in the code block below each. Every other line there is a finding. */
+export class PageTexts {
+  readonly steps: PageStep[] = [];
+  readonly findings: Finding[] = [];
+  private readonly fences: ReadonlyMap<number, MarkdownToken>;
+  /** The step whose text has not come yet. */
+  private open: PageStep | null = null;
+  private outside = false;
 
-/** The page texts between the marks; the last one has to be followed by the end line. */
-export function stepsOf(page: MarkdownPage, marks: readonly PageMark[]): { readonly steps: readonly PageStep[]; readonly findings: readonly Finding[] } {
-  const findings: Finding[] = [];
-  const end = marks.findIndex(({ text }) => text === END);
-  if (marks.length > 0 && end < 0) {
-    findings.push(findingOf('no_end', (marks.at(-1)?.at ?? 0) + 1));
+  constructor(private readonly page: MarkdownPage) {
+    this.fences = new Map(page.tokens.flatMap((token) => (token.type === 'fence' && token.level === 0 && token.map ? [[page.bodyAt + token.map[0], token] as const] : [])));
   }
-  const last = end < 0 ? marks.length : end;
-  marks.slice(last + 1).forEach(({ at, text }) => findings.push(findingOf('stray_page', at + 1, { name: text })));
-  const steps = marks.slice(0, last).flatMap((mark, i) => {
-    const step = stepOf(mark, bodyOf(page, mark.at + 1, marks[i + 1]?.at ?? page.lines.length));
-    findings.push(...(step === null ? [findingOf('unreadable_page', mark.at + 1, { name: mark.text })] : textFindings(step)));
-    return step === null ? [] : [step];
-  });
-  return { steps, findings };
+
+  read({ from, to }: LineRange): this {
+    for (let at = from; at < to; at++) {
+      const line = withoutEnd(this.page.lines[at] ?? '');
+      const fence = this.fences.get(at);
+      if (BEGINS.test(line)) {
+        this.close();
+        this.outside = false;
+        this.mark(line.trim(), at + 1);
+      } else if (fence?.map && this.open !== null && this.open.text === '' && TEXT_FENCE.test(fence.info.trim())) {
+        this.take(this.open, fence);
+        at = this.page.bodyAt + fence.map[1] - 1;
+        this.outside = false;
+      } else if (!isBlank(line) && !this.outside) {
+        this.findings.push(findingOf('text_outside', at + 1, { name: line.trim().slice(0, 120) }));
+        this.outside = true;
+      }
+    }
+    this.close();
+    return this;
+  }
+
+  private mark(text: string, line: number): void {
+    const [, page, whole, place, address = ''] = PAGE.exec(text) ?? [];
+    if (page === undefined || !isPagePath(page)) {
+      this.findings.push(findingOf('unreadable_page', line, { name: text }));
+      this.outside = true;
+      return;
+    }
+    if (!EXACT.test(text)) {
+      this.findings.push(findingOf('loose_form', line, { name: text }));
+    }
+    const to = whole?.toLowerCase();
+    this.open = { page, place: to === 'new' ? 'new_page' : to === 'gone' ? 'gone_page' : (PLACES[place?.toLowerCase() ?? ''] ?? 'section'), heading: address, text: '', line };
+  }
+
+  private take(step: PageStep, fence: MarkdownToken): void {
+    const name = shownName(step);
+    if (isOpenFence(this.page, fence)) {
+      this.findings.push(findingOf('open_text', step.line, { name }));
+    }
+    const inside = fence.content.split('\n');
+    if (inside.some((line) => (FENCE_LINE.exec(line)?.[1] ?? '').length >= fence.markup.length)) {
+      this.findings.push(findingOf('short_fence', step.line, { name }));
+    }
+    const text = withoutBlankEnds(inside);
+    const first = step.place === 'section' && step.heading === '' ? readMarkdownPage(text).headings[0] : undefined;
+    this.open = { ...step, text, heading: first === undefined ? step.heading : nameOf(first) };
+  }
+
+  private close(): void {
+    if (this.open !== null) {
+      this.steps.push(this.open);
+      this.findings.push(...textFindings(this.open));
+      this.open = null;
+    }
+  }
 }
 
-function bodyOf({ lines }: MarkdownPage, from: number, to: number): string {
-  let [first, last] = [from, to];
+function withoutBlankEnds(lines: readonly string[]): string {
+  let [first, last] = [0, lines.length];
   while (first < last && isBlank(lines[first])) {
     first++;
   }
   while (last > first && isBlank(lines[last - 1])) {
     last--;
   }
-  return lines.slice(first, last).map(withoutEnd).join('\n');
+  return lines.slice(first, last).join('\n');
 }
 
-function stepOf({ at, text: mark }: PageMark, text: string): PageStep | null {
-  const [, page, whole, place, address = ''] = PAGE.exec(mark) ?? [];
-  if (page === undefined || !isPagePath(page)) {
-    return null;
-  }
-  const line = at + 1;
-  if (whole !== undefined) {
-    return { page, place: whole === 'new' ? 'new_page' : 'gone_page', heading: '', text, line };
-  }
-  if (place !== undefined) {
-    return { page, place: PLACES[place as keyof typeof PLACES], heading: address, text, line };
-  }
-  const first = readMarkdownPage(text).headings[0];
-  return { page, place: 'section', heading: first === undefined ? '' : nameOf(first), text, line };
-}
-
-const GOES: readonly PagePlace[] = ['gone', 'gone_page'];
+const shownName = ({ heading, page }: PageStep): string => (heading === '' ? page : `"${heading}"`);
 
 /** Whether the text stands for one place and can be read by itself. */
-function textFindings({ page, place, heading, text, line }: PageStep): readonly Finding[] {
-  const name = heading === '' ? page : `"${heading}"`;
-  if (GOES.includes(place)) {
+function textFindings(step: PageStep): readonly Finding[] {
+  const { place, text, line } = step;
+  const name = shownName(step);
+  if (place === 'gone' || place === 'gone_page') {
     return text === '' ? [] : [findingOf('text_of_gone', line, { name })];
   }
   if (text === '') {

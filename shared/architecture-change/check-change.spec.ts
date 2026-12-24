@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkChange, comparePage, parseChange, sentenceOf, type CheckedChange, type CodeFacts, type CodeReading } from './index';
+import { checkChange, comparePage, parseChange, sentenceOf, weaveChange, type CheckedChange, type CodeFacts, type CodeReading } from './index';
 
 const FACTS: CodeFacts = {
   names: [
@@ -38,8 +38,13 @@ describe('checkChange', () => {
 
   it('contradicts what is there already, is still used or was never decided', () => {
     const checked = check('- new: Editor in src/app\n- gone: Saver\n- edge: Editor -> Saver\n- decision: ADR-0099 fits: x');
-    expect(checked.findings.map(({ kind }) => kind)).toEqual(['already_there', 'edge_exists', 'no_decision']);
-    expect(check('- gone: Saver').findings.map(({ kind }) => kind)).toEqual(['gone_in_use']);
+    expect(checked.findings.map(({ kind }) => kind)).toEqual(['already_there', 'gone_in_use', 'goes_too', 'no_decision']);
+    expect(check('- edge: Editor -> Saver').findings.map(({ kind }) => kind)).toEqual(['edge_exists']);
+    expect(said(check('- gone: Saver'))).toEqual([
+      'contradicts: Saver goes, but these files use it, and no line says what becomes of them: src/app/editor.ts. A line such as "- change: <Name> in <file>: ..." settles each',
+    ]);
+    expect(check('- gone: Saver\n- change: Editor in src/app/editor.ts: x').findings).toEqual([]);
+    expect(check('- change: Saver.save: x\n- gone: Saver\n- change: Editor: x').changed[0]?.standing).toBe('contradicts');
   });
 
   it('takes a component that goes and comes for a moved one', () => {
@@ -58,8 +63,38 @@ describe('checkChange', () => {
     expect(check('- change: note:save: x').changed[0]?.standing).toBe('unchecked');
   });
 
+  it.each<[string, string, Partial<CodeFacts>, string, string]>([
+    ['a member of a component its file uses already', '- edge: Editor -> Saver: save', {}, 'edge_known', 'unchecked'],
+    ['a decision that was replaced', '- decision: ADR-0060 fits: x\n- change: Editor: x', { decisions: [{ id: 'ADR-0060', path: 'x.md', status: 'Superseded by ADR-0070' }] }, 'decision_ended', 'contradicts'],
+    ['a decision that is not decided', '- decision: ADR-0060 fits: x\n- change: Editor: x', { decisions: [{ id: 'ADR-0060', path: 'x.md', status: 'Proposed' }] }, 'decision_not_accepted', 'unchecked'],
+    ['a new name while something was not read', '- new: Foo in src/save', { leftOut: ['src/huge.ts'] }, 'not_all_read', 'unchecked'],
+    ['a new channel', '- new: note:lock: x', {}, 'not_checked', 'unchecked'],
+    ['a new command', '- new: terminal.typeCommand: x', {}, 'not_checked', 'unchecked'],
+    ['a name that is there in the same folder', '- new: plugin in plugins/a', {}, 'already_there', 'contradicts'],
+  ])('does not agree with %s', (_, row, facts, kind, standing) => {
+    const checked = check(row, { ...FACTS, ...facts });
+    expect(checked.findings.map((finding) => finding.kind)).toEqual([kind]);
+    expect([...checked.edges, ...checked.decisions, ...checked.newComponents, ...checked.newMembers].map((one) => one.standing)).toEqual([standing]);
+  });
+
+  it('notes a second component of one name, and agrees', () => {
+    const checked = check('- new: plugin in src/app');
+    expect(checked.findings.map(({ kind, weight }) => [kind, weight])).toEqual([['name_elsewhere', 'noted']]);
+    expect(checked.newComponents[0]?.standing).toBe('agrees');
+  });
+
+  it('finds everything weaving stops at', () => {
+    const text = (path: string, name: string): string => `<!-- page: ${path} -->\n\n\`\`\`markdown\n${name}\n\nx\n\`\`\`\n`;
+    for (const pages of [text('docs/a.md', '# Saving') + text('docs/A.md', '## Parts'), text('a.md', '## Other') + text('b.md', '## Parts'), text('a.md', '## Parts\n\n[x]: y') + text('a.md', '## Parts')]) {
+      const change = parseChange(`### Architecture change\n- verdict: changes\n- why: x\n${pages}`);
+      const woven = weaveChange(change, () => PAGE, () => PAGE);
+      expect(woven.woven ? [] : woven.findings).not.toEqual([]);
+      expect(checkChange(change, FACTS, () => PAGE).findings).toEqual(expect.arrayContaining([...(woven.woven ? [] : woven.findings)]));
+    }
+  });
+
   it('compares the pages with their new texts, and names one it could not compare', () => {
-    const pages = (heading: string): string => `\n<!-- page: a.md -->\n${heading}\n\n\`Saver\` writes, \`QueueOfSaves\` waits.\n\n<!-- end of pages -->`;
+    const pages = (heading: string): string => `\n<!-- page: a.md -->\n\n\`\`\`markdown\n${heading}\n\n\`Saver\` writes, \`QueueOfSaves\` waits.\n\`\`\``;
     const checked = check(pages('## Parts'));
     expect(checked.pages.map(({ title, blocks }) => [title, blocks.map(({ fate }) => fate)])).toEqual([['Saving', ['same', 'same', 'same']]]);
     expect(said(checked)).toEqual(['noted: These names of the new text were not found among the exported names, and the page does not have them today: QueueOfSaves']);
@@ -74,5 +109,29 @@ describe('comparePage', () => {
     expect(blocks.flatMap(({ cells }) => cells.flat()).filter(({ fate }) => fate !== 'same').map(({ text, fate }) => `${fate} ${text}`)).toEqual(['gone three', 'new six', 'gone old', 'new new']);
     expect(comparePage('a.md', '- a\n', '* a\n')).toMatchObject({ unseen: true });
     expect(comparePage('a.md', '- a\r\n', '- a\n')).toMatchObject({ unseen: false });
+  });
+
+  it.each([
+    ['a comment as a link definition', '[//]: # (secret)'],
+    ['the title of a link', 'word [x](y.md "secret")'],
+    ['words after the language of a code block', '```ts secret\nx\n```'],
+    ['a link without words', 'word [](http://secret)'],
+    ['a cell too many', '| a |\n|---|\n| b | secret |'],
+    ['a name in a comment that is no block of its own', '- \n[secret]: x'],
+  ])('shows %s', (_, text) => {
+    const shown = comparePage('a.md', '# T\n', `# T\n\n${text}\n`).blocks.filter(({ fate }) => fate === 'new').map(({ source, cells }) => source + JSON.stringify(cells));
+    expect(shown.join('\n')).toContain('secret');
+  });
+
+  it('shows the frontmatter of a new page, and of an old one only when it changes', () => {
+    const page = '---\nowner: x\n---\n# T\n';
+    expect(comparePage('a.md', null, page).blocks.map(({ kind, source, fate }) => [kind, source, fate])).toEqual([['code', '---\nowner: x\n---\n', 'new'], ['heading', '', 'new']]);
+    expect(comparePage('a.md', page, `${page}\nmore\n`).blocks.map(({ kind }) => kind)).toEqual(['heading', 'paragraph']);
+    expect(comparePage('a.md', page, page.replace('x', 'y')).blocks.map(({ fate }) => fate)).toEqual(['gone', 'new', 'same']);
+  });
+
+  it('shows two very long texts as gone and new instead of comparing them word by word', () => {
+    const words = (sign: string): string => Array.from({ length: 20_000 }, (_, i) => `${sign}${i}`).join(' ');
+    expect(comparePage('a.md', words('a'), words('b')).blocks.map(({ fate }) => fate)).toEqual(['gone', 'new']);
   });
 });

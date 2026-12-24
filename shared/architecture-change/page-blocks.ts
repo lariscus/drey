@@ -1,5 +1,11 @@
 import type { PageBlock, Run } from './changed-page';
-import { readMarkdownPage, type MarkdownToken } from './markdown-page';
+import { readMarkdownPage, withoutEnd, type MarkdownPage, type MarkdownToken } from './markdown-page';
+import { isShownInFull } from './shown-text';
+
+/** Lines that no other block shows, or not in full. They matter only where they change. */
+export interface SourceBlock extends PageBlock {
+  readonly isHidden: boolean;
+}
 
 const EMPTY = { level: 0, head: false, mark: '', fate: 'same', cells: [], source: '', was: null } as const;
 const LOOKS: Readonly<Record<string, 'strong' | 'em'>> = { strong_open: 'strong', em_open: 'em' };
@@ -34,28 +40,70 @@ function runsOf(inline: MarkdownToken | undefined): readonly Run[] {
   return runs;
 }
 
-/** A page without its frontmatter as a flat list of what one reads: headings, paragraphs, items, rows of tables, diagrams, code. */
-export function blocksOf(text: string): readonly PageBlock[] {
-  return new BlockReader(readMarkdownPage(text.replace(/^\uFEFF/, '')).tokens).read();
+/** Lines that say nothing by themselves: rulers, the second row of a table, fences, marks without a text. */
+const ONLY_SIGNS = /^[\s|:>*+\-=_`~]*$/;
+
+/**
+ * A page as a flat list of what one reads: headings, paragraphs, items, rows of tables, diagrams, code. Between them stand,
+ * as hidden blocks, the lines that hold more than these show: the frontmatter, link definitions, titles of links.
+ */
+export function blocksOf(text: string): readonly SourceBlock[] {
+  return new BlockReader(readMarkdownPage(text.replace(/^\uFEFF/, ''))).read();
 }
 
 class BlockReader {
-  private readonly blocks: PageBlock[] = [];
+  private readonly blocks: { readonly at: number; readonly block: SourceBlock }[] = [];
+  /** The lines that belong to a block. */
+  private readonly covered = new Set<number>();
   private readonly lists: { readonly ordered: boolean; next: number }[] = [];
   private mark = '';
   private quoted = 0;
   private row: (readonly Run[])[] = [];
+  private rowAt = 0;
   private head = false;
 
-  constructor(private readonly tokens: readonly MarkdownToken[]) {}
+  private readonly tokens: readonly MarkdownToken[];
 
-  read(): readonly PageBlock[] {
+  constructor(private readonly page: MarkdownPage) {
+    this.tokens = page.tokens;
+  }
+
+  read(): readonly SourceBlock[] {
     this.tokens.forEach((token, at) => {
       this.container(token);
       this.table(token, at);
       this.leaf(token, at);
     });
-    return this.blocks;
+    this.uncovered();
+    return this.blocks.sort((a, b) => a.at - b.at).map(({ block }) => block);
+  }
+
+  /** The lines no block has taken, those that follow each other as one. */
+  private uncovered(): void {
+    const isOpen = (at: number): boolean => !this.covered.has(at) && !ONLY_SIGNS.test(this.page.lines[at] ?? '');
+    const { bodyAt, lines } = this.page;
+    const { length } = lines;
+    if (bodyAt > 0) {
+      this.hide(0, bodyAt);
+    }
+    for (let from = bodyAt; from < length; from++) {
+      if (isOpen(from)) {
+        let to = from + 1;
+        while (to < length && isOpen(to)) {
+          to++;
+        }
+        this.hide(from, to);
+        from = to;
+      }
+    }
+  }
+
+  private hide(from: number, to: number): void {
+    this.blocks.push({ at: from, block: { ...EMPTY, kind: 'code', source: this.sourceOf(from, to), isHidden: true } });
+  }
+
+  private sourceOf(from: number, to: number): string {
+    return this.page.lines.slice(from, to).map((line) => `${withoutEnd(line)}\n`).join('');
   }
 
   private container({ type, nesting, attrs }: MarkdownToken): void {
@@ -72,31 +120,42 @@ class BlockReader {
     }
   }
 
-  private table({ type }: MarkdownToken, at: number): void {
+  private table(token: MarkdownToken, at: number): void {
+    const { type } = token;
     if (type === 'thead_open' || type === 'thead_close') {
       this.head = type === 'thead_open';
     } else if (type === 'tr_open') {
       this.row = [];
+      this.rowAt = at;
     } else if (type === 'th_open' || type === 'td_open') {
       this.row.push(runsOf(this.tokens[at + 1]));
     } else if (type === 'tr_close') {
-      this.add({ kind: 'row', head: this.head, cells: this.row });
+      this.add({ kind: 'row', head: this.head, cells: this.row }, this.tokens.slice(this.rowAt, at));
     }
   }
 
   private leaf({ type, tag, info, content }: MarkdownToken, at: number): void {
     if (type === 'heading_open') {
-      this.add({ kind: 'heading', level: Number(tag.slice(1)), cells: [runsOf(this.tokens[at + 1])] });
+      this.add({ kind: 'heading', level: Number(tag.slice(1)), cells: [runsOf(this.tokens[at + 1])] }, this.tokens.slice(at, at + 2));
     } else if (type === 'paragraph_open') {
       const cells = [runsOf(this.tokens[at + 1])];
-      this.add(this.lists.length > 0 ? { kind: 'item', level: this.lists.length, mark: this.mark, cells } : { kind: this.quoted > 0 ? 'quote' : 'paragraph', cells });
+      this.add(this.lists.length > 0 ? { kind: 'item', level: this.lists.length, mark: this.mark, cells } : { kind: this.quoted > 0 ? 'quote' : 'paragraph', cells }, this.tokens.slice(at, at + 2));
       this.mark = '';
     } else if (type === 'fence' || type === 'code_block' || type === 'html_block') {
-      this.add({ kind: info.trim() === 'mermaid' ? 'diagram' : 'code', source: content });
+      const [language = ''] = info.trim().split(/\s+/);
+      this.add({ kind: info.trim() === 'mermaid' ? 'diagram' : 'code', source: content, mark: language === 'mermaid' ? '' : language }, [this.tokens[at]!]);
     }
   }
 
-  private add(block: Partial<PageBlock> & Pick<PageBlock, 'kind'>): void {
-    this.blocks.push({ ...EMPTY, ...block });
+  private add(own: Partial<PageBlock> & Pick<PageBlock, 'kind'>, tokens: readonly MarkdownToken[]): void {
+    const block = { ...EMPTY, ...own, isHidden: false };
+    const [from, to] = (tokens[0]?.map ?? [0, 0]).map((line) => line + this.page.bodyAt) as [number, number];
+    this.blocks.push({ at: from, block });
+    for (let at = from; at < to; at++) {
+      this.covered.add(at);
+    }
+    if (!isShownInFull(block, tokens, this.sourceOf(from, to))) {
+      this.hide(from, to);
+    }
   }
 }

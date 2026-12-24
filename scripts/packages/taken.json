@@ -205,7 +205,7 @@
   {"to":"packages/workspace/src/undo-made.ts","names":["copyWhole","putInFolder"],"runtime":true,"test":false},
   {"to":"packages/workspace/src/workspace.ts","names":["SourceKind"],"runtime":false,"test":false},
   {"to":"packages/workspace/src/workspace.ts","names":["WORKSPACE_TICKETS_DIR"],"runtime":true,"test":false},
-  {"to":"shared/architecture-change/index.ts","names":["Affected","ChangeStatus","ChangedPage","Checked","CheckedChange","CodeFacts","CodeReading","ExportedName","Fate","Finding","FindingKind","FindingNames","FindingWeight","KnownDecision","PageBlock","PagePlace","PageReading","PageStep","PageText","PlannedChange","PlannedComponent","PlannedDecision","PlannedEdge","PlannedItem","ReadPage","Run","Standing","Woven","changesOn","checkChange","comparePage","isRefused","movedIn","parseChange","placeOnPage","sentenceOf","touched","weaveChange","writeChange"],"runtime":true,"test":false},
+  {"to":"shared/architecture-change/index.ts","names":["Affected","ChangedPage","Checked","CheckedChange","CodeFacts","CodeReading","ExportedName","Fate","Finding","FindingKind","FindingNames","FindingWeight","KnownDecision","PageBlock","PagePlace","PageReading","PageStep","PageText","PlannedChange","PlannedComponent","PlannedDecision","PlannedEdge","PlannedItem","ReadPage","Run","Standing","Woven","changesOn","checkChange","comparePage","isRefused","movedIn","parseChange","placeOnPage","sentenceOf","touched","weaveChange"],"runtime":true,"test":false},
   {"to":"shared/app-config.ts","names":["WebSearchTarget"],"runtime":false,"test":false},
   {"to":"shared/budget/index.ts","names":["parseBudget"],"runtime":true,"test":false},
   {"to":"shared/capped-body.ts","names":["cappedBody"],"runtime":true,"test":false},

@@ -15,12 +15,12 @@ export interface PageBlock {
   /** Of a heading its level, of an item how deep it stands. */
   readonly level: number;
   readonly head: boolean;
-  /** What stands before an item: `-` or its number. */
+  /** What stands before an item, `•` or its number; of code its language. */
   readonly mark: string;
   /** `same` also where only some of its words change: then the runs say it. */
   readonly fate: Fate;
   readonly cells: readonly (readonly Run[])[];
-  /** Of a diagram and of code. */
+  /** Of a diagram and of code. Lines of the page nothing else shows in full stand there as code when they change. */
   readonly source: string;
   /** The source it had, when that changes. */
   readonly was: string | null;
@@ -30,7 +30,7 @@ export interface ChangedPage {
   readonly path: string;
   readonly title: string;
   readonly blocks: readonly PageBlock[];
-  /** The two texts differ, but in nothing the blocks show, such as the frontmatter or the marks of a list. */
+  /** The two texts differ, but in no word: in empty lines, in line ends, or in the signs Markdown takes for one thing. */
   readonly unseen: boolean;
 }
 

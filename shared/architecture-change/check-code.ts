@@ -1,13 +1,26 @@
 import type { Affected } from './checked-change';
 import type { CodeFacts, ExportedName, KnownDecision } from './code-facts';
 import { findingOf, type Finding, type FindingKind, type FindingNames } from './findings';
-import { isChannel, memberOf, movedIn, ownerOf, type PlannedChange, type PlannedComponent, type PlannedDecision, type PlannedEdge, type PlannedItem } from './planned-change';
+import { isId, memberOf, movedIn, ownerOf, type PlannedChange, type PlannedComponent, type PlannedDecision, type PlannedEdge, type PlannedItem } from './planned-change';
 import type { ReadPage } from './weave';
 
 /** A name of the code in a text: it has a small letter before a capital. */
 const CODE_NAME = /^[\p{L}_$][\p{L}\p{N}_$]*[\p{Ll}\p{N}]\p{Lu}[\p{L}\p{N}_$]*$/u;
+const WORD = /[\p{L}_$][\p{L}\p{N}_$]*/gu;
+/** So many of the things that were not read are named with a line. */
+const SHOWN = 3;
+const isIn = (file: string, place: string): boolean => file === place || file.startsWith(`${place}/`);
 const numberOf = (id: string): number => Number(/\d+$/.exec(id)?.[0] ?? Number.NaN);
 const found = (kind: FindingKind, line: number, names: FindingNames): readonly Finding[] => [findingOf(kind, line, names)];
+
+function addTo<T>(map: Map<string, T[]>, key: string, value: T): void {
+  const own = map.get(key);
+  if (own === undefined) {
+    map.set(key, [value]);
+  } else {
+    own.push(value);
+  }
+}
 
 /** Holds the lines of a change against the facts of the code. */
 export class CodeCheck {
@@ -15,8 +28,15 @@ export class CodeCheck {
   private readonly namesOfFile = new Map<string, string[]>();
   private readonly known = new Set<string>();
   private readonly comes: ReadonlySet<string>;
+  private readonly newMembers: ReadonlySet<string>;
   private readonly moved: ReadonlySet<string>;
-  /** The files of the components the plan speaks of. */
+  /** What the lines under `gone` mean as a whole. */
+  private readonly leaves: ReadonlySet<ExportedName>;
+  private readonly goneNames: ReadonlySet<string>;
+  private readonly goneMembers: ReadonlySet<string>;
+  /** The files of the components a line says something about. */
+  private readonly settled: ReadonlySet<string>;
+  /** Those, and the files of the components that begin to use another one. */
   private readonly spokenOf: ReadonlySet<string>;
 
   constructor(
@@ -24,14 +44,20 @@ export class CodeCheck {
     private readonly facts: CodeFacts,
   ) {
     for (const one of facts.names) {
-      this.byName.set(one.name, [...(this.byName.get(one.name) ?? []), one]);
-      this.namesOfFile.set(one.file, [...(this.namesOfFile.get(one.file) ?? []), one.name]);
+      addTo(this.byName, one.name, one);
+      addTo(this.namesOfFile, one.file, one.name);
       [one.name, ...one.members].forEach((name) => this.known.add(name));
     }
     this.comes = new Set(change.newComponents.map(({ name }) => name));
+    this.newMembers = new Set(change.newMembers.map(({ target }) => target));
     this.moved = movedIn(change);
+    const whole = change.gone.filter(({ target }) => memberOf(target) === null);
+    this.leaves = new Set(whole.flatMap((item) => this.exportsOf(item)));
+    this.goneNames = new Set(whole.map(({ target }) => target));
+    this.goneMembers = new Set(change.gone.filter(({ target }) => memberOf(target) !== null).map(({ target }) => target));
     const items = [...change.changed, ...change.gone, ...change.newMembers].flatMap((item) => this.exportsOf(item));
-    this.spokenOf = new Set([...items, ...change.edges.flatMap(({ from }) => this.byName.get(from) ?? [])].map(({ file }) => file));
+    this.settled = new Set(items.map(({ file }) => file));
+    this.spokenOf = new Set([...this.settled, ...change.edges.flatMap(({ from }) => this.byName.get(from) ?? []).map(({ file }) => file)]);
   }
 
   findings(pageOf: ReadPage): readonly Finding[] {
@@ -40,7 +66,7 @@ export class CodeCheck {
       ...newComponents.flatMap((one) => this.component(one)),
       ...newMembers.flatMap((one) => this.newMember(one)),
       ...edges.flatMap((one) => this.edge(one)),
-      ...changed.flatMap((one) => this.target(one)),
+      ...changed.flatMap((one) => [...this.target(one), ...this.goesToo(one)]),
       ...gone.flatMap((one) => [...this.target(one), ...this.stillUsed(one)]),
       ...decisions.flatMap((one) => this.decided(one)),
       ...this.texts(pageOf),
@@ -50,8 +76,11 @@ export class CodeCheck {
   /** The files that use what changes or goes and that the plan does not speak of. */
   affected(): readonly Affected[] {
     const { changed, gone } = this.change;
-    const found = [...changed, ...gone].flatMap((item) => this.usersOf(item).map((file) => ({ file, names: this.namesOfFile.get(file) ?? [], uses: ownerOf(item.target) })));
-    return found.filter(({ file, uses }, i) => found.findIndex((other) => other.file === file && other.uses === uses) === i);
+    const all = [
+      ...changed.flatMap((item) => this.usersOf(item, this.spokenOf).map((file) => ({ file, item }))),
+      ...gone.flatMap((item) => this.usersOf(item, this.settled).map((file) => ({ file, item }))),
+    ].map(({ file, item }) => ({ file, names: this.namesOfFile.get(file) ?? [], uses: ownerOf(item.target) }));
+    return [...new Map(all.map((one) => [`${one.uses}\n${one.file}`, one])).values()];
   }
 
   usersUnknown(): readonly string[] {
@@ -64,23 +93,31 @@ export class CodeCheck {
   }
 
   private component({ name, folder, line }: PlannedComponent): readonly Finding[] {
-    const there = this.byName.get(name) ?? [];
-    const isNewFolder = !this.facts.names.some(({ file }) => file === folder || file.startsWith(`${folder}/`));
+    // What the plan takes away does not stand in the way of a new one with the same name.
+    const there = (this.byName.get(name) ?? []).filter((one) => !this.leaves.has(one));
+    const here = there.filter(({ file }) => isIn(file, folder));
+    if (here.length > 0) {
+      return found('already_there', line, { name, other: filesOf(here) });
+    }
     return [
-      ...(there.length > 0 && !this.moved.has(name) ? found('already_there', line, { name, other: filesOf(there) }) : []),
-      ...(isNewFolder ? found('folder_new', line, { name: folder }) : []),
+      ...(there.length > 0 ? found('name_elsewhere', line, { name, other: filesOf(there) }) : []),
+      ...(this.facts.names.some(({ file }) => isIn(file, folder)) ? [] : found('folder_new', line, { name: folder })),
+      ...this.notAll(line, name),
     ];
   }
 
   private newMember(item: PlannedItem): readonly Finding[] {
     const { target, line } = item;
     const owner = ownerOf(target);
+    if (this.isUnknownId(item)) {
+      return found('not_checked', line, { name: target });
+    }
     const there = this.exportsOf(item);
     if (there.length === 0) {
       return this.comes.has(owner) ? [] : found('no_component', line, { name: nameWithFile(item) });
     }
     const having = there.filter(({ members }) => members.includes(memberOf(target) ?? ''));
-    return having.length > 0 ? found('already_there', line, { name: target, other: filesOf(having) }) : [];
+    return having.length > 0 ? found('already_there', line, { name: target, other: filesOf(having) }) : this.goesToo(item);
   }
 
   private edge({ from, to, member, line }: PlannedEdge): readonly Finding[] {
@@ -88,19 +125,57 @@ export class CodeCheck {
     if (unknown.length > 0) {
       return unknown.flatMap((name) => found('no_component', line, { name }));
     }
-    const target = this.byName.get(to) ?? [];
-    const isPlanned = this.comes.has(to) || this.change.newMembers.some((one) => one.target === `${to}.${member}`);
-    if (member !== '') {
-      return isPlanned || target.some(({ members }) => members.includes(member)) ? [] : found('no_member', line, { name: member, other: to });
+    const goes = [from, to].find((end) => this.goes(end)) ?? (this.goneMembers.has(`${to}.${member}`) ? `${to}.${member}` : undefined);
+    if (goes !== undefined) {
+      return found('goes_too', line, { name: goes });
     }
-    const files = (this.byName.get(from) ?? []).map(({ file }) => file);
-    return target.some(({ users }) => files.some((file) => users.includes(file))) ? found('edge_exists', line, { name: from, other: to }) : [];
+    if (this.comes.has(to) || this.newMembers.has(`${to}.${member}`)) {
+      return [];
+    }
+    const target = this.byName.get(to) ?? [];
+    if (member !== '' && !target.some(({ members }) => members.includes(member))) {
+      return found('no_member', line, { name: member, other: to });
+    }
+    if (this.comes.has(from)) {
+      return [];
+    }
+    // The facts know which file uses a component, not which of its names does, nor which member it uses.
+    const files = new Set((this.byName.get(from) ?? []).map(({ file }) => file));
+    const using = target.flatMap(({ file, users }) => [file, ...users]).filter((file) => files.has(file));
+    if (using.length === 0) {
+      return this.notAll(line, `${from} -> ${to}`);
+    }
+    const isSure = member === '' && target.every(({ file }) => !files.has(file)) && using.some((file) => this.namesOfFile.get(file)?.length === 1);
+    return found(isSure ? 'edge_exists' : 'edge_known', line, { name: from, other: to });
+  }
+
+  /** Whether nothing with this name is left when the plan is carried out. */
+  private goes(name: string): boolean {
+    return this.goneNames.has(name) && !this.comes.has(name) && (this.byName.get(name) ?? []).every((one) => this.leaves.has(one));
+  }
+
+  private goesToo({ target, line }: PlannedItem): readonly Finding[] {
+    const goes = [ownerOf(target), target].find((name) => this.goes(name) || this.goneMembers.has(name));
+    return goes === undefined ? [] : found('goes_too', line, { name: goes });
+  }
+
+  /** What was not found may stand in what was left out. */
+  private notAll(line: number, name: string): readonly Finding[] {
+    const { leftOut } = this.facts;
+    const more = leftOut.length > SHOWN ? `, and ${leftOut.length - SHOWN} more` : '';
+    return leftOut.length === 0 ? [] : found('not_all_read', line, { name, other: `${leftOut.slice(0, SHOWN).join(', ')}${more}` });
+  }
+
+  /** The id of a channel or a command. One such as `terminal.open` looks like a member, but nobody exports a `terminal`. */
+  private isUnknownId({ target }: PlannedItem): boolean {
+    const owner = ownerOf(target);
+    return isId(target) || (memberOf(target) !== null && /^\p{Ll}/u.test(owner) && !this.byName.has(owner) && !this.comes.has(owner));
   }
 
   /** Whether what changes or goes was found. */
   private target(item: PlannedItem): readonly Finding[] {
     const { target, line } = item;
-    if (isChannel(target)) {
+    if (this.isUnknownId(item)) {
       return found('not_checked', line, { name: target });
     }
     const owner = ownerOf(target);
@@ -118,19 +193,22 @@ export class CodeCheck {
   /** Files that only start or pass on export no name a plan could use; they stand among the affected ones. */
   private stillUsed(item: PlannedItem): readonly Finding[] {
     const { target, line } = item;
-    const users = memberOf(target) !== null || this.moved.has(target) ? [] : this.usersOf(item).filter((file) => this.namesOfFile.has(file));
-    return users.length === 0 ? [] : found('gone_in_use', line, { name: target, other: users.join(', ') });
+    if (isId(target) || memberOf(target) !== null || this.moved.has(target) || this.exportsOf(item).length === 0) {
+      return [];
+    }
+    const users = this.usersOf(item, this.settled).filter((file) => this.namesOfFile.has(file));
+    return users.length === 0 ? this.notAll(line, target) : found('gone_in_use', line, { name: target, other: users.join(', ') });
   }
 
-  private usersOf(item: PlannedItem): readonly string[] {
+  private usersOf(item: PlannedItem, without: ReadonlySet<string>): readonly string[] {
     const users = this.exportsOf(item).flatMap((one) => one.users);
-    return [...new Set(users)].filter((file) => !this.spokenOf.has(file)).sort();
+    return [...new Set(users)].filter((file) => !without.has(file)).sort();
   }
 
   /** The exported names a line means. */
   private exportsOf({ target, file }: PlannedItem): readonly ExportedName[] {
-    const all = isChannel(target) ? [] : (this.byName.get(ownerOf(target)) ?? []);
-    return file === '' ? all : all.filter((one) => one.file === file || one.file.startsWith(`${file}/`));
+    const all = isId(target) ? [] : (this.byName.get(ownerOf(target)) ?? []);
+    return file === '' ? all : all.filter((one) => isIn(one.file, file));
   }
 
   private decided({ id, stance, line }: PlannedDecision): readonly Finding[] {
@@ -141,26 +219,31 @@ export class CodeCheck {
     if (decision === undefined) {
       return found('no_decision', line, { name: id });
     }
-    return /^accepted\b/i.test(decision.status) ? [] : found('decision_not_accepted', line, { name: id, other: decision.status });
+    const names = { name: id, other: decision.status };
+    if (/^(?:superseded|deprecated|rejected|withdrawn|replaced)\b/i.test(decision.status)) {
+      return found('decision_ended', line, names);
+    }
+    return /^accepted\b/i.test(decision.status) ? [] : found('decision_not_accepted', line, names);
   }
 
   /** The new texts: names nobody has, a component that goes and is still named, one that comes and is not. */
   private texts(pageOf: ReadPage): readonly Finding[] {
-    const { pages, gone, newComponents, edges, newMembers } = this.change;
-    const texts = pages.filter(({ text }) => text !== '').map(({ page, text, line }) => ({ page, text, line, names: codeNamesIn(text) }));
-    const planned = new Set([...this.comes, ...edges.map(({ member }) => member), ...newMembers.map(({ target }) => memberOf(target) ?? '')]);
-    const leaves = gone.filter(({ target }) => memberOf(target) === null && !this.moved.has(target)).map(({ target }) => target);
+    const { pages, gone, newComponents, edges } = this.change;
+    const texts = pages.filter(({ text }) => text !== '').map(({ page, text, line }) => ({ page, text, line, names: codeNamesIn(text), words: new Set(text.match(WORD)) }));
+    const planned = new Set([...this.comes, ...edges.map(({ member }) => member), ...[...this.newMembers].map((target) => memberOf(target) ?? '')]);
+    const leaves = new Set(gone.map(({ target }) => target).filter((target) => memberOf(target) === null && this.goes(target)));
     return [
       ...texts.flatMap(({ page, line, names }) => {
         const today = pageOf(page);
-        const isKnown = (name: string): boolean => planned.has(name) || this.known.has(name) || (typeof today === 'string' && today.includes(name));
-        const unknown = [...names].filter((name) => !leaves.includes(name) && !isKnown(name));
+        const onPage = new Set(typeof today === 'string' ? today.match(WORD) : []);
+        const isKnown = (name: string): boolean => planned.has(name) || this.known.has(name) || onPage.has(name);
+        const unknown = [...names].filter((name) => !leaves.has(name) && !isKnown(name));
         return [
-          ...leaves.filter((name) => names.has(name)).flatMap((name) => found('text_names_gone', line, { name })),
+          ...[...leaves].filter((name) => names.has(name)).flatMap((name) => found('text_names_gone', line, { name })),
           ...(unknown.length === 0 ? [] : found('text_names_unknown', line, { name: unknown.join(', ') })),
         ];
       }),
-      ...(texts.length === 0 ? [] : newComponents.filter(({ name }) => !this.moved.has(name) && !texts.some(({ text }) => text.includes(name))).flatMap(({ name, line }) => found('text_without_new', line, { name }))),
+      ...(texts.length === 0 ? [] : newComponents.filter(({ name }) => !this.moved.has(name) && !texts.some(({ words }) => words.has(name))).flatMap(({ name, line }) => found('text_without_new', line, { name }))),
     ];
   }
 }

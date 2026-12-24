@@ -1,42 +1,41 @@
 import { findingOf, type Finding, type FindingKind } from './findings';
-import { readMarkdownPage, withoutEnd, type MarkdownPage, type PageHeading } from './markdown-page';
-import { componentOf, decisionOf, edgeOf, entriesIn, itemOf, memberItemOf, type Entry } from './parse-items';
-import { END, pageMarks, stepsOf } from './parse-pages';
+import { MOST_TEXT, readMarkdownPage, withoutEnd, type MarkdownPage, type PageHeading } from './markdown-page';
+import { componentOf, decisionOf, edgeOf, entriesIn, FORMS, itemOf, memberItemOf, type Entry } from './parse-items';
+import { firstMark, PageTexts, strayMarks } from './parse-pages';
 import type { PlannedChange, PlannedItem } from './planned-change';
 
-export const CHAPTER = 'Architecture change';
-const KEYS = ['status', 'verdict', 'why', 'new', 'edge', 'change', 'gone', 'decision'];
+const CHAPTER = 'Architecture change';
+const KEYS = ['verdict', 'why', 'new', 'edge', 'change', 'gone', 'decision'];
 /** These stand there once. */
-const SINGLE = ['status', 'verdict', 'why'];
+const SINGLE = ['verdict', 'why'];
 
 /**
  * Reads a planned change out of a Markdown text (`specs/architecture-change.md`), which may hold other chapters. It
  * always answers: what cannot be read stands in `findings`, and nothing is passed over in silence.
  */
 export function parseChange(text: string): PlannedChange {
+  if (text.length > MOST_TEXT) {
+    return { ...changeFrom([], []), findings: [findingOf('too_large', 1)] };
+  }
   const page = readMarkdownPage(text.replace(/^\uFEFF/, ''));
   const chapters = page.headings.filter((heading) => heading.text.toLowerCase() === CHAPTER.toLowerCase());
   const [chapter] = chapters;
   if (chapter === undefined) {
     return { ...changeFrom([], []), findings: [findingOf('no_chapter', 1)] };
   }
-  const { marks, hidden } = pageMarks(page);
-  const next = page.headings.find(({ at }) => at > chapter.at)?.at ?? page.lines.length;
-  const first = marks.find(({ at }) => at > chapter.at)?.at ?? page.lines.length;
-  const own = first <= next ? marks.filter(({ at }) => at > chapter.at) : [];
-  const end = own.find(({ text: mark }) => mark === END)?.at ?? (own.length > 0 ? page.lines.length : next);
-  const rows = entriesIn(page.lines.map(withoutEnd), chapter.at + 1, Math.min(first, next));
-  const { steps, findings } = stepsOf(page, own);
-  const change = changeFrom(rows.entries, [
-    ...chapterFindings(page, chapters),
-    ...rows.findings,
-    ...hidden.filter(({ at }) => at > chapter.at && at < end).map((mark) => findingOf('hidden_page', mark.at + 1, { name: mark.text })),
-    ...marks.filter((mark) => !own.includes(mark)).map((mark) => findingOf('stray_page', mark.at + 1, { name: mark.text })),
-    ...findings,
-  ]);
-  const read = { ...change, title: titleAbove(page, chapter), pages: steps };
+  // The page texts stand in code blocks, so the next heading is one of the text around the chapter.
+  const own = { from: chapter.at + 1, to: chapter.introEnd };
+  const pages = { from: firstMark(page, own), to: own.to };
+  const rows = entriesIn(page.lines.map(withoutEnd), { from: own.from, to: pages.from }, codeBlocks(page));
+  const texts = new PageTexts(page).read(pages);
+  const change = changeFrom(rows.entries, [...chapterFindings(page, chapters), ...rows.findings, ...strayMarks(page, own), ...texts.findings]);
+  const read = { ...change, title: titleAbove(page, chapter), pages: texts.steps };
   return { ...read, findings: [...read.findings, ...verdictFindings(read, chapter.at + 1)].sort((a, b) => a.line - b.line) };
 }
+
+/** The first line of each code block, and the line after it. */
+const codeBlocks = ({ tokens, bodyAt }: MarkdownPage): ReadonlyMap<number, number> =>
+  new Map(tokens.flatMap(({ type, level, map }) => (type === 'fence' && level === 0 && map ? [[bodyAt + map[0], bodyAt + map[1]] as const] : [])));
 
 const titleAbove = ({ headings }: MarkdownPage, { at }: PageHeading): string => headings.find((one) => one.level === 1 && one.at < at)?.text ?? '';
 
@@ -58,7 +57,7 @@ function changeFrom(entries: readonly Entry[], before: readonly Finding[]): Plan
     own.flatMap((entry) => {
       const found = read(entry);
       if (found === null) {
-        note('unreadable', entry, `${entry.key}: ${entry.value}`);
+        note('unreadable', entry, `${entry.key}: ${entry.value}`, FORMS[entry.key]);
       }
       return found === null ? [] : [found];
     });
@@ -75,7 +74,6 @@ function changeFrom(entries: readonly Entry[], before: readonly Finding[]): Plan
   const isMember = (entry: Entry): boolean => memberItemOf(entry) !== null;
   const change = {
     title: '',
-    status: one('status', ['planned', 'example']) ?? 'planned',
     verdict: one('verdict', ['fits', 'changes']),
     why: of('why')[0]?.value ?? '',
     newComponents: each(of('new').filter((entry) => !isMember(entry)), componentOf),

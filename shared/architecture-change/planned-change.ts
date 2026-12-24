@@ -4,11 +4,11 @@ import type { Finding } from './findings';
 export interface PlannedChange {
   /** The first `# ` heading above the chapter; empty without one. */
   readonly title: string;
-  readonly status: ChangeStatus;
   /** Null when the chapter gives none. */
   readonly verdict: 'fits' | 'changes' | null;
   readonly why: string;
   readonly newComponents: readonly PlannedComponent[];
+  /** New members of components, channels and commands. */
   readonly newMembers: readonly PlannedItem[];
   readonly edges: readonly PlannedEdge[];
   readonly changed: readonly PlannedItem[];
@@ -19,11 +19,9 @@ export interface PlannedChange {
   readonly findings: readonly Finding[];
 }
 
-export type ChangeStatus = 'planned' | 'example';
-
 /** What a line is about, and what is said of it. `line` counts from 1 in the text the change was read from. */
 export interface PlannedItem {
-  /** `Component`, `Component.member`, or a channel such as `note:save`. */
+  /** `Component`, `Component.member`, or the id of a channel or a command such as `note:save`. */
   readonly target: string;
   /** The file or folder that is meant, where the name alone could mean several; else empty. */
   readonly file: string;
@@ -79,7 +77,8 @@ export interface PageStep {
 /** The component of `Component.member`, or the name itself. */
 export const ownerOf = (target: string): string => target.split('.')[0] ?? target;
 export const memberOf = (target: string): string | null => target.split('.')[1] ?? null;
-export const isChannel = (target: string): boolean => target.includes(':');
+/** An id that cannot be a component or a member of one. */
+export const isId = (target: string): boolean => !/^[\p{L}_$][\p{L}\p{N}_$]*(?:\.[\p{L}_$][\p{L}\p{N}_$]*)?$/u.test(target);
 
 /** Components the plan takes from one folder and puts in another: they stand among what goes and what comes. */
 export function movedIn({ gone, newComponents }: PlannedChange): ReadonlySet<string> {

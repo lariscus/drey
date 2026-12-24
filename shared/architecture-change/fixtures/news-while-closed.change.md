@@ -20,6 +20,7 @@
 
 <!-- page: docs/architecture/building-blocks/drey-service/README.md -->
 
+```markdown
 ### The icon and the window
 
 While the service runs, Drey's icon sits next to the clock with a dot.
@@ -40,5 +41,4 @@ A click on the icon opens the service window (`ServiceWindowController`). It has
 What stands there about a part, the part says itself ([`ServicePartView`](../../../../shared/plugin-api/service-view.ts)): the name, the line and the buttons of each component, blocks of figures below them, entries for the menu, and its rows in the settings. The shell asks for it with `GET /view` and sends a choice back with `POST /parts/<id>/choose`. It takes nothing unchecked: a piece that is not as the contract says is left out and logged once, and a row of another part's component is none. While a part does not answer, its last good view stands. A choice that asks first is taken to the part only when the window has said that the user agreed. `PartLooks` puts it together with the state the shell knows. While the service is gone, it draws what the part has said for that case. A part that says nothing is shown by the names of its components.
 
 Icon and window hold nothing but which news were shown. Every number comes from the service, and every press goes back to it. So a crash of the icon harms no work, and hiding it in the settings does not stop the service.
-
-<!-- end of pages -->
+```

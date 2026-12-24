@@ -79,8 +79,8 @@ The binding detail behind the invariants in `AGENTS.md`. Read the bullet of the 
 
 ## Planned changes of an architecture (ADR-0159)
 
-- `shared/architecture-change/` owns the format of `specs/architecture-change.md`: read, write, check, weave into the pages, compare. Pure; a new key gets a check in the same change, or it stays refused.
-- Weaving loses and doubles no text of a page: a new way to change a page is a new place in `weave-places.ts`, never a replacement beside it. Whether code has a name is asked of the `CodeFacts` handed in, never of the files.
+- `shared/architecture-change/` owns the format of `specs/architecture-change.md`: read, check, weave into the pages, compare. Pure; a new key gets a check in the same change, or it stays refused.
+- Weaving loses and doubles no text of a page: a new way to change a page is a new place in `weave-places.ts`, never a replacement beside it. Whether code has a name is asked of the `CodeFacts` handed in, never of the files. A line `agrees` only for what was looked up, and check and weaving ask one function (`weavePages`) what stands in the way.
 
 ## Views layout
 

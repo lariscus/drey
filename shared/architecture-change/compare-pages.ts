@@ -1,14 +1,16 @@
 import { touched, type ChangedPage, type Fate, type PageBlock, type Run } from './changed-page';
 import { compare } from './longest-common';
-import { blocksOf } from './page-blocks';
+import { blocksOf, type SourceBlock } from './page-blocks';
 
 const textOf = ({ cells }: PageBlock): string => cells.map((runs) => runs.map(({ text, look, href }) => `${look} ${href ?? ''} ${text}`).join('')).join('|');
-const keyOf = (block: PageBlock): string => `${block.kind} ${block.level} ${String(block.head)} ${textOf(block)} ${block.source}`;
+const keyOf = (block: PageBlock): string => `${block.kind} ${block.level} ${String(block.head)} ${textOf(block)} ${block.kind === 'code' ? block.mark : ''} ${block.source}`;
 const wordsOf = (runs: readonly Run[]): readonly Run[] => runs.flatMap((run) => (run.look === 'code' ? [run] : (run.text.match(/\s+|[\p{L}\p{N}_'-]+|[^\s\p{L}\p{N}_'-]/gu) ?? []).map((text) => ({ ...run, text }))));
 const isWord = ({ text }: Run): boolean => /[\p{L}\p{N}]/u.test(text);
 
 /** Below this share of common words two texts are read as another text, not as a changed one. */
 const LIKE = 0.45;
+/** Blocks with more pairs of words than this are not searched for the ones that became each other. */
+const MOST_PAIRS = 40_000_000;
 /** So few words between two changes are read more easily as part of them. */
 const ISLAND = 2;
 
@@ -16,7 +18,9 @@ const ISLAND = 2;
 export function comparePage(path: string, before: string | null, after: string | null): ChangedPage {
   const [old, planned] = [blocksOf(before ?? ''), blocksOf(after ?? '')];
   const title = [...planned, ...old].find(({ kind, level }) => kind === 'heading' && level === 1);
-  const blocks = compareBlocks(old, planned);
+  const blocks = compareBlocks(old, planned)
+    .filter(({ isHidden, fate }) => !isHidden || fate !== 'same')
+    .map(({ isHidden: _, ...block }): PageBlock => block);
   const isSeen = blocks.some(touched);
   return { path, title: title?.cells[0]?.map(({ text }) => text).join('') ?? path, blocks, unseen: !isSeen && lfOf(before) !== lfOf(after) };
 }
@@ -24,10 +28,10 @@ export function comparePage(path: string, before: string | null, after: string |
 const lfOf = (text: string | null): string | null => text?.replace(/\r\n?/g, '\n') ?? null;
 
 /** One list in which each block and word says whether it stays, comes or goes. */
-function compareBlocks(before: readonly PageBlock[], after: readonly PageBlock[]): readonly PageBlock[] {
-  const blocks: PageBlock[] = [];
-  let gone: PageBlock[] = [];
-  let come: PageBlock[] = [];
+function compareBlocks(before: readonly SourceBlock[], after: readonly SourceBlock[]): readonly SourceBlock[] {
+  const blocks: SourceBlock[] = [];
+  let gone: SourceBlock[] = [];
+  let come: SourceBlock[] = [];
   const settle = (): void => {
     blocks.push(...pairUp(gone, come));
     gone = [];
@@ -48,10 +52,13 @@ function compareBlocks(before: readonly PageBlock[], after: readonly PageBlock[]
 }
 
 /** Among blocks that went and came at one place: which one became which. */
-function pairUp(gone: readonly PageBlock[], come: readonly PageBlock[]): readonly PageBlock[] {
-  const blocks: PageBlock[] = [];
+function pairUp(gone: readonly SourceBlock[], come: readonly SourceBlock[]): readonly SourceBlock[] {
+  if (sizeOf(gone) * sizeOf(come) > MOST_PAIRS) {
+    return [...gone.map((one) => as('gone', one)), ...come.map((one) => as('new', one))];
+  }
+  const blocks: SourceBlock[] = [];
   let next = 0;
-  let waiting: PageBlock[] = [];
+  let waiting: SourceBlock[] = [];
   /** What goes stands before what comes in its place. */
   const put = (upTo: number): void => {
     blocks.push(...gone.slice(next, upTo).map((before) => as('gone', before)), ...waiting);
@@ -71,6 +78,8 @@ function pairUp(gone: readonly PageBlock[], come: readonly PageBlock[]): readonl
   return blocks;
 }
 
+const sizeOf = (blocks: readonly PageBlock[]): number => blocks.reduce((sum, { cells }) => sum + 1 + cells.flatMap(wordsOf).length, 0);
+
 function isLike(before: PageBlock, after: PageBlock): boolean {
   if (before.kind !== after.kind || before.level !== after.level || before.head !== after.head || before.cells.length !== after.cells.length) {
     return false;
@@ -86,9 +95,9 @@ function isLike(before: PageBlock, after: PageBlock): boolean {
   return common / Math.max(1, Math.max(a!.length, b!.length)) >= LIKE;
 }
 
-const as = (fate: Fate, block: PageBlock): PageBlock => ({ ...block, fate, cells: block.cells.map((runs) => runs.map((run) => ({ ...run, fate }))) });
+const as = (fate: Fate, block: SourceBlock): SourceBlock => ({ ...block, fate, cells: block.cells.map((runs) => runs.map((run) => ({ ...run, fate }))) });
 
-const merge = (before: PageBlock, after: PageBlock): PageBlock => ({
+const merge = (before: SourceBlock, after: SourceBlock): SourceBlock => ({
   ...after,
   cells: after.cells.map((runs, i) => compareRuns(before.cells[i] ?? [], runs)),
   was: before.source === after.source ? null : before.source,

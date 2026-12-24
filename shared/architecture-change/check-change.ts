@@ -2,10 +2,12 @@ import { CodeCheck } from './check-code';
 import type { CheckedChange, Standing } from './checked-change';
 import type { CodeReading } from './code-facts';
 import { comparePage } from './compare-pages';
-import { isRefused, type Finding } from './findings';
+import { isRefused, type Finding, type FindingKind } from './findings';
 import type { PlannedChange } from './planned-change';
-import { isUnread, weavePage, type ReadPage } from './weave';
+import { isUnread, weavePages, type ReadPage } from './weave';
 
+/** The facts do not hold what it would take to say more. */
+const OPEN: readonly FindingKind[] = ['not_checked', 'not_all_read', 'edge_known', 'decision_not_accepted'];
 const NO_FACTS = { names: [], decisions: [], leftOut: [] };
 
 /**
@@ -17,14 +19,11 @@ export function checkChange(change: PlannedChange, code: CodeReading, pageOf: Re
   const check = new CodeCheck(change, 'unread' in code ? NO_FACTS : code);
   const found = codeUnread === null ? check.findings(pageOf) : [];
   const pages = pagesOf(change, pageOf);
-  const standing = (line: number, isKnown = true): Standing => {
-    const kinds = found.filter((finding) => finding.line === line);
-    const has = (test: (finding: Finding) => boolean): boolean => kinds.some(test);
-    if (codeUnread !== null || !isKnown || has(({ kind }) => kind === 'not_checked')) {
-      return 'unchecked';
-    }
-    return has(({ weight }) => weight === 'contradicts') ? 'contradicts' : has(({ weight }) => weight === 'not_found') ? 'not_found' : 'agrees';
-  };
+  const byLine = new Map<number, Finding[]>();
+  for (const finding of found) {
+    byLine.set(finding.line, [...(byLine.get(finding.line) ?? []), finding]);
+  }
+  const standing = (line: number, isKnown = true): Standing => (codeUnread !== null || !isKnown ? 'unchecked' : standingOf(byLine.get(line) ?? []));
   const checked = <T extends { readonly line: number }>(items: readonly T[]): readonly (T & { readonly standing: Standing })[] => items.map((item) => ({ ...item, standing: standing(item.line) }));
   return {
     change,
@@ -44,14 +43,16 @@ export function checkChange(change: PlannedChange, code: CodeReading, pageOf: Re
   };
 }
 
+function standingOf(findings: readonly Finding[]): Standing {
+  const worst = (['contradicts', 'not_found'] as const).find((weight) => findings.some((one) => one.weight === weight));
+  return worst ?? (findings.some(({ kind }) => OPEN.includes(kind)) ? 'unchecked' : 'agrees');
+}
+
 function pagesOf(change: PlannedChange, pageOf: ReadPage): Pick<CheckedChange, 'pages' | 'findings'> & { readonly notCompared: readonly string[] } {
-  const paths = [...new Set(change.pages.map(({ page }) => page))];
   if (isRefused(change.findings)) {
-    return { pages: [], findings: [], notCompared: paths };
+    return { pages: [], findings: [], notCompared: [...new Set(change.pages.map(({ page }) => page))] };
   }
-  const results = paths.map((path) => {
-    const now = pageOf(path);
-    const woven = weavePage(change.pages.filter(({ page }) => page === path), now, now);
+  const results = weavePages(change.pages, pageOf, pageOf).map(({ path, now, woven }) => {
     return { path, findings: woven.woven ? [] : woven.findings, page: woven.woven && !isUnread(now) ? comparePage(path, now, woven.result) : null };
   });
   return {

@@ -44,7 +44,7 @@ the new text of a section in the place of the old one.
 
 5 meets the driver fully, 1 hardly.
 
-| Driver \ Option | A | **A Markdown chapter:** a list of `key: value` and the new text of each section | B | **A data file** (YAML or JSON) beside the pages | C | **The changed pages on a branch:** the difference is the plan | D | **Free text** that a model compares with the code |
+| Driver \ Option | A | **A Markdown chapter:** a list of `key: value` and the new text of each section in a code block | B | **A data file** (YAML or JSON) beside the pages | C | **The changed pages on a branch:** the difference is the plan | D | **Free text** that a model compares with the code |
 |---|:-:|---|:-:|---|:-:|---|:-:|---|
 | Readable without a tool | **★ 5** | Plain sentences, the pages as they will read | 2 | Whole sections of Markdown inside a data format | 3 | The text is clear, what comes and goes has to be guessed | **★ 5** | Plain sentences |
 | Checked line by line | **★ 5** | Each line names one thing | **★ 5** | The same | 2 | Pages do not say who uses what | 1 | Each check can come out differently |
@@ -60,7 +60,7 @@ Drey owns the format and the code for it, and there is one reader of code.
 
 **The format and its code (built)**
 
-1. The code is pure, in `shared/architecture-change/`: it reads and writes the
+1. The code is pure, in `shared/architecture-change/`: it reads the
    chapter, checks it, weaves the texts in and compares pages. It opens no file. A
    plugin gets it as `@drey/kernel/architecture-change`, so nobody writes a second
    parser.
@@ -71,7 +71,7 @@ Drey owns the format and the code for it, and there is one reader of code.
 4. A section that a new text leaves out has to be said to go.
 5. The check holds the change against plain facts that are handed to it
    (`CodeFacts`). It says "not found among the exported names", and it lists what
-   the reading left out.
+   the reading left out. A line agrees only when everything it needs was looked up.
 
 **One reader of code (not built)**
 
@@ -82,8 +82,11 @@ Drey owns the format and the code for it, and there is one reader of code.
 
 ## Consequences
 
-- A plan can be confirmed, checked and carried into the pages without a model, and
-  the same plan always gives the same answer.
+- A plan can be checked and woven into the pages without a model, and the same plan
+  with the same facts and pages always gives the same answer. Whether the plan is
+  good, and whether a decision really fits it, a person has to judge.
+- The code returns texts and writes none. Whoever writes them has to keep to the
+  documentation folder and to check links on the disk.
 - Whoever keeps a confirmed change also keeps how its pages read at that moment, or
   the commit they can be read from.
 - An agent has to write whole sections. That costs more text than a difference, and

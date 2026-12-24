@@ -1,5 +1,6 @@
 import { findingOf, isRefused, type Finding } from './findings';
-import { linesOf, readMarkdownPage, textIn, withoutEnd, type MarkdownPage } from './markdown-page';
+import { linesOf, MOST_TEXT, readMarkdownPage, textIn, withoutEnd, type MarkdownPage } from './markdown-page';
+import { pathKey } from './page-path';
 import type { PageStep, PlannedChange } from './planned-change';
 import { placesOf, type Place } from './weave-places';
 import { WovenPage } from './woven-page';
@@ -23,6 +24,13 @@ const done = <T>(result: T): Woven<T> => ({ woven: true, result });
 
 const withLf = (text: string): string => linesOf(text.replace(/^\uFEFF/, '')).map(withoutEnd).join('\n');
 
+/** What became of one page of a change. */
+export interface PageResult {
+  readonly path: string;
+  readonly now: PageReading;
+  readonly woven: Woven<string | null>;
+}
+
 /**
  * The pages of a confirmed change with its texts in their places, all of them or none. `now` gives a page as it reads
  * now, `confirmed` as it read when the change was confirmed; a preview gives the same twice. It writes nothing.
@@ -31,15 +39,28 @@ export function weaveChange(change: PlannedChange, now: ReadPage, confirmed: Rea
   if (isRefused(change.findings)) {
     return stopped(change.findings.filter(({ weight }) => weight === 'refused'));
   }
-  const paths = [...new Set(change.pages.map(({ page }) => page))];
-  // Two spellings of one path are one file on some disks, and the second text would replace the first.
-  const spelled = change.pages.find(({ page }) => paths.some((path) => path !== page && path.toLowerCase() === page.toLowerCase()));
-  if (spelled !== undefined) {
-    return stopped([findingOf('page_spelled', spelled.line, { name: spelled.page })]);
-  }
-  const pages = paths.map((path) => ({ path, woven: weavePage(change.pages.filter(({ page }) => page === path), now(path), confirmed(path)) }));
+  const pages = weavePages(change.pages, now, confirmed);
   const findings = pages.flatMap(({ woven }) => (woven.woven ? [] : woven.findings));
   return findings.length > 0 ? stopped(findings) : done(pages.flatMap(({ path, woven }) => (woven.woven ? [{ path, text: woven.result }] : [])));
+}
+
+/** Each page by itself. Check and weaving both take what stands in the way from here, so neither knows more than the other. */
+export function weavePages(steps: readonly PageStep[], now: ReadPage, confirmed: ReadPage): readonly PageResult[] {
+  const files = new Map<string, [PageStep, ...PageStep[]]>();
+  for (const step of steps) {
+    const own = files.get(pathKey(step.page));
+    if (own === undefined) {
+      files.set(pathKey(step.page), [step]);
+    } else {
+      own.push(step);
+    }
+  }
+  return [...files.values()].map((own) => {
+    const path = own[0].page;
+    const other = own.find(({ page }) => page !== path);
+    const is = now(path);
+    return { path, now: is, woven: other === undefined ? weavePage(own, is, confirmed(path)) : stopped([findingOf('page_spelled', other.line, { name: path, other: other.page })]) };
+  });
 }
 
 /**
@@ -47,15 +68,14 @@ export function weaveChange(change: PlannedChange, now: ReadPage, confirmed: Rea
  * confirmation; otherwise nothing is, and the findings name the places that stand in the way. All other lines stay
  * byte for byte. A page that reads as planned already is given back as it is.
  */
-export function weavePage(steps: readonly PageStep[], now: PageReading, confirmed: PageReading): Woven<string | null> {
-  const [first] = steps;
-  if (first === undefined) {
-    return stopped([]);
-  }
-  const { page: name, line } = first;
+function weavePage(steps: readonly [PageStep, ...PageStep[]], now: PageReading, confirmed: PageReading): Woven<string | null> {
+  const { page: name, line } = steps[0];
   if (isUnread(now) || isUnread(confirmed)) {
     const reason = [now, confirmed].find(isUnread)?.unread ?? '';
     return stopped([findingOf('page_unread', line, { name, other: reason })]);
+  }
+  if (Math.max(now?.length ?? 0, confirmed?.length ?? 0) > MOST_TEXT) {
+    return stopped([findingOf('page_too_large', line, { name })]);
   }
   const whole = steps.find(({ place }) => place === 'new_page' || place === 'gone_page');
   if (whole !== undefined) {
@@ -88,7 +108,8 @@ function weaveSections(steps: readonly PageStep[], now: string, confirmed: strin
     return done(now);
   }
   const { page, places, findings } = readPlaces(steps, now);
-  const changed = places.filter((place) => !isInsertion(place) && textOf(page, place) !== textOf(before.page, before.places.find(({ step }) => step === place.step)));
+  const placeBefore = new Map(before.places.map((place) => [place.step, place]));
+  const changed = places.filter((place) => !isInsertion(place) && textOf(page, place) !== textOf(before.page, placeBefore.get(place.step)));
   const all = [...findings, ...changed.map(({ step }) => findingOf('section_changed', step.line, { name: step.heading, other: step.page }))];
   return all.length > 0 ? stopped(all) : weaveInto(steps, now);
 }

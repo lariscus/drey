@@ -3,8 +3,8 @@ import type { Finding } from './findings';
 import type { PlannedChange, PlannedComponent, PlannedDecision, PlannedEdge, PlannedItem } from './planned-change';
 
 /**
- * What the code says to a line: it `agrees`, as nothing that was read says otherwise, it `contradicts`, the name was `not_found` among what was read, or the
- * line was `unchecked` because the reading does not hold what it would take.
+ * What the code says to a line: it `agrees`, as everything the line needs was looked up and fits, it `contradicts`, a name
+ * was `not_found` among what was read, or the line was `unchecked` because the reading does not hold what it would take.
  */
 export type Standing = 'agrees' | 'contradicts' | 'not_found' | 'unchecked';
 
