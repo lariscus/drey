@@ -9,6 +9,12 @@
 # nobody is offered a version before a person publishes it. Its text is
 # `docs/release-notes/v<version>.md`.
 #
+# A manual run with "development" ticked puts them up as a pre-release instead, at
+# once and with a version of its own (`scripts/development-version.mjs`). A Drey
+# whose owner chose Development in Settings is offered it. Nothing starts such a
+# run by itself. An old state is removed with its tag:
+# `gh release delete v<version> --cleanup-tag`.
+#
 # The Electron and electron-builder caches lie in the workspace, so that
 # actions/cache can pick them up. fetch-depth is 0 because
 # scripts/stamp-build.mjs counts the commits for the build number.
@@ -23,9 +29,15 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      development:
+        description: Publish this state as a development version (a pre-release)
+        type: boolean
+        default: false
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A push does not cancel a development state on its way.
+  group: ci-${{ github.ref }}${{ inputs.development && '-development' || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -36,6 +48,8 @@ jobs:
     name: Build, test & package (Windows)
     runs-on: windows-latest
     timeout-minutes: 120
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     env:
       ELECTRON_CACHE: ${{ github.workspace }}\.cache\electron
       ELECTRON_BUILDER_CACHE: ${{ github.workspace }}\.cache\electron-builder
@@ -61,6 +75,11 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Version of a development state
+        id: version
+        if: inputs.development
+        run: node scripts/development-version.mjs ${{ github.run_number }}
 
       # Drey flushes every file it saves; on the runner's system drive that takes a multiple of the time of this one.
       - name: Temporary files on the fast drive
@@ -143,8 +162,8 @@ jobs:
         run: npm run verify:pack
 
       # What a plugin in a repository of its own is built and tested with; that repository takes it from the release.
-      - name: Build the dev kit (v* tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Build the dev kit (what goes on a release)
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.development
         # The app test renews pictures under docs/; the kit is to be the commit and nothing else.
         run: |
           git checkout -- docs
@@ -184,6 +203,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Version of a development state
+        if: inputs.development
+        run: node scripts/development-version.mjs ${{ github.run_number }}
+
       - name: Lint, cycles, typechecks
         run: npm run lint && npm run cycles && npm run typecheck
 
@@ -209,8 +232,8 @@ jobs:
         run: xvfb-run --auto-servernum npm run verify:pack
 
       # What a plugin in a repository of its own is built and tested with; that repository takes it from the release.
-      - name: Build the dev kit (v* tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Build the dev kit (what goes on a release)
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.development
         run: npm run build:dev-kit
 
       - name: Upload packages (v* tags and manual runs)
@@ -229,9 +252,9 @@ jobs:
   # The only job with write access: it runs no code of the repository, it takes
   # the packages the two jobs above built and smoke-tested.
   release:
-    name: Draft release
+    name: Release
     needs: [windows, linux]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.development
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -244,12 +267,16 @@ jobs:
         with:
           path: packages
 
-      - name: Put the packages on a draft release
+      - name: Put the packages on a draft release, a development state on a pre-release
         uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
-          draft: true
-          name: Drey ${{ github.ref_name }}
-          body_path: docs/release-notes/${{ github.ref_name }}.md
+          draft: ${{ !inputs.development }}
+          prerelease: ${{ inputs.development || false }}
+          tag_name: ${{ inputs.development && format('v{0}', needs.windows.outputs.version) || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          name: Drey ${{ inputs.development && format('v{0}', needs.windows.outputs.version) || github.ref_name }}
+          body_path: ${{ !inputs.development && format('docs/release-notes/{0}.md', github.ref_name) || '' }}
+          body: ${{ inputs.development && 'A development state of Drey, tested less than a stable version.' || '' }}
           fail_on_unmatched_files: true
           files: |
             packages/*/release/drey-*-setup.exe
