@@ -587,8 +587,7 @@ export class PluginApiFactory {
           ),
         registerLeaveGuard: (guard) => track(this.leaveGuards.register(guard)),
         showMessage: (message, title) => this.dialogs.message({ message, title }),
-        // The key itself turns the Cancel button on (ConfirmDialogService); absent it draws OK only.
-        confirm: (request) => this.dialogs.confirm({ ...request, cancelLabel: request.cancelLabel }),
+        confirm: (request) => this.dialogs.confirm(request),
         notify: (request) => showOsNotification(request, () => this.windowChrome.focus(), browserNotificationApi()),
         createTagField: (opts) => {
           // Same component the base entry drawer mounts (milestone 33):

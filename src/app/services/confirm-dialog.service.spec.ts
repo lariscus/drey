@@ -11,6 +11,7 @@ describe('ConfirmDialogService', () => {
   it('confirm resolves true on accept and false on cancel', async () => {
     const first = service.confirm({ message: 'Delete "a.md"?', confirmLabel: 'Delete' });
     expect(service.current()?.message).toBe('Delete "a.md"?');
+    expect(service.current()?.cancelLabel).toBe('Cancel');
 
     service.accept();
     await expect(first).resolves.toBe(true);

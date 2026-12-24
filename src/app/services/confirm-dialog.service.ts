@@ -88,7 +88,7 @@ export class ConfirmDialogService {
    * nothing left to ask: the dialog goes by itself, answered `false`.
    */
   async confirm(request: ConfirmRequest, gone?: Promise<unknown>): Promise<boolean> {
-    return (await this.show(request, gone)) === 'accept';
+    return (await this.show({ ...request, cancelLabel: request.cancelLabel ?? 'Cancel' }, gone)) === 'accept';
   }
 
   /**
@@ -151,7 +151,7 @@ export class ConfirmDialogService {
       title: req.title,
       message: req.message,
       confirmLabel: ('confirmLabel' in req ? req.confirmLabel : undefined) ?? 'OK',
-      cancelLabel: 'cancelLabel' in req ? (req.cancelLabel ?? 'Cancel') : null,
+      cancelLabel: 'cancelLabel' in req ? (req.cancelLabel ?? null) : null,
       discardLabel: null,
       danger: 'danger' in req && req.danger === true,
       unasked: 'unasked' in req && req.unasked === true,
