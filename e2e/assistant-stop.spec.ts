@@ -12,11 +12,20 @@ import { workerPort } from './fixtures/worker-port';
  * sent then, the message waits for the turn and goes out when the answer is in.
  *
  * A mocked OpenAI-compatible model that starts an answer and never finishes it, so the turn
- * stays running until it is cancelled -- unless the question says `slowly`: that one is
- * answered after a moment.
+ * stays running until it is cancelled -- unless the question says `slowly`: that answer ends
+ * when the test says so (`finishAnswers`), however long the machine takes for the steps before.
  */
 const PORT = workerPort(27341);
 const BASE_URL = `http://127.0.0.1:${PORT}/v1`;
+
+/** The ends of the answers to a `slowly` question, held back until `finishAnswers`; null = no longer held back. */
+let held: (() => void)[] | null = [];
+const holdBack = (finish: () => void): void => void (held === null ? finish() : held.push(finish));
+function finishAnswers(): void {
+  const ends = held ?? [];
+  held = null;
+  ends.forEach((finish) => finish());
+}
 
 /** The last user message of a chat-completions body. */
 function lastUserText(raw: string): string {
@@ -43,20 +52,20 @@ function handler(req: http.IncomingMessage, res: http.ServerResponse): void {
       const finishes = /slowly/.test(lastUserText(raw));
       if (!raw.includes('"stream":true')) {
         if (finishes) {
-          setTimeout(() => {
+          holdBack(() => {
             res.writeHead(200, { 'content-type': 'application/json' });
             res.end(JSON.stringify({ choices: [{ message: { content: 'Done.' } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }));
-          }, 1500);
+          });
         }
         return; // otherwise hold it open, no answer
       }
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Thinking it over' } }] })}\n\n`);
       if (finishes) {
-        setTimeout(() => {
+        holdBack(() => {
           res.write('data: [DONE]\n\n');
           res.end();
-        }, 1500);
+        });
       }
     });
     return;
@@ -65,13 +74,14 @@ function handler(req: http.IncomingMessage, res: http.ServerResponse): void {
   res.end();
 }
 
+// Opened by the worker, not when the file is read: Playwright's main process reads it too, and its server would hold the
+// port and take the questions of the first worker.
 const server = http.createServer(handler);
-server.on('error', (err) => {
-  if ((err as NodeJS.ErrnoException).code !== 'EADDRINUSE') {
-    throw err;
-  }
+test.beforeAll(() => new Promise<void>((resolve, reject) => void server.once('error', reject).listen(PORT, '127.0.0.1', resolve)));
+test.afterAll(() => {
+  server.closeAllConnections();
+  return new Promise<void>((resolve) => void server.close(() => resolve()));
 });
-server.listen(PORT, '127.0.0.1');
 
 test.use({
   seedVault: { 'notiz.md': '# Note\n\nText.\n' },
@@ -128,6 +138,7 @@ test('Send turns into Stop while the turn runs; a click or Esc stops it', async 
 });
 
 test('text during a turn makes it Send; sent then, it waits for the answer and goes out after', async ({ page }) => {
+  held = [];
   await openAssistant(page);
   const send = page.locator('.assistant-panel .assistant-composer button.send');
   const queued = page.locator('.assistant-panel .assistant-composer .chip.queued');
@@ -149,6 +160,7 @@ test('text during a turn makes it Send; sent then, it waits for the answer and g
   await expect(send).toHaveClass(/\bstop\b/);
 
   // The first answer comes in; the queued question goes out (and, never answered, runs on).
+  finishAnswers();
   await expect(page.locator('.assistant-thread .tx-you', { hasText: 'A second question' })).toHaveCount(1, { timeout: 10000 });
   await expect(queued).toHaveCount(0);
   await expect(send).toHaveClass(/\bstop\b/);
