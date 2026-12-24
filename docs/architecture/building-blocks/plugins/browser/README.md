@@ -63,7 +63,7 @@ It draws the toolbar, the search field and an empty area where the page belongs.
 
 ### `PointingStore`: where he points, and the note
 
-It knows in which tab the owner points, and keeps the note about the element he picked: his words, whom it goes to, and why it was not taken. The note belongs to its tab and stays there when another tab comes to the front. `createNoteBox` draws it. The page has to step aside for that, so a picture of the page from the moment of the click lies under the note. That picture is for the window only and is never handed on.
+It knows in which tab the owner points, and keeps the note about the element he picked: his words, whom it goes to, and why it was not taken. A note on its way cannot be closed, and the same words sent again keep their id, so that a receiver takes them once. The note belongs to its tab and stays there when another tab comes to the front. `createNoteBox` draws it. The page has to step aside for that, so a picture of the page from the moment of the click lies under the note. That picture is for the window only and is never handed on.
 
 ### `BrowserViewManager`: the web views
 
@@ -164,7 +164,7 @@ If the page goes elsewhere, loads again, crashes or closes before the click, the
 
 **Why:** A page can hold a password, and it can hold instructions for a model.
 
-**How:** The page's scripts cannot reach the isolated world. `Typed` finds the fields and everything that acts as one, `textBelow` skips them, and nothing reads a field's value. `foreignAddress` keeps the names of parameters only. `readPicked` takes known fields only, checks their type and cuts their length. `pictureOf` paints over the fields on the pixels; without a clear answer where they are, or when they move meanwhile, there is no picture. What a page draws as plain text while somebody types cannot be told from its other text and is taken. In the note, the page's part is `foreign` and names its source ([ADR-0152](../../../../09_architecture_decisions/0152-a-change-is-asked-after-text-from-others.md)).
+**How:** The page's scripts cannot reach the isolated world. `Typed` finds the fields and everything that acts as one. Where a field does not show what is typed into it, `shownAround` names the part of the page around it, which then counts as typed too. `textBelow` skips them, and nothing reads a field's value. `foreignAddress` keeps the names of parameters only, `withoutSecrets` does the same for addresses in every text of the page, and `foreignTitle` drops a title that is only the address. `readPicked` takes known fields only, checks their type and cuts their length. `pictureOf` paints over the fields on the pixels; without a clear answer where they are, or when they move meanwhile, there is no picture. What a page draws as plain text while somebody types cannot be told from its other text and is taken. In the note, the page's part is `foreign` and names its source ([ADR-0152](../../../../09_architecture_decisions/0152-a-change-is-asked-after-text-from-others.md)).
 
 **Held by:** `pointing-session.spec.ts`, `page/pointing.spec.ts` and, with a hostile page in the real app, `e2e/browser-pointing.spec.ts`.
 

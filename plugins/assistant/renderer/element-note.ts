@@ -19,12 +19,26 @@ export interface ElementNoteDeps {
 
 export function elementNoteReceiver(deps: ElementNoteDeps): ElementNoteReceiver {
   const { api } = deps;
+  /** By id, for as long as the window lives: the owner may send a note again before the first answer is there. */
+  const known = new Map<string, Promise<ElementNoteOutcome>>();
+  const take = async (note: ElementNote): Promise<ElementNoteOutcome> => {
+    const refused = !api.llm.enabled() ? 'assistant.element_note.off' : deps.state.asking() ? 'assistant.element_note.busy' : null;
+    return refused === null ? send(deps, note) : { taken: false, reason: api.i18n.t(refused) };
+  };
   return {
     id: 'assistant.chat',
     label: api.i18n.t('assistant.responder.label'),
-    receive: async (note): Promise<ElementNoteOutcome> => {
-      const refused = !api.llm.enabled() ? 'assistant.element_note.off' : deps.state.asking() ? 'assistant.element_note.busy' : null;
-      return refused === null ? send(deps, note) : { taken: false, reason: api.i18n.t(refused) };
+    receive: (note): Promise<ElementNoteOutcome> => {
+      const before = known.get(note.id);
+      if (before !== undefined) {
+        return before;
+      }
+      const outcome = take(note);
+      known.set(note.id, outcome);
+      // Not taken: the same note may come again.
+      const forget = (): void => void known.delete(note.id);
+      void outcome.then(({ taken }) => (taken ? undefined : forget()), forget);
+      return outcome;
     },
   };
 }

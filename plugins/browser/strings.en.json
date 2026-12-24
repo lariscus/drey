@@ -30,6 +30,7 @@
   "browser.note.no_picture": "This note goes without a picture",
   "browser.note.no_answer": "{receiver} does not answer. It may still have taken the note.",
   "browser.note.first": "Send or cancel the note first",
+  "browser.note.sending": "The note is on its way. Wait for the answer.",
   "browser.note.nobody": "Nobody takes notes at the moment",
   "browser.note.not_taken": "{receiver} did not take the note. Try again.",
   "browser.find": "Find in page",

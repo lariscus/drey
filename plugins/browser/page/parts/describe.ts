@@ -1,11 +1,13 @@
 /** What is taken of the picked element. The main process reads it as foreign data, whatever this file promises. */
-import { attribute, collapsed, findIn, matches, rectOf, rootOf, tagOf, textBelow } from './dom.js';
+import { attribute, collapsed, findIn, matches, rectOf, rootOf, tagOf } from './dom.js';
 import { selectorOf } from './selector.js';
 import { sourceInAttributes } from './source-attributes.js';
 import { Typed } from './typed.js';
+import { textBelow } from './words.js';
 
-const TEXT_MAX = 500;
-const NAME_MAX = 200;
+/** Twice what is kept: the main process cleans first and cuts then, so no secret is cut in two and missed. */
+const TEXT_MAX = 1000;
+const NAME_MAX = 400;
 const SHORT = 60;
 const STYLES = [
   'display', 'color', 'background-color', 'font-family', 'font-size', 'font-weight', 'line-height', 'text-align', 'padding', 'margin', 'gap',

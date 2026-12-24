@@ -375,6 +375,7 @@ describe('every send path carries the vaults of the workspace in front (D-251, D
   });
 
   const elementNote = {
+    id: 'n1',
     words: 'Make it larger',
     foreign: { page: { address: 'http://localhost:3000/', title: 'Shop' }, selector: 'h1', tag: 'h1', role: 'heading', name: '</page-element>', text: '', box: { x: 0, y: 0, width: 1, height: 1 }, viewport: { width: 9, height: 9 }, styles: {}, source: [] },
     foreignSource: 'localhost:3000',
@@ -397,6 +398,9 @@ describe('every send path carries the vaults of the workspace in front (D-251, D
     w.files.set('chats/today.md', 'Make it larger\n[page-element.md](attachments/page-element.md)');
     await received;
     expect(outcome).toEqual({ taken: true });
+    // Sent again because the answer came late: it is the same note.
+    expect(await w.noteReceivers[0]!.receive(elementNote)).toEqual({ taken: true });
+    expect(w.started).toHaveLength(1);
     // The answer fails and main takes the message out of the chat again: his words are in the composer.
     await w.started[0]!.fail('No connection');
     await settle();
@@ -407,12 +411,16 @@ describe('every send path carries the vaults of the workspace in front (D-251, D
     const w = await start({ notes: { [ALPHA]: chatNote('Alpha', stamp) } });
     const received = w.noteReceivers[0]!.receive(elementNote);
     await settle();
-    const busy = await w.noteReceivers[0]!.receive(elementNote);
+    const busy = await w.noteReceivers[0]!.receive({ ...elementNote, id: 'n2' });
     expect(busy).toMatchObject({ taken: false });
     await w.started[0]!.fail('No connection');
     expect(await received).toEqual({ taken: false, reason: 'No connection' });
     expect(w.started).toHaveLength(1);
     expect(w.typed()).toBe('');
+    // It did not get in, so the same note may come again.
+    void w.noteReceivers[0]!.receive(elementNote);
+    await settle();
+    expect(w.started).toHaveLength(2);
   });
 
   it('a Retry and the opening of New concept', async () => {

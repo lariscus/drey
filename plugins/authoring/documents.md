@@ -172,4 +172,5 @@ api.elementNotes.registerReceiver({
 - `note.foreign.source` holds hints at the place in the code, often none. The page can make them up: check that a file lies in the project before you open it.
 - `note.foreign.page.address` has `*` in place of every parameter value, so it does not always open the same page again.
 - `note.picture` is a PNG with form fields painted over, or null.
+- `note.id` stays the same when the user sends the same words again, which he can do after a minute without an answer. Keep the ids you have taken: for one of them do nothing and answer `taken: true`. If the first attempt is still running, answer with its result.
 - Answer when the note is safe with you, not when the work is done. With `taken: false` his text stays in the box and he reads your reason.

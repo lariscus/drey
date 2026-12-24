@@ -11,27 +11,29 @@ interface DomNode {
   readonly backendNodeId: number;
   readonly attributes?: readonly string[];
   readonly children?: readonly DomNode[];
+  readonly pseudoElements?: readonly DomNode[];
   readonly shadowRoots?: readonly DomNode[];
   readonly shadowRootType?: 'user-agent' | 'open' | 'closed';
 }
 
 /** The mark of Drey's own outline, which hides its inside too (`page/parts/outline.ts`). */
 export const OUTLINE_MARK = 'data-drey-pointing';
-/** So many elements inside such components are asked for; with more there is no picture. */
-const MOST = 500;
+/** So many elements and texts inside such components are asked for; with more there is no picture. */
+const MOST = 1000;
 const ELEMENT = 1;
+const TEXT = 3;
 
-/** The components and everything in them: what is inside can stand outside of the component's own box. */
+/** The components and everything in them, each text too: what is inside can stand outside of the box around it. */
 function hidden(root: DomNode): readonly number[] {
   const found: number[] = [];
   const open: { readonly node: DomNode; readonly inside: boolean }[] = [{ node: root, inside: false }];
   while (open.length > 0) {
     const { node, inside } = open.pop()!;
     const roots = node.attributes?.includes(OUTLINE_MARK) === true ? [] : (node.shadowRoots ?? []).filter((one) => one.shadowRootType !== 'user-agent');
-    if (node.nodeType === ELEMENT && (inside || roots.some((one) => one.shadowRootType === 'closed'))) {
+    if ((inside && node.nodeType === TEXT) || (node.nodeType === ELEMENT && (inside || roots.some((one) => one.shadowRootType === 'closed')))) {
       found.push(node.backendNodeId);
     }
-    for (const child of node.children ?? []) {
+    for (const child of [...(node.children ?? []), ...(node.pseudoElements ?? [])]) {
       open.push({ node: child, inside });
     }
     for (const one of roots) {

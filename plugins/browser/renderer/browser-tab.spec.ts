@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bundledPluginCatalogs } from '../../../test-support/plugin-catalogs';
 import type { MessageKey } from '../../../shared/i18n';
+import type { ElementNote, ElementNoteOutcome } from '../../../shared/plugin-api/renderer';
 import type { BrowserEvent } from '../shared/browser.js';
 import { mountBrowserTab } from './browser-tab.js';
 import { PointingStore } from './pointing.js';
@@ -78,6 +79,32 @@ describe('pointing at an element', () => {
     receivers = [{ id: 'assistant.chat', label: 'Assistant' }];
     say({ kind: 'loading', loading: false });
     expect([button.hidden, button.disabled]).toEqual([false, false]);
+  });
+
+  it('a note on its way cannot be closed, and only the latest attempt says how it ended', async () => {
+    vi.useFakeTimers();
+    const answers: ((outcome: ElementNoteOutcome) => void)[] = [];
+    const ids: string[] = [];
+    const door = { receivers: () => [{ id: 'a.b', label: 'Assistant' }], onReceiversChange: () => () => undefined, send: (_to: string, note: ElementNote) => (ids.push(note.id), new Promise<ElementNoteOutcome>((resolve) => answers.push(resolve))) };
+    const store = new PointingStore({ point: () => undefined }, door, i18n);
+    store.reduce({ tabId: TAB, kind: 'picked', picked: { element: ELEMENT, picture: null, still: null } });
+    store.write(TAB, 'Make it larger');
+    void store.send(TAB);
+    store.cancel(TAB);
+    expect(store.note(TAB)).toMatchObject({ sending: true, failure: 'The note is on its way. Wait for the answer.' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(store.note(TAB)?.sending).toBe(false);
+    void store.send(TAB);
+    answers[0]!({ taken: false, reason: 'late' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.note(TAB)).toMatchObject({ sending: true, failure: '' });
+    answers[1]!({ taken: false, reason: 'busy' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.note(TAB)).toMatchObject({ sending: false, failure: 'busy' });
+    store.write(TAB, 'Make it smaller');
+    void store.send(TAB);
+    expect([ids[1] === ids[0], ids[2] === ids[0]]).toEqual([true, false]);
+    vi.useRealTimers();
   });
 
   it('puts the note in the place of the page, sets what the page says as text only, and keeps his words when nobody took it', async () => {

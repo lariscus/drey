@@ -125,13 +125,13 @@ function noteForm(tabId: string, store: PointingStore, i18n: Pick<PluginI18nApi,
 
   words.addEventListener('input', () => store.write(tabId, words.value));
   to.addEventListener('change', () => store.sendTo(tabId, to.value));
-  cancel.addEventListener('click', () => store.close(tabId));
+  cancel.addEventListener('click', () => store.cancel(tabId));
   send.addEventListener('click', () => void store.send(tabId));
   box.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      store.close(tabId);
+      store.cancel(tabId);
     } else if (event.key === 'Enter' && event.target === words && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
       void store.send(tabId);
@@ -154,6 +154,8 @@ function noteForm(tabId: string, store: PointingStore, i18n: Pick<PluginI18nApi,
     to.disabled = note.sending || receivers.length < 2;
     failure.textContent = note.failure;
     failure.hidden = note.failure === '';
+    cancel.disabled = note.sending;
+    cancel.title = note.sending ? i18n.t('browser.note.sending') : '';
     send.disabled = note.sending || receivers.length === 0 || note.words.trim() === '';
     send.title = receivers.length === 0 ? i18n.t('browser.note.nobody') : note.words.trim() === '' ? i18n.t('browser.note.no_words') : '';
   };

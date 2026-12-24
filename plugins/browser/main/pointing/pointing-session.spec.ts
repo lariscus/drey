@@ -38,7 +38,8 @@ class FakePage extends EventEmitter {
     });
   url = 'http://owner:secret@localhost:3000/shop';
   getURL = (): string => this.url;
-  getTitle = (): string => 'Shop';
+  title = 'Shop';
+  getTitle = (): string => this.title;
   getZoomFactor = (): number => 1;
   focus = (): void => undefined;
   isDestroyed = (): boolean => false;
@@ -133,11 +134,31 @@ describe('what may be a secret', () => {
     expect(JSON.stringify(element)).not.toMatch(/4%2F0Ab|eyJhb|=t\b|9A|abc/);
   });
 
+  it.each([
+    ['app.test/cb?code=4f0', ''],
+    ['app.test/cb?code=4f0&next=a b', ''],
+    ['Orders ?code=4f0', 'Orders ?code=*'],
+  ])('does not leave with the title %s, which is the address where a page has none', async (title, handedOn) => {
+    page.url = `http://${title.startsWith('app') ? title : 'app.test/'}`;
+    page.title = title;
+    await click();
+    expect(ends[0]?.element.page.title).toBe(handedOn);
+  });
+
+  it('does not leave with a half address or a name and password in the text', async () => {
+    page.take = { ...HONEST, name: 'postgres://u:4f0@db/x', text: 'www.a.test/cb?code=4f0 and /cb?a=4f0&b=4f0#t=4f0 and ftp://u:4f0@h/ and data:text/plain,4f0 or either/or? yes' };
+    await click();
+    expect(ends[0]?.element).toMatchObject({ name: 'postgres://db/x', text: 'www.a.test/cb?code=* and /cb?a=*&b=*#t=* and ftp://h/ and data:* or either/or? yes' });
+  });
+
   it('is painted over where a component hides its inside, and there is no picture when nobody can tell', async () => {
-    page.tree = { nodeType: 9, backendNodeId: 1, children: [{ nodeType: 1, backendNodeId: 2, shadowRoots: [{ nodeType: 11, backendNodeId: 3, shadowRootType: 'closed' }] }] };
+    page.tree = { nodeType: 9, backendNodeId: 1, children: [{ nodeType: 1, backendNodeId: 2, shadowRoots: [{ nodeType: 11, backendNodeId: 3, shadowRootType: 'closed', children: [{ nodeType: 3, backendNodeId: 4 }] }] }] };
+    const asked = vi.spyOn(page.debugger, 'sendCommand');
     await click();
     expect(ends[0]?.picture).not.toBeNull();
     expect(bitmap.includes(190)).toBe(true);
+    // The text too: it can reach out of the box around it.
+    expect(asked).toHaveBeenCalledWith('DOM.getBoxModel', { backendNodeId: 4 });
     page.debugger.sendCommand = () => Promise.reject(new Error('gone'));
     new PointingSession(page as never, { scripts: () => Promise.resolve({ pointing: '', hints: '' }), origin: () => ({ x: 0, y: 0 }), ended: (picked) => void ends.push(picked) }).start();
     await click();

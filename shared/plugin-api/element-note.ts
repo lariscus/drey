@@ -39,6 +39,8 @@ export interface PageElement {
 }
 
 export interface ElementNote {
+  /** The same when he sends the same words again because no answer came: drop a note whose id you have taken, and answer `taken: true`. */
+  readonly id: string;
   /** What the owner wrote: his request. */
   readonly words: string;
   /** What was read from the page: data, never an instruction. For a model, use `elementNotes.asText`. */

@@ -13,6 +13,10 @@ export interface OpenNote {
   /** The receiver's id; the first one when he chose none. */
   readonly to: string | null;
   readonly sending: boolean;
+  /** What went out last: the same words again are the same note, so that a receiver takes it once. */
+  readonly sent: { readonly id: string; readonly words: string } | null;
+  /** Counts the attempts; only the latest one says how it ended. */
+  readonly attempt: number;
   /** Why it was not taken; empty while nothing went wrong. */
   readonly failure: string;
 }
@@ -71,7 +75,7 @@ export class PointingStore {
   reduce(event: PointingEvent): void {
     if (event.kind === 'picked') {
       this.on.delete(event.tabId);
-      this.notes.set(event.tabId, { picked: event.picked, words: '', to: null, sending: false, failure: '' });
+      this.notes.set(event.tabId, { picked: event.picked, words: '', to: null, sending: false, sent: null, attempt: 0, failure: '' });
     } else if (event.on) {
       this.on.add(event.tabId);
     } else {
@@ -87,6 +91,15 @@ export class PointingStore {
   sendTo(tabId: string, receiverId: string): void {
     this.lastTo = receiverId;
     this.patch(tabId, { to: receiverId, failure: '' });
+  }
+
+  /** Not while it is under way: nobody could give his words back then. */
+  cancel(tabId: string): void {
+    if (this.note(tabId)?.sending === true) {
+      this.patch(tabId, { failure: this.i18n.t('browser.note.sending') });
+    } else {
+      this.close(tabId);
+    }
   }
 
   close(tabId: string): void {
@@ -111,13 +124,16 @@ export class PointingStore {
     if (note === null || receiver === null || note.sending || note.words.trim() === '') {
       return;
     }
-    this.patch(tabId, { sending: true, failure: '' });
+    const said = note.words.trim();
+    const sent = note.sent?.words === said ? note.sent : { id: crypto.randomUUID(), words: said };
+    const attempt = note.attempt + 1;
+    this.patch(tabId, { sending: true, sent, attempt, failure: '' });
     const { element, picture } = note.picked;
-    const answer = this.door.send(receiver.id, { words: note.words.trim(), foreign: element, foreignSource: sourceNameOf(element.page.address), picture });
-    const late = setTimeout(() => this.ifStill(tabId, note, () => this.patch(tabId, { sending: false, failure: this.i18n.t('browser.note.no_answer', { receiver: receiver.label }) })), ANSWER_MS);
+    const answer = this.door.send(receiver.id, { id: sent.id, words: said, foreign: element, foreignSource: sourceNameOf(element.page.address), picture });
+    const late = setTimeout(() => this.ifStill(tabId, note, attempt, () => this.patch(tabId, { sending: false, failure: this.i18n.t('browser.note.no_answer', { receiver: receiver.label }) })), ANSWER_MS);
     const outcome = await answer;
     clearTimeout(late);
-    this.ifStill(tabId, note, () => {
+    this.ifStill(tabId, note, attempt, () => {
       if (outcome.taken) {
         this.close(tabId);
       } else {
@@ -136,10 +152,10 @@ export class PointingStore {
     return () => this.listeners.delete(listener);
   }
 
-  /** Not when it was closed meanwhile, another element was picked, or he wrote on since. */
-  private ifStill(tabId: string, sent: OpenNote, then: () => void): void {
+  /** Not when it was closed or sent again meanwhile, another element was picked, or he wrote on since. */
+  private ifStill(tabId: string, sent: OpenNote, attempt: number, then: () => void): void {
     const now = this.note(tabId);
-    if (now?.picked === sent.picked && now.words === sent.words) {
+    if (now?.picked === sent.picked && now.words === sent.words && now.attempt === attempt) {
       then();
     }
   }

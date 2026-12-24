@@ -5,7 +5,7 @@
  * along is left behind.
  */
 import type { ElementSourceHint, PageElement } from '../../../../shared/plugin-api';
-import { foreignAddress, foreignFile, withoutSecrets } from './foreign-address.js';
+import { foreignAddress, foreignFile, foreignTitle, withoutSecrets } from './foreign-address.js';
 
 const LENGTH = { address: 2000, title: 200, selector: 1000, tag: 60, role: 60, name: 200, text: 500, style: 120, source: 300 } as const;
 const STYLES = [
@@ -46,13 +46,13 @@ const placeOf = (value: unknown): Place => {
   return { x: pixels(x), y: pixels(y), width: Math.max(0, pixels(width)), height: Math.max(0, pixels(height)) };
 };
 
-/** The same for words a person reads, in which an address can stand. */
+/** The same, and cleaned: the page can write an address into any of its texts. */
 const foreignText = (value: unknown, most: number): string => withoutSecrets(foreignLine(value, most * 4)).slice(0, most);
 
 function hintOf(value: unknown): ElementSourceHint | null {
   const { from, component, file, line, column } = bag(value);
   const known = FROM.find((one) => one === from);
-  const place = { component: foreignLine(component, LENGTH.source), file: foreignLine(typeof file === 'string' ? foreignFile(file.slice(0, 2000)) : '', LENGTH.source) };
+  const place = { component: foreignText(component, LENGTH.source), file: foreignText(typeof file === 'string' ? foreignFile(file.slice(0, 2000)) : '', LENGTH.source) };
   if (known === undefined || (place.component === '' && place.file === '')) {
     return null;
   }
@@ -90,15 +90,15 @@ export function readPicked(value: unknown, said: unknown, page: { readonly url: 
   const styles = bag(answer['styles']);
   const { width, height } = placeOf(answer['viewport']);
   return {
-    page: { address: foreignLine(foreignAddress(page.url), LENGTH.address), title: foreignText(page.title, LENGTH.title) },
-    selector: foreignLine(answer['selector'], LENGTH.selector),
+    page: { address: foreignLine(foreignAddress(page.url), LENGTH.address), title: foreignText(foreignTitle(page.title, page.url), LENGTH.title) },
+    selector: foreignText(answer['selector'], LENGTH.selector),
     tag,
-    role: foreignLine(answer['role'], LENGTH.role),
+    role: foreignText(answer['role'], LENGTH.role),
     name: foreignText(answer['name'], LENGTH.name),
     text: foreignText(answer['text'], LENGTH.text),
     box: placeOf(answer['box']),
     viewport: { width, height },
-    styles: Object.fromEntries(STYLES.map((name) => [name, foreignLine(styles[name], LENGTH.style)]).filter(([, style]) => style !== '')),
+    styles: Object.fromEntries(STYLES.map((name) => [name, foreignText(styles[name], LENGTH.style)]).filter(([, style]) => style !== '')),
     source: [...hintsOf(answer['source']), ...saidHints(said)].slice(0, MOST_HINTS),
   };
 }

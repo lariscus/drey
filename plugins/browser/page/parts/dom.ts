@@ -4,7 +4,6 @@
  * property by name: each read goes through the prototype's own getter. The same holds for `document`, where a picture
  * named `body` takes that place.
  */
-import type { Typed } from './typed.js';
 
 const getter = <T>(proto: object, name: string): ((of: Node) => T) => {
   const read = Object.getOwnPropertyDescriptor(proto, name)?.get;
@@ -29,32 +28,7 @@ export const findIn = (root: Document | ShadowRoot, selector: string): readonly 
 export const collapsed = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
 /** The element above, out of an open shadow root into its host; null above the document's own. */
-export function elementAbove(element: Element): Element | null {
+export function elementAbove(element: Node): Element | null {
   const parent = parentOf(element);
   return parent instanceof ShadowRoot ? parent.host : parent instanceof Element ? parent : null;
-}
-
-/** No text anybody reads on the page. */
-const NO_TEXT = 'option, datalist, script, style, template, noscript';
-
-const isShown = (element: Element): boolean => {
-  const check = (Element.prototype as { checkVisibility?: (options: object) => boolean }).checkVisibility;
-  return check === undefined || check.call(element, { visibilityProperty: true, opacityProperty: true });
-};
-
-/** The visible text below `element`, at most `most` characters, without what `typed` holds; the walk ends there, however large the page is. */
-export function textBelow(element: Element, most: number, typed: Typed | null): string {
-  if (typed === null || typed.holds(element) || matches(element, NO_TEXT)) {
-    return '';
-  }
-  const walker = Document.prototype.createTreeWalker.call(document, element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, (node: Node) =>
-    node instanceof Element && (typed.elements.has(node) || matches(node, NO_TEXT) || !isShown(node)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
-  );
-  let text = '';
-  for (let node = walker.nextNode(); node !== null && text.length < most; node = walker.nextNode()) {
-    if (node instanceof Text) {
-      text = collapsed(`${text} ${CharacterData.prototype.substringData.call(node, 0, most)}`);
-    }
-  }
-  return text.slice(0, most);
 }

@@ -4,6 +4,11 @@ import { describe as describeElement } from './parts/describe.js';
 import { sourceOf } from './parts/source.js';
 import { sourceInAttributes } from './parts/source-attributes.js';
 
+/** This DOM has no layout: every element has a place, those with `data-none` have no size. */
+Element.prototype.getBoundingClientRect = function (this: Element) {
+  return this.hasAttribute('data-none') ? new DOMRect(0, 0, 0, 0) : new DOMRect(10, 10, 100, 20);
+};
+
 const SECRETS = ['hunter2', 'my street', 'typed note', 'secret draft'];
 
 describe('what is taken of an element', () => {
@@ -32,6 +37,34 @@ describe('what is typed where no form field is', () => {
     expect(describeElement(document.querySelector('section')!)['text']).toBe('Hello');
     expect(describeElement(document.querySelector('span')!)['text']).toBe('');
     expect(describeElement(document.querySelector('#code i')!)['text']).toBe('');
+  });
+});
+
+describe('a field that does not show what is typed into it', () => {
+  const textOf = (html: string): unknown => {
+    document.body.innerHTML = `<section><p>Hello</p>${html}</section>`;
+    return describeElement(document.querySelector('section')!)['text'];
+  };
+
+  it.each([
+    ['of no size', '<div><div data-none><textarea data-none></textarea></div><pre>secret draft</pre></div>'],
+    ['without ink', '<div><textarea style="color: rgba(0, 0, 0, 0)"></textarea><pre>secret draft</pre></div>'],
+    ['in a transparent wrapper', '<div><div style="opacity: 0"><input></div><b>4</b></div>'],
+    ['off the page', '<div><input class="away"><b>4</b></div>'],
+    ['cut off by what holds it', '<div><div data-none style="overflow-x: hidden; overflow-y: hidden"><textarea></textarea></div><pre>secret draft</pre></div>'],
+    ['with a measuring copy beside it', '<div><i style="color: transparent">secret draft</i><textarea></textarea></div>'],
+  ])('hides what is around it: %s', (_name, html) => {
+    const place = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      return this.className === 'away' ? new DOMRect(-9999, 10, 100, 20) : place.call(this);
+    };
+    expect(textOf(html)).toBe('Hello');
+    Element.prototype.getBoundingClientRect = place;
+  });
+
+  it('takes nothing from an ordinary page: a search field, a closed menu with one', () => {
+    expect(textOf('<label>Find <input type="search"></label><p>Card</p>')).toBe('Hello Find Card');
+    expect(textOf('<nav style="opacity: 0"><a>Home</a><input data-none></nav><p>Card</p>')).toBe('Hello Card');
   });
 });
 

@@ -74,8 +74,8 @@ also when nobody points, and it is the bridge the first condition excludes.
   It has no more rights than the page, and its answer is only ever a hint.
 - A picture of the element with a little around it. The main process paints over
   every form field and every frame inside the page before anybody gets the picture.
-  A part of the page with the role of a text field counts as one, and so do the boxes
-  over an unseen input. If it is not clear where they are, there is no picture: on a
+  A part of the page with the role of a text field counts as one. A field that does not
+  show what is typed into it, as in a code editor, hides the part of the page around it. If it is not clear where they are, there is no picture: on a
   page that keeps moving, or one that can be typed into as a whole.
 - A component that hides its inside (a closed shadow root) is painted over as a whole.
   No script can find it, so for this one question the main process asks the debugger
@@ -102,8 +102,12 @@ also when nobody points, and it is the bridge the first condition excludes.
   owner points, not what he writes.
 - A page that lies can describe an element that is not there, or name a wrong file.
   Whoever opens such a file has to check that it belongs to the project.
+- A finger on a touch screen reaches the page while he points, and presses what it
+  touches. Electron lets the main process take the mouse and the keys, not a touch.
 - A page can draw what somebody types as plain text, without a field or a role that
   says so. That text is taken like any other text of the page.
+- A field out of sight in a form, there to catch programs that fill in everything,
+  takes the text of that form out of the note.
 - A code that stands in the path of the address is handed on. Nothing tells it from
   the name of a page.
 - A page with a field that never stands still gives a note without a picture.
