@@ -62,6 +62,7 @@ export type {
   ServiceBlockRow,
   ServiceMenuChoice,
   ServiceMenuEntry,
+  ServiceNotice,
   ServicePartLook,
   ServicePartView,
   ServiceRowView,

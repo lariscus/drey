@@ -8,7 +8,7 @@
  * The shell checks what it gets (`packages/drey-service/src/part-view-parser.ts`): a piece that is not as written here, a
  * row of a component that is not the part's own, and what is over a limit are left out or cut, and the log says it once;
  * the rest is drawn. The limits: 20 blocks of 100 rows, 100 places in a row, 20 menu entries with 50 choices each, 200
- * characters for a label, 500 for a line and 2000 for a question. While the answer takes longer than 5 seconds or fails,
+ * characters for a label, 500 for a line and 2000 for a question, 20 notices. While the answer takes longer than 5 seconds or fails,
  * the last good view stands; a part whose answer hangs is asked again after a minute.
  */
 import type { ComponentAction } from './service-part';
@@ -79,7 +79,39 @@ export interface ServicePartLook {
   readonly menu?: readonly ServiceMenuEntry[];
 }
 
+/**
+ * Something new the owner should hear of while no Drey says it (SDK 1.229). The process of the icon shows it as a
+ * notification of the operating system, without a sound, and each `id` once, also over its own restart. What a part lists
+ * at the very first look counts as told. A click opens Drey.
+ *
+ * List it as long as it stands, and only what Drey itself has not told: what a window of Drey has shown must stay out
+ * also after Drey closes, or it comes a second time. Without the icon (`service.trayIcon` off) there is no process and
+ * no notification, nor in a Drey that was not installed. What is new meanwhile is shown once there is one.
+ */
+export interface ServiceNotice {
+  /** One piece of news, never used for another; at most 100 characters. A key, not words of the owner, like `tag` and `open`. */
+  readonly id: string;
+  /** What it is about, at most 100 characters: a later notice with the same tag takes the place of the earlier one. */
+  readonly tag: string;
+  /** Everyone who sees the screen can read it, also over a locked one: no words of a private note here or in `body`. */
+  readonly title: string;
+  readonly body?: string;
+  /**
+   * What a click opens, a word only the part's own plugin understands (`ctx.app.onOpenRequest`): at most 200
+   * characters, no control characters. One that is not usable is left out, and the click only brings Drey forward.
+   */
+  readonly open?: string;
+}
+
 export interface ServicePartView extends ServicePartLook {
+  /** SDK 1.229: how many things wait for the owner; above 0 the dot of the icon says *needs you*. */
+  readonly waiting?: number;
+  /**
+   * SDK 1.229: the news of the part, the newest first; empty while there is none, absent for a part that never has any.
+   * The first 20 are taken. Of more than three new ones at one look, or of two with one tag, only the newest are shown;
+   * the others count as told.
+   */
+  readonly notices?: readonly ServiceNotice[];
   /** What is drawn while the service is gone, a restart for one; absent: nothing of the part. */
   readonly gone?: ServicePartLook;
   /** The Sessions tab, for a part with `sessions`. */

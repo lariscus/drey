@@ -2,6 +2,7 @@ import { app, globalShortcut, ipcMain, Menu } from 'electron';
 import * as fs from 'node:fs';
 import { IPC_CHANNELS, type StartupProgressReport } from '../shared/ipc-api';
 import { i18n, silentMissingKey } from '../shared/i18n';
+import { openTargetOf, type ServiceOpenTarget } from '../shared/service-open';
 import type { LostSecrets } from './app-config';
 import {
   rendererDevServerUrl,
@@ -108,6 +109,18 @@ const liveReady = new LiveReady(
 /** Everything `whenReady` built; null before, and when startup failed early. */
 let services: AppServices | null = null;
 
+/** What a clicked notification of Drey Service opens, until there are plugins to ask; the last click counts. */
+let openAtStart: ServiceOpenTarget | null = null;
+
+function openForNotification(argv: readonly string[]): void {
+  const target = openTargetOf(argv);
+  if (target !== null && services !== null) {
+    void services.pluginHost.openRequested(target);
+  } else if (target !== null) {
+    openAtStart = target;
+  }
+}
+
 /** The slip the quick-capture key opens; null until startup has built it. */
 let quickCapture: QuickCapture | null = null;
 
@@ -209,12 +222,14 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
   externalFiles.enqueue(
     extractOpenPaths(process.argv, { isPackaged: app.isPackaged, cwd: process.cwd() }),
   );
+  openForNotification(process.argv);
   app.on('second-instance', (_event, argv, workingDirectory) => {
     // A double-click while Drey runs: same window, the file arrives as a push.
     externalFiles.enqueue(
       extractOpenPaths(argv, { isPackaged: app.isPackaged, cwd: workingDirectory }),
     );
     mainWindow.raise();
+    openForNotification(argv);
   });
 
   // Windows shows a toast (`ui.notify`, req-64) only for an app with a
@@ -450,6 +465,9 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
     // ready: the user sees the splash instead of a blank dark
     // frame during the parse.
     const activation = pluginHost.discoverAndActivate();
+    if (openAtStart !== null) {
+      void pluginHost.openRequested(openAtStart);
+    }
     const bootWindow = mainWindow.create(uiScaleFactor, {
       hiddenUntilReady: true,
       themeId: appConfig.get().appearance.theme,

@@ -71,6 +71,11 @@ describe('dreyCommand', () => {
     expect(dreyCommand('E:/x/electron.exe', 'E:/x')).toEqual({ command: 'E:/x/electron.exe', args: ['E:/x'] });
     expect(dreyCommand('C:/Drey/Drey.exe', 'C:/Drey/resources/app.asar')).toEqual({ command: 'C:/Drey/Drey.exe', args: [] });
   });
+
+  it('what a notification opens comes last, as one argument; one that is not usable is left out', () => {
+    expect(dreyCommand('E:/x/electron.exe', 'E:/x', { part: 'notes', open: 'a "b" --open' }).args).toEqual(['E:/x', '--drey-open=notes:a%20%22b%22%20--open']);
+    expect(dreyCommand('C:/Drey/Drey.exe', 'x', { part: 'notes', open: '' }).args).toEqual([]);
+  });
 });
 
 describe('the status dot on the icon (req-276)', () => {
