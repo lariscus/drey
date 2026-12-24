@@ -1120,6 +1120,8 @@
   "workspace.forget.unsaved_title": "Remove workspace",
   "workspace.forget.unsaved": "Some tabs have unsaved changes. Save them before removing?",
   "workspace.forget.unsaved_closed": "“{name}” keeps unsaved changes ({count}). Open it to save them, or remove it without them?",
+  "workspace.forget.unsaved_waiting": "“{name}” keeps unsaved changes ({count}) in files that cannot be opened now, because their folder is missing or cannot be read. Cancel and connect the folder to save them, or remove the workspace without them?",
+  "workspace.forget.without_them": "Remove without them",
   "workspace.forget.open_first": "Open it",
   "workspace.switch.unsaved_title": "Switch workspace",
   "workspace.switch.unsaved": "Some tabs have unsaved changes. Save them before switching?",

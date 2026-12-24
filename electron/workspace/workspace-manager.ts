@@ -992,6 +992,9 @@ export class WorkspaceManager {
     if (fs.existsSync(target)) {
       throw new Error(`${target} already holds a workspace file.`);
     }
+    // Both: written into the one, it would still lie in the other when that is back.
+    assertFolderOf(target);
+    assertFolderOf(entry.definitionFile);
     assertUtf8FileSync(entry.definitionFile);
     const current = readDefinitionText(entry.definitionFile);
     this.writeDefinition(target, definitionNow(current, entry, entry.definition), current ?? '');
@@ -1087,6 +1090,7 @@ export class WorkspaceManager {
     const entry = this.entryOf(id);
     const current = readDefinitionText(entry.definitionFile);
     try {
+      assertFolderOf(entry.definitionFile);
       if ((changes.pia === true && listsUnreadable(current ?? '')) || (changes.foreign === true && marksUnreadable(current ?? ''))) {
         throw new Error('The access lists in the workspace file cannot be read. Nothing was changed.');
       }
@@ -1165,6 +1169,13 @@ export class WorkspaceManager {
       this.unsaved = true;
       console.warn(`[drey] the workspace config was not saved: ${error instanceof Error ? error.message : String(error)}`);
     }
+  }
+}
+
+/** The folder a definition file lies in is never made anew: an empty one would pass for the real one. */
+function assertFolderOf(definitionFile: string): void {
+  if (!fs.existsSync(path.dirname(path.dirname(definitionFile)))) {
+    throw new Error('The folder of this workspace is not there. Nothing was changed.');
   }
 }
 

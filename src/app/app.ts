@@ -168,8 +168,8 @@ export class App {
     destroyRef.onDestroy(() => observer.disconnect());
   }
 
-  /** Guards the one-shot "open today's daily note on startup" effect. */
-  private dailyNoteStartupDone = false;
+  /** Guards the one-shot start-up effect. */
+  private startupDone = false;
 
   /** Moves editor focus to the next (`+1`) / previous (`-1`) pane, wrapping. */
   private stepPaneFocus(dir: 1 | -1): void {
@@ -233,7 +233,7 @@ export class App {
     // its own right-click menu in place of the OS one.
     inject(EditorContextMenuService).start();
 
-    // Startup, once, after both the vault path and the persisted config are
+    // Startup, once, after both the registered folders and the persisted config are
     // known: restore the previous session's layout + tabs (ADR-0043), then
     // fall back to opening today's daily note only if nothing was restored.
     // `vault.refresh()` re-runs after saves, so the boolean guard (not just
@@ -243,22 +243,12 @@ export class App {
     const viewService = inject(ViewService);
     const injector = inject(Injector);
     effect(() => {
-      const vaultPath = this.vault.activeVaultPath();
-      const loaded = this.settings.loaded();
-      // No active vault: nothing to restore, but a file the OS handed to Drey
-      // still opens (as an external tab, ADR-0054).
-      if (loaded && this.vault.registryLoaded() && !vaultPath) {
-        void externalOpen.onStartupSettled().then(() => {
-          history.resume();
-          // The splash handover: main shows the (hidden) main window and
-          // closes the splash. Optional-chained: harmless without a bridge.
-          reportStartupReady();
-        });
-      }
-      if (this.dailyNoteStartupDone || !vaultPath || !loaded) {
+      if (this.startupDone || !this.settings.loaded() || !this.vault.registryLoaded()) {
         return;
       }
-      this.dailyNoteStartupDone = true;
+      this.startupDone = true;
+      // Without a main folder (none yet, or it is missing) the session comes back all the same: it keeps what is typed.
+      const hasMainFolder = this.vault.activeVaultPath() !== null;
       void (async () => {
         // The splash's activity line while the tabs come back.
         window.dreyApi?.reportStartupProgress?.({ label: 'Restoring session…', pct: 92 });
@@ -275,16 +265,19 @@ export class App {
         if (reopen !== null) {
           this.settingsTab.open(reopen);
         }
-        if (opensDailyNote({ restored, openedFromOs, shownTabs, openKeys, enabled: this.settings.dailyOpenOnStartup() })) {
+        if (opensDailyNote({ restored, openedFromOs, shownTabs, openKeys, enabled: hasMainFolder && this.settings.dailyOpenOnStartup() })) {
           // Awaited so the window the splash hands over to already carries
           // the daily note instead of gaining it a beat later.
           await this.editor.openDailyNote(formatDate(new Date()));
         }
         // The layouts as they stand now are the saved ones until the owner saves another (D-6).
-        viewService.adoptBaselines();
+        if (hasMainFolder) {
+          viewService.adoptBaselines();
+        }
         history.resume();
         // Once the text is drawn: what is typed right after the start goes into the note that shows.
         afterNextRender(() => focusShownText(this.panes.focusedId()), { injector });
+        // The splash handover: main shows the (hidden) main window and closes the splash.
         reportStartupReady();
       })();
     });

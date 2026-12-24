@@ -5,7 +5,7 @@
  * (no conversion of plain vaults, owner 2026-11-23).
  */
 export { WorkspaceService, type AddWorkspaceOutcome } from './workspace.service';
-export { SESSION_KEY } from './shared-layout';
+export { SESSION_KEY, backupsNamedIn, copiesNamedOutside } from './shared-layout';
 export { WorkspaceSwitcher } from './workspace-switcher';
 export { WorkspaceTile } from './workspace-tile';
 export { WorkspaceMark } from './workspace-mark';

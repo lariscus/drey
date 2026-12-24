@@ -5,6 +5,20 @@ export const SESSION_KEY = 'drey.session';
 /** What the window keeps per workspace, `<base>:<id>`; an id is lower-case letters, digits and `-` (`mintWorkspaceId`). */
 const KEPT = /^(drey\.(?:session|dock|views\.saved)):([a-z0-9-]+)/;
 
+/** The list of open tabs of the plain vaults or of a workspace; not the copies of damaged ones, nor the released backups. */
+const LIST = /^drey\.session(?::[a-z0-9-]+)?$/;
+
+/** Every copy of unsaved text a stored list names, damaged or not. */
+export function backupsNamedIn(raw: string): string[] {
+  return [...new Set([...raw.matchAll(/"backupId"\s*:\s*"([^"\\]+)"/g)].map((found) => found[1]!))];
+}
+
+/** The copies of unsaved text that a stored list names, those under the keys `own` excepted: they are not theirs. */
+export function copiesNamedOutside(...own: readonly string[]): ReadonlySet<string> {
+  const lists = Object.keys(localStorage).filter((key) => LIST.test(key) && !own.includes(key));
+  return new Set(lists.flatMap((key) => backupsNamedIn(localStorage.getItem(key) ?? '')));
+}
+
 /** The workspaces something is kept of here, those removed from the list included. */
 export function usedWorkspaceIds(): string[] {
   return [...new Set(Object.keys(localStorage).flatMap((key) => KEPT.exec(key)?.[2] ?? []))];
@@ -46,6 +60,15 @@ export function startFromShared(key: string, shared: string, adapt: (raw: string
     }
   } catch {
     // Storage full or the shared layout damaged: nothing is copied, and the next start tries again.
+  }
+}
+
+/** The device's first workspace takes the open tabs of the plain vaults over; those keep them when it has a list already or none can be stored. */
+export function takeShared(key: string): void {
+  const had = localStorage.getItem(key) !== null;
+  startFromShared(key, SESSION_KEY, (raw) => raw);
+  if (!had && localStorage.getItem(key) !== null) {
+    localStorage.removeItem(SESSION_KEY);
   }
 }
 

@@ -101,7 +101,7 @@ These are drawing parts that the core and plugins share: terminals (`TerminalSea
 
 ### `SessionService` and `App`: the start
 
-`App`, the root component, runs the start of the window in a fixed order: `SessionService` restores the last session, then `ExternalOpenService` opens files that the operating system handed over, then today's daily note if nothing else is in front. During work `SessionService` records tabs and layout, one session per workspace. Text that exists only in a tab is copied aside through the main process. When a workspace is left, it stores this text before the window reloads.
+`App`, the root component, runs the start of the window in a fixed order: `SessionService` restores the last session, then `ExternalOpenService` opens files that the operating system handed over, then today's daily note if nothing else is in front and the main folder is there. During work `SessionService` records tabs and layout, one session per workspace. Text that exists only in a tab is copied aside through the main process. When a workspace is left, it stores this text before the window reloads.
 
 ### `VaultService` and `WorkspaceService`: a copy of the main process's state
 
@@ -141,7 +141,7 @@ sequenceDiagram
     SS->>OD: files from the operating system, then maybe the daily note
 ```
 
-The order matters. The open workspace is known first, because docks and views are kept per workspace and are read before the first plugin loads. Plugins register before the window is built, because a stored layout names their panels and a stored tab names their tab kinds. A tab of a kind that no plugin offers now closes silently. A tab with unsaved text whose vault is missing, or whose copy cannot be read, is not dropped: it stays in the session for the next start. If the file changed while Drey was closed, the tab keeps the older base, so its next save asks. From a damaged list of tabs each tab that can be read comes back, with every unsaved text it names; the list is kept as a copy and the owner is told.
+The order matters. The open workspace is known first, because docks and views are kept per workspace and are read before the first plugin loads. Plugins register before the window is built, because a stored layout names their panels and a stored tab names their tab kinds. A tab of a kind that no plugin offers now closes silently. A tab whose vault is missing, or whose copy cannot be read, is not dropped: it stays in the session until it can open. If the file changed while Drey was closed, the tab keeps the older base, so its next save asks. From a damaged list of tabs each tab that can be read comes back, with every unsaved text it names; the list is kept as a copy and the owner is told.
 
 ### Leaving a workspace
 

@@ -3,7 +3,7 @@ import { imageExtension, pdfExtension } from '../../../shared/asset-name';
 import { dailyPathFor } from '../../../shared/daily';
 import { externalDocumentExtension } from '../../../shared/external-document';
 import { externalDocKey } from '../../../shared/external-open';
-import type { VaultFileContent } from '../../../shared/ipc-api';
+import type { ExternalFileContent, VaultFileContent } from '../../../shared/ipc-api';
 import type { DocSplit } from '../../../shared/plugin-api/renderer';
 import { EditorPrefsService } from '../editor/editor-prefs.service';
 import { PaneService } from '../panes';
@@ -232,9 +232,9 @@ export class DocOpenService {
    * collected from the OS itself. Already open
    * -> just reveal it. Being pinned, it is never the tab another file
    * replaces, and opening it never replaces the focused tab either.
-   * `split` / `beside` (SDK 1.158, req-890) land it as {@link openFile} does.
+   * `split` / `beside` (SDK 1.158, req-890) land it as {@link openFile} does; `prefetched` is a read that was made already.
    */
-  async openExternalFile(absolutePath: string, opts: { viewMode?: 'view'; split?: DocSplit; beside?: string } = {}): Promise<void> {
+  async openExternalFile(absolutePath: string, opts: { viewMode?: 'view'; split?: DocSplit; beside?: string; prefetched?: ExternalFileContent } = {}): Promise<void> {
     if (!this.api) {
       return;
     }
@@ -248,7 +248,7 @@ export class DocOpenService {
     this.store.isLoading.set(true);
     this.store.error.set(null);
     try {
-      const { content, modifiedMs, title, routed, readOnly, otherEncoding } = await this.api.readExternalFile(absolutePath);
+      const { content, modifiedMs, title, routed, readOnly, otherEncoding } = opts.prefetched ?? (await this.api.readExternalFile(absolutePath));
       const doc = this.makeDoc(absolutePath, null, content, modifiedMs, true);
       this.store.add({
         ...doc,
