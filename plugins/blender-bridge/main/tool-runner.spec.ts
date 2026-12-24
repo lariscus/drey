@@ -166,6 +166,21 @@ describe('ToolRunner: every file it runs or imports is judged', () => {
   });
 });
 
+describe('ToolRunner: text from others (ADR-0152)', () => {
+  it('asks for code every time, names the source, and hears of a script in a marked folder', async () => {
+    const { world, execute, script } = rig();
+    const read: (readonly string[])[] = [];
+    await execute('x = 1');
+    await execute('x = 2');
+    await execute('x = 3', { foreign: ['example.org'] });
+    await execute('x = 4', { foreign: ['example.org'] });
+    world.verdict = { closed: null, private: false, foreign: 'Notes/downloads' };
+    await script('build.py', { readForeign: (sources) => void read.push(sources) });
+    expect(world.asked.map((question) => question.foreign)).toEqual([[], ['example.org'], ['example.org'], ['Notes/downloads']]);
+    expect(read).toEqual([['Notes/downloads']]);
+  });
+});
+
 describe('ToolRunner: what is Private is marked where it goes', () => {
   it('in Blender, for a Private file and for code of a bound conversation', async () => {
     const { world, execute, script, importModel } = rig('once');
