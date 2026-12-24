@@ -8,4 +8,5 @@ export { CodeFactsProgram, type ReadingStart, type TreeListing } from './code-fa
 export { compareTrees, type GitChange, type Rename } from './compare';
 export { FACTS_FORMAT } from './facts';
 export type * from './facts';
+export { changeFactsOf } from './facts-for-change';
 export { ReadingFailed, type ReadingGap } from './reading-failed';

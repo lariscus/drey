@@ -1,0 +1,18 @@
+import { describe, expect, it } from 'vitest';
+import { changeFactsOf } from './facts-for-change';
+import { factsWith } from './tiny-tree.fake';
+
+describe('the facts the check of a planned change takes', () => {
+  it('are the names with their members and the files that use them, and the decisions', () => {
+    const { names, decisions, leftOut } = changeFactsOf(factsWith(), []);
+    expect(names.find(({ name }) => name === 'FileStore')).toEqual({ name: 'FileStore', file: 'packages/core/src/notes/store.ts', members: ['read'], users: ['app/main.ts'] });
+    expect(names.find(({ name }) => name === 'upper')?.members).toEqual([]);
+    expect(decisions).toEqual([{ id: 'ADR-0001', path: 'docs/adr/0001-files.md', status: 'Accepted' }]);
+    expect(leftOut).toEqual([]);
+  });
+
+  it('say what was not read', () => {
+    const facts = factsWith({ 'app/more.ts': "import { gone } from './gone';\nexport const more = gone;\n" });
+    expect(changeFactsOf(facts, ['native/main.go']).leftOut).toEqual(['app/more.ts > ./gone', 'native/main.go']);
+  });
+});
