@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads';
+import type { LineMatcher } from '../../shared/note-search';
 import type { SearchableSection } from '../../shared/section-search';
 import type { PatternAnswer, PatternCall, PatternFile, PatternResponse } from './pattern-worker-protocol';
 import type { ScopedFile } from './section-pages';
@@ -51,6 +52,9 @@ export class PatternRunner {
       this.next();
     });
   }
+
+  /** The lines of a text a model's expression matches. */
+  readonly matchLines: LineMatcher = (text, { source, flags }) => this.run({ op: 'lines', source, flags, text });
 
   /** The notes of a search as the thread wants them. */
   files(files: readonly ScopedFile[]): PatternFile[] {

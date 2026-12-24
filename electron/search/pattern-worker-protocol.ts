@@ -17,8 +17,9 @@ export interface PageBounds {
 
 export type PatternCall =
   | { readonly op: 'page'; readonly query: TagSearchQuery; readonly files: readonly PatternFile[]; readonly bounds: PageBounds }
+  | { readonly op: 'lines'; readonly source: string; readonly flags: string; readonly text: string }
   | { readonly op: 'replace'; readonly query: TagSearchQuery; readonly path: string; readonly text: string; readonly replacement: string };
 
-export type PatternAnswer<C extends PatternCall> = C extends { op: 'page' } ? SectionSearchPage : NoteReplacement;
+export type PatternAnswer<C extends PatternCall> = C extends { op: 'page' } ? SectionSearchPage : C extends { op: 'lines' } ? readonly number[] : NoteReplacement;
 
-export type PatternResponse = { readonly ok: true; readonly result: SectionSearchPage | NoteReplacement } | { readonly ok: false; readonly error: string };
+export type PatternResponse = { readonly ok: true; readonly result: PatternAnswer<PatternCall> } | { readonly ok: false; readonly error: string };

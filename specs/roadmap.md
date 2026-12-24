@@ -22,6 +22,5 @@ Every row was read against the code on 2026-12-24. Ids like `req-505` are the ol
 - req-520: state "add, don't rewrite" in the Assistant's tool rules.
 - req-192: the uninstaller ends a running Drey Service.
 - device-save-hooks: notes saved from a phone run no plugin save hooks.
-- model-patterns-on-the-thread: `vault_search` runs a regular expression of a model in the main process, where one that does not end stops Drey; it should use the thread the Search panel uses (ADR-0154).
 - req-732: redo the manual's screenshots after the polish pass.
 - req-608: conversation compaction, deterministic first, summary in a sidecar ([details](../docs/design/open/chat-compaction.md)).

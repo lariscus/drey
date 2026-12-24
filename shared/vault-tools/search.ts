@@ -9,7 +9,7 @@
  * the search to one note. Only a `tags` filter goes to the section index,
  * which owns the tag grammar.
  */
-import { queryTerms } from '../note-search';
+import { matchingLines, queryTerms, type LineMatcher } from '../note-search';
 import { unindexedNote, unreadNote } from '../swept-note-index';
 import { raceSignal } from './write-context';
 import { cleanPath, isUnder, ResolvedVaults, ToolScope } from './scope';
@@ -33,18 +33,15 @@ function clampInt(raw: unknown, fallback: number, min: number, max: number): num
  * included), a regular expression line by line. The part before the first heading carries the file's name as
  * its heading, which is not text of the note.
  */
-function sectionMatches(
+async function sectionMatches(
   path: string,
   hit: { readonly heading: string; readonly text: string },
-  how: { readonly regex: RegExp } | { readonly terms: readonly string[]; readonly caseSensitive: boolean },
-): boolean {
+  how: { readonly regex: RegExp; readonly matchLines: LineMatcher } | { readonly terms: readonly string[]; readonly caseSensitive: boolean },
+): Promise<boolean> {
   const heading = hit.heading === path.slice(path.lastIndexOf('/') + 1) ? '' : hit.heading;
   const section = `${heading}\n${hit.text}`;
   if ('regex' in how) {
-    return section.split('\n').some((line) => {
-      how.regex.lastIndex = 0;
-      return how.regex.test(line);
-    });
+    return (await how.matchLines(section, how.regex)).length > 0;
   }
   const fold = (text: string): string => (how.caseSensitive ? text : text.toLowerCase());
   const body = fold(section);
@@ -75,6 +72,7 @@ async function searchByTags(
   }
   // The index narrows by the words; case and quoted phrases are then held here, as without tags.
   const terms = queryTerms(query);
+  const how = filter === null ? { terms, caseSensitive } : { regex: filter, matchLines: deps.matchLines ?? (async (text: string, regex: RegExp) => matchingLines(text, regex)) };
   const blocks: string[] = [];
   const gated: string[] = [];
   let total = 0;
@@ -104,7 +102,7 @@ async function searchByTags(
       if ((await scope.readRefusal(target.id, path, false)) !== null) {
         continue;
       }
-      if (!sectionMatches(path, hit, filter === null ? { terms, caseSensitive } : { regex: filter })) {
+      if (!(await sectionMatches(path, hit, how))) {
         continue;
       }
       total++;

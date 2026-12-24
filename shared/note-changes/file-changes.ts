@@ -7,8 +7,14 @@ export interface NoteRef {
   readonly path: string;
 }
 
+/** A note with the text a change was made for. */
+export interface SeenNote extends NoteRef {
+  /** `textId` of that text: Replace writes a file only while it still holds that very text. */
+  readonly seen?: string;
+}
+
 /** The change of one note as the confirmation shows it. */
-export interface NoteOp extends NoteRef {
+export interface NoteOp extends SeenNote {
   readonly occurrences: number;
   readonly diff: readonly DiffRow[];
 }

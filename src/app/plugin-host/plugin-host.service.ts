@@ -14,6 +14,7 @@ import { LayoutGestureService } from '../services/layout-gesture.service';
 import { LogService } from '../services/log.service';
 import { OverlayGuardService } from '../services/overlay-guard.service';
 import { PluginCatalogService } from '../services/plugin-catalog.service';
+import { UnsavedTabsService } from '../services/unsaved-tabs.service';
 import { WidgetRegistryService } from '../dock';
 import { PluginApiFactory } from './plugin-api-impl';
 import { ConversationPartsService, type ConversationHostParts, type DraftDisk } from '../conversation';
@@ -22,7 +23,7 @@ import { SettingsCategoryRegistry } from '../settings/settings-registry.service'
 import { CONVERSATION_HOST_DESCRIPTOR, conversationHostModule } from './builtin-conversation-host';
 import { basePartDescriptor } from './base-part';
 import { PanelWiringService } from './panel-wiring.service';
-import { searchModule } from '../search';
+import { createSearchModule } from '../search';
 import { parseConversationPrivacy } from '../../../shared/conversation';
 import { endInTime, PLUGIN_END_LIMIT_MS, PLUGIN_START_LIMIT_MS, PluginRegistrations, startInTime } from '../../../shared/plugin-lifetime';
 import { selectedIn } from './selection-source';
@@ -79,6 +80,7 @@ export class PluginHostService {
   private readonly log = inject(LogService);
   private readonly widgets = inject(WidgetRegistryService);
   private readonly docKinds = inject(DocKindRegistry);
+  private readonly unsavedTabs = inject(UnsavedTabsService);
   private readonly catalog = inject(PluginCatalogService);
 
   /** Every discovered plugin with its status (held by `PluginCatalogService`). */
@@ -153,7 +155,7 @@ export class PluginHostService {
     );
     const byId = new Map(await Promise.all(loadable.map(async (descriptor) => [descriptor.id, await this.fetchCode(descriptor.rendererUrl!)] as const)));
     // Search is the base's and always runs. It comes first, so no plugin can take the ids of its panel and commands.
-    await this.activate(basePartDescriptor('search', 'Search'), { imported: { default: searchModule } });
+    await this.activate(basePartDescriptor('search', 'Search'), { imported: { default: createSearchModule((work) => this.unsavedTabs.hold(work)) } });
     for (const descriptor of loadable) {
       await this.activate(descriptor, byId.get(descriptor.id)!);
       if (this.activated.has(descriptor.id)) {

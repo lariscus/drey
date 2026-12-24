@@ -12,12 +12,13 @@ interface Tab {
   buffer: string;
   dirty: boolean;
   saved?: string;
+  readOnly?: boolean;
 }
 
 const settle = () => vi.waitFor(() => expect(document.querySelector('dialog')).not.toBeNull());
 
 /** Vault `v1` is active; the backend's preview answers one closed note, `disk.md`. */
-function setUp(tabs: Tab[], answer: Partial<ApplyResult> = {}, onSave: (tab: Tab) => unknown = (tab) => Object.assign(tab, { saved: tab.buffer, dirty: false }), preview: object = {}, vaults: object[] = [{ id: 'v1', name: 'One', active: true }]) {
+function setUp(tabs: Tab[], answer: Partial<ApplyResult> = {}, onSave: (tab: Tab) => unknown = (tab) => Object.assign(tab, { saved: tab.buffer, dirty: false }), preview: object = {}, vaults: object[] = [{ id: 'v1', name: 'One', active: true }], index: object = {}) {
   document.body.innerHTML = '';
   const calls: Array<{ method: string; payload: { exclude?: NoteRef[]; files?: NoteRef[]; scope?: unknown } }> = [];
   const saved: string[] = [];
@@ -47,8 +48,11 @@ function setUp(tabs: Tab[], answer: Partial<ApplyResult> = {}, onSave: (tab: Tab
         return tab === undefined ? null : info(tab);
       },
       setBuffer: (path: string, content: string, opts?: OpenTabOptions) => {
-        find(path, opts)!.buffer = content;
-        return true;
+        const tab = find(path, opts)!;
+        if (tab.readOnly !== true) {
+          tab.buffer = content;
+        }
+        return tab.readOnly !== true;
       },
       save: async (path: string, opts?: OpenTabOptions) => {
         saved.push(`${opts?.vaultId}:${path}`);
@@ -64,21 +68,25 @@ function setUp(tabs: Tab[], answer: Partial<ApplyResult> = {}, onSave: (tab: Tab
           const { query, replacement, notes } = payload as unknown as { query: TagSearchQuery; replacement: string; notes: { path: string; text: string }[] };
           return notes.map((note) => replaceInNote(note.path, note.text, query, replacement));
         }
+        if (method === 'index-state') {
+          return index;
+        }
         // The run after a replace also asks whether the index is built: not a replace call.
         if (method.startsWith('replace')) {
           calls.push({ method, payload });
         }
         return method === 'replace-preview'
-          ? { ok: true, ops: [{ vaultId: 'v1', path: 'disk.md', occurrences: 1, diff: [] }], ...preview }
+          ? { ok: true, ops: [{ vaultId: 'v1', path: 'disk.md', seen: 'as-shown', occurrences: 1, diff: [] }], ...preview }
           : { applied: payload.files, skipped: [], ...answer };
       },
     },
   } as unknown as DreyPluginApi;
   const session = createSearchSession(api);
+  const hold = vi.fn();
   session.prefs.scope = 'vault';
   session.state.queryText = 'old';
   session.state.replacement = 'new';
-  return { session, replace: new SearchReplace(api, session), calls, saved };
+  return { session, replace: new SearchReplace(api, session, hold), calls, saved, api, hold };
 }
 
 const confirmReplace = () => [...document.querySelectorAll('button')].find((b) => b.textContent!.startsWith('search.replace_all'))!.click();
@@ -113,10 +121,10 @@ describe('replace across notes with unsaved tabs', () => {
     await vi.waitFor(() => expect(calls).toHaveLength(2));
     expect(tabs.map((tab) => tab.buffer)).toEqual(['new and unsaved\n', 'old in another vault\n', 'old pattern\n']);
     expect(saved).toEqual(['v1:tab.md']);
-    expect(calls[1]!.payload.files).toEqual([{ vaultId: 'v1', path: 'disk.md' }]);
+    expect(calls[1]!.payload.files).toEqual([{ vaultId: 'v1', path: 'disk.md', seen: 'as-shown' }]);
   });
 
-  it('changes a tab that gained unsaved text while the confirmation was open', async () => {
+  it('leaves a note alone that gained unsaved text while the confirmation was open, and names it', async () => {
     const tabs: Tab[] = [{ path: 'disk.md', vaultId: 'v1', buffer: 'old\n', dirty: false }];
     const { session, replace, calls, saved } = setUp(tabs);
     await vi.waitFor(() => expect(session.activeVaultId()).toBe('v1'));
@@ -125,8 +133,9 @@ describe('replace across notes with unsaved tabs', () => {
     await settle();
     tabs[0] = { ...tabs[0]!, buffer: 'old, typed since\n', dirty: true };
     confirmReplace();
-    await vi.waitFor(() => expect(saved).toEqual(['v1:disk.md']));
-    expect(tabs[0]!.buffer).toBe('new, typed since\n');
+    await vi.waitFor(() => expect(session.state.notice).toBe('search.change.skipped {"notes":"disk.md"}'));
+    expect(tabs[0]!.buffer).toBe('old, typed since\n');
+    expect(saved).toEqual([]);
     expect(calls.map((call) => call.method)).toEqual(['replace-preview']);
   });
 
@@ -213,6 +222,76 @@ describe('replace across notes with unsaved tabs', () => {
     expect(session.state.error).toBeNull();
     await session.run();
     expect(session.state.notice).toBeNull();
+  });
+});
+
+describe('what a replace waits for and names', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('names in the confirmation what could not be read', async () => {
+    const { session, replace } = setUp([], {}, undefined, { unreadable: [{ vaultId: 'v1', path: 'locked.md' }] }, undefined, { unread: ['One/shut'] });
+    await vi.waitFor(() => expect(session.activeVaultId()).toBe('v1'));
+    await session.run();
+    void replace.run();
+    await settle();
+    expect(document.querySelector('dialog')!.textContent).toContain('search.unread {"places":"One/shut, One/locked.md"}');
+  });
+
+  it('prepares nothing while the index is still built', async () => {
+    const { session, replace, calls } = setUp([], {}, undefined, {}, undefined, { building: true });
+    await vi.waitFor(() => expect(session.activeVaultId()).toBe('v1'));
+    await session.run();
+    await replace.run();
+    expect(calls).toEqual([]);
+    expect(session.state.notice).toContain('search.index_building');
+  });
+
+  it('cannot be cancelled while it is written, and Drey waits for it', async () => {
+    let write: () => void = () => undefined;
+    const { session, replace, api, hold } = setUp([]);
+    await vi.waitFor(() => expect(session.activeVaultId()).toBe('v1'));
+    await session.run();
+    void replace.run();
+    await settle();
+    const invoke = api.backend.invoke;
+    api.backend.invoke = async (method, payload) => (method === 'replace-apply' ? new Promise((resolve) => (write = () => resolve({ applied: [], skipped: [] }))) : invoke(method, payload));
+    confirmReplace();
+    const box = document.querySelector('dialog')!;
+    expect([...box.querySelectorAll('button')].map((button) => button.disabled)).toEqual([true, true]);
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(box.isConnected).toBe(true);
+    expect(hold).toHaveBeenCalledOnce();
+    write();
+    await vi.waitFor(() => expect(box.isConnected).toBe(false));
+  });
+});
+
+describe('a replace in the open note', () => {
+  beforeEach(() => localStorage.clear());
+
+  const inNote = async (tab: Tab) => {
+    const all = setUp([tab]);
+    all.api.documents.active = () => all.api.documents.get(tab.path, { vaultId: tab.vaultId });
+    all.session.prefs.scope = 'file';
+    await all.session.run();
+    return all;
+  };
+
+  it('searches again instead of replacing what was typed after the search', async () => {
+    const tab: Tab = { path: 'a.md', vaultId: 'v1', buffer: 'old\n', dirty: false };
+    const { session, replace } = await inNote(tab);
+    tab.buffer = 'old, and old again\n';
+    await replace.run();
+    expect(tab.buffer).toBe('old, and old again\n');
+    expect(session.state.notice).toContain('search.change.searched_again');
+    await replace.run();
+    expect(tab.buffer).toBe('new, and new again\n');
+  });
+
+  it('says why a read-only note is not changed', async () => {
+    const { session, replace } = await inNote({ path: 'a.md', vaultId: 'v1', buffer: 'old\n', dirty: false, readOnly: true });
+    await replace.run();
+    expect(session.state.notice).toContain('search.change.read_only');
   });
 });
 

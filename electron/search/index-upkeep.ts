@@ -1,5 +1,5 @@
 import type { MainPluginContext } from '../../shared/plugin-api';
-import { shownVaultRounds } from '../../shared/shown-indexes';
+import { rereadNote, shownVaultRounds } from '../../shared/shown-indexes';
 import { shownVaultQueue } from '../../shared/shown-vault';
 import type { SectionIndex } from './section-index';
 
@@ -11,18 +11,6 @@ import type { SectionIndex } from './section-index';
 export function keepIndexCurrent(ctx: Pick<MainPluginContext, 'vault' | 'save' | 'log'>, index: SectionIndex, announce: () => void): void {
   const inOrder = shownVaultQueue(ctx.vault, (message) => ctx.log(message, 'error'));
   const rebuildAll = shownVaultRounds(ctx.vault, index, announce);
-  const drop = (vaultId: string, path: string): void => {
-    index.removeFile(vaultId, path);
-    announce();
-  };
-  const reread = async (vaultId: string, path: string): Promise<void> => {
-    try {
-      index.reindexFile(vaultId, path, await ctx.vault.read(path, { vaultId }));
-      announce();
-    } catch {
-      drop(vaultId, path);
-    }
-  };
 
   ctx.save.onNoteSaved(({ vaultId, path, content }) => {
     inOrder(vaultId, () => {
@@ -34,9 +22,12 @@ export function keepIndexCurrent(ctx: Pick<MainPluginContext, 'vault' | 'save' |
     if (vaultId === undefined) {
       void rebuildAll(force === true);
     } else if (kind === 'delete' && path !== undefined) {
-      inOrder(vaultId, () => drop(vaultId, path));
+      inOrder(vaultId, () => {
+        index.removeFile(vaultId, path);
+        announce();
+      });
     } else if (kind === 'write' && path !== undefined) {
-      inOrder(vaultId, () => reread(vaultId, path));
+      inOrder(vaultId, () => rereadNote(ctx.vault, index, { vaultId, path }).then(announce));
     } else {
       inOrder(vaultId, () => {
         void index.requestRebuild(vaultId, { force: force === true }).then(announce);

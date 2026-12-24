@@ -28,13 +28,15 @@ export interface WaitingChanges {
 /**
  * The tabs that save by themselves and are no text documents (a diagram): before the window closes or starts over,
  * each kind writes what still waits and says how many tabs could not. With them what is written beside a tab's text
- * ({@link WaitingChanges}), which is also asked about before its tab closes.
+ * ({@link WaitingChanges}), which is also asked about before its tab closes, and a change across notes that is being
+ * written ({@link hold}).
  */
 @Injectable({ providedIn: 'root' })
 export class UnsavedTabsService {
   private readonly log = inject(LogService);
   private readonly flushes = new Set<() => Promise<number>>();
 
+  private readonly held = new Set<Promise<unknown>>();
   private readonly beside = new Set<WaitingChanges>();
   private readonly keptCount = signal(0);
   /** How many of the last {@link flush}'s count are kept for the next start. */
@@ -43,6 +45,13 @@ export class UnsavedTabsService {
   register(flush: () => Promise<number>): () => void {
     this.flushes.add(flush);
     return () => void this.flushes.delete(flush);
+  }
+
+  /** No {@link flush} ends, and so nothing closes, before `work` has, however long it takes: stopped in between it would leave half of it undone. */
+  hold(work: Promise<unknown>): void {
+    this.held.add(work);
+    const done = (): void => void this.held.delete(work);
+    work.then(done, done);
   }
 
   accompany(changes: WaitingChanges): () => void {
@@ -75,7 +84,7 @@ export class UnsavedTabsService {
 
   /** Whether any kind has something to ask at all. */
   get any(): boolean {
-    return this.flushes.size > 0 || [...this.beside].some((changes) => changes.any);
+    return this.held.size > 0 || this.flushes.size > 0 || [...this.beside].some((changes) => changes.any);
   }
 
   /** Writes what waits; how many tabs still hold unsaved changes afterwards. */
@@ -83,6 +92,7 @@ export class UnsavedTabsService {
     const [tabs, beside] = await Promise.all([
       Promise.all([...this.flushes].map((flush) => this.within(flush, 1))),
       Promise.all([...this.beside].map((changes) => this.within(() => changes.flushAll(), { lost: 1, kept: 0 }))),
+      Promise.allSettled([...this.held]),
     ]);
     const kept = beside.reduce((sum, left) => sum + left.kept, 0);
     this.keptCount.set(kept);

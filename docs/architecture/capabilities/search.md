@@ -527,7 +527,7 @@ The owner gets a partial answer and a model has to wait, because a model would t
 
 A drive is not connected, a folder is closed by the system, a sync program holds a file. The rest is searched all the same, and whoever asks is told what is missing.
 
-What was read earlier stays in the index: the entries of a note that cannot be opened now, those of all notes below a folder that cannot be opened now, and the whole index of a vault that cannot be listed. The next round tries again. A note that was deleted is no gap; it is simply gone. If a note cannot be read after it was reported as written, its entries are dropped until the next round.
+What was read earlier stays in the index: the entries of a note that cannot be opened now, those of all notes below a folder that cannot be opened now, and the whole index of a vault that cannot be listed. The next round tries again. A note that was deleted is no gap; it is simply gone. The same holds for a note that was reported as written and cannot be read, because another program has it locked.
 
 | Who asks | What is said |
 |---|---|
@@ -652,7 +652,7 @@ A note saved between two rounds is judged by the rules that the last round read.
 ## Risks and technical debt
 
 - **A long result does not show the best hit first.** The order is by path. `⚠ open` No decision says why. Recommendation: sections whose heading matches come first.
-- **A pattern of a model runs in the main process.** `vault_search` compares regular expressions there, and one that does not end stops Drey. The thread that the Search panel uses is not used for it.
+- **In Drey Service a pattern of a model has no time limit.** In Drey `vault_search` compares it on the thread that the Search panel uses. Drey Service has no such thread, so a pattern that does not end stops the service.
 - **The rules for a match exist twice:** in Search for the owner, in the vault toolset for models. They differ in details that [A model searches](search/a-model-searches.md#how-it-differs-from-the-search-panel) lists.
 - **A tracked file can be missing from the search.** If a line in `.gitignore` names a file that git tracks all the same, Drey takes it for ignored ([What git ignores](#what-git-ignores)).
 - **The tag completion does not say that names are missing,** neither during the first round nor when a folder could not be read.

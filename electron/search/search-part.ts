@@ -9,7 +9,7 @@ import { keepIndexCurrent } from './index-upkeep';
 import { ReplaceBackend, type ReplaceRequest } from './replace-backend';
 import { SectionIndex } from './section-index';
 import { SectionSearch, type NoteText } from './section-search';
-import { PatternRunner } from './pattern-runner';
+import type { PatternRunner } from './pattern-runner';
 
 const scopeOf = (payload: unknown): SectionSearchScope | undefined => (payload as { scope?: SectionSearchScope } | undefined)?.scope;
 
@@ -103,11 +103,10 @@ function answerPanel(ctx: MainPluginContext, index: SectionIndex, sections: Sect
 /**
  * Search's main half, a part of the base: the section index over the open workspace, the provider every reader of notes
  * asks, and Replace in the files. The plugin host activates it like a plugin, before the first one, so it reads and
- * writes through the same guards (Private folders, ignored files, conflicts, versions). `patternWorker` is the compiled
- * `pattern-worker.js`; without it regular expressions run in this process, which only a unit spec wants.
+ * writes through the same guards (Private folders, ignored files, conflicts, versions). `patterns` runs the regular
+ * expressions; without it they run in this process, which only a unit spec wants.
  */
-export function createSearchPart(patternWorker: string | null): MainPluginModule {
-  let patterns: PatternRunner | null = null;
+export function createSearchPart(patterns: PatternRunner | null): MainPluginModule {
   return {
     activate(ctx) {
       const { appConfig, vault, search } = ctx;
@@ -115,7 +114,6 @@ export function createSearchPart(patternWorker: string | null): MainPluginModule
         (request) => vault.sweepNotes(request),
         () => [appConfig.get().templates.dir, appConfig.get().templates.promptsDir],
       );
-      patterns = patternWorker === null ? null : new PatternRunner(patternWorker, () => ctx.i18n.t('search.pattern_slow'));
       const sections = new SectionSearch(index, patterns);
       const announce = (): void => search.notifyChanged();
       const coverage = new Coverage(vault, index, announce);

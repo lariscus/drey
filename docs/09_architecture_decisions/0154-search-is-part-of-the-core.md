@@ -98,10 +98,10 @@ five seconds, or soon after a newer search has taken its place.
   15 ms.
 - The thread holds a copy of the sections while patterns are in use. It ends
   after a minute without one.
-- A replacement by a pattern in an open note holds for the text the confirmation
-  showed. If the owner types in it meanwhile, the note is named and left alone.
+- A replacement across notes holds for the texts the confirmation showed. A note
+  that holds another one by then is named and left alone.
 - Two fields stand on the screen when both panels are open.
 - Another provider for the search of sections is refused, because the core has
   registered its own.
-- The word search of a model still runs the patterns it is given in the main
-  process.
+- The word search of a model runs its patterns on the same thread. Drey Service
+  has none and runs them itself.

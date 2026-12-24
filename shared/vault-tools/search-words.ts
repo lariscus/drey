@@ -1,5 +1,5 @@
 /** The word and regular-expression half of `vault_search`: it opens the notes and returns lines with their numbers. */
-import { findLines, type LineHit } from '../note-search';
+import { findLines, matchingLines, type LineHit } from '../note-search';
 import { assertOneName, unsavedKey, unsavedTexts } from './current-text';
 import { gatedSummary } from './gated-summary';
 import { isUnder, type ResolvedVaults, type ScopedVault, type ToolScope } from './scope';
@@ -67,7 +67,7 @@ export interface WordSearch {
   readonly query: string;
   /** The lines on vaults that are not there. */
   readonly gone: readonly string[];
-  readonly how: Parameters<typeof findLines>[1];
+  readonly how: { readonly kind: 'regex'; readonly regex: RegExp } | Extract<Parameters<typeof findLines>[1], { kind: 'words' }>;
 }
 
 /** What the search has found and left out so far. */
@@ -142,7 +142,8 @@ async function addHits(search: WordSearch, vault: ScopedVault, file: string, who
     found.gaps.noteCut();
   }
   const content = whole.slice(0, SCAN_MAX_CHARS_PER_FILE);
-  let hits = findLines(content, search.how);
+  const { how, deps } = search;
+  let hits = findLines(content, how.kind === 'words' ? how : { kind: 'lines', lines: await (deps.matchLines ?? matchingLines)(content, how.regex) });
   // Judged again before a hit is shown: the way to the file may have become a link after the first look.
   if (hits.length === 0 || (await search.scope.readRefusal(vault.id, file, false)) !== null) {
     return;

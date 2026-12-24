@@ -74,6 +74,10 @@ class VaultIndex {
     return this.notes.unread;
   }
 
+  markUnread(path: string): void {
+    this.notes.markUnread(path);
+  }
+
   get ignoresSome(): boolean {
     return this.notes.ignoresSome;
   }

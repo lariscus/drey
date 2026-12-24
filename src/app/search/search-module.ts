@@ -6,11 +6,12 @@ import { createSearchSession } from './search-session';
 /**
  * Search's window half: the panel `find` and the command `search.open` (Mod+Shift+F; with `{ tag }` it searches for that
  * tag, which is what a click on a tag pill sends).
+ * `holdExit` keeps Drey from closing until a change across notes is written.
  */
-export const searchModule: PluginRendererModule = {
+export const createSearchModule = (holdExit: (work: Promise<void>) => void): PluginRendererModule => ({
   activate(api: DreyPluginApi) {
     const session = createSearchSession(api);
-    const panel = new FindPanel(api, session, new SearchReplace(api, session));
+    const panel = new FindPanel(api, session, new SearchReplace(api, session, holdExit));
 
     api.commands.register({
       id: 'search.open',
@@ -44,4 +45,4 @@ export const searchModule: PluginRendererModule = {
 
     api.ui.registerWidget(panel.widget);
   },
-};
+});

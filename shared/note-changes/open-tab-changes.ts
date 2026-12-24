@@ -9,7 +9,8 @@ import type { MessageKey, MessageParams } from '../i18n';
 import { isListedNote } from '../note-listing';
 import { inTemplateFolder } from '../template-folders';
 import { lineDiff } from '../text-diff';
-import { noteKey, type ApplyResult, type NoteOp, type NotePatch, type NoteRef } from './file-changes';
+import { noteKey, type ApplyResult, type NoteOp, type NotePatch, type NoteRef, type SeenNote } from './file-changes';
+
 
 /** What this needs of an open tab, and below of the plugin API: spelled out, because those types need the DOM and `shared/` has none. */
 export interface OpenNote {
@@ -84,21 +85,22 @@ export function notesOf(tabs: readonly OpenNote[]): NoteRef[] {
  * there and saved, so that text survives; `writeFiles` gets the others. The
  * tabs are looked at now, not as they were when the preview was shown, and
  * once more after the save: a note counts as changed only when its file is.
+ * A `patch` that answers null for a text it does not know leaves that note alone.
  */
 export async function applyConfirmed(
   documents: Documents,
-  notes: readonly NoteRef[],
+  notes: readonly SeenNote[],
   patch: NotePatch,
-  writeFiles: (notes: readonly NoteRef[]) => Promise<ApplyResult>,
+  writeFiles: (notes: readonly SeenNote[]) => Promise<ApplyResult>,
 ): Promise<ApplyResult> {
   const inTabs: Array<NoteRef & { occurrences: number }> = [];
-  const files: NoteRef[] = [];
+  const files: SeenNote[] = [];
   const skipped: NoteRef[] = [];
   const unsaved: NoteRef[] = [];
-  for (const { vaultId, path } of notes) {
+  for (const { vaultId, path, seen } of notes) {
     const tab = documents.get(path, { vaultId });
     if (tab === null || tab.kind !== 'text' || !tab.dirty) {
-      files.push({ vaultId, path });
+      files.push({ vaultId, path, ...(seen === undefined ? {} : { seen }) });
       continue;
     }
     const next = patch(tab.buffer, path);

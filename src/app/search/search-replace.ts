@@ -2,7 +2,8 @@
 import type { DreyPluginApi, OpenDocumentInfo } from '../../../shared/plugin-api/renderer';
 import type { ApplyResult, NoteOp, NotePatch, NoteRef } from '../../../shared/note-changes/file-changes';
 import { applyConfirmed, notesOf, previewInTabs, skippedNotice } from '../../../shared/note-changes/open-tab-changes';
-import { patchContent, type TagSearchQuery } from '../../../shared/section-search';
+import { textId } from '../../../shared/note-changes/text-id';
+import type { TagSearchQuery } from '../../../shared/section-search';
 import { confirmReplace } from './replace-dialog';
 import type { SearchSession } from './search-session';
 
@@ -10,20 +11,24 @@ interface ReplacePreview {
   ok: boolean;
   ops?: NoteOp[];
   unreplaced?: NoteRef[];
+  unreadable?: NoteRef[];
   error?: string;
 }
 
+const joined = (said: readonly (string | null)[]): string | null => said.filter((line) => line !== null).join(' ') || null;
 const words = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /**
  * Replace. In the open note it is one undoable edit of the tab. In a folder or the whole workspace every note is shown
  * first and changed after ONE confirmation: in its tab where that holds unsaved text, by the main process in its file
- * otherwise. It changes what the list shows, so it does nothing while the field already asks for something else.
+ * otherwise. It changes what the owner saw, in the very text he saw it in, and names every note it leaves alone.
  */
 export class SearchReplace {
   constructor(
     private readonly api: DreyPluginApi,
     private readonly session: SearchSession,
+    /** Keeps Drey from closing until this is done. */
+    private readonly holdExit: (work: Promise<void>) => void,
   ) {}
 
   /** Every match of the scope, or those of one note. */
@@ -46,15 +51,22 @@ export class SearchReplace {
       return;
     }
     const note = { vaultId: doc.vaultId ?? '', path: doc.path };
+    if (doc.readOnly === true || doc.otherEncoding === true) {
+      this.tell(doc.readOnly === true ? api.i18n.t('search.change.read_only', { note: doc.path }) : api.i18n.t('save.other_encoding'));
+      return;
+    }
+    if (doc.buffer !== session.searchedText()) {
+      await session.run();
+      this.tell(api.i18n.t('search.change.searched_again'));
+      return;
+    }
     const [result] = await session.texts.replaced(session.currentQuery(), session.state.replacement, [{ ...note, text: doc.buffer }]);
     const now = api.documents.get(doc.path, { vaultId: doc.vaultId });
     const patch = result?.patch ?? null;
-    if (patch !== null && now?.buffer !== patch.before) {
+    const changes = patch !== null && patch.after !== patch.before;
+    if (patch !== null && (now?.buffer !== patch.before || (changes && !api.documents.setBuffer(doc.path, patch.after, { vaultId: doc.vaultId })))) {
       this.tell(skippedNotice(api, { skipped: [note] }));
       return;
-    }
-    if (patch !== null && patch.after !== patch.before) {
-      api.documents.setBuffer(doc.path, patch.after, { vaultId: doc.vaultId });
     }
     await session.run();
     this.tell(this.leftNotice((result?.unreplaced ?? 0) > 0 ? [note] : []));
@@ -64,6 +76,12 @@ export class SearchReplace {
     const { session, api } = this;
     const query = session.currentQuery();
     const replacement = session.state.replacement;
+    // One note of the list is in the index already; for all of them a part of the index is not enough.
+    const index = only === undefined ? await session.indexNow() : { building: false, unread: [] };
+    if (index.building) {
+      this.tell(api.i18n.t('search.index_building'));
+      return;
+    }
     const target = {
       query,
       replacement,
@@ -79,35 +97,36 @@ export class SearchReplace {
       this.tell(preview.error ?? api.i18n.t('search.confirm.no_preview'));
       return;
     }
-    const ops = [...previewInTabs(tabs, patch), ...preview.ops].sort((a, b) => a.path.localeCompare(b.path) || a.vaultId.localeCompare(b.vaultId));
+    const inTabs = tabs.flatMap((tab) => previewInTabs([tab], patch).map((op) => ({ ...op, seen: textId(tab.buffer) })));
+    const ops = [...inTabs, ...preview.ops].sort((a, b) => a.path.localeCompare(b.path) || a.vaultId.localeCompare(b.vaultId));
     const left = this.leftNotice([...leftInTabs, ...(preview.unreplaced ?? [])]);
+    const unreadable = (preview.unreadable ?? []).map(({ vaultId, path }) => `${session.vaultName(vaultId)}/${path}`);
+    const leftOut = joined([left, this.unreadNotice([...index.unread, ...unreadable])]);
     if (ops.length === 0) {
-      this.tell(left);
+      this.tell(leftOut);
       return;
     }
     confirmReplace(api, {
       ops,
-      left,
+      left: leftOut,
       otherFolder: (vaultId) => (vaultId === session.activeVaultId() ? null : session.vaultName(vaultId)),
-      apply: () =>
-        this.finish(left, () =>
+      apply: () => {
+        // The list names what its index could not read; what only the preview met is said here.
+        const work = this.finish(joined([left, this.unreadNotice(unreadable)]), () =>
           applyConfirmed(api.documents, ops, patch, (files) => api.backend.invoke('replace-apply', { ...target, files }) as Promise<ApplyResult>),
-        ),
+        );
+        this.holdExit(work);
+        return work;
+      },
     });
   }
 
-  /**
-   * How the unsaved text of a tab changes, computed from its text at that moment. A pattern is worked out beforehand, on
-   * its own thread, and holds for the text the confirmation shows: a tab typed in until then gets no change and is named.
-   */
+  /** How the unsaved text of the tabs changes. It holds for the text the confirmation shows: a tab typed in until then gets no change and is named. */
   private async patchOfTabs(query: TagSearchQuery, replacement: string, tabs: readonly OpenDocumentInfo[]): Promise<{ patch: NotePatch; left: NoteRef[] }> {
     const notes = tabs.map((tab) => ({ vaultId: tab.vaultId ?? '', path: tab.path, text: tab.buffer }));
     const results = await this.session.texts.replaced(query, replacement, notes);
     return {
-      patch: (content, path) =>
-        query.match?.regex !== true
-          ? patchContent(path, content, query, replacement)
-          : (results.find((result, i) => notes[i]!.path === path && notes[i]!.text === content)?.patch ?? null),
+      patch: (content, path) => results.find((_result, i) => notes[i]!.path === path && notes[i]!.text === content)?.patch ?? null,
       left: notes.filter((_note, i) => (results[i]?.unreplaced ?? 0) > 0).map(({ vaultId, path }) => ({ vaultId, path })),
     };
   }
@@ -122,12 +141,16 @@ export class SearchReplace {
     }
     // A run starts without a notice, so it is set after one.
     await this.session.run();
-    this.tell(said.filter((line) => line !== null).join(' ') || null);
+    this.tell(joined(said));
   }
 
   private tell(notice: string | null): void {
     this.session.state.notice = notice;
     this.session.notify();
+  }
+
+  private unreadNotice(places: readonly string[]): string | null {
+    return places.length === 0 ? null : this.api.i18n.t('search.unread', { places: [...new Set(places)].join(', ') });
   }
 
   /** What to say about shown matches in which nothing is replaced, or null when there are none. */

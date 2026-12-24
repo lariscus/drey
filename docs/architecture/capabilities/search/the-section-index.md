@@ -106,7 +106,7 @@ sequenceDiagram
     C->>T: another note was written (path only)
     T->>Q: wait for the turn
     Q->>T: read the file
-    T->>S: reindexFile, or removeFile if it cannot be read
+    T->>S: reindexFile, removeFile if it is gone, markUnread if it is locked
 ```
 
 *A save brings its text along. For every other write Search reads the note itself.*
@@ -132,9 +132,10 @@ A second round that is asked for during a round waits for its end. Ten requests 
 ### When something fails
 
 - **A note cannot be read during a round.** Its old entry stays, and the next round tries again. If it had none, it is missing. A save of this note ends the gap.
+- **A note cannot be read after another program or a plugin wrote it.** `rereadNote` keeps its old entry and marks it as unread, until a round or a save brings its text. Only a note that is gone is dropped.
 - **A folder cannot be opened during a round.** The walk goes on with the others. The entries of all notes below this folder stay, because not seeing them does not mean that they are gone.
 - **The whole vault cannot be listed**, for example because the drive is gone. The index stays as it was. If there never was one, its state is `failed`.
-- **In all three cases** `unread` says what is missing, and an empty path stands for the vault as a whole. The Search panel and the rename dialog name the places, and a model that filters by tag reads how many there are ([Search](../search.md#when-something-cannot-be-read)).
+- **In all these cases** `unread` says what is missing, and an empty path stands for the vault as a whole. The Search panel and the rename dialog name the places, and a model that filters by tag reads how many there are ([Search](../search.md#when-something-cannot-be-read)).
 - **Drey quits.** Search does nothing. A round only reads, so it can stop anywhere.
 
 ## Asking the index

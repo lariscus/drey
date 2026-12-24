@@ -32,7 +32,7 @@ export class ReplaceRow {
     this.element.append(field, this.all);
   }
 
-  /** *Replace all* changes what the list shows, so it waits until the list answers the field. */
+  /** *Replace all* changes what the list shows, so it waits until the list answers the field and the index holds every note. */
   show(): void {
     const { session, api } = this;
     const { state, prefs } = session;
@@ -45,9 +45,11 @@ export class ReplaceRow {
         ? api.i18n.t('search.replace_empty')
         : !session.listIsCurrent()
           ? api.i18n.t('search.replace_waits')
-          : state.hits.length === 0
-            ? api.i18n.t('search.replace_none')
-            : '';
+          : state.indexing
+            ? api.i18n.t('search.replace_indexing')
+            : state.hits.length === 0
+              ? api.i18n.t('search.replace_none')
+              : '';
     this.all.disabled = reason !== '';
     this.all.title = reason;
   }

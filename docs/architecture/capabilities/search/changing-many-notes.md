@@ -8,7 +8,7 @@ You have used `#sailing` for years and now prefer `#boat`. In **Settings → Tag
 
 Three things could go wrong here, and the flow is built around them:
 
-- **A note changes while you read the list.** Your phone saves `Trip.md`, or you type in it. If Drey had stored the new text of each note for the list, it would now write an old text over a new one. So the list is only a preview. When you confirm, Drey computes the change of every note again from the text it finds then.
+- **A note changes while you read the list.** Your phone saves `Trip.md`, or you type in it. If Drey had stored the new text of each note for the list, it would now write an old text over a new one. So the list is only a preview. When you confirm a rename, Drey computes the change of every note again from the text it finds then. A replacement is stricter: a note that holds another text than the list showed is left alone and named.
 - **A note is open and not saved.** The file is then older than what you see. Drey changes the text in the tab and saves it, so your unsaved lines and the new tag go to disk together.
 - **A note cannot be changed.** Drey leaves it as it is, goes on with the others, and tells you its name at the end.
 
@@ -16,7 +16,7 @@ Three things could go wrong here, and the flow is built around them:
 
 **Nested tags come along**, unless you switch that off: `#sailing/races` becomes `#boat/races`.
 
-Replacing text in the Search panel works the same way across notes. Only the way to the notes is different: a replacement covers what the search found, a rename looks at every note of the chosen vaults. If only one vault has the tag, that one is chosen. If several have it, the dialog shows a box for each. A vault, a folder or a note that could not be read is named in the dialog, because the old tag may stay there. The old tag also stays in a note that [git ignores](../search.md#what-git-ignores), open or not: a rename leaves such notes alone, as every search does.
+Replacing text in the Search panel works much the same way across notes ([the differences](#a-replacement-in-the-search-panel)). The way to the notes is another one: a replacement covers what the search found, a rename looks at every note of the chosen vaults. If only one vault has the tag, that one is chosen. If several have it, the dialog shows a box for each. A vault, a folder or a note that could not be read is named in the dialog, because the old tag may stay there. The old tag also stays in a note that [git ignores](../search.md#what-git-ignores), open or not: a rename leaves such notes alone, as every search does.
 
 ## Who takes part
 
@@ -110,14 +110,16 @@ There is no undo for the whole either. Every note that was written as a file has
 
 ## A replacement in the Search panel
 
-You type the new text below the field, and each hit shows the old word crossed out and the new one behind it. *Replace all* covers every hit, the button beside a note only that note. The steps are the same as for a rename, with these differences:
+You type the new text below the field, and each hit shows the old word crossed out and the new one behind it. *Replace all* covers every hit, the button beside a note only that note. One rule stands above all others: **a replacement changes what you saw in the list, in the very text you saw it in, and names every note it leaves out.** The steps are the same as for a rename, with these differences:
 
-- **The list has to be current.** If the field already asks for something else than the list shows, Replace is greyed.
-- **In one note it is an ordinary edit.** If the search covers only the open note, the replacement goes into the text of the tab. No question is asked, nothing is saved, and `Ctrl+Z` takes it back.
-- **The index says which notes come into question.** `ReplaceBackend` then reads each of them and searches again in the fresh text. A replacement during the first build therefore reaches only the notes that are already in the index.
+- **The list has to be current and complete.** If the field already asks for something else than the list shows, or the index is still being built, *Replace all* is greyed, and its tooltip says why. What the index could not read is named in the dialog.
+- **In one note it is an ordinary edit.** If the search covers only the open note, the replacement goes into the text of the tab. No question is asked, nothing is saved, and `Ctrl+Z` takes it back. If you typed in the note after the search, Drey searches again and replaces nothing until you press once more. If the tab is read only or its file is not UTF-8 text, a line says so.
+- **The index says which notes come into question.** `ReplaceBackend` then reads each of them and searches again in the fresh text. A note that is there and cannot be read is named in the dialog. One that was deleted meanwhile is not.
 - **Only the sections that were found change.** "Boat" is replaced in the section that has `#todo`, and stays in the rest of the note.
 - **Conversations are left alone** unless the search includes them. A replacement must not change what the list did not show.
-- **A regular expression is worked out beforehand**, on [a thread that can be ended](the-search-panel.md#a-pattern-that-does-not-end). For a file, `ReplaceBackend` reads the text, has the change worked out and writes it only if the file still holds that very text. For a tab the change belongs to the text you saw in the list of changes. If you typed in it meanwhile, it is left alone and named.
+- **The change belongs to one text.** The preview gives each note an id of its text (`textId`), and the confirmation sends it back. `ReplaceBackend` reads the file again and changes it only if the id is the same. A tab gets the change that was worked out for the list, and only while it holds that text. So whatever a sync or your typing changed meanwhile is left alone and named.
+- **A regular expression is worked out** on [a thread that can be ended](the-search-panel.md#a-pattern-that-does-not-end).
+- **The writing cannot be cancelled.** While it runs, *Cancel*, `Escape` and a press beside the dialog do nothing, and Drey closes only when it is through (`UnsavedTabsService.hold`).
 
 The replacement is taken literally, also for a regular expression: `$1` writes a dollar sign and a one. And it works line by line.
 
@@ -129,7 +131,8 @@ The replacement is taken literally, also for a regular expression: `$1` writes a
 
 | Rule | Why | Held by |
 |---|---|---|
-| **Compute the change again when it is written.** Never send the new text from the preview. | An old text would overwrite a new one. | `rewrite-file.spec.ts` for the files, `search-replace.spec.ts` for a tab changed meanwhile |
+| **Compute the change again when it is written.** Never send the new text from the preview. | An old text would overwrite a new one. | `rewrite-file.spec.ts` |
+| **Replace changes a note only while it holds the text of the preview.** | Places would change that you never saw. | `replace-backend.spec.ts` for the files, `search-replace.spec.ts` for the tabs |
 | **Change only notes that you confirmed.** | A note would change that you never saw in the list. | `across-notes.spec.ts` |
 | **A note with unsaved text is changed in its tab, never in its file.** | Your next save would conflict, or undo the rename. | `search-replace.spec.ts`, `write-patches.spec.ts` |
 | **Name every note that was left alone.** | You would believe that the old tag is gone. | `across-notes.spec.ts`, `write-patches.spec.ts`, `search-replace.spec.ts` |

@@ -95,6 +95,8 @@ export interface OpenDocumentInfo {
    * changed file). Absent = false. A conversation's note and selection chips do not follow it.
    */
   readonly readOnly?: boolean;
+  /** SDK 1.227: the file is not UTF-8 text, so nothing may change it (`setBuffer` answers false). Absent = false. */
+  readonly otherEncoding?: boolean;
 }
 
 /** Which open tab a bare path means (SDK 1.195). */
@@ -2884,7 +2886,7 @@ export interface DreyPluginApi {
      * apply). Backdrop click closes it; the returned function closes it
      * programmatically (picker Enter/Esc). Idempotent. `keepOpen` (SDK
      * 1.202): a backdrop click leaves it, for a dialog that is the only
-     * place to follow and stop a run. `onClose` (SDK 1.206) is called once
+     * place to follow and stop a run; it is asked at each press. `onClose` (SDK 1.206) is called once
      * when the dialog is gone, however it went: a backdrop click, the
      * returned function (the plugin's own Cancel and Escape call it) or the
      * plugin's deactivation. End there what must not outlive the dialog.

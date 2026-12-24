@@ -1,8 +1,9 @@
 import type { MainPluginContext, SectionSearchScope } from '../../shared/plugin-api';
 import { diffStats, lineDiff, type DiffRow } from '../../shared/text-diff';
-import { noteFilter, noteKey, type ApplyResult, type NoteRef } from '../../shared/note-changes/file-changes';
+import { noteFilter, noteKey, type ApplyResult, type NoteRef, type SeenNote } from '../../shared/note-changes/file-changes';
+import { textId } from '../../shared/note-changes/text-id';
 import { writePatches } from '../../shared/note-changes/write-patches';
-import { chatsDirsOf, filterChatHits, patchContent, patternError, type TagSearchQuery } from '../../shared/section-search';
+import { chatsDirsOf, filterChatHits, patternError, type TagSearchQuery } from '../../shared/section-search';
 import type { SectionSearch } from './section-search';
 
 /** What the panel asks for: a preview, or the confirmed change. */
@@ -10,8 +11,8 @@ export interface ReplaceRequest {
   readonly query?: TagSearchQuery;
   readonly replacement?: string;
   readonly scope?: SectionSearchScope;
-  /** A preview: only these files (one note of the list). An apply: the confirmed notes. */
-  readonly files?: readonly NoteRef[];
+  /** A preview: only these files (one note of the list). An apply: the confirmed notes, each with the text it was `seen` with. */
+  readonly files?: readonly SeenNote[];
   /** Notes left out: their tabs hold unsaved text, which the window changes itself. */
   readonly exclude?: readonly NoteRef[];
   /** Leave chat notes alone: *Include chats* is off, so the list does not show them either. */
@@ -19,6 +20,7 @@ export interface ReplaceRequest {
 }
 
 interface ReplaceOp extends NoteRef {
+  readonly seen: string;
   readonly occurrences: number;
   readonly sections: number;
   readonly added: number;
@@ -32,6 +34,17 @@ const queryOf = ({ query }: ReplaceRequest): TagSearchQuery => ({
   ...(query?.match !== undefined ? { match: query.match } : {}),
 });
 
+/** What a replace would do. */
+interface ReplacePreview {
+  readonly ok: true;
+  readonly ops: readonly ReplaceOp[];
+  /** Notes with a shown match in which nothing can be replaced. */
+  readonly unreplaced: readonly NoteRef[];
+  /** Notes with a shown match that are there and could not be read. */
+  readonly unreadable: readonly NoteRef[];
+}
+
+const toLf = (text: string): string => text.replace(/\r\n/g, '\n');
 const words = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** Replace in the files on disk: the preview the confirmation shows, and the change of the confirmed notes. */
@@ -42,66 +55,74 @@ export class ReplaceBackend {
     private readonly log: (message: string) => void,
   ) {}
 
-  /** `unreplaced`: notes with a shown match in which nothing can be replaced. */
-  async preview(request: ReplaceRequest): Promise<{ ok: true; ops: ReplaceOp[]; unreplaced: NoteRef[] } | { ok: false; error: string }> {
+  async preview(request: ReplaceRequest): Promise<ReplacePreview | { ok: false; error: string }> {
     try {
       const query = this.checked(request);
       const ops: ReplaceOp[] = [];
       const unreplaced: NoteRef[] = [];
+      const unreadable: NoteRef[] = [];
       for (const note of await this.matching(query, request)) {
         let content: string;
         try {
-          content = await this.vault.read(note.path, { vaultId: note.vaultId });
-        } catch {
-          continue; // Gone or unreadable since the search: nothing to replace.
+          content = await this.read(note);
+        } catch (error) {
+          // Deleted since the search: there is no match any more.
+          if ((error as NodeJS.ErrnoException | null)?.code !== 'ENOENT') {
+            this.log(`${note.path} could not be read: ${words(error)}`);
+            unreadable.push(note);
+          }
+          continue;
         }
-        const { patch, unreplaced: left } = await this.search.replaceIn(note.path, content.replace(/\r\n/g, '\n'), query, request.replacement ?? '');
+        const { patch, unreplaced: left } = await this.search.replaceIn(note.path, content, query, request.replacement ?? '');
         if (left > 0) {
           unreplaced.push(note);
         }
         if (patch !== null) {
           const { before, after, occurrences, sections } = patch;
-          ops.push({ ...note, occurrences, sections, ...diffStats(before, after), diff: lineDiff(before, after) });
+          ops.push({ ...note, seen: textId(content), occurrences, sections, ...diffStats(before, after), diff: lineDiff(before, after) });
         }
       }
-      return { ok: true, ops, unreplaced };
+      return { ok: true, ops, unreplaced, unreadable };
     } catch (error) {
       return { ok: false, error: words(error) };
     }
   }
 
   /**
-   * Goes by the confirmed notes, not by a new search: one that is gone or no longer matches is then named instead of
-   * falling out unseen.
+   * Goes by the confirmed notes, not by a new search, and changes only the very text the confirmation showed: a note that
+   * holds another one by now, or is gone, is named. The write is refused once more when the file changes underneath.
    */
   async apply(request: ReplaceRequest): Promise<ApplyResult> {
+    const applied: ApplyResult['applied'][number][] = [];
+    const skipped: NoteRef[] = [];
     try {
       const query = this.checked(request);
-      return query.match?.regex === true
-        ? await this.applyPattern(query, request)
-        : await writePatches(this.vault, request.files ?? [], (text, path) => patchContent(path, text, query, request.replacement ?? ''), this.log);
+      for (const { seen, ...note } of request.files ?? []) {
+        const result = await this.applyTo(note, seen, query, request.replacement ?? '');
+        applied.push(...result.applied);
+        skipped.push(...result.skipped);
+      }
+      return { applied, skipped };
     } catch (error) {
-      return { applied: [], skipped: [], error: words(error) };
+      return { applied, skipped, error: words(error) };
     }
   }
 
-  /** A pattern is worked out beside the main process, from the text read just before; it is written only over that very text. */
-  private async applyPattern(query: TagSearchQuery, request: ReplaceRequest): Promise<ApplyResult> {
-    const applied: ApplyResult['applied'][number][] = [];
-    const skipped: NoteRef[] = [];
-    for (const note of request.files ?? []) {
-      try {
-        const seen = (await this.vault.read(note.path, { vaultId: note.vaultId })).replace(/\r\n/g, '\n');
-        const { patch } = await this.search.replaceIn(note.path, seen, query, request.replacement ?? '');
-        const result = await writePatches(this.vault, [note], (text) => (text === seen ? patch : null), this.log);
-        applied.push(...result.applied);
-        skipped.push(...result.skipped);
-      } catch (error) {
-        this.log(`${note.path} was not changed: ${words(error)}`);
-        skipped.push({ vaultId: note.vaultId, path: note.path });
+  private async applyTo(note: NoteRef, seen: string | undefined, query: TagSearchQuery, replacement: string): Promise<ApplyResult> {
+    try {
+      const content = await this.read(note);
+      if (textId(content) === seen) {
+        const { patch } = await this.search.replaceIn(note.path, content, query, replacement);
+        return await writePatches(this.vault, [note], (text) => (text === content ? patch : null), this.log);
       }
+    } catch (error) {
+      this.log(`${note.path} was not changed: ${words(error)}`);
     }
-    return { applied, skipped };
+    return { applied: [], skipped: [note] };
+  }
+
+  private async read({ vaultId, path }: NoteRef): Promise<string> {
+    return toLf(await this.vault.read(path, { vaultId }));
   }
 
   private checked(request: ReplaceRequest): TagSearchQuery {

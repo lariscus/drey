@@ -9,7 +9,7 @@ export interface ReplaceConfirmation {
   readonly left: string | null;
   /** The name of a note's folder where it is not the one in front, else null. */
   otherFolder(vaultId: string): string | null;
-  /** Makes the change; the dialog closes when it is done. */
+  /** Makes the change; the dialog closes when it is done, and by nothing else until then. */
   apply(): Promise<void>;
 }
 
@@ -17,12 +17,15 @@ export interface ReplaceConfirmation {
 export function confirmReplace(api: DreyPluginApi, asked: ReplaceConfirmation): void {
   const t = api.i18n.t;
   const places = asked.ops.reduce((sum, op) => sum + op.occurrences, 0);
-  const close = api.ui.showModal((box) => {
+  let applying = false;
+  const mount = (box: HTMLElement): void => {
     box.classList.add('tag-search-modal');
     box.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        close();
+        if (!applying) {
+          close();
+        }
       }
     });
     box.append(
@@ -32,12 +35,21 @@ export function confirmReplace(api: DreyPluginApi, asked: ReplaceConfirmation): 
       ...asked.ops.map((op) => noteDetails(op, asked.otherFolder(op.vaultId), t)),
     );
     const apply = button('primary', t('search.replace_all'), () => {
+      applying = true;
       apply.disabled = true;
+      cancel.disabled = true;
       void asked.apply().finally(() => close());
     });
+    const cancel = button('ghost', t('search.confirm.cancel'), () => close());
     const actions = el('div', 'tag-search-modal-actions');
-    actions.append(button('ghost', t('search.confirm.cancel'), () => close()), apply);
+    actions.append(cancel, apply);
     box.appendChild(actions);
+  };
+  const close = api.ui.showModal(mount, {
+    // Asked at each press beside the box.
+    get keepOpen() {
+      return applying;
+    },
   });
 }
 

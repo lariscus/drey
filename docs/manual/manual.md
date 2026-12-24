@@ -648,8 +648,9 @@ click one to see its lines:
 
 ![The replace-all confirmation](img/dialog-confirm-replace.png)
 
-Replace works in notes (`.md`), not in code files. A note that changed on disk
-meanwhile is left alone and named.
+Replace works in notes (`.md`), not in code files. Only what you saw changes: a
+note that got another text meanwhile is left alone and named, and so is one that
+could not be read. While the index is still being built, *Replace all* is greyed.
 
 ---
 

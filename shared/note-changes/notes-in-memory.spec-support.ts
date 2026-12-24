@@ -20,7 +20,7 @@ export async function startOverNotes(module: MainPluginModule, provider: Section
     read: async (path: string, opts?: { vaultId?: string }) => {
       const text = notes[at(path, opts)];
       if (text === undefined) {
-        throw new Error('no such file');
+        throw Object.assign(new Error('no such file'), { code: 'ENOENT' });
       }
       return text;
     },

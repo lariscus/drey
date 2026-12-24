@@ -115,6 +115,10 @@ export interface SearchSession {
   enough(): boolean;
   /** Whether the list answers what the field and the switches say now. Replace changes only what the list shows. */
   listIsCurrent(): boolean;
+  /** The text of the open note the list was made from. */
+  searchedText(): string | null;
+  /** How the index behind the scope stands now: whether it is still built, and what it could not read, by name. */
+  indexNow(): Promise<{ readonly building: boolean; readonly unread: readonly string[] }>;
   /** The text of open notes, searched and changed as it stands. */
   readonly texts: NoteTexts;
   /** What the vault / all scope covers, for the backend; undefined while the vaults are not known. */
@@ -238,6 +242,7 @@ export function createSearchSession(api: DreyPluginApi): SearchSession {
   /** Bumped by every run, so a page that answers after a newer run is dropped. */
   let runToken = 0;
   let loadingMore = false;
+  let searchedText: string | null = null;
 
   const tellIndex = (index: IndexReply): void => {
     state.indexing = index.building === true;
@@ -346,6 +351,7 @@ export function createSearchSession(api: DreyPluginApi): SearchSession {
       return;
     }
     paging = null;
+    searchedText = doc?.buffer ?? null;
     tellIndex({});
     state.hits = hits.map((hit) => ({ ...hit, vaultId: doc?.vaultId ?? undefined }));
     state.total = hits.length;
@@ -475,6 +481,11 @@ export function createSearchSession(api: DreyPluginApi): SearchSession {
     typed,
     enough,
     listIsCurrent: () => state.ran && state.error === null && state.answers === asked(),
+    searchedText: () => searchedText,
+    indexNow: async () => {
+      const { building = false, unread = [] } = await indexState(diskScope());
+      return { building, unread };
+    },
     texts,
     unsavedTabs,
     hasMore,

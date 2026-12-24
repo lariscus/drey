@@ -267,6 +267,7 @@ export class PluginApiFactory {
       savedContent: string;
       bufferContent: string;
       readOnly?: boolean;
+      otherEncoding?: boolean;
     }) => ({
       vaultId: doc.vaultId,
       path: doc.path,
@@ -276,6 +277,7 @@ export class PluginApiFactory {
       buffer: doc.bufferContent,
       saved: doc.savedContent,
       ...(doc.readOnly === true ? { readOnly: true } : {}),
+      ...(doc.otherEncoding === true ? { otherEncoding: true } : {}),
     });
 
     const api: DreyPluginApi = {

@@ -52,7 +52,7 @@ flowchart TB
 | `compileSectionMatcher` | what matches, and which places are marked | the order |
 | `PatternRunner` | how long a pattern may run | what it finds |
 
-`createSearchPart` starts the half in the main process and `searchModule` the one in the window. The plugin host starts both before the plugins, with the same interface that a plugin gets ([Plugin host](../../building-blocks/plugin-host/README.md#parts-of-the-core-that-start-like-a-plugin)).
+`createSearchPart` starts the half in the main process and `createSearchModule` the one in the window. The plugin host starts both before the plugins, with the same interface that a plugin gets ([Plugin host](../../building-blocks/plugin-host/README.md#parts-of-the-core-that-start-like-a-plugin)).
 
 ## A search
 
@@ -122,7 +122,7 @@ If you type on while a pattern runs, only the newest search counts. The old one 
 
 The thread keeps the sections it was given, and a search sends only those that have changed. After a minute without a pattern it ends, and its memory is free again.
 
-The window never runs a pattern itself, not even for an open note.
+The window never runs a pattern itself, not even for an open note. The patterns of a model (`vault_search`) run on the same thread, one note at a time.
 
 ## Commands
 
