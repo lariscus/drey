@@ -13,7 +13,10 @@ import {
   PIA_ACCESS_INITIAL,
   serializeWorkspace,
   writeSourcePath,
+  applyForeignChange,
   applyPiaChange,
+  foreignUnreadable,
+  marksOf,
   marksOfSource,
   applyMarkChanges,
   PIA_MAIN_SOURCE,
@@ -22,6 +25,7 @@ import {
   relativeInside,
   piaChangeOutdated,
   piaUnreadable,
+  type PiaAccess,
   type PiaChange,
   type ProjectLanguage,
   type WorkspaceDefinition,
@@ -51,15 +55,15 @@ import { WorkspaceGit, repositoryNameOf, sameRepositoryUrl, type GitOutcome, typ
 import type { MarkChange } from '../../packages/workspace/src/pia-places';
 import type { VaultManager } from '../vault-manager';
 import { definitionFileOf, readCatalog, readEntry, sourceFolder, type CatalogRead } from './workspace-catalog';
-import { closingUnreadable, definitionNow, keepUnreadable, listsUnreadable, readDefinitionText } from './definition-guard';
+import { closingOrMarksUnreadable, definitionNow, keepUnreadable, listsUnreadable, marksUnreadable, readDefinitionText } from './definition-guard';
 import { gitHead } from './local-git-state';
-import { AccessMarks, type MarksHost } from './access-marks';
+import { AccessMarks, allMarks, type MarksHost } from './access-marks';
 import { remembering } from './last-read';
 import { asProject, notesFolderRefusal, projectsOf, readOnlyRefusal, withNotes, withoutNotes, withoutProject } from './notes-folder';
 import { askWhichFolder, othernessOf, refusalOf, sayNotMain, sayRefused, type KnownNotes, type Otherness } from './located-folder';
 import { configAfterMove, sourceAt, tripsBeside, type FolderTrip } from './moved-folders';
-import { planRelocation, type ListsAlong } from './relocation';
-import { definitionStamp, folderStands, listsNow, missingMarks, placedOf, withListsOf } from './access-lists';
+import { planRelocation, type AlsoChanged, type ListsAlong } from './relocation';
+import { definitionStamp, folderStands, foreignNow, listsNow, missingMarks, placedNow, placedOf, withListsOf } from './access-lists';
 import {
   emptyWorkspaceConfig,
   folderKey,
@@ -107,7 +111,7 @@ export class WorkspaceManager {
     private readonly configFile: string = workspaceConfigPath(),
     private readonly gitRunner: WorkspaceGit = new WorkspaceGit(() => Promise.resolve('git')),
   ) {
-    vaults.useFolderMarks(new AccessMarks(this.marksHost()));
+    vaults.useFolderMarks(allMarks([new AccessMarks(this.marksHost()), new AccessMarks(this.foreignHost())]));
     this.clones = new WorkspaceClones(
       gitRunner,
       () => this.emit(false),
@@ -216,6 +220,7 @@ export class WorkspaceManager {
     const views = (this.catalog?.views ?? []).map((view) => ({
       ...view,
       piaMissing: missingMarks(view),
+      ...(view.foreign === undefined ? {} : { foreignMissing: missingMarks(view, marksOf(view.foreign)) }),
       sources: view.sources.map((source) => {
         const clone = this.clones.stateOf(view.id, source.name);
         return clone === undefined ? source : { ...source, clone };
@@ -399,7 +404,7 @@ export class WorkspaceManager {
       added = uniqueName(repositoryNameOf(clean), names);
       // Where it lands may lie in a marked folder: the clone keeps that mark as a source of its own.
       const lands = { key: added, path: sourceFolder(this.deviceOf(id), added) };
-      return { ...def, folders: [...def.folders, { name: added, url: clean }], ...listsNow(def, piaWithSource(def.pia ?? PIA_ACCESS_INITIAL, placed, lands)) };
+      return { ...def, folders: [...def.folders, { name: added, url: clean }], ...placedNow(def, (rules) => piaWithSource(rules, placed, lands)) };
     });
     void this.cloneSource(id, added);
     return this.state();
@@ -513,8 +518,9 @@ export class WorkspaceManager {
       ...noteFolderPatch('prompts', patch.promptsFolder),
       ...denyPatch(patch.deny),
       ...piaPatch(def, patch.piaChange),
+      ...(patch.foreignChange === undefined ? {} : foreignNow(def, marksOf(applyForeignChange(def.foreign, patch.foreignChange)))),
       ...languagePatch(patch.language),
-    }), patch.piaChange !== undefined);
+    }), { pia: patch.piaChange !== undefined, foreign: patch.foreignChange !== undefined });
     return this.state();
   }
 
@@ -540,7 +546,7 @@ export class WorkspaceManager {
         ...def,
         folders: [...def.folders, { name: source.name, path: source.written, ...branchField(gitHead(source.folder)?.branch), ...(readOnly ? { readOnly: true as const } : {}) }],
         // A marked folder that becomes a source of its own keeps its marks.
-        ...listsNow(def, piaWithSource(def.pia ?? PIA_ACCESS_INITIAL, placed, { key: source.name, path: source.folder })),
+        ...placedNow(def, (rules) => piaWithSource(rules, placed, { key: source.name, path: source.folder })),
       };
     });
     const source = added as { name: string; folder: string } | null;
@@ -601,8 +607,8 @@ export class WorkspaceManager {
       ...def,
       folders: def.folders.filter((f) => f.name !== name),
       // Its folder may lie in another source: the marks go on there.
-      ...(gone === undefined ? {} : listsNow(def, piaWithoutSource(def.pia ?? PIA_ACCESS_INITIAL, placed.filter((source) => source !== gone), gone))),
-    }), true);
+      ...(gone === undefined ? {} : placedNow(def, (rules) => piaWithoutSource(rules, placed.filter((source) => source !== gone), gone))),
+    }), { pia: true });
     this.clones.cancel(id, name);
     this.clones.clear(id, name);
     const device = this.deviceOf(id);
@@ -830,10 +836,24 @@ export class WorkspaceManager {
       refresh: () => this.refresh(),
       workspaces: () => (this.catalog?.views ?? []).map((view) => ({ id: view.id, name: view.name, pia: view.pia ?? PIA_ACCESS_INITIAL, unreadable: piaUnreadable(view.problems), away: !fs.existsSync(path.dirname(path.dirname(view.definitionFile))), sources: placedOf(view) })),
       unread: () => this.loadProblem !== null,
-      changeLists: (id, change) => this.edit(id, (def) => ({ ...def, ...listsNow(def, change(def.pia ?? PIA_ACCESS_INITIAL)) }), true),
+      changeLists: (id, change) => this.edit(id, (def) => ({ ...def, ...listsNow(def, change(def.pia ?? PIA_ACCESS_INITIAL)) }), { pia: true }),
       sourcesMoved: (from, to) => this.sourcesMoved(from, to),
       changed: () => this.emit(true),
       folderStands,
+    };
+  }
+
+  /** The same for the marks of text from others; the folders themselves are moved by the first host. */
+  private foreignHost(): MarksHost {
+    const host = this.marksHost();
+    return {
+      ...host,
+      workspaces: () => host.workspaces().map((workspace) => {
+        const view = this.viewOf(workspace.id);
+        return { ...workspace, pia: marksOf(view.foreign), unreadable: foreignUnreadable(view.problems) };
+      }),
+      changeLists: (id, change) => this.edit(id, (def) => ({ ...def, ...foreignNow(def, change(marksOf(def.foreign))) }), { foreign: true }),
+      sourcesMoved: () => undefined,
     };
   }
 
@@ -857,7 +877,7 @@ export class WorkspaceManager {
   }
 
   /** The folders lie where `next` says. Their marks are written first; whatever fails, nothing is changed. */
-  private relocate(next: WorkspaceConfigFile, also?: ReadonlyMap<string, readonly MarkChange[]>): void {
+  private relocate(next: WorkspaceConfigFile, also?: ReadonlyMap<string, AlsoChanged>): void {
     if (this.catalog === null) {
       return;
     }
@@ -876,13 +896,13 @@ export class WorkspaceManager {
   }
 
   /** Writes the access lists into a workspace's file where that lies; what is returned puts the old text back. */
-  private writeLists({ entry, pia }: ListsAlong): () => void {
+  private writeLists({ entry, pia, foreign }: ListsAlong): () => void {
     const current = readDefinitionText(entry.definitionFile);
     if (listsUnreadable(current ?? '')) {
       throw new Error('The access lists in the workspace file cannot be read. Nothing was changed.');
     }
     const definition = definitionNow(current, entry, entry.device);
-    this.writeDefinition(entry.definitionFile, { ...definition, ...listsNow(definition, pia) }, current ?? '');
+    this.writeDefinition(entry.definitionFile, { ...definition, ...listsNow(definition, pia), ...foreignNow(definition, foreign) }, current ?? '');
     return () => (current === null ? fs.rmSync(entry.definitionFile, { force: true }) : atomicWriteFileSync(entry.definitionFile, current));
   }
 
@@ -982,7 +1002,7 @@ export class WorkspaceManager {
     const device = this.config.workspaces.find((w) => w.id === id);
     const entry = this.catalog?.entries.find((e) => e.definition.id === id);
     // Lists that cannot be read close the workspace; its file is not given up for another one.
-    if (device === undefined || entry === undefined || closingUnreadable(parseWorkspace(readDefinitionText(entry.definitionFile) ?? '', entry.definition).problems)) {
+    if (device === undefined || entry === undefined || closingOrMarksUnreadable(parseWorkspace(readDefinitionText(entry.definitionFile) ?? '', entry.definition).problems)) {
       return;
     }
     const target = path.join(folder, WORKSPACE_FILE);
@@ -1052,21 +1072,22 @@ export class WorkspaceManager {
     const moves = was !== undefined && relativeInside(was.path, folder) !== '';
     const earlier = moves && !fs.existsSync(was.path) && this.config.ids[folderKey(was.path)] !== undefined ? { ...device.earlier, [name]: device.earlier?.[name] ?? was.path } : device.earlier;
     // Where its old folder still lies in another source, that stays marked too.
-    const on = moves && fs.existsSync(was.path) ? marksOfSource(this.viewOf(id).pia ?? PIA_ACCESS_INITIAL, placed.filter((source) => source !== was), was).on : [];
+    const stays = (rules: PiaAccess): readonly MarkChange[] => (moves && fs.existsSync(was.path) ? marksOfSource(rules, placed.filter((source) => source !== was), was).on : []);
+    const { pia, foreign } = this.viewOf(id);
     const next = { ...device, paths: { ...device.paths, [name]: folder }, ...(earlier === undefined ? {} : { earlier }) };
-    this.relocate({ ...this.config, workspaces: this.config.workspaces.map((w) => (w.id === id ? next : w)) }, new Map([[id, on]]));
+    this.relocate({ ...this.config, workspaces: this.config.workspaces.map((w) => (w.id === id ? next : w)) }, new Map([[id, { pia: stays(pia ?? PIA_ACCESS_INITIAL), foreign: stays(marksOf(foreign)) }]]));
   }
 
   private saveDevice(device: WorkspaceDeviceEntry): void {
     this.save({ ...this.config, workspaces: this.config.workspaces.map((w) => (w.id === device.id ? device : w)) });
   }
 
-  /** `changesLists`: the change is one of the access lists, refused while those cannot be read whole. */
-  private edit(id: string, change: (def: WorkspaceDefinition, mainFolder: string) => WorkspaceDefinition, changesLists = false): void {
+  /** `changes`: the change is one of the access lists or of the marks for text from others, refused while those cannot be read whole. */
+  private edit(id: string, change: (def: WorkspaceDefinition, mainFolder: string) => WorkspaceDefinition, changes: { readonly pia?: boolean; readonly foreign?: boolean } = {}): void {
     const entry = this.entryOf(id);
     const current = readDefinitionText(entry.definitionFile);
     try {
-      if (changesLists && listsUnreadable(current ?? '')) {
+      if ((changes.pia === true && listsUnreadable(current ?? '')) || (changes.foreign === true && marksUnreadable(current ?? ''))) {
         throw new Error('The access lists in the workspace file cannot be read. Nothing was changed.');
       }
       const definition = definitionNow(current, entry, this.deviceOf(id));

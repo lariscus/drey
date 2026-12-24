@@ -27,7 +27,7 @@ export interface SentScenes {
 type Entry = Partial<RegisteredSource> & { readonly name: string; readonly path: string };
 
 const MARKS = { pia: { default: 'ask', sources: { app: 'none' } }, deny: ['*.sql'] } as const;
-const UNREADABLE = { piaUnreadable: true, denyUnreadable: true } as const;
+const UNREADABLE = { piaUnreadable: true, denyUnreadable: true, foreignUnreadable: true } as const;
 
 /** `root` holds the folders; `vaultId` answers the vault id of a folder. */
 export function sentScenes(root: string, vaultId: (folder: string) => string): SentScenes {

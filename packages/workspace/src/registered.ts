@@ -1,4 +1,5 @@
 import { readPiaAccess, type PiaAccess } from './pia-access';
+import { readForeign } from './foreign-marks';
 import { projectLanguageOf, type ProjectLanguage } from './language';
 import type { SourceKind, WorkspaceDocs } from './workspace';
 
@@ -65,6 +66,10 @@ export interface RuledWorkspace extends RegisteredWorkspace {
    * frontmatter could not be read) — `pia` then holds only what did read. A crew run of it starts no run.
    */
   readonly piaUnreadable?: true;
+  /** The sources and folders that hold text from others (`foreign:` of the workspace file); absent = none. */
+  readonly foreign?: readonly string[];
+  /** That list could not be read whole: every folder of the workspace counts as marked. */
+  readonly foreignUnreadable?: true;
   /**
    * D-262: the workspace file's `deny:` patterns as read (`deny/deny-pattern.ts`); absent = none added. A reader
    * builds its `DenyList` from them, which refuses a malformed entry again and always holds the built-in list.
@@ -142,6 +147,13 @@ function piaOf(raw: unknown): { pia?: PiaAccess } {
   return readPiaAccess(raw, []);
 }
 
+/** The marks the key carries; an entry that does not read marks everything, as in the file. */
+function foreignOf(item: Readonly<Record<string, unknown>>): Pick<RuledWorkspace, 'foreign' | 'foreignUnreadable'> {
+  const problems: string[] = [];
+  const read = readForeign(item['foreign'], problems);
+  return { ...read, ...(item['foreignUnreadable'] === true || problems.length > 0 ? { foreignUnreadable: true as const } : {}) };
+}
+
 const notesOf = (raw: unknown): { notes?: 'only' | 'also' } => (raw === 'only' || raw === 'also' ? { notes: raw } : {});
 
 function docsOf(raw: unknown): { docs?: WorkspaceDocs } {
@@ -208,6 +220,7 @@ function parseRuledWorkspaces(raw: unknown): RuledWorkspace[] {
         ...(text(item['chats']) !== '' ? { chats: text(item['chats']) } : {}),
         ...piaOf(item['pia']),
         ...(item['piaUnreadable'] === true ? { piaUnreadable: true as const } : {}),
+        ...foreignOf(item),
         ...denyOf(item['deny']),
         ...(item['denyUnreadable'] === true ? { denyUnreadable: true as const } : {}),
         ...(text(item['definitionFile']) !== '' ? { definitionFile: text(item['definitionFile']) } : {}),
@@ -220,7 +233,7 @@ function parseRuledWorkspaces(raw: unknown): RuledWorkspace[] {
 }
 
 /** A workspace without its access lists. */
-function unruled({ pia: _pia, piaUnreadable: _marks, deny: _deny, denyUnreadable: _never, definitionFile: _file, listsProblem: _problem, marksLastSent: _last, ...workspace }: RuledWorkspace): RegisteredWorkspace {
+function unruled({ pia: _pia, piaUnreadable: _marks, foreign: _foreign, foreignUnreadable: _others, deny: _deny, denyUnreadable: _never, definitionFile: _file, listsProblem: _problem, marksLastSent: _last, ...workspace }: RuledWorkspace): RegisteredWorkspace {
   return workspace;
 }
 

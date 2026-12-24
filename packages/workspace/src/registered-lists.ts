@@ -1,8 +1,10 @@
 import type { DenyPatternReading } from './deny/deny-pattern';
 import { denyUnreadable, readDenyPattern } from './deny/deny-pattern';
 import { parseWorkspace } from './parse-workspace';
+import { foreignUnreadable } from './foreign-marks';
 import { isPrivateRule, PIA_ACCESS_INITIAL, piaAccessKey, piaUnreadable } from './pia-access';
 import { ruledWorkspacesOrFail, type RuledWorkspace } from './registered';
+import type { ParsedWorkspace } from './workspace';
 
 /**
  * The access lists as Drey sent them, taken only while the workspace file still says the same. Drey sends every change
@@ -44,7 +46,13 @@ async function checked(workspace: RuledWorkspace, readFile: (file: string) => Pr
   if (shut(now) && shut(workspace)) {
     return closed(workspace, unread(workspace.definitionFile), now); // Drey could not read them either; both lists, for the other may have changed since
   }
-  return spelled(now) === spelled(workspace) ? workspace : closed(workspace, CHANGED, now);
+  return withMarksNow(spelled(now) === spelled(workspace) ? workspace : closed(workspace, CHANGED, now), read);
+}
+
+/** What marks text from others only adds a question, so a list that changed since closes nothing: what was sent and what the file says both count. */
+function withMarksNow(workspace: RuledWorkspace, { definition, problems }: ParsedWorkspace): RuledWorkspace {
+  const foreign = [...new Set([...(workspace.foreign ?? []), ...(definition.foreign ?? [])])];
+  return { ...workspace, ...(foreign.length === 0 ? {} : { foreign }), ...(foreignUnreadable(problems) ? { foreignUnreadable: true as const } : {}) };
 }
 
 const shut = (lists: Lists): boolean => lists.piaUnreadable === true || lists.denyUnreadable === true;

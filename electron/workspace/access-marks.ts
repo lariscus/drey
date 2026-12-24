@@ -36,6 +36,25 @@ export interface FolderMarks {
   follow(step: FolderStep): MarkStep;
 }
 
+/** Several kinds of marks on the same folders, one after the other: when a later one cannot be written, the earlier ones are taken back. */
+export function allMarks(kinds: readonly FolderMarks[]): FolderMarks {
+  return {
+    refresh: () => kinds.forEach((kind) => kind.refresh()),
+    follow: (step) => {
+      const steps: MarkStep[] = [];
+      try {
+        for (const kind of kinds) {
+          steps.push(kind.follow(step));
+        }
+      } catch (error) {
+        steps.forEach((one) => one.undone());
+        throw error;
+      }
+      return { done: () => steps.forEach((one) => one.done()), undone: () => steps.forEach((one) => one.undone()) };
+    },
+  };
+}
+
 /** One workspace as its marks are placed. */
 export interface MarkedWorkspace {
   readonly id: string;

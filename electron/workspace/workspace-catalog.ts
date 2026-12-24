@@ -8,6 +8,7 @@ import {
   WORKSPACE_TICKETS_DIR,
   fileUnreadable,
   foldersUnreadable,
+  foreignUnreadable,
   headerUnreadable,
   parseWorkspace,
   denyUnreadable,
@@ -20,6 +21,7 @@ import type { VaultRegistration } from '../../shared/ipc-api';
 import type { WorkspaceSourceView, WorkspaceView } from '../../shared/ipc/workspace';
 import type { WorkspaceVaultState } from '../vault-manager';
 import { folderKey, type WorkspaceConfigFile, type WorkspaceDeviceEntry } from './workspace-config-file';
+import { rulesOf } from './access-lists';
 import { closingUnreadable } from './definition-guard';
 import { placesNow, rememberedOf } from './last-read';
 import { notesOf, openProject } from './notes-folder';
@@ -167,6 +169,7 @@ export function readCatalog(config: WorkspaceConfigFile, entries: readonly Catal
       noteFolders: noteFoldersOf(entry.definition),
       deny: entry.definition.deny ?? [],
       pia: entry.definition.pia ?? PIA_ACCESS_INITIAL,
+      ...(entry.definition.foreign !== undefined ? { foreign: entry.definition.foreign } : {}),
       ...(entry.definition.language !== undefined ? { language: entry.definition.language } : {}), // req-934
       problems: entry.problems,
     };
@@ -235,7 +238,7 @@ function sourcesOf(entry: CatalogEntry, idFor: (folder: string, exists: boolean)
     exists: entry.exists,
     located: false,
     vaultId: idFor(entry.mainFolder, entry.exists),
-    ...placesNow(entry.device, { key: PIA_MAIN_SOURCE, path: entry.mainFolder }, def.pia),
+    ...placesNow(entry.device, { key: PIA_MAIN_SOURCE, path: entry.mainFolder }, rulesOf(def)),
   };
   const folders = def.folders.map((folder): WorkspaceSourceView => {
     const where = resolve(folder.name, folder.path);
@@ -244,7 +247,7 @@ function sourcesOf(entry: CatalogEntry, idFor: (folder: string, exists: boolean)
     // not on this device yet counts as one when it has a URL to clone, or when it was never told apart (a missing path).
     const isGit = where.exists ? gitHead(where.path) !== null || fs.existsSync(path.join(where.path, '.git')) : folder.url !== undefined;
     const kind = readOnly ? 'reference' : isGit ? 'repository' : 'folder';
-    const base = { name: folder.name, kind, ...where, ...placesNow(entry.device, { key: folder.name, path: where.path }, def.pia), written: folder.path ?? '', vaultId: idFor(where.path, where.exists), ...(readOnly ? { readOnly: true as const } : {}), ...(isGit ? { git: true as const } : {}) } as const;
+    const base = { name: folder.name, kind, ...where, ...placesNow(entry.device, { key: folder.name, path: where.path }, rulesOf(def)), written: folder.path ?? '', vaultId: idFor(where.path, where.exists), ...(readOnly ? { readOnly: true as const } : {}), ...(isGit ? { git: true as const } : {}) } as const;
     if (!isGit) {
       return base;
     }
@@ -280,6 +283,8 @@ function registeredOf(view: WorkspaceView, registrations: ReadonlyMap<string, Va
     ...(view.chats !== undefined ? { chats: view.chats } : {}),
     // req-817: the right travels with the workspace, so the engine's gate reads what the card set.
     ...(view.pia !== undefined ? { pia: view.pia } : {}),
+    ...(view.foreign !== undefined ? { foreign: view.foreign } : {}),
+    ...(foreignUnreadable(view.problems) ? { foreignUnreadable: true as const } : {}),
     // Review of milestone 896: a list Drey could not read whole starts no crew run.
     ...(piaUnreadable(view.problems) ? { piaUnreadable: true as const } : {}),
     ...(view.language !== undefined ? { language: view.language } : {}),
