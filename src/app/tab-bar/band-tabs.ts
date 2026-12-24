@@ -19,6 +19,8 @@ export interface BandTab {
   readonly outline: boolean;
   /** The faint mark after a tab out of view whose right neighbour is out of view too (req-406). */
   readonly sep: boolean;
+  /** The first tab of an area that shares this row because the window is narrow. */
+  readonly joined: boolean;
 }
 
 export interface BandTabsInput {
@@ -33,6 +35,8 @@ export interface BandTabsInput {
   readonly active: number;
   /** The column he works in (the focused pane's, from two columns on), else `null`. */
   readonly frame: string | null;
+  /** The pane ids an area that joined this row begins with. */
+  readonly joinedAt?: ReadonlySet<string>;
 }
 
 /**
@@ -63,6 +67,7 @@ export function bandTabs(input: BandTabsInput): BandTab[] {
       inView,
       outline,
       sep: false,
+      joined: input.joinedAt?.has(paneId) ?? false,
     });
   });
   const quiet = (t: BandTab | undefined): boolean => t !== undefined && !t.open && !t.inView;

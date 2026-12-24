@@ -58,6 +58,19 @@
   padding-left: var(--space-3);
 }
 
+/* Greyed, but the reason at its right end stays readable. */
+.ctx-menu button.divide:disabled {
+  opacity: 1;
+}
+
+.divide:disabled .ctx-grow {
+  opacity: 0.45;
+}
+
+.ctx-menu .divide:disabled .ctx-key {
+  color: var(--text-4);
+}
+
 .ctx-sep {
   height: 0;
   margin: var(--space-1) 0;

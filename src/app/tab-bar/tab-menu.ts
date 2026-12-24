@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, HostListener, computed, inject, inp
 import { EditorService } from '../services/editor.service';
 import { HistoryService } from '../history';
 import { KeybindingService } from '../keybindings';
-import { PaneService, type PaneRegion } from '../panes';
+import { DIVIDE_REASONS, PagerService, PaneService, type PaneRegion } from '../panes';
 import { I18nPipe } from '../i18n';
 import { OverlayGuardDirective } from '../services/overlay-guard.directive';
 import { ViewService, type ViewDef } from '../views';
@@ -21,8 +21,8 @@ export interface TabMenuAt {
 
 /** Places the menu at the pointer, kept inside the window (board 7i: 300 px wide, 30 px rows). */
 export function tabMenuAt(event: MouseEvent, path: string, paneId: string, views: number): TabMenuAt {
-  // The fixed rows (Close tab, the dock moves, pin, export, history, close others / all) plus the view list, a Go to per other view and the separators.
-  const rows = 9 + (views > 1 ? views * 2 : 0);
+  // The fixed rows (Close tab, Divide right, the dock moves, pin, export, history, close others / all) plus the view list, a Go to per other view and the separators.
+  const rows = 10 + (views > 1 ? views * 2 : 0);
   return {
     x: Math.max(8, Math.min(event.clientX, window.innerWidth - TAB_MENU_WIDTH - 8)),
     y: Math.max(8, Math.min(event.clientY, window.innerHeight - rows * 30 - 60)),
@@ -33,8 +33,8 @@ export function tabMenuAt(event: MouseEvent, path: string, paneId: string, views
 
 /**
  * A tab's right-click menu (board 7i): the views inline, Go to, then the tab's rows. A tab of the band
- * (the document area, req-763) offers the dock moves, pin, export, history and closing; *Close others* and
- * *Close all* act on the band. Splitting by hand left the document area (req-766): no *Split right / down*. A
+ * (the document area, req-763) offers *Divide right* (ADR-0156), the dock moves, pin, export, history and closing;
+ * *Close others* and *Close all* act on its area. A
  * docked editor's tab offers the other docks and the way back to the document area, scoped to its pane.
  */
 @Component({
@@ -47,9 +47,12 @@ export function tabMenuAt(event: MouseEvent, path: string, paneId: string, views
 export class TabMenu {
   protected readonly editor = inject(EditorService);
   protected readonly panes = inject(PaneService);
+  protected readonly pager = inject(PagerService);
   protected readonly history = inject(HistoryService);
   protected readonly keys = inject(KeybindingService);
   protected readonly views = inject(ViewService);
+
+  protected readonly reasons = DIVIDE_REASONS;
 
   readonly at = input.required<TabMenuAt>();
   readonly closed = output<void>();
@@ -121,6 +124,11 @@ export class TabMenu {
     void this.history.show(path);
   }
 
+  protected divideRight(): void {
+    this.close();
+    this.pager.divideRight(this.at().paneId);
+  }
+
   /** Moves the tab's pane into a dock's editor band. */
   protected moveToDock(side: 'left' | 'right' | 'bottom'): void {
     this.close();
@@ -133,13 +141,13 @@ export class TabMenu {
     this.panes.reattachToCenter(this.at().paneId);
   }
 
-  /** *Close others*: on the band every other document, in a dock the pane's other tabs. */
+  /** *Close others*: every other document of the area, in a dock the pane's other tabs. */
   protected closeOthers(path: string): void {
     this.close();
     void this.closeEach(this.keysHere().filter((key) => key !== path));
   }
 
-  /** *Close all*: every document of the band, or every tab of the docked pane. */
+  /** *Close all*: every document of the area, or every tab of the docked pane. */
   protected closeAll(): void {
     this.close();
     void this.closeEach(this.keysHere());
@@ -151,7 +159,7 @@ export class TabMenu {
     if (this.docked()) {
       return [...(this.panes.pane(paneId)?.tabs ?? [])];
     }
-    return this.panes.band().flatMap((id) => this.panes.pane(id)?.tabs ?? []);
+    return (this.panes.areaOf(paneId)?.band ?? []).flatMap((id) => this.panes.pane(id)?.tabs ?? []);
   }
 
   /** One at a time, so a dirty document raises its own prompt; a cancel there leaves it open. */

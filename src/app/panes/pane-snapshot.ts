@@ -1,7 +1,9 @@
+import { readAreas, snapshotOfAreas, wishOf, type AreaSnapshot } from './area-snapshot';
+import { firstArea } from './pane-areas';
 import { bandRoot, readBand } from './pane-ring';
 import { leafIds, type PaneNode } from './pane-tree';
 import { readColumnShares, type ColumnShares } from './pager/column-shares';
-import type { ViewSlot } from './view-slot';
+import { currentArea, slotBand, type ViewSlot } from './view-slot';
 
 /**
  * A view's layout as the session stores it (ADR-0043, ADR-0089, req-763), and the way back. Pure.
@@ -43,6 +45,11 @@ export interface PaneLayoutSnapshot {
   readonly beside?: number;
   /** The widths he gave the columns, by the number of columns; absent = equal. */
   readonly shares?: ColumnShares;
+  /**
+   * The areas he divided the document area into (ADR-0156); absent = one, of which the four fields above speak. With
+   * areas they repeat the area used last, for a build that knows only the row.
+   */
+  readonly areas?: readonly AreaSnapshot[];
 }
 
 export const DOCK_SIDES: readonly PaneDockSide[] = ['left', 'right', 'bottom'];
@@ -54,7 +61,10 @@ export const BAND_HEIGHT = { min: 140, max: 680, default: 280 } as const;
 export function snapshotOfSlot(slot: ViewSlot): PaneLayoutSnapshot {
   const dock: Partial<Record<PaneDockSide, DockedPaneSnapshot>> = {};
   const panes: Record<string, PaneRecord> = {};
-  for (const id of slot.band) {
+  const band = slotBand(slot);
+  const { active, wanted, beside, shares } = currentArea(slot);
+  const areas = snapshotOfAreas(slot.areas);
+  for (const id of band) {
     panes[id] = slot.panes[id] ?? { id, tabs: [], active: null };
   }
   for (const side of DOCK_SIDES) {
@@ -65,14 +75,15 @@ export function snapshotOfSlot(slot: ViewSlot): PaneLayoutSnapshot {
     }
   }
   return {
-    root: bandRoot(slot.band),
+    root: bandRoot(band),
     panes,
     focusedId: slot.focusedId,
-    active: slot.active,
+    active,
     ...(Object.keys(dock).length > 0 ? { dock } : {}),
-    ...(slot.wanted !== null ? { columns: slot.wanted } : {}),
-    ...(slot.beside !== null ? { beside: slot.beside } : {}),
-    ...(Object.keys(slot.shares).length > 0 ? { shares: slot.shares } : {}),
+    ...(wanted !== null ? { columns: wanted } : {}),
+    ...(beside !== null ? { beside } : {}),
+    ...(Object.keys(shares).length > 0 ? { shares } : {}),
+    ...(areas !== undefined ? { areas } : {}),
   };
 }
 
@@ -136,17 +147,11 @@ export function slotOfSnapshot(
   }
   const active = pickActive(snap, band);
   const focusedId = band.includes(snap.focusedId) || docked.includes(snap.focusedId) ? snap.focusedId : active;
-  return {
-    band,
-    active,
-    panes,
-    focusedId,
-    dockPanes,
-    bandHeights,
-    wanted: wishOf(snap.columns),
-    beside: wishOf(snap.beside),
-    shares: readColumnShares(snap.shares),
-  };
+  const areas = readAreas(snap.areas, band) ?? [
+    { ...firstArea(band, active), wanted: wishOf(snap.columns), beside: wishOf(snap.beside), shares: readColumnShares(snap.shares) },
+  ];
+  const last = areas.find((area) => area.band.includes(focusedId)) ?? areas.find((area) => area.band.includes(active));
+  return { areas, used: last === undefined ? [] : [last.id], panes, focusedId, dockPanes, bandHeights };
 }
 
 /** The stored active entry, else the focused pane when it is on the band, else the first entry. */
@@ -155,8 +160,4 @@ function pickActive(snap: PaneLayoutSnapshot, band: readonly string[]): string {
     return snap.active;
   }
   return band.includes(snap.focusedId) ? snap.focusedId : band[0];
-}
-
-function wishOf(raw: unknown): number | null {
-  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 ? raw : null;
 }

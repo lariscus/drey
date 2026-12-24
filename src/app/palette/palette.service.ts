@@ -14,10 +14,12 @@ export type PaletteMode = 'files' | 'commands';
 export interface PaletteItem {
   readonly id: string;
   readonly label: string;
-  /** Muted second column: a file's folder (and vault), nothing for a command. */
+  /** Muted second column: a file's folder (and vault); for a command that cannot run now, why. */
   readonly detail: string;
   /** Right-aligned: a command's shortcut. */
   readonly hint: string;
+  /** The command cannot run now: the row is greyed. */
+  readonly blocked?: boolean;
   /** `alongside`: Ctrl+Enter -- open beside the current tab instead of replacing it. */
   run(alongside: boolean): void;
 }
@@ -127,7 +129,8 @@ export class PaletteService {
     return fuzzyFilter(commands, query, (c, q) => fuzzyScore(q, c.label), LIMIT).map((command) => ({
       id: command.id,
       label: command.label,
-      detail: '',
+      detail: command.blocked?.() ?? '',
+      blocked: (command.blocked?.() ?? null) !== null,
       hint: formatChord(command.keybinding),
       run: () => this.keys.run(command.id),
     }));

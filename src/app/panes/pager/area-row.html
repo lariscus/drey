@@ -1,0 +1,12 @@
+@for (area of pager.areas(); track area.id; let at = $index) {
+  @if (at > 0) {
+    <app-seam [line]="lines()[at - 1]" [label]="'pager.area_seam' | t" />
+  }
+  <app-pane-pager
+    [area]="area"
+    [style.flex-grow]="pager.drawn()[at].widthPx || 1"
+    [class.open-left]="openLeft() && at === 0"
+    [class.open-right]="openRight() && $last"
+    [class.open-bottom]="openBottom()"
+  />
+}

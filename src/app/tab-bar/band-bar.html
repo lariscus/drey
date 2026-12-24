@@ -1,4 +1,7 @@
 <ng-template #face let-tab>
+  @if (tab.joined) {
+    <app-icon class="joined" name="split-right" [attr.aria-label]="'tab.joined' | t" />
+  }
   @if (tabIcon(tab.doc); as icon) {
     @if (faviconOk(icon.url)) {
       <img class="favicon" [src]="icon.url" alt="" (error)="onFaviconError(icon.url)" />
@@ -23,6 +26,7 @@
     <button
       type="button"
       class="close"
+      (mousedown)="$event.preventDefault()"
       (click)="onClose($event, tab.path)"
       [attr.aria-label]="(tab.dirty ? 'tab.close_unsaved' : 'tab.close') | t: { name: tab.doc.name }"
     >
@@ -35,10 +39,10 @@
 <button
   type="button"
   class="icon-btn turn previous"
-  [disabled]="!pager.canPrevious()"
+  [disabled]="!pager().canPrevious()"
   [title]="'pager.previous' | t"
   [attr.aria-label]="'pager.previous' | t"
-  (click)="pager.turn(-1)"
+  (click)="pager().turn(-1)"
 >
   <app-icon name="chevron-left" />
 </button>
@@ -98,28 +102,28 @@
   <button
     type="button"
     class="icon-btn turn"
-    [disabled]="!pager.canNext()"
+    [disabled]="!pager().canNext()"
     [title]="'pager.next' | t"
     [attr.aria-label]="'pager.next' | t"
-    (click)="pager.turn(1)"
+    (click)="pager().turn(1)"
   >
     <app-icon name="chevron-right" />
   </button>
   <button type="button" class="icon-btn new-tab" [title]="newNoteTitle()" [attr.aria-label]="'tab.new_note' | t" (click)="newNote()">
     <app-icon name="plus" />
   </button>
-  @if (pager.sliderShown()) {
-    <span class="count" aria-hidden="true">{{ pager.count() }}</span>
+  @if (pager().sliderShown()) {
+    <span class="count" aria-hidden="true">{{ pager().count() }}</span>
     <input
       type="range"
       class="slider"
       min="1"
       step="1"
-      [max]="pager.maxColumns()"
-      [value]="pager.count()"
-      [disabled]="pager.maxColumns() <= 1"
+      [max]="pager().maxColumns()"
+      [value]="pager().count()"
+      [disabled]="pager().maxColumns() <= 1"
       [style.--ratio]="sliderRatio()"
-      [title]="'pager.columns_title' | t: { count: pager.count(), max: pager.maxColumns() }"
+      [title]="'pager.columns_title' | t: { count: pager().count(), max: pager().maxColumns() }"
       [attr.aria-label]="'pager.columns' | t"
       (input)="onSlide($event)"
     />

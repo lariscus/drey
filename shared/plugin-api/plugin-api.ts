@@ -589,12 +589,12 @@ export interface PluginDocKindContrib {
 
 /**
  * Where a newly opened tab lands (SDK 1.35): beside the document it was opened
- * from. Since SDK 1.131 the document area is one band (there is no split by
- * hand): both values mean the same — the tab enters the band right after the
+ * from. Both values mean the same: with an area to the right of that document's
+ * (ADR-0156) the tab enters there; else it enters the band right after the
  * caret's document, which stays the active one when two columns or more are in
  * view, the new tab being its neighbour with the caret; with one column the new
  * tab becomes the active one. Absent, it enters there as the active one. An
- * already-open tab reveals -- from two columns on it moves to stand right after
+ * already-open tab reveals, in another area where it stands -- from two columns on it moves to stand right after
  * the caret's document (SDK 1.158, req-890); a focused dock band opens it there
  * plainly.
  */
@@ -2501,8 +2501,8 @@ export interface DreyPluginApi {
     /**
      * Open a vault file as a tab; `line` places the caret (1-based);
      * `opts.vaultId` names the vault (ADR-0051), defaulting to the active
-     * vault. `opts.split` (SDK 1.35) lands the tab in a fresh split pane
-     * beside or below the focused pane instead of inside it.
+     * vault. `opts.split` (SDK 1.35) opens the tab beside the focused
+     * document instead of in its place ({@link DocSplit}).
      * `opts.viewMode` (SDK 1.71) opens a tab that is not open yet read-only
      * (`'view'`, the rendered reading view) instead of the user's default
      * mode; the mode stays that tab's own and an open tab keeps its mode.
@@ -2534,8 +2534,8 @@ export interface DreyPluginApi {
      * `ui.registerDocKind`). `key` must not collide with a vault path — a
      * scheme key like `browser://1` is safe. Focuses the tab if the key is
      * already open. Throws when the kind is not registered.
-     * `opts.split` (SDK 1.35) lands the tab in a fresh split pane beside
-     * or below the focused pane instead of inside it.
+     * `opts.split` (SDK 1.35) opens the tab beside the focused document
+     * instead of in its place ({@link DocSplit}).
      * `opts.stayInView` (SDK 1.39) keeps the current view when the kind
      * names a `homeView`.
      */
