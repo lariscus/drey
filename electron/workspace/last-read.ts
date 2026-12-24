@@ -10,7 +10,7 @@ import type { WorkspaceDeviceEntry } from './workspace-config-file';
  * workspace holds one of them. Never used while the file can be read, and never written back into it.
  */
 export interface LastRead {
-  /** The part of the file that closes folders: its sources, `pia:` and `deny:`. No address, no description. */
+  /** The part of the file that closes folders: its sources, `pia:` and `deny:`, and the marks beside them (`foreign:`). No address, no description. */
   readonly text: string;
   /** Where each source lay, by its key in `pia:`, and where the links on the way to it led. */
   readonly places: Readonly<Record<string, Omit<PlacedSource, 'key'>>>;
@@ -36,9 +36,9 @@ export function placesNow(device: WorkspaceDeviceEntry, source: { readonly key: 
 }
 
 /** The keys of a definition that say which folders are closed, in the file's own form (JSON is YAML), so one parser reads both. */
-function closingText({ folders, pia, deny }: WorkspaceDefinition): string {
+function closingText({ folders, pia, deny, foreign }: WorkspaceDefinition): string {
   const sources = folders.map((folder) => [folder.name, { ...(folder.path === undefined ? {} : { path: folder.path }), ...(folder.readOnly === true ? { readonly: true } : {}) }] as const);
-  return `---\n${JSON.stringify({ folders: Object.fromEntries(sources), pia: piaAccessKey(pia), deny: deny ?? [] })}\n---\n`;
+  return `---\n${JSON.stringify({ folders: Object.fromEntries(sources), pia: piaAccessKey(pia), deny: deny ?? [], ...(foreign === undefined ? {} : { foreign }) })}\n---\n`;
 }
 
 /** The device entry with what was just read; the same one when nothing changed. */

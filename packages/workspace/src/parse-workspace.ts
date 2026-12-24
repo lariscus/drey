@@ -5,6 +5,7 @@ import { keptKeysOf } from './kept-keys';
 import { readProjectLanguage } from './language';
 import { DenyList } from './deny/deny-list';
 import { NOTE_FOLDER_KEYS, readMainFolderPath, type NoteFolders } from './note-folders';
+import { readForeign } from './foreign-marks';
 import { readPiaAccess } from './pia-access';
 import { isWorkspaceId } from './workspace-id';
 import type {
@@ -71,6 +72,7 @@ export function parseWorkspace(text: string, fallback: WorkspaceFallback): Parse
     ...readNoteFolders(data, problems),
     ...readDeny(access['deny'], problems),
     ...readPiaAccess(access['pia'], problems),
+    ...readForeign(access['foreign'], problems),
     ...readProjectLanguage(data['language'], problems),
     ...otherKeys(yaml),
     purpose: body,
@@ -79,7 +81,7 @@ export function parseWorkspace(text: string, fallback: WorkspaceFallback): Parse
 }
 
 /** Every key `parseWorkspace` reads; the rest is kept as written (`WorkspaceDefinition.other`). */
-const KNOWN_KEYS = new Set(['id', 'name', 'color', 'icon', 'folders', 'repositories', 'references', 'docs', 'chats', 'daily', 'templates', 'prompts', 'deny', 'pia', 'language']);
+const KNOWN_KEYS = new Set(['id', 'name', 'color', 'icon', 'folders', 'repositories', 'references', 'docs', 'chats', 'daily', 'templates', 'prompts', 'deny', 'pia', 'foreign', 'language']);
 
 /** Those of `keys` a definition holds, each as it is written, value and all (`\n` line endings); undefined when they cannot be cut out. */
 export function writtenKeys(text: string, keys: readonly string[]): Readonly<Record<string, string>> | undefined {

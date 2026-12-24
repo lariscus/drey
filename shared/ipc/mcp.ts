@@ -29,6 +29,8 @@ export interface McpWriteRequest {
   origin?: 'assistant';
   /** ADR-0141 rule 3: asked because the conversation read *Private* — the dialog says so in one line. */
   reason?: 'private-read';
+  /** Asked because the conversation read text from others (ADR-0152): the sources, which the dialog names. */
+  foreign?: readonly string[];
 }
 
 /** One configured external MCP server as the Settings page shows it (ADR-0063). */
@@ -53,12 +55,14 @@ export interface ToolApprovalRequest {
   tool: string;
   args: Record<string, unknown>;
   /**
-   * Asked every time (a move or a delete in the vault, ADR-0071): the
-   * dialog offers no "Always allow".
+   * Asked every time (a move or a delete in the vault, ADR-0071; `source` `'plugin'`: a tool of a plugin's own,
+   * ADR-0152): the dialog offers no "Always allow".
    */
   once?: boolean;
   /** ADR-0141 rule 3: asked because the conversation read *Private* — the dialog says so in one line. */
   reason?: 'private-read';
+  /** Asked because the conversation read text from others (ADR-0152): the sources, which the dialog names. */
+  foreign?: readonly string[];
 }
 
 /** The text of one open tab, as the vault tools see it (ADR-0071). */

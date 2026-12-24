@@ -1,11 +1,12 @@
 // i18n: catalog
 /**
- * The question before Python runs in Blender (board open point 6): the code
- * for `blender_execute`, the script's path for `blender_run_script`.
+ * The question before Python runs in Blender (board open point 6): the code that runs, for `blender_run_script` with
+ * the script's path. Characters that make code look like other code are written out.
  * Escape and closing the dialog both answer *Deny*.
  */
 import type { ApprovalAnswer } from '../shared/approvals';
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
+import { visibleLine, visibleText } from '../../../shared/visible-text';
 import type { ApprovalRequest } from '../shared/ipc';
 import { el, textButton, type Bridge } from './dom';
 import type { Translate } from './i18n';
@@ -78,19 +79,20 @@ function showApproval(api: DreyPluginApi, t: Translate, bridge: Bridge, request:
       'bb-approval-message',
       execute
         ? t('blender_bridge.approval.execute_message', { version: request.blender, address: request.address })
-        : t('blender_bridge.approval.script_message', { path: request.subject, version: request.blender }),
+        : t('blender_bridge.approval.script_message', { path: visibleLine(request.subject), version: request.blender }),
     );
     box.append(title, message);
-    if (execute) {
-      const holder = el('div', 'bb-code-holder');
-      box.append(holder);
-      void codeBlock(api, request.code ?? '').then((block) => holder.append(block));
+    if (request.foreign !== undefined) {
+      box.append(el('p', 'bb-approval-message', t('blender_bridge.approval.foreign_read', { sources: visibleLine(request.foreign.join(', ')) })));
     }
+    const holder = el('div', 'bb-code-holder');
+    box.append(holder);
+    void codeBlock(api, visibleText(request.code)).then((block) => holder.append(block));
     const actions = el('div', 'bb-approval-actions');
     const deny = textButton(api, t('blender_bridge.approval.deny'), ['btn', 'quiet'], null, () => answer('deny'));
     const primary = textButton(api, t(execute ? 'blender_bridge.approval.once' : 'blender_bridge.approval.run'), ['btn', 'primary'], null, () => answer('once'));
     actions.append(deny);
-    if (execute && request.privateRead !== true) {
+    if (execute && request.privateRead !== true && request.foreign === undefined) {
       actions.append(textButton(api, t('blender_bridge.approval.always'), ['btn'], null, () => answer('always')));
     }
     actions.append(primary);

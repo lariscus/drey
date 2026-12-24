@@ -72,5 +72,20 @@ export function readChatNoteFrontmatter(noteText: string): ChatNoteFrontmatter {
     updated: scalar('updated'),
     note: scalar('note'),
     ...(scalar('readPrivate') === 'true' ? { readPrivate: true as const } : {}),
+    ...('readForeign' in fields ? { readForeign: foreignIn(fields['readForeign']!) } : {}),
   };
 }
+
+/** What `readForeign:` holds: Drey writes one line of quoted names. Any other writing still says that something was read. */
+function foreignIn(value: string): readonly string[] {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    const names = Array.isArray(parsed) ? parsed.filter((name): name is string => typeof name === 'string' && name.trim() !== '') : [];
+    return names.length > 0 ? names : [EARLIER_SOURCE];
+  } catch {
+    return [EARLIER_SOURCE];
+  }
+}
+
+/** A source whose name the record does not hold any more. */
+const EARLIER_SOURCE = 'read earlier';

@@ -33,6 +33,14 @@ header {
   color: var(--text-3);
 }
 
+.reason {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-text);
+  line-height: 1.5;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
 .mono {
   font-family: var(--font-mono);
   font-size: var(--fs-text);

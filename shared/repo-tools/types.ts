@@ -18,6 +18,8 @@ export interface RepoRef {
   readonly access?: VaultRight;
   /** The repository, or a folder in it, is on the *Private* list: a call let through on it binds the conversation. */
   readonly private?: true;
+  /** The marks of its folders with text from others (`VaultAccess.foreign`); absent = none. */
+  readonly foreign?: VaultRight;
 }
 
 /** What one git run gave back. */

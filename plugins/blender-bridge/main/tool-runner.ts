@@ -6,61 +6,21 @@
  */
 import { createHash } from 'node:crypto';
 import { HAND_OVER_BOUND } from '../../../shared/vault-tools';
-import { ApprovalPolicy, scriptSubject, type ApprovalAnswer, type ApprovalKind } from '../shared/approvals';
-import type { ProjectFile } from '../shared/project-file';
+import { ApprovalPolicy, scriptSubject } from '../shared/approvals';
 import { isAddonProperty } from '../shared/protocol';
 import { TOOL, coerceValue, parseResolution } from '../shared/tools';
 import { BlenderService } from './blender-service';
 import { ImageStore, pngPicture, type BlenderPicture } from './image-store';
 import type { ProjectContext, VaultFile } from './project-context';
+import type { ApprovalQuestion, Args, ToolCaller, ToolRunnerPorts } from './tool-runner-ports';
 
-/** What the owner is asked before code runs. */
-export interface ApprovalQuestion {
-  readonly kind: ApprovalKind;
-  /** The script's vault path; '' for the model's own code. */
-  readonly path: string;
-  /** The model's own code; null for a script. */
-  readonly code: string | null;
-  /** The conversation read *Private*, or the script lies there: tagged so, and *Always allow* is not offered. */
-  readonly privateRead: boolean;
-  /** The version of the Blender that will run it. */
-  readonly blender: string;
-}
-
-/** Who a call runs for: a turn of the Blender conversation, or the owner in a panel or the Files menu. */
-export interface ToolCaller {
-  /** The conversation read *Private* (ADR-0141 rule 3): code is asked every time, a render outside *Private* too. */
-  readonly bound: boolean;
-  /** Whether the connection may read *Private*; every file the call runs or imports is judged for it. */
-  readonly mayReadPrivate: boolean;
-  /** The project as this caller may read it. */
-  readonly project: ProjectFile;
-  /** A file from a *Private* folder went into Blender, where the model sees it: the conversation is bound. */
-  readPrivate(): void;
-  /** False once the conversation the call belongs to has ended: nothing more runs for it, and its picture is not kept. */
-  current(): boolean;
-}
-
-export interface ToolRunnerPorts {
-  /** Asks the owner (the renderer's dialog); resolves with the answer, a refusal when no window can show it. */
-  ask(question: ApprovalQuestion): Promise<ApprovalAnswer>;
-  /** Hands a ticket to the Tickets plugin through the renderer; resolves false when it is not there. */
-  makeTicket(title: string, description: string, imageBase64: string | null): Promise<boolean>;
-  /** A vault file was written behind the app's back (a render). */
-  announce(vaultId: string, path: string): void;
-  /** ADR-0141 rule 3: whether a render saved at `file` by a conversation that read *Private* is asked (`renderAsks`). */
-  privateAsks(file: VaultFile): Promise<boolean>;
-  /** Shows the owner the render about to be saved, tagged *Private*; resolves whether it may be saved. */
-  confirmPrivate(file: VaultFile): Promise<boolean>;
-}
+export type { ApprovalQuestion, ToolCaller, ToolRunnerPorts } from './tool-runner-ports';
 
 /** What the model reads when the owner declined saving a render of a bound conversation. */
 export const RENDER_DECLINED = 'Error: the owner declined saving the render: this conversation read a private folder, and the render would land outside it. Nothing was rendered.';
 
 /** What a call of an ended conversation answers. */
 export const CONVERSATION_ENDED = 'Error: this conversation has ended.';
-
-type Args = Readonly<Record<string, unknown>>;
 
 const s = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
 const n = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
@@ -99,7 +59,7 @@ export class ToolRunner {
       case TOOL.propsGet:
         return this.blender.props(s(args['scene']) ?? caller.project.scene).then((report) => JSON.stringify(report));
       case TOOL.setProp:
-        return this.setProp(args, caller.project);
+        return this.setProp(args, caller);
       case TOOL.runScript:
         return this.runScript(String(args['path'] ?? ''), caller);
       case TOOL.import:
@@ -172,7 +132,8 @@ export class ToolRunner {
     return this.keep(pngPicture(bytes, 'user-view', target.path, isPrivate), caller, `Rendered the owner's view to ${target.path}; the picture is attached to the next message.`);
   }
 
-  private async setProp(args: Args, project: ProjectFile): Promise<string> {
+  private async setProp(args: Args, caller: ToolCaller): Promise<string> {
+    const { project } = caller;
     const name = s(args['name']);
     if (name === null) {
       return 'Error: name is required — call blender_props_get for the names.';
@@ -190,6 +151,10 @@ export class ToolRunner {
     if (!value.ok) {
       return value.error;
     }
+    const refused = await this.refusedCall(TOOL.setProp, { scene: report.scene, name, value: value.value }, caller);
+    if (refused !== null) {
+      return refused;
+    }
     const set = await this.blender.setProp(scene, name, value.value);
     return `${set.name} is now ${JSON.stringify(set.value)}.`;
   }
@@ -203,10 +168,11 @@ export class ToolRunner {
     if (verdict.closed !== null) {
       return asError(verdict.closed);
     }
+    const others = verdict.foreign === undefined ? [] : [verdict.foreign];
     // What is asked about is what runs: the content read here is sent, not the path.
     const source = await this.project.readText(file);
     const subject = scriptSubject(file.vaultId, file.path, createHash('sha256').update(source).digest('hex'));
-    const instance = await this.approved({ kind: 'script', path: file.path, code: null, privateRead: caller.bound || verdict.private }, subject);
+    const instance = await this.approved({ kind: 'script', path: file.path, code: source.replace(/^\uFEFF/, ''), privateRead: caller.bound || verdict.private, foreign: [...(caller.foreign ?? []), ...others] }, subject);
     if (instance === null) {
       return 'Error: the owner declined to run this script.';
     }
@@ -216,20 +182,30 @@ export class ToolRunner {
     if (verdict.private) {
       caller.readPrivate();
     }
+    caller.readForeign?.(others);
     const output = await this.blender.runApproved({ instance, source: source.replace(/^\uFEFF/, ''), file: file.absolute, private: caller.bound || verdict.private });
     return output.trim() === '' ? `${file.path} ran.` : `${file.path} ran and printed:\n${output.slice(-4000)}`;
+  }
+
+  /** After text from others was read, the owner is asked with all that the call hands on; null: it may go on. */
+  private async refusedCall(tool: string, args: Args, caller: ToolCaller): Promise<string | null> {
+    const foreign = caller.foreign ?? [];
+    const refused = foreign.length === 0 ? null : await this.ports.confirmCall({ tool, args, foreign });
+    return refused ?? (caller.current() ? null : CONVERSATION_ENDED);
   }
 
   /** The Blender the code may run in, once the owner allowed it there; null when they declined. */
   private async approved(question: Omit<ApprovalQuestion, 'blender'>, subject: string): Promise<string | null> {
     const instance = await this.blender.instance();
     const connection = `${this.blender.address}#${instance.id}`;
-    const { kind, privateRead } = question;
-    if (!this.approvals.needsAsk(connection, kind, subject, privateRead)) {
+    const { kind } = question;
+    // Asked every time, and no answer stands for the next one.
+    const everyTime = question.privateRead || question.foreign.length > 0;
+    if (!this.approvals.needsAsk(connection, kind, subject, everyTime)) {
       return instance.id;
     }
     const answer = await this.ports.ask({ ...question, blender: instance.version });
-    return this.approvals.record(connection, kind, subject, answer, privateRead) ? instance.id : null;
+    return this.approvals.record(connection, kind, subject, answer, everyTime) ? instance.id : null;
   }
 
   private async importFile(vaultPath: string, collection: string | null, caller: ToolCaller): Promise<string> {
@@ -244,6 +220,9 @@ export class ToolRunner {
     if (verdict.private) {
       caller.readPrivate();
     }
+    if (verdict.foreign !== undefined) {
+      caller.readForeign?.([verdict.foreign]); // its names of objects are text too
+    }
     const result = await this.blender.importFile(file.absolute, collection, verdict.private);
     return `Imported ${file.path}: ${result.objects.join(', ') || 'no new objects'}.`;
   }
@@ -252,7 +231,7 @@ export class ToolRunner {
     if (code.trim() === '') {
       return 'Error: code is empty.';
     }
-    const instance = await this.approved({ kind: 'execute', path: '', code, privateRead: caller.bound }, '');
+    const instance = await this.approved({ kind: 'execute', path: '', code, privateRead: caller.bound, foreign: caller.foreign ?? [] }, '');
     if (instance === null) {
       return 'Error: the owner declined to run this code. Ask what they want instead, or use blender_set_prop / blender_run_script.';
     }
@@ -275,7 +254,12 @@ export class ToolRunner {
     }
     const deliverables = s(args['deliverables']);
     const description = deliverables === null ? plan : `${plan}\n\n### Deliverables\n\n${deliverables}`;
-    const ok = await this.ports.makeTicket(title, description, this.images.current?.base64 ?? null);
+    const picture = this.images.current?.base64 ?? null;
+    const refused = await this.refusedCall(TOOL.makeTicket, { title, description, picture: picture === null ? 'none' : 'the picture in the Blender panel' }, caller);
+    if (refused !== null) {
+      return refused;
+    }
+    const ok = await this.ports.makeTicket(title, description, picture);
     // The hand-over is one way: Crew creates the ticket after this and tells the owner itself.
     return ok ? `The ticket "${title}" was handed to the Crew plugin, which shows the owner the new ticket or why it could not be made.` : 'Error: the Crew plugin is not available, so no ticket was made.';
   }

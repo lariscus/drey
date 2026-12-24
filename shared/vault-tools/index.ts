@@ -46,3 +46,4 @@ export { denyListsOver, neverReadBy, neverReadRefusal } from './never-read';
 export { strictestInNotes } from './notes-region';
 export { piaAround, placedSources, shutFoldersOf } from './shut-folders';
 export { raceSignal } from './write-context';
+export { FOREIGN_SOURCES_MAX, foreignFolderOf, foreignFoldersIn, foreignLabel, foreignRightsOf, foreignWithin, nobodyToAsk, recordsForeign, withForeignSources } from './foreign';

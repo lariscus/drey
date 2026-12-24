@@ -8,7 +8,7 @@ import { NoteHistoryStore } from '../packages/workspace/src/note-history/note-hi
 import { NoteLocks } from '../packages/workspace/src/note-history/note-locks';
 import type { McpWriteBridge, OpenDocsBridge, ToolApprovalBridge } from './ipc';
 import { LlmDebugLog, LlmRouter, LlmTaskRegistry, buildClients } from './llm';
-import { LinkGuardedVault, McpHttpTransport, PluginMcpTools, VaultTools, createVaultMcpServer } from './mcp';
+import { ForeignReads, LinkGuardedVault, McpHttpTransport, PluginMcpTools, VaultTools, createVaultMcpServer } from './mcp';
 import type { ClosedToTools } from '../shared/vault-tools';
 import { isLinked, judgeOutside } from './access/outside-path';
 import { ReadPoint } from './access/read-point';
@@ -198,10 +198,13 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     getTaskProvider: () => pluginHost?.getTaskQueryProvider() ?? null,
     getConfig: () => appConfig.get(),
     closing: () => pluginHost?.closing ?? false,
-    confirmWrite: (request) => deps.mcpWriteBridge.requestConfirmation(request),
+    confirmWrite: ({ creates, ...request }) => deps.mcpWriteBridge.requestConfirmation(creates === true ? { ...request, mode: 'create' } : request),
     // A move or a delete has no diff to show: the approval dialog asks,
     // without its "Always allow".
-    approve: ({ tool, args, reason }) => deps.toolApprovalBridge.request({ source: 'vault', sourceName: 'Vault', tool, args, once: true, ...(reason !== undefined ? { reason } : {}) }),
+    // `outside`: a plugin's own tool, which may change something else than the vault.
+    approve: ({ tool, args, reason, foreign, outside }) =>
+      deps.toolApprovalBridge.request({ source: outside === true ? 'plugin' : 'vault', sourceName: outside === true ? 'Plugin' : 'Vault', tool, args, once: true, ...(reason !== undefined ? { reason } : {}), ...(foreign !== undefined ? { foreign } : {}) }),
+    mayAsk: () => deps.getMainWindow() !== null,
     // D-274: the move runs its own link rewriter over the guard -- the plan is judged before anything moves.
     rename: (request, mayTravel) => toolVault.rename(request, mayTravel),
     // A tool write bypasses note:save -- run the same external-change
@@ -425,8 +428,9 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     new WorkerSpellEngine(path.join(__dirname, 'spell-worker.js')),
   );
   const plantuml = createPlantUmlRenderer(appConfig, path.join(app.getPath('userData'), 'plantuml-cache'));
+  const programsRead = new ForeignReads();
   const mcpHttp = new McpHttpTransport(() =>
-    createVaultMcpServer(vaultTools, app.getVersion(), pluginMcpTools, () => readPoint.mcpCallOptions()),
+    createVaultMcpServer(vaultTools, app.getVersion(), pluginMcpTools, () => readPoint.mcpCallOptions(), programsRead),
   );
   const sessionBackups = new SessionBackupStore();
   // The in-app update system (ADR-0074): inert unless this is a packaged

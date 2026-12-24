@@ -14,7 +14,7 @@ export type {
   VaultToolDeps,
   VaultWriteRule,
 } from './vault-tools';
-export { createVaultMcpServer, MCP_SERVER_NAME } from './server';
+export { createVaultMcpServer, ForeignReads, MCP_SERVER_NAME } from './server';
 export { McpHttpTransport } from './http-transport';
 export { PluginMcpTools } from './plugin-tools';
 export { LinkGuardedVault } from './link-guarded-vault';

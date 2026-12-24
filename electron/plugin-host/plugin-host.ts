@@ -171,6 +171,7 @@ export interface PluginHostDeps {
     mode: 'overwrite' | 'append' | 'create' | 'reply';
     origin?: 'assistant';
     reason?: 'private-read';
+    foreign?: readonly string[];
     vaultId?: string;
     vaultName?: string;
   }) => Promise<boolean>;

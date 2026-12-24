@@ -10,14 +10,17 @@
       </h2>
       @if (req.once) {
         <p class="summary">
-          The assistant wants to run <span class="mono">{{ req.tool }}</span> in your vault:
+          The assistant wants to run <span class="mono">{{ toolName() }}</span>{{ req.source === 'vault' ? ' in your vault' : '' }}:
         </p>
       } @else {
         <p class="summary">
-          The assistant wants to use <span class="mono">{{ req.tool }}</span> from
-          <strong>{{ req.sourceName }}</strong
+          The assistant wants to use <span class="mono">{{ toolName() }}</span> from
+          <strong>{{ sourceName() }}</strong
           >. This is what would be sent:
         </p>
+      }
+      @if (foreignText(); as text) {
+        <p class="reason" data-reason>{{ text }}</p>
       }
     </header>
     <pre class="args">{{ argsText() }}</pre>
@@ -29,7 +32,7 @@
       <button type="button" class="ghost" (click)="deny()">Deny</button>
       @if (!req.once) {
         <button type="button" class="ghost" (click)="always()">
-          Always allow {{ req.sourceName }}
+          Always allow {{ sourceName() }}
         </button>
       }
       <button type="button" class="primary" (click)="allow()">Allow</button>

@@ -32,7 +32,7 @@ function harness(over: { activeVaultId?: string | null; companion?: { readOnlyPa
   const vaultCall = vi.fn(async (name: string) => ({
     content: [{ type: 'text' as const, text: `vault ran ${name}` }],
   }));
-  const toolboxRun = vi.fn(async (name: string) => `toolbox ran ${name}`);
+  const toolboxRun = vi.fn(async (name: string) => ({ text: `toolbox ran ${name}`, source: 'example.org' }));
   const offered: VaultCallOptions[] = [];
   const log = vi.fn();
   const deps = {
@@ -66,7 +66,7 @@ function harness(over: { activeVaultId?: string | null; companion?: { readOnlyPa
       reaches: () => true,
       call: vaultCall,
     },
-    assistantToolbox: { specs: () => [spec('web_fetch')], run: toolboxRun },
+    assistantToolbox: { specs: () => [spec('web_fetch')], runResult: toolboxRun },
     log,
   };
   const llm = buildLlmContext(
@@ -163,6 +163,7 @@ describe('buildLlmContext — the tool set of a plugin call', () => {
       signal: expect.any(AbortSignal),
       // ADR-0141 rule 3: the conversation's bound state, asked at each change.
       bound: expect.any(Function),
+      foreign: expect.any(Function),
       reach: { vaults: [], activeVaultId: 'active' },
     };
     expect(h.offered[0]).toEqual(expected);
@@ -196,6 +197,7 @@ describe('buildLlmContext — the tool set of a plugin call', () => {
       onChange: onVaultChange,
       signal: expect.any(AbortSignal),
       bound: expect.any(Function),
+      foreign: expect.any(Function),
     });
   });
 

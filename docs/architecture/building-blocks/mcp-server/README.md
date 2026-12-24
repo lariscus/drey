@@ -67,7 +67,7 @@ The stdio bridge is a small script that a client starts itself. It passes each l
 
 ### `McpWriteBridge` and `ToolApprovalBridge`: asking the owner
 
-`McpWriteBridge` asks the owner before a change, with the text before and after. If no window is open, or nobody answers within two minutes, the change is refused. A deletion and a move that needs an answer go through `ToolApprovalBridge`, which shows the tool and its arguments; the [model connection](../model-connection/README.md) uses the same bridge for its external tools. The setting "write without asking" skips the question for changes, but not for deletions, nor for a move whose target cannot be told.
+`McpWriteBridge` asks the owner before a change, with the text before and after. If no window is open, or nobody answers within two minutes, the change is refused. A deletion and a move that needs an answer go through `ToolApprovalBridge`, which shows the tool and its arguments; the [model connection](../model-connection/README.md) uses the same bridge for its external tools. The setting "write without asking" skips the question for changes until a program has read [text from others](../../capabilities/text-from-others.md) through Drey (`ForeignReads`, for all programs until Drey ends), but not for deletions, nor for a move whose target cannot be told.
 
 ### `syncMcpHttpTransport`: on or off
 
@@ -133,6 +133,7 @@ The server keeps no sessions and no log of calls.
 ## Risks and technical debt
 
 - There is no authentication. Any program of any user on this computer that reaches the port can read open folders and ask to write.
-- Comment tools write to comment files without a question, also when changes are asked.
+- Comment tools write to comment files without a question, also when changes are asked. Only after text from others are they asked.
+- What a program reads outside Drey, for example on the web, is unknown here, so no change is asked for it. A tool that a plugin registered is not asked either.
 - Plugin tools are not judged by the read point and not confirmed by the server ([chapter 11](../../README.md#11-risks-and-technical-debt), row 5).
 - A port that is already in use is only written to the console. The owner sees no message.

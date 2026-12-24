@@ -1,7 +1,9 @@
 /**
  * ADR-0141 rule 3 for the words Drey itself writes into a note's comments: a whole-document answer that becomes a
  * suggestion, an answer that becomes a reply in a thread. The tools ask before such a change; this asks for a model
- * that has none. A conversation that read *Private* writes outside *Private* only when the owner agrees.
+ * that has none. A conversation that read *Private* writes outside *Private* only when the owner agrees. After text
+ * from others (ADR-0152) an answer goes into a thread only when he agrees; a rewrite waits for his click as a
+ * suggestion, so it is not asked twice.
  */
 import { writeAsks, type VaultAccess } from '../../../shared/vault-tools';
 import type { AssistantOutcome } from '../shared/ask';
@@ -14,6 +16,10 @@ export interface OutsideChange {
   readonly after: string;
   /** The words go into a thread of the note's comments, the note stays as it is. */
   readonly mode?: 'reply';
+  /** Asked because the conversation read *Private*. */
+  readonly reason?: 'private-read';
+  /** Asked because it read text from others: the sources. */
+  readonly foreign?: readonly string[];
 }
 
 export interface WordsOnlyPorts {
@@ -31,6 +37,8 @@ export interface WordsOnlyTurn {
   readonly tools: boolean;
   /** The conversation read *Private*. */
   readonly bound: boolean;
+  /** The sources of text from others it read. */
+  readonly foreign: readonly string[];
   readonly access: () => Promise<VaultAccess | undefined>;
   readonly activeVaultId: string | null;
   /** The answer without its fences: what is left of a declined rewrite. */
@@ -58,15 +66,20 @@ async function landsOutside(ports: WordsOnlyPorts, turn: WordsOnlyTurn & { note:
 export async function confirmWords(ports: WordsOnlyPorts, turn: WordsOnlyTurn, outcome: AssistantOutcome): Promise<WordsOnlyResult> {
   const { note } = turn;
   const writes = outcome.kind === 'edit' || turn.action === 'reply';
-  if (!turn.bound || note === null || !writes || !(await landsOutside(ports, { ...turn, note }))) {
+  if (note === null || !writes) {
     return { outcome, held: false };
   }
-  if (turn.tools && outcome.kind !== 'edit') {
+  const outside = turn.bound && (await landsOutside(ports, { ...turn, note }));
+  if (!outside && (turn.foreign.length === 0 || outcome.kind === 'edit')) {
+    return { outcome, held: false };
+  }
+  if (outside && turn.tools && outcome.kind !== 'edit') {
     return { outcome, held: true };
   }
   const change = outcome.kind === 'edit' ? { before: outcome.before, after: outcome.after } : { before: '', after: outcome.text, mode: 'reply' as const };
   const vaultId = typeof note.vaultId === 'string' ? { vaultId: note.vaultId } : {};
-  const agreed = (await ports.confirmOutside?.({ path: note.path, ...vaultId, ...change }).catch(() => false)) === true;
+  const because = { ...(outside ? { reason: 'private-read' as const } : {}), ...(turn.foreign.length > 0 ? { foreign: turn.foreign } : {}) };
+  const agreed = (await ports.confirmOutside?.({ path: note.path, ...vaultId, ...change, ...because }).catch(() => false)) === true;
   if (agreed) {
     return { outcome, held: false };
   }

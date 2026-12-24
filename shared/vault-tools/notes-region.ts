@@ -20,7 +20,7 @@ export interface AskedSource {
 const unreadable = (workspace: AccessWorkspace): boolean => workspace.piaUnreadable === true || workspace.denyUnreadable === true;
 
 /** What the lists of `workspace` say about the folder at `names` and every folder below it. */
-function saidAbout(workspace: AccessWorkspace, names: readonly string[]): PiaAccess {
+export function saidAbout(workspace: AccessWorkspace, names: readonly string[]): PiaAccess {
   const pia: PiaAccess = unreadable(workspace) ? { default: 'none' } : (workspace.pia ?? PIA_ACCESS_INITIAL);
   const placed = placedSources(workspace.sources);
   const around = names.map((name) => closedAround(pia, placed, name)).reduce<PiaAccessState>((state, one) => strictestPia(state, one), 'open');

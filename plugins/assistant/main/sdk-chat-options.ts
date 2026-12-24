@@ -20,6 +20,9 @@ export function sdkChatOptions(options: ChatCallOptions): MainChatOptions {
     // The conversation binding: the host's word that a call let through a Private folder, and the external calls' vet.
     ...(options?.vaultToolsReadPrivate !== undefined ? { vaultToolsReadPrivate: options.vaultToolsReadPrivate } : {}),
     ...(options?.vaultToolsBound !== undefined ? { vaultToolsBound: options.vaultToolsBound } : {}),
+    // ADR-0152: what the conversation read of text from others, before this call and in it.
+    ...(options?.vaultToolsForeign !== undefined ? { vaultToolsForeign: options.vaultToolsForeign } : {}),
+    ...(options?.vaultToolsReadForeign !== undefined ? { vaultToolsReadForeign: options.vaultToolsReadForeign } : {}),
     ...(options?.vetExternalCall !== undefined ? { vetExternalCall: options.vetExternalCall } : {}),
     ...(options?.repoTools !== undefined ? { repoTools: options.repoTools } : {}),
     ...(options?.finalTools !== undefined ? { finalTools: options.finalTools } : {}),

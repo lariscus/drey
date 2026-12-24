@@ -1,7 +1,8 @@
 // i18n: catalog
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal, type WritableSignal } from '@angular/core';
 import type { WorkspacePatch, WorkspaceView } from '../../../../shared/ipc-api';
 import { WORKSPACE_COLORS } from '../../../../packages/workspace/src/workspace';
+import type { ForeignChange } from '../../../../packages/workspace/src/foreign-marks';
 import { DEFAULT_CHATS_DIR } from '../../../../packages/workspace/src/chats-folder';
 import { PIA_ACCESS_INITIAL, type PiaAccess, type PiaAccessState, type PiaChange } from '../../../../packages/workspace/src/pia-access';
 import { DEFAULT_WORKSPACE_COLOR, WorkspaceService, workspaceInitial, piaRuleKeyFor } from '../../workspace';
@@ -13,6 +14,7 @@ import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
 import { SettingsPane } from '../settings-pane/settings-pane';
 import { WorkspacePluginCards } from './workspace-plugin-cards';
 import { WorkspaceAccess } from './workspace-access';
+import { WorkspaceForeign } from './workspace-foreign';
 import { WorkspaceSettingsNav } from './workspace-settings-nav';
 import { WorkspaceSources } from './workspace-sources';
 
@@ -34,7 +36,7 @@ interface NoteFolders {
 @Component({
   selector: 'app-workspace-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, I18nPipe, SettingsCard, SettingsPane, SettingsRow, WorkspacePluginCards, WorkspaceAccess, WorkspaceSources],
+  imports: [Icon, I18nPipe, SettingsCard, SettingsPane, SettingsRow, WorkspacePluginCards, WorkspaceAccess, WorkspaceForeign, WorkspaceSources],
   templateUrl: './workspace-page.html',
   styles: `
     .ws-page-title { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
@@ -145,17 +147,36 @@ export class WorkspacePage {
    * slash*) is the source's rule; a folder inside one is a rule on the single folder.
    */
   protected async addPiaFolder(state: PiaAccessState): Promise<void> {
-    this.piaNotice.set(null);
+    const key = await this.pickedKey(this.piaNotice);
+    if (key !== null) {
+      await this.setPia({ op: 'set', list: key.includes('/') ? 'folders' : 'sources', key, state });
+    }
+  }
+
+  /** The folder he picks, as the workspace's lists name it; null, with the reason in `notice`, when they cannot. */
+  private async pickedKey(notice: WritableSignal<string | null>): Promise<string | null> {
+    notice.set(null);
     const picked = await this.ws.pickFolder(this.i18n.t('workspace.pia.add_title'));
-    if (picked === null) {
-      return;
+    const key = picked === null ? null : piaRuleKeyFor(picked, this.workspace().sources);
+    if (picked !== null && key === null) {
+      notice.set(this.i18n.t('workspace.pia.outside'));
     }
-    const key = piaRuleKeyFor(picked, this.workspace().sources);
-    if (key === null) {
-      this.piaNotice.set(this.i18n.t('workspace.pia.outside'));
-      return;
+    return key;
+  }
+
+  /** Why *Add folder…* on the folders with text from others placed nothing. */
+  protected readonly foreignNotice = signal<string | null>(null);
+
+  protected async setForeign(foreignChange: ForeignChange): Promise<void> {
+    this.foreignNotice.set(null);
+    await this.ws.update(this.workspace().id, { foreignChange });
+  }
+
+  protected async addForeignFolder(): Promise<void> {
+    const key = await this.pickedKey(this.foreignNotice);
+    if (key !== null) {
+      await this.setForeign({ key, on: true });
     }
-    await this.setPia({ op: 'set', list: key.includes('/') ? 'folders' : 'sources', key, state });
   }
 
   protected onLinkFallbackChange(vaultId: string, on: boolean): void {

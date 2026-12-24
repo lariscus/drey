@@ -54,6 +54,10 @@ export interface RegisteredWorkspace {
   readonly pia?: WorkspaceReadRules;
   /** An entry of those rules could not be read; `pia` holds only what could. */
   readonly piaUnreadable?: true;
+  /** SDK 1.226 (ADR-0152): the sources and folders that hold text from others, by their keys; absent = none. */
+  readonly foreign?: readonly string[];
+  /** An entry of them could not be read: the whole workspace counts as holding some. */
+  readonly foreignUnreadable?: true;
   /** The language of the project's texts; absent = English. */
   readonly language?: 'en' | 'de';
   /** The workspace's own patterns of files nobody reads. */

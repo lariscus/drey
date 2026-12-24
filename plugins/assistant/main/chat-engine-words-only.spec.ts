@@ -54,7 +54,7 @@ describe('an answer of a model without tools that lands in a note', () => {
   it('asks before a rewrite becomes a suggestion outside Private, and drops it when declined', async () => {
     const h = harness({ text: REWRITE });
     const { outcome } = await h.ask({});
-    expect(h.asked).toEqual([{ path: 'notes/plan.md', vaultId: 'v1', before: '# Plan\n', after: '# Plan\n\nPRIVATE BODY\n' }]);
+    expect(h.asked).toEqual([{ path: 'notes/plan.md', vaultId: 'v1', before: '# Plan\n', after: '# Plan\n\nPRIVATE BODY\n', reason: 'private-read' }]);
     expect(outcome).toEqual({ kind: 'answer', text: 'Done.' });
   });
 
@@ -80,7 +80,7 @@ describe('an answer of a model without tools that lands in a note', () => {
   it('asks before the words become a reply in a thread, and holds them when declined', async () => {
     const h = harness({ text: 'It says PRIVATE BODY.' });
     const declined = await h.ask({ reply: 'THREAD c1' });
-    expect(h.asked).toEqual([{ path: 'notes/plan.md', vaultId: 'v1', before: '', after: 'It says PRIVATE BODY.', mode: 'reply' }]);
+    expect(h.asked).toEqual([{ path: 'notes/plan.md', vaultId: 'v1', before: '', after: 'It says PRIVATE BODY.', mode: 'reply', reason: 'private-read' }]);
     expect(declined.held).toBe(true);
     const agreed = await harness({ text: 'It says PRIVATE BODY.' }, { approve: true }).ask({ reply: 'THREAD c1' });
     expect(agreed.held).toBeUndefined();

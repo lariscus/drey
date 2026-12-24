@@ -10,12 +10,15 @@
 import { HAND_OVER_BOUND, decideAccess, isClosed, type VaultAccess } from '../../../shared/vault-tools';
 import type { AskRequest } from '../shared/ask';
 import type { ChatNoteAttachment, ChatNoteTurn, ChatNoteView } from '../shared/chat-note.js';
-import { heldRefusal, judgeOne, judgeReplay, type ReadJudge, type ReplayAccess } from './replay-access.js';
+import { foreignOf, heldRefusal, judgeOne, judgeReplay, type ReadJudge, type ReadVerdict, type ReplayAccess } from './replay-access.js';
 
 /** The catalog's sentence a bound conversation's turn on a connection without the flag fails with. */
 export const BOUND_KEY = 'assistant.ask.bound';
 /** What it carries is *Private* and its chat could not take the record: nothing is sent. */
 export const UNRECORDED_KEY = 'assistant.ask.unrecorded';
+
+/** The same for text from others (ADR-0152). */
+export const FOREIGN_UNRECORDED_KEY = 'assistant.ask.foreign_unrecorded';
 
 /** The catalog's sentence such a turn fails with while the lists cannot be read and earlier turns carried files. */
 export const UNCHECKED_KEY = 'assistant.ask.history_unchecked';
@@ -24,7 +27,7 @@ export const UNCHECKED_KEY = 'assistant.ask.history_unchecked';
 export const CONNECTION_CHANGED_KEY = 'assistant.ask.connection_changed';
 
 /** The catalog keys a turn is refused with before anything is sent. */
-export type AskRefusalKey = typeof BOUND_KEY | typeof UNCHECKED_KEY | typeof UNRECORDED_KEY | typeof CONNECTION_CHANGED_KEY;
+export type AskRefusalKey = typeof BOUND_KEY | typeof UNCHECKED_KEY | typeof UNRECORDED_KEY | typeof FOREIGN_UNRECORDED_KEY | typeof CONNECTION_CHANGED_KEY;
 
 /** Point 9 of the access review: the refusal of `build` in a bound conversation — to the model (Pia's too). */
 export const BUILD_BOUND = HAND_OVER_BOUND;
@@ -67,10 +70,9 @@ function carriedFiles(request: Carried, activeVaultId: string | null): { readonl
   ].map((file) => ({ path: file.path, vaultId: file.vaultId ?? activeVaultId }));
 }
 
-/** H3: whether what a turn carries lies in a *Private* folder — judged where each file really lies. */
-export async function attachedPrivate(request: Carried, judge: ReadJudge, activeVaultId: string | null, mayReadPrivate: boolean): Promise<boolean> {
-  const verdicts = await Promise.all(carriedFiles(request, activeVaultId).map((file) => judgeOne(judge, file, mayReadPrivate)));
-  return verdicts.some((verdict) => verdict.private);
+/** H3: the read point's word on every file a turn carries, judged where each really lies. */
+function judgeCarried(request: Carried, judge: ReadJudge, activeVaultId: string | null, mayReadPrivate: boolean): Promise<readonly ReadVerdict[]> {
+  return Promise.all(carriedFiles(request, activeVaultId).map((file) => judgeOne(judge, file, mayReadPrivate)));
 }
 
 /** Point 11: whether a turn carries any file of a vault at all — what counts as Private while the lists cannot be read. */
@@ -101,6 +103,8 @@ export interface TurnBinding {
   readonly held: ReplayAccess;
   /** Whether the turn read a *Private* folder already, before any tool runs. */
   readonly readPrivate: boolean;
+  /** The sources of text from others among what the turn carries and its earlier turns carried (ADR-0152). */
+  readonly foreign: readonly string[];
 }
 
 export interface BindTurnInput {
@@ -129,10 +133,13 @@ export async function bindTurn(input: BindTurnInput): Promise<TurnBinding> {
   const excluding = unreadable && !mayReadPrivate ? 'all' : input.gate;
   const request = excluding === undefined ? asked : withoutExcluded(asked, excluding, activeVaultId);
   if (refused !== null) {
-    return { refusal: refused, request, held, readPrivate: false };
+    return { refusal: refused, request, held, readPrivate: false, foreign: [] };
   }
-  const carried = unreadable && mayReadPrivate ? carriesVaultFile(request) : await attachedPrivate(request, input.judge, activeVaultId, mayReadPrivate);
-  return { refusal: null, request, held, readPrivate: held.private || carried };
+  const carried = await judgeCarried(request, input.judge, activeVaultId, mayReadPrivate);
+  const readPrivate = unreadable && mayReadPrivate ? carriesVaultFile(request) : carried.some((verdict) => verdict.private);
+  // Marks that cannot be read say nothing about a file, so what is carried then counts by its own name.
+  const foreign = unreadable ? carriedFiles(request, activeVaultId).map(({ path }) => path) : foreignOf(carried);
+  return { refusal: null, request, held, readPrivate: held.private || readPrivate, foreign: [...held.foreign, ...foreign] };
 }
 
 /**

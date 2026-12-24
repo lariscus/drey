@@ -57,6 +57,7 @@
   "assistant.ask.vaults_unread": "The list of folders could not be read, so this message went without access to your notes.",
   "assistant.ask.bound": "This conversation read a private folder. Continue it with a connection allowed to read private folders, or start a new conversation.",
   "assistant.ask.connection_changed": "The model connection changed in Settings while this message was being prepared, so it was not sent. Send it again.",
+  "assistant.ask.foreign_unrecorded": "This message carries text from others, but the chat could not be saved. Nothing was sent.",
   "assistant.ask.unrecorded": "This message carries something from a private folder, but the chat could not be saved. Nothing was sent.",
   "assistant.ask.history_unchecked": "The access lists could not be read, so the files this conversation carried cannot be checked. Continue it with a connection allowed to read private folders, or start a new conversation.",
   "assistant.composer.effort_refused": "The effort was not changed",

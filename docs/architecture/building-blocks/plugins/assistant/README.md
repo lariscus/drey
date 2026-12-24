@@ -96,6 +96,8 @@ A chat that has read a Private folder is **bound**: only a connection that the o
 - `PrivateReads` records a private read when it happens.
 - `confirmWords` asks the owner before Drey itself writes words of such a chat outside Private.
 
+`ForeignReads` keeps, in the same way, what a chat has read of [text from others](../../../capabilities/text-from-others.md). Such a chat is not bound; its changes are asked.
+
 `chatPrivacy` tells the core whether a chat is bound, so that its draft stays off the disk. A change to the rule of a bound chat belongs here.
 
 ### `buildNotePrompt`: the prompt

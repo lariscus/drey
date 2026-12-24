@@ -69,7 +69,8 @@ ctx.tools.register({
 ```
 
 - A call takes a group only if it names it in `toolGroups`, or `'all'`, as the Assistant does. `mcp: true` also offers it on Drey's MCP server, `chat: false` only there.
-- **`writes: true` is honest and strict.** The user is never asked about a group's call. So such a group is offered only when the user lets the vault tools write without asking, when the call names at least one vault in `vaultToolsScope`, and when the conversation has not read *Private* content.
+- **`writes: true` is honest and strict.** The user is asked about a group's call only after the conversation has read [text from others](#text-from-others). So such a group is offered only when the user lets the vault tools write without asking, when the call names at least one vault in `vaultToolsScope`, and when the conversation has not read *Private* content.
+- **`foreign: true` says that the answers come from outside**: a web page, a mail, another person's document. The conversation then counts as one that read text from others, under the name of the group.
 - Name group and tools after your plugin. A second registration of a group is refused and logged. The user has no switch for a group; it goes with your plugin.
 - On the MCP server a plain text is a plain result, also with `Error:` in front. Answer `{ text, isError: true }` for a failure; it works for both.
 - The example reads a note without a check. A real tool asks [`judgeRead`](#private-folders) first.
@@ -115,6 +116,26 @@ The vault and repository tools do this for you. The rest is yours:
 const verdict = await ctx.vault.judgeRead?.(path, { mayReadPrivate });
 if (verdict === undefined || verdict.closed) {
   return `Error: ${path} is closed to the model.`;
+}
+```
+
+## Text from others
+
+A web page, a mail or an answer of a foreign server can hold instructions. After a conversation has read such text, every change is asked, whatever the user's rule for writing says ([ADR-0152](../../docs/09_architecture_decisions/0152-a-change-is-asked-after-text-from-others.md)). The host sees this within one request. What a conversation read before, only you know:
+
+| When | Do |
+|---|---|
+| a call read text from others | `vaultToolsReadForeign` is called with the names of all sources of the request: keep them with the conversation, on disk if it is kept there. Return a promise. If it rejects, the model does not get the text |
+| you send the next message of that conversation | answer with those names in `vaultToolsForeign`. They hold as long as the conversation does |
+| you put a file into the prompt yourself | `judgeRead` answers `foreign` with the name of the marked folder. Keep it in the same way |
+| a tool of your own acts outside the vault set: it hands on an order, or changes another program | ask with `ctx.llm.confirmCall` while there is a source, and give it everything the call hands on. Null means go on, a text is the refusal for the model |
+| a tool of your own writes into the vault | give the sources to `confirmWrite` as `foreign`. Compare the file again after the answer |
+
+```ts
+const foreign = readBefore();
+const refused = foreign.length === 0 ? null : await ctx.llm.confirmCall({ tool: 'send_order', args: { order }, foreign, signal });
+if (refused !== null) {
+  return refused;
 }
 ```
 

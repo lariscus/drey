@@ -27,6 +27,7 @@ import {
 import { changeComments } from './comment-write';
 import { reopenRefusal, resolveRefusal, type SettleCall } from './comment-settle';
 import { currentText } from './current-text';
+import { nobodyToAsk } from './foreign';
 import type { ScopedVault, ToolScope } from './scope';
 import { fail, McpToolResult, NO_VAULT, ok, plural, refuse, VaultCallOptions, VaultToolDeps, VaultWriteGrant } from './types';
 import { raceSignal } from './write-context';
@@ -56,13 +57,19 @@ async function locateForChange(call: CommentCall, args: Record<string, unknown>)
 
 /**
  * ADR-0141 rule 3, asked after every refusal: in a conversation that read *Private*, a sidecar outside it is written
- * only once the owner approved. Null: it may be written.
+ * only once the owner approved; so is every one after text from others was read (ADR-0152). Null: it may be written.
  */
-async function privateRefusal(call: CommentCall, found: Located, tool: string, args: Record<string, unknown>): Promise<McpToolResult | null> {
-  if (!(await call.scope.writeAsks(found.vault.id, reviewSidecarPathFor(found.path)))) {
+async function askedRefusal(call: CommentCall, found: Located, tool: string, args: Record<string, unknown>): Promise<McpToolResult | null> {
+  const foreign = call.scope.foreignSources;
+  const privateRead = await call.scope.writeAsks(found.vault.id, reviewSidecarPathFor(found.path));
+  if (!privateRead && foreign.length === 0) {
     return null;
   }
-  const approved = await raceSignal(call.deps.approve({ tool, args: { ...args, vault: found.vault.name }, reason: 'private-read' }), call.signal);
+  if (foreign.length > 0 && call.deps.mayAsk?.() === false) {
+    return refuse(nobodyToAsk(foreign));
+  }
+  const why = { ...(privateRead ? { reason: 'private-read' as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) };
+  const approved = await raceSignal(call.deps.approve({ tool, args: { ...args, vault: found.vault.name }, ...why }), call.signal);
   return approved ? null : fail('Error: the user declined this comment change — nothing was written. Do not try again unless they ask.');
 }
 
@@ -198,7 +205,7 @@ async function changeThread(
     return thread === undefined ? fail(`Error: ${path} has no comment thread "${id}". List them with vault_comments.`) : change(sidecar, thread.root, at);
   };
   const tried = make(found.sidecar ?? MrsfSidecar.create(path), await settling());
-  const refused = typeof tried === 'string' ? await privateRefusal(call, found, tool, args) : tried;
+  const refused = typeof tried === 'string' ? await askedRefusal(call, found, tool, args) : tried;
   if (refused !== null) {
     return refused;
   }
@@ -250,7 +257,7 @@ export async function vaultCommentAdd(call: CommentCall, args: Record<string, un
   if ('content' in place) {
     return place;
   }
-  const declined = await privateRefusal(call, found, 'vault_comment_add', args);
+  const declined = await askedRefusal(call, found, 'vault_comment_add', args);
   if (declined !== null) {
     return declined;
   }

@@ -1,5 +1,5 @@
 import * as path from 'node:path';
-import { PIA_ACCESS_INITIAL, PIA_MAIN_SOURCE, denyUnreadable, piaThrough, piaUnreadable, relativeInside, type PiaAccess, type PlacedSource } from '../../packages/workspace/src/index';
+import { PIA_ACCESS_INITIAL, PIA_MAIN_SOURCE, denyUnreadable, foreignKeysOf, marksOf, piaThrough, piaUnreadable, relativeInside, type PiaAccess, type PlacedSource } from '../../packages/workspace/src/index';
 import { compileGlob } from '../../packages/workspace/src/deny/glob-match';
 import { applyMarkChanges, placesOf, withinAll, type MarkChange } from '../../packages/workspace/src/pia-places';
 import type { WorkspaceSourceView, WorkspaceView } from '../../shared/ipc/workspace';
@@ -17,6 +17,14 @@ import { folderKey, type WorkspaceConfigFile } from './workspace-config-file';
 export interface ListsAlong {
   readonly entry: CatalogEntry;
   readonly pia: PiaAccess;
+  /** The marks for text from others, as rules (`marksOf`). */
+  readonly foreign: PiaAccess;
+}
+
+/** Further changes of one workspace's rules. */
+export interface AlsoChanged {
+  readonly pia: readonly MarkChange[];
+  readonly foreign: readonly MarkChange[];
 }
 
 /** A folder would be read by someone it was closed to before. */
@@ -32,19 +40,22 @@ export class MoreOpenError extends Error {
 const keyOf = (source: WorkspaceSourceView): string => (source.kind === 'main' ? PIA_MAIN_SOURCE : source.name);
 
 /** What `next` needs written, `also` being further changes by workspace id. Throws {@link MoreOpenError}. */
-export function planRelocation(now: CatalogRead, next: WorkspaceConfigFile, also: ReadonlyMap<string, readonly MarkChange[]> = new Map()): ListsAlong[] {
+export function planRelocation(now: CatalogRead, next: WorkspaceConfigFile, also: ReadonlyMap<string, AlsoChanged> = new Map()): ListsAlong[] {
   const entries = next.workspaces.map((device, i) => readEntry(device, now.entries[i]));
   const there = readCatalog(next, entries).views;
   const along = entries.map((entry, i): ListsAlong => {
     const places = new Map(there[i]!.sources.map((source) => [keyOf(source), source.path]));
-    const pia = listsAlong(entry.definition.pia ?? PIA_ACCESS_INITIAL, placedOf(now.views[i]!), places);
-    return { entry, pia: applyMarkChanges(pia, also.get(now.views[i]!.id) ?? []) };
+    const placed = placedOf(now.views[i]!);
+    const more = also.get(now.views[i]!.id);
+    const pia = listsAlong(entry.definition.pia ?? PIA_ACCESS_INITIAL, placed, places);
+    const foreign = listsAlong(marksOf(entry.definition.foreign), placed, places);
+    return { entry, pia: applyMarkChanges(pia, more?.pia ?? []), foreign: applyMarkChanges(foreign, more?.foreign ?? []) };
   });
   const after = readCatalog(next, along.map(({ entry, pia }) => ({ ...entry, definition: { ...entry.definition, pia } }))).views;
   // The old places, judged by the lists as they stand: a file that was out of reach until now closed everything.
   const before = now.views.map((view, i) => ({ ...view, pia: entries[i]!.definition.pia ?? PIA_ACCESS_INITIAL, deny: entries[i]!.definition.deny ?? [], problems: entries[i]!.problems }));
   assertNoneMoreOpen(before, after);
-  return along.filter(({ entry, pia }) => JSON.stringify(pia) !== JSON.stringify(entry.definition.pia ?? PIA_ACCESS_INITIAL));
+  return along.filter(({ entry, pia, foreign }) => JSON.stringify(pia) !== JSON.stringify(entry.definition.pia ?? PIA_ACCESS_INITIAL) || JSON.stringify(foreignKeysOf(foreign)) !== JSON.stringify(entry.definition.foreign ?? []));
 }
 
 /** What closed a source through another one it no longer lies in (or that no longer lies in it) becomes a rule of its own. */

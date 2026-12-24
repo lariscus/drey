@@ -24,6 +24,8 @@ export interface PluginMcpTool {
 export interface PluginMcpToolResult {
   readonly text: string;
   readonly isError?: boolean;
+  /** SDK 1.226 (ADR-0152): the sources of text from others in it, by the names the owner reads. Never sent to the program. */
+  readonly foreign?: readonly string[];
 }
 
 /** The plugin-side half of the seam. */

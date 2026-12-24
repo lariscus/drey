@@ -9,6 +9,7 @@ import type { RenameLinksResult } from '../ipc-api';
 import { LINKS_UNREAD } from '../link-rewrite/rewriter';
 import { NOTE_FILE } from '../wikilinks';
 import { locateMove } from './move-check';
+import { nobodyToAsk } from './foreign';
 import { isOpenPlace } from './search-gaps';
 import { fail, failBy, ok, plural, refuse, type McpToolResult } from './types';
 import { raceSignal, refuseCommentFile, refuseProtected, refuseReadOnly, refuseUngranted, WRITES_OFF, type WriteContext } from './write-context';
@@ -24,6 +25,11 @@ function notUpdated(failed: RenameLinksResult['failed'], open: (path: string) =>
     ...(named.length > 0 ? [`Could not update: ${named.map(({ path, reason }) => `${path}: ${reason}`).join('; ')}.`] : []),
     ...(hidden > 0 ? [`${plural(hidden, 'other file')} could not be updated.`] : []),
   ];
+}
+
+/** The refusal of a change that text from others makes a question, where nobody can be asked; null: it may be asked. */
+function unaskable(ctx: WriteContext, foreign: readonly string[]): McpToolResult | null {
+  return foreign.length > 0 && ctx.deps.mayAsk?.() === false ? refuse(nobodyToAsk(foreign)) : null;
 }
 
 export async function vaultMove(
@@ -43,8 +49,14 @@ export async function vaultMove(
   // in other notes (ADR-0059), and the new name may come from *Private*. And a move out of *Private* is always asked.
   // So is a folder that holds a *Private* one, and the question names that one.
   const asked = located.private.length > 0 || (await ctx.scope.moveAsks(vault.id, from, to));
-  if (ctx.rule === 'confirm' || asked) {
-    const reason = asked ? { reason: 'private-read' as const } : {};
+  // ADR-0152: and every move of a conversation that read text from others.
+  const foreign = ctx.scope.foreignSources;
+  if (ctx.rule === 'confirm' || asked || foreign.length > 0) {
+    const unasked = unaskable(ctx, foreign);
+    if (unasked !== null) {
+      return unasked;
+    }
+    const reason = { ...(asked ? { reason: 'private-read' as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) };
     const approved = await raceSignal(ctx.deps.approve({ tool: 'vault_move', args: { from, to, vault: vault.name, ...takes }, ...reason }), ctx.signal);
     if (!approved) {
       return fail(
@@ -154,8 +166,13 @@ export async function vaultDelete(
   }
   // Asked every time, whatever the write rule: a diff cannot show it. The bin gets the file, not what its tab holds.
   const unsaved = (await ctx.deps.openDocs?.peek(vault.id, path))?.dirty === true ? { unsaved_changes: 'The open tab has changes that are not saved. The recycle bin gets the last saved text only.' } : {};
+  const foreign = ctx.scope.foreignSources;
+  const unasked = unaskable(ctx, foreign);
+  if (unasked !== null) {
+    return unasked;
+  }
   const approved = await raceSignal(
-    ctx.deps.approve({ tool: 'vault_delete', args: { path, vault: vault.name, ...unsaved }, ...(ctx.scope.bound ? { reason: 'private-read' as const } : {}) }),
+    ctx.deps.approve({ tool: 'vault_delete', args: { path, vault: vault.name, ...unsaved }, ...(ctx.scope.bound ? { reason: 'private-read' as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) }),
     ctx.signal,
   );
   if (!approved) {

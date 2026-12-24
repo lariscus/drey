@@ -87,6 +87,8 @@ export interface NotesAccess {
   readonly readsPrivate?: true;
   /** The patterns of files nobody reads, by vault id. */
   readonly neverRead?: Readonly<Record<string, readonly { readonly deny: readonly unknown[]; readonly at?: string; readonly within?: string }[]>>;
+  /** SDK 1.226 (ADR-0152): the folders that hold text from others, by vault id. They close nothing; a read there is remembered. */
+  readonly foreign?: Readonly<Record<string, NotesRight>>;
   /** Folders that must not be moved, by vault id. */
   readonly unmovable?: Readonly<Record<string, readonly string[]>>;
   /** What counts for a vault that `vaults` does not name; absent: it is not gated. */

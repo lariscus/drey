@@ -239,7 +239,9 @@ document as `vaultId::relativePath`; absent for an unbound chat. Switching to
 another note does not change the chat that is shown; and `readPrivate: true` once a turn of the chat read a
 *Private* folder, written when that happens and never taken back, also where the
 turn failed or was cut: the chat is then bound to connections allowed to read
-*Private* (ADR-0141), and its draft is never written to disk). Body: one heading per turn, `## User` or the name of who
+*Private* (ADR-0141), and its draft is never written to disk; and `readForeign: ["<source>", …]`, one line of quoted
+names, once a turn read text from others (ADR-0152), written and kept in the same way: every change of the chat is then
+asked. A value that cannot be read counts as one unnamed source). Body: one heading per turn, `## User` or the name of who
 answered: `## Assistant`, or the name of the companion a plugin brings (Crew: `## Pia`). Both
 are read in every file, also mixed in one. Any other name (letters, digits, spaces, `.`, `'`, `’`, `-`, at most 40
 characters, never `User`; else `Assistant` is written) counts as a turn only when the meta comment on the
@@ -757,6 +759,15 @@ git-ignored. Its format is specified with Crew.
   workspace whose file differs or cannot be read is closed whole, also where another workspace holds the same folder;
   the others go on. A session picked up again (resume, reopen, a restart with a note) is judged by the lists of that
   moment, not by those of its first start.
+
+  **`foreign:`: folders with text from others** (ADR-0152). A list of keys, `<source>` or `<source>/<folder>`, with the
+  source names of `pia:` (`main` is the main folder). It covers everything below a folder, closes nothing and is
+  independent of `pia:`. After a conversation has read from one, each change of the vault is asked. The marks of every
+  workspace count. An entry that names no folder inside a source, or a value that is neither a list nor one key, is a problem line; it marks
+  the workspace `foreignUnreadable`: every folder of it counts as marked, and Settings changes nothing until the file is
+  fixed. The marks follow their folder and are remembered in `lastRead` like the rules of `pia:`. The writer leaves the
+  key out when no folder is marked. Settings → Workspace sets it on the card *Text from others*, and the folder menu in
+  Files (`packages/workspace/src/foreign-marks.ts`).
 
   **`language:` — the project language.** `en` or `de` (the English
   name, `English` / `German`, in any case, reads too); absent = English (owner). It governs the ticket text taken over as a

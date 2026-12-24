@@ -7,6 +7,7 @@
  */
 import type { VaultSourceKind } from './vault';
 import type { PiaAccess, PiaChange } from '../../packages/workspace/src/pia-access';
+import type { ForeignChange } from '../../packages/workspace/src/foreign-marks';
 import type { ProjectLanguage } from '../../packages/workspace/src/language';
 
 /** A clone of a repository source in flight or failed (req-508b). */
@@ -111,6 +112,10 @@ export interface WorkspaceView {
   readonly pia?: PiaAccess;
   /** The keys of folder rules whose folder is not there: renamed outside Drey or removed. Each still closes its path. */
   readonly piaMissing?: readonly string[];
+  /** The sources and folders that hold text from others (`foreign:`), as the file holds them (ADR-0152). */
+  readonly foreign?: readonly string[];
+  /** Those of them whose folder is not there. */
+  readonly foreignMissing?: readonly string[];
   /** req-934: the project language (`language:`); absent = English (or an older main process). */
   readonly language?: ProjectLanguage;
   /** What was wrong with the definition file, one sentence each. */
@@ -217,6 +222,8 @@ export interface WorkspacePatch {
    * lists in the file cannot be read whole.
    */
   readonly piaChange?: PiaChange;
+  /** One folder marked as holding text from others, or not any more (`foreign:`); refused like {@link piaChange}. */
+  readonly foreignChange?: ForeignChange;
   /** req-934: the project language; '' (and the language a missing key means) removes the key. */
   readonly language?: ProjectLanguage | '';
 }

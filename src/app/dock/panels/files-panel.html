@@ -152,6 +152,11 @@
           {{ (action === 'mark' ? 'files.private.mark' : 'files.private.unmark') | t }}
         </button>
       }
+      @if (m.foreign; as action) {
+        <button type="button" data-action="foreign" (click)="onToggleForeign()">
+          {{ (action === 'mark' ? 'files.foreign.mark' : 'files.foreign.unmark') | t }}
+        </button>
+      }
       <div class="ctx-sep"></div>
       <button type="button" class="danger" (click)="onDelete()">Delete</button>
     }
@@ -269,7 +274,7 @@
           name="chevron-right"
           [style.transform]="collapsedVaults().has(node.vault.id) ? 'none' : 'rotate(90deg)'"
         />
-        <ng-container *ngTemplateOutlet="folderName; context: { name: node.vault.notes ? ('files.notes' | t) : node.vault.name, private: privacy.isPrivate(node.vault.id, '') }" />
+        <ng-container *ngTemplateOutlet="folderName; context: { name: node.vault.notes ? ('files.notes' | t) : node.vault.name, private: privacy.isPrivate(node.vault.id, ''), foreign: privacy.isForeign(node.vault.id, '') }" />
         @if (project ? sourceOf(node.vault.id) : null; as source) {
           @if (source.clone?.state === 'cloning') {
             <span class="src-meta clone" data-clone="cloning"><span class="clone-spin" aria-hidden="true"></span>{{ 'workspace.clone.progress' | t: { percent: source.clone?.percent ?? 0 } }}</span>
@@ -343,7 +348,7 @@
             name="chevron-right"
             [style.transform]="isCollapsed(keyOf(node)) ? 'none' : 'rotate(90deg)'"
           />
-          <ng-container *ngTemplateOutlet="folderName; context: { name: node.entry.name, private: privacy.isPrivate(node.vaultId, node.entry.relativePath) }" />
+          <ng-container *ngTemplateOutlet="folderName; context: { name: node.entry.name, private: privacy.isPrivate(node.vaultId, node.entry.relativePath), foreign: privacy.isForeign(node.vaultId, node.entry.relativePath) }" />
           @if (node.entry.unreadable) {
             <span class="read-tag">{{ 'files.unreadable' | t }}</span>
           } @else {
@@ -394,13 +399,20 @@
   </span>
 </ng-template>
 
-<ng-template #folderName let-name="name" let-isPrivate="private">
-  @if (isPrivate) {
+<ng-template #folderName let-name="name" let-isPrivate="private" let-isForeign="foreign">
+  @if (isPrivate || isForeign) {
     <span class="named">
       <span class="named-text">{{ name }}</span>
-      <span class="private-mark" role="img" [title]="'files.private.label' | t" [attr.aria-label]="'files.private.label' | t">
-        <app-icon name="lock" />
-      </span>
+      @if (isPrivate) {
+        <span class="private-mark" role="img" [title]="'files.private.label' | t" [attr.aria-label]="'files.private.label' | t">
+          <app-icon name="lock" />
+        </span>
+      }
+      @if (isForeign) {
+        <span class="private-mark" data-mark="foreign" role="img" [title]="'files.foreign.label' | t" [attr.aria-label]="'files.foreign.label' | t">
+          <app-icon name="users" />
+        </span>
+      }
     </span>
   } @else {
     <span class="node-name">{{ name }}</span>
