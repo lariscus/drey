@@ -1,4 +1,4 @@
-import { firstArea, type PaneArea } from './pane-areas';
+import { columnsOf, firstArea, type PaneArea } from './pane-areas';
 import { readColumnShares, type ColumnShares } from './pager/column-shares';
 
 /**
@@ -10,6 +10,9 @@ export interface AreaSnapshot {
   readonly panes: readonly string[];
   readonly active?: string;
   readonly width: number;
+  /** Below another area: the column it stands in and its part of the height. Without them it is a column of its own. */
+  readonly column?: string;
+  readonly height?: number;
   readonly from?: string;
   readonly order: number;
   readonly columns?: number;
@@ -21,12 +24,14 @@ export function snapshotOfAreas(areas: readonly PaneArea[]): readonly AreaSnapsh
   if (areas.length === 1) {
     return undefined;
   }
-  return areas.map(({ id, band, active, wanted, beside, shares, width, from, order }) => ({
+  return areas.map(({ id, band, active, wanted, beside, shares, column, width, height, from, order }) => ({
     id,
     panes: band,
     active,
     width,
     order,
+    ...(column === id ? {} : { column }),
+    ...(height === 1 ? {} : { height }),
     ...(from === null ? {} : { from }),
     ...(wanted === null ? {} : { columns: wanted }),
     ...(beside === null ? {} : { beside }),
@@ -63,27 +68,41 @@ function areaOf(stored: AreaSnapshot, band: readonly string[]): PaneArea {
     wanted: wishOf(stored.columns),
     beside: band.length > 1 ? wishOf(stored.beside) : null,
     shares: readColumnShares(stored.shares),
+    column: stored.column ?? stored.id,
     width: stored.width,
+    height: stored.height ?? 1,
     from: stored.from ?? null,
     order: stored.order,
   };
 }
 
-/** One area is the first, every other comes from an older one; the widths make 1. */
+/**
+ * One area is the first, every other comes from an older one, in its own column except the one that began it. The widths
+ * of the columns make 1, and so do the heights in each.
+ */
 function inOneTree(areas: readonly PaneArea[]): PaneArea[] {
   const byAge = [...areas].sort((a, b) => a.order - b.order);
-  const sum = areas.reduce((all, { width }) => all + width, 0);
-  return areas.map((area) => {
-    const order = byAge.indexOf(area);
-    const from = order === 0 ? null : (byAge.slice(0, order).find(({ id }) => id === area.from)?.id ?? byAge[0].id);
-    return { ...area, order, from, width: Math.abs(sum - 1) < 1e-6 ? area.width : area.width / sum };
+  const columns = columnsOf(areas);
+  const sum = columns.reduce((all, [{ width }]) => all + width, 0);
+  return columns.flatMap((column) => {
+    const high = column.reduce((all, { height }) => all + height, 0);
+    const began = byAge.find((area) => column.includes(area));
+    return column.map((area) => {
+      const order = byAge.indexOf(area);
+      const older = byAge.slice(0, order).filter((other) => area === began || column.includes(other));
+      const from = older.find(({ id }) => id === area.from) ?? older[0];
+      return { ...area, order, from: from?.id ?? null, width: partOf(column[0].width, sum), height: partOf(area.height, high) };
+    });
   });
 }
+
+const partOf = (part: number, sum: number): number => (Math.abs(sum - 1) < 1e-6 ? part : part / sum);
 
 function isArea(raw: unknown): raw is AreaSnapshot {
   const area = raw as Partial<AreaSnapshot> | null;
   const isPart = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value) && value > 0;
-  return typeof area === 'object' && area !== null && typeof area.id === 'string' && Array.isArray(area.panes) && isPart(area.width) && Number.isFinite(area.order);
+  const isColumn = area?.column === undefined || typeof area.column === 'string';
+  return typeof area === 'object' && area !== null && typeof area.id === 'string' && isColumn && Array.isArray(area.panes) && isPart(area.width) && (area.height === undefined || isPart(area.height)) && Number.isFinite(area.order);
 }
 
 export function wishOf(raw: unknown): number | null {

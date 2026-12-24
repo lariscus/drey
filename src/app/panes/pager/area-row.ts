@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { I18nPipe } from '../../i18n';
 import { EditorService } from '../../services/editor.service';
+import type { AreaLine } from '../drawn-areas';
 import { PaneService } from '../pane.service';
 import { PagerService } from './pager.service';
 import { PanePager } from './pane-pager';
@@ -22,8 +23,8 @@ import { Seam } from './seam';
 import type { SeamLine } from './seam-line';
 
 /**
- * The document area (ADR-0156): the areas side by side, each a `PanePager`, with a line between two that he can drag. It
- * reports its width to `PagerService`, which decides which areas stand for themselves and how wide each is.
+ * The document area (ADR-0156): the areas in columns, each a `PanePager`, with a line between two that he can drag. It
+ * reports its size to `PagerService`, which decides which areas stand for themselves and how large each is.
  */
 @Component({
   selector: 'app-area-row',
@@ -45,19 +46,20 @@ export class AreaRow {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  protected readonly lines = computed<readonly SeamLine[]>(() =>
-    this.pager.areas().map((_, seam) => ({
-      value: () => this.pager.seamValue(seam),
-      hold: () => this.pager.holdSeam(seam),
-      even: () => this.pager.evenSeam(seam),
+  /** For each column the line right of it, and those under its areas. */
+  protected readonly lines = computed(() =>
+    this.pager.columns().map(({ areas }, column) => ({
+      right: this.lineOf({ column, below: null }),
+      under: areas.map((_, below) => this.lineOf({ column, below })),
     })),
   );
 
   constructor() {
-    const asked = this.pager.seamAsked();
+    const before = this.pager.lines.asked().times;
     effect(() => {
-      if (this.pager.seamAsked() > asked) {
-        const seam = untracked(() => this.pager.seamOfWorked());
+      const { times, axis } = this.pager.lines.asked();
+      if (times > before) {
+        const seam = untracked(() => this.pager.lines.meant(axis));
         this.host.querySelectorAll<HTMLElement>('.seam')[seam]?.focus({ preventScroll: true });
       }
     });
@@ -65,7 +67,10 @@ export class AreaRow {
     this.keepKeysWhenAreasJoin();
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
-      const report = (): void => this.pager.setAreaWidth(this.host.clientWidth);
+      const report = (): void => {
+        this.pager.setAreaWidth(this.host.clientWidth);
+        this.pager.setAreaHeight(this.host.clientHeight);
+      };
       report();
       if (typeof ResizeObserver === 'undefined') {
         return;
@@ -74,6 +79,11 @@ export class AreaRow {
       observer.observe(this.host);
       destroyRef.onDestroy(() => observer.disconnect());
     });
+  }
+
+  private lineOf(line: AreaLine): SeamLine {
+    const lines = this.pager.lines;
+    return { value: () => lines.value(line), hold: () => lines.hold(line), even: () => lines.even(line) };
   }
 
   /**
@@ -89,7 +99,7 @@ export class AreaRow {
   }
 
   /**
-   * Areas that join or come back with the window's width are drawn anew: an editor in them loses the keyboard, or takes
+   * Areas that join or come back with the window's size are drawn anew: an editor in them loses the keyboard, or takes
    * it from a panel when it is mounted. What had it before has it again. The effect runs before the areas are drawn.
    */
   private keepKeysWhenAreasJoin(): void {

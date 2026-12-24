@@ -6,7 +6,7 @@
 
 **Problem it solves:** the core and the plugins bring panels and documents, and the owner arranges them differently for each kind of work. The arrangement has to survive a restart, a missing plugin and a narrow window. If each feature placed itself, no one could switch, store or repair the arrangement as a whole.
 
-The owner's tools, such as *Files* or *Search*, are **panels**. They stand in one of three **docks**: left, right or bottom. The open documents stand in the middle, in an order called the **band**. The owner can divide the middle into **areas** beside each other, each with a band and a tab row of its own. A **view** is a named arrangement of both. The [glossary](#glossary) lists all terms.
+The owner's tools, such as *Files* or *Search*, are **panels**. They stand in one of three **docks**: left, right or bottom. The open documents stand in the middle, in an order called the **band**. The owner can divide the middle into **areas** beside and above each other, each with a band and a tab row of its own. A **view** is a named arrangement of both. The [glossary](#glossary) lists all terms.
 
 The arrangement has to meet these goals:
 
@@ -98,6 +98,7 @@ classDiagram
         drawn
         current()
         divideRight()
+        divideDown()
     }
     class AreaPager {
         slots
@@ -170,7 +171,7 @@ It knows a document only by its key, not by its text. It also does not know how 
 
 #### `PagerService` and `AreaPager`: what is visible
 
-`PagerService` gets the measured width of the document area. It decides which areas are drawn and how wide each is, moves the line between two of them, and says whether an area can be divided now. For each drawn area it has an `AreaPager` with three tasks:
+`PagerService` gets the measured size of the document area. It decides which areas are drawn and how large each is, and says whether an area can be divided now. Its `AreaLines` move the line between two of them. For each drawn area it has an `AreaPager` with three tasks:
 
 - **It computes what is visible.** From the width of its area it computes how many columns fit. From this and from the active document it derives which document stands in which column (`slots`). The window draws exactly these.
 - **It computes how wide each column is.** The owner drags the line between two columns. `AreaPager` turns that into shares and hands them to `PaneService` when the line is let go. During the drag the number of columns stands still.
@@ -285,19 +286,19 @@ By default the new document **replaces** the tab with the caret, if that tab sho
 3. An empty pane exists on the band: the document fills it.
 4. Otherwise it gets a new pane directly after the one with the caret, and becomes the active one.
 
-A new document therefore opens in the area that was used last, and one that is open already is shown in the area where it stands. A document asked for *beside* another opens in the area to the right, if there is one.
+A new document therefore opens in the area that was used last, and one that is open already is shown in the area where it stands. A document asked for *beside* another opens in the area to the right, if there is one; of several above each other, in the one at the same height.
 
 The **active** document and the one with the **caret** can differ. Each area has an active one, which determines the part of its band that is visible. A click into a side column moves only the caret, so the text does not jump away under the mouse.
 
 #### Areas
 
-*Divide right* moves the document with the caret into a new area right of its own. `pane-areas.ts` holds the rules:
+*Divide right* and *Divide down* move the document with the caret into a new area. Areas stand in columns. *Divide down* puts the new one below its own in the same column. *Divide right* makes a new column of full height, also from a lower area. `pane-areas.ts` holds what dividing and closing do, `drawn-areas.ts` what fits on the screen:
 
-- **When it is possible.** The area needs a second document, and every area must keep 420 px. Otherwise the command is greyed and says why.
-- **Width.** The width of an area is a share of the document area, like that of a column. A document that stands in the last of several columns keeps its place; any other takes half of its area.
-- **Too narrow.** While the areas do not all fit at 420 px, the one that was divided off last is drawn together with the one it came from: one tab row, with a mark on the tab where the joined area begins. `drawnAreas` computes this from the width. The stored areas do not change, so they come back with the room.
-- **Last document closed.** The area is gone, and the one it came from gets its room and the caret. The last area stays, empty.
-- **Stored.** The session keeps one row of all documents and beside it the list of areas (`AreaSnapshot`). A document that no area names goes to the first one. An entry that cannot be read costs a place and never a document.
+- **When it is possible.** The area needs a second document, and every area must keep 420 px of width and 240 px of height, its tab row included. Otherwise the command is greyed and says why.
+- **Size.** The width of a column of areas is a share of the document area, the height of an area a share of its column. Dividing down halves the height. A document that stands in the last of several columns keeps its place; any other takes half of its area.
+- **Too small.** While the areas do not all fit, the one that was divided off last is drawn together with the one it came from: one tab row, with a mark on the tab where the joined area begins. Too little width joins whole columns, too little height the areas of a column. `drawnColumns` computes this from the size. The stored areas do not change, so they come back with the room.
+- **Last document closed.** The area is gone, and the one it came from gets its room and the caret. While other areas stand in its column, the room stays in the column. The last area stays, empty.
+- **Stored.** The session keeps one row of all documents and beside it the list of areas (`AreaSnapshot`). A document that no area names goes to the first one. An area below another also names its column and its height; one without them is a column of its own. An entry that cannot be read costs a place and never a document.
 
 #### Which documents of an area are visible
 
@@ -407,7 +408,7 @@ A change of workspace saves the session and loads the whole window again. All of
 | What | Owner | Key | Valid for |
 |---|---|---|---|
 | Working layout of the docks of all views, and the active view | `DockService` | `drey.dock`, with workspaces `drey.dock:<id>` | One workspace |
-| Open tabs, the areas with their widths, and the widths of the columns in all views | `SessionService` | `drey.session`, with workspaces `drey.session:<id>` | One workspace |
+| Open tabs, the areas with their sizes, and the widths of the columns in all views | `SessionService` | `drey.session`, with workspaces `drey.session:<id>` | One workspace |
 | Saved layouts | `SavedLayouts` | `drey.views.saved`, with workspaces `drey.views.saved:<id>` | One workspace |
 | The owner's own views (name and id) | `ViewService` | `drey.views` | This computer |
 | Order and hidden items of the rail | `RailService` | `drey.rail` | This computer |
@@ -437,7 +438,7 @@ A change of workspace saves the session and loads the whole window again. All of
 | Decision | What it settles here |
 |---|---|
 | [ADR-0037](../../09_architecture_decisions/0037-split-view-editor-panes.md) | Documents stand on one band, not in a tree of splits. A document has one place in a view. |
-| [ADR-0156](../../09_architecture_decisions/0156-the-owner-divides-the-document-area.md) (proposed) | The owner sets the widths of the columns and divides the document area into areas with their own tabs. ⚠ planned: areas above each other, and tabs moved between areas. |
+| [ADR-0156](../../09_architecture_decisions/0156-the-owner-divides-the-document-area.md) (proposed) | The owner sets the widths of the columns and divides the document area into areas with their own tabs. ⚠ planned: tabs moved between areas. |
 | [ADR-0043](../../09_architecture_decisions/0043-session-history.md) | Open tabs and unsaved text survive a restart. |
 | [ADR-0089](../../09_architecture_decisions/0089-views-saved-layouts-with-their-own-tabs.md) | A view has its own docks and tabs. It is saved only on request. |
 | [ADR-0116](../../09_architecture_decisions/0116-the-workspace.md) | Each workspace has its own open tabs and its own docks. |

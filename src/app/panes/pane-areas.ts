@@ -1,10 +1,10 @@
 import { leaveBand } from './pane-band';
-import { columnWidths, movedSeam, type ColumnShares } from './pager/column-shares';
-import { BESIDE_COLUMN_PX, columnsThatFit } from './pager/pager-fit';
+import type { ColumnShares } from './pager/column-shares';
 
 /**
  * The areas of the document area (ADR-0156): each a band of its own with its own tab row, its own columns and widths.
- * There is one until the owner divides it. Pure.
+ * There is one until the owner divides it. Areas stand in columns, one above the other; there is no column inside a lower
+ * one. The list goes through the columns from the left, and through each from the top. Pure.
  */
 export interface PaneArea {
   readonly id: string;
@@ -18,11 +18,15 @@ export interface PaneArea {
   readonly beside: number | null;
   /** The widths he gave its columns, for each number of them; a number without is equal columns. */
   readonly shares: ColumnShares;
-  /** Its part of the document area's width; the parts of all areas make 1. */
+  /** The column it stands in, by the id of the area that began it (which may be gone). */
+  readonly column: string;
+  /** Its column's part of the document area's width, the same for all areas of a column; the parts of all columns make 1. */
   readonly width: number;
+  /** Its part of its column's height; the parts of a column make 1. */
+  readonly height: number;
   /** The area it was divided from; `null` for the first. */
   readonly from: string | null;
-  /** When it was divided off: a later one has a higher number, and joins first in a narrow window. */
+  /** When it was divided off: a later one has a higher number, and joins first where there is no room. */
   readonly order: number;
 }
 
@@ -30,92 +34,89 @@ export interface PaneArea {
 export const FIRST_AREA_ID = 'a1';
 
 export function firstArea(band: readonly string[], active: string): PaneArea {
-  return { id: FIRST_AREA_ID, band, active, wanted: null, beside: null, shares: {}, width: 1, from: null, order: 0 };
+  return { id: FIRST_AREA_ID, band, active, wanted: null, beside: null, shares: {}, column: FIRST_AREA_ID, width: 1, height: 1, from: null, order: 0 };
 }
 
-/** An area as it is drawn: alone, or with the areas that joined it because the window is too narrow for all. */
-export interface DrawnArea {
-  /** The id of the area the others joined. */
-  readonly id: string;
-  /** The area itself first, then the joined ones from left to right. */
-  readonly areas: readonly PaneArea[];
-  readonly band: readonly string[];
-  /** The active entry of the member he used last. */
-  readonly active: string;
-  readonly widthPx: number;
+/** The columns the areas stand in, left to right, each from top to bottom. */
+export function columnsOf(areas: readonly PaneArea[]): PaneArea[][] {
+  const columns = new Map<string, PaneArea[]>();
+  areas.forEach((area) => columns.set(area.column, [...(columns.get(area.column) ?? []), area]));
+  return [...columns.values()];
 }
 
-/**
- * The areas a document area `areaWidth` px wide shows. While 420 px each do not fit, the area divided off last joins the
- * one it came from. `used` names the areas from the last used on. An area not measured yet (0) shows them all.
- */
-export function drawnAreas(areas: readonly PaneArea[], used: readonly string[], areaWidth: number): DrawnArea[] {
-  const fitting = areaWidth > 0 ? Math.max(1, columnsThatFit(areaWidth, BESIDE_COLUMN_PX)) : areas.length;
-  const byAge = [...areas].sort((a, b) => a.order - b.order);
-  const hosts = new Set(byAge.slice(0, fitting).map((area) => area.id));
-  const hostOf = (area: PaneArea): string => {
-    const from = areas.find((other) => other.id === area.from);
-    return hosts.has(area.id) || from === undefined ? area.id : hostOf(from);
-  };
-  const groups = areas.filter((area) => hosts.has(area.id)).map((host) => [host, ...areas.filter((area) => area !== host && hostOf(area) === host.id)]);
-  const widths = columnWidths(groups.map(widthOf), groups.length, areaWidth);
-  return groups.map((group, at) => {
-    const rank = (area: PaneArea): number => (used.includes(area.id) ? used.indexOf(area.id) : used.length);
-    const last = group.reduce((best, area) => (rank(area) < rank(best) ? area : best));
-    return { id: group[0].id, areas: group, band: group.flatMap((area) => area.band), active: last.active, widthPx: widths[at] };
-  });
-}
-
-const widthOf = (group: readonly PaneArea[]): number => group.reduce((sum, area) => sum + area.width, 0);
-
-/** Why an area cannot be divided: its one tab would leave it empty, or 420 px do not fit once more. */
-export type DivideBlock = 'one-tab' | 'no-room';
-
-export function divideBlock(areas: readonly PaneArea[], area: PaneArea, areaWidth: number): DivideBlock | null {
-  if (area.band.length < 2) {
-    return 'one-tab';
-  }
-  return columnsThatFit(areaWidth, BESIDE_COLUMN_PX) > areas.length ? null : 'no-room';
-}
-
-/** `paneId` leaves its area for a new one right of it, which takes `part` of its width. Unchanged with one entry only. */
+/** `paneId` leaves its area for a new column right of the one it stands in, which gives `part` of its width. Unchanged with one entry only. */
 export function dividedRight(areas: readonly PaneArea[], paneId: string, part: number): readonly PaneArea[] {
-  const area = areas.find(({ band }) => band.includes(paneId));
-  if (area === undefined || area.band.length < 2) {
+  const split = takenOut(areas, paneId);
+  if (split === null) {
     return areas;
   }
+  const { rest, taken } = split;
+  const column = areas.filter((area) => area.column === rest.column).map((area) => ({ ...(area.id === rest.id ? rest : area), width: rest.width * (1 - part) }));
+  const first = areas.findIndex((area) => area.column === rest.column);
+  return [...areas.slice(0, first), ...column, { ...taken, width: rest.width * part }, ...areas.slice(first + column.length)];
+}
+
+/** `paneId` leaves its area for a new one below it, in the same column; each has half of the height. Unchanged with one entry only. */
+export function dividedDown(areas: readonly PaneArea[], paneId: string): readonly PaneArea[] {
+  const split = takenOut(areas, paneId);
+  if (split === null) {
+    return areas;
+  }
+  const { rest, taken } = split;
+  const height = rest.height / 2;
+  const below: PaneArea = { ...taken, column: rest.column, width: rest.width, height };
+  return areas.flatMap((area) => (area.id === rest.id ? [{ ...rest, height }, below] : [area]));
+}
+
+/** The area of `paneId` without it, and an area of its own for it, in a column of its own; `null` with one entry only. */
+function takenOut(areas: readonly PaneArea[], paneId: string): { readonly rest: PaneArea; readonly taken: PaneArea } | null {
+  const area = areas.find(({ band }) => band.includes(paneId));
+  if (area === undefined || area.band.length < 2) {
+    return null;
+  }
   const left = leaveBand({ band: area.band, active: area.band.indexOf(area.active) }, paneId);
-  const rest: PaneArea = { ...area, band: left.band, active: left.band[left.active], beside: null, width: area.width * (1 - part) };
-  const divided: PaneArea = {
-    ...firstArea([paneId], paneId),
-    id: newId(areas),
-    width: area.width * part,
-    from: area.id,
-    order: Math.max(...areas.map(({ order }) => order)) + 1,
+  const id = newId(areas);
+  return {
+    rest: { ...area, band: left.band, active: left.band[left.active], beside: null },
+    taken: { ...firstArea([paneId], paneId), id, column: id, from: area.id, order: Math.max(...areas.map(({ order }) => order)) + 1 },
   };
-  return areas.flatMap((other) => (other === area ? [rest, divided] : [other]));
 }
 
 function newId(areas: readonly PaneArea[]): string {
   let n = 2;
-  while (areas.some(({ id }) => id === `a${n}`)) {
+  while (areas.some(({ id, column }) => id === `a${n}` || column === `a${n}`)) {
     n++;
   }
   return `a${n}`;
 }
 
-/** The area `id` is gone: the one it was divided from takes its room -- for the first area the oldest one left. */
+/**
+ * The area `id` is gone. Its room stays in its column while another area stands there, else the whole column goes; it
+ * goes to the area it was divided from, or to the oldest one that can take it. That one also takes its place in the
+ * order of dividing, so an area never comes from a younger one.
+ */
 export function withoutArea(areas: readonly PaneArea[], id: string): { readonly areas: readonly PaneArea[]; readonly heir: string } {
   const gone = areas.find((area) => area.id === id);
   const left = areas.filter((area) => area !== gone);
-  const oldest = left.reduce((a, b) => (b.order < a.order ? b : a));
-  const heir = left.find((area) => area.id === gone?.from) ?? oldest;
+  if (gone === undefined) {
+    return { areas, heir: areas[0].id };
+  }
+  const mates = left.filter(({ column }) => column === gone.column);
+  const takers = mates.length > 0 ? mates : left;
+  const heir = takers.find((area) => area.id === gone.from) ?? takers.reduce((a, b) => (b.order < a.order ? b : a));
+  const grown = (area: PaneArea): Partial<PaneArea> => {
+    if (mates.length > 0) {
+      return area === heir ? { height: area.height + gone.height } : {};
+    }
+    return area.column === heir.column ? { width: area.width + gone.width } : {};
+  };
   return {
     heir: heir.id,
     areas: left.map((area) => ({
       ...area,
-      width: area === heir ? area.width + (gone?.width ?? 0) : area.width,
-      from: area.from !== id ? area.from : area === heir ? null : heir.id,
+      ...grown(area),
+      ...(area === heir ? { order: Math.min(area.order, gone.order) } : {}),
+      from: area.from !== id ? area.from : area === heir ? gone.from : heir.id,
     })),
   };
 }
@@ -123,20 +124,4 @@ export function withoutArea(areas: readonly PaneArea[], id: string): { readonly 
 /** Every area joined into one, its documents in the order they stood; `current` lends its columns. */
 export function joinedAreas(areas: readonly PaneArea[], current: PaneArea): PaneArea {
   return { ...current, ...firstArea(areas.flatMap(({ band }) => band), current.active), wanted: current.wanted, beside: current.beside };
-}
-
-/** Parts of the document area's width, by the id of the area. */
-export type AreaWidths = Readonly<Record<string, number>>;
-
-/** The widths of all areas after the line right of the drawn area `seam` went to where that area is `leftPx` wide. */
-export function movedAreaSeam(drawn: readonly DrawnArea[], seam: number, leftPx: number): AreaWidths {
-  const before = drawn.map(({ areas }) => widthOf(areas));
-  const next = movedSeam(before, drawn.map(({ widthPx }) => widthPx), seam, leftPx) ?? drawn.map(() => 1 / drawn.length);
-  return Object.fromEntries(drawn.flatMap(({ areas }, at) => areas.map(({ id, width }) => [id, width * (next[at] / before[at])])));
-}
-
-/** The areas with `widths`; unchanged when these are not the widths of just these areas (one came or went meanwhile). */
-export function withWidths(areas: readonly PaneArea[], widths: AreaWidths): readonly PaneArea[] {
-  const isTheirs = Object.keys(widths).length === areas.length && areas.every(({ id }) => id in widths);
-  return isTheirs ? areas.map((area) => ({ ...area, width: widths[area.id] })) : areas;
 }

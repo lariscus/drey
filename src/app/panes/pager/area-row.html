@@ -1,12 +1,19 @@
-@for (area of pager.areas(); track area.id; let at = $index) {
+@for (column of pager.columns(); track column.id; let at = $index; let rightmost = $last) {
   @if (at > 0) {
-    <app-seam [line]="lines()[at - 1]" [label]="'pager.area_seam' | t" />
+    <app-seam [line]="lines()[at - 1].right" [label]="'pager.area_seam' | t" />
   }
-  <app-pane-pager
-    [area]="area"
-    [style.flex-grow]="pager.drawn()[at].widthPx || 1"
-    [class.open-left]="openLeft() && at === 0"
-    [class.open-right]="openRight() && $last"
-    [class.open-bottom]="openBottom()"
-  />
+  <div class="stack" [style.flex-grow]="column.widthPx || 1">
+    @for (area of column.areas; track area.id; let row = $index) {
+      @if (row > 0) {
+        <app-seam axis="y" [line]="lines()[at].under[row - 1]" [label]="'pager.area_seam' | t" />
+      }
+      <app-pane-pager
+        [area]="pager.pager(area.id)"
+        [style.flex-grow]="area.heightPx || 1"
+        [class.open-left]="openLeft() && at === 0"
+        [class.open-right]="openRight() && rightmost"
+        [class.open-bottom]="openBottom() && $last"
+      />
+    }
+  </div>
 }

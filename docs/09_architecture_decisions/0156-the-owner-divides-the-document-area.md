@@ -23,9 +23,9 @@ tabs.
 Words used here: a *column* is a place in a row of columns that share one tab
 row. An *area* is a tab row with its columns.
 
-**The widths and dividing right are built so far.** Dividing down and moving a tab
-to another area by drag or key are decided here and not built. Until they are,
-areas stand side by side only, and *Reset layout* joins them into one.
+**The widths and dividing right and down are built so far.** Moving a tab to
+another area by drag or key is decided here and not built. Until it is, *Reset
+layout* joins the areas into one.
 
 ## Decision drivers
 
@@ -79,7 +79,7 @@ move tabs from one row to another.
 4. The widths are part of the layout of a view: stored with the session, saved and
    reverted with the view. A set that cannot be read means equal columns.
 
-**Areas (built, except dividing down and moving a tab)**
+**Areas (built, except moving a tab)**
 
 5. He divides an area to the right or down. Areas stand in columns, and a column
    can be divided down; there is no column inside a lower half. An area is at
@@ -93,7 +93,9 @@ move tabs from one row to another.
 9. Closing the last tab of an area removes the area. The last one stays, empty.
 10. The session keeps its one list of all documents in order. The areas are stored
     beside it, so a build or an entry without them shows everything in one row, and
-    a document that no area names goes to the first one.
+    a document that no area names goes to the first one. An area below another also
+    names its column and its part of the height. An area without them is a column of
+    its own, and a build that does not know them shows all areas side by side.
 
 **What stays valid of [ADR-0037](0037-split-view-editor-panes.md)**
 

@@ -177,6 +177,7 @@
   "pager.seam": "Resize columns",
   "pager.area_seam": "Resize areas",
   "pager.divide_right": "Divide right",
+  "pager.divide_down": "Divide down",
   "pager.divide_one_tab": "Needs a second tab here",
   "pager.divide_no_room": "Not enough room",
   "pager.divide_docked": "Only in the document area",

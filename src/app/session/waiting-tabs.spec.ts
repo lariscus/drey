@@ -53,6 +53,13 @@ describe('the areas of tabs that wait for their folder', () => {
     expect(gone.areas!.map(({ width }) => width)).toEqual([1 / 2, 1 / 2]);
     expect(areasOf(withWaiting({ notes: band([]) }, before, new Set(['a', 'b', 'c', 'd']))['notes']!)).toEqual(['ab', 'cd']);
   });
+
+  it('an area below another is there again, in the column it had', () => {
+    const low = { notes: { ...band(['a', 'b', 'c'], 'a'), areas: [area('a1', ['p1'], 0), { ...area('a3', ['p2'], 2), column: 'a1', height: 1 / 4 }, area('a2', ['p3'], 1)] } };
+    const back = withWaiting({ notes: { ...band(['a', 'c'], 'a', 7), areas: [area('a1', ['p7'], 0), area('a2', ['p8'], 1)] } }, low, new Set(['b']))['notes']!;
+    expect(areasOf(back)).toEqual(['a', 'b', 'c']);
+    expect(back.areas!.map(({ column, height, width }) => [column, height, width])).toEqual([[undefined, 3 / 4, 1 / 2], ['a1', 1 / 4, 1 / 2], [undefined, undefined, 1 / 2]]);
+  });
 });
 
 describe('whether a tab waits', () => {
