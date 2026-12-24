@@ -56,9 +56,6 @@
 >
   <div class="strip" [style.left.px]="l.firstLeft - l.trackLeft">
     @for (tab of tabs(); track tab.paneId) {
-      @if (dropAt(tab.index)) {
-        <div class="drop-line"></div>
-      }
       <div
         class="tab"
         role="tab"
@@ -78,9 +75,6 @@
         <ng-container [ngTemplateOutlet]="face" [ngTemplateOutletContext]="{ $implicit: tab }" />
       </div>
     }
-    @if (dropAtEnd()) {
-      <div class="drop-line"></div>
-    }
   </div>
 </div>
 @if (openTab(); as tab) {
@@ -97,6 +91,9 @@
   >
     <ng-container [ngTemplateOutlet]="face" [ngTemplateOutletContext]="{ $implicit: tab }" />
   </div>
+}
+@if (dropLeft(); as left) {
+  <div class="drop-line" [style.left.px]="left"></div>
 }
 <div class="controls" #controls>
   <button

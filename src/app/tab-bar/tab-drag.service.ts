@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import {
   endDragChrome,
   hitTestUnderPointer,
@@ -6,18 +6,21 @@ import {
   setDragCursor,
   startDragChrome,
 } from '../dnd';
-import { PagerService, PaneService, type AreaPager } from '../panes';
+import { PagerService, PaneService, type AreaPager, type AreaSide } from '../panes';
+import { LayoutGestureService } from '../services/layout-gesture.service';
 
-/** Where a dragged tab would land: a pane, an insertion index, and whether the pointer is on a strip, a body or the band. */
+/** Where a dragged tab would land. */
 export interface TabDropTarget {
-  /** The docked pane dropped on; for the band the drawn area whose row it is. */
+  /** The docked pane or the column dropped on; for `band`, `area` and `edge` the drawn area. */
   readonly paneId: string;
   readonly index: number;
   /**
-   * `'strip'` = over a docked editor's tab row (precise slot); `'body'` = over a docked editor's area (append);
-   * `'band'` = over the document area's bar (req-766): `index` is the place on the band, before that entry.
+   * `'strip'` = over a docked editor's tab row (precise slot); `'body'` = over the editor itself (append);
+   * `'band'` = over the tab row of an area: `index` is the place in the row, before that entry; `'area'` = over the
+   * middle of another area: into its row; `'edge'` = over an edge of an area that has room for one more there: `side`.
    */
-  readonly kind: 'strip' | 'body' | 'band';
+  readonly kind: 'strip' | 'body' | 'band' | 'area' | 'edge';
+  readonly side?: AreaSide;
 }
 
 /** The pointer while a tab is dragged. */
@@ -39,6 +42,8 @@ interface TabPress {
 }
 
 const DRAG_THRESHOLD_PX = 4;
+/** The part of an area's width or height that is its edge. */
+const EDGE_PART = 1 / 4;
 
 function escapeHtml(value: string): string {
   return value.replace(
@@ -56,12 +61,13 @@ function escapeHtml(value: string): string {
  * the pointer clears {@link DRAG_THRESHOLD_PX}; once promoted the source
  * tab stays put, a `.tab-drag-ghost` chip follows the cursor, and
  * `dropTarget` tracks where a release would land -- a docked pane's tab
- * strip (precise index), anywhere in a pane's body (appended), or a
- * place on the band in the document area's bar (req-766). For a tab of the
- * band the columns are no target: a drag onto them means nothing. Over anything else `dropTarget` is `null`, the cursor is
- * `no-drop`, and a release moves nothing. The move commits **once**, on
- * `mouseup` -- `PaneService.moveInBand` along the band, else
- * `PaneService.moveToPane`. ESC or the window losing focus cancels.
+ * strip (precise index), anywhere in a pane's body (appended), a place in the
+ * tab row of an area, the middle of another area (into its row), or an edge of
+ * an area, which divides there (ADR-0156). The middle of its own area is no
+ * target, nor is an edge without room. Over anything else `dropTarget` is
+ * `null`, the cursor is `no-drop`, and a release moves nothing. The move
+ * commits **once**, on `mouseup`; until then nothing in the layout moves. ESC
+ * or the window losing focus cancels.
  */
 @Injectable({ providedIn: 'root' })
 export class TabDragService {
@@ -85,6 +91,9 @@ export class TabDragService {
   private press: TabPress | null = null;
 
   constructor() {
+    // A browser tab's page lies over the window and would take the pointer.
+    const gesture = inject(LayoutGestureService);
+    effect(() => gesture.set('tab', this.dragActive()));
     if (typeof window !== 'undefined') {
       window.addEventListener('blur', this.onBlur);
     }
@@ -160,72 +169,52 @@ export class TabDragService {
     }
   }
 
-  /** Sets `dropTarget` from what is under the pointer (a tab strip, a pane body, or nothing). */
+  /** Sets `dropTarget` from what is under the pointer. */
   private resolveDropTarget(clientX: number, clientY: number): void {
-    const el = hitTestUnderPointer(clientX, clientY);
+    const target = this.targetAt(hitTestUnderPointer(clientX, clientY), clientX, clientY);
+    this.dropTarget.set(target);
+    setDragCursor(target === null ? 'no-drop' : 'grabbing');
+  }
 
+  private targetAt(el: Element | null, x: number, y: number): TabDropTarget | null {
+    const from = this.dragging()?.fromPaneId ?? '';
     const band = el?.closest('[data-tabstrip-band]');
     if (band) {
-      const area = this.areaOfBar(band);
-      const from = area.band().indexOf(this.dragging()?.fromPaneId ?? '');
-      if (from < 0 && this.panes.areaOf(this.dragging()?.fromPaneId ?? '') !== null) {
-        // The row of another area: a tab stays in its own.
-        this.dropTarget.set(null);
-        setDragCursor('no-drop');
-        return;
-      }
-      const tabs = Array.from(band.querySelectorAll<HTMLElement>('.tab[data-band-index]'));
-      let index = tabs.length;
-      for (const tab of tabs) {
-        const rect = tab.getBoundingClientRect();
-        if (clientX < rect.left + rect.width / 2) {
-          index = Number(tab.dataset['bandIndex']);
-          break;
-        }
-      }
-      if (from >= 0) {
-        const own = area.ownPlaces(from);
-        index = Math.max(own.first, Math.min(own.last + 1, index));
-      }
-      this.dropTarget.set({ paneId: area.id, index, kind: 'band' });
-      setDragCursor('grabbing');
-      return;
+      return this.placeInRow(band, from, x);
     }
-
     const strip = el?.closest('[data-tabstrip-pane]');
     if (strip) {
-      const paneId = strip.getAttribute('data-tabstrip-pane')!;
       const tabs = Array.from(strip.querySelectorAll<HTMLElement>('.tab'));
-      let index = tabs.length;
-      for (let i = 0; i < tabs.length; i++) {
-        const rect = tabs[i].getBoundingClientRect();
-        if (clientX < rect.left + rect.width / 2) {
-          index = i;
-          break;
-        }
-      }
-      this.dropTarget.set({ paneId, index, kind: 'strip' });
-      setDragCursor('grabbing');
-      return;
+      const before = tabs.findIndex((tab) => isBefore(x, tab));
+      return { paneId: strip.getAttribute('data-tabstrip-pane')!, index: before < 0 ? tabs.length : before, kind: 'strip' };
     }
-
-    const leaf = el?.closest('[data-pane-id]');
-    const leafPane = leaf?.getAttribute('data-pane-id') ?? null;
-    // A band tab dropped onto a column means nothing (§ 10.4); a docked editor's tab enters the band after that column.
-    const fromBand = this.panes.areaOf(this.dragging()?.fromPaneId ?? '') !== null;
-    if (leafPane !== null && !(fromBand && this.panes.regionOf(leafPane) === 'center')) {
-      const paneId = leafPane;
-      this.dropTarget.set({
-        paneId,
-        index: this.panes.pane(paneId)?.tabs.length ?? 0,
-        kind: 'body',
-      });
-      setDragCursor('grabbing');
-      return;
+    const leaf = el?.closest('[data-pane-id]')?.getAttribute('data-pane-id') ?? null;
+    const area = el?.closest('[data-drop-area]');
+    const side = area ? edgeAt(area.getBoundingClientRect(), x, y) : null;
+    const id = area?.getAttribute('data-drop-area') ?? '';
+    const isEmpty = leaf !== null && this.panes.pane(leaf)?.tabs.length === 0;
+    if (side !== null && !isEmpty) {
+      return this.pager.canStandAt(from, id, side) ? { paneId: id, index: 0, kind: 'edge', side } : null;
     }
+    if (this.panes.areaOf(from) !== null && (leaf === null || this.panes.regionOf(leaf) === 'center')) {
+      return !area || this.pager.pager(id).band().includes(from) ? null : { paneId: id, index: 0, kind: 'area' };
+    }
+    // A docked editor's tab enters the band after that column.
+    return leaf === null ? null : { paneId: leaf, index: this.panes.pane(leaf)?.tabs.length ?? 0, kind: 'body' };
+  }
 
-    this.dropTarget.set(null);
-    setDragCursor('no-drop');
+  /** The place in the tab row `bar`; a tab of the row stays among those of its own area. */
+  private placeInRow(bar: Element, fromPaneId: string, x: number): TabDropTarget {
+    const area = this.areaOfBar(bar);
+    const tabs = Array.from(bar.querySelectorAll<HTMLElement>('.tab[data-band-index]'));
+    const before = tabs.find((tab) => isBefore(x, tab));
+    const index = before === undefined ? tabs.length : Number(before.dataset['bandIndex']);
+    const from = area.band().indexOf(fromPaneId);
+    if (from < 0) {
+      return { paneId: area.id, index, kind: 'band' };
+    }
+    const own = area.ownPlaces(from);
+    return { paneId: area.id, index: Math.max(own.first, Math.min(own.last + 1, index)), kind: 'band' };
   }
 
   private readonly onUp = (): void => {
@@ -246,10 +235,8 @@ export class TabDragService {
       }
       return;
     }
-    if (drop?.kind === 'band') {
-      this.dropOnBand(press.path, press.paneId, drop);
-    } else if (drop) {
-      this.panes.moveToPane(press.path, drop.paneId, drop.index);
+    if (drop) {
+      this.dropOn(press, drop);
     }
   };
 
@@ -259,27 +246,23 @@ export class TabDragService {
     return this.pager.areas().find((area) => area.id === id) ?? this.pager.current();
   }
 
-  /**
-   * A release on a band bar at place `index`: an entry moves along its own area (the active one stays in the
-   * middle, so its neighbours change); a docked editor's tab enters the area that stands there.
-   */
-  private dropOnBand(path: string, fromPaneId: string, { paneId: rowId, index }: TabDropTarget): void {
-    const row = this.pager.pager(rowId).band();
-    const own = this.panes.areaOf(fromPaneId);
-    if (own !== null) {
-      const from = own.band.indexOf(fromPaneId);
-      const place = index - row.indexOf(own.band[0]);
-      const to = place > from ? place - 1 : place;
-      if (to !== from) {
-        this.panes.moveInBand(from, Math.min(to, own.band.length - 1), own.id);
-      }
-      return;
+  private dropOn({ path, paneId }: TabPress, { kind, paneId: to, index, side }: TabDropTarget): void {
+    if (kind === 'edge' && side !== undefined) {
+      this.panes.moveTabTo(path, { area: to, side });
+    } else if (kind === 'area') {
+      this.pager.moveIntoArea(path, to);
+    } else if (kind === 'band') {
+      this.dropOnBand(path, paneId, this.pager.pager(to).band(), index);
+    } else {
+      this.panes.moveToPane(path, to, index);
     }
-    this.panes.moveToPane(path, row[Math.max(0, index - 1)], 0);
-    const paneId = this.panes.paneIdFor(path) ?? '';
-    const entered = this.panes.areaOf(paneId)?.band.indexOf(paneId) ?? -1;
-    if (index === 0 && entered > 0) {
-      this.panes.moveInBand(entered, 0);
+  }
+
+  /** A release on the tab row `row` at place `index`: along its own area, else into the area that stands there. */
+  private dropOnBand(path: string, fromPaneId: string, row: readonly string[], index: number): void {
+    const area = this.panes.areaOf(row.includes(fromPaneId) ? fromPaneId : row[Math.max(0, index - 1)]);
+    if (area !== null) {
+      this.panes.moveTabTo(path, { area: area.id, index: index - row.indexOf(area.band[0]) });
     }
   }
 
@@ -308,4 +291,19 @@ export class TabDragService {
     this.pointer.set(null);
     this.press = null;
   }
+}
+
+/** Whether a drop at `x` lands before `tab`: left of its middle. */
+function isBefore(x: number, tab: HTMLElement): boolean {
+  const { left, width } = tab.getBoundingClientRect();
+  return x < left + width / 2;
+}
+
+/** The edge of `box` the point is nearest to, measured in parts of the box; `null` in its middle. */
+function edgeAt(box: DOMRect, x: number, y: number): AreaSide | null {
+  const across = (x - box.left) / box.width;
+  const along = (y - box.top) / box.height;
+  const edges: readonly (readonly [AreaSide, number])[] = [['left', across], ['right', 1 - across], ['up', along], ['down', 1 - along]];
+  const [side, part] = edges.reduce((near, edge) => (edge[1] < near[1] ? edge : near));
+  return part < EDGE_PART ? side : null;
 }

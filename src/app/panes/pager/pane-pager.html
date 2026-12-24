@@ -1,5 +1,5 @@
 <app-band-bar [area]="pager()" />
-<div class="columns">
+<div class="columns" [attr.data-drop-area]="pager().id">
   @for (slot of pager().slots(); track $index; let at = $index) {
     @if (at > 0) {
       <app-seam [line]="lineAt(at - 1)" [label]="'pager.seam' | t" />

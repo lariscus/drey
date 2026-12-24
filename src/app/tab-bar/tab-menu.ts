@@ -2,14 +2,14 @@ import { ChangeDetectionStrategy, Component, HostListener, computed, inject, inp
 import { EditorService } from '../services/editor.service';
 import { HistoryService } from '../history';
 import { KeybindingService } from '../keybindings';
-import { DIVIDE_REASONS, PagerService, PaneService, type DivideTo, type PaneRegion } from '../panes';
+import { DIVIDE_REASONS, PagerService, PaneService, TAB_MOVES, type AreaSide, type PaneRegion } from '../panes';
 import { I18nPipe } from '../i18n';
 import { OverlayGuardDirective } from '../services/overlay-guard.directive';
 import { ViewService, type ViewDef } from '../views';
 import { pinnableTab } from './tab-face';
 
-/** The tab menu's width, board 7i. */
-const TAB_MENU_WIDTH = 300;
+/** The tab menu's width: the longest row with its keys stays on one line. */
+const TAB_MENU_WIDTH = 320;
 
 /** Where the menu opens and for which tab: the pane is the tab's own (a band entry, or a docked editor). */
 export interface TabMenuAt {
@@ -19,10 +19,10 @@ export interface TabMenuAt {
   readonly paneId: string;
 }
 
-/** Places the menu at the pointer, kept inside the window (board 7i: 300 px wide, 30 px rows). */
+/** Places the menu at the pointer, kept inside the window (rows of 30 px). */
 export function tabMenuAt(event: MouseEvent, path: string, paneId: string, views: number): TabMenuAt {
-  // The fixed rows (Close tab, Divide right, the dock moves, pin, export, history, close others / all) plus the view list, a Go to per other view and the separators.
-  const rows = 10 + (views > 1 ? views * 2 : 0);
+  // The fixed rows (Close tab, two that divide, up to four that move, the dock moves, pin, export, history, close others / all) plus the view list, a Go to per other view and the separators.
+  const rows = 14 + (views > 1 ? views * 2 : 0);
   return {
     x: Math.max(8, Math.min(event.clientX, window.innerWidth - TAB_MENU_WIDTH - 8)),
     y: Math.max(8, Math.min(event.clientY, window.innerHeight - rows * 30 - 60)),
@@ -33,7 +33,7 @@ export function tabMenuAt(event: MouseEvent, path: string, paneId: string, views
 
 /**
  * A tab's right-click menu (board 7i): the views inline, Go to, then the tab's rows. A tab of the band
- * (the document area, req-763) offers *Divide right* (ADR-0156), the dock moves, pin, export, history and closing;
+ * (the document area, req-763) offers *Divide right* and the other areas (ADR-0156), the dock moves, pin, export, history and closing;
  * *Close others* and *Close all* act on its area. A
  * docked editor's tab offers the other docks and the way back to the document area, scoped to its pane.
  */
@@ -59,6 +59,11 @@ export class TabMenu {
   ] as const;
 
   readonly at = input.required<TabMenuAt>();
+  /** The sides the tab can move to now, without the two where nothing stands yet: *Divide right* and *Divide down* go there. */
+  protected readonly moves = computed(() => {
+    const { paneId } = this.at();
+    return TAB_MOVES.filter(({ to }) => this.pager.besideOf(paneId, to) !== null || ((to === 'left' || to === 'up') && this.pager.moveReason(to, paneId) === null));
+  });
   readonly closed = output<void>();
 
   /** The tab's region -- drives the dock-move entries. */
@@ -128,13 +133,18 @@ export class TabMenu {
     void this.history.show(path);
   }
 
-  protected divide(to: DivideTo): void {
+  protected divide(to: 'right' | 'down'): void {
     this.close();
     if (to === 'right') {
       this.pager.divideRight(this.at().paneId);
     } else {
       this.pager.divideDown(this.at().paneId);
     }
+  }
+
+  protected moveTo(to: AreaSide): void {
+    this.close();
+    this.pager.moveTab(to, this.at().paneId);
   }
 
   /** Moves the tab's pane into a dock's editor band. */

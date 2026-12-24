@@ -127,6 +127,14 @@
   z-index: 7; /* over the frame of its column (6, pane-pager.css), which runs along the bar's foot */
 }
 
+/* The place of a dragged tab, in the gap between two: over the open card too. */
+.drop-line {
+  position: absolute;
+  bottom: var(--space-1);
+  z-index: 8;
+  margin: 0;
+}
+
 /* The outline (req-796): on the open card, from two columns on -- the muted accent along the edges that are already
    there, never a frame of its own: its own hairline on three sides, the foot staying open into the column. The frame
    of the column below is the same line (pane-pager.css). */

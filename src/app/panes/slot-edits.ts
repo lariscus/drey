@@ -1,4 +1,4 @@
-import { dividedDown, dividedRight, withoutArea, type PaneArea } from './pane-areas';
+import { newId, withNewArea, withoutArea, type AreaSide, type PaneArea } from './pane-areas';
 import { enterAfter, leaveBand, ledBand, moveInBand, placedAfter, type BandState } from './pane-band';
 import type { PaneRecord } from './pane-snapshot';
 import { moveWithinArray } from './pane-tree';
@@ -163,16 +163,65 @@ export function leadWith(slot: ViewSlot, keys: readonly string[]): ViewSlot {
 
 /** Divides the area of `paneId`: that document goes to a new area right of it, which takes `part` of its width, with the caret. */
 export function divideAt(slot: ViewSlot, paneId: string, part: number): ViewSlot {
-  return withDivided(slot, dividedRight(slot.areas, paneId, part), paneId);
+  return divideOwn(slot, paneId, 'right', part);
 }
 
-/** The same downward: the new area stands below, in the same column. */
+/** The same downward: the new area stands below, in the same column, and has half of the height. */
 export function divideDownAt(slot: ViewSlot, paneId: string): ViewSlot {
-  return withDivided(slot, dividedDown(slot.areas, paneId), paneId);
+  return divideOwn(slot, paneId, 'down');
 }
 
-function withDivided(slot: ViewSlot, areas: readonly PaneArea[], paneId: string): ViewSlot {
-  return areas === slot.areas ? slot : caretIn({ ...slot, areas }, paneId);
+function divideOwn(slot: ViewSlot, paneId: string, side: AreaSide, part?: number): ViewSlot {
+  const area = areaOfPane(slot, paneId);
+  return area === undefined || area.band.length < 2 ? slot : ownAreaAt(slot, leaveArea(slot, paneId), paneId, { area: area.id, side, part });
+}
+
+/** Where a tab goes: into the row of an area, before the entry at `index`, or to a new area at a side of one. */
+export type TabPlace = { readonly area: string; readonly index: number } | AreaEdge;
+
+export interface AreaEdge {
+  readonly area: string;
+  readonly side: AreaSide;
+  /** The part of the size the new area takes; half without. */
+  readonly part?: number;
+}
+
+/**
+ * Moves the tab `key` to `place`, with the caret. A document of an area keeps its pane; a docked editor's gets one. The
+ * area it leaves goes with its last document. Within its own row it only changes its place and the caret stays.
+ */
+export function moveTabTo(slot: ViewSlot, key: string, place: TabPlace, mint: Mint): ViewSlot {
+  const fromId = paneHolding(slot, key);
+  const target = slot.areas.find(({ id }) => id === place.area);
+  if (fromId === null || target === undefined) {
+    return slot;
+  }
+  const source = areaOfPane(slot, fromId);
+  if (source === target) {
+    const from = target.band.indexOf(fromId);
+    return 'side' in place ? divideOwn(slot, fromId, place.side, place.part) : moveEntry(slot, target.id, from, place.index > from ? place.index - 1 : place.index);
+  }
+  const paneId = source === undefined ? mint() : fromId;
+  const left = source === undefined ? withPane(closeTabIn(slot, fromId, key), lonePane(paneId, key)) : leaveArea(slot, fromId);
+  if (isEmptyArea(left, target)) {
+    return caretIn(withArea(withoutPane(left, target.band[0]), { ...target, band: [paneId], active: paneId }), paneId);
+  }
+  if ('side' in place) {
+    return ownAreaAt(slot, left, paneId, place);
+  }
+  // The area may have grown by the room of the one that is gone.
+  const area = left.areas.find(({ id }) => id === target.id) ?? target;
+  const band = [...area.band.slice(0, place.index), paneId, ...area.band.slice(place.index)];
+  return caretIn(withArea(left, { ...area, band, active: paneId }), paneId);
+}
+
+/**
+ * `paneId`, which left its place in `before`, gets an area of its own. Its id was no area's in `before` either: what is
+ * drawn for the areas that stay is not taken out and put in again. The area it stands beside has no pair *open beside* then.
+ */
+function ownAreaAt(before: ViewSlot, left: ViewSlot, paneId: string, edge: AreaEdge): ViewSlot {
+  const divided = left.areas.map((area) => (area.id === edge.area ? { ...area, beside: null } : area));
+  return caretIn({ ...left, areas: withNewArea(divided, paneId, { ...edge, id: newId(before.areas) }) }, paneId);
 }
 
 /**

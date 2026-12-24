@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { PaneService } from '../panes';
+import { PagerService, PaneService } from '../panes';
+import { LayoutGestureService } from '../services/layout-gesture.service';
 import { TabDragService } from './tab-drag.service';
 
 /** A detached tab strip with `n` stub `.tab` children at 100px each. */
@@ -47,8 +48,8 @@ function stubPointTarget(el: Element): void {
 function down(svc: TabDragService, paneId: string, path: string): void {
   svc.beginPress(paneId, path, path, false, new MouseEvent('mousedown', { button: 0, clientX: 0, clientY: 0 }));
 }
-function move(x: number): void {
-  window.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: 0 }));
+function move(x: number, y = 0): void {
+  window.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y }));
 }
 function up(): void {
   window.dispatchEvent(new MouseEvent('mouseup'));
@@ -210,6 +211,85 @@ describe('TabDragService', () => {
       svc.refresh();
       expect(svc.dropTarget()?.index).toBe(2);
       expect(svc.pointer()).toEqual({ x: 120, y: 0 });
+    });
+  });
+  describe('areas (ADR-0156)', () => {
+    let pager: PagerService;
+    const rows = (): string[] => panes.areas().map(({ band }) => band.map((id) => panes.pane(id)?.active).join());
+    /** The documents of an area, 1000 px by 1000, with one column. */
+    const over = (area: string, paneId: string): void => {
+      const columns = document.createElement('div');
+      columns.setAttribute('data-drop-area', area);
+      columns.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 1000 }) as DOMRect;
+      const leaf = fakeLeaf(paneId);
+      columns.appendChild(leaf);
+      document.body.appendChild(columns);
+      stubPointTarget(leaf);
+    };
+
+    beforeEach(() => {
+      pager = TestBed.inject(PagerService);
+      pager.setAreaWidth(1300);
+      pager.setAreaHeight(900);
+      panes.reattachToCenter('p1');
+      panes.open('c.md');
+      pager.divideRight(); // b, a | c
+    });
+    afterEach(() => document.querySelectorAll('[data-drop-area]').forEach((el) => el.remove()));
+
+    it('an edge divides there on release; until then, and after Escape, nothing has moved', () => {
+      const before = panes.areas();
+      over('a2', panes.paneIdFor('c.md')!);
+      down(svc, panes.paneIdFor('a.md')!, 'a.md');
+      move(500, 800);
+      expect(svc.dropTarget()).toEqual({ paneId: 'a2', index: 0, kind: 'edge', side: 'down' });
+      TestBed.tick();
+      expect(TestBed.inject(LayoutGestureService).active()).toBe(true);
+      expect(panes.areas()).toBe(before);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      up();
+      expect(panes.areas()).toBe(before);
+      down(svc, panes.paneIdFor('a.md')!, 'a.md');
+      move(500, 800);
+      up();
+      expect(rows()).toEqual(['b.md', 'c.md', 'a.md']);
+      expect(panes.focusedPane()?.active).toBe('a.md');
+    });
+
+    it('an edge without room is no target, nor the edge of an area by its only tab', () => {
+      pager.setAreaWidth(1200);
+      over('a2', panes.paneIdFor('c.md')!);
+      down(svc, panes.paneIdFor('a.md')!, 'a.md');
+      move(900, 500);
+      expect(svc.dropTarget()).toBeNull();
+      window.dispatchEvent(new Event('blur'));
+      down(svc, panes.paneIdFor('c.md')!, 'c.md');
+      move(500, 900);
+      expect(svc.dropTarget()).toBeNull();
+    });
+
+    it('the middle of another area takes the tab into its row, the middle of its own means nothing', () => {
+      over('a2', panes.paneIdFor('c.md')!);
+      down(svc, panes.paneIdFor('c.md')!, 'c.md');
+      move(500, 500);
+      expect(svc.dropTarget()).toBeNull();
+      window.dispatchEvent(new Event('blur'));
+      down(svc, panes.paneIdFor('a.md')!, 'a.md');
+      move(500, 500);
+      expect(svc.dropTarget()?.kind).toBe('area');
+      up();
+      expect(rows()).toEqual(['b.md', 'c.md,a.md']);
+    });
+
+    it('the row of another area takes the tab at the place shown, and the area goes with its last tab', () => {
+      const bar = fakeBand(2);
+      bar.setAttribute('data-tabstrip-band', 'a1');
+      stubPointTarget(bar);
+      down(svc, panes.paneIdFor('c.md')!, 'c.md');
+      move(120);
+      expect(svc.dropTarget()).toEqual({ paneId: 'a1', index: 1, kind: 'band' });
+      up();
+      expect(rows()).toEqual(['b.md,c.md,a.md']);
     });
   });
 });

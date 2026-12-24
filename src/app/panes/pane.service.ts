@@ -3,7 +3,7 @@ import { withSizes, type AreaSizes } from './drawn-areas';
 import type { PaneArea } from './pane-areas';
 import { BAND_HEIGHT, slotOfSnapshot, snapshotOfSlot, snapshotPaneNums, type PaneDockSide, type PaneLayoutSnapshot, type PaneRecord } from './pane-snapshot';
 import { detachPane, reattachPane, resetSlot } from './slot-docks';
-import { activateTab, closeTabIn, divideAt, divideDownAt, focusPane, leadWith, moveEntry, moveTab, openTab, openTabAfter, paneHolding, pullTo, reorderTab, showTab, slotAddTab, slotRemoveTab, withArea, withoutEmpty } from './slot-edits';
+import { activateTab, closeTabIn, divideAt, divideDownAt, focusPane, leadWith, moveTab, moveTabTo, openTab, openTabAfter, paneHolding, pullTo, reorderTab, showTab, slotAddTab, slotRemoveTab, withArea, withoutEmpty, type TabPlace } from './slot-edits';
 import { type ViewSlot, currentArea, dockSideOf, emptySlot, isEmptyArea, slotHolds, slotPaneIds, slotRemapIds, slotRenameTab, slotTabs } from './view-slot';
 
 export type { DockedPaneSnapshot, PaneDockSide, PaneLayoutSnapshot, PaneRecord } from './pane-snapshot';
@@ -161,9 +161,12 @@ export class PaneService {
     this.slot.update((slot) => reorderTab(slot, paneId, path, toIndex));
   }
 
-  /** The entry at `from` of an area goes to `to` (the drag); the active entry stays active, so its neighbours change. */
-  moveInBand(from: number, to: number, areaId = this.currentArea().id): void {
-    this.slot.update((slot) => moveEntry(slot, areaId, from, to));
+  /**
+   * The tab `path` goes to a place in the row of an area, or to a new area at a side of one, with the caret; its area goes
+   * with its last document. Within its own row the active entry stays active, so its neighbours change.
+   */
+  moveTabTo(path: string, place: TabPlace): void {
+    this.slot.update((slot) => moveTabTo(slot, path, place, this.mint));
   }
 
   /** *Divide right*: the document of `paneId` goes to a new area right of its own, which takes `part` of its width. */
