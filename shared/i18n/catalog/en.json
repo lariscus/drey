@@ -926,7 +926,7 @@
   "service_tray.header.running": "Drey Service · running",
   "service_tray.header.stopped": "Drey Service · stopped",
   "service_tray.header.problem": "Drey Service · problem",
-  "service_tray.header.needs-you": "Drey Service · needs you",
+  "service_tray.header.waiting": "Drey Service · needs you",
   "service_tray.problem.failed": "{component} failed",
   "service_tray.problem.part": "The part “{part}” did not start",
   "service_tray.problem.not_answering": "The service does not answer",
