@@ -12,28 +12,39 @@
  * machine can reach it too. So every request must carry a local `Host`,
  * and an `Origin` -- which only a browser sends -- must be local as well.
  *
- * While the owner asks for a key, a request without it gets a bare 401
- * before anything else about it is looked at (`access-key.ts`).
+ * While the owner asks for a key, a request without one of them gets a
+ * bare 401 before anything else about it is looked at (`access-key.ts`).
+ * Each program has its own, which also tells who is calling (`caller.ts`).
  */
 import * as http from 'node:http';
+import type { Socket } from 'node:net';
 import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import type { McpKey } from '../../shared/app-config';
 import { isLocalHost, isLocalOrigin } from '../../shared/loopback-request';
-import { admits } from './access-key';
+import { keySent } from './access-key';
+import { runAsCaller, type McpCaller } from './caller';
+
+/** Who may come in, read anew for every request. */
+export interface McpAccess {
+  /** Whether a program without a key is refused. */
+  readonly askKey: boolean;
+  readonly keys: readonly McpKey[];
+}
+
+const OPEN: McpAccess = { askKey: false, keys: [] };
 
 export class McpHttpTransport {
   private server: http.Server | null = null;
   private port: number | null = null;
-  /** The key asked for when the connections now open were let in. */
-  private keyInUse: string | null = null;
+  /** The connections that were let in, each with the keys it sent; null stands for none. */
+  private readonly letIn = new Map<Socket, Set<string | null>>();
 
-  /**
-   * `createServer` builds one MCP server per request (stateless mode). `requiredKey` is read for every request:
-   * null while no key is asked for, empty when one is asked for and there is none, which lets nobody in.
-   */
+  /** `createServer` builds one MCP server per request (stateless mode). `keyUsed` hears the name of every key sent. */
   constructor(
     private readonly createServer: () => Server,
-    private readonly requiredKey: () => string | null = () => null,
+    private readonly access: () => McpAccess = () => OPEN,
+    private readonly keyUsed: (name: string) => void = () => undefined,
   ) {}
 
   /** True while the endpoint is listening. */
@@ -47,11 +58,11 @@ export class McpHttpTransport {
 
   /**
    * Starts (or restarts on a new port) the endpoint. Rejects if the port is taken. Called again after every change of
-   * the settings: a key newly asked for also ends the connections let in without it.
+   * the settings: it also ends the connections whose key no longer counts, and no others.
    */
   async start(port: number): Promise<void> {
     if (this.server && this.port === port) {
-      this.endConnectionsOfOldKey(this.server);
+      this.endRefusedConnections();
       return;
     }
     await this.stop();
@@ -62,7 +73,6 @@ export class McpHttpTransport {
         server.removeListener('error', reject);
         this.server = server;
         this.port = port;
-        this.keyInUse = this.requiredKey();
         resolve();
       });
     });
@@ -78,19 +88,47 @@ export class McpHttpTransport {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 
-  private endConnectionsOfOldKey(server: http.Server): void {
-    const required = this.requiredKey();
-    if (required !== null && required !== this.keyInUse) {
-      server.closeAllConnections();
+  /** Whether a request that came with this key would be let in now. */
+  private admits(key: string | null): boolean {
+    const { askKey, keys } = this.access();
+    return !askKey || (key !== null && keys.some((entry) => entry.key === key));
+  }
+
+  private endRefusedConnections(): void {
+    for (const [socket, sent] of this.letIn) {
+      if ([...sent].some((key) => !this.admits(key))) {
+        socket.destroy();
+      }
     }
-    this.keyInUse = required;
+  }
+
+  /** Notes what the connection was let in with, to end it when that no longer counts. */
+  private remember(socket: Socket, key: string | null): void {
+    const sent = this.letIn.get(socket);
+    if (sent !== undefined) {
+      sent.add(key);
+      return;
+    }
+    this.letIn.set(socket, new Set([key]));
+    socket.once('close', () => this.letIn.delete(socket));
   }
 
   private async onRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    if (!admits(this.requiredKey(), req.headers.authorization)) {
+    const { askKey, keys } = this.access();
+    const sent = keySent(keys, req.headers.authorization);
+    if (askKey && sent === null) {
       res.writeHead(401).end();
       return;
     }
+    const key = sent?.key ?? null;
+    this.remember(req.socket, key);
+    if (sent !== null) {
+      this.keyUsed(sent.name);
+    }
+    await this.answer(req, res, { program: sent?.name ?? null, admitted: () => this.admits(key) });
+  }
+
+  private async answer(req: http.IncomingMessage, res: http.ServerResponse, caller: McpCaller): Promise<void> {
     if (!isLocalHost(req.headers.host, this.port) || !isLocalOrigin(req.headers.origin)) {
       res.writeHead(403, { 'Content-Type': 'text/plain' }).end('Forbidden.');
       return;
@@ -118,7 +156,7 @@ export class McpHttpTransport {
     });
     try {
       await server.connect(transport);
-      await transport.handleRequest(req, res);
+      await runAsCaller(caller, () => transport.handleRequest(req, res));
     } catch (err) {
       if (!res.headersSent) {
         res.writeHead(500, { 'Content-Type': 'application/json' }).end(

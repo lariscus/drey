@@ -68,6 +68,7 @@ export const CORE_ENTRIES: Readonly<Record<string, readonly SettingsSearchEntry[
     s('server', 'mcp.http', i18n.t('settings.mcp.http'), 'Localhost, 127.0.0.1, stdio bridge'),
     s('server', 'mcp.port', i18n.t('settings.mcp.port')),
     s('server', 'mcp.ask-key', i18n.t('settings.mcp.ask_key'), 'Access key, token, bearer, authorization'),
+    s('keys', 'mcp.keys', i18n.t('settings.mcp.keys'), 'Access key per program, add, renew, remove'),
     s('server', 'mcp.yolo', i18n.t('settings.mcp.yolo'), 'Apply writes without confirmation, diff'),
     s('client', 'mcp.client', i18n.t('settings.mcp.client'), 'Config snippet, Claude Desktop, stdio bridge'),
   ],

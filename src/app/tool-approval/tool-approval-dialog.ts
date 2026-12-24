@@ -32,6 +32,11 @@ export class ToolApprovalDialog {
   protected readonly toolName = computed(() => visibleLine(this.request()?.tool ?? ''));
   protected readonly sourceName = computed(() => visibleLine(this.request()?.sourceName ?? ''));
 
+  protected readonly asker = computed(() => {
+    const program = this.request()?.program;
+    return program === undefined ? 'The assistant' : program === null ? this.i18n.t('confirm.program_unnamed') : visibleLine(program);
+  });
+
   /** What the conversation read from others, when that is why he is asked. */
   protected readonly foreignText = computed(() => foreignReason(this.i18n, this.request()?.foreign));
 

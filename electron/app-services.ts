@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import { app, type BrowserWindow } from 'electron';
 import * as path from 'node:path';
+import { companionSignature, sameAuthor } from '../shared/review';
 import { IPC_CHANNELS, type VaultRegistration } from '../shared/ipc-api';
 import { AppConfigStore } from './app-config';
 import { DailyNoteManager } from './daily-note';
@@ -8,7 +9,8 @@ import { NoteHistoryStore } from '../packages/workspace/src/note-history/note-hi
 import { NoteLocks } from '../packages/workspace/src/note-history/note-locks';
 import type { McpWriteBridge, OpenDocsBridge, ToolApprovalBridge } from './ipc';
 import { LlmDebugLog, LlmRouter, LlmTaskRegistry, buildClients } from './llm';
-import { ForeignReads, LinkGuardedVault, McpHttpTransport, PluginMcpTools, VaultTools, createVaultMcpServer } from './mcp';
+import { ForeignReads, LinkGuardedVault, McpHttpTransport, PluginMcpTools, VaultTools, askForCaller, createVaultMcpServer, mcpCaller } from './mcp';
+import { noteMcpKeyUse } from './mcp-keys';
 import type { ClosedToTools } from '../shared/vault-tools';
 import { isLinked, judgeOutside } from './access/outside-path';
 import { ReadPoint } from './access/read-point';
@@ -202,12 +204,15 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     getTaskProvider: () => pluginHost?.getTaskQueryProvider() ?? null,
     getConfig: () => appConfig.get(),
     closing: () => pluginHost?.closing ?? false,
-    confirmWrite: ({ creates, ...request }) => deps.mcpWriteBridge.requestConfirmation(creates === true ? { ...request, mode: 'create' } : request),
+    confirmWrite: ({ creates, ...request }) =>
+      askForCaller((named) => deps.mcpWriteBridge.requestConfirmation({ ...request, ...(creates === true ? { mode: 'create' as const } : {}), ...named })),
     // A move or a delete has no diff to show: the approval dialog asks,
     // without its "Always allow".
     // `outside`: a plugin's own tool, which may change something else than the vault.
     approve: ({ tool, args, reason, foreign, outside }) =>
-      deps.toolApprovalBridge.request({ source: outside === true ? 'plugin' : 'vault', sourceName: outside === true ? 'Plugin' : 'Vault', tool, args, once: true, ...(reason !== undefined ? { reason } : {}), ...(foreign !== undefined ? { foreign } : {}) }),
+      askForCaller((named) =>
+        deps.toolApprovalBridge.request({ source: outside === true ? 'plugin' : 'vault', sourceName: outside === true ? 'Plugin' : 'Vault', tool, args, once: true, ...(reason !== undefined ? { reason } : {}), ...(foreign !== undefined ? { foreign } : {}), ...named }),
+      ),
     mayAsk: () => deps.getMainWindow() !== null,
     // D-274: the move runs its own link rewriter over the guard -- the plan is judged before anything moves.
     rename: (request, mayTravel) => toolVault.rename(request, mayTravel),
@@ -390,7 +395,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
         input,
       ),
     mcpTools: pluginMcpTools,
-    confirmWrite: (request) => deps.mcpWriteBridge.requestConfirmation(request),
+    confirmWrite: (request) => askForCaller((named) => deps.mcpWriteBridge.requestConfirmation({ ...request, ...named })),
     peekOpenDoc: (vaultId, path) => deps.openDocsBridge.peek(vaultId, path),
     applyOpenDoc: (vaultId, path, change, origin) => deps.openDocsBridge.apply(vaultId, path, change, { save: true, origin, reveal: false }),
     unsavedOpenDocs: () => deps.openDocsBridge.unsaved(),
@@ -435,11 +440,9 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   const plantuml = createPlantUmlRenderer(appConfig, path.join(app.getPath('userData'), 'plantuml-cache'));
   const programsRead = new ForeignReads();
   const mcpHttp = new McpHttpTransport(
-    () => createVaultMcpServer(vaultTools, app.getVersion(), pluginMcpTools, () => readPoint.mcpCallOptions(), programsRead),
-    () => {
-      const { askKey, key } = appConfig.get().mcp;
-      return askKey ? key : null;
-    },
+    () => createVaultMcpServer(vaultTools, app.getVersion(), pluginMcpTools, () => ({ ...readPoint.mcpCallOptions(), ...commentAuthor() }), programsRead),
+    () => appConfig.get().mcp,
+    (name) => noteMcpKeyUse(appConfig, name),
   );
   const sessionBackups = new SessionBackupStore();
   // The in-app update system (ADR-0074): inert unless this is a packaged
@@ -479,6 +482,12 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     conversationTurns,
     conversationChats,
   };
+}
+
+/** A connected program signs its comments with the name of its key, unless that is one of the Assistant's names. */
+function commentAuthor(): { author?: string } {
+  const program = mcpCaller()?.program ?? null;
+  return program === null || sameAuthor(program, companionSignature(undefined)) ? {} : { author: program };
 }
 
 /** Starts / stops the localhost MCP HTTP endpoint to match the current config. */

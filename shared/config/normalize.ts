@@ -12,6 +12,7 @@
  */
 import type { MainAppSettings, WebSearchSettings } from '../plugin-api/app-settings';
 import { isLocalEndpoint } from './local-endpoint';
+import { normalizeMcpKeys } from './mcp-keys';
 import { normalizeProviderKeys, searchKeyOf } from './provider-keys';
 import {
   ACCENT_PRESETS,
@@ -300,7 +301,7 @@ function normalizeMcp(raw: unknown): McpConfig {
     httpEnabled: bool(source['httpEnabled'], DEFAULT_MCP_CONFIG.httpEnabled),
     httpPort: port,
     askKey: bool(source['askKey'], DEFAULT_MCP_CONFIG.askKey),
-    key: str(source['key'], DEFAULT_MCP_CONFIG.key),
+    keys: normalizeMcpKeys(source['keys']),
     yolo: bool(source['yolo'], DEFAULT_MCP_CONFIG.yolo),
   };
 }

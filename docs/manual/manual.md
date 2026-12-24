@@ -954,11 +954,13 @@ tasks, and read and answer comments in the open workspace and the notes folder.
 - *Private*, *Deny* and *Read only* folders and *Never read* files stay closed,
   as described under [What a language model may read](#access).
 - Any program on your computer can use the server while it is on, unless you
-  switch on **Ask for a key**: then only a program that sends the key gets in,
-  and *Client configuration* contains it. This keeps out programs of other
-  users, but not one that runs under your own account and reads the key from
-  that configuration. *New key* makes the old one useless; copy the
-  configuration again afterwards.
+  switch on **Ask for a key**: then only a program that sends a key gets in.
+  Under **Keys** you add one for each program, by name. *Copy configuration*
+  gives you the block for that program, with its key. *New key* and *Remove* end
+  the access of that program alone. When it wants to change something, the
+  question names it.
+- A key keeps out programs of other users, but not one that runs under your own
+  account and reads the key from a configuration.
 
 ---
 

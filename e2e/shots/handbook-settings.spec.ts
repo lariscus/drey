@@ -13,7 +13,16 @@ test.use({
     spellcheck: { enabled: false },
     llm: { enabled: true, provider: 'lmstudio', baseUrl: 'http://127.0.0.1:9/v1', apiKey: null, model: 'qwen3-14b', mayReadPrivate: false },
     // A port of its own: 4319 may be held by the Drey the person runs.
-    mcp: { enabled: true, httpEnabled: true, httpPort: PORT },
+    mcp: {
+      enabled: true,
+      httpEnabled: true,
+      httpPort: PORT,
+      askKey: true,
+      keys: [
+        { name: 'Claude Desktop', key: 'shown-as-dots', lastUsed: '2026-12-22' },
+        { name: 'Cursor', key: 'dots-as-well', lastUsed: null },
+      ],
+    },
   },
 });
 

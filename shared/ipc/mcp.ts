@@ -27,6 +27,8 @@ export interface McpWriteRequest {
   vaultName?: string;
   /** Set when the built-in assistant asks (a tool group on `confirm`, ADR-0063). */
   origin?: 'assistant';
+  /** Set when a program on Drey's MCP server asks: the name of its key, null when it sent none. */
+  program?: string | null;
   /** ADR-0141 rule 3: asked because the conversation read *Private* — the dialog says so in one line. */
   reason?: 'private-read';
   /** Asked because the conversation read text from others (ADR-0152): the sources, which the dialog names. */
@@ -59,6 +61,8 @@ export interface ToolApprovalRequest {
    * ADR-0152): the dialog offers no "Always allow".
    */
   once?: boolean;
+  /** Set when a program on Drey's MCP server asks, not the assistant: the name of its key, null when it sent none. */
+  program?: string | null;
   /** ADR-0141 rule 3: asked because the conversation read *Private* — the dialog says so in one line. */
   reason?: 'private-read';
   /** Asked because the conversation read text from others (ADR-0152): the sources, which the dialog names. */
@@ -132,19 +136,22 @@ export interface McpStatus {
   httpPort: number | null;
   /** Absolute path to the stdio bridge script, for the client config snippet. */
   stdioBridgePath: string;
-  /** Whether this computer can store the server's key encrypted; without that no key is made. */
+  /** Whether this computer can store a key of the server encrypted; without that none is made. */
   canStoreKey: boolean;
 }
 
-/** What the Settings page asks about the server's key: ask programs for it, stop asking, or replace it. */
-export type McpKeyChange = 'ask' | 'stop' | 'new';
+/** One change of the server's keys, by the name of the program. */
+export interface McpKeyChange {
+  readonly op: 'add' | 'renew' | 'remove';
+  readonly name: string;
+}
 
 /** The MCP vault server and the external tool servers. */
 export interface McpIpc {
   /** Current MCP vault server state for the Settings pane (ADR-0021). */
   getMcpStatus(): Promise<McpStatus>;
 
-  /** Changes the server's key; the settings that hold it follow. Rejects when a key is needed and cannot be stored. */
+  /** Changes one of the server's keys; the settings that hold them follow. Rejects when a key cannot be made. */
   changeMcpKey(change: McpKeyChange): Promise<void>;
 
   /**

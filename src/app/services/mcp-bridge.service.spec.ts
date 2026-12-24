@@ -60,4 +60,11 @@ describe('McpBridgeService — the reason of a rule-3 confirm', () => {
     await vi.waitFor(() => expect(resolved).toEqual([[1, true]]));
     expect(shown[0]?.tag).toBeUndefined();
   });
+
+  it('names the program that asks by its key, or says that it is a connected program', async () => {
+    push?.(request({ origin: undefined, program: 'Claude Desktop\u202e' }));
+    push?.(request({ id: 2, origin: undefined, program: null }));
+    await vi.waitFor(() => expect(resolved).toHaveLength(2));
+    expect(shown.map(({ title }) => title)).toEqual(['Apply a change from Claude Desktop\\u202e', 'Apply a change from a connected program']);
+  });
 });

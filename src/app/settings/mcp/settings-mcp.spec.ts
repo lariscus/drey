@@ -5,14 +5,17 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { SettingsService } from '../../services/settings.service';
 import { SettingsMcp } from './settings-mcp';
 
-describe('Settings, MCP server: the key', () => {
+describe('Settings, MCP server: the keys', () => {
   let fixture: ComponentFixture<SettingsMcp>;
   let disk: AppConfig;
   let canStoreKey: boolean;
   let made: number;
   const element = <T extends HTMLElement>(selector: string): T => (fixture.nativeElement as HTMLElement).querySelector<T>(selector)!;
   const box = (): HTMLInputElement => element('#mcp-ask-key');
-  const field = (): HTMLInputElement => element('#mcp-key');
+  const action = (name: string, what: string): string => `[data-mcp-key="${name}"] [data-action="${what}"]`;
+  const list = (): (string | null)[] => [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-mcp-key]')].map((row) => row.getAttribute('data-mcp-key'));
+  const title = (): string => element('[data-settings-section="client"] .sc-head').textContent ?? '';
+  const key = (name: string, lastUsed: string | null = null) => ({ name, key: `stored-${name}`, lastUsed });
   const snippet = (): string => element('.snippet').textContent ?? '';
 
   async function settle(): Promise<void> {
@@ -29,8 +32,12 @@ describe('Settings, MCP server: the key', () => {
         if (!canStoreKey) {
           return Promise.reject(new Error('no'));
         }
-        const key = change === 'new' || disk.mcp.key === '' ? `invented-key-${++made}` : disk.mcp.key;
-        disk = { ...disk, mcp: { ...disk.mcp, askKey: change !== 'stop', key } };
+        const { keys } = disk.mcp;
+        const next = { name: change.name, key: `invented-key-${++made}`, lastUsed: null };
+        disk = {
+          ...disk,
+          mcp: { ...disk.mcp, keys: change.op === 'add' ? [...keys, next] : keys.flatMap((entry) => (entry.name !== change.name ? [entry] : change.op === 'renew' ? [next] : [])) },
+        };
         return Promise.resolve();
       },
     } as unknown as DreyApi;
@@ -58,63 +65,83 @@ describe('Settings, MCP server: the key', () => {
     delete (window as { dreyApi?: unknown }).dreyApi;
   });
 
-  it('is off at first: no key in the configuration, its field and buttons greyed with a reason', async () => {
+  async function type(name: string): Promise<void> {
+    const field = element<HTMLInputElement>('#mcp-key-name');
+    field.value = name;
+    field.dispatchEvent(new Event('input'));
+    await settle();
+  }
+
+  it('without one says so, and as an error when a key is asked for', async () => {
     await show({ enabled: true });
     expect(box().checked).toBe(false);
     expect(snippet()).not.toContain('DREY_MCP_KEY');
-    for (const id of ['#mcp-key', '#mcp-key-show', '#mcp-key-new']) {
-      expect(element<HTMLInputElement>(id).disabled).toBe(true);
-      expect(element(id).title).not.toBe('');
-    }
+    expect(element('[data-mcp-keys-empty]').textContent).toContain('No keys yet');
+    await click('#mcp-ask-key');
+    expect(element('[data-mcp-keys-empty] .status-error').textContent).toContain('every program is refused');
+    expect(element<HTMLButtonElement>('#mcp-key-add').disabled).toBe(true);
+    expect(element('#mcp-key-add').title).toContain('name');
   });
 
-  it('puts the key into the configuration, hidden until it is shown, and copies the real one', async () => {
+  it('adds one by name and shows its configuration, the key hidden until it is shown', async () => {
+    await show({ enabled: true, askKey: true, keys: [key('Cursor', '2026-12-24')] });
+    expect(element('[data-mcp-key="Cursor"] .sc-desc').textContent).toContain('Last used Dec 24, 2026');
+    await type('cursor');
+    expect(element<HTMLButtonElement>('#mcp-key-add').disabled).toBe(true);
+    await type('Claude Desktop');
+    await click('#mcp-key-add');
+    expect(list()).toEqual(['Cursor', 'Claude Desktop']);
+    expect(element('[data-mcp-key="Claude Desktop"] .sc-desc').textContent).toContain('Never used');
+    expect(element<HTMLInputElement>('#mcp-key-name').value).toBe('');
+    expect(title()).toContain('Claude Desktop');
+    expect(snippet()).toContain('"DREY_MCP_KEY": "\u2022');
+    await click(action('Claude Desktop', 'show'));
+    expect(snippet()).toContain('invented-key-1');
+    await click(action('Cursor', 'show'));
+    expect(title()).toContain('Cursor');
+    expect(snippet()).toContain('stored-Cursor');
+  });
+
+  it('copies the configuration of the row, with its real key', async () => {
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal('navigator', { clipboard: { writeText } });
-    await show({ enabled: true });
-    await click('#mcp-ask-key');
-    expect(box().checked).toBe(true);
-    expect(field().type).toBe('password');
-    expect(snippet()).toContain('"DREY_MCP_KEY": "\u2022');
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('invented-key-1');
-    await click('[data-settings-section="client"] button');
-    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('"DREY_MCP_KEY": "invented-key-1"'));
+    await show({ enabled: true, keys: [key('Cursor'), key('Claude Desktop')] });
+    await click(action('Claude Desktop', 'copy'));
     vi.unstubAllGlobals();
-    await click('#mcp-key-show');
-    expect(field().type).toBe('text');
-    expect(snippet()).toContain('invented-key-1');
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('"DREY_MCP_KEY": "stored-Claude Desktop"'));
+    expect(snippet()).not.toContain('stored-');
   });
 
-  it('replaces the key after a question, and hides the new one', async () => {
-    await show({ enabled: true, askKey: true, key: 'stored-key' });
+  it('replaces and removes one after a question that names the program', async () => {
+    await show({ enabled: true, askKey: true, keys: [key('Cursor'), key('Claude Desktop')] });
     const confirm = vi.spyOn(TestBed.inject(ConfirmDialogService), 'confirm').mockResolvedValue(false);
-    await click('#mcp-key-new');
-    expect(field().value).toBe('stored-key');
+    await click(action('Cursor', 'remove'));
+    expect(list()).toHaveLength(2);
     confirm.mockResolvedValue(true);
-    await click('#mcp-key-show');
-    await click('#mcp-key-new');
-    expect(field().value).toBe('invented-key-1');
-    expect(field().type).toBe('password');
+    await click(action('Cursor', 'renew'));
+    expect(disk.mcp.keys.map((entry) => entry.key)).toEqual(['invented-key-1', 'stored-Claude Desktop']);
+    await click(action('Cursor', 'remove'));
+    expect(list()).toEqual(['Claude Desktop']);
+    expect(confirm.mock.calls.every(([asked]) => asked.title?.includes('Cursor') && asked.message.includes('Cursor'))).toBe(true);
   });
 
-  it('cannot be switched on where a key cannot be stored encrypted, and says why; it can still be switched off', async () => {
+  it('greys what cannot be done with one that cannot be read, or where none can be stored', async () => {
     canStoreKey = false;
-    await show({ enabled: true });
-    expect(box().disabled).toBe(true);
-    expect(box().title).toContain('encrypted');
-    fixture.destroy();
-    TestBed.resetTestingModule();
-    await show({ enabled: true, askKey: true });
-    expect(box().disabled).toBe(false);
-    expect(element<HTMLButtonElement>('#mcp-key-new').disabled).toBe(true);
-    expect(element('[data-setting-key="mcp.key"] .sc-desc').textContent).toContain('every program is refused');
+    await show({ enabled: true, askKey: true, keys: [{ name: 'Cursor', key: '' }, key('Claude Desktop')] });
+    const off = (what: string, name = 'Cursor'): boolean => element<HTMLButtonElement>(action(name, what)).disabled && element(action(name, what)).title !== '';
+    expect([off('copy'), off('show'), off('renew'), off('remove')]).toEqual([true, true, true, false]);
+    expect([off('copy', 'Claude Desktop'), off('renew', 'Claude Desktop')]).toEqual([false, true]);
+    expect(element('[data-mcp-key="Cursor"] .status-error').textContent).toContain('cannot be read');
+    expect(title()).toContain('Claude Desktop');
+    expect(element<HTMLInputElement>('#mcp-key-name').disabled).toBe(true);
   });
 
-  it('goes back when the change fails', async () => {
+  it('says when a change failed', async () => {
     await show({ enabled: true });
+    await type('Cursor');
     canStoreKey = false;
-    await click('#mcp-ask-key');
-    expect(box().checked).toBe(false);
-    expect(element('[data-setting-key="mcp.key"] .sc-desc').textContent).toContain('not changed');
+    await click('#mcp-key-add');
+    expect(list()).toEqual([]);
+    expect(element('[data-setting-key="mcp.keys"] .status-error').textContent).toContain('not changed');
   });
 });
