@@ -99,10 +99,20 @@ function withPane(areas: readonly AreaSnapshot[], before: readonly AreaSnapshot[
   }
   const leftOf = before.slice(0, before.indexOf(home)).map(({ id }) => id);
   const place = Math.max(-1, ...areas.map(({ id }, i) => (leftOf.includes(id) ? i : -1))) + 1;
+  const back = (own: Partial<AreaSnapshot>): AreaSnapshot => ({ ...home, panes: [pane.id], active: pane.id, ...own });
+  const mate = areas.find((area) => columnOf(area) === columnOf(home));
+  if (mate !== undefined) {
+    // Its column still stands: it takes the height it had there.
+    const part = home.height ?? 1 / 2;
+    const others = areas.map((area) => (columnOf(area) === columnOf(home) ? { ...area, height: (area.height ?? 1) * (1 - part) } : area));
+    return [...others.slice(0, place), back({ width: mate.width, height: part }), ...others.slice(place)];
+  }
   const part = areas.length === 0 ? 1 : home.width;
   const others = areas.map((area) => ({ ...area, width: area.width * (1 - part) }));
-  return [...others.slice(0, place), { ...home, panes: [pane.id], active: pane.id, width: part }, ...others.slice(place)];
+  return [...others.slice(0, place), back({ width: part, height: 1 }), ...others.slice(place)];
 }
+
+const columnOf = ({ id, column }: AreaSnapshot): string => column ?? id;
 
 function inDocks(now: PaneLayoutSnapshot, was: PaneLayoutSnapshot, missing: ReadonlySet<string>, mint: () => string): PaneLayoutSnapshot {
   let layout = now;

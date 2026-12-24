@@ -1,8 +1,9 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { withWidths, type AreaWidths, type PaneArea } from './pane-areas';
+import { withSizes, type AreaSizes } from './drawn-areas';
+import type { PaneArea } from './pane-areas';
 import { BAND_HEIGHT, slotOfSnapshot, snapshotOfSlot, snapshotPaneNums, type PaneDockSide, type PaneLayoutSnapshot, type PaneRecord } from './pane-snapshot';
 import { detachPane, reattachPane, resetSlot } from './slot-docks';
-import { activateTab, closeTabIn, divideAt, focusPane, leadWith, moveEntry, moveTab, openTab, openTabAfter, paneHolding, pullTo, reorderTab, showTab, slotAddTab, slotRemoveTab, withArea, withoutEmpty } from './slot-edits';
+import { activateTab, closeTabIn, divideAt, divideDownAt, focusPane, leadWith, moveEntry, moveTab, openTab, openTabAfter, paneHolding, pullTo, reorderTab, showTab, slotAddTab, slotRemoveTab, withArea, withoutEmpty } from './slot-edits';
 import { type ViewSlot, currentArea, dockSideOf, emptySlot, isEmptyArea, slotHolds, slotPaneIds, slotRemapIds, slotRenameTab, slotTabs } from './view-slot';
 
 export type { DockedPaneSnapshot, PaneDockSide, PaneLayoutSnapshot, PaneRecord } from './pane-snapshot';
@@ -16,7 +17,7 @@ export type PaneRegion = 'center' | `dock-${PaneDockSide}`;
 const FIRST_PANE_ID = 'p1';
 
 /**
- * Owns the editor layout (ADR-0156): the document area is one **area** or several beside each other, each with a
+ * Owns the editor layout (ADR-0156): the document area is one **area** or several beside and above each other, each with a
  * **band** -- its open documents in one order, one pane and one document to each entry -- seen through an aperture whose
  * slots `PagerService` lays around the **active** entry (the middle one). Beside them each dock can host one editor pane
  * with its own tab strip.
@@ -51,7 +52,7 @@ export class PaneService {
   private readonly panes = computed(() => this.slot().panes);
   private readonly dockPanes = computed(() => this.slot().dockPanes);
   private readonly bandHeights = computed(() => this.slot().bandHeights);
-  /** The areas, left to right. */
+  /** The areas: column by column from the left, each from the top. */
   readonly areas = computed(() => this.slot().areas);
   /** The ids of the areas from the last used on. */
   readonly usedAreas = computed(() => this.slot().used);
@@ -170,9 +171,14 @@ export class PaneService {
     this.slot.update((slot) => divideAt(slot, paneId, part));
   }
 
+  /** Divides the area of `paneId`: its document goes to a new area below, which takes half of the height. */
+  divideDown(paneId: string): void {
+    this.slot.update((slot) => divideDownAt(slot, paneId));
+  }
+
   /** The parts of the document area the areas have from now on. */
-  setAreaWidths(widths: AreaWidths): void {
-    this.slot.update((slot) => ({ ...slot, areas: withWidths(slot.areas, widths) }));
+  setAreaSizes(sizes: AreaSizes): void {
+    this.slot.update((slot) => ({ ...slot, areas: withSizes(slot.areas, sizes) }));
   }
 
   /**

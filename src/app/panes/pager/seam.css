@@ -5,6 +5,10 @@
 /* The line between two columns or two areas is the drag handle of a dock's edge (dock/divider.css). The writing frame lies on it
    and is what shows; the line comes out over it when it is touched or has the keyboard. The focus ring is drawn close
    around the line, 3 px in all: at the usual distance it would lie on the text of both columns. */
+.seam:where(.divider-y) {
+  border-top-color: var(--divider-faint);
+}
+
 .seam:hover,
 .seam:active,
 .seam:focus-visible {
@@ -12,7 +16,7 @@
 }
 
 .seam:focus-visible {
-  border-left-color: var(--accent);
+  border-color: var(--accent);
   outline-width: 1px;
   outline-offset: 0;
 }

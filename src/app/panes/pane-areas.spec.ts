@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { divideBlock, drawnAreas, movedAreaSeam, withWidths } from './pane-areas';
+import { divideBlock, drawnColumns, movedLine, withSizes, type DrawnArea } from './drawn-areas';
+import { columnsOf, type PaneArea } from './pane-areas';
 import { slotOfSnapshot, snapshotOfSlot, type PaneLayoutSnapshot } from './pane-snapshot';
-import { closeTabIn, divideAt, openTab, slotAddTab } from './slot-edits';
+import { closeTabIn, divideAt, divideDownAt, openTab, slotAddTab } from './slot-edits';
 import { currentArea, emptySlot, slotBand, slotTabs, type ViewSlot } from './view-slot';
 
+const drawnAreas = (areas: readonly PaneArea[], used: readonly string[], width: number, height = 0): DrawnArea[] =>
+  drawnColumns(areas, used, { width, height }).flatMap((column) => column.areas);
 const all = (): boolean => true;
 const minter = (from = 100): (() => string) => {
   let n = from;
@@ -20,7 +23,14 @@ const divide = (slot: ViewSlot, tab: string): ViewSlot => divideAt(slot, paneOf(
 const close = (slot: ViewSlot, tab: string): ViewSlot => closeTabIn(slot, paneOf(slot, tab), tab);
 const shown = (slot: ViewSlot): string[] => slot.areas.map(({ band }) => band.flatMap((id) => slot.panes[id].tabs).join(''));
 const caret = (slot: ViewSlot): string | null => slot.panes[slot.focusedId].active;
-const total = (slot: ViewSlot): number => slot.areas.reduce((sum, { width }) => sum + width, 0);
+const total = (slot: ViewSlot): number => columnsOf(slot.areas).reduce((sum, [{ width }]) => sum + width, 0);
+const down = (slot: ViewSlot, tab: string): ViewSlot => divideDownAt(slot, paneOf(slot, tab));
+/** The columns, `/` between two areas above each other. */
+const grid = (slot: ViewSlot): string => columnsOf(slot.areas).map((column) => column.map(({ band }) => band.flatMap((id) => slot.panes[id].tabs).join('')).join('/')).join(' ');
+const heights = (slot: ViewSlot): number[] => slot.areas.map(({ height }) => height);
+
+/** ac/b beside d/x: b was divided down, d right from the upper one, x down from d. */
+const four = (): ViewSlot => down(openTab(divide(down(row('a', 'b', 'c', 'd'), 'b'), 'd'), 'x', all, minter()), 'x');
 
 /** ab | d | c: c was divided from the first area, then d from it too. */
 const three = (): ViewSlot => divide(divide(row('a', 'b', 'c', 'd'), 'c'), 'd');
@@ -31,9 +41,9 @@ describe('dividing and closing (ADR-0156)', () => {
     expect(shown(slot)).toEqual(['ac', 'b']);
     expect(caret(slot)).toBe('b');
     expect(divide(slot, 'b')).toBe(slot);
-    expect(divideBlock(slot.areas, slot.areas[1], 2000)).toBe('one-tab');
-    expect(divideBlock(slot.areas, slot.areas[0], 1261)).toBe('no-room');
-    expect(divideBlock(slot.areas, slot.areas[0], 1262)).toBeNull();
+    expect(divideBlock(slot.areas, slot.areas[1], { width: 2000, height: 900 }, 'right')).toBe('one-tab');
+    expect(divideBlock(slot.areas, slot.areas[0], { width: 1261, height: 900 }, 'right')).toBe('no-room');
+    expect(divideBlock(slot.areas, slot.areas[0], { width: 1262, height: 900 }, 'right')).toBeNull();
   });
 
   it('a new file opens in the area used last, one that is open is shown where it stands', () => {
@@ -76,11 +86,76 @@ describe('a window too narrow for all', () => {
 
   it('a line moves only its two neighbours, holds 420 px, and the widths go to the same areas only', () => {
     const { areas, used } = three();
-    const moved = withWidths(areas, movedAreaSeam(drawnAreas(areas, used, 2002), 0, 5000));
+    const moved = withSizes(areas, movedLine(drawnColumns(areas, used, { width: 2002, height: 0 }), { column: 0, below: null }, 5000));
     const px = drawnAreas(moved, used, 2002).map(({ widthPx }) => Math.round(widthPx));
     expect(px[1]).toBe(420);
     expect(px[2]).toBe(Math.round(drawnAreas(areas, used, 2002)[2].widthPx));
-    expect(withWidths(areas, { a1: 1 })).toBe(areas);
+    expect(withSizes(areas, { a1: { width: 1, height: 1 } })).toBe(areas);
+  });
+});
+
+describe('dividing down (ADR-0156)', () => {
+  const drawn = (slot: ViewSlot, width: number, height: number): string =>
+    drawnColumns(slot.areas, slot.used, { width, height })
+      .map(({ areas }) => areas.map(({ band }) => band.flatMap((id) => slot.panes[id].tabs).join('')).join('/'))
+      .join(' ');
+
+  it('the document goes below its own area; to the right of a lower one goes a column of full height', () => {
+    const slot = four();
+    expect(grid(slot)).toBe('ac/b d/x');
+    expect(caret(slot)).toBe('x');
+    expect(heights(slot)).toEqual([1 / 2, 1 / 2, 1 / 2, 1 / 2]);
+    const lower = divide(openTab(down(row('a', 'b', 'c'), 'b'), 'y', all, minter()), 'y');
+    expect(grid(lower)).toBe('ac/b y');
+    expect(heights(lower)).toEqual([1 / 2, 1 / 2, 1]);
+    expect(total(lower)).toBeCloseTo(1);
+  });
+
+  it('it needs a second document and 240 px for each area of the column', () => {
+    const { areas } = down(row('a', 'b', 'c'), 'b');
+    const reason = (at: number, width: number, height: number): string | null => divideBlock(areas, areas[at], { width, height }, 'down');
+    expect(reason(1, 900, 900)).toBe('one-tab');
+    expect(reason(0, 900, 721)).toBe('no-room');
+    expect(reason(0, 900, 722)).toBeNull();
+    expect(reason(0, 900, 0)).toBe('no-room');
+    // An area whose column joined another one on the screen.
+    const { areas: two } = openTab(divide(row('a', 'b', 'c'), 'c'), 'z', all, minter());
+    expect(two.map((area) => divideBlock(two, area, { width: 700, height: 900 }, 'down'))).toEqual([null, 'no-room']);
+  });
+
+  it('the room of a closed area stays in its column; the last one of a column gives it to the column it came from', () => {
+    const upper = close(close(four(), 'a'), 'c');
+    expect(grid(upper)).toBe('b d/x');
+    expect(heights(upper)).toEqual([1, 1 / 2, 1 / 2]);
+    expect(upper.areas.map(({ id, from }) => [id, from])).toEqual([['a2', null], ['a3', 'a2'], ['a4', 'a3']]);
+    const began = close(four(), 'd');
+    expect(grid(began)).toBe('ac/b x');
+    expect(began.areas[2].from).toBe('a1');
+    expect(caret(close(began, 'x'))).not.toBe('b');
+    const one = close(began, 'x');
+    expect(grid(one)).toBe('ac/b');
+    expect(total(one)).toBeCloseTo(1);
+    expect(one.areas.map(({ width }) => width)).toEqual([1, 1]);
+    // The id of a column that still stands is not given again.
+    expect(new Set(divide(openTab(began, 'n', all, minter(200)), 'n').areas.map(({ column }) => column)).size).toBe(3);
+  });
+
+  it('too low, the lower area joins; too narrow, the whole younger column does; both come back', () => {
+    const slot = four();
+    expect(drawn(slot, 900, 481)).toBe('ac/b d/x');
+    expect(drawn(slot, 900, 480)).toBe('acb dx');
+    expect(drawn(slot, 800, 500)).toBe('acdx/b');
+    expect(drawn(slot, 800, 300)).toBe('acbdx');
+    const deep = down(openTab(down(row('a', 'b', 'c'), 'b'), 'z', all, minter()), 'z');
+    expect(drawn(deep, 900, 500)).toBe('ac/bz');
+  });
+
+  it('a line under an area moves its two neighbours only and keeps 240 px', () => {
+    const { areas, used } = four();
+    const space = { width: 1001, height: 1001 };
+    const moved = withSizes(areas, movedLine(drawnColumns(areas, used, space), { column: 1, below: 0 }, 5000));
+    const px = drawnColumns(moved, used, space).map((column) => [Math.round(column.widthPx), ...column.areas.map(({ heightPx }) => Math.round(heightPx))]);
+    expect(px).toEqual([[500, 500, 500], [500, 760, 240]]);
   });
 });
 
@@ -96,6 +171,31 @@ describe('the stored areas', () => {
     const { areas: _unknown, ...older } = stored(slot);
     expect(shown(read(older))).toEqual(['abdc']);
     expect(stored(row('a', 'b')).areas).toBeUndefined();
+  });
+
+  it('areas above each other come back; a build that knows only widths shows them side by side', () => {
+    const slot = four();
+    expect(read(stored(slot)).areas).toEqual(slot.areas);
+    const older = stored(slot);
+    const flat = read({ ...older, areas: older.areas!.map(({ column: _column, height: _height, ...area }) => area) });
+    expect(grid(flat)).toBe('ac b d x');
+    expect(total(flat)).toBeCloseTo(1);
+    // What such a build stores has neither field, and is read as it is.
+    expect(stored(three()).areas!.some((area) => 'column' in area || 'height' in area)).toBe(false);
+  });
+
+  it('a damaged column or height costs places, never a document', () => {
+    const snap = stored(four());
+    const [a, b, c, d] = snap.areas!;
+    const damaged = [[a, { ...b, column: 7 }, c, d], [a, { ...b, height: -1 }, c, d], [a, c, b, d], [b, d], [{ ...a, from: d.id }, { ...b, from: d.id, height: 9 }, { ...c, column: 'a9' }, { ...d, column: 'a1' }]];
+    for (const areas of damaged) {
+      const slot = read({ ...snap, areas });
+      expect(slotTabs(slot).sort()).toEqual(['a', 'b', 'c', 'd', 'x']);
+      expect(total(slot)).toBeCloseTo(1);
+      columnsOf(slot.areas).forEach((column) => expect(column.reduce((sum, { height }) => sum + height, 0)).toBeCloseTo(1));
+      expect(drawnColumns(slot.areas, slot.used, { width: 500, height: 300 }).flatMap(({ areas: shownAreas }) => shownAreas)).toHaveLength(1);
+      expect(slot.areas.flatMap(({ band }) => band)).toEqual(columnsOf(slot.areas).flat().flatMap(({ band }) => band));
+    }
   });
 
   it('a document that no area names goes to the first one, one named twice stands once', () => {

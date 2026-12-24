@@ -1,4 +1,4 @@
-import { dividedRight, withoutArea, type PaneArea } from './pane-areas';
+import { dividedDown, dividedRight, withoutArea, type PaneArea } from './pane-areas';
 import { enterAfter, leaveBand, ledBand, moveInBand, placedAfter, type BandState } from './pane-band';
 import type { PaneRecord } from './pane-snapshot';
 import { moveWithinArray } from './pane-tree';
@@ -163,7 +163,15 @@ export function leadWith(slot: ViewSlot, keys: readonly string[]): ViewSlot {
 
 /** Divides the area of `paneId`: that document goes to a new area right of it, which takes `part` of its width, with the caret. */
 export function divideAt(slot: ViewSlot, paneId: string, part: number): ViewSlot {
-  const areas = dividedRight(slot.areas, paneId, part);
+  return withDivided(slot, dividedRight(slot.areas, paneId, part), paneId);
+}
+
+/** The same downward: the new area stands below, in the same column. */
+export function divideDownAt(slot: ViewSlot, paneId: string): ViewSlot {
+  return withDivided(slot, dividedDown(slot.areas, paneId), paneId);
+}
+
+function withDivided(slot: ViewSlot, areas: readonly PaneArea[], paneId: string): ViewSlot {
   return areas === slot.areas ? slot : caretIn({ ...slot, areas }, paneId);
 }
 
