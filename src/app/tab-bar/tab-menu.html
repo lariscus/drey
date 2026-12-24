@@ -30,6 +30,13 @@
     }
   }
   <button type="button" role="menuitem" (click)="closeTab(at().path)">{{ 'views.close_tab' | t }}</button>
+  @if (!docked()) {
+    @let reason = pager.divideReason(at().paneId);
+    <button type="button" role="menuitem" class="divide" [disabled]="reason !== null" (click)="divideRight()">
+      <span class="ctx-grow">{{ 'pager.divide_right' | t }}</span>
+      <span class="ctx-key">{{ reason === null ? keys.hint('pager.divideRight') : (reasons[reason] | t) }}</span>
+    </button>
+  }
   @if (region() !== 'dock-left') {
     <button type="button" role="menuitem" (click)="moveToDock('left')">{{ 'tab.move_left' | t }}</button>
   }

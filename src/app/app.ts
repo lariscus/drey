@@ -37,9 +37,9 @@ import { I18nService } from './i18n';
 import { LogService } from './services/log.service';
 import { McpBridgeService } from './services/mcp-bridge.service';
 import { OpenDocsBridgeService } from './services/open-docs-bridge.service';
-import { PagerService, PaneService } from './panes';
+import { DIVIDE_REASONS, PagerService, PaneService } from './panes';
 // eslint-disable-next-line drey/module-barrel -- through the barrel this import closes a runtime ring (check-cycles)
-import { PanePager } from './panes/pager/pane-pager';
+import { AreaRow } from './panes/pager/area-row';
 import { SettingsService } from './services/settings.service';
 import { AboutService } from './services/about.service';
 import { VaultService } from './vault';
@@ -99,7 +99,7 @@ function reportStartupReady(): void {
     NoDocument,
     Dock,
     StatusBar,
-    PanePager,
+    AreaRow,
     ConfirmationDialog,
     LinkUpdateDialog,
     ConflictDialog,
@@ -476,6 +476,17 @@ export class App {
       id: 'pager.resize',
       label: i18n.t('pager.resize'),
       run: () => this.pager.askForSeam(),
+    });
+    keys.register({
+      id: 'pager.divideRight',
+      label: i18n.t('pager.divide_right'),
+      keybinding: 'Alt+Shift++',
+      alsoBound: ['Alt+Shift+=', 'Alt+Shift+*'],
+      blocked: () => {
+        const reason = this.pager.divideReason();
+        return reason === null ? null : i18n.t(DIVIDE_REASONS[reason]);
+      },
+      run: () => this.pager.divideRight(),
     });
 
     // Switch to a workspace by id (req-860: the status bar's *+1 in Website*); asked for none, it opens the list in Settings.

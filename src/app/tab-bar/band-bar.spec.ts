@@ -79,15 +79,15 @@ describe('BandBar (req-766)', () => {
     expect(tab('e.md').classList.contains('active')).toBe(true);
     expect(tab('a.md').classList.contains('active')).toBe(false);
     const widths = new Set([...el.querySelectorAll<HTMLElement>('.strip .tab')].map((t) => t.style.width));
-    expect([...widths]).toEqual(['124px']); // a fifth of 634, on the 4 px grid
+    expect([...widths]).toEqual(['142px']); // the least: five do not fit
     // the active tab stands in the middle of the bar: its centre at 317
-    const left = parseFloat(strip().style.left) + 28 + 4 * 126;
-    expect(left + 62).toBeCloseTo(317, 0);
+    const left = parseFloat(strip().style.left) + 28 + 4 * 144;
+    expect(left + 71).toBeCloseTo(317, 0);
   });
 
   it('one column: the open card is the single view\'s open tab over the strip, and nothing is outlined (req-796)', () => {
     expect(cards()).toEqual([['e.md', ['tab', 'active', 'over']]]);
-    expect(over()[0]?.left).toBe(firstLeft() + 4 * 126); // at the place its copy in the strip keeps, unseen
+    expect(over()[0]?.left).toBe(firstLeft() + 4 * 144); // at the place its copy in the strip keeps, unseen
     expect(tab('e.md').classList.contains('away')).toBe(true);
     expect(el.querySelector('.tab.outline')).toBeNull();
   });
@@ -111,7 +111,7 @@ describe('BandBar (req-766)', () => {
     fixture.detectChanges();
     expect(panes.middlePath()).toBe('c.md'); // the band did not move
     expect(cards()).toEqual([['d.md', ['tab', 'active', 'over', 'outline']]]); // the open card: where he works
-    expect(over()[0]?.left).toBe(firstLeft() + 3 * 126); // at its column's slot, where its copy in the strip keeps the place
+    expect(over()[0]?.left).toBe(firstLeft() + 3 * 144); // at its column's slot, where its copy in the strip keeps the place
     expect(tab('d.md').classList.contains('away')).toBe(true);
     // the active entry's tab, the middle: a neighbour in view on the fill now
     expect(tab('c.md').classList.contains('away')).toBe(false);
@@ -146,7 +146,7 @@ describe('BandBar (req-766)', () => {
     fixture.detectChanges();
     // the strip moved two tabs to the right: the open card's place ran past the right edge, and it is held there
     expect(over().map((card) => [card.name, card.classes.includes('stuck'), card.left])).toEqual([
-      ['j.md', true, 634 - 124], // the track's right edge, a tab's width in (no controls are measured in jsdom)
+      ['j.md', true, 634 - 142], // the track's right edge, a tab's width in (no controls are measured in jsdom)
     ]);
     expect(panes.middlePath()).toBe('i.md'); // the band did not move
   });
@@ -176,12 +176,12 @@ describe('BandBar (req-766)', () => {
     el.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
     fixture.detectChanges();
     const band = [...panes.band()];
-    const slots = [...pager.slots()];
+    const slots = [...pager.current().slots()];
     const left = firstLeft();
     for (const name of ['e.md', 'c.md', 'd.md']) {
       press(tab(name));
       expect(panes.band()).toEqual(band);
-      expect(pager.slots()).toEqual(slots);
+      expect(pager.current().slots()).toEqual(slots);
       expect(panes.middlePath()).toBe('d.md');
       expect(firstLeft()).toBe(left);
       expect(panes.focusedPane()?.active).toBe(name);
@@ -204,17 +204,17 @@ describe('BandBar (req-766)', () => {
     fixture.detectChanges();
     const left = (): number => parseFloat(strip().style.left) + 28; // the first tab's left edge in the bar
     const rest = left();
-    expect(rest + 62).toBeCloseTo(317, 0);
+    expect(rest + 71).toBeCloseTo(317, 0);
     el.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
     fixture.detectChanges();
-    expect(left()).toBe(rest - 126);
+    expect(left()).toBe(rest - 144);
     expect(panes.middlePath()).toBe('a.md');
     // held to what is cut: further notches stop with the last tab at the bar's edge (no controls are measured in jsdom)
     for (let i = 0; i < 10; i++) {
       el.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
     }
     fixture.detectChanges();
-    expect(left() + 5 * 126 - 2).toBe(634);
+    expect(left() + 5 * 144 - 2).toBe(634);
     // the active tab was carried past the left edge: it stays there, over the strip
     expect(el.querySelector('.tab.stuck')?.querySelector('.name')?.textContent).toBe('a.md');
     expect(tab('a.md').classList.contains('away')).toBe(true);
@@ -226,11 +226,11 @@ describe('BandBar (req-766)', () => {
     // and so does a pull
     el.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
     fixture.detectChanges();
-    expect(left()).toBe(rest - 126);
-    pager.turn(1);
+    expect(left()).toBe(rest - 144);
+    pager.current().turn(1);
     fixture.detectChanges();
     expect(panes.middlePath()).toBe('b.md');
-    expect(left()).toBe(rest - 126); // b.md now stands in the middle at rest
+    expect(left()).toBe(rest - 144); // b.md now stands in the middle at rest
     expect(tab('b.md').classList.contains('active')).toBe(true);
     expect(el.querySelector('.tab.stuck')).toBeNull();
   });
@@ -254,12 +254,11 @@ describe('BandBar (req-766)', () => {
     expect(run).toHaveBeenCalledWith('note.new');
   });
 
-  it('the tab menu has no Split right / Split down; Close others closes every other document of the band', async () => {
-    const keys = TestBed.inject(KeybindingService);
-    keys.register({ id: 'pane.splitRight', label: 'Split right', keybinding: 'Mod+Alt+Enter', run: () => {} });
+  it('the tab menu divides the area, greyed with the reason where it cannot; Close others closes every other document of the area', async () => {
     const items = rightMenu(tab('b.md'));
     expect(items.map((b) => b.textContent?.trim())).toEqual([
       'Close tab',
+      'Divide rightNot enough room',
       'Move to left dock',
       'Move to right dock',
       'Move to bottom dock',
@@ -268,7 +267,8 @@ describe('BandBar (req-766)', () => {
       'Close others',
       'Close all',
     ]);
-    items[6].click();
+    expect(items[1].disabled).toBe(true);
+    items[7].click();
     await vi.waitFor(() => expect(editor.openDocs().map((d) => d.path)).toEqual(['b.md']));
     fixture.detectChanges();
     expect(el.querySelector('.ctx-menu')).toBeNull();

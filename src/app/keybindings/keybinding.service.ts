@@ -208,7 +208,16 @@ export class KeybindingService {
    * command (see {@link Command.run}).
    */
   run(id: string, payload?: unknown): void {
-    this.commands.get(id)?.run(payload);
+    const command = this.commands.get(id);
+    if (command !== undefined && !isBlocked(command)) {
+      command.run(payload);
+    }
+  }
+
+  /** Why the command cannot run now; `null` when it can. Reactive. */
+  blocked(id: string): string | null {
+    this.revision();
+    return this.commands.get(id)?.blocked?.() ?? null;
   }
 
   /** Whether a command with this id is registered, so {@link run} would do something. */
@@ -268,7 +277,9 @@ export class KeybindingService {
     if (hit) {
       event.preventDefault();
       event.stopPropagation();
-      hit.command.run();
+      if (!isBlocked(hit.command)) {
+        hit.command.run();
+      }
       // What the command opened is on the screen, with the caret in it, before the next key is read: a letter typed
       // right after Ctrl+N would else go into the note shown before.
       this.app.tick();
@@ -295,3 +306,5 @@ export class KeybindingService {
     }
   };
 }
+
+const isBlocked = (command: Command): boolean => (command.blocked?.() ?? null) !== null;

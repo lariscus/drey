@@ -417,6 +417,23 @@ describe('ViewService saved layouts (D-6: a view saves only by "Save view")', ()
     expect(panes.shares()).toEqual({});
   });
 
+  it('areas are part of the view: a move of the caret between them changes nothing, *Revert view* brings them back', async () => {
+    await editor.openFile('a.md', undefined, { keepFocused: true });
+    await editor.openFile('b.md', undefined, { keepFocused: true });
+    panes.divideRight(panes.focusedId(), 0.4);
+    expect(views.modified()).toBe(true);
+    views.saveActive();
+    const areas = panes.areas();
+    panes.focus(areas[0].active);
+    expect(views.modified()).toBe(false);
+    await editor.closeTab(panes.pane(areas[1].active)!.active!);
+    expect(panes.areas()).toHaveLength(1);
+    await editor.openFile('b.md', undefined, { keepFocused: true });
+    await views.revertActive();
+    expect(views.modified()).toBe(false);
+    expect(panes.areas().map(({ band, width }) => [band.length, width])).toEqual([[1, 0.6], [1, 0.4]]);
+  });
+
   it('a tab change marks the view modified and saves nothing', async () => {
     const before = JSON.stringify(savedStore());
     await editor.openFile('a.md');

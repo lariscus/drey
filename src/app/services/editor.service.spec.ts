@@ -1011,6 +1011,16 @@ describe('EditorService', () => {
       expect(svc.activeIsDraft()).toBe(false);
     });
 
+    it('alone in an area of its own: the saved file stands in that area', async () => {
+      const panes = TestBed.inject(PaneService);
+      await svc.openFile('a.md');
+      svc.openScratch('draft.md', 'new');
+      panes.divideRight(panes.focusedId(), 0.5);
+      await svc.save();
+      const docs = panes.areas().map(({ band }) => band.map((id) => panes.pane(id)?.active));
+      expect(docs).toEqual([['a.md'], ['notes/kept.md']]);
+    });
+
     it('onto a note that is there: written over the state it has now, its text kept as a version', async () => {
       window.dreyApi!.readVaultFileIfPresent = () => Promise.resolve({ content: 'old', modifiedMs: 42 });
       svc.openScratch('search-results.md', 'new');

@@ -566,6 +566,7 @@ function normalizeTemplatesConfig(raw: unknown): TemplatesConfig {
 function normalizeUpdates(raw: unknown): UpdatesConfig {
   const source = (raw ?? {}) as Record<string, unknown>;
   return {
+    channel: source['channel'] === 'development' ? 'development' : DEFAULT_UPDATES_CONFIG.channel,
     checkOnStartup: bool(source['checkOnStartup'], DEFAULT_UPDATES_CONFIG.checkOnStartup),
     skippedVersion: optionalText(source['skippedVersion']),
   };

@@ -32,7 +32,7 @@ describe('open beside: the explicit request for a second column', () => {
 
   const key = (name: string): string => docKey(null, name);
   const shown = (): (string | null)[] =>
-    pager.slots().map((id) => (id === null ? null : (panes.pane(id)?.active ?? null)));
+    pager.current().slots().map((id) => (id === null ? null : (panes.pane(id)?.active ?? null)));
   const caret = (): string | null => panes.focusedPane()?.active ?? null;
   const open = (name: string): Promise<void> =>
     editor.openFile(name, undefined, { keepFocused: true });
@@ -46,15 +46,15 @@ describe('open beside: the explicit request for a second column', () => {
     await beside('b.md');
     expect(shown()).toEqual([key('a.md'), key('b.md')]);
     expect(caret()).toBe(key('b.md'));
-    expect(pager.frameKey()).toBe(panes.focusedId());
-    expect([pager.sliderShown(), pager.maxColumns()]).toEqual([true, 2]);
+    expect(pager.current().frameKey()).toBe(panes.focusedId());
+    expect([pager.current().sliderShown(), pager.current().maxColumns()]).toEqual([true, 2]);
   });
 
   it('a tab opened normally makes no narrow column', async () => {
     await open('a.md');
     await open('b.md');
-    pager.setColumns(pager.maxColumns());
-    expect([pager.count(), pager.sliderShown()]).toEqual([1, false]);
+    pager.current().setColumns(pager.current().maxColumns());
+    expect([pager.count(), pager.current().sliderShown()]).toEqual([1, false]);
   });
 
   it('under two columns of 420 px the note opens as a tab', async () => {
@@ -86,8 +86,8 @@ describe('open beside: the explicit request for a second column', () => {
   it('the slider goes back to one and leaves the kept wish alone', async () => {
     await open('a.md');
     await beside('b.md');
-    pager.setColumns(1);
-    expect([pager.count(), pager.sliderShown(), panes.wanted()]).toEqual([1, false, null]);
+    pager.current().setColumns(1);
+    expect([pager.count(), pager.current().sliderShown(), panes.wanted()]).toEqual([1, false, null]);
     pager.setAreaWidth(2300);
     expect(pager.count()).toBe(2);
   });
@@ -183,6 +183,41 @@ describe('open beside: the explicit request for a second column', () => {
     expect(await editor.saveAs(key('b.md'))).toBe(key('c.md'));
     expect([pager.count(), panes.beside()]).toEqual([2, 2]);
     expect(shown()).toContain(key('c.md'));
+  });
+
+  it('with an area to the right the file opens there, by his gesture and by a plugin; one open already is shown where it stands', async () => {
+    const rows = (): (string | null)[][] => panes.areas().map(({ band }) => band.map((id) => panes.pane(id)!.active));
+    await open('a.md');
+    await open('b.md');
+    pager.divideRight();
+    panes.open(key('a.md'));
+    await beside('c.md');
+    expect(rows()).toEqual([[key('a.md')], [key('b.md'), key('c.md')]]);
+    panes.open(key('a.md'));
+    await pluginSplit('d.md');
+    expect(rows()).toEqual([[key('a.md')], [key('b.md'), key('c.md'), key('d.md')]]);
+    await beside('a.md');
+    expect(rows()).toHaveLength(2);
+    expect(caret()).toBe(key('a.md'));
+    expect(pager.areas().map((area) => area.count())).toEqual([1, 1]);
+  });
+
+  it('"Save as" of the only tab of an area keeps the area; its last tab closed takes it away', async () => {
+    Object.assign(window.dreyApi!, {
+      pickSavePath: () => Promise.resolve('c.md'),
+      readVaultFileIfPresent: () => Promise.resolve(null),
+      saveNote: (request: NoteSaveRequest) =>
+        Promise.resolve({ path: request.path, content: request.body, modifiedMs: 2 }),
+    });
+    const rows = (): (string | null)[][] => panes.areas().map(({ band }) => band.map((id) => panes.pane(id)!.active));
+    await open('a.md');
+    await open('b.md');
+    pager.divideRight();
+    await editor.saveAs(key('b.md'));
+    expect(rows()).toEqual([[key('a.md')], [key('c.md')]]);
+    await editor.closeTab(key('c.md'));
+    expect(rows()).toEqual([[key('a.md')]]);
+    expect(caret()).toBe(key('a.md'));
   });
 
   it('is kept with the layout of the view, like the slider wish', async () => {

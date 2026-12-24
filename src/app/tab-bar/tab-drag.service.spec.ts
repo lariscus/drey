@@ -170,7 +170,7 @@ describe('TabDragService', () => {
       stubPointTarget(fakeBand(3));
       down(svc, band[0], 'x.md');
       move(220); // past the midpoints 50 and 150, before 250 -> place 2
-      expect(svc.dropTarget()).toEqual({ paneId: '', index: 2, kind: 'band' });
+      expect(svc.dropTarget()).toEqual({ paneId: 'a1', index: 2, kind: 'band' });
       expect(docs()).toEqual(['x.md', 'y.md', 'z.md']); // the band holds still while dragged
       up();
       expect(docs()).toEqual(['y.md', 'x.md', 'z.md']);

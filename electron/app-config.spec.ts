@@ -115,7 +115,7 @@ describe('AppConfigStore settings of a newer Drey', () => {
     const store = new AppConfigStore(fakeCipher());
     expect(store.get()).not.toHaveProperty('canvas');
     store.set({ ...store.get(), daily: { ...store.get().daily, dir: 'journal' } });
-    store.patch({ updates: { checkOnStartup: false, skippedVersion: null } });
+    store.patch({ updates: { channel: 'stable', checkOnStartup: false, skippedVersion: null } });
     expect(JSON.parse(readFile())).toMatchObject({ ...stored, daily: { dir: 'journal' }, updates: { checkOnStartup: false } });
   });
 

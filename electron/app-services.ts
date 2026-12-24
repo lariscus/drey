@@ -440,7 +440,12 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   const sessionBackups = new SessionBackupStore();
   // The in-app update system (ADR-0074): inert unless this is a packaged
   // Windows NSIS build; main.ts decides when the startup check runs.
-  const updateService = new UpdateService({ getMainWindow: deps.getMainWindow, quitThen: deps.quitThen, appConfig });
+  const updateService = new UpdateService({
+    getMainWindow: deps.getMainWindow,
+    quitThen: deps.quitThen,
+    appConfig,
+    pluginsStoppedBy: (sdk) => host.pluginsStoppedBy(sdk),
+  });
 
   return {
     appConfig,

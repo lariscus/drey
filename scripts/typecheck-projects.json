@@ -4,6 +4,7 @@
   "plugins/tsconfig.main.json",
   "electron/tsconfig.spec.json",
   "tsconfig.app.json",
+  "tsconfig.spec.json",
   "electron/tsconfig.json",
   "tsconfig.e2e.json",
   "libs/markdown-surface/tsconfig.json",

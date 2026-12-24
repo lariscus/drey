@@ -39,10 +39,10 @@
         [class.under-maximized]="!zen.active() && dock.bottomMaximized()"
       >
         @if (editor.openDocs().length > 0) {
-          <app-pane-pager
-            [class.open-left]="zen.active()"
-            [class.open-right]="zen.active() || !dock.hasRight() || folded('right')"
-            [class.open-bottom]="zen.active()"
+          <app-area-row
+            [openLeft]="zen.active()"
+            [openRight]="zen.active() || !dock.hasRight() || folded('right')"
+            [openBottom]="zen.active()"
           />
         } @else {
           <app-no-document />

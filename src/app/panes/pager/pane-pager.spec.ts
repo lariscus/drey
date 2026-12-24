@@ -2,6 +2,7 @@
 import { TestBed } from '@angular/core/testing';
 import { DreyApi } from '../../../../shared/ipc-api';
 import { PaneService } from '../pane.service';
+import { AreaRow } from './area-row';
 import { PagerService } from './pager.service';
 import { PanePager } from './pane-pager';
 
@@ -40,7 +41,7 @@ describe('PanePager: the columns of the band (req-767)', () => {
     const host = render();
     const slots = Array.from(host.querySelectorAll('.columns > .column'));
     expect(slots.map((slot) => slot.classList.contains('gap'))).toEqual([false, false, false]);
-    expect(host.querySelectorAll('.columns > .seam').length).toBe(2);
+    expect(host.querySelectorAll('.columns .seam').length).toBe(2);
     expect(slots.every((slot) => slot.querySelector('app-pane-leaf') !== null)).toBe(true);
   });
 
@@ -82,7 +83,7 @@ describe('PanePager: the columns of the band (req-767)', () => {
     panes.open('c.md');
     panes.setActive(panes.band()[1]);
     panes.focus(panes.band()[1]); // he writes in the middle
-    const fixture = TestBed.createComponent(PanePager);
+    const fixture = TestBed.createComponent(AreaRow);
     fixture.detectChanges();
     TestBed.tick();
     pager.setAreaWidth(THREE);
@@ -111,6 +112,28 @@ describe('PanePager: the columns of the band (req-767)', () => {
     frame.blur();
     window.dispatchEvent(new Event('blur'));
     expect(panes.focusedId()).toBe(panes.band()[1]);
+  });
+
+  it('draws an area for each he divided off, with a line between them, and one writing frame', () => {
+    panes.open('a.md');
+    panes.open('b.md');
+    panes.open('c.md');
+    const fixture = TestBed.createComponent(AreaRow);
+    fixture.detectChanges();
+    TestBed.tick();
+    pager.setAreaWidth(1201);
+    pager.divideRight();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const framed = (): boolean[] => Array.from(host.querySelectorAll('app-pane-pager')).map((area) => area.querySelector('.column.frame') !== null);
+    expect(host.querySelectorAll('app-seam .seam').length).toBe(1);
+    expect(framed()).toEqual([false, true]);
+    panes.open('a.md');
+    fixture.detectChanges();
+    expect(framed()).toEqual([true, false]);
+    pager.setAreaWidth(800);
+    fixture.detectChanges();
+    expect(framed()).toEqual([false]); // one column on the screen
   });
 
   it('has no name button, no picker and no pin on a column', () => {

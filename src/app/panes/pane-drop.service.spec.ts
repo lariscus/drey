@@ -92,10 +92,10 @@ describe('PaneDropService', () => {
       const open = vi.spyOn(editor, 'openFile').mockResolvedValue(undefined);
       const focus = vi.spyOn(panes, 'focus');
 
-      expect(await svc.openOnBand(transfer({ data: { 'application/x-drey-vault-path': 'v2::notes/a.md' } }))).toBe(true);
+      expect(await svc.openOnBand(transfer({ data: { 'application/x-drey-vault-path': 'v2::notes/a.md' } }), panes.activeId())).toBe(true);
       expect(focus).toHaveBeenCalledWith(panes.activeId());
       expect(open).toHaveBeenCalledWith('notes/a.md', 'v2', { keepFocused: true });
-      expect(await svc.openOnBand(transfer({ data: { 'text/uri-list': 'https://example.com' } }))).toBe(false);
+      expect(await svc.openOnBand(transfer({ data: { 'text/uri-list': 'https://example.com' } }), panes.activeId())).toBe(false);
       expect(open).toHaveBeenCalledTimes(1);
     });
 

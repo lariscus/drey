@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import type { UpdateStatus } from '../../../shared/ipc-api';
+import { isPrerelease } from '../../../shared/updates';
 import { I18nService } from '../i18n';
 
 /**
@@ -43,9 +44,15 @@ export class UpdateService {
   checkNow(): void {
     void window.dreyApi?.checkForUpdates().then((status) => {
       if (status.phase === 'up-to-date') {
-        this.showNotice(this.i18n.t('settings.updates.status.up_to_date', { version: status.currentVersion }));
+        this.showNotice(this.upToDateText(status));
       }
     });
+  }
+
+  /** What "nothing newer" means here: a development state is not the latest version for somebody who looks for stable ones. */
+  upToDateText({ channel, currentVersion }: UpdateStatus): string {
+    const between = channel === 'stable' && isPrerelease(currentVersion);
+    return this.i18n.t(between ? 'settings.updates.status.no_newer_stable' : 'settings.updates.status.up_to_date', { version: currentVersion });
   }
 
   private showNotice(text: string): void {
