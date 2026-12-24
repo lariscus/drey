@@ -1115,6 +1115,11 @@ pair returns when there is room again.
   there when the window has room for two comfortable columns, or while two or
   more are shown. Pulled to the end it means *as many as fit*. Nothing is closed
   when you show fewer.
+- Drag the line between two columns to make one wider and the other narrower.
+  Each keeps at least 420 pixels. Double-click the line to make the two equal.
+  With the keyboard, run *Resize* from the command palette, move the line with
+  the left and right arrow keys and press `Enter`. Drey remembers the widths for
+  each number of columns and in each [view](#views).
 - Drag a tab to reorder it, or into the left or right dock to keep it there.
 - A file you open replaces the current tab, unless that tab is pinned or has
   unsaved changes. A file opened beside replaces nothing.
@@ -1144,8 +1149,8 @@ views stand in the middle of the title bar. At first there is one, *Notes*.
 - **New view from this layout**, in the menu behind the arrow, saves the current
   arrangement under a name.
 - Click a view to switch, or press `Ctrl+1` to `Ctrl+9`.
-- Changes to a view last until you close Drey. *Save changes* keeps them,
-  *Reset … to saved* drops them.
+- What you change in a view stays, also over a restart. *Save changes to …*
+  makes it the arrangement you return to, *Reset … to saved* drops it.
 - A tab belongs to the view it was opened in. *Show this tab in* in its menu
   adds it to others.
 
