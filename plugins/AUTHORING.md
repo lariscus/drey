@@ -186,7 +186,7 @@ if (api.commands.has('assistant.newNoteChat')) {
 }
 ```
 
-The command's payload is plain data. Name it in the command's comment and check it like any foreign data. An unknown id does nothing, so the caller keeps working while the other plugin is off; `commands.has` lets you leave out a button that would do nothing. Set `hidden: true` on a command that only code runs.
+The command's payload is plain data; a command that has something to answer takes a function `answer` in it. Name it in the command's comment and check it like any foreign data. An unknown id does nothing, so the caller keeps working while the other plugin is off; `commands.has` lets you leave out a button that would do nothing. Set `hidden: true` on a command that only code runs.
 
 `assistant.newNoteChat` opens a new chat about a note (`path`, default the open one) and sends `opening` as the user's first message. It does not interrupt a running turn, and it never switches the web on.
 

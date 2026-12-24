@@ -4,6 +4,7 @@ import { isSpawnFailure, type AdoptResult, type BusyResult, type SpawnFailure, t
 import { failureTextKey, invokeFailure, type PaneFailure } from './failure-reason';
 import type { PaneState } from './tab-model';
 import type { SessionRouter } from './session-router';
+import type { TypeProblem } from './type-command';
 
 /** What a pane tells the panel. */
 export interface PaneSessionEvents {
@@ -46,6 +47,10 @@ export class PaneSession {
   private movedFolder = false;
   /** Old output is being drawn: what the terminal answers to a question in it was answered long ago. */
   private replaying = false;
+  /** A key is still down from what opened this pane with a command: its repeats must not run the command. */
+  private heldOver = false;
+  /** What became of the command to type: null once it stands at the prompt (and for a pane without one). */
+  typed: Promise<TypeProblem | null> = Promise.resolve(null);
 
   constructor(
     private readonly api: DreyPluginApi,
@@ -65,17 +70,19 @@ export class PaneSession {
     this.element.append(this.screen, this.overlay);
   }
 
-  /** Builds the terminal (the first one loads xterm) and starts the shell — or, with `runId`, takes that command run (req-988). */
-  async start(appearance: TerminalAppearance = {}, runId?: string): Promise<void> {
+  /** Builds the terminal (the first one loads xterm) and starts the shell, or, with `runId`, takes that command run (req-988). `command` is typed at the first prompt, not run. */
+  async start(appearance: TerminalAppearance = {}, runId?: string, command?: string): Promise<void> {
+    this.heldOver = command !== undefined;
     let terminal: TerminalHandle;
     try {
       terminal = await this.api.ui.terminal.create(this.screen, {
         ...appearance,
-        onChord: (event) => this.events.chord(this.pane.id, event),
+        onChord: (event) => this.isHeldOver(event) || this.events.chord(this.pane.id, event),
       });
     } catch (error) {
       // The terminal itself could not be built (its chunk did not load): the pane says so, Restart tries again.
       console.error('[terminal] could not create the terminal', error);
+      this.typed = Promise.resolve('view');
       this.showFailed('view', () => void this.start(appearance));
       this.events.changed();
       return;
@@ -103,7 +110,7 @@ export class PaneSession {
     );
     this.resizeObserver = new ResizeObserver(() => this.fit());
     this.resizeObserver.observe(this.screen);
-    await (runId === undefined ? this.spawn() : this.adopt(runId));
+    await (runId === undefined ? this.spawn(command) : this.adopt(runId));
   }
 
   get size(): { cols: number; rows: number } | null {
@@ -163,7 +170,12 @@ export class PaneSession {
     this.element.remove();
   }
 
-  private async spawn(): Promise<void> {
+  private isHeldOver(event: KeyboardEvent): boolean {
+    this.heldOver &&= event.repeat;
+    return this.heldOver;
+  }
+
+  private async spawn(command?: string): Promise<void> {
     const terminal = this.terminal;
     if (terminal === null) {
       return;
@@ -177,25 +189,32 @@ export class PaneSession {
         cwd: this.pane.cwd,
         cols: Math.max(1, cols),
         rows: Math.max(1, rows),
+        ...(command === undefined ? {} : { typed: command }),
       })) as SpawnResult | SpawnFailure;
     } catch (error) {
       // No main part to answer (the plugin switched on after Drey started) or a lost IPC.
       console.error('[terminal] could not start the shell', error);
+      this.typed = Promise.resolve(invokeFailure(error));
       this.showFailed(invokeFailure(error), () => void this.spawn());
       this.events.changed();
       return;
     }
-    if (isSpawnFailure(answer) && (await this.moveToStartFolder(answer))) {
+    // A command belongs to its folder: no other one takes its place.
+    if (command === undefined && isSpawnFailure(answer) && (await this.moveToStartFolder(answer))) {
       return this.spawn();
     }
     if (isSpawnFailure(answer)) {
       // Main named the reason: no shell, a folder it refuses, node-pty that would not load, a stopped host.
       console.error(`[terminal] could not start the shell (${answer.failed}): ${answer.detail}`);
+      this.typed = Promise.resolve(answer.failed);
       this.showFailed(answer.failed, () => void this.spawn());
       this.events.changed();
       return;
     }
     this.attach(answer);
+    if (command !== undefined) {
+      this.typed = this.api.backend.invoke('typed', { sessionId: answer.sessionId }).then((failure) => failure as TypeProblem | null, () => 'unknown' as const);
+    }
   }
 
   /**

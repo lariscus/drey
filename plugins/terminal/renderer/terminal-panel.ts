@@ -18,6 +18,7 @@ import { restoreTabs, SessionKeeper } from './session-keeper';
 import { SessionRouter } from './session-router';
 import { TerminalTabs, type PaneState } from './tab-model';
 import { tabView } from './tab-view';
+import type { TypeProblem } from './type-command';
 
 export interface TerminalPanelDeps {
   readonly widgetId: string;
@@ -182,6 +183,14 @@ export class TerminalPanel {
     await this.startPane(this.tabs.addTab({ profileId: chosen.id, profileName: chosen.name, cwd: cwd ?? '' }), runId);
   }
 
+  /** `terminal.typeCommand`: always a tab of its own, for only a new shell is known to stand at its prompt. Null once the command stands there. */
+  async typeCommand({ profileId, profileName }: { profileId: string; profileName: string }, cwd: string, command: string): Promise<TypeProblem | null> {
+    this.api.ui.revealWidget(this.deps.widgetId);
+    await this.first.beforeRequest();
+    const session = await this.startPane(this.tabs.addTab({ profileId, profileName, cwd }), undefined, command);
+    return session.typed;
+  }
+
   /** Settings → Terminal changed the look: every open terminal takes it, and so do new ones. */
   applyAppearance(appearance: TerminalAppearance): void {
     this.appearance = Promise.resolve(appearance);
@@ -231,7 +240,7 @@ export class TerminalPanel {
     }
   }
 
-  private async startPane(pane: PaneState, runId?: string): Promise<void> {
+  private async startPane(pane: PaneState, runId?: string, command?: string): Promise<PaneSession> {
     this.body?.hideNotice();
     const session = new PaneSession(this.api, pane, this.router, {
       changed: () => this.render(),
@@ -248,10 +257,11 @@ export class TerminalPanel {
     });
     this.sessions.set(pane.id, session);
     this.render();
-    await session.start(await (this.appearance ??= loadAppearance(this.api)), runId);
+    await session.start(await (this.appearance ??= loadAppearance(this.api)), runId, command);
     if (this.tabs.focusedPane?.id === pane.id) {
       session.focus();
     }
+    return session;
   }
 
   private chord(paneId: string, event: KeyboardEvent): boolean {
