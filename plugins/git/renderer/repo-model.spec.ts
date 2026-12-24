@@ -13,6 +13,7 @@ import {
   conflictsLeft,
   conflictText,
   distanceText,
+  remoteBlock,
   keyOf,
   okVaults,
   patchLineText,
@@ -48,7 +49,7 @@ function repo(vaultId: string, patch: Partial<OkVault> = {}, status: Partial<Git
     conflictsOutside: [],
     operation: null,
     fetchedAt: null,
-    stashCount: 0,
+    stashCount: 0, hasRemote: true,
     managedBy: null,
     subPath: '',
     discovered: false,
@@ -130,6 +131,29 @@ describe('okVaults', () => {
   it('keeps only the repositories git could read', () => {
     const vaults: VaultGitState[] = [plain('a'), repo('b'), { vaultId: 'c', state: 'no-git' }];
     expect(okVaults(vaults).map((v) => v.vaultId)).toEqual(['b']);
+  });
+});
+
+describe('why Pull or Push cannot be used', () => {
+  const found = { busy: false, inWorkspace: false, vaultName: 'docs' };
+  const ahead = { upstream: 'origin/main', ahead: 2 };
+
+  it.each<[string, OkVault | null, string | null, string | null]>([
+    ['commits to push', repo('v', {}, ahead), null, null],
+    ['in step', repo('v', {}, { upstream: 'origin/main', ahead: 0 }), null, 'Push: nothing to push'],
+    ['not published', repo('v', {}, { upstream: null }), 'Pull: this branch has no upstream yet, push it first', null],
+    ['no remote', repo('v', { hasRemote: false }, { upstream: null }), 'Pull: this repository has no remote', 'Push: this repository has no remote'],
+    ['detached', repo('v', {}, { branch: null }), 'Pull: no branch is checked out', 'Push: no branch is checked out'],
+    ['a merge open', repo('v', { operation: { kind: 'merge', source: null } }, ahead), 'Pull: finish or abort the merge or rebase first', null],
+    ['no repository', null, 'Pull: no Git repository here', 'Push: no Git repository here'],
+  ])('%s', (_name, vault, pull, push) => {
+    expect(remoteBlock(i18n, 'pull', vault, found)).toBe(pull);
+    expect(remoteBlock(i18n, 'push', vault, found)).toBe(push);
+  });
+
+  it('says so while a command runs, and names the plugin of a managed vault first', () => {
+    expect(remoteBlock(i18n, 'push', repo('v', {}, ahead), { ...found, busy: true })).toBe('Push: wait until the running Git command is done');
+    expect(remoteBlock(i18n, 'push', repo('v', { managedBy: 'Crew' }), { ...found, busy: true })).toContain('Managed by Crew');
   });
 });
 

@@ -1754,8 +1754,11 @@ export class DockService {
       });
       return;
     }
+    // From the dock's own outer edge: the workspace rail stands left of the left dock.
+    const rect = this.dockEls.get(side)?.getBoundingClientRect();
+    const edge = side === 'left' ? (rect?.left ?? 0) : (rect?.right ?? window.innerWidth);
     this.beginPointerGesture(event, 'col-resize', (ev) => {
-      this.setDockWidth(side, side === 'left' ? ev.clientX : window.innerWidth - ev.clientX);
+      this.setDockWidth(side, Math.abs(ev.clientX - edge));
     });
   }
 

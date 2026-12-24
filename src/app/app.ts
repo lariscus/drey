@@ -66,6 +66,7 @@ import { TooltipService } from './tooltip';
 import { watchScrollActivity } from './scrollbars/scroll-activity';
 import { opensDailyNote } from './startup-daily';
 import { focusShownText } from './startup-focus';
+import { FocusRoundService } from './focus-round';
 
 /**
  * Root shell: a custom titlebar with the HTML menu bar, then a
@@ -170,16 +171,6 @@ export class App {
 
   /** Guards the one-shot start-up effect. */
   private startupDone = false;
-
-  /** Moves editor focus to the next (`+1`) / previous (`-1`) pane, wrapping. */
-  private stepPaneFocus(dir: 1 | -1): void {
-    const ids = this.panes.paneIds();
-    if (ids.length < 2) {
-      return;
-    }
-    const at = Math.max(0, ids.indexOf(this.panes.focusedId()));
-    this.panes.focus(ids[(at + dir + ids.length) % ids.length]);
-  }
 
   constructor() {
     this.tooltips.start();
@@ -293,6 +284,7 @@ export class App {
     // App-wide keyboard commands. Features register here the same way; the
     // titlebar menu bar invokes the same command ids.
     const keys = inject(KeybindingService);
+    const i18n = inject(I18nService);
     // The user's chords (Settings → Keyboard shortcuts) — the
     // persisted config, never the Settings draft.
     effect(() => {
@@ -402,18 +394,20 @@ export class App {
       run: () => void history.forward(),
     });
 
-    // The caret through the columns in view and then the docked editors (req-763).
+    // The keys round the open areas. After the next render: run from the palette, its dialog is gone by then.
+    const focusRound = inject(FocusRoundService);
+    const step = (direction: 1 | -1): void => void afterNextRender(() => focusRound.step(direction), { injector });
     keys.register({
       id: 'pane.focusNext',
-      label: 'Focus next pane',
+      label: i18n.t('area.focus_next'),
       keybinding: 'F6',
-      run: () => this.stepPaneFocus(1),
+      run: () => step(1),
     });
     keys.register({
       id: 'pane.focusPrev',
-      label: 'Focus previous pane',
+      label: i18n.t('area.focus_previous'),
       keybinding: 'Shift+F6',
-      run: () => this.stepPaneFocus(-1),
+      run: () => step(-1),
     });
 
     // Fold a whole side dock away (the titlebar toggles + View menu rows).
@@ -445,7 +439,6 @@ export class App {
     // content together, in Chromium's steps; the View menu rows share the
     // ids. Injecting the service also installs its Ctrl+wheel guard.
     const windowZoom = inject(WindowZoomService);
-    const i18n = inject(I18nService);
     keys.register({
       id: 'view.zoomIn',
       label: i18n.t('view.zoom.in'),

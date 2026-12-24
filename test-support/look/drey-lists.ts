@@ -164,6 +164,7 @@ addLook({
     'plugins/terminal/renderer/terminal.css': [
       '.term-settings .term-set-profile .sc-desc', // a profile's shell command line
       '.term-settings textarea.term-set-field',
+      '.term-shown', // the lines a paste would run, and the text a program puts on the clipboard
     ],
     'libs/cards/src/plan-card.css': ['.pc-fact-value.is-mono'], // a part's paths and check commands under its reasoning (req-834, req-896)
   },
@@ -198,6 +199,7 @@ addLook({
     'dnd/drag-chrome.ts: overlay',
     'drawio/renderer/frame-theme.ts: probe',
     'plugin-host/code-highlight.ts: host',
+    'terminal/terminal-links.ts: hint', // a tooltip at the pointer: where a link of the output leads
     'tooltip/tooltip.service.ts: node',
     'transcript/diagram-frame.ts: frame',
   ],

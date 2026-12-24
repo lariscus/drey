@@ -552,7 +552,9 @@ in.
 **Quick capture** is the slip of paper beside the keyboard. Press `Ctrl+Alt+N`
 in any program while Drey is running: a small window opens over it. Type what
 came to your mind and press `Ctrl+Enter`. The text stands at the end of today's
-note, under the time of saving, and you are back in the program you were in.
+note, under the time of saving, and you are back in the program you were in. A `#` and
+letters suggest your tags: `Enter` or `Tab` takes the marked one, and `Esc` closes
+the list.
 
 - `Esc` closes the slip and keeps the text. It is there again the next time, also
   after a restart, until you save it.
@@ -943,7 +945,9 @@ in the left dock shows its state. Drey uses the Git installed on your computer.
 The panel follows the document you are in.
 
 - **Head**: *Pull*, *Push* and, under *More Git actions*, fetch, commit and
-  push, merge a branch, stash, amend, and the history of the open file.
+  push, merge a branch, stash, amend, and the history of the open file. The three
+  buttons are always there; one that cannot be used is grey, and its tooltip says
+  why.
 - **Branch**: click it to switch, create or check out a branch. At the right end
   you see how many commits wait to be pushed (↑) and pulled (↓).
 - **Message**: write what you changed and press `Ctrl+Enter` to commit the
@@ -1126,7 +1130,12 @@ pair returns when there is room again.
   To always get a new tab, choose Settings → *Appearance* → *Open documents in*
   → *A new tab*.
 - Right-click a tab to pin it or to close others.
-- `F6` moves the keyboard to the next column or dock.
+- `F6` moves the keyboard to the next open area and `Shift+F6` back: the panels
+  of the left dock from top to bottom, the columns you see from left to right, the
+  panels of the bottom dock, the panels of the right dock, and round again. Closed
+  and folded areas are left out. In Files you land on the selected row, in Search
+  in its field, in the terminal at its prompt and in a note at the caret. It works
+  from the terminal and from a chat's input too.
 
 Your tabs, their cursor positions and unsaved text come back at the next start.
 
@@ -1173,7 +1182,20 @@ plugins* and restart Drey.
   between the parts, `Ctrl+Shift+W` closes one.
 - `Ctrl+C` copies when text is selected, otherwise it interrupts the program.
   `Ctrl+V` pastes.
+- `Ctrl+F` finds text in a terminal. `Enter` and `Shift+Enter` go to the next
+  and the previous match, `Escape` closes the bar.
+- `Ctrl` and a click open a web address, or a link a program made. Hold the
+  pointer over such a link to see where it leads.
+- *Open in terminal* in the menu of a folder or file in Files opens a terminal in
+  that folder. *Open in system terminal* starts the one of your system.
 - *Maximize panel* gives the terminal the whole middle of the window.
+
+Some shells, such as the Command Prompt, take every line break of a pasted text
+as `Enter`. Drey then shows the lines and asks before it pastes them. It does not
+ask when the program in front has said that it takes a paste as one block. A text
+with hidden characters is not pasted there. The first time a program in a
+terminal wants to put something on the clipboard, Drey shows the text and asks;
+the answer holds until the shell ends. Programs can never read the clipboard.
 
 Hiding the panel or switching the workspace ends nothing. Closing a tab or Drey
 asks first if a program still runs. At the next start your terminals come back in

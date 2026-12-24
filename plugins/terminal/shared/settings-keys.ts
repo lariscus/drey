@@ -14,6 +14,10 @@ export const TERMINAL_SETTINGS = {
   ownProfiles: 'ownProfiles',
   /** Ask before a tab, a pane or Drey closes while a program runs (default on). */
   confirmClose: 'confirmClose',
+  /** Ask before a paste whose lines would run as they arrive (default on). */
+  confirmPaste: 'confirmPaste',
+  /** Whether a program may write to the clipboard: `ask` once per shell (default), `allow`, `never`. */
+  programClipboard: 'programClipboard',
   /** Bring tabs, panes and folders back on the next start (default on). */
   reopenOnStart: 'reopenOnStart',
   /** The saved layout itself. */

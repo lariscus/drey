@@ -82,8 +82,8 @@ describe('the saved terminal layout (req-601c)', () => {
       tabs,
       {
         tabs: [
-          { kind: 'leaf', profileId: 'pwsh', cwd: 'E:\\projects\\lariscus' },
-          { kind: 'leaf', profileId: 'pwsh', cwd: 'e:\\Projects\\drey\\scripts' },
+          { kind: 'leaf', profileId: 'pwsh', cwd: 'E:\\projects\\lariscus', here: true },
+          { kind: 'leaf', profileId: 'pwsh', cwd: 'e:\\Projects\\drey\\scripts', here: true },
         ],
         active: 0,
       },
@@ -91,6 +91,9 @@ describe('the saved terminal layout (req-601c)', () => {
       (cwd) => restoredFolder(cwd, vaults),
     );
     expect(panes.map((pane) => pane.cwd)).toEqual(['E:\\projects\\Drey', 'e:\\Projects\\drey\\scripts']);
+    // The folder of *Open in terminal* stays his choice; the start folder in the place of another one is not.
+    expect(panes.map((pane) => pane.here)).toEqual([undefined, true]);
+    expect(readSession({ tabs: [savePane(tabs.tabs[1]!.root, (id) => tabs.pane(id))], active: 0 })?.tabs[0]).toMatchObject({ here: true });
   });
 });
 

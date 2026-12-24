@@ -1,6 +1,7 @@
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete';
 import type { TagEntry } from '../../../../shared/plugin-api/search-types';
 import { tagChipColors } from '../../../../shared/tag-style';
+import { rankTags } from '../../../../shared/tag-suggest';
 import { inCompletableText, markdownContextAt } from '@markdown-surface/markdown-context';
 
 /**
@@ -34,10 +35,7 @@ export function makeTagCompletionSource(config: TagCompletionConfig) {
     }
 
     const query = token.text.slice(1).toLowerCase();
-    const matches = config
-      .getTags()
-      .filter((entry) => entry.tag.startsWith(query))
-      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+    const matches = rankTags(config.getTags(), query);
     if (matches.length === 0) {
       return null;
     }

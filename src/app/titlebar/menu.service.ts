@@ -451,15 +451,15 @@ export class MenuService {
         },
         {
           kind: 'item',
-          label: 'Focus next pane',
+          label: this.i18n.t('area.focus_next'),
           hint: this.hint('pane.focusNext'),
-          run: this.panes.paneIds().length > 1 ? () => this.run('pane.focusNext') : undefined,
+          run: () => this.run('pane.focusNext'),
         },
         {
           kind: 'item',
-          label: 'Focus previous pane',
+          label: this.i18n.t('area.focus_previous'),
           hint: this.hint('pane.focusPrev'),
-          run: this.panes.paneIds().length > 1 ? () => this.run('pane.focusPrev') : undefined,
+          run: () => this.run('pane.focusPrev'),
         },
         {
           kind: 'item',

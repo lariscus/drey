@@ -48,6 +48,8 @@ export interface SpawnPayload {
   readonly cwd: string;
   readonly cols: number;
   readonly rows: number;
+  /** The owner chose this very folder: `cwd` holds also for a profile that starts in one of its own. */
+  readonly here?: true;
   /** A command to type at the new shell's first prompt, without Enter (`typed-command.ts`). `cwd` then holds for every profile. */
   readonly typed?: string;
 }
@@ -269,6 +271,7 @@ export function parseSpawn(payload: unknown): SpawnPayload {
     cwd: text(raw, 'cwd', 'spawn', MAX_PATH_LENGTH),
     cols: int(raw, 'cols', 'spawn', 1, MAX_COLS),
     rows: int(raw, 'rows', 'spawn', 1, MAX_ROWS),
+    ...(raw['here'] === true ? { here: true } : {}),
     ...(raw['typed'] === undefined ? {} : { typed: text(raw, 'typed', 'spawn', MAX_WRITE_LENGTH) }),
   };
 }

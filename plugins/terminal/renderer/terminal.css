@@ -259,6 +259,146 @@
   background: var(--surface-content);
 }
 
+/* ---- over the output: the find bar and a program's question about the clipboard ---- */
+
+/* Over the output, never beside it: opening the bar moves no line. */
+.term-top {
+  position: absolute;
+  z-index: 6;
+  top: var(--space-1);
+  left: var(--space-4);
+  right: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  pointer-events: none;
+}
+
+.term-find,
+.term-ask {
+  max-width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+  color: var(--text-2);
+  font-size: var(--fs-text);
+  pointer-events: auto;
+}
+
+.term-find {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+}
+
+.term-find[hidden] {
+  display: none;
+}
+
+.term-find-field {
+  flex: 0 1 220px;
+  width: 220px;
+  min-width: 60px;
+  height: 24px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-content);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.term-find-field:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* Room for the longest text, so the buttons stand still while the number changes. */
+.term-find-count {
+  flex: none;
+  width: 112px;
+  padding: 0 var(--space-2);
+  color: var(--text-4);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.term-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 420px;
+  padding: var(--space-3);
+}
+
+/* The text a question is about, as it is. */
+.term-shown {
+  max-height: 96px;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow: auto;
+  border-radius: var(--radius-control);
+  background: var(--surface-content);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.term-ask-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* ---- the question before a paste that runs: the host's .plugin-modal box ---- */
+
+.plugin-modal.term-paste {
+  width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  color: var(--text-2);
+  font-size: var(--fs-text);
+}
+
+.term-paste-title {
+  margin: 0;
+  color: var(--text-heading);
+  font-size: var(--fs-text);
+  font-weight: 600;
+}
+
+.term-paste p {
+  margin: 0;
+}
+
+.term-shown.term-paste-lines {
+  max-height: 40vh;
+  /* Room for the numbers of the lines, four digits. */
+  padding-left: calc(3 * var(--space-4));
+}
+
+.term-paste-lines > li {
+  min-height: 1.5em;
+  padding-left: var(--space-1);
+}
+
+.term-paste-lines > li::marker {
+  color: var(--text-4);
+}
+
+.term-paste-lines > .term-paste-more {
+  list-style: none;
+  color: var(--text-4);
+}
+
 /* ---- menus: the profile picker and the pane's context menu (board Picker `.menu`) ---- */
 
 .term-menu {
