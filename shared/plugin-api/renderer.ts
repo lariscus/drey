@@ -22,6 +22,9 @@ export { PLUGIN_IPC_CHANNELS } from './plugin-ipc';
 
 export type { PluginI18nApi, Unsubscribe } from './main-plugin-api';
 
+// SDK 1.228 (ADR-0158): what the owner says about an element of a web page.
+export type { ElementNote, ElementNoteOutcome, ElementNoteReceiver, ElementNotesApi, ElementSourceHint, PageElement } from './element-note';
+
 // SDK 1.125 (req-746): a view a model proposes -- DOM-free, so a plugin's main half names the same shapes.
 export type {
   ViewPlan,
