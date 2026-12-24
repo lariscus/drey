@@ -552,7 +552,9 @@ in.
 **Quick capture** is the slip of paper beside the keyboard. Press `Ctrl+Alt+N`
 in any program while Drey is running: a small window opens over it. Type what
 came to your mind and press `Ctrl+Enter`. The text stands at the end of today's
-note, under the time of saving, and you are back in the program you were in.
+note, under the time of saving, and you are back in the program you were in. A `#` and
+letters suggest your tags: `Enter` or `Tab` takes the marked one, and `Esc` closes
+the list.
 
 - `Esc` closes the slip and keeps the text. It is there again the next time, also
   after a restart, until you save it.
@@ -943,7 +945,9 @@ in the left dock shows its state. Drey uses the Git installed on your computer.
 The panel follows the document you are in.
 
 - **Head**: *Pull*, *Push* and, under *More Git actions*, fetch, commit and
-  push, merge a branch, stash, amend, and the history of the open file.
+  push, merge a branch, stash, amend, and the history of the open file. The three
+  buttons are always there; one that cannot be used is grey, and its tooltip says
+  why.
 - **Branch**: click it to switch, create or check out a branch. At the right end
   you see how many commits wait to be pushed (↑) and pulled (↓).
 - **Message**: write what you changed and press `Ctrl+Enter` to commit the
@@ -1121,7 +1125,12 @@ pair returns when there is room again.
   To always get a new tab, choose Settings → *Appearance* → *Open documents in*
   → *A new tab*.
 - Right-click a tab to pin it or to close others.
-- `F6` moves the keyboard to the next column or dock.
+- `F6` moves the keyboard to the next open area and `Shift+F6` back: the panels
+  of the left dock from top to bottom, the columns you see from left to right, the
+  panels of the bottom dock, the panels of the right dock, and round again. Closed
+  and folded areas are left out. In Files you land on the selected row, in Search
+  in its field, in the terminal at its prompt and in a note at the caret. It works
+  from the terminal and from a chat's input too.
 
 Your tabs, their cursor positions and unsaved text come back at the next start.
 

@@ -16,6 +16,7 @@ const captureApi: CaptureApi = {
   },
   removeClipping: () => ipcRenderer.send(CAPTURE_CHANNELS.removeClipping),
   openNote: () => ipcRenderer.send(CAPTURE_CHANNELS.openNote),
+  tags: () => ipcRenderer.invoke(CAPTURE_CHANNELS.tags),
 };
 
 contextBridge.exposeInMainWorld('captureApi', captureApi);

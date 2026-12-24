@@ -2,7 +2,7 @@ import { app, clipboard, nativeImage, nativeTheme, shell } from 'electron';
 import * as path from 'node:path';
 import type { AppConfig } from '../../shared/app-config';
 import { i18n } from '../../shared/i18n';
-import { CAPTURE_CHANNELS, type CaptureState, type CaptureTexts } from '../../shared/ipc-api';
+import { CAPTURE_CHANNELS, type CaptureState, type CaptureTag, type CaptureTexts } from '../../shared/ipc-api';
 import { appearanceLook } from '../../shared/theme-look';
 import { accentSurfaces } from '../../shared/theme-modes';
 import { Clipping, CLIPPING_ADDRESS } from './clipping';
@@ -10,10 +10,14 @@ import { DayEntryWriter, type DayEntryDeps } from './day-entry';
 import { KeptSlip } from './kept-slip';
 import { SlipWindow } from './slip-window';
 
+export { slipTags } from './slip-tags';
+
 export interface QuickCaptureDeps extends DayEntryDeps {
   readonly config: () => Pick<AppConfig, 'appearance'>;
   /** Opens the day's note in the main window. */
   readonly openNote: () => void;
+  /** What the slip can suggest after a `#`; never rejects. */
+  readonly tags: () => Promise<readonly CaptureTag[]>;
 }
 
 const PNG = 'image/png';
@@ -73,6 +77,7 @@ export class QuickCapture {
   /** The page's channels, on the slip's own `ipc`: no other window can use them. */
   private answer(ipc: Electron.WebContents['ipc']): void {
     ipc.handle(CAPTURE_CHANNELS.load, () => this.state());
+    ipc.handle(CAPTURE_CHANNELS.tags, () => this.deps.tags());
     ipc.on(CAPTURE_CHANNELS.keep, (_event, text: unknown) => {
       if (typeof text === 'string' && this.saving === null) {
         this.problem = null;
@@ -193,5 +198,6 @@ function texts(): CaptureTexts {
     removeClipping: i18n.t('capture.remove_clipping'),
     openNote: i18n.t('capture.open_note'),
     close: i18n.t('capture.close'),
+    tags: i18n.t('capture.tags'),
   };
 }

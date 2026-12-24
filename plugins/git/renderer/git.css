@@ -26,6 +26,27 @@
   display: none;
 }
 
+/* ---- the panel header: Pull, Push and More are always in sight, in one row; a narrow panel shortens
+        the title and the count instead of them ---- */
+
+app-panel-frame .head:has(.git-head-action) {
+  --head-actions: 1;
+}
+
+app-panel-frame .head:has(.git-head-action) .title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+app-panel-frame .head:has(.git-head-action) .head-actions,
+app-panel-frame .head:has(.git-head-action) .plugin-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+}
+
 /* ---- the branch line: repository (several only), branch, distance ---- */
 
 .git-head {

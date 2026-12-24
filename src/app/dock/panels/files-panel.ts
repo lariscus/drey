@@ -116,6 +116,7 @@ interface PendingVaultRename {
   providers: [FilesTreeState],
   templateUrl: './files-panel.html',
   styleUrl: './files-panel.css',
+  host: { '[attr.data-area-entry]': '""', '(drey-area-enter)': 'onAreaEnter($event)' },
 })
 export class FilesPanel {
   protected readonly vault = inject(VaultService);
@@ -608,6 +609,22 @@ export class FilesPanel {
       row?.scrollIntoView({ block: 'nearest' });
       row?.focus({ preventScroll: true });
     }, 0);
+  }
+
+  /** `F6` into the panel: the keys go to the selected row, else to the first, so arrows and Enter work at once. */
+  protected onAreaEnter(event: Event): void {
+    const rows = [...this.host.querySelectorAll<HTMLElement>('.node:not(.editing)')];
+    let row = rows.find((each) => each.matches('.selected[tabindex="0"]'));
+    if (row === undefined) {
+      const first = this.tree.visibleNodes()[0];
+      row = rows[0];
+      if (row === undefined || first === undefined) {
+        return;
+      }
+      this.tree.select(keyOf(first));
+    }
+    event.preventDefault();
+    row.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
   }
 
   /** Manual "re-read every vault from disk" (a full round in main, ADR-0045). */

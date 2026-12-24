@@ -24,7 +24,7 @@ const repo = (staged: number): VaultGitState => ({
   conflictsOutside: [],
   operation: null,
   fetchedAt: null,
-  stashCount: 0,
+  stashCount: 0, hasRemote: true,
   managedBy: null,
   subPath: '',
   discovered: false,

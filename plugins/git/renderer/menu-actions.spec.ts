@@ -8,7 +8,7 @@ import { createRepoSession, type RepoSession } from './repo-session.js';
 
 const repo = (managedBy: string | null): VaultGitState =>
   ({
-    vaultId: 'v', state: 'ok', root: '/repo', prefix: '', stagedOutside: 0, conflictsOutside: [], operation: null, fetchedAt: null, stashCount: 0,
+    vaultId: 'v', state: 'ok', root: '/repo', prefix: '', stagedOutside: 0, conflictsOutside: [], operation: null, fetchedAt: null, stashCount: 0, hasRemote: true,
     managedBy, subPath: '', discovered: false,
     status: { branch: 'main', head: 'abc', upstream: null, ahead: 0, behind: 0, staged: [], unstaged: [], conflicts: [] },
   }) as VaultGitState;

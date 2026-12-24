@@ -73,6 +73,8 @@ export type VaultGitState =
       readonly fetchedAt: string | null;
       /** Number of stashes in the repository. */
       readonly stashCount: number;
+      /** Whether there is somewhere to push to and pull from: an upstream, or a remote. */
+      readonly hasRemote: boolean;
       /**
        * The plugin that structurally manages this vault (SDK 1.32),
        * `null` for an ordinary repository: everything stays visible,

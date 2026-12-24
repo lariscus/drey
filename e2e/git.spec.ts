@@ -52,6 +52,12 @@ test.describe('Source control panel (plugins/git, milestone 65)', () => {
     await refreshStatus(page, panel);
 
     await expect(panel.locator('.git-branch-btn .name')).toHaveText('main');
+    // Pull and Push are in sight without the mouse over the header, greyed with the reason where there is no remote.
+    await page.mouse.move(0, 0);
+    await expect(panel.locator('.head-actions')).toHaveCSS('opacity', '1');
+    const push = panel.locator('button[aria-label="Push"]');
+    await expect(push).toBeDisabled();
+    await expect(push).toHaveAttribute('title', 'Push: this repository has no remote');
     const changes = panel.locator('.git-change');
     await expect(changes).toHaveCount(3);
     await expect(panel.locator('.git-change[data-status="deleted"] .name')).toHaveText('old.md');
