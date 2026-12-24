@@ -35,7 +35,8 @@ import { VaultWatcher } from './vault-watcher';
 import { createConsoleLog } from './console-log';
 import { logLine } from './logger';
 import { i18n } from '../shared/i18n';
-import { createSearchPart, PatternRunner } from './search';
+import { createSearchPart, PatternRunner, type SectionIndex } from './search';
+import { TopicPages } from './topic-page';
 import { DreyService } from './service';
 import { BudgetLedger, BudgetService } from './budget';
 import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, TurnProject } from './conversation';
@@ -72,6 +73,7 @@ export interface AppServices {
   readonly vaultAnnouncer: VaultChangeAnnouncer;
   readonly vaultWatcher: VaultWatcher;
   readonly dailyNotes: DailyNoteManager;
+  readonly topicPages: TopicPages;
   readonly noteManager: NoteManager;
   readonly llm: LlmRouter;
   readonly llmTasks: LlmTaskRegistry;
@@ -355,9 +357,10 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     packaged: app.isPackaged,
     log: consoleLog,
   });
+  let sectionIndex: SectionIndex | null = null;
   const host: PluginHost = new PluginHost({
     dreyService,
-    baseParts: [{ manifest: { id: 'search', name: 'Search', version: '1.0.0', apiVersion: 1 }, module: createSearchPart(patterns) }],
+    baseParts: [{ manifest: { id: 'search', name: 'Search', version: '1.0.0', apiVersion: 1 }, module: createSearchPart(patterns, (index) => (sectionIndex = index)) }],
     // `__dirname` is `dist-electron/electron`, so the built-ins the plugin
     // build script emits live one level up.
     builtinRoot: path.join(__dirname, '..', 'plugins'),
@@ -420,6 +423,21 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     log: consoleLog,
   });
   pluginHost = host;
+  const topicPages = new TopicPages({
+    index: async () => {
+      // A page restored at the start must not read what is not registered yet.
+      await host.activationDone();
+      if (sectionIndex === null) {
+        throw new Error(i18n.t('topic.no_index'));
+      }
+      return sectionIndex;
+    },
+    vaults: () => vaultManager.listVaults(),
+    dailyDir: () => appConfig.get().daily.dir,
+    read: (path, vaultId) => vaultManager.readFile(path, vaultId),
+    tabs: deps.openDocsBridge,
+    tasks: () => host.getTaskQueryProvider(),
+  });
   // Local plugin packages: install/remove under the same user
   // root the host discovers from.
   const pluginInstaller = new PluginInstaller({
@@ -464,6 +482,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     vaultAnnouncer,
     vaultWatcher,
     dailyNotes,
+    topicPages,
     noteManager,
     llm,
     llmTasks,

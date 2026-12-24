@@ -33,7 +33,7 @@ import { I18nPipe, I18nService } from '../i18n';
 import { Icon, type IconName } from '../icons/icon';
 import { caretBehindLeadingTable } from '@markdown-surface/live-preview/leading-table';
 import { EditorPrefsService } from './editor-prefs.service';
-import { WikilinkService } from './wikilinks';
+import { LinkFollower, WikilinkService } from './wikilinks';
 import { MarkdownSurface, type ReviewRoom } from './markdown-surface/markdown-surface';
 import { undoOf } from './markdown-surface/undo-memory';
 import { MarkdownToolbar } from './markdown-toolbar';
@@ -116,6 +116,7 @@ export class Editor implements AfterViewInit, OnDestroy {
   private readonly panes = inject(PaneService);
   private readonly spellcheck = inject(SpellcheckService);
   private readonly wikiLinks = inject(WikilinkService);
+  private readonly links = inject(LinkFollower);
   private readonly contextMenu = inject(EditorContextMenuRegistry);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
@@ -182,37 +183,13 @@ export class Editor implements AfterViewInit, OnDestroy {
   });
 
   /**
-   * Passed to the surface: a `Ctrl`/`Cmd`-click on a `#tag` pill replaces
-   * the sidebar search query with that tag and runs it. An arrow function
-   * so it keeps its `this` when the extension calls it.
-   */
-
-  /**
    * Passed to the surface: a `Ctrl`/`Cmd`-click on a Markdown link. Web /
    * mail targets open in the OS default handler; a `file:` link opens the
    * document in its own program; a vault-relative path opens as a tab
    * (or, for a document type, in its own program too). An arrow function
    * so it keeps `this`.
    */
-  protected readonly activateLink = (href: string): void => {
-    const raw = href.trim();
-    if (/^(https?:|mailto:)/i.test(raw)) {
-      void window.dreyApi.openExternal(raw);
-      return;
-    }
-    if (/^file:/i.test(raw)) {
-      // A document linked where it lives, outside the vault (ADR-0066):
-      // main opens it in its own program, or says why not.
-      window.dreyApi.openLocalDocument(raw).catch((err: unknown) =>
-        this.editor.error.set(err instanceof Error ? err.message : String(err)),
-      );
-      return;
-    }
-    if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith('//')) {
-      return; // some other scheme -- leave it alone
-    }
-    void this.wikiLinks.openMarkdownLink(raw, this.shownDoc());
-  };
+  protected readonly activateLink = (href: string): void => this.links.follow(href, this.shownDoc());
 
   /**
    * A `Ctrl`/`Cmd`-click on a `[[wikilink]]` (req-20): resolve against this

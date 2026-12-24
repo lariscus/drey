@@ -146,6 +146,16 @@ describe('a hit', () => {
   });
 });
 
+describe('the tags of a section', () => {
+  const tagsOf = (content: string) => sectionRecordsFor('a.md', content).map(({ tags }) => tags);
+
+  it('are those of its text, never of the frontmatter', () => {
+    expect(tagsOf('---\ntags: #garden\nupdated: 2026-01-01\n---\nabout #seeds\n')).toEqual([['seeds']]);
+    expect(tagsOf('---\n# a comment\ntags: #garden\n---\nabout #seeds\n')).toEqual([[], ['seeds']]);
+    expect(tagsOf('---\n\nno frontmatter #garden')).toEqual([['garden']]);
+  });
+});
+
 describe('the part before the first heading', () => {
   it('is found by the file name, not by its extension', () => {
     const sections = sectionRecordsFor('notes/garden.md', 'alpha\n');

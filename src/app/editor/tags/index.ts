@@ -1,2 +1,2 @@
-export { tagPills, tagStyleRefresh, type TagPillsConfig } from './tag-pills';
+export { tagAt, tagPills, tagStyleRefresh, type TagPillsConfig } from './tag-pills';
 export { makeTagCompletionSource, type TagCompletionConfig } from './tag-completion';
