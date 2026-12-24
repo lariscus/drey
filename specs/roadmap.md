@@ -14,7 +14,6 @@ Every row was read against the code on 2026-12-24. Ids like `req-505` are the ol
 - req-1004: a file a worker's own program writes in a note folder keeps no version; a snapshot before such a run would settle it.
 - req-601e: `path:line` in the terminal opens a tab in Drey, and the hosts of `~/.ssh/config` are offered as profiles ([details](../docs/design/open/terminal-find-and-links.md)).
 - req-818: open documents and attachments travel as names Pia reads with `vault_read`, not as pushed text.
-- quit-while-writing: when a drive hangs during *Replace all* or *Save all*, Quit says what it waits for and offers to quit anyway.
 - req-732: redo the manual's screenshots after the polish pass.
 - req-608: conversation compaction, deterministic first, summary in a sidecar ([details](../docs/design/open/chat-compaction.md)).
 - point-at-element: in the web browser the owner clicks an element of a page and writes what should change; Drey hands picture, element and page to whoever takes such notes, a plugin or the assistant (owner, 2026-12-24; first after the work that runs now).

@@ -130,3 +130,20 @@ describe('a switch of the workspace', () => {
     expect(payloads['leaving']).toEqual([{ tabs: [leaf()], active: 0 }]);
   });
 });
+
+describe('the head of the panel', () => {
+  it('names the shortcut *New terminal* has now', () => {
+    let [shortcut, changed] = ['Ctrl Shift `', off];
+    const api = { ...fakeApi(), i18n: { t: (key: string, params?: { shortcut?: string }) => `${key} ${params?.shortcut ?? ''}`.trim() }, commands: { shortcut: () => shortcut, onShortcutsChange: (listener: () => void) => ((changed = listener), off) } } as unknown as DreyPluginApi;
+    const head = document.createElement('div');
+    panelOver(api).header.mountTitle(head);
+    const title = (): string => head.querySelector<HTMLButtonElement>('button[aria-label="terminal.cmd.new"]')!.title;
+    expect(title()).toBe('terminal.action.with_shortcut Ctrl Shift `');
+    shortcut = 'Ctrl K';
+    changed();
+    expect(title()).toBe('terminal.action.with_shortcut Ctrl K');
+    shortcut = '';
+    changed();
+    expect(title()).toBe('terminal.cmd.new');
+  });
+});

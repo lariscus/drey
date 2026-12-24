@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import type { WorkspaceView } from '../../../shared/ipc-api';
-import { I18nPipe } from '../i18n';
+import { I18nPipe, I18nService } from '../i18n';
 import { Icon } from '../icons/icon';
 import { WorkspaceMark, WorkspaceService, WorkspaceStatesService, WorkspaceTile, markOf, type WorkspaceMarkKind } from '../workspace';
 import { RAIL_ITEM_PITCH } from './rail-layout';
@@ -25,6 +25,7 @@ const FIRST_KEY = 'drey.rail.workspaces';
 export class RailWorkspaces {
   protected readonly ws = inject(WorkspaceService);
   protected readonly states = inject(WorkspaceStatesService);
+  private readonly i18n = inject(I18nService);
 
   /** How many tiles the rail has room for. */
   readonly visible = input.required<number>();
@@ -52,9 +53,14 @@ export class RailWorkspaces {
     return markOf(this.states.of(view.id));
   }
 
-  /** The name, then what is going on there: what a screen reader says of the tile. */
+  /** The name; for a greyed tile why it is greyed, in the words of the switcher in Files. */
+  protected title(view: WorkspaceView): string {
+    return view.exists ? view.name : this.i18n.t('workspace.switcher.missing', { name: view.name, path: view.mainFolder });
+  }
+
+  /** The tooltip, then what is going on there: what a screen reader says of the tile. */
   protected label(view: WorkspaceView): string {
-    return [view.name, this.states.line(view.id, 'waiting'), this.states.line(view.id, 'running')].filter((part) => part !== null).join(', ');
+    return [this.title(view), this.states.line(view.id, 'waiting'), this.states.line(view.id, 'running')].filter((part) => part !== null).join(', ');
   }
 
   protected scrollBy(tiles: number): void {

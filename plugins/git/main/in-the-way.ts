@@ -91,3 +91,19 @@ export async function pullRebases(git: GitRunner, root: string): Promise<boolean
   const value = (await read('config', '--get', `branch.${branch}.rebase`)) || (await read('config', '--get', 'pull.rebase'));
   return !['', 'false', 'no', 'off', '0'].includes(value.toLowerCase());
 }
+
+/**
+ * The arguments that pull `upstream`, which was fetched just now, from the repository itself: the remote is not asked a
+ * second time, and what comes is what was looked at. A rebase onto an upstream that was rewritten leaves out the
+ * commits it dropped only when git pulls from the remote's own name, so that one asks again.
+ */
+export async function pullArguments(git: GitRunner, root: string, upstream: string, rebases: boolean): Promise<string[]> {
+  const read = (...args: string[]): Promise<string> => git.run(root, args, { readOnly: true }).then((out) => out.trim(), () => '');
+  const ref = await read('rev-parse', '--symbolic-full-name', '@{upstream}');
+  if (upstream === '' || !ref.startsWith('refs/')) {
+    return ['pull'];
+  }
+  // Where git would cut the own commits off; it knows none while the branch only grew since they split.
+  const fork = rebases ? await read('merge-base', '--fork-point', ref, 'HEAD') : '';
+  return fork !== '' && fork !== (await read('merge-base', upstream, 'HEAD')) ? ['pull'] : ['pull', '.', ref];
+}

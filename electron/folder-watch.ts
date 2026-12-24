@@ -37,8 +37,8 @@ const MD_PATH = /\.md$/i;
 /**
  * The watcher of one vault's folder (ADR-0045): gathers what other programs
  * changed there and announces it as one round per burst, under this vault's
- * id. Lives until {@link stop}, or until the watcher reports an error (the
- * folder vanished); it never starts again itself.
+ * id. Lives until {@link stop}, or until its folder is gone or the watcher
+ * reports an error; it never starts again itself.
  */
 export class FolderWatch {
   private readonly watcher: MinimalFsWatcher;
@@ -81,12 +81,26 @@ export class FolderWatch {
       this.watcher.on(kind, (pathArg: unknown, statsArg: unknown) => this.onEvent(kind, pathArg, statsArg));
     }
     this.watcher.on('error', (error: unknown) => {
-      // A vanished vault root surfaces here on Windows/OneDrive. The next
-      // change of the vaults or of the setting starts a new watch.
-      deps.log(`Vault watcher stopped for ${vault.path}: ${error instanceof Error ? error.message : String(error)}`, 'warn');
-      void this.stop();
+      // A vanished vault root surfaces here on Windows/OneDrive.
+      this.end(error instanceof Error ? error.message : String(error));
     });
     deps.log(`Watching for external changes: ${vault.path}`);
+  }
+
+  /**
+   * Nothing more is heard of this folder; the next change of the vaults or of the setting starts a new watch. The
+   * folder itself may be gone, so everything that lists the vaults looks again, not only what shows this one.
+   */
+  private end(reason: string): void {
+    if (this.stopped) {
+      return;
+    }
+    const wasReady = this.ready;
+    this.deps.log(`Vault watcher stopped for ${this.vault.path}: ${reason}`, 'warn');
+    void this.stop();
+    if (wasReady) {
+      this.deps.announcer.announceFullRefresh();
+    }
   }
 
   isRunning(): boolean {
@@ -136,7 +150,11 @@ export class FolderWatch {
       return;
     }
     const relative = nodePath.relative(this.vault.path, pathArg).split(nodePath.sep).join('/');
-    // Empty (the root itself) or outside the root -- both ignored.
+    if (relative === '' && kind === 'unlinkDir') {
+      this.end('The folder is gone.');
+      return;
+    }
+    // The root itself, or outside the root: both ignored.
     if (relative === '' || relative.startsWith('..')) {
       return;
     }

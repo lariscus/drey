@@ -26,7 +26,7 @@
       [attr.data-workspace]="item.id"
       [attr.aria-label]="label(item)"
       [attr.aria-current]="item.active ? 'true' : null"
-      [title]="item.name"
+      [title]="title(item)"
       data-tooltip-side="right"
       [attr.data-tooltip-waiting]="states.line(item.id, 'waiting')"
       [attr.data-tooltip-running]="states.line(item.id, 'running')"

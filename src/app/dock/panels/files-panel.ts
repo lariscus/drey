@@ -434,7 +434,7 @@ export class FilesPanel {
     const path = absolutePath(root, relativePath);
     const tooltip = this.decorationOf(vaultId, relativePath)?.tooltip;
     const notes = [tooltip, ignored === true ? this.i18n.t('files.ignored') : undefined].filter((note) => note !== undefined && note !== '');
-    return [path, ...notes].join(' — ');
+    return [path, ...notes].join(' · ');
   }
 
   protected onFolderClick(vaultId: string, entry: VaultFileEntry, event?: MouseEvent): void {

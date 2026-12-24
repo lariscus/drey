@@ -572,7 +572,8 @@ You can change the keys in Settings → *Keyboard shortcuts*.
 
 **The entry block** is the form of such a section: a heading with the time, and
 the text under it. `/` → *Entry* inserts it anywhere. To change its shape, open it in Settings → *Daily notes* →
-*Entry block*; it may also use `{{tags}}` and `{{content}}`.
+*Entry block*; it may also use `{{tags}}` and `{{content}}`. With a
+[notes folder](#notes-folder), the file lies there and counts for every project.
 
 ---
 
@@ -1285,6 +1286,9 @@ choose for each difference which one to keep.
   restart, even if the file is gone meanwhile.
 - **Untitled tabs** are kept in the hidden `.drafts/` folder when you close Drey
   and open again at the next start.
+- **A drive that does not answer** can hold up saving. If you quit or change the
+  workspace meanwhile, Drey says after a while what it is still writing and offers
+  to go on without it. It never does so by itself.
 - **Files in another encoding** than UTF-8 open for reading only, because saving
   would lose letters. *Save as…* makes a new file from the text as shown.
 - **A damaged settings file** is set aside with `.corrupt-` and the time in its

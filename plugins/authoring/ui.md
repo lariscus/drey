@@ -124,7 +124,7 @@ api.files.registerBranchTitles(({ root }) => titlesByBranch(root)); // { 't/plan
 
 ## Commands and menu rows
 
-`commands.register` (`PluginCommand`) puts a command into the palette and into Settings → Keyboard shortcuts. `keybinding` is only the default; if two commands want the same chord, the first keeps it. `global: true` registers the chord with the operating system: Drey comes to the front and runs the command. Take that only for something the user starts from other programs.
+`commands.register` (`PluginCommand`) puts a command into the palette and into Settings → Keyboard shortcuts. `keybinding` is only the default; if two commands want the same chord, the first keeps it. `global: true` registers the chord with the operating system: Drey comes to the front and runs the command. Take that only for something the user starts from other programs. The user may change or remove any chord: a tooltip prints `commands.shortcut(id)` (SDK 1.227), and `commands.onShortcutsChange` says when to read it again.
 
 Rows go into the existing menus:
 

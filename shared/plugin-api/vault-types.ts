@@ -42,6 +42,8 @@ export interface VaultStatus extends VaultRegistration {
   readonly notes?: true;
   /** SDK 1.223: only of the notes folder: its folder for daily notes. */
   readonly dailyDir?: string;
+  /** SDK 1.227: only of the notes folder: its folder for templates. */
+  readonly templatesDir?: string;
 }
 
 /**

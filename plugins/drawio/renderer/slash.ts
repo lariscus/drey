@@ -40,6 +40,13 @@ export function matchesDiagram(query: string): boolean {
   return LABEL.toLowerCase().startsWith(query.toLowerCase());
 }
 
+/** The typed `/query` in the note, and what puts the embed in its stead. */
+export interface SlashEmbed {
+  readonly from: number;
+  readonly to: number;
+  place(markdown: string): void;
+}
+
 /**
  * `create` makes the diagram file and hands its embed Markdown
  * (`![diagram](…)`) to `place` -- before it opens the diagram tab, while
@@ -47,12 +54,12 @@ export function matchesDiagram(query: string): boolean {
  */
 export function diagramSlashExtension(
   api: DreyPluginApi,
-  create: (place: (markdown: string) => void) => Promise<void>,
+  create: (embed: SlashEmbed) => Promise<void>,
 ): unknown {
   const { language, langMarkdown } = api.editor.cm;
 
   const apply = (view: EditorView, from: number, to: number): void => {
-    void create((markdown) => {
+    const place = (markdown: string): void => {
       // Creating is async: only replace when the typed `/query` is still there.
       if (!view.state.sliceDoc(from, to).startsWith('/')) {
         return;
@@ -63,7 +70,8 @@ export function diagramSlashExtension(
         scrollIntoView: true,
         userEvent: 'input.slashCommand',
       });
-    });
+    };
+    void create({ from, to, place });
   };
 
   const source = (context: CompletionContext): CompletionResult | null => {

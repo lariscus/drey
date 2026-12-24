@@ -141,6 +141,7 @@ describe.runIf(windows)('D-172: what holds a folder on Windows', () => {
   it('the folder of the vault deleted by another program ends the watch', async () => {
     fs.rmSync(vaultA, { recursive: true });
     await vi.waitFor(() => expect(watcher.isRunning()).toBe(false), { timeout: 10_000, interval: 50 });
+    expect(announcer.announceFullRefresh).toHaveBeenCalledExactlyOnceWith();
   });
 
   it('a folder without a subfolder renames under the watcher', async () => {

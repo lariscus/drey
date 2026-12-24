@@ -232,6 +232,16 @@ describe('VaultWatcher', () => {
     expect(warnings).toHaveLength(1);
   });
 
+  it.each([
+    ['the watcher fails', (w: FakeWatcher) => w.emit('error', new Error('root vanished'))],
+    ['the folder itself is told gone', (w: FakeWatcher) => w.emit('unlinkDir', root)],
+  ])('has everything looked at again once the vault\'s folder is gone: %s', async (_name, goes) => {
+    const w = await started();
+    fullRefreshes = 0;
+    goes(w);
+    expect([subject.isRunning(), fullRefreshes]).toEqual([false, 1]);
+  });
+
   describe('releaseWhile (D-172)', () => {
     it('only runs the operation when the watcher is off or watches another vault', async () => {
       await expect(subject.releaseWhile(VAULT_ID, () => Promise.resolve('off'))).resolves.toBe('off');

@@ -66,7 +66,7 @@ describe('git plugin: plugin-managed vaults are read-only (SDK 1.32)', () => {
   it('stage refuses with the managing plugin\'s name', async () => {
     const h = await harness([MANAGED]);
     await expect(h.invoke('stage', { vaultId: MANAGED, paths: [] })).rejects.toThrow(
-      'Managed by Tickets — staging, committing, discarding, pulling and pushing are disabled',
+      'Managed by Tickets: staging, committing, discarding, pulling and pushing are disabled',
     );
   });
 

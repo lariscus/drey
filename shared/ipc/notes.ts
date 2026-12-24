@@ -186,7 +186,7 @@ export interface NoteHistoryEntry {
 
 /**
  * Result of `saveNote`. `content` is the possibly-rewritten note text
- * (`updated:` bumped, `created:` filled) in `\n` form -- the renderer
+ * (`updated:` bumped, or by a save hook) in `\n` form -- the renderer
  * adopts it as the tab's new saved content.
  */
 export interface NoteSaveResult {
@@ -292,13 +292,12 @@ export interface NotesIpc {
   saveExternalFile(request: ExternalSaveRequest): Promise<ExternalSaveResult>;
 
   /**
-   * Saves a note through the tag pipeline (milestone 6): parses the
-   * frontmatter, merges inline `#tag`s from the body into `tags` (topic
-   * notes only -- `daily/` and `templates/` are left alone), bumps
-   * `updated:`, routes tagged entries into their topic's master document,
-   * writes the file, and hands back the rewritten content plus what
-   * happened. Replaces `writeVaultFile` for `.md` documents. Same
-   * path rules / rejection conditions as `readVaultFile`.
+   * Saves a note. The text is written as it is; only an `updated:` that the
+   * frontmatter already has is set to now, nothing is ever added. The plugins'
+   * save hooks may rewrite the text afterwards. A file that changed on disk
+   * since `baseModifiedMs` stays as it is and comes back as `conflict`. A
+   * document a plugin's route owns is saved by that route. Same path rules /
+   * rejection conditions as `readVaultFile`.
    */
   saveNote(request: NoteSaveRequest): Promise<NoteSaveResult>;
 

@@ -117,6 +117,16 @@ describe('PluginConfigStore', () => {
     expect(stored['gitPath']).toBe('git');
   });
 
+  it('two Dreys on the same data keep each other\'s keys', async () => {
+    const file = path.join('/root', 'terminal', 'config.json');
+    const { io } = deferredIo(new Map([[file, '{}']]));
+    const [one, two] = [new PluginConfigStore('/root', io), new PluginConfigStore('/root', io)];
+    await two.get('terminal', 'font');
+    await one.set('terminal', 'shell', 'pwsh');
+    await two.set('terminal', 'font', 'mono');
+    expect(JSON.parse(await io.readFile(file))).toEqual({ shell: 'pwsh', font: 'mono' });
+  });
+
   it('a corrupt config never blocks the plugin; the next set heals it', async () => {
     const files = new Map<string, string>([[path.join('/root', 'old', 'config.json'), '{not json']]);
     const { io, releaseAll } = deferredIo(files);
@@ -124,6 +134,7 @@ describe('PluginConfigStore', () => {
 
     await expect(store.get<string>('old', 'anything')).resolves.toBeUndefined();
     const setP = store.set('old', 'repaired', true);
+    await settle(); // the set looks at the file again
     releaseAll();
     await setP;
     const stored = JSON.parse(files.get(path.join('/root', 'old', 'config.json')) ?? '{}') as Record<string, unknown>;

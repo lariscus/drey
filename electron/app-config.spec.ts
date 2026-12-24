@@ -90,6 +90,23 @@ describe('AppConfigStore secrets', () => {
   });
 });
 
+describe('two Dreys on the same data', () => {
+  it('keep each other\'s settings, also beside one of the same section', () => {
+    const [one, two] = [new AppConfigStore(fakeCipher()), new AppConfigStore(fakeCipher())];
+    one.change({ fields: { appearance: { zoom: 1.25 }, llm: { apiKeys: { 'lmstudio http://localhost:1234/v1': 'sk-one' } } } });
+    two.patch({ budgets: [{ key: '70ef48b31f60aee2', label: 'A', monthlyBudgetUsd: 25 }] });
+    const theirs = two.change({ fields: { appearance: { accent: 'theme' }, llm: { model: 'chosen' } } });
+    one.patch({ llm: { ...one.get().llm, maxOutputTokens: 4096 } });
+
+    expect(theirs.appearance.zoom).toBe(1.25);
+    expect(new AppConfigStore(fakeCipher()).get()).toMatchObject({
+      appearance: { zoom: 1.25 },
+      budgets: [{ monthlyBudgetUsd: 25 }],
+      llm: { model: 'chosen', maxOutputTokens: 4096, apiKeys: { 'lmstudio http://localhost:1234/v1': 'sk-one' } },
+    });
+  });
+});
+
 describe('AppConfigStore settings of a newer Drey', () => {
   const stored = { canvas: { grid: 8 }, editor: { minimap: true }, llm: { model: 'm', mayAct: true } };
 

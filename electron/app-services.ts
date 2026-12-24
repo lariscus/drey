@@ -153,7 +153,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   // settings. A changed templates or prompts folder shifts what the plugins' indexes exclude and
   // what the window lists, as the same change through `config:change` does.
   workspaces.useDeviceNoteFolders(() => appConfig.deviceNoteFolders());
-  vaultManager.useNotesDaily(() => workspaces.dailyNotesHome()?.daily);
+  vaultManager.useNotesHome(() => workspaces.dailyNotesHome());
   workspaces.useNoteFolders((folders) => {
     const before = appConfig.get().templates;
     appConfig.useNoteFolders(folders);
