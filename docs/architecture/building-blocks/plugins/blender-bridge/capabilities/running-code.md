@@ -88,7 +88,7 @@ sequenceDiagram
 2. **The text is read.** From here on only this text counts.
 3. **Blender is asked who it is.** The add-on has nothing that tells one running Blender from another. So a program of the plugin (`instanceProgram`) leaves a random number in the memory of the process at the first question and reads it again later. A new process has none.
 4. **`ApprovalPolicy` looks for an earlier yes.** For a script the yes is kept under vault, path and a checksum of the content.
-5. **You are asked.** For code of a model you see the code. For a script you see its path. Both name the version of the Blender it will run in.
+5. **You are asked.** You see the text that will run, for a script with its path. Characters that would make it look like other code are written out. The question names the version of the Blender it will run in.
 6. **The text is sent with the number.** The carrying program compares the number first. Then it runs a script like a main program, with its folder in the search path.
 7. **The answer comes back:** the end of what was printed, up to 8,000 characters, for a script 4,000. If the code ends itself with `sys.exit`, this ends the code and not Blender. An exit code for a failure is reported as a failure.
 
@@ -130,12 +130,12 @@ A question waits without a limit as long as you can see it. If nobody can see it
 | **A question nobody can see is a no.** | Never run by accident, never wait forever. | `window-questions.spec.ts`, `approval-dialog.spec.ts` |
 | **A bound conversation is asked every time, and its answers are not kept.** | Its code can carry private content to any place. | `tool-runner.spec.ts`, `shared.spec.ts` |
 | **After [text from others](../../../../capabilities/text-from-others.md) code is asked every time**, *Always allow* or not. | A page could have written the code. | `tool-runner.spec.ts` |
+| **After text from others a ticket for Crew and a changed property are asked too**, with everything they hand on (`confirmCall`). | A page could have written the order. | `tool-runner.spec.ts` |
 | **After the question, look whether the conversation still exists.** | You may have started a new one meanwhile. | `tool-runner.spec.ts` |
 
 ## Where a change goes
 
 - **Another kind of code to run:** a new `ApprovalKind`, what names it, a case in `ToolRunner` and a text for the dialog.
-- **Showing the text of a script in the question:** `ToolRunner` has it already in hand. It would go into the question as `code`, and the dialog draws it.
 
 ## Architecture decisions
 

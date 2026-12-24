@@ -71,10 +71,14 @@ question names what was read.
   of a repository. A listing or a search that shows something of the folder
   counts, because a name or a passage is text too;
 - an attached file that lies outside every vault;
+- a prompt file of the owner in a marked folder, once it rides along with a
+  message;
 - the saved record of a conversation that read some.
 
 What the owner types or pastes does not count: Drey cannot know who wrote it.
-Neither do his unmarked notes.
+Neither do his unmarked notes. The names and descriptions of a connected
+server's tools do not count either: the owner connected it himself, and every
+message with the web switched on would be asked otherwise.
 
 **The mark**
 
@@ -89,7 +93,8 @@ Neither do his unmarked notes.
 **How long it lasts**
 
 - As long as the conversation, like the binding to *Private*. It is written into
-  the conversation's note when it happens and stays when the text was cut from
+  the conversation's note before the model gets the text, which is kept back if
+  that fails. It stays when the text was cut from
   what is sent, when the folder is unmarked, and when the turn failed.
 - A new conversation starts without it.
 
@@ -99,6 +104,8 @@ Neither do his unmarked notes.
   question for one change, also where another rule asks as well.
 - A suggestion is not asked before it is made. It changes no note until the owner
   accepts it, and its reason names what was read.
+- An order that a conversation hands to Crew, and a change in another program
+  such as Blender: the owner sees everything that would be handed on.
 - A plugin's tool that changes something and that Drey would run unasked is asked
   for each call.
 - Where nobody can be asked, the change is refused, and the model is told why.
