@@ -254,3 +254,18 @@ it('a change of a workspace whose folder is gone is refused, and the folder is n
   expect(() => manager.update(one, { purpose: 'new' })).toThrow('is not there');
   expect(fs.existsSync(at('one'))).toBe(false);
 });
+
+it.each([
+  ['moving its file back', () => manager.setDefinitionIn(one, 'main')],
+  ['removing the repository with its file', () => manager.removeSource(one, 'app')],
+])('%s is refused whole while the main folder is gone', (_what, change) => {
+  dir('app', '.git');
+  fs.writeFileSync(at('app', '.git', 'HEAD'), 'ref: refs/heads/main\n');
+  manager.switchTo(one);
+  manager.setDefinitionIn(one, 'app');
+  const before = [fs.readFileSync(definition('app'), 'utf8'), fs.readFileSync(configFile(), 'utf8')];
+  fs.renameSync(at('one'), at('one-away'));
+  expect(change).toThrow('is not there');
+  expect(fs.existsSync(at('one'))).toBe(false);
+  expect([fs.readFileSync(definition('app'), 'utf8'), fs.readFileSync(configFile(), 'utf8')]).toEqual(before);
+});

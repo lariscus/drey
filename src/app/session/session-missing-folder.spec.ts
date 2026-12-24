@@ -150,4 +150,83 @@ describe('SessionService: a folder of the workspace is missing', () => {
     await session.flushNow();
     expect(stored().tabs.map((tab) => tab.path)).toEqual(['today.md']);
   });
+
+  /** The folder is reported back: what its files answer is up to `readVaultFile`. */
+  async function comesBack(folder: string): Promise<void> {
+    there.add(folder);
+    await TestBed.inject(VaultService).refresh();
+    TestBed.tick();
+  }
+  const settled = (): Promise<void> => new Promise((done) => setTimeout(done, 30));
+
+  it.each([['cannot be read yet', 'EIO: the network name is gone'], ['is another drive now', 'ENOENT: no such file']])('keeps every tab of a folder that %s, and opens them once it is right', async (_what, reason) => {
+    there.delete('m');
+    await start();
+    const read = window.dreyApi.readVaultFile;
+    window.dreyApi.readVaultFile = () => Promise.reject(new Error(reason));
+    await comesBack('m');
+    await settled();
+    expect(texts()).toHaveLength(2);
+    await session.flushNow();
+    expect(stored().tabs).toHaveLength(4);
+    window.dreyApi.readVaultFile = read;
+    await comesBack('m');
+    await vi.waitFor(() => expect(texts()).toEqual(BEFORE));
+    expect(band()).toEqual(['m::plan.md', 'n::today.md', 'm::soil.md', 'f::code.md']);
+  });
+
+  it('lets go of the tab of a deleted note once its folder gives another file', async () => {
+    there.delete('m');
+    await start();
+    const read = window.dreyApi.readVaultFile;
+    window.dreyApi.readVaultFile = (path, vaultId) => (path === 'soil.md' ? Promise.reject(new Error('ENOENT')) : read(path, vaultId));
+    await comesBack('m');
+    await vi.waitFor(() => expect(texts()).toHaveLength(3));
+    await session.flushNow();
+    expect(stored().tabs.map((tab) => tab.path).sort()).toEqual(['code.md', 'plan.md', 'today.md']);
+  });
+
+  it('takes keys and stores while a folder that is back answers slowly, and what was typed meanwhile wins', async () => {
+    const area = document.createElement('div');
+    area.setAttribute('data-typing-area', '');
+    document.body.append(area);
+    there.delete('m');
+    await start();
+    const read = window.dreyApi.readVaultFile;
+    let answer = (): void => undefined;
+    const answered = new Promise<void>((done) => (answer = done));
+    const reads = vi.fn((path: string, vaultId?: string) => answered.then(() => read(path, vaultId)));
+    window.dreyApi.readVaultFile = reads;
+    await comesBack('m');
+    await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
+    expect(area.hasAttribute('inert')).toBe(false);
+    window.dreyApi.readVaultFile = read;
+    await editor.openFile('plan.md', 'm', { keepFocused: true });
+    window.dreyApi.readVaultFile = reads;
+    editor.updateBuffer('m::plan.md', 'typed by hand');
+    expect(await session.flushNow()).toBe(true);
+    expect([...backups.values()]).toEqual(['typed before', 'typed by hand']);
+    answer();
+    await vi.waitFor(() => expect(texts()).toHaveLength(5));
+    expect(await session.flushNow()).toBe(true);
+    area.remove();
+    expect(reads).toHaveBeenCalledTimes(2);
+    expect(texts()).toEqual(expect.arrayContaining([['m::plan.md', 'typed by hand'], ['plan.md', 'typed before'], ['m::soil.md', 'disk soil.md']]));
+    expect(area.hasAttribute('inert')).toBe(false);
+  });
+
+  it.each([[true, []], [false, ['typed before']]])('removing the workspace asks about the texts that wait (removed: %s)', async (answer, left) => {
+    there.delete('m');
+    await start();
+    const workspaces = TestBed.inject(WorkspaceService);
+    workspaces.state.set({ enabled: true, workspaces: [{ id: 'w', name: 'W', active: true, sources: [] }], activeId: 'w', newWorkspacesIn: '' } as unknown as WorkspaceState);
+    const forget = vi.fn(() => Promise.resolve({ enabled: false, workspaces: [], activeId: null, newWorkspacesIn: '' } as WorkspaceState));
+    window.dreyApi.forgetWorkspace = forget;
+    const confirm = vi.spyOn(TestBed.inject(ConfirmDialogService), 'confirm').mockResolvedValueOnce(true).mockResolvedValue(answer);
+    await workspaces.forget('w');
+    expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ message: expect.stringContaining('“W” keeps unsaved changes (1)') as string, confirmLabel: 'Remove without them' }));
+    expect(forget).toHaveBeenCalledTimes(answer ? 1 : 0);
+    expect([...backups.values()]).toEqual(left);
+    expect(stored().tabs).toHaveLength(answer ? 3 : 4);
+  });
 });

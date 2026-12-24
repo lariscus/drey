@@ -1,4 +1,4 @@
-import { SESSION_KEY } from './shared-layout';
+import { SESSION_KEY, copiesNamedOutside } from './shared-layout';
 
 /** What is read here of a stored session (`session-snapshot.ts`), and all of it that this changes. */
 interface StoredPane {
@@ -52,9 +52,10 @@ function withTabs(layout: StoredLayout, keys: readonly string[]): StoredLayout {
   return { ...layout, panes: { ...layout.panes, [id]: { ...pane, tabs: [...pane.tabs, ...added], active: pane.active ?? added[0]! } } };
 }
 
-/** Text typed while the list of workspaces could not be read goes along to the one that is open once it can: no other window shows it. */
+/** Text typed while the list of workspaces could not be read goes along to the one that is open once it can: no other window shows it. One that another workspace names is that one's. */
 export function carryUnfiledTexts(from: string | null, to: string | null): void {
-  carryTabs(from, to, (tab) => tab.vaultId === null && tab.backupId !== undefined);
+  const elsewhere = copiesNamedOutside(keyFor(from), keyFor(to));
+  carryTabs(from, to, (tab) => tab.vaultId === null && tab.backupId !== undefined && !elsewhere.has(tab.backupId));
 }
 
 /**
