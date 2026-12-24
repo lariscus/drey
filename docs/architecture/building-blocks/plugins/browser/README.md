@@ -13,13 +13,15 @@ This page opens the block *Browser* of [Drey](../../../README.md#5-building-bloc
 - browser tabs: opening, restoring and closing them,
 - one web view per tab, a separate surface with a process of its own, which the main process lays over the window,
 - what a page may load and do,
+- pointing at an element of a page, and the owner's note about it,
 - reading what the owner types as an address or a search.
 
 **It is not responsible for**
 
 - tabs, panes and the saved session as such: the [Shell](../../shell/README.md),
 - knowing when a dialog is open: the Shell, which tells the plugin,
-- giving a model the content of a page. Nothing in the plugin hands the text or a picture of a page to a model. The model's `web_fetch` tool is a separate one of the [model connection](../../model-connection/README.md): it fetches an address itself, is not signed in anywhere, cannot reach the owner's own network, and runs only when the web is allowed for the question.
+- what becomes of a note about an element: the plugin that takes it decides,
+- giving a model the content of a page. Nothing of a page leaves its tab except the one element the owner picks and sends. The model's `web_fetch` tool is a separate one of the [model connection](../../model-connection/README.md): it fetches an address itself, is not signed in anywhere, cannot reach the owner's own network, and runs only when the web is allowed for the question.
 
 ### Interfaces
 
@@ -35,7 +37,7 @@ This page opens the block *Browser* of [Drey](../../../README.md#5-building-bloc
 | Neighbour | What for |
 |---|---|
 | [Shell](../../shell/README.md) | Documents and tabs, the session, the notice that the window needs the space |
-| [Plugin host](../../plugin-host/README.md) | Messages between the two parts |
+| [Plugin host](../../plugin-host/README.md) | Messages between the two parts; the door `elementNotes`, where other plugins register to take notes |
 | Web sites | The pages |
 | Mail program | Links with an e-mail address that the owner clicks |
 
@@ -43,7 +45,7 @@ A browser tab is a document without a file. The core knows it by a key such as `
 
 ## Building block view
 
-![The Browser consists of the tab registration, BrowserStore and mountBrowserTab in the window, and of BrowserViewManager and isAllowedAddress in the main process](parts.svg)
+![The Browser consists of the tab registration, BrowserStore, mountBrowserTab and PointingStore in the window, and of BrowserViewManager, isAllowedAddress and PointingSession in the main process](parts.svg)
 
 *The window knows what a tab is about; the main process holds the page.*
 
@@ -59,6 +61,10 @@ It owns the state of each browser tab: address, title, icon, loading, search, an
 
 It draws the toolbar, the search field and an empty area where the page belongs. It measures that area in every drawn frame and sends a message only if it moved, so the page is in the right place again after a splitter was dragged. It hides the view when the frame goes away or the window needs the space. It also hides it when the page crashed or did not load, and says so in its place with one sentence (`loadFailureText`), because the view would cover it. The view keeps running while hidden.
 
+### `PointingStore`: where he points, and the note
+
+It knows in which tab the owner points, and keeps the note about the element he picked: his words, whom it goes to, and why it was not taken. The note belongs to its tab and stays there when another tab comes to the front. `createNoteBox` draws it. The page has to step aside for that, so a picture of the page from the moment of the click lies under the note. That picture is for the window only and is never handed on.
+
 ### `BrowserViewManager`: the web views
 
 It owns one web view per tab, with its restrictions, and binds them to the main window. It decides where a page may go and whether a view can be seen now. It hides all views when the window loses focus, is minimised or hidden. It also takes `Ctrl+F` out of the page and asks the frame to open the search. It tells web sites the languages that the owner has set in the operating system (`acceptLanguagesOf`), although Drey itself runs in English. A new permission or a new action on a page belongs here.
@@ -66,6 +72,10 @@ It owns one web view per tab, with its restrictions, and binds them to the main 
 ### `isAllowedAddress` and `isAllowedNavigation`: which addresses
 
 They say which addresses a tab may load: `http`, `https` and `about:` pages, and in frames inside a page also the built-in PDF viewer and content the page made itself. They apply to every way in. A new kind of address belongs here, not in the address bar, which only affects comfort.
+
+### `PointingSession`: the element he picks
+
+It takes mouse and keys before the page gets them, and asks the page which element is there. It ends by itself. `readPicked` reads the answer as data of a stranger, and `pictureOf` cuts out the picture and paints over every form field. The two scripts it runs in the page lie in `plugins/browser/page/`, and the build makes one file of each: `pointing.ts` for an isolated world, `hints.ts` for the page's own. A new detail of an element belongs in `describe` and in `readPicked`; without the second it is dropped.
 
 ## Runtime view
 
@@ -105,6 +115,26 @@ sequenceDiagram
 
 A web view is always drawn above everything the window draws, so it has to step aside. The same happens while a splitter or dock is dragged, because the view would follow too late. The right-click menu of a page needs none of this, because it is a menu of the operating system.
 
+### Pointing at an element
+
+```mermaid
+sequenceDiagram
+    participant F as mountBrowserTab
+    participant S as PointingSession
+    participant P as Page, isolated world
+    participant R as Receiver, another plugin
+    F->>S: point
+    S->>P: which element is at the mouse?
+    Note over S: a click is taken here, the page gets none
+    S->>P: describe it, and say where form fields are
+    P-->>S: foreign data
+    S->>S: check, cut, paint fields over
+    S-->>F: the element and its picture
+    F->>R: the note, after Send
+```
+
+If the page goes elsewhere, loads again, crashes or closes before the click, the session ends and nothing is handed over. After the click everything is read already, so a page that loads again by itself does not take the note away. If the owner opens another address, goes back or forward or reloads, the note closes.
+
 ## Crosscutting concepts
 
 ### Data and state
@@ -113,6 +143,7 @@ A web view is always drawn above everything the window draws, so it has to step 
 |---|---|---|
 | Sign-ins, cookies and caches of web sites | A store of its own in Drey's user data folder | The owner signs in again |
 | Address of each open tab | The Shell's saved session | The tab is not opened again |
+| A note that is not sent | Memory | The words are lost with the tab or with Drey |
 | Title, loading state, reason of a failed load, search in the page | Memory | Title and state come back with the page, a search does not |
 
 ### Rules
@@ -126,6 +157,16 @@ A web view is always drawn above everything the window draws, so it has to step 
 **How:** `BrowserViewManager` holds the rule for every view, in the main process. It creates the view in a sandbox, without Node and without a preload script, with a store of its own, and refuses every permission request. It checks an address at each way in: what the window sends, what a saved session holds, where a page goes, redirects and frames.
 
 **Held by:** `view-manager.spec.ts`, for the addresses only. No test holds the sandbox, the missing preload script, the refused permissions or the handling of new windows. Check these by hand after a change to `create`, `preparePartition` or `wireSecurity`.
+
+##### INV-BROWSER-03 Only the element he picks leaves a page, and never what stands in a form field
+
+**The rule:** Nothing is read from a page before the owner points. Then only the picked element is taken, without the content of a form field, in words and in the picture. What comes back is data of a stranger, wherever it goes.
+
+**Why:** A page can hold a password, and it can hold instructions for a model.
+
+**How:** The page's scripts cannot reach the isolated world. `textBelow` skips every field and nothing reads a field's value. `readPicked` takes known fields only, checks their type and cuts their length. `pictureOf` paints over the fields on the pixels; without a clear answer where they are there is no picture. In the note, the page's part is `foreign` and names its source ([ADR-0152](../../../../09_architecture_decisions/0152-a-change-is-asked-after-text-from-others.md)).
+
+**Held by:** `pointing-session.spec.ts`, `page/pointing.spec.ts` and, with a hostile page in the real app, `e2e/browser-pointing.spec.ts`.
 
 ##### INV-BROWSER-02 A web page never covers the window's own dialogs and menus
 
@@ -161,7 +202,12 @@ A crashed page process takes only the page with it. The tab says so and offers *
 
 **Keys typed into a page stay with the page.** The window's keyboard shortcuts do not reach it, as in a normal browser. `Ctrl+F` is the one exception: `BrowserViewManager` catches it before the page does. The price is that Drey's other shortcuts do nothing while the page has the keyboard. ([ADR-0042](../../../../09_architecture_decisions/0042-in-editor-web-browser-tab.md))
 
+**An element is picked in an isolated world, with the mouse taken by the main process.** The page can neither forge the pick nor hear the click, and it still gets no preload script. The price is that the outline stands in the page, where the page can notice it. ([ADR-0158](../../../../09_architecture_decisions/0158-main-points-at-an-element-of-a-web-page.md))
+
 ## Risks and technical debt
+
+- A hint at the source is there only in a development build. File and line come from Svelte, React up to version 18, Angular from 17.1 (for the component, not the place in its template) and tools that write `data-` attributes, such as Astro. Vue gives the file only, React 19 only the component's name.
+- Inside a frame or a closed shadow root no single element can be picked, only the frame or the element that holds it.
 
 - There is no button for the search in a page, only `Ctrl+F`.
 - An address in the owner's own network without a scheme, such as `192.168.1.5`, gets `https://`. If the device answers there without a secure connection, the tab says so and suggests `http://`. If nothing answers at the port for secure connections, as with many devices, the tab says that the connection was refused or timed out, and suggests `http://` for a private IPv4 address and for names ending in `.local`, `.lan`, `.home.arpa` or `.internal`, not for other names.

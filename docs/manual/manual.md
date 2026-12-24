@@ -1225,6 +1225,17 @@ holds your own profiles, the font, the cursor, and these questions.
 beside your notes. Type an address or words to search for. `Ctrl+F` searches in
 the page. Links in notes open in your normal browser.
 
+**Point at an element** in the toolbar is for the app or page you are building.
+The element under the mouse gets an outline, and a click picks it without
+pressing anything in the page. `↑` goes to the element around it, `↓` to the one
+inside, `←` and `→` to the one beside it, and `Enter` picks it. `Esc` ends
+pointing. Then write what should change and send it. The Assistant opens a new
+chat with your words, a picture of the element and its description. If the page
+is a development build that says so, the file and line are in the description
+too.
+
+What stands in form fields is never taken, and it is painted over in the picture.
+
 ---
 
 ## 17. Earlier versions and save conflicts
