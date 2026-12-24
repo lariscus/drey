@@ -30,7 +30,7 @@ import { DocumentSeenStore } from './document-seen-store';
 import { ChatSideFiles } from './chat-side-files';
 import { sideFileDisk } from './side-file-disk';
 import { manifestViewOf } from '../../../shared/llm';
-import { fromPrivate, gatedTasks, heldTask } from '../../../shared/vault-tools';
+import { foreignFolderOf, foreignLabel, fromPrivate, gatedTasks, heldTask } from '../../../shared/vault-tools';
 import { MODEL_CHAT } from '../shared/ask';
 import { chatPrivacy } from './chat-privacy';
 import { hostReadJudge } from './replay-access';
@@ -228,7 +228,7 @@ const plugin: MainPluginModule = {
         judgeRead: hostReadJudge(ctx.vault),
         // ADR-0141 rule 3 for the words of a model without tools (`words-only.ts`).
         landingOf: (path, vaultId) => ctx.vault.landingOf(path, vaultId === null ? undefined : { vaultId }),
-        confirmOutside: (change) => ctx.vault.confirmWrite({ ...change, reason: 'private-read' }),
+        confirmOutside: (change) => ctx.vault.confirmWrite(change),
         listVaults: turnVaults,
         // req-654a: the attached note's open comments ride every turn (SDK 1.105).
         openCommentCount: (path, vaultId) => ctx.vault.openCommentCount(path, { vaultId }),
@@ -244,7 +244,7 @@ const plugin: MainPluginModule = {
         onReasoning: (taskId, text) => responder.reasoning(taskId, text),
         onToolEvent: (taskId, event) =>
           responder.step(taskId, { phase: event.phase, id: event.id, name: event.name, argsJson: event.argsJson, ...(event.ok === undefined ? {} : { ok: event.ok }) }),
-        tasksTool: (access, onPrivate, ownVaults) => {
+        tasksTool: (access, onPrivate, ownVaults, foreign) => {
           // Live at call time: the tasks plugin can (de)activate between
           // asks only via an app restart, but the getter keeps the engine
           // decoupled from the registration order.
@@ -271,6 +271,11 @@ const plugin: MainPluginModule = {
               if (records.some((record) => fromPrivate(right, record.vaultId, record.path))) {
                 await onPrivate();
               }
+              const names = right?.foreign === undefined ? new Map<string, string>() : await vaultNames();
+              await foreign.note(records.flatMap(({ vaultId, path: at }) => {
+                const folder = foreignFolderOf(right, vaultId, at);
+                return folder === null ? [] : [foreignLabel(names.get(vaultId) ?? vaultId, folder)];
+              }));
               return records;
             },
             setDone: (task, done) => index.setDone(task, done),
@@ -296,7 +301,7 @@ const plugin: MainPluginModule = {
         // req-684: the `build` tool's work is the desk's — the renderer's hand-over seam runs the bar's Build.
         build: (request, signal) => buildRelay.request(request, signal),
         proposeView: (proposal, signal) => viewRelay.check(proposal, signal),
-        templateTools: (access, onPrivate, mayReadPrivate, bound) => {
+        templateTools: (access, onPrivate, mayReadPrivate, { bound, foreign }) => {
           // The library of the turn's project, also for a change whose question is answered after a switch.
           const home = ctx.conversations.turnProject()?.vaults.find((vault) => vault.active);
           const at = home === undefined ? {} : { vaultId: home.id };
@@ -317,8 +322,10 @@ const plugin: MainPluginModule = {
                 : null,
             // ADR-0071: a model's deletion is always asked.
             confirmDelete: (request) => ctx.vault.confirmWrite(request),
+            // ADR-0152: and every change after text from others.
+            foreign: foreign.sources,
             // ADR-0141: the template library is judged by the one read point, under the turn's reader.
-            ...templateJudging({ judgeRead: hostReadJudge(ctx.vault), access, active: async () => home ?? (await vaultInfos()).find((vault) => vault.active), mayReadPrivate, onPrivate, bound, landing: (path) => ctx.vault.landingOf?.(path, at) ?? Promise.resolve(path) }),
+            ...templateJudging({ judgeRead: hostReadJudge(ctx.vault), access, active: async () => home ?? (await vaultInfos()).find((vault) => vault.active), mayReadPrivate, onPrivate, onForeign: foreign.note, bound, landing: (path) => ctx.vault.landingOf?.(path, at) ?? Promise.resolve(path) }),
           });
         },
       },

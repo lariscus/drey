@@ -36,6 +36,7 @@ import type {
 } from '../../../shared/conversation';
 import { SEED_IDENTITY } from '../../../packages/companion/src';
 import { BOUND_KEY, BUILD_BOUND, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY, EXTERNAL_BOUND, MEMORY_LINE_BOUND, UNRECORDED_KEY, bindTurn, isBound, recordedAttachments, type AskRefusalKey } from './conversation-binding.js';
+import { ForeignReads, type ForeignTurn } from './foreign-reads.js';
 import { PrivateReads, TurnRead } from './private-reads.js';
 import { nameJudge, type ReadJudge } from './replay-access.js';
 import { pickPreviewStyle } from '../../../shared/text-diff';
@@ -147,6 +148,9 @@ export type ChatFn = (
     /** SDK 1.188: a vault-set or repository call of this call let through something of a *Private* folder. */
     vaultToolsReadPrivate?: (call: { readonly name: string; readonly argsJson: string }) => unknown;
     vaultToolsBound?: () => boolean;
+    /** SDK 1.226 (ADR-0152): the sources of text from others the conversation read, and the host's word on more of them. */
+    vaultToolsForeign?: () => readonly string[];
+    vaultToolsReadForeign?: (sources: readonly string[]) => unknown;
     /** SDK 1.182: refuses an external tool's call (web, MCP) before it runs; null lets it run. */
     vetExternalCall?: (name: string, argsJson: string) => string | null;
   },
@@ -192,9 +196,10 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts {
    * no task provider registered — the tool stays unattached and the
    * prompts don't mention it. `access` (review round 4, H3): the right of the TURN's model, read per query;
    * `onPrivate`: a query showed a task of a *Private* folder — the turn read Private (the conversation binding).
-   * `vaultIds`: the vaults the turn began with; a project opened while it runs is none of them.
+   * `vaultIds`: the vaults the turn began with; a project opened while it runs is none of them. `foreign` is told of a
+   * task from a folder with text from others.
    */
-  tasksTool(access: TurnAccess, onPrivate: () => Promise<void>, vaultIds: ReadonlySet<string>): {
+  tasksTool(access: TurnAccess, onPrivate: () => Promise<void>, vaultIds: ReadonlySet<string>, foreign: ForeignTurn): {
     spec: ToolSpec;
     run(argsJson: string, signal?: AbortSignal): Promise<string>;
     query(opts?: {
@@ -209,9 +214,10 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts {
    * delete over the vault's configured template folder. Gated by the
    * `tools.templates` group; its write rule defaults to unconfirmed
    * (structural, low-risk content; deletes go to
-   * the recycle bin). `bound` (ADR-0141 rule 3): the conversation read *Private* — a template change outside it is asked.
+   * the recycle bin). `read.bound` (ADR-0141 rule 3): the conversation read *Private* — a template change outside it is
+   * asked; `read.foreign` (ADR-0152): after text from others every one is.
    */
-  templateTools(access: TurnAccess, onPrivate: () => Promise<void>, mayReadPrivate: boolean, bound: () => boolean): TemplateTools | null;
+  templateTools(access: TurnAccess, onPrivate: () => Promise<void>, mayReadPrivate: boolean, read: { readonly bound: () => boolean; readonly foreign: ForeignTurn }): TemplateTools | null;
   /**
    * req-684: the `build` tool's work — the attached or named note, or a plain order, handed to the crew
    * through the desk (the renderer's hand-over seam, the bar's very Build). Absent = the tool is never
@@ -434,6 +440,7 @@ export class ChatEngine {
     private readonly ports: ChatEnginePorts,
   ) {
     this.privateReads = new PrivateReads(store, (message) => ports.log?.(message, 'warn'));
+    this.foreignReads = new ForeignReads(store, (message) => ports.log?.(message, 'warn'));
   }
 
   /**
@@ -447,6 +454,9 @@ export class ChatEngine {
 
   /** D-293: the chats a turn read a *Private* folder in, while their note does not say so. */
   readonly privateReads: PrivateReads;
+
+  /** ADR-0152: what each chat read of text from others. */
+  private readonly foreignReads: ForeignReads;
 
   /** What the engine remembers of a chat between turns (req-349): the messages as sent, the note as last seen. */
   private readonly sessions = new ChatSessions();
@@ -561,6 +571,9 @@ export class ChatEngine {
       await read.note().catch(() => Promise.reject(new Error(this.sentence(UNRECORDED_KEY))));
     }
     const view = earlier ?? (await this.store.read(chatPath));
+    // ADR-0152: what the conversation read from others stays with it, for its text, or what was made of it, does too.
+    const foreign = this.foreignReads.turn(chatPath, view.frontmatter.readForeign ?? []);
+    await foreign.note(binding.foreign);
 
     // 2 · The user turn (question + attachment PATHS; bodies ride the
     // message only) is persisted BEFORE the call — a crash leaves a
@@ -675,12 +688,12 @@ export class ChatEngine {
     // must not attach it: its results would masquerade as an answer about
     // the scoped vaults).
     const tasksTool =
-      oneNote || unreadable || !groups.tasks.enabled || !activeInScope ? null : this.ports.tasksTool(turnAccess, notePrivate, new Set(vaults.map((vault) => vault.id)));
+      oneNote || unreadable || !groups.tasks.enabled || !activeInScope ? null : this.ports.tasksTool(turnAccess, notePrivate, new Set(vaults.map((vault) => vault.id)), foreign);
     // The template tools ride every ask too (SDK 1.14) while
     // their group is on; whether a write asks first is the group's rule.
     // Same scope rule as the tasks tool: they read the active vault only.
     const templateTools =
-      oneNote || !groups.templates.enabled || !activeInScope ? null : this.ports.templateTools(turnAccess, notePrivate, local, boundNow);
+      oneNote || !groups.templates.enabled || !activeInScope ? null : this.ports.templateTools(turnAccess, notePrivate, local, { bound: boundNow, foreign });
     // req-551: a request for a ticket, a run or an errand reaches crew_request, whose answer is the crew's own
     // sentence for it. Without a crew plugin there is no sentence, and neither the tool nor its line.
     // req-684: where a crew exists, "build it" reaches the `build` tool, which starts the analysis at once
@@ -807,7 +820,7 @@ export class ChatEngine {
         : {}),
       ...(withTools && externalOn ? { externalTools: true } : {}),
       // The conversation binding: the host reports a vault-set or repository call that let through a *Private* folder.
-      ...(withTools ? { vaultToolsReadPrivate: notePrivate, vaultToolsBound: boundNow } : {}),
+      ...(withTools ? { vaultToolsReadPrivate: notePrivate, vaultToolsBound: boundNow, vaultToolsReadForeign: foreign.note, vaultToolsForeign: foreign.sources } : {}),
       // M3: the web and the MCP servers take no call in a bound conversation.
       ...(withTools && externalOn ? { vetExternalCall: () => (boundNow() ? EXTERNAL_BOUND : null) } : {}),
       // req-611: the repository tools ride every call that takes tools; the host attaches them only
@@ -1083,7 +1096,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     // ADR-0141 rule 3: what Drey would write into the note's comments itself is asked first, as the tools ask.
     const words = await confirmWords(
       this.ports,
-      { note: request.note, action, tools: canCall && result.toolsDropped !== true && !this.toolsRefused(config), bound: boundNow(), access: turnAccess, activeVaultId, prose: proseOutsideFences(result.text) },
+      { note: request.note, action, tools: canCall && result.toolsDropped !== true && !this.toolsRefused(config), bound: boundNow(), foreign: foreign.sources(), access: turnAccess, activeVaultId, prose: proseOutsideFences(result.text) },
       outcome,
     );
     outcome = words.outcome;
@@ -1248,6 +1261,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     });
     if (gone) {
       this.privateReads.forget(chatPath);
+      this.foreignReads.forget(chatPath);
       this.sessions.forget(chatPath);
     }
     return gone;
@@ -1263,6 +1277,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     this.sessions.forget(from);
     this.sessions.forget(to);
     this.privateReads.follow(from, to);
+    this.foreignReads.follow(from, to);
   }
 
   /** The catalog's sentence of a refused turn. */

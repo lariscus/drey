@@ -23,6 +23,7 @@
  * the one exception and rejects as an abort.
  */
 import type { ToolSpec } from '../../../shared/llm';
+import { nobodyToAsk } from '../../../shared/vault-tools';
 
 /** The daily-note seed template — user-deletable, agent-refused. */
 export const DAILY_TEMPLATE_FILE = 'daily.md';
@@ -106,6 +107,15 @@ export function templatePathsInDir(
     .sort((a, b) => a.localeCompare(b));
 }
 
+/** One change the owner is asked about, and what the conversation read that made it a question. */
+export interface TemplateChange {
+  readonly path: string;
+  readonly before: string;
+  readonly after: string;
+  readonly reason?: 'private-read';
+  readonly foreign?: readonly string[];
+}
+
 /** What the tools need from the host; built from the plugin context per ask. */
 export interface TemplateToolsPort {
   /** The configured template folder (vault-relative), e.g. `templates`. */
@@ -122,11 +132,13 @@ export interface TemplateToolsPort {
   /** D-274: why a change at `path` would land outside the vault (a folder link); null or absent: it lands inside. */
   landingRefusal?(path: string): Promise<string | null>;
   /** Asks the user about one change before it is applied; `null` or absent means the group's write rule is `auto`. */
-  confirm?: ((request: { path: string; before: string; after: string; reason?: 'private-read' }) => Promise<boolean>) | null;
+  confirm?: ((request: TemplateChange) => Promise<boolean>) | null;
   /** ADR-0071: the confirm a delete always waits for, whatever the write rule — and rule 3's ask (absent: `confirm`). */
-  confirmDelete?: (request: { path: string; before: string; after: string; reason?: 'private-read' }) => Promise<boolean>;
+  confirmDelete?: (request: TemplateChange) => Promise<boolean>;
   /** ADR-0141 rule 3: whether a change at `path` is asked because the conversation read *Private*; absent: never. */
   asks?(path: string): Promise<boolean>;
+  /** ADR-0152: the sources of text from others the conversation read; while there is one, every change is asked. */
+  foreign?(): readonly string[];
   /**
    * The one access point (ADR-0141): why the turn's reader may not read (`reading`) or change a template at `path` — a
    * *Deny* folder, or *Private* without the flag; null when it may. Absent: outside a workspace, nothing is judged.
@@ -279,6 +291,27 @@ export function createTemplateTools(port: TemplateToolsPort): TemplateTools {
 
   const judged = async (path: string, reading: boolean): Promise<string | null> => (await port.judge?.(path, reading)) ?? null;
 
+  /** What the question names as its reason, beside the change. */
+  const because = (privateRead: boolean): Pick<TemplateChange, 'reason' | 'foreign'> => {
+    const foreign = port.foreign?.() ?? [];
+    return { ...(privateRead ? { reason: 'private-read' as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) };
+  };
+
+  /** Puts a write to the owner where the group's rule or what the conversation read asks for it; null: it may be written. */
+  const refusedWrite = async (change: { readonly path: string; readonly after: string; readonly exists: boolean }, signal: AbortSignal | undefined): Promise<string | null> => {
+    const reasons = because((await port.asks?.(change.path)) === true);
+    const asked = reasons.reason !== undefined || reasons.foreign !== undefined;
+    const ask = asked ? (port.confirmDelete ?? port.confirm) : port.confirm;
+    if (asked && !ask) {
+      return reasons.foreign !== undefined ? nobodyToAsk(reasons.foreign) : 'Error: this conversation read a Private folder, and the change cannot be shown to the user here — nothing was written.';
+    }
+    if (!ask) {
+      return null;
+    }
+    const before = change.exists ? await port.read(change.path) : '';
+    return (await raceSignal(ask({ path: change.path, before, after: change.after, ...reasons }), signal)) ? null : 'The user declined the change.';
+  };
+
   const list = async (): Promise<string> => {
     const all = templatePathsInDir(dir, await port.listMarkdownFiles(), prompts);
     const paths: string[] = [];
@@ -340,16 +373,9 @@ export function createTemplateTools(port: TemplateToolsPort): TemplateTools {
     if (exists && !overwrite) {
       return `A template already exists at ${resolved.path}. Pass "overwrite": true to replace it, or choose another name.`;
     }
-    const asked = (await port.asks?.(resolved.path)) === true;
-    const ask = asked ? (port.confirmDelete ?? port.confirm) : port.confirm;
-    if (asked && !ask) {
-      return 'Error: this conversation read a Private folder, and the change cannot be shown to the user here — nothing was written.';
-    }
-    if (ask) {
-      const before = exists ? await port.read(resolved.path) : '';
-      if (!(await raceSignal(ask({ path: resolved.path, before, after: content, ...(asked ? { reason: 'private-read' as const } : {}) }), signal))) {
-        return 'The user declined the change.';
-      }
+    const refused = await refusedWrite({ path: resolved.path, after: content, exists }, signal);
+    if (refused !== null) {
+      return refused;
     }
     await port.writeAnnounced(resolved.path, content);
     return exists
@@ -379,7 +405,7 @@ export function createTemplateTools(port: TemplateToolsPort): TemplateTools {
     const askDelete = port.confirmDelete ?? port.confirm;
     if (askDelete) {
       const before = await port.read(resolved.path);
-      if (!(await raceSignal(askDelete({ path: resolved.path, before, after: '' }), signal))) {
+      if (!(await raceSignal(askDelete({ path: resolved.path, before, after: '', ...because(false) }), signal))) {
         return 'The user declined the deletion.';
       }
     }

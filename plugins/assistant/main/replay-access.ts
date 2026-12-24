@@ -7,13 +7,16 @@
  * attachment, `vaultId`), else in the active vault — never in another vault by fallback.
  */
 import type { MainPluginContext } from '../../../shared/plugin-api';
-import { decideAccess, fromPrivate, isClosed, type VaultAccess } from '../../../shared/vault-tools';
+import { decideAccess, foreignFolderOf, foreignLabel, fromPrivate, isClosed, type VaultAccess } from '../../../shared/vault-tools';
+import { isAbsoluteNotePath } from '../../../shared/conversation';
 import type { ChatNoteTurn } from '../shared/chat-note.js';
 
 /** The read point's verdict on one file (`MainPluginContext.vault.judgeRead`). */
 export interface ReadVerdict {
   readonly closed: string | null;
   readonly private: boolean;
+  /** The folder with text from others it lies in, as the owner reads its name (ADR-0152). */
+  readonly foreign?: string;
 }
 
 /** Judges reading one vault file for a reader with or without the *Private* flag; never rejects. */
@@ -40,6 +43,8 @@ export interface ReplayAccess {
   readonly held: boolean;
   /** One of them lies in a *Private* folder now. */
   readonly private: boolean;
+  /** What of them holds text from others now, by its sources. */
+  readonly foreign: readonly string[];
   /** The refusal of a file of turn `turn`; null when it may be read again. */
   closed(turn: number, path: string): string | null;
   /** Whether the file turn `turn`'s quote came from is refused. */
@@ -79,7 +84,9 @@ export function nameJudge(access: VaultAccess | undefined, unreadable: boolean):
     if (access === undefined || opts.vaultId === undefined) {
       return { closed: null, private: false };
     }
-    return { closed: isClosed(decideAccess(access, opts.vaultId, path)) ? CLOSED_HERE : null, private: fromPrivate(access, opts.vaultId, path) };
+    const folder = foreignFolderOf(access, opts.vaultId, path);
+    const closed = isClosed(decideAccess(access, opts.vaultId, path)) ? CLOSED_HERE : null;
+    return { closed, private: fromPrivate(access, opts.vaultId, path), ...(folder === null ? {} : { foreign: foreignLabel(opts.vaultId, folder) }) };
   };
 }
 
@@ -126,12 +133,16 @@ export async function judgeReplay(
   return {
     held: files.length > 0,
     private: verdicts.some((verdict) => verdict.private),
+    foreign: foreignOf(verdicts),
     closed: (turn, path) => closed.get(key(turn, path)) ?? null,
     quoteClosed: (turn) => quotes.has(turn),
     refused: [...closed.keys(), ...[...quotes].map((turn) => key(turn, ''))],
     vaultOf: (turn, path) => vaults.get(key(turn, path)) ?? opts.activeVaultId,
   };
 }
+
+/** The sources of text from others among judged files. */
+export const foreignOf = (verdicts: readonly ReadVerdict[]): readonly string[] => verdicts.flatMap((verdict) => (verdict.foreign === undefined ? [] : [verdict.foreign]));
 
 /**
  * Whether a turn is refused by its conversation's earlier files: a reader without the flag, when one lies in a *Private*
@@ -147,8 +158,11 @@ export function heldRefusal(access: ReplayAccess, mayReadPrivate: boolean, unrea
   return unreadable && access.held ? 'unchecked' : null;
 }
 
+/** A file outside every vault, by its own name: nobody marked where it comes from, so it counts as written by others. */
+const outsideSource = (path: string): string => path.split(/[\\/]/).filter((part) => part !== '').pop() ?? path;
+
 /** One file judged in its vault; a file without one (no active vault) is judged where the host reads by default. */
 export async function judgeOne(judge: ReadJudge, file: { readonly path: string; readonly vaultId: string | null }, mayReadPrivate: boolean): Promise<ReadVerdict> {
   const verdict = await judge(file.path, { ...(file.vaultId === null ? {} : { vaultId: file.vaultId }), mayReadPrivate }).catch((): ReadVerdict => ({ closed: NOT_JUDGED, private: false }));
-  return verdict;
+  return isAbsoluteNotePath(file.path) ? { ...verdict, foreign: outsideSource(file.path) } : verdict;
 }
