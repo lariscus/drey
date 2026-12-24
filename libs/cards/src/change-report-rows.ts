@@ -73,6 +73,7 @@ function folded({ t }: RowsDeps, rows: readonly HTMLElement[]): readonly HTMLEle
     more.setAttribute('aria-expanded', String(!rest.hidden));
   });
   more.textContent = t('cards.change.more', { n: rows.length - SHOWN });
+  more.dataset['control'] = 'more';
   more.setAttribute('aria-expanded', 'false');
   return [...rows.slice(0, SHOWN), more, rest];
 }

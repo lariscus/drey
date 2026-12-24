@@ -12,7 +12,7 @@ import { changeReportOf, type ChangeReport, type ReportState } from '../../../sh
 import type { MessageKey } from '../../../shared/i18n';
 import type { ChangeReportHandle } from '../../../shared/plugin-api/renderer';
 import { ChangeReportActions } from './change-report-actions';
-import { el, findingsList, sign, words, type ChangeReportDeps } from './change-report-dom';
+import { el, findingsList, focusIn, sign, words, type ChangeReportDeps } from './change-report-dom';
 import { ChangeReportPage } from './change-report-page';
 import { drawParts } from './change-report-rows';
 
@@ -47,6 +47,7 @@ class ChangeReportCard implements ChangeReportHandle {
     this.element.setAttribute('role', 'group');
     this.element.setAttribute('aria-labelledby', this.id);
     this.actions = new ChangeReportActions(deps, callbacks);
+    this.element.append(this.top, this.pagesElement);
     this.update(view);
   }
 
@@ -55,13 +56,20 @@ class ChangeReportCard implements ChangeReportHandle {
     // What the owner reads is drawn again only when it says something else: his place on a page stays.
     const now = JSON.stringify([view.change, view.notAffected]);
     if (now !== this.shown || view.key !== this.key) {
+      const refocus = view.key === this.key ? focusIn(this.top) : null;
       this.drawPages(report, view.key === this.key);
       this.drawTop(report);
+      refocus?.(this.top);
       this.shown = now;
       this.key = view.key;
     }
     const isAsking = !report.fits && Object.values(this.callbacks).some((one) => one !== undefined);
-    this.element.replaceChildren(this.top, this.pagesElement, ...(isAsking ? [this.actions.element] : []));
+    // What stays is not put in again: that would take the focus from it.
+    if (!isAsking) {
+      this.actions.element.remove();
+    } else if (this.actions.element.parentElement === null) {
+      this.element.append(this.actions.element);
+    }
     this.actions.draw(view, report);
   }
 
@@ -107,15 +115,16 @@ class ChangeReportCard implements ChangeReportHandle {
 
   private drawPages(report: ChangeReport, isSame: boolean): void {
     const { t } = this.deps;
-    const before = isSame ? this.pages : [];
+    const before = (isSame ? this.pages : []).map((page) => ({ page, refocus: focusIn(page.element) }));
     this.pages = report.pages.map((page) => new ChangeReportPage(this.deps, page));
     const head = el('h3', 'cr-pages-title', t('cards.change.pages'));
     const none = report.state.kind === 'refused' ? [] : [head, el('p', 'cr-quiet', t('cards.change.no_pages'))];
     this.pagesElement.replaceChildren(...(report.fits ? [] : this.pages.length === 0 ? none : [head, ...this.pages.map(({ element }) => element)]));
     for (const page of this.pages) {
-      const old = before.find((one) => one.page.path === page.page.path);
+      const old = before.find((one) => one.page.page.path === page.page.path);
       if (old !== undefined) {
-        page.like(old);
+        page.like(old.page);
+        old.refocus?.(page.element);
       }
     }
   }

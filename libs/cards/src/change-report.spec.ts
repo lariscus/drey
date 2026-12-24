@@ -32,6 +32,8 @@ function open(view: ChangeReportView, callbacks: ChangeReportCallbacks = {}) {
 
 afterEach(() => document.body.replaceChildren());
 
+const FITS = (...rows: readonly string[]): string => ['### Architecture change', '', '- verdict: fits', '- why: Only styles change.', ...rows, ''].join('\n');
+
 describe('the report of a planned change', () => {
   it('has its parts in a fixed order, and says "Not checked" where nobody looked', () => {
     const { all, part } = open(viewOf(chapter(ROWS), { unread: 'there is no reader' }));
@@ -66,6 +68,26 @@ describe('the report of a planned change', () => {
     expect(card.element.textContent).toBe('Fits the architecture. Only styles change.');
     expect(all('button')).toHaveLength(0);
   });
+
+  it.each([
+    ['a decision that would change', FITS('- decision: ADR-0060 replaced: the lock goes'), '.is-agrees', 'would change'],
+    ['a decision to be written', FITS('- decision: new: a server opens'), '.is-agrees', 'Still to be written'],
+    ['a line that says something goes', FITS('- gone: Saver'), '.is-refused', 'something changes'],
+    ['a page', FITS('', '<!-- page: docs/a.md -->', '', '<!-- end of pages -->'), '.is-refused', 'something changes'],
+    ['a decision nobody knows', FITS('- decision: ADR-0999 fits: x'), '.cr-state:not(.is-agrees)', 'ADR-0999'],
+  ])('is the whole report when it says "fits" and has %s', (_, text, state, says) => {
+    const { card, all } = open(viewOf(text), { onConfirm: vi.fn() });
+    expect(all(state)).toHaveLength(1);
+    expect(card.element.textContent).toContain(says);
+    expect(card.element.textContent).not.toContain('Fits the architecture.');
+    expect(all('[data-action]')).toHaveLength(3);
+  });
+
+  it('shows every finding of a plan that fits', () => {
+    const view = viewOf(FITS('* why again', '', 'Stray words.'));
+    const { card } = open({ ...view, change: { ...view.change, findings: [{ kind: 'unread_text', weight: 'noted', line: 9, names: { name: 'On a page' } }], pagesNotCompared: ['docs/a.md'], change: { ...view.change.change, pages: [{ page: 'docs/a.md', place: 'section', heading: '', text: '', line: 9 }] } } });
+    expect(card.element.textContent).toMatch(/^Fits the architecture\..*On a page/);
+  });
 });
 
 describe('its actions', () => {
@@ -89,7 +111,7 @@ describe('its actions', () => {
     action('confirm').click();
     expect(action('confirm').title).toBe('Wait until the last step is done.');
     await vi.waitFor(() => expect(status()).toBe('That did not go through. Try again.'));
-    expect(onConfirm).toHaveBeenCalledWith(true);
+    expect(onConfirm).toHaveBeenCalledWith('p1', true);
     expect(open(viewOf(chapter(['- move: Saver to b'])), { onConfirm }).action('confirm').title).toContain('Send it back');
   });
 
@@ -106,12 +128,85 @@ describe('its actions', () => {
     card.update({ ...view, notAffected: ['Editor'] });
     expect(field.value).toBe('Leave the lock');
     all('.cr-send .cr-button')[0]!.click();
-    await vi.waitFor(() => expect(onSendBack).toHaveBeenCalledWith('Leave the lock'));
+    await vi.waitFor(() => expect(onSendBack).toHaveBeenCalledWith('p1', 'Leave the lock'));
     card.update({ ...view, outcome: { kind: 'sent_back', by: 'Kim', at: '2026-12-25T10:05:00', words: 'Leave the lock' } });
     expect(status()).toBe('Sent back by Kim, 25 Dec 2026, 10:05Leave the lock');
     expect(all('[data-action]').map((one) => one.getAttribute('aria-disabled'))).toEqual(['true', 'true', 'true']);
     card.update({ ...view, key: 'p2' });
     expect([status(), field.value]).toEqual(['Waits for you.', '']);
+  });
+});
+
+describe('its actions, one after the other', () => {
+  const plan = viewOf(chapter(ROWS));
+  const settled = (): Promise<void> => new Promise((done) => setTimeout(done));
+
+  it('go through once: both rest until the next view', async () => {
+    const [onConfirm, onSendBack, onShowPicture] = [vi.fn(), vi.fn(), vi.fn()];
+    const { card, all, action, status } = open(plan, { onConfirm, onSendBack, onShowPicture });
+    action('sendBack').click();
+    (all('textarea')[0] as HTMLTextAreaElement).value = 'No';
+    action('confirm').click();
+    await settled();
+    expect(status()).toBe('Passed on. The answer is not here yet.');
+    action('picture').click();
+    await settled();
+    action('confirm').click();
+    all('.cr-send .cr-button')[0]!.click();
+    await settled();
+    expect([onConfirm.mock.calls, onSendBack.mock.calls, onShowPicture.mock.calls]).toEqual([[['p1', false]], [], [['p1']]]);
+    card.update(plan);
+    action('confirm').click();
+    await settled();
+    expect(onConfirm).toHaveBeenCalledTimes(2);
+  });
+
+  it('are free again when the next view came while they ran', async () => {
+    const { card, action, status } = open(plan, { onConfirm: () => card.update(plan) });
+    action('confirm').click();
+    await settled();
+    expect([action('confirm').getAttribute('aria-disabled'), status()]).toEqual(['false', 'Waits for you.']);
+  });
+
+  it('are told which report was on screen, and forget a late answer to the one before', async () => {
+    let answer: (isDone: boolean) => void = () => undefined;
+    const onConfirm = vi.fn(() => new Promise<boolean>((done) => (answer = done)));
+    const { card, action, status } = open(plan, { onConfirm });
+    action('confirm').click();
+    await settled();
+    const late = answer;
+    card.update({ ...plan, key: 'p2' });
+    action('confirm').click();
+    await settled();
+    expect(onConfirm.mock.calls).toEqual([['p1', false], ['p2', false]]);
+    late(false);
+    await settled();
+    expect([action('confirm').getAttribute('aria-disabled'), status()]).toEqual(['true', 'Waits for you.']);
+  });
+
+  it('propose to confirm only what was checked in full', () => {
+    const isProposed = (code: CodeReading, row: string): boolean => open(viewOf(chapter([row]), code), { onConfirm: vi.fn() }).action('confirm').classList.contains('is-primary');
+    expect(isProposed(FACTS, '- change: Saver: x')).toBe(true);
+    expect([isProposed({ ...FACTS, leftOut: ['a.ts'] }, '- change: Saver: x'), isProposed({ unread: 'x' }, '- change: Saver: x'), isProposed(FACTS, '- change: Nobody: x')]).toEqual([false, false, false]);
+  });
+});
+
+describe('another view of the same report', () => {
+  it('leaves the focus where it is, also on a page that is drawn again', () => {
+    const view = viewOf(chapter(ROWS, '# Saving\n\nTwo classes write.'));
+    const { card, all, action } = open(view, { onSendBack: vi.fn() });
+    all('.cr-fold')[0]!.click();
+    action('sendBack').click();
+    const field = all('textarea')[0] as HTMLTextAreaElement;
+    const lost = vi.fn();
+    field.addEventListener('blur', lost);
+    card.update({ ...view });
+    card.update({ ...view, notAffected: ['Editor'] });
+    expect([document.activeElement, lost.mock.calls.length]).toEqual([field, 0]);
+    all('.cr-seg-part')[1]!.focus();
+    card.update({ ...view, notAffected: ['Saver'] });
+    expect(document.activeElement).toBe(all('.cr-seg-part')[1]);
+    expect(card.element.contains(document.activeElement)).toBe(true);
   });
 });
 
@@ -151,5 +246,12 @@ describe('words a model wrote', () => {
 
   it('show a sign that turns the text around', () => {
     expect(open(viewOf(chapter(['- change: Saver: a\u202eb']))).part('changed')).toContain('a[U+202E]b');
+    const sign = '\u202e';
+    const page = `# Saving\n\n## A ${sign} b\n\nIt is ${sign}never \`a${sign}\` so.\n\n\`\`\`\na ${sign} b\nc\n\`\`\`\n\n\`\`\`mermaid\ngraph ${sign}\n\`\`\``;
+    const { card, all } = open({ ...viewOf(chapter([], page), FACTS, () => PAGE), closed: { confirm: sign }, outcome: { kind: 'confirmed', by: sign, at: sign } }, { onConfirm: vi.fn() });
+    all('.cr-fold')[0]!.click();
+    expect(all('.cr-text')[0]!.textContent).toContain('It is [U+202E]never a[U+202E] so.');
+    expect(all('.cr-text pre').map((one) => one.textContent)).toEqual(['a [U+202E] b\nc\n', 'graph [U+202E]\n']);
+    expect(card.element.outerHTML).not.toContain(sign);
   });
 });

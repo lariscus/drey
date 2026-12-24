@@ -41,7 +41,7 @@ export class ChangeReportPage {
     this.fold = button('cr-fold', () => this.open(!this.isOpen), icon('chevron-right', 16), el('span', 'cr-page-title', words(page.title)));
     this.fold.setAttribute('aria-controls', this.body.id);
     this.fold.setAttribute('aria-expanded', 'false');
-    this.fold.title = page.path;
+    this.fold.title = words(page.path);
     const fate = FATES[page.fate];
     const about = page.page === null ? t('cards.change.not_checked') : fate !== null ? t(fate) : page.page.unseen ? '' : t('cards.change.page.places', { n: page.places });
     this.head.append(this.fold, el('span', 'cr-quiet', about), this.tools);

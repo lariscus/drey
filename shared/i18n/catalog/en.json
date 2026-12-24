@@ -920,6 +920,7 @@
   "cards.change.done.confirmed": "Confirmed by {by}, {at}",
   "cards.change.done.anyway": "Confirmed by {by} in spite of the contradictions, {at}",
   "cards.change.done.sent_back": "Sent back by {by}, {at}",
+  "cards.change.passed_on": "Passed on. The answer is not here yet.",
   "cards.change.failed": "That did not go through. Try again.",
   "cards.change.closed.confirmed": "It is confirmed already.",
   "cards.change.closed.sent_back": "It was sent back. A new plan comes first.",

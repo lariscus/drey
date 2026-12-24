@@ -32,6 +32,21 @@ export function button(className: string, onClick: () => void, ...content: reado
 /** Words a model wrote: always text, never markup, and a sign nobody would see is written out. */
 export const words = (text: string): string => text.split('\n').map(withNamedSigns).join('\n');
 
+/** What tells a control from the others around it when all of them are drawn again; `data-control` where its words change. */
+const nameOf = (node: HTMLElement): string => [node.className, node.dataset['control'] ?? node.getAttribute('aria-label') ?? node.textContent].join('|');
+
+/** Where the focus is within `root`, to give it back to the same control of what is drawn in its place. */
+export function focusIn(root: HTMLElement): ((next: HTMLElement) => void) | null {
+  const node = document.activeElement;
+  if (!(node instanceof HTMLElement) || node === root || !root.contains(node)) {
+    return null;
+  }
+  const same = (within: HTMLElement): readonly HTMLElement[] => [...within.querySelectorAll<HTMLElement>(node.tagName)].filter((one) => nameOf(one) === name);
+  const name = nameOf(node);
+  const at = same(root).indexOf(node);
+  return (next) => same(next)[at]?.focus({ preventScroll: true });
+}
+
 /** A sentence of the catalog with elements at the places of its parameters. */
 export function sentence(t: I18n['t'], key: MessageKey, places: Readonly<Record<string, Child>>): readonly Child[] {
   const names = Object.keys(places);

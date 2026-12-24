@@ -232,7 +232,7 @@ board.update([
 const change = checkChange(parseChange(text), { unread: 'there is no reader for this code' }, pageOf);
 const report = api.ui.createChangeReport(
   { key: planId, change },
-  { onConfirm: (anyway) => confirm(planId, anyway), onSendBack: (words) => sendBack(planId, words) },
+  { onConfirm: (key, anyway) => confirm(key, anyway), onSendBack: (key, words) => sendBack(key, words) },
 );
 host.append(report.element);
 report.update({ key: planId, change, outcome: { kind: 'confirmed', by: 'Kim', at: new Date().toISOString() } });
@@ -240,7 +240,8 @@ report.update({ key: planId, change, outcome: { kind: 'confirmed', by: 'Kim', at
 
 - Without facts of the code the report says *Not checked*, never that all is well. `notAffected` is the caller's: leave it out when nobody has checked it.
 - An action without a callback is greyed with its reason; `closed` gives a reason of your own. No callback at all makes a report to read.
-- `onConfirm` gets `true` when something contradicts and the user confirms anyway. A callback that answers `false` or fails is shown as failed. What was decided comes back in `outcome`.
+- Every callback gets the `key` of the report that was on screen when the user pressed; `onConfirm` then gets `true` when something contradicts and the user confirms anyway. A callback that answers `false` or fails is shown as failed. After a success *Confirm* and *Send back* rest until your next `update`; what was decided comes back in its `outcome`.
+- A verdict `fits` is drawn as one line only when nothing speaks against it: no decision that changes or is new, and no finding heavier than a note. Everything else is the whole report.
 - On a ground other than the content surface, set `--cr-bg`: the head of an open page stays in view while the text scrolls below it.
 
 **Plan.** You give the parts in order with their `state`; the card makes the counts, the grouping and *Accept all*. A callback you leave out draws no control. `below(key)` adds an element of yours under a part and is asked at every draw. `accepting` or `setBusy(true)` rests the card while you work.

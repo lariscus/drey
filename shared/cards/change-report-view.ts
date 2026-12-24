@@ -28,15 +28,17 @@ export interface ChangeReportOutcome {
 }
 
 /**
- * The actions. While the promise of one runs, all of them rest; a rejection or `false` says that it did not go through.
- * What was decided the card shows only from `outcome` of the next view. One that is left out is greyed; with none at all
- * the card is only for reading.
+ * The actions. Each is told the `key` of the report that was on screen when it was pressed: another may have come since.
+ * While the promise of one runs, all of them rest; a rejection or `false` says that it did not go through. After a
+ * success *Confirm* and *Send back* rest until the next `update`, which one made inside the callback is as well. What was
+ * decided the card shows only from `outcome` of that view. A late answer to a report with another key counts for nothing.
+ * One that is left out is greyed; with none at all the card is only for reading.
  */
 export interface ChangeReportCallbacks {
   /** `anyway`: the card showed him that something contradicts the change. */
-  readonly onConfirm?: (anyway: boolean) => ChangeReportReply;
-  readonly onSendBack?: (words: string) => ChangeReportReply;
-  readonly onShowPicture?: () => ChangeReportReply;
+  readonly onConfirm?: (key: string, anyway: boolean) => ChangeReportReply;
+  readonly onSendBack?: (key: string, words: string) => ChangeReportReply;
+  readonly onShowPicture?: (key: string) => ChangeReportReply;
 }
 
 export type ChangeReportReply = void | boolean | Promise<void | boolean>;

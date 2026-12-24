@@ -23,7 +23,11 @@ export class ChangeReportActions {
   private readonly send: HTMLButtonElement;
   private view: ChangeReportView | null = null;
   private report: ChangeReport | null = null;
-  private isBusy = false;
+  /** After a decision went through, a second one would be about the same report; the next view frees them. */
+  private rest: 'none' | 'running' | 'passed_on' = 'none';
+  /** Counts the reports: an answer that comes after its report has gone is not for this one. */
+  private turn = 0;
+  private hasNewView = false;
 
   constructor(
     private readonly deps: ChangeReportDeps,
@@ -51,16 +55,25 @@ export class ChangeReportActions {
   }
 
   draw(view: ChangeReportView, report: ChangeReport): void {
-    if (this.view?.key !== view.key) {
+    const isOther = this.view?.key !== view.key;
+    const wasInForm = this.form.contains(document.activeElement);
+    if (isOther) {
       this.field.value = '';
-      this.form.hidden = true;
+      this.turn += 1;
     }
+    if (isOther || this.rest === 'passed_on') {
+      this.rest = 'none';
+    }
+    this.hasNewView = true;
     this.view = view;
     this.report = report;
-    if (view.outcome !== undefined) {
+    if (isOther || view.outcome !== undefined) {
       this.form.hidden = true;
     }
     this.paint();
+    if (wasInForm && this.form.hidden) {
+      this.buttons.querySelector<HTMLElement>('[data-action="sendBack"]')?.focus();
+    }
     this.say(null);
   }
 
@@ -68,13 +81,13 @@ export class ChangeReportActions {
     const { t } = this.deps;
     const focused = [...this.buttons.children].indexOf(document.activeElement as Element);
     const anyway = this.report !== null && confirmsHow(this.report) === 'anyway';
-    const confirm = this.action('confirm', t(anyway ? 'cards.change.action.anyway' : 'cards.change.action.confirm'), () => this.run(() => this.callbacks.onConfirm?.(anyway)));
-    // Against a contradiction it is his word, not the way the card proposes.
-    confirm.classList.toggle('is-primary', !anyway);
+    const confirm = this.action('confirm', t(anyway ? 'cards.change.action.anyway' : 'cards.change.action.confirm'), () => this.run((key) => this.callbacks.onConfirm?.(key, anyway), true));
+    // The card proposes it only when all was looked up and agrees; else it is the word of whoever presses.
+    confirm.classList.toggle('is-primary', this.report?.state.kind === 'agrees');
     const back = this.action('sendBack', t('cards.change.action.send_back'), () => this.openForm(this.form.hidden === true));
     back.setAttribute('aria-expanded', String(!this.form.hidden));
     back.setAttribute('aria-controls', this.form.id);
-    const picture = this.action('picture', t('cards.change.action.picture'), () => this.run(() => this.callbacks.onShowPicture?.()));
+    const picture = this.action('picture', t('cards.change.action.picture'), () => this.run((key) => this.callbacks.onShowPicture?.(key), false));
     this.buttons.replaceChildren(picture, back, confirm);
     (this.buttons.children[focused] as HTMLElement | undefined)?.focus();
     this.paintSend();
@@ -103,8 +116,8 @@ export class ChangeReportActions {
     if (own !== undefined) {
       return words(own);
     }
-    if (this.isBusy) {
-      return t('cards.change.closed.busy');
+    if (this.rest === 'running' || (this.rest === 'passed_on' && id !== 'picture')) {
+      return t(this.rest === 'running' ? 'cards.change.closed.busy' : 'cards.change.passed_on');
     }
     if (id === 'confirm' && confirmsHow(this.report!) === 'never') {
       return t('cards.change.closed.refused');
@@ -121,7 +134,7 @@ export class ChangeReportActions {
       this.status.replaceChildren(text ?? t('cards.change.waits'));
       return;
     }
-    const who = { by: words(outcome.by), at: dayAndTime(outcome.at) };
+    const who = { by: words(outcome.by), at: words(dayAndTime(outcome.at)) };
     const isConfirmed = outcome.kind === 'confirmed';
     const line = t(isConfirmed ? (outcome.anyway === true ? 'cards.change.done.anyway' : 'cards.change.done.confirmed') : 'cards.change.done.sent_back', who);
     const said = outcome.words === undefined || outcome.words === '' ? [] : [el('div', 'cr-said', words(outcome.words))];
@@ -136,36 +149,45 @@ export class ChangeReportActions {
 
   private paintSend(): void {
     const isEmpty = this.field.value.trim() === '';
-    this.send.setAttribute('aria-disabled', String(isEmpty || this.isBusy));
-    this.send.title = isEmpty ? this.deps.t('cards.change.closed.no_words') : '';
+    const why = this.closed('sendBack') ?? (isEmpty ? this.deps.t('cards.change.closed.no_words') : null);
+    this.send.setAttribute('aria-disabled', String(why !== null));
+    this.send.title = why ?? '';
   }
 
   private sendWords(): void {
+    const why = this.closed('sendBack');
+    if (why !== null) {
+      this.say(why);
+      return;
+    }
     const text = this.field.value.trim();
     if (text === '') {
       this.say(this.deps.t('cards.change.closed.no_words'));
       this.field.focus();
       return;
     }
-    this.run(() => this.callbacks.onSendBack?.(text));
+    this.run((key) => this.callbacks.onSendBack?.(key, text), true);
   }
 
-  /** All actions rest while one runs. What came of it the next view says; here only that it did not go through. */
-  private run(act: () => ChangeReportReply | undefined): void {
-    if (this.isBusy) {
-      return;
-    }
+  /** All actions rest while one runs. What came of it the next view says; here only whether it went through. */
+  private run(act: (key: string) => ChangeReportReply | undefined, decides: boolean): void {
+    const { rest: before, turn } = this;
     const { key } = this.view!;
     const settle = (isDone: boolean): void => {
-      this.isBusy = false;
+      if (turn !== this.turn) {
+        return;
+      }
+      const isPassedOn = isDone && decides && !this.hasNewView;
+      this.rest = isPassedOn ? 'passed_on' : this.hasNewView ? 'none' : before;
       this.paint();
-      if (!isDone && this.view?.key === key) {
-        this.say(this.deps.t('cards.change.failed'));
+      if (isPassedOn || !isDone) {
+        this.say(this.deps.t(isDone ? 'cards.change.passed_on' : 'cards.change.failed'));
       }
     };
-    this.isBusy = true;
+    this.rest = 'running';
+    this.hasNewView = false;
     this.paint();
-    void Promise.resolve()
+    void Promise.resolve(key)
       .then(act)
       .then((done) => settle(done !== false), () => settle(false));
   }

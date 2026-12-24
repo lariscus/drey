@@ -6,7 +6,7 @@
  */
 import type { ChangedPage, PageBlock, Run } from '../../../shared/architecture-change';
 import { withNamedSigns } from '../../../shared/architecture-change';
-import { button, el, type ChangeReportDeps, type Child } from './change-report-dom';
+import { button, el, words, type ChangeReportDeps, type Child } from './change-report-dom';
 
 export interface DrawnPage {
   readonly nodes: readonly HTMLElement[];
@@ -103,7 +103,7 @@ function drawBlock(deps: ChangeReportDeps, block: PageBlock): HTMLElement {
       return node;
     }
     case 'code':
-      return el('pre', name, ofFate(fate, block.source));
+      return el('pre', name, ofFate(fate, words(block.source)));
     case 'diagram':
       return drawDiagram(deps, block, name);
     default:
@@ -115,8 +115,9 @@ const ofFate = (fate: PageBlock['fate'], ...content: readonly Child[]): HTMLElem
 
 /** The new drawing; the one it was before opens below it. */
 function drawDiagram({ t, diagram }: ChangeReportDeps, { source, was, fate }: PageBlock, name: string): HTMLElement {
+  // A drawing would hide such a sign as well; written out it stands there, or the source does when it cannot be drawn.
   const asText = (from: string) => (): HTMLElement => el('pre', '', from);
-  const draw = (from: string): HTMLElement => diagram?.(from, asText(from)) ?? asText(from)();
+  const draw = (from: string): HTMLElement => diagram?.(words(from), asText(words(from))) ?? asText(words(from))();
   if (was === null) {
     const note = fate === 'same' ? [] : [el('div', 'cr-diagram-note', ofFate(fate, t(fate === 'new' ? 'cards.change.page.diagram_new' : 'cards.change.page.diagram_gone')))];
     return el('figure', name, ...note, draw(source));
@@ -128,6 +129,7 @@ function drawDiagram({ t, diagram }: ChangeReportDeps, { source, was, fate }: Pa
     toggle.textContent = t(open ? 'cards.change.page.before_hide' : 'cards.change.page.before');
     toggle.setAttribute('aria-expanded', String(open));
   }, t('cards.change.page.before'));
+  toggle.dataset['control'] = 'before';
   toggle.setAttribute('aria-expanded', 'false');
   return el('figure', '', el('div', 'cr-diagram-note', el('ins', '', t('cards.change.page.diagram_changes')), ' ', toggle), draw(source), old);
 }
@@ -156,7 +158,8 @@ const TAGS = { strong: 'strong', em: 'em', code: 'code', struck: 's' } as const;
 
 function drawRuns(runs: readonly Run[]): readonly Child[] {
   return runs.flatMap((run, at): readonly Child[] => {
-    const { text, look, href, fate } = run;
+    const { look, href, fate } = run;
+    const text = words(run.text);
     const next = runs[at + 1];
     const isEnd = href !== null && (next?.href !== href || next.fate !== fate);
     // Where a link comes or goes, its address is part of what changes. One without words has nothing else to show.
