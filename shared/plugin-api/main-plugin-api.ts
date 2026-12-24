@@ -535,6 +535,18 @@ export interface MainChatOptions {
    */
   readonly vaultToolsBound?: () => boolean;
   /**
+   * SDK 1.226 (ADR-0152): the sources of text from others the caller's conversation read already, by the names the owner
+   * reads: in earlier turns, in what this turn carries, through the caller's own tools. Asked at each change: while there
+   * is one, or once a call of this request read some, every change of the vault set is asked, whatever the write rule.
+   */
+  readonly vaultToolsForeign?: () => readonly string[];
+  /**
+   * SDK 1.226 (ADR-0152): called when a call of this request read text from others (a web page, an outside tool, a folder
+   * the owner marked), with every source of the request so far. The caller keeps them with its conversation, for the text
+   * stays in it. A promise is waited for before the model gets what was read; one that rejects keeps the text back.
+   */
+  readonly vaultToolsReadForeign?: (sources: readonly string[]) => unknown;
+  /**
    * Opts this ONE call into the repository tools (SDK 1.111, req-611): `repo_list`, `repo_grep`,
    * `repo_read`, `git_log`, read-only, over the repositories of the open workspace, under the base's
    * deny list. Offered only while the workspace lists a repository that exists on this device —
@@ -780,9 +792,10 @@ export interface MainPluginContext {
      * active vault) for a reader with or without the *Private* flag — judged where it really lies, every link followed,
      * the read deny list and the workspaces' lists included. `closed`: the refusal as a sentence for the model, null
      * when it may be read; `private`: it lies in a *Private* folder (a read of it binds the caller's conversation).
+     * SDK 1.226 (ADR-0152): `foreign`: the folder with text from others it lies in, as the owner reads its name.
      * Never rejects: lists that cannot be read, a missing file or a path outside the vault answer `closed`.
      */
-    judgeRead(path: string, opts: { readonly vaultId?: string; readonly mayReadPrivate: boolean }): Promise<{ readonly closed: string | null; readonly private: boolean }>;
+    judgeRead(path: string, opts: { readonly vaultId?: string; readonly mayReadPrivate: boolean }): Promise<{ readonly closed: string | null; readonly private: boolean; readonly foreign?: string }>;
     /**
      * SDK 1.216 (ADR-0141): what a reader with or without the *Private* flag may read, from the lists as they are now.
      * Ask at every read and hand the answer on whole; undefined: there is no workspace and no gate.
@@ -801,6 +814,8 @@ export interface MainPluginContext {
       before: string;
       after: string;
       readonly reason?: 'private-read';
+      /** SDK 1.226 (ADR-0152): asked because the conversation read text from others: the sources, which the dialog names. */
+      readonly foreign?: readonly string[];
       /** SDK 1.191: `create` for a new file (the dialog says *Create*); SDK 1.201: `reply` for words added to a thread of the note's comments (`after`, with an empty `before`); default `overwrite`. */
       readonly mode?: 'overwrite' | 'create' | 'reply';
       /** SDK 1.191: the vault the file lies in, named in the dialog; default the active vault, unnamed. */
@@ -1130,8 +1145,9 @@ export interface MainPluginContext {
     /**
      * Runs one call over the repositories released to this reader now; a refusal is the tool's own `Error: …`.
      * `private`: the call was let through on a repository that holds a *Private* folder, which binds the conversation.
+     * SDK 1.226 (ADR-0152): `foreign`: the folders with text from others it read.
      */
-    run(call: RepoToolsTurn & { readonly name: string; readonly argsJson: string; readonly signal?: AbortSignal }): Promise<{ readonly text: string; readonly private?: true }>;
+    run(call: RepoToolsTurn & { readonly name: string; readonly argsJson: string; readonly signal?: AbortSignal }): Promise<{ readonly text: string; readonly private?: true; readonly foreign?: readonly string[] }>;
   };
 
   /**

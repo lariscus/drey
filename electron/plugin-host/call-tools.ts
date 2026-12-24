@@ -10,7 +10,7 @@ import { i18n } from '../../shared/i18n';
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '../../packages/web-tools/src';
 import { REPO_TOOL_NAMES } from '../../shared/repo-tools';
 import { TASKS_LIST_TOOL_NAME } from '../../shared/tasks-list-tool';
-import { VAULT_TOOL_NAMES } from '../../shared/vault-tools';
+import { VAULT_TOOL_NAMES, nobodyToAsk, withForeignSources } from '../../shared/vault-tools';
 import { NO_VAULT, suggestSession, type VaultCallOptions, type VaultTools, type VaultWriteRule } from '../mcp';
 import type { CallGroupTools } from '../conversation';
 import type { PluginHostDeps } from './plugin-host';
@@ -28,7 +28,7 @@ import type { PluginHostDeps } from './plugin-host';
 export function assistantVaultOptions(
   scope: readonly string[] | undefined,
   write: VaultWriteRule,
-  extra: Pick<VaultCallOptions, 'files' | 'onChange' | 'signal' | 'readOnlyPaths' | 'exclude' | 'author' | 'access' | 'bound' | 'reach'> = {},
+  extra: Pick<VaultCallOptions, 'files' | 'onChange' | 'signal' | 'readOnlyPaths' | 'exclude' | 'author' | 'access' | 'bound' | 'foreign' | 'reach'> = {},
 ): VaultCallOptions {
   return {
     ...(scope !== undefined ? { scope } : {}),
@@ -40,6 +40,7 @@ export function assistantVaultOptions(
     // req-817: the gate of the assistant's access — inside a workspace the right per folder decides the reach (decision 4).
     ...(extra.access !== undefined ? { access: extra.access } : {}),
     ...(extra.bound !== undefined ? { bound: extra.bound } : {}),
+    ...(extra.foreign !== undefined ? { foreign: extra.foreign } : {}),
     ...(extra.reach !== undefined ? { reach: extra.reach } : {}),
     // ADR-0113 (req-404), ADR-0124 (req-675): the built-in assistant's change to an existing note waits as
     // tracked changes, one suggestion per change — one session per call.
@@ -71,13 +72,20 @@ export async function runVaultTool(
   return (await runVaultToolResult(vaultTools, name, argsJson, callOptions)).text;
 }
 
-/** {@link runVaultTool}'s text, and the read point's word that the call let through something of a *Private* folder. */
+/** What a call answered, and what it read: something of a *Private* folder, or text from others (by its sources). */
+interface CallResult {
+  readonly text: string;
+  readonly private?: true;
+  readonly foreign?: readonly string[];
+}
+
+/** {@link runVaultTool}'s text, and the read point's word on what the call let through. */
 export async function runVaultToolResult(
   vaultTools: VaultTools | undefined,
   name: string,
   argsJson: string,
   callOptions?: VaultCallOptions,
-): Promise<{ readonly text: string; readonly private?: true }> {
+): Promise<CallResult> {
   if (!vaultTools) {
     return { text: 'Error: the vault tools are not available.' };
   }
@@ -92,19 +100,37 @@ export async function runVaultToolResult(
   }
   const result = await vaultTools.call(name, args, callOptions);
   const text = result.content.map((block) => block.text).join('\n');
-  return { text: result.isError === true && !text.startsWith('Error:') ? `Error: ${text}` : text, ...(result.private === true ? { private: true as const } : {}) };
+  return { text: result.isError === true && !text.startsWith('Error:') ? `Error: ${text}` : text, ...(result.private === true ? { private: true as const } : {}), ...(result.foreign === undefined ? {} : { foreign: result.foreign }) };
 }
 
 /** What a call that let through something of a *Private* folder tells its caller (`vaultToolsReadPrivate`, SDK 1.188). */
 type ReadPrivate = NonNullable<NonNullable<ChatOptions>['vaultToolsReadPrivate']>;
 
-/** One vault or repository call of a plugin's chat; a call that read Private is reported to the caller, who records it before the text goes on: a record that fails rejects, and the text stays here. */
-async function reporting(call: { readonly name: string; readonly argsJson: string; readonly readPrivate: ReadPrivate }, result: Promise<{ readonly text: string; readonly private?: true }>): Promise<string> {
+/** One call of a plugin's chat; what it read of a *Private* folder or from others is reported to the caller, who records it before the text goes on: a record that fails rejects, and the text stays here. */
+async function reporting(call: { readonly name: string; readonly argsJson: string; readonly readPrivate: ReadPrivate; readonly reads: ForeignInCall }, result: Promise<CallResult>): Promise<string> {
   const done = await result;
+  await call.reads.add(done.foreign ?? []);
   if (done.private === true) {
     await call.readPrivate({ name: call.name, argsJson: call.argsJson });
   }
   return done.text;
+}
+
+/** The text from others one request read, beside what its conversation read before (the caller says so; ADR-0152). */
+class ForeignInCall {
+  private here: readonly string[] = [];
+
+  constructor(private readonly options: ChatOptions) {}
+
+  readonly sources = (): readonly string[] => withForeignSources(this.options?.vaultToolsForeign?.() ?? [], this.here);
+
+  async add(sources: readonly string[]): Promise<void> {
+    const now = withForeignSources(this.here, sources);
+    if (now !== this.here) {
+      this.here = now;
+      await this.options?.vaultToolsReadForeign?.(now);
+    }
+  }
 }
 
 /** What the chat facade asks of the companion seam (req-581): the files the assistant's tools may not change. */
@@ -165,7 +191,7 @@ export const GROUP_BOUND =
   'Error: this conversation read a Private folder, and this tool changes things without asking the user — it does not run here. Tell the user what you would have done instead.';
 
 /** The vault set's options for one call (ADR-0071): the caller's scope, the group's rule, the reader's access. */
-function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContext, bound: () => boolean): VaultCallOptions {
+function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContext, read: { readonly bound: () => boolean; readonly foreign: () => readonly string[] }): VaultCallOptions {
   const { signal, companion, reader } = call;
   // With the rights, the vaults they are for: a project opened since the turn was sent is none of them.
   const reach = {
@@ -184,7 +210,7 @@ function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContex
     // The read point judges the reader of this call: its connection with the model it picked.
     ...callAccess(deps, reader),
     reach,
-    bound,
+    ...read,
   });
   // An empty scope is a call for its files alone, also where the rights name vaults.
   return options?.vaultToolsScope?.length === 0 ? { ...vaultOptions, filesOnly: true } : vaultOptions;
@@ -248,6 +274,27 @@ function offered(deps: ToolDeps, options: ChatOptions, reader: CallReader, vault
   return { pluginNames, vaultSpecs, repoSpecs, repos, grouped, externalSpecs, merged };
 }
 
+/** Why a writing group's call does not run: never in a bound conversation, and after text from others only when the owner agrees. */
+async function groupRefusal(deps: ToolDeps, call: { readonly name: string; readonly argsJson: string; readonly signal: AbortSignal | undefined }, read: { readonly bound: boolean; readonly foreign: readonly string[] }): Promise<string | null> {
+  if (read.bound) {
+    return GROUP_BOUND;
+  }
+  if (read.foreign.length === 0) {
+    return null;
+  }
+  return deps.vaultTools === undefined ? nobodyToAsk(read.foreign) : deps.vaultTools.askForeign({ tool: call.name, args: argsShown(call.argsJson) }, read.foreign, call.signal);
+}
+
+/** A call's arguments as the question shows them. */
+function argsShown(argsJson: string): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(argsJson || '{}');
+    return parsed !== null && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : { arguments: argsJson };
+  } catch {
+    return { arguments: argsJson };
+  }
+}
+
 const offers = (specs: readonly ToolSpec[], name: string): boolean => specs.some((spec) => spec.name === name);
 
 /**
@@ -265,7 +312,9 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
     await options?.vaultToolsReadPrivate?.(done);
   };
   const bound = (): boolean => readHere || options?.vaultToolsBound?.() === true;
-  const vaultOptions = callVaultOptions(deps, options, call, bound);
+  // ADR-0152: the same for text from others, whichever tool brought it.
+  const reads = new ForeignInCall(options);
+  const vaultOptions = callVaultOptions(deps, options, call, { bound, foreign: reads.sources });
   const tools = offered(deps, options, reader, { options: vaultOptions, bound });
   const maxRounds = deps.appConfig.get().tools.maxRounds;
   if (tools.merged.length === 0) {
@@ -283,16 +332,28 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
     if (offers(tools.externalSpecs, name) && deps.assistantToolbox !== undefined) {
       // SDK 1.182: the caller may refuse an external call before it runs (a conversation bound to Private readers).
       const refusal = options?.vetExternalCall?.(name, argsJson) ?? null;
-      return refusal !== null ? Promise.resolve(refusal) : deps.assistantToolbox.run(name, argsJson, callSignal);
+      if (refusal !== null) {
+        return refusal;
+      }
+      const { text, source } = await deps.assistantToolbox.runResult(name, argsJson, callSignal);
+      await reads.add(source === undefined ? [] : [source]);
+      return text;
     }
     if (offers(tools.vaultSpecs, name)) {
-      return reporting({ name, argsJson, readPrivate }, runVaultToolResult(deps.vaultTools, name, argsJson, vaultOptions));
+      return reporting({ name, argsJson, readPrivate, reads }, runVaultToolResult(deps.vaultTools, name, argsJson, vaultOptions));
     }
     if (deps.repoTools !== undefined && offers(tools.repoSpecs, name)) {
-      return reporting({ name, argsJson, readPrivate }, deps.repoTools.tools.runResult(name, argsJson, tools.repos, callSignal ?? signal));
+      return reporting({ name, argsJson, readPrivate, reads }, deps.repoTools.tools.runResult(name, argsJson, tools.repos, callSignal ?? signal));
     }
     if (tools.grouped !== null && offers(tools.grouped.specs, name)) {
-      return tools.grouped.writes(name) && bound() ? Promise.resolve(GROUP_BOUND) : tools.grouped.run(name, argsJson, callSignal ?? signal);
+      const refusal = tools.grouped.writes(name) ? await groupRefusal(deps, { name, argsJson, signal: callSignal ?? signal }, { bound: bound(), foreign: reads.sources() }) : null;
+      if (refusal !== null) {
+        return refusal;
+      }
+      const text = await tools.grouped.run(name, argsJson, callSignal ?? signal);
+      const source = tools.grouped.foreign(name);
+      await reads.add(source === null ? [] : [source]);
+      return text;
     }
     return Promise.resolve(`Error: there is no tool "${name}" in this call.`);
   };

@@ -180,6 +180,8 @@ export interface ChatNoteFrontmatter {
   note: string | null;
   /** D-293: `readPrivate: true`, a turn of the chat read a *Private* folder, whatever became of the turn. */
   readPrivate?: true;
+  /** ADR-0152: the sources of text from others the chat read (`readForeign:`), whatever became of the turn; absent = none. */
+  readForeign?: readonly string[];
 }
 
 export interface ChatNoteView {

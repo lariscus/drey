@@ -75,7 +75,7 @@ export class PluginMcpTools {
     }
     try {
       const result = await provider.call(name, args);
-      return { content: [{ type: 'text', text: result.text }], ...(result.isError ? { isError: true } : {}) };
+      return { content: [{ type: 'text', text: result.text }], ...(result.isError ? { isError: true } : {}), ...(result.foreign === undefined ? {} : { foreign: result.foreign }) };
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
       return fail(`tool "${name}" failed: ${text}`);

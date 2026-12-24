@@ -20,6 +20,11 @@ export interface ConversationToolProvider {
    * the owner for approval, so under `confirm` (the default) and `off` a writing group does not ride.
    */
   readonly writes: boolean;
+  /**
+   * SDK 1.226 (ADR-0152): what the tools answer was written by others (a browser's page, a mailbox): once one ran, every
+   * change of the vault is asked in that conversation. The owner reads `group` as the source.
+   */
+  readonly foreign?: true;
   /** Offered to model calls that name the group; default true. `false` with `mcp` = Drey's MCP server only. */
   readonly chat?: boolean;
   /** Also listed and run on Drey's MCP server, for the programs connected to it. */

@@ -6,9 +6,9 @@
  * here, in the main process, never in a plugin; an entry that is not a pattern is left out again by
  * `DenyList` (the built-in part holds whatever the file says).
  */
-import { DenyList, PIA_ACCESS_INITIAL, denyUnreadable, piaAccessOf, piaThrough, piaUnreadable, type PiaAccess } from '../../packages/workspace/src/index';
+import { DenyList, PIA_ACCESS_INITIAL, denyUnreadable, foreignUnreadable, piaAccessOf, piaThrough, piaUnreadable, type PiaAccess } from '../../packages/workspace/src/index';
 import type { RepoRef } from '../../shared/repo-tools';
-import { denyListsOver, piaAround, piaForReader, placedSources, shutFoldersOf, strictestInNotes, type AccessWorkspace } from '../../shared/vault-tools';
+import { denyListsOver, foreignRightsOf, piaAround, piaForReader, placedSources, shutFoldersOf, strictestInNotes, type AccessWorkspace } from '../../shared/vault-tools';
 import type { WorkspaceState, WorkspaceView } from '../../shared/ipc-api';
 
 /** What the resolver reads of the workspace manager. */
@@ -32,6 +32,8 @@ const listsOf = (view: WorkspaceView): AccessWorkspace => ({
   ...(view.deny === undefined ? {} : { deny: view.deny }),
   ...(piaUnreadable(view.problems) ? { piaUnreadable: true as const } : {}),
   ...(denyUnreadable(view.problems) ? { denyUnreadable: true as const } : {}),
+  ...(view.foreign === undefined ? {} : { foreign: view.foreign }),
+  ...(foreignUnreadable(view.problems) ? { foreignUnreadable: true as const } : {}),
 });
 
 /**
@@ -48,6 +50,7 @@ export function workspaceRepositories(workspaces: WorkspaceReader, mayReadPrivat
   }
   const all = views.map(listsOf);
   const shut = shutFoldersOf(all);
+  const foreign = foreignRightsOf(all) ?? {};
   const owned = active.pia ?? PIA_ACCESS_INITIAL;
   // Lists that cannot be read close every repository (ADR-0141), as the vault tools' read point does.
   const unreadable = piaUnreadable(active.problems) || denyUnreadable(active.problems);
@@ -66,5 +69,6 @@ export function workspaceRepositories(workspaces: WorkspaceReader, mayReadPrivat
       deny: new DenyList(active.deny ?? [], denyListsOver(all, source)),
       access: { source: source.name, pia: unreadable ? { default: 'none' } : piaForReader(through(source.name, source.vaultId), mayReadPrivate) },
       ...(holdsPrivate(through(source.name, source.vaultId), source.name) ? { private: true as const } : {}),
+      ...(Object.prototype.hasOwnProperty.call(foreign, source.vaultId) ? { foreign: foreign[source.vaultId]! } : {}),
     }));
 }

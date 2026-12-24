@@ -29,6 +29,8 @@ export interface McpWriteRequest {
   origin?: 'assistant';
   /** ADR-0141 rule 3: asked because the conversation read *Private* — the dialog says so in one line. */
   reason?: 'private-read';
+  /** Asked because the conversation read text from others (ADR-0152): the sources, which the dialog names. */
+  foreign?: readonly string[];
 }
 
 /** One configured external MCP server as the Settings page shows it (ADR-0063). */
@@ -59,6 +61,8 @@ export interface ToolApprovalRequest {
   once?: boolean;
   /** ADR-0141 rule 3: asked because the conversation read *Private* — the dialog says so in one line. */
   reason?: 'private-read';
+  /** Asked because the conversation read text from others (ADR-0152): the sources, which the dialog names. */
+  foreign?: readonly string[];
 }
 
 /** The text of one open tab, as the vault tools see it (ADR-0071). */

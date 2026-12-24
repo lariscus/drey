@@ -37,6 +37,7 @@ import {
 import type { ConversationMeta } from '../conversation';
 import type { SetTitleOptions } from '../conversation-store';
 import { NotInChatsFolderError } from '../chat-note-errors';
+import { withForeignSources } from '../../vault-tools';
 
 export interface ChatNoteVaultPorts {
   /** The active vault's chats folder (req-599): where new chats go and what the list holds. Absent: `chats`. */
@@ -155,6 +156,21 @@ export class VaultChatNoteStore implements ChatNoteStore {
         const next = already ? raw : patchChatFrontmatter(raw, raw, { readPrivate: true });
         marked = readChatNoteFrontmatter(next).readPrivate === true;
         return already || !marked ? null : next;
+      });
+      return marked;
+    });
+  }
+
+  markForeign(id: string, sources: readonly string[]): Promise<boolean> {
+    return this.enqueue(id, async () => {
+      await this.hold(id);
+      let marked = false;
+      await this.change(id, (raw) => {
+        const before = readChatNoteFrontmatter(raw).readForeign ?? [];
+        const all = withForeignSources(before, sources);
+        const next = all === before ? raw : patchChatFrontmatter(raw, raw, { readForeign: all });
+        marked = all === before || readChatNoteFrontmatter(next).readForeign?.length === all.length;
+        return all === before || !marked ? null : next;
       });
       return marked;
     });

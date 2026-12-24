@@ -12,10 +12,28 @@
  */
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { withForeignSources } from '../../shared/vault-tools';
 import type { PluginMcpTools } from './plugin-tools';
 import type { VaultCallOptions, VaultTools } from './vault-tools';
 
 export const MCP_SERVER_NAME = 'drey-vault';
+
+/**
+ * What the programs connected to Drey's MCP server read through it that others wrote (ADR-0152). A request does not say
+ * which conversation of a program it belongs to, so they share one list, and it lasts until Drey ends: whatever a program
+ * then changes in the vault is asked. What a program reads elsewhere, on the web or in another tool, Drey does not see.
+ */
+export class ForeignReads {
+  private list: readonly string[] = [];
+
+  get sources(): readonly string[] {
+    return this.list;
+  }
+
+  readonly add = (sources: readonly string[]): void => {
+    this.list = withForeignSources(this.list, sources);
+  };
+}
 
 /** A fresh server over the tool set; the caller connects it to a transport.
  *  `pluginTools` (M85) lists a plugin's registered tools after the vault
@@ -27,6 +45,7 @@ export function createVaultMcpServer(
   version: string,
   pluginTools?: PluginMcpTools,
   options: () => VaultCallOptions = () => ({}),
+  reads: ForeignReads = new ForeignReads(),
 ): Server {
   const server = new Server({ name: MCP_SERVER_NAME, version }, { capabilities: { tools: {} } });
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
@@ -37,7 +56,8 @@ export function createVaultMcpServer(
     // `VaultTools`, so the model can correct itself.
     const result = pluginTools !== undefined && pluginTools.has(request.params.name)
       ? await pluginTools.call(request.params.name, request.params.arguments ?? {})
-      : await tools.call(request.params.name, request.params.arguments ?? {}, options());
+      : await tools.call(request.params.name, request.params.arguments ?? {}, { ...options(), foreign: () => reads.sources });
+    reads.add(result.foreign ?? []);
     return { content: result.content, ...(result.isError ? { isError: true } : {}) };
   });
   return server;
