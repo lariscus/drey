@@ -1,8 +1,9 @@
 import { net, protocol } from 'electron';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { rendererDistDir, rendererOrigin } from './app-paths';
-import { buildContentSecurityPolicy, buildPluginPagePolicy, CSP_HEADER, isAppDocument } from './content-security-policy';
+import { CAPTURE_HOST } from '../shared/ipc-api';
+import { captureDistDir, rendererDistDir, rendererOrigin } from './app-paths';
+import { buildCapturePagePolicy, buildContentSecurityPolicy, buildPluginPagePolicy, CSP_HEADER, isAppDocument } from './content-security-policy';
 import { isPathInside } from './path-guard';
 import type { PluginHost } from './plugin-host';
 import { isHashedAsset, serveWithCaching } from './protocol-cache';
@@ -10,7 +11,7 @@ import type { VaultManager } from './vault-manager';
 
 /**
  * The three custom schemes the renderer loads from: `app://` (the built
- * page), `drey-asset://` (files inside a vault) and `plugin://` (a
+ * page, and under a host of its own the quick capture slip), `drey-asset://` (files inside a vault) and `plugin://` (a
  * plugin's renderer files).
  */
 
@@ -89,12 +90,14 @@ function registerAppProtocol(): void {
   protocol.handle('app', (request) => {
     const url = new URL(request.url);
     const relativePath = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
-    const filePath = path.normalize(path.join(rendererDistDir, relativePath));
+    const capture = url.hostname === CAPTURE_HOST;
+    const rootDir = capture ? captureDistDir : rendererDistDir;
+    const filePath = path.normalize(path.join(rootDir, relativePath));
 
-    // Guard against escaping rendererDistDir (defense in depth; nothing
+    // Guard against escaping the page's own folder (defense in depth; nothing
     // in the app currently constructs one, but the handler is a public
     // surface for anything the renderer navigates to).
-    if (!isPathInside(rendererDistDir, filePath)) {
+    if (!isPathInside(rootDir, filePath)) {
       return new Response('Forbidden', { status: 403 });
     }
 
@@ -105,7 +108,7 @@ function registerAppProtocol(): void {
     return serveWithCaching(request, filePath, {
       immutable: isHashedAsset(relativePath),
       extraHeaders: isAppDocument(relativePath)
-        ? { [CSP_HEADER]: buildContentSecurityPolicy() }
+        ? { [CSP_HEADER]: capture ? buildCapturePagePolicy() : buildContentSecurityPolicy() }
         : undefined,
     });
   });
