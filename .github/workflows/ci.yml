@@ -145,7 +145,10 @@ jobs:
       # What a plugin in a repository of its own is built and tested with; that repository takes it from the release.
       - name: Build the dev kit (v* tags only)
         if: startsWith(github.ref, 'refs/tags/v')
-        run: npm run build:dev-kit
+        # The app test renews pictures under docs/; the kit is to be the commit and nothing else.
+        run: |
+          git checkout -- docs
+          npm run build:dev-kit
 
       - name: Upload exes as workflow artifacts (v* tags and manual runs)
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
