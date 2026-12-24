@@ -12,6 +12,7 @@ import type { ActionReply } from '../../shared/service-window/contract';
 import type { Confirmations } from './confirmations';
 import type { DreyLauncher } from './drey-launcher';
 import type { PartLooks } from './part-looks';
+import type { PartNotices } from './part-notices';
 import type { ServiceCalls } from './service-calls';
 import { componentsOf, isLive } from './snapshot-map';
 import { trayMenuTemplate, type TrayActions, type TrayState } from './tray-menu';
@@ -26,6 +27,7 @@ export interface TrayPictures {
 export interface TrayDeps {
   readonly calls: ServiceCalls;
   readonly looks: PartLooks;
+  readonly notices: Pick<PartNotices, 'look'>;
   readonly confirmations: Confirmations;
   readonly drey: DreyLauncher;
   readonly pictures: TrayPictures;
@@ -73,11 +75,11 @@ export class TrayController {
   readonly refresh = oneAtATime(() => this.read());
 
   private async read(): Promise<void> {
-    const { calls, looks } = this.deps;
+    const { calls, looks, notices } = this.deps;
     const [locked, status, runs, views] = await Promise.all([calls.locked(), calls.status(), calls.runs(), calls.views()]);
-    const { components, menu } = looks.shown(status === null ? null : componentsOf(status), views);
+    const { components, menu, waiting } = looks.shown(status === null ? null : componentsOf(status), views);
     const settings = (status?.['settings'] ?? {}) as { enabled?: unknown; autostart?: unknown };
-    this.verdict = trayVerdictOf({ locked, status, components });
+    this.verdict = trayVerdictOf({ locked, status, components, waiting });
     this.state = {
       running: status !== null,
       status: this.verdict.status,
@@ -86,6 +88,9 @@ export class TrayController {
       autostart: settings.enabled === true && settings.autostart === true,
     };
     this.render();
+    if (views !== null) {
+      notices.look(views);
+    }
   }
 
   destroy(): void {

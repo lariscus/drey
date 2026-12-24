@@ -107,7 +107,7 @@ export class DreyService {
   /** Puts a part into the service from its next start on, `plugin` brings it; the second answer takes it out again. */
   register(asked: DreyServicePart, plugin: string | null = null): { readonly link: PartLink; readonly end: () => void } {
     if (!usablePartId(asked.id)) {
-      throw new Error(`"${asked.id}" cannot name a part of Drey Service: small letters, digits and hyphens, a letter first`);
+      throw new Error(`"${asked.id}" cannot name a part of Drey Service: small letters, digits and hyphens, a letter first, at most 64 characters`);
     }
     const { standIn: _standIn, ...real } = asked;
     const part: DreyServicePart = this.deps.packaged ? real : asked;

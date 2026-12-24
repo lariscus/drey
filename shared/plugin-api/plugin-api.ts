@@ -2018,6 +2018,8 @@ export interface NotifyRequest {
   readonly body?: string;
   /** Replaces an earlier notification with the same tag instead of stacking. */
   readonly tag?: string;
+  /** SDK 1.229: the system plays no sound for it. */
+  readonly silent?: boolean;
   /** Runs after the window came to the front on a click. */
   readonly onClick?: () => void;
 }

@@ -702,6 +702,13 @@ export interface MainPluginContext {
      * wins. A guard that throws lets the close go on.
      */
     registerQuitGuard(guard: () => Promise<boolean>): Unsubscribe;
+    /**
+     * SDK 1.229: the owner clicked a notification that this plugin's part of Drey Service gave (`ServiceNotice`);
+     * `open` is the word it gave with it. Subscribe in `activate`: a click that started Drey is told once every
+     * plugin has started, and the page of the window may still be loading then. The word came over Drey's command
+     * line, where any program can write one: look it up among what you know, and never run or read what it names as a path.
+     */
+    onOpenRequest(handler: (open: string) => void): Unsubscribe;
     readonly appVersion: string;
     /** The app's user-data root (SDK 1.27): app-data a plugin may build
      *  on, e.g. `<userRoot>/fleet` for the fleet runner's runtime files.

@@ -1,9 +1,10 @@
 import { COMPONENT_ACTIONS, type ComponentAction } from '../../../shared/plugin-api/service-part';
-import type { ServiceBlock, ServiceBlockRow, ServiceMenuChoice, ServiceMenuEntry, ServicePartLook, ServicePartView, ServiceRowView, ServiceSettingsRow } from '../../../shared/plugin-api/service-view';
+import type { ServiceBlock, ServiceBlockRow, ServiceMenuChoice, ServiceMenuEntry, ServiceNotice, ServicePartLook, ServicePartView, ServiceRowView, ServiceSettingsRow } from '../../../shared/plugin-api/service-view';
+import { isOpenWord } from '../../../shared/service-open';
 import { CheckedReader, given } from './checked-reader';
 
 /** How much of a part's view is drawn; the rest is left out (`shared/plugin-api/service-view.ts` tells the parts). */
-export const VIEW_LIMITS = { label: 200, text: 500, question: 2_000, id: 100, blocks: 20, blockRows: 100, menu: 20, choices: 50, places: 100 } as const;
+export const VIEW_LIMITS = { label: 200, text: 500, question: 2_000, id: 100, blocks: 20, blockRows: 100, menu: 20, choices: 50, places: 100, notices: 20 } as const;
 
 const TONES: readonly unknown[] = ['good', 'warn', 'plain'];
 
@@ -27,6 +28,8 @@ export function checkedView(raw: unknown, components: readonly string[]): Checke
       ...looks.look(view),
       ...given('gone', gone && looks.look(gone)),
       ...given('sessions', view['sessions'] === undefined ? undefined : sessionWords(reader, view['sessions'])),
+      ...given('waiting', view['waiting'] === undefined ? undefined : reader.whole(view['waiting'], 'waiting', 0, Number.MAX_SAFE_INTEGER)),
+      ...given('notices', view['notices'] === undefined ? undefined : noticesOf(reader, view['notices'])),
     },
     problems: reader.problems,
   };
@@ -40,6 +43,33 @@ function sessionWords(reader: CheckedReader, raw: unknown): ServicePartView['ses
       ...given('note', reader.optionalText(words['note'], 'sessions.note', VIEW_LIMITS.text)),
     }
   );
+}
+
+function noticesOf(reader: CheckedReader, raw: unknown): readonly ServiceNotice[] {
+  const ids = new Set<string>();
+  return reader.list(raw, 'notices', VIEW_LIMITS.notices, (one) => {
+    const notice = reader.record(one, 'notices[]');
+    return notice && noticeOf(reader, notice, ids);
+  });
+}
+
+/** A name that is too long is refused, not cut: cut, two would be one. */
+const isName = (value: unknown): value is string => typeof value === 'string' && value !== '' && value.length <= VIEW_LIMITS.id;
+
+function noticeOf(reader: CheckedReader, raw: Readonly<Record<string, unknown>>, ids: Set<string>): ServiceNotice | undefined {
+  const { id, tag, open } = raw;
+  const title = reader.text(raw['title'], 'notices[].title', VIEW_LIMITS.label);
+  if (!isName(id) || ids.has(id) || !isName(tag) || title === undefined || title.trim() === '') {
+    return reader.bad('notices[]');
+  }
+  ids.add(id);
+  return {
+    id,
+    tag,
+    title,
+    ...given('body', reader.optionalText(raw['body'], 'notices[].body', VIEW_LIMITS.text)),
+    ...given('open', open === undefined || isOpenWord(open) ? open : reader.bad('notices[].open')),
+  };
 }
 
 /** The rows, blocks and menu of a view, or of what stands while the service is gone. */
