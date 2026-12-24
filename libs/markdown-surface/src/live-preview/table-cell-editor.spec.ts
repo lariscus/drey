@@ -2,6 +2,7 @@
 import { undo } from '@codemirror/commands';
 
 import { createMarkdownView, MarkdownViewHandle } from '../create-view';
+import { setEditorFocus } from './editor-focus';
 import { hasCellRect, tableClip } from './table-cell-select';
 
 /**
@@ -48,6 +49,16 @@ describe('table cell editor', () => {
   it('opens on a click with the raw source of the cell', () => {
     click(cell(1, 0));
     expect(input()?.value).toBe('[[Q3 plan]]');
+  });
+
+  it('opens also when the caret came into the table while the button was down', () => {
+    const target = cell(1, 1);
+    target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    handle.view.dispatch({ selection: { anchor: DOC.indexOf('| Topic') + 1 }, effects: setEditorFocus.of(true) });
+    expect(target.isConnected).toBe(false);
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
+    expect(input()?.value).toBe('Anna');
+    expect(handle.view.state.doc.toString()).toBe(DOC);
   });
 
   it('commits one cell on Tab, opens the next and undoes as one step', () => {

@@ -1,8 +1,12 @@
 import type { EditorView } from '@codemirror/view';
 import { widgetLinkHref } from '../link-open';
 import { rectMarkdown, rectTsv, renderedToSourceRow, type CellRect } from '../table-cells';
+import { tableAt } from '../table-edit';
 import { cellAt, cellOf, editable, renderedSize, tableFromOf, widgetAt, type RenderedCell } from './table-cell-dom';
 import { openCellEditor } from './table-cell-editor';
+
+/** A press that moved further than this many pixels is no click. */
+const CLICK_SLOP = 4;
 
 /**
  * Mouse handling on a rendered table (req-596). A click without a drag
@@ -45,6 +49,7 @@ function onMouseDown(view: EditorView, widget: HTMLElement, event: MouseEvent): 
     return;
   }
   clearRect(view);
+  const pressed = { doc: view.state.doc, tableFrom: tableFromOf(view, widget) };
   let moved = false;
   const move = (ev: MouseEvent): void => {
     const over = cellOf(widget, ev.target);
@@ -78,13 +83,38 @@ function onMouseDown(view: EditorView, widget: HTMLElement, event: MouseEvent): 
     if (textSelected || modifier || !editable(view) || widgetLinkHref(target) !== null) {
       return;
     }
-    const tableFrom = tableFromOf(view, widget);
-    if (tableFrom !== null) {
-      openCellEditor(view, widget, tableFrom, start.at);
+    if (widget.isConnected) {
+      const tableFrom = tableFromOf(view, widget);
+      if (tableFrom !== null) {
+        openCellEditor(view, widget, tableFrom, start.at);
+      }
+    } else if (pressed.tableFrom !== null && view.state.doc === pressed.doc && Math.hypot(ev.clientX - event.clientX, ev.clientY - event.clientY) <= CLICK_SLOP) {
+      openAfterReveal(view, pressed.tableFrom, start.at);
     }
   };
   window.addEventListener('mousemove', move, true);
   window.addEventListener('mouseup', up, true);
+}
+
+/**
+ * The press itself can put the caret into the table: in a note that is just opening, the editor takes the focus while
+ * the button is down, and the source replaces the widget before the click is complete. The caret goes beside the
+ * table, which draws it again, and the cell opens as in any other click.
+ */
+function openAfterReveal(view: EditorView, tableFrom: number, at: RenderedCell): void {
+  const table = tableAt(view.state.doc.toString(), tableFrom);
+  if (table === null) {
+    return;
+  }
+  const beside = table.to < view.state.doc.length ? table.to + 1 : table.from - 1;
+  if (beside < 0) {
+    return;
+  }
+  view.dispatch({ selection: { anchor: beside } });
+  const widget = widgetAt(view, tableFrom);
+  if (widget !== null) {
+    openCellEditor(view, widget, tableFrom, at);
+  }
 }
 
 function bounds(rect: Rect): { rows: [number, number]; cols: [number, number] } {
