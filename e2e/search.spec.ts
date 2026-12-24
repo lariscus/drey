@@ -36,12 +36,11 @@ test.use({
 });
 
 async function openSearchPanel(page: Page): Promise<void> {
-  // The plugin's panel needs vertical room -- close the content-height
+  // The panel needs vertical room -- close the content-height
   // Calendar first so the opened panel's hit rows stay inside its scroll
   // clip at short windows (see tasks.spec openTasksPanel).
   await page.locator('app-dock-strip button[aria-label="Hide Calendar"]').click();
-  // The chord needs the plugin's renderer module activated (it registers
-  // the `search.open` command) — wait for the widget's strip icon first.
+  // The chord needs Search started (it registers `search.open`) — wait for the widget's strip icon first.
   await expect(page.locator('app-dock-strip button[data-widget="find"]')).toBeVisible();
   await page.keyboard.press('Control+Shift+f');
   await expect(page.locator('app-panel-frame .find')).toBeVisible();
@@ -59,6 +58,9 @@ async function runSearch(page: Page, text: string): Promise<void> {
 const control = (page: Page, label: string) => page.locator(`app-panel-frame .find button[aria-label="${label}"]`);
 
 test.describe('Search panel', () => {
+  // Search is a part of the base: all of this holds with the Tags plugin off.
+  test.use({ appConfig: { plugins: { disabled: ['tickets', 'tags'] } } });
+
   test('text search finds untagged notes, grouped per file, and opens at the line', async ({
     page,
   }) => {
