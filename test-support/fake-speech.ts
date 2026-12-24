@@ -19,9 +19,13 @@ if (process.argv.includes('--help')) {
   } else {
     const samples = Buffer.alloc(text.length * 2400);
     for (let at = 0; at < samples.length; at += 2) samples.writeInt16LE(Math.round(8000 * Math.sin(at / 20)), at);
-    process.stdout.write(Buffer.alloc(44));
+    const head = Buffer.alloc(44);
+    head.write('RIFF');
+    process.stdout.write(head);
     process.stdout.write(samples.subarray(0, 1001));
     process.stdout.write(samples.subarray(1001));
+    process.stdout.write(head.subarray(0, 3)); // The real program writes the head again, with the length.
+    process.stdout.write(head.subarray(3));
     if (text.includes('hang')) setInterval(() => {}, 1000);
   }
 }

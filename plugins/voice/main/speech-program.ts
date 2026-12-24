@@ -18,7 +18,7 @@ export interface SpeechFiles {
 
 type Child = ChildProcessByStdio<Writable, Readable, Readable>;
 
-/** The head of a WAV file, which the program writes before the samples. */
+/** The head of a WAV file. The program writes it before the samples and, with their length, once more behind them. */
 const WAV_HEAD = 44;
 /** A program that is silent this long hangs. */
 const SILENCE_MS = 30_000;
@@ -84,7 +84,7 @@ export class SpeechProgram {
     child.stdout.on('data', (chunk: Buffer) => {
       watch.refresh();
       if (!signal.aborted) {
-        samples(chunk);
+        samples.take(chunk);
       }
     });
     child.stderr.on('data', (chunk: Buffer) => (failure = (failure + chunk.toString('utf8')).slice(-ERROR_TAIL)));
@@ -96,6 +96,7 @@ export class SpeechProgram {
     if (signal.aborted) {
       return { kind: 'stopped' };
     }
+    samples.end();
     return child.exitCode === 0 && sounded ? { kind: 'said' } : { kind: 'failed', words: lastWords(failure) };
   }
 
@@ -118,18 +119,30 @@ export class SpeechProgram {
   }
 }
 
-/** Drops the head of the WAV and hands on whole 16 bit samples: a chunk may end in the middle of one. */
-export function wholeSamples(next: (samples: Buffer) => void): (chunk: Buffer) => void {
+/**
+ * Drops the head of the WAV before and behind the samples, which would sound as a click, and hands on whole 16 bit
+ * samples: a chunk may end in the middle of one. The last bytes wait until it is known whether more follows.
+ */
+function wholeSamples(next: (samples: Buffer) => void): { take(chunk: Buffer): void; end(): void } {
   let head = WAV_HEAD;
-  let half: Buffer = Buffer.alloc(0);
-  return (chunk) => {
-    const skipped = Math.min(head, chunk.length);
-    head -= skipped;
-    const all = Buffer.concat([half, chunk.subarray(skipped)]);
-    const whole = all.length - (all.length % 2);
-    half = all.subarray(whole);
+  let kept: Buffer = Buffer.alloc(0);
+  const give = (count: number): void => {
+    const whole = count - (count % 2);
     if (whole > 0) {
-      next(all.subarray(0, whole));
+      next(kept.subarray(0, whole));
+      kept = kept.subarray(whole);
     }
+  };
+  return {
+    take: (chunk) => {
+      const skipped = Math.min(head, chunk.length);
+      head -= skipped;
+      kept = Buffer.concat([kept, chunk.subarray(skipped)]);
+      give(kept.length - WAV_HEAD);
+    },
+    end: () => {
+      const at = kept.length - WAV_HEAD;
+      give(at >= 0 && kept.toString('latin1', at, at + 4) === 'RIFF' ? at : kept.length);
+    },
   };
 }
