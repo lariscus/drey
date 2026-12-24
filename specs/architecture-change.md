@@ -60,7 +60,8 @@ lines, set in by two spaces. The list ends at the first page line or at the next
 | `gone` | `Component` or `Component.member`, with a reason after a colon if one helps | any |
 | `decision` | `ADR-0060 fits: ...`, `ADR-0060 replaced: ...`, or `new: ...` for one that is still to be written | any |
 
-- `fits` allows only `why` and `decision`. `changes` needs at least one other line or a page text.
+- `fits` allows only `why` and decisions that still fit. `changes` needs at least one line that says what changes, or a page
+  text; a decision that is replaced or new counts.
 - A **component** is a name the code exports, written as in the code: a class such as `NoteManager`, and just as well a
   function, a constant or a type, such as `trayVerdictOf`.
 - `Name in path: ...` says which file or folder is meant where several export the name, such as
@@ -144,9 +145,11 @@ exported names with their public members and the files that use them, the decisi
 `comparePage` gives a page as one list of blocks in which each block and word stays, comes or goes. Where a block
 does not say what changes on it, its old and its new lines follow as blocks of kind `code`: words that are struck out, the
 number of an item, how a table is aligned, a code block that becomes live HTML, the title of a link. Lines no block is
-made of, such as the frontmatter, a link definition or a ruler, stand there as `code` too when they change. `unseen` is
-true when two texts differ only in spaces, empty lines or line ends. Two very long texts are given as gone and new, not
-word by word. A page that could not be compared is named in `pagesNotCompared`.
+made of, such as the frontmatter, a link definition or a ruler, stand there as `code` too when they change. Such blocks
+have `asWritten`: they show lines of the file, and are no part of the page as it reads. Words the page strikes out
+itself have the look `struck`. `unseen` is true when two texts differ only in spaces, empty lines or line ends. Two very
+long texts are given as gone and new, not word by word. A page that could not be compared is named in
+`pagesNotCompared`.
 
 ## Weaving it in
 
