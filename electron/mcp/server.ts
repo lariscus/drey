@@ -1,7 +1,7 @@
 /**
  * The vault MCP server: the protocol layer of the official
  * `@modelcontextprotocol/sdk` over the vault tool set (`vault-tools.ts`).
- * Tools only. Transport-agnostic -- `http-transport.ts` connects one
+ * Tools only, and an introduction (`instructions.ts`). Transport-agnostic -- `http-transport.ts` connects one
  * instance per request and the bundled stdio bridge proxies to that over
  * HTTP.
  *
@@ -13,6 +13,7 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { withForeignSources } from '../../shared/vault-tools';
+import { MCP_INSTRUCTIONS } from './instructions';
 import type { PluginMcpTools } from './plugin-tools';
 import type { VaultCallOptions, VaultTools } from './vault-tools';
 
@@ -47,7 +48,7 @@ export function createVaultMcpServer(
   options: () => VaultCallOptions = () => ({}),
   reads: ForeignReads = new ForeignReads(),
 ): Server {
-  const server = new Server({ name: MCP_SERVER_NAME, version }, { capabilities: { tools: {} } });
+  const server = new Server({ name: MCP_SERVER_NAME, version }, { capabilities: { tools: {} }, instructions: MCP_INSTRUCTIONS });
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: [...tools.list(), ...(pluginTools?.list() ?? [])],
   }));
