@@ -48,6 +48,19 @@ describe('writing on a topic', () => {
   });
 });
 
+describe('the tasks after writing', () => {
+  it('keep the done one in its place until the page is opened again', async () => {
+    const { session, notes } = open(state('a', [task('one'), task('two', 2)]));
+    await session.load();
+    await session.setDone(session.tasks()[0]!, true);
+    notes.now = state('b', [task('two', 2), task('three', 3)]);
+    await session.write('Larch planks');
+    expect(session.tasks().map((row) => [row.task.text, row.done])).toEqual([['one', true], ['two', false], ['three', false]]);
+    await session.load();
+    expect(session.tasks().map((row) => row.task.text)).toEqual(['two', 'three']);
+  });
+});
+
 describe('the notes change while the page is open', () => {
   it('leaves the page as it is and says so, until it is read again', async () => {
     const { session, notes, api } = open(state('a', []));

@@ -62,9 +62,9 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   height: 28px;
-  padding: 0 6px;
+  padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-control);
   background: none;

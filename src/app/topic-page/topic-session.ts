@@ -3,7 +3,7 @@ import type { DreyApi, TopicPage, TopicProblem, TopicState } from '../../../shar
 import type { SdkTaskRecord } from '../../../shared/plugin-api';
 import type { TopicDrafts } from './topic-drafts';
 import { TopicMonths } from './topic-months';
-import { followed, isOutdated, shownTasks, type ShownTask } from './topic-tasks';
+import { followed, isOutdated, shownTasks, withDone, type ShownTask } from './topic-tasks';
 
 export type TopicCalls = Pick<DreyApi, 'topicPage' | 'topicState' | 'topicMonth' | 'topicWrite' | 'topicSetDone'>;
 
@@ -49,8 +49,8 @@ export class TopicSession {
     this.months = new TopicMonths((month, offset) => api.topicMonth({ topic, month, offset }));
   }
 
-  /** Reads the page anew. Of overlapping readings the last one counts. */
-  async load(): Promise<void> {
+  /** Reads the page anew. Of overlapping readings the last one counts. `keepDone`: the tasks he struck through stay. */
+  async load({ keepDone = false } = {}): Promise<void> {
     const mine = ++this.readings;
     try {
       const page = await this.api.topicPage(this.topic);
@@ -61,7 +61,7 @@ export class TopicSession {
         await this.months.take(page);
       }
       this.failed.set(null);
-      this.tasks.set(shownTasks(page.tasks));
+      this.tasks.update((before) => (keepDone ? withDone(shownTasks(page.tasks), before) : shownTasks(page.tasks)));
       this.page.set(page);
       this.outdated.set(false);
     } catch (error) {
@@ -107,7 +107,7 @@ export class TopicSession {
     this.tasks.update((shown) => followed(shown, page, now));
     const isEmpty = page.months.length === 0; // Nothing he could be reading.
     if (outdated && (isEmpty || Date.now() - this.writtenAt < JUST_WRITTEN_MS)) {
-      await this.load();
+      await this.load({ keepDone: true });
       return;
     }
     this.outdated.set(outdated);
@@ -134,8 +134,8 @@ export class TopicSession {
     if (problem === null) {
       this.drafts.set(this.topic, '');
       this.writtenAt = Date.now();
-      await this.load();
-      this.written.update((count) => count + 1);
+      this.written.update((count) => count + 1); // Before the reading: the field must not offer the same words again.
+      await this.load({ keepDone: true });
     }
   }
 

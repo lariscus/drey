@@ -6,13 +6,14 @@
   min-width: 0;
   min-height: 0;
   container-type: inline-size;
+  --topic-column: 600px;
   color: var(--text-primary);
 }
 
 /* The note's readable column; narrow, the text keeps the page's side room. */
 .topic-column {
   display: block;
-  width: min(600px, 100% - 2 * var(--space-5));
+  width: min(var(--topic-column), 100% - 2 * var(--space-5));
   margin: 0 auto;
 }
 
@@ -29,7 +30,7 @@
   flex: 1;
   min-width: 0;
   /* The column's edge; the bar's own padding at the right is no part of 100%. */
-  padding-left: max(var(--space-5), (100% + var(--space-3) - 600px) / 2);
+  padding-left: max(var(--space-5), (100% + var(--space-3) - var(--topic-column)) / 2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -50,6 +51,8 @@
 }
 
 .topic-scroll > .topic-column {
+  /* The room for the scrollbar is a part of the side room. */
+  width: min(var(--topic-column), 100% - 2 * (var(--space-5) - var(--scrollbar-w)));
   padding: var(--space-3) 0 var(--space-7);
 }
 
@@ -72,12 +75,12 @@
 }
 
 .topic-pill {
-  padding: 0 3px;
+  padding: 0 3px; /* guard: as the pills in the text */
   border-radius: var(--radius-chip);
 }
 
 .topic-page h1 .topic-pill {
-  padding: 0 6px;
+  padding: 0 6px; /* guard: the pill's edge grown with its letters */
 }
 
 .topic-unread {
@@ -90,9 +93,9 @@
 .topic-more-back {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 6px; /* guard: with the chevron one step of 24 px, so the words stand on an edge of the text */
   height: 28px;
-  padding: 0 6px 0 0;
+  padding: 0 var(--space-2) 0 0;
   border: 0;
   border-radius: var(--radius-control);
   background: none;
@@ -102,7 +105,7 @@
 }
 
 .topic-more-back {
-  padding: 0 6px;
+  padding: 0 var(--space-2);
 }
 
 .topic-more:hover,
@@ -127,14 +130,14 @@
 
 /* The chevron stands in the margin, so the month begins where the text does. */
 .topic-page .topic-month {
-  margin: 0 0 6px -22px;
+  margin: 0 0 var(--space-1) calc(-1 * var(--space-5));
   font-size: var(--fs-title);
 }
 
 .topic-month button {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 6px; /* guard: with the chevron one step of 24 px, so the words stand on an edge of the text */
   width: 100%;
   height: 32px;
   padding: 0;
@@ -164,7 +167,7 @@
 /* ---- An entry ---- */
 .topic-page app-topic-entry {
   display: block;
-  margin-bottom: 26px;
+  margin-bottom: var(--space-5);
 }
 
 .topic-entry-head {
@@ -172,14 +175,14 @@
   align-items: baseline;
   gap: var(--space-2);
   width: calc(100% + 2 * var(--space-2));
-  margin: 0 calc(-1 * var(--space-2)) 2px;
-  padding: 2px var(--space-2);
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-control);
   background: none;
   color: var(--text-4);
   font: inherit;
-  line-height: 24px;
+  line-height: 30px;
   text-align: left;
   cursor: pointer;
 }
@@ -239,7 +242,7 @@
   overflow: hidden;
 }
 
-.topic-entry-body.is-folded > .topic-text {
+.topic-entry-body.is-folded > .topic-text { /* guard: the button under it carries the states */
   mask-image: linear-gradient(#000 70%, transparent);
   cursor: pointer;
 }

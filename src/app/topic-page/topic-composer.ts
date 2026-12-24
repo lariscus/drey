@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, ViewEncapsulation, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, ViewEncapsulation, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { formatDate } from '../../../shared/timestamp';
 import { MarkdownSurface } from '../editor/markdown-surface/markdown-surface';
 import { I18nPipe, I18nService } from '../i18n';
@@ -42,6 +42,8 @@ export class TopicComposer {
   private readonly surface = viewChild.required(MarkdownSurface);
   private readonly field = viewChild.required<ElementRef<HTMLElement>>('field');
   private readonly text = signal('');
+  /** The editor of the field stands: before that it takes no text. */
+  private readonly isReady = signal(false);
 
   protected readonly canSave = computed(() => this.text().trim() !== '' && !this.session().saving());
   protected readonly saveTitle = computed(() =>
@@ -49,10 +51,14 @@ export class TopicComposer {
   );
 
   constructor() {
+    afterNextRender(() => this.isReady.set(true));
     effect(() => {
       const surface = this.surface();
       const { topic, drafts, written } = this.session();
       written();
+      if (!this.isReady()) {
+        return;
+      }
       untracked(() => {
         surface.loadDocument(drafts.get(topic));
         this.text.set(surface.getContent());

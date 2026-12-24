@@ -17,6 +17,17 @@ export function shownTasks(tasks: readonly SdkTaskRecord[] | null): readonly Sho
   return (tasks ?? []).map((task) => ({ task, done: false, own: false, busy: false }));
 }
 
+/** The tasks just read, and between them, each in its place, those that stood there done `before`. */
+export function withDone(read: readonly ShownTask[], before: readonly ShownTask[]): readonly ShownTask[] {
+  const rows = [...read];
+  before.forEach((row, at) => {
+    if (row.done && !read.some(({ task }) => taskKey(task) === taskKey(row.task))) {
+      rows.splice(at, 0, row);
+    }
+  });
+  return rows;
+}
+
 /** The same tasks with what was ticked or reopened elsewhere since; a note that says something else now is left to a new reading. */
 export function followed(shown: readonly ShownTask[], before: TopicState, now: TopicState): readonly ShownTask[] {
   const open = new Set((now.tasks ?? []).map(taskKey));

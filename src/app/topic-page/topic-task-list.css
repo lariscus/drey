@@ -1,7 +1,7 @@
 /* The open tasks of a topic; global like the page's own styles (`topic-page.css`). */
 .topic-page app-topic-task-list {
   display: block;
-  margin-bottom: 28px;
+  margin-bottom: var(--space-5);
 }
 
 .topic-page .topic-tasks-title {
@@ -24,8 +24,8 @@
 .topic-page app-topic-task-list li {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 5px 0;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
   font-size: var(--fs-body);
   line-height: 1.6;
 }
@@ -36,7 +36,7 @@
   place-items: center;
   width: 16px;
   height: 16px;
-  margin-top: calc((var(--fs-body) * 1.6 - 16px) / 2);
+  margin-top: calc((var(--fs-body) * 1.6 - var(--space-4)) / 2);
   padding: 0;
   border: 1.5px solid var(--field-border);
   border-radius: var(--radius-chip);
