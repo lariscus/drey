@@ -68,6 +68,7 @@ export class PaneService {
     bottom: BAND_HEIGHT.default,
   });
   private readonly _wanted = signal<number | null>(null);
+  private readonly _beside = signal<number | null>(null);
   private nextPaneNum = 2;
   /** How many slots the aperture has; `PagerService` hands its count in. Until then every entry is in view. */
   private apertureCount: () => number = () => Number.MAX_SAFE_INTEGER;
@@ -87,6 +88,8 @@ export class PaneService {
   readonly middlePath = computed(() => this._panes()[this._activeId()]?.active ?? null);
   /** The slider's wish for this view; `null` -- as many as fit. */
   readonly wanted = this._wanted.asReadonly();
+  /** The columns he asked for with "open beside" in this view; `null` -- none. */
+  readonly beside = this._beside.asReadonly();
   /** The band drawn as a node: one leaf, or a row of leaves. */
   readonly root = computed<PaneNode>(() => bandRoot(this._band()));
   /** The band's entries as leaves, in order. */
@@ -254,6 +257,11 @@ export class PaneService {
   /** The slider's wish for this view; `null` -- as many as fit. */
   setWanted(count: number | null): void {
     this._wanted.set(count === null ? null : Math.max(1, Math.round(count)));
+  }
+
+  /** The columns asked for with "open beside"; under two there is nothing to keep. */
+  setBeside(count: number | null): void {
+    this._beside.set(count === null || count < 2 ? null : Math.round(count));
   }
 
   /** Closes `path` in `paneId` only; an entry left empty leaves the band (the band's last one stays, empty). */
@@ -596,6 +604,10 @@ export class PaneService {
 
   private applyBand(state: BandState): void {
     this._band.set(state.band);
+    // One document left: nothing stands beside anything, and the next one opened normally must not bring it back.
+    if (state.band.length <= 1) {
+      this._beside.set(null);
+    }
     const active = state.band[state.active];
     if (active !== undefined) {
       this._activeId.set(active);
@@ -685,6 +697,7 @@ export class PaneService {
       dockPanes: this._dockPanes(),
       bandHeights: this._bandHeights(),
       wanted: this._wanted(),
+      beside: this._beside(),
     };
   }
 
@@ -696,6 +709,7 @@ export class PaneService {
     this._dockPanes.set(slot.dockPanes);
     this._bandHeights.set(slot.bandHeights);
     this._wanted.set(slot.wanted);
+    this._beside.set(slot.beside);
   }
 
   /** Lifts the id counter past every pane id `snap` uses, before panes are minted for it. */

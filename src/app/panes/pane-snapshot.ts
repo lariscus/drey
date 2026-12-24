@@ -38,6 +38,8 @@ export interface PaneLayoutSnapshot {
   readonly active?: string;
   /** The slider's wish (req-763); absent = as many as fit. */
   readonly columns?: number;
+  /** The columns asked for with "open beside"; absent = none. */
+  readonly beside?: number;
 }
 
 export const DOCK_SIDES: readonly PaneDockSide[] = ['left', 'right', 'bottom'];
@@ -66,6 +68,7 @@ export function snapshotOfSlot(slot: ViewSlot): PaneLayoutSnapshot {
     active: slot.active,
     ...(Object.keys(dock).length > 0 ? { dock } : {}),
     ...(slot.wanted !== null ? { columns: slot.wanted } : {}),
+    ...(slot.beside !== null ? { beside: slot.beside } : {}),
   };
 }
 
@@ -129,7 +132,7 @@ export function slotOfSnapshot(
   }
   const active = pickActive(snap, band);
   const focusedId = band.includes(snap.focusedId) || docked.includes(snap.focusedId) ? snap.focusedId : active;
-  return { band, active, panes, focusedId, dockPanes, bandHeights, wanted: wishOf(snap.columns) };
+  return { band, active, panes, focusedId, dockPanes, bandHeights, wanted: wishOf(snap.columns), beside: wishOf(snap.beside) };
 }
 
 /** The stored active entry, else the focused pane when it is on the band, else the first entry. */

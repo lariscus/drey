@@ -155,6 +155,17 @@ describe('the documents a plugin sees', () => {
     expect(await api.documents.close('a.md', { vaultId: 'v2' })).toBe(false);
   });
 
+  it('cannot ask for the extra column of "open beside": that is the owner\'s own gesture', () => {
+    const editor = TestBed.inject(EditorService);
+    const openFile = vi.spyOn(editor, 'openFile').mockResolvedValue();
+    const openFileAt = vi.spyOn(editor, 'openFileAt').mockResolvedValue();
+    const smuggled = { split: 'right', besideAsked: true } as { split: 'right' };
+    void api.documents.open('b.md', undefined, smuggled);
+    void api.documents.open('b.md', 3, smuggled);
+    expect(openFile.mock.calls[0]?.[2]).not.toHaveProperty('besideAsked');
+    expect(openFileAt.mock.calls[0]?.[3]).not.toHaveProperty('besideAsked');
+  });
+
   it('names no selection where only the caret stands, and says where that is', () => {
     open('v1', 'some text');
     const view = new EditorView({ state: EditorState.create({ doc: 'some text', selection: { anchor: 5 } }) });
