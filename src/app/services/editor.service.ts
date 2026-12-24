@@ -305,7 +305,7 @@ export class EditorService {
   }
 
   /** @see DocOpenService.openExternalFile */
-  openExternalFile(absolutePath: string, opts?: { viewMode?: 'view'; split?: DocSplit; beside?: string }): Promise<void> {
+  openExternalFile(absolutePath: string, opts?: Parameters<DocOpenService['openExternalFile']>[1]): Promise<void> {
     return this.opener.openExternalFile(absolutePath, opts);
   }
 

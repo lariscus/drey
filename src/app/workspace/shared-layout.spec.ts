@@ -1,5 +1,5 @@
 import type { WorkspaceView } from '../../../shared/ipc-api';
-import { startFromShared, usedWorkspaceIds, vaultsOfOpenAlone } from './shared-layout';
+import { startFromShared, takeShared, usedWorkspaceIds, vaultsOfOpenAlone } from './shared-layout';
 
 const same = (raw: string): string => raw;
 
@@ -38,6 +38,22 @@ describe('startFromShared', () => {
     startFromShared('dock:a', 'dock', same);
     expect(localStorage.getItem('dock:a')).toBeNull();
     expect(localStorage.getItem('dock')).toBe('{ damaged');
+  });
+});
+
+describe('the open tabs of the plain vaults', () => {
+  it.each([
+    ['go over to the first workspace', null, 'plain', null],
+    ['stay when it has some of its own', 'own', 'own', 'plain'],
+  ])('%s', (_what, own, of, left) => {
+    localStorage.clear();
+    localStorage.setItem('drey.session', 'plain');
+    if (own !== null) {
+      localStorage.setItem('drey.session:a', own);
+    }
+    takeShared('drey.session:a');
+    expect([localStorage.getItem('drey.session:a'), localStorage.getItem('drey.session')]).toEqual([of, left]);
+    localStorage.clear();
   });
 });
 

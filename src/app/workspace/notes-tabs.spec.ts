@@ -1,4 +1,4 @@
-import { carryNotesTabs } from './notes-tabs';
+import { carryNotesTabs, carryUnfiledTexts } from './notes-tabs';
 
 interface Tab {
   readonly vaultId: string | null;
@@ -13,6 +13,20 @@ const keys = (tabs: readonly Tab[]): string[] => tabs.map((tab) => `${tab.vaultI
 const store = (id: string, tabs: readonly Tab[], active?: string): void =>
   localStorage.setItem(`drey.session:${id}`, JSON.stringify({ version: 2, savedAt: 1, tabs, layout: layoutOf(keys(tabs), active) }));
 const stored = (id: string) => JSON.parse(localStorage.getItem(`drey.session:${id}`)!) as { tabs: Tab[]; layout: ReturnType<typeof layoutOf>; views?: Record<string, ReturnType<typeof layoutOf>> };
+
+describe('text typed while the list of workspaces could not be read', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('goes along to the workspace that opens, beside the text it has; everything else stays', () => {
+    const untitled = (backupId: string): Tab => ({ vaultId: null, path: 'untitled.md', kind: 'text', backupId });
+    const settings: Tab = { vaultId: null, path: 'settings://', kind: 'settings' };
+    localStorage.setItem('drey.session', JSON.stringify({ version: 2, savedAt: 1, tabs: [text('v', 'a.md'), settings, untitled('typed')], layout: layoutOf(['untitled.md']) }));
+    store('w', [text('v', 'plan.md'), untitled('older')]);
+    carryUnfiledTexts(null, 'w');
+    expect(stored('w').tabs).toEqual([text('v', 'plan.md'), untitled('typed'), untitled('older')]);
+    expect((JSON.parse(localStorage.getItem('drey.session')!) as { tabs: Tab[] }).tabs).toEqual([text('v', 'a.md'), settings]);
+  });
+});
 
 describe('the open tabs of the notes folder on a switch', () => {
   beforeEach(() => localStorage.clear());

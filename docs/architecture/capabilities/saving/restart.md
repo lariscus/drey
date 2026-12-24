@@ -71,7 +71,9 @@ The order of the two writes matters. The list with the ids of the copies is writ
 
 A copy consists of two files with the same id. The first has the text. The second has the state of the note it was typed over. Each is written atomically, and the writes wait in a queue.
 
-**When a copy goes.** You save, you close the tab with *Don't save*, or you choose *Don't save* when you remove the open workspace. The id is first entered in a list of released copies (`ReleasedBackups`) and then the files are removed. If Drey ends in between, the next start finishes it. No other copy is ever removed. Drey does not tidy up copies that look unused, because they could belong to the session of another workspace.
+**When a copy goes.** You save, you close the tab with *Don't save*, or you choose *Don't save* when you remove the open workspace. The id is first entered in a list of released copies (`ReleasedBackups`) and then the files are removed. If Drey ends in between, the next start finishes it. No other copy is ever removed. Drey does not tidy up copies that look unused, because they could belong to the session of another workspace. A copy that the list of another workspace names is not removed either.
+
+**Each copy belongs to one list.** The first workspace on a device takes the open tabs of the plain vaults over, and their list goes. If a list of a workspace and the plain one still name the same copy, it is the workspace's. If two workspaces name it, the text comes back in both, and the one you open gives it a copy of its own.
 
 ## The start
 
@@ -82,7 +84,7 @@ sequenceDiagram
     participant B as SessionBackupStore
     participant V as VaultManager
     participant E as EditorService
-    A->>S: restore, once vaults and settings are known
+    A->>S: restore, once the folders and settings are known, also when the main folder is missing
     S->>S: which workspace? read its list of tabs
     par for all tabs at once
         S->>B: the copy
@@ -97,7 +99,11 @@ sequenceDiagram
 
 *Nothing is stored before everything is back. Otherwise the empty window would overwrite the session.*
 
-Sometimes Drey cannot give a text back at this start, for example because the vault lies on a drive that is not plugged in today. The text is then **parked**: no tab opens, but the entry stays in the list of tabs and the copy stays on disk. Drey tries again at every start.
+Sometimes Drey cannot give a tab back at this start, for example because its folder lies on a drive that is not plugged in today. The tab is then **parked**: it does not open, but its entry stays in the list of tabs, its place stays in the layout, and the copy of its unsaved text stays on disk. Drey tries again at every start, and at once when it reads the folders anew and finds that one is back. Everything else works as always meanwhile, also while the main folder of the workspace is the missing one: the tabs of the other folders open, and what you type gets its copy and is stored beside the parked tabs.
+
+A folder can be back by name and still not give its files, because the network drive is slow to answer or another drive has its letter now. So Drey reads the parked tabs first and opens them only then. While it reads, you can type, switch and close as always. A tab whose file cannot be read goes on waiting, and Drey tries again when it next reads the folders. "File not found" counts as deleted only when the same folder gave at least one other file. Then the tab of the deleted note leaves the list, unless it has unsaved text. Until then it waits unseen. If you have opened such a note by hand meanwhile, your tab stays as it is, and an unsaved text from before opens beside it.
+
+A tab whose folder no longer belongs to the workspace is dropped, unless it has unsaved text. While a folder is missing, no tab is dropped for that reason, because the list of the workspace's folders may lie in the missing one. For the same reason Drey never creates a missing folder anew: an empty one would look as if it were back.
 
 **The list of tabs itself can be damaged**, for example by a crash while it was written, or come from another version of Drey. Then `readStoredSession` takes from it what it can: every tab that can be read, and every unsaved text the list names. A text without a readable tab comes back as an untitled tab. If the list is so broken that it may have named more, the copies that no other stored list names come back as well. Drey keeps the damaged list under another key and tells you. And one tab that fails does not end the start: the others open, and its text is parked.
 
@@ -111,7 +117,7 @@ Each tab with unsaved text falls into one of these cases:
 | it already has your text | clean |
 | gone, or not readable | your text in an unsaved tab, with a message. Saving creates the file again, or asks if it is there after all. A file outside the vaults is not created again, there you need *Save as…* |
 | no longer UTF-8 | your text, but Drey refuses to save it into this file. *Save as…* works |
-| its vault is missing | no tab, the text is parked |
+| its vault is missing | no tab, it is parked with its text |
 | any, but the copy is there and cannot be read now | no tab, the text is parked |
 
 If the tab already holds another text, because you typed into it while the session was coming back, your old text opens in an untitled tab beside it.
@@ -169,7 +175,7 @@ Each workspace has a session of its own. A switch loads the window anew, so the 
 
 *Don't save* keeps your text in the session of the old workspace. It is there when you return.
 
-**Removing the open workspace is different.** It is no longer in the list, so nobody would find a text that is kept for it. *Don't save* there means what it means when you close a tab: once the workspace is off the list, the tabs with unsaved text close and their copies are removed (`dropUnsaved`). If the workspace cannot be removed, your text is still in its tab. The other tabs stay in the session, for the day you add the folder again. A workspace that is not open can keep unsaved text too. Drey asks before it removes it: *Open it* switches to it, so that you can save, and *Don't save* removes the copies.
+**Removing the open workspace is different.** It is no longer in the list, so nobody would find a text that is kept for it. *Don't save* there means what it means when you close a tab: once the workspace is off the list, the tabs with unsaved text close and their copies are removed (`dropUnsaved`). If the workspace cannot be removed, your text is still in its tab. Parked tabs can hold unsaved text too, and nothing can save it while their folder is missing. Drey says so and asks whether to remove the workspace without it. The other tabs stay in the session, for the day you add the folder again. A workspace that is not open can keep unsaved text too. Drey asks before it removes it: *Open it* switches to it, so that you can save, and *Don't save* removes the copies.
 
 ## Deleting a note with unsaved changes
 
@@ -196,9 +202,12 @@ The message you have typed into a chat but not sent is not part of all this. [Co
 |---|---|---|
 | **A restored tab remembers the state of the file you typed over**, and not the state the file has today. | Otherwise the first save would silently erase what came in while Drey was closed. | `session-backups.spec.ts` |
 | **A text that cannot be given back now is parked, never dropped.** | The drive may be there again tomorrow. | `session-backups.spec.ts` |
+| **A session stored while a folder is missing keeps every tab of that folder, in its place.** | It takes the place of the list from before. | `session-missing-folder.spec.ts`, `waiting-tabs.spec.ts` |
+| **Tabs that wait are read before anything is held.** | A slow drive would lock the window. | `session-missing-folder.spec.ts` |
+| **A missing folder is never created by a write.** | An empty one would pass for the real one, and its tabs would find no files. | `vault-manager.spec.ts`, `workspace-away.spec.ts` |
 | **Of a damaged list, everything that can be read comes back, and the list is kept.** | It is the only thing that knows which copies are whose. | `session-backups.spec.ts` |
 | ***Don't save* on removing the open workspace leaves no copy.** | Nothing would tell you that the text is still there. | `session.workspaces.spec.ts`, `workspace.service.spec.ts` |
-| **Only a released copy is removed.** | A copy that looks unused can belong to another workspace. | `session-backups.spec.ts` |
+| **Only a released copy is removed**, and none that another list names. | It can belong to another workspace. | `session-backups.spec.ts`, `session.workspaces.spec.ts` |
 | **Store nothing before the session is back.** | An empty window would overwrite it. | `session-backups.spec.ts` |
 | **Do not leave while a text is not stored**, or while a tab that saves by itself could not write. | It exists nowhere else. | `exit-confirm.service.spec.ts`, `workspace.service.spec.ts` |
 | **The exit waits for a window that can answer, without a time limit.** | A limit would close the window while you read the question. | `exit-bridge.spec.ts` |

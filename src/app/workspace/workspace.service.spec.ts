@@ -121,7 +121,7 @@ describe('WorkspaceService.forget of the open workspace with unsaved text', () =
   function open(decision: 'save' | 'discard' | 'cancel') {
     const api = { ...fakeApi(null, true), pickSavePath: vi.fn(async () => null) };
     const ws = service(api);
-    const session = { leave: vi.fn(async () => true), stay: vi.fn(), leaveUnstored: vi.fn(), dropUnsaved: vi.fn(async () => undefined), unsavedIn: vi.fn(async () => []), dropUnsavedIn: vi.fn(async () => undefined) };
+    const session = { leave: vi.fn(async () => true), stay: vi.fn(), leaveUnstored: vi.fn(), dropUnsaved: vi.fn(async () => undefined), unsavedIn: vi.fn(async () => []), dropUnsavedIn: vi.fn(async () => undefined), waitingTexts: vi.fn(() => []) };
     ws.keepSession(session);
     TestBed.inject(EditorService).openScratch('untitled.md', 'typed');
     const dialogs = TestBed.inject(ConfirmDialogService);
@@ -224,7 +224,7 @@ describe('the list of workspaces, read again after it could not be', () => {
     const api = fakeApi(null, false);
     const ws = service(api);
     ws.state.set(UNREAD);
-    const session = { leave: vi.fn(async () => !stays), stay: vi.fn(), leaveUnstored: vi.fn(), dropUnsaved: vi.fn(async () => undefined), unsavedIn: vi.fn(async () => []), dropUnsavedIn: vi.fn(async () => undefined) };
+    const session = { leave: vi.fn(async () => !stays), stay: vi.fn(), leaveUnstored: vi.fn(), dropUnsaved: vi.fn(async () => undefined), unsavedIn: vi.fn(async () => []), dropUnsavedIn: vi.fn(async () => undefined), waitingTexts: vi.fn(() => []) };
     ws.keepSession(session);
     const reload = vi.spyOn(ws as unknown as { startOver(): void }, 'startOver').mockImplementation(() => undefined);
     const push = api.onWorkspaceChanged.mock.calls[0]![0] as (state: WorkspaceState) => void;
@@ -292,7 +292,7 @@ describe('WorkspaceService.switchTo with unsaved text', () => {
 
   it('stops when the text could not be kept for the way back, and goes on once it is', async () => {
     const { api, ws } = open('discard');
-    const session = { leave: vi.fn(async () => false), stay: vi.fn(), leaveUnstored: vi.fn(), dropUnsaved: vi.fn(async () => undefined), unsavedIn: vi.fn(async () => []), dropUnsavedIn: vi.fn(async () => undefined) };
+    const session = { leave: vi.fn(async () => false), stay: vi.fn(), leaveUnstored: vi.fn(), dropUnsaved: vi.fn(async () => undefined), unsavedIn: vi.fn(async () => []), dropUnsavedIn: vi.fn(async () => undefined), waitingTexts: vi.fn(() => []) };
     ws.keepSession(session);
     await ws.switchTo('lariscus');
     expect(api.switchWorkspace).not.toHaveBeenCalled();

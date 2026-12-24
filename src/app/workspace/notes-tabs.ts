@@ -1,4 +1,4 @@
-import { SESSION_KEY } from './shared-layout';
+import { SESSION_KEY, copiesNamedOutside } from './shared-layout';
 
 /** What is read here of a stored session (`session-snapshot.ts`), and all of it that this changes. */
 interface StoredPane {
@@ -21,7 +21,7 @@ interface Stored {
   readonly views?: Readonly<Record<string, StoredLayout>>;
 }
 
-const keyOf = (tab: StoredTab): string => `${tab.vaultId}::${tab.path}`;
+const keyOf = (tab: StoredTab): string => (tab.vaultId === null ? tab.path : `${tab.vaultId}::${tab.path}`);
 const keyFor = (id: string | null): string => (id === null ? SESSION_KEY : `${SESSION_KEY}:${id}`);
 const shows = (layout: StoredLayout, key: string): boolean => Object.values(layout.panes).some((pane) => pane.tabs.includes(key));
 
@@ -52,6 +52,12 @@ function withTabs(layout: StoredLayout, keys: readonly string[]): StoredLayout {
   return { ...layout, panes: { ...layout.panes, [id]: { ...pane, tabs: [...pane.tabs, ...added], active: pane.active ?? added[0]! } } };
 }
 
+/** Text typed while the list of workspaces could not be read goes along to the one that is open once it can: no other window shows it. One that another workspace names is that one's. */
+export function carryUnfiledTexts(from: string | null, to: string | null): void {
+  const elsewhere = copiesNamedOutside(keyFor(from), keyFor(to));
+  carryTabs(from, to, (tab) => tab.vaultId === null && tab.backupId !== undefined && !elsewhere.has(tab.backupId));
+}
+
 /**
  * The open tabs of the notes folder go along to the project the window starts over on, with their unsaved text
  * (ADR-0149): they leave the stored session of `from` and join that of `to`. One closed meanwhile does not come back
@@ -59,12 +65,15 @@ function withTabs(layout: StoredLayout, keys: readonly string[]): StoredLayout {
  * session gives the second one a tab of its own.
  */
 export function carryNotesTabs(from: string | null, to: string | null, notesVault: string): void {
+  carryTabs(from, to, (tab) => tab.vaultId === notesVault);
+}
+
+function carryTabs(from: string | null, to: string | null, isNote: (tab: StoredTab) => boolean): void {
   const source = read(keyFor(from));
   const target = read(keyFor(to));
   if (from === to || source === null || source === undefined || target === undefined) {
     return;
   }
-  const isNote = (tab: StoredTab): boolean => tab.vaultId === notesVault;
   const kept = (target?.tabs ?? []).filter((tab) => isNote(tab) && tab.backupId !== undefined);
   const notes = source.tabs.filter(isNote).map((tab) => ({ ...kept.find((one) => tab.backupId === undefined && keyOf(one) === keyOf(tab)), ...tab }));
   const carried = new Set(notes.map((tab) => tab.backupId).filter((id) => id !== undefined));
