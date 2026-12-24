@@ -77,6 +77,11 @@ The binding detail behind the invariants in `AGENTS.md`. Read the bullet of the 
 - `sample` is dev/test only (`DREY_BUILD_SAMPLE_PLUGINS=1`), the reference for `plugins/TUTORIAL.md`.
 - Before you add or change what a plugin contributes, look up that one topic: the table at the top of `plugins/AUTHORING.md` names the section or the file under `plugins/authoring/` (ui, settings, documents, main, models, conversations). Never read them all.
 
+## Planned changes of an architecture (ADR-0159)
+
+- `shared/architecture-change/` owns the format of `specs/architecture-change.md`: read, write, check, weave into the pages, compare. Pure; a new key gets a check in the same change, or it stays refused.
+- Weaving loses and doubles no text of a page: a new way to change a page is a new place in `weave-places.ts`, never a replacement beside it. Whether code has a name is asked of the `CodeFacts` handed in, never of the files.
+
 ## Views layout
 
 - A view is laid out through `LayoutResolver` (`src/app/views/`) and nowhere else (ADR-0089): `ViewService` picks, `DockService` and `PaneService` hold. A description applies at first showing and *Reset layout*, never over the owner's arrangement; a bad one falls back to the frame with one log line. Clamp numbers live in `dock/dock-clamp.ts`.

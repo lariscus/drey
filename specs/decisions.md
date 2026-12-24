@@ -144,6 +144,7 @@ A rejected idea is one line here; reopening one needs the owner's word.
 - No architecture kept only in a note and copied later: ADRs and documents are changed in the repository as tracked changes.
 
 - After text from others: no question when a folder is opened, no filter or model that judges the text, no "allow for this conversation", no end of the asking while the conversation lasts.
+- No planned architecture change as YAML or JSON, as a branch with changed pages, or as free text a model compares; no key in it that nothing checks, no list of its pages beside the page lines (ADR-0159).
 
 ## Won't do (decided against, kept for the record)
 
