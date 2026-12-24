@@ -76,7 +76,7 @@ None is broken without an ADR. Detail: `docs/agents/architecture.md`.
 | `electron/` | main process: composition root, vault and file IO, LLM transport, plugin host |
 | `src/app/` | renderer: editor, panes, docks, settings, chat transcript |
 | `shared/` | pure logic of both sides, IPC contract, plugin SDK |
-| `libs/`, `apps/` | framework-free editor, cards, board; the window of Drey Service |
+| `libs/`, `apps/` | framework-free editor, cards, board; the window of Drey Service and the quick note |
 | `plugins/<id>/` | one feature each |
 | `packages/` | host-free packages: workspace, web tools, companion, Drey Service |
 | `e2e/`, `test-support/` | Playwright specs of the built app; helpers and guards the unit specs share |

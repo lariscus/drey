@@ -497,6 +497,13 @@ export interface McpConfig {
   httpEnabled: boolean;
   /** Port for the localhost HTTP endpoint. */
   httpPort: number;
+  /** Refuse every request that does not send `key`. */
+  askKey: boolean;
+  /**
+   * The key, made by main when it is first asked for; empty before that. Sealed on disk, and never written there in
+   * plain text (`electron/config-secrets.ts`).
+   */
+  key: string;
   /**
    * "YOLO mode": apply an MCP client's `vault_write` WITHOUT the
    * confirmation diff. Off by default and meant to stay off. The

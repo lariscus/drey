@@ -132,12 +132,20 @@ export interface McpStatus {
   httpPort: number | null;
   /** Absolute path to the stdio bridge script, for the client config snippet. */
   stdioBridgePath: string;
+  /** Whether this computer can store the server's key encrypted; without that no key is made. */
+  canStoreKey: boolean;
 }
+
+/** What the Settings page asks about the server's key: ask programs for it, stop asking, or replace it. */
+export type McpKeyChange = 'ask' | 'stop' | 'new';
 
 /** The MCP vault server and the external tool servers. */
 export interface McpIpc {
   /** Current MCP vault server state for the Settings pane (ADR-0021). */
   getMcpStatus(): Promise<McpStatus>;
+
+  /** Changes the server's key; the settings that hold it follow. Rejects when a key is needed and cannot be stored. */
+  changeMcpKey(change: McpKeyChange): Promise<void>;
 
   /**
    * Subscribes to `vault_write` requests from an MCP client. The renderer

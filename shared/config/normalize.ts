@@ -299,6 +299,8 @@ function normalizeMcp(raw: unknown): McpConfig {
     enabled: bool(source['enabled'], DEFAULT_MCP_CONFIG.enabled),
     httpEnabled: bool(source['httpEnabled'], DEFAULT_MCP_CONFIG.httpEnabled),
     httpPort: port,
+    askKey: bool(source['askKey'], DEFAULT_MCP_CONFIG.askKey),
+    key: str(source['key'], DEFAULT_MCP_CONFIG.key),
     yolo: bool(source['yolo'], DEFAULT_MCP_CONFIG.yolo),
   };
 }

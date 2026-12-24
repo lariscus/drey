@@ -29,6 +29,7 @@ const mcp = (patch: Partial<McpStatus> = {}): McpStatus => ({
   httpListening: true,
   httpPort: 4319,
   stdioBridgePath: '',
+  canStoreKey: true,
   ...patch,
 });
 

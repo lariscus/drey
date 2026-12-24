@@ -32,7 +32,7 @@ import { changedFields, withConfigChange, type ConfigChange } from '../../../sha
 import { deepEqual } from '../../../shared/deep-equal';
 import { withPrivateReset } from '../../../shared/config/private-reset';
 import { connectionOf, withLlmKey, withOfferedKey } from '../../../shared/config/provider-keys';
-import { LlmConnectionTest } from '../../../shared/ipc-api';
+import { LlmConnectionTest, McpKeyChange } from '../../../shared/ipc-api';
 
 /**
  * Holds the app-level configuration (`shared/app-config.ts`) and is the one
@@ -441,6 +441,16 @@ export class SettingsService {
     this.mutate((config) => {
       config.mcp = { ...config.mcp, ...patch };
     });
+  }
+
+  /** The key of Drey's MCP server is made and stored by main; the settings are read back. False when it failed. */
+  async changeMcpKey(change: McpKeyChange): Promise<boolean> {
+    let changed = false;
+    await this.alone(async () => {
+      changed = await (this.api?.changeMcpKey(change) ?? Promise.reject(new Error('no main process'))).then(() => true, () => false);
+      await this.refresh();
+    });
+    return changed;
   }
 
   patchDaily(patch: Partial<DailyConfig>): void {

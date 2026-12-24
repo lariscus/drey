@@ -1,8 +1,8 @@
 /**
  * Keeps the secrets of `app-config.json` encrypted on disk (ADR-0010,
  * later change). Only the secret fields are touched -- the API keys of the
- * model providers, one per address, and of each web search provider and, per external MCP server, the values of its
- * environment variables and HTTP headers. Everything else in the file
+ * model providers, one per address, and of each web search provider, the key of Drey's own MCP server and, per external
+ * MCP server, the values of its environment variables and HTTP headers. Everything else in the file
  * stays plain, readable and hand-editable.
  *
  * A sealed value is the string `enc:v1:<base64>`; the bytes come from the
@@ -21,7 +21,7 @@ import { PROVIDER_PRESETS, WEB_SEARCH_PROVIDERS, type AppConfig, type LlmProvide
 
 /** The part of `safeStorage` this module needs. */
 export interface SecretCipher {
-  /** False when the OS offers no real protection; values then stay plain. */
+  /** False when the OS offers no real protection; values then stay plain, but for the key Drey itself makes. */
   isAvailable(): boolean;
   encrypt(plain: string): Uint8Array;
   decrypt(sealed: Uint8Array): string;
@@ -73,6 +73,7 @@ function mapSecrets(
       ...config.llm,
       apiKeys: mapKeys(config.llm.apiKeys, llmKeyLabel),
     },
+    mcp: { ...config.mcp, key: config.mcp.key === '' ? '' : (fn(config.mcp.key, "Key of Drey's MCP server") ?? '') },
     tools: {
       ...config.tools,
       webSearch: {
@@ -124,7 +125,10 @@ export function stillUnopened(unopened: UnopenedKeys, config: AppConfig): Unopen
   };
 }
 
-/** The config as it goes to disk: every secret sealed, if the OS can, and the unopened keys beside them. */
+/**
+ * The config as it goes to disk: every secret sealed, if the OS can, and the unopened keys beside them. The key of
+ * Drey's MCP server is left out when it cannot be sealed: Drey makes it, so nobody has to type it again.
+ */
 export function sealConfigSecrets(config: AppConfig, cipher: SecretCipher, unopened: UnopenedKeys = NO_UNOPENED_KEYS): AppConfig {
   const sealed = cipher.isAvailable()
     ? mapSecrets(config, (value) =>
@@ -132,7 +136,7 @@ export function sealConfigSecrets(config: AppConfig, cipher: SecretCipher, unope
           ? value
           : SEALED_PREFIX + Buffer.from(cipher.encrypt(value)).toString('base64'),
       )
-    : config;
+    : { ...config, mcp: { ...config.mcp, key: isSealed(config.mcp.key) ? config.mcp.key : '' } };
   const { llm, tools } = sealed;
   return {
     ...sealed,
