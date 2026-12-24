@@ -118,6 +118,14 @@ describe('EditorContextMenu', () => {
     expect(view.state.doc.toString()).toBe('ADR-0076 for the format');
   });
 
+  it('on a topic: its page and the search for it', () => {
+    const run = vi.spyOn(TestBed.inject(KeybindingService), 'run').mockReturnValue(undefined as never);
+    openOn('#garden is due', 1);
+    expect(rows().slice(4)).toEqual(['—', 'Open #garden', 'Search for #garden']);
+    row('Search for #garden').click();
+    expect(run).toHaveBeenCalledWith('search.open', { tag: 'garden' });
+  });
+
   it('carries no formatting actions and no note rows any more: in a pane editor the strip\'s row is the only one beyond the clipboard', () => {
     openOn('some selected text', 1, { anchor: 0, head: 4 });
     expect(rows().join('|')).not.toMatch(/Format|Link|Text color|Export as PDF/);

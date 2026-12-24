@@ -41,6 +41,7 @@ addLook({
   fewest: { keyReads: 900, templates: 70 },
   content: [
     /^src\/app\/transcript\//, // the chat transcript, in the Assistant panel and in a tab
+    /^src\/app\/topic-page\//, // the page of a topic: the texts of the notes, read like a note
     /^libs\/markdown-surface\//, // the editor's own themes
     /^libs\/cards\//, // the one question and plan card, in the content size of the chat and the ticket page (req-895)
   ],

@@ -100,6 +100,15 @@ class VaultIndex {
     this.notes.removeFile(path);
   }
 
+  /** Whether a note belongs in the index: no template, and nothing git ignores. */
+  takes(path: string): boolean {
+    return !this.isExcluded(path) && !this.isIgnored(path);
+  }
+
+  modifiedMs(path: string): number | null {
+    return this.notes.modifiedMs(path);
+  }
+
   /** The records per file, as a reader sees them now (D-163's pages iterate files in path order). */
   files(): ReadonlyMap<string, readonly SectionRecord[]> {
     return this.notes.records();
@@ -140,6 +149,16 @@ export class SectionIndex extends ShownIndexes<VaultIndex> {
   /** Drops a file's records after it is deleted. */
   removeFile(vaultId: string, path: string): void {
     this.get(vaultId)?.removeFile(path);
+  }
+
+  /** Whether a note of an open vault belongs in the index, as one that is only in a tab so far. */
+  takes(vaultId: string, path: string): boolean {
+    return this.get(vaultId)?.takes(path) === true;
+  }
+
+  /** When the note was last changed, null for one the index does not hold. */
+  modifiedMs(vaultId: string, path: string): number | null {
+    return this.get(vaultId)?.modifiedMs(path) ?? null;
   }
 
   /** `{ tag, count }` for every known tag across ALL vaults, most-used first, then alphabetical. */

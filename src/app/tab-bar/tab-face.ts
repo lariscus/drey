@@ -8,9 +8,9 @@ export interface TabIcon {
   readonly glyph: IconName;
 }
 
-/** The favicon slot of `doc` (ADR-0044): none for the base kinds and Settings (board 7g). */
+/** The favicon slot of `doc` (ADR-0044): none for the base kinds, Settings (board 7g) and a topic page, whose name is its sign. */
 export function tabIconOf(doc: OpenDoc, docKinds: DocKindRegistry): TabIcon | null {
-  if (doc.kind === 'text' || doc.kind === 'image' || doc.kind === 'pdf' || doc.kind === 'settings') {
+  if (doc.kind === 'text' || doc.kind === 'image' || doc.kind === 'pdf' || doc.kind === 'settings' || doc.kind === 'topic') {
     return null;
   }
   return {

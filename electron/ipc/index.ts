@@ -47,6 +47,7 @@ import type { DreyService } from '../service';
 import { registerConversationHandlers } from './conversation-handlers';
 import type { ConversationChats, ConversationTurns } from '../conversation';
 import type { BudgetService } from '../budget';
+import { registerTopicHandlers, type TopicHandlerDeps } from './topic-handlers';
 import { registerUpdateHandlers } from './update-handlers';
 import { registerVaultHandlers } from './vault-handlers';
 import { registerWorkspaceHandlers } from './workspace-handlers';
@@ -59,7 +60,7 @@ export { ToolApprovalBridge } from './tool-approval-bridge';
 export { OpenDocsBridge } from './open-docs-bridge';
 export { ExitBridge } from './exit-bridge';
 
-export interface IpcHandlerDeps {
+export interface IpcHandlerDeps extends Pick<TopicHandlerDeps, 'topicPages' | 'dayEntries'> {
   getMainWindow: () => BrowserWindow | null;
   /** Quits through the exit prompt and runs the step once the window is closed. */
   quitThen: (step: () => void) => void;
@@ -119,6 +120,7 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   registerExternalHandlers(deps);
   registerWorkspaceHandlers(deps);
   registerQueryHandlers(deps);
+  registerTopicHandlers(deps);
   registerLlmHandlers(deps);
   registerConfigHandlers(deps);
   registerMcpHandlers(deps);
