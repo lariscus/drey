@@ -1,0 +1,12 @@
+above: Crew: reads the code of a ticket's branch | Check of a planned change: takes the names and their users
+Drey / Code reader
+  CodeFactsProgram [entry] *2: lists a commit through git, starts the program, sets its limits
+  changeFactsOf: the facts as checkChange takes them
+  --
+  treeFacts [across] *2: a program of its own, reads one commit
+  compareTrees [across]: what changed between two commits
+  --
+  DeclarationReader, UsageReader: exported names, who uses whom
+  CallReader, StandIns: who calls which member, also through an interface
+  ChannelReader: the channels between processes
+below: git: gives the files of a commit | TypeScript: ships beside the program

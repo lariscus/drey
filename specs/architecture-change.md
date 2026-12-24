@@ -121,6 +121,8 @@ refused without reading it.
 
 `checkChange` compares a change with the facts of the code and with the pages. It reads no file: `CodeFacts` holds the
 exported names with their public members and the files that use them, the decisions, and what the reading left out.
+`changeFactsOf` of `packages/code-facts` makes them from the facts of a commit. That reader also knows who calls a member
+and which channels there are; the check does not ask for either yet.
 
 - Two more weights: `contradicts` when code, decisions or pages say otherwise, and `not_found`.
 - **A name that is not among the facts is "not found among the exported names".** The check never says that it does not
@@ -134,7 +136,7 @@ exported names with their public members and the files that use them, the decisi
 - A component is new only in its folder. One with the same name in another folder is noted.
 - A line that counts on something the change takes away is a contradiction, and so is a decision that does not hold any more.
 - `affected` lists the files that use what changes and that the change does not speak of. `usersUnknown` names what this
-  could not be found out for. The facts know who uses a component, not who uses one member of it.
+  could not be found out for. `CodeFacts` knows who uses a component, not who uses one member of it.
 - A component that goes while a file with exported names still uses it is a contradiction. A line under `change`, `gone` or
   `new` about a component of that file settles it; an `edge` line does not. A file that exports nothing, which only starts
   or passes on, is listed as affected.
