@@ -1,15 +1,17 @@
 /**
  * The plugins' strips above the conversation on screen (SDK 1.174, `conversations.registerStrip`): the Assistant's door
  * to the open document's chats. Each gets an element of its own; the panel takes them away while the chat list is open.
+ * Those of the place `composer` (SDK 1.232) stand in the composer's tool row and stay.
  */
-import type { ConversationScreen, ConversationStrip } from '../../../../shared/plugin-api/renderer';
+import type { ConversationScreen, ConversationStrip, ConversationStripPlace } from '../../../../shared/plugin-api/renderer';
 import type { ConversationHostParts } from '../conversation-parts.service';
 import { el } from './dom';
+import type { ScreenAnswers } from './screen-answer';
 import type { TargetController } from './targets';
 import { MODEL_TARGET } from './targets-model';
 
 export class Strips {
-  readonly node = el('div', 'conversation-strips');
+  readonly node: HTMLElement;
   private readonly drawn = new Map<ConversationStrip, { readonly node: HTMLElement; readonly stop: () => void }>();
   private readonly off: () => void;
   private readonly screen: ConversationScreen;
@@ -17,10 +19,17 @@ export class Strips {
   constructor(
     private readonly parts: ConversationHostParts,
     targets: TargetController,
+    answers: ScreenAnswers,
+    private readonly place: ConversationStripPlace = 'thread',
   ) {
+    this.node = place === 'thread' ? el('div', 'conversation-strips') : el('span', 'composer-strips');
     this.screen = {
       targetId: () => (targets.activeId() === MODEL_TARGET ? null : targets.activeId()),
-      onChange: (listener) => targets.subscribe(listener),
+      onChange: (listener) => {
+        const offs = [targets.subscribe(listener), answers.onLeave(listener)];
+        return () => offs.forEach((off) => off());
+      },
+      answer: () => answers.answer(),
     };
     this.off = parts.onChange(() => this.follow());
     this.follow();
@@ -38,7 +47,7 @@ export class Strips {
   }
 
   private follow(): void {
-    const strips = this.parts.strips();
+    const strips = this.parts.strips(this.place);
     for (const [strip, one] of [...this.drawn]) {
       if (!strips.includes(strip)) {
         one.stop();
@@ -54,7 +63,7 @@ export class Strips {
   }
 
   private draw(strip: ConversationStrip): void {
-    const node = el('div', 'conversation-strip');
+    const node = this.place === 'thread' ? el('div', 'conversation-strip') : el('span', 'composer-strip');
     this.node.appendChild(node);
     try {
       this.drawn.set(strip, { node, stop: strip(node, this.screen) });

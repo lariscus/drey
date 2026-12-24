@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import type { ComposerPartsProvider, ConversationComposer, ConversationStrip, ConversationTarget, Unsubscribe } from '../../../shared/plugin-api/renderer';
+import type { ComposerPartsProvider, ConversationComposer, ConversationStrip, ConversationStripPlace, ConversationTarget, Unsubscribe } from '../../../shared/plugin-api/renderer';
 
 /**
  * What a plugin adds around conversations the base host draws (SDK 1.174, req-945 B2, ADR-0133): a strip above
@@ -10,21 +10,22 @@ import type { ComposerPartsProvider, ConversationComposer, ConversationStrip, Co
  */
 @Injectable({ providedIn: 'root' })
 export class ConversationPartsService {
-  private stripList: readonly ConversationStrip[] = [];
+  private stripList: readonly { readonly strip: ConversationStrip; readonly place: ConversationStripPlace }[] = [];
   private providers: readonly ComposerPartsProvider[] = [];
   private readonly listeners = new Set<() => void>();
 
-  registerStrip(strip: ConversationStrip): Unsubscribe {
-    this.stripList = [...this.stripList, strip];
+  registerStrip(strip: ConversationStrip, place: ConversationStripPlace = 'thread'): Unsubscribe {
+    const entry = { strip, place };
+    this.stripList = [...this.stripList, entry];
     this.changed();
     return () => {
-      this.stripList = this.stripList.filter((one) => one !== strip);
+      this.stripList = this.stripList.filter((one) => one !== entry);
       this.changed();
     };
   }
 
-  strips(): readonly ConversationStrip[] {
-    return this.stripList;
+  strips(place: ConversationStripPlace = 'thread'): readonly ConversationStrip[] {
+    return this.stripList.filter((entry) => entry.place === place).map((entry) => entry.strip);
   }
 
   registerParts(provider: ComposerPartsProvider): Unsubscribe {

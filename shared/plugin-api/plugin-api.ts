@@ -1660,9 +1660,31 @@ export interface ConversationTarget {
 export interface ConversationScreen {
   /** The target on screen; null = none. */
   targetId(): string | null;
-  /** Another conversation, or another chat of it, is on screen. */
+  /** Another conversation, or another chat of it, is on screen. Since SDK 1.232 also: `answer()` changed. */
   onChange(listener: () => void): Unsubscribe;
+  /**
+   * SDK 1.232: what was said since this chat came on screen, to read along while it is written; null = nothing yet.
+   * What stood there before is not in it. The chat may have read a *Private* folder and does not say so here: keep the
+   * words on this computer.
+   */
+  answer(): ScreenAnswer | null;
 }
+
+/** SDK 1.232: the answer on screen, its words alone: no thinking, no steps, no cards, nothing the user wrote. */
+export interface ScreenAnswer {
+  /** Another number is another answer: the next turn, or another chat. */
+  readonly no: number;
+  /** Markdown, growing while the answer is written. */
+  readonly text: string;
+  /** `left`: the user went on (Stop, or his next message), so nobody waits for the rest. */
+  readonly state: 'writing' | 'done' | 'left';
+}
+
+/**
+ * SDK 1.232: where a strip stands. `thread` (default): a line of its own above the conversation. `composer`: in the
+ * tool row of the composer, beside the microphone, for one icon button.
+ */
+export type ConversationStripPlace = 'thread' | 'composer';
 
 /**
  * SDK 1.174: a line a plugin draws above whichever conversation is on screen (the Assistant's door to the open
@@ -2730,8 +2752,11 @@ export interface DreyPluginApi {
      * SDK 1.174: `chat` names one of the target's chats to open; null = a new one.
      */
     select(targetId: string, topic?: string, chat?: string | null): void;
-    /** SDK 1.174 (req-945 B2): a line above every conversation on screen. Unregistered with the plugin. */
-    registerStrip(strip: ConversationStrip): Unsubscribe;
+    /**
+     * SDK 1.174 (req-945 B2): a line above every conversation on screen. Unregistered with the plugin.
+     * SDK 1.232: `place` puts it into the composer's tool row instead.
+     */
+    registerStrip(strip: ConversationStrip, place?: ConversationStripPlace): Unsubscribe;
     /**
      * SDK 1.174: composer parts for conversations that keep none and take a guest's (`ConversationTarget.guestParts`).
      * The first provider that answers counts. Unregistered with the plugin.

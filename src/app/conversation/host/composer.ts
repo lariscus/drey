@@ -28,6 +28,10 @@ export interface ComposerConversation {
   key(): string;
   /** D-151: a message went out in the conversation on screen. */
   sent?(): void;
+  /** He goes on from the answer on screen: he pressed Stop, or sends a message (told before it goes out). */
+  left?(): void;
+  /** The plugins' strips of the place `composer` (SDK 1.232), for the tool row. */
+  readonly strips?: HTMLElement;
 }
 
 export interface Composer {
@@ -77,7 +81,7 @@ class HostComposer implements Composer {
     this.chips = senderChips(api, this.sender, { panel, onScreen, lead: () => leadChips(targets) });
     this.sideWatch = new SideWatch(() => this.chips.render());
     this.model = mountModelButton(api, onScreen);
-    this.frame = composerFrame(api, { chips: this.chips, model: this.model.node }, () => this.focus());
+    this.frame = composerFrame(api, { chips: this.chips, model: this.model.node, strips: conversation.strips }, () => this.focus());
     panel.appendChild(this.frame.composer);
     this.resize = new ResizeObserver(() => this.size());
     this.resize.observe(panel);
@@ -167,6 +171,7 @@ class HostComposer implements Composer {
       return;
     }
     this.setText('');
+    this.conversation.left?.();
     this.sender.submit(message);
     this.conversation.sent?.();
   }
@@ -175,6 +180,7 @@ class HostComposer implements Composer {
     if (!this.frame.send.classList.contains('stop')) {
       return false;
     }
+    this.conversation.left?.();
     this.sender.stop();
     return true;
   }
