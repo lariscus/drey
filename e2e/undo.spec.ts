@@ -57,7 +57,7 @@ test.describe('editor undo in a fresh tab', () => {
     await openFile(page, 'b.md');
 
     // Back to a.md: its buffer (with the unsaved edit) loads into a fresh
-    // state with a.md's own history — undo takes the edit back and stops at
+    // state with a.md's own history: undo takes the edit back and stops at
     // the load; it must not resurrect b.md's content.
     await page.locator(tabSelector(), { hasText: 'a.md' }).click();
     await expect(page.locator('app-editor .cm-content')).toContainText('typed');
