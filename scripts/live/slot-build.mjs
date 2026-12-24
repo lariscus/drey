@@ -66,7 +66,7 @@ function unjoin(work) {
   }
 }
 
-/** The tools of the source checkout: its Node and npm (`.tools/node`, CLAUDE.md "Toolchain"). */
+/** The tools of the source checkout: its Node and npm (`.tools/node`, AGENTS.md "Toolchain"). */
 function toolsOf(source) {
   const dir = path.join(source, '.tools', 'node');
   const node = path.join(dir, process.platform === 'win32' ? 'node.exe' : 'node');

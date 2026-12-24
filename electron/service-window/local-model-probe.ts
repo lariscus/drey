@@ -3,7 +3,7 @@
  * endpoint answering? The endpoint is Drey's own LLM setting
  * (`app-config.json` → `llm`) when it is a local one on this machine,
  * otherwise LM Studio's default. Any HTTP answer counts as reachable — a
- * model listing is never assumed (CLAUDE.md); only a refused connection or a
+ * model listing is never assumed (AGENTS.md); only a refused connection or a
  * timeout is not. `lastSeen` lives as long as this window process.
  */
 import { LM_STUDIO_DEFAULT_BASE_URL } from '../../shared/config/schema';

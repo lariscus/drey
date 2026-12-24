@@ -1,7 +1,7 @@
 /**
  * The one Blender tool set (req-638, brief §5): the chat's turns offer it, the
  * panels call the same operations. Descriptions are English prompt text
- * (CLAUDE.md, Language Convention) and say how to call each tool well.
+ * (AGENTS.md, Language Convention) and say how to call each tool well.
  */
 import type { ToolSpec } from '../../../shared/llm';
 

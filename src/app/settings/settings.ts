@@ -33,7 +33,7 @@ import {
 const SPY_OFFSET = 24;
 
 /**
- * The Settings screen: master-detail per CLAUDE.md's "UI/UX Design" -- a
+ * The Settings screen: master-detail per AGENTS.md's "UI/UX Design" -- a
  * category list on the left, the detail pane on the right. Shown as an
  * editor tab (board 7g; `SettingsTabService` mounts it into the pane's body).
  * The category list is a data-driven

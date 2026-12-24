@@ -8,7 +8,7 @@
    options) stays a one-line change here.
 
    Dark theme is applied at the root (not per component) so there's no
-   light-mode flash before the app shell paints -- see CLAUDE.md, "UI/UX
+   light-mode flash before the app shell paints -- see AGENTS.md, "UI/UX
    Design". */
 
 /* The base's conversation host (req-938, req-940): every conversation's panel, thread and composer. */
