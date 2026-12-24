@@ -66,10 +66,11 @@ export class PatternRunner {
   }
 
   dispose(): void {
-    this.end(new Error('The search ended.'));
+    // The queue goes first: what still waits would get a new thread when the running call ends.
     for (const job of this.waiting.splice(0)) {
       job.reject(new Error('The search ended.'));
     }
+    this.end(new Error('The search ended.'));
   }
 
   private replaceLane(lane: string): void {
