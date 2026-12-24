@@ -260,9 +260,9 @@ Each paragraph says what a block is responsible for and what stays outside. The 
 **[Vault layer](building-blocks/vault-layer/README.md).** Owns the vaults, the workspaces and the files in them: every file operation, the guarded save with its local versions, links and comment files when something moves, and the news that files have changed. The Shell, the plugin context, the vault toolset and the conversation core write into a vault through it (INV-SYS-02). A plugin with raw file access can go past it (chapter 11, row 1).
 *Components:* `VaultManager`, `WorkspaceManager`, `DailyNoteManager`, `NoteManager`, `GuardedNoteWriter`, `NoteHistoryStore`, `LinkRewriter`, `CommentFiles`, `VaultChangeAnnouncer`, `NoteSweeper`, `SectionIndex` for the search, and `ExternalFileGate` for files outside the vaults.
 
-**[Plugins](building-blocks/plugins/README.md).** Every feature of Drey that is neither core nor Crew. The owner can switch each of them off; Terminal and Blender are off until the owner switches them on.
+**[Plugins](building-blocks/plugins/README.md).** Every feature of Drey that is neither core nor Crew. The owner can switch each of them off; Terminal, Blender and Voice are off until the owner switches them on.
 
-- **What they are.** Views over notes (tags, tasks, backlinks, outline, templates), tabs for files (diagrams, browser, 3D models), tools (Git, terminal, OCR, Blender, Blender for the crew), and the Assistant, which answers in chats.
+- **What they are.** Views over notes (tags, tasks, backlinks, outline, templates), tabs for files (diagrams, browser, 3D models), tools (Git, terminal, OCR, Blender, Blender for the crew), the Assistant, which answers in chats, and Voice, which reads answers aloud.
 - **What they offer.** Panels, kinds of tabs, commands, reactions to a save, settings pages and answers in a chat, all registered through the SDK. They may also offer tools for a model or for the MCP server.
 - **What the core gives them.** A context of their own with access to notes, models, settings and the channel between their two parts. Notes written through it pass the guarded writer. A plugin that throws while it starts is set aside, and the rest keeps running.
 - **What they must do.** They import nothing from the code of the window or the main process, and no other plugin. Shared code, `libs/` and `packages/` are allowed (INV-SYS-04). They call `judgeRead` for note text they put into a prompt themselves (INV-SYS-05). They look after their own data and processes.
@@ -310,6 +310,7 @@ This map leads from what the owner can do to the page that explains it and to th
 | Use a shell | [Terminal](building-blocks/plugins/terminal/README.md) | Plugins |
 | **Working with AI** | | |
 | Talk to a model, find the chat again | [Conversations](capabilities/conversations.md) | Conversation core, Plugins |
+| Have answers read aloud | [Voice](building-blocks/plugins/voice/README.md) | Plugins, Conversation core |
 | Use and write prompts for the `/` menu | [Assistant](building-blocks/plugins/assistant/README.md#promptsslashsource-your-prompts-in-the-message-box) | Plugins |
 | Ask the Assistant about notes and code | [Assistant](building-blocks/plugins/assistant/README.md) | Plugins, Vault toolset, Model connection |
 | Connect a model, set a budget, use web search and outside tools | [Model connection](building-blocks/model-connection/README.md) | Model connection |
@@ -426,7 +427,7 @@ Drey runs on one computer, for one user. There is no server part. The picture sh
 |---|---|---|---|
 | Main process | The core, and the parts of plugins that need files, programs or models (Crew's included) | The owner starting Drey; a single instance by default | Closing it ends the window and the core's work. Drey Service may continue. |
 | Window process | The Shell, and the parts of plugins that draw and react to clicks | The main process | Unsaved buffers are copied aside and restored with the session. |
-| Child processes | One job each: the installed git, PlantUML, a command-line model | The core or a plugin | They end with their job or with the main process. |
+| Child processes | One job each: the installed git, PlantUML, a command-line model, a speech program | The core or a plugin | They end with their job or with the main process. |
 | Processes of a plugin | What a plugin keeps apart from the main process, such as the terminal's shell host, or the web pages of the Browser tab | The plugin | The plugin's own rules. |
 | Drey Service | The parts of plugins that go on without the window; today only Crew's | The main process, when a part asks for it and has something to do, or Windows at sign-in. A running service is adopted | With background mode on it outlives Drey as long as a part needs it, and some minutes more. With background mode off it leaves a few seconds after the last Drey. An update hands its work over to the new service. How it lives: [Drey Service](building-blocks/drey-service/README.md). |
 | Service window process | Drey Service's tray icon and window, from Drey's own executable | Drey Service | It ends with the service. |
@@ -766,3 +767,4 @@ Rows 1 to 8 are ordered by severity; rows 9 to 14 are medium.
   - [Terminal](building-blocks/plugins/terminal/README.md)
     - [A shell from start to end](building-blocks/plugins/terminal/capabilities/a-shell.md)
     - [Closing, crashes and leftovers](building-blocks/plugins/terminal/capabilities/closing-and-crashes.md)
+  - [Voice](building-blocks/plugins/voice/README.md)

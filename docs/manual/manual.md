@@ -133,7 +133,7 @@ Your notes work without any of these. Switch on what you want in Settings:
 - **The MCP server**, which lets another program read your notes. See
   [Tools and MCP](#11-tools-and-mcp).
 - **Web search and web fetch** for the Assistant.
-- **Terminal** and **Blender**, under *Panels and plugins*.
+- **Terminal**, **Blender** and **Voice**, under *Panels and plugins*.
 
 The only thing Drey does on the network by itself is ask GitHub at the start
 whether a newer version exists. You can turn that off under Settings → *About*.
@@ -764,6 +764,32 @@ off the list.
 A long chat does not fit into the model's memory forever: when it gets too long,
 the oldest messages are no longer sent. They stay in the note.
 
+### Having answers read aloud {#voice}
+
+The **Voice** plugin reads an answer aloud while it is written. It is off at
+first: switch it on in Settings → *Panels and plugins* and restart Drey.
+
+Drey brings no voice and downloads none. You fetch two things yourself:
+
+- the program **Pocket TTS** by Kyutai, as a build that runs on its own
+  (`pocket-tts`; on Windows an `.exe`),
+- a **model folder** for your language: the model, its tokenizer, its `.yaml`
+  description (in the folder or beside it) and at least one voice, a
+  `.safetensors` file. Every voice in that folder can be chosen.
+
+Choose both in Settings → *Voice*, pick a voice and press *Speak a sentence*. If
+something is missing or does not fit, the page says what.
+
+- The loudspeaker in the message field switches reading on and off. While
+  something is spoken, the same button stops it. The command *Read answers
+  aloud, or stop reading* does the same; you can give it a key.
+- A new message, *Stop*, another chat or closing the chat ends the voice at once.
+- Code is announced, not read. Of a table you hear the columns and the number
+  of rows, of an address only the site.
+
+The program runs only while it speaks. Nothing that is spoken leaves your
+computer, and the program gets no access to the network.
+
 ### What the Assistant can read
 
 It looks for what it needs in the open workspace and the notes folder: it lists
@@ -1356,7 +1382,7 @@ setting on any page. `Esc` closes the settings.
 | Spelling | dictionaries and your own words |
 | [Workspace](#settings-workspace) | workspaces, notes folder, links, history |
 | [Panels and plugins](#settings-panels-plugins) | what is switched on, and the settings of small plugins |
-| Tags, 3D models, Blender, Terminal | pages of plugins that are switched on |
+| Tags, 3D models, Blender, Terminal, Voice | pages of plugins that are switched on |
 | [About](#settings-about) | version, updates, licenses |
 
 ### Appearance {#settings-appearance}

@@ -17,6 +17,7 @@ Drey / Plugins
     Blender > blender-bridge/README.md
   Answers in chats [entry] (stacked)
     Assistant > assistant/README.md
+    Voice > voice/README.md
   --
   Plugin SDK [contract]: the only way from a plugin to the core
 below: Plugin host: part of the core
