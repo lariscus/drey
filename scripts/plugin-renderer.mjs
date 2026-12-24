@@ -41,6 +41,29 @@ export function copyStaticFiles(rendererSrc, dest) {
   }
 }
 
+/**
+ * Builds each file directly in `<pluginDir>/page/` into one classic script of the same name: code that a plugin's main
+ * side runs inside a foreign web page (ADR-0158). It is a program for a page, so it is neither of the plugin's two halves.
+ */
+export async function buildPluginPage(repoRoot, pluginDir, pluginOut) {
+  const pageSrc = path.join(pluginDir, 'page');
+  if (!existsSync(pageSrc)) {
+    return;
+  }
+  await build({
+    absWorkingDir: repoRoot,
+    entryPoints: readdirSync(pageSrc).filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts')).map((file) => path.join(pageSrc, file)),
+    outdir: path.join(pluginOut, 'page'),
+    bundle: true,
+    platform: 'browser',
+    format: 'iife',
+    target: 'es2022',
+    legalComments: 'none',
+    logLevel: 'warning',
+    plugins: [onlyOwnSources(repoRoot, pluginDir)],
+  });
+}
+
 /** Builds `<pluginDir>/renderer/` into `<pluginOut>/renderer/`; a plugin without a renderer gets nothing. */
 export async function buildPluginRenderer(repoRoot, pluginDir, pluginOut) {
   const rendererSrc = path.join(pluginDir, 'renderer');

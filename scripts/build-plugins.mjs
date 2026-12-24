@@ -7,6 +7,7 @@
  *   plugins/<id>/main/*.ts          -> dist-electron/plugins/<id>/main/*.js    (tsc, CJS)
  *   plugins/<id>/shared/*.ts        -> dist-electron/plugins/<id>/shared/*.js  (tsc, CJS, for main/)
  *   plugins/<id>/renderer/index.ts  -> dist-electron/plugins/<id>/renderer/index.js (esbuild, one ES module)
+ *   plugins/<id>/page/*.ts          -> dist-electron/plugins/<id>/page/*.js    (esbuild, one script each, for a foreign page)
  *   plugins/<id>/plugin.json        -> dist-electron/plugins/<id>/plugin.json
  *   plugins/<id>/renderer/**\/*.css  -> dist-electron/plugins/<id>/renderer/**\/*.css (every sheet plugin.json lists must land)
  *
@@ -45,7 +46,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { drawioCacheDir, ensureWebapp, installFromCache, pinnedWebappVersion, webappCopyNeeded, webappPaths, WEBAPP_STAMP, WITHOUT_DRAWIO } from './fetch-drawio-lib.mjs';
 import { pluginBuildFile } from './plugin-build-file.mjs';
-import { buildPluginRenderer, missingSheets } from './plugin-renderer.mjs';
+import { buildPluginPage, buildPluginRenderer, missingSheets } from './plugin-renderer.mjs';
 import { pluginStringsText } from './plugin-strings.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -130,6 +131,7 @@ for (const entry of readdirSync(pluginsDir)) {
   if (strings !== undefined) writeFileSync(path.join(pluginOut, 'strings.en.json'), strings);
 
   await buildPluginRenderer(repoRoot, pluginDir, pluginOut);
+  await buildPluginPage(repoRoot, pluginDir, pluginOut);
   // Every stylesheet the manifest lists must be in the output, or the renderer logs a 404 per start (D-24).
   for (const sheet of missingSheets(pluginDir, pluginOut)) {
     console.error(`build-plugins: ${entry}/plugin.json lists ${sheet}, but the build did not produce it`);

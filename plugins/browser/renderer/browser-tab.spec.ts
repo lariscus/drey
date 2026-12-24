@@ -4,6 +4,7 @@ import { bundledPluginCatalogs } from '../../../test-support/plugin-catalogs';
 import type { MessageKey } from '../../../shared/i18n';
 import type { BrowserEvent } from '../shared/browser.js';
 import { mountBrowserTab } from './browser-tab.js';
+import { PointingStore } from './pointing.js';
 import { createBrowserStore, type BrowserPorts, type BrowserStore } from './state.js';
 
 /** The tab's own page (crash, failed load) against the native view, which paints above everything in the tab. */
@@ -15,6 +16,8 @@ const i18n = {
 };
 
 let store: BrowserStore;
+let pointing: PointingStore;
+let receivers: { id: string; label: string }[];
 let host: HTMLElement;
 let shown: boolean;
 let unmount: () => void;
@@ -26,14 +29,16 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe(): void { return; } disconnect(): void { return; } });
   const none = (): void => undefined;
   const ports = {
-    create: none, destroy: none, setBounds: none, navigate: none, goBack: none, goForward: none, reload: none, stop: none, find: none, stopFind: none,
+    create: none, destroy: none, setBounds: none, navigate: none, goBack: none, goForward: none, reload: none, stop: none, find: none, stopFind: none, point: none,
     setVisible: ({ visible }) => (shown = visible),
   } as BrowserPorts;
+  receivers = [];
+  pointing = new PointingStore(ports, { receivers: () => receivers, onReceiversChange: () => none, send: () => Promise.resolve({ taken: false, reason: '' }) }, i18n);
   store = createBrowserStore(ports, { openDoc: none, renameDoc: none, newTabTitle: 'New tab' });
   store.openTab('https://nowhere.invalid');
   host = document.createElement('div');
   document.body.append(host);
-  unmount = mountBrowserTab(host, TAB, store, ports, i18n).cleanup;
+  unmount = mountBrowserTab(host, TAB, store, ports, i18n, pointing).cleanup;
 });
 afterEach(() => {
   unmount();
@@ -46,7 +51,7 @@ describe('a restored tab', () => {
     const calls: string[] = [];
     const none = (): void => undefined;
     const ports = {
-      create: ({ url }) => calls.push(`create ${url}`), destroy: none, setBounds: none, navigate: none, goBack: none, goForward: none, reload: none, stop: none, find: none, stopFind: none,
+      create: ({ url }) => calls.push(`create ${url}`), destroy: none, setBounds: none, navigate: none, goBack: none, goForward: none, reload: none, stop: none, find: none, stopFind: none, point: none,
       setVisible: ({ visible }) => calls.push(`visible ${visible}`),
     } as BrowserPorts;
     const restored = createBrowserStore(ports, { openDoc: none, renameDoc: none, newTabTitle: 'New tab' });
@@ -54,9 +59,38 @@ describe('a restored tab', () => {
     expect(calls).toEqual([]);
 
     const el = document.createElement('div');
-    mountBrowserTab(el, 'browser://7', restored, ports, i18n).cleanup();
+    mountBrowserTab(el, 'browser://7', restored, ports, i18n, pointing).cleanup();
 
     expect(calls.slice(0, 2)).toEqual(['create https://example.com/', 'visible true']);
+  });
+});
+
+describe('pointing at an element', () => {
+  const ELEMENT = {
+    page: { address: 'http://localhost:3000/', title: 'Shop' }, selector: 'button', tag: 'button', role: 'button', name: '<img src=x>', text: '',
+    box: { x: 10, y: 10, width: 80, height: 30 }, viewport: { width: 800, height: 600 }, styles: {}, source: [],
+  };
+
+  it('has a button only while somebody takes notes', () => {
+    const button = host.querySelector<HTMLButtonElement>('button[aria-pressed]')!;
+    say({ kind: 'loading', loading: false });
+    expect(button.hidden).toBe(true);
+    receivers = [{ id: 'assistant.chat', label: 'Assistant' }];
+    say({ kind: 'loading', loading: false });
+    expect([button.hidden, button.disabled]).toEqual([false, false]);
+  });
+
+  it('puts the note in the place of the page, sets what the page says as text only, and keeps his words when nobody took it', async () => {
+    receivers = [{ id: 'assistant.chat', label: 'Assistant' }];
+    pointing.reduce({ tabId: TAB, kind: 'picked', picked: { element: ELEMENT, picture: null, still: null } });
+    expect(shown).toBe(false);
+    expect(host.querySelector('.drey-browser-note img')).toBeNull();
+    pointing.write(TAB, 'Make it larger');
+    await pointing.send(TAB);
+    expect(host.querySelector('textarea')!.value).toBe('Make it larger');
+    expect(host.querySelector('.drey-browser-note-failure')!.textContent).toBe('Assistant did not take the note. Try again.');
+    pointing.close(TAB);
+    expect(shown).toBe(true);
   });
 });
 

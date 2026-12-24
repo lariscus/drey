@@ -255,6 +255,11 @@ export class BrowserViewManager {
     entry.view.webContents.stopFindInPage(action);
   }
 
+  /** The page of a tab, for what works on a page and not on its view (`pointing/`). */
+  pageOf(tabId: BrowserTabId): WebContents | undefined {
+    return this.entries.get(tabId)?.view.webContents;
+  }
+
   // --- internals --------------------------------------------------------
 
   private applyBounds(entry: Entry, rect: BrowserRect): void {

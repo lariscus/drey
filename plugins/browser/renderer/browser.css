@@ -146,3 +146,110 @@
 .drey-browser-crashed button:active:not(:disabled) {
   background: var(--press-bg);
 }
+
+/* Pointing at an element: the button stays pressed while it lasts. */
+.drey-browser-nav[hidden] {
+  display: none;
+}
+
+.drey-browser-nav[aria-pressed='true'] {
+  background: var(--fill);
+  color: var(--accent);
+}
+
+/* The page as it was at the click; it stands where the page stood while the note is written. */
+.drey-browser-picked {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--surface-content);
+}
+
+.drey-browser-still {
+  position: absolute;
+}
+
+.drey-browser-note {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 360px;
+  max-width: calc(100% - 2 * var(--space-2));
+  padding: var(--space-3);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-input);
+  box-shadow: var(--popover-shadow);
+  color: var(--text-primary);
+  font-size: var(--fs-text);
+}
+
+.drey-browser-note-about {
+  overflow: hidden;
+  color: var(--text-4);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drey-browser-note-words {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 72px;
+  padding: var(--space-2);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-content);
+  color: var(--text-primary);
+  font: inherit;
+  resize: vertical;
+}
+
+.drey-browser-note-failure {
+  margin: 0;
+}
+
+.drey-browser-note-failure[hidden] {
+  display: none;
+}
+
+.drey-browser-note-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.drey-browser-note-to {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--text-4);
+}
+
+.drey-browser-note-receiver {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--fs-text);
+}
+
+.drey-browser-note-receiver:disabled {
+  border-color: transparent;
+  appearance: none;
+}
+
+.drey-browser-note-receiver:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.drey-browser-note-receiver:active:not(:disabled) {
+  background: var(--press-bg);
+}
