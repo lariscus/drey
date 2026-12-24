@@ -1356,9 +1356,15 @@ Below the list are the settings of *Diagrams*, *Git* and *Tasks*.
 - **Check for updates on start** asks GitHub for the newest version. Nothing
   about you or your notes is sent. Downloading and installing always wait for
   your click.
+- **Versions** says what Drey looks for. *Stable* gets finished releases.
+  *Development* gets the newest state of Drey, which is tested less. With *Stable*
+  chosen on a development state, Drey stays on it until a newer stable version is
+  out: it never goes back to an older one.
+- If a plugin you installed would not run with the new version, the update message
+  names it before you download.
 - **Skip this version** in the update message keeps it quiet until the next one.
 - The **portable** Windows file and the Linux **.deb** package do not update
-  themselves; Drey opens the download page instead. The installer version and
+  themselves; Drey opens the download page instead, and *Versions* is greyed. The installer version and
   the AppImage do.
 
 ---

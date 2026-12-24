@@ -645,6 +645,9 @@ export interface VaultHistoryConfig {
 export type UpdateLinksMode = 'ask' | 'always' | 'never';
 export const UPDATE_LINKS_MODES: readonly UpdateLinksMode[] = ['ask', 'always', 'never'];
 
+/** `development`: pre-releases too. */
+export type UpdateChannel = 'stable' | 'development';
+
 /**
  * Settings category "Updates" (milestone 82, ADR-0074): the in-app update
  * system against the repo's GitHub Releases. The startup check runs
@@ -652,6 +655,8 @@ export const UPDATE_LINKS_MODES: readonly UpdateLinksMode[] = ['ask', 'always', 
  * download, install and restart always ask).
  */
 export interface UpdatesConfig {
+  /** Which versions Drey looks for: stable releases, or the newest state of any kind. */
+  channel: UpdateChannel;
   /** Look for a newer release on app start (ADR-0074's opt-in ruling). */
   checkOnStartup: boolean;
   /**

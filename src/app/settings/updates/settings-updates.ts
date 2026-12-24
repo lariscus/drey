@@ -1,6 +1,9 @@
 // i18n: catalog
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import type { UpdateChannel } from '../../../../shared/config/schema';
 import type { UpdateStatus } from '../../../../shared/ipc-api';
+import type { MessageKey } from '../../../../shared/i18n';
+import { isPrerelease } from '../../../../shared/updates';
 import { I18nPipe, I18nService } from '../../i18n';
 import { UpdateService } from '../../services/update.service';
 import { SettingsService } from '../../services/settings.service';
@@ -28,6 +31,29 @@ export class SettingsUpdates {
 
   protected readonly updates = computed(() => this.settings.draft()?.updates ?? null);
 
+  protected readonly channels: ReadonlyArray<{ id: UpdateChannel; labelKey: MessageKey }> = [
+    { id: 'stable', labelKey: 'settings.updates.channel.stable' },
+    { id: 'development', labelKey: 'settings.updates.channel.development' },
+  ];
+
+  protected readonly choosable = computed(() => this.update.status()?.updatesItself ?? true);
+
+  /** One line under the choice: why it is greyed, that Stable does not go back, or what Development is. */
+  protected readonly channelLine = computed<string>(() => {
+    if (!this.choosable()) {
+      return this.i18n.t('settings.updates.channel.unsupported');
+    }
+    const current = this.update.status()?.currentVersion;
+    const stays = this.updates()?.channel === 'stable' && current !== undefined && isPrerelease(current);
+    return this.i18n.t(stays ? 'settings.updates.channel.stays' : 'settings.updates.channel.desc');
+  });
+
+  /** The installed plugins the found version would stop, named before a download. */
+  protected readonly stopsPlugins = computed<string | null>(() => {
+    const names = this.canDownload() ? (this.update.status()?.stopsPlugins ?? []) : [];
+    return names.length === 0 ? null : this.i18n.t('settings.updates.stops_plugins', { count: names.length, names: names.join(', ') });
+  });
+
   protected readonly statusLine = computed<string | null>(() => {
     const status: UpdateStatus | null = this.update.status();
     if (status === null) {
@@ -42,7 +68,7 @@ export class SettingsUpdates {
       case 'checking':
         return this.i18n.t('settings.updates.status.checking');
       case 'up-to-date':
-        return this.i18n.t('settings.updates.status.up_to_date', { version: status.currentVersion });
+        return this.update.upToDateText(status);
       case 'available':
         return this.i18n.t('settings.updates.status.available', { version });
       case 'downloading':
@@ -74,6 +100,15 @@ export class SettingsUpdates {
 
   protected onStartupChange(on: boolean): void {
     this.settings.patchUpdates({ checkOnStartup: on });
+  }
+
+  protected onChannelChange(channel: UpdateChannel): void {
+    this.settings.patchUpdates({ channel });
+  }
+
+  /** A choice made just now is stored first: the check runs in the main process and reads it there. */
+  protected onCheck(): void {
+    void this.settings.flush().then(() => this.update.checkNow());
   }
 
   protected onClearSkip(): void {

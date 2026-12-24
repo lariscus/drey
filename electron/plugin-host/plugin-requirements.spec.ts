@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validateManifest, type PluginManifest } from '../../shared/plugin-api';
-import { hostVersions, unmetRequirement } from './plugin-requirements';
+import { hostVersions, pluginsStoppedBy, unmetRequirement } from './plugin-requirements';
 
 const HOST = { sdk: { major: 2, minor: 3 }, drey: '0.9.1' };
 const plugin = (requires?: { sdk: string; drey?: string }, apiVersion = Number(requires?.sdk.split('.')[0] ?? 2)): PluginManifest => ({
@@ -34,6 +34,12 @@ describe('what a plugin needs of this Drey', () => {
     }
     expect(unmetRequirement(plugin({ sdk: '2.0', drey: '0.10' }), HOST)).toBe('Crew needs Drey 0.10. This is Drey 0.9.1.');
     expect(unmetRequirement(plugin({ sdk: '2.0', drey: '0.10' }), { ...HOST, drey: '0.10.0-nightly.3' })).toBeNull();
+  });
+
+  it('names the plugins a newer Drey would stop, not those that do not run now either', () => {
+    const plugins = [plugin({ sdk: '2.1' }), { ...plugin({ sdk: '1.4' }), name: 'Old' }];
+    expect(pluginsStoppedBy(plugins, HOST, { sdk: { major: 3, minor: 0 }, drey: '0.10.0-dev.1' })).toEqual(['Crew']);
+    expect(pluginsStoppedBy(plugins, HOST, { sdk: { major: 2, minor: 4 }, drey: '0.10.0-dev.1' })).toEqual([]);
   });
 
   it('every plugin of this repository runs with this Drey', () => {

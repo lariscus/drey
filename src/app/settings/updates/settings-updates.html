@@ -16,6 +16,24 @@
       />
     </app-set-row>
 
+    <app-set-row
+      key="updates.channel"
+      for="updates-channel"
+      [label]="'settings.updates.channel' | t"
+      [description]="channelLine()"
+    >
+      <select
+        id="updates-channel"
+        [disabled]="!choosable()"
+        [title]="choosable() ? '' : ('settings.updates.channel.unsupported' | t)"
+        (change)="onChannelChange($any($event.target).value)"
+      >
+        @for (channel of channels; track channel.id) {
+          <option [value]="channel.id" [selected]="channel.id === updates.channel">{{ channel.labelKey | t }}</option>
+        }
+      </select>
+    </app-set-row>
+
     <app-set-row key="updates.status" [label]="'settings.updates.status' | t">
       @if (statusLine(); as line) {
         <p
@@ -43,10 +61,13 @@
           <span class="download-fill" [style.width.%]="percent.value"></span>
         </div>
       }
+      @if (stopsPlugins(); as line) {
+        <p sc-desc class="sc-desc">{{ line }}</p>
+      }
       @if (canInstall()) {
         <p sc-desc class="sc-desc">{{ 'settings.updates.install_note' | t }}</p>
       }
-      <button type="button" class="ghost" [disabled]="busy()" (click)="update.checkNow()">
+      <button type="button" class="ghost" [disabled]="busy()" (click)="onCheck()">
         {{ 'settings.updates.check_now' | t }}
       </button>
       @if (canDownload()) {

@@ -46,9 +46,15 @@ function fakeConfigStore(updates: Partial<UpdatesConfig> = {}): AppConfigStore {
     ...DEFAULT_APP_CONFIG,
     updates: { ...DEFAULT_APP_CONFIG.updates, ...updates },
   };
+  const changed: Array<() => void> = [];
   const store = {
     get: (): AppConfig => config,
-    patch: (patch: Partial<AppConfig>): AppConfig => Object.assign(config, patch),
+    patch: (patch: Partial<AppConfig>): AppConfig => {
+      Object.assign(config, patch);
+      changed.forEach((cb) => cb());
+      return config;
+    },
+    onChange: (cb: () => void) => changed.push(cb),
   };
   return store as unknown as AppConfigStore;
 }
@@ -57,6 +63,8 @@ class FakeUpdater {
   autoDownload = true;
   autoInstallOnAppQuit = true;
   allowPrerelease = false;
+  allowDowngrade = false;
+  channel: string | null = null;
   logger = null;
   checkForUpdates = vi.fn();
   downloadUpdate = vi.fn();
@@ -93,21 +101,24 @@ class FakeQuit {
   }
 }
 
-function makeService(updates: Partial<UpdatesConfig> = {}): {
+function makeService(updates: Partial<UpdatesConfig> = {}, stopped: readonly string[] = []): {
   service: UpdateService;
+  store: AppConfigStore;
   updater: FakeUpdater;
   quit: FakeQuit;
 } {
   const updater = new FakeUpdater();
   const quit = new FakeQuit();
+  const store = fakeConfigStore(updates);
   const service = new UpdateService({
     getMainWindow: () => ({ isDestroyed: () => false }) as unknown as BrowserWindow,
     quitThen: quit.then,
-    appConfig: fakeConfigStore(updates),
+    appConfig: store,
+    pluginsStoppedBy: () => Promise.resolve(stopped),
     createUpdater: () => updater as unknown as UpdaterHandle,
     notifyOnly: () => false,
   });
-  return { service, updater, quit };
+  return { service, store, updater, quit };
 }
 
 function checkResult(version: string): { updateInfo: { version: string } } {
@@ -130,6 +141,7 @@ describe('UpdateService', () => {
       appConfig: fakeConfigStore(),
       createUpdater: () => null,
       quitThen: () => undefined,
+      pluginsStoppedBy: () => Promise.resolve([]),
     });
     expect(service.status().phase).toBe('unsupported');
 
@@ -143,7 +155,6 @@ describe('UpdateService', () => {
     const { updater } = makeService();
     expect(updater.autoDownload).toBe(false);
     expect(updater.autoInstallOnAppQuit).toBe(false);
-    expect(updater.allowPrerelease).toBe(false);
   });
 
   it('does not check on startup when the config switched the check off', async () => {
@@ -206,6 +217,7 @@ describe('UpdateService', () => {
       appConfig: store,
       createUpdater: () => updater as unknown as UpdaterHandle,
       quitThen: () => undefined,
+      pluginsStoppedBy: () => Promise.resolve([]),
       notifyOnly: () => false,
     });
     updater.checkForUpdates.mockResolvedValue(checkResult('0.7.0'));
@@ -223,6 +235,7 @@ describe('UpdateService', () => {
       appConfig: fakeConfigStore(),
       createUpdater: () => updater as unknown as UpdaterHandle,
       quitThen: () => undefined,
+      pluginsStoppedBy: () => Promise.resolve([]),
       notifyOnly: () => true,
     });
     updater.checkForUpdates.mockResolvedValue(checkResult('0.7.0'));
@@ -312,5 +325,38 @@ describe('UpdateService', () => {
     await service.checkManually();
 
     expect(seen).toEqual(['checking', 'available']);
+  });
+
+  it('names the plugins that would stop in the ask, and only when the release says its SDK', async () => {
+    const { service, updater } = makeService({}, ['Crew']);
+    mocks.responses.push(2, 2);
+    updater.checkForUpdates.mockResolvedValue({ updateInfo: { version: '0.7.0', vendor: { sdk: '2.0' } } });
+    await service.checkManually();
+    expect(mocks.shown[0]?.detail).toContain('The plugin Crew does not run with this version.');
+    expect(service.status().stopsPlugins).toEqual(['Crew']);
+
+    updater.checkForUpdates.mockResolvedValue(checkResult('0.7.0'));
+    await service.checkManually();
+    expect(mocks.shown[1]?.detail).not.toContain('Crew');
+    expect(service.status().stopsPlugins).toEqual([]);
+  });
+
+  it('back to Stable drops a development state that was found or downloaded', async () => {
+    const { service, store, updater, quit } = makeService({ channel: 'development' });
+    updater.checkForUpdates.mockResolvedValue(checkResult('0.7.0-dev.20261224.1'));
+    mocks.responses.push(2);
+    await service.checkManually();
+    expect(service.status()).toMatchObject({ phase: 'available', availableVersion: '0.7.0-dev.20261224.1' });
+
+    store.patch({ updates: { ...store.get().updates, channel: 'stable' } });
+    expect(service.status()).toMatchObject({ phase: 'idle', availableVersion: null, channel: 'stable' });
+    await service.download();
+    expect(updater.downloadUpdate).not.toHaveBeenCalled();
+
+    updater.emit('update-downloaded', { version: '0.7.0-dev.20261224.1' });
+    service.install();
+    expect(service.status().phase).toBe('idle');
+    expect(mocks.shown).toHaveLength(1);
+    expect(quit.asked).toBe(0);
   });
 });
