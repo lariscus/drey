@@ -2826,6 +2826,13 @@ export interface DreyPluginApi {
     run(id: string, payload?: unknown): void;
     /** SDK 1.197: whether `run(id)` would reach a command now; false while the plugin that owns it is switched off. */
     has(id: string): boolean;
+    /**
+     * SDK 1.227: the shortcut a command has now, as the menus print it (`Ctrl Shift F`): the one the owner chose in
+     * Settings, else the command's own. `''` for none. Print this in a tooltip, not the `keybinding` of your command.
+     */
+    shortcut(id: string): string;
+    /** SDK 1.227: called when a shortcut may have changed; read `shortcut` again. */
+    onShortcutsChange(listener: () => void): Unsubscribe;
   };
 
   readonly ui: {
