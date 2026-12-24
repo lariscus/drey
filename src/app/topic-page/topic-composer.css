@@ -1,0 +1,94 @@
+/* The field at the foot of a topic's page; global like the page's own styles, for it reaches into the editor. */
+.topic-problem {
+  margin: 0 0 var(--space-2);
+}
+
+.topic-box-field {
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+}
+
+.topic-box-field:focus-within {
+  border-color: var(--accent);
+}
+
+.topic-field {
+  max-height: 40vh;
+  overflow-y: auto;
+  cursor: text;
+}
+
+.topic-field .cm-editor.cm-editor {
+  height: auto;
+}
+
+.topic-field .cm-editor .cm-scroller.cm-scroller {
+  overflow: visible;
+  color: var(--text-2);
+  font-size: var(--content-size);
+  line-height: 1.6;
+}
+
+.topic-field .cm-editor .cm-content.cm-content {
+  padding: var(--space-2) var(--space-3);
+}
+
+/* The lines begin on the text's edge; those with a padding of their own (lists, code) keep it. */
+.topic-field .cm-editor .cm-content {
+  --lp-edge: 0px;
+}
+
+.topic-field .cm-editor .cm-line:not([class*='lp-']) {
+  padding: 0;
+}
+
+.topic-field-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 36px;
+  padding: 0 var(--space-1) 0 var(--space-3);
+}
+
+.topic-field-foot .topic-pill {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topic-target {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-4);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.topic-target:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.topic-target:active {
+  background: var(--press-bg);
+}
+
+.topic-save {
+  margin-left: auto;
+}
+
+@container (width < 300px) {
+  .topic-target span {
+    display: none;
+  }
+}

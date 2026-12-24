@@ -1,6 +1,7 @@
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { EditorState } from '@codemirror/state';
-import { tagPillDecorationSet } from './tag-pills';
+import { EditorView } from '@codemirror/view';
+import { tagAt, tagPillDecorationSet, tagPills } from './tag-pills';
 
 /**
  * The base editor's `#tag` pill decorations (moved from the tags plugin in
@@ -78,5 +79,29 @@ describe('tagPillDecorationSet (base editor)', () => {
     const after = pills(doc, () => '#4f9a90');
     expect(before[0].style).toBe('--tag-hue:#c96442');
     expect(after[0].style).toBe('--tag-hue:#4f9a90');
+  });
+});
+
+describe('a click on a pill', () => {
+  /** What a click with `event` on the only pill opens. */
+  function opened(readOnly: boolean, event: MouseEventInit): string[] {
+    const tags: string[] = [];
+    const extensions = [markdown({ base: markdownLanguage }), tagPills({ colorFor: () => '', onActivate: (tag) => tags.push(tag) }), EditorState.readOnly.of(readOnly)];
+    const view = new EditorView({ parent: document.body, state: EditorState.create({ doc: 'a #garden note', extensions }) });
+    view.dom.querySelector('.cm-tag-pill')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, ...event }));
+    view.destroy();
+    return tags;
+  }
+
+  it('opens the topic with Ctrl, and without it where no caret is to be placed', () => {
+    expect(opened(false, {})).toEqual([]);
+    expect(opened(false, { ctrlKey: true })).toEqual(['garden']);
+    expect(opened(true, {})).toEqual(['garden']);
+    expect(opened(true, { button: 2 })).toEqual([]);
+  });
+
+  it('knows the tag under a position, and none beside it', () => {
+    const state = EditorState.create({ doc: 'a #Garden note', extensions: [markdown({ base: markdownLanguage })] });
+    expect([0, 4, 12].map((pos) => tagAt(state, pos))).toEqual([null, 'garden', null]);
   });
 });

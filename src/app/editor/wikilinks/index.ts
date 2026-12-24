@@ -11,3 +11,4 @@ export {
   wikilinks,
 } from '@markdown-surface/wikilink';
 export { WikilinkService } from './wikilink.service';
+export { LinkFollower } from './link-follower.service';

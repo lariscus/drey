@@ -529,11 +529,12 @@ export class MarkdownSurface implements AfterViewInit, OnDestroy {
       markdownDialect(),
       // `#tag` completion + pills are BASE editor features (milestone 33 —
       // moved out of the Tags plugin, which stays the data owner): colored
-      // pills, Ctrl/Cmd-click -> the Search panel's `search.open` with
+      // pills, Ctrl/Cmd-click -> the topic's page, `topic.open` with
       // `{ tag }`, completion from the tag vocabulary service.
       tagPills({
         colorFor: (tag) => this.tagVocab.styleFor(tag).color,
-        onActivate: (tag) => this.keys.run('search.open', { tag }),
+        // After the event: the press goes on to this pane, which takes the focus back from the new tab.
+        onActivate: (tag) => void setTimeout(() => this.keys.run('topic.open', { tag })),
       }),
       markdownLanguage.data.of({
         autocomplete: makeTagCompletionSource({

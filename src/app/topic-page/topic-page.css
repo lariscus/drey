@@ -1,0 +1,306 @@
+/* The page of a topic. Global under `.topic-page`: it reaches into the Markdown surfaces and the folds of the entries. */
+.topic-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+  color: var(--text-primary);
+}
+
+/* The note's readable column; narrow, the text keeps the page's side room. */
+.topic-column {
+  display: block;
+  width: min(600px, 100% - 2 * var(--space-5));
+  margin: 0 auto;
+}
+
+.topic-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 36px;
+  padding-right: var(--space-3);
+  color: var(--text-4);
+}
+
+.topic-counts {
+  flex: 1;
+  min-width: 0;
+  /* The column's edge; the bar's own padding at the right is no part of 100%. */
+  padding-left: max(var(--space-5), (100% + var(--space-3) - 600px) / 2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon-btn.topic-news {
+  color: var(--accent);
+}
+
+.topic-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  /* The column stands over the field, scrollbar or not. */
+  scrollbar-gutter: stable both-edges;
+  /* Entries are drawn as they come near: what is above the first visible line must not push it. */
+  overflow-anchor: auto;
+}
+
+.topic-scroll > .topic-column {
+  padding: var(--space-3) 0 var(--space-7);
+}
+
+.topic-page h1,
+.topic-page h2 {
+  margin: 0;
+  color: var(--text-heading);
+  font-weight: 600;
+}
+
+.topic-page h1 {
+  margin-bottom: var(--space-5);
+  font-size: var(--fs-h1);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.topic-page h1:focus {
+  outline: none;
+}
+
+.topic-pill {
+  padding: 0 3px;
+  border-radius: var(--radius-chip);
+}
+
+.topic-page h1 .topic-pill {
+  padding: 0 6px;
+}
+
+.topic-unread {
+  margin: 0 0 var(--space-4);
+  color: var(--text-4);
+}
+
+/* ---- What is folded ---- */
+.topic-more,
+.topic-more-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 6px 0 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-4);
+  font: inherit;
+  cursor: pointer;
+}
+
+.topic-more-back {
+  padding: 0 6px;
+}
+
+.topic-more:hover,
+.topic-more-back:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.topic-more:active,
+.topic-more-back:active {
+  background: var(--press-bg);
+}
+
+.topic-more[hidden],
+.topic-more-back[hidden] {
+  display: none;
+}
+
+.topic-rest {
+  margin-bottom: var(--space-5);
+}
+
+/* The chevron stands in the margin, so the month begins where the text does. */
+.topic-page .topic-month {
+  margin: 0 0 6px -22px;
+  font-size: var(--fs-title);
+}
+
+.topic-month button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-4);
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.topic-month b {
+  color: var(--text-heading);
+  font-weight: 600;
+}
+
+.topic-month button:hover {
+  background: var(--hover-bg);
+}
+
+.topic-month button:active {
+  background: var(--press-bg);
+}
+
+/* ---- An entry ---- */
+.topic-page app-topic-entry {
+  display: block;
+  margin-bottom: 26px;
+}
+
+.topic-entry-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  width: calc(100% + 2 * var(--space-2));
+  margin: 0 calc(-1 * var(--space-2)) 2px;
+  padding: 2px var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-4);
+  font: inherit;
+  line-height: 24px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.topic-entry-head:hover {
+  background: var(--hover-bg);
+}
+
+.topic-entry-head:active {
+  background: var(--press-bg);
+}
+
+.topic-day {
+  flex: none;
+  color: var(--text-heading);
+  font-weight: 600;
+}
+
+.topic-place {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The surface stands in the page's flow: the page scrolls, not the entry. */
+.topic-text .cm-editor.cm-editor {
+  height: auto;
+}
+
+.topic-text .cm-editor .cm-scroller.cm-scroller {
+  overflow: visible;
+  font-size: var(--content-size);
+  line-height: 1.6;
+}
+
+.topic-text .cm-editor .cm-content.cm-content {
+  padding: 0;
+}
+
+/* The lines begin on the text's edge; those with a padding of their own (lists, code) keep it. */
+.topic-text .cm-editor .cm-content {
+  --lp-edge: 0px;
+}
+
+.topic-text .cm-editor .cm-line:not([class*='lp-']) {
+  padding: 0;
+}
+
+/* Until it is drawn it has the room of a short text, so the page's length is about right. */
+.topic-text:not(:has(app-markdown-surface)) {
+  min-height: calc(var(--content-size) * 1.6 * 2);
+}
+
+.topic-entry-body:not(.is-open, .is-whole) > .topic-text {
+  max-height: calc(var(--content-size) * 1.6 * 5);
+  overflow: hidden;
+}
+
+.topic-entry-body.is-folded > .topic-text {
+  mask-image: linear-gradient(#000 70%, transparent);
+  cursor: pointer;
+}
+
+/* ---- Writing on ---- */
+.topic-write {
+  flex: none;
+  padding: var(--space-2) 0 var(--space-4);
+}
+
+/* ---- The menu under the three dots: the one menu surface ---- */
+.topic-menu-back {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+}
+
+.topic-menu {
+  position: fixed;
+  z-index: 46;
+  display: flex;
+  flex-direction: column;
+  width: 248px;
+  padding: var(--space-1);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-input);
+  box-shadow: var(--popover-shadow);
+}
+
+.topic-menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--menu-row-h, 28px);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.topic-menu button > span {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 16px;
+}
+
+.topic-menu button:hover {
+  background: var(--hover-bg-strong);
+}
+
+.topic-menu button:active {
+  background: var(--press-bg);
+}
+
+.topic-page button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}

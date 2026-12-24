@@ -22,9 +22,9 @@ import { TAG_INK_SHARE } from '../../../../shared/tag-style';
  * feature — moved here from the tags plugin's renderer, whose only remaining
  * job is the data). Every occurrence outside frontmatter and code gets a
  * `cm-tag-pill` mark carrying `data-tag` plus an inline `--tag-hue` (the
- * tag's resolved prefix/auto color), so Ctrl/Cmd-click runs a tag search
- * (`search.open` with `{ tag }`) and the coloring follows the Tags
- * settings page live: the surface dispatches {@link tagStyleRefresh} when
+ * tag's resolved prefix/auto color), so Ctrl/Cmd-click opens the topic's page
+ * (`topic.open` with `{ tag }`; in the reading view a plain click does) and the
+ * coloring follows the Tags settings page live: the surface dispatches {@link tagStyleRefresh} when
  * the vocabulary's styles revision ticks.
  */
 
@@ -34,7 +34,7 @@ export const tagStyleRefresh = StateEffect.define<null>();
 export interface TagPillsConfig {
   /** Resolved display color for one tag (prefix style or auto palette). */
   colorFor: (tag: string) => string;
-  /** Ctrl/Cmd-click on a pill. */
+  /** Ctrl/Cmd-click on a pill; a plain click where the text is read only. */
   onActivate?: (tag: string) => void;
 }
 
@@ -60,8 +60,10 @@ export function tagPills(config: TagPillsConfig): Extension {
     {
       decorations: (v) => v.decorations,
       eventHandlers: {
-        mousedown(event: MouseEvent): boolean {
-          if (!event.ctrlKey && !event.metaKey) {
+        mousedown(event: MouseEvent, view: EditorView): boolean {
+          // As for links: a plain click places the caret, except where there is none.
+          const isPlain = !event.ctrlKey && !event.metaKey;
+          if (event.button !== 0 || (isPlain && !view.state.readOnly)) {
             return false;
           }
           const target = event.target as HTMLElement | null;
@@ -92,6 +94,15 @@ export function tagPills(config: TagPillsConfig): Extension {
   });
 
   return [plugin, theme];
+}
+
+/** The tag a position is on, as the pills mark it; null beside one, in code and in the frontmatter. */
+export function tagAt(state: EditorState, pos: number): string | null {
+  let tag: string | null = null;
+  tagPillDecorationSet({ colorFor: () => '' }, state, [{ from: pos, to: pos }]).between(pos, pos, (_from, _to, pill) => {
+    tag = (pill.spec as { attributes: Record<string, string> }).attributes['data-tag'] ?? null;
+  });
+  return tag;
 }
 
 /**
