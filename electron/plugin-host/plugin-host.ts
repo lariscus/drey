@@ -19,6 +19,7 @@ import { readPluginCatalog, TextAreas } from './plugin-catalog';
 import { developmentStandIns, standInsOf } from '../development-stand-ins';
 import { PluginDialogs } from './plugin-dialogs';
 import { settleExchanges } from './plugin-exchange';
+import type { ServiceOpenTarget } from '../../shared/service-open';
 import { refuseTaken } from '../../shared/taken-id';
 import { mainSettingsOf } from '../../shared/config/plugin-settings';
 import {
@@ -89,6 +90,9 @@ interface ActivatedPlugin {
   readonly guards: PluginRegistrations;
   readonly willQuitCallbacks: Array<() => void>;
   readonly quitGuards: Array<() => Promise<boolean>>;
+  /** Its parts of Drey Service, and who opens what a notification of one names. */
+  readonly serviceParts: Set<string>;
+  readonly openRequestCallbacks: Array<(open: string) => void>;
   module: PluginMainModule | null;
   /** Its `deactivate` was called: it runs once, however the plugin ended. */
   ended: boolean;
@@ -815,6 +819,22 @@ export class PluginHost {
     return true;
   }
 
+  /**
+   * The owner clicked a notification of Drey Service: the plugin whose part gave it opens what it names, once every
+   * plugin has started. Call it after `discoverAndActivate`. What nobody here takes is dropped, and the log says so
+   * without the word, which may be a title.
+   */
+  async openRequested({ part, open }: ServiceOpenTarget): Promise<void> {
+    await this.activationDone();
+    const callbacks = [...this.activated.values()].find(({ serviceParts }) => serviceParts.has(part))?.openRequestCallbacks ?? [];
+    if (callbacks.length === 0) {
+      this.deps.log(`no plugin opens what a notification of the part "${part}" names`, 'warn');
+    }
+    for (const callback of [...callbacks]) {
+      this.runGuarded(() => callback(open), 'onOpenRequest');
+    }
+  }
+
   runWillQuitHooks(): void {
     for (const plugin of this.activated.values()) {
       for (const cb of plugin.willQuitCallbacks) {
@@ -862,6 +882,8 @@ export class PluginHost {
       guards: registrations(),
       willQuitCallbacks: [],
       quitGuards: [],
+      serviceParts: new Set(),
+      openRequestCallbacks: [],
       module: null,
       ended: false,
     };
@@ -991,6 +1013,7 @@ export class PluginHost {
       service: {
         register: (part) => {
           const { link, end } = this.deps.dreyService.register(part, id);
+          plugin.serviceParts.add(part.id);
           track(end);
           return link;
         },
@@ -1111,6 +1134,10 @@ export class PluginHost {
       registerQuitGuard: (guard) => {
         plugin.quitGuards.push(guard);
         return track(() => removeItem(plugin.quitGuards, guard));
+      },
+      onOpenRequest: (handler) => {
+        plugin.openRequestCallbacks.push(handler);
+        return track(() => removeItem(plugin.openRequestCallbacks, handler));
       },
       appVersion: app.getVersion(),
       /** `<userData>` — app-data roots a plugin may build on (SDK 1.27:

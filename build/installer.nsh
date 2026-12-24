@@ -12,6 +12,11 @@
 ; uninstalled Drey would leave a log-in entry pointing at a wscript
 ; launcher whose binary is gone. A missing value is ignored. An update runs
 ; the old uninstaller too (`--updated`): the entry stays then.
+;
+; So does what Windows knows of the notifications of Drey Service: its app id,
+; the class for the clicks and the shortcut Electron may have made for them
+; (electron/service-window/app-registration.ts has the same names). The Start
+; menu is the user's own, also when Drey is installed for all users.
 
 ; electron-builder leaves these two out once `customCheckAppRunning` exists,
 ; and its own check needs them.
@@ -42,5 +47,11 @@ Var pid
 !macro customUnInstall
   ${ifNot} ${isUpdated}
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "DreyService"
+    DeleteRegKey HKCU "Software\Classes\AppUserModelId\de.lariscus.drey.service"
+    DeleteRegKey HKCU "Software\Classes\CLSID\{6025FDB0-E01F-4229-B71D-4F307C2B3DBC}"
+    Push $0
+    ReadEnvStr $0 APPDATA
+    Delete "$0\Microsoft\Windows\Start Menu\Programs\Drey Service.lnk"
+    Pop $0
   ${endIf}
 !macroend

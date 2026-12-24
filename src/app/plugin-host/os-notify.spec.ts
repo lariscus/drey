@@ -29,8 +29,15 @@ describe('showOsNotification (ui.notify, req-64)', () => {
     );
     expect(ok).toBe(true);
     expect(shown[0]).toMatchObject({ title: 'T-0042 waits for you', options: { body: 'Which API?', tag: 'run-1' } });
+    expect(shown[0]!.options).not.toHaveProperty('silent');
     shown[0]!.click();
     await vi.waitFor(() => expect(order).toEqual(['focus', 'click']));
+  });
+
+  it('passes on that it is to make no sound', async () => {
+    const { api, shown } = fakeApi('granted');
+    await showOsNotification({ title: 'a', silent: true }, async () => undefined, api);
+    expect(shown[0]!.options).toEqual({ silent: true });
   });
 
   it('asks once when undecided and shows nothing when refused or unavailable', async () => {

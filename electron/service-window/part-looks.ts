@@ -17,6 +17,8 @@ export interface ShownParts {
   readonly blocks: ServiceSnapshot['blocks'];
   readonly sessions: ServiceSnapshot['sessions'];
   readonly menu: readonly PartMenuEntry[];
+  /** How many things wait for the owner. */
+  readonly waiting: number;
 }
 
 /** A component whose part has no view of it: its name, and the buttons of its state. */
@@ -59,6 +61,7 @@ export class PartLooks {
       blocks: looks.flatMap(([, look]) => look.blocks ?? []),
       sessions: Object.fromEntries(Object.entries(now).flatMap(([part, { sessions }]) => (sessions === undefined ? [] : [[part, { counted: sessions.counted ?? null, note: sessions.note ?? null }] as const]))),
       menu: looks.flatMap(([part, look]) => (look.menu ?? []).map((entry) => ({ part, entry }))),
+      waiting: components === null ? 0 : Object.values(now).reduce((sum, { waiting = 0 }) => sum + waiting, 0),
     };
   }
 }

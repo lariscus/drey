@@ -139,8 +139,12 @@ Drey has one background process, [Drey Service](../../docs/architecture/building
 | `menu` | entries of the icon's menu, with choices or a question before it is done. The service asks it, and tells `choose(entry)` the id only after a yes |
 | `gone` | what stands there while the service is gone |
 | `sessions` | the words around the list of sessions |
+| `waiting` | how many things wait for the user: above 0 the icon's dot is amber |
+| `notices` | your news (`ServiceNotice`), each shown once as a notification by its `id` |
 
 It is asked every few seconds while somebody looks and has five seconds to answer, so do no work in it. When it takes longer or fails, your last good answer stands, and one that hangs is asked again after a minute. The service checks the answer: what is not as the contract says, over its limits (they stand in `service-view.ts`) or a component of another part is left out, and the log says so once. The state of a component, and with it the colour of its dot, comes from `components()` and not from here. All of it is optional: without `view` the components are shown by their names.
+
+List a notice only while no Drey tells the user the same, and as long as it stands. Its words can be read by everyone who sees the screen, so nothing of a private note goes into them. A click opens Drey, and your plugin gets the notice's `open` in `ctx.app.onOpenRequest`. Subscribe in `activate`. After a start of Drey the page may still be loading when it comes, so keep it until your panel asks. Look the word up among what you know: any program can write one on Drey's command line.
 
 A part with `sessions` answers `GET /status?view=window` on its own port with `ServiceSession` records. What only you know about a session goes into `title`, `tags`, `facts` and `process` in finished words.
 

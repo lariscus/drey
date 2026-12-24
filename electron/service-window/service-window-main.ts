@@ -16,17 +16,20 @@ import * as path from 'node:path';
 import { pinChromiumLanguage } from '../chromium-language';
 import { oneAtATime } from '../../shared/one-at-a-time';
 import { HANDED_OVER_EXIT, SERVICE_WINDOW_CHANNELS } from '../../shared/service-window/contract';
+import { regExe, registerServiceApp, SERVICE_APP_ID, SERVICE_TOAST_CLASS, serviceAppName } from './app-registration';
 import { Confirmations } from './confirmations';
 import { DreyLauncher } from './drey-launcher';
 import { EventRelay } from './event-relay';
 import { JsonHttp } from './json-http';
 import { LocalModelProbe } from './local-model-probe';
 import { PartLooks } from './part-looks';
+import { PartNotices, type NoticeBoard } from './part-notices';
 import { ServiceCalls } from './service-calls';
 import { ServiceEndpoints } from './service-endpoints';
 import { parseWindowArgs, type WindowArgs } from './service-window-args';
 import { SnapshotSource } from './snapshot-source';
 import { StatusIcons, dreyIconPath } from './status-icons';
+import { SILENT_BOARD, SystemNotices } from './system-notices';
 import { TrayController } from './tray-controller';
 import { ServiceWindowController, windowPaths } from './window-controller';
 import { WindowIpc } from './window-ipc';
@@ -40,10 +43,23 @@ const home = args.home ?? path.join(os.homedir(), '.drey-engine');
 // Drey's own userData (its app-config.json names the local model), read before this process takes its own.
 const dreyUserData = app.getPath('userData');
 app.setPath('userData', path.join(home, 'service-window'));
+app.setName(serviceAppName());
 // A tray and a plain text window need no GPU: no GPU process, less memory (the owner watches it).
 app.disableHardwareAcceleration();
 // D-126: Chromium's own strings in English, like Drey's.
 pinChromiumLanguage(app);
+
+/**
+ * Only an installed Drey shows notifications from here. For one, Electron and this process write into the user's
+ * registry and Start menu, and only the uninstaller clears that up: a checkout and the portable Drey have none.
+ */
+function noticeBoard(): NoticeBoard {
+  if (!app.isPackaged || process.env['PORTABLE_EXECUTABLE_DIR'] !== undefined) {
+    return SILENT_BOARD;
+  }
+  const icon = dreyIconPath(app.getAppPath(), true, process.resourcesPath, 'png');
+  return new SystemNotices(async () => (process.platform === 'win32' ? registerServiceApp(icon, regExe) : undefined));
+}
 
 class ServiceWindowProcess {
   private trayMode: boolean;
@@ -66,6 +82,7 @@ class ServiceWindowProcess {
   private readonly tray = new TrayController({
     calls: this.calls,
     looks: this.looks,
+    notices: new PartNotices(noticeBoard(), this.drey),
     confirmations: this.confirmations,
     drey: this.drey,
     pictures: this.icons,
@@ -132,7 +149,10 @@ class ServiceWindowProcess {
 if (!app.requestSingleInstanceLock()) {
   app.exit(HANDED_OVER_EXIT);
 } else {
-  app.setAppUserModelId('de.lariscus.drey.service');
+  app.setAppUserModelId(SERVICE_APP_ID);
+  if (process.platform === 'win32') {
+    app.setToastActivatorCLSID(SERVICE_TOAST_CLASS);
+  }
   const process$ = new ServiceWindowProcess(args.servicePid, args);
   app.on('second-instance', (_event, argv) => process$.take(parseWindowArgs(argv)));
   // The window closing is not the end: the tray (and the service) go on.

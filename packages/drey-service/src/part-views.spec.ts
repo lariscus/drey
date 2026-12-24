@@ -43,6 +43,12 @@ describe('what a part shows, taken by the shell', () => {
     ['more places than can be drawn', { rows: {}, blocks: [{ title: 'T', rows: [{ label: 'a', text: 'b', places: { busy: 1, total: 5e9, words: 'w' } }] }] }, { rows: {}, blocks: [{ title: 'T', rows: [{ label: 'a', text: 'b' }] }] }],
     ['more busy places than there are', { rows: {}, blocks: [{ title: 'T', rows: [{ label: 'a', text: 'b', places: { busy: 5, total: 2, words: 'w' } }] }] }, { rows: {}, blocks: [{ title: 'T', rows: [{ label: 'a', text: 'b', places: { busy: 2, total: 2, words: 'w' } }] }] }],
     ['a bar above its end', { rows: {}, blocks: [{ title: 'T', rows: [{ label: 'a', text: 'b', percent: 900 }] }] }, { rows: {}, blocks: [{ title: 'T', rows: [{ label: 'a', text: 'b', percent: 100 }] }] }],
+    ['a count of what waits that is none', { rows: {}, waiting: -1 }, { rows: {} }],
+    ['notices that are no list', { rows: {}, notices: 'x' }, { rows: {}, notices: [] }],
+    ['a notice without a title', { rows: {}, notices: [{ id: 'a', tag: 't', title: ' ' }, { id: 'b', tag: 't', title: 'B' }] }, { rows: {}, notices: [{ id: 'b', tag: 't', title: 'B' }] }],
+    ['two notices of one id', { rows: {}, notices: [{ id: 'a', tag: 't', title: 'A' }, { id: 'a', tag: 't', title: 'B' }] }, { rows: {}, notices: [{ id: 'a', tag: 't', title: 'A' }] }],
+    ['a notice whose id is too long', { rows: {}, notices: [{ id: 'x'.repeat(101), tag: 't', title: 'A' }] }, { rows: {}, notices: [] }],
+    ['a word to open that is too long, never cut', { rows: {}, notices: [{ id: 'a', tag: 't', title: 'A', open: 'x'.repeat(201) }] }, { rows: {}, notices: [{ id: 'a', tag: 't', title: 'A' }] }],
     ['a number JSON cannot write', { rows: {}, blocks: [{ title: 'T', rows: [{ label: 'a', text: 10n }] }] }, { rows: {}, blocks: [{ title: 'T', rows: [] }] }],
   ])('drops %s, says it once, and keeps the rest and the other part', async (_name, view, taken) => {
     const { parts, logged } = await shown(view);
@@ -60,6 +66,15 @@ describe('what a part shows, taken by the shell', () => {
     const other = await shown(throwing);
     expect(Object.keys(await other.parts.views())).toEqual(['one']);
     expect(other.logged).toEqual(['two: view failed: boom']);
+  });
+
+  it('takes what waits and what is new, and nothing of a notice that the contract does not name', async () => {
+    const notices = [{ id: 'a', tag: 't', title: 'A', body: 'b', open: 'ws/T-1' }];
+    const { parts, logged } = await shown({ rows: {}, waiting: 2, notices: [{ ...notices[0], secret: 'x' }] });
+    expect((await parts.views())['two']).toEqual({ rows: {}, waiting: 2, notices });
+    expect(logged).toEqual([]);
+    const many = await shown({ rows: {}, notices: Array.from({ length: 30 }, (_, at) => ({ id: `n${at}`, tag: 't', title: 'A' })) });
+    expect((await many.parts.views())['two']!.notices).toHaveLength(20);
   });
 
   it('cuts lists and texts that are too long', async () => {

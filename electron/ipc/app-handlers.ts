@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { withoutOpenTarget } from '../../shared/service-open';
 import { AppInfo, EditCommand, IPC_CHANNELS } from '../../shared/ipc-api';
 import { logFromRenderer, logLine } from '../logger';
 import { localPathFromFileHref, openDocumentInDefaultProgram } from '../open-document';
@@ -21,7 +22,7 @@ export function registerAppHandlers(getMainWindow: () => BrowserWindow | null, q
   // package install/remove), through the ordinary quit with its questions.
   // `app.relaunch` holds for whatever quit comes next and cannot be taken
   // back, so it is only called once this one goes on.
-  ipcMain.handle(IPC_CHANNELS.appRelaunch, (): void => quitThen(() => app.relaunch()));
+  ipcMain.handle(IPC_CHANNELS.appRelaunch, (): void => quitThen(() => app.relaunch({ args: withoutOpenTarget(process.argv.slice(1)) })));
 
   // Custom-titlebar window controls (the window is frameless).
   ipcMain.handle(IPC_CHANNELS.windowMinimize, (): void => getMainWindow()?.minimize());
