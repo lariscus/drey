@@ -42,7 +42,7 @@ interface TabPress {
 }
 
 const DRAG_THRESHOLD_PX = 4;
-/** The part of an area's width or height that is its edge. */
+/** The part of an area's height, and of the width of one of its columns, that is its edge: the middle of a column never is. */
 const EDGE_PART = 1 / 4;
 
 function escapeHtml(value: string): string {
@@ -190,8 +190,8 @@ export class TabDragService {
     }
     const leaf = el?.closest('[data-pane-id]')?.getAttribute('data-pane-id') ?? null;
     const area = el?.closest('[data-drop-area]');
-    const side = area ? edgeAt(area.getBoundingClientRect(), x, y) : null;
     const id = area?.getAttribute('data-drop-area') ?? '';
+    const side = area ? edgeAt(area.getBoundingClientRect(), this.pager.pager(id).count(), x, y) : null;
     const isEmpty = leaf !== null && this.panes.pane(leaf)?.tabs.length === 0;
     if (side !== null && !isEmpty) {
       return this.pager.canStandAt(from, id, side) ? { paneId: id, index: 0, kind: 'edge', side } : null;
@@ -299,11 +299,11 @@ function isBefore(x: number, tab: HTMLElement): boolean {
   return x < left + width / 2;
 }
 
-/** The edge of `box` the point is nearest to, measured in parts of the box; `null` in its middle. */
-function edgeAt(box: DOMRect, x: number, y: number): AreaSide | null {
-  const across = (x - box.left) / box.width;
+/** The edge of `box`, which has `columns` columns, the point is nearest to, in parts of its height and of a column's width; `null` in its middle. */
+function edgeAt(box: DOMRect, columns: number, x: number, y: number): AreaSide | null {
+  const across = ((x - box.left) / box.width) * columns;
   const along = (y - box.top) / box.height;
-  const edges: readonly (readonly [AreaSide, number])[] = [['left', across], ['right', 1 - across], ['up', along], ['down', 1 - along]];
+  const edges: readonly (readonly [AreaSide, number])[] = [['left', across], ['right', columns - across], ['up', along], ['down', 1 - along]];
   const [side, part] = edges.reduce((near, edge) => (edge[1] < near[1] ? edge : near));
   return part < EDGE_PART ? side : null;
 }

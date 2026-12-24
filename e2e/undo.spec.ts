@@ -4,7 +4,7 @@ import { tabSelector } from './fixtures/tabs';
 /**
  * The editor's undo story (milestone 34): a FIRST load / tab switch puts
  * the document in a fresh CodeMirror state -- the load itself is not an
- * undo event. Previously the load was a dispatched full-range change
+ * undo event, and a tab shown again goes on with its own history. Previously the load was a dispatched full-range change
  * sitting at the bottom of the history, so a second Ctrl+Z in a freshly
  * opened tab rolled the LOAD back and wiped the document, and undoing
  * across a tab switch could resurrect the previous tab's content.
@@ -57,12 +57,14 @@ test.describe('editor undo in a fresh tab', () => {
     await openFile(page, 'b.md');
 
     // Back to a.md: its buffer (with the unsaved edit) loads into a fresh
-    // state — undo here is a no-op and must not resurrect b.md's content,
-    // which the dispatched tab swaps used to allow.
+    // state with a.md's own history — undo takes the edit back and stops at
+    // the load; it must not resurrect b.md's content.
     await page.locator(tabSelector(), { hasText: 'a.md' }).click();
     await expect(page.locator('app-editor .cm-content')).toContainText('typed');
     await page.keyboard.press('Control+z');
-    await expect(page.locator('app-editor .cm-content')).toContainText('typed');
+    await expect(page.locator('app-editor .cm-content')).not.toContainText('typed');
+    await page.keyboard.press('Control+z');
+    await expect(page.locator('app-editor .cm-content')).toContainText('body a');
     await expect(page.locator('app-editor .cm-content')).not.toContainText('body b');
   });
 });
