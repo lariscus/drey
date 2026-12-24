@@ -100,6 +100,16 @@ describe('pane-snapshot (req-763)', () => {
     expect(slot.focusedId).toBe('p4');
   });
 
+  it('keeps the widths of the columns; an older file and damaged widths are equal columns, with every tab', () => {
+    const slot = { ...slotOfSnapshot(OLD, all, minter(10))!, shares: { 2: [0.7, 0.3] } };
+    const stored = JSON.parse(JSON.stringify(snapshotOfSlot(slot))) as PaneLayoutSnapshot;
+    expect(slotOfSnapshot(stored, all, minter(20))?.shares).toEqual({ 2: [0.7, 0.3] });
+    for (const shares of [undefined, 'wide', { 2: [0.7] }]) {
+      const back = slotOfSnapshot({ ...stored, shares } as unknown as PaneLayoutSnapshot, all, minter(20))!;
+      expect([back.shares, back.band]).toEqual([{}, slot.band]);
+    }
+  });
+
   it('nothing left is null; a wish that is not a count is read as none', () => {
     expect(slotOfSnapshot(OLD, () => false, minter(10))).toBeNull();
     expect(slotOfSnapshot({ ...OLD, columns: 0 }, all, minter(10))?.wanted).toBeNull();

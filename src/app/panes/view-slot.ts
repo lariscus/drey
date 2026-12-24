@@ -1,5 +1,6 @@
 import { enterAfter, leaveBand } from './pane-band';
 import type { PaneDockSide, PaneRecord } from './pane-snapshot';
+import type { ColumnShares } from './pager/column-shares';
 
 /**
  * One view's editor layout (ADR-0089, req-763): the band of the document area -- one pane and one document
@@ -24,6 +25,8 @@ export interface ViewSlot {
   readonly wanted: number | null;
   /** The columns asked for with "open beside"; `null` -- none. */
   readonly beside: number | null;
+  /** The widths he gave the columns, for each number of them; a number without is equal columns. */
+  readonly shares: ColumnShares;
 }
 
 const SIDES: readonly PaneDockSide[] = ['left', 'right', 'bottom'];
@@ -39,6 +42,7 @@ export function emptySlot(paneId: string, bandHeight: number): ViewSlot {
     bandHeights: { left: bandHeight, right: bandHeight, bottom: bandHeight },
     wanted: null,
     beside: null,
+    shares: {},
   };
 }
 
@@ -170,5 +174,6 @@ export function slotRemapIds(slot: ViewSlot, newPaneId: () => string): ViewSlot 
     bandHeights: { ...slot.bandHeights },
     wanted: slot.wanted,
     beside: slot.beside,
+    shares: slot.shares,
   };
 }

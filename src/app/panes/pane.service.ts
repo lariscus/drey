@@ -12,6 +12,7 @@ import {
   type PaneRecord,
 } from './pane-snapshot';
 import { moveWithinArray, type PaneNode } from './pane-tree';
+import type { ColumnShares } from './pager/column-shares';
 import { inAperture } from './pager/pager-window';
 import {
   ViewSlot,
@@ -69,6 +70,7 @@ export class PaneService {
   });
   private readonly _wanted = signal<number | null>(null);
   private readonly _beside = signal<number | null>(null);
+  private readonly _shares = signal<ColumnShares>({});
   private nextPaneNum = 2;
   /** How many slots the aperture has; `PagerService` hands its count in. Until then every entry is in view. */
   private apertureCount: () => number = () => Number.MAX_SAFE_INTEGER;
@@ -90,6 +92,8 @@ export class PaneService {
   readonly wanted = this._wanted.asReadonly();
   /** The columns he asked for with "open beside" in this view; `null` -- none. */
   readonly beside = this._beside.asReadonly();
+  /** The widths he gave the columns of this view, for each number of columns. */
+  readonly shares = this._shares.asReadonly();
   /** The band drawn as a node: one leaf, or a row of leaves. */
   readonly root = computed<PaneNode>(() => bandRoot(this._band()));
   /** The band's entries as leaves, in order. */
@@ -262,6 +266,11 @@ export class PaneService {
   /** The columns asked for with "open beside"; under two there is nothing to keep. */
   setBeside(count: number | null): void {
     this._beside.set(count === null || count < 2 ? null : Math.round(count));
+  }
+
+  /** The widths `count` columns have from now on in this view; `null` -- equal. */
+  setShares(count: number, shares: readonly number[] | null): void {
+    this._shares.update(({ [count]: _before, ...rest }) => (shares === null ? rest : { ...rest, [count]: shares }));
   }
 
   /** Closes `path` in `paneId` only; an entry left empty leaves the band (the band's last one stays, empty). */
@@ -515,7 +524,7 @@ export class PaneService {
     this._focusedId.set(paneId);
   }
 
-  /** View → Reset layout's editor half: every docked pane back to the band, band heights reset, the caret on the active entry. */
+  /** View → Reset layout's editor half: every docked pane back to the band, band heights and column widths reset, the caret on the active entry. */
   resetRegions(): void {
     for (const side of DOCK_SIDES) {
       const id = this._dockPanes()[side];
@@ -524,6 +533,7 @@ export class PaneService {
       }
     }
     this._bandHeights.set({ left: BAND_HEIGHT.default, right: BAND_HEIGHT.default, bottom: BAND_HEIGHT.default });
+    this._shares.set({});
     this._focusedId.set(this._activeId());
   }
 
@@ -698,6 +708,7 @@ export class PaneService {
       bandHeights: this._bandHeights(),
       wanted: this._wanted(),
       beside: this._beside(),
+      shares: this._shares(),
     };
   }
 
@@ -710,6 +721,7 @@ export class PaneService {
     this._bandHeights.set(slot.bandHeights);
     this._wanted.set(slot.wanted);
     this._beside.set(slot.beside);
+    this._shares.set(slot.shares);
   }
 
   /** Lifts the id counter past every pane id `snap` uses, before panes are minted for it. */

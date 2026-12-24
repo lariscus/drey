@@ -199,4 +199,31 @@ describe('PagerService: the fixed aperture (req-763)', () => {
     expect(pager.count()).toBe(4);
     expect(pager.laneKey()).toBeNull();
   });
+
+  it('a dragged line: the number of columns stands still until it is let go, then follows the window; the widths never change it', () => {
+    pager.setAreaWidth(1601);
+    const held = pager.holdSeam(0)!;
+    held.moveTo(200);
+    expect(pager.widths()).toEqual([1000, 600]);
+    pager.setAreaWidth(area(2560, false)); // room for three
+    expect(pager.count()).toBe(2);
+    expect(panes.shares()).toEqual({}); // kept only when it is let go
+    held.release();
+    expect(panes.shares()).toEqual({ 2: [0.625, 0.375] });
+    expect(pager.count()).toBe(3);
+    expect(new Set(pager.widths()).size).toBe(1); // three columns have widths of their own
+    pager.setAreaWidth(1601);
+    expect([pager.count(), ...pager.widths()]).toEqual([2, 1000, 600]);
+    pager.evenSeam(0);
+    expect(panes.shares()).toEqual({});
+  });
+
+  it('the lane stands in the wide column and not in the narrow one', () => {
+    pager.setAreaWidth(1601);
+    pager.nudgeSeam(0, 200);
+    panes.focus(pager.slots()[0]!);
+    expect(pager.laneKey()).toBe(pager.slots()[0]);
+    panes.focus(pager.slots()[1]!);
+    expect(pager.laneKey()).toBeNull();
+  });
 });

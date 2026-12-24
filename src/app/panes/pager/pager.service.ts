@@ -2,8 +2,23 @@ import { Injectable, computed, inject, linkedSignal, signal } from '@angular/cor
 import { panelIdOfKey } from '../../../../shared/panel-tab-key';
 import { caretAfterPull, pulledBy, type CaretOnPull } from '../pane-band';
 import { PaneService } from '../pane.service';
-import { besideMax, laneFits, shownColumns, sliderMax, sliderShown, wishFromSlider } from './pager-fit';
+import { columnWidths, movedSeam } from './column-shares';
+import { BESIDE_COLUMN_PX, besideMax, laneFits, shownColumns, sliderMax, sliderShown, wishFromSlider } from './pager-fit';
 import { apertureSlots, canTurn, turnedActive } from './pager-window';
+
+/** A line between two columns while it is moved. The widths are drawn at once and belong to the view when it is let go. */
+export interface HeldSeam {
+  /** How far the line is from where it was taken, to the right. */
+  moveTo(dx: number): void;
+  release(): void;
+}
+
+/** What a line says of itself to a screen reader: the left one's part of its two columns, in percent. */
+export interface SeamValue {
+  readonly now: number;
+  readonly min: number;
+  readonly max: number;
+}
 
 /**
  * The fixed aperture over the band (req-763): how many slots, what
@@ -20,6 +35,8 @@ import { apertureSlots, canTurn, turnedActive } from './pager-window';
 export class PagerService {
   private readonly panes = inject(PaneService);
   private readonly areaWidth = signal(0);
+  /** The columns while a line between them is held: their number stands still until it is let go. */
+  private readonly held = signal<{ readonly count: number; readonly shares: readonly number[] | undefined } | null>(null);
 
   constructor() {
     this.panes.useApertureCount(() => this.count());
@@ -31,7 +48,19 @@ export class PagerService {
     return band.length === 1 && (this.panes.pane(band[0])?.tabs.length ?? 0) === 0 ? 0 : band.length;
   });
   /** How many slots the aperture has. */
-  readonly count = computed(() => Math.max(1, shownColumns(this.panes.wanted(), this.areaWidth(), this.documents(), this.panes.beside())));
+  readonly count = computed(() => {
+    const held = this.held();
+    const fitting = shownColumns(this.panes.wanted(), this.areaWidth(), this.documents(), this.panes.beside());
+    return Math.max(1, held === null ? fitting : Math.min(held.count, this.documents()));
+  });
+  /** The columns' widths, left to right: the shares he gave this number of columns, equal without. They never change the number. */
+  readonly widths = computed<readonly number[]>(() => {
+    const held = this.held();
+    const count = this.count();
+    return columnWidths(held?.count === count ? held.shares : this.panes.shares()[count], count, this.areaWidth());
+  });
+  /** Goes up with every *Resize* asked for: the line beside the column he works in is to take the keyboard. */
+  readonly seamAsked = signal(0);
   /** The slider's end: what the readable width fits, never more than the open documents (req-762) -- or what is shown, when he asked for more. */
   readonly maxColumns = computed(() => Math.max(this.count(), sliderMax(this.areaWidth(), this.documents())));
   /** Whether the slider shows: from the width where two readable columns fit, and while two or more are shown. */
@@ -70,14 +99,13 @@ export class PagerService {
 
   /**
    * The column that shows the lane of the comments and changes (req-831): the worked one ({@link workedKey}) where
-   * the lane's width leaves every column its own and the text 560; `null` where it would not, and the cards stand
+   * it is wide enough for the lane and 560 px of text; `null` where it would not, and the cards stand
    * in the text (req-832).
    */
   readonly laneKey = computed<string | null>(() => {
     const worked = this.workedKey();
-    return worked !== null && laneFits(this.areaWidth(), this.count()) ? worked : null;
+    return worked !== null && laneFits(this.widths()[this.slots().indexOf(worked)]) ? worked : null;
   });
-
 
   /** The document area reports its measured width, on mount and on every change; the slots are laid anew around the active entry. */
   setAreaWidth(px: number): void {
@@ -110,6 +138,60 @@ export class PagerService {
     if (shown + 1 <= besideMax(this.areaWidth(), this.documents())) {
       this.panes.setBeside(shown + 1);
     }
+  }
+
+  /** The command *Resize*: the keyboard goes to a line ({@link seamAsked}). */
+  askForSeam(): void {
+    this.seamAsked.update((n) => n + 1);
+  }
+
+  /** The line *Resize* means: right of the column he works in, left of it for the last one. */
+  seamOfWorked(): number {
+    return Math.min(Math.max(0, this.slots().indexOf(this.workedKey())), this.count() - 2);
+  }
+
+  /** Takes the line `seam` (0: between the first two columns); `null` where neither neighbour has anything to give. */
+  holdSeam(seam: number): HeldSeam | null {
+    const count = this.count();
+    const widths = this.widths();
+    if (widths[seam] + widths[seam + 1] <= 2 * BESIDE_COLUMN_PX) {
+      return null;
+    }
+    const view = this.panes.activeViewId();
+    const before = this.panes.shares()[count];
+    let shares: readonly number[] | undefined = before;
+    this.held.set({ count, shares });
+    return {
+      moveTo: (dx) => {
+        shares = dx === 0 ? before : (movedSeam(before, widths, seam, widths[seam] + dx) ?? undefined);
+        this.held.set({ count, shares });
+      },
+      release: () => {
+        this.held.set(null);
+        if (shares !== before && this.panes.activeViewId() === view) {
+          this.panes.setShares(count, shares ?? null);
+        }
+      },
+    };
+  }
+
+  /** Moves the line `seam` once, by `dx` px. */
+  nudgeSeam(seam: number, dx: number): void {
+    const held = this.holdSeam(seam);
+    held?.moveTo(dx);
+    held?.release();
+  }
+
+  /** The two columns beside the line `seam` get the same width. */
+  evenSeam(seam: number): void {
+    this.nudgeSeam(seam, (this.widths()[seam + 1] - this.widths()[seam]) / 2);
+  }
+
+  seamValue(seam: number): SeamValue {
+    const left = this.widths()[seam];
+    const pair = left + this.widths()[seam + 1];
+    const percent = (px: number): number => (pair === 0 ? 50 : Math.round((px / pair) * 100));
+    return { now: percent(left), min: percent(BESIDE_COLUMN_PX), max: percent(pair - BESIDE_COLUMN_PX) };
   }
 
   /** Whether the tab `key` stands in one of two or more columns in view. */

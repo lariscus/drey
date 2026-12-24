@@ -106,7 +106,8 @@ export const VAULT_EDIT: McpToolDef = {
     'when a short piece is ambiguous, or set `replace_all` to change every occurrence. ' +
     'Several edits in one call apply in order, and all or none: if one does not match, ' +
     'nothing is changed and the error says which. To insert, replace a line with itself ' +
-    'plus the new lines; to delete, replace with an empty `new_text`. Read the file first.',
+    'plus the new lines; to delete, replace with an empty `new_text`. Read the file first. ' +
+    'Add, do not rewrite: never delete or change the lines the user wrote unless they ask for that.',
   inputSchema: {
     type: 'object',
     properties: {

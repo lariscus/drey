@@ -25,6 +25,7 @@ function bandSlot(): ViewSlot {
     bandHeights: { left: 280, right: 280, bottom: 280 },
     wanted: 2,
     beside: null,
+    shares: {},
   };
 }
 

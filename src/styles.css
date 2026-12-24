@@ -1685,6 +1685,11 @@ a,
   color: var(--text-heading);
 }
 
+/* While a line that resizes is dragged (`followPointer`), no frame takes the mouse from it. */
+.resizing iframe {
+  pointer-events: none;
+}
+
 /* The keyboard focus ring: 2 px accent at offset 2, from :focus-visible only, everywhere. Text
    fields and the editor keep their own focus look (a field is focused by a click, not only the keys). */
 :focus-visible {

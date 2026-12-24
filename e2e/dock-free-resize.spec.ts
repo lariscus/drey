@@ -102,7 +102,7 @@ test.describe('dock sizes (req-362)', () => {
     expect((await dockBox(page, 'right')).width).toBe(rightBefore);
     await page.screenshot({ path: test.info().outputPath('left-at-limit-1600.png') });
 
-    await dragEdge(page, 'left', { x: 300 });
+    await dragEdge(page, 'left', { x: (await rail(page)) + 300 });
     await dragEdge(page, 'right', { x: 10 });
     expect((await editor(page)).width).toBe(EDITOR_MIN.width);
     expect((await dockBox(page, 'left')).width).toBe(300);
@@ -131,7 +131,7 @@ test.describe('dock sizes (req-362)', () => {
     await openNote(page);
     await page.locator('app-dock[side="left"] app-panel-frame:not(.closed) .head').first().click({ button: 'right' });
     await page.locator('.ctx-menu [role="menuitem"]', { hasText: 'bottom' }).click();
-    await dragEdge(page, 'left', { x: 700 });
+    await dragEdge(page, 'left', { x: (await rail(page)) + 700 });
     await dragEdge(page, 'right', { x: 1900 - 600 });
     await dragEdge(page, 'bottom', { y: 400 });
     const stored = await storedSizes(page);
@@ -160,7 +160,7 @@ test.describe('dock sizes (req-362)', () => {
   test('a window grown again shows the stored sizes', async ({ page, electronApp }) => {
     await sizeWindow(electronApp, page, 1900, 1100);
     await openNote(page);
-    await dragEdge(page, 'left', { x: 700 });
+    await dragEdge(page, 'left', { x: (await rail(page)) + 700 });
     await dragEdge(page, 'right', { x: 1900 - 600 });
 
     await sizeWindow(electronApp, page, 900, 700);

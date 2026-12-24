@@ -1,15 +1,29 @@
 <app-band-bar />
 <div class="columns" #area>
-  @for (slot of pager.slots(); track $index; let first = $first) {
-    @if (!first) {
-      <div class="seam" aria-hidden="true"></div>
+  @for (slot of pager.slots(); track $index; let at = $index) {
+    @if (at > 0) {
+      @let value = pager.seamValue(at - 1);
+      <div
+        class="divider divider-x seam"
+        role="separator"
+        tabindex="0"
+        aria-orientation="vertical"
+        [attr.aria-label]="'pager.seam' | t"
+        [attr.aria-valuenow]="value.now"
+        [attr.aria-valuemin]="value.min"
+        [attr.aria-valuemax]="value.max"
+        (pointerdown)="dragSeam(at - 1, $event)"
+        (dblclick)="evenSeam(at - 1)"
+        (keydown)="onSeamKey(at - 1, $event)"
+        (focus)="onSeamFocus($event)"
+      ></div>
     }
     @if (slot !== null) {
-      <div class="column" [class.frame]="slot === pager.frameKey()" [attr.data-ring-entry]="slot">
+      <div class="column" [class.frame]="slot === pager.frameKey()" [style.flex-grow]="pager.widths()[at] || 1" [attr.data-ring-entry]="slot">
         <app-pane-leaf [paneId]="slot" />
       </div>
     } @else {
-      <div class="column gap" aria-hidden="true"></div>
+      <div class="column gap" aria-hidden="true" [style.flex-grow]="pager.widths()[at] || 1"></div>
     }
   }
 </div>

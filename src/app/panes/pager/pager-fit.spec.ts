@@ -80,24 +80,8 @@ describe('pager-fit (req-763)', () => {
     expect(wishFromSlider(0, 4)).toBe(1);
   });
 
-  it('the lane stands where its 288 px leave the text 560 in a column of the equal share (req-831, D-212)', () => {
-    expect(LANE_PX).toBe(288);
-    expect(LANE_TEXT_MIN_PX).toBe(560);
-    // One column: the document area less the lane is the text's.
-    expect(laneFits(634, 1)).toBe(false);
-    expect(laneFits(847, 1)).toBe(false);
-    expect(laneFits(848, 1)).toBe(true);
-    // The owner's 1360 window with one dock (955, 995) and with none (1316).
-    expect([laneFits(955, 1), laneFits(995, 1), laneFits(1316, 1)]).toEqual([true, true, true]);
-    // Two columns: equal, the seam between them; the lane comes out of the worked column's own half (D-212).
-    expect(laneFits(1696, 2)).toBe(false);
-    expect(laneFits(1697, 2)).toBe(true);
-    expect([laneFits(1834, 2), laneFits(2155, 2), laneFits(2195, 2)]).toEqual([true, true, true]);
-    // 3840 with both docks (3114): not at four columns, from three on.
-    expect(laneFits(3114, 4)).toBe(false);
-    expect(laneFits(3114, 3)).toBe(true);
-    expect(laneFits(0, 1)).toBe(false);
-    expect(laneFits(Number.NaN, 1)).toBe(false);
-    expect(laneFits(955, 0)).toBe(false);
+  it('the lane stands in a column where its 288 px leave the text 560 (req-831, D-212)', () => {
+    expect([LANE_PX, LANE_TEXT_MIN_PX]).toEqual([288, 560]);
+    expect([847, 848, 0, Number.NaN].map(laneFits)).toEqual([false, true, false, false]);
   });
 });

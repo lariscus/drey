@@ -1,5 +1,6 @@
 import { bandRoot, readBand } from './pane-ring';
 import { leafIds, type PaneNode } from './pane-tree';
+import { readColumnShares, type ColumnShares } from './pager/column-shares';
 import type { ViewSlot } from './view-slot';
 
 /**
@@ -40,6 +41,8 @@ export interface PaneLayoutSnapshot {
   readonly columns?: number;
   /** The columns asked for with "open beside"; absent = none. */
   readonly beside?: number;
+  /** The widths he gave the columns, by the number of columns; absent = equal. */
+  readonly shares?: ColumnShares;
 }
 
 export const DOCK_SIDES: readonly PaneDockSide[] = ['left', 'right', 'bottom'];
@@ -69,6 +72,7 @@ export function snapshotOfSlot(slot: ViewSlot): PaneLayoutSnapshot {
     ...(Object.keys(dock).length > 0 ? { dock } : {}),
     ...(slot.wanted !== null ? { columns: slot.wanted } : {}),
     ...(slot.beside !== null ? { beside: slot.beside } : {}),
+    ...(Object.keys(slot.shares).length > 0 ? { shares: slot.shares } : {}),
   };
 }
 
@@ -132,7 +136,17 @@ export function slotOfSnapshot(
   }
   const active = pickActive(snap, band);
   const focusedId = band.includes(snap.focusedId) || docked.includes(snap.focusedId) ? snap.focusedId : active;
-  return { band, active, panes, focusedId, dockPanes, bandHeights, wanted: wishOf(snap.columns), beside: wishOf(snap.beside) };
+  return {
+    band,
+    active,
+    panes,
+    focusedId,
+    dockPanes,
+    bandHeights,
+    wanted: wishOf(snap.columns),
+    beside: wishOf(snap.beside),
+    shares: readColumnShares(snap.shares),
+  };
 }
 
 /** The stored active entry, else the focused pane when it is on the band, else the first entry. */
