@@ -1,0 +1,284 @@
+/* A changed page of the report, with its changes marked and as it reads afterwards. */
+.cr-pages {
+  margin-top: var(--space-4);
+}
+
+.cr-pages-title {
+  margin-bottom: var(--space-1);
+}
+
+.cr-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: 36px;
+}
+
+/* The switch stays at hand while a long page goes by. */
+.cr-page.is-open > .cr-page-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--cr-bg, var(--surface-content));
+}
+
+.cr-fold {
+  display: inline-flex;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-1) var(--space-1) 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cr-fold svg {
+  margin-top: 2px;
+}
+
+.cr-fold[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.cr-fold:hover {
+  background: var(--hover-bg);
+}
+
+.cr-fold:active {
+  background: var(--press-bg);
+}
+
+.cr-page-title {
+  font-weight: 600;
+}
+
+.cr-page-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.cr-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-4);
+  cursor: pointer;
+}
+
+.cr-icon:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.cr-icon:active {
+  background: var(--press-bg);
+}
+
+.cr-icon[aria-disabled='true'] {
+  background: transparent;
+  opacity: 0.4;
+  cursor: default;
+}
+
+.cr-seg {
+  display: inline-flex;
+  margin-left: var(--space-2);
+  padding: 1px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.cr-seg-part {
+  height: 26px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-4);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cr-seg-part:hover {
+  color: var(--text-primary);
+}
+
+.cr-seg-part:active {
+  background: var(--press-bg);
+}
+
+.cr-seg-part[aria-pressed='true'] {
+  background: var(--fill);
+  color: var(--text-heading);
+  font-weight: 600;
+}
+
+.cr-text {
+  max-width: 820px;
+  padding: var(--space-2) 0 var(--space-4) var(--space-5);
+  color: var(--text-primary);
+  line-height: 22px;
+}
+
+.cr-text p,
+.cr-text blockquote,
+.cr-text pre,
+.cr-text figure,
+.cr-table {
+  margin: 0 0 var(--space-3);
+}
+
+.cr-text blockquote {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--border-strong);
+}
+
+.cr-text pre {
+  white-space: pre-wrap;
+}
+
+.cr-text pre,
+.cr-lines {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.cr-heading {
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--text-heading);
+  font-weight: 600;
+}
+
+.cr-heading.is-high {
+  font-size: calc(var(--fs-text) + 4px);
+}
+
+.cr-item {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2) calc(var(--cr-depth) * var(--space-5));
+}
+
+.cr-item-mark {
+  flex: none;
+  min-width: var(--space-2);
+  color: var(--text-4);
+}
+
+.cr-table {
+  overflow-x: auto;
+}
+
+.cr-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cr-table :is(th, td) {
+  min-width: 72px;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--divider-faint);
+  text-align: left;
+  vertical-align: top;
+}
+
+.cr-table th {
+  color: var(--text-3);
+  font-weight: 600;
+}
+
+.cr-linked {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.cr-address {
+  color: var(--text-4);
+}
+
+/* A drawing was measured without the line breaks of the text around it. */
+.cr-text figure svg {
+  line-height: normal;
+  overflow-wrap: normal;
+}
+
+.cr-diagram-note,
+.cr-written figcaption {
+  margin-bottom: var(--space-1);
+  color: var(--text-4);
+}
+
+.cr-lines {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--border-strong);
+  white-space: pre-wrap;
+}
+
+.cr-line {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.cr-line-sign {
+  flex: none;
+  width: var(--space-2);
+}
+
+/* What comes is underlined and what goes is struck, so that both are told apart without their colour. */
+.cr-text ins {
+  background: var(--diff-add-bg);
+  text-decoration: underline;
+  text-decoration-color: var(--success);
+  text-underline-offset: 3px;
+}
+
+.cr-text del {
+  background: var(--diff-del-bg);
+  color: var(--text-4);
+  text-decoration: line-through;
+}
+
+/* A sign that is struck out could not be read any more; the minus in front of the line says that it goes. */
+.cr-lines :is(ins, del) {
+  text-decoration: none;
+}
+
+.cr-text.is-final ins {
+  background: transparent;
+  text-decoration: none;
+}
+
+.cr-text.is-final :is(del, .is-gone, .cr-written, .cr-written-row, .cr-diagram-note, .cr-diagram-old, .cr-address:not(.is-alone)),
+.cr-text:not(.is-final) .cr-only-final {
+  display: none;
+}
+
+/* The place that was asked for. */
+.cr-text .is-target {
+  border-radius: var(--radius-control);
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.cr-text tr.is-target {
+  outline-offset: -1px;
+}
+
+@container (max-width: 520px) {
+  .cr-text {
+    padding-left: 0;
+  }
+}

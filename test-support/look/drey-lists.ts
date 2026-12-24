@@ -35,7 +35,7 @@ addLook({
   readingSizes: ['src/styles.css'],
   smallest: { 'src/app/transcript': 12 },
   controls: ['src', 'plugins', 'apps/quick-capture', 'libs/cards', 'libs/board-surface'],
-  openTokens: ['--pc-bg', '--qc-bg', '--readable-pad', '--tx-size', '--tx-accent'],
+  openTokens: ['--cr-bg', '--cr-depth', '--pc-bg', '--qc-bg', '--readable-pad', '--tx-size', '--tx-accent'],
   hostTokens: [],
   framePanels: [...VIEW_FRAME.left, ...VIEW_FRAME.right],
   fewest: { keyReads: 900, templates: 70 },

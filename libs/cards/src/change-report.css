@@ -1,0 +1,313 @@
+/* The report of a planned architecture change. No ground of its own: a host that puts it on another surface than the
+   content sets --cr-bg, which the head of an open page needs while the text goes by below it. */
+.cr {
+  container-type: inline-size;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: var(--fs-text);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.cr [hidden] {
+  display: none;
+}
+
+.cr strong {
+  color: var(--text-heading);
+  font-weight: 600;
+}
+
+.cr code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 1;
+}
+
+.cr svg {
+  flex: none;
+}
+
+.cr-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.cr-title,
+.cr-pages-title {
+  margin: 0;
+  color: var(--text-heading);
+  font-size: var(--fs-text);
+  font-weight: 600;
+}
+
+.cr-title {
+  font-size: calc(var(--fs-text) + 2px);
+}
+
+.cr-state,
+.cr-fits,
+.cr-done {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.cr-state {
+  color: var(--text-3);
+}
+
+.cr-state svg,
+.cr-done svg,
+.cr-sign,
+.cr-by {
+  height: 16px;
+  margin-top: 2px;
+  line-height: 0;
+}
+
+.cr-state.is-agrees,
+.cr-done.is-confirmed {
+  color: var(--success);
+}
+
+.cr-state.is-refused,
+.cr-state.is-contradicts,
+.cr-state.is-not_found {
+  color: var(--warning);
+}
+
+.cr-quiet,
+.cr-open,
+.cr-place,
+.cr-by {
+  color: var(--text-4);
+}
+
+.cr-place {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 1;
+}
+
+.cr-open {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-chip);
+  white-space: nowrap;
+}
+
+.cr p.cr-quiet {
+  margin: 0 0 var(--space-2);
+}
+
+.cr-findings {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.cr-entry > .cr-findings {
+  margin-bottom: var(--space-1);
+}
+
+.cr-finding {
+  display: flex;
+  gap: var(--space-2);
+  padding: 2px 0;
+  color: var(--text-4);
+}
+
+.cr-finding.is-loud {
+  color: var(--warning);
+}
+
+.cr-column {
+  margin: 0;
+}
+
+.cr-row {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 0 var(--space-2);
+  padding: var(--space-1) 0;
+}
+
+.cr-row dt {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-heading);
+  font-weight: 600;
+}
+
+.cr-row dd {
+  margin: 0;
+}
+
+.cr-entry + .cr-entry {
+  margin-top: 2px;
+}
+
+.cr-name,
+.cr-link {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--accent-fg);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.cr-name {
+  display: inline;
+  font-weight: 600;
+}
+
+.cr-name:hover,
+.cr-link:hover {
+  text-decoration: underline;
+}
+
+.cr-name:active,
+.cr-link:active {
+  background: var(--press-bg);
+}
+
+.cr-foot {
+  margin-top: var(--space-4);
+}
+
+.cr-status {
+  min-height: 20px;
+  margin-bottom: var(--space-2);
+  color: var(--text-3);
+}
+
+.cr-said {
+  margin-top: var(--space-1);
+  white-space: pre-wrap;
+}
+
+.cr-actions,
+.cr-send-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.cr-actions > [data-action='picture'] {
+  margin-right: auto;
+}
+
+.cr-button {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--fill);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cr-button:hover {
+  background: var(--hover-bg-strong);
+}
+
+.cr-button:active {
+  background: var(--press-bg);
+}
+
+.cr-button.is-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.cr-button.is-primary:hover {
+  background: var(--accent-hover);
+}
+
+.cr-button.is-primary:active {
+  background: var(--accent-press);
+}
+
+.cr-button[aria-disabled='true'],
+.cr-button[aria-disabled='true']:hover,
+.cr-button[aria-disabled='true']:active {
+  background: var(--fill);
+  color: var(--text-4);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.cr-send {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.cr-field {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-content);
+  color: var(--text-primary);
+  font: inherit;
+  resize: vertical;
+}
+
+.cr-field:focus,
+.cr-field:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.cr button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@container (min-width: 960px) {
+  .cr-rows {
+    display: grid;
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+    gap: 0 var(--space-6);
+  }
+}
+
+@container (max-width: 520px) {
+  .cr-row {
+    display: block;
+    padding: var(--space-2) 0;
+  }
+
+  .cr-row dt {
+    justify-content: flex-start;
+  }
+
+  .cr-actions > .cr-button {
+    flex: 1 1 auto;
+  }
+
+  .cr-actions > [data-action='picture'] {
+    flex-basis: 100%;
+    margin-right: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .cr-button {
+    min-height: 40px;
+  }
+}
