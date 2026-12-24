@@ -70,6 +70,7 @@ export const REVIEWED = {
   'shared/service-window/contract.ts': 'the words Drey and its service window agree on',
   'shared/session-lifecycle.ts': 'the states of a session; the service window of Drey reads them too',
   'shared/usage-ring.ts': 'the ring of a budget; the status bar of Drey draws it too',
+  'libs/cards/src/change-report.ts': '',
   'libs/cards/src/modal-focus.ts': '',
   'libs/cards/src/plan-card.ts': '',
   'libs/cards/src/question-card.ts': '',
@@ -103,6 +104,6 @@ export const TESTING = {
 
 /** Other files a consumer needs by name. `tokens.css` is cut out of `src/styles.css` (`design-tokens.mjs`). */
 export const ASSETS = {
-  '@drey/ui': { 'cards/plan-card.css': 'libs/cards/src/plan-card.css', 'cards/question-card.css': 'libs/cards/src/question-card.css' },
+  '@drey/ui': { 'cards/change-report.css': 'libs/cards/src/change-report.css', 'cards/change-report-page.css': 'libs/cards/src/change-report-page.css', 'cards/plan-card.css': 'libs/cards/src/plan-card.css', 'cards/question-card.css': 'libs/cards/src/question-card.css' },
   '@drey/companion': { 'evals/judge-prompt.md': 'packages/companion/src/evals/judge-prompt.md' },
 };
