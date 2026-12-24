@@ -60,8 +60,13 @@ export function slotHolds(slot: ViewSlot, key: string): boolean {
   return slotPaneIds(slot).some((id) => slot.panes[id]?.tabs.includes(key) === true);
 }
 
+/** The dock that hosts `paneId` as its editor; `null` on the band or for an unknown pane. */
+export function dockSideOf(dockPanes: ViewSlot['dockPanes'], paneId: string): PaneDockSide | null {
+  return SIDES.find((side) => dockPanes[side] === paneId) ?? null;
+}
+
 /** Whether the band holds nothing but its empty pane. */
-function bandIsEmpty(slot: ViewSlot): boolean {
+export function bandIsEmpty(slot: ViewSlot): boolean {
   return slot.band.length === 1 && (slot.panes[slot.band[0]]?.tabs.length ?? 0) === 0;
 }
 
@@ -111,9 +116,9 @@ export function slotRemoveTab(slot: ViewSlot, key: string): ViewSlot {
 }
 
 function dropEmptyPane(slot: ViewSlot, id: string): ViewSlot {
-  const dockSide = SIDES.find((s) => slot.dockPanes[s] === id);
+  const dockSide = dockSideOf(slot.dockPanes, id);
   const { [id]: _gone, ...rest } = slot.panes;
-  if (dockSide !== undefined) {
+  if (dockSide !== null) {
     return { ...slot, panes: rest, dockPanes: { ...slot.dockPanes, [dockSide]: null } };
   }
   if (slot.band.length <= 1) {
