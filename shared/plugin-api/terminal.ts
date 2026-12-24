@@ -69,10 +69,12 @@ export interface TerminalSearchOptions {
 /** How many hits a search has now (SDK 1.226); output that arrives changes it. */
 export interface TerminalSearchResults {
   readonly count: number;
-  /** The selected hit, from 0 at the top; null when none of the counted ones is. */
+  /** The selected hit, from 0 at the top; null when none is selected or not all were counted. */
   readonly index: number | null;
-  /** There may be more than `count`: counting stops at 1000. */
+  /** There may be more than `count`: counting stops at the newest 1000. */
   readonly more: boolean;
+  /** Why nothing was searched: the pattern is not valid, or it took too long and was stopped. */
+  readonly problem?: 'invalid' | 'slow';
 }
 
 /** One terminal, mounted into the element given to `create`. */
@@ -106,10 +108,11 @@ export interface TerminalHandle {
   clear(): void;
   /**
    * Searches the text, the lines above the screen included: marks every hit, selects the next one and scrolls to it,
-   * clear of the first three rows, where a find bar may lie. False when there is none or the pattern is not valid.
+   * clear of the first three rows, where a find bar may lie. The answer comes to `onSearchResults`, for a long text
+   * after a moment; a newer search ends the older. Output never moves the selection.
    */
-  searchNext(term: string, options?: TerminalSearchOptions): boolean;
-  searchPrevious(term: string, options?: TerminalSearchOptions): boolean;
+  searchNext(term: string, options?: TerminalSearchOptions): void;
+  searchPrevious(term: string, options?: TerminalSearchOptions): void;
   /** Takes the marks away; the selected hit stays selected. */
   clearSearch(): void;
   /** SDK 1.226: after each search, and when output changes the number. */

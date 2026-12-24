@@ -161,6 +161,7 @@ export function createXtermTerminal(element: HTMLElement, options: TerminalOptio
     dispose: () => {
       stopTheme();
       links.hide();
+      search.dispose();
       clipboard.dispose();
       term.dispose();
       element.removeAttribute(TERMINAL_HOST_ATTRIBUTE);

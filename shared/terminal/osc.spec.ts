@@ -23,4 +23,9 @@ describe('a program at the clipboard', () => {
   it.each(['c;?', ';?', 'c;', 'c;%%%', 'c;/w==', 'p;eA==', 'c'])('gets nothing for %s', (data) => {
     expect(clipboardWrite(data)).toBeNull();
   });
+
+  it('gets nothing for more than 1 MB', () => {
+    expect(clipboardWrite(`c;${btoa('x'.repeat(1024 * 1024))}`)).toHaveLength(1024 * 1024);
+    expect(clipboardWrite(`c;${btoa('x'.repeat(1024 * 1024 + 3))}`)).toBeNull();
+  });
 });
