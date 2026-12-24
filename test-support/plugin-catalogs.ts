@@ -12,6 +12,7 @@ import catalog11 from '../plugins/tags/strings.en.json';
 import catalog12 from '../plugins/tasks/strings.en.json';
 import catalog13 from '../plugins/templates/strings.en.json';
 import catalog14 from '../plugins/terminal/strings.en.json';
+import catalog15 from '../plugins/voice/strings.en.json';
 import { i18n, type MessageKey, type MessageParams } from '../shared/i18n';
 
 const own = {
@@ -29,6 +30,7 @@ const own = {
   'tasks': catalog12,
   'templates': catalog13,
   'terminal': catalog14,
+  'voice': catalog15,
 };
 
 export const bundledPluginCatalogs: typeof own & Record<string, Record<string, string>> = own;

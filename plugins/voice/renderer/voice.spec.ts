@@ -1,0 +1,110 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { ScreenAnswer } from '../../../shared/plugin-api/renderer';
+import type { SpeakRequest, SpeakResult, VoiceSetup } from '../shared/voice';
+import { Speaker } from './speaker';
+import { Voice } from './voice';
+
+const READY: VoiceSetup = { program: 'p', model: 'm', voices: ['anna'], voice: 'anna', fault: null };
+
+/** A voice whose sentences end only when the spec says so. */
+async function voice(setup: VoiceSetup = READY, on = true) {
+  const asked: { request: SpeakRequest; end(result: SpeakResult): Promise<void> }[] = [];
+  const queue = { play: vi.fn(), pause: vi.fn(), ahead: () => 0, clear: vi.fn() };
+  const halt = vi.fn();
+  const tell = vi.fn();
+  const keep = vi.fn();
+  let speaker!: Speaker;
+  const made = new Voice({
+    speaker: (listener) =>
+      (speaker = new Speaker({
+        queue,
+        halt,
+        speak: (request) => new Promise((resolve) => asked.push({ request, end: async (result) => (resolve(result), await settled()) })),
+        ...listener,
+      })),
+    setup: () => Promise.resolve(setup),
+    keep,
+    tell,
+  });
+  await made.start(on);
+  return { voice: made, speaker, asked, queue, halt, tell, keep, texts: () => asked.map(({ request }) => request.text) };
+}
+
+const settled = async (): Promise<void> => {
+  for (let turn = 0; turn < 10; turn++) {
+    await Promise.resolve();
+  }
+};
+const answer = (text: string, state: ScreenAnswer['state'] = 'writing', no = 1): ScreenAnswer => ({ no, text, state });
+
+describe('Voice', () => {
+  it('says each sentence once, in order, while the answer grows', async () => {
+    const { voice: made, asked, texts } = await voice();
+    made.hear(answer('Eins ist da. Zwei'));
+    made.hear(answer('Eins ist da. Zwei ist da. Dr'));
+    expect(texts()).toEqual(['Eins ist da.']);
+    await asked[0]!.end({ kind: 'said' });
+    made.hear(answer('Eins ist da. Zwei ist da. Drei', 'done'));
+    await asked[1]!.end({ kind: 'said' });
+    expect(texts()).toEqual(['Eins ist da.', 'Zwei ist da.', 'Drei.']);
+    await asked[2]!.end({ kind: 'said' });
+    expect(made.speaking).toBe(false);
+  });
+
+  it.each([
+    ['a new answer', (made: Voice) => made.hear(answer('', 'writing', 2))],
+    ['Stop or a new message', (made: Voice) => made.hear(answer('Eins ist da. Zwei ist da. D', 'left'))],
+    ['a closed conversation', (made: Voice) => made.hear(null)],
+    ['the button', (made: Voice) => made.press()],
+  ])('is silent at once after %s, and takes no sound that comes late', async (_what, act) => {
+    const { voice: made, speaker, asked, queue, halt } = await voice();
+    made.hear(answer('Eins ist da. Zwei ist da. D'));
+    const { id } = asked[0]!.request;
+    speaker.sound({ id, samples: new Uint8Array(4) });
+    act(made);
+    expect(queue.clear).toHaveBeenCalledOnce();
+    expect(halt).toHaveBeenCalledOnce();
+    expect(made.speaking).toBe(false);
+    speaker.sound({ id, samples: new Uint8Array(4) });
+    expect(queue.play).toHaveBeenCalledOnce();
+    await asked[0]!.end({ kind: 'stopped' });
+    expect(asked).toHaveLength(1);
+  });
+
+  it('does not take up a stopped answer again, but reads the next one', async () => {
+    const { voice: made, texts } = await voice();
+    made.hear(answer('Eins ist da. Z'));
+    made.press();
+    made.hear(answer('Eins ist da. Zwei ist da.', 'done'));
+    expect([texts(), made.on]).toEqual([['Eins ist da.'], true]);
+    made.hear(answer('Neu ist das. U', 'writing', 2));
+    expect(texts()).toEqual(['Eins ist da.', 'Neu ist das.']);
+  });
+
+  it('switched on reads an answer that is written now, not one that stands there', async () => {
+    const { voice: made, keep, texts } = await voice(READY, false);
+    made.hear(answer('Alt ist das.', 'done'));
+    made.press();
+    made.hear(answer('Alt ist das.', 'done'));
+    expect([texts(), keep.mock.calls]).toEqual([[], [[true]]]);
+    made.press();
+    made.hear(answer('Neu ist das. U', 'writing', 2));
+    made.press();
+    expect(texts()).toEqual(['Neu ist das.']);
+  });
+
+  it('tells a crash once and leaves the rest of the answer', async () => {
+    const { voice: made, asked, tell } = await voice();
+    made.hear(answer('Eins ist da. Zwei ist da. D'));
+    await asked[0]!.end({ kind: 'failed', words: 'kaputt' });
+    made.hear(answer('Eins ist da. Zwei ist da. Drei ist da.', 'done'));
+    expect(tell.mock.calls).toEqual([['kaputt']]);
+    expect([asked.length, made.speaking]).toEqual([1, false]);
+  });
+
+  it('says nothing while something is missing', async () => {
+    const { voice: made, asked } = await voice({ ...READY, fault: 'no_model' });
+    made.hear(answer('Eins ist da.', 'done'));
+    expect(asked).toEqual([]);
+  });
+});

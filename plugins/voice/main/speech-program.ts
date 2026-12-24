@@ -1,0 +1,135 @@
+/**
+ * The speech program on this computer (Pocket TTS, `pocket-tts generate`). Each sentence is a run of its own: the words
+ * go in through standard input, the sound comes out of standard output while it is made. So there is no port that
+ * another program or a web page could call, no file with what was said, and nothing in memory between two answers.
+ */
+import { spawn, type ChildProcessByStdio } from 'node:child_process';
+import type { Readable, Writable } from 'node:stream';
+import type { SpeakResult } from '../shared/voice';
+
+/** One run: what it speaks with. */
+export interface SpeechFiles {
+  readonly program: string;
+  /** The folder it runs in: the model's. */
+  readonly folder: string;
+  readonly description: string;
+  readonly voice: string;
+}
+
+type Child = ChildProcessByStdio<Writable, Readable, Readable>;
+
+/** The head of a WAV file, which the program writes before the samples. */
+const WAV_HEAD = 44;
+/** A program that is silent this long hangs. */
+const SILENCE_MS = 30_000;
+const CHECK_MS = 10_000;
+const ERROR_TAIL = 2_000;
+
+/**
+ * What the program sees of the environment: what Windows or Linux needs to start it, and no way to the network. Port 0
+ * is no address, so every download fails at once, whatever a voice or a description names.
+ */
+export function offlineEnvironment(from: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const nowhere = 'http://127.0.0.1:0';
+  const kept = ['SystemRoot', 'windir', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LD_LIBRARY_PATH'].flatMap((name) => (from[name] === undefined ? [] : [[name, from[name]] as const]));
+  return {
+    ...Object.fromEntries(kept),
+    HTTP_PROXY: nowhere,
+    HTTPS_PROXY: nowhere,
+    ALL_PROXY: nowhere,
+    NO_PROXY: '',
+    HF_ENDPOINT: nowhere,
+    HF_HUB_OFFLINE: '1',
+    HF_HUB_DISABLE_IMPLICIT_TOKEN: '1',
+    // Four threads make a sentence as fast as all of them, for a third of the work.
+    RAYON_NUM_THREADS: '4',
+  };
+}
+
+/** The last line the program wrote about its failure. */
+const lastWords = (text: string): string => (text.trim().split(/\r?\n/).at(-1) ?? '').replace(/^ERROR:\s*/, '').slice(0, 300);
+
+export class SpeechProgram {
+  private readonly running = new Map<Child, Promise<void>>();
+
+  constructor(private readonly silenceMs = SILENCE_MS) {}
+
+  /** Whether `program` is a speech program this plugin can use: it explains the options it will be given. */
+  async fits(program: string, folder: string): Promise<boolean> {
+    let help = '';
+    const child = this.start(program, folder, ['generate', '--help']);
+    const stop = setTimeout(() => child.kill(), CHECK_MS);
+    child.stdin.end();
+    child.stdout.on('data', (chunk: Buffer) => (help += chunk.toString('utf8')));
+    await this.running.get(child);
+    clearTimeout(stop);
+    return ['--text', '--voice', '--config', '--output-path'].every((option) => help.includes(option));
+  }
+
+  /** Says one sentence; `onSound` gets whole samples as they are made. Never rejects. */
+  async speak(files: SpeechFiles, text: string, onSound: (samples: Buffer) => void, signal: AbortSignal): Promise<SpeakResult> {
+    if (signal.aborted) {
+      return { kind: 'stopped' };
+    }
+    const child = this.start(files.program, files.folder, ['generate', '--text', '-', '--config', files.description, '--voice', files.voice, '--output-path', '-', '--quiet']);
+    const stop = (): void => void child.kill();
+    signal.addEventListener('abort', stop, { once: true });
+    const watch = setTimeout(stop, this.silenceMs);
+    let failure = '';
+    let sounded = false;
+    const samples = wholeSamples((chunk) => {
+      sounded = true;
+      onSound(chunk);
+    });
+    child.stdout.on('data', (chunk: Buffer) => {
+      watch.refresh();
+      if (!signal.aborted) {
+        samples(chunk);
+      }
+    });
+    child.stderr.on('data', (chunk: Buffer) => (failure = (failure + chunk.toString('utf8')).slice(-ERROR_TAIL)));
+    child.on('error', (error) => (failure = error.message));
+    child.stdin.end(text, 'utf8');
+    await this.running.get(child);
+    clearTimeout(watch);
+    signal.removeEventListener('abort', stop);
+    if (signal.aborted) {
+      return { kind: 'stopped' };
+    }
+    return child.exitCode === 0 && sounded ? { kind: 'said' } : { kind: 'failed', words: lastWords(failure) };
+  }
+
+  /** Ends every run; resolves when they are gone. */
+  async end(): Promise<void> {
+    const all = [...this.running];
+    all.forEach(([child]) => child.kill());
+    await Promise.all(all.map(([, gone]) => gone));
+  }
+
+  private start(program: string, folder: string, args: readonly string[]): Child {
+    const child = spawn(program, args, { cwd: folder, env: offlineEnvironment(process.env), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    child.stdin.on('error', () => undefined); // it ended before it read the words; how it ended says why
+    const gone = new Promise<void>((resolve) => {
+      child.once('close', () => resolve());
+      child.once('error', () => resolve()); // it never started
+    }).then(() => void this.running.delete(child));
+    this.running.set(child, gone);
+    return child;
+  }
+}
+
+/** Drops the head of the WAV and hands on whole 16 bit samples: a chunk may end in the middle of one. */
+export function wholeSamples(next: (samples: Buffer) => void): (chunk: Buffer) => void {
+  let head = WAV_HEAD;
+  let half: Buffer = Buffer.alloc(0);
+  return (chunk) => {
+    const skipped = Math.min(head, chunk.length);
+    head -= skipped;
+    const all = Buffer.concat([half, chunk.subarray(skipped)]);
+    const whole = all.length - (all.length % 2);
+    half = all.subarray(whole);
+    if (whole > 0) {
+      next(all.subarray(0, whole));
+    }
+  };
+}
