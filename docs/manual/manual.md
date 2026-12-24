@@ -44,7 +44,7 @@ English; your notes can be in any language.
 
 - `drey-<version>-setup.exe` installs Drey for your user account. You choose
   the folder. It also adds Drey to the *Open with* menu of `.md`, `.markdown`,
-  `.mdx` and `.txt` files.
+  `.mdx` and `.txt` files. Uninstalling it ends a running Drey Service first.
 - `drey-<version>-portable.exe` is a single file you start directly. It
   installs and registers nothing, and it does not update itself.
 

@@ -80,7 +80,7 @@ With background mode off, the service follows Drey. `serviceQuitGuard` asks ever
 
 ### `ControlServer`: the door
 
-`ControlServer` listens only on this computer, on a free port, and asks for the service's password on every request. Drey and the service window use it for the state, the settings, the log, stop, restart and handover. A part that talks to its other half opens a port of its own.
+`ControlServer` listens only on this computer, on a free port, and asks for the service's password on every request. Drey and the service window use it for the state, the settings, the log, stop, restart and handover. The uninstaller of Drey uses it to stop a service that runs from the folder it removes (`build/stop-drey-service.ps1`). A part that talks to its other half opens a port of its own.
 
 ### `FileConfigStore`: the shared settings
 
