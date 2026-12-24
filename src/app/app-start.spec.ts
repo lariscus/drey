@@ -27,7 +27,7 @@ describe('App: the start without the main folder', () => {
     const session = TestBed.inject(SessionService);
     TestBed.createComponent(App);
     window.dreyApi = {
-      setUiZoomFactor: () => undefined,
+      setUiZoomFactor: () => Promise.resolve(),
       writeSessionBackup: (id: string, text: string) => Promise.resolve(void backups.set(id, text)),
       listSessionBackups: () => Promise.resolve([...backups.keys()]),
     } as Partial<DreyApi> as DreyApi;
