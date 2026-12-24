@@ -1578,6 +1578,30 @@ a,
   pointer-events: none;
 }
 
+/* A link in a terminal: where it leads, then the whole address, at the pointer. */
+.tooltip.terminal-link {
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: min(560px, calc(100vw - 8px));
+}
+
+.terminal-link-host {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.terminal-link-host .tooltip-key {
+  flex: none;
+  font-weight: 400;
+}
+
+.terminal-link-address {
+  overflow-wrap: anywhere;
+}
+
 /* What waits or runs there, under a bold name. */
 .tooltip.stated {
   flex-direction: column;

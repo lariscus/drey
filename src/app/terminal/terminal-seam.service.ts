@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import type { TerminalHandle, TerminalOptions, TerminalSeam } from '../../../shared/plugin-api/renderer';
 import { ThemeService } from '../services/theme.service';
+import { I18nService } from '../i18n';
 import type { XtermDeps } from './xterm-terminal';
 
 type XtermRuntime = typeof import('./xterm-terminal');
@@ -14,6 +15,7 @@ type XtermRuntime = typeof import('./xterm-terminal');
 @Injectable({ providedIn: 'root' })
 export class TerminalSeamService implements TerminalSeam {
   private readonly theme = inject(ThemeService);
+  private readonly i18n = inject(I18nService);
   private runtime: Promise<XtermRuntime> | null = null;
   private readonly themeListeners = new Set<() => void>();
   private observer: MutationObserver | null = null;
@@ -48,6 +50,7 @@ export class TerminalSeamService implements TerminalSeam {
       token: (name) => getComputedStyle(document.documentElement).getPropertyValue(name),
       mode: () => this.theme.mode(),
       openLink: (uri) => void window.dreyApi?.openExternal(uri),
+      openHint: () => this.i18n.t('links.open_with'),
       onThemeChange: (listener) => {
         this.themeListeners.add(listener);
         this.watchRoot();

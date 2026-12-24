@@ -33,8 +33,25 @@ export interface TerminalOptions extends TerminalAppearance {
    * Drey.
    */
   onChord?(event: KeyboardEvent): boolean;
-  /** `Ctrl+F` inside the terminal (the find bar is req-601d). */
+  /** `Ctrl+F` inside the terminal. */
   onFind?(): void;
+  /**
+   * SDK 1.226: asked before a text from the clipboard goes to the program, whichever way it was pasted. False: nothing
+   * is pasted. Absent: everything is.
+   */
+  onPaste?(paste: TerminalPaste): boolean | Promise<boolean>;
+  /**
+   * SDK 1.226: a program wants to put `text` on the clipboard (OSC 52). The base writes it only when the answer is
+   * true; absent: never. What is on the clipboard is never told to a program.
+   */
+  onClipboardWrite?(text: string): boolean | Promise<boolean>;
+}
+
+/** A text about to be pasted (SDK 1.226). */
+export interface TerminalPaste {
+  readonly text: string;
+  /** The program marks a paste as one block (bracketed paste). Without it every line break counts as Enter. */
+  readonly bracketed: boolean;
 }
 
 export interface TerminalSize {
@@ -47,6 +64,15 @@ export interface TerminalSearchOptions {
   readonly caseSensitive?: boolean;
   readonly regex?: boolean;
   readonly wholeWord?: boolean;
+}
+
+/** How many hits a search has now (SDK 1.226); output that arrives changes it. */
+export interface TerminalSearchResults {
+  readonly count: number;
+  /** The selected hit, from 0 at the top; null when none of the counted ones is. */
+  readonly index: number | null;
+  /** There may be more than `count`: counting stops at 1000. */
+  readonly more: boolean;
 }
 
 /** One terminal, mounted into the element given to `create`. */
@@ -78,10 +104,16 @@ export interface TerminalHandle {
   paste(): Promise<void>;
   /** Clears the scrollback and the screen but keeps the prompt line. */
   clear(): void;
-  /** Search over the buffer (the find bar comes with req-601d). */
+  /**
+   * Searches the text, the lines above the screen included: marks every hit, selects the next one and scrolls to it,
+   * clear of the first three rows, where a find bar may lie. False when there is none or the pattern is not valid.
+   */
   searchNext(term: string, options?: TerminalSearchOptions): boolean;
   searchPrevious(term: string, options?: TerminalSearchOptions): boolean;
+  /** Takes the marks away; the selected hit stays selected. */
   clearSearch(): void;
+  /** SDK 1.226: after each search, and when output changes the number. */
+  onSearchResults(listener: (results: TerminalSearchResults) => void): Unsubscribe;
   /**
    * The output comes from Windows' ConPTY of this build (SDK 1.101): xterm.js
    * then leaves the reflow on a resize to a ConPTY that does it itself
