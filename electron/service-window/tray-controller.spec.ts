@@ -59,9 +59,10 @@ describe('TrayController', () => {
   };
   const confirmations = { entry: vi.fn(async () => true), quitService: vi.fn(async () => false), refused: vi.fn(async () => undefined) };
   const openWindow = vi.fn();
+  const notices = { look: vi.fn() };
   const pictures = { tray: (status: string) => `tray:${status}`, menuDot: (status: string) => `dot:${status}` };
   const make = () =>
-    new TrayController({ calls: calls as never, looks: new PartLooks(), confirmations: confirmations as never, drey: { open: vi.fn() } as never, pictures: pictures as never, openWindow });
+    new TrayController({ calls: calls as never, looks: new PartLooks(), notices, confirmations: confirmations as never, drey: { open: vi.fn() } as never, pictures: pictures as never, openWindow });
 
   beforeEach(() => {
     trays.length = 0;
@@ -160,6 +161,10 @@ describe('TrayController', () => {
     expect(trays[0]!.image).toBe('tray:running');
     expect(trays[0]!.menu[0]).toMatchObject({ label: 'Drey Service · running', icon: 'dot:running' });
     expect(trays[0]!.tooltip).toBe('Drey Service · running');
+
+    calls.views.mockResolvedValueOnce({ notes: { ...view, waiting: 1 } });
+    await tray.refresh();
+    expect([trays[0]!.image, trays[0]!.tooltip]).toEqual(['tray:needs-you', 'Drey Service · needs you']);
 
     calls.status.mockResolvedValueOnce({ components: { sync: { state: 'failed' } } });
     await tray.refresh();

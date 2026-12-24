@@ -99,8 +99,9 @@
  * Search belongs to the base (ADR-0154): the id `search` is reserved, `ctx.search.queryProvider` reads the index, `ctx.search.registerTagStyles` (`TagStyles`) gives tags their colours, `SectionSearchProvider.vocabularyOf` answers a vault's tags. A hit says where its matches stand (`TagSearchHit.matchLine`, `marks`, `headingMarks`, `HitMark`). `ui.createFindHeader` and `ui.openPanelMenu` are the head and the menu of a panel that finds things. `ui.registerFindMode`, `findModes`, `onFindModesChange` are deprecated: they do nothing and go with 2.0. `OpenDocumentInfo.otherEncoding`: the file of a tab is not UTF-8 text.
  * 1.227: `VaultStatus.templatesDir`: the notes folder's folder for templates, beside its `dailyDir`. `commands.shortcut` and `commands.onShortcutsChange`: the shortcut a command has now, the owner's own choice included.
  * 1.228 (ADR-0158): `api.elementNotes`: the owner points at an element in the web browser and writes what should change; a plugin registers as a receiver (`ElementNoteReceiver`) and gets the note (`ElementNote`): his words, a picture, and what was read from the page, which is text from others. `asText` writes that half for a model.
+ * 1.229: a part of Drey Service says how many things wait for the owner (`ServicePartView.waiting`) and what is new (`ServicePartView.notices`, `ServiceNotice`): the icon's dot turns amber, and the icon's process shows the news as notifications. `ctx.app.onOpenRequest`: the owner clicked one, and the plugin opens what it names. `NotifyRequest.silent`: a notification without a sound.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 228 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 229 } as const;
 
 /**
  * Lifecycle status, reported to the renderer (`PluginDescriptorForRenderer`)

@@ -1,12 +1,13 @@
 import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import { panelIdOfKey } from '../../../../shared/panel-tab-key';
-import { divideBlock, drawnColumns, withSizes, type AreaSizes, type DivideBlock, type DivideTo, type DrawnArea } from '../drawn-areas';
+import { canStandAt, divideBlock, drawnColumns, withSizes, type AreaSizes, type DivideBlock, type DrawnArea } from '../drawn-areas';
+import type { AreaSide } from '../pane-areas';
 import { PaneService } from '../pane.service';
 import { AreaLines } from './area-lines';
 import { AreaPager } from './area-pager';
 import { laneFits } from './pager-fit';
 
-/** Why *Divide right* or *Divide down* does nothing now. */
+/** Why an area is not divided, or a tab not moved out of it, now. */
 export type DivideReason = DivideBlock | 'docked';
 
 /**
@@ -98,17 +99,24 @@ export class PagerService {
     return this.areas().find((area) => area.band().includes(paneId)) ?? null;
   }
 
-  /** The area right of the one `paneId` is drawn in; with several above each other the one at its middle height. */
-  rightOf(paneId: string): AreaPager | null {
+  /** The area at the side `to` of the one `paneId` is drawn in; beside, with several above each other, the one at its middle height. */
+  besideOf(paneId: string, to: AreaSide): AreaPager | null {
     const columns = this.columns();
     const at = columns.findIndex(({ areas }) => areas.some(({ band }) => band.includes(paneId)));
-    const beside = columns[at + 1];
-    if (at < 0 || beside === undefined) {
+    if (at < 0) {
       return null;
     }
-    const bottom = (areas: readonly DrawnArea[], row: number): number => areas.slice(0, row + 1).reduce((sum, { heightPx }) => sum + heightPx, 0);
     const own = columns[at].areas;
     const row = own.findIndex(({ band }) => band.includes(paneId));
+    if (to === 'up' || to === 'down') {
+      const next = own[to === 'up' ? row - 1 : row + 1];
+      return next === undefined ? null : this.pager(next.id);
+    }
+    const beside = columns[to === 'left' ? at - 1 : at + 1];
+    if (beside === undefined) {
+      return null;
+    }
+    const bottom = (areas: readonly DrawnArea[], below: number): number => areas.slice(0, below + 1).reduce((sum, { heightPx }) => sum + heightPx, 0);
     const middle = bottom(own, row) - own[row].heightPx / 2;
     return this.pager((beside.areas.find((_, below) => bottom(beside.areas, below) > middle) ?? beside.areas[0]).id);
   }
@@ -146,7 +154,7 @@ export class PagerService {
   private readonly meant = computed(() => (this.panes.areaOf(this.panes.focusedId()) === null ? null : this.panes.focusedId()));
 
   /** Why the area of `paneId` (the caret's document) cannot be divided now; `null` when it can. */
-  divideReason(to: DivideTo, paneId: string | null = this.meant()): DivideReason | null {
+  divideReason(to: AreaSide, paneId: string | null = this.meant()): DivideReason | null {
     const area = paneId === null ? null : this.panes.areaOf(paneId);
     return area === null ? 'docked' : divideBlock(this.panes.areas(), area, this.space(), to);
   }
@@ -167,5 +175,42 @@ export class PagerService {
     if (paneId !== null && this.divideReason('down', paneId) === null) {
       this.panes.divideDown(paneId);
     }
+  }
+  // --- moving a tab ---------------------------------------------------
+
+  /** Why the tab of `paneId` (the caret's document) cannot go to the side `to` now; `null` when it can. */
+  moveReason(to: AreaSide, paneId: string | null = this.meant()): DivideReason | null {
+    return paneId !== null && this.besideOf(paneId, to) !== null ? null : this.divideReason(to, paneId);
+  }
+
+  /** The tab of `paneId` goes to the area at the side `to`, right after the document active there; where none stands, to a new one. */
+  moveTab(to: AreaSide, paneId: string | null = this.meant()): void {
+    const key = paneId === null ? null : (this.panes.pane(paneId)?.active ?? null);
+    const own = paneId === null ? null : this.panes.areaOf(paneId);
+    if (key === null || paneId === null || own === null || this.moveReason(to, paneId) !== null) {
+      return;
+    }
+    const beside = this.besideOf(paneId, to);
+    if (beside === null) {
+      this.panes.moveTabTo(key, { area: own.id, side: to });
+    } else {
+      this.moveIntoArea(key, beside.id);
+    }
+  }
+
+  /** The tab `key` goes into the row of the drawn area `areaId`, right after the document active there. */
+  moveIntoArea(key: string, areaId: string): void {
+    const active = this.pager(areaId).activeId();
+    const area = this.panes.areaOf(active);
+    if (area !== null) {
+      this.panes.moveTabTo(key, { area: area.id, index: area.band.indexOf(active) + 1 });
+    }
+  }
+
+  /** Whether a tab of `fromPaneId` can get an area of its own at the side `to` of the drawn area `areaId`. */
+  canStandAt(fromPaneId: string, areaId: string, to: AreaSide): boolean {
+    const area = this.panes.areas().find(({ id }) => id === areaId);
+    const isEmpty = area?.band.length === 1 && this.panes.pane(area.band[0])?.active === null;
+    return area !== undefined && !isEmpty && canStandAt(this.panes.areas(), this.panes.areaOf(fromPaneId), area, this.space(), to);
   }
 }

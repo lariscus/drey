@@ -1,4 +1,5 @@
 :host {
+  position: relative;
   display: flex;
   flex: 1;
   min-width: 0;
@@ -12,4 +13,14 @@
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
+}
+
+/* Where the dragged tab lands: the room its area takes, or the area whose row it goes to. Over the writing frame and the lines. */
+.landing {
+  position: absolute;
+  z-index: 8;
+  box-sizing: border-box;
+  background: var(--accent-surface);
+  border: 2px solid var(--accent);
+  pointer-events: none;
 }

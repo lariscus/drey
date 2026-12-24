@@ -731,6 +731,20 @@ describe('Editor', () => {
       expect(editor.docFor('table.md')?.bufferContent).toBe(`x${before}`);
     });
 
+    it('undo goes on after another tab was shown, while the text is the same', async () => {
+      await open(editor.openFile('table.md'));
+      const before = view().state.doc.toString();
+      view().dispatch({ changes: { from: before.length, insert: 'x' } });
+      editor.updateBuffer('table.md', view().state.doc.toString());
+      await open(editor.openFile('rich.md'));
+      expect(undo(view())).toBe(false);
+      await open(editor.openFile('table.md'));
+
+      expect(undo(view())).toBe(true);
+      expect(view().state.doc.toString()).toBe(before);
+      expect(undo(view())).toBe(false);
+    });
+
     it('a renamed note keeps its undo history', async () => {
       await open(editor.openFile('table.md'));
       view().dispatch({ changes: { from: view().state.doc.length, insert: 'x' } });

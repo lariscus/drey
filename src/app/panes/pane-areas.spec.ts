@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { divideBlock, drawnColumns, movedLine, withSizes, type DrawnArea } from './drawn-areas';
-import { columnsOf, type PaneArea } from './pane-areas';
+import { canStandAt, divideBlock, drawnColumns, landingBox, movedLine, withSizes, type DrawnArea } from './drawn-areas';
+import { columnsOf, type AreaSide, type PaneArea } from './pane-areas';
 import { slotOfSnapshot, snapshotOfSlot, type PaneLayoutSnapshot } from './pane-snapshot';
-import { closeTabIn, divideAt, divideDownAt, openTab, slotAddTab } from './slot-edits';
+import { detachPane } from './slot-docks';
+import { closeTabIn, divideAt, divideDownAt, moveTabTo, openTab, slotAddTab, type TabPlace } from './slot-edits';
 import { currentArea, emptySlot, slotBand, slotTabs, type ViewSlot } from './view-slot';
 
 const drawnAreas = (areas: readonly PaneArea[], used: readonly string[], width: number, height = 0): DrawnArea[] =>
@@ -68,6 +69,66 @@ describe('dividing and closing (ADR-0156)', () => {
     slot = close(slot, 'c');
     expect(shown(slot)).toEqual(['']);
     expect(shown(openTab(slot, 'z', all, minter()))).toEqual(['z']);
+  });
+});
+
+describe('moving a tab (ADR-0156)', () => {
+  const move = (slot: ViewSlot, tab: string, place: TabPlace): ViewSlot => moveTabTo(slot, tab, place, minter(200));
+
+  it('goes to the place shown in another row, keeps its pane and has the caret; its area goes with its last tab', () => {
+    const slot = three(); // ab | d | c
+    const moved = move(slot, 'd', { area: 'a1', index: 1 });
+    expect(shown(moved)).toEqual(['adb', 'c']);
+    expect(paneOf(moved, 'd')).toBe(paneOf(slot, 'd'));
+    expect([caret(moved), moved.areas[0].active]).toEqual(['d', paneOf(slot, 'd')]);
+    expect(total(moved)).toBeCloseTo(1);
+    expect(shown(move(slot, 'a', { area: 'a2', index: 1 }))).toEqual(['b', 'd', 'ca']);
+  });
+
+  it.each<[AreaSide, string, string]>([
+    ['left', 'b ac/x d', 'x a d'],
+    ['right', 'ac/x b d', 'a x d'],
+    ['up', 'b/ac/x d', 'x/a d'],
+    ['down', 'ac/b/x d', 'a/x d'],
+  ])('gets an area of its own %s of the one named', (side, own, lone) => {
+    const first = down(openTab(divide(row('a', 'b', 'c', 'd'), 'd'), 'a', all, minter()), 'c');
+    const slot = move(openTab(first, 'x', all, minter()), 'c', { area: 'a1', index: 2 });
+    expect(grid(slot)).toBe('abc/x d');
+    const divided = move(slot, 'b', { area: 'a1', side });
+    expect(grid(divided)).toBe(own);
+    expect(caret(divided)).toBe('b');
+    expect(total(divided)).toBeCloseTo(1);
+    // The only tab of an area: that area is gone, and the new one has an id none had.
+    const moved = move(close(close(slot, 'b'), 'c'), 'x', { area: 'a1', side });
+    expect(grid(moved)).toBe(lone);
+    expect(moved.areas.map(({ id }) => id)).not.toContain('a3');
+  });
+
+  it('a tab of a docked editor enters a row or gets an area; one with nothing beside it stays', () => {
+    const slot = detachPane(three(), paneOf(three(), 'd'), 'left', minter(300));
+    const moved = move(slot, 'd', { area: 'a2', side: 'down' });
+    expect(grid(moved)).toBe('ab c/d');
+    expect(moved.dockPanes.left).toBeNull();
+    expect(shown(move(slot, 'd', { area: 'a2', index: 0 }))).toEqual(['ab', 'dc']);
+    expect(move(three(), 'c', { area: 'a2', side: 'up' })).toEqual(three());
+    const alone = detachPane(row('a'), paneOf(row('a'), 'a'), 'left', minter(300));
+    expect(shown(move(alone, 'a', { area: 'a1', index: 0 }))).toEqual(['a']);
+  });
+
+  it('an edge has room where all stand for themselves then; an area that goes makes room', () => {
+    const { areas } = divide(row('a', 'b', 'c'), 'c');
+    const can = (from: number, width: number, height: number, side: AreaSide): boolean => canStandAt(areas, areas[from], areas[0], { width, height }, side);
+    expect([can(1, 841, 0, 'left'), can(0, 841, 0, 'left'), can(0, 1262, 0, 'left')]).toEqual([true, false, true]);
+    expect([can(1, 841, 481, 'up'), can(1, 841, 480, 'up')]).toEqual([true, false]);
+    expect(canStandAt(areas, null, areas[1], { width: 1261, height: 900 }, 'right')).toBe(false);
+  });
+
+  it('the room it takes is drawn beside the whole column, or in its area', () => {
+    const slot = down(divide(row('a', 'b', 'c'), 'c'), 'b');
+    const columns = drawnColumns(slot.areas, slot.used, { width: 1001, height: 601 });
+    expect(landingBox(columns, 'a3', 'right')).toEqual({ left: 250, top: 0, width: 250, height: 601 });
+    expect(landingBox(columns, 'a3', 'down')).toEqual({ left: 0, top: 451, width: 500, height: 150 });
+    expect(landingBox(columns, 'a2', null)).toEqual({ left: 501, top: 0, width: 500, height: 601 });
   });
 });
 

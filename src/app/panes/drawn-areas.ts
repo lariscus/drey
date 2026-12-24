@@ -1,6 +1,6 @@
-import { columnsOf, type PaneArea } from './pane-areas';
+import { columnsOf, withoutArea, type AreaSide, type PaneArea } from './pane-areas';
 import { columnWidths, movedSeam } from './pager/column-shares';
-import { AREA_HEIGHT_PX, BESIDE_COLUMN_PX, columnsThatFit } from './pager/pager-fit';
+import { AREA_HEIGHT_PX, BESIDE_COLUMN_PX, COLUMN_SEAM_PX, columnsThatFit } from './pager/pager-fit';
 
 /**
  * The areas as the screen shows them (ADR-0156): computed from the stored ones and the measured document area, which
@@ -83,20 +83,28 @@ const heightOf = (group: readonly PaneArea[]): number =>
 
 /** Why an area cannot be divided: its one tab would leave it empty, or the two halves have no room. */
 export type DivideBlock = 'one-tab' | 'no-room';
-export type DivideTo = 'right' | 'down';
 
-export function divideBlock(areas: readonly PaneArea[], area: PaneArea, space: AreaSpace, to: DivideTo): DivideBlock | null {
-  if (area.band.length < 2) {
-    return 'one-tab';
+export function divideBlock(areas: readonly PaneArea[], area: PaneArea, space: AreaSpace, to: AreaSide): DivideBlock | null {
+  return area.band.length < 2 ? 'one-tab' : hasRoomAt(areas, area, space, to) ? null : 'no-room';
+}
+
+/** Whether a document of `source` (`null`: of a dock) can get an area of its own at the side `to` of `area`. */
+export function canStandAt(areas: readonly PaneArea[], source: PaneArea | null, area: PaneArea, space: AreaSpace, to: AreaSide): boolean {
+  if (source?.id === area.id) {
+    return divideBlock(areas, area, space, to) === null;
   }
+  return hasRoomAt(source?.band.length === 1 ? withoutArea(areas, source.id).areas : areas, area, space, to);
+}
+
+function hasRoomAt(areas: readonly PaneArea[], area: PaneArea, space: AreaSpace, to: AreaSide): boolean {
   const columns = columnsOf(areas);
-  if (to === 'right') {
-    return columnsThatFit(space.width, BESIDE_COLUMN_PX) > columns.length ? null : 'no-room';
+  if (to === 'left' || to === 'right') {
+    return columnsThatFit(space.width, BESIDE_COLUMN_PX) > columns.length;
   }
   // In a column that joined another, nothing would show that the area was divided.
   const stands = drawnColumns(areas, [], space).some(({ id }) => id === area.column);
   const rows = columns.find(([{ column }]) => column === area.column)?.length ?? 0;
-  return stands && columnsThatFit(space.height, AREA_HEIGHT_PX) > rows ? null : 'no-room';
+  return stands && columnsThatFit(space.height, AREA_HEIGHT_PX) > rows;
 }
 
 /** A line between two columns (`below` is `null`: the one right of `column`) or under the area `below` of a column. */
@@ -136,4 +144,23 @@ export function movedLine(columns: readonly DrawnColumn[], { column, below }: Ar
 export function withSizes(areas: readonly PaneArea[], sizes: AreaSizes): readonly PaneArea[] {
   const isTheirs = Object.keys(sizes).length === areas.length && areas.every(({ id }) => id in sizes);
   return isTheirs ? areas.map((area) => ({ ...area, ...sizes[area.id] })) : areas;
+}
+
+/** Where a tab lands, in px from the corner of the document area: half of the area `id`, beside it half of its column, or all of it for `null`. */
+export function landingBox(columns: readonly DrawnColumn[], id: string, side: AreaSide | null): { readonly left: number; readonly top: number; readonly width: number; readonly height: number } | null {
+  const at = columns.findIndex(({ areas }) => areas.some((area) => area.id === id));
+  if (at < 0) {
+    return null;
+  }
+  const { areas, widthPx: width } = columns[at];
+  const start = (sizes: readonly number[], index: number): number => sizes.slice(0, index).reduce((sum, px) => sum + px + COLUMN_SEAM_PX, 0);
+  const left = start(columns.map(({ widthPx }) => widthPx), at);
+  const heights = areas.map(({ heightPx }) => heightPx);
+  if (side === 'left' || side === 'right') {
+    return { left: side === 'left' ? left : left + width / 2, top: 0, width: width / 2, height: start(heights, heights.length) - COLUMN_SEAM_PX };
+  }
+  const row = areas.findIndex((area) => area.id === id);
+  const top = start(heights, row);
+  const height = heights[row];
+  return side === null ? { left, top, width, height } : { left, top: side === 'up' ? top : top + height / 2, width, height: height / 2 };
 }

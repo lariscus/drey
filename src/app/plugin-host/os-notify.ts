@@ -36,6 +36,7 @@ export async function showOsNotification(
   const shown = new api(request.title, {
     ...(request.body !== undefined ? { body: request.body } : {}),
     ...(request.tag !== undefined ? { tag: request.tag } : {}),
+    ...(request.silent !== undefined ? { silent: request.silent } : {}),
   });
   shown.onclick = (): void => {
     void focusWindow()

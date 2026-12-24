@@ -38,6 +38,12 @@
         <span class="ctx-key">{{ reason === null ? keys.hint(way.command) : (reasons[reason] | t) }}</span>
       </button>
     }
+    @for (move of moves(); track move.to) {
+      <button type="button" role="menuitem" (click)="moveTo(move.to)">
+        <span class="ctx-grow">{{ move.label | t }}</span>
+        <span class="ctx-key">{{ keys.hint(move.command) }}</span>
+      </button>
+    }
   }
   @if (region() !== 'dock-left') {
     <button type="button" role="menuitem" (click)="moveToDock('left')">{{ 'tab.move_left' | t }}</button>

@@ -161,7 +161,7 @@ A menu opens where it was triggered and works with the keyboard.
 
 - `ui.icon(name)` draws an icon of the app's set at 18 px. `16` is for a small arrow that opens something; any other size is ignored.
 - `ui.state` is the one look for *empty*, *loading* and *failed*. `ui.toast` says that a step is done, with *Undo* as its action where it can be undone; `kind: 'error'` for a refusal or a failure. There is one toast at a time, and it goes by itself, so nothing the user must decide belongs in it.
-- `ui.notify` is a message of the operating system, for something that needs the user while they look elsewhere. A repeated `tag` replaces the earlier one.
+- `ui.notify` is a message of the operating system, for something that needs the user while they look elsewhere. A repeated `tag` replaces the earlier one, and `silent` leaves out the sound.
 - Set only `title` for a tooltip; the app draws it. A shortcut in brackets at its end, `(Ctrl+B)`, is dimmed.
 - `ui.createTagField` is the tag field with chips and completion, with `freeText` also a search field for text and tags.
 - `dictation` is the operating system's. Show a microphone only while `dictation.available`. On a click, **focus your field first**, then call `dictation.start()`: Windows types into whatever has the focus.

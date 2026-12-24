@@ -15,7 +15,8 @@ import {
 } from '@angular/core';
 import { I18nPipe } from '../../i18n';
 import { EditorService } from '../../services/editor.service';
-import type { AreaLine } from '../drawn-areas';
+import { TabDragService } from '../../tab-bar/tab-drag.service';
+import { landingBox, type AreaLine } from '../drawn-areas';
 import { PaneService } from '../pane.service';
 import { PagerService } from './pager.service';
 import { PanePager } from './pane-pager';
@@ -54,6 +55,13 @@ export class AreaRow {
     })),
   );
 
+  private readonly tabDrag = inject(TabDragService);
+  /** The room a dragged tab takes when it is let go now, over an edge or the middle of an area. */
+  protected readonly landing = computed(() => {
+    const target = this.tabDrag.dropTarget();
+    return target?.kind === 'edge' || target?.kind === 'area' ? landingBox(this.pager.columns(), target.paneId, target.side ?? null) : null;
+  });
+
   constructor() {
     const before = this.pager.lines.asked().times;
     effect(() => {
@@ -91,7 +99,7 @@ export class AreaRow {
    * scroll position. The effect runs before the areas are drawn.
    */
   private keepScrollWhenDocumentsMove(): void {
-    const shown = computed(() => this.pager.areas().map((area) => area.slots().join()).join('|'));
+    const shown = computed(() => this.pager.areas().map((area) => `${area.id}:${area.slots().join()}`).join('|'));
     effect(() => {
       shown();
       untracked(() => this.editor.recordViewports());

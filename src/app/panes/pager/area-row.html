@@ -17,3 +17,6 @@
     }
   </div>
 }
+@if (landing(); as at) {
+  <div class="landing" aria-hidden="true" [style.left.px]="at.left" [style.top.px]="at.top" [style.width.px]="at.width" [style.height.px]="at.height"></div>
+}

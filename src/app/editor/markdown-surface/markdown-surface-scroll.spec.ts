@@ -58,7 +58,7 @@ describe('MarkdownSurface puts a loaded document where it was left (D-183)', () 
     const { ref, view } = mount();
     const anchor = view.scrollSnapshot();
     ref.instance.loadDocument('# Another note');
-    ref.instance.loadDocument(NOTE, 0, true);
+    ref.instance.loadDocument(NOTE, { keepScroll: true });
     holdFrames();
     const dispatch = vi.spyOn(view, 'dispatch');
 
@@ -95,7 +95,7 @@ describe('MarkdownSurface puts a loaded document where it was left (D-183)', () 
     const { ref, view } = mount();
     view.scrollDOM.scrollTop = 250;
 
-    ref.instance.loadDocument(NOTE, 0, true);
+    ref.instance.loadDocument(NOTE, { keepScroll: true });
     expect(view.scrollDOM.scrollTop).toBe(250);
 
     ref.instance.loadDocument(NOTE);
