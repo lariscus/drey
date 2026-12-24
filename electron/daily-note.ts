@@ -1,7 +1,9 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { DEFAULT_TEMPLATES_CONFIG, normalizeVaultDir } from '../shared/app-config';
+import { CLASSIC_ENTRY_PATTERN, DEFAULT_TEMPLATES_CONFIG, ENTRY_TEMPLATE_FILE, normalizeVaultDir } from '../shared/app-config';
 import { dailyPathFor } from '../shared/daily';
+import { entryPatternFrom } from '../shared/entry-compose';
+import { i18n } from '../shared/i18n';
 import { substitutePlaceholders } from '../shared/placeholders';
 import { formatDate, formatDateTime, formatTime } from '../shared/timestamp';
 import { AppConfigStore } from './app-config';
@@ -55,15 +57,8 @@ updated: "{{datetime}}"
 `;
 
 /**
- * Creates and locates per-day "daily notes" -- the target the
- * quick-capture hotkey opens in the editor (see `electron/main.ts`).
- *
- * This is a deliberate departure from `specs/roadmap.md`, which specified
- * a popup capture *window*. Per the project owner's call, capture now
- * means "jump into today's note in the full editor" instead. Daily notes
- * and the `templates/` folder are both new concepts vs. the specs; the
- * template mechanism is reused by milestone 5 when tag-routing creates
- * master/notiz files.
+ * Creates and locates per-day "daily notes": where a quick capture lands
+ * (`electron/quick-capture/`) and what its link opens in the editor.
  *
  * Kept out of `VaultManager` on purpose: `VaultManager` is vault
  * registration + raw path-guarded file IO with no note/frontmatter
@@ -96,7 +91,7 @@ export class DailyNoteManager {
     const vaultId = this.vaultManager.getActiveVaultId();
     const root = this.vaultManager.getActiveVaultPath();
     if (notes === null && (!vaultId || !root)) {
-      throw new Error('No workspace is open.');
+      throw new Error(i18n.t('capture.no_workspace'));
     }
     const { daily, templates } = this.appConfig.get();
     return notes ?? { vaultId: vaultId!, root: root!, daily: daily.dir, templates: templates.dir };
@@ -106,6 +101,27 @@ export class DailyNoteManager {
   placeOf(dateStr: string): DailyNotePlace {
     const { vaultId, daily } = this.home();
     return { vaultId, path: dailyPathFor(dateStr, daily) };
+  }
+
+  /** The same, only while the folder it lies in is there: rejects before anything is written for a drive that is away. */
+  reachablePlaceOf(dateStr: string): DailyNotePlace {
+    assertThere(this.home().root);
+    return this.placeOf(dateStr);
+  }
+
+  /** The entry block for a daily note: `entry.md` of the templates folder the note's own template comes from, else the open workspace's, else the built-in one. */
+  async entryPattern(): Promise<string> {
+    const { vaultId, templates } = this.home();
+    const active = this.vaultManager.getActiveVaultId();
+    const places = [{ vaultId, templates }, ...(active === null || active === vaultId ? [] : [{ vaultId: active, templates: this.appConfig.get().templates.dir }])];
+    for (const place of places) {
+      const file = `${normalizeVaultDir(place.templates, DEFAULT_TEMPLATES_CONFIG.dir)}/${ENTRY_TEMPLATE_FILE}`;
+      const found = await this.vaultManager.readFileIfPresent(file, place.vaultId);
+      if (found !== null) {
+        return entryPatternFrom(found.content);
+      }
+    }
+    return CLASSIC_ENTRY_PATTERN;
   }
 
   /**
@@ -135,9 +151,7 @@ export class DailyNoteManager {
     opts: { readonly now?: Date; readonly timeHeading?: boolean } = {},
   ): Promise<DailyNotePlace & { readonly created: boolean }> {
     const { vaultId, root, daily, templates } = this.home();
-    if (!fs.existsSync(root)) {
-      throw new Error(`Vault folder no longer exists: ${root}`);
-    }
+    assertThere(root);
     const when = atDate(dateStr, opts.now ?? new Date());
 
     const relativePath = dailyPathFor(dateStr, daily);
@@ -189,6 +203,12 @@ export class DailyNoteManager {
   /** The vault's `<templates>/daily.md`, or null when it has none; rejects when it is there and cannot be read. */
   private async readTemplate(vaultId: string, templates: string): Promise<string | null> {
     return (await this.vaultManager.readFileIfPresent(dailyTemplatePath(templates), vaultId))?.content ?? null;
+  }
+}
+
+function assertThere(root: string): void {
+  if (!fs.existsSync(root)) {
+    throw new Error(i18n.t('capture.folder_gone', { folder: root }));
   }
 }
 

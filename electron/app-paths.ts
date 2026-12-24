@@ -17,6 +17,9 @@ export const rendererDevServerUrl = process.env['DREY_RENDERER_URL'];
 
 export const rendererDistDir = path.join(__dirname, '../../dist/drey/browser');
 
+/** The page of the quick capture slip (`apps/quick-capture`), built by `scripts/bundle-preload.mjs`. */
+export const captureDistDir = path.join(__dirname, '../quick-capture');
+
 /**
  * Origin of the main window's page: the dev server's, else the `app://app`
  * the production page loads from. Spelled out because Node's `URL` reports

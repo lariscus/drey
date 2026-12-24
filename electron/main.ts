@@ -13,6 +13,7 @@ import {
 import { registerPrivilegedSchemes, registerProtocolHandlers } from './app-protocols';
 import { buildAppServices, syncMcpHttpTransport, type AppServices } from './app-services';
 import { CaptureHotkey } from './capture-hotkey';
+import { QuickCapture } from './quick-capture';
 import { pinChromiumLanguage } from './chromium-language';
 import { GlobalShortcuts } from './global-shortcuts';
 import type { DailyNoteManager } from './daily-note';
@@ -107,6 +108,9 @@ const liveReady = new LiveReady(
 /** Everything `whenReady` built; null before, and when startup failed early. */
 let services: AppServices | null = null;
 
+/** The slip the quick-capture key opens; null until startup has built it. */
+let quickCapture: QuickCapture | null = null;
+
 /** Module-scope handle so the `will-quit` listener can drop the splash. */
 let splashForShutdown: SplashController | null = null;
 
@@ -134,7 +138,12 @@ const exitBridge: ExitBridge = new ExitBridge(() => mainWindow.current);
 const mainWindow: MainWindowHost = new MainWindowHost({
   exitBridge,
   onCreated: (window) => {
-    watchSessionEnd(window, () => services?.sessionBackups.finishWrites());
+    watchSessionEnd(window, () => {
+      services?.sessionBackups.finishWrites();
+      quickCapture?.finishWrites();
+    });
+    // The slip is a window too: left alone, it would keep Drey running without its main window.
+    window.once('closed', () => quickCapture?.dispose());
     services?.pluginHost.notifyMainWindowCreated(window);
   },
   quitGuards: async () => services === null || ((await services.pluginHost.runQuitGuards()) && (await askBeforeServiceEnds(services))),
@@ -162,10 +171,11 @@ const externalFiles = new ExternalFileGate(
 );
 
 /**
- * Quick-capture hotkey handler: bring the main window forward and tell the
- * renderer to open today's daily note (created from `templates/daily.md`
- * if needed). The window is raised first so that even the failure case
- * (no vault selected) surfaces -- the sidebar already shows "no vault".
+ * The link on the quick-capture slip: bring the main window forward and tell
+ * the renderer to open today's daily note (created from `templates/daily.md`
+ * if needed) at a fresh time heading. The window is raised first so that even
+ * the failure case (no vault selected) surfaces -- the sidebar already shows
+ * "no vault".
  */
 async function openTodayDailyNote(dailyNotes: DailyNoteManager): Promise<void> {
   const window = mainWindow.current;
@@ -351,14 +361,19 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
     });
 
     registerProtocolHandlers(vaultManager, pluginHost);
-    // The quick-capture hotkey (milestone 4): it does not open a popup
-    // (the specs' original plan) -- per the owner's call it brings the main
-    // window forward and opens today's daily note. Its chord is
-    // the user's since milestone 75 (`keybindings.capture`);
-    // registered below once the startup round is through.
-    const captureHotkey = new CaptureHotkey(() => {
-      void openTodayDailyNote(dailyNotes);
+    // The quick-capture key: it opens a slip over whatever program is in front and leaves the main window where it
+    // is. Its chord is the user's (`keybindings.capture`); registered below once the startup round is through.
+    const capture = new QuickCapture({
+      days: dailyNotes,
+      vault: vaultManager,
+      notes: built.noteManager,
+      tabs: openDocsBridge,
+      announce: (changes) => vaultAnnouncer.announceExternal(changes),
+      config: () => appConfig.get(),
+      openNote: () => void openTodayDailyNote(dailyNotes),
     });
+    quickCapture = capture;
+    const captureHotkey = new CaptureHotkey(() => capture.open());
     // The system-wide chords of GLOBAL plugin commands (SDK 1.37,
     // req-75 W5a): the renderer pushes the list — it owns the command
     // registry — and a press raises the window (the same owner call as

@@ -77,6 +77,22 @@ export function buildPluginPagePolicy(): string {
   ]);
 }
 
+/**
+ * The policy of the quick capture slip: its own script and stylesheet and a picture handed over as data. It loads
+ * nothing else and connects to nothing.
+ */
+export function buildCapturePagePolicy(): string {
+  return joined([
+    ['default-src', ["'none'"]],
+    ['script-src', ["'self'"]],
+    ['style-src', ["'self'"]],
+    ['img-src', ['data:']],
+    ['base-uri', ["'none'"]],
+    ['form-action', ["'none'"]],
+    ['frame-ancestors', ["'none'"]],
+  ]);
+}
+
 function joined(directives: readonly (readonly [string, readonly string[]])[]): string {
   return directives.map(([name, sources]) => `${name} ${sources.join(' ')}`).join('; ');
 }

@@ -1,0 +1,8 @@
+/* The page of the quick capture slip, bundled by scripts/bundle-preload.mjs. */
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["src/**/*.ts"]
+}

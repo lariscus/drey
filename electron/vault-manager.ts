@@ -1094,6 +1094,14 @@ export class VaultManager {
     return `${ATTACHMENTS_DIR}/${name}`;
   }
 
+  /** Takes back what {@link saveAsset} just wrote, when the note that was to name it could not be written. */
+  async dropAsset(stored: string, noteRelPath: string, vaultId?: string): Promise<void> {
+    const file = this.resolveAssetPath(`${noteRelPath.slice(0, noteRelPath.lastIndexOf('/') + 1)}${stored}`, vaultId);
+    if (file !== null) {
+      await fsp.rm(file, { force: true }).catch(() => undefined);
+    }
+  }
+
   /**
    * Downloads a web image and stores it with {@link saveAsset}.
    * `fetch` runs here in the main process (the renderer has no Node and
