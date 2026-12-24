@@ -1,4 +1,4 @@
-import type { StateEffect } from '@codemirror/state';
+import type { StateEffect, Text } from '@codemirror/state';
 
 /**
  * The remembered viewport of a document (milestone 50): caret (CodeMirror
@@ -23,6 +23,14 @@ export interface CaretMemory {
   scrollTop: number;
   caretRel?: number;
   anchor?: StateEffect<unknown>;
+  /** The undo history, and the text it belongs to: with any other text it is worth nothing. */
+  undo?: UndoMemory;
+}
+
+export interface UndoMemory {
+  readonly text: Text;
+  /** CodeMirror's own value of `historyField`. */
+  readonly history: unknown;
 }
 
 /** Oldest entries fall off the caret memory past this many doc keys. */
@@ -48,7 +56,8 @@ export class CaretMemoryStore {
       prior.head === memory.head &&
       prior.scrollTop === memory.scrollTop &&
       prior.caretRel === memory.caretRel &&
-      prior.anchor === memory.anchor
+      prior.anchor === memory.anchor &&
+      prior.undo?.history === memory.undo?.history
     ) {
       return;
     }

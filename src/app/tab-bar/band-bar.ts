@@ -24,7 +24,7 @@ import { PaneService } from '../panes';
 import { DocKindRegistry } from '../plugin-host';
 import { EditorService, type OpenDoc } from '../services/editor.service';
 import { ViewService } from '../views';
-import { WheelNotches, heldLeft, layoutBandBar, tabLeft, type BandBarLayout } from './band-geometry';
+import { TAB_GAP, WheelNotches, heldLeft, layoutBandBar, tabLeft, type BandBarLayout } from './band-geometry';
 import { bandTabs, type BandTab } from './band-tabs';
 import { pinnableTab, tabIconOf, type TabIcon } from './tab-face';
 import { TabDragService } from './tab-drag.service';
@@ -253,16 +253,14 @@ export class BandBar {
     return this.tabDrag.dragging()?.path === path;
   }
 
-  /** The drop line before the tab at band index `index`, or after the last (`index` past the end). */
-  protected dropAt(index: number): boolean {
-    const t = this.tabDrag.dropTarget();
-    return !!t && t.kind === 'band' && t.paneId === this.pager().id && t.index === index;
-  }
-
-  protected readonly dropAtEnd = computed(() => {
-    const t = this.tabDrag.dropTarget();
-    const last = this.tabs().at(-1);
-    return !!t && t.kind === 'band' && t.paneId === this.pager().id && last !== undefined && t.index > last.index;
+  /** Where the drop line stands: in the gap before the tab at the place of the drop, held inside the strip; over the tabs, so none moves for it. */
+  protected readonly dropLeft = computed<number | null>(() => {
+    const target = this.tabDrag.dropTarget();
+    if (target?.kind !== 'band' || target.paneId !== this.pager().id || this.tabs().length === 0) {
+      return null;
+    }
+    const l = this.layout();
+    return Math.max(l.trackLeft, Math.min(l.trackLeft + l.trackPx, tabLeft(l, target.index))) - TAB_GAP;
   });
 
   /** The + (req-626): New note in this area -- the caret into its middle first, since a new tab lands there. */

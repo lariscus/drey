@@ -1142,16 +1142,18 @@ pair returns when there is room again.
   With the keyboard, run *Resize* from the command palette, move the line with
   the left and right arrow keys and press `Enter`. Drey remembers the widths for
   each number of columns and in each [view](#views).
-- Drag a tab to reorder it in its row, or into the left or right dock to keep it there.
+- Drag a tab to reorder it in its row, or [to another area](#dividing-the-area).
+  To keep it beside your panels, right-click it and choose *Move to left dock*,
+  *right dock* or *bottom dock*.
 - A file you open replaces the current tab, unless that tab is pinned or has
   unsaved changes. A file opened beside replaces nothing.
   To always get a new tab, choose Settings → *Appearance* → *Open documents in*
   → *A new tab*.
 - Right-click a tab to pin it or to close others.
 - `F6` moves the keyboard to the next open area and `Shift+F6` back: the panels
-  of the left dock from top to bottom, the columns you see from left to right, the
-  panels of the bottom dock, the panels of the right dock, and round again. Closed
-  and folded areas are left out. In Files you land on the selected row, in Search
+  of the left dock from top to bottom, the columns you see from left to right and
+  areas above each other from the top, the panels of the bottom dock, the panels
+  of the right dock, and round again. Closed and folded areas are left out. In Files you land on the selected row, in Search
   in its field, in the terminal at its prompt and in a note at the caret. It works
   from the terminal and from a chat's input too.
 
@@ -1165,6 +1167,20 @@ also in the tab's menu, in the *View* menu and in the command palette. The tab
 moves into a new area on the right, or below. To the right of an area below
 another, the new area takes the full height. A command is grey when the area has
 only one tab or the window has no room for one more area; it says which.
+
+Move a tab to another area by dragging it. Drey marks where it lands, and nothing
+moves before you let go:
+
+- onto the tab row of another area: to the place of the line between the tabs;
+- onto the middle of another area: into its row;
+- to an edge of an area: into a new area of its own there. An edge without room for
+  one more area shows no mark.
+
+`Esc` ends the drag and everything stays as it was. With the keyboard,
+`Ctrl+Alt+Shift` and an arrow key moves the tab you write in to the area on that
+side, or to a new one if none is there. The tab's menu and the command palette have
+the same as *Move to left area* and so on. An area goes when its last tab leaves it.
+The tab takes its unsaved text, its undo steps and its place in the text along.
 
 - A file you open lands in the area you used last. One that is open already is
   shown where it stands, never twice.
@@ -1435,6 +1451,7 @@ and Settings → *Keyboard shortcuts* changes them.
 | `Alt+Left`, `Alt+Right` | back and forward |
 | `Alt+Shift++` | divide the document area: new area on the right |
 | `Alt+Shift+-` | divide the document area: new area below |
+| `Ctrl+Alt+Shift+arrow` | move the tab to the area on that side |
 | `Ctrl+Alt+Z` | zen mode |
 | `Ctrl+Alt+N` | quick capture, from any program |
 | `Ctrl+,` | settings |

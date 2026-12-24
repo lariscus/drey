@@ -37,7 +37,7 @@ import { I18nService } from './i18n';
 import { LogService } from './services/log.service';
 import { McpBridgeService } from './services/mcp-bridge.service';
 import { OpenDocsBridgeService } from './services/open-docs-bridge.service';
-import { DIVIDE_REASONS, PagerService, PaneService, type DivideTo } from './panes';
+import { DIVIDE_REASONS, PagerService, PaneService, TAB_MOVES, type DivideReason } from './panes';
 // eslint-disable-next-line drey/module-barrel -- through the barrel this import closes a runtime ring (check-cycles)
 import { AreaRow } from './panes/pager/area-row';
 import { SettingsService } from './services/settings.service';
@@ -477,16 +477,13 @@ export class App {
       label: i18n.t('pager.resize'),
       run: () => this.pager.lines.ask(),
     });
-    const divideBlocked = (to: DivideTo): string | null => {
-      const reason = this.pager.divideReason(to);
-      return reason === null ? null : i18n.t(DIVIDE_REASONS[reason]);
-    };
+    const said = (reason: DivideReason | null): string | null => (reason === null ? null : i18n.t(DIVIDE_REASONS[reason]));
     keys.register({
       id: 'pager.divideRight',
       label: i18n.t('pager.divide_right'),
       keybinding: 'Alt+Shift++',
       alsoBound: ['Alt+Shift+=', 'Alt+Shift+*'],
-      blocked: () => divideBlocked('right'),
+      blocked: () => said(this.pager.divideReason('right')),
       run: () => this.pager.divideRight(),
     });
     keys.register({
@@ -494,9 +491,18 @@ export class App {
       label: i18n.t('pager.divide_down'),
       keybinding: 'Alt+Shift+-',
       alsoBound: ['Alt+Shift+_'],
-      blocked: () => divideBlocked('down'),
+      blocked: () => said(this.pager.divideReason('down')),
       run: () => this.pager.divideDown(),
     });
+    for (const { to, label, command, chord } of TAB_MOVES) {
+      keys.register({
+        id: command,
+        label: i18n.t(label),
+        keybinding: chord,
+        blocked: () => said(this.pager.moveReason(to)),
+        run: () => this.pager.moveTab(to),
+      });
+    }
 
     // Switch to a workspace by id (req-860: the status bar's *+1 in Website*); asked for none, it opens the list in Settings.
     keys.register({

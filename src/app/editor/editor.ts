@@ -35,6 +35,7 @@ import { caretBehindLeadingTable } from '@markdown-surface/live-preview/leading-
 import { EditorPrefsService } from './editor-prefs.service';
 import { WikilinkService } from './wikilinks';
 import { MarkdownSurface, type ReviewRoom } from './markdown-surface/markdown-surface';
+import { undoOf } from './markdown-surface/undo-memory';
 import { MarkdownToolbar } from './markdown-toolbar';
 import { EditorModeSwitch } from './mode-switch/mode-switch';
 import { PlantUmlView } from './plantuml-view/plantuml-view';
@@ -78,10 +79,11 @@ const COLUMN_PARTS = ['.cm-scroller', '.cm-gutters', '.cm-lineNumbers', '.cm-con
   * `mode` input.
  *
  * Multi-tab (ADR-0003): one view per pane; a tab switch within the pane
- * swaps its document via `loadActiveDoc()`. Undo history does not survive
- * a tab switch; the caret does -- it is remembered per doc key for the
- * whole app session (milestone 50, surviving even a clean tab's
- * replacement) and replayed into every fresh state, an explicit reveal
+ * swaps its document via `loadActiveDoc()`. The caret and, while the text
+ * is the same, the undo history are remembered per doc key for the
+ * whole app session (surviving even a clean tab's
+ * replacement) and replayed into every fresh state, also in the editor of
+ * another area the tab was moved to, an explicit reveal
  * (link click, search hit) still winning. Entering a tab also focuses the
  * editor, so typing lands in the document without a click first.
  */
@@ -432,7 +434,9 @@ export class Editor implements AfterViewInit, OnDestroy {
       return;
     }
     // A view that already left the document has no scroll position any more: the one recorded before it left stands.
-    if (!view.dom.isConnected && this.editor.caretFor(this.loadedPath)?.head === view.state.selection.main.head) {
+    const before = this.editor.caretFor(this.loadedPath);
+    if (!view.dom.isConnected && before?.head === view.state.selection.main.head) {
+      this.editor.recordCaret(this.loadedPath, { ...before, undo: undoOf(view.state) });
       return;
     }
     this.editor.recordCaret(this.loadedPath, this.viewportMemory(view));
@@ -835,7 +839,7 @@ export class Editor implements AfterViewInit, OnDestroy {
     const head = view.state.selection.main.head;
     const scrollTop = view.scrollDOM.scrollTop;
     const anchor = this.scrollAnchor(view);
-    const base: CaretMemory = anchor === undefined ? { head, scrollTop } : { head, scrollTop, anchor };
+    const base: CaretMemory = { head, scrollTop, undo: undoOf(view.state), ...(anchor === undefined ? {} : { anchor }) };
     const coords = this.caretCoords(view, head);
     if (coords === null) {
       return base;
@@ -933,9 +937,8 @@ export class Editor implements AfterViewInit, OnDestroy {
       } else {
         // First load / tab switch: a fresh state. The load must not be an
         // undo event -- a second Ctrl+Z in a freshly opened tab used to
-        // roll the load back and wipe the document -- and undo history
-        // does not survive a tab switch anyway (see this file's header).
-        // The viewport, however, is remembered per doc key for the whole
+        // roll the load back and wipe the document. The undo history of
+        // this very text and the viewport are remembered per doc key for the whole
         // app session (milestone 50) -- including a clean tab that was
         // replaced and reopened, and including a caret that never left
         // offset 0 (scroll-only browsing): whenever a memory EXISTS it is
@@ -946,7 +949,7 @@ export class Editor implements AfterViewInit, OnDestroy {
         const memory = path !== null ? this.editor.caretFor(path) : undefined;
         const anchor = memory?.head ?? 0;
         this.cancelScrollRestore();
-        this.surface().loadDocument(next, anchor, memory !== undefined);
+        this.surface().loadDocument(next, { anchor, keepScroll: memory !== undefined, undo: memory?.undo });
         freshState = true;
         if (!this.revealPendingFor(path)) {
           restore = memory ?? this.openBehindLeadingTable(view, path);

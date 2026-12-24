@@ -6,6 +6,7 @@ import { test, expect, waitForStartupReady } from './fixtures/drey';
  * Areas of the document area (ADR-0156): *Divide right* gives the document with the caret a tab row of its own, the line
  * between two areas moves, a killed program starts with the same areas and the text that was not saved, a narrow window
  * shows them joined and gives them back where he read, and an area goes with its last tab. *Divide down* the same with heights.
+ * A tab goes to another area by drag and by key and loses nothing on the way.
  */
 const LONG = Array.from({ length: 80 }, (_, n) => `Paragraph ${n + 1}. ${'The tide table says when the harbour can be entered. '.repeat(5)}`).join('\n\n');
 const NOTES = ['Harbour.md', 'Release.md', 'Sync.md'];
@@ -206,4 +207,102 @@ test('areas above each other: divided down, dragged, killed, joined in a low win
     app.process().kill(); // a quit would ask about the unsaved text
     throw failure;
   }
+});
+
+test('a tab goes to an edge, into another row and back by drag and key, and loses nothing', async ({ electronApp, page }) => {
+  test.setTimeout(120_000);
+  await openNotes(electronApp, page);
+  const landing = page.locator('app-area-row > .landing');
+  const boxes = (): Promise<string> => page.locator('app-pane-pager, app-band-bar .tab, .cm-scroller').evaluateAll((all) => JSON.stringify(all.map((el) => el.getBoundingClientRect())));
+  const drag = async (name: string, x: number, y: number): Promise<void> => {
+    const tab = (await page.locator('app-band-bar .tab:not(.away)', { hasText: name }).boundingBox())!;
+    await page.mouse.move(tab.x + 40, tab.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 5 });
+  };
+
+  const sync = page.locator('app-pane-leaf', { has: page.locator('.cm-content', { hasText: 'Sync.md' }) });
+  await sync.locator('.cm-line').first().click();
+  await page.keyboard.type('not saved ');
+  await sync.locator('.cm-scroller').evaluate((el) => (el.scrollTop = 2000));
+  await page.waitForTimeout(400);
+  const lineOf = (): Promise<string> =>
+    sync.locator('.cm-scroller').evaluate((scroller) => {
+      const from = scroller.getBoundingClientRect().top;
+      return [...scroller.querySelectorAll('.cm-line')].find((el) => el.getBoundingClientRect().bottom > from + 2 && el.textContent !== '')?.textContent?.slice(0, 14) ?? '';
+    });
+  const place = await lineOf();
+
+  // The lower half is marked and nothing else moves; Escape and a release over a panel leave everything as it was.
+  const row = (await areas(page).first().boundingBox())!;
+  const still = await boxes();
+  await drag('Sync.md', row.x + row.width / 2, row.y + row.height - 40);
+  await expect(landing).toBeVisible();
+  const mark = (await landing.boundingBox())!;
+  expect(Math.abs(mark.y - (row.y + row.height / 2))).toBeLessThanOrEqual(1);
+  expect(await boxes()).toBe(still);
+  await page.keyboard.press('Escape');
+  await expect(landing).toHaveCount(0);
+  await page.mouse.up();
+  await drag('Sync.md', 150, 600);
+  await expect(landing).toHaveCount(0);
+  await page.mouse.up();
+  expect(await tabs(page)).toEqual([NOTES]);
+
+  await drag('Sync.md', row.x + row.width / 2, row.y + row.height - 40);
+  await page.mouse.up();
+  await expect.poll(() => tabs(page)).toEqual([['Harbour.md', 'Release.md'], ['Sync.md']]);
+  await expect(text(page, 1)).toBeFocused();
+  await expect.poll(lineOf).toBe(place);
+  expect((await areas(page).nth(1).boundingBox())!.y).toBeGreaterThan(row.y + 100);
+  await page.keyboard.press('Control+z');
+  await expect(text(page, 1)).not.toContainText('not saved');
+  await page.keyboard.press('Control+y');
+  await expect(text(page, 1)).toContainText('not saved');
+
+  // Into the other row, before the tab that stands there, and back by key.
+  const lone = (await areas(page).nth(1).locator('.tab.over').boundingBox())!;
+  const before = await boxes();
+  await drag('Harbour.md', lone.x + 10, lone.y + 12);
+  await expect(areas(page).nth(1).locator('.drop-line')).toHaveCount(1);
+  expect(await boxes()).toBe(before);
+  await page.mouse.up();
+  await expect.poll(() => tabs(page)).toEqual([['Release.md'], ['Harbour.md', 'Sync.md']]);
+  await page.keyboard.press('Control+Alt+Shift+ArrowUp');
+  await expect.poll(() => tabs(page)).toEqual([['Release.md', 'Harbour.md'], ['Sync.md']]);
+  await expect(text(page, 0).last()).toBeFocused();
+
+  // F6 goes through both areas, also without the panels.
+  const shown = (): Promise<number> => page.locator('app-pane-leaf').count();
+  const round = async (steps: number): Promise<string[]> => {
+    const seen: string[] = [];
+    for (let step = 0; step < steps; step++) {
+      await page.keyboard.press('F6');
+      await page.waitForTimeout(100);
+      seen.push(await page.evaluate(() => document.activeElement?.closest('app-pane-leaf')?.querySelector('.cm-content')?.textContent?.match(/(\w+)\.md/)?.[1] ?? 'panel'));
+    }
+    return seen;
+  };
+  await page.keyboard.press('Control+Alt+z');
+  await expect(page.locator('app-dock[side="left"]')).toBeHidden();
+  const texts = await shown();
+  const seen = await round(texts);
+  expect([...seen].sort()).toEqual(['Harbour', 'Release', 'Sync'].slice(0, texts));
+  await page.keyboard.press('Control+Alt+z');
+
+  // A pinned tab moves too and stays pinned; its area goes with it.
+  await sync.locator('.cm-line').first().click();
+  await sync.locator('.cm-scroller').evaluate((el) => (el.scrollTop = 1500));
+  await page.waitForTimeout(400);
+  const later = await lineOf();
+  await areas(page).nth(1).locator('.tab.over').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Pin tab' }).click();
+  await areas(page).nth(1).locator('.tab.over').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /^Move to upper area/ }).click();
+  await expect.poll(() => tabs(page)).toEqual([['Release.md', 'Harbour.md', 'Sync.md']]);
+  await expect(page.locator('app-band-bar .tab.over .pin')).toHaveCount(1);
+  await expect.poll(lineOf).toBe(later);
+  await expect(sync.locator('.cm-content')).toBeFocused();
+  await page.keyboard.press('Control+s');
+  await expect(page.locator('app-band-bar .is-dirty')).toHaveCount(0);
 });

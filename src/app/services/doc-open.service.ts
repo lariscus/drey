@@ -466,7 +466,7 @@ export class DocOpenService {
     if (split === undefined || this.panes.regionOf(paneId) !== 'center') {
       return null;
     }
-    return { paneId, shown: this.pager.count(), asked, right: this.pager.rightOf(paneId)?.activeId() ?? null };
+    return { paneId, shown: this.pager.count(), asked, right: this.pager.besideOf(paneId, 'right')?.activeId() ?? null };
   }
 
   /** A new document is about to be added: with an area to the right the caret goes there first. */

@@ -29,6 +29,8 @@ import { dreyEditorLook, dreyFallbackStyle, editorStructure, headingTypographySt
 import { reviewLaneRoom } from '@markdown-surface/review-lane';
 import { reviewInlineRoom } from '@markdown-surface/review-inline';
 import { editorIndentation } from '@markdown-surface/editor-indent';
+import type { UndoMemory } from '../../services/caret-memory';
+import { undoFrom } from './undo-memory';
 import { updateOrRescue } from './rescued-update';
 import { imagePaste, ImagePasteConfig, insertImageFiles } from '../image-paste';
 import {
@@ -92,6 +94,13 @@ export type ReviewRoom = 'lane' | 'inline' | 'none';
 
 function roomExtension(room: ReviewRoom): Extension {
   return room === 'lane' ? reviewLaneRoom.of(true) : room === 'inline' ? reviewInlineRoom.of(true) : [];
+}
+
+/** How a document is loaded: the caret's place, whether the owner restores the scroll position, and the undo history it had. */
+export interface LoadOptions {
+  readonly anchor?: number;
+  readonly keepScroll?: boolean;
+  readonly undo?: UndoMemory;
 }
 
 /**
@@ -830,17 +839,17 @@ export class MarkdownSurface implements AfterViewInit, OnDestroy {
   /**
    * Replaces the whole document with a FRESH editor state: the text becomes
    * the state's own doc instead of being dispatched in, so the load is not
-   * an undo event and the tab starts with an empty undo stack ("undo
-   * history does not survive a tab switch", ADR-0037). A dispatched load
-   * sits at the bottom of the history instead -- undoing past the first
-   * real edit rolled the LOAD back and wiped the document (and an undo
-   * across a tab switch could resurrect the *previous* tab's content).
+   * an undo event. A dispatched load sits at the bottom of the history
+   * instead -- undoing past the first real edit rolled the LOAD back and
+   * wiped the document (and an undo across a tab switch could resurrect the
+   * *previous* tab's content). `undo` gives the state the history this very
+   * text had where it stood before; without it the stack is empty.
    *
-   * This is the path for a FIRST load and every TAB SWITCH. An in-place
-   * reload of the same document (save pipeline, watcher, a programmatic edit)
-   * must stay undoable -- use `setContent` there.
+   * This is the path for a FIRST load, every TAB SWITCH and a tab that moved
+   * to another area. An in-place reload of the same document (save pipeline,
+   * watcher, a programmatic edit) must stay undoable -- use `setContent` there.
    */
-  loadDocument(text: string, anchor = 0, keepScroll = false): void {
+  loadDocument(text: string, { anchor = 0, keepScroll = false, undo }: LoadOptions = {}): void {
     const view = this._view;
     if (!view) {
       return;
@@ -849,7 +858,7 @@ export class MarkdownSurface implements AfterViewInit, OnDestroy {
     view.setState(
       EditorState.create({
         doc: text,
-        extensions: this.buildExtensions(view.state),
+        extensions: [this.buildExtensions(view.state), undoFrom(undo, text)],
         selection: { anchor: resolvedAnchor },
       }),
     );

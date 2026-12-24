@@ -23,10 +23,6 @@ tabs.
 Words used here: a *column* is a place in a row of columns that share one tab
 row. An *area* is a tab row with its columns.
 
-**The widths and dividing right and down are built so far.** Moving a tab to
-another area by drag or key is decided here and not built. Until it is, *Reset
-layout* joins the areas into one.
-
 ## Decision drivers
 
 **Must**
@@ -79,18 +75,23 @@ move tabs from one row to another.
 4. The widths are part of the layout of a view: stored with the session, saved and
    reverted with the view. A set that cannot be read means equal columns.
 
-**Areas (built, except moving a tab)**
+**Areas (built)**
 
 5. He divides an area to the right or down. Areas stand in columns, and a column
    can be divided down; there is no column inside a lower half. An area is at
    least 420 px wide and 240 px high.
 6. Each area is the row of today in small: its own tabs, its own automatic columns
    with their widths, its own number of columns and its own pair of *open beside*.
-7. A tab moves when he divides or drags it. It is never shown twice.
+7. A tab moves when he divides, drags it or presses a key. It goes to a place in the
+   row of another area, or to an edge of an area, which divides there: left and
+   right give a column of full height, above and below a place in the column. It is
+   never shown twice, and it keeps its text, saved or not, its undo history and its
+   place in the text.
 8. In a window that is too narrow or too low, the area divided off last joins the
    one it came from. This happens on the screen only: the stored layout does not
    change, and the areas come back in reverse order.
-9. Closing the last tab of an area removes the area. The last one stays, empty.
+9. An area goes when its last tab is closed or moved away, and its room goes back.
+   The last one stays, empty. *Reset layout* joins all areas into one.
 10. The session keeps its one list of all documents in order. The areas are stored
     beside it, so a build or an entry without them shows everything in one row, and
     a document that no area names goes to the first one. An area below another also

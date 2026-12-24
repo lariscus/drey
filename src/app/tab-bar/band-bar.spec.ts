@@ -261,6 +261,7 @@ describe('BandBar (req-766)', () => {
       'Close tab',
       'Divide rightNot enough room',
       'Divide down',
+      'Move to upper area',
       'Move to left dock',
       'Move to right dock',
       'Move to bottom dock',
@@ -270,7 +271,7 @@ describe('BandBar (req-766)', () => {
       'Close all',
     ]);
     expect(items[1].disabled).toBe(true);
-    items[8].click();
+    items[9].click();
     await vi.waitFor(() => expect(editor.openDocs().map((d) => d.path)).toEqual(['b.md']));
     fixture.detectChanges();
     expect(el.querySelector('.ctx-menu')).toBeNull();

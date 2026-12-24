@@ -143,7 +143,7 @@ describe('PaneService: the band (req-763)', () => {
     it('a drag moves an entry; the active document stays active', () => {
       openAll('a', 'b', 'c');
       panes.setActive(panes.band()[1]);
-      panes.moveInBand(0, 2);
+      panes.moveTabTo('a', { area: panes.currentArea().id, index: 3 });
       expect(docs(panes)).toEqual(['b', 'c', 'a']);
       expect(activeDoc(panes)).toBe('b');
     });

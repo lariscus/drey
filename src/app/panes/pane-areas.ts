@@ -1,4 +1,3 @@
-import { leaveBand } from './pane-band';
 import type { ColumnShares } from './pager/column-shares';
 
 /**
@@ -44,45 +43,40 @@ export function columnsOf(areas: readonly PaneArea[]): PaneArea[][] {
   return [...columns.values()];
 }
 
-/** `paneId` leaves its area for a new column right of the one it stands in, which gives `part` of its width. Unchanged with one entry only. */
-export function dividedRight(areas: readonly PaneArea[], paneId: string, part: number): readonly PaneArea[] {
-  const split = takenOut(areas, paneId);
-  if (split === null) {
+/** The sides of an area where another one can stand. */
+export type AreaSide = 'left' | 'right' | 'up' | 'down';
+
+/** A new area: which one it stands beside, at which side, and which part of that one's size it takes (half without). */
+export interface NewAreaAt {
+  readonly id: string;
+  readonly area: string;
+  readonly side: AreaSide;
+  readonly part?: number;
+}
+
+/**
+ * `paneId`, which stands in no area now, gets one of its own. Left and right it is a column of the whole height beside the
+ * column of `area`; above and below it stands in that column.
+ */
+export function withNewArea(areas: readonly PaneArea[], paneId: string, { id, area, side, part = 1 / 2 }: NewAreaAt): readonly PaneArea[] {
+  const host = areas.find((other) => other.id === area);
+  if (host === undefined) {
     return areas;
   }
-  const { rest, taken } = split;
-  const column = areas.filter((area) => area.column === rest.column).map((area) => ({ ...(area.id === rest.id ? rest : area), width: rest.width * (1 - part) }));
-  const first = areas.findIndex((area) => area.column === rest.column);
-  return [...areas.slice(0, first), ...column, { ...taken, width: rest.width * part }, ...areas.slice(first + column.length)];
-}
-
-/** `paneId` leaves its area for a new one below it, in the same column; each has half of the height. Unchanged with one entry only. */
-export function dividedDown(areas: readonly PaneArea[], paneId: string): readonly PaneArea[] {
-  const split = takenOut(areas, paneId);
-  if (split === null) {
-    return areas;
+  const order = Math.max(...areas.map((other) => other.order)) + 1;
+  const taken: PaneArea = { ...firstArea([paneId], paneId), id, column: id, from: host.id, order };
+  const placed = (own: PaneArea, rest: readonly PaneArea[]): PaneArea[] => (side === 'left' || side === 'up' ? [own, ...rest] : [...rest, own]);
+  if (side === 'up' || side === 'down') {
+    const own = { ...taken, column: host.column, width: host.width, height: host.height * part };
+    return areas.flatMap((other) => (other === host ? placed(own, [{ ...host, height: host.height * (1 - part) }]) : [other]));
   }
-  const { rest, taken } = split;
-  const height = rest.height / 2;
-  const below: PaneArea = { ...taken, column: rest.column, width: rest.width, height };
-  return areas.flatMap((area) => (area.id === rest.id ? [{ ...rest, height }, below] : [area]));
+  const column = areas.filter((other) => other.column === host.column).map((other) => ({ ...other, width: host.width * (1 - part) }));
+  const first = areas.findIndex((other) => other.column === host.column);
+  return [...areas.slice(0, first), ...placed({ ...taken, width: host.width * part }, column), ...areas.slice(first + column.length)];
 }
 
-/** The area of `paneId` without it, and an area of its own for it, in a column of its own; `null` with one entry only. */
-function takenOut(areas: readonly PaneArea[], paneId: string): { readonly rest: PaneArea; readonly taken: PaneArea } | null {
-  const area = areas.find(({ band }) => band.includes(paneId));
-  if (area === undefined || area.band.length < 2) {
-    return null;
-  }
-  const left = leaveBand({ band: area.band, active: area.band.indexOf(area.active) }, paneId);
-  const id = newId(areas);
-  return {
-    rest: { ...area, band: left.band, active: left.band[left.active], beside: null },
-    taken: { ...firstArea([paneId], paneId), id, column: id, from: area.id, order: Math.max(...areas.map(({ order }) => order)) + 1 },
-  };
-}
-
-function newId(areas: readonly PaneArea[]): string {
+/** An id no area and no column has. */
+export function newId(areas: readonly PaneArea[]): string {
   let n = 2;
   while (areas.some(({ id, column }) => id === `a${n}` || column === `a${n}`)) {
     n++;
