@@ -95,13 +95,44 @@ test.describe('the slip', () => {
     expect(reach).toEqual({
       drey: false,
       node: false,
-      own: ['clip', 'close', 'keep', 'load', 'onClipping', 'onShown', 'openNote', 'removeClipping', 'save'],
+      own: ['clip', 'close', 'keep', 'load', 'onClipping', 'onShown', 'openNote', 'removeClipping', 'save', 'tags'],
       fetched: false,
       opened: false,
     });
 
     await slip.keyboard.press('Control+Enter');
     await expect.poll(() => read(todayIn(vaultDir))).toMatch(/## \d\d:\d\d\nNot lost!\n$/);
+  });
+});
+
+test.describe('tags on the slip', () => {
+  test.use({ appConfig: { ...CAPTURE_OFF, daily: { openOnStartup: false } }, seedVault: { 'garden.md': '# Garden\n\n## Beds #seeds\n\n## Fence #sealing\n\n## Shed #seeds\n' } });
+
+  test('a # suggests the vault’s tags, and Enter with a closed list is a new line', async ({ electronApp, page, vaultDir }) => {
+    await standInForSystem(electronApp, page, null);
+    const slip = await press(electronApp);
+    const field = slip.locator('#text');
+    await slip.keyboard.type('Order #se');
+    await expect(slip.getByRole('option')).toHaveText(['#seeds2×', '#sealing1×']);
+    await expect(field).toHaveAttribute('aria-activedescendant', 'tag-0');
+
+    // The first Escape closes the list only.
+    await slip.keyboard.press('Escape');
+    await expect(slip.getByRole('listbox')).toBeHidden();
+    expect(await slipShown(electronApp)).toBe(true);
+    await slip.keyboard.type('a');
+    await slip.keyboard.press('Enter');
+    await expect(field).toHaveValue('Order #sealing ');
+    await expect(slip.getByRole('listbox')).toBeHidden();
+
+    // Written out, a tag leaves Enter to the line; so does a closed list.
+    await slip.keyboard.type('and #seeds');
+    await expect(slip.getByRole('option')).toHaveCount(1);
+    await slip.keyboard.press('Enter');
+    await slip.keyboard.type('today');
+    await slip.keyboard.press('Enter');
+    await slip.keyboard.press('Control+Enter');
+    await expect.poll(() => read(todayIn(vaultDir))).toMatch(/## \d\d:\d\d\nOrder #sealing and #seeds\ntoday\n$/);
   });
 });
 

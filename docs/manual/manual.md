@@ -552,7 +552,9 @@ in.
 **Quick capture** is the slip of paper beside the keyboard. Press `Ctrl+Alt+N`
 in any program while Drey is running: a small window opens over it. Type what
 came to your mind and press `Ctrl+Enter`. The text stands at the end of today's
-note, under the time of saving, and you are back in the program you were in.
+note, under the time of saving, and you are back in the program you were in. A `#` and
+letters suggest your tags: `Enter` or `Tab` takes the marked one, and `Esc` closes
+the list.
 
 - `Esc` closes the slip and keeps the text. It is there again the next time, also
   after a restart, until you save it.

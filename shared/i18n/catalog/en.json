@@ -53,6 +53,7 @@
   "capture.clipping": "The clipping",
   "capture.remove_clipping": "Remove the clipping",
   "capture.open_note": "Open today's note",
+  "capture.tags": "Tags",
   "capture.close": "Close (Esc)",
   "capture.not_saved": "Not saved: {reason}",
   "capture.no_workspace": "No workspace is open.",

@@ -160,3 +160,18 @@ footer {
 .keys {
   font-weight: 400;
 }
+
+/* The tag suggestions: the app's tag menu, at the caret and over the slip, so nothing else moves. */
+#tags {
+  position: fixed;
+  margin: 0;
+  max-width: calc(100% - 2 * var(--space-2));
+  overscroll-behavior: contain;
+  animation: motion-menu-in var(--dur-menu) var(--ease-out);
+}
+
+#tags .tag-field-option-tag {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
