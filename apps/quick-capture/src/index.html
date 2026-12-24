@@ -14,7 +14,7 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
         </button>
       </header>
-      <textarea id="text" aria-describedby="problem"></textarea>
+      <textarea id="text" aria-autocomplete="list" aria-controls="tags" aria-describedby="problem"></textarea>
       <footer>
         <div id="place" class="place">
           <button id="clip" class="clip" type="button">
@@ -35,5 +35,6 @@
         </div>
       </footer>
     </main>
+    <ul id="tags" class="tag-field-menu" role="listbox" hidden></ul>
   </body>
 </html>

@@ -15,6 +15,7 @@ export const CAPTURE_CHANNELS = {
   clipping: 'quick-capture:clipping',
   removeClipping: 'quick-capture:remove-clipping',
   openNote: 'quick-capture:open-note',
+  tags: 'quick-capture:tags',
 } as const;
 
 /** The host of the slip's page under `app://`: an origin of its own, apart from the main window's storage. */
@@ -38,6 +39,14 @@ export interface CaptureTexts {
   readonly removeClipping: string;
   readonly openNote: string;
   readonly close: string;
+  readonly tags: string;
+}
+
+/** One tag the slip can suggest: its name without `#`, how often it is used and its colour. */
+export interface CaptureTag {
+  readonly tag: string;
+  readonly count: number;
+  readonly color: string;
 }
 
 export interface CaptureState {
@@ -68,4 +77,6 @@ export interface CaptureApi {
   onClipping(listener: (clipping: string | null) => void): void;
   removeClipping(): void;
   openNote(): void;
+  /** The tags of the open workspace, once they are read; none when they cannot be. */
+  tags(): Promise<readonly CaptureTag[]>;
 }

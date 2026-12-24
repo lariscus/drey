@@ -1,4 +1,5 @@
 import type { CaptureApi, CaptureLook, CaptureState } from '../../../shared/ipc/quick-capture';
+import { TagList } from './tag-list';
 
 declare global {
   interface Window {
@@ -19,6 +20,7 @@ const clip = at<HTMLButtonElement>('clip');
 const picture = at<HTMLImageElement>('picture');
 const remove = at<HTMLButtonElement>('remove');
 const problem = at('problem');
+const tags = new TagList(field, at('tags'));
 
 let saving = false;
 
@@ -72,6 +74,7 @@ function show({ text, clipping, canClip, problem: reason, look, texts }: Capture
   picture.alt = texts.clipping;
   name(remove, texts.removeClipping);
   name(at('close'), texts.close);
+  at('tags').setAttribute('aria-label', texts.tags);
   at('place').hidden = !canClip && clipping === null;
   if (field.value !== text) {
     field.value = text;
@@ -81,6 +84,9 @@ function show({ text, clipping, canClip, problem: reason, look, texts }: Capture
   showClipping(clipping);
   document.querySelector('main')!.hidden = false;
   field.focus();
+  tags.close();
+  // Asked for on every opening and not waited for: the slip is there at once.
+  void api.tags().then((known) => tags.know(known)).catch(() => undefined);
 }
 
 async function saveEntry(): Promise<void> {
@@ -88,6 +94,7 @@ async function saveEntry(): Promise<void> {
     return;
   }
   saving = true;
+  tags.close();
   field.readOnly = true;
   clip.disabled = remove.disabled = true;
   allowSave();

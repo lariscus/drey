@@ -1,6 +1,7 @@
 import type { TagEntry } from '../../../shared/plugin-api/search-types';
 import type { TagStyleInfo } from '../../../shared/tag-style';
 import { tagChipColors } from '../../../shared/tag-style';
+import { rankTags } from '../../../shared/tag-suggest';
 import { CHEVRON_SIZE, applyIconMake } from '../../../shared/icon-make';
 import { splitQuery, tagQueryAtCaret } from './tag-query';
 
@@ -252,11 +253,8 @@ export class TagField {
       this.closeMenu();
       return;
     }
-    this.options = this.vocab
-      .entries()
-      .filter((e) => !this.values.includes(e.tag) && e.tag.startsWith(query))
-      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
-      .slice(0, MAX_OPTIONS);
+    const unused = this.vocab.entries().filter((e) => !this.values.includes(e.tag));
+    this.options = rankTags(unused, query).slice(0, MAX_OPTIONS);
     if (this.options.length === 0) {
       this.closeMenu();
       return;

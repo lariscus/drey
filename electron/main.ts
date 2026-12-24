@@ -13,7 +13,7 @@ import {
 import { registerPrivilegedSchemes, registerProtocolHandlers } from './app-protocols';
 import { buildAppServices, syncMcpHttpTransport, type AppServices } from './app-services';
 import { CaptureHotkey } from './capture-hotkey';
-import { QuickCapture } from './quick-capture';
+import { QuickCapture, slipTags } from './quick-capture';
 import { pinChromiumLanguage } from './chromium-language';
 import { GlobalShortcuts } from './global-shortcuts';
 import type { DailyNoteManager } from './daily-note';
@@ -371,6 +371,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       announce: (changes) => vaultAnnouncer.announceExternal(changes),
       config: () => appConfig.get(),
       openNote: () => void openTodayDailyNote(dailyNotes),
+      tags: slipTags(pluginHost),
     });
     quickCapture = capture;
     const captureHotkey = new CaptureHotkey(() => capture.open());
