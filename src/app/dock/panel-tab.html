@@ -6,7 +6,7 @@
   @if (headerTitleMount()) {
     <span class="title-slot" #pluginTitle></span>
   } @else {
-    <span class="title">{{ title() }}</span>
+    <span class="title" [title]="title()">{{ title() }}</span>
   }
   @if (switcher()) {
     <app-workspace-switcher class="beside-title" />

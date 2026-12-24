@@ -42,6 +42,77 @@ async function setWidth(page: Page, panel: Locator, width: number): Promise<void
   await expect.poll(async () => Math.abs((await panel.boundingBox())!.width - width)).toBeLessThan(6);
 }
 
+/** Two panels with a long title and two controls each; the second draws its title itself. */
+const CROWDED = `
+const controls = (api) => (el) => {
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:flex-end';
+  for (const name of ['plus', 'search']) {
+    const button = document.createElement('button');
+    button.className = 'icon-btn';
+    button.append(api.ui.icon(name));
+    row.append(button);
+  }
+  el.append(row);
+  return () => row.remove();
+};
+const ownTitle = (el) => {
+  const button = document.createElement('button');
+  button.textContent = 'Requirements';
+  button.style.cssText = 'flex:none;border:0;background:none;color:inherit;font:inherit;font-weight:600';
+  el.append(button);
+  return () => button.remove();
+};
+export default {
+  activate(api) {
+    const panel = { title: 'Requirements', icon: 'layers', defaultDock: 'right', defaultOpen: true, defaultFlex: 100, workspaceSwitcher: true, headerActions: controls(api), mount: () => () => undefined };
+    api.ui.registerWidget({ ...panel, id: 'crowded' });
+    api.ui.registerWidget({ ...panel, id: 'crowded-own', headerTitle: ownTitle });
+  },
+};
+`;
+
+test.describe('a crowded header', () => {
+  test.use({
+    launchArgs: ['--force-device-scale-factor=1'],
+    appConfig: { appearance: { theme: 'light' }, spellcheck: { enabled: false }, plugins: { disabled: ['sample', 'browser', 'drawio', 'ocr'] } },
+    extraPluginDir: async ({}, use, testInfo) => {
+      const dir = path.join(testInfo.outputDir, 'extra-plugins', 'crowded');
+      fs.mkdirSync(path.join(dir, 'renderer'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ id: 'crowded', name: 'Crowded', version: '1.0.0', requires: { sdk: '1.226' }, description: 'Written by the spec', renderer: 'renderer/index.js' }));
+      fs.writeFileSync(path.join(dir, 'renderer', 'index.js'), CROWDED);
+      await use(path.dirname(dir));
+    },
+  });
+
+  test('keeps the arrow and the controls inside at every width', async ({ page, vaultDir }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1600, height: 860 });
+    const id = await create(page, LONG, path.join(path.dirname(vaultDir), 'Kitchen'));
+    await page.evaluate((w) => window.dreyApi.switchWorkspace(w), id);
+    await reloadApp(page);
+    const panels = page.locator('app-dock app-panel-frame', { has: page.locator('app-workspace-switcher.beside-title') });
+    await expect(panels).toHaveCount(2, { timeout: 30_000 });
+    for (const width of [420, 260, 180]) {
+      await setWidth(page, panels.first(), width);
+      for (const panel of await panels.all()) {
+        const over = await panel.locator('.head').evaluate((head) => {
+          const edge = head.getBoundingClientRect().right;
+          const parts = [...head.querySelectorAll('[data-project-switcher] > app-icon, .head-actions button')];
+          return { parts: parts.length, over: parts.filter((part) => part.getBoundingClientRect().right > edge).length, height: (head as HTMLElement).offsetHeight };
+        });
+        expect(over, `${width} px`).toEqual({ parts: 3, over: 0, height: 32 });
+      }
+      await expect(async () => {
+        await page.mouse.move(600, 400);
+        await panels.first().locator('.head .title').hover();
+        await expect(page.locator('.tooltip')).toContainText('Requirements', { timeout: 1500 });
+      }).toPass();
+      await shoot(page, `crowded-${width}`);
+    }
+  });
+});
+
 for (const theme of ['dark', 'light'] as const) {
   test.describe(`the workspace switcher in a plugin panel, ${theme}`, () => {
     test.use({
@@ -75,8 +146,7 @@ for (const theme of ['dark', 'light'] as const) {
       await button.focus();
       await page.keyboard.press('Enter');
       await expect(panel.locator('.ws-row.current')).toBeFocused();
-      const opened = (await panel.locator('.ws-menu').boundingBox())!;
-      expect(opened.x + opened.width).toBeLessThanOrEqual(1280);
+      expect(await panel.locator('.ws-menu').evaluate((menu) => menu.getBoundingClientRect().right)).toBeLessThanOrEqual(1280);
       await shoot(page, `menu-${theme}`);
       await page.keyboard.press('Escape');
       await expect(button).toBeFocused();
@@ -121,8 +191,12 @@ for (const theme of ['dark', 'light'] as const) {
         return { shortened: name.scrollWidth > name.clientWidth, inside: own.right <= head.right && own.left >= head.left };
       });
       expect(fits).toEqual({ shortened: true, inside: true });
-      await button.hover();
-      await expect(page.locator('.tooltip')).toContainText(LONG);
+      // Again when the machine's own pointer took the hover away.
+      await expect(async () => {
+        await page.mouse.move(600, 400);
+        await button.hover();
+        await expect(page.locator('.tooltip')).toContainText(LONG, { timeout: 1500 });
+      }).toPass();
       await shoot(page, `narrow-${theme}`);
 
       // As a tab the header of the tab has it, and the menu opens at its button.
@@ -130,6 +204,8 @@ for (const theme of ['dark', 'light'] as const) {
       await panel.locator('.ctx-menu button', { hasText: 'Open as a tab' }).click();
       const tab = page.locator('app-panel-tab');
       const tabButton = tab.locator('[data-project-switcher]');
+      // The tab has the room for the whole name.
+      expect(await tab.locator('.project-name').evaluate((name) => name.scrollWidth > name.clientWidth)).toBe(false);
       await tabButton.click();
       const at = (await tabButton.boundingBox())!;
       const menu = (await tab.locator('.ws-menu').boundingBox())!;

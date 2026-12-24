@@ -48,7 +48,8 @@
 /* Behind the title of a panel it takes the room the controls leave, never less than its sign and a few letters. It
    grows from there: a shrinking name would take a fraction of a pixel from the controls too, and they would wrap. */
 :host(.beside-title) {
-  flex: 1 0 88px;
+  flex: 1 1 88px;
+  min-width: 68px;
   max-width: max-content;
 }
 

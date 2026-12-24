@@ -110,6 +110,22 @@
   max-width: max-content;
 }
 
+/* Before the workspace switcher the title gives way too, down to a few letters. All of them grow from what they need at
+   least; in the narrowest dock the controls wrap first, one of them always stays in the row. */
+.title:has(+ .beside-title),
+.title-slot:has(+ .beside-title) {
+  flex: 1 1 40px;
+  min-width: 34px;
+  max-width: max-content;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.beside-title ~ .head-actions {
+  flex-shrink: 1000;
+  min-width: var(--icon-btn);
+}
+
 /* The panel's status value after its title (a count, a state): secondary information, 12 px in the quiet
    ink, one of the named `--fs-small` roles (req-726). */
 .status {

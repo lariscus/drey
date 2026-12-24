@@ -27,7 +27,7 @@
     } @else if (headerTitleMount()) {
       <span class="title-slot" #pluginTitle (mousedown)="onTitleSlotPress($event)"></span>
     } @else {
-      <span class="title">{{ title() }}</span>
+      <span class="title" [attr.title]="switcher() ? ('dock.panel.header_hint_named' | t: { panel: title() }) : null">{{ title() }}</span>
     }
     @if (switcher()) {
       <app-workspace-switcher class="beside-title" (mousedown)="onTitleSlotPress($event)" />

@@ -33,7 +33,7 @@ export class WorkspaceMenu {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   readonly place = input.required<WorkspaceMenuPlace>();
-  /** Closed; `byKey`: with Escape, so the focus goes back to the button. */
+  /** Closed; `byKey`: with Escape or Tab, so the focus goes back to the button. */
   readonly closed = output<{ readonly byKey: boolean }>();
 
   /** How far it goes up so that its last row stays in the window. */
@@ -84,7 +84,8 @@ export class WorkspaceMenu {
   }
 
   private onKey(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      event.preventDefault();
       this.close(true);
       return;
     }

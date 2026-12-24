@@ -2,6 +2,7 @@
   "decision.accept": "Accept",
   "decision.send_back_with_comments": "Send back with {n, plural, one {# comment} other {# comments}}",
   "dock.panel.header_hint": "Drag to move, right-click for options",
+  "dock.panel.header_hint_named": "{panel}: drag to move, right-click for options",
   "dock.strip.scroll_left": "Scroll panels left",
   "dock.strip.scroll_right": "Scroll panels right",
   "dock.strip.news": "has news",

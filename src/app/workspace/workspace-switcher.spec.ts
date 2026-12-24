@@ -119,15 +119,17 @@ describe('WorkspaceSwitcher', () => {
     expect(ws.creating()).toBe(true);
   });
 
-  it('closes on Escape and returns focus to the button (D-239)', () => {
+  it('closes on Escape and on Tab, and returns focus to the button (D-239)', () => {
     const button = root().querySelector<HTMLButtonElement>('[data-project-switcher]');
-    button?.click();
-    fixture.detectChanges();
-    expect(root().querySelector('.ws-menu')).not.toBeNull();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    fixture.detectChanges();
-    expect(root().querySelector('.ws-menu')).toBeNull();
-    expect(document.activeElement).toBe(button);
+    for (const key of ['Escape', 'Tab']) {
+      button?.click();
+      fixture.detectChanges();
+      expect(root().querySelector('.ws-menu'), key).not.toBeNull();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      fixture.detectChanges();
+      expect(root().querySelector('.ws-menu'), key).toBeNull();
+      expect(document.activeElement).toBe(button);
+    }
   });
 
   it('closes on an outside click, whether it arrives as pointerdown or as a bare click (D-239)', () => {
