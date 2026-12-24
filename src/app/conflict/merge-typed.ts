@@ -149,7 +149,7 @@ function together(disk: readonly string[], mine: readonly string[]): string[] {
 }
 
 const KEY = /^([^\s#][^:]*):/;
-const READ_PRIVATE = /^readPrivate:\s*["']?true\b/;
+const READ_BEFORE = /^(readPrivate:\s*["']?true\b|readForeign:)/;
 
 /** The lines of each top-level key, what is indented under it and the comments after it included; a key given twice counts on. */
 function blocksOf(head: readonly string[]): Map<string, string[]> {
@@ -170,9 +170,9 @@ function blocksOf(head: readonly string[]): Map<string, string[]> {
 
 type Block = readonly string[] | undefined;
 
-/** The side whose block of a key stays: a `readPrivate: true` first, then the one that changed it, the file before the tab. */
+/** The side whose block of a key stays: what the chat read (`readPrivate: true`, `readForeign`) first, then the one that changed it, the file before the tab. */
 function keptBlock(base: Block, disk: Block, mine: Block): Block {
-  const marked = [disk, mine].find((block) => READ_PRIVATE.test(block?.[0] ?? ''));
+  const marked = [disk, mine].find((block) => READ_BEFORE.test(block?.[0] ?? ''));
   const same = (block: Block): boolean => block?.join('\n') === base?.join('\n');
   if (marked !== undefined || same(disk)) {
     return marked ?? mine;

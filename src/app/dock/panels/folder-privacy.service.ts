@@ -1,5 +1,6 @@
 import { Injectable, computed, inject } from '@angular/core';
 import type { WorkspaceView } from '../../../../shared/ipc-api';
+import { FOREIGN_MARK, foreignUnreadable, marksOf } from '../../../../packages/workspace/src/foreign-marks';
 import {
   PIA_ACCESS_INITIAL,
   piaAccessOf,
@@ -30,6 +31,12 @@ interface ListedFolder {
   readonly own: { readonly key: string; readonly state: PiaAccessState } | undefined;
 }
 
+/** The key of a folder in a workspace's lists; a source's own root is the source. */
+const keyOf = ({ source, folder }: ListedFolder): string => (folder === '' ? source : `${source}/${folder}`);
+
+/** The mark on exactly this folder, as the workspace file writes it. */
+const foreignKeyOf = (found: ListedFolder): string | undefined => found.workspace.foreign?.find((key) => key.toLowerCase() === keyOf(found).toLowerCase());
+
 /**
  * The Private list from the Files panel: the same entry, written the same way
  * (`WorkspaceService.update`), as the card in Settings → Workspace.
@@ -45,6 +52,8 @@ export class FolderPrivacyService {
   private readonly anyPrivate = computed(() =>
     [this.ws.active(), this.ws.notes()].some((view) => [...Object.values(view?.pia?.sources ?? {}), ...Object.values(view?.pia?.folders ?? {})].includes('local')),
   );
+
+  private readonly anyForeign = computed(() => [this.ws.active(), this.ws.notes()].some((view) => (view?.foreign ?? []).length > 0));
 
   /** On the Private list itself, not merely under a folder that is. */
   isPrivate(vaultId: string, relativePath: string): boolean {
@@ -73,16 +82,51 @@ export class FolderPrivacyService {
   }
 
   async apply(action: PrivacyAction, vaultId: string, relativePath: string): Promise<void> {
-    const found = this.find(vaultId, relativePath);
+    const listed = this.find(vaultId, relativePath);
     // Every mark on the folder goes, or it would stay private; a new one stands once.
-    const places = action === 'mark' ? found.slice(0, 1) : found.filter(({ own }) => own?.state === 'local');
-    for (const { workspace, source, folder, own } of places) {
+    const places = action === 'mark' ? listed.slice(0, 1) : listed.filter(({ own }) => own?.state === 'local');
+    for (const found of places) {
+      const { workspace, folder, own } = found;
       const list = folder === '' ? 'sources' : 'folders';
       const change: PiaChange =
         own !== undefined && action === 'unmark'
           ? { op: 'remove', list, key: own.key, guarded: true }
-          : { op: 'set', list, key: folder === '' ? source : `${source}/${folder}`, state: 'local', guarded: true };
+          : { op: 'set', list, key: keyOf(found), state: 'local', guarded: true };
       await this.ws.update(workspace.id, { piaChange: change });
+    }
+  }
+
+  /** Marked as holding text from others itself, not merely inside a folder that is (ADR-0152). */
+  isForeign(vaultId: string, relativePath: string): boolean {
+    return this.anyForeign() && this.find(vaultId, relativePath).some((found) => foreignKeyOf(found) !== undefined);
+  }
+
+  /**
+   * *Unmark* for a folder marked as text from others; *Mark* for one that is not and lies in no marked one. Nothing
+   * while the marks in the workspace file cannot be read whole.
+   */
+  foreignActionFor(vaultId: string, relativePath: string): PrivacyAction | null {
+    const found = this.find(vaultId, relativePath);
+    if (found.length === 0 || found.some(({ workspace }) => foreignUnreadable(workspace.problems))) {
+      return null;
+    }
+    if (found.some((one) => foreignKeyOf(one) !== undefined)) {
+      return 'unmark';
+    }
+    return found.some(({ workspace, source, folder }) => piaAccessOf(marksOf(workspace.foreign), source, folder) === FOREIGN_MARK) ? null : 'mark';
+  }
+
+  async applyForeign(action: PrivacyAction, vaultId: string, relativePath: string): Promise<void> {
+    const found = this.find(vaultId, relativePath);
+    const changes =
+      action === 'mark'
+        ? found.slice(0, 1).map((one) => ({ id: one.workspace.id, key: keyOf(one), on: true }))
+        : found.flatMap((one) => {
+            const key = foreignKeyOf(one);
+            return key === undefined ? [] : [{ id: one.workspace.id, key, on: false }];
+          });
+    for (const { id, ...foreignChange } of changes) {
+      await this.ws.update(id, { foreignChange });
     }
   }
 

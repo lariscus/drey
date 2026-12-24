@@ -15,7 +15,7 @@ deny:
   - "*.sql"
 ```
 
-`pia:` holds the marks, `none` is the written form of Deny, and `deny:` is the list *Never read*. The names are older than their present meaning.
+`pia:` holds the marks, `none` is the written form of Deny, and `deny:` is the list *Never read*. The names are older than their present meaning. A third list, `foreign:`, names folders with [text from others](../text-from-others.md). It closes nothing, but it follows its folders and is remembered like the marks here.
 
 A workspace has a main folder and can have further folders, for example a repository. Each of them is called a **source** and has a name. The main folder has the name `main`. A mark begins with the name of the source, and the path inside it follows: `main/Investors` is the folder `Investors` in the main folder.
 

@@ -3,7 +3,7 @@
  * fields on an existing one — every other key (and its style and comments) survives, the approach of
  * `shared/frontmatter.ts`. Uses `yaml`, so it stays out of `chat-note/`, which a plugin renderer bundles.
  */
-import { Document, Scalar, isScalar, parseDocument } from 'yaml';
+import { Document, Scalar, isScalar, parseDocument, type YAMLSeq } from 'yaml';
 import { lineEndingOf, toLf, withLineEnding } from '../../line-endings';
 import { CHAT_KIND } from '../chat-note';
 import { frontmatterBlock } from '../../frontmatter-end';
@@ -17,6 +17,8 @@ export interface ChatFrontmatterPatch {
   readonly title?: string;
   /** D-293: a turn read a *Private* folder; never taken back. */
   readonly readPrivate?: true;
+  /** ADR-0152: every source of text from others the chat read so far; never taken back. */
+  readonly readForeign?: readonly string[];
 }
 
 /** The first fence of a new chat note, no turns yet. */
@@ -78,6 +80,9 @@ function patchLf(noteText: string, patch: ChatFrontmatterPatch): string {
   if (patch.readPrivate === true) {
     doc.set('readPrivate', true);
   }
+  if (patch.readForeign !== undefined) {
+    doc.set('readForeign', oneLine(doc, patch.readForeign));
+  }
   if (patch.session === null) {
     // Cleared (truncate) — remove the key entirely rather than writing `session: null`.
     if (doc.has('session')) {
@@ -93,6 +98,14 @@ function patchLf(noteText: string, patch: ChatFrontmatterPatch): string {
 function yamlText(doc: Document): string {
   const yaml = doc.toString({ flowCollectionPadding: false, lineWidth: 0 });
   return yaml.endsWith('\n') ? yaml : `${yaml}\n`;
+}
+
+/** The names on one line, each quoted: the chat note's reader takes no YAML. */
+function oneLine(doc: Document, names: readonly string[]): YAMLSeq {
+  const list = doc.createNode([]) as YAMLSeq;
+  list.flow = true;
+  list.items = names.map(quotedScalar);
+  return list;
 }
 
 function plainScalar(value: string): Scalar {

@@ -155,7 +155,7 @@ async function addHits(search: WordSearch, vault: ScopedVault, file: string, who
   if (found.out.length > 0) {
     found.out.push('');
   }
-  search.scope.disclose(vault.id, file);
+  await search.scope.discloseText(vault.id, file);
   found.out.push(...formatFile(search.scope.label(vault, file, search.resolved.labelled), content, hits, search.context));
 }
 

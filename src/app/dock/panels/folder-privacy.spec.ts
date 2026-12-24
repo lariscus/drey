@@ -1,6 +1,7 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { DreyApi, VaultFileEntry, WorkspacePatch, WorkspaceState, WorkspaceView } from '../../../../shared/ipc-api';
 import { PIA_ACCESS_INITIAL, applyPiaChange, type PiaAccess } from '../../../../packages/workspace/src/pia-access';
+import { applyForeignChange } from '../../../../packages/workspace/src/foreign-marks';
 import { ToastService } from '../../states';
 import { WorkspaceService } from '../../workspace';
 import { FilesPanel } from './files-panel';
@@ -33,9 +34,11 @@ const state = (workspace: WorkspaceView): WorkspaceState => ({ activeId: 'w', wo
 
 describe('the Private list from the Files panel', () => {
   let stored: PiaAccess = PIA_ACCESS_INITIAL;
+  let foreign: readonly string[] = [];
   const updateWorkspace = vi.fn((_id: string, patch: WorkspacePatch) => {
     stored = patch.piaChange === undefined ? stored : applyPiaChange(stored, patch.piaChange);
-    return Promise.resolve(state(view(stored)));
+    foreign = patch.foreignChange === undefined ? foreign : applyForeignChange(foreign, patch.foreignChange);
+    return Promise.resolve(state({ ...view(stored), foreign }));
   });
   const getWorkspaces = vi.fn(() => Promise.resolve(state(view(stored))));
   let fixture: ComponentFixture<FilesPanel>;
@@ -43,6 +46,7 @@ describe('the Private list from the Files panel', () => {
   async function mount(pia?: PiaAccess, problems: string[] = []): Promise<void> {
     updateWorkspace.mockClear();
     stored = pia ?? PIA_ACCESS_INITIAL;
+    foreign = [];
     window.dreyApi = {
       getActiveVault: () => Promise.resolve('E:/w'),
       getActiveVaultId: () => Promise.resolve(MAIN),
@@ -100,6 +104,26 @@ describe('the Private list from the Files panel', () => {
       fixture.detectChanges();
       expect(host().querySelector('.private-mark')).toBeNull();
     });
+  });
+
+  it('marks a folder as text from others beside the Private list, shows it, and takes it off again', async () => {
+    await mount({ default: 'ask', folders: { 'main/journal': 'local' } });
+    const entry = (): HTMLButtonElement | null => host().querySelector('.ctx-menu [data-action="foreign"]');
+    menuOn('journal');
+    expect(entry()!.textContent!.trim()).toBe('Mark as text from others');
+    entry()!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect([...row('journal')!.querySelectorAll('.private-mark')].map((mark) => mark.getAttribute('aria-label'))).toEqual(['Private', 'Text from others']);
+    });
+    expect(TestBed.inject(FolderPrivacyService).foreignActionFor(MAIN, 'journal/money')).toBeNull();
+    menuOn('journal');
+    expect(entry()!.textContent!.trim()).toBe('Unmark as text from others');
+    entry()!.click();
+    await vi.waitFor(() => expect(updateWorkspace.mock.calls).toEqual([
+      ['w', { foreignChange: { key: 'main/journal', on: true } }],
+      ['w', { foreignChange: { key: 'main/journal', on: false } }],
+    ]));
   });
 
   it('says so and reads the state again when the change is not made', async () => {

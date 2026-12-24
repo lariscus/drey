@@ -301,6 +301,7 @@ This map leads from what the owner can do to the page that explains it and to th
 | **Workspaces and files** | | |
 | Work with several folders and repositories as one workspace | [`WorkspaceManager`](building-blocks/vault-layer/README.md#workspacemanager-workspaces) | Vault layer, Shell |
 | Mark a folder as private | [Private folders](capabilities/private-folders.md) | Read point |
+| Be asked before a change after foreign text was read | [Text from others](capabilities/text-from-others.md) | Vault toolset, Plugins (Assistant), MCP server |
 | Open a file from outside the vaults | [`ExternalFileGate`](building-blocks/vault-layer/README.md#externalfilegate-files-outside-vaults) | Vault layer |
 | Commit, pull, merge | [Git](building-blocks/plugins/git/README.md) | Plugins |
 | **Other content in a tab** | | |
@@ -709,6 +710,7 @@ Rows 1 to 8 are ordered by severity; rows 9 to 14 are medium.
   - [Search](capabilities/search.md)
     - [A model searches](capabilities/search/a-model-searches.md)
   - [Spelling and dictation](capabilities/spelling-and-dictation.md)
+  - [Text from others](capabilities/text-from-others.md)
   - [Updating Drey](capabilities/updating.md)
 - Concepts that every part follows
   - [Window management](concepts/window-management.md)

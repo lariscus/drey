@@ -15,7 +15,7 @@ vi.mock('electron', () => ({
 }));
 
 import type { PiaAccess } from '../../packages/workspace/src/index';
-import { decideAccess, vaultAccessOf } from '../../shared/vault-tools';
+import { decideAccess, foreignFolderOf, vaultAccessOf } from '../../shared/vault-tools';
 import { dialog } from 'electron';
 import { tempDiskIgnoresCase } from '../testing/disk-case';
 import { VaultManager } from '../vault-manager';
@@ -75,6 +75,22 @@ describe('a folder renamed or moved in Drey keeps its mark', () => {
     await vaults.renameEntry('Clients', 'Customers', vault);
 
     expect(listsOf(id).folders).toEqual({ 'main/Customers/Beta': 'local', 'main/Customers/Beta/Public': 'open', 'main/Customers/Old': 'none' });
+  });
+
+  it('so does the mark of text from others, which closes nothing', async () => {
+    const id = await workspace('notes');
+    put('notes/Mails/2026/a.md');
+    manager.update(id, { foreignChange: { key: 'main/Mails/2026', on: true } });
+    const vault = vaultAt(at('notes'));
+
+    await vaults.renameEntry('Mails', 'Post', vault);
+
+    const access = vaultAccessOf(vaults.listWorkspaces(), false);
+    expect(manager.state().workspaces.find((ws) => ws.id === id)!.foreign).toEqual(['main/Post/2026']);
+    expect(['Post/2026/a.md', 'Post/b.md'].map((file) => foreignFolderOf(access, vault, file))).toEqual(['Post/2026', null]);
+    expect(read(vault, 'Post/2026/a.md')).toBe(read(vault, 'Post/b.md'));
+    manager.update(id, { foreignChange: { key: 'main/Post/2026', on: false } });
+    expect(fs.readFileSync(at('notes', '.drey', 'workspace.md'), 'utf8')).not.toContain('foreign');
   });
 
   it('is written in every workspace that holds the folder', async () => {

@@ -77,6 +77,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0147](09_architecture_decisions/0147-pia-is-core-crew-is-a-capability-of-hers.md) | Pia and the workspace memory are core, and a plugin adds a capability to her | Rejected |
 | [0148](09_architecture_decisions/0148-a-question-that-waits-is-checked-by-code.md) | A question that waits for the owner has one form, and code checks it | Proposed |
 | [0149](09_architecture_decisions/0149-a-notes-folder-stands-beside-the-open-project.md) | One notes folder stands beside whichever project is open, and its strictest marks count | Proposed |
+| [0152](09_architecture_decisions/0152-a-change-is-asked-after-text-from-others.md) | After a conversation has read text from others, every change of the vault is asked | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per

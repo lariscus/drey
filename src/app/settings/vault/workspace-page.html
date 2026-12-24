@@ -72,6 +72,8 @@
 
   <app-workspace-access [workspace]="view" [right]="piaNow()" [notice]="piaNotice()" (changed)="setPia($event)" (addFolder)="addPiaFolder($event)" />
 
+  <app-workspace-foreign [workspace]="view" [notice]="foreignNotice()" (changed)="setForeign($event)" (addFolder)="addForeignFolder()" />
+
   <app-set-card [title]="'workspace.settings.repo_tools' | t" section="repo-tools">
     <app-set-row key="workspace.deny" for="ws-deny" [label]="'workspace.settings.deny' | t" [description]="'workspace.settings.deny_desc' | t">
       <textarea id="ws-deny" class="sc-wide ws-deny" rows="3" spellcheck="false" autocomplete="off" [disabled]="off" [value]="denyText()" (change)="setDeny($any($event.target).value)"></textarea>

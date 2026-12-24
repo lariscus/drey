@@ -29,6 +29,8 @@ const ALL: Required<NonNullable<ChatCallOptions>> = {
   onToolEvent: noop,
   vaultToolsReadPrivate: noop,
   vaultToolsBound: () => true,
+  vaultToolsForeign: () => [],
+  vaultToolsReadForeign: noop,
   vetExternalCall: () => null,
 };
 

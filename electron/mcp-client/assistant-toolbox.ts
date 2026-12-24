@@ -2,6 +2,7 @@ import { webSearchReady, type AppConfig } from '../../shared/app-config';
 import { webSearchTarget } from '../../shared/config/provider-keys';
 import type { ToolApprovalRequest } from '../../shared/ipc-api';
 import type { ToolSpec } from '../../shared/llm';
+import { i18n } from '../../shared/i18n';
 import { type McpClientManager, serverIdOfTool } from './mcp-client-manager';
 import { raceSignal } from '../../shared/vault-tools';
 import { WEB_FETCH_SPEC, WEB_FETCH_TOOL_NAME, WEB_SEARCH_SPEC, WEB_SEARCH_TOOL_NAME, runWebFetch, runWebSearch } from '../../packages/web-tools/src/index';
@@ -11,6 +12,15 @@ import { WEB_FETCH_SPEC, WEB_FETCH_TOOL_NAME, WEB_SEARCH_SPEC, WEB_SEARCH_TOOL_N
  * are `[a-z0-9-]`), so "Always allow" can never hit a server by mistake.
  */
 export const WEB_SEARCH_SOURCE = 'web_search';
+
+/** The site of a fetched page, as the owner is told it: the host alone, for an address can carry a secret. */
+function siteOf(url: unknown): string {
+  try {
+    return new URL(String(url)).host || 'web';
+  } catch {
+    return 'web';
+  }
+}
 
 /** Asks the user about one external call; resolves `true` to run it. `signal` takes the question back. */
 export type ApproveToolCall = (request: Omit<ToolApprovalRequest, 'id'>, signal?: AbortSignal) => Promise<boolean>;
@@ -52,7 +62,21 @@ export class AssistantToolbox {
     return raceSignal(signal?.aborted === true ? Promise.resolve(false) : this.approve(request, signal), signal);
   }
 
+  /**
+   * Runs one call. `source` names where the text came from, once the call really went out: whatever it answered, a
+   * failure too, was written by others (ADR-0152). A refusal of Drey's own names none.
+   */
+  async runResult(name: string, argsJson: string, signal?: AbortSignal): Promise<{ readonly text: string; readonly source?: string }> {
+    let source: string | undefined;
+    const text = await this.answer(name, argsJson, { signal, sent: (to) => (source = to) });
+    return source === undefined ? { text } : { text, source };
+  }
+
   async run(name: string, argsJson: string, signal?: AbortSignal): Promise<string> {
+    return (await this.runResult(name, argsJson, signal)).text;
+  }
+
+  private async answer(name: string, argsJson: string, { signal, sent }: { readonly signal?: AbortSignal; sent(source: string): void }): Promise<string> {
     let args: Record<string, unknown> = {};
     try {
       const parsed: unknown = JSON.parse(argsJson || '{}');
@@ -74,6 +98,7 @@ export class AssistantToolbox {
       ) {
         return 'The user declined this call.';
       }
+      sent(i18n.t('confirm.foreign_web_search'));
       return this.search(args, webSearchTarget(tools.webSearch), signal);
     }
 
@@ -87,6 +112,7 @@ export class AssistantToolbox {
       ) {
         return 'The user declined this call.';
       }
+      sent(siteOf(args['url']));
       return this.fetchPage(args, signal);
     }
 
@@ -101,6 +127,7 @@ export class AssistantToolbox {
     ) {
       return 'The user declined this call.';
     }
+    sent(server.name);
     return this.clients.call(name, args, signal);
   }
 }

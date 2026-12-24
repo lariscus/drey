@@ -28,6 +28,7 @@ const REAL: Record<string, string | null> = {
   'private/to-open.md': 'open/a.md',
   'closed/c.md': 'closed/c.md',
   'chats/old.md': 'chats/old.md',
+  'chats/web.md': 'chats/web.md',
   'open/to-chat.md': 'chats/old.md',
 };
 
@@ -42,6 +43,7 @@ function deps(workspaces: () => readonly AccessWorkspace[] = () => [WORKSPACE]) 
         return 'notes';
       },
       realPath: (path: string) => (path in REAL ? Promise.resolve(REAL[path] ?? null) : Promise.reject(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }))),
+      readFile: (path: string) => Promise.resolve({ content: path === 'chats/web.md' ? '---\nreadForeign: ["example.org"]\n---\n' : '---\n---\n', modifiedMs: 1 }),
       listVaults: () => [],
       getActiveVaultId: () => 'notes',
       listAllVaults: () => [{ id: 'notes', name: 'Notes', path: '/n', exists: true, active: true }],
@@ -107,6 +109,13 @@ describe('judgeRead', () => {
     expect((await judgeRead(deps(() => { throw new Error('registry'); }), 'open/a.md', flagged)).closed).toMatch(/could not be read/);
     const unreadable = deps(() => [{ ...WORKSPACE, piaUnreadable: true }]);
     expect((await judgeRead(unreadable, 'open/a.md', flagged)).closed).toMatch(/denied/);
+  });
+
+  it('text from others (ADR-0152): a marked folder by name and by target, and the record of a chat that read some', async () => {
+    const marked = deps(() => [{ ...WORKSPACE, pia: { default: 'open' }, foreign: ['main/closed'] }]);
+    for (const [path, foreign] of [['closed/c.md', 'Notes/closed'], ['open/to-closed.md', 'Notes/closed'], ['chats/web.md', 'Notes/chats/web.md'], ['chats/old.md', undefined], ['open/a.md', undefined]] as const) {
+      expect((await judgeRead(marked, path, unflagged)).foreign, path).toBe(foreign);
+    }
   });
 
   it('outside a workspace: no folder gate, the deny list still holds', async () => {

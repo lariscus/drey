@@ -16,7 +16,7 @@ import type { PluginHostDeps } from './plugin-host';
 import type { ManagedVaults } from './managed-vaults';
 import { callTools, NO_COMPANION, type CompanionGuard } from './call-tools';
 import { judgeRead } from './judge-read';
-import { closedRefusal, landingOf } from '../../shared/vault-tools';
+import { closedRefusal, landingOf, nobodyToAsk } from '../../shared/vault-tools';
 import { rewriteFile } from './rewrite-file';
 
 export { assistantVaultOptions, runVaultToolResult, type CompanionGuard } from './call-tools';
@@ -272,6 +272,8 @@ export function buildLlmContext(
         });
       }),
     toolSpecs: (options) => callTools(deps, options, { companion, reader: { readsPrivate: deps.readPoint.readsPrivate(options?.model) } }).merged,
+    confirmCall: async ({ tool, args, foreign, signal }) =>
+      deps.vaultTools === undefined ? nobodyToAsk(foreign) : deps.vaultTools.askForeign({ tool, args: { ...args } }, foreign, signal),
     capabilities: () => llm.capabilities(),
     // req-878 (SDK 1.160): a responder's Stop reaches its generation.
     cancelTask: (taskId) => llmTasks.cancel(taskId),

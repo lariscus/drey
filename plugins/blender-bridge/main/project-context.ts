@@ -25,6 +25,8 @@ export interface ReadVerdict {
   readonly closed: string | null;
   /** It lies in a *Private* folder: reading it binds the conversation. */
   readonly private: boolean;
+  /** The folder with text from others it lies in, as the owner reads its name (ADR-0152). */
+  readonly foreign?: string;
 }
 
 /** The project as one turn's connection may read it: the defaults when the file is closed to it. */
@@ -32,6 +34,8 @@ export interface TurnProject {
   readonly project: ProjectFile;
   readonly closed: boolean;
   readonly private: boolean;
+  /** The folder with text from others its file lies in. */
+  readonly foreign?: string;
 }
 
 const NOT_JUDGED: ReadVerdict = { closed: 'Error: the app could not check this file against the access lists, so it is not read.', private: false };
@@ -110,7 +114,7 @@ export class ProjectContext {
       return { project: DEFAULT_PROJECT, closed: false, private: false };
     }
     const verdict = await this.judge({ vaultId, path: PROJECT_FILE_PATH }, mayReadPrivate);
-    return verdict.closed === null ? { project, closed: false, private: verdict.private } : { project: DEFAULT_PROJECT, closed: true, private: false };
+    return verdict.closed === null ? { project, closed: false, private: verdict.private, ...(verdict.foreign === undefined ? {} : { foreign: verdict.foreign }) } : { project: DEFAULT_PROJECT, closed: true, private: false };
   }
 
   readText(file: VaultFile): Promise<string> {

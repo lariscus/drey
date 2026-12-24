@@ -41,6 +41,7 @@ function rig(asks: boolean, allow: boolean) {
     makeTicket: async () => false,
     announce: () => undefined,
     privateAsks: async () => asks,
+    confirmCall: async () => null,
     confirmPrivate: async (target) => (confirmed.push(target.path), allow),
   });
   return { runner, rendered, confirmed };

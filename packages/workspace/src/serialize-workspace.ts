@@ -7,7 +7,7 @@ import type { WorkspaceDefinition } from './workspace';
 /**
  * Writes a definition back as `.drey/workspace.md`: the frontmatter in a
  * fixed key order (id, name, icon, color, folders, docs, chats, daily,
- * templates, prompts, deny, pia, language),
+ * templates, prompts, deny, pia, foreign, language),
  * empty keys left out, the purpose as body. Portable (req-508): a path is
  * written only when it is relative — an absolute one belongs to a device
  * (the registry's `paths`), never to the file. Round-trips with
@@ -23,7 +23,7 @@ export function serializeWorkspace(definition: WorkspaceDefinition, eol: '\n' | 
   if (definition.color !== '') {
     data['color'] = definition.color;
   }
-  // `folders`, `deny` or `pia` among the kept keys is one Drey could not read: it goes back as written, never as what was read of it.
+  // `folders`, `deny`, `pia` or `foreign` among the kept keys is one Drey could not read: it goes back as written, never as what was read of it.
   const held = (key: string): boolean => definition.other?.[key] !== undefined;
   if (definition.folders.length > 0 && !FOLDER_KEYS.some(held)) {
     data['folders'] = Object.fromEntries(
@@ -69,10 +69,11 @@ function noteFolderKeys(definition: WorkspaceDefinition): Record<string, string>
   return keys;
 }
 
-/** `deny:` and `pia:`, each unless it is kept as written. */
+/** `deny:`, `pia:` and `foreign:`, each unless it is kept as written. */
 const accessKeys = (definition: WorkspaceDefinition, held: (key: string) => boolean): Record<string, unknown> => ({
   ...(held('deny') ? {} : denyKey(definition)),
   ...(held('pia') ? {} : piaKey(definition)),
+  ...(held('foreign') || (definition.foreign ?? []).length === 0 ? {} : { foreign: [...definition.foreign!] }),
 });
 
 /** `deny:` (req-676) — only when the workspace adds a pattern. */

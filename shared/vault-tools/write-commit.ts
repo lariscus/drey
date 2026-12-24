@@ -1,13 +1,14 @@
 /**
  * One change of `vault_edit` / `vault_write` (ADR-0071): refuses what is refused anyway, then asks where the write
- * rule or ADR-0141's rule 3 says so — never twice, never before a refusal — applies and announces.
+ * rule, ADR-0141's rule 3 or text from others (ADR-0152) says so — never twice, never before a refusal — applies and announces.
  */
 import { reviewSidecarPathFor } from '../review';
 import type { OpenTabOutcome } from '../change-in-tab';
 import { NoteChangedError } from '../note-changed';
 import { currentText, type CurrentText } from './current-text';
+import { nobodyToAsk } from './foreign';
 import type { ScopedVault } from './scope';
-import { fail, NO_VAULT, type McpToolResult, type VaultWriteRule } from './types';
+import { fail, NO_VAULT, refuse, type McpToolResult, type VaultWriteRule } from './types';
 import { recordChange, recordsChange, suggestChange, suggests } from './suggest';
 import { raceSignal, refuseSidecar, WRITES_OFF, type WriteContext } from './write-context';
 
@@ -30,19 +31,29 @@ async function confirmChange(
   ctx: WriteContext,
   vault: ScopedVault,
   change: { readonly path: string; readonly before: string; readonly after: string; readonly mode: 'overwrite' | 'append' },
-  privateRead: boolean,
+  because: { readonly privateRead: boolean; readonly foreign: readonly string[]; readonly creates: boolean },
 ): Promise<McpToolResult | null> {
+  if (because.foreign.length > 0 && ctx.deps.mayAsk?.() === false) {
+    return refuse(nobodyToAsk(because.foreign));
+  }
   const approved = await raceSignal(
     ctx.deps.confirmWrite({
       ...change,
       vaultId: vault.id,
       vaultName: vault.name,
       ...(ctx.origin === 'assistant' ? { origin: 'assistant' as const } : {}),
-      ...(privateRead ? { reason: 'private-read' as const } : {}),
+      ...(because.creates ? { creates: true as const } : {}),
+      ...(because.privateRead ? { reason: 'private-read' as const } : {}),
+      ...(because.foreign.length > 0 ? { foreign: because.foreign } : {}),
     }),
     ctx.signal,
   );
   return approved ? null : fail('Error: the user declined this change — nothing was written. Do not try again unless they ask.');
+}
+
+/** The reason of a suggestion made after text from others was read: the owner decides by it, so it names the sources, but no *Private* folder: it is written beside the note. */
+function whyAfter(why: string | undefined, foreign: readonly string[]): string | undefined {
+  return foreign.length === 0 || (why ?? '').trim() === '' ? why : `${why!.trim()}\n\n(Read before this: text from others, ${foreign.join(', ')}.)`;
 }
 
 type FileNow = CurrentText | null;
@@ -165,8 +176,11 @@ export async function commit(
   }
   const asked = await privateAsks(ctx, vault, path, route);
   const unasked = route.kind === 'suggest' || (route.recorded && ctx.rule !== 'off');
-  if (asked || (rule === 'confirm' && !unasked)) {
-    const refused = await confirmChange(ctx, vault, { path, before, after, mode }, asked);
+  // ADR-0152: after text from others every change is asked. A suggestion changes nothing until he accepts it, so it is
+  // that question itself, and says what was read with its reason.
+  const foreign = ctx.scope.foreignSources;
+  if (asked || (foreign.length > 0 && route.kind === 'write') || (rule === 'confirm' && !unasked)) {
+    const refused = await confirmChange(ctx, vault, { path, before, after, mode }, { privateRead: asked, foreign, creates: file === null });
     if (refused !== null) {
       return refused;
     }
@@ -178,7 +192,7 @@ export async function commit(
     file = now;
   }
   if (route.kind === 'suggest') {
-    return suggestChange(ctx, vault, { path, before, after, why });
+    return suggestChange(ctx, vault, { path, before, after, why: whyAfter(why, ctx.scope.sourcesForFile) });
   }
   const done = await apply(ctx, vault, path, file, after, rule === 'live');
   if (typeof done !== 'string') {

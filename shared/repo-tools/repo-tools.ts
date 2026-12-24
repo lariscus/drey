@@ -9,8 +9,9 @@
 import type { ToolSpec } from '../llm';
 import { untrustedResult } from '../llm';
 import { GIT_LOG, REPO_GREP, REPO_LIST, REPO_READ, REPO_TOOL_NAMES, repoToolSpecs } from './defs';
-import { gitLog, repoGrep, repoList, repoRead } from './repo-ops';
-import { RepoRefusal, repoOf } from './repo-paths';
+import { gitLog, repoGrep, repoList, repoRead, type RepoAnswer } from './repo-ops';
+import { RepoRefusal, realPlace, repoOf } from './repo-paths';
+import { foreignFoldersIn, foreignLabel, foreignWithin } from '../vault-tools';
 import type { RepoHost, RepoRef } from './types';
 
 function isAbort(error: unknown, signal: AbortSignal | undefined): boolean {
@@ -24,6 +25,25 @@ function argsOf(argsJson: string): Readonly<Record<string, unknown>> | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The folders with text from others a call showed something of, each path judged by its name and where it really lies;
+ * every marked one where it cannot be told what was shown. The files of a commit are named as they were, so by name.
+ */
+async function foreignOf(host: RepoHost, repo: RepoRef, name: string, { shown }: RepoAnswer): Promise<readonly string[]> {
+  const marks = repo.foreign;
+  if (marks === undefined) {
+    return [];
+  }
+  const folders = new Set<string>(shown === null ? foreignFoldersIn(marks) : []);
+  for (const path of new Set(shown ?? [])) {
+    const folder = foreignWithin(marks, path) ?? (name === GIT_LOG ? null : foreignWithin(marks, (await realPlace(host, repo, path)) ?? path));
+    if (folder !== null) {
+      folders.add(folder);
+    }
+  }
+  return [...folders].map((one) => foreignLabel(repo.name, one));
 }
 
 export class RepoTools {
@@ -44,17 +64,18 @@ export class RepoTools {
     return (await this.runResult(name, argsJson, repos, signal)).text;
   }
 
-  /** {@link run}'s text, and whether the call was let through on a repository that holds a *Private* folder. */
-  async runResult(name: string, argsJson: string, repos: readonly RepoRef[], signal?: AbortSignal): Promise<{ readonly text: string; readonly private?: true }> {
+  /** {@link run}'s text, whether the call was let through on a repository that holds a *Private* folder, and the folders with text from others it read. */
+  async runResult(name: string, argsJson: string, repos: readonly RepoRef[], signal?: AbortSignal): Promise<{ readonly text: string; readonly private?: true; readonly foreign?: readonly string[] }> {
     const args = argsOf(argsJson);
     if (args === null) {
       return { text: `Error: the arguments of ${name} are not a JSON object.` };
     }
     try {
       const repo = repoOf(repos, args['repo']);
-      const text = await this.dispatch(name, repo, args, signal);
+      const answer = await this.dispatch(name, repo, args, signal);
       const where = typeof args['path'] === 'string' && args['path'].trim() !== '' ? `${repo.name}/${args['path'].trim()}` : repo.name;
-      return { text: untrustedResult('repo', where, text), ...(repo.private === true ? { private: true as const } : {}) };
+      const foreign = await foreignOf(this.host, repo, name, answer);
+      return { text: untrustedResult('repo', where, answer.text), ...(repo.private === true ? { private: true as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) };
     } catch (error) {
       if (isAbort(error, signal)) {
         throw error;
@@ -66,7 +87,7 @@ export class RepoTools {
     }
   }
 
-  private dispatch(name: string, repo: RepoRef, args: Readonly<Record<string, unknown>>, signal: AbortSignal | undefined): Promise<string> {
+  private dispatch(name: string, repo: RepoRef, args: Readonly<Record<string, unknown>>, signal: AbortSignal | undefined): Promise<RepoAnswer> {
     switch (name) {
       case REPO_LIST:
         return repoList(this.host, repo, args, signal);

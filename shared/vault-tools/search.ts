@@ -109,7 +109,7 @@ async function searchByTags(
       }
       total++;
       if (blocks.length < limit) {
-        scope.disclose(target.id, path);
+        await scope.discloseText(target.id, path);
         blocks.push(
           `${scope.label(target, path, resolved.labelled)}:${hit.line} — ${hit.heading}\n  ${clip(hit.snippet)}`,
         );

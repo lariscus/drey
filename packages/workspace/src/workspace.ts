@@ -75,6 +75,8 @@ export interface WorkspaceDefinition {
    * each source and on single folders inside one; absent = every folder on request.
    */
   readonly pia?: PiaAccess;
+  /** The sources and folders that hold text from others (`foreign:`), by their keys (`foreign-marks.ts`); absent = none. */
+  readonly foreign?: readonly string[];
   /** req-934: the project language (`language:`); absent = English. */
   readonly language?: ProjectLanguage;
   /** The frontmatter keys this version does not read, each as its source text; the writer puts them back after its own. */

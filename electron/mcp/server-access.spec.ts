@@ -4,7 +4,7 @@ import type { VaultFileEntry, VaultStatus } from '../../shared/ipc-api';
 import type { SdkTaskRecord } from '../../shared/plugin-api';
 import type { FolderWorkspace } from '../../shared/vault-tools';
 import { ReadPoint } from '../access/read-point';
-import { createVaultMcpServer } from './server';
+import { ForeignReads, createVaultMcpServer } from './server';
 import { VaultTools, type VaultToolDeps } from './vault-tools';
 import { NO_LINKS } from '../../shared/no-links.fixture';
 
@@ -40,7 +40,7 @@ const WORKSPACE: FolderWorkspace = {
   sources: [{ name: 'Notes', kind: 'main', vaultId: 'notes' }],
 };
 
-function vaultTools(): VaultTools {
+function vaultTools(over: Partial<VaultToolDeps> = {}): VaultTools {
   const files = Object.keys(NOTES);
   const deps: VaultToolDeps = {
     vault: {
@@ -72,13 +72,14 @@ function vaultTools(): VaultTools {
     rename: async (request) => ({ path: request.toRel, written: [], buffers: [], assets: [], failed: [] }),
     announce: () => undefined,
     announceRefresh: () => undefined,
+    ...over,
   };
   return new VaultTools(deps);
 }
 
-async function connected(): Promise<Client> {
+async function connected(workspace = WORKSPACE, tools = vaultTools(), reads = new ForeignReads()): Promise<Client> {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-  await createVaultMcpServer(vaultTools(), '9.9.9', undefined, () => new ReadPoint({ workspaces: () => [WORKSPACE], repositories: { isEnabled: () => false, state: () => { throw new Error('unused'); } }, connection: () => ({}) }).mcpCallOptions()).connect(serverSide);
+  await createVaultMcpServer(tools, '9.9.9', undefined, () => new ReadPoint({ workspaces: () => [workspace], repositories: { isEnabled: () => false, state: () => { throw new Error('unused'); } }, connection: () => ({}) }).mcpCallOptions(), reads).connect(serverSide);
   const client = new Client({ name: 'spec', version: '1' }, { capabilities: {} });
   await client.connect(clientSide);
   return client;
@@ -119,6 +120,21 @@ describe('a program on the MCP server reads no Local only or Deny folder (C1)', 
     expect(text).not.toContain('diary');
     expect(text).not.toContain('plan.md');
     expect(text).not.toContain('.env');
+  });
+});
+
+describe('text from others, read by a connected program (ADR-0152)', () => {
+  it('has the change of any program asked from then on, although programs may write unasked; a mark is not told to it', async () => {
+    const asked: unknown[] = [];
+    const tools = vaultTools({ getConfig: () => ({ mcp: { yolo: true } }), confirmWrite: async ({ path, foreign }) => (asked.push([path, foreign]), false) });
+    const marked = { ...WORKSPACE, foreign: ['main/open'] };
+    const reads = new ForeignReads();
+    const [one, other] = [await connected(marked, tools, reads), await connected(marked, tools, reads)];
+    const write = { path: 'asked/new.md', content: 'x', mode: 'create' };
+    expect(await textOf(other, 'vault_write', write)).not.toMatch(/^Error: /);
+    expect(Object.keys(await one.callTool({ name: 'vault_read', arguments: { path: 'open/a.md' } }))).toEqual(['content']);
+    expect(await textOf(other, 'vault_write', write)).toMatch(/^Error: /);
+    expect(asked).toEqual([['asked/new.md', ['Notes/open']]]);
   });
 });
 

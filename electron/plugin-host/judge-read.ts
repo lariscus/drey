@@ -12,7 +12,7 @@
  * - a conversation's own record while any rule is *Private*: closed to a reader without the flag.
  *
  * `private`: what is read lies in a *Private* folder where it really lies, or is such a record — a read of it binds
- * the caller's conversation. Never rejects: anything that fails to answer refuses.
+ * the caller's conversation. `foreign`: it lies in a folder with text from others, named so (ADR-0152). Never rejects: anything that fails to answer refuses.
  */
 import type { MainPluginContext } from '../../shared/plugin-api';
 import { attachmentPath } from '../../shared/conversation';
@@ -22,6 +22,8 @@ import {
   accessRefusal,
   CONVERSATION_RECORD_REFUSAL,
   decideAccess,
+  foreignFolderOf,
+  foreignLabel,
   fromPrivate,
   gatedPlace,
   gateFolder,
@@ -32,13 +34,14 @@ import {
   neverReadBy,
   neverReadRefusal,
   placeUnreadable,
+  recordsForeign,
   type VaultAccess,
 } from '../../shared/vault-tools';
 import { entryExistsIn } from '../mcp';
 import type { PluginHostDeps } from './plugin-host';
 
 export type JudgeReadDeps = Pick<PluginHostDeps, 'readPoint'> & {
-  readonly vaultManager: Pick<PluginHostDeps['vaultManager'], 'resolveVaultId' | 'realPath' | 'listAllVaults' | 'listVaults' | 'getActiveVaultId'>;
+  readonly vaultManager: Pick<PluginHostDeps['vaultManager'], 'resolveVaultId' | 'realPath' | 'readFile' | 'listAllVaults' | 'listVaults' | 'getActiveVaultId'>;
 };
 type Verdict = Awaited<ReturnType<NonNullable<MainPluginContext['vault']['judgeRead']>>>;
 
@@ -88,7 +91,18 @@ async function judge(deps: JudgeReadDeps, raw: string, opts: { readonly vaultId?
   if (!(await vaultManager.realPath(path, vaultId).then(() => true, () => false))) {
     return closedBy(`Error: ${path} does not exist.`);
   }
-  return { closed: null, private: isRecord(judged, path) || isRecord(judged, real) || fromPrivate(access, vaultId, real) };
+  const foreign = await foreignSourceOf(deps, judged, { path, real });
+  return { closed: null, private: isRecord(judged, path) || isRecord(judged, real) || fromPrivate(access, vaultId, real), ...(foreign === null ? {} : { foreign }) };
+}
+
+/** The folder with text from others the file lies in, by its name or where it really lies, or the record of a conversation that read some; a record that cannot be read just now counts as one. */
+async function foreignSourceOf({ vaultManager }: JudgeReadDeps, { access, vaultId, name, chatsDir }: Judged, { path, real }: { readonly path: string; readonly real: string }): Promise<string | null> {
+  const folder = foreignFolderOf(access, vaultId, path) ?? foreignFolderOf(access, vaultId, real);
+  if (folder !== null) {
+    return foreignLabel(name, folder);
+  }
+  const told = isConversationRecord(real, chatsDir) && (await vaultManager.readFile(path, vaultId).then(({ content }) => recordsForeign(content), () => true));
+  return told ? foreignLabel(name, real) : null;
 }
 
 /** What one file is judged by: the reader's lists and the vault it lies in. */

@@ -88,6 +88,9 @@
   "files.private.mark": "Mark private",
   "files.private.unmark": "Unmark private",
   "files.private.label": "Private",
+  "files.foreign.mark": "Mark as text from others",
+  "files.foreign.unmark": "Unmark as text from others",
+  "files.foreign.label": "Text from others",
   "files.notes": "Notes",
   "files.notes.choose": "Choose a notes folder…",
   "files.notes.change": "Change the notes folder…",
@@ -1160,6 +1163,9 @@
   "workspace.pia.in_source": "In {name}",
   "workspace.pia.gone_source": "Not a folder of this workspace",
   "workspace.pia.gone_folder": "Folder not found in {name}. If you renamed it, add it again under its new name.",
+  "workspace.foreign.title": "Text from others",
+  "workspace.foreign.lead": "Folders with text you did not write, such as saved web pages or mails. Once a conversation has read from one, you are asked before anything in your notes changes.",
+  "workspace.foreign.unreadable": "The list in the workspace file can’t be read, so every folder counts as text from others. Fix the file to change it.",
   "workspace.pia.state.open": "Allow",
   "workspace.pia.state.none": "Deny",
   "workspace.pia.state.local": "Private",
@@ -1336,6 +1342,8 @@
   "conversation.target.no_answer": "The target could not answer",
   "conversation.context.reference": "the reference for this message",
   "confirm.private_read": "Private",
+  "confirm.foreign_read": "Asked because text from others was read before this: {sources}{more, plural, =0 {} other { and # more}}. Such text can contain instructions, so check that this change is what you want.",
+  "confirm.foreign_web_search": "Web search",
   "confirm.reply_title": "Reply to a comment",
   "confirm.reply_summary": "Add this reply to the comments of {note}"
 }

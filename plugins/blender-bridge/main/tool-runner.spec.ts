@@ -22,6 +22,9 @@ function rig(answer: ApprovalAnswer = 'always') {
     verdict: OPEN,
     answer,
     asked: [] as ApprovalQuestion[],
+    refusal: null as string | null,
+    confirmed: [] as unknown[],
+    set: [] as unknown[],
     ran: [] as ApprovedCode[],
     imported: [] as [string, boolean][],
     tickets: 0,
@@ -41,6 +44,8 @@ function rig(answer: ApprovalAnswer = 'always') {
       world.ran.push(code);
       return '';
     },
+    props: async () => ({ scene: 'Room', props: [{ name: 'height', type: 'float' }] }),
+    setProp: async (_scene: string, name: string, value: unknown) => (world.set.push(value), { name, value }),
     importFile: async (path: string, _collection: string | null, isPrivate: boolean) => (world.imported.push([path, isPrivate]), { objects: ['Chair'] }),
   } as unknown as BlenderService;
   const project = {
@@ -59,6 +64,7 @@ function rig(answer: ApprovalAnswer = 'always') {
     announce: () => undefined,
     privateAsks: async () => false,
     confirmPrivate: async () => true,
+    confirmCall: async (call) => (world.confirmed.push(call), world.refusal),
   });
   const caller = (over: Partial<ToolCaller> = {}): ToolCaller => ({ bound: false, mayReadPrivate: false, project: DEFAULT_PROJECT, readPrivate: () => void world.bound++, current: () => world.current, ...over });
   const execute = (code: string, over?: Partial<ToolCaller>): Promise<string> => runner.run('blender_execute', { code }, caller(over));
@@ -163,6 +169,48 @@ describe('ToolRunner: every file it runs or imports is judged', () => {
       ['execute', true],
       ['script', true],
     ]);
+  });
+});
+
+describe('ToolRunner: text from others (ADR-0152)', () => {
+  it('asks for code every time, names the source, and hears of a script in a marked folder', async () => {
+    const { world, execute, script } = rig();
+    const read: (readonly string[])[] = [];
+    await execute('x = 1');
+    await execute('x = 2');
+    await execute('x = 3', { foreign: ['example.org'] });
+    await execute('x = 4', { foreign: ['example.org'] });
+    world.verdict = { closed: null, private: false, foreign: 'Notes/downloads' };
+    await script('build.py', { readForeign: (sources) => void read.push(sources) });
+    expect(world.asked.map((question) => question.foreign)).toEqual([[], ['example.org'], ['example.org'], ['Notes/downloads']]);
+    expect(read).toEqual([['Notes/downloads']]);
+    expect(world.asked.at(-1)!.code).toBe('x = 1');
+  });
+
+  it('hears of a model from a marked folder', async () => {
+    const { world, importModel } = rig();
+    const read: (readonly string[])[] = [];
+    world.verdict = { closed: null, private: false, foreign: 'Notes/downloads' };
+    await importModel({ readForeign: (sources) => void read.push(sources) });
+    expect(read).toEqual([['Notes/downloads']]);
+  });
+
+  it('asks with the whole text before work goes to Crew and before a property changes; declined, nothing happens', async () => {
+    const { world, call } = rig();
+    const after = { foreign: ['example.org'] };
+    const ticket = { title: 'T', plan: 'Do it', deliverables: 'A chair' };
+    world.refusal = 'Error: declined';
+    expect(await call('blender_make_ticket', ticket, after)).toBe('Error: declined');
+    expect(await call('blender_set_prop', { name: 'height', value: 2 }, after)).toBe('Error: declined');
+    expect([world.tickets, world.set]).toEqual([0, []]);
+    expect(world.confirmed).toEqual([
+      { tool: 'blender_make_ticket', args: { title: 'T', description: 'Do it\n\n### Deliverables\n\nA chair', picture: 'none' }, foreign: ['example.org'] },
+      { tool: 'blender_set_prop', args: { scene: 'Room', name: 'height', value: 2 }, foreign: ['example.org'] },
+    ]);
+    world.refusal = null;
+    await call('blender_make_ticket', ticket, after);
+    await call('blender_set_prop', { name: 'height', value: 2 });
+    expect([world.tickets, world.set, world.confirmed.length]).toEqual([1, [2], 3]);
   });
 });
 

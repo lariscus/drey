@@ -48,6 +48,8 @@ export interface CallGroupTools {
   run(name: string, argsJson: string, signal?: AbortSignal): Promise<string>;
   /** Whether `name` belongs to a group that changes things (`writes`). */
   writes(name: string): boolean;
+  /** The group whose tool `name` answers with text from others; null for any other tool. */
+  foreign(name: string): string | null;
 }
 
 /** What a call asks of the registry. */
@@ -105,9 +107,12 @@ export class ConversationTools {
         return provider === undefined ? Promise.resolve(`Error: there is no tool "${name}" in this call.`) : runTool(provider, name, argsJson, signal);
       },
       writes: (name) => owners.get(name)?.writes === true,
+      foreign: (name) => foreignGroup(owners.get(name)),
     };
   }
 }
+
+const foreignGroup = (provider: ConversationToolProvider | undefined): string | null => (provider?.foreign === true ? provider.group : null);
 
 const named = (groups: readonly string[] | 'all', group: string): boolean => groups === 'all' || groups.includes(group);
 
@@ -147,7 +152,8 @@ export function mcpProviderOf(provider: ConversationToolProvider): PluginMcpTool
       })),
     call: async (name, args) => {
       const result = await provider.call(name, JSON.stringify(args));
-      return typeof result === 'string' ? { text: result } : result;
+      const source = foreignGroup(provider);
+      return { ...(typeof result === 'string' ? { text: result } : result), ...(source === null ? {} : { foreign: [source] }) };
     },
   };
 }

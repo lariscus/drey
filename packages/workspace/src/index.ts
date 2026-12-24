@@ -44,6 +44,7 @@ export {
   type PiaAccessState,
   type PiaFolderRule,
 } from './pia-access';
+export { ALL_FOREIGN, applyForeignChange, foreignKeysOf, foreignUnreadable, marksOf, type ForeignChange } from './foreign-marks';
 export {
   applyMarkChanges,
   marksOfSource,

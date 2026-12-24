@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { McpWriteRequest } from '../../../shared/ipc-api';
 import { pickPreviewStyle } from '../../../shared/text-diff';
 import { I18nService } from '../i18n';
-import { ConfirmationService } from '../llm';
+import { ConfirmationService, foreignReason } from '../llm';
 import { VaultService } from '../vault';
 
 /**
@@ -63,6 +63,7 @@ export class McpBridgeService {
               : `${request.mode === 'append' ? 'Append to' : 'Overwrite'} ${target}`,
         // ADR-0141 rule 3: a change asked because the conversation read Private says so.
         ...(request.reason === 'private-read' ? { tag: this.i18n.t('confirm.private_read') } : {}),
+        ...(request.foreign === undefined ? {} : { reason: foreignReason(this.i18n, request.foreign) ?? '' }),
         previewStyle: pickPreviewStyle(request.before, request.after),
         before: request.before,
         after: request.after,

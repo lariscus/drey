@@ -31,7 +31,7 @@ function rig() {
     on: (_event: string, listener: typeof ask) => ((ask = listener), () => (ask = () => undefined)),
   } as unknown as Bridge;
   const stop = registerApprovals(api, ((key: string) => key) as never, bridge);
-  return { calls, stop, ask: (id: string) => ask({ ...REQUEST, id }) };
+  return { calls, stop, ask: (id: string, more: object = {}) => ask({ ...REQUEST, id, ...more }) };
 }
 
 afterEach(() => document.body.replaceChildren());
@@ -58,6 +58,14 @@ describe('the approval dialog', () => {
     document.querySelector('.bb-approval')!.dispatchEvent(new MouseEvent('mousedown'));
     stop();
     expect(calls).toEqual([['approvalAnswer', { id: 'q1', answer: 'deny' }]]);
+  });
+
+  it('shows the code of a script, and writes out characters that make it look like other code', async () => {
+    const { stop, ask } = rig();
+    ask('q1', { kind: 'script', subject: 'build.py', code: 'allowed = "\u202eyes"' });
+    await new Promise((resolve) => setTimeout(resolve)); // the code is drawn once it is coloured
+    expect(document.querySelector('.bb-code')?.textContent).toBe('allowed = "\\u202eyes"');
+    stop();
   });
 
   it('answers once, with the button pressed', () => {

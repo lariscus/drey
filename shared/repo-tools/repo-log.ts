@@ -14,8 +14,14 @@ export const LOG_FORMAT: readonly string[] = ['--date=short', '--format=%x1e%h%x
 const MORE = 200;
 const LOOKS = 5;
 
+/** A commit as the reader may see it, and the files it touched; null: git did not name them all, or in a way that cannot be judged. */
+export interface OpenCommit {
+  readonly line: string;
+  readonly files: readonly string[] | null;
+}
+
 export interface OpenCommits {
-  readonly lines: readonly string[];
+  readonly commits: readonly OpenCommit[];
   /** Whether a commit was left out. */
   readonly held: boolean;
   /** Fewer than asked for, and older commits were not looked at. */
@@ -32,42 +38,44 @@ const NO_SUBJECT = '[subject left out: it also touches files closed to you]';
 
 /** The newest commits the reader may see; `read` is `git log` for a number of commits after the first `skip`. */
 export async function openCommits(repo: RepoRef, { limit, searched }: LogAsk, read: (count: number, skip: number) => Promise<GitResult>): Promise<OpenCommits> {
-  const lines: string[] = [];
+  const open: OpenCommit[] = [];
   let held = false;
   let skip = 0;
   let ended = false;
-  for (let look = 0; look <= LOOKS && lines.length < limit && !ended; look += 1) {
+  for (let look = 0; look <= LOOKS && open.length < limit && !ended; look += 1) {
     const count = look === 0 ? limit : MORE;
     const { stdout, cut } = await read(count, skip);
     const commits = stdout.split('\x1e').filter((block) => block.trim() !== '');
-    const open = commits.flatMap((block, i) => (cut === true && i === commits.length - 1 ? cutOff(repo, block, searched) : shown(repo, block, searched)));
-    lines.push(...open);
-    held ||= open.length < commits.length;
+    const some = commits.flatMap((block, i) => (cut === true && i === commits.length - 1 ? cutOff(repo, block, searched) : shown(repo, block, searched)));
+    open.push(...some);
+    held ||= some.length < commits.length;
     skip += commits.length;
     ended = commits.length === 0 || (cut !== true && commits.length < count);
   }
-  return { lines: lines.slice(0, limit), held, stopped: !ended && lines.length < limit };
+  return { commits: open.slice(0, limit), held, stopped: !ended && open.length < limit };
 }
 
 const withoutSubject = (line: string): string => [...line.split('\t').slice(0, 3), NO_SUBJECT].join('\t');
 
 /** A commit whose files git did not name to the end: one of the rest may be closed, so it is taken for one that touches closed files. */
-function cutOff(repo: RepoRef, block: string, searched: boolean): string[] {
+function cutOff(repo: RepoRef, block: string, searched: boolean): OpenCommit[] {
   const [head = '', ...rest] = block.split('\n');
   const files = rest.slice(0, -1).filter((file) => file.trim() !== '');
-  return searched || !files.some((file) => isOpen(repo, file)) ? [] : [withoutSubject(head.trimEnd())];
+  return searched || !files.some((file) => isOpen(repo, file)) ? [] : [{ line: withoutSubject(head.trimEnd()), files: null }];
 }
 
 /** The commit's line as the reader may see it; none for one that is left out. */
-function shown(repo: RepoRef, block: string, searched: boolean): string[] {
+function shown(repo: RepoRef, block: string, searched: boolean): OpenCommit[] {
   const [head = '', ...rest] = block.split('\n');
   const line = head.trimEnd();
-  const files = repo.access === undefined && repo.deny === undefined ? [] : rest.filter((file) => file.trim() !== '');
+  const named = rest.filter((file) => file.trim() !== '');
+  const files = repo.access === undefined && repo.deny === undefined ? [] : named;
+  const told = named.length === 0 || named.some((file) => file.startsWith('"')) ? null : named;
   const open = files.filter((file) => isOpen(repo, file));
   if (open.length === files.length) {
-    return files.length === 0 && (repo.access !== undefined || repo.deny !== undefined) ? [] : [line];
+    return files.length === 0 && (repo.access !== undefined || repo.deny !== undefined) ? [] : [{ line, files: told }];
   }
-  return open.length === 0 || searched ? [] : [withoutSubject(line)];
+  return open.length === 0 || searched ? [] : [{ line: withoutSubject(line), files: told }];
 }
 
 /** git writes a name with a quote or a control character in quotes: it cannot be judged. A picture or another binary file closes nothing. */

@@ -65,6 +65,7 @@ const plugin: MainPluginModule = {
         ),
       confirmPrivate: (file) =>
         ctx.vault.confirmWrite({ path: file.path, before: '', after: ctx.i18n.t('blender_bridge.render.private_confirm'), reason: 'private-read', mode: 'create', vaultId: file.vaultId }),
+      confirmCall: (call) => ctx.llm.confirmCall(call),
       watchWindow: (gone) => watchWindow(ctx.app.getMainWindow(), gone),
       readsPrivate: mayRead,
       readPrivate: () => turns.bind(),

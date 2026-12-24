@@ -21,6 +21,8 @@ export interface TemplateJudgeDeps {
   readonly mayReadPrivate: boolean;
   /** A read let a template of a *Private* folder through: the turn read Private. */
   readonly onPrivate: () => unknown;
+  /** A read let a template of a folder with text from others through (ADR-0152); absent: nobody keeps it. */
+  readonly onForeign?: (sources: readonly string[]) => unknown;
   /** ADR-0141 rule 3: the conversation read *Private*; absent = not bound. */
   readonly bound?: () => boolean;
   /** Where a change at `path` really lands, links followed (`ctx.vault.landingOf`); absent: its own name. */
@@ -65,6 +67,9 @@ export function templateJudge(deps: TemplateJudgeDeps): (path: string, reading: 
       }
       if (verdict.private) {
         await deps.onPrivate();
+      }
+      if (verdict.foreign !== undefined) {
+        await deps.onForeign?.([verdict.foreign]);
       }
       return null;
     }

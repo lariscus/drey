@@ -9,11 +9,17 @@ import { isLinkedFileRefusal } from '../../packages/workspace/src/deny/linked-fi
 import { globToRegExp, isClosed } from '../vault-tools';
 import { isReadablePath } from './deny';
 import { LOG_FORMAT, openCommits, type OpenCommits } from './repo-log';
-import { RepoRefusal, assertReadable, relativePathOf, resolvedFile } from './repo-paths';
+import { RepoRefusal, assertReadable, realPlace, relativePathOf, resolvedFile } from './repo-paths';
 import { holdsClosed, isRepoReleased, repoDecision, repoGatedLines, repoRefusal } from './repo-gate';
 import { REPO_LIMITS, type GitResult, type RepoHost, type RepoRef } from './types';
 
 type Args = Readonly<Record<string, unknown>>;
+
+/** What one call answers, and the files and folders the text names or shows, relative to the repository; null: it cannot be told which. */
+export interface RepoAnswer {
+  readonly text: string;
+  readonly shown: readonly string[] | null;
+}
 
 const clip = (line: string): string => (line.length > REPO_LIMITS.lineChars ? `${line.slice(0, REPO_LIMITS.lineChars)}…` : line);
 
@@ -36,8 +42,8 @@ async function gitOk(host: RepoHost, repo: RepoRef, gitArgs: readonly string[], 
   return result;
 }
 
-/** Folds many paths into the next folder level under `base`, with counts. */
-function folded(paths: readonly string[], base: string): string[] {
+/** Folds many paths into the next folder level under `base`: each folder with its number of files, a file with null. */
+function folded(paths: readonly string[], base: string): (readonly [path: string, files: number | null])[] {
   const counts = new Map<string, number>();
   const files: string[] = [];
   for (const path of paths) {
@@ -50,7 +56,7 @@ function folded(paths: readonly string[], base: string): string[] {
       counts.set(folder, (counts.get(folder) ?? 0) + 1);
     }
   }
-  return [...[...counts].map(([folder, n]) => `${folder} (${n} files)`), ...files];
+  return [...counts, ...files.map((file): readonly [string, null] => [file, null])];
 }
 
 /** req-817: a folder the gate excludes is refused as a whole; one on request may still hold released folders below it. */
@@ -81,16 +87,43 @@ async function linkedFiles(host: RepoHost, repo: RepoRef, paths: readonly string
 /** What every search ends with: how many such files matched is not said, their words may be a closed file's. */
 const LINKED_NOTE = '\n[files with more than one name on disk (hard links) are not searched]';
 
-/** The files under `base` the tools may name: the ones the reader may see, and the ones the gate holds back. */
+/** Where each folder of `paths` really lies ({@link realPlace}); one that is not on disk is no link and keeps its name. */
+async function realFolders(host: RepoHost, repo: RepoRef, paths: readonly string[]): Promise<ReadonlyMap<string, string | null>> {
+  const folders = [...new Set(paths.map(folderOf))];
+  return new Map(await Promise.all(folders.map(async (folder) => [folder, await placeOrName(host, repo, folder)] as const)));
+}
+
+async function placeOrName(host: RepoHost, repo: RepoRef, folder: string): Promise<string | null> {
+  const real = folder === '' ? '' : await realPlace(host, repo, folder);
+  return real === undefined ? folder : real;
+}
+
+const folderOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')));
+
+/** The files under `base` the tools may name: the ones the reader may see, and the ones the gate holds back, each judged by its name and where its folder really lies. A folder that leads out of the repository is left out. */
 async function filesUnder(host: RepoHost, repo: RepoRef, base: string, signal: AbortSignal | undefined): Promise<{ readonly open: readonly string[]; readonly held: readonly string[]; readonly cut: boolean }> {
   const { stdout, cut } = await gitOk(host, repo, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', base === '' ? '.' : base], signal);
   const names = stdout.split('\0');
   const whole = cut === true ? names.slice(0, -1) : names;
   const readable = [...new Set(whole.filter((p) => p !== ''))].filter((p) => isReadablePath(p, repo.deny)).sort();
-  return { open: readable.filter((p) => isRepoReleased(repo, p)), held: readable.filter((p) => !isRepoReleased(repo, p)), cut: cut === true };
+  const folders = await realFolders(host, repo, readable);
+  const open: string[] = [];
+  const held: string[] = [];
+  for (const path of readable) {
+    const folder = folders.get(folderOf(path)) ?? null;
+    const real = folder === null ? null : `${folder === '' ? '' : `${folder}/`}${path.slice(path.lastIndexOf('/') + 1)}`;
+    if (!isRepoReleased(repo, path)) {
+      held.push(path);
+    } else if (real !== null && !isRepoReleased(repo, real)) {
+      held.push(real);
+    } else if (real !== null && isReadablePath(real, repo.deny)) {
+      open.push(path);
+    }
+  }
+  return { open, held, cut: cut === true };
 }
 
-export async function repoList(host: RepoHost, repo: RepoRef, args: Args, signal?: AbortSignal): Promise<string> {
+export async function repoList(host: RepoHost, repo: RepoRef, args: Args, signal?: AbortSignal): Promise<RepoAnswer> {
   const base = relativePathOf(args['path']);
   assertReadable(base, repo.deny);
   assertNotExcluded(repo, base);
@@ -100,15 +133,31 @@ export async function repoList(host: RepoHost, repo: RepoRef, args: Args, signal
   const paths = open.filter((p) => pattern === null || pattern.test(p));
   const more = cut ? '\n[the listing was cut off: there are more files than git could name; list one folder]' : '';
   if (paths.length === 0) {
-    return withGated(`No ${held.length === 0 ? '' : 'allowed '}files in ${repo.name}${base === '' ? '' : `/${base}`}${glob === '' ? '' : ` match ${glob}`}.${more}`, repo, held);
+    const none = withGated(`No ${held.length === 0 ? '' : 'allowed '}files in ${repo.name}${base === '' ? '' : `/${base}`}${glob === '' ? '' : ` match ${glob}`}.${more}`, repo, held);
+    return { text: none, shown: [] };
   }
   if (paths.length <= REPO_LIMITS.listEntries) {
-    return withGated(`${paths.length} files in ${repo.name}${base === '' ? '' : `/${base}`}:\n${paths.join('\n')}${more}`, repo, held);
+    return { text: withGated(`${paths.length} files in ${repo.name}${base === '' ? '' : `/${base}`}:\n${paths.join('\n')}${more}`, repo, held), shown: paths };
   }
-  return withGated(`${paths.length} files in ${repo.name}${base === '' ? '' : `/${base}`}, by folder; list one of them next:\n${folded(paths, base).slice(0, REPO_LIMITS.listEntries).join('\n')}${more}`, repo, held);
+  const rows = folded(paths, base).slice(0, REPO_LIMITS.listEntries);
+  const lines = rows.map(([path, files]) => (files === null ? path : `${path} (${files} files)`));
+  const text = withGated(`${paths.length} files in ${repo.name}${base === '' ? '' : `/${base}`}, by folder; list one of them next:\n${lines.join('\n')}${more}`, repo, held);
+  return { text, shown: rows.map(([path]) => path) };
 }
 
-export async function repoGrep(host: RepoHost, repo: RepoRef, args: Args, signal?: AbortSignal): Promise<string> {
+/** The files of `paths` the reader may see by their name and by where they really lie: git searches behind a folder link too. */
+async function openByPlace(host: RepoHost, repo: RepoRef, paths: readonly string[]): Promise<ReadonlySet<string>> {
+  const open = new Set<string>();
+  for (const path of new Set(paths.filter((one) => isRepoReleased(repo, one)))) {
+    const real = await realPlace(host, repo, path);
+    if (typeof real === 'string' && isReadablePath(real, repo.deny) && isRepoReleased(repo, real)) {
+      open.add(path);
+    }
+  }
+  return open;
+}
+
+export async function repoGrep(host: RepoHost, repo: RepoRef, args: Args, signal?: AbortSignal): Promise<RepoAnswer> {
   const query = textArg(args, 'query');
   if (query === '') {
     throw new RepoRefusal('`query` is empty: give the text to find.');
@@ -125,18 +174,20 @@ export async function repoGrep(host: RepoHost, repo: RepoRef, args: Args, signal
   // D-337: a file with a second name on disk is not searched.
   const linked = await linkedFiles(host, repo, matched.map((m) => m[1]!));
   // req-817: a line of a folder the gate holds back is not shown; the closed folders are named, matched or not.
-  const hits = matched.filter((m) => isRepoReleased(repo, m[1]!) && !linked.has(m[1]!));
+  const open = await openByPlace(host, repo, matched.map((m) => m[1]!));
+  const hits = matched.filter((m) => open.has(m[1]!) && !linked.has(m[1]!));
   const held = holdsClosed(repo) ? (await filesUnder(host, repo, base, signal)).held : [];
   const note = `${cut === true ? '\n[the search was cut off: more matching lines than can be read; narrow the query or the path]' : ''}${LINKED_NOTE}`;
   if (hits.length === 0) {
-    return withGated(`No line in ${repo.name}${base === '' ? '' : `/${base}`} contains ${JSON.stringify(query)}.${note}`, repo, held);
+    return { text: withGated(`No line in ${repo.name}${base === '' ? '' : `/${base}`} contains ${JSON.stringify(query)}.${note}`, repo, held), shown: [] };
   }
-  const shown = hits.slice(0, REPO_LIMITS.grepLines).map((m) => `${m[1]}:${m[2]}: ${clip(m[3]!.trim())}`);
+  const first = hits.slice(0, REPO_LIMITS.grepLines);
+  const shown = first.map((m) => `${m[1]}:${m[2]}: ${clip(m[3]!.trim())}`);
   const more = hits.length > shown.length ? `\n[${hits.length - shown.length} more matching lines, narrow the query or the path]` : '';
-  return withGated(`${hits.length} matching lines in ${repo.name}:\n${shown.join('\n')}${more}${note}`, repo, held);
+  return { text: withGated(`${hits.length} matching lines in ${repo.name}:\n${shown.join('\n')}${more}${note}`, repo, held), shown: first.map((m) => m[1]!) };
 }
 
-export async function repoRead(host: RepoHost, repo: RepoRef, args: Args): Promise<string> {
+export async function repoRead(host: RepoHost, repo: RepoRef, args: Args): Promise<RepoAnswer> {
   const path = relativePathOf(args['path']);
   const file = await resolvedFile(host, repo, path);
   const info = await host.stat(file);
@@ -162,7 +213,7 @@ export async function repoRead(host: RepoHost, repo: RepoRef, args: Args): Promi
   const body = part.map((line, i) => `${String(offset + i).padStart(width)}  ${line}`).join('\n');
   const range = `${repo.name}/${path}, lines ${offset}–${last} of ${lines.length}${cut ? ` (the file is larger; read up to ${REPO_LIMITS.readBytes / 1024} KB)` : ''}`;
   const next = last < lines.length ? `\n[more: offset ${last + 1}]` : '';
-  return `${range}:\n${body}${next}`;
+  return { text: `${range}:\n${body}${next}`, shown: [path] };
 }
 
 /** What follows the commits. With a word asked for it is always the same: which commits hold it is not said. */
@@ -174,7 +225,7 @@ function logNotes({ held, stopped }: OpenCommits, searched: boolean): string {
   return `${leftOut}${stopped ? '\n[older commits are not shown: only a part of the history was read; ask for one path]' : ''}`;
 }
 
-export async function gitLog(host: RepoHost, repo: RepoRef, args: Args, signal?: AbortSignal): Promise<string> {
+export async function gitLog(host: RepoHost, repo: RepoRef, args: Args, signal?: AbortSignal): Promise<RepoAnswer> {
   const path = relativePathOf(args['path']);
   assertReadable(path, repo.deny);
   // req-817: the history of a folder she may not read is not hers either.
@@ -188,10 +239,13 @@ export async function gitLog(host: RepoHost, repo: RepoRef, args: Args, signal?:
   const read = (count: number, skip: number): Promise<GitResult> => gitOk(host, repo, ['log', `-n${count}`, ...(skip === 0 ? [] : [`--skip=${skip}`]), ...LOG_FORMAT, ...filter], signal);
   const searched = query !== '';
   const found = await openCommits(repo, { limit, searched }, read);
-  const commits = found.lines.map((line) => clip(line.replace(/\t/g, '  ')));
+  const commits = found.commits.map(({ line }) => clip(line.replace(/\t/g, '  ')));
   const notes = logNotes(found, searched);
   if (commits.length === 0) {
-    return `No ${found.held && !searched ? 'allowed ' : ''}commits in ${repo.name}${path === '' ? '' : ` touch ${path}`}${query === '' ? '' : ` with "${query}" in the message`}.${notes}`;
+    return { text: `No ${found.held && !searched ? 'allowed ' : ''}commits in ${repo.name}${path === '' ? '' : ` touch ${path}`}${query === '' ? '' : ` with "${query}" in the message`}.${notes}`, shown: [] };
   }
-  return `${commits.length} commits in ${repo.name}${path === '' ? '' : ` that touch ${path}`}, newest first (hash  date  author  subject):\n${commits.join('\n')}${notes}`;
+  // A subject speaks of the files its commit touched.
+  const files = found.commits.map((commit) => commit.files);
+  const shown = files.includes(null) ? null : files.flatMap((touched) => touched ?? []);
+  return { text: `${commits.length} commits in ${repo.name}${path === '' ? '' : ` that touch ${path}`}, newest first (hash  date  author  subject):\n${commits.join('\n')}${notes}`, shown };
 }

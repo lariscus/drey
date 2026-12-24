@@ -130,6 +130,7 @@ export class PiaTurnHost {
     if (project.private) {
       thread.binding.mark();
     }
+    thread.binding.noteForeign(project.foreign === undefined ? [] : [project.foreign]);
     const provider = this.ports.companion();
     const companionLayers: readonly CompanionLayer[] = (await provider?.layers({ readPrivate: thread.binding.mark }).catch(() => null)) ?? [{ id: 'identity', group: 'identity', text: SEED_IDENTITY }];
     const tools: ToolSpec[] = [...blenderTools(takesTickets), ...(provider?.tools ?? [])];
@@ -218,6 +219,8 @@ export class PiaTurnHost {
       maxOutputTokens: MAX_OUTPUT,
       vaultToolsReadPrivate: thread.binding.mark,
       vaultToolsBound: thread.binding.isBound,
+      vaultToolsReadForeign: thread.binding.noteForeign,
+      vaultToolsForeign: thread.binding.foreign,
       onToolCall: (name: string, argsJson: string) => this.onTool(thread, name, argsJson, provider, { mayReadPrivate, project: project.project }),
     };
     try {
@@ -259,7 +262,7 @@ export class PiaTurnHost {
         thread.binding.mark();
       }
     }
-    return this.ports.runBlenderTool(name, args, { ...reader, bound: thread.binding.isBound(), readPrivate: thread.binding.mark, current: () => this.live(thread) });
+    return this.ports.runBlenderTool(name, args, { ...reader, bound: thread.binding.isBound(), readPrivate: thread.binding.mark, foreign: thread.binding.foreign(), readForeign: thread.binding.noteForeign, current: () => this.live(thread) });
   }
 
   /** Whether `thread` is still the conversation; *New thread* ends the one before. */

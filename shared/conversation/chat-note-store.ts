@@ -77,6 +77,11 @@ export interface ChatNoteStore extends ConversationStore<ChatNoteTurn, NewChatNo
    * and for good: the turn may fail, and what it wrote be cut. False when the note cannot carry it.
    */
   markPrivate(id: string): Promise<boolean>;
+  /**
+   * SDK 1.226 (ADR-0152): adds to the note what the chat read of text from others (`readForeign:`), at once and for good:
+   * the text, or what was made of it, stays in the conversation. False when the note cannot carry it.
+   */
+  markForeign(id: string, sources: readonly string[]): Promise<boolean>;
   /** Renames the chat and bumps `updated:`, so lists re-sort; `ifTitle` as the port says (req-874). */
   setTitle(id: string, title: string, options?: SetTitleOptions): Promise<boolean>;
 }
