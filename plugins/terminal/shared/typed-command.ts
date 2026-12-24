@@ -20,6 +20,7 @@ export const MAX_COMMAND_LENGTH = 2000;
 const MAX_FOLDER_LENGTH = 4096;
 
 const LINE_BREAK = /[\n\r\v\f\u0085\u2028\u2029]/;
+const LINE_BREAKS = new RegExp(`\\r\\n|${LINE_BREAK.source}`);
 /** Everything that has no shape of its own: controls (a tab completes), marks of direction, fillers, every space but the plain one. */
 const HIDDEN = /[\p{C}\p{Default_Ignorable_Code_Point}\u2800]|[^\P{Zs} ]/u;
 
@@ -34,6 +35,28 @@ export function commandTextRefusal(command: string): CommandTextRefusal | null {
     return 'empty';
   }
   return command.length > MAX_COMMAND_LENGTH ? 'long' : null;
+}
+
+/** What is to happen with a text from the clipboard. */
+export type PasteVerdict = { readonly kind: 'plain' } | { readonly kind: 'hidden' } | { readonly kind: 'runs'; readonly lines: readonly string[] };
+
+/** A control character acts by itself, and an Escape can end the mark around a paste early. */
+const CONTROL = /[^\P{Cc}\t\n\r]/u;
+
+/**
+ * A program that marks a paste as one block (`bracketed`) gets it whole. Elsewhere every line break is an Enter, one at
+ * the end included, so the lines run as they arrive: the owner is shown them, and what he could not see in them is
+ * refused as for a prepared command. Only a tab passes, for indented text is ordinary; the question names it.
+ */
+export function judgePaste(text: string, bracketed: boolean): PasteVerdict {
+  if (bracketed || !LINE_BREAK.test(text)) {
+    return { kind: CONTROL.test(text) ? 'hidden' : 'plain' };
+  }
+  const lines = text.split(LINE_BREAKS);
+  if (lines.at(-1) === '') {
+    lines.pop();
+  }
+  return lines.some((line) => HIDDEN.test(line.replaceAll('\t', ''))) ? { kind: 'hidden' } : { kind: 'runs', lines };
 }
 
 export interface CheckTypedPayload {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commandTextRefusal, MAX_COMMAND_LENGTH } from './typed-command';
+import { commandTextRefusal, judgePaste, MAX_COMMAND_LENGTH } from './typed-command';
 
 const char = (code: number): string => String.fromCodePoint(code);
 
@@ -48,5 +48,24 @@ describe('the text of a command to type', () => {
     ['a'.repeat(MAX_COMMAND_LENGTH + 1), 'long'],
   ])('refuses an empty and a very long one', (command, reason) => {
     expect(commandTextRefusal(command)).toBe(reason);
+  });
+});
+
+describe('a paste', () => {
+  it.each([
+    ['git status', false, 'plain'],
+    ['one two \u{1f469}\u200d\u{1f4bb}', false, 'plain'],
+    ['a\nb', true, 'plain'],
+    ['a\u001b[201~\rcalc\r', true, 'hidden'],
+    ['\u000fgit', false, 'hidden'],
+    ['a\nb\u202ec', false, 'hidden'],
+    ['a\nb\u0003', false, 'hidden'],
+  ])('%j, marked as one block %s: %s', (text, bracketed, kind) => {
+    expect(judgePaste(text, bracketed).kind).toBe(kind);
+  });
+
+  it('runs line by line where nothing marks it, one line with its break too', () => {
+    expect(judgePaste('del *\n', false)).toEqual({ kind: 'runs', lines: ['del *'] });
+    expect(judgePaste('a\r\n\r\n\tb\rc', false)).toEqual({ kind: 'runs', lines: ['a', '', '\tb', 'c'] });
   });
 });

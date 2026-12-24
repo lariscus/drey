@@ -91,6 +91,9 @@ describe('TerminalService', () => {
     const { service, host } = setup([own]);
     await service.spawn({ ...spawnPayload, profileId: 'own:dev' }, 1);
     expect(host.spawnRequests[0]).toMatchObject({ cwd: ELSEWHERE, env: { Path: 'C:\\Windows', NODE_ENV: 'development' }, args: ['-x'] });
+    // A folder the owner chose in Files goes before the profile's own.
+    await service.spawn({ ...spawnPayload, profileId: 'own:dev', here: true }, 1);
+    expect(host.spawnRequests[1]).toMatchObject({ cwd: VAULT });
   });
 
   it('spawns the profile in the checked folder with the scrubbed environment', async () => {

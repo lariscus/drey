@@ -149,10 +149,10 @@ export class TerminalService {
       throw new TerminalProtocolError('terminal.spawn: this shell cannot say when it is ready');
     }
     // An own profile's home or fixed folder comes from the device config (trusted like the profile);
-    // otherwise, and always for a command to type, the pane's folder must lie inside a vault or the home folder.
+    // otherwise, and always for a command to type or a folder the owner chose, the pane's folder must lie inside a vault or the home folder.
     const fsApi = this.deps.fs ?? nodeStartFolderFs;
     const cwd =
-      resolved.cwd !== undefined && typed === undefined
+      resolved.cwd !== undefined && typed === undefined && payload.here !== true
         ? await resolveStartFolder(resolved.cwd, [resolved.cwd], fsApi)
         : await resolveStartFolder(payload.cwd, await this.deps.roots(), fsApi);
     if (this.deps.registry.pageOf(ownerId) !== page) {

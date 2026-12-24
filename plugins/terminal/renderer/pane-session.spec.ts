@@ -17,6 +17,7 @@ function fakeTerminal(): TerminalHandle {
     onTitleChange: () => off,
     onResize: () => off,
     onFocus: () => off,
+    onSearchResults: () => off,
     fit: () => ({ cols: 80, rows: 24 }),
     setConpty: () => undefined,
     dispose: () => undefined,
@@ -27,6 +28,7 @@ function fakeApi(create: () => Promise<TerminalHandle>, invoke: (method: string,
   return {
     i18n: { t: (key: string) => key },
     ui: {
+      icon: () => document.createElement('span'),
       terminal: { create },
       state: ({ text, action }: { text: string; action: { label: string; run: () => void } }) => {
         const box = document.createElement('div');

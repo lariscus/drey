@@ -14,6 +14,8 @@ export interface PaneState {
   readonly profileName: string;
   /** Where the shell starts; moves to the start folder once when main refuses the saved one (D-181). */
   cwd: string;
+  /** The owner chose this very folder (*Open in terminal*): no other one takes its place. */
+  readonly here?: true;
   /** The program's OSC title, null until it sets one. */
   title: string | null;
   /** The exit code once the session ended, else null. */

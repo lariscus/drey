@@ -36,7 +36,7 @@ beforeEach(() => {
       terminal: {
         create: async (_el: HTMLElement, given: TerminalOptions) => {
           options.push(given);
-          return { onData: () => off, onTitleChange: () => off, onResize: () => off, onFocus: () => off, fit: () => ({ cols: 80, rows: 24 }), focus: off, setDimmed: off, dispose: off, size: null };
+          return { onData: () => off, onTitleChange: () => off, onResize: () => off, onFocus: () => off, onSearchResults: () => off, fit: () => ({ cols: 80, rows: 24 }), focus: off, setDimmed: off, dispose: off, size: null };
         },
       },
     },

@@ -67,6 +67,7 @@ export class TerminalPanel {
       moreTabs: (anchor) => this.moreTabs(anchor),
       splitRight: () => void this.split('right'),
       splitDown: () => void this.split('down'),
+      find: () => this.sessions.get(this.tabs.focusedPane?.id ?? '')?.find(),
       toggleMaximized: () => this.toggleMaximized(),
       kill: () => void this.closePane(this.tabs.focusedPane?.id ?? ''),
       escape: () => this.restoreSize(),
@@ -153,9 +154,16 @@ export class TerminalPanel {
     await this.open(profile);
   }
 
-  /** Opens a tab with `profile` (else the default) in the active vault's root, and starts its shell. */
-  private async open(profile?: TerminalProfile): Promise<void> {
-    const [cwd, profiles] = await Promise.all([this.deps.startFolder(), this.deps.profiles()]);
+  /** *Open in terminal* of the Files panel: a tab in this very folder; when main refuses it, the pane says why. */
+  async openFolder(folder: string): Promise<void> {
+    this.api.ui.revealWidget(this.deps.widgetId);
+    await this.first.beforeRequest();
+    await this.open(undefined, folder);
+  }
+
+  /** Opens a tab with `profile` (else the default) in `folder` (else the active vault's root), and starts its shell. */
+  private async open(profile?: TerminalProfile, folder?: string): Promise<void> {
+    const [cwd, profiles] = await Promise.all([folder ?? this.deps.startFolder(), this.deps.profiles()]);
     const shown = profiles.filter((candidate) => !candidate.hidden);
     const chosen = profile ?? shown.find((candidate) => candidate.isDefault) ?? shown[0];
     if (cwd === null || chosen === undefined) {
@@ -164,7 +172,7 @@ export class TerminalPanel {
       }
       return;
     }
-    await this.startPane(this.tabs.addTab({ profileId: chosen.id, profileName: chosen.name, cwd }));
+    await this.startPane(this.tabs.addTab({ profileId: chosen.id, profileName: chosen.name, cwd, ...(folder === undefined ? {} : { here: true }) }));
   }
 
   /**
@@ -234,7 +242,7 @@ export class TerminalPanel {
 
   private async split(direction: SplitDirection): Promise<void> {
     const from = this.tabs.focusedPane;
-    const pane = from === null ? null : this.tabs.split(direction, { profileId: from.profileId, profileName: from.profileName, cwd: from.cwd });
+    const pane = from === null ? null : this.tabs.split(direction, { profileId: from.profileId, profileName: from.profileName, cwd: from.cwd, ...(from.here === true ? { here: true } : {}) });
     if (pane !== null) {
       await this.startPane(pane);
     }
@@ -346,6 +354,7 @@ export class TerminalPanel {
     this.header.update({
       tabs: this.tabs.tabs.map((tab) => tabView(this.api, this.tabs, tab, tab === active)),
       maximized: this.api.ui.panelMaximized(this.deps.widgetId),
+      findable: this.sessions.get(this.tabs.focusedPane?.id ?? '')?.handle != null,
     });
     this.body?.draw(this.tabs, (id) => this.sessions.get(id));
     this.drawStatus();

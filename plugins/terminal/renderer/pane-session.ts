@@ -1,7 +1,10 @@
 // i18n: catalog
 import type { DreyPluginApi, TerminalAppearance, TerminalHandle, Unsubscribe } from '../../../shared/plugin-api/renderer';
 import { isSpawnFailure, type AdoptResult, type BusyResult, type SpawnFailure, type SpawnResult } from '../shared/protocol';
+import { ClipboardAsk } from './clipboard-ask';
 import { failureTextKey, invokeFailure, type PaneFailure } from './failure-reason';
+import { FindBar } from './find-bar';
+import { mayPaste } from './paste-ask';
 import type { PaneState } from './tab-model';
 import type { SessionRouter } from './session-router';
 import type { TypeProblem } from './type-command';
@@ -24,6 +27,8 @@ export interface PaneSessionEvents {
  * Windows, so it is asked only while the dot can be seen, and never twice at once; closing asks for itself.
  */
 const BUSY_POLL_MS = 1500;
+/** Main takes this much in one `write`; a longer paste goes in pieces. */
+const WRITE_PIECE = 512 * 1024;
 
 /**
  * One pane's terminal and its PTY session (req-601b): the xterm from
@@ -36,6 +41,10 @@ export class PaneSession {
   readonly element: HTMLElement;
   private readonly screen: HTMLElement;
   private readonly overlay: HTMLElement;
+  /** The find bar and a program's question about the clipboard, over the top right of the output. */
+  private readonly top: HTMLElement;
+  private readonly clipboard: ClipboardAsk;
+  private findBar: FindBar | null = null;
   private terminal: TerminalHandle | null = null;
   private sessionId: string | null = null;
   private unroute: (() => void) | null = null;
@@ -67,7 +76,10 @@ export class PaneSession {
     this.overlay = document.createElement('div');
     this.overlay.className = 'term-overlay';
     this.overlay.hidden = true;
-    this.element.append(this.screen, this.overlay);
+    this.top = document.createElement('div');
+    this.top.className = 'term-top';
+    this.clipboard = new ClipboardAsk(api, this.top, pane.profileName);
+    this.element.append(this.screen, this.overlay, this.top);
   }
 
   /** Builds the terminal (the first one loads xterm) and starts the shell, or, with `runId`, takes that command run (req-988). `command` is typed at the first prompt, not run. */
@@ -78,6 +90,14 @@ export class PaneSession {
       terminal = await this.api.ui.terminal.create(this.screen, {
         ...appearance,
         onChord: (event) => this.isHeldOver(event) || this.events.chord(this.pane.id, event),
+        onFind: () => this.find(),
+        onPaste: async (paste) => {
+          const allowed = await mayPaste(this.api, paste);
+          this.focus();
+          return allowed;
+        },
+        // What is drawn again was written long ago: it must not reach the clipboard a second time.
+        onClipboardWrite: (text) => !this.replaying && this.clipboard.allows(text),
       });
     } catch (error) {
       // The terminal itself could not be built (its chunk did not load): the pane says so, Restart tries again.
@@ -93,6 +113,8 @@ export class PaneSession {
       return;
     }
     this.terminal = terminal;
+    this.findBar = new FindBar(this.api, terminal);
+    this.top.prepend(this.findBar.element);
     this.offs.push(
       terminal.onData((data) => this.write(data)),
       terminal.onTitleChange((title) => {
@@ -136,6 +158,10 @@ export class PaneSession {
     this.terminal?.focus();
   }
 
+  find(): void {
+    this.findBar?.open();
+  }
+
   setDimmed(dimmed: boolean): void {
     this.terminal?.setDimmed(dimmed);
   }
@@ -165,6 +191,7 @@ export class PaneSession {
     for (const off of this.offs.splice(0)) {
       off();
     }
+    this.findBar?.dispose();
     this.terminal?.dispose();
     this.terminal = null;
     this.element.remove();
@@ -189,6 +216,7 @@ export class PaneSession {
         cwd: this.pane.cwd,
         cols: Math.max(1, cols),
         rows: Math.max(1, rows),
+        ...(this.pane.here === true ? { here: true } : {}),
         ...(command === undefined ? {} : { typed: command }),
       })) as SpawnResult | SpawnFailure;
     } catch (error) {
@@ -199,8 +227,8 @@ export class PaneSession {
       this.events.changed();
       return;
     }
-    // A command belongs to its folder: no other one takes its place.
-    if (command === undefined && isSpawnFailure(answer) && (await this.moveToStartFolder(answer))) {
+    // A command belongs to its folder, and so does a terminal opened in one: no other one takes its place.
+    if (command === undefined && this.pane.here !== true && isSpawnFailure(answer) && (await this.moveToStartFolder(answer))) {
       return this.spawn();
     }
     if (isSpawnFailure(answer)) {
@@ -291,7 +319,13 @@ export class PaneSession {
 
   private write(data: string): void {
     if (this.sessionId !== null && this.pane.exitCode === null && !this.replaying) {
-      void this.api.backend.invoke('write', { sessionId: this.sessionId, data });
+      for (let at = 0; at < data.length; ) {
+        // Never between the two halves of a character outside the basic plane.
+        const end = at + WRITE_PIECE;
+        const piece = data.slice(at, /[\ud800-\udbff]/.test(data.charAt(end - 1)) ? end + 1 : end);
+        void this.api.backend.invoke('write', { sessionId: this.sessionId, data: piece });
+        at += piece.length;
+      }
     }
   }
 
@@ -336,6 +370,7 @@ export class PaneSession {
     this.unroute?.();
     this.unroute = null;
     this.sessionId = null;
+    this.clipboard.reset();
   }
 
   /** The exited bar (*Exited (code)* and *Restart*), or none for `null`. */
