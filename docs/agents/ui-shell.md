@@ -22,6 +22,8 @@ Frameless window: custom titlebar, then rail | left dock | centre column (editor
 - A dock may host one docked editor band above its panels.
 - **Files panel:** one section per vault with a header row, in-place create/rename/delete, drag and drop within and across vaults. Under a workspace the main folder has no root row (tree hangs under the panel head; its menu is on the head and empty area); other roots follow after a gap. With a notes folder, *Notes* stands on top with a height limit, and the project follows under a head that is its switcher (`[data-project-switcher]`). Without one, that switcher is the title of the panel head (`headerTitleOf('files')`).
 
+- `F6` / `Shift+F6` go round the open areas (`src/app/focus-round/`): left dock, columns in view, bottom dock, right dock. A panel needs nothing for it: the keys go to its terminal, else to what had them last, else to its first control. A core panel that knows better marks its host `data-area-entry` (Files).
+
 ## Centre column
 
 - Tab bar 40 px, then a 36 px meta bar: path (starts on the text column's left edge), plugin text line, document actions as icon buttons (one primary filled), Save disk while dirty, mode button, `⋯` (actions only). The formatting strip is off unless pinned (`EditorPrefsService.toolbar`; `Ctrl+F1`, `⋯`, `/`); everything is also in `⋯` > Formatting. Capture is the `/` menu's Entry block.

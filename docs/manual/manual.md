@@ -1123,7 +1123,12 @@ pair returns when there is room again.
   To always get a new tab, choose Settings → *Appearance* → *Open documents in*
   → *A new tab*.
 - Right-click a tab to pin it or to close others.
-- `F6` moves the keyboard to the next column or dock.
+- `F6` moves the keyboard to the next open area and `Shift+F6` back: the panels
+  of the left dock from top to bottom, the columns you see from left to right, the
+  panels of the bottom dock, the panels of the right dock, and round again. Closed
+  and folded areas are left out. In Files you land on the selected row, in Search
+  in its field, in the terminal at its prompt and in a note at the caret. It works
+  from the terminal and from a chat's input too.
 
 Your tabs, their cursor positions and unsaved text come back at the next start.
 
