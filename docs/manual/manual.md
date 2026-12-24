@@ -1159,22 +1159,25 @@ pair returns when there is room again.
 ![Two areas, each with its own tabs](img/areas.png)
 
 When two groups of notes belong apart, give each a tab row of its own: press
-`Alt+Shift++`, or choose *Divide right* in the tab's menu, in the *View* menu or
-in the command palette. The tab moves into a new area on the right. The command
-is grey when the area has only one tab or the window has no room for one more
-area; it says which.
+`Alt+Shift++` for *Divide right* or `Alt+Shift+-` for *Divide down*. Both are
+also in the tab's menu, in the *View* menu and in the command palette. The tab
+moves into a new area on the right, or below. To the right of an area below
+another, the new area takes the full height. A command is grey when the area has
+only one tab or the window has no room for one more area; it says which.
 
 - A file you open lands in the area you used last. One that is open already is
   shown where it stands, never twice.
 - The outlined tab shows where you are writing. The status bar, the outline and
   the assistant follow it.
-- Drag the line between two areas to change their widths, or double-click it to
-  make them equal. Each area keeps at least 420 pixels.
+- Drag the line between two areas to change their sizes, or double-click it to
+  make them equal. Each area keeps at least 420 by 240 pixels.
+- With the keyboard, choose *Resize* in the command palette. `←` and `→` move the
+  line beside your document, `↑` and `↓` the one under or over it, `Enter` ends.
 - With an area to its right, `Ctrl+Enter` in the quick switcher opens the note
   there.
 - When you close the last tab of an area, the area closes too and its neighbour
   takes the room.
-- In a narrow window areas share one tab row. A small mark on a tab shows where
+- In a small window areas share one tab row. A small mark on a tab shows where
   the joined area begins. They stand apart again when there is room.
 - *View → Reset layout* puts all tabs back into one row.
 
@@ -1426,7 +1429,8 @@ and Settings → *Keyboard shortcuts* changes them.
 | `Ctrl+Alt+M` | comment on the selection |
 | `Ctrl+B`, `Ctrl+Alt+B` | show or hide the left or right dock |
 | `Alt+Left`, `Alt+Right` | back and forward |
-| `Alt+Shift++` | divide the document area |
+| `Alt+Shift++` | divide the document area: new area on the right |
+| `Alt+Shift+-` | divide the document area: new area below |
 | `Ctrl+Alt+Z` | zen mode |
 | `Ctrl+Alt+N` | quick capture, from any program |
 | `Ctrl+,` | settings |
