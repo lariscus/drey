@@ -39,7 +39,7 @@ export class SystemNotices implements NoticeBoard {
       .then(() => {
         if (this.platform === 'win32') {
           Notification.handleActivation(({ arguments: launch }) => clicked(idOfLaunch(launch)));
-          // Meant to bring up the side of Electron that takes the clicks before the first new notification; seen only in an installed Drey.
+          // Meant to bring up the side of Electron that takes the clicks before the first new notification. No spec can show it: only an installed Drey does.
           Notification.isSupported();
         }
       })
