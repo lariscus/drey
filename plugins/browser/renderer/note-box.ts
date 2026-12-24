@@ -109,7 +109,7 @@ function noteForm(tabId: string, store: PointingStore, i18n: Pick<PluginI18nApi,
   words.rows = 3;
   words.placeholder = i18n.t('browser.note.words');
   words.setAttribute('aria-label', words.placeholder);
-  const pictureless = make('p', 'drey-browser-note-about');
+  const pictureless = make('p', 'drey-browser-note-pictureless');
   pictureless.textContent = i18n.t('browser.note.no_picture');
   const failure = make('p', 'drey-browser-note-failure status-error');
   failure.setAttribute('role', 'alert');

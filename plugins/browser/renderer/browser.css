@@ -186,7 +186,8 @@
   font-size: var(--fs-text);
 }
 
-.drey-browser-note-about {
+.drey-browser-note-about,
+.drey-browser-note-pictureless {
   margin: 0;
   overflow: hidden;
   color: var(--text-4);
@@ -194,7 +195,7 @@
   white-space: nowrap;
 }
 
-.drey-browser-note-about[hidden] {
+.drey-browser-note-pictureless[hidden] {
   display: none;
 }
 

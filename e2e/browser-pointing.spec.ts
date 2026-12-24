@@ -52,16 +52,20 @@ const address = (): string => `http://localhost:${(site.address() as AddressInfo
 const inPage = <T>(app: ElectronApplication, code: string): Promise<T> =>
   app.evaluate(({ webContents }, [url, script]) => webContents.getAllWebContents().find((one) => one.getURL() === url)!.executeJavaScript(script) as Promise<unknown>, [address(), code] as const) as Promise<T>;
 
-/** Mouse input as the operating system gives it to the page, at the middle of what `selector` finds. */
-async function mouse(app: ElectronApplication, selector: string, types: readonly ('mouseMove' | 'mouseDown' | 'mouseUp')[]): Promise<void> {
+/**
+ * Mouse input as the operating system gives it to the page, at the middle of what `selector` finds, then `keys`. All at
+ * once: the real mouse may rest over this window, and an event of it in between would point elsewhere.
+ */
+async function mouse(app: ElectronApplication, selector: string, types: readonly ('mouseMove' | 'mouseDown' | 'mouseUp')[], keys: readonly string[] = []): Promise<void> {
   const at = await inPage<{ x: number; y: number }>(app, `(() => { const range = document.createRange(); range.selectNode(document.querySelector(${JSON.stringify(selector)})); const { x, y, width, height } = range.getBoundingClientRect(); return { x: Math.round(x + width / 2), y: Math.round(y + 14) }; })()`);
-  await app.evaluate(({ webContents, BrowserWindow }, { url, place, all }) => {
+  await app.evaluate(({ webContents, BrowserWindow }, { url, place, all, pressed }) => {
     const page = webContents.getAllWebContents().find((one) => one.getURL() === url)!;
     const win = BrowserWindow.getAllWindows().find((one) => one.isVisible())!;
     const view = win.contentView.children.find((one) => (one as { webContents?: unknown }).webContents === page)!.getBounds();
     const { x, y } = win.getContentBounds();
     all.forEach((type) => page.sendInputEvent({ type, ...place, globalX: x + view.x + place.x, globalY: y + view.y + place.y, button: 'left', clickCount: 1 }));
-  }, { url: address(), place: at, all: types });
+    pressed.forEach((keyCode) => (['keyDown', 'keyUp'] as const).forEach((type) => page.sendInputEvent({ type, keyCode })));
+  }, { url: address(), place: at, all: types, pressed: keys });
 }
 
 /** A click on the frame of the other site, sent the way the browser engine itself finds out which site it is for. */
@@ -138,18 +142,12 @@ test('an element of a web page is picked, described and handed to the Assistant'
   await page.getByLabel('What should change?').press('Escape');
   await expect(page.locator('.drey-browser-note')).toHaveCount(0);
 
-  await point.click();
-  await mouse(electronApp, '#sign-in h2', ['mouseMove']);
   // By key to the card around the heading.
-  await page.waitForTimeout(300);
-  await electronApp.evaluate(({ webContents }, url) => {
-    const contents = webContents.getAllWebContents().find((one) => one.getURL() === url)!;
-    contents.sendInputEvent({ type: 'keyDown', keyCode: 'Up' });
-    contents.sendInputEvent({ type: 'keyUp', keyCode: 'Up' });
-  }, address());
+  await point.click();
+  await mouse(electronApp, '#sign-in h2', ['mouseMove'], ['Up']);
   await page.waitForTimeout(500);
   await shoot(electronApp, 'point-at-element-outline');
-  await electronApp.evaluate(({ webContents }, url) => webContents.getAllWebContents().find((one) => one.getURL() === url)!.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' }), address());
+  await mouse(electronApp, '#sign-in h2', ['mouseMove'], ['Up', 'Enter']);
 
   await expect(page.locator('.drey-browser-note-about')).toHaveText('section · Sign in');
   await page.getByLabel('What should change?').fill('Make this card wider and put a link for a forgotten password under the field.');
@@ -180,7 +178,8 @@ test('an element of a web page is picked, described and handed to the Assistant'
     }
     return count;
   }, png);
-  expect(grey).toBeGreaterThan(2 * 200 * 36);
+  const scale = await page.evaluate(() => devicePixelRatio);
+  expect(grey / scale ** 2).toBeGreaterThan(2 * 240 * 36);
   if (process.env['DREY_FIDELITY_SHOTS'] === '1') {
     fs.writeFileSync(path.join(OUT, 'point-at-element-handed-over.png'), Buffer.from(png, 'base64'));
   }
