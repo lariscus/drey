@@ -14,7 +14,7 @@ Look up one thing and read only that section. If you have never written a plugin
 | test | [Testing](#testing) |
 | add a panel, a view, a rail or status item, a command, a dialog, a menu, a board, a transcript, a terminal | [authoring/ui.md](authoring/ui.md) |
 | add a settings page or card | [authoring/settings.md](authoring/settings.md) |
-| read or change documents, add a tab kind or a file opener, extend the editor, claim files, use links and comments | [authoring/documents.md](authoring/documents.md) |
+| read or change documents, add a tab kind or a file opener, extend the editor, claim files, use links and comments, take notes about an element of a web page | [authoring/documents.md](authoring/documents.md) |
 | work in the main process: vault files, an index, search, tasks, quitting, commands in the terminal | [authoring/main.md](authoring/main.md) |
 | let work go on after Drey has closed, in Drey's background service | [authoring/main.md](authoring/main.md#work-that-outlives-the-window) |
 | call a model, offer it tools, respect *Private* folders | [authoring/models.md](authoring/models.md) |

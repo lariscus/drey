@@ -36,6 +36,7 @@ This page opens the block *Assistant* of [Drey](../../../README.md#5-building-bl
 | Chat target, composer parts and card renderers | Chat panel | Chats of the Assistant, its `/` prompts, notes behind `@`, the **Web** button, cards |
 | Comment reviser and review profiles | Comments of the core | Answer comments, review a concept note |
 | Commands `assistant.newNoteChat` and `assistant.appendBuildLine` | Crew | Open a chat on a note, show a build in the open chat |
+| Receiver `assistant.chat` of notes about an element of a web page | [Browser](../browser/README.md) | A new chat with the owner's words, the picture and the description. The chat counts as one that read text from others |
 | Default prompts card | Owner | See and open the wording that can be replaced |
 
 **Uses**

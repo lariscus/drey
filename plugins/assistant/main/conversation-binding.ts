@@ -139,7 +139,7 @@ export async function bindTurn(input: BindTurnInput): Promise<TurnBinding> {
   const readPrivate = unreadable && mayReadPrivate ? carriesVaultFile(request) : carried.some((verdict) => verdict.private);
   // Marks that cannot be read say nothing about a file, so what is carried then counts by its own name.
   const foreign = unreadable ? carriedFiles(request, activeVaultId).map(({ path }) => path) : foreignOf(carried);
-  return { refusal: null, request, held, readPrivate: held.private || readPrivate, foreign: [...held.foreign, ...foreign] };
+  return { refusal: null, request, held, readPrivate: held.private || readPrivate, foreign: [...held.foreign, ...foreign, ...(request.foreign ?? [])] };
 }
 
 /**

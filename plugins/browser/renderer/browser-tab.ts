@@ -1,7 +1,10 @@
 import type { BrowserRect } from '../shared/browser.js';
 import type { PluginI18nApi } from '../../../shared/plugin-api/renderer';
+import type { MessageKey } from '../../../shared/i18n';
 import { iconSvg } from './icons.js';
 import { loadFailureText } from './load-failure.js';
+import { createNoteBox } from './note-box.js';
+import type { PointingStore } from './pointing.js';
 import type { BrowserPorts, BrowserStore } from './state.js';
 
 /**
@@ -28,6 +31,7 @@ export function mountBrowserTab(
   store: BrowserStore,
   ports: BrowserPorts,
   i18n: Pick<PluginI18nApi, 't'>,
+  pointing: PointingStore,
 ): BrowserTabHandle {
   host.classList.add('drey-browser');
 
@@ -59,6 +63,9 @@ export function mountBrowserTab(
   address.setAttribute('autocomplete', 'off');
   address.placeholder = i18n.t('browser.address');
   toolbar.appendChild(address);
+
+  const pointBtn = navButton('square-mouse-pointer', i18n.t('browser.point'));
+  toolbar.appendChild(pointBtn);
 
   const findbar = document.createElement('div');
   findbar.className = 'drey-browser-findbar';
@@ -92,6 +99,7 @@ export function mountBrowserTab(
 
   viewport.appendChild(crashed);
   host.append(toolbar, findbar, viewport);
+  const noteBox = createNoteBox(viewport, tabId, pointing, i18n);
 
   // -- render ----------------------------------------------------------------
 
@@ -104,19 +112,45 @@ export function mountBrowserTab(
     return s !== undefined && (s.crashed || s.failure !== null);
   };
 
+  /** Why he cannot point now, or null; a tab nobody takes notes from has no such button at all. */
+  const noPointing = (): MessageKey | null => {
+    const s = store.tabState(tabId);
+    if (s === undefined || s.url === '' || s.url === 'about:blank' || notShown()) {
+      return 'browser.point.no_page';
+    }
+    return s.loading ? 'browser.point.loading' : null;
+  };
+
+  const renderPointing = (): void => {
+    const on = pointing.isOn(tabId);
+    const why = noPointing();
+    pointBtn.hidden = pointing.receivers().length === 0;
+    pointBtn.disabled = !on && (why !== null || pointing.note(tabId) !== null);
+    pointBtn.title = i18n.t(on ? 'browser.point.stop' : (why ?? 'browser.point'));
+    pointBtn.setAttribute('aria-label', pointBtn.title);
+    pointBtn.setAttribute('aria-pressed', String(on));
+    noteBox.render();
+  };
+
   const render = (): void => {
+    renderPointing();
     const s = store.tabState(tabId);
     if (s === undefined) {
       return;
     }
-    backBtn.disabled = !s.canGoBack;
-    forwardBtn.disabled = !s.canGoForward;
+    // Words he wrote are not lost to a click in the toolbar.
+    const held = pointing.hasWords(tabId);
+    backBtn.disabled = held || !s.canGoBack;
+    forwardBtn.disabled = held || !s.canGoForward;
+    reloadBtn.disabled = held && !s.loading;
+    backBtn.title = i18n.t(held ? 'browser.note.first' : 'browser.nav.back');
+    forwardBtn.title = i18n.t(held ? 'browser.note.first' : 'browser.nav.forward');
     const wantIcon = s.loading ? 'x' : 'refresh-cw';
     if (reloadBtn.dataset['icon'] !== wantIcon) {
       reloadBtn.dataset['icon'] = wantIcon;
       reloadBtn.replaceChildren(iconSvg(wantIcon));
     }
-    reloadBtn.title = i18n.t(s.loading ? 'browser.nav.stop' : 'browser.reload');
+    reloadBtn.title = i18n.t(reloadBtn.disabled ? 'browser.note.first' : s.loading ? 'browser.nav.stop' : 'browser.reload');
     reloadBtn.setAttribute('aria-label', reloadBtn.title);
     if (!editingAddress) {
       address.value = s.url === 'about:blank' ? '' : s.url;
@@ -150,7 +184,7 @@ export function mountBrowserTab(
   let resizeObs: ResizeObserver | null = null;
 
   const assertVisibility = (): void => {
-    const visible = mounted && !store.hidden() && !notShown();
+    const visible = mounted && !store.hidden() && !notShown() && pointing.note(tabId) === null;
     ports.setVisible({ tabId, visible });
     if (visible) {
       measure(true);
@@ -169,14 +203,22 @@ export function mountBrowserTab(
     lastRect = key;
     const rect: BrowserRect = { x: r.left, y: r.top, width: r.width, height: r.height };
     ports.setBounds({ tabId, rect });
+    noteBox.place();
   };
 
   // -- events ----------------------------------------------------------------
 
-  const unsubStore = store.onChange(() => {
+  const update = (): void => {
     render();
     assertVisibility();
-  });
+  };
+  const unsubStore = store.onChange(update);
+  const unsubPointing = pointing.onChange(update);
+  /** He goes elsewhere himself: the note was about the page he leaves. */
+  const leavePage = (): void => {
+    pointing.stop(tabId);
+    pointing.close(tabId);
+  };
 
   const onAddressFocus = (): void => {
     editingAddress = true;
@@ -187,7 +229,12 @@ export function mountBrowserTab(
     address.value = s?.url === 'about:blank' ? '' : (s?.url ?? '');
   };
   const submitAddress = (): void => {
+    if (pointing.hasWords(tabId)) {
+      noteBox.focus();
+      return;
+    }
     editingAddress = false;
+    leavePage();
     store.navigate(tabId, address.value);
   };
   address.addEventListener('focus', onAddressFocus);
@@ -198,12 +245,20 @@ export function mountBrowserTab(
     }
   });
 
-  backBtn.addEventListener('click', () => store.back(tabId));
-  forwardBtn.addEventListener('click', () => store.forward(tabId));
+  backBtn.addEventListener('click', () => {
+    leavePage();
+    store.back(tabId);
+  });
+  forwardBtn.addEventListener('click', () => {
+    leavePage();
+    store.forward(tabId);
+  });
+  pointBtn.addEventListener('click', () => pointing.toggle(tabId));
   reloadBtn.addEventListener('click', () => {
     if (store.tabState(tabId)?.loading) {
       store.stop(tabId);
     } else {
+      leavePage();
       store.reload(tabId);
     }
   });
@@ -250,6 +305,9 @@ export function mountBrowserTab(
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
       event.preventDefault();
       store.openFind(tabId);
+    } else if (event.key === 'Escape' && pointing.isOn(tabId)) {
+      event.preventDefault();
+      pointing.stop(tabId);
     } else if (event.key === 'Escape' && (store.tabState(tabId)?.find.open ?? false)) {
       event.preventDefault();
       store.closeFind(tabId);
@@ -280,6 +338,9 @@ export function mountBrowserTab(
     cleanup(): void {
       mounted = false;
       unsubStore();
+      unsubPointing();
+      pointing.stop(tabId);
+      noteBox.dispose();
       document.removeEventListener('keydown', onDocKey);
       resizeObs?.disconnect();
       resizeObs = null;

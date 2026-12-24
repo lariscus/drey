@@ -23,6 +23,7 @@ import type { AppSettings } from './app-settings';
 import type { BudgetChange, BudgetsView, SpendReport } from '../budget';
 import type { DecisionCardCallbacks, DecisionCardView, PlanCardView, QuestionAnswer, QuestionCardCallbacks, QuestionCardView } from '../cards';
 import type { DictationOutcome } from './dictation';
+import type { ElementNotesApi } from './element-note';
 /* eslint-disable drey/module-barrel -- the SDK names types only; through the barrel they would lead to Drey's inside (scripts/packages/guards.mjs) */
 import type { ContextProvider } from '../conversation/context';
 import type { ComposerContext, SlashSource } from '../conversation/composer';
@@ -2706,6 +2707,12 @@ export interface DreyPluginApi {
     /** SDK 1.224: what every plugin says about the branches of `repo`, by the name of the local branch. */
     branchTitles(repo: RepositoryRef): ReadonlyMap<string, string>;
   };
+
+  /**
+   * What the owner says about an element he pointed at in the web browser (SDK 1.228, ADR-0158): who takes such notes,
+   * and the way there.
+   */
+  readonly elementNotes: ElementNotesApi;
 
   /**
    * Who the Assistant can talk to (SDK 1.41). A plugin offers targets, the

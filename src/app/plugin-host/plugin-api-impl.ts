@@ -62,6 +62,7 @@ import { StatusItemsService } from './status-items.service';
 import { SectionStatesService } from './section-states.service';
 import { MetaBarItemsService } from './meta-bar-items.service';
 import { HandOverService } from './hand-over.service';
+import { ElementNotesService } from './element-notes.service';
 import { RailService } from '../rail';
 import { PluginViewHost } from './plugin-view-host.service';
 import { WorkspaceService, WorkspaceStatesService } from '../workspace';
@@ -186,6 +187,7 @@ export class PluginApiFactory {
   private readonly sectionStates = inject(SectionStatesService);
   private readonly metaBarItems = inject(MetaBarItemsService);
   private readonly handOver = inject(HandOverService);
+  private readonly elementNotes = inject(ElementNotesService);
   private readonly filesCommands = inject(FilesCommandsService);
   private readonly diffDialog = inject(DiffDialogService);
   private readonly i18n = inject(I18nService);
@@ -463,6 +465,7 @@ export class PluginApiFactory {
         registerReviewProfiles: (source) => track(this.reviewRegistry.registerProfiles(pluginId, source)),
         reviewProfiles: () => this.reviewRegistry.profiles(),
       },
+      elementNotes: this.elementNotes.apiFor(pluginId, track),
       conversations: {
         registerTargets: (provider) => track(this.conversationTargets.register(pluginId, provider)),
         select: (targetId, topic, chat) => this.conversationTargets.select(targetId, topic, chat),

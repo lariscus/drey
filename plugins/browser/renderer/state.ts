@@ -25,6 +25,7 @@ export interface BrowserPorts {
   goForward(args: { tabId: string }): void;
   reload(args: { tabId: string }): void;
   stop(args: { tabId: string }): void;
+  point(args: { tabId: string; on: boolean }): void;
   find(args: BrowserFindArgs): void;
   stopFind(args: BrowserStopFindArgs): void;
 }

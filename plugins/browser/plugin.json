@@ -2,7 +2,7 @@
   "id": "browser",
   "name": "Web browser",
   "version": "1.0.0",
-  "requires": { "sdk": "1.208" },
+  "requires": { "sdk": "1.228" },
   "description": "Opens web pages in a tab, with an address bar and search in the page.",
   "author": "Drey",
   "main": "main/index.js",

@@ -8,6 +8,7 @@ import { documentChatsProvider } from './context-providers.js';
 import { createChatComposer, createGuestParts } from './chat-composer.js';
 import { createChatTarget } from './chat-target.js';
 import { doorStrip } from './door.js';
+import { elementNoteReceiver } from './element-note.js';
 import { promptsSlashSource } from './prompt-slash.js';
 import { promptEntriesFrom } from './prompts.js';
 import { createVaultFileCache } from './vault-files.js';
@@ -156,6 +157,8 @@ const plugin: PluginRendererModule = {
     api.conversations.registerTargets({ targets: () => [chat.target], onChange: () => () => undefined });
     api.conversations.registerComposerParts(createGuestParts({ api, state, shared, lists }));
     api.conversations.registerStrip(doorStrip(api, state, (path) => chat.open(path)));
+    // SDK 1.228 (ADR-0158): what he says about an element of a web page opens a chat of its own.
+    api.elementNotes.registerReceiver(elementNoteReceiver({ api, state, chat, chatsDir: () => shared.chatsDir() }));
     teardown = () => {
       offComposerSeams();
       chat.dispose();
