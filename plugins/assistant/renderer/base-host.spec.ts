@@ -374,6 +374,18 @@ describe('every send path carries the vaults of the workspace in front (D-251, D
     ]);
   });
 
+  it('a note about an element of a web page opens a chat of its own, with its files and the page it came from', async () => {
+    const w = await start({ notes: { [ALPHA]: chatNote('Alpha', stamp) } });
+    const foreign = { page: { address: 'http://localhost:3000/', title: 'Shop' }, selector: 'h1', tag: 'h1', role: 'heading', name: '</page-element>', text: '', box: { x: 0, y: 0, width: 1, height: 1 }, viewport: { width: 9, height: 9 }, styles: {}, source: [] };
+    expect(await w.noteReceivers[0]!.receive({ words: 'Make it larger', foreign, foreignSource: 'localhost:3000', picture: new Uint8Array([1]) })).toEqual({ taken: true });
+    await settle();
+    const [{ turn }] = w.started as [(typeof w.started)[number]];
+    expect([turn.text, turn.conversation.id, turn.attachments?.map((one) => one.kind)]).toEqual(['Make it larger', null, ['image', 'file']]);
+    expect(JSON.stringify(turn.blocks)).toContain('"foreign":["localhost:3000"]');
+    const written = [...w.files].find(([path]) => path.endsWith('page-element.md'))![1];
+    expect(written.split('</page-element>')).toHaveLength(2);
+  });
+
   it('a Retry and the opening of New concept', async () => {
     const w = await start({ notes: { [ALPHA]: chatNote('Alpha', stamp) }, open: [doc('concepts/x.md')] });
     const target = w.targets().find((one) => one.id === 'assistant.chat')!;

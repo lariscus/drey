@@ -22,7 +22,7 @@ import { MAX_IMAGES, parseAskPayload, type AskFile, type AskRequest } from './as
 export const ASSISTANT_ASK_CONTEXT = 'assistant.ask';
 
 /** The fields of an ask that ride the `assistant.ask` block; everything else is the base's. */
-const OWN_FIELDS = ['noteKey', 'crew', 'crewAnswer', 'reply', 'review', 'author', 'answers', 'views'] as const;
+const OWN_FIELDS = ['noteKey', 'crew', 'crewAnswer', 'reply', 'review', 'author', 'answers', 'views', 'foreign'] as const;
 
 /**
  * The blocks of a request, for the turn the renderer starts: the Assistant's own, and the selection its chip showed

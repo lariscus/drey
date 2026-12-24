@@ -72,7 +72,8 @@ export class AskPreparer {
   }
 
   private request(ask: ModelAsk, { carried, extraFiles, answers }: { carried: AskParts; extraFiles: AskRequest['extraFiles']; answers: NonNullable<OwnData['answers']> }): AskRequest {
-    const { shared, chat } = this.deps;
+    const { shared, chat, parts } = this.deps;
+    const foreign = parts.foreignAmong([...carried.files, ...carried.images]);
     return {
       question: ask.text,
       note: carried.note,
@@ -84,6 +85,7 @@ export class AskPreparer {
       vaultIds: [],
       // Only what the chip shows: with nothing switched on in Settings it is hidden, and a remembered "on" must not ride unseen.
       web: shared.web() && shared.webAvailable(),
+      ...(foreign.length > 0 ? { foreign: [...foreign] } : {}),
       ...(carried.selection !== null ? { selection: carried.selection, ...(carried.selectionIn === null ? {} : { selectionIn: carried.selectionIn }) } : {}),
       // req-810: what he answered from Pia's cards rides his turn; the message above is composed from it.
       ...(answers.length > 0 ? { answers: [...answers] } : {}),

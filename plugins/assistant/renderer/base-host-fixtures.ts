@@ -9,6 +9,7 @@ import * as view from '@codemirror/view';
 import assistant from './index';
 import assistantStrings from '../strings.en.json';
 import { parseChatNote } from '../shared/chat-note';
+import { elementNoteText } from '../../../shared/element-note-text';
 import { holdsShown } from '../../../shared/conversation';
 import { i18n } from '../../../shared/i18n';
 import type {
@@ -17,6 +18,7 @@ import type {
   ConversationTarget,
   ConversationTargetProvider,
   DreyPluginApi,
+  ElementNoteReceiver,
   ModelConversationSpec,
   PluginCommand,
   PluginWidgetContrib,
@@ -173,6 +175,9 @@ export function assistantWorld(options: WorldOptions = {}) {
   };
   const models = new ModelConversations({ chats, turns, llmEnabled: () => true, t: i18n.t.bind(i18n) });
 
+  /** What the plugin wrote into the vault itself. */
+  const files = new Map<string, string>();
+  const noteReceivers: ElementNoteReceiver[] = [];
   const apiOf = (pluginId: string): ConversationPanelApi => {
     const api = {
       i18n,
@@ -187,7 +192,7 @@ export function assistantWorld(options: WorldOptions = {}) {
         onChange: (listener: (event: { type: string }) => void) => (docListeners.add(listener), () => docListeners.delete(listener)),
         open: () => Promise.resolve(),
       },
-      vault: { listVaults: () => Promise.resolve(VAULTS), listFiles: () => Promise.resolve([{ name: 'plan.md', relativePath: 'notes/plan.md', type: 'file' }]), onChanged: () => off, readFile: () => Promise.resolve({ content: 'From disk.' }) },
+      vault: { listVaults: () => Promise.resolve(VAULTS), listFiles: () => Promise.resolve([{ name: 'plan.md', relativePath: 'notes/plan.md', type: 'file' }]), onChanged: () => off, readFile: () => Promise.resolve({ content: 'From disk.' }), writeFile: (path: string, text: string) => Promise.resolve(void files.set(path, text)), saveAsset: () => Promise.resolve('chats/attachments/shot.png') },
       appConfig: { get: () => Promise.resolve({ templates: { promptsDir: 'prompts' }, tools: {} }) },
       llm: { enabled: () => true, onCapabilitiesChanged: () => off, cancelTask: () => Promise.resolve(true), listModels: () => Promise.resolve([]) },
       settings: { get: () => Promise.resolve(false), set: () => Promise.resolve() },
@@ -245,6 +250,7 @@ export function assistantWorld(options: WorldOptions = {}) {
           return conversation;
         },
       },
+      elementNotes: { registerReceiver: (one: ElementNoteReceiver) => (noteReceivers.push(one), off), receivers: () => [], onReceiversChange: () => off, send: () => Promise.resolve({ taken: false, reason: '' }), asText: elementNoteText },
     } as unknown as ConversationPanelApi;
     return api;
   };
@@ -324,6 +330,8 @@ export function assistantWorld(options: WorldOptions = {}) {
     /** What a message to a target was gathered from. */
     drafts,
     entries: () => entries,
+    noteReceivers,
+    files,
     targets,
     started: main.started,
     cancelled: main.cancelled,

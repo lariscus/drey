@@ -4,12 +4,13 @@
  * conversation of this responder (`state.ts`, req-962). A message comes as the whole turn (`sendTurn`) and goes out on the responder `assistant`, so
  * main's parse and attachment gate judge every part of it. It draws nothing: the base host's panel does.
  */
-import type { ConversationComposer, ConversationTarget, ConversationThread, ConversationThreadMeta, DreyPluginApi } from '../../../shared/plugin-api/renderer';
+import type { ConversationComposer, ConversationTarget, ConversationThread, ConversationThreadMeta, DreyPluginApi, TurnAttachment } from '../../../shared/plugin-api/renderer';
 import { ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
 import type { ChatSummary } from '../shared/chat-note.js';
 import { headOnDocumentKey } from './head-speaker.js';
 import { boundTo, createModelThread, MODEL_CHAT, ModelChatActions } from './model-chat.js';
 import type { AssistantState } from './state.js';
+import { uid } from './uid.js';
 import { localToday, noteTitleOf, pathOfDocKey, type PanelWork } from './work.js';
 
 export { MODEL_CHAT };
@@ -21,9 +22,10 @@ export interface ChatTarget {
   /**
    * A new chat bound to `work`, shown in the panel — empty, or with the owner's first message sent at once (req-806).
    * A turn that runs is not interrupted: with an opening the chat waits for its end, without one nothing happens. An
-   * opening that could not go out stands in the composer.
+   * opening that could not go out stands in the composer, and the answer is false. `attachments` ride the opening
+   * instead of what is attached in the composer.
    */
-  startOn(work: PanelWork, opening?: string): Promise<void>;
+  startOn(work: PanelWork, opening?: string, attachments?: readonly TurnAttachment[]): Promise<boolean>;
   dispose(): void;
 }
 
@@ -101,14 +103,14 @@ class ModelChatTarget implements ChatTarget {
     this.deps.api.conversations.select(MODEL_CHAT, undefined, path);
   }
 
-  async startOn(work: PanelWork, opening?: string): Promise<void> {
+  async startOn(work: PanelWork, opening?: string, attachments?: readonly TurnAttachment[]): Promise<boolean> {
     const { state } = this.deps;
     if (state.asking()) {
       if (opening !== undefined) {
         await this.idle();
-        await this.startOn(work, opening);
+        return this.startOn(work, opening, attachments);
       }
-      return;
+      return false;
     }
     this.next = work;
     this.deps.api.conversations.select(MODEL_CHAT, undefined, null);
@@ -119,15 +121,19 @@ class ModelChatTarget implements ChatTarget {
     }
     await this.started;
     if (opening === undefined) {
-      return;
+      return true;
     }
     if (state.asking()) {
       // A turn began while the chat was placed: wait, as above.
-      await this.startOn(work, opening);
-    } else if (state.work() !== work || state.activeChatPath() !== null || !(await state.ask(opening))) {
+      return this.startOn(work, opening, attachments);
+    }
+    const carried = attachments === undefined ? {} : { turn: { turnId: uid(), conversation: { id: null }, text: opening, attachments } };
+    if (state.work() !== work || state.activeChatPath() !== null || !(await state.ask(opening, carried))) {
       // Not its chat (another was opened, or the chats could not be read), or not taken: never sent elsewhere.
       this.words.fire(opening);
+      return false;
     }
+    return true;
   }
 
   dispose(): void {

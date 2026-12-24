@@ -84,6 +84,7 @@
   "assistant.thread.writing": "Writing · {section}",
   "assistant.thread.empty": "Start a chat. Attach a note or file to give it context.",
   "assistant.thread.empty_off": "Enable LLM features in Settings to get a reply.",
+  "assistant.element_note.off": "Enable LLM features in Settings, then send the note again.",
   "assistant.no_chats": "The chats could not be listed.",
   "assistant.speaker.assistant": "{pia}"
 }
