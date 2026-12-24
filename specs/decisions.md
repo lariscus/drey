@@ -53,6 +53,7 @@ A rejected idea is one line here; reopening one needs the owner's word.
 - No third mode beside Dark and Light and no theme file loaded at runtime: a further look is a palette on a mode, so every shipped colour is measured.
 - No splash drawn inside the main window: a small window of its own shows before the app is loaded.
 - No move of existing daily notes into the notes folder, no second search over it, no question before a switch because of running terminals (ADR-0149).
+- No words "unsaved draft" above a note that has no file yet: they annoyed the owner (2026-12-24).
 - No rail Work or Agents item, no switchers-only rail, no divider line in the rail.
 - No terminal in the three shipped views; a disabled plugin stays off.
 - No last-reply buttons always in view, no title that shortens only on hover, no tooltip that returns after a click.
