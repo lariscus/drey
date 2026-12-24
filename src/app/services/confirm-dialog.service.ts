@@ -11,6 +11,8 @@ export interface ConfirmRequest {
   readonly cancelLabel?: string;
   /** Styles the confirm button as destructive (a delete). */
   readonly danger?: boolean;
+  /** It opens without a press of the owner's, who may be typing: Enter then cancels. */
+  readonly unasked?: boolean;
 }
 
 /**
@@ -51,6 +53,7 @@ interface DialogState {
   /** Present only on a three-way dialog: the middle "Don't save" button. */
   readonly discardLabel: string | null;
   readonly danger: boolean;
+  readonly unasked: boolean;
   resolve: (choice: DialogChoice) => void;
 }
 
@@ -80,9 +83,12 @@ export class ConfirmDialogService {
     resolve: (choice: DialogChoice) => void;
   }> = [];
 
-  /** Two-button dialog; resolves `true` on confirm, `false` on cancel/Escape/backdrop. */
-  async confirm(request: ConfirmRequest): Promise<boolean> {
-    return (await this.show(request)) === 'accept';
+  /**
+   * Two-button dialog; resolves `true` on confirm, `false` on cancel/Escape/backdrop. Once `gone` has settled there is
+   * nothing left to ask: the dialog goes by itself, answered `false`.
+   */
+  async confirm(request: ConfirmRequest, gone?: Promise<unknown>): Promise<boolean> {
+    return (await this.show(request, gone)) === 'accept';
   }
 
   /**
@@ -99,11 +105,23 @@ export class ConfirmDialogService {
     await this.show(request);
   }
 
-  private show(request: AnyRequest): Promise<DialogChoice> {
+  private show(request: AnyRequest, gone?: Promise<unknown>): Promise<DialogChoice> {
     return new Promise<DialogChoice>((resolve) => {
       this.queue.push({ request, resolve });
       this.pump();
+      const withdraw = (): void => this.withdraw(resolve);
+      gone?.then(withdraw, withdraw);
     });
+  }
+
+  private withdraw(resolve: (choice: DialogChoice) => void): void {
+    const waiting = this.queue.findIndex((entry) => entry.resolve === resolve);
+    if (waiting >= 0) {
+      this.queue.splice(waiting, 1);
+      resolve('cancel');
+    } else if (this.current()?.resolve === resolve) {
+      this.cancel();
+    }
   }
 
   /** Shows the next queued dialog; a no-op while one is up. */
@@ -124,6 +142,7 @@ export class ConfirmDialogService {
         cancelLabel: req.cancelLabel ?? 'Cancel',
         discardLabel: req.discardLabel ?? "Don't save",
         danger: false,
+        unasked: false,
         resolve: next.resolve,
       });
       return;
@@ -135,6 +154,7 @@ export class ConfirmDialogService {
       cancelLabel: 'cancelLabel' in req ? (req.cancelLabel ?? 'Cancel') : null,
       discardLabel: null,
       danger: 'danger' in req && req.danger === true,
+      unasked: 'unasked' in req && req.unasked === true,
       resolve: next.resolve,
     });
   }

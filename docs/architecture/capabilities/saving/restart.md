@@ -155,6 +155,8 @@ sequenceDiagram
 
 **2. *Save all*** saves without the on-save steps of the plugins, so that no slow plugin holds up the exit. If a save fails or you cancel a conflict, Drey stays open. An untitled tab with nothing but blanks does not count. Without an active vault an untitled tab cannot become a draft. It stays in the session copy and comes back from there.
 
+**A write that takes long.** A network drive that is gone may never answer a write. While a save or a change across notes (`UnsavedTabsService.hold`) runs, the exit waits. After about ten seconds `WriteWaits` names what is being written and offers *Quit anyway*. Nothing goes on by itself: without an answer Drey waits, and the question closes when the write ends after all. A switch of the workspace asks in the same way. The text of the tabs is in the session copies.
+
 **3. Every way out stores the session.** If there was unsaved text, `flushNow` stores the list and the copies without waiting for the clocks. If everything was saved already, only the list of tabs is stored, while the window closes (`beforeunload`). If a copy cannot be written, for example because the disk is full, Drey stays open.
 
 **4. The plugins are asked**, for example about a coding agent that is still running. Each of them can still keep Drey open. Then the window closes. The watcher is stopped and the plugins are shut down. Drey does not wait for this last step, so nothing may be saved there ([how a plugin ends](../../building-blocks/plugin-host/README.md#drey-quits)).
