@@ -23,6 +23,8 @@ export interface ApprovalQuestion {
   readonly code: string | null;
   /** The conversation read *Private*, or the script lies there: tagged so, and *Always allow* is not offered. */
   readonly privateRead: boolean;
+  /** The conversation read text from others, or the script lies among some (ADR-0152): the sources, named in the question; asked every time then. */
+  readonly foreign: readonly string[];
   /** The version of the Blender that will run it. */
   readonly blender: string;
 }
@@ -37,6 +39,10 @@ export interface ToolCaller {
   readonly project: ProjectFile;
   /** A file from a *Private* folder went into Blender, where the model sees it: the conversation is bound. */
   readPrivate(): void;
+  /** The sources of text from others the conversation read (ADR-0152): code is asked every time then; absent: none. */
+  readonly foreign?: readonly string[];
+  /** A script of a folder with text from others ran, and the model reads what it printed. */
+  readForeign?(sources: readonly string[]): void;
   /** False once the conversation the call belongs to has ended: nothing more runs for it, and its picture is not kept. */
   current(): boolean;
 }
@@ -203,10 +209,11 @@ export class ToolRunner {
     if (verdict.closed !== null) {
       return asError(verdict.closed);
     }
+    const others = verdict.foreign === undefined ? [] : [verdict.foreign];
     // What is asked about is what runs: the content read here is sent, not the path.
     const source = await this.project.readText(file);
     const subject = scriptSubject(file.vaultId, file.path, createHash('sha256').update(source).digest('hex'));
-    const instance = await this.approved({ kind: 'script', path: file.path, code: null, privateRead: caller.bound || verdict.private }, subject);
+    const instance = await this.approved({ kind: 'script', path: file.path, code: null, privateRead: caller.bound || verdict.private, foreign: [...(caller.foreign ?? []), ...others] }, subject);
     if (instance === null) {
       return 'Error: the owner declined to run this script.';
     }
@@ -216,6 +223,7 @@ export class ToolRunner {
     if (verdict.private) {
       caller.readPrivate();
     }
+    caller.readForeign?.(others);
     const output = await this.blender.runApproved({ instance, source: source.replace(/^\uFEFF/, ''), file: file.absolute, private: caller.bound || verdict.private });
     return output.trim() === '' ? `${file.path} ran.` : `${file.path} ran and printed:\n${output.slice(-4000)}`;
   }
@@ -224,12 +232,14 @@ export class ToolRunner {
   private async approved(question: Omit<ApprovalQuestion, 'blender'>, subject: string): Promise<string | null> {
     const instance = await this.blender.instance();
     const connection = `${this.blender.address}#${instance.id}`;
-    const { kind, privateRead } = question;
-    if (!this.approvals.needsAsk(connection, kind, subject, privateRead)) {
+    const { kind } = question;
+    // Asked every time, and no answer stands for the next one.
+    const everyTime = question.privateRead || question.foreign.length > 0;
+    if (!this.approvals.needsAsk(connection, kind, subject, everyTime)) {
       return instance.id;
     }
     const answer = await this.ports.ask({ ...question, blender: instance.version });
-    return this.approvals.record(connection, kind, subject, answer, privateRead) ? instance.id : null;
+    return this.approvals.record(connection, kind, subject, answer, everyTime) ? instance.id : null;
   }
 
   private async importFile(vaultPath: string, collection: string | null, caller: ToolCaller): Promise<string> {
@@ -252,7 +262,7 @@ export class ToolRunner {
     if (code.trim() === '') {
       return 'Error: code is empty.';
     }
-    const instance = await this.approved({ kind: 'execute', path: '', code, privateRead: caller.bound }, '');
+    const instance = await this.approved({ kind: 'execute', path: '', code, privateRead: caller.bound, foreign: caller.foreign ?? [] }, '');
     if (instance === null) {
       return 'Error: the owner declined to run this code. Ask what they want instead, or use blender_set_prop / blender_run_script.';
     }

@@ -209,9 +209,9 @@ export class BlenderBridge {
     return { bound: false, mayReadPrivate: this.ports.readsPrivate(), project: this.project.project, readPrivate: () => this.ports.readPrivate(), current: () => true };
   }
 
-  private async ask({ kind, path: file, code, privateRead, blender }: ApprovalQuestion): Promise<ApprovalAnswer> {
-    const request = { kind, subject: file, code, address: this.blender.address, blender, ...(privateRead ? { privateRead: true } : {}) };
-    const known: readonly ApprovalAnswer[] = kind === 'execute' && !privateRead ? ['once', 'always', 'deny'] : ['once', 'deny'];
+  private async ask({ kind, path: file, code, privateRead, foreign, blender }: ApprovalQuestion): Promise<ApprovalAnswer> {
+    const request = { kind, subject: file, code, address: this.blender.address, blender, ...(privateRead ? { privateRead: true } : {}), ...(foreign.length > 0 ? { foreign } : {}) };
+    const known: readonly ApprovalAnswer[] = kind === 'execute' && !privateRead && foreign.length === 0 ? ['once', 'always', 'deny'] : ['once', 'deny'];
     return (await this.questions.ask('approval', request, known)) ?? 'deny';
   }
 }

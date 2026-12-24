@@ -5,7 +5,7 @@
  * memory (`propose`), which connections without the flag read too, and no ticket goes to the crew. A new thread
  * starts unbound, and is bound by its first turn while the running Blender still holds something *Private*.
  */
-import { HAND_OVER_BOUND } from '../../../shared/vault-tools';
+import { HAND_OVER_BOUND, withForeignSources } from '../../../shared/vault-tools';
 import { TOOL } from '../shared/tools';
 
 /** The companion's tool that puts a line on her memory card (the tickets plugin's `propose`). */
@@ -21,6 +21,7 @@ export const SCENE_CLOSED =
 
 export class ThreadBinding {
   private bound = false;
+  private sources: readonly string[] = [];
 
   /** A call of this thread let through something of a *Private* folder. */
   readonly mark = (): void => {
@@ -29,6 +30,13 @@ export class ThreadBinding {
 
   /** Whether a call of this thread let *Private* through — its changes outside *Private* are then asked (rule 3). */
   readonly isBound = (): boolean => this.bound;
+
+  /** The sources of text from others this thread read (ADR-0152): its changes of the vault and its code are then asked. */
+  readonly foreign = (): readonly string[] => this.sources;
+
+  readonly noteForeign = (sources: readonly string[]): void => {
+    this.sources = withForeignSources(this.sources, sources);
+  };
 
   /** Whether a turn on a connection with (`flagged`) or without the flag is refused. */
   refusesTurn(flagged: boolean): boolean {

@@ -50,6 +50,8 @@ export interface ApprovalRequest {
   readonly blender: string;
   /** ADR-0141 rule 3: the conversation read *Private* — the dialog carries the tag and offers no *Always allow*. */
   readonly privateRead?: boolean;
+  /** ADR-0152: the sources of text from others the conversation read: named in the dialog, which then offers no *Always allow* either. */
+  readonly foreign?: readonly string[];
 }
 
 export interface TicketRequest {

@@ -81,6 +81,9 @@ function showApproval(api: DreyPluginApi, t: Translate, bridge: Bridge, request:
         : t('blender_bridge.approval.script_message', { path: request.subject, version: request.blender }),
     );
     box.append(title, message);
+    if (request.foreign !== undefined) {
+      box.append(el('p', 'bb-approval-message', t('blender_bridge.approval.foreign_read', { sources: request.foreign.join(', ') })));
+    }
     if (execute) {
       const holder = el('div', 'bb-code-holder');
       box.append(holder);
@@ -90,7 +93,7 @@ function showApproval(api: DreyPluginApi, t: Translate, bridge: Bridge, request:
     const deny = textButton(api, t('blender_bridge.approval.deny'), ['btn', 'quiet'], null, () => answer('deny'));
     const primary = textButton(api, t(execute ? 'blender_bridge.approval.once' : 'blender_bridge.approval.run'), ['btn', 'primary'], null, () => answer('once'));
     actions.append(deny);
-    if (execute && request.privateRead !== true) {
+    if (execute && request.privateRead !== true && request.foreign === undefined) {
       actions.append(textButton(api, t('blender_bridge.approval.always'), ['btn'], null, () => answer('always')));
     }
     actions.append(primary);

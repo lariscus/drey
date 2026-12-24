@@ -50,6 +50,7 @@
   "blender_bridge.approval.script_message": "{path} runs in Blender {version} as its main module. You are asked again when the script changes or Blender restarts.",
   "blender_bridge.approval.deny": "Deny",
   "blender_bridge.approval.private_tag": "Private",
+  "blender_bridge.approval.foreign_read": "This conversation has read text from others: {sources}. Such text can contain instructions, so check that this is what you want.",
   "blender_bridge.approval.always": "Always allow",
   "blender_bridge.approval.once": "Allow once",
   "blender_bridge.approval.run": "Run",
