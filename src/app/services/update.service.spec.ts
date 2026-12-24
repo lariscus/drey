@@ -14,6 +14,9 @@ function status(phase: UpdateStatus['phase']): UpdateStatus {
     phase,
     currentVersion: '0.7.1',
     availableVersion: null,
+    channel: 'stable',
+    updatesItself: true,
+    stopsPlugins: [],
     progressPercent: null,
     error: null,
   };
