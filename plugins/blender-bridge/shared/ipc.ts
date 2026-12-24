@@ -44,8 +44,8 @@ export interface ApprovalRequest {
   readonly kind: ApprovalKind;
   /** The script's vault path for `script`; '' for `execute`. */
   readonly subject: string;
-  /** The code for `execute`; null for `script`. */
-  readonly code: string | null;
+  /** What will run, whole: the model's code or the script's text. */
+  readonly code: string;
   readonly address: string;
   readonly blender: string;
   /** ADR-0141 rule 3: the conversation read *Private* — the dialog carries the tag and offers no *Always allow*. */

@@ -28,6 +28,8 @@ export interface BridgePorts {
   /** ADR-0141 rule 3 for a render of a bound conversation (`ToolRunnerPorts.privateAsks` / `.confirmPrivate`). */
   privateAsks(file: VaultFile): Promise<boolean>;
   confirmPrivate(file: VaultFile): Promise<boolean>;
+  /** `ToolRunnerPorts.confirmCall`. */
+  confirmCall(call: { readonly tool: string; readonly args: Readonly<Record<string, unknown>>; readonly foreign: readonly string[] }): Promise<string | null>;
   /** {@link WindowQuestions}: calls `gone` when the window goes; null when there is none. */
   watchWindow(gone: () => void): (() => void) | null;
   /** Whether the connection Settings hold now may read *Private*: files the owner sends from the Files menu are judged for it. */
@@ -96,6 +98,7 @@ export class BlenderBridge {
     this.runner = new ToolRunner(this.blender, project, this.images, this.approvals, {
       ask: (question) => this.ask(question),
       makeTicket: async (title, description, imageBase64) => (await this.questions.ask<boolean>('ticket', { title, description, imageBase64 }, [true, false])) === true,
+      confirmCall: (call) => ports.confirmCall(call),
       announce: (vaultId, file) => ports.announce(vaultId, [file]),
       privateAsks: (file) => ports.privateAsks(file),
       confirmPrivate: (file) => ports.confirmPrivate(file),
