@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { columnsThatFit, LANE_PX, laneFits, LANE_TEXT_MIN_PX, READABLE_COLUMN_PX, shownColumns, sliderMax, sliderShown, wishFromSlider } from './pager-fit';
+import { BESIDE_COLUMN_PX, columnsThatFit, LANE_PX, laneFits, LANE_TEXT_MIN_PX, READABLE_COLUMN_PX, shownColumns, sliderMax, sliderShown, wishFromSlider } from './pager-fit';
 
 /** The document area's width: the window less the rail (44), each open dock and its 1 px seam. */
 function area(window: number, left: boolean, right: boolean): number {
@@ -42,9 +42,21 @@ describe('pager-fit (req-763)', () => {
     expect(columnsThatFit(Number.NaN)).toBe(0);
   });
 
-  it('the slider shows from the width where two readable columns fit', () => {
-    expect(sliderShown(1536)).toBe(false);
-    expect(sliderShown(1537)).toBe(true);
+  it('the slider shows from the width where two readable columns fit, and whenever two are shown', () => {
+    expect(sliderShown(1536, 1)).toBe(false);
+    expect(sliderShown(1537, 1)).toBe(true);
+    expect(sliderShown(874, 2)).toBe(true);
+  });
+
+  it('a column he asked for is at least 420 px, and only the request lifts the count', () => {
+    expect(BESIDE_COLUMN_PX).toBe(420);
+    expect(shownColumns(null, 841, 2, 2)).toBe(2);
+    expect(shownColumns(null, 840, 2, 2)).toBe(1);
+    expect(shownColumns(1, 874, 3, 2)).toBe(2);
+    expect(shownColumns(null, 874, 3, null)).toBe(1);
+    expect(shownColumns(null, 874, 1, 2)).toBe(1);
+    expect(shownColumns(null, 874, 0, 2)).toBe(0);
+    expect(shownColumns(null, 3114, 9, 2)).toBe(4);
   });
 
   it('the slider ends at what fits, never more than what is open, one at least', () => {

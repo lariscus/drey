@@ -72,7 +72,7 @@ describe('PaletteService', () => {
     expect(first.label).toBe('plan.md');
     expect(first.detail).toBe('proj');
     service.run(first, true);
-    expect(openFile).toHaveBeenCalledWith('proj/plan.md', 'v1', { keepFocused: true });
+    expect(openFile).toHaveBeenCalledWith('proj/plan.md', 'v1', { split: 'right' });
     expect(service.open()).toBe(false);
   });
 

@@ -3,7 +3,7 @@ import type { DocSplit } from '../../../shared/plugin-api/renderer';
 import { i18n } from '../../../shared/i18n';
 import { EditorCommandsService } from '../editor/editor-commands.service';
 import { EditorPrefsService, EditorViewMode } from '../editor/editor-prefs.service';
-import { PaneService } from '../panes';
+import { PagerService, PaneService } from '../panes';
 import type { VaultFileContent } from '../../../shared/ipc-api';
 import { dailyWritingPlace } from '../../../shared/daily';
 import { replaceLinks, type LinkReplacement } from '../../../shared/link-scan';
@@ -62,6 +62,7 @@ type SaveOptions = { runOnSaveActions?: boolean; key?: string; path?: string; va
 export class EditorService {
   private readonly vault = inject(VaultService);
   private readonly panes = inject(PaneService);
+  private readonly pager = inject(PagerService);
   private readonly prefs = inject(EditorPrefsService);
   private readonly commands = inject(EditorCommandsService);
   private readonly dialogs = inject(ConfirmDialogService);
@@ -404,6 +405,16 @@ export class EditorService {
    * is not an option. Resolves to whether the tab actually closed.
    */
   async closeTab(key: string, options: { silent?: boolean } = {}): Promise<boolean> {
+    // Closing what stands in one of the columns takes an "open beside" back.
+    const column = this.pager.inColumn(key);
+    const closed = await this.closeAsked(key, options);
+    if (closed && column) {
+      this.panes.setBeside(null);
+    }
+    return closed;
+  }
+
+  private async closeAsked(key: string, options: { silent?: boolean }): Promise<boolean> {
     const doc = this.docFor(key);
     if (!doc) {
       return false;
@@ -824,14 +835,16 @@ export class EditorService {
     // close above already picked this open's tab -- without it the pane's
     // newly-activated neighbour would be read as the replace victim.
     const savedKey = docKey(targetVault, target);
+    const beside = this.panes.beside(); // a swap of tabs, not his close: an "open beside" stands
     if (this.docFor(doc.key)?.bufferContent === doc.bufferContent) {
-      void this.closeTab(doc.key, { silent: true });
+      void this.closeAsked(doc.key, { silent: true });
     }
     if (this.docFor(savedKey) !== null && targetVault !== null) {
       // The target stands in a tab of its own: a clean one takes the new text, unsaved text there stays and is marked.
       await this.diskSync.reloadFromVaultChange(targetVault, [target]);
     }
     await this.openFile(target, targetVault ?? undefined, { keepFocused: true });
+    this.panes.setBeside(beside);
     if (doc.pinned === true) {
       this.setPinned(savedKey, true);
     }
