@@ -71,6 +71,9 @@ function setUp(tabs: Tab[], answer: Partial<ApplyResult> = {}, onSave: (tab: Tab
         if (method === 'index-state') {
           return index;
         }
+        if (method === 'index-ready') {
+          return new Promise(() => undefined);
+        }
         // The run after a replace also asks whether the index is built: not a replace call.
         if (method.startsWith('replace')) {
           calls.push({ method, payload });
@@ -271,7 +274,7 @@ describe('a replace in the open note', () => {
 
   const inNote = async (tab: Tab) => {
     const all = setUp([tab]);
-    all.api.documents.active = () => all.api.documents.get(tab.path, { vaultId: tab.vaultId });
+    all.api.documents.active = () => all.api.documents.get(tab.path, { vaultId: tab.vaultId }) as ReturnType<DreyPluginApi['documents']['active']>;
     all.session.prefs.scope = 'file';
     await all.session.run();
     return all;
