@@ -292,12 +292,13 @@ The **active** document and the one with the **caret** can differ. Each area has
 
 #### Areas
 
-*Divide right* and *Divide down* move the document with the caret into a new area. Areas stand in columns. *Divide down* puts the new one below its own in the same column. *Divide right* makes a new column of full height, also from a lower area. `pane-areas.ts` holds what dividing and closing do, `drawn-areas.ts` what fits on the screen:
+*Divide right* and *Divide down* move the document with the caret into a new area. Areas stand in columns. *Divide down* puts the new one below its own in the same column. *Divide right* makes a new column of full height, also from a lower area. `pane-areas.ts` and `slot-edits.ts` hold what dividing, moving and closing do, `drawn-areas.ts` what fits on the screen:
 
 - **When it is possible.** The area needs a second document, and every area must keep 420 px of width and 240 px of height, its tab row included. Otherwise the command is greyed and says why.
 - **Size.** The width of a column of areas is a share of the document area, the height of an area a share of its column. Dividing down halves the height. A document that stands in the last of several columns keeps its place; any other takes half of its area.
 - **Too small.** While the areas do not all fit, the one that was divided off last is drawn together with the one it came from: one tab row, with a mark on the tab where the joined area begins. Too little width joins whole columns, too little height the areas of a column. `drawnColumns` computes this from the size. The stored areas do not change, so they come back with the room.
-- **Last document closed.** The area is gone, and the one it came from gets its room and the caret. While other areas stand in its column, the room stays in the column. The last area stays, empty.
+- **Last document closed or moved away.** The area is gone, and the one it came from gets its room and the caret. While other areas stand in its column, the room stays in the column. The last area stays, empty.
+- **A tab moves.** A drag shows where the tab lands and changes nothing before it is let go (`TabDragService`). Over a tab row that is a place between two tabs, over the middle of another area its row. Over the outer quarter of an area it is a new area there: left and right a column of full height, above and below in the same column. An edge without room is no target. The keys and the tab menu move the tab with the caret to the area at that side, or to a new one where none stands (`PagerService.moveTab`). The pane keeps its id, and the new editor goes on with the caret, the scroll position and the undo history of the old one (`CaretMemory`).
 - **Stored.** The session keeps one row of all documents and beside it the list of areas (`AreaSnapshot`). A document that no area names goes to the first one. An area below another also names its column and its height; one without them is a column of its own. An entry that cannot be read costs a place and never a document.
 
 #### Which documents of an area are visible
@@ -438,7 +439,7 @@ A change of workspace saves the session and loads the whole window again. All of
 | Decision | What it settles here |
 |---|---|
 | [ADR-0037](../../09_architecture_decisions/0037-split-view-editor-panes.md) | Documents stand on one band, not in a tree of splits. A document has one place in a view. |
-| [ADR-0156](../../09_architecture_decisions/0156-the-owner-divides-the-document-area.md) (proposed) | The owner sets the widths of the columns and divides the document area into areas with their own tabs. ⚠ planned: tabs moved between areas. |
+| [ADR-0156](../../09_architecture_decisions/0156-the-owner-divides-the-document-area.md) (proposed) | The owner sets the widths of the columns and divides the document area into areas with their own tabs. |
 | [ADR-0043](../../09_architecture_decisions/0043-session-history.md) | Open tabs and unsaved text survive a restart. |
 | [ADR-0089](../../09_architecture_decisions/0089-views-saved-layouts-with-their-own-tabs.md) | A view has its own docks and tabs. It is saved only on request. |
 | [ADR-0116](../../09_architecture_decisions/0116-the-workspace.md) | Each workspace has its own open tabs and its own docks. |
