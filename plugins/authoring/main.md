@@ -5,7 +5,7 @@ Part of the [plugin guide](../AUTHORING.md). `MainPluginContext` is in [`shared/
 - [Reading and writing vault files](#reading-and-writing-vault-files), [reacting to changes](#reacting-to-changes), [an index over the notes](#an-index-over-the-notes)
 - [Search and tasks for others](#search-and-tasks-for-others)
 - [Before the window closes](#before-the-window-closes)
-- [Running a command in the terminal](#running-a-command-in-the-terminal)
+- [Running a command in the terminal](#running-a-command-in-the-terminal), [leaving it to the user](#leaving-the-command-to-the-user)
 - [Tools for programs outside](#tools-for-programs-outside)
 
 ```ts
@@ -104,6 +104,23 @@ What happens at the end, in which order and what is waited for is described in [
 - The user can take the run into the Terminal panel: your renderer calls the command `terminal.takeRun` with `{ runId }`. From then on you hear `moved` and `exit`, but no more output.
 
 Only the Terminal plugin may register a runner.
+
+### Leaving the command to the user
+
+To show a command that only the user may run, let your renderer put it at the prompt of a new terminal. It is not run: the user reads it there and presses Enter. This needs no main side.
+
+```ts
+const offered = api.commands.has('terminal.typeCommand'); // false: leave the button out
+api.commands.run('terminal.canTypeCommand', { command, cwd, answer: (reason) => showButton(reason) });
+// later, on the click
+api.commands.run('terminal.typeCommand', { command, cwd });
+```
+
+- `answer` is called once, with null or with a sentence that says why it is not possible: grey the button and show the sentence. `terminal.canTypeCommand` starts nothing. `terminal.typeCommand` takes an `answer` too, but tells the user itself when something went wrong.
+- `command` is one line of at most 2000 characters. A line break, a tab, a control character or one that cannot be seen is refused, never removed.
+- `cwd` is an existing folder, as an absolute path, in the open workspace or in the user's home folder.
+- The terminal starts with the user's default profile, so you do not know the shell. Only cmd, PowerShell, bash, zsh, fish and WSL can take a command; the check says so for another one.
+- The user's own profile script can change the folder or add keys of its own. What stands at the prompt is what counts.
 
 ## Work that outlives the window
 
