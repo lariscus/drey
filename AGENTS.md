@@ -78,7 +78,7 @@ None is broken without an ADR. Detail: `docs/agents/architecture.md`.
 | `shared/` | pure logic of both sides, IPC contract, plugin SDK |
 | `libs/`, `apps/` | framework-free editor, cards, board; the window of Drey Service and the quick note |
 | `plugins/<id>/` | one feature each |
-| `packages/` | host-free packages: workspace, web tools, companion, Drey Service |
+| `packages/` | host-free packages: workspace, web tools, companion, Drey Service, the reader of code |
 | `e2e/`, `test-support/` | Playwright specs of the built app; helpers and guards the unit specs share |
 | `scripts/` | build, test and check tools behind `npm run` |
 | `docs/`, `specs/` | architecture, decisions, manual; file formats |

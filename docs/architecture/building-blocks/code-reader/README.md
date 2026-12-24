@@ -1,0 +1,85 @@
+# Code reader
+
+The code reader has one responsibility: it says what the code of one commit offers and who uses it. It is a block of its own because several features ask that question. If each read the code by itself, each would have its own idea of what a component is, and a plan could be right in one place and wrong in another.
+
+This page opens the block *Code reader* of [Drey](../../README.md#5-building-block-view). It is the package `packages/code-facts`.
+
+## Context and scope
+
+**It is responsible for**
+
+- the facts of one commit: exported names and their members, who uses a name, who calls a member, channels between processes, packages, and what the documents fix;
+- what changed between the facts of two commits;
+- saying what it could not read;
+- starting its program with its limits, and stopping it.
+
+**It is not responsible for**
+
+- deciding when to read, and keeping facts for later: whoever asks does that;
+- judging a change. [`checkChange`](../../../../specs/architecture-change.md#checking-it) holds a plan against the facts, and Crew has rules of its own.
+
+| Interface | Who uses it | What it is for |
+|---|---|---|
+| `CodeFactsProgram` | Crew, once it takes the dev kit. Nothing in Drey starts it yet | List a commit, read it into a file, compare two files. |
+| `changeFactsOf` | Whoever checks a planned change | Turn the facts into the `CodeFacts` that `checkChange` takes. |
+| `runCodeFacts` | A plugin that ships the program in a package of its own | The program itself, to be bundled into one file. |
+
+## Building block view
+
+![Code reader: CodeFactsProgram and changeFactsOf are asked by others; treeFacts and compareTrees run in a program of their own; DeclarationReader, CallReader and ChannelReader read the code; git and TypeScript lie below](parts.svg)
+
+*The violet row runs in a process of its own, and so do the readers below it.*
+
+### `CodeFactsProgram`: a program with nothing in its hands
+
+The code that is read may come from anybody, and a large repository takes most of a gigabyte. So the reading is not done inside Drey. `CodeFactsProgram` starts a second process for each reading and hands it the files of the commit through its input. That process may read only its own folder and the files named to it. It may not write, start anything or see the environment, where keys could stand. It ends itself above 3 GB, and `CodeFactsProgram` ends it after ten minutes. It runs with low priority. Nothing of the project is executed: neither its settings, nor its plugins, nor its own TypeScript.
+
+The files come from git and not from the folder, so what is not committed plays no part, and the same commit always gives the same facts. A reading that fails ends in a `ReadingFailed` with its reason.
+
+### `treeFacts`: the facts of one commit
+
+`DeclarationReader` finds the exported names and their public members. `UsageReader` finds which name uses which other name. Private names stay out, so they cannot be asked for.
+
+`CallReader` finds who calls which member. Much code speaks to an interface and never names the class behind it. `StandIns` finds that class: it says so itself (`implements`), or an object of it is handed over where the interface is asked for. Such a call counts for the interface and for the class, and carries the name of the interface (`through`). It then means that the class can be the one called, not that it is.
+
+### `ChannelReader`: the channels between processes
+
+A channel connects two places by a name only, so no import shows it. `ChannelReader` looks for one kind, the messaging of Electron, by this rule:
+
+- a method of `ipcMain` or `ipcRenderer` that comes from `electron`;
+- `send` of something called `webContents`, and `handle` of its `ipc`;
+- any other `send` or `handle` that does not belong to the project's own code, if it names a channel that a window uses.
+
+The name has to be a constant. If a function gets it as a parameter, the calls of that function are looked at. In every other case the place is listed as unknown, with what stands where the name should be. Nothing is guessed.
+
+## What the facts do not know
+
+A missing entry must not look like the answer "nobody". Everything the reader notices and cannot settle therefore stands in the facts:
+
+| Where | What it holds |
+|---|---|
+| `TreeListing.unread` | Product code in languages TypeScript does not read, and repositories inside this one |
+| `gaps.files`, `gaps.imports`, `gaps.names` | Files with mistakes or with an import named only at run time, imports that lead nowhere, names without a readable shape |
+| `gaps.calls` | Calls of a member whose owner is not known, by the name of the member; `*` for a member that is only known at run time |
+| `gaps.templates` | Classes with an HTML template. The template may call any of their members and is not read |
+| `channels.unknown` | Places that take part in a channel without a constant name, or that hand Electron's messaging on |
+| `channels.kinds` | The kinds of channel that were looked for at all |
+
+`changeFactsOf` passes the first two rows on, because the check asks for names and their users. It does not ask for members or channels yet.
+
+Installed packages are never read. Types that come out of them are unknown, which is where most entries of `gaps.calls` come from. One exception is built in: Angular's `inject(Store)` gives a `Store`.
+
+## Data and delivery
+
+The facts are one JSON file per commit. `FACTS_FORMAT` counts up when their form or meaning changes, and whoever keeps them reads again then. New fields stand beside the old ones, so a consumer that does not know them goes on working.
+
+TypeScript is a tool of the checkout and no dependency of the app. `scripts/bundle-code-facts.mjs` puts the program, the compiler, the types of the language and the licences into `dist-electron/code-facts/`, about 13 MB. In an installed Drey the folder lies unpacked beside the archive of the app (`app.asar.unpacked`), because the program is allowed to read plain files only. `codeFactsIn` knows the two places inside the folder.
+
+## Architecture decisions
+
+**One reader for Drey and its plugins.** A feature that needs to know more of the code extends this reader and does not bring its own. The cost: every consumer carries the compiler, and code in other languages is only named as not read ([ADR-0159](../../../09_architecture_decisions/0159-a-planned-change-of-the-architecture-is-text-that-code-checks.md), `⚠ proposed`).
+
+## Risks and technical debt
+
+- The rule for channels goes by names. An object that is called `webContents` and is none would count as one.
+- A class handed over by a path the compiler cannot type, such as a list of an installed package, is not found behind its interface. Nothing in the facts points that out.

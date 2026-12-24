@@ -76,6 +76,8 @@ export const REVIEWED = {
   'libs/cards/src/question-card.ts': '',
   'libs/markdown-surface/src/create-view.ts': '',
   'libs/markdown-surface/src/toolbar-commands.ts': '',
+  'packages/code-facts/src/run-code-facts.ts': 'the program itself, for a plugin that ships it on its own',
+  'packages/code-facts/src/tiny-tree.fake.ts': 'the facts of a tiny project, for specs over a comparison',
   'packages/companion/src/evals/index.ts': 'the check of a companion before a release; Crew runs it against its own',
   'packages/companion/src/evals/propose-spike/index.ts': 'cases of one live spec',
 };

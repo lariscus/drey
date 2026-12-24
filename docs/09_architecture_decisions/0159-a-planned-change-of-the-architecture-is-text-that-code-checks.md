@@ -74,10 +74,11 @@ Drey owns the format and the code for it, and there is one reader of code.
    (`CodeFacts`). It says "not found among the exported names", and it lists what
    the reading left out. A line agrees only when everything it needs was looked up.
 
-**One reader of code (not built)**
+**One reader of code (built, nothing in Drey starts it yet)**
 
-6. The facts come from one reader, a package of Drey that plugins take as well. It
-   reads one commit through git and knows exported names, not private ones.
+6. The facts come from one reader, the package `packages/code-facts`, which plugins
+   take as `@drey/kernel/code-facts`. It reads one commit through git and knows
+   exported names, not private ones. `changeFactsOf` gives the check its facts.
 7. A feature that needs to know more of the code extends this reader. It does not
    bring its own.
 
@@ -98,6 +99,6 @@ Drey owns the format and the code for it, and there is one reader of code.
   texts. The code does not guess.
 - The format is a contract with plugins: a key can be added, but a key that is
   removed or gets another meaning breaks them.
-- The reader needs the TypeScript compiler, about 9 MB, wherever it runs, and reads
+- The reader needs the TypeScript compiler, with its types about 13 MB, wherever it runs, and reads
   only languages that compiler knows. For other projects the check says that it did
   not check.

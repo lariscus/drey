@@ -1,0 +1,7 @@
+{
+  "name": "@drey/code-facts",
+  "version": "0.0.0",
+  "description": "Reads what the code of one commit offers and uses, and says what changed between two. Host-free: a program of its own, with no way to write.",
+  "private": true,
+  "license": "GPL-3.0-only"
+}

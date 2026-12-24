@@ -1,6 +1,6 @@
 /**
- * What the check of a change has to know of the code, as plain data. Whoever reads the code fills it: the check reads
- * no file and starts nothing.
+ * What the check of a change has to know of the code, as plain data. `changeFactsOf` of `packages/code-facts` fills it:
+ * the check reads no file and starts nothing.
  */
 export interface CodeFacts {
   /** A name that several files export stands there once for each. */

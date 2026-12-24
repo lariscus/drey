@@ -36,6 +36,9 @@ asarUnpack:
   - '**/node_modules/dictionary-en/**'
   # Spawned by an EXTERNAL `node` (an MCP client) -- cannot live in the asar.
   - 'dist-electron/electron/mcp/stdio-bridge.js'
+  # The reader of code (docs/architecture/building-blocks/code-reader/README.md): a program of its own that may read
+  # only its own folder, and reads it by plain paths.
+  - 'dist-electron/code-facts/**'
   # The first native module (ADR-0122): node-pty's .node files, conpty.dll and
   # OpenConsole.exe cannot load from inside an asar, and it starts a worker
   # thread and forks a helper from its own folder. The terminal plugin's PTY
@@ -50,6 +53,12 @@ npmRebuild: false
 files:
   - 'dist-electron/**/*.js'
   - 'dist-electron/**/*.json'
+  # The reader of code has its own file set: electron-builder leaves every `.d.ts` out of the
+  # main one, and the reader needs those of the language.
+  - '!dist-electron/code-facts/**'
+  - from: 'dist-electron/code-facts'
+    to: 'dist-electron/code-facts'
+    filter: ['**/*']
   # Plugin renderer stylesheets (the .js/.json globs above already carry
   # the plugin mains, manifests and renderer modules).
   - 'dist-electron/plugins/**/*.css'

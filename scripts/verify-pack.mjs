@@ -17,7 +17,8 @@
  *  4. a `plugin:invoke` roundtrip reaches a plugin main inside the asar
  *     (the tags plugin's `tag-list`, the tasks plugin's `list`);
  *  5. startup timings: window DOM ready + the plugin DOM marker;
- *  6. node-pty (ADR-0122) sits unpacked, trimmed to the platform's binaries, and
+ *  6. the reader of code lies unpacked with its whole TypeScript;
+ *  7. node-pty (ADR-0122) sits unpacked, trimmed to the platform's binaries, and
  *     the terminal plugin runs a real shell through its PTY host.
  *
  * Exits 0 when every check passes, 1 otherwise.
@@ -139,6 +140,14 @@ if (fs.existsSync(asarPath)) {
   }
 } else {
   check(`asar present at ${asarPath}`, false);
+}
+
+// -- 1b. The reader of code with the TypeScript it reads with, `.d.ts` files and licences included.
+{
+  const reader = path.join(path.dirname(exePath), 'resources', 'app.asar.unpacked', 'dist-electron', 'code-facts');
+  const built = fs.readdirSync(path.join(repoRoot, 'dist-electron', 'code-facts'), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+  const missing = built.map((entry) => path.relative(path.join(repoRoot, 'dist-electron', 'code-facts'), path.join(entry.parentPath, entry.name))).filter((file) => !fs.existsSync(path.join(reader, file)));
+  check('unpacked: the reader of code and its TypeScript', built.length > 0 && missing.length === 0, missing.slice(0, 3).join(', '));
 }
 
 // -- 1a. node-pty, the first native module (ADR-0122): unpacked next to the

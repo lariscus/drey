@@ -1,0 +1,88 @@
+import type ts from 'typescript';
+import { CallReader } from './call-reader';
+import { ChannelNames } from './channel-names';
+import { ChannelReader } from './channel-reader';
+import { CodeSymbols } from './code-symbols';
+import { compilerOptions } from './compiler-options';
+import { DeclarationReader } from './declaration-reader';
+import { documentFacts, packageFacts } from './document-facts';
+import { FACTS_FORMAT, type ChannelFacts, type ReadingGaps, type TreeFacts } from './facts';
+import type { LibraryFiles } from './library-files';
+import { classesWithTemplate, MemberCalls } from './member-calls';
+import { MemberNames } from './member-names';
+import { StandIns } from './stand-ins';
+import { isAmbientFile, isProductFile } from './tree-files';
+import { TREE_ROOT, TreeHost } from './tree-host';
+import { UsageReader } from './usage-reader';
+
+/** A source tree out of memory: the text and the content id of each file, by its path. */
+export interface SourceTree {
+  readonly texts: ReadonlyMap<string, string>;
+  readonly ids: ReadonlyMap<string, string>;
+}
+
+interface ReadFile {
+  readonly path: string;
+  readonly source: ts.SourceFile;
+}
+
+/** Who calls which member, and the channels: asked of a program whose declarations are known. */
+function callFacts(typescript: typeof ts, checker: ts.TypeChecker, sources: readonly ReadFile[], { declarations, host }: { readonly declarations: DeclarationReader; readonly host: TreeHost }): { readonly calls: TreeFacts['calls']; readonly channels: ChannelFacts; readonly gaps: Pick<ReadingGaps, 'calls' | 'templates'> } {
+  const files = new Map(sources.map(({ path, source }) => [source, path]));
+  const symbols = new CodeSymbols(typescript, checker, files);
+  const names = new MemberNames(typescript, declarations.keyOf, files);
+  const reader = new CallReader(typescript, symbols, (module, from) => host.fileOf(module, from) !== null || host.isLost(module, from));
+  const standIns = new StandIns(typescript, checker, symbols);
+  const channels = new ChannelReader(typescript, symbols, names);
+  for (const { path, source } of sources) {
+    reader.read(source, path);
+    standIns.read(source);
+    channels.read(source);
+  }
+  const calls = new MemberCalls(typescript, names, reader, standIns.behind);
+  return {
+    calls: calls.usesOf(),
+    channels: channels.factsOf(new ChannelNames(typescript, checker, symbols, { uses: reader.uses, behind: standIns.behind })),
+    gaps: { calls: calls.unsureOf(declarations.found), templates: classesWithTemplate(typescript, declarations.keyOf) },
+  };
+}
+
+/** Reads the facts of a tree. Nothing of the tree is run. */
+export function treeFacts(typescript: typeof ts, tree: SourceTree, library: LibraryFiles): TreeFacts {
+  const started = performance.now();
+  const paths = [...tree.texts.keys()];
+  const product = paths.filter(isProductFile).sort();
+  const options = compilerOptions(typescript);
+  const host = new TreeHost(typescript, tree.texts, library, options);
+  const roots = [...product, ...paths.filter(isAmbientFile)].map((path) => `${TREE_ROOT}/${path}`);
+  const program = typescript.createProgram(roots, options, host.host);
+  const sources = product.map((path) => {
+    const source = program.getSourceFile(`${TREE_ROOT}/${path}`);
+    if (source === undefined) {
+      throw new Error('the compiler left out a file');
+    }
+    return { path, source };
+  });
+  const declarations = new DeclarationReader(typescript);
+  sources.forEach(({ path, source }) => declarations.read(source, path));
+  const checker = program.getTypeChecker();
+  const usage = new UsageReader(typescript, checker, declarations.keyOf, host);
+  sources.forEach(({ path, source }) => usage.read(source, path));
+  const { calls, channels, gaps } = callFacts(typescript, checker, sources, { declarations, host });
+  const broken = sources.filter(({ source }) => program.getSyntacticDiagnostics(source).length > 0).map(({ path }) => path);
+  return {
+    format: FACTS_FORMAT,
+    typescript: typescript.version,
+    files: Object.fromEntries(product.map((path) => [path, tree.ids.get(path) ?? ''])),
+    declarations: declarations.found,
+    users: usage.usersOf(),
+    edges: usage.edgesOf(),
+    calls,
+    channels,
+    abilities: [...usage.abilities].sort(),
+    packages: packageFacts(tree.texts),
+    documents: documentFacts(tree.texts, tree.ids),
+    gaps: { imports: [...usage.lost].sort(), files: [...new Set([...broken, ...usage.computed])].sort(), names: [...declarations.failed].sort(), ...gaps },
+    cost: { ms: Math.round(performance.now() - started), mb: Math.round(process.memoryUsage().rss / 1e6) },
+  };
+}
