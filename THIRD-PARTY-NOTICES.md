@@ -5,6 +5,10 @@ the notice its licence asks for. The licences of everything a build of the app
 ships, the npm packages included, are in `src/assets/licenses.json` (the app
 shows them under Settings, About).
 
+A build also carries the TypeScript compiler (Apache-2.0, Microsoft Corporation),
+which reads code for the architecture facts. Its `LICENSE.txt` and
+`ThirdPartyNoticeText.txt` lie beside it in `dist-electron/code-facts/typescript/`.
+
 ## Code and data copied into the repository
 
 | What | Where | Licence and notice |
