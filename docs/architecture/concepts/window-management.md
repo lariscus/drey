@@ -6,7 +6,7 @@
 
 **Problem it solves:** the core and the plugins bring panels and documents, and the owner arranges them differently for each kind of work. The arrangement has to survive a restart, a missing plugin and a narrow window. If each feature placed itself, no one could switch, store or repair the arrangement as a whole.
 
-The owner's tools, such as *Files* or *Tags*, are **panels**. They stand in one of three **docks**: left, right or bottom. The open documents stand side by side in the middle, in an order called the **band**. A **view** is a named arrangement of both. The [glossary](#glossary) lists all terms.
+The owner's tools, such as *Files* or *Tags*, are **panels**. They stand in one of three **docks**: left, right or bottom. The open documents stand in the middle, in an order called the **band**. The owner can divide the middle into **areas** beside each other, each with a band and a tab row of its own. A **view** is a named arrangement of both. The [glossary](#glossary) lists all terms.
 
 The arrangement has to meet these goals:
 
@@ -88,12 +88,18 @@ classDiagram
         show(view, columns)
     }
     class PaneService {
+        areas
         band
         open(path)
         switchView(id)
         snapshot()
     }
     class PagerService {
+        drawn
+        current()
+        divideRight()
+    }
+    class AreaPager {
         slots
         turn(direction)
         setColumns(count)
@@ -156,19 +162,21 @@ It does not know what a panel contains. It takes the list of possible panels fro
 
 #### `PaneService`: the places of the documents
 
-`PaneService` holds the band, that is the order of the open documents, for each view. It decides where a new document enters, which document becomes active when one is closed, and which one has the caret. It also knows which dock holds a pane.
+`PaneService` holds the areas of each view, and for each area its band, that is the order of its documents. It decides where a new document enters, which document becomes active when one is closed, and which one has the caret. It also knows which dock holds a pane.
 
-It knows a document only by its key, not by its text. It also does not know how wide the window is. Which part of the band is visible is the task of `PagerService`.
+One area is the **current** one: the area with the caret, or the one used last while the caret is in a dock. `band`, `activeId` and `middlePath` speak of it, so the status bar, the outline, the comments, the *Assistant* and the plugins have one current document.
 
-#### `PagerService`: the visible part of the band
+It knows a document only by its key, not by its text. It also does not know how wide the window is. What is visible is the task of `PagerService`.
 
-`PagerService` has three tasks:
+#### `PagerService` and `AreaPager`: what is visible
 
-- **It computes what is visible.** It gets the measured width of the document area and computes how many columns fit. From this and from the active document it derives which document stands in which column (`slots`). The window draws exactly these.
-- **It computes how wide each column is.** The owner drags the line between two columns. `PagerService` turns that into shares and hands them to `PaneService` when the line is let go. During the drag the number of columns stands still.
+`PagerService` gets the measured width of the document area. It decides which areas are drawn and how wide each is, moves the line between two of them, and says whether an area can be divided now. For each drawn area it has an `AreaPager` with three tasks:
+
+- **It computes what is visible.** From the width of its area it computes how many columns fit. From this and from the active document it derives which document stands in which column (`slots`). The window draws exactly these.
+- **It computes how wide each column is.** The owner drags the line between two columns. `AreaPager` turns that into shares and hands them to `PaneService` when the line is let go. During the drag the number of columns stands still.
 - **It moves the band.** The arrows beside the tabs, `Ctrl+Alt+←` and `Ctrl+Alt+→` and the slider for the number of columns call it. It works out which document is active afterwards and whether the caret goes with it, and tells `PaneService`.
 
-It also decides which column gets the frame that shows where the owner is working, and whether there is room for comments beside the text. The band, the chosen number of columns and their widths belong to `PaneService`, because they differ from view to view.
+The two also decide which column gets the frame that shows where the owner is working, and whether there is room for comments beside the text. The band, the chosen number of columns and their widths belong to `PaneService`, because they differ from area to area and from view to view.
 
 #### `WidgetRegistryService`: which panels exist
 
@@ -277,15 +285,27 @@ By default the new document **replaces** the tab with the caret, if that tab sho
 3. An empty pane exists on the band: the document fills it.
 4. Otherwise it gets a new pane directly after the one with the caret, and becomes the active one.
 
-The **active** document and the one with the **caret** can differ. The active one determines which part of the band is visible. A click into a side column moves only the caret, so the text does not jump away under the mouse.
+A new document therefore opens in the area that was used last, and one that is open already is shown in the area where it stands. A document asked for *beside* another opens in the area to the right, if there is one.
 
-#### Which documents are visible
+The **active** document and the one with the **caret** can differ. Each area has an active one, which determines the part of its band that is visible. A click into a side column moves only the caret, so the text does not jump away under the mouse.
 
-`PagerService` computes this from four values: the width of the document area, the number of documents, the number of columns that the owner chose for this view, and the number he asked for with *open beside*.
+#### Areas
+
+*Divide right* moves the document with the caret into a new area right of its own. `pane-areas.ts` holds the rules:
+
+- **When it is possible.** The area needs a second document, and every area must keep 420 px. Otherwise the command is greyed and says why.
+- **Width.** The width of an area is a share of the document area, like that of a column. A document that stands in the last of several columns keeps its place; any other takes half of its area.
+- **Too narrow.** While the areas do not all fit at 420 px, the one that was divided off last is drawn together with the one it came from: one tab row, with a mark on the tab where the joined area begins. `drawnAreas` computes this from the width. The stored areas do not change, so they come back with the room.
+- **Last document closed.** The area is gone, and the one it came from gets its room and the caret. The last area stays, empty.
+- **Stored.** The session keeps one row of all documents and beside it the list of areas (`AreaSnapshot`). A document that no area names goes to the first one. An entry that cannot be read costs a place and never a document.
+
+#### Which documents of an area are visible
+
+`AreaPager` computes this from four values: the width of the area, the number of its documents, the number of columns that the owner chose for it, and the number he asked for with *open beside*.
 
 - **Number of columns.** A column needs 768 px, with 1 px between two. As many columns are shown as fit, but not more than there are documents, and not more than the owner chose. There is always at least one.
-- **Open beside.** When the owner asks for a document beside another (`Ctrl+Enter` in the quick switcher; not a plugin's `split` open, not a panel opened as a tab), one column more than shown is kept for this view, as long as every column keeps 420 px (`BESIDE_COLUMN_PX`). Closing the document of a column, moving the slider back or having only one document left ends it. A width under 420 px per column only hides it.
-- **Widths.** A width belongs to the place, not to the document. It is stored as a share of the document area, with one set for each number of columns (`ColumnShares`); without a set the columns are equal. A column that would get less than 420 px is held there, and the others give. The shares do not change with the window, so its old width brings the old columns back. They never change the number of columns.
+- **Open beside.** When the owner asks for a document beside another (`Ctrl+Enter` in the quick switcher; not a plugin's `split` open, not a panel opened as a tab), one column more than shown is kept for this area, as long as every column keeps 420 px (`BESIDE_COLUMN_PX`). Closing the document of a column, moving the slider back or having only one document left ends it. A width under 420 px per column only hides it.
+- **Widths.** A width belongs to the place, not to the document. It is stored as a share of the area, with one set for each number of columns (`ColumnShares`); without a set the columns are equal. A column that would get less than 420 px is held there, and the others give. The shares do not change with the window, so its old width brings the old columns back. They never change the number of columns.
 - **Position.** The active document stands in the middle column. With an even number of columns it stands left of the middle.
 - **At the ends.** The aperture stops at the first and the last document, so that no column is empty. The active document then stands beside the middle.
 
@@ -342,8 +362,8 @@ Once the working layout exists, sizes, order and open or closed panels belong to
 
 A **saved layout** stands beside the working one. Only *Save view* changes it. When a view is shown for the first time, its layout becomes the saved one. `SavedLayouts.differs` compares both, and the title bar marks a view that differs.
 
-- **What counts as different:** the docks, the widths of the columns, and which tabs stand where. Which tab is active and how many columns are shown does not count. A tab that is closed and opened again counts, because its pane gets a new internal id.
-- **What *Revert view* does:** the docks and the widths of the columns go back to the saved state. Tabs opened since then are closed, with the question about unsaved changes, unless another view shows them. Tabs closed since then are **not** opened again.
+- **What counts as different:** the docks, the areas, the widths of areas and columns, and which tabs stand where. Which tab is active and how many columns are shown does not count. A tab that is closed and opened again counts, because its pane gets a new internal id.
+- **What *Revert view* does:** the docks, the areas and all widths go back to the saved state. Tabs opened since then are closed, with the question about unsaved changes, unless another view shows them. Tabs closed since then are **not** opened again.
 
 ### When the content of a panel is created again
 
@@ -387,7 +407,7 @@ A change of workspace saves the session and loads the whole window again. All of
 | What | Owner | Key | Valid for |
 |---|---|---|---|
 | Working layout of the docks of all views, and the active view | `DockService` | `drey.dock`, with workspaces `drey.dock:<id>` | One workspace |
-| Open tabs, their places and the widths of the columns in all views | `SessionService` | `drey.session`, with workspaces `drey.session:<id>` | One workspace |
+| Open tabs, the areas with their widths, and the widths of the columns in all views | `SessionService` | `drey.session`, with workspaces `drey.session:<id>` | One workspace |
 | Saved layouts | `SavedLayouts` | `drey.views.saved`, with workspaces `drey.views.saved:<id>` | One workspace |
 | The owner's own views (name and id) | `ViewService` | `drey.views` | This computer |
 | Order and hidden items of the rail | `RailService` | `drey.rail` | This computer |
@@ -417,7 +437,7 @@ A change of workspace saves the session and loads the whole window again. All of
 | Decision | What it settles here |
 |---|---|
 | [ADR-0037](../../09_architecture_decisions/0037-split-view-editor-panes.md) | Documents stand on one band, not in a tree of splits. A document has one place in a view. |
-| [ADR-0156](../../09_architecture_decisions/0156-the-owner-divides-the-document-area.md) (proposed) | The owner sets the widths of the columns. ⚠ planned: he divides the document area into areas with their own tabs. |
+| [ADR-0156](../../09_architecture_decisions/0156-the-owner-divides-the-document-area.md) (proposed) | The owner sets the widths of the columns and divides the document area into areas with their own tabs. ⚠ planned: areas above each other, and tabs moved between areas. |
 | [ADR-0043](../../09_architecture_decisions/0043-session-history.md) | Open tabs and unsaved text survive a restart. |
 | [ADR-0089](../../09_architecture_decisions/0089-views-saved-layouts-with-their-own-tabs.md) | A view has its own docks and tabs. It is saved only on request. |
 | [ADR-0116](../../09_architecture_decisions/0116-the-workspace.md) | Each workspace has its own open tabs and its own docks. |
@@ -436,7 +456,8 @@ A change of workspace saves the session and loads the whole window again. All of
 | **Panel** | A tool such as *Files* or *Tags*. It stands in one dock; some panels can stand among the documents as a tab instead. In the code a panel is called a widget. |
 | **Dock** | One of three areas that hold panels: left, right, bottom. Each has a strip with one icon per panel; a bottom dock with a single panel shows no strip. |
 | **Pane** | A place for documents. A pane on the band holds one document. A dock can hold one pane too, and that one can have several tabs. |
-| **Band** | The panes in the document area, in one order. |
+| **Area** | A part of the document area with a band and a tab row of its own. There is one until the owner divides it. |
+| **Band** | The panes of an area, in one order. |
 | **Aperture** | The part of the band that is visible: one or more columns side by side. |
 | **View** | A named arrangement of docks and documents, for example *Notes*. One view is active at a time. |
 | **Description** | A data object that says what a view contains at first: panels with sizes, and documents (`ViewLayoutDescription`). |

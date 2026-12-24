@@ -23,9 +23,9 @@ tabs.
 Words used here: a *column* is a place in a row of columns that share one tab
 row. An *area* is a tab row with its columns.
 
-**Only the widths of the columns are built so far.** Dividing right, dividing
-down and moving a tab by drag or key are decided here and not built. Until they
-are, there is exactly one area.
+**The widths and dividing right are built so far.** Dividing down and moving a tab
+to another area by drag or key are decided here and not built. Until they are,
+areas stand side by side only, and *Reset layout* joins them into one.
 
 ## Decision drivers
 
@@ -79,7 +79,7 @@ move tabs from one row to another.
 4. The widths are part of the layout of a view: stored with the session, saved and
    reverted with the view. A set that cannot be read means equal columns.
 
-**Areas (not built)**
+**Areas (built, except dividing down and moving a tab)**
 
 5. He divides an area to the right or down. Areas stand in columns, and a column
    can be divided down; there is no column inside a lower half. An area is at
