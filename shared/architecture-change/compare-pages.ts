@@ -20,12 +20,25 @@ export function comparePage(path: string, before: string | null, after: string |
   const title = [...planned, ...old].find(({ kind, level }) => kind === 'heading' && level === 1);
   const blocks = compareBlocks(old, planned)
     .filter(({ isHidden, fate }) => !isHidden || fate !== 'same')
-    .map(({ isHidden: _, ...block }): PageBlock => block);
+    .map(({ isHidden: _, lines: _lines, isFull: _isFull, signs: _signs, ...block }): PageBlock => block);
   const isSeen = blocks.some(touched);
   return { path, title: title?.cells[0]?.map(({ text }) => text).join('') ?? path, blocks, unseen: !isSeen && lfOf(before) !== lfOf(after) };
 }
 
 const lfOf = (text: string | null): string | null => text?.replace(/\r\n?/g, '\n') ?? null;
+
+/** The lines without their spaces; how long the row below the head of a table is drawn says nothing. */
+const signsAndWords = ({ lines }: SourceBlock): string => lines.replace(/\s+/g, '').replace(/-{3,}/g, '---');
+const isSameSource = (before: SourceBlock, after: SourceBlock): boolean => before.signs === after.signs && signsAndWords(before) === signsAndWords(after);
+
+/** The lines themselves, for what the blocks made of them do not say. */
+function linesOf(before: SourceBlock | null, after: SourceBlock | null): readonly SourceBlock[] {
+  const code = (fate: Fate, block: SourceBlock | null): readonly SourceBlock[] =>
+    block === null ? [] : [{ ...block, kind: 'code', level: 0, head: false, mark: '', cells: [], source: block.lines, was: null, fate }];
+  return [...code('gone', before), ...code('new', after)];
+}
+const allGone = (block: SourceBlock): readonly SourceBlock[] => [as('gone', block), ...(block.isFull ? [] : linesOf(block, null))];
+const allNew = (block: SourceBlock): readonly SourceBlock[] => [as('new', block), ...(block.isFull ? [] : linesOf(null, block))];
 
 /** One list in which each block and word says whether it stays, comes or goes. */
 function compareBlocks(before: readonly SourceBlock[], after: readonly SourceBlock[]): readonly SourceBlock[] {
@@ -40,7 +53,7 @@ function compareBlocks(before: readonly SourceBlock[], after: readonly SourceBlo
   for (const one of compare(before, after, keyOf)) {
     if (one.fate === 'same') {
       settle();
-      blocks.push(one.after);
+      blocks.push(one.after, ...(isSameSource(one.before, one.after) ? [] : linesOf(one.before, one.after)));
     } else if (one.fate === 'gone') {
       gone.push(one.before);
     } else {
@@ -54,23 +67,25 @@ function compareBlocks(before: readonly SourceBlock[], after: readonly SourceBlo
 /** Among blocks that went and came at one place: which one became which. */
 function pairUp(gone: readonly SourceBlock[], come: readonly SourceBlock[]): readonly SourceBlock[] {
   if (sizeOf(gone) * sizeOf(come) > MOST_PAIRS) {
-    return [...gone.map((one) => as('gone', one)), ...come.map((one) => as('new', one))];
+    return [...gone.flatMap(allGone), ...come.flatMap(allNew)];
   }
   const blocks: SourceBlock[] = [];
   let next = 0;
   let waiting: SourceBlock[] = [];
   /** What goes stands before what comes in its place. */
   const put = (upTo: number): void => {
-    blocks.push(...gone.slice(next, upTo).map((before) => as('gone', before)), ...waiting);
+    blocks.push(...gone.slice(next, upTo).flatMap(allGone), ...waiting);
     waiting = [];
   };
   for (const after of come) {
     const at = gone.findIndex((before, i) => i >= next && isLike(before, after));
     if (at < 0) {
-      waiting.push(as('new', after));
+      waiting.push(...allNew(after));
     } else {
       put(at);
-      blocks.push(merge(gone[at]!, after));
+      const before = gone[at]!;
+      const isSaid = before.isFull && after.isFull && before.signs === after.signs;
+      blocks.push(merge(before, after), ...(isSaid ? [] : linesOf(before, after)));
       next = at + 1;
     }
   }

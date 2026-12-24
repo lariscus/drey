@@ -42,3 +42,5 @@ What stands there about a part, the part says itself ([`ServicePartView`](../../
 
 Icon and window hold nothing but which news were shown. Every number comes from the service, and every press goes back to it. So a crash of the icon harms no work, and hiding it in the settings does not stop the service.
 ```
+
+<!-- end of pages -->

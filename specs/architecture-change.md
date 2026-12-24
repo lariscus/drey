@@ -32,6 +32,8 @@ others.
 
 A save that finds the note locked is tried again after five seconds, at most three times.
 ```
+
+<!-- end of pages -->
 `````
 
 A change that needs nothing new in the architecture is two lines:
@@ -74,7 +76,11 @@ text of that place in a code block called `markdown`.
 
 The fence of the block is longer than every fence in the text: four backticks around a text that has a block with three.
 So the headings of a text are not taken for headings of the chapter, also when another text takes the chapter in and moves
-its headings. A block that is not closed shows that the text was cut off. Nothing else stands between the blocks.
+its headings. Nothing else stands between the blocks.
+
+The last line of a chapter with the verdict `changes` is `<!-- end of pages -->`, also when there is no page text. Without
+it the text may have been cut off and is refused. A chapter that `fits` does not need it. What stands after it belongs to
+the text around the chapter: it is not read, and that is noted.
 
 | Page line | What happens |
 |---|---|
@@ -102,8 +108,8 @@ its headings. A block that is not closed shows that the text was cut off. Nothin
 
 | Weight | Means |
 |---|---|
-| `refused` | The text cannot be taken for what it says: an unknown key, a line that cannot be read, a missing `why`, a page text whose block is not closed. Nothing is woven |
-| `noted` | The form is unusual, the meaning is clear: `*` for `-`, a key in bold or with a capital, names in backticks, a page line in capitals. Text that belongs to no key is left out and quoted |
+| `refused` | The text cannot be taken for what it says: an unknown key, a line that cannot be read, a missing `why`, a missing last line. Nothing is woven |
+| `noted` | The form is unusual, the meaning is clear: `*` for `-`, a key in bold or with a capital, names in backticks, a page line in capitals. Text that belongs to no key is left out and quoted. Signs in a page text that cannot be seen, such as zero-width ones, are named with their line and code point |
 
 An unknown key is refused by its name, also when it looks harmless. A key that nobody checks would look as if it had
 been checked.
@@ -135,11 +141,12 @@ exported names with their public members and the files that use them, the decisi
 - For the pages the check asks the same code as the weaving. What would stop the weaving at that moment stands among the
   findings.
 
-`comparePage` gives a page as one list of blocks in which each block and word stays, comes or goes. A changed line that
-holds more than its block shows stands there once more as a block of kind `code`: the title of a link, a link definition, a
-comment, words after the language of a code block, the frontmatter. `unseen` is true when two texts differ only in empty
-lines, line ends or signs, such as `*` for `-`. Two very long texts are given as gone and new, not word by word. A page that
-could not be compared is named in `pagesNotCompared`.
+`comparePage` gives a page as one list of blocks in which each block and word stays, comes or goes. Where a block
+does not say what changes on it, its old and its new lines follow as blocks of kind `code`: words that are struck out, the
+number of an item, how a table is aligned, a code block that becomes live HTML, the title of a link. Lines no block is
+made of, such as the frontmatter, a link definition or a ruler, stand there as `code` too when they change. `unseen` is
+true when two texts differ only in spaces, empty lines or line ends. Two very long texts are given as gone and new, not
+word by word. A page that could not be compared is named in `pagesNotCompared`.
 
 ## Weaving it in
 

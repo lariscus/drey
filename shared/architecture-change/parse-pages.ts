@@ -1,5 +1,6 @@
 import { findingOf, type Finding } from './findings';
 import { hasOpenFence, isBlank, isOpenFence, nameOf, readMarkdownPage, withoutEnd, type LineRange, type MarkdownPage, type MarkdownToken } from './markdown-page';
+import { hiddenSigns } from './hidden-signs';
 import { isPagePath } from './page-path';
 import type { PagePlace, PageStep } from './planned-change';
 
@@ -13,6 +14,19 @@ const PLACES: Readonly<Record<string, PagePlace>> = { was: 'section', intro: 'in
 const TEXT_FENCE = /^(?:markdown|md)?$/i;
 /** A fence as every reader of a host text may see it, also behind a list mark or a quotation mark. */
 const FENCE_LINE = /^[ \t>*+\-\d.)]*(`{3,}|~{3,})/;
+
+/** The last line of a chapter that changes something. */
+const END = /^ {0,3}<!--\s*end of pages\s*-->\s*$/i;
+
+/** Where the chapter ends: its last line, unless that stands in a code block. */
+export function endMark(lines: readonly string[], { from, to }: LineRange, blocks: ReadonlyMap<number, number>): number | null {
+  for (let at = from; at < to; at = blocks.get(at) ?? at + 1) {
+    if (END.test(lines[at] ?? '')) {
+      return at;
+    }
+  }
+  return null;
+}
 
 /** The first page line of the chapter; the list ends there. */
 export function firstMark({ lines }: MarkdownPage, { from, to }: LineRange): number {
@@ -77,17 +91,21 @@ export class PageTexts {
   }
 
   private take(step: PageStep, fence: MarkdownToken): void {
-    const name = shownName(step);
-    if (isOpenFence(this.page, fence)) {
-      this.findings.push(findingOf('open_text', step.line, { name }));
-    }
     const inside = fence.content.split('\n');
-    if (inside.some((line) => (FENCE_LINE.exec(line)?.[1] ?? '').length >= fence.markup.length)) {
-      this.findings.push(findingOf('short_fence', step.line, { name }));
-    }
     const text = withoutBlankEnds(inside);
     const first = step.place === 'section' && step.heading === '' ? readMarkdownPage(text).headings[0] : undefined;
     this.open = { ...step, text, heading: first === undefined ? step.heading : nameOf(first) };
+    const name = shownName(this.open);
+    if (isOpenFence(this.page, fence)) {
+      this.findings.push(findingOf('open_text', step.line, { name }));
+    }
+    if (inside.some((line) => (FENCE_LINE.exec(line)?.[1] ?? '').length >= fence.markup.length)) {
+      this.findings.push(findingOf('short_fence', step.line, { name }));
+    }
+    const hidden = hiddenSigns(inside);
+    if (hidden !== null) {
+      this.findings.push(findingOf('hidden_signs', this.page.bodyAt + (fence.map?.[0] ?? 0) + 2 + hidden.at, { name, other: hidden.signs }));
+    }
   }
 
   private close(): void {

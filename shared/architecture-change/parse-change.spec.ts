@@ -6,7 +6,7 @@ import { changesOn, comparePage, parseChange, sentenceOf, weaveChange } from './
 
 const textOf = (file: string): string => readFileSync(join(__dirname, file), 'utf8').replaceAll('\r\n', '\n');
 const fixture = (name: string): string => textOf(`fixtures/${name}.md`);
-const chapter = (...rows: readonly string[]): string => ['### Architecture change', ...rows].join('\n');
+const chapter = (...rows: readonly string[]): string => ['### Architecture change', ...rows, ...(rows[0]?.includes('changes') ? ['<!-- end of pages -->'] : [])].join('\n');
 const kinds = (text: string): readonly string[] => parseChange(text).findings.map(({ kind, weight }) => `${weight} ${kind}`);
 
 /** Takes a text in as the chapter `## Plan`: headings of the second level outside of code blocks go down by one. */
@@ -46,7 +46,7 @@ describe('parseChange', () => {
 
   it('reads a page text with sections of the second level out of such a text', () => {
     const page = '## A\n\nx\n\n````md\n## Not one\n```\n````\n\n### B\n\ny';
-    const text = asChapter(chapter('- verdict: changes', '- why: x', '', '<!-- page: a.md -->', '', '`````markdown', page, '`````', '', '## After', '', 'z'));
+    const text = asChapter(chapter('- verdict: changes', '- why: x', '', '<!-- page: a.md -->', '', '`````markdown', page, '`````', '').concat('\n\n## After\n\nz'));
     expect(text).toContain('\n### After');
     expect(parseChange(text)).toMatchObject({ findings: [], pages: [{ heading: '## A', text: page }] });
     expect(weaveChange(parseChange(text), () => '## A\n\nold\n', () => '## A\n\nold\n')).toMatchObject({ result: [{ text: `${page}\n` }] });
@@ -69,9 +69,9 @@ describe('parseChange', () => {
   });
 
   it('reads what only the form is wrong of, and says so', () => {
-    const change = parseChange(chapter('* **Verdict:** changes.', '- why: x', 'goes on', '- change: `A.b`: x', '', 'More words.'));
+    const change = parseChange(chapter('* **Verdict:** changes.', '- why: x', 'goes on', '- change: `A.b`: x', '', 'More words.').replace('<!-- end', '<!-- End'));
     expect(change).toMatchObject({ verdict: 'changes', why: 'x goes on', changed: [{ target: 'A.b', text: 'x' }] });
-    expect(change.findings.map(({ kind, weight, line }) => [kind, weight, line])).toEqual([['loose_form', 'noted', 2], ['loose_form', 'noted', 5], ['unread_text', 'noted', 7]]);
+    expect(change.findings.map(({ kind, weight, line }) => [kind, weight, line])).toEqual([['loose_form', 'noted', 2], ['loose_form', 'noted', 5], ['unread_text', 'noted', 7], ['loose_form', 'noted', 8]]);
   });
 
   it('reads names, channels, files and text with a semicolon', () => {
@@ -90,7 +90,7 @@ describe('parseChange', () => {
     ['a line that says something without a key', chapter('- verdict: changes', '- why: x', '- A goes'), 'unreadable'],
     ['a page text that was cut off', chapter('- verdict: changes', '- why: x', '<!-- page: a.md -->', '```markdown', '## A'), 'open_text'],
     ['a page text without a code block around it', chapter('- verdict: changes', '- why: x', '<!-- page: a.md -->', '### A', 'x'), 'no_text'],
-    ['words beside the code blocks', `${pageText('<!-- page: a.md -->', '## A')}\nx`, 'text_outside'],
+    ['words beside the code blocks', pageText('<!-- page: a.md -->', '## A').replace('<!-- end', 'x\n<!-- end'), 'text_outside'],
     ['a fence that is not longer than one inside it', chapter('- verdict: changes', '- why: x', '<!-- page: a.md -->', '```markdown', '## A', '- ```', '  x', '```'), 'short_fence'],
     ['a code block that is not closed', chapter('- verdict: changes', '- why: x', '<!-- page: a.md -->', '````markdown', '## A', '```', 'x', '````'), 'open_fence'],
     ['two sections in one text', pageText('<!-- page: a.md -->', '## A\nx\n## B'), 'two_sections'],
@@ -98,6 +98,29 @@ describe('parseChange', () => {
     ['a text that is too long', `${chapter('- verdict: fits', '- why: x')}\n${'x '.repeat(250_000)}`, 'too_large'],
   ])('refuses %s', (_, text, kind) => {
     expect(kinds(text)).toContain(`refused ${kind}`);
+  });
+
+  it('takes no change that was cut off, wherever that was', () => {
+    const text = `${chapter('- verdict: changes', '- why: x', '- change: A: x', '- gone: B', '', '<!-- page: a.md -->', '', '```markdown', '## A', '```', '', '<!-- page: b.md -->', '', '```markdown', '## B', '```', '')}`;
+    for (const whole of [text, text.replaceAll('\n', '\r\n'), asChapter(text)]) {
+      expect(parseChange(whole).findings).toEqual([]);
+      const end = whole.indexOf('-->', whole.indexOf('<!-- end')) + 3;
+      const taken = Array.from({ length: end }, (_, i) => whole.slice(0, i)).filter((cut) => !kinds(cut).some((kind) => kind.startsWith('refused')));
+      expect(taken).toEqual([]);
+    }
+  });
+
+  it('leaves what stands after the last line to the text around it, and says so', () => {
+    const change = parseChange(`${chapter('- verdict: changes', '- why: x', '- change: A: x')}\n\n- gone: B\n`);
+    expect(change).toMatchObject({ gone: [], findings: [{ kind: 'after_end', line: 7 }] });
+    expect(kinds(`${pageText('<!-- page: a.md -->', '## A')}\n<!-- page: b.md; gone -->`)).toContain('refused stray_page');
+  });
+
+  it('names signs in a page text that cannot be seen, but not those of an emoji', () => {
+    const { findings } = parseChange(pageText('<!-- page: a.md -->', '## A\n\nx\u200by \u{e0041}\u202e'));
+    expect(findings.map(sentenceOf)).toEqual(['The text for "## A" holds signs that cannot be seen: U+200B in line 3 of the text, U+E0041 in line 3 of the text, U+202E in line 3 of the text']);
+    expect(findings).toMatchObject([{ weight: 'noted', line: 8 }]);
+    expect(kinds(pageText('<!-- page: a.md -->', '## A\n\n\u{1f469}\u{1f3fd}\u200d\u{1f4bb} \u2764\ufe0f\u200d\u{1f525}\tx'))).toEqual([]);
   });
 
   it('reads a page line in capitals, and says so', () => {

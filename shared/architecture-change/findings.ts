@@ -44,6 +44,7 @@ const RULES = {
   fits_with_items: refused(() => 'The verdict is "fits", but the chapter says that something changes.'),
   changes_without_items: refused(() => 'The verdict is "changes", but the chapter does not say what.'),
   unreadable_page: refused((name) => `This page line cannot be read: ${name}. It has to look like this: <!-- page: docs/architecture/a.md -->, before the --> perhaps "; new", "; gone", or "; was: ", "; intro: ", "; after: ", "; before: ", "; gone: " and a heading with its # signs`),
+  no_end: refused(() => 'The last line "<!-- end of pages -->" is missing: the text may have been cut off.'),
   stray_page: refused((name) => `This page line does not stand in the chapter: ${name}`),
   text_outside: refused((name) => `This stands outside of the code blocks with the page texts: ${name}. Each page line is followed by one code block "markdown", and its fence is longer than every fence in the text`),
   open_text: refused((name) => `The code block with the text for ${name} is not closed.`),
@@ -56,6 +57,8 @@ const RULES = {
 
   loose_form: noted((name) => `Read, but not in the usual form: ${name}`),
   unread_text: noted((name) => `This text belongs to no key and is left out: ${name}`),
+  after_end: noted((name) => `This stands after the last line of the chapter and is not read: ${name}`),
+  hidden_signs: noted((name, other) => `The text for ${name} holds signs that cannot be seen: ${other}`),
   says_nothing: noted((name) => `The line about ${name} does not say what becomes different.`),
 
   no_component: notFound((name) => `${name} was not found among the exported names.`),

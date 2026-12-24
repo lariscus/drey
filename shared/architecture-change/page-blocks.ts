@@ -1,10 +1,16 @@
 import type { PageBlock, Run } from './changed-page';
 import { readMarkdownPage, withoutEnd, type MarkdownPage, type MarkdownToken } from './markdown-page';
-import { isShownInFull } from './shown-text';
+import { isShownInFull, signsOf } from './shown-text';
 
-/** Lines that no other block shows, or not in full. They matter only where they change. */
+/** A block with the lines it was read from. */
 export interface SourceBlock extends PageBlock {
+  /** Lines that no block shows, such as a link definition or a ruler. They matter only where they change. */
   readonly isHidden: boolean;
+  readonly lines: string;
+  /** Whether whoever sees the block sees every word of its lines and how it is meant. */
+  readonly isFull: boolean;
+  /** What Markdown makes of the signs in the lines that the block does not show. */
+  readonly signs: string;
 }
 
 const EMPTY = { level: 0, head: false, mark: '', fate: 'same', cells: [], source: '', was: null } as const;
@@ -40,12 +46,12 @@ function runsOf(inline: MarkdownToken | undefined): readonly Run[] {
   return runs;
 }
 
-/** Lines that say nothing by themselves: rulers, the second row of a table, fences, marks without a text. */
-const ONLY_SIGNS = /^[\s|:>*+\-=_`~]*$/;
+/** An empty line, also inside a quotation. */
+const ONLY_QUOTED = /^[\s>]*$/;
 
 /**
  * A page as a flat list of what one reads: headings, paragraphs, items, rows of tables, diagrams, code. Between them stand,
- * as hidden blocks, the lines that hold more than these show: the frontmatter, link definitions, titles of links.
+ * as hidden blocks, the lines none of these shows: the frontmatter, link definitions, rulers.
  */
 export function blocksOf(text: string): readonly SourceBlock[] {
   return new BlockReader(readMarkdownPage(text.replace(/^\uFEFF/, ''))).read();
@@ -80,7 +86,7 @@ class BlockReader {
 
   /** The lines no block has taken, those that follow each other as one. */
   private uncovered(): void {
-    const isOpen = (at: number): boolean => !this.covered.has(at) && !ONLY_SIGNS.test(this.page.lines[at] ?? '');
+    const isOpen = (at: number): boolean => !this.covered.has(at) && !ONLY_QUOTED.test(this.page.lines[at] ?? '');
     const { bodyAt, lines } = this.page;
     const { length } = lines;
     if (bodyAt > 0) {
@@ -99,7 +105,8 @@ class BlockReader {
   }
 
   private hide(from: number, to: number): void {
-    this.blocks.push({ at: from, block: { ...EMPTY, kind: 'code', source: this.sourceOf(from, to), isHidden: true } });
+    const lines = this.sourceOf(from, to);
+    this.blocks.push({ at: from, block: { ...EMPTY, kind: 'code', source: lines, lines, isHidden: true, isFull: true, signs: '' } });
   }
 
   private sourceOf(from: number, to: number): string {
@@ -147,15 +154,15 @@ class BlockReader {
     }
   }
 
-  private add(own: Partial<PageBlock> & Pick<PageBlock, 'kind'>, tokens: readonly MarkdownToken[]): void {
-    const block = { ...EMPTY, ...own, isHidden: false };
-    const [from, to] = (tokens[0]?.map ?? [0, 0]).map((line) => line + this.page.bodyAt) as [number, number];
-    this.blocks.push({ at: from, block });
+  private add(said: Partial<PageBlock> & Pick<PageBlock, 'kind'>, tokens: readonly MarkdownToken[]): void {
+    const block = { ...EMPTY, ...said };
+    const [from, end] = (tokens[0]?.map ?? [0, 0]).map((line) => line + this.page.bodyAt) as [number, number];
+    // The row below the head of a table says how its columns are aligned.
+    const to = block.kind === 'row' && block.head ? end + 1 : end;
     for (let at = from; at < to; at++) {
       this.covered.add(at);
     }
-    if (!isShownInFull(block, tokens, this.sourceOf(from, to))) {
-      this.hide(from, to);
-    }
+    const own = this.sourceOf(from, end);
+    this.blocks.push({ at: from, block: { ...block, lines: this.sourceOf(from, to), isHidden: false, isFull: isShownInFull(block, tokens, own), signs: signsOf(block, tokens, own) } });
   }
 }

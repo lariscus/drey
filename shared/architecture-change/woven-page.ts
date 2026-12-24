@@ -169,7 +169,10 @@ function sectionKeys(page: MarkdownPage): ReadonlyMap<string, { readonly name: s
   return keys;
 }
 
-/** What Markdown makes of some lines of a page: the words with their look and their links, block by block. */
+/**
+ * What Markdown makes of some lines of a page: the words with their look and their links, block by block. Whether a line
+ * break ends a comment or indented code depends on what follows, not on the lines themselves.
+ */
 function readingOf({ tokens, lines, bodyAt }: MarkdownPage, ranges: readonly LineRange[]): readonly { readonly reading: string; readonly line: string }[] {
   let [at, range] = [0, 0];
   return tokens.flatMap((token) => {
@@ -180,7 +183,7 @@ function readingOf({ tokens, lines, bodyAt }: MarkdownPage, ranges: readonly Lin
     if (at < (ranges[range]?.from ?? lines.length) || range >= ranges.length) {
       return [];
     }
-    const parts = (token.children ?? [token]).map(({ type, content, info, attrs }) => [type, content, info, ...(attrs ?? []).flat()].join('\u0000'));
+    const parts = (token.children ?? [token]).map(({ type, content, info, attrs }) => [type, type.endsWith('_block') ? content.trimEnd() : content, info, ...(attrs ?? []).flat()].join('\u0000'));
     return [{ reading: `${token.type}\u0001${parts.join('\u0001')}`, line: withoutEnd(lines[at] ?? '').trim() }];
   });
 }

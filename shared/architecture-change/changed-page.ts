@@ -20,7 +20,7 @@ export interface PageBlock {
   /** `same` also where only some of its words change: then the runs say it. */
   readonly fate: Fate;
   readonly cells: readonly (readonly Run[])[];
-  /** Of a diagram and of code. Lines of the page nothing else shows in full stand there as code when they change. */
+  /** Of a diagram and of code. Where the other blocks do not say what changes, the lines of the page stand there as code. */
   readonly source: string;
   /** The source it had, when that changes. */
   readonly was: string | null;
@@ -30,7 +30,7 @@ export interface ChangedPage {
   readonly path: string;
   readonly title: string;
   readonly blocks: readonly PageBlock[];
-  /** The two texts differ, but in no word: in empty lines, in line ends, or in the signs Markdown takes for one thing. */
+  /** The two texts differ, but only in spaces, empty lines or line ends. */
   readonly unseen: boolean;
 }
 

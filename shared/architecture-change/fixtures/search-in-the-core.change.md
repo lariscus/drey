@@ -41,3 +41,5 @@ Search is a part of the core, but it is started by `PluginHost` and `PluginHostS
 
 This is what plugins put into the main process for others: one provider for tasks, save and change hooks, the companion provider, the command runner (`CommandRunnerSlot`), claims on documents (`DocumentRoutes`) and on managed vaults (`ManagedVaults`), and each plugin's settings file (`PluginConfigStore`). `PluginHost` itself holds the ones without a class of their own. As in the lists of the window, a second registration under a taken id is refused and logged, and the first stays (`refuseTaken`). The host is the go-between, so the plugin that offers and the plugin that asks do not know each other ([where plugins meet](../plugins/README.md#where-plugins-meet)).
 ```
+
+<!-- end of pages -->

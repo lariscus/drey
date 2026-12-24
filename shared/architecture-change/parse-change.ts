@@ -1,7 +1,7 @@
 import { findingOf, type Finding, type FindingKind } from './findings';
 import { MOST_TEXT, readMarkdownPage, withoutEnd, type MarkdownPage, type PageHeading } from './markdown-page';
 import { componentOf, decisionOf, edgeOf, entriesIn, FORMS, itemOf, memberItemOf, type Entry } from './parse-items';
-import { firstMark, PageTexts, strayMarks } from './parse-pages';
+import { endMark, firstMark, PageTexts, strayMarks } from './parse-pages';
 import type { PlannedChange, PlannedItem } from './planned-change';
 
 const CHAPTER = 'Architecture change';
@@ -25,12 +25,29 @@ export function parseChange(text: string): PlannedChange {
   }
   // The page texts stand in code blocks, so the next heading is one of the text around the chapter.
   const own = { from: chapter.at + 1, to: chapter.introEnd };
-  const pages = { from: firstMark(page, own), to: own.to };
-  const rows = entriesIn(page.lines.map(withoutEnd), { from: own.from, to: pages.from }, codeBlocks(page));
+  const lines = page.lines.map(withoutEnd);
+  const blocks = codeBlocks(page);
+  const end = endMark(lines, own, blocks);
+  const read = { from: own.from, to: end ?? own.to };
+  const pages = { from: firstMark(page, read), to: read.to };
+  const rows = entriesIn(lines, { from: own.from, to: pages.from }, blocks);
   const texts = new PageTexts(page).read(pages);
-  const change = changeFrom(rows.entries, [...chapterFindings(page, chapters), ...rows.findings, ...strayMarks(page, own), ...texts.findings]);
-  const read = { ...change, title: titleAbove(page, chapter), pages: texts.steps };
-  return { ...read, findings: [...read.findings, ...verdictFindings(read, chapter.at + 1)].sort((a, b) => a.line - b.line) };
+  const change = changeFrom(rows.entries, [...chapterFindings(page, chapters), ...rows.findings, ...strayMarks(page, read), ...texts.findings]);
+  const whole = { ...change, title: titleAbove(page, chapter), pages: texts.steps };
+  const last = endFindings(lines, end, own.to, change.verdict);
+  return { ...whole, findings: [...whole.findings, ...last, ...verdictFindings(whole, chapter.at + 1)].sort((a, b) => a.line - b.line) };
+}
+
+/** Without the last line nobody knows whether something is missing; what follows it belongs to the text around. */
+function endFindings(lines: readonly string[], end: number | null, to: number, verdict: PlannedChange['verdict']): readonly Finding[] {
+  if (end === null) {
+    return verdict === 'changes' ? [findingOf('no_end', to)] : [];
+  }
+  const after = lines.slice(end + 1, to).findIndex((line) => line.trim() !== '');
+  return [
+    ...(lines[end] === '<!-- end of pages -->' ? [] : [findingOf('loose_form', end + 1, { name: lines[end]?.trim() ?? '' })]),
+    ...(after < 0 ? [] : [findingOf('after_end', end + after + 2, { name: lines[end + 1 + after]?.trim().slice(0, 120) ?? '' })]),
+  ];
 }
 
 /** The first line of each code block, and the line after it. */

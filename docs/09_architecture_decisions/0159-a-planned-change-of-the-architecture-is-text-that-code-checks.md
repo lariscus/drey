@@ -64,8 +64,9 @@ Drey owns the format and the code for it, and there is one reader of code.
    chapter, checks it, weaves the texts in and compares pages. It opens no file. A
    plugin gets it as `@drey/kernel/architecture-change`, so nobody writes a second
    parser.
-2. A key nobody knows is refused by its name. A slip of form that leaves the
-   meaning clear is noted and read.
+2. A chapter that changes something ends with a last line of its own. Without it the
+   text may have been cut off and is refused. A key nobody knows is refused by its
+   name. A slip of form that leaves the meaning clear is noted and read.
 3. A section is replaced only if it still reads as at confirmation. If one place
    stands in the way, nothing is changed and the place is named.
 4. A section that a new text leaves out has to be said to go.

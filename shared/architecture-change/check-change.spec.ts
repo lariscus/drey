@@ -14,7 +14,7 @@ const FACTS: CodeFacts = {
 const PAGE = '# Saving\n\n## Parts\n\n`Saver` writes.\n';
 
 function check(rows: string, code: CodeReading = FACTS): CheckedChange {
-  return checkChange(parseChange(`### Architecture change\n- verdict: changes\n- why: x\n${rows}\n`), code, () => PAGE);
+  return checkChange(parseChange(`### Architecture change\n- verdict: changes\n- why: x\n${rows}\n\n<!-- end of pages -->\n`), code, () => PAGE);
 }
 const said = (checked: CheckedChange): readonly string[] => checked.findings.map((finding) => `${finding.weight}: ${sentenceOf(finding)}`);
 
@@ -86,7 +86,7 @@ describe('checkChange', () => {
   it('finds everything weaving stops at', () => {
     const text = (path: string, name: string): string => `<!-- page: ${path} -->\n\n\`\`\`markdown\n${name}\n\nx\n\`\`\`\n`;
     for (const pages of [text('docs/a.md', '# Saving') + text('docs/A.md', '## Parts'), text('a.md', '## Other') + text('b.md', '## Parts'), text('a.md', '## Parts\n\n[x]: y') + text('a.md', '## Parts')]) {
-      const change = parseChange(`### Architecture change\n- verdict: changes\n- why: x\n${pages}`);
+      const change = parseChange(`### Architecture change\n- verdict: changes\n- why: x\n${pages}\n<!-- end of pages -->`);
       const woven = weaveChange(change, () => PAGE, () => PAGE);
       expect(woven.woven ? [] : woven.findings).not.toEqual([]);
       expect(checkChange(change, FACTS, () => PAGE).findings).toEqual(expect.arrayContaining([...(woven.woven ? [] : woven.findings)]));
@@ -107,7 +107,7 @@ describe('comparePage', () => {
     const table = (row: string): string => `| a | b |\n|---|---|\n| x | ${row} |\n`;
     const { blocks } = comparePage('a.md', `One two three four.\n\n${table('old')}`, `One two six four.\n\n${table('new')}`);
     expect(blocks.flatMap(({ cells }) => cells.flat()).filter(({ fate }) => fate !== 'same').map(({ text, fate }) => `${fate} ${text}`)).toEqual(['gone three', 'new six', 'gone old', 'new new']);
-    expect(comparePage('a.md', '- a\n', '* a\n')).toMatchObject({ unseen: true });
+    expect(comparePage('a.md', 'a b\n', 'a\n\n\n'.replace('a\n', 'a\nb\n'))).toMatchObject({ unseen: true });
     expect(comparePage('a.md', '- a\r\n', '- a\n')).toMatchObject({ unseen: false });
   });
 
@@ -133,5 +133,32 @@ describe('comparePage', () => {
   it('shows two very long texts as gone and new instead of comparing them word by word', () => {
     const words = (sign: string): string => Array.from({ length: 20_000 }, (_, i) => `${sign}${i}`).join(' ');
     expect(comparePage('a.md', words('a'), words('b')).blocks.map(({ fate }) => fate)).toEqual(['gone', 'new']);
+  });
+
+  it.each([
+    ['words that are struck out', 'never write', '~~never~~ write'],
+    ['the number of an item', '1. a', '4. a'],
+    ['the sign of an item', '- a', '* a'],
+    ['a code block that becomes live HTML', '```\n<img src=x>\n```', '<img src=x>'],
+    ['indented code that becomes live HTML', '    <img src=x>', '<img src=x>'],
+    ['a code block whose comment vanishes', '```\n<!-- rule -->\n```', '<!-- rule -->'],
+    ['a ruler', 'x\n\n***\n\ny', 'x\n\ny'],
+    ['how a table is aligned', '| a |\n|---|\n| 1 |', '| a |\n|--:|\n| 1 |'],
+    ['a fixed line break', 'a\nb', 'a  \nb'],
+    ['a picture that becomes a link', '![a](x.png)', '[a](x.png)'],
+    ['a sign that is not taken as one any more', 'a \\<b>', 'a <b>'],
+  ])('shows %s, also beside another change', (_, before, after) => {
+    const page = (text: string, other: string): string => `# T\n\n${text}\n\n## B\n\n${other}\n`;
+    const { blocks } = comparePage('a.md', page(before, 'old'), page(after, 'new'));
+    const codeOf = (fate: string): string => blocks.filter((block) => block.kind === 'code' && block.fate === fate).map(({ source }) => source).join('');
+    for (const [fate, text, other] of [['gone', before, after], ['new', after, before]] as const) {
+      const own = text.split('\n').filter((line) => line !== '' && !other.split('\n').includes(line));
+      own.forEach((line) => expect(codeOf(fate)).toContain(line));
+    }
+  });
+
+  it('shows a sign that changes together with words of the same block', () => {
+    const { blocks } = comparePage('a.md', '1. You never write to the old folder.\n', '3. You ~~never~~ write to the new folder.\n');
+    expect(blocks.filter(({ kind }) => kind === 'code').map(({ fate, source }) => [fate, source])).toEqual([['gone', '1. You never write to the old folder.\n'], ['new', '3. You ~~never~~ write to the new folder.\n']]);
   });
 });

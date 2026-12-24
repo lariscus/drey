@@ -5,7 +5,7 @@ const CHAPTER = '### Architecture change\n- verdict: changes\n- why: x\n\n';
 const PAGE = ['---', 'title: x', '---', '# T', '', 'intro', '', '## A', '', 'a', '', '### A1', '', 'a1', '', '### A2', '', 'a2', '', '## B', '', '```md', '## A', '```', '', 'b', ''].join('\n');
 
 function weave(pages: string, now: PageReading = PAGE, confirmed: PageReading = now): string | null | readonly Finding['kind'][] {
-  const woven = weaveChange(parseChange(CHAPTER + pages), () => now, () => confirmed);
+  const woven = weaveChange(parseChange(`${CHAPTER}${pages}\n<!-- end of pages -->\n`), () => now, () => confirmed);
   return woven.woven ? (woven.result[0]?.text ?? null) : woven.findings.map(({ kind }) => kind);
 }
 const step = (rest: string, text = ''): string => `<!-- page: docs/a.md${rest} -->\n${text === '' ? '' : `\n\`\`\`\`markdown\n${text}\n\`\`\`\`\n`}\n`;
@@ -74,6 +74,10 @@ describe('weaveChange', () => {
 
   it('takes two spellings of one path for a mistake', () => {
     expect(weave(`${step('', '### A1\n\nx')}${step('', '## B\n\ny').replace('docs/a.md', 'docs/A.md')}`)).toEqual(['page_spelled']);
+  });
+
+  it.each(['<!-- x -->', '    code', '<div>x</div>', '```\nq\n```', 'text'])('puts a section after a page that ends in %j without a line break', (last) => {
+    expect(weave(step('; after: ## A', '## C\n\nnew'), `# T\n\n## A\n\n${last}`)).toBe(`# T\n\n## A\n\n${last}\n\n## C\n\nnew`);
   });
 
   it('refuses a link definition that comes or goes when a section that stays has the link', () => {
