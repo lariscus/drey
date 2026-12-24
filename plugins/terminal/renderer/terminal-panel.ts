@@ -12,6 +12,7 @@ import type { SavedSession } from './session-state';
 import { PanelBody } from './panel-body';
 import { PanelHeader } from './panel-header';
 import { PanelStatus } from './panel-status';
+import { watchOwner } from './owner-watch';
 import { openMoreMenu, openPaneMenu, profileMenuEntries } from './panel-menus';
 import { layoutToKeep, restoreKept, type PaneStart } from './kept-tabs';
 import { restoreTabs, SessionKeeper } from './session-keeper';
@@ -127,10 +128,14 @@ export class TerminalPanel {
 
   /** The first look: the terminals that ran on (ADR-0149), else the saved tabs with new shells (req-601c). */
   private async look(): Promise<void> {
+    const owner = watchOwner(() => this.body?.element ?? null);
     const saved = await this.keeper.load();
     const kept = (await this.api.backend.invoke('kept', null).catch(() => null)) as KeptTerminalsResult | null;
     await Promise.all((await this.starts(saved, kept)).map(({ pane, sessionId }) => this.startPane(pane, sessionId)));
-    this.focusActive();
+    owner.stop();
+    if (!owner.wentOn()) {
+      this.focusActive();
+    }
   }
 
   private async starts(saved: SavedSession | null, kept: KeptTerminalsResult | null): Promise<PaneStart[]> {
@@ -265,8 +270,10 @@ export class TerminalPanel {
     });
     this.sessions.set(pane.id, session);
     this.render();
+    const owner = watchOwner(() => this.body?.element ?? null);
     await session.start(await (this.appearance ??= loadAppearance(this.api)), runId, command);
-    if (this.tabs.focusedPane?.id === pane.id) {
+    owner.stop();
+    if (this.tabs.focusedPane?.id === pane.id && !owner.wentOn()) {
       session.focus();
     }
     return session;
