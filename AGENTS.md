@@ -119,7 +119,7 @@ function and meaning; as few optical axes and indentations as possible; no textu
 
 The commit message says what changed and why; there is no changelog and no status line. In the same change:
 
-- `specs/frontmatter-schema.md` when a file format changes;
+- `specs/frontmatter-schema.md` or `specs/architecture-change.md` when a file format changes;
 - `docs/manual/manual.md` only when behaviour the user sees changes;
 - the page `node scripts/arch-docs.mjs pages <path>` names, when the change makes a sentence of it false;
 - architecture docs only through the `architecture-documentation` skill and its triggers; ADRs
