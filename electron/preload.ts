@@ -24,6 +24,7 @@ import {
   LlmEndpoint,
   LogEntry,
   McpClientServerStatus,
+  McpKeyChange,
   McpStatus,
   McpWriteRequest,
   ToolApprovalRequest,
@@ -424,6 +425,7 @@ const dreyApi: DreyApi = {
     return () => ipcRenderer.removeListener(IPC_CHANNELS.workspaceChanged, wrapped);
   },
   getMcpStatus: (): Promise<McpStatus> => ipcRenderer.invoke(IPC_CHANNELS.mcpStatus),
+  changeMcpKey: (change: McpKeyChange): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.mcpKey, change),
   onMcpWriteRequest: (listener: (request: McpWriteRequest) => void): (() => void) => {
     const wrapped = (_event: IpcRendererEvent, request: McpWriteRequest): void => listener(request);
     ipcRenderer.on(IPC_CHANNELS.mcpWriteRequest, wrapped);

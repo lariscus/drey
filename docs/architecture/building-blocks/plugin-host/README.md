@@ -67,7 +67,7 @@ For each plugin, `PluginApiFactory` builds one object, `DreyPluginApi`, with all
 
 ### `DocKindRegistry` and its neighbours: the lists of the window
 
-These are the lists that the plugin host keeps itself. The most important ones are `DocKindRegistry` for the kinds of tabs, `EditorExtensionRegistry` for extensions of the editor, `MenuContributionsService` and `ToolbarContributionsService` for menu and toolbar entries, and `ConversationTargetsService` for conversation partners. Smaller ones of the same kind hold frontmatter views, status items, section marks, the line above a note, and the hand-over of a document to a builder. A list attaches no meaning to its entries; whoever draws or asks does. Most hold only entries of plugins; the core adds a few kinds of tabs and status items of its own. The lists of panels, commands and settings pages belong to the Shell.
+These are the lists that the plugin host keeps itself. The most important ones are `DocKindRegistry` for the kinds of tabs, `EditorExtensionRegistry` for extensions of the editor, `MenuContributionsService` and `ToolbarContributionsService` for menu and toolbar entries, and `ConversationTargetsService` for conversation partners. Smaller ones of the same kind hold frontmatter views, status items, section marks, the line above a note, the hand-over of a document to a builder, and who takes notes about an element of a web page (`ElementNotesService`). A list attaches no meaning to its entries; whoever draws or asks does. Most hold only entries of plugins; the core adds a few kinds of tabs and status items of its own. The lists of panels, commands and settings pages belong to the Shell.
 
 ### `PluginWidgetHost` and its neighbours: a place to draw
 

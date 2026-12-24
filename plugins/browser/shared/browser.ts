@@ -9,6 +9,8 @@
  * path.
  */
 
+import type { PointingEvent } from './pointing.js';
+
 /** The doc key of a browser tab, always `browser://<n>`. */
 export type BrowserTabId = string;
 
@@ -50,6 +52,11 @@ export interface BrowserNavigateArgs {
   url: string;
 }
 
+export interface BrowserPointArgs {
+  tabId: BrowserTabId;
+  on: boolean;
+}
+
 export interface BrowserFindArgs {
   tabId: BrowserTabId;
   query: string;
@@ -84,6 +91,7 @@ export type BrowserEvent =
   | { tabId: BrowserTabId; kind: 'crashed'; reason: string }
   /** The page itself (no frame in it) did not load. */
   | ({ tabId: BrowserTabId; kind: 'failed' } & BrowserLoadFailure)
+  | PointingEvent
   /** Ctrl+F was pressed inside the page, where the window's own keys do not reach. */
   | { tabId: BrowserTabId; kind: 'find-requested' };
 

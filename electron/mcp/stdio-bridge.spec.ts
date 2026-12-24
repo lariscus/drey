@@ -22,6 +22,17 @@ async function listen(answer: string): Promise<number> {
   return (server.address() as AddressInfo).port;
 }
 
+/** An endpoint that asks for `key`, and what it was sent. */
+async function listenFor(key: string): Promise<{ port: number; sent: (string | undefined)[] }> {
+  const sent: (string | undefined)[] = [];
+  server = http.createServer((req, res) => {
+    sent.push(req.headers.authorization);
+    res.writeHead(req.headers.authorization === `Bearer ${key}` ? 200 : 401).end(req.headers.authorization === `Bearer ${key}` ? '{"jsonrpc":"2.0","id":7,"result":{}}' : '');
+  });
+  await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
+  return { port: (server.address() as AddressInfo).port, sent };
+}
+
 async function closed(): Promise<void> {
   await new Promise<void>((resolve) => (server === null ? resolve() : server.close(() => resolve())));
   server = null;
@@ -81,5 +92,21 @@ describe('the stdio bridge', () => {
     const port = await listen('{"jsonrpc":"2.0","id":null,"error":{"code":-32000,"message":"no"}}');
 
     expect(await answersTo(port, [NOTIFICATION])).toHaveLength(2);
+  });
+
+  it('sends the key of its environment, and says so when it is refused', async () => {
+    const { port, sent } = await listenFor('right-key');
+    vi.stubEnv('DREY_MCP_KEY', 'right-key');
+    expect(await answersTo(port, [REQUEST])).toContainEqual({ jsonrpc: '2.0', id: 7, result: {} });
+    expect(new Set(sent)).toEqual(new Set(['Bearer right-key']));
+
+    vi.stubEnv('DREY_MCP_KEY', 'old-key');
+    const refused = await answersTo(port, [REQUEST]);
+    expect(refused).toHaveLength(3);
+    expect(refused[0]).toMatchObject({ id: 7, error: { message: expect.stringContaining('refused the key') } });
+    expect(JSON.stringify(refused)).not.toContain('old-key');
+    vi.stubEnv('DREY_MCP_KEY', '');
+    await answersTo(port, [REQUEST]);
+    expect(sent.at(-1)).toBeUndefined();
   });
 });

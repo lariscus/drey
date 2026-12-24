@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_APP_CONFIG } from '../../../shared/config/defaults';
 import { readChatNoteFrontmatter } from '../../../shared/conversation';
 import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
-import type { AskRequest } from '../shared/ask';
+import { parseAskPayload, type AskRequest } from '../shared/ask';
 import { ChatEngine, type ChatCallOptions, type ChatEnginePorts } from './chat-engine';
 import { createTemplateTools, type TemplateChange, type TemplateToolsPort } from './template-tools';
 
@@ -56,6 +56,13 @@ function world(files = new Map<string, string>()) {
 }
 
 describe('what a chat read of text from others', () => {
+  it('counts what the message itself brings from a web page, before the model is asked', async () => {
+    const w = world();
+    const { chatPath } = await w.ask(null, parseAskPayload({ question: 'Larger', note: null, extraFiles: [], images: [], chatPath: null, noteKey: null, vaultIds: [], web: false, foreign: ['localhost:3000', 7] }).request);
+    expect(w.told[0]).toEqual(['localhost:3000']);
+    expect(w.recorded(chatPath)).toEqual(['localhost:3000']);
+  });
+
   it('stands in its note, holds in the next turn and after a restart, also when the turn failed; a new chat starts free', async () => {
     const w = world();
     const { chatPath } = await w.ask(null);

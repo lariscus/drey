@@ -136,6 +136,11 @@ export interface AskRequest {
   /** req-698: the name the call's comments are signed with (the review profile's label). Absent: Pia. */
   author?: string;
   /**
+   * ADR-0152: what this message carries of text from others that no path tells: the web page an attached picture and
+   * description come from. It only ever adds to what the conversation read.
+   */
+  foreign?: string[];
+  /**
    * req-810: what the owner answered from Pia's question cards. It rides his turn's meta comment (so the cards
    * show what he answered) and the call is told which of her questions he answered; his message holds the
    * answers under each question, whatever wrote it. Absent when he typed freely.
@@ -209,6 +214,7 @@ export function parseAskPayload(payload: unknown): {
   const shape = (payload ?? {}) as Record<string, unknown>;
   const { question, note, extraFiles, images, chatPath, noteKey, vaultIds, web, selection, crew, crewAnswer, reply, review, author, model, taskId } = shape;
   const answers = isAnswers(shape['answers']) ? parseAnswers(shape['answers']) : undefined;
+  const foreign = Array.isArray(shape['foreign']) ? shape['foreign'].filter((source): source is string => typeof source === 'string' && source !== '') : [];
   const views = parseViewFacts(shape['views']);
   if (typeof question !== 'string') {
     throw new Error('malformed ask payload');
@@ -251,6 +257,7 @@ export function parseAskPayload(payload: unknown): {
       ...(typeof review === 'string' && review.trim() !== '' ? { review } : {}),
       ...(typeof author === 'string' && author.trim() !== '' ? { author: author.trim() } : {}),
       ...(typeof model === 'string' && model.trim() !== '' ? { model: model.trim() } : {}),
+      ...(foreign.length > 0 ? { foreign } : {}),
       ...(answers !== undefined ? { answers } : {}),
       ...(views !== undefined ? { views } : {}),
     },

@@ -4,6 +4,7 @@ import type {
 } from '../../../shared/plugin-api/renderer';
 import type { BrowserEvent, BrowserOpenTabRequest } from '../shared/browser.js';
 import { mountBrowserTab, type BrowserTabHandle } from './browser-tab.js';
+import { PointingStore } from './pointing.js';
 import { createBrowserStore, type BrowserPorts, type BrowserStore } from './state.js';
 
 /**
@@ -26,6 +27,7 @@ const plugin: PluginRendererModule = {
       goForward: (args) => void api.backend.invoke('go-forward', args),
       reload: (args) => void api.backend.invoke('reload', args),
       stop: (args) => void api.backend.invoke('stop', args),
+      point: (args) => void api.backend.invoke('point', args),
       find: (args) => void api.backend.invoke('find', args),
       stopFind: (args) => void api.backend.invoke('stop-find', args),
     };
@@ -36,9 +38,18 @@ const plugin: PluginRendererModule = {
       newTabTitle: api.i18n.t('browser.new_tab'),
     });
 
+    const pointing = new PointingStore(ports, api.elementNotes, api.i18n);
+
     // Native-view events + a page's target="_blank" (the old fixed
     // `browser:*` push channels, now generic plugin pushes).
-    api.backend.on('event', (data) => store.reduce(data as BrowserEvent));
+    api.backend.on('event', (data) => {
+      const event = data as BrowserEvent;
+      if (event.kind === 'pointing' || event.kind === 'picked') {
+        pointing.reduce(event);
+      } else {
+        store.reduce(event);
+      }
+    });
     api.backend.on('open-tab', (data) => {
       const url = (data as BrowserOpenTabRequest | null)?.url;
       if (typeof url === 'string') {
@@ -54,13 +65,11 @@ const plugin: PluginRendererModule = {
     // A browser doc removed from the registry (closed via the tab X, "close
     // all", ...) -- tear its state and native view down. One authoritative
     // path for every close route.
-    const syncOpenDocs = (): void =>
-      store.syncOpenDocs(
-        api
-          .documents.list()
-          .filter((doc) => doc.kind === 'browser')
-          .map((doc) => doc.path),
-      );
+    const syncOpenDocs = (): void => {
+      const open = api.documents.list().filter((doc) => doc.kind === 'browser').map((doc) => doc.path);
+      store.syncOpenDocs(open);
+      pointing.keepOnly(open);
+    };
     api.documents.onChange((event) => {
       if (event.type === 'docs-changed') {
         syncOpenDocs();
@@ -89,7 +98,7 @@ const plugin: PluginRendererModule = {
       },
       onFocused: (path, focused) => mounted.get(path)?.setFocused(focused),
       mount: (el, path) => {
-        const handle = mountBrowserTab(el, path, store, ports, api.i18n);
+        const handle = mountBrowserTab(el, path, store, ports, api.i18n, pointing);
         mounted.set(path, handle);
         return () => {
           mounted.delete(path);
