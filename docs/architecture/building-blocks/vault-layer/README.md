@@ -32,7 +32,7 @@ The vault layer owns the owner's folders and every file in them: which folders a
 | File operations of `VaultManager` | Shell (over the bridge), vault toolset, plugin host, conversation core | Every access to a file in a vault |
 | Note save channel, answered by `NoteManager` | Shell | Saving a tab, answered with the new file time or with a conflict |
 | Vault and workspace channel groups | Shell | Managing vaults, workspaces and their folders |
-| `NoteSweeper` | Plugins, through the plugin host | One shared pass over all notes of a vault |
+| `NoteSweeper` | Search and plugins, through the plugin host | One shared pass over all notes of a vault |
 | Change push and change events | Shell, plugins | Learning which files changed |
 | `LinkRewriter`, a rename with links over a small port | Shell, vault toolset, Drey Service | Moving a file without breaking links |
 | `GuardedNoteWriter` in the shared package | Drey, Drey Service | One way to replace a note from two processes |
@@ -52,7 +52,7 @@ The vault layer owns the owner's folders and every file in them: which folders a
 
 ## Building block view
 
-![The vault layer: NoteManager, VaultManager and ExternalFileGate on top, below them LinkRewriter, CommentFiles, DailyNoteManager, VaultChangeAnnouncer, NoteSweeper, the vault registry, WorkspaceManager, GuardedNoteWriter and NoteHistoryStore](parts.svg)
+![The vault layer: NoteManager, VaultManager and ExternalFileGate on top, below them LinkRewriter, CommentFiles, DailyNoteManager, VaultChangeAnnouncer, NoteSweeper, SectionIndex, the vault registry, WorkspaceManager, GuardedNoteWriter and NoteHistoryStore](parts.svg)
 
 *What stands higher uses what stands below it, and the boxes outside the frame are the neighbours.*
 
@@ -121,9 +121,13 @@ Comments and suggestions of a note lie in a second file beside it. `CommentFiles
 
 `VaultChangeAnnouncer` turns "these files changed" into events for plugins and one push to the window. Most writers in Drey call it after their write; the window's own saves, new notes, renames and refreshes tell the plugins directly. The optional `VaultWatcher` feeds it with changes that other programs made. It runs one `FolderWatch` for each folder of the open workspace, and each reports under the id of its own folder. A folder inside another one is watched once, as itself. Folders that git ignores are left out. On Windows `RecursiveFsWatcher` holds one handle on each of these folders and none below, so other programs can rename what is in it and the folder itself. Only a folder that contains another watched folder stays blocked. When a watch is ready, it refreshes its vault once, because nobody heard of changes before that. `OwnWriteLedger`, a list of Drey's own writes, lets the watcher drop its echoes. A new source of changes belongs in front of this component, not beside it.
 
+### `SectionIndex`: all sections, for the search
+
+`SectionIndex` keeps each heading with its text and tags in memory, for each vault of the open workspace. `SectionSearch` answers from it, and `ReplaceBackend` changes notes through the guarded writer. Together with `PatternRunner`, which runs regular expressions on a thread, they are the main half of Search (`electron/search/`). The [Plugin host](../plugin-host/README.md#parts-of-the-core-that-start-like-a-plugin) starts it. ([The section index](../../capabilities/search/the-section-index.md))
+
 ### `NoteSweeper`: one pass over all notes
 
-Several plugins need the text of all notes to build their indexes. `NoteSweeper` collects their requests, lists the vault once, and reads each wanted note once. Notes that git ignores are not in the list. At the end it tells each plugin which folders and notes could not be read (`NoteListingGaps`). It runs one round per vault at a time. It keeps no index itself.
+Search and several plugins need the text of all notes to build their indexes. `NoteSweeper` collects their requests, lists the vault once, and reads each wanted note once. Notes that git ignores are not in the list. At the end it tells each of them which folders and notes could not be read (`NoteListingGaps`). It runs one round per vault at a time. It keeps no index itself.
 
 ### `ExternalFileGate`: files outside vaults
 

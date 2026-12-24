@@ -16,7 +16,7 @@ Three things could go wrong here, and the flow is built around them:
 
 **Nested tags come along**, unless you switch that off: `#sailing/races` becomes `#boat/races`.
 
-Replacing text in the Find panel works the same way across notes. Only the way to the notes is different: a replacement covers what the search found, a rename looks at every note of the chosen vaults. If only one vault has the tag, that one is chosen. If several have it, the dialog shows a box for each. A vault, a folder or a note that could not be read is named in the dialog, because the old tag may stay there. The old tag also stays in a note that [git ignores](../../../../capabilities/search.md#what-git-ignores), open or not: a rename leaves such notes alone, as every search does.
+Replacing text in the Search panel works the same way across notes. Only the way to the notes is different: a replacement covers what the search found, a rename looks at every note of the chosen vaults. If only one vault has the tag, that one is chosen. If several have it, the dialog shows a box for each. A vault, a folder or a note that could not be read is named in the dialog, because the old tag may stay there. The old tag also stays in a note that [git ignores](../search.md#what-git-ignores), open or not: a rename leaves such notes alone, as every search does.
 
 ## Who takes part
 
@@ -26,10 +26,10 @@ flowchart TB
         SET["Settings page<br/>rename, merge"]
         REP["SearchReplace<br/>replace"]
         OTC["unsavedTabs, applyConfirmed<br/>the notes with unsaved text"]
-        TAB["Open tab (core)"]
+        TAB["Open tab"]
     end
     subgraph MAIN["Main process"]
-        BE["Tags, main-process part<br/>previews the files"]
+        BE["ReplaceBackend, Tags<br/>preview the files"]
         WP["writePatches<br/>changes the files"]
         RW["rewriteFile (core)<br/>checked, old text kept"]
     end
@@ -47,13 +47,13 @@ flowchart TB
 | Component | Decides | Does not decide |
 |---|---|---|
 | `renameTagInContent` | the new text of one note when a tag is renamed. A pure function | which notes are read |
-| `replaceInNote`, `patchContent` | the new text of one note when words are replaced (`replaceInRanges` keeps to the sections that were found), and how many shown matches have nothing to replace. Pure functions | the same |
-| Main-process part, `rename-preview` and `replace-preview` | which files would change | when they are written |
+| `replaceInNote`, `patchContent` | the new text of one note when words are replaced (only in the sections that were found), and how many shown matches have nothing to replace. Pure functions | the same |
+| `rename-preview` of Tags and `ReplaceBackend` | which files would change | when they are written |
 | `applyConfirmed` | tab or file, for each note, at the moment you confirm | how a file is written |
 | `writePatches` | which notes count as changed, and which are named as left alone | whether a conflict may be overwritten |
 | `rewrite` of the core, the function `rewriteFile` | that nothing newer is overwritten, and that the old text is kept | what the change is |
 
-The window and the main-process part use the same two functions for the new text. So a note gets the same change whether it is open or not.
+The window and the main process use the same two functions for the new text. So a note gets the same change whether it is open or not.
 
 ## The flow of a rename
 
@@ -98,7 +98,7 @@ sequenceDiagram
 
 **6. A tab is changed and saved** through the usual save, with its question if the file on disk is newer. Afterwards `changeInTab` compares: does the file really hold the change? You may have cancelled the question, or taken the version on disk. Only a change that reached the file is counted. If it stayed in the tab, the message says so.
 
-**7. The files are written** one after another. `rewrite` reads a file, computes the change and writes only if the file has not changed since it was read. If it has, it tries once more from the new text. If it changes again, the note is left alone. The old text is kept as a local version, and lines that do not change keep their line ends ([saving](../../../../capabilities/saving.md)).
+**7. The files are written** one after another. `rewrite` reads a file, computes the change and writes only if the file has not changed since it was read. If it has, it tries once more from the new text. If it changes again, the note is left alone. The old text is kept as a local version, and lines that do not change keep their line ends ([saving](../saving.md)).
 
 **8. Each written note is announced.** Its entry in the index is renewed and an open tab without unsaved text shows the new content.
 
@@ -108,20 +108,22 @@ The notes are changed one by one, and there is no step that undoes all of them. 
 
 There is no undo for the whole either. Every note that was written as a file has its earlier text in its local versions. Renaming back is only safe if it was not a merge, because afterwards nobody knows which `#boat` was once `#sailing`.
 
-## A replacement in the Find panel
+## A replacement in the Search panel
 
-The steps are the same, with four differences:
+You type the new text below the field, and each hit shows the old word crossed out and the new one behind it. *Replace all* covers every hit, the button beside a note only that note. The steps are the same as for a rename, with these differences:
 
+- **The list has to be current.** If the field already asks for something else than the list shows, Replace is greyed.
 - **In one note it is an ordinary edit.** If the search covers only the open note, the replacement goes into the text of the tab. No question is asked, nothing is saved, and `Ctrl+Z` takes it back.
-- **The index says which notes come into question.** The main-process part then reads each of them and searches again in the fresh text. A replacement during the first build therefore reaches only the notes that are already in the index.
+- **The index says which notes come into question.** `ReplaceBackend` then reads each of them and searches again in the fresh text. A replacement during the first build therefore reaches only the notes that are already in the index.
 - **Only the sections that were found change.** "Boat" is replaced in the section that has `#todo`, and stays in the rest of the note.
 - **Conversations are left alone** unless the search includes them. A replacement must not change what the list did not show.
+- **A regular expression is worked out beforehand**, on [a thread that can be ended](the-search-panel.md#a-pattern-that-does-not-end). For a file, `ReplaceBackend` reads the text, has the change worked out and writes it only if the file still holds that very text. For a tab the change belongs to the text you saw in the list of changes. If you typed in it meanwhile, it is left alone and named.
 
 The replacement is taken literally, also for a regular expression: `$1` writes a dollar sign and a one. And it works line by line.
 
 **Not every hit can be replaced.** The text before the first heading is also found by the name of its file: a search for `trip checklist` finds the start of `Trip.md`, although only "checklist" is in the text. There "checklist" is replaced and the file keeps its name. If a hit has nothing to replace, because the word stands only in the file name or a pattern reaches over a line end, the note is named in the preview and at the end. So `replaceInNote` uses the same section records and the same matcher as the search. With a matcher of its own, it would decide differently about some of the hits you see.
 
-**Without match case, the search compares lower-case text.** Lower case can be longer than the original: the Turkish `İ` becomes two characters. `foldKeepingPositions` keeps the place of each character in the original line, so the replacement hits the right one.
+**The search compares a folded text**, in lower case and without accents. It can be longer or shorter than the original: the Turkish `İ` becomes two characters, and an accent that is stored as a sign of its own disappears. `foldWithPositions` keeps the place of each character in the original text, so the replacement hits the right one and takes the accent with its letter.
 
 ## Rules for changes
 
@@ -132,11 +134,10 @@ The replacement is taken literally, also for a regular expression: `$1` writes a
 | **A note with unsaved text is changed in its tab, never in its file.** | Your next save would conflict, or undo the rename. | `search-replace.spec.ts`, `write-patches.spec.ts` |
 | **Name every note that was left alone.** | You would believe that the old tag is gone. | `across-notes.spec.ts`, `write-patches.spec.ts`, `search-replace.spec.ts` |
 | **Count a change in a tab only after looking at the saved text.** A save does not report whether it happened. | A cancelled save would be counted as done. | `change-in-tab.spec.ts`, `search-replace.spec.ts` |
-| **Write only through `rewrite`.** | It brings the check, the earlier version, the line ends and the announcement. | No test or lint rule stops this plugin from calling `writeAnnounced`, which writes without the check. |
-| **Match for a replacement with the matcher of the search**, and name a hit in which nothing is replaced. | A hit you saw would be skipped without a word. | `search.spec.ts`, `search-replace.spec.ts` |
-| **Take positions from the original line, never from the lower-case copy.** | The replacement would land beside the word and damage the text. | `search.spec.ts` |
+| **Write only through `rewrite`.** | It brings the check, the earlier version, the line ends and the announcement. | No test or lint rule stops Tags or Search from calling `writeAnnounced`, which writes without the check. |
+| **Match for a replacement with the matcher of the search**, and name a hit in which nothing is replaced. | A hit you saw would be skipped without a word. | `section-search.spec.ts`, `search-replace.spec.ts` |
+| **Take positions from the original line, never from the folded copy.** | The replacement would land beside the word and damage the text. | `section-search.spec.ts` |
 | **A rename never touches code.** | An example in a code block is not a tag. It would silently become another example. | `rename.spec.ts` |
-
 
 ## Where a change goes
 

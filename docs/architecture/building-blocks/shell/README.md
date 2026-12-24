@@ -14,6 +14,7 @@ This page opens the block *Shell* of [Drey](../../README.md#5-building-block-vie
 - the open documents: their text buffers, their tabs, and what happens when the file changes,
 - the Markdown editor and the review of comments and suggested changes,
 - the commands and their keys, and the Settings pages of the core,
+- the Search panel, which finds and replaces text in many notes ([search](../../capabilities/search.md)),
 - bringing back tabs, layout and unsaved text at the next start.
 
 **It is not responsible for**
@@ -75,7 +76,7 @@ If the settings file cannot be used, Drey starts with the defaults. A damaged fi
 
 ### `DockService`: the panels
 
-A dock is the area left, right or below the document area that holds panels. `DockService` decides which panel stands where, how large it is, and whether a narrow window folds a dock away. Which panels exist stands in `WidgetRegistryService`: *Files* and *Calendar* of the core, and those of the plugins. *Files* shows the notes folder on top and the open project below it; the notes have a height of their own that they do not exceed, so the project stays in view. `DockService` remembers the layout on this computer. A panel can also stand as a tab in the document area; `PanelBodyKeeper` then moves its content instead of building it anew.
+A dock is the area left, right or below the document area that holds panels. `DockService` decides which panel stands where, how large it is, and whether a narrow window folds a dock away. Which panels exist stands in `WidgetRegistryService`: *Files*, *Calendar* and *Search* of the core, and those of the plugins. *Files* shows the notes folder on top and the open project below it; the notes have a height of their own that they do not exceed, so the project stays in view. `DockService` remembers the layout on this computer. A panel can also stand as a tab in the document area; `PanelBodyKeeper` then moves its content instead of building it anew.
 
 ### `PaneService` and `PagerService`: the document area
 

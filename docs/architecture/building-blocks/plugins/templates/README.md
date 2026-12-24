@@ -21,7 +21,7 @@ This page opens the block *Templates* of [Drey](../../../README.md#5-building-bl
 - the `/` menu itself: the editor of the [Shell](../../shell/README.md) owns it and merges the sources,
 - writing files: the plugin changes only the text of the open tab, which the core saves,
 - the templates a model reads and writes: the [Assistant](../assistant/README.md) has its own tools for that,
-- leaving template folders out of tag and task lists: [Tags](../tags/README.md) and [Tasks](../tasks/README.md) do that.
+- leaving template folders out of tag and task lists: the [section index](../../../capabilities/search/the-section-index.md) and [Tasks](../tasks/README.md) do that.
 
 ### Interfaces
 

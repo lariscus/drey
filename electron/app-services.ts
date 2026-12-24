@@ -192,8 +192,8 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   const vaultTools = new VaultTools({
     vault: toolVault,
     closedToTools,
-    // The section-search seam (ADR-0044): reads whichever provider a
-    // plugin registered (the Tags plugin).
+    // The section-search seam (ADR-0044): the index of Search, a part
+    // of the base (ADR-0154).
     getSearchProvider: () => pluginHost?.getSectionSearchProvider() ?? null,
     // The task-index seam (SDK 1.11): reads the tasks plugin's provider.
     getTaskProvider: () => pluginHost?.getTaskQueryProvider() ?? null,

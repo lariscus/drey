@@ -68,7 +68,7 @@ test('handbook: backlinks, outline, search, tasks, replace', async ({ page }) =>
 
   await panel(page, 'tasks');
   await panel(page, 'find', false);
-  await expect(page.locator('.find-tasks .find-task').nth(3)).toBeVisible();
+  await expect(page.locator('.find-tasks .find-task').first()).toBeVisible();
   await shoot(page, 'panel-tasks', await dockPart(page, 'right', 620));
 
   await panel(page, 'find');

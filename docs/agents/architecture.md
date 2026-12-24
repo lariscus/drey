@@ -14,7 +14,7 @@ The binding detail behind the invariants in `CLAUDE.md`. Read the bullet of the 
 ## Editor and tags
 
 - **One CodeMirror surface** (`src/app/editor/` over `libs/markdown-surface/`). Plugins compose extensions from the host's CM instances (`api.editor.cm`), never their own runtime copy (ADR-0044).
-- **Tags are inline `#tag`s**, no frontmatter `tags[]`, never directories. `plugins/tags/` owns the tag data (per-vault index of every heading section, tagged or not, plus prefix colours and rename/merge); the tag chrome (pills, completion, `TagField`) is base. The Find panel is drawn by the tags plugin; other modes register through `api.ui.registerFindMode`. `#task` is reserved; the LLM only suggests tags. The MCP server reads the index through `SectionSearchProvider` and degrades with a clear error when the plugin is off.
+- **Tags are inline `#tag`s**, no frontmatter `tags[]`, never directories. The base owns search (ADR-0154): `src/app/search/` (panel `find`, session, Replace), `electron/search/` (per-vault index of every heading section, tagged or not, Replace in files, patterns on a thread) and `shared/section-search/` (the one matcher: what is marked is what is replaced). Both halves start like a plugin, before the plugins (`baseParts`). The tag chrome (pills, completion, `TagField`) is base too; `plugins/tags/` owns prefix colours, roles and rename/merge. A panel that lists things takes its head from `api.ui.createFindHeader`; never match a regular expression of the owner outside `PatternRunner`. `#task` is reserved; the LLM only suggests tags. The MCP server reads the index through `SectionSearchProvider`.
 
 ## LLM
 

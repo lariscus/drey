@@ -58,7 +58,7 @@ describe('vault_search with tags', () => {
   });
 
   it('says the plugin is off where its provider is missing', async () => {
-    expect(await search(tools(() => null), { tags: ['t'] })).toContain('Tags plugin is switched off');
+    expect(await search(tools(() => null), { tags: ['t'] })).toContain('searching by tag is not available');
   });
 });
 

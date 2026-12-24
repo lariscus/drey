@@ -481,7 +481,7 @@ describe('vault_search', () => {
 
     const without = await harness(files).run('vault_search', { tags: ['boat'] }, opts);
     expect(without.isError).toBe(true);
-    expect(without.text).toContain('Tags plugin is switched off');
+    expect(without.text).toContain('searching by tag is not available');
   });
 });
 

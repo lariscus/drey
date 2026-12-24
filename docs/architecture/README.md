@@ -216,7 +216,7 @@ In a few places a lower block has to reach a higher one. Mostly the higher block
 | Vault layer | Plugins, through save hooks, change hooks and claims on documents | A plugin has to learn that a note has changed. A document that a plugin claims, such as a ticket, is saved by that plugin. |
 | Plugin host | Shell, by direct calls inside the window | A plugin opens documents, registers panels and commands, and shows dialogs. |
 | Vault layer | Shell, through a notice over the bridge | Open tabs and file trees follow a changed file. |
-| Vault toolset | Plugins, through the registered providers for search and tasks | A search by tag and the task tools use the indexes of the plugins. |
+| Vault toolset | Plugins, through the registered provider for tasks | The task tools use the index of the Tasks plugin. |
 | Vault toolset, MCP server, model connection | Shell, through a request over the bridge | The owner confirms a change or a call to the outside. An unsaved text is read from the open tab. |
 | Conversation core, model connection | Plugins, through registered responders and tools | A plugin answers a turn and runs its own tools. |
 
@@ -237,7 +237,7 @@ The **MCP server** lets other programs search, read and write the vault, and lis
 Each paragraph says what a block is responsible for and what stays outside. The page behind the link opens the block: its interfaces, its components and what each of them does, its decisions and its data.
 
 **[Shell](building-blocks/shell/README.md).** The user interface in the window: the frame, the docks, the document area, the editor, settings and commands. It draws what the core offers and gives plugins places to draw. It holds the text of open tabs until it is saved, but no other content, and it asks the main process for everything that touches the machine (INV-SYS-01, INV-SYS-03).
-*Components:* `ViewService` and the frame, `KeybindingService` for commands and keys, `SettingsService`, `DockService` for the panels, `PaneService` and `PagerService` for the document area, `CommentsService`, `Editor`, `OpenDocsStore` and `EditorService` for the open documents, `PickerService` and other shared widgets, `SessionService`, `VaultService` and `WorkspaceService`, `OpenDocsBridgeService` for requests from the main process.
+*Components:* `ViewService` and the frame, `KeybindingService` for commands and keys, `SettingsService`, `DockService` for the panels, `PaneService` and `PagerService` for the document area, `FindPanel` for the search, `CommentsService`, `Editor`, `OpenDocsStore` and `EditorService` for the open documents, `PickerService` and other shared widgets, `SessionService`, `VaultService` and `WorkspaceService`, `OpenDocsBridgeService` for requests from the main process.
 
 **[MCP server](building-blocks/mcp-server/README.md).** The entry for other programs on the same computer. It speaks the protocol, treats every caller as a reader without trust and passes calls to the vault toolset. It is off until the owner switches it on.
 *Components:* `McpHttpTransport`, the HTTP endpoint; a bridge for clients that start a process; `createVaultMcpServer`, the protocol; `PluginMcpTools`; `McpWriteBridge` and `ToolApprovalBridge`, which ask the owner; `syncMcpHttpTransport`, the switch.
@@ -251,14 +251,14 @@ Each paragraph says what a block is responsible for and what stays outside. The 
 **[Model connection](building-blocks/model-connection/README.md).** The way to every model and to the tools and pages outside the machine. It picks the provider for each call, runs the tool calls of an answer in one loop, asks before it calls a web tool or an outside tool server, unless the owner allowed that source, and seals the keys. It never decides which content may be sent, and it sets no time limit on a generation.
 *Components:* `LlmClient`, the one form of a call; `LlmRouter`; `LlmTaskRegistry`, which stops a generation; one class per kind of provider, such as `OpenAiCompatProvider`; the dialect adapters; `runToolLoop`; `AssistantToolbox` and `McpClientManager` for tools outside the machine; `runWebSearch` and the web fetch; `sealConfigSecrets` for the keys; `BudgetService`.
 
-**[Vault toolset](building-blocks/vault-toolset/README.md).** The operations a model has on notes and on the code of a workspace. One implementation serves the Assistant, other programs and Crew. It decides whether a change is written, asked first or kept as a suggestion; a deletion is always asked. A model's search is exact matching over the files; only a search by tag asks the index of the Tags plugin.
+**[Vault toolset](building-blocks/vault-toolset/README.md).** The operations a model has on notes and on the code of a workspace. One implementation serves the Assistant, other programs and Crew. It decides whether a change is written, asked first or kept as a suggestion; a deletion is always asked. A model's search is exact matching over the files; only a search by tag asks the section index.
 *Components:* `VaultTools`, the set as a whole; one function per operation, from `vaultSearch` to `vaultDelete`; `ToolVault`, the port to the files; `LinkGuardedVault`, which keeps every path inside the vault; `RepoTools` and `NodeRepoHost` for code.
 
 **[Read point](building-blocks/read-point/README.md).** Decides whether a given model may read or change a given path, from the marks of the folders and the owner's flag on the connection (INV-SYS-05). The blocks that hand content to a model ask it and act on its answer. The owner's own actions in the editor and the file tree are not judged.
 *Components:* `ReadPoint` and `RequestRoute`, who reads; `ToolScope`, the judge of one tool call; `decideAccess`; `accessRefusal`, what a model is told; `PiaAccess`, the lists of a workspace; `placeOf` and `AccessMarks`; `ReadGate` and `DenyList` for files no model reads.
 
 **[Vault layer](building-blocks/vault-layer/README.md).** Owns the vaults, the workspaces and the files in them: every file operation, the guarded save with its local versions, links and comment files when something moves, and the news that files have changed. The Shell, the plugin context, the vault toolset and the conversation core write into a vault through it (INV-SYS-02). A plugin with raw file access can go past it (chapter 11, row 1).
-*Components:* `VaultManager`, `WorkspaceManager`, `DailyNoteManager`, `NoteManager`, `GuardedNoteWriter`, `NoteHistoryStore`, `LinkRewriter`, `CommentFiles`, `VaultChangeAnnouncer`, `NoteSweeper`, and `ExternalFileGate` for files outside the vaults.
+*Components:* `VaultManager`, `WorkspaceManager`, `DailyNoteManager`, `NoteManager`, `GuardedNoteWriter`, `NoteHistoryStore`, `LinkRewriter`, `CommentFiles`, `VaultChangeAnnouncer`, `NoteSweeper`, `SectionIndex` for the search, and `ExternalFileGate` for files outside the vaults.
 
 **[Plugins](building-blocks/plugins/README.md).** Every feature of Drey that is neither core nor Crew. The owner can switch each of them off; Terminal and Blender are off until the owner switches them on.
 
@@ -266,7 +266,6 @@ Each paragraph says what a block is responsible for and what stays outside. The 
 - **What they offer.** Panels, kinds of tabs, commands, reactions to a save, settings pages and answers in a chat, all registered through the SDK. They may also offer tools for a model or for the MCP server.
 - **What the core gives them.** A context of their own with access to notes, models, settings and the channel between their two parts. Notes written through it pass the guarded writer. A plugin that throws while it starts is set aside, and the rest keeps running.
 - **What they must do.** They import nothing from the code of the window or the main process, and no other plugin. Shared code, `libs/` and `packages/` are allowed (INV-SYS-04). They call `judgeRead` for note text they put into a prompt themselves (INV-SYS-05). They look after their own data and processes.
-- **What is planned.** The Find panel and the full-text search belong to Tags today. The owner decided (2026-12-22) that they move into the core, so that search, tasks and tags can work together more closely than a plugin allows.
 
 Plugins are trusted code (chapter 11, row 1). [Plugins](building-blocks/plugins/README.md) opens this block and explains what all of them share.
 
@@ -287,8 +286,8 @@ This map leads from what the owner can do to the page that explains it and to th
 | Write the note of a day, find it in the calendar, use the system-wide key | [The calendar and daily notes](capabilities/daily-notes.md) | Shell, Vault layer |
 | Read text from a picture | [OCR](building-blocks/plugins/ocr/README.md) | Plugins, Model connection |
 | **Finding** | | |
-| Search text and tags, jump to a note | [Search](capabilities/search.md) | Plugins (Tags), Shell, Vault toolset |
-| Replace in many notes, rename a tag | [Changing many notes at once](building-blocks/plugins/tags/capabilities/change-across-notes.md) | Plugins (Tags) |
+| Search text and tags, jump to a note | [Search](capabilities/search.md) | Shell, Vault layer, Vault toolset |
+| Replace in many notes, rename a tag | [Changing many notes at once](capabilities/search/changing-many-notes.md) | Shell, Vault layer, Plugins (Tags) |
 | See and tick tasks, be reminded | [Tasks](building-blocks/plugins/tasks/README.md) | Plugins |
 | See the headings of a note | [Outline](building-blocks/plugins/outline/README.md) | Plugins |
 | **The window** | | |
@@ -708,6 +707,9 @@ Rows 1 to 8 are ordered by severity; rows 9 to 14 are medium.
     - [What survives a restart](capabilities/saving/restart.md)
     - [Versions](capabilities/saving/versions.md)
   - [Search](capabilities/search.md)
+    - [The Search panel](capabilities/search/the-search-panel.md)
+    - [The section index](capabilities/search/the-section-index.md)
+    - [Changing many notes at once](capabilities/search/changing-many-notes.md)
     - [A model searches](capabilities/search/a-model-searches.md)
   - [Spelling and dictation](capabilities/spelling-and-dictation.md)
   - [Text from others](capabilities/text-from-others.md)
@@ -758,9 +760,6 @@ Rows 1 to 8 are ordered by severity; rows 9 to 14 are medium.
   - [OCR](building-blocks/plugins/ocr/README.md)
   - [Outline](building-blocks/plugins/outline/README.md)
   - [Tags](building-blocks/plugins/tags/README.md)
-    - [The section index](building-blocks/plugins/tags/capabilities/section-index.md)
-    - [The Find panel](building-blocks/plugins/tags/capabilities/find-panel.md)
-    - [Changing many notes at once](building-blocks/plugins/tags/capabilities/change-across-notes.md)
   - [Tasks](building-blocks/plugins/tasks/README.md)
     - [Ticking a task from the list](building-blocks/plugins/tasks/capabilities/changing-a-task.md)
   - [Templates](building-blocks/plugins/templates/README.md)

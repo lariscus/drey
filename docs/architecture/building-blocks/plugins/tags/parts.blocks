@@ -1,13 +1,9 @@
-above: Shell: shows the panel and the settings page
+above: Shell: shows the settings page
 Drey / Plugins / Tags
   In the window [entry]
-    FindPanel > capabilities/find-panel.md: search, replace and lists of other plugins
     Settings page: rename and merge tags, colors and roles
   --
   In the main process
-    SectionSearchProvider: answers tag and text searches
-    writePatches > capabilities/change-across-notes.md: renames tags and replaces text in many notes
+    writePatches > ../../../capabilities/search/changing-many-notes.md: renames a tag in many notes
     normalizePrefixRows: colors and roles of tags
-    --
-    TagIndex [store] > capabilities/section-index.md: all sections of all notes, only in memory
-below: Search registry: passes searches from the core to Tags | Save and change hooks: tell Tags what changed | Vault layer: reads and saves the notes
+below: Section index of the core: which tags stand where | Vault layer: reads and saves the notes

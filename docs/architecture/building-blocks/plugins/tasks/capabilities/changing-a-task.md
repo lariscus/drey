@@ -20,7 +20,7 @@ There is a second decision: where the text is. If the note is open in a tab, the
 
 ```mermaid
 flowchart TB
-    L["createTasksFindMode<br/>the list"] --> CW["changeTask, window<br/>tab or file?"]
+    L["TasksPanel<br/>the list"] --> CW["changeTask, window<br/>tab or file?"]
     CW -->|"open"| T["Open tab (core)"]
     CW -->|"not open"| CM["changeTask, main-process part"]
     AS["Task list in the Assistant"] --> CM

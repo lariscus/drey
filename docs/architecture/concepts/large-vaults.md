@@ -12,7 +12,7 @@
 | Vault layer | `NoteSweeper` runs the pass over the notes, called a **sweep**, and shows each note to every plugin that asked for it. `VaultChangeAnnouncer` combines many changes into one refresh. |
 | Plugin with an index | Takes from each note what it needs. Its index is built on `SweptNoteIndex`, which remembers size and time of each note and skips those that are unchanged. |
 | `GitIgnoredPaths` | Keeps what git ignores out of the pass and out of a model's search. In a code repository the installed packages alone can bring more `.md` files than the owner has notes. |
-| Search | Loads the hits of the Find panel in pages (`pageBounds`). |
+| Search | Loads the hits of the Search panel in pages (`pageBounds`). |
 | Shell | Checks only the visible part of a very long note for spelling. |
 | Vault toolset | `vaultSearch` and `vaultRead` limit how much a model can search or read in one call. |
 
@@ -53,7 +53,7 @@ sequenceDiagram
 | Where | Limit |
 |---|---|
 | Text search of a model | 2,000 notes of each vault, the first 512 KB of a note, 100 hits |
-| Search in the Find panel | hits in pages of 100 |
+| Search in the Search panel | hits in pages of 100 |
 | More than 200 files change at once, for example after a change of the git branch | the views refresh the whole vault instead of following each file |
 
 A repository of the workspace is indexed like any other folder and at the same time. [ADR-0116](../../09_architecture_decisions/0116-the-workspace.md) had planned to read it only when somebody opens it. Drey does not do that: without what git ignores a repository holds about as many notes as any vault, and a search over the whole workspace would be incomplete until then.

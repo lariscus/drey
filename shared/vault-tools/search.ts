@@ -70,7 +70,7 @@ async function searchByTags(
   const provider = deps.getSearchProvider();
   if (provider === null) {
     return fail(
-      'Error: searching by tag is unavailable — the Tags plugin is switched off. Search by `query` alone.',
+      'Error: searching by tag is not available. Search by `query` alone.',
     );
   }
   // The index narrows by the words; case and quoted phrases are then held here, as without tags.
