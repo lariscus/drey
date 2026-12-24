@@ -6,6 +6,7 @@ export { bandRoot } from './pane-ring';
 export { type PaneLayoutSnapshot, snapshotPaneNums } from './pane-snapshot';
 export { leafIds } from './pane-tree';
 export { DEFAULT_VIEW_ID, type PaneRegion, PaneService } from './pane.service';
+export type { DivideTo } from './drawn-areas';
 export { FIRST_AREA_ID } from './pane-areas';
 export type { AreaSnapshot } from './area-snapshot';
 export { DIVIDE_REASONS } from './pager/divide-reason';

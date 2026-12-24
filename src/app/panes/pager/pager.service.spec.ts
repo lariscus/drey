@@ -266,21 +266,21 @@ describe('PagerService: areas (ADR-0156)', () => {
 
   it('the reasons why it does nothing', () => {
     pager.setAreaWidth(700);
-    expect(pager.divideReason()).toBe('no-room');
+    expect(pager.divideReason('right')).toBe('no-room');
     pager.setAreaWidth(1300);
-    expect(pager.divideReason()).toBeNull();
+    expect(pager.divideReason('right')).toBeNull();
     pager.divideRight();
-    expect(pager.divideReason()).toBe('one-tab');
+    expect(pager.divideReason('right')).toBe('one-tab');
     panes.detachToDock(panes.paneIdFor('garden')!, 'right');
     panes.open('garden');
-    expect(pager.divideReason()).toBe('docked');
+    expect(pager.divideReason('right')).toBe('docked');
   });
 
   it('areas that join in a narrow window come back at the widths they had; a held line stores nothing before it is let go', () => {
     pager.setAreaWidth(1201);
     pager.divideRight();
     const before = panes.areas();
-    const held = pager.holdSeam(0)!;
+    const held = pager.lines.hold({ column: 0, below: null })!;
     held.moveTo(5000);
     expect(pager.drawn().map(({ widthPx }) => Math.round(widthPx))).toEqual([780, 420]);
     expect(panes.areas()).toBe(before);
@@ -292,5 +292,24 @@ describe('PagerService: areas (ADR-0156)', () => {
     pager.setAreaWidth(1201);
     expect(pager.drawn().map(({ widthPx }) => Math.round(widthPx))).toEqual([780, 420]);
     expect(rows()).toEqual([['inbox'], ['compost']]);
+  });
+
+  it('beside is the area to the right at the same height; Resize finds a line of each direction', () => {
+    pager.setAreaWidth(1201);
+    pager.setAreaHeight(900);
+    pager.divideRight();
+    expect(pager.divideReason('down')).toBe('one-tab');
+    panes.open('low');
+    pager.divideDown();
+    expect(pager.columns().map(({ areas }) => areas.length)).toEqual([1, 2]);
+    expect(pager.lines.meant()).toBe(0);
+    expect(pager.lines.meant('y')).toBe(1);
+    panes.open('garden');
+    expect(pager.lines.meant('y')).toBe(-1);
+    const right = pager.columns()[1].areas;
+    expect(pager.rightOf(panes.focusedId())?.id).toBe(right[1].id);
+    pager.lines.hold({ column: 1, below: 0 })!.moveTo(100);
+    expect(pager.rightOf(panes.focusedId())?.id).toBe(right[0].id);
+    expect(pager.rightOf(panes.paneIdFor('low')!)).toBeNull();
   });
 });

@@ -10,7 +10,7 @@ import type { PaneDockSide, PaneRecord } from './pane-snapshot';
  * which the next document fills.
  */
 export interface ViewSlot {
-  /** Left to right. */
+  /** Column by column from the left, each from the top. */
   readonly areas: readonly PaneArea[];
   /** The ids of the areas, from the last used on; one he did not use yet may be missing. */
   readonly used: readonly string[];
@@ -35,7 +35,7 @@ export function emptySlot(paneId: string, bandHeight: number): ViewSlot {
   };
 }
 
-/** The entries of all bands, left to right. */
+/** The entries of all bands, in the order of the areas. */
 export const slotBand = (slot: ViewSlot): string[] => slot.areas.flatMap(({ band }) => band);
 
 /** The area `paneId` stands in; undefined for a docked editor. */

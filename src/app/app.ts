@@ -37,7 +37,7 @@ import { I18nService } from './i18n';
 import { LogService } from './services/log.service';
 import { McpBridgeService } from './services/mcp-bridge.service';
 import { OpenDocsBridgeService } from './services/open-docs-bridge.service';
-import { DIVIDE_REASONS, PagerService, PaneService } from './panes';
+import { DIVIDE_REASONS, PagerService, PaneService, type DivideTo } from './panes';
 // eslint-disable-next-line drey/module-barrel -- through the barrel this import closes a runtime ring (check-cycles)
 import { AreaRow } from './panes/pager/area-row';
 import { SettingsService } from './services/settings.service';
@@ -475,18 +475,27 @@ export class App {
     keys.register({
       id: 'pager.resize',
       label: i18n.t('pager.resize'),
-      run: () => this.pager.askForSeam(),
+      run: () => this.pager.lines.ask(),
     });
+    const divideBlocked = (to: DivideTo): string | null => {
+      const reason = this.pager.divideReason(to);
+      return reason === null ? null : i18n.t(DIVIDE_REASONS[reason]);
+    };
     keys.register({
       id: 'pager.divideRight',
       label: i18n.t('pager.divide_right'),
       keybinding: 'Alt+Shift++',
       alsoBound: ['Alt+Shift+=', 'Alt+Shift+*'],
-      blocked: () => {
-        const reason = this.pager.divideReason();
-        return reason === null ? null : i18n.t(DIVIDE_REASONS[reason]);
-      },
+      blocked: () => divideBlocked('right'),
       run: () => this.pager.divideRight(),
+    });
+    keys.register({
+      id: 'pager.divideDown',
+      label: i18n.t('pager.divide_down'),
+      keybinding: 'Alt+Shift+-',
+      alsoBound: ['Alt+Shift+_'],
+      blocked: () => divideBlocked('down'),
+      run: () => this.pager.divideDown(),
     });
 
     // Switch to a workspace by id (req-860: the status bar's *+1 in Website*); asked for none, it opens the list in Settings.

@@ -1,40 +1,42 @@
 import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import { panelIdOfKey } from '../../../../shared/panel-tab-key';
-import { divideBlock, drawnAreas, movedAreaSeam, withWidths, type AreaWidths, type DivideBlock } from '../pane-areas';
+import { divideBlock, drawnColumns, withSizes, type AreaSizes, type DivideBlock, type DivideTo, type DrawnArea } from '../drawn-areas';
 import { PaneService } from '../pane.service';
+import { AreaLines } from './area-lines';
 import { AreaPager } from './area-pager';
-import { BESIDE_COLUMN_PX, laneFits } from './pager-fit';
-import { seamValueOf, type HeldSeam, type SeamValue } from './seam-line';
+import { laneFits } from './pager-fit';
 
-/** Why *Divide right* does nothing now. */
+/** Why *Divide right* or *Divide down* does nothing now. */
 export type DivideReason = DivideBlock | 'docked';
 
 /**
- * The document area on the screen (ADR-0156): which of the areas of `PaneService` are drawn at the measured width and how
- * wide each is, with an `AreaPager` for the columns of every drawn one. While all have 420 px, each stands for itself; in
- * a narrower window some join others here, and the stored areas stay as they are.
+ * The document area on the screen (ADR-0156): which of the areas of `PaneService` are drawn at the measured size and how
+ * large each is, with an `AreaPager` for the columns of every drawn one and `AreaLines` for the lines between them. While
+ * all have 420 px by 240, each stands for itself; in a smaller window some join others here, and the stored areas stay as
+ * they are.
  */
 @Injectable({ providedIn: 'root' })
 export class PagerService {
   private readonly panes = inject(PaneService);
   private readonly areaWidth = signal(0);
+  private readonly areaHeight = signal(0);
+  private readonly space = computed(() => ({ width: this.areaWidth(), height: this.areaHeight() }));
   private readonly pagers = new Map<string, AreaPager>();
 
   constructor() {
     this.panes.useAperture((paneId) => this.pagerOf(paneId)?.shows(paneId) ?? false);
   }
 
-  /** The widths while a line between two areas is held. */
-  private readonly heldWidths = signal<AreaWidths>({});
-  readonly drawn = computed(() => drawnAreas(withWidths(this.panes.areas(), this.heldWidths()), this.panes.usedAreas(), this.areaWidth()));
+  /** The sizes while a line between two areas is held. */
+  private readonly heldSizes = signal<AreaSizes>({});
+  /** The columns of areas on the screen, left to right. */
+  readonly columns = computed(() => drawnColumns(withSizes(this.panes.areas(), this.heldSizes()), this.panes.usedAreas(), this.space()));
+  readonly drawn = computed(() => this.columns().flatMap(({ areas }) => areas));
   readonly several = computed(() => this.drawn().length > 1);
-  /** The pagers of the drawn areas, left to right. */
+  /** The pagers of the drawn areas, column by column. */
   readonly areas = computed<readonly AreaPager[]>(() => this.drawn().map(({ id }) => this.pager(id)));
   /** The drawn area with the caret, else with the area used last: what a command means. */
   readonly current = computed<AreaPager>(() => this.pagerOf(this.panes.activeId()) ?? this.areas()[0]);
-
-  /** Goes up with every *Resize* asked for: the line beside the column he works in is to take the keyboard. */
-  readonly seamAsked = signal(0);
 
   /**
    * The document he writes in: the caret's pane, except a panel standing as a tab (req-853) -- the frame stays on
@@ -72,9 +74,16 @@ export class PagerService {
     return worked !== null && laneFits(area.widths()[area.slots().indexOf(worked)]) ? worked : null;
   });
 
+  /** The lines between the areas, and what *Resize* means. */
+  readonly lines = new AreaLines(this.panes, this.heldSizes, this);
+
   /** The document area reports its measured width, on mount and on every change. */
   setAreaWidth(px: number): void {
     this.areaWidth.set(px);
+  }
+
+  setAreaHeight(px: number): void {
+    this.areaHeight.set(px);
   }
 
   /** The pager of the area `id`, drawn now or not. */
@@ -89,11 +98,19 @@ export class PagerService {
     return this.areas().find((area) => area.band().includes(paneId)) ?? null;
   }
 
-  /** The area right of the one `paneId` is drawn in. */
+  /** The area right of the one `paneId` is drawn in; with several above each other the one at its middle height. */
   rightOf(paneId: string): AreaPager | null {
-    const areas = this.areas();
-    const at = areas.findIndex((area) => area.band().includes(paneId));
-    return at < 0 ? null : (areas[at + 1] ?? null);
+    const columns = this.columns();
+    const at = columns.findIndex(({ areas }) => areas.some(({ band }) => band.includes(paneId)));
+    const beside = columns[at + 1];
+    if (at < 0 || beside === undefined) {
+      return null;
+    }
+    const bottom = (areas: readonly DrawnArea[], row: number): number => areas.slice(0, row + 1).reduce((sum, { heightPx }) => sum + heightPx, 0);
+    const own = columns[at].areas;
+    const row = own.findIndex(({ band }) => band.includes(paneId));
+    const middle = bottom(own, row) - own[row].heightPx / 2;
+    return this.pager((beside.areas.find((_, below) => bottom(beside.areas, below) > middle) ?? beside.areas[0]).id);
   }
 
   /** The number of columns of the current area. */
@@ -125,19 +142,19 @@ export class PagerService {
 
   // --- dividing -------------------------------------------------------
 
-  /** The document *Divide right* means without a tab named: the caret's. */
+  /** The document a division means without a tab named: the caret's. */
   private readonly meant = computed(() => (this.panes.areaOf(this.panes.focusedId()) === null ? null : this.panes.focusedId()));
 
   /** Why the area of `paneId` (the caret's document) cannot be divided now; `null` when it can. */
-  divideReason(paneId: string | null = this.meant()): DivideReason | null {
+  divideReason(to: DivideTo, paneId: string | null = this.meant()): DivideReason | null {
     const area = paneId === null ? null : this.panes.areaOf(paneId);
-    return area === null ? 'docked' : divideBlock(this.panes.areas(), area, this.areaWidth());
+    return area === null ? 'docked' : divideBlock(this.panes.areas(), area, this.space(), to);
   }
 
   /** *Divide right*: `paneId` goes to an area of its own. In the last column it stays where it is, else the new area takes half. */
   divideRight(paneId: string | null = this.meant()): void {
     const pager = paneId === null ? null : this.pagerOf(paneId);
-    if (paneId === null || pager === null || this.divideReason(paneId) !== null) {
+    if (paneId === null || pager === null || this.divideReason('right', paneId) !== null) {
       return;
     }
     const widths = pager.widths();
@@ -145,49 +162,10 @@ export class PagerService {
     this.panes.divideRight(paneId, isLastColumn ? widths[widths.length - 1] / widths.reduce((sum, px) => sum + px, 0) : 1 / 2);
   }
 
-  // --- the lines ------------------------------------------------------
-
-  /** The command *Resize*: the keyboard goes to a line ({@link seamAsked}). */
-  askForSeam(): void {
-    this.seamAsked.update((n) => n + 1);
-  }
-
-  /** The line *Resize* means, counted from the left over all areas: right of the column he works in, left of it for the last one. */
-  seamOfWorked(): number {
-    const areas = this.areas();
-    const before = areas.slice(0, areas.indexOf(this.current())).reduce((sum, area) => sum + area.count(), 0);
-    const column = before + Math.max(0, this.current().slots().indexOf(this.workedKey()));
-    return Math.min(column, areas.reduce((sum, area) => sum + area.count(), 0) - 2);
-  }
-
-  /** Takes the line right of the drawn area `seam`; the number of columns in every area stands still until it is let go. */
-  holdSeam(seam: number): HeldSeam | null {
-    const drawn = this.drawn();
-    if (drawn[seam].widthPx + drawn[seam + 1].widthPx <= 2 * BESIDE_COLUMN_PX) {
-      return null;
+  /** *Divide down*: `paneId` goes to an area below its own; each has half of the height. */
+  divideDown(paneId: string | null = this.meant()): void {
+    if (paneId !== null && this.divideReason('down', paneId) === null) {
+      this.panes.divideDown(paneId);
     }
-    const view = this.panes.activeViewId();
-    const free = this.areas().map((area) => area.holdCount());
-    return {
-      moveTo: (dx) => this.heldWidths.set(dx === 0 ? {} : movedAreaSeam(drawn, seam, drawn[seam].widthPx + dx)),
-      release: () => {
-        if (this.panes.activeViewId() === view) {
-          this.panes.setAreaWidths(this.heldWidths());
-        }
-        this.heldWidths.set({});
-        free.forEach((letGo) => letGo());
-      },
-    };
-  }
-
-  /** The two areas beside the line `seam` get the same width. */
-  evenSeam(seam: number): void {
-    const held = this.holdSeam(seam);
-    held?.moveTo((this.drawn()[seam + 1].widthPx - this.drawn()[seam].widthPx) / 2);
-    held?.release();
-  }
-
-  seamValue(seam: number): SeamValue {
-    return seamValueOf(this.drawn()[seam].widthPx, this.drawn()[seam + 1].widthPx);
   }
 }
