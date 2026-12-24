@@ -26,7 +26,7 @@ import { gitSideOf, sidesWithFile } from './conflict-sides';
 import { SCAN_LIMIT, discoverRepos, repositoryAppeared, type DiscoveredRepo } from './discover';
 import { gitDirOf, lastFetchOf } from './git-dirs';
 import { GitError, GitRunner } from './git-runner';
-import { pullRebases, refuseInTheWay, type Incoming } from './in-the-way';
+import { pullArguments, pullRebases, refuseInTheWay, type Incoming } from './in-the-way';
 import { stageCalls, stashPushCall } from './machine-state-args';
 import { openFolder } from './open-folder';
 import { REBASE_CONTINUE, readOperation } from './operation';
@@ -987,10 +987,11 @@ const plugin: MainPluginModule = {
       await cancellable(vaultId, (signal) => git.run(repo.root, ['fetch'], { signal }));
       const upstream = await git.run(repo.root, ['rev-parse', '--verify', '--quiet', '@{upstream}^{commit}'], { readOnly: true }).then((out) => out.trim(), () => '');
       const rebases = await pullRebases(git, repo.root);
+      const pull = await pullArguments(git, repo.root, upstream, rebases);
       // Without an upstream git says itself what is missing.
       const guard = upstream === '' ? unlessUnsaved(repo.root) : unlessInTheWay(repo, async () => (rebases ? { commit: upstream, since: null } : joining(repo, upstream)));
       try {
-        await cancellable(vaultId, (signal) => git.run(repo.root, ['pull'], { signal, ...guard }));
+        await cancellable(vaultId, (signal) => git.run(repo.root, pull, { signal, ...guard }));
       } catch (error) {
         if (error instanceof RefusedError) {
           throw error;
