@@ -26,7 +26,6 @@ const areas = (page: Page): Promise<string[]> =>
   });
 
 test.describe('the F6 round', () => {
-  test.skip(process.platform !== 'win32', 'the built-in profiles are Windows shells');
   test.use({ seedVault: SEED, userDataPlugins: PINNED, appConfig: ENABLED });
 
   test('goes through every open area and back, out of the terminal too, and stays in a dialog', async ({ page, vaultDir }) => {
