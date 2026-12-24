@@ -164,6 +164,8 @@
   "pager.columns_title": "Columns: {count}, up to {max} at this width",
   "pager.focus_previous": "Previous document",
   "pager.focus_next": "Next document",
+  "pager.resize": "Resize",
+  "pager.seam": "Resize columns",
   "settings.tabs.title": "Tabs",
   "settings.tabs.open_documents": "Open documents in",
   "settings.tabs.open_documents_desc": "A pinned tab or one with unsaved changes is never replaced.",

@@ -6,9 +6,10 @@
   min-height: 0;
 }
 
-/* The slots share the area equally, at all times (D-212): no column has a width of its own, so a switch of the
-   worked column moves none. The aperture only holds as many as are at least a readable column wide; the lane of
-   the comments and changes stands inside its column (`laneFits`, pager-fit.ts). */
+/* The slots share the area: equally, or as he dragged the lines between them (`PagerService.widths`, which the
+   template writes as `flex-grow`). A width belongs to the place, so a switch of the worked column moves none (D-212).
+   The aperture only holds as many as are at least a readable column wide; the lane of the comments and changes stands
+   inside its column (`laneFits`, pager-fit.ts). */
 .columns {
   display: flex;
   flex: 1;
@@ -58,9 +59,17 @@
   background: var(--surface-chrome);
 }
 
-/* The seam between two columns: the split tree's 1 px line, with nothing to drag. */
-.seam {
-  flex: none;
-  width: 0;
-  border-left: 1px solid var(--divider-faint);
+/* The line between two columns is the drag handle of a dock's edge (dock/divider.css). The writing frame lies on it
+   and is what shows; the line comes out over it when it is touched or has the keyboard. The focus ring is drawn close
+   around the line, 3 px in all: at the usual distance it would lie on the text of both columns. */
+.seam:hover,
+.seam:active,
+.seam:focus-visible {
+  z-index: 7;
+}
+
+.seam:focus-visible {
+  border-left-color: var(--accent);
+  outline-width: 1px;
+  outline-offset: 0;
 }

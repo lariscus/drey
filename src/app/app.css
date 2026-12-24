@@ -29,57 +29,6 @@
   display: none;
 }
 
-/* Drag handles. A 1px visible line sits inside a 7px hit area so the
-   pointer target is comfortable without a thick seam. */
-.divider {
-  flex-shrink: 0;
-  position: relative;
-  background: transparent;
-  z-index: 5;
-}
-
-.divider::before {
-  content: '';
-  position: absolute;
-  inset: -3px;
-}
-
-/* Frame lines (req-493): a side dock's inner edge carries the hairline; the handle
-   only gets stronger on hover. The bottom dock draws its own line at its top (req-418).
-   The line is a border, never a 1px background box: Chromium floors a border to whole device
-   pixels (at least one), while a box at a fractional position (125 % display scale) snaps each
-   edge on its own and paints 2 px. The border lies outside the padding box, so the 7 px hit area
-   (::before) starts one pixel further out to stay where it was. */
-.divider-x {
-  width: 0;
-  border-left: 1px solid var(--divider-faint);
-  cursor: col-resize;
-}
-
-.divider-x::before {
-  inset: -3px -3px -3px -4px;
-}
-
-.divider-y {
-  height: 0;
-  border-top: 1px solid transparent;
-  cursor: row-resize;
-}
-
-.divider-y::before {
-  inset: -4px -3px -3px -3px;
-}
-
-.divider-x:hover,
-.divider-x:active {
-  border-left-color: var(--resize-hover);
-}
-
-.divider-y:hover,
-.divider-y:active {
-  border-top-color: var(--resize-hover);
-}
-
 /* A dock folded away by its titlebar toggle -- the bottom one too (D-184).
    It stays mounted, so its panels keep their state (a streaming chat, scroll
    positions, a docked editor, a running shell) and reappear as they were. */

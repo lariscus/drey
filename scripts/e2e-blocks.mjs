@@ -31,6 +31,7 @@ export const E2E_BLOCKS = {
   'chat-question-card.spec.ts': ['plugin:assistant', 'base'],
   'code-palette.spec.ts': ['base'],
   'column-pager.spec.ts': ['base', 'plugin:drawio'],
+  'column-widths.spec.ts': ['base'],
   'comments-lane.spec.ts': ['base'],
   'comments-revise.spec.ts': ['base', 'plugin:assistant'],
   'comments-suggestions.spec.ts': ['base', 'plugin:assistant'],
