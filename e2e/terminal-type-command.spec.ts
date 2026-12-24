@@ -28,15 +28,19 @@ async function ask(page: Page, id: string, command: string, cwd: string): Promis
   return page.evaluate(([name, payload]) => (window as unknown as Required<Asking>).askTerminal(name, payload), [id, { command, cwd }] as const);
 }
 
-const SHELLS = [
-  { profile: 'windows-powershell', command: 'Set-Content -Path made.txt -Value "it ran"' },
-  { profile: 'cmd', command: 'echo "it ran"> made.txt' },
-];
+/** The built-in shells of this system. The login shell is one that says when it reads a line: `sh` and the old bash of macOS do not. */
+const SHELLS: readonly { profile: string; command: string; env?: Record<string, string> }[] =
+  process.platform === 'win32'
+    ? [
+        { profile: 'windows-powershell', command: 'Set-Content -Path made.txt -Value "it ran"' },
+        { profile: 'cmd', command: 'echo "it ran"> made.txt' },
+      ]
+    : [{ profile: 'login-shell', command: 'echo "it ran" > made.txt', env: { SHELL: process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash' } }];
 
-for (const { profile, command } of SHELLS) {
+for (const { profile, command, env } of SHELLS) {
   test.describe(`a command to type into ${profile}`, () => {
-    test.skip(process.platform !== 'win32', 'the built-in profiles are Windows shells');
     test.use({
+      launchEnv: env ?? {},
       seedVault: { ...SEED, 'repo/readme.md': '# Repo\n' },
       userDataPlugins: { asking: PLUGIN, terminal: { 'config.json': JSON.stringify({ defaultProfile: profile }) } },
       appConfig: { plugins: { ...ENABLED.plugins, enabled: ['terminal', 'asking'] } },

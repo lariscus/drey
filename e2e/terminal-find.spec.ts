@@ -16,7 +16,7 @@ const ESC = '\u001b';
 const marked = (target: string, text: string): string => `${ESC}]8;;${target}${ESC}\\${text}${ESC}]8;;${ESC}\\`;
 const LOG = Array.from({ length: 60 }, (_, i) => `10:${String(i).padStart(2, '0')} order ${i + 1}: ${i % 5 === 0 ? 'Bakery North, delivered' : 'packed'}`).join('\r\n');
 const FILES = {
-  'orders.log': `${LOG}\r\n`,
+  'orders.log': `${LOG}\r\n${'a'.repeat(60)}\r\n`,
   'links.txt': `see ${marked('https://drey.example@orders.example/list', 'the order list')} or ${marked('file:///C:/Windows/System32/calc.exe', 'the calculator')}\r\n`,
   'copies.txt': `${ESC}]52;c;${Buffer.from('order 7').toString('base64')}\u0007copied one\r\n`,
   'copies-more.txt': `${ESC}]52;c;${Buffer.from('order 8').toString('base64')}\u0007copied two\r\n`,
@@ -90,6 +90,12 @@ test('the find bar counts and marks the hits, and moves nothing', async ({ page,
   await expect(count).toHaveText('2 of 2');
   await bar.getByRole('textbox').fill('order (');
   await expect(count).toHaveText('Invalid pattern');
+  await bar.getByRole('textbox').fill('(a+)+b');
+  // The pattern would run for years; the window goes on meanwhile.
+  expect(await page.evaluate(() => new Promise((done) => setTimeout(() => done('usable'), 100)))).toBe('usable');
+  await expect(count).toHaveText('Takes too long');
+  await bar.getByRole('textbox').fill('order 6\\d');
+  await expect(count).toHaveText('1 of 1');
 
   await page.keyboard.press('Escape');
   await expect(bar).toBeHidden();
@@ -179,6 +185,7 @@ test('a program\'s link shows where it leads, its clipboard write is asked about
   await page.screenshot({ path: test.info().outputPath('clipboard-question.png'), animations: 'disabled' });
   expect(await board(page)).toBe('');
   await card.getByRole('button', { name: 'Allow in this terminal' }).click();
+  await expect(screen.locator('textarea')).toBeFocused();
   await expect.poll(() => board(page)).toBe('order 7');
   await run(page, screen, `${PRINT} copies-more.txt`);
   await expect.poll(() => board(page)).toBe('order 8');
