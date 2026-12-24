@@ -52,7 +52,7 @@ This page opens the block *Vault toolset* of [Drey](../../README.md#5-building-b
 
 ### `VaultTools`: which tools, and where a call goes
 
-`VaultTools` decides which tools a caller gets and routes each call. With the write rule "off", it leaves out the tools that change notes, unless a file is attached: then edit and write stay for that file and ask first. Comment tools stay, because they do not change a note. It turns every failure into a text that starts with "Error:", so that a model can read it and try again. It also marks a result that showed Private content.
+`VaultTools` decides which tools a caller gets and routes each call. With the write rule "off", it leaves out the tools that change notes, unless a file is attached: then edit and write stay for that file and ask first. Comment tools stay, because they do not change a note. It turns every failure into a text that starts with "Error:", so that a model can read it and try again. It also marks a result that showed Private content or text from others.
 
 ### `vaultList`, `vaultSearch`, `vaultRead`: finding and reading
 
@@ -60,7 +60,7 @@ These three functions decide the limits: how many files a list names before it s
 
 ### `vaultEdit` and `vaultWrite`: changes
 
-`vaultEdit` replaces given passages, `vaultWrite` a whole file. Both check in a fixed order: the file is in scope, the caller may write there, and the change can be applied. Then `commit` takes the route: write now, ask the owner first, or keep it as a suggestion. After a question it reads the file again and writes nothing if the text has changed. Each write to a file that is not open also names the time the file had when its text was read, so a change of another program in between is refused, whether or not there was a question. An open tab takes a change only while it still holds the text the change was made from, so what the owner typed meanwhile stays. None of the two writes a comment file. After a conversation has read Private content, a change to a place outside Private folders is always asked.
+`vaultEdit` replaces given passages, `vaultWrite` a whole file. Both check in a fixed order: the file is in scope, the caller may write there, and the change can be applied. Then `commit` takes the route: write now, ask the owner first, or keep it as a suggestion. After a question it reads the file again and writes nothing if the text has changed. Each write to a file that is not open also names the time the file had when its text was read, so a change of another program in between is refused, whether or not there was a question. An open tab takes a change only while it still holds the text the change was made from, so what the owner typed meanwhile stays. None of the two writes a comment file. After a conversation has read Private content, a change to a place outside Private folders is always asked. After it has read [text from others](../../capabilities/text-from-others.md), every change is asked, except a suggestion, which waits for the owner anyway.
 
 ### `vaultMove` and `vaultDelete`: moving and deleting
 
@@ -68,7 +68,7 @@ These three functions decide the limits: how many files a list names before it s
 
 ### `changeComments` and `suggestChange`: comments and suggestions
 
-This part owns what lies beside a note in its comment file. Four tools read, add, answer and resolve comment threads. They need no confirmation, except that a conversation that has read Private content is asked before it comments outside Private folders. An agent cannot comment in a folder that is Read only for its workspace. A suggestion is a change that waits there until the owner accepts or rejects it. `suggestChange` requires a reason for each suggestion, and it refuses to overwrite or settle a suggestion of someone else. `changeComments` sends each change of a comment as an operation, which the host applies to the comment file as it stands, under the save lock of the note. [Comments](../../capabilities/comments.md) explains both for the owner.
+This part owns what lies beside a note in its comment file. Four tools read, add, answer and resolve comment threads. They need no confirmation, except after a read of Private content, for a comment outside Private folders, and after a read of text from others. An agent cannot comment in a folder that is Read only for its workspace. A suggestion is a change that waits there until the owner accepts or rejects it. `suggestChange` requires a reason for each suggestion, and it refuses to overwrite or settle a suggestion of someone else. `changeComments` sends each change of a comment as an operation, which the host applies to the comment file as it stands, under the save lock of the note. [Comments](../../capabilities/comments.md) explains both for the owner.
 
 ### `ToolVault`: the port to the files
 
@@ -115,7 +115,7 @@ sequenceDiagram
     W-->>C: result text
 ```
 
-A suggestion needs an existing Markdown file in a session that asks for suggestions. Without that the change takes one of the other two routes. There are two exceptions: a review pass is refused, because it may only suggest, and an existing diagram is written at once with a record of the change, unless writing is switched off: then an attached one is asked first. A declined change writes nothing and tells the model so. If the file changed while the owner was thinking, nothing is written and the model is asked to read again.
+A suggestion needs an existing Markdown file in a session that asks for suggestions. Without that the change takes one of the other two routes. There are two exceptions: a review pass is refused, because it may only suggest, and an existing diagram is written at once with a record of the change. It is asked first if writing is switched off and it is attached, or if the conversation has read text from others. A declined change writes nothing and tells the model so. If the file changed while the owner was thinking, nothing is written and the model is asked to read again.
 
 ## Crosscutting concepts
 
@@ -160,4 +160,4 @@ A suggestion needs an existing Markdown file in a session that asks for suggesti
 - Some files are over the limit of 300 lines, among them the one of `ToolScope` (about 400).
 - A plugin can reach the vault by its own code. The rule "no second way" holds by review only ([chapter 11](../../README.md#11-risks-and-technical-debt)).
 - Repository tools are a separate family with their own port. A new limit or check must be added in both.
-- Comment changes are not confirmed, even where the caller's writes are. The one exception is a conversation that has read Private content.
+- Comment changes are not confirmed, even where the caller's writes are. The exceptions are a conversation that has read Private content and one that has read text from others.

@@ -129,6 +129,7 @@ A question waits without a limit as long as you can see it. If nobody can see it
 | **Arguments of a program travel as data.** | A name with a quotation mark would become code. | `shared.spec.ts` |
 | **A question nobody can see is a no.** | Never run by accident, never wait forever. | `window-questions.spec.ts`, `approval-dialog.spec.ts` |
 | **A bound conversation is asked every time, and its answers are not kept.** | Its code can carry private content to any place. | `tool-runner.spec.ts`, `shared.spec.ts` |
+| **After [text from others](../../../../capabilities/text-from-others.md) code is asked every time**, *Always allow* or not. | A page could have written the code. | `tool-runner.spec.ts` |
 | **After the question, look whether the conversation still exists.** | You may have started a new one meanwhile. | `tool-runner.spec.ts` |
 
 ## Where a change goes

@@ -362,6 +362,13 @@ carries a small lock.
 - **A conversation that read something private stays private.** It continues only
   on a trusted connection, does not use the web or your MCP servers, and asks
   before it changes anything outside a *Private* folder.
+- **Text from others.** Saved web pages or mails can contain instructions that a
+  model takes for yours. Mark such a folder with *Mark as text from others* in
+  its right-click menu, or on the card *Text from others* of the workspace. Once
+  a conversation has read from it, from the web or from one of your MCP servers,
+  Drey asks before every change to your notes, even if you allowed writing
+  without a question, and says what was read. Suggestions are not asked, because
+  you accept them anyway. A new conversation starts without this.
 - **Programs connected to Drey's MCP server** never read *Private* or *Deny*
   folders.
 - **Keys and credentials** (`.env` files, key files and the like) are never read
@@ -895,7 +902,9 @@ tasks, and read and answer comments in the open workspace and the notes folder.
 
 - The server listens only on your own computer (`127.0.0.1`).
 - You see every change before it is made and accept or decline it. **YOLO mode**
-  skips that question; a deletion is asked even then.
+  skips that question; a deletion is asked even then, and so is every change
+  after a program has read a folder with [text from others](#access), until you
+  quit Drey.
 - *Private*, *Deny* and *Read only* folders and *Never read* files stay closed,
   as described under [What a language model may read](#access).
 - Any program on your computer can use the server while it is on.

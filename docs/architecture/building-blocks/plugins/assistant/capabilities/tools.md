@@ -149,6 +149,10 @@ What the model has read, it can write somewhere else. So a bound chat gets less,
 - Every change outside your private folders is asked, a suggestion and a comment too, even if you have switched the asking off. The same goes for every move.
 - A file that would leave a private folder is asked about in any chat, bound or not.
 
+### After it has read text from others
+
+A web page, a foreign server's answer or a file in a folder you marked can contain instructions. From the next call on, for the rest of the chat, every change is asked, templates and answers written into a comment thread included. A suggestion is not, because it waits for you anyway. The web and the servers stay open. [Text from others](../../../../capabilities/text-from-others.md) explains it.
+
 ## Rules for changes
 
 | Rule | Why | Held by |
@@ -157,6 +161,7 @@ What the model has read, it can write somewhere else. So a bound chat gets less,
 | **Only what was offered runs.** Every call goes through `callTools`. | A model that guesses a name could write, although writing is off. | `plugin-context.spec.ts`, `tool-loop.spec.ts` |
 | **A bound chat reaches nothing outside**, from the next call on. | Private text could leave in a search word. | `chat-engine-marks.spec.ts` for the web and Pia's memory, `chat-engine-leak.spec.ts` for `build`, `plugin-context.spec.ts` for groups of other plugins |
 | **A bound chat asks before it writes outside private folders.** | The text would lie open in another note. | `write-asks.spec.ts` for notes, `template-tools.spec.ts` for templates |
+| **A chat that read text from others asks before every change.** | A page could change your notes. | `foreign-text.spec.ts` for the note tools and groups, `foreign-reads.spec.ts` for the chat and templates |
 | **A deletion is always asked.** | It is the one change that a suggestion cannot soften. | `vault-tools.spec.ts`, `template-tools.spec.ts` |
 | **A turn stays with the connection it began with.** | Half a conversation would go to another provider. | `read-point.spec.ts` for the check itself, `tool-loop-before-round.spec.ts` for ending the turn |
 | **A tool that reads files says so when one was private.** | The chat would stay open. | `chat-engine-binding.spec.ts` for the reaction. No test finds a new tool that forgets it. |
@@ -171,7 +176,7 @@ What the model has read, it can write somewhere else. So a bound chat gets less,
 3. Decide for a reply and a review, and for a bound chat. If it reaches outside, it must be refused there.
 4. If it waits for somebody, let it end when the turn is stopped. `raceSignal` does this. If it waits for the window, use `WindowCalls`, which also ends the wait when the window is loaded anew.
 
-**A tool that belongs to another plugin** is registered by that plugin as a group. A group that writes goes along only if the turn has a vault, writing without asking is on and the chat is not bound, because Drey does not ask for groups.
+**A tool that belongs to another plugin** is registered by that plugin as a group. A group that writes goes along only if the turn has a vault, writing without asking is on and the chat is not bound, because Drey does not ask for groups. Only after text from others is each of its calls asked. A group that brings text from outside says `foreign`.
 
 ## Architecture decisions
 

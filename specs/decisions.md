@@ -142,6 +142,8 @@ A rejected idea is one line here; reopening one needs the owner's word.
 - No prompt-only rule keeping owner tasks one line: the title is the name `after:` waits by.
 - No architecture kept only in a note and copied later: ADRs and documents are changed in the repository as tracked changes.
 
+- After text from others: no question when a folder is opened, no filter or model that judges the text, no "allow for this conversation", no end of the asking while the conversation lasts.
+
 ## Won't do (decided against, kept for the record)
 
 ### Process
