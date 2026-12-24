@@ -19,25 +19,41 @@ Some seconds after a start a box says that a new version is there. You are in th
 | Linux `.deb` | tells you, and opens the releases page. Your package manager owns this installation |
 | Windows portable, macOS, a development run | cannot update itself and never looks. If you ask, a box says so; Settings has a button to the releases page |
 
+## Stable or Development
+
+Settings offers one choice, *Versions*. *Stable* is the default and gets releases. *Development* gets the newest state there is: a pre-release of the same repository, with a version such as `0.10.0-dev.20261224.57`, or a release that is newer than it. The choice changes only what the look finds. The questions stay the same.
+
+`electron-updater` asks GitHub either for the release marked as the latest, or for the newest pre-release of one name, and then no longer for a release. `ReleaseLookup` therefore asks both for Development and takes the newer. For Stable it never asks for a pre-release, and refuses one that is marked as the latest by mistake.
+
+**Drey never goes back.** Whoever returns to Stable on a development state keeps it until a newer stable version is out, and Settings says so. An older Drey may not be able to read what a newer one wrote. A development state that was found or downloaded, but not installed, is dropped with the choice.
+
+Where Drey cannot update itself, the choice is greyed; a `.deb` hears of stable versions only.
+
+**A plugin that would stop is named first.** A plugin installed on its own, such as Crew, says which plugin SDK it needs. The data of a release says which SDK its Drey has. If a plugin runs now and would not run then, the question before the download and Settings name it. If the release does not say its SDK, Drey says nothing about plugins.
+
 ## Who takes part
 
 ```mermaid
 flowchart LR
     W["Settings, Help menu,<br/>status bar"] -->|IPC| US["UpdateService<br/>main process"]
     T["10 s after start"] --> US
-    US --> EU["electron-updater<br/>transport"]
+    US --> RL["ReleaseLookup<br/>which release"]
+    RL --> EU["electron-updater<br/>transport"]
+    US --> PH["PluginHost<br/>plugins that would stop"]
     EU --> GH["GitHub releases"]
     US --> D["system dialogs"]
-    US --> AC["AppConfigStore<br/>switch, skipped version"]
+    US --> AC["AppConfigStore<br/>switch, choice, skipped version"]
     US --> MW["main window<br/>close, then install"]
 ```
 
 | Component | Decides | Does not decide |
 |---|---|---|
 | `UpdateService` in the main process | the whole flow, its questions and its state | how a file is fetched |
+| `ReleaseLookup` | which release is offered: the newest one the choice allows | whether the user is asked |
 | `electron-updater` | how releases are read, the download and its check | anything unasked: automatic download and install at quit are switched off |
 | `UpdateService` in the window | what the status bar and Settings show | |
-| `AppConfigStore` | keeps the switch for the look at start and the skipped version | |
+| `PluginHost` | which installed plugins would stop with another SDK | |
+| `AppConfigStore` | keeps the switch for the look at start, the choice of versions and the skipped version | |
 
 ## The flow
 
@@ -62,7 +78,7 @@ sequenceDiagram
     U-->>Y: Drey starts again
 ```
 
-**Only a newer version counts.** Version numbers are compared part by part. A release with an unexpected name is not offered, and neither is a pre-release.
+**Only a newer version counts.** Versions are compared in the order of SemVer: a development state comes after the one before it and before the release it leads to. A release with an unexpected name is not offered.
 
 **Three answers.** *Remind me later* keeps nothing: the next start asks again. *Skip this version* silences the question at start for this version only. A newer one is asked about again, and a check that you start always tells you.
 
@@ -86,6 +102,16 @@ sequenceDiagram
 
 A check that you start and that finds nothing new shows a short line in the status bar, no box. A check is not started while one runs or a download is under way. The state of the flow is held in memory: what Drey knows about a found version is gone after a restart, and the next check finds it again.
 
+## Where a development state comes from
+
+A person starts the workflow `CI` by hand and ticks *development*. Nothing else starts it. It is the build of a release, with the same jobs and tests, and three differences:
+
+- The version is made from the commit and the run: `0.10.0-dev.<day of the commit>.<number of the run>`. It leads to the next minor version, or to the version in `package.json` while that one is not released.
+- The packages go on a pre-release at once, not on a draft.
+- The text of the release is one fixed sentence.
+
+Old states are not deleted by themselves. Whoever deletes one deletes its tag too (`gh release delete v<version> --cleanup-tag`). A missing old state costs those who run it one full download instead of a small one.
+
 ## What survives
 
 An update replaces the program. Your notes are in your folders, and everything Drey keeps about you is in its user data folder: settings, versions of notes, the session with unsaved text, installed plugins. Both are apart from the program. A newer Drey reads what an older one wrote ([When a stored format changes](../concepts/stored-formats.md)).
@@ -106,16 +132,20 @@ Crew's part of Drey Service is another matter: it reads how much of its allowanc
 |---|---|---|
 | Nothing is downloaded or installed unasked | It is your computer and your connection | `update-service.spec.ts` |
 | Installing goes through the ordinary close | No unsaved text may be lost to an update | `update-service.spec.ts` |
+| Stable is never offered a pre-release, and nobody an older version | Data of a newer Drey may be unreadable for an older one | `release-lookup.spec.ts` |
 | A failed look at start stays quiet | It must not disturb a start without network | `update-service.spec.ts` |
 | A new request that leaves the computer unasked needs a decision of the owner | Nothing leaves unasked | *nothing* |
 
 ## Where a change goes
 
 - The flow and its questions: `UpdateService` in `electron/updater`.
+- Which release is offered: `ReleaseLookup` in `electron/updater`.
 - Comparing versions and the releases address: `shared/updates.ts`.
-- What is built and published: `electron-builder.yml`.
+- What is built and published: `electron-builder.yml`, `.github/workflows/ci.yml`.
+- The version of a development state: `scripts/development-version.mjs`. The SDK in a release's data: `scripts/release-info.mjs`.
 
 ## Architecture decisions
 
 - [ADR-0074](../../09_architecture_decisions/0074-github-releases-auto-update.md): updates from GitHub Releases, asked before download and install.
+- [ADR-0157](../../09_architecture_decisions/0157-development-states-are-pre-releases.md) (proposed): the owner may choose development states, which are pre-releases.
 - [ADR-0023](../../09_architecture_decisions/0023-windows-packaging-electron-builder.md): how the programs are packaged.

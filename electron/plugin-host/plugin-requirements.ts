@@ -35,6 +35,13 @@ export function unmetRequirement(manifest: PluginManifest, host: HostVersions): 
   return null;
 }
 
+/** The names of the plugins that run on `now` and would not run on `next`. */
+export function pluginsStoppedBy(manifests: readonly PluginManifest[], now: HostVersions, next: HostVersions): string[] {
+  return manifests
+    .filter((manifest) => unmetRequirement(manifest, now) === null && unmetRequirement(manifest, next) !== null)
+    .map(({ name }) => name);
+}
+
 /** Whether version `a` is older than `b`, part by part; a missing part is 0 and a pre-release suffix does not count. */
 function isOlder(a: string, b: string): boolean {
   const parts = (version: string): number[] => version.split(/[-+]/)[0]!.split('.').map(Number);

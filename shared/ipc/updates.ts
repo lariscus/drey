@@ -6,6 +6,7 @@
  * The whole flow runs in the main process — the renderer never touches
  * the network (CSP forbids it anyway); it triggers and displays.
  */
+import type { UpdateChannel } from '../config/schema';
 
 /** Where the update flow stands; `UpdateStatus.phase`. */
 export type UpdatePhase =
@@ -33,6 +34,12 @@ export interface UpdateStatus {
   currentVersion: string;
   /** The version the flow is about; `null` until one was found. */
   availableVersion: string | null;
+  /** The versions Drey looks for here; always `stable` where it cannot update itself. */
+  channel: UpdateChannel;
+  /** Whether Drey can install an update over this installation (a Windows setup, an AppImage). */
+  updatesItself: boolean;
+  /** Installed plugins that run now and would not run in the found version, by name. */
+  stopsPlugins: readonly string[];
   /** 0–100 while `downloading`, else `null`. */
   progressPercent: number | null;
   /** English, user-readable reason while `phase === 'error'`. */

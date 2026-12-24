@@ -32,7 +32,7 @@ const text = (): string => fs.readFileSync(file(), 'utf8');
 const onDisk = (): { llm: Record<string, any>; tools: Record<string, any> } => JSON.parse(text());
 const write = (content: object): void => fs.writeFileSync(file(), JSON.stringify(content));
 const open = (available = true): AppConfigStore => new AppConfigStore(cipher(available));
-const saveOther = (store: AppConfigStore): unknown => store.patch({ updates: { checkOnStartup: false, skippedVersion: null } });
+const saveOther = (store: AppConfigStore): unknown => store.patch({ updates: { channel: 'stable', checkOnStartup: false, skippedVersion: null } });
 const patchLlm = (store: AppConfigStore, llm: object) => store.patch({ llm: { ...store.get().llm, ...llm } }).llm;
 
 beforeEach(() => {

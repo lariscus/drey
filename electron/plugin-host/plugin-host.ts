@@ -77,6 +77,7 @@ import {
   pluginIdPattern,
   type DiscoveredPlugin,
 } from './plugin-discovery';
+import { hostVersions, pluginsStoppedBy, type HostVersions } from './plugin-requirements';
 
 interface ActivatedPlugin {
   readonly discovered: DiscoveredPlugin;
@@ -486,6 +487,12 @@ export class PluginHost {
       log,
       onSkipped,
     });
+  }
+
+  /** The names of the installed plugins that run on this Drey and would not run on one with another SDK. */
+  async pluginsStoppedBy(sdk: HostVersions['sdk']): Promise<string[]> {
+    const now = hostVersions(app.getVersion());
+    return pluginsStoppedBy(installed(await this.pluginsOnDisk(() => undefined)), now, { ...now, sdk });
   }
 
   /**

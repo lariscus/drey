@@ -43,6 +43,7 @@ export const DEFAULT_VAULT_CONFIG: VaultConfig = {
  * the users who never found the toggle.
  */
 export const DEFAULT_UPDATES_CONFIG: UpdatesConfig = {
+  channel: 'stable',
   checkOnStartup: true,
   skippedVersion: null,
 };
