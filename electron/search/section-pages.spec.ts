@@ -3,13 +3,13 @@
  * result, the cap, the text only on request, the word matches in one pass,
  * a section's text on demand.
  */
-import { sweepOver } from '../../../shared/swept-note-index.spec-support';
+import { sweepOver } from '../../shared/swept-note-index.spec-support';
 import { describe, expect, it } from 'vitest';
-import type { SectionSearchScope } from '../../../shared/plugin-api';
-import { compareSectionHits, SECTION_PAGE_MAX } from '../../../shared/section-search-page';
-import type { TagSearchQuery } from '../shared/search';
+import type { SectionSearchScope } from '../../shared/plugin-api';
+import { compareSectionHits, SECTION_PAGE_MAX } from '../../shared/section-search-page';
+import type { TagSearchQuery } from '../../shared/section-search/search';
 import { searchSectionPage } from './section-pages';
-import { TagIndex } from './tag-index';
+import { SectionIndex } from './section-index';
 
 const NOTES: Record<string, Record<string, string>> = {
   v1: {
@@ -23,20 +23,20 @@ const NOTES: Record<string, Record<string, string>> = {
   },
 };
 
-async function buildIndex(): Promise<TagIndex> {
-  const index = new TagIndex(sweepOver(async (vaultId) => Object.keys(NOTES[vaultId] ?? {}), async (vaultId, path) => NOTES[vaultId][path]));
+async function buildIndex(): Promise<SectionIndex> {
+  const index = new SectionIndex(sweepOver(async (vaultId) => Object.keys(NOTES[vaultId] ?? {}), async (vaultId, path) => NOTES[vaultId][path]));
   await Promise.all(['v1', 'v2'].map((id) => index.requestRebuild(id)));
   return index;
 }
 
 /** A dense vault for paging: `files` notes of `sections` sections, every one holding the word. */
-async function denseIndex(files: number, sections: number): Promise<TagIndex> {
+async function denseIndex(files: number, sections: number): Promise<SectionIndex> {
   const notes = new Map<string, string>();
   for (let f = 0; f < files; f++) {
     const body = Array.from({ length: sections }, (_, s) => `## Part ${s}\n\nword ${f}-${s}\n`).join('\n');
     notes.set(`n-${String(f).padStart(3, '0')}.md`, `# Note ${f}\n\nword lead\n\n${body}`);
   }
-  const index = new TagIndex(sweepOver(async () => [...notes.keys()], async (_vaultId, path) => notes.get(path) ?? ''));
+  const index = new SectionIndex(sweepOver(async () => [...notes.keys()], async (_vaultId, path) => notes.get(path) ?? ''));
   await index.requestRebuild('v1');
   return index;
 }
@@ -44,7 +44,7 @@ async function denseIndex(files: number, sections: number): Promise<TagIndex> {
 const CONTEXT = { activeVaultId: 'v1', chatsDirOf: () => 'chats' };
 
 /** Today's whole result (the `search` the panel used to read), ordered path, vault, line, without text. */
-function wholeResult(index: TagIndex, query: TagSearchQuery, scope: SectionSearchScope | undefined): object[] {
+function wholeResult(index: SectionIndex, query: TagSearchQuery, scope: SectionSearchScope | undefined): object[] {
   return index
     .search(query, scope, 'v1')
     .sort(compareSectionHits)

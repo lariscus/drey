@@ -4,9 +4,9 @@
  */
 import { compileSearchPattern } from '../../../shared/search-pattern';
 import type { SectionHit, TagSearchHit, TagSearchQuery } from '../../../shared/plugin-api/renderer';
-import { compareSectionHits } from '../../../shared/section-search-page.js';
-import { runTagSearch } from '../shared/search.js';
-import { sectionRecordsFor } from '../shared/section-records.js';
+import { compareSectionHits } from '../../../shared/section-search-page';
+import { runTagSearch } from '../../../shared/section-search/search';
+import { sectionRecordsFor } from '../../../shared/section-search/section-records';
 
 /** An open tab with unsaved text, as far as the search needs it. */
 export interface DirtyDoc {

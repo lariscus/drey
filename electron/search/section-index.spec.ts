@@ -1,8 +1,8 @@
-import { sweepOver } from '../../../shared/swept-note-index.spec-support';
-import { TagIndex } from './tag-index';
+import { sweepOver } from '../../shared/swept-note-index.spec-support';
+import { SectionIndex } from './section-index';
 
 /**
- * `TagIndex`, per-vault since milestone 33: one map per registered vault,
+ * `SectionIndex`, per-vault since milestone 33: one map per registered vault,
  * every heading-delimited section indexed (untagged ones too, so free-text
  * search covers them), scoped search with `vaultId` stamps. The literal
  * `templates/` folder is excluded always, the user-configured one on top.
@@ -17,17 +17,17 @@ const FILES: Record<string, string> = {
 
 const V = 'vault-a';
 
-function makeIndex(files: Record<string, string> = FILES, templatesDir?: () => string): TagIndex {
-  const index = new TagIndex(sweepOver((vaultId) => {
+function makeIndex(files: Record<string, string> = FILES, templatesDir?: () => string): SectionIndex {
+  const index = new SectionIndex(sweepOver((vaultId) => {
     void vaultId;
     return Promise.resolve(Object.keys(files));
   }, (_vaultId, p) => Promise.resolve(files[p] ?? '')), templatesDir);
   return index;
 }
 
-const tags = (index: TagIndex): string[] => index.getVocabulary().map((e) => e.tag);
+const tags = (index: SectionIndex): string[] => index.getVocabulary().map((e) => e.tag);
 
-describe('TagIndex templates exclusion', () => {
+describe('SectionIndex templates exclusion', () => {
   it('excludes both the literal templates/ folder and the configured one', async () => {
     const index = makeIndex(FILES, () => 'meta/templates');
     await index.requestRebuild(V);
@@ -54,7 +54,7 @@ describe('TagIndex templates exclusion', () => {
   });
 });
 
-describe('TagIndex all-sections indexing (milestone 33)', () => {
+describe('SectionIndex all-sections indexing (milestone 33)', () => {
   it('indexes untagged sections, so text search finds untagged notes', async () => {
     const index = makeIndex({
       'notes/tagged.md': '## Tagged #alpha\nsharedword here\n',
@@ -86,14 +86,14 @@ describe('TagIndex all-sections indexing (milestone 33)', () => {
   });
 });
 
-describe('TagIndex per-vault scoping (milestone 33)', () => {
+describe('SectionIndex per-vault scoping (milestone 33)', () => {
   const TWO: Record<string, Record<string, string>> = {
     'vault-a': { 'notes/a.md': '## A #one\ncontent-a\n' },
     'vault-b': { 'notes/b.md': '## B #two\ncontent-b\n' },
   };
 
-  function twoVaultIndex(): TagIndex {
-    const index = new TagIndex(sweepOver((vaultId) =>
+  function twoVaultIndex(): SectionIndex {
+    const index = new SectionIndex(sweepOver((vaultId) =>
       Promise.resolve(Object.keys(TWO[vaultId] ?? {})), (vaultId, p) => Promise.resolve(TWO[vaultId]?.[p] ?? '')));
     return index;
   }
@@ -156,11 +156,11 @@ describe('TagIndex per-vault scoping (milestone 33)', () => {
   });
 });
 
-describe('TagIndex requestRebuild coalescing (per vault)', () => {
+describe('SectionIndex requestRebuild coalescing (per vault)', () => {
   it('collapses concurrent requests into at most one extra sweep', async () => {
     let sweeps = 0;
     let release!: () => void;
-    const index = new TagIndex(sweepOver((_vaultId) => {
+    const index = new SectionIndex(sweepOver((_vaultId) => {
       sweeps += 1;
       if (sweeps === 1) {
         return new Promise<string[]>((resolve) => {
@@ -189,7 +189,7 @@ describe('TagIndex requestRebuild coalescing (per vault)', () => {
     let content = '## A #one\n';
     let readGated = false;
     let releaseRead: (() => void) | undefined;
-    const index = new TagIndex(sweepOver(() => Promise.resolve(['notes/a.md']), (_v) => {
+    const index = new SectionIndex(sweepOver(() => Promise.resolve(['notes/a.md']), (_v) => {
       if (!readGated) {
         return Promise.resolve(content);
       }
@@ -215,7 +215,7 @@ describe('TagIndex requestRebuild coalescing (per vault)', () => {
   it('sweeps of DIFFERENT vaults run independently', async () => {
     let sweeps = 0;
     let release!: () => void;
-    const index = new TagIndex(sweepOver((vaultId) => {
+    const index = new SectionIndex(sweepOver((vaultId) => {
       void vaultId;
       sweeps += 1;
       if (sweeps === 1) {

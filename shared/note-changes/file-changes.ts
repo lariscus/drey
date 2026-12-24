@@ -1,5 +1,5 @@
-/** What the two halves of the plugin say to each other about a change across notes. */
-import type { DiffRow } from '../../../shared/text-diff.js';
+/** What the window and the main process say to each other about a change across notes: Replace, and the rename of a tag. */
+import type { DiffRow } from '../text-diff.js';
 
 /** One note: two vaults may hold the same path, so a path alone names none. */
 export interface NoteRef {
@@ -28,4 +28,11 @@ export type NotePatch = (content: string, path: string) => { readonly after: str
 
 export function noteKey(note: NoteRef): string {
   return `${note.vaultId} ${note.path}`;
+}
+
+/** Which notes a request covers: those it names (all when it names none) minus those it leaves out. */
+export function noteFilter(request: { readonly files?: readonly NoteRef[]; readonly exclude?: readonly NoteRef[] }): (note: NoteRef) => boolean {
+  const only = request.files === undefined ? null : new Set(request.files.map(noteKey));
+  const out = new Set((request.exclude ?? []).map(noteKey));
+  return (note) => (only === null || only.has(noteKey(note))) && !out.has(noteKey(note));
 }

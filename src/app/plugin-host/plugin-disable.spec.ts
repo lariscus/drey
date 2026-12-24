@@ -166,6 +166,12 @@ describe('switching a plugin off (req-606)', () => {
     return found;
   }
 
+  it('has Search without any plugin, Tags neither', () => {
+    expect(TestBed.inject(WidgetRegistryService).widgets().map(({ id }) => id)).toContain('find');
+    expect(TestBed.inject(KeybindingService).has('search.open')).toBe(true);
+    expect(host.plugins().map(({ id }) => id)).toEqual(ids);
+  });
+
   it('starts with every contribution of both plugins in place', () => {
     for (const id of ids) {
       expect(leftovers(id)).toEqual([

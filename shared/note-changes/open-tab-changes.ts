@@ -4,24 +4,37 @@
  * and made in the tab; every other note is changed in its file by the main
  * half.
  */
-import type { DreyPluginApi, OpenDocumentInfo } from '../../../shared/plugin-api/renderer';
-import { changeInTab } from '../../../shared/change-in-tab.js';
-import { isListedNote } from '../../../shared/note-listing.js';
-import { inTemplateFolder } from '../../../shared/template-folders.js';
-import { lineDiff } from '../../../shared/text-diff.js';
-import { noteKey, type ApplyResult, type NoteOp, type NotePatch, type NoteRef } from '../shared/file-changes.js';
+import { changeInTab, type TabDocuments } from '../change-in-tab';
+import type { MessageKey, MessageParams } from '../i18n';
+import { isListedNote } from '../note-listing';
+import { inTemplateFolder } from '../template-folders';
+import { lineDiff } from '../text-diff';
+import { noteKey, type ApplyResult, type NoteOp, type NotePatch, type NoteRef } from './file-changes';
 
-type Documents = Pick<DreyPluginApi['documents'], 'get' | 'setBuffer' | 'save'>;
+/** What this needs of an open tab, and below of the plugin API: spelled out, because those types need the DOM and `shared/` has none. */
+export interface OpenNote {
+  readonly path: string;
+  readonly vaultId: string | null;
+  readonly kind: string;
+  readonly dirty: boolean;
+  readonly buffer: string;
+}
+
+interface OpenTabs<T extends OpenNote> {
+  readonly appConfig: { get(): Promise<{ readonly templates: { readonly dir: string; readonly promptsDir: string } }> };
+  readonly documents: { list(): readonly T[] };
+}
+
+type Documents = Omit<TabDocuments, 'get'> & {
+  get(path: string, at: { vaultId: string | null }): (OpenNote & { readonly saved: string }) | null;
+};
 
 /**
  * The vault notes whose tab holds unsaved text, without what no index and no
  * change of the files covers: files that are no notes, the templates and
  * prompts folders. Which of them git ignores is for the main half to say.
  */
-export async function unsavedTabs(
-  api: Pick<DreyPluginApi, 'appConfig' | 'documents'>,
-  inScope: (vaultId: string) => boolean,
-): Promise<OpenDocumentInfo[]> {
+export async function unsavedTabs<T extends OpenNote>(api: OpenTabs<T>, inScope: (vaultId: string) => boolean): Promise<T[]> {
   const { dir, promptsDir } = (await api.appConfig.get()).templates;
   return api.documents
     .list()
@@ -37,22 +50,22 @@ export async function unsavedTabs(
 }
 
 /** The {@link unsavedTabs} a search covers: those the index would hold if they were saved. */
-export async function unsavedNotes(
-  api: Pick<DreyPluginApi, 'appConfig' | 'documents' | 'backend'>,
+export async function unsavedNotes<T extends OpenNote>(
+  api: OpenTabs<T> & { readonly backend: { invoke(method: string, payload: unknown): Promise<unknown> } },
   inScope: (vaultId: string) => boolean,
-): Promise<OpenDocumentInfo[]> {
+): Promise<T[]> {
   const tabs = await unsavedTabs(api, inScope);
   return tabs.length === 0 ? tabs : withoutNotes(tabs, (await api.backend.invoke('ignored-notes', { notes: notesOf(tabs) })) as NoteRef[]);
 }
 
 /** The tabs of all but these notes. */
-export function withoutNotes(tabs: readonly OpenDocumentInfo[], notes: readonly NoteRef[]): OpenDocumentInfo[] {
+export function withoutNotes<T extends OpenNote>(tabs: readonly T[], notes: readonly NoteRef[]): T[] {
   const left = new Set(notes.map(noteKey));
   return tabs.filter(({ vaultId, path }) => vaultId === null || !left.has(noteKey({ vaultId, path })));
 }
 
 /** The ops of the tabs whose unsaved text the patch changes. */
-export function previewInTabs(tabs: readonly OpenDocumentInfo[], patch: NotePatch): NoteOp[] {
+export function previewInTabs(tabs: readonly OpenNote[], patch: NotePatch): NoteOp[] {
   return tabs.flatMap((tab) => {
     const next = tab.vaultId === null ? null : patch(tab.buffer, tab.path);
     return tab.vaultId === null || next === null
@@ -62,7 +75,7 @@ export function previewInTabs(tabs: readonly OpenDocumentInfo[], patch: NotePatc
 }
 
 /** The tabs as notes the main half leaves out. */
-export function notesOf(tabs: readonly OpenDocumentInfo[]): NoteRef[] {
+export function notesOf(tabs: readonly OpenNote[]): NoteRef[] {
   return tabs.flatMap((tab) => (tab.vaultId === null ? [] : [{ vaultId: tab.vaultId, path: tab.path }]));
 }
 
@@ -109,15 +122,15 @@ export async function applyConfirmed(
 
 /** What to say about the confirmed notes whose files were not changed, or null when all were. */
 export function skippedNotice(
-  api: Pick<DreyPluginApi, 'i18n'>,
+  api: { readonly i18n: { t(key: MessageKey, params?: MessageParams): string } },
   result: Pick<ApplyResult, 'skipped' | 'unsaved'>,
 ): string | null {
   const names = (notes: readonly NoteRef[]): string =>
     [...new Map(notes.map((note) => [noteKey(note), note.path])).values()].join(', ');
   const { skipped, unsaved = [] } = result;
   const sentences = [
-    ...(skipped.length === 0 ? [] : [api.i18n.t('tags.change.skipped', { notes: names(skipped) })]),
-    ...(unsaved.length === 0 ? [] : [api.i18n.t('tags.change.unsaved', { notes: names(unsaved) })]),
+    ...(skipped.length === 0 ? [] : [api.i18n.t('search.change.skipped', { notes: names(skipped) })]),
+    ...(unsaved.length === 0 ? [] : [api.i18n.t('search.change.unsaved', { notes: names(unsaved) })]),
   ];
   return sentences.length === 0 ? null : sentences.join(' ');
 }

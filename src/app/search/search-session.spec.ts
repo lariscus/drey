@@ -9,10 +9,10 @@ import type {
   TagSearchHit,
   TagSearchQuery,
 } from '../../../shared/plugin-api/renderer';
-import { pageWholeResult } from '../../../shared/section-search-page.js';
-import { lookInRows, type FindMenuRow } from './find-menu.js';
-import { parsePrefs } from './search-prefs.js';
-import { createSearchSession, FIND_PAGE_SIZE } from './search-session.js';
+import { pageWholeResult } from '../../../shared/section-search-page';
+import { lookInRows, type FindMenuRow } from './find-menu';
+import { parsePrefs } from './search-prefs';
+import { createSearchSession, FIND_PAGE_SIZE } from './search-session';
 
 function hit(path: string, vaultId: string, line = 3): TagSearchHit {
   return { path, line, heading: 'H', snippet: 'alpha', text: `alpha ${path}`, vaultId };
@@ -75,7 +75,7 @@ describe('with a notes folder beside the project (ADR-0149)', () => {
     await session.run();
     expect(session.state.hits.map((h) => h.vaultId)).toEqual(['v2', 'v3']);
     expect(session.withNotes()).toBe(true);
-    expect(labels(lookInRows(t, 'vault', () => undefined, true))).toContain('tags.find.scope.vault_notes');
+    expect(labels(lookInRows(t, 'vault', () => undefined, true))).toContain('search.scope.vault_notes');
   });
 });
 
@@ -88,10 +88,10 @@ const t = ((key: string) => key) as DreyPluginApi['i18n']['t'];
 describe('the "Look in" group', () => {
   it('offers this note, this vault and all vaults', () => {
     expect(labels(lookInRows(t, 'vault', () => undefined))).toEqual([
-      'tags.find.menu.look_in',
-      'tags.find.scope.file',
-      'tags.find.scope.vault',
-      'tags.find.scope.all',
+      'search.menu.look_in',
+      'search.scope.file',
+      'search.scope.vault',
+      'search.scope.all',
     ]);
   });
 

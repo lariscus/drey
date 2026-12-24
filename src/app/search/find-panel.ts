@@ -13,13 +13,13 @@ import type {
   FindModeHandle,
   FindQuery,
 } from '../../../shared/plugin-api/renderer';
-import { formatSearchResultsDoc } from '../shared/search.js';
-import { el, iconButton } from './dom.js';
-import { lookInRows, openFindMenu, type FindMenuRow } from './find-menu.js';
-import { groupHits, shownParts, snippetParts, splitPath } from './hit-list.js';
-import type { Scope } from './search-prefs.js';
-import type { SearchReplace } from './search-replace.js';
-import type { SearchSession } from './search-session.js';
+import { formatSearchResultsDoc } from '../../../shared/section-search/search';
+import { el, iconButton } from './dom';
+import { lookInRows, openFindMenu, type FindMenuRow } from './find-menu';
+import { groupHits, shownParts, snippetParts, splitPath } from './hit-list';
+import type { Scope } from './search-prefs';
+import type { SearchReplace } from './search-replace';
+import type { SearchSession } from './search-session';
 
 type WidgetContrib = Parameters<DreyPluginApi['ui']['registerWidget']>[0];
 type TagField = ReturnType<DreyPluginApi['ui']['createTagField']>;
@@ -95,11 +95,11 @@ export function createFindPanel(
   const headerTitle = (host: HTMLElement): (() => void) => {
     const list = el('div', 'find-tabs');
     list.setAttribute('role', 'tablist');
-    list.setAttribute('aria-label', t('tags.find.mode.aria'));
+    list.setAttribute('aria-label', t('search.mode.aria'));
     const render = (): void => {
       list.textContent = '';
       const modes = [
-        { id: SEARCH_MODE, label: t('tags.find.mode.search') },
+        { id: SEARCH_MODE, label: t('search.mode.search') },
         ...registered().map((m) => ({ id: m.id, label: m.label })),
       ];
       for (const mode of modes) {
@@ -155,14 +155,14 @@ export function createFindPanel(
     const noHits = state.hits.length === 0 || !state.ran;
     return [
       ...rows,
-      flag('matchCase', t('tags.find.menu.match_case')),
-      flag('wholeWord', t('tags.find.menu.whole_word')),
-      flag('regex', t('tags.find.menu.regex')),
-      flag('includeChats', t('tags.find.menu.include_chats')),
+      flag('matchCase', t('search.menu.match_case')),
+      flag('wholeWord', t('search.menu.whole_word')),
+      flag('regex', t('search.menu.regex')),
+      flag('includeChats', t('search.menu.include_chats')),
       { kind: 'separator' },
       {
         kind: 'item',
-        label: t('tags.find.menu.export'),
+        label: t('search.menu.export'),
         disabled: noHits,
         // D-163: every hit with its text, read page by page -- the list holds snippets only.
         run: () => {
@@ -179,8 +179,8 @@ export function createFindPanel(
     const more = el('button', 'icon-btn') as HTMLButtonElement;
     more.type = 'button';
     more.appendChild(api.ui.icon('more-horizontal'));
-    more.title = t('tags.find.more');
-    more.setAttribute('aria-label', t('tags.find.more'));
+    more.title = t('search.more');
+    more.setAttribute('aria-label', t('search.more'));
     more.setAttribute('aria-haspopup', 'menu');
     more.setAttribute('aria-expanded', 'false');
     let close: (() => void) | null = null;
@@ -211,12 +211,12 @@ export function createFindPanel(
     const hits = state.total;
     const scope = prefs.scope;
     if (scope === 'file') {
-      return t('tags.find.status.hits_note', { hits });
+      return t('search.status.hits_note', { hits });
     }
     if (scope === 'all') {
-      return t('tags.find.status.hits_all', { hits });
+      return t('search.status.hits_all', { hits });
     }
-    return t('tags.find.status.hits', { hits, files: state.files });
+    return t('search.status.hits', { hits, files: state.files });
   };
 
   // -- body ------------------------------------------------------------------
@@ -236,7 +236,7 @@ export function createFindPanel(
           void session.run();
         }
       },
-      ariaLabel: t('tags.find.field.aria'),
+      ariaLabel: t('search.field.aria'),
       freeText: {
         value: state.queryText,
         onInput: (text) => {
@@ -251,12 +251,12 @@ export function createFindPanel(
       },
     });
     field = tagField;
-    const clearButton = iconButton(api, 'x', t('tags.find.clear'), () => {
+    const clearButton = iconButton(api, 'x', t('search.clear'), () => {
       clear();
       tagField.setText('');
       tagField.focus();
     });
-    const replaceSwitch = iconButton(api, 'replace', t('tags.find.replace'), () => {
+    const replaceSwitch = iconButton(api, 'replace', t('search.replace'), () => {
       prefs.replaceOpen = !prefs.replaceOpen;
       session.persistPrefs();
       session.notify();
@@ -270,11 +270,11 @@ export function createFindPanel(
     replaceInput.type = 'text';
     replaceInput.autocomplete = 'off';
     replaceInput.spellcheck = false;
-    replaceInput.setAttribute('aria-label', t('tags.find.replace_with'));
+    replaceInput.setAttribute('aria-label', t('search.replace_with'));
     replaceInput.addEventListener('input', () => {
       state.replacement = replaceInput.value;
     });
-    const replaceAll = iconButton(api, 'check', t('tags.find.replace_all'), () => replace.replaceAll());
+    const replaceAll = iconButton(api, 'check', t('search.replace_all'), () => replace.replaceAll());
     replaceRow.append(replaceIcon, replaceInput, replaceAll);
 
     const errorRow = el('p', 'find-error');
@@ -300,7 +300,7 @@ export function createFindPanel(
       }
       const waiting = state.queryText.trim();
       if (waiting !== '' && waiting !== state.ranText && (!state.ran || state.hits.length === 0)) {
-        listHost.appendChild(api.ui.state({ kind: 'empty', text: t('tags.find.empty.not_run') }));
+        listHost.appendChild(api.ui.state({ kind: 'empty', text: t('search.empty.not_run') }));
         return;
       }
       if (!state.ran) {
@@ -309,7 +309,7 @@ export function createFindPanel(
       if (state.hits.length === 0) {
         // "No matches" would be a claim an index with gaps cannot make.
         if (!state.indexing && state.unread.length === 0) {
-          listHost.appendChild(api.ui.state({ kind: 'empty', text: t(state.ignoresSome ? 'tags.find.empty.hits_ignored' : 'tags.find.empty.hits') }));
+          listHost.appendChild(api.ui.state({ kind: 'empty', text: t(state.ignoresSome ? 'search.empty.hits_ignored' : 'search.empty.hits') }));
         }
         return;
       }
@@ -359,7 +359,7 @@ export function createFindPanel(
           top.appendChild(el('span', 'find-hit-heading', hit.heading));
           top.appendChild(el('span', 'find-hit-loc', `:${hit.line}`));
           if (hit.unsaved === true) {
-            top.appendChild(el('span', 'find-hit-unsaved', t('tags.find.hit.unsaved')));
+            top.appendChild(el('span', 'find-hit-unsaved', t('search.hit.unsaved')));
           }
           const snippet = el('span', 'find-hit-snippet');
           for (const part of shownParts(snippetParts(hit.snippet, parsed))) {
@@ -381,8 +381,8 @@ export function createFindPanel(
             const one = el('button', 'icon-btn find-hit-replace') as HTMLButtonElement;
             one.type = 'button';
             one.appendChild(api.ui.icon('replace'));
-            one.title = t('tags.find.hit.replace_file', { path: hit.path });
-            one.setAttribute('aria-label', t('tags.find.hit.replace_file', { path: hit.path }));
+            one.title = t('search.hit.replace_file', { path: hit.path });
+            one.setAttribute('aria-label', t('search.hit.replace_file', { path: hit.path }));
             one.addEventListener('click', () => replace.replaceInFile(hit));
             row.appendChild(one);
           }
@@ -393,7 +393,7 @@ export function createFindPanel(
       // D-163: more hits than loaded -- the next page comes on scroll or on this control.
       if (session.hasMore()) {
         const more = el('div', 'find-more');
-        more.appendChild(iconButton(api, 'arrow-down', t('tags.find.load_more'), () => void session.loadMore()));
+        more.appendChild(iconButton(api, 'arrow-down', t('search.load_more'), () => void session.loadMore()));
         listHost.appendChild(more);
       }
     };
@@ -426,8 +426,8 @@ export function createFindPanel(
       replaceInput.value = state.replacement;
       replaceAll.disabled =
         !session.hasQuery() || (prefs.scope === 'file' && session.activeTextDoc() === null);
-      const building = state.indexing ? t('tags.find.index_building') : null;
-      const unread = state.unread.length > 0 ? t('tags.find.unread', { places: state.unread.join(', ') }) : null;
+      const building = state.indexing ? t('search.index_building') : null;
+      const unread = state.unread.length > 0 ? t('search.unread', { places: state.unread.join(', ') }) : null;
       const message = inSearch ? (state.error ?? state.notice ?? building ?? unread) : null;
       errorRow.textContent = message ?? '';
       errorRow.hidden = message === null;
@@ -438,8 +438,8 @@ export function createFindPanel(
         listHost.replaceChildren(
           api.ui.state({
             kind: 'empty',
-            text: t('tags.find.empty.no_workspace'),
-            action: { label: t('tags.find.empty.new_workspace'), icon: 'plus', run: () => api.commands.run('workspace.new') },
+            text: t('search.empty.no_workspace'),
+            action: { label: t('search.empty.new_workspace'), icon: 'plus', run: () => api.commands.run('workspace.new') },
           }),
         );
         return;
@@ -485,7 +485,7 @@ export function createFindPanel(
   return {
     widget: {
       id: 'find',
-      title: t('tags.find.title'),
+      title: t('search.title'),
       icon: 'search',
       aliases: ['search', 'tasks'],
       defaultDock: 'left',

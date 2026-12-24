@@ -33,6 +33,7 @@ import { VaultWatcher } from './vault-watcher';
 import { createConsoleLog } from './console-log';
 import { logLine } from './logger';
 import { i18n } from '../shared/i18n';
+import { searchPart } from './search';
 import { DreyService } from './service';
 import { BudgetLedger, BudgetService } from './budget';
 import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, TurnProject } from './conversation';
@@ -348,6 +349,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   });
   const host: PluginHost = new PluginHost({
     dreyService,
+    baseParts: [{ manifest: { id: 'search', name: 'Search', version: '1.0.0', apiVersion: 1 }, module: searchPart }],
     // `__dirname` is `dist-electron/electron`, so the built-ins the plugin
     // build script emits live one level up.
     builtinRoot: path.join(__dirname, '..', 'plugins'),

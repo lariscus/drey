@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { MainPluginContext, VaultChangeEvent } from '../../../shared/plugin-api';
-import plugin from './index';
+import type { MainPluginContext, VaultChangeEvent } from '../../shared/plugin-api';
+import { searchPart as plugin } from './search-part';
 
 const NOTE = '## Plan #home\nalpha\n';
 
-describe('the tag index and another workspace', () => {
+describe('the section index and another workspace', () => {
   it('keeps no index for a vault the active workspace does not list', async () => {
     let search: (query: unknown, scope: unknown) => Promise<readonly { vaultId?: string }[]> = async () => [];
   const handlers = new Map<string, (payload?: unknown) => unknown>();

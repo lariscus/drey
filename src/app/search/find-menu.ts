@@ -6,8 +6,8 @@
  * press or a pick.
  */
 import type { DreyPluginApi, FindMenuEntry } from '../../../shared/plugin-api/renderer';
-import { el } from './dom.js';
-import type { Scope } from './search-prefs.js';
+import { el } from './dom';
+import type { Scope } from './search-prefs';
 
 /** A menu row: the SDK's rows plus a plain action (Export). */
 export type FindMenuRow =
@@ -36,10 +36,10 @@ export function lookInRows(
     run: () => pick(scope),
   });
   return [
-    { kind: 'label', label: t('tags.find.menu.look_in') },
-    row('file', t('tags.find.scope.file')),
-    row('vault', t(withNotes ? 'tags.find.scope.vault_notes' : 'tags.find.scope.vault')),
-    row('all', t('tags.find.scope.all')),
+    { kind: 'label', label: t('search.menu.look_in') },
+    row('file', t('search.scope.file')),
+    row('vault', t(withNotes ? 'search.scope.vault_notes' : 'search.scope.vault')),
+    row('all', t('search.scope.all')),
   ];
 }
 

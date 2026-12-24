@@ -197,14 +197,24 @@ export interface SectionSearchProvider {
   searchPage?(query: TagSearchQuery, scope: SectionSearchScope | undefined, page: SectionSearchPageRequest): Promise<SectionSearchPage>;
   /** The tag vocabulary with occurrence counts, aggregated across all vaults. */
   vocabulary(): readonly TagEntry[];
+  /** SDK 1.226: the vocabulary of one vault. Absent = the provider tells no vault apart. */
+  vocabularyOf?(vaultId: string): readonly TagEntry[];
   /**
-   * Optional prefix styles (SDK 1.9): the configured tag-prefix colors the
-   * provider knows about. Base surfaces merge these with the auto palette;
-   * absent = no configured prefixes. SDK 1.98 (req-595): `roles`, the three
-   * built-in tag roles (meeting, person, topic) with their prefixes; absent =
-   * no roles. Read a tag's role with `resolveTagRole` from `shared/tag-roles`.
+   * The tag styles the provider knows about; read only while no plugin gave
+   * its own through `ctx.search.registerTagStyles` (SDK 1.226).
    */
-  styles?(): { readonly prefixes: readonly TagPrefixStyle[]; readonly roles?: readonly TagRoleStyle[] };
+  styles?(): TagStyles;
+}
+
+/**
+ * The configured look of tags: the prefix colors, which base surfaces merge
+ * with the auto palette, and the three built-in tag roles (meeting, person,
+ * topic) with their prefixes; absent = no roles. Read a tag's role with
+ * `resolveTagRole` from `shared/tag-roles`.
+ */
+export interface TagStyles {
+  readonly prefixes: readonly TagPrefixStyle[];
+  readonly roles?: readonly TagRoleStyle[];
 }
 
 /** A folder or note an index could not read (SDK 1.205); vault-relative, `''` for the vault itself. */
@@ -972,9 +982,9 @@ export interface MainPluginContext {
   /** The note save pipeline (ADR-0044 rule 4). */
   readonly save: { onNoteSaved(hook: SaveHook): Unsubscribe };
 
-  /** The section-search seam MCP's `vault_search` reads; null provider = tool degrades. */
+  /** The section-search seam: MCP's `vault_search`, the assistant and Search itself read it. */
   readonly search: {
-    /** One provider at a time: while one is registered a second is refused and logged. */
+    /** One provider at a time: while one is registered a second is refused and logged. Drey's own Search is that one. */
     registerSectionSearch(provider: SectionSearchProvider): Unsubscribe;
     /**
      * Pushes `search:changed` to the renderer (SDK 1.9): call after the
@@ -983,6 +993,13 @@ export interface MainPluginContext {
      * registers or unregisters.
      */
     notifyChanged(): void;
+    /** SDK 1.226: the registered provider, for a plugin that works over the same index; null when none is. */
+    queryProvider(): SectionSearchProvider | null;
+    /**
+     * SDK 1.226: how tags look, asked at every pull. One plugin at a time: while one is registered a second is refused
+     * and logged. Call `notifyChanged` after a change. Without one, tags keep their automatic colors.
+     */
+    registerTagStyles(styles: () => TagStyles): Unsubscribe;
   };
 
   /**

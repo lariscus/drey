@@ -18,12 +18,12 @@ import {
   chatsDirsOf,
   filterChatHits,
   runTagSearch,
-} from '../shared/search.js';
+} from '../../../shared/section-search/search';
 import { frontVaultIds } from '../../../shared/front-vaults';
-import { sectionRecordsFor } from '../shared/section-records.js';
-import { mergeLoadedHits, searchOpenBuffers } from './hit-list.js';
-import { unsavedNotes } from './open-tab-changes.js';
-import { loadPrefs, savePrefs, type SearchPrefs } from './search-prefs.js';
+import { sectionRecordsFor } from '../../../shared/section-search/section-records';
+import { mergeLoadedHits, searchOpenBuffers } from './hit-list';
+import { unsavedNotes } from '../../../shared/note-changes/open-tab-changes';
+import { loadPrefs, savePrefs, type SearchPrefs } from './search-prefs';
 
 /** Hits per page the panel loads (D-163). */
 export const FIND_PAGE_SIZE = 100;

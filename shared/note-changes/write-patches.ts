@@ -1,5 +1,5 @@
-import type { MainPluginContext } from '../../../shared/plugin-api';
-import type { ApplyResult, NotePatch, NoteRef } from '../shared/file-changes';
+import type { MainPluginContext } from '../plugin-api';
+import type { ApplyResult, NotePatch, NoteRef } from './file-changes';
 
 /**
  * Writes a confirmed change into the notes. Each patch is computed from the

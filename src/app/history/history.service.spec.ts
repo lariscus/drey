@@ -144,6 +144,7 @@ describe('HistoryService', () => {
 
   it('labels origins, plugin ids included', () => {
     expect(historyOriginLabel('mcp')).toBe('Before an MCP write');
+    expect(historyOriginLabel('search')).toBe('Before a replace across notes');
     expect(historyOriginLabel('tags')).toBe('Before a replace across notes');
     expect(historyOriginLabel('drawio')).toBe('Before a change by drawio');
     expect(historyOriginLabel('device')).toBe('Before a save from a phone or tablet');

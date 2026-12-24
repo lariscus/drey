@@ -131,6 +131,7 @@ export type {
   SaveHook,
   SaveHookResult,
   SectionSearchProvider,
+  TagStyles,
   SectionSearchScope,
   SdkTaskRecord,
   TaskQueryOptions,

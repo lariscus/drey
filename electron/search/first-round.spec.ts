@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { MainPluginContext, VaultChangeEvent, SectionSearchProvider } from '../../../shared/plugin-api';
-import plugin from './index';
+import type { MainPluginContext, VaultChangeEvent, SectionSearchProvider } from '../../shared/plugin-api';
+import { searchPart as plugin } from './search-part';
 
 const NOTE = '## Plan #home\n- [ ] alpha [[target]]\n';
 
@@ -53,7 +53,7 @@ async function activate(listable = true) {
 
 const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
-describe('the tag index before its first round', () => {
+describe('the section index before its first round', () => {
   it('lets a model wait for the round and then finds the section', async () => {
     const { registered, open } = await activate();
     const provider = registered.at(-1) as SectionSearchProvider;
@@ -86,26 +86,6 @@ describe('the tag index before its first round', () => {
     open();
     await handlers.get('index-ready')!({});
     expect(await handlers.get('index-state')!({})).toEqual({ building: false, unread: ['Mine'] });
-  });
-});
-
-describe('the tag list of Settings', () => {
-  it('waits for the round, so a rename covers every vault', async () => {
-    const { handlers, open } = await activate();
-    let reply: unknown;
-    void (handlers.get('tag-list')!({}) as Promise<unknown>).then((value) => (reply = value));
-    await settle();
-    expect(reply).toBeUndefined();
-    open();
-    await settle();
-    await settle();
-    expect(reply).toMatchObject({ tags: { mine: [{ tag: 'home', count: 1 }] }, unread: [] });
-  });
-
-  it('names a vault it could not read', async () => {
-    const { handlers, open } = await activate(false);
-    open();
-    expect(await handlers.get('tag-list')!({})).toMatchObject({ unread: ['Mine'] });
   });
 });
 

@@ -8,11 +8,11 @@ import type {
   SectionSearchPage,
   SectionSearchPageRequest,
   SectionSearchScope,
-} from '../../../shared/plugin-api';
-import { createFileFilter, pageBounds } from '../../../shared/section-search-page';
-import { compileSectionMatcher } from '../shared/search';
-import type { TagSearchQuery } from '../shared/search';
-import type { SectionRecord } from './tag-index';
+} from '../../shared/plugin-api';
+import { createFileFilter, pageBounds } from '../../shared/section-search-page';
+import { compileSectionMatcher } from '../../shared/section-search/search';
+import type { TagSearchQuery } from '../../shared/section-search/search';
+import type { SectionRecord } from './section-index';
 
 /** What the pages read of the index: the records per file of each vault in a scope. */
 export interface SectionSource {

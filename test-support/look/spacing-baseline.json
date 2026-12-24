@@ -72,7 +72,7 @@
     0
   ],
   "plugins/tags/renderer/tags.css": [
-    25,
+    9,
     0
   ],
   "plugins/tasks/renderer/tasks.css": [
@@ -193,6 +193,10 @@
   ],
   "src/app/scroll-strip/scroll-strip.css": [
     1,
+    0
+  ],
+  "src/app/search/search.css": [
+    16,
     0
   ],
   "src/app/settings/about/settings-about.css": [

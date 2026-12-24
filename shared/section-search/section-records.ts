@@ -7,13 +7,13 @@
  * pre-heading part's heading, matched without its extension.
  *
  * The single source of truth for "what the index records for this text".
- * The main-process `TagIndex` uses it for files on disk; the renderer's
+ * The main-process `SectionIndex` uses it for files on disk; the renderer's
  * search uses it on the live buffer of an open tab, so an unsaved edit is
  * searched exactly as it will be once saved.
  */
-import { extractInlineTags } from '../../../shared/tag-grammar.js';
-import { NOTE_FILE } from '../../../shared/wikilinks.js';
-import { splitSections } from '../../../shared/heading-sections.js';
+import { extractInlineTags } from '../tag-grammar.js';
+import { NOTE_FILE } from '../wikilinks.js';
+import { splitSections } from '../heading-sections.js';
 import type { SearchableSection } from './search.js';
 
 export function sectionRecordsFor(path: string, content: string): SearchableSection[] {

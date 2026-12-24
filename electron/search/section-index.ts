@@ -1,6 +1,5 @@
 /**
- * The tag indexes, plugin-side (ADR-0017, converted in ADR-0044,
- * per-vault since milestone 33). One {@link VaultIndex} per registered
+ * The section indexes (ADR-0017). One {@link VaultIndex} per registered
  * vault, each deriving two things purely from the note bodies it scans:
  *
  *  - a **vocabulary** (`tag` + how many sections carry it) for `#tag`
@@ -18,14 +17,14 @@
  * single file is re-indexed on `note:save` (a save hook) and dropped on
  * delete.
  */
-import { runTagSearch } from '../shared/search';
-import { sectionRecordsFor } from '../shared/section-records';
-import type { TagSearchHit, TagSearchQuery } from '../shared/search';
-import type { NoteSweepRequest, SectionSearchScope, TagEntry } from '../../../shared/plugin-api';
-import { ShownIndexes } from '../../../shared/shown-indexes';
-import { SweptNoteIndex, type IndexState } from '../../../shared/swept-note-index';
-import { isListedNote } from '../../../shared/note-listing';
-import { inTemplateFolder } from '../../../shared/template-folders';
+import { runTagSearch } from '../../shared/section-search/search';
+import { sectionRecordsFor } from '../../shared/section-search/section-records';
+import type { TagSearchHit, TagSearchQuery } from '../../shared/section-search/search';
+import type { NoteSweepRequest, SectionSearchScope, TagEntry } from '../../shared/plugin-api';
+import { ShownIndexes } from '../../shared/shown-indexes';
+import { SweptNoteIndex, type IndexState } from '../../shared/swept-note-index';
+import { isListedNote } from '../../shared/note-listing';
+import { inTemplateFolder } from '../../shared/template-folders';
 
 /** `{ tag, count }` for the vocabulary — the SDK's `TagEntry` shape. */
 export type { TagEntry };
@@ -138,7 +137,7 @@ class VaultIndex {
 }
 
 /** One index per vault of the open workspace, keyed by vault id (ADR-0051). */
-export class TagIndex extends ShownIndexes<VaultIndex> {
+export class SectionIndex extends ShownIndexes<VaultIndex> {
   /**
    * @param sweep `ctx.vault.sweepNotes` (SDK 1.135): the shared round
    *   that hands each changed note's text to the index.

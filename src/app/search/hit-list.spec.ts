@@ -4,8 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { TagSearchHit, TagSearchQuery } from '../../../shared/plugin-api/renderer';
-import { groupHits, mergeLoadedHits, searchOpenBuffers, shownParts, snippetParts, splitPath } from './hit-list.js';
-import { DEFAULT_PREFS, parsePrefs } from './search-prefs.js';
+import { groupHits, mergeLoadedHits, searchOpenBuffers, shownParts, snippetParts, splitPath } from './hit-list';
+import { DEFAULT_PREFS, parsePrefs } from './search-prefs';
 
 function hit(path: string, line: number, vaultId?: string): TagSearchHit {
   return { path, line, heading: 'H', snippet: 's', vaultId } as TagSearchHit;

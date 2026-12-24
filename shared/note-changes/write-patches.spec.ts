@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { NoteRewriteResult } from '../../../shared/plugin-api';
+import type { NoteRewriteResult } from '../plugin-api';
 import { writePatches } from './write-patches';
 
 type Vault = Parameters<typeof writePatches>[0];

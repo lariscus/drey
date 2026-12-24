@@ -5,11 +5,11 @@
  * unsaved text, by the backend in every other file.
  */
 import type { DreyPluginApi, OpenDocumentInfo, SectionHit } from '../../../shared/plugin-api/renderer';
-import { patchContent, replaceInNote } from '../shared/search.js';
-import { button, el } from './dom.js';
-import { applyConfirmed, notesOf, previewInTabs, skippedNotice } from './open-tab-changes.js';
-import type { ApplyResult, NoteOp, NotePatch, NoteRef } from '../shared/file-changes.js';
-import type { SearchSession } from './search-session.js';
+import { patchContent, replaceInNote } from '../../../shared/section-search/search';
+import { button, el } from './dom';
+import { applyConfirmed, notesOf, previewInTabs, skippedNotice } from '../../../shared/note-changes/open-tab-changes';
+import type { ApplyResult, NoteOp, NotePatch, NoteRef } from '../../../shared/note-changes/file-changes';
+import type { SearchSession } from './search-session';
 
 interface ReplacePreview {
   ok: boolean;
@@ -28,7 +28,7 @@ export interface SearchReplace {
 /** What to say about shown matches in which nothing is replaced, or null when there are none. */
 function unreplacedNotice(api: DreyPluginApi, notes: readonly NoteRef[]): string | null {
   const names = [...new Set(notes.map((note) => note.path))].join(', ');
-  return notes.length === 0 ? null : api.i18n.t('tags.change.unreplaceable', { notes: names });
+  return notes.length === 0 ? null : api.i18n.t('search.change.unreplaceable', { notes: names });
 }
 
 export function createSearchReplace(api: DreyPluginApi, session: SearchSession): SearchReplace {

@@ -1,14 +1,14 @@
-import { splitSections } from '../../../shared/heading-sections.js';
+import { splitSections } from '../heading-sections.js';
 import { sectionRecordsFor } from './section-records.js';
-import { DEFAULT_CHATS_DIR, isChatNotePath } from '../../../shared/structural-folders.js';
-import { compileSearchPattern } from '../../../shared/search-pattern';
+import { DEFAULT_CHATS_DIR, isChatNotePath } from '../structural-folders.js';
+import { compileSearchPattern } from '../search-pattern';
 
 /**
  * The tag search matcher: given the tagged sections and a query, return the
  * sections where **every** requested tag is present and **every** free-text
  * term appears (in the section body or its heading), each with a compact
- * snippet. Pure -- `electron/tags` feeds it the index, the renderer's
- * search panel renders the hits.
+ * snippet. Pure: `electron/search` feeds it the index, the
+ * search panel the unsaved text of open tabs.
  */
 
 /** A section the matcher can search. `SectionRecord` (electron) satisfies this. */

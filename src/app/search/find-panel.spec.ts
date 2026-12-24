@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DreyPluginApi, SectionHit } from '../../../shared/plugin-api/renderer';
-import { createFindPanel } from './find-panel.js';
-import { createSearchSession, type SearchSession } from './search-session.js';
+import { createFindPanel } from './find-panel';
+import { createSearchSession, type SearchSession } from './search-session';
 
 const HIT: SectionHit = { path: 'a.md', line: 1, heading: 'H', snippet: 'alpha', vaultId: 'v2' };
 
@@ -61,11 +61,11 @@ describe('the Find panel', () => {
     });
     session.state.queryText = 'alpha';
     await session.run();
-    expect(body.textContent).toContain('tags.find.index_building');
-    expect(body.textContent).not.toContain('tags.find.empty.hits');
+    expect(body.textContent).toContain('search.index_building');
+    expect(body.textContent).not.toContain('search.empty.hits');
     finish();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(body.textContent).toContain('tags.find.empty.hits');
+    expect(body.textContent).toContain('search.empty.hits');
     expect(session.state.indexing).toBe(false);
   });
 
@@ -73,35 +73,35 @@ describe('the Find panel', () => {
     const { session, body } = await mount(async () => ({ building: false, unread: ['Work notes', 'Home notes/shut'] }));
     session.state.queryText = 'alpha';
     await session.run();
-    expect(body.textContent).toContain('tags.find.unread');
-    expect(body.textContent).not.toContain('tags.find.empty.hits');
+    expect(body.textContent).toContain('search.unread');
+    expect(body.textContent).not.toContain('search.empty.hits');
   });
 
   it('says that Enter starts the search while the typed text has not been searched', async () => {
     const { session, body } = await mount();
     session.state.queryText = 'alpha';
     session.notify();
-    expect(body.textContent).toContain('tags.find.empty.not_run');
+    expect(body.textContent).toContain('search.empty.not_run');
     await session.run();
-    expect(body.textContent).toContain('tags.find.empty.hits');
+    expect(body.textContent).toContain('search.empty.hits');
     session.state.queryText = 'alphab';
     session.notify();
-    expect(body.textContent).toContain('tags.find.empty.not_run');
-    expect(body.textContent).not.toContain('tags.find.empty.hits');
+    expect(body.textContent).toContain('search.empty.not_run');
+    expect(body.textContent).not.toContain('search.empty.hits');
   });
 
   it('says with no match that files Git ignores were not searched', async () => {
     const { session, body } = await mount(async () => ({ building: false, ignoresSome: true }));
     session.state.queryText = 'alpha';
     await session.run();
-    expect(body.textContent).toContain('tags.find.empty.hits_ignored');
+    expect(body.textContent).toContain('search.empty.hits_ignored');
   });
 
   it('runs the search again when a match option changes', async () => {
     const { session, head } = await mount();
     session.state.queryText = 'alpha';
     const run = vi.spyOn(session, 'run').mockResolvedValue();
-    for (const label of ['tags.find.menu.match_case', 'tags.find.menu.whole_word', 'tags.find.menu.regex']) {
+    for (const label of ['search.menu.match_case', 'search.menu.whole_word', 'search.menu.regex']) {
       head.querySelector('button')!.click();
       [...document.querySelectorAll<HTMLButtonElement>('.find-menu-item')].find((item) => item.textContent === label)!.click();
     }

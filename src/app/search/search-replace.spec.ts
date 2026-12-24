@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DreyPluginApi, OpenTabOptions } from '../../../shared/plugin-api/renderer';
-import type { ApplyResult, NoteRef } from '../shared/file-changes.js';
-import { createSearchReplace } from './search-replace.js';
-import { createSearchSession } from './search-session.js';
+import type { ApplyResult, NoteRef } from '../../../shared/note-changes/file-changes';
+import { createSearchReplace } from './search-replace';
+import { createSearchSession } from './search-session';
 
 interface Tab {
   path: string;
@@ -141,9 +141,9 @@ describe('replace across notes with unsaved tabs', () => {
     await settle();
     confirmReplace();
     await vi.waitFor(() => expect(session.state.notice).not.toBeNull());
-    expect(session.state.notice).toContain('tags.change.unsaved');
+    expect(session.state.notice).toContain('search.change.unsaved');
     expect(session.state.notice).toContain('tab.md');
-    expect(session.state.notice).not.toContain('tags.change.skipped');
+    expect(session.state.notice).not.toContain('search.change.skipped');
   });
 
   it('says that a note is not changed when the version on disk was taken, or nothing matches any more', async () => {
@@ -159,7 +159,7 @@ describe('replace across notes with unsaved tabs', () => {
     confirmReplace();
     await vi.waitFor(() => expect(session.state.notice).not.toBeNull());
     expect(saved).toEqual(['v1:disk-won.md']);
-    expect(session.state.notice).toBe('tags.change.skipped {"notes":"disk-won.md, retyped.md"}');
+    expect(session.state.notice).toBe('search.change.skipped {"notes":"disk-won.md, retyped.md"}');
   });
 
   it('names the notes the backend left alone, after the list has run again', async () => {
@@ -184,7 +184,7 @@ describe('a shown match in which nothing can be replaced', () => {
     await vi.waitFor(() => expect(session.activeVaultId()).toBe('v1'));
     replace.replaceAll();
     await settle();
-    expect(document.querySelector('dialog')!.textContent).toContain('tags.change.unreplaceable {"notes":"old.md"}');
+    expect(document.querySelector('dialog')!.textContent).toContain('search.change.unreplaceable {"notes":"old.md"}');
     confirmReplace();
     await vi.waitFor(() => expect(session.state.notice).toContain('old.md'));
   });

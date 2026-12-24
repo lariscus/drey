@@ -25,6 +25,7 @@ import {
   PLUGIN_IPC_CHANNELS,
   type CompanionLayersProvider,
   type MainPluginContext,
+  type MainPluginModule,
   type PluginIpcEventPayload,
   type PluginIpcInvokePayload,
   type PluginManifest,
@@ -32,6 +33,7 @@ import {
   type SaveHook,
   type SaveHookResult,
   type SectionSearchProvider,
+  type TagStyles,
   type SectionSearchScope,
   type TaskQueryProvider,
   type TagSearchQuery,
@@ -102,9 +104,17 @@ interface PluginMainModule {
 const shipped = (found: readonly DiscoveredPlugin[]): PluginManifest[] => found.filter((plugin) => plugin.builtin || plugin.replacesBuiltin).map((plugin) => plugin.manifest);
 const installed = (found: readonly DiscoveredPlugin[]): PluginManifest[] => found.filter((plugin) => !plugin.builtin && !plugin.replacesBuiltin).map((plugin) => plugin.manifest);
 
+/** A main half of the base with the same reach and the same guards as a plugin's. */
+export interface BasePart {
+  readonly manifest: PluginManifest;
+  readonly module: MainPluginModule;
+}
+
 export interface PluginHostDeps {
   /** Drey's side of Drey Service, which takes the plugins' parts (`ctx.service`). */
   readonly dreyService: Pick<DreyService, 'register'>;
+  /** Parts of the base that run on a plugin's context, started before the first plugin and never listed as one. */
+  readonly baseParts?: readonly BasePart[];
   readonly builtinRoot: string;
   readonly userRoot: string;
   readonly extraRoot: string | null;
@@ -244,6 +254,7 @@ export class PluginHost {
   private readonly vaultChangeCallbacks: Array<(event: VaultChangeEvent) => void> = [];
   private readonly saveHooks: Array<SaveHook> = [];
   private searchProvider: SectionSearchProvider | null = null;
+  private tagStyleSource: (() => TagStyles) | null = null;
   private taskProvider: TaskQueryProvider | null = null;
   /** req-581: the companion-layers provider (SDK 1.96 `ctx.companion`); null while no plugin offers a companion. */
   private companionProvider: CompanionLayersProvider | null = null;
@@ -281,6 +292,9 @@ export class PluginHost {
   readonly search: {
     registerSectionSearch(provider: SectionSearchProvider, pluginId?: string): Unsubscribe;
     sectionSearchProvider(): SectionSearchProvider | null;
+    registerTagStyles(styles: () => TagStyles, pluginId?: string): Unsubscribe;
+    /** How tags look; nothing configured while no plugin says. */
+    tagStyles(): TagStyles;
     notifyChanged(): void;
   };
 
@@ -348,6 +362,20 @@ export class PluginHost {
       },
       // The seam's read side (SDK 1.21): same getter the tasks seam has.
       sectionSearchProvider: () => this.searchProvider,
+      registerTagStyles: (styles, pluginId) => {
+        if (this.tagStyleSource !== null) {
+          return this.refuseSecondProvider('tag styles', pluginId);
+        }
+        this.tagStyleSource = styles;
+        this.emitSearchChanged();
+        return () => {
+          if (this.tagStyleSource === styles) {
+            this.tagStyleSource = null;
+            this.emitSearchChanged();
+          }
+        };
+      },
+      tagStyles: () => (this.tagStyleSource ?? this.searchProvider?.styles?.bind(this.searchProvider))?.() ?? { prefixes: [] },
       notifyChanged: () => this.emitSearchChanged(),
     };
     this.tasks = {
@@ -418,6 +446,10 @@ export class PluginHost {
     for (const plugin of found) {
       this.discovered.set(plugin.manifest.id, plugin);
       if (plugin.status === 'active') await this.loadCatalog(plugin, areas);
+    }
+
+    for (const part of this.deps.baseParts ?? []) {
+      await this.activate({ manifest: part.manifest, rootDir: '', builtin: true, development: false, replacesBuiltin: false, status: 'active' }, part.module);
     }
 
     const attempted: DiscoveredPlugin[] = [];
@@ -808,7 +840,8 @@ export class PluginHost {
 
   // -- activation ----------------------------------------------------------
 
-  private async activate(discovered: DiscoveredPlugin): Promise<boolean> {
+  /** `part`: the code of a part of the base, which has no file of its own and is no row of `discovered`. */
+  private async activate(discovered: DiscoveredPlugin, part?: PluginMainModule): Promise<boolean> {
     const id = discovered.manifest.id;
     const registrations = (): PluginRegistrations =>
       new PluginRegistrations(
@@ -828,7 +861,7 @@ export class PluginHost {
     this.activated.set(id, plugin);
 
     try {
-      await startInTime(() => this.start(plugin), this.deps.limits?.startMs ?? PLUGIN_START_LIMIT_MS, (error) => void this.startedTooLate(plugin, error));
+      await startInTime(() => this.start(plugin, part), this.deps.limits?.startMs ?? PLUGIN_START_LIMIT_MS, (error) => void this.startedTooLate(plugin, error));
       this.deps.log(`plugin "${id}" activated (main)`, 'info');
       return true;
     } catch (error) {
@@ -839,18 +872,25 @@ export class PluginHost {
       // What it registered before it failed leaves with it, as on deactivation: a quarantined
       // plugin keeps no hook, provider or listener (req-581: none of it keeps a companion offered).
       this.takeBack(plugin);
-      this.discovered.set(id, {
-        ...discovered,
-        status: 'failed',
-        error: String(error instanceof Error ? error.message : error),
-      });
+      if (part === undefined) {
+        this.discovered.set(id, {
+          ...discovered,
+          status: 'failed',
+          error: String(error instanceof Error ? error.message : error),
+        });
+      }
       this.deps.log(`plugin "${id}" failed to activate: ${String(error)}`, 'error');
       return false;
     }
   }
 
   /** Loads the main part and runs its `activate`, unless its time was over before the code was there. */
-  private async start(plugin: ActivatedPlugin): Promise<void> {
+  private async start(plugin: ActivatedPlugin, part?: PluginMainModule): Promise<void> {
+    if (part !== undefined) {
+      plugin.module = part;
+      await part.activate(this.buildContext(plugin));
+      return;
+    }
     const { manifest, rootDir } = plugin.discovered;
     const entryPath = path.join(rootDir, manifest.main!);
     // `import()` of a CJS file: Node's interop puts `module.exports` under
@@ -930,6 +970,8 @@ export class PluginHost {
       search: {
         registerSectionSearch: (provider) => track(this.search.registerSectionSearch(provider, id)),
         notifyChanged: () => this.search.notifyChanged(),
+        queryProvider: () => this.searchProvider,
+        registerTagStyles: (styles) => track(this.search.registerTagStyles(styles, id)),
       },
       tasks: {
         registerTaskQuery: (provider) => track(this.tasks.registerTaskQuery(provider, id)),
