@@ -19,6 +19,7 @@ test('handbook: chat, chat history, a proposed change', async ({ page }) => {
   await openNote(page, 'Spring launch');
   await panel(page, 'assistant');
   await panel(page, 'find', false);
+  await panel(page, 'tasks', false);
   await panel(page, 'outline', false);
 
   await ask(page, 'Give me a line for the flyer.', 'nine words');

@@ -50,7 +50,7 @@ function isReadingView(state: EditorState, facet: AttributesFacet): boolean {
   return /(^|\s)cm-view(\s|$)/.test(surfaceClasses(state, facet));
 }
 
-/** `Nov 25`; the year joins when it is not the current one (Find's date, `find-mode.ts`). */
+/** `Nov 25`; the year joins when it is not the current one . */
 export function shortDue(due: string, locale: string, now = new Date()): string {
   const [y, m, d] = due.split('-').map(Number) as [number, number, number];
   return new Intl.DateTimeFormat(locale, {
@@ -73,16 +73,16 @@ export function badgeSpecs(api: DreyPluginApi, line: string, today = todayIso())
           kind: 'due',
           value: span.value,
           state,
-          text: state === 'today' ? t('tasks.find.due.today') : shortDue(span.value, api.i18n.locale),
-          label: t('tasks.find.task.change_due', { due: span.value }),
+          text: state === 'today' ? t('tasks.panel.due.today') : shortDue(span.value, api.i18n.locale),
+          label: t('tasks.panel.task.change_due', { due: span.value }),
         },
       };
     }
-    const name = api.i18n.lookup(`tasks.find.priority.${span.value}`);
+    const name = api.i18n.lookup(`tasks.panel.priority.${span.value}`);
     return {
       from: span.from,
       to: span.to,
-      spec: { kind: 'priority', value: span.value, state: '', text: name, label: t('tasks.find.task.change_priority', { priority: name }) },
+      spec: { kind: 'priority', value: span.value, state: '', text: name, label: t('tasks.panel.task.change_priority', { priority: name }) },
     };
   });
 }

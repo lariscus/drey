@@ -1,0 +1,159 @@
+/* The confirmation of a change across notes: Replace, and the rename of a tag in Settings. This sheet is global. */
+
+/* ---- the bundled replace confirmation (api.ui.showModal) ---- */
+
+.tag-search-modal {
+  animation: motion-dialog-in var(--dur-dialog) var(--ease-out);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 560px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.tag-search-modal-title {
+  margin: 0;
+  font-size: var(--fs-text);
+}
+
+.tag-search-modal-hint {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-text);
+}
+
+.tag-search-modal-file {
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  padding: var(--space-1) var(--space-2);
+}
+
+.tag-search-modal-file-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--fs-text);
+}
+
+.tag-search-modal-file-head:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.tag-search-modal-file-head:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.tag-search-modal-file-head::-webkit-details-marker {
+  display: none;
+}
+
+.tag-search-modal-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-search-modal-vault {
+  flex: none;
+  padding: 0 var(--space-1);
+  border-radius: 999px;
+  background: var(--bg-search);
+  color: var(--text-3);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+}
+
+.tag-search-modal-count {
+  flex: none;
+  color: var(--text-3);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+}
+
+.tag-search-modal-diff {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-1);
+}
+
+.tag-search-diff-add,
+.tag-search-diff-del {
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-chip);
+}
+
+.tag-search-diff-add {
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.tag-search-diff-del {
+  color: var(--text-3);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+
+.tag-search-modal-empty {
+  color: var(--text-3);
+  font-size: var(--fs-text);
+}
+
+.tag-search-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+/* Both plugin modals (replace + rename) share these — the confirm
+   dialog's button recipe, so no plugin button renders unstyled. */
+.tag-search-modal-actions button {
+  font-size: var(--fs-text);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.tag-search-modal-actions button:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.tag-search-modal-actions button:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.tag-search-modal-actions button.ghost {
+  background: transparent;
+  border-color: var(--border-strong);
+  color: var(--text-3);
+}
+
+.tag-search-modal-actions button.ghost:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.tag-search-modal-actions button.ghost:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.tag-search-modal-actions button.primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.tag-search-modal-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

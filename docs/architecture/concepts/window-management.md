@@ -6,7 +6,7 @@
 
 **Problem it solves:** the core and the plugins bring panels and documents, and the owner arranges them differently for each kind of work. The arrangement has to survive a restart, a missing plugin and a narrow window. If each feature placed itself, no one could switch, store or repair the arrangement as a whole.
 
-The owner's tools, such as *Files* or *Tags*, are **panels**. They stand in one of three **docks**: left, right or bottom. The open documents stand in the middle, in an order called the **band**. The owner can divide the middle into **areas** beside each other, each with a band and a tab row of its own. A **view** is a named arrangement of both. The [glossary](#glossary) lists all terms.
+The owner's tools, such as *Files* or *Search*, are **panels**. They stand in one of three **docks**: left, right or bottom. The open documents stand in the middle, in an order called the **band**. The owner can divide the middle into **areas** beside each other, each with a band and a tab row of its own. A **view** is a named arrangement of both. The [glossary](#glossary) lists all terms.
 
 The arrangement has to meet these goals:
 
@@ -453,7 +453,7 @@ A change of workspace saves the session and loads the whole window again. All of
 
 | Term | Meaning |
 |---|---|
-| **Panel** | A tool such as *Files* or *Tags*. It stands in one dock; some panels can stand among the documents as a tab instead. In the code a panel is called a widget. |
+| **Panel** | A tool such as *Files* or *Search*. It stands in one dock; some panels can stand among the documents as a tab instead. In the code a panel is called a widget. |
 | **Dock** | One of three areas that hold panels: left, right, bottom. Each has a strip with one icon per panel; a bottom dock with a single panel shows no strip. |
 | **Pane** | A place for documents. A pane on the band holds one document. A dock can hold one pane too, and that one can have several tabs. |
 | **Area** | A part of the document area with a band and a tab row of its own. There is one until the owner divides it. |

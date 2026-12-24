@@ -27,10 +27,21 @@ export function queryTerms(query: string): string[] {
   return terms;
 }
 
-/** The lines of `content` that match, in order. `mode` decides how. */
+/** The lines of a text a regular expression matches, counted from 0. */
+export function matchingLines(text: string, regex: RegExp): number[] {
+  return text.split('\n').flatMap((line, at) => {
+    regex.lastIndex = 0;
+    return regex.test(line) ? [at] : [];
+  });
+}
+
+/** Works out {@link matchingLines}, maybe on another thread; rejects when the expression takes too long. */
+export type LineMatcher = (text: string, regex: RegExp) => Promise<readonly number[]>;
+
+/** The lines of `content` that match, in order. `mode` decides how; `lines` are those a regular expression matched already. */
 export function findLines(
   content: string,
-  mode: { kind: 'regex'; regex: RegExp } | { kind: 'words'; terms: string[]; caseSensitive: boolean },
+  mode: { kind: 'regex'; regex: RegExp } | { kind: 'lines'; lines: readonly number[] } | { kind: 'words'; terms: string[]; caseSensitive: boolean },
 ): LineHit[] {
   const lines = content.split('\n');
   const sections = splitSections(content);
@@ -45,15 +56,9 @@ export function findLines(
     return heading;
   };
 
-  if (mode.kind === 'regex') {
-    const hits: LineHit[] = [];
-    for (let i = 0; i < lines.length; i++) {
-      mode.regex.lastIndex = 0;
-      if (mode.regex.test(lines[i]!)) {
-        hits.push({ line: i + 1, heading: headingAt(i + 1) });
-      }
-    }
-    return hits;
+  if (mode.kind !== 'words') {
+    const matched = mode.kind === 'lines' ? mode.lines : matchingLines(content, mode.regex);
+    return matched.map((at) => ({ line: at + 1, heading: headingAt(at + 1) }));
   }
 
   const fold = (text: string): string => (mode.caseSensitive ? text : text.toLowerCase());

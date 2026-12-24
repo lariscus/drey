@@ -18,7 +18,7 @@ This page opens the block *Outline* of [Drey](../../../README.md#5-building-bloc
 
 - what a heading is: the core,
 - who sets a mark and what it means: the plugin that sets it, for example Crew,
-- headings of notes that are not open: none. Search over sections is [Tags](../tags/README.md).
+- headings of notes that are not open: none. Search over sections is [Search](../../../capabilities/search.md).
 
 ### Interfaces
 

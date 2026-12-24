@@ -158,20 +158,41 @@ describe('DockService views (ADR-0089)', () => {
     registry.registerPluginWidget({
       id: 'find',
       title: 'Find',
-      aliases: ['search', 'tasks'],
+      aliases: ['search'],
       defaultDock: 'left',
       defaultOpen: false,
       defaultFlex: 260,
       mount: () => () => undefined,
     });
+    registry.registerPluginWidget({ id: 'tasks', title: 'Tasks', defaultDock: 'right', defaultOpen: false, defaultFlex: 200, mount: () => () => undefined });
     const dock = TestBed.inject(DockService);
     TestBed.tick();
-    expect(dock.idsFor('left').filter((id) => ['files', 'find', 'search', 'tasks'].includes(id))).toEqual(['files', 'find']);
+    expect(dock.idsFor('left').filter((id) => ['files', 'find', 'search', 'tasks'].includes(id))).toEqual(['files', 'find', 'tasks']);
     expect(dock.closed('find')).toBe(false);
+    expect(dock.closed('tasks')).toBe(true);
 
     const persisted = JSON.parse(localStorage.getItem('drey.dock')!);
     expect(persisted.views.notes.dock.left).toContain('find');
     expect(JSON.stringify(persisted)).not.toContain('"search"');
-    expect(JSON.stringify(persisted)).not.toContain('"tasks"');
+  });
+
+  it('brings Tasks as a closed panel into a layout stored before it had a panel of its own, and moves nothing', () => {
+    const notes = {
+      dock: { left: ['files'], right: ['find', 'outline', 'assistant'], bottom: [] },
+      flexes: { find: 333 },
+      open: { files: true, find: true, outline: true, assistant: false },
+      collapsed: { outline: true },
+    };
+    localStorage.setItem('drey.dock', JSON.stringify({ active: 'notes', frame: 4, views: { notes } }));
+    const registry = TestBed.inject(WidgetRegistryService);
+    for (const id of ['find', 'outline', 'assistant', 'tasks']) {
+      registry.registerPluginWidget({ id, title: id, defaultDock: 'right', defaultOpen: false, defaultFlex: 200, mount: () => () => undefined });
+    }
+    const dock = TestBed.inject(DockService);
+    TestBed.tick();
+    expect(dock.idsFor('right').filter((id) => id !== 'tasks')).toEqual(['find', 'outline', 'assistant']);
+    expect(dock.idsFor('right')).toContain('tasks');
+    expect(['find', 'outline', 'assistant', 'tasks'].map((id) => dock.closed(id))).toEqual([false, false, true, true]);
+    expect(dock.collapsed('outline')).toBe(true);
   });
 });

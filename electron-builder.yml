@@ -19,6 +19,10 @@ publish:
   owner: lariscus
   repo: drey
 
+# Writes the plugin SDK's version into that manifest: Drey names the plugins an
+# update would stop before it downloads one.
+beforePack: scripts/release-info.mjs
+
 directories:
   # NOT the default `dist/` -- Angular owns dist/drey/.
   output: release

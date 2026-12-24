@@ -78,7 +78,9 @@ the old one. A missing number belongs to a record that was removed.
 | [0148](09_architecture_decisions/0148-a-question-that-waits-is-checked-by-code.md) | A question that waits for the owner has one form, and code checks it | Proposed |
 | [0149](09_architecture_decisions/0149-a-notes-folder-stands-beside-the-open-project.md) | One notes folder stands beside whichever project is open, and its strictest marks count | Proposed |
 | [0152](09_architecture_decisions/0152-a-change-is-asked-after-text-from-others.md) | After a conversation has read text from others, every change of the vault is asked | Proposed |
+| [0154](09_architecture_decisions/0154-search-is-part-of-the-core.md) | Search is a part of the core, and Tasks is a panel of its own | Proposed |
 | [0156](09_architecture_decisions/0156-the-owner-divides-the-document-area.md) | The documents stand in one row, and the owner sets its widths and divides it into areas | Proposed |
+| [0157](09_architecture_decisions/0157-development-states-are-pre-releases.md) | Who chooses Development is offered pre-releases, and nobody an older version | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per

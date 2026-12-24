@@ -23,6 +23,7 @@ const ON_THE_FRAME: readonly Panel[] = [
   ['backlinks', 'right', 30],
   ['outline', 'right', 20],
   ['find', 'left', 30],
+  ['tasks', 'right', 35],
   ['git', 'left', 60],
   ['orders', 'left', 70],
   ['people', 'left', 75],
@@ -35,6 +36,7 @@ const ONE: readonly Panel[] = [
   ['backlinks', 'right', 30],
   ['outline', 'right', 20],
   ['find', 'left', 30],
+  ['tasks', 'right', 35],
   ['git', 'left', 60],
   ['orders', 'left', 70],
   ['people', 'left', 75],
@@ -48,6 +50,7 @@ const TWO: readonly Panel[] = [
   ['backlinks', 'right', 30],
   ['outline', 'right', 20],
   ['find', 'left', 30],
+  ['tasks', 'right', 35],
   ['templates', 'left', 40],
   ['git', 'left', 60],
   ['orders', 'left', 70],
@@ -136,7 +139,7 @@ describe('one frame for the three default views (req-740, D-171)', () => {
         dock.switchView('notes');
         expect(strips(dock)).toEqual(expected);
         expect(openPanels(dock, 'left')).toEqual(['calendar', 'files']);
-        expect(openPanels(dock, 'right')).toEqual(['find', 'outline']);
+        expect(openPanels(dock, 'right')).toEqual(['find', 'tasks', 'outline']);
       });
     }
   }
@@ -207,7 +210,7 @@ describe('one frame for the three default views (req-740, D-171)', () => {
     TestBed.configureTestingModule({});
     const registry = TestBed.inject(WidgetRegistryService);
     const dock = TestBed.inject(DockService);
-    for (const panel of ON_THE_FRAME.slice(0, 5)) {
+    for (const panel of ON_THE_FRAME.slice(0, 6)) {
       register(registry, panel);
       TestBed.tick();
     }
@@ -257,7 +260,7 @@ describe('one frame for the three default views (req-740, D-171)', () => {
     dock.switchView('acme.review');
 
     expect(dock.leftIds()).toEqual(['calendar', 'files', 'find', 'templates', 'git', 'orders', 'people']);
-    expect(dock.rightIds()).toEqual(['review', 'planner', 'assistant', 'outline', 'backlinks']);
+    expect(dock.rightIds()).toEqual(['review', 'planner', 'assistant', 'outline', 'backlinks', 'tasks']);
     expect(openPanels(dock, 'left')).toEqual(['orders']);
     expect(openPanels(dock, 'right')).toEqual(['assistant']);
     // A panel the preset names nowhere stays in its default dock, closed.

@@ -1,11 +1,14 @@
 import { app, dialog, shell, type BrowserWindow } from 'electron';
 import { NsisUpdater } from 'electron-updater';
-import { RELEASES_PAGE_URL, isNewerVersion, isVersionSkipped } from '../../shared/updates';
+import type { UpdateChannel } from '../../shared/config/schema';
+import { i18n } from '../../shared/i18n';
 import type { UpdatePhase, UpdateStatus } from '../../shared/ipc-api';
+import { RELEASES_PAGE_URL, isPrerelease, isVersionSkipped } from '../../shared/updates';
 import type { AppConfigStore } from '../app-config';
 import { logLine } from '../logger';
 import { linuxUpdaterClass, runsFromAppImage } from './linux-install';
 import { withoutStagingId } from './no-staging-id';
+import { ReleaseLookup, type FoundRelease, type ReleaseSource, type SdkVersion } from './release-lookup';
 
 /**
  * The in-app update system's main-process half (milestone 82, ADR-0074):
@@ -30,17 +33,13 @@ import { withoutStagingId } from './no-staging-id';
  * The slice of `NsisUpdater` the service drives — a structural seam so
  * specs can hand in a fake without electron-updater's machinery.
  */
-export interface UpdaterHandle {
+export interface UpdaterHandle extends ReleaseSource {
   autoDownload: boolean;
   autoInstallOnAppQuit: boolean;
-  allowPrerelease: boolean;
   logger: { info: (m: string) => void; warn: (m: string) => void; error: (m: string) => void } | null;
-  on(event: 'update-available', listener: (info: { version: string }) => void): unknown;
-  on(event: 'update-not-available', listener: () => void): unknown;
   on(event: 'download-progress', listener: (progress: { percent: number }) => void): unknown;
   on(event: 'update-downloaded', listener: (info: { version: string }) => void): unknown;
   on(event: 'error', listener: (err: Error) => void): unknown;
-  checkForUpdates(): Promise<{ updateInfo: { version: string } } | null>;
   downloadUpdate(): Promise<unknown>;
   quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void;
 }
@@ -50,6 +49,8 @@ export interface UpdateServiceDeps {
   /** Quits through the exit prompt; the step runs once the window is closed, never after a cancel. */
   readonly quitThen: (step: () => void) => void;
   readonly appConfig: AppConfigStore;
+  /** The installed plugins that run now and would not run on a Drey with this SDK, by name. */
+  readonly pluginsStoppedBy: (sdk: SdkVersion) => Promise<readonly string[]>;
   /**
    * Constructs the updater; the default returns `null` unless this is a
    * packaged, non-portable Windows build. Specs inject a fake.
@@ -84,8 +85,11 @@ function defaultNotifyOnly(): boolean {
 export class UpdateService {
   private readonly updater: UpdaterHandle | null;
   private readonly notifyOnly: boolean;
+  private readonly lookup: ReleaseLookup | null;
+  private channel: UpdateChannel;
   private phase: UpdatePhase = 'idle';
   private availableVersion: string | null = null;
+  private stopsPlugins: readonly string[] = [];
   private progressPercent: number | null = null;
   private errorMessage: string | null = null;
   /** Set when the window really closed and the installer should run at quit. */
@@ -95,35 +99,29 @@ export class UpdateService {
   constructor(private readonly deps: UpdateServiceDeps) {
     this.updater = (deps.createUpdater ?? defaultCreateUpdater)();
     this.notifyOnly = (deps.notifyOnly ?? defaultNotifyOnly)();
+    this.channel = this.chosenChannel();
+    this.lookup = this.updater === null ? null : new ReleaseLookup(this.updater, () => app.getVersion());
     if (this.updater === null) {
       this.phase = 'unsupported';
       return;
     }
-    // Nothing happens unasked: no auto download, no install on quit, and
-    // only releases GitHub marks as "Latest" (the stable channel).
+    // Nothing happens unasked: no auto download, no install on quit.
     this.updater.autoDownload = false;
     this.updater.autoInstallOnAppQuit = false;
-    this.updater.allowPrerelease = false;
     this.updater.logger = {
       info: (m) => logLine(`[update] ${m}`),
       warn: (m) => logLine(`[update/warn] ${m}`),
       error: (m) => logLine(`[update/error] ${m}`),
     };
-    this.updater.on('update-available', (info) => {
-      if (isNewerVersion(app.getVersion(), info.version)) {
-        this.availableVersion = info.version;
-        this.setPhase('available');
-      }
-    });
-    this.updater.on('update-not-available', () => {
-      this.availableVersion = null;
-      this.setPhase('up-to-date');
-    });
     this.updater.on('download-progress', (progress) => {
       this.progressPercent = Math.max(0, Math.min(100, Math.round(progress.percent)));
       this.setPhase('downloading');
     });
     this.updater.on('update-downloaded', (info) => {
+      if (!this.mayOffer(info.version)) {
+        this.forget(); // Stable was chosen while a development state came in
+        return;
+      }
       this.availableVersion = info.version;
       this.progressPercent = null;
       this.setPhase('downloaded');
@@ -132,6 +130,7 @@ export class UpdateService {
     this.updater.on('error', (err) => {
       logLine(`[update] ${err.message}`);
     });
+    deps.appConfig.onChange(() => this.followChoice());
   }
 
   /** The current status snapshot. */
@@ -140,6 +139,9 @@ export class UpdateService {
       phase: this.phase,
       currentVersion: app.getVersion(),
       availableVersion: this.availableVersion,
+      channel: this.channel,
+      updatesItself: this.updater !== null && !this.notifyOnly,
+      stopsPlugins: this.stopsPlugins,
       progressPercent: this.progressPercent,
       error: this.errorMessage,
     };
@@ -241,8 +243,51 @@ export class UpdateService {
     void shell.openExternal(RELEASES_PAGE_URL);
   }
 
+  /** What the owner chose. A package manager's installation is only told about stable versions. */
+  private chosenChannel(): UpdateChannel {
+    return this.updater === null || this.notifyOnly ? 'stable' : this.deps.appConfig.get().updates.channel;
+  }
+
+  private mayOffer(version: string): boolean {
+    return this.channel === 'development' || !isPrerelease(version);
+  }
+
+  /** The choice in Settings changed: what was found stays only if it may still be offered. A running step looks when it ends. */
+  private followChoice(): void {
+    const channel = this.chosenChannel();
+    if (channel === this.channel) {
+      return;
+    }
+    this.channel = channel;
+    if (this.isBusy() || (this.availableVersion !== null && this.mayOffer(this.availableVersion))) {
+      this.setPhase(this.phase);
+    } else {
+      this.forget();
+    }
+  }
+
+  /** Back to "not checked yet". */
+  private forget(): void {
+    this.availableVersion = null;
+    this.stopsPlugins = [];
+    this.progressPercent = null;
+    this.errorMessage = null;
+    this.setPhase('idle');
+  }
+
+  /** Silent when the release does not say which SDK it has, or the plugins cannot be read: rather nothing than a guess. */
+  private async stoppedBy({ sdk }: FoundRelease): Promise<readonly string[]> {
+    if (sdk === null) {
+      return [];
+    }
+    return this.deps.pluginsStoppedBy(sdk).catch((err: unknown) => {
+      logLine(`[update] the plugins could not be compared: ${String(err)}`);
+      return [];
+    });
+  }
+
   private async check(reportErrors: boolean, shouldAsk?: (version: string) => boolean): Promise<void> {
-    if (this.updater === null) {
+    if (this.lookup === null) {
       if (reportErrors) {
         await this.showUnsupported();
       }
@@ -254,22 +299,23 @@ export class UpdateService {
     this.errorMessage = null;
     this.setPhase('checking');
     try {
-      const result = await this.updater.checkForUpdates();
-      if (result === null) {
-        // Updater inert (its own guards): treat as nothing found.
-        this.availableVersion = null;
-        this.setPhase('up-to-date');
-        return;
-      }
-      const version = result.updateInfo.version;
-      if (!isNewerVersion(app.getVersion(), version)) {
+      const found = await this.lookup.newest(this.channel);
+      if (found === null) {
         // The positive result is status only — no dialog (req-45): the
         // renderer shows it as green inline text (status bar / Updates
         // page), so a "nothing to do" answer never blocks the user.
         this.availableVersion = null;
+        this.stopsPlugins = [];
         this.setPhase('up-to-date');
         return;
       }
+      const { version } = found;
+      const stopsPlugins = await this.stoppedBy(found);
+      if (!this.mayOffer(version)) {
+        this.forget(); // Stable was chosen during the look
+        return;
+      }
+      this.stopsPlugins = stopsPlugins;
       this.availableVersion = version;
       this.setPhase('available');
       if (shouldAsk !== undefined && !shouldAsk(version)) {
@@ -305,7 +351,8 @@ export class UpdateService {
         `Drey ${version} is available; this installation runs ${app.getVersion()}.\n\n` +
         (this.notifyOnly
           ? 'This installation is managed by your package manager. Download the new package from the Drey releases on GitHub.'
-          : 'The download comes from the Drey releases on GitHub.'),
+          : 'The download comes from the Drey releases on GitHub.') +
+        (this.stopsPlugins.length > 0 ? `\n\n${this.pluginsLine()}` : ''),
       buttons: [
         this.notifyOnly ? 'Open releases page' : 'Download update',
         'Skip this version',
@@ -316,6 +363,10 @@ export class UpdateService {
       noLink: true,
     });
     return response === 0 ? 'download' : response === 1 ? 'skip' : 'later';
+  }
+
+  private pluginsLine(): string {
+    return i18n.t('settings.updates.stops_plugins', { count: this.stopsPlugins.length, names: this.stopsPlugins.join(', ') });
   }
 
   private async askInstall(): Promise<void> {

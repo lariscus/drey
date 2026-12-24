@@ -6,6 +6,7 @@ import { designTokens } from './design-tokens.mjs';
 import { closure, outsideNeeds, planEntries } from './entry-plan.mjs';
 import { PACKAGES, builtPath, internalSpecifierOf, ownerOf, productOwnerOf, specifierOf } from './layout.mjs';
 import { exportsOf, manifestOf, thirdParty } from './manifests.mjs';
+import { sdkVersion } from './sdk-version.mjs';
 import { ModuleNames } from './module-names.mjs';
 import { ALWAYS, ASSETS, LEAVING, TESTING } from './reviewed.mjs';
 import { takenImports } from './taken.mjs';
@@ -52,7 +53,7 @@ function linksOf(units, code, types, entries) {
 export function writePackages(repoRoot, outDir, plan = planPackages(repoRoot)) {
   rmSync(outDir, { recursive: true, force: true });
   const [root, lock] = ['package.json', 'package-lock.json'].map((file) => JSON.parse(readText(repoRoot, file)));
-  const versions = { ...Object.fromEntries(PACKAGES.map((p) => [p.name, root.version])), '@drey/plugin-sdk': sdkVersion(repoRoot) };
+  const versions = { ...Object.fromEntries(PACKAGES.map((p) => [p.name, root.version])), '@drey/plugin-sdk': `${sdkVersion(repoRoot)}.0` };
   const nameOf = (file) => (plan.entries.has(file) && !plan.links.has(file) ? specifierOf(file) : internalSpecifierOf(file));
   const manifests = PACKAGES.map((pkg) => {
     const folder = path.join(outDir, pkg.dir);
@@ -121,13 +122,6 @@ function entryList(plan) {
     assets: Object.fromEntries(Object.entries(ASSETS).flatMap(([pkg, files]) => Object.entries(files).map(([as, file]) => [`${pkg}/${as}`, file]))),
     internal: [...plan.links].map(([source, runtime]) => ({ specifier: internalSpecifierOf(source), source, runtime })).sort((a, b) => (a.source < b.source ? -1 : 1)),
   };
-}
-
-/** The SDK counts by itself: `PLUGIN_API_VERSION` in its source. */
-function sdkVersion(repoRoot) {
-  const found = /PLUGIN_API_VERSION = \{ major: (\d+), minor: (\d+) \}/.exec(readText(repoRoot, 'shared/plugin-api/versions.ts'));
-  if (!found) throw new Error('shared/plugin-api/versions.ts does not name PLUGIN_API_VERSION');
-  return `${found[1]}.${found[2]}.0`;
 }
 
 const readText = (repoRoot, file) => readFileSync(path.join(repoRoot, file), 'utf8').replaceAll('\r\n', '\n');

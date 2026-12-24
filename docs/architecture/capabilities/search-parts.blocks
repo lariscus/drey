@@ -4,14 +4,15 @@ Drey
     Find in note [entry]: looks in the text of one open tab
     Go to file [entry]: looks for names and paths
     Link completion [entry]: offers note names while a link is typed
-    Find panel [entry] *2: finds sections and tasks in many notes, replaces text
+    Search panel [entry]: finds sections in many notes, replaces text
+    Panels of plugins [entry]: tasks, backlinks
     --
     File tree [store] *3: names and paths of all files, no text
     Open tabs [store] *2: text, also when it is not saved yet
   --
   Main process
-    Indexes of the plugins *3
-      Section index [store]: Tags
+    Indexes *3
+      Section index [store]: the core
       Task index [store]: Tasks
       Link index [store]: Backlinks
       --

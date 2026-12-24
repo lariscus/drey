@@ -1,6 +1,6 @@
 import { linkReach } from '../../../shared/front-vaults';
 import type { MainPluginContext, MainPluginModule } from '../../../shared/plugin-api';
-import { shownVaultRounds, unreadNames } from '../../../shared/shown-indexes';
+import { rereadNote, shownVaultRounds, unreadNames } from '../../../shared/shown-indexes';
 import { shownVaultQueue } from '../../../shared/shown-vault';
 import { unindexedVaults } from '../../../shared/swept-note-index';
 import { BacklinkIndex } from './backlink-index';
@@ -54,18 +54,8 @@ const plugin: MainPluginModule = {
         return;
       }
       if (event.kind === 'write' && event.path !== undefined && vaultId !== undefined) {
-        inOrder(vaultId, () => {
-          return ctx.vault
-            .read(event.path as string, { vaultId })
-            .then((content) => {
-              index.reindexFile(vaultId, event.path as string, content);
-              changed();
-            })
-            .catch(() => {
-              index.removeFile(vaultId, event.path as string);
-              changed();
-            });
-        });
+        const { path } = event;
+        inOrder(vaultId, () => rereadNote(ctx.vault, index, { vaultId, path }).then(changed));
         return;
       }
       // A round scoped to one vault (a rename, a folder delete, a copy)

@@ -96,6 +96,7 @@ test.describe('site: the docks', () => {
     await openNote(page, 'Spring launch');
     await panel(page, 'assistant');
     await panel(page, 'find', false);
+    await panel(page, 'tasks', false);
     await panel(page, 'outline', false);
     await page.keyboard.press('Control+B');
     await ask(page, REQUEST, 'on the card');
@@ -131,9 +132,8 @@ test.describe('site: the docks', () => {
     await expect(page.locator('.find .find-hit').first()).toBeVisible();
     await parkMouse(page);
     await whole(page, 'find');
-    await search.fill('');
-    await search.press('Enter');
-    await page.locator('.find-tab', { hasText: 'Tasks' }).click();
+    await panel(page, 'tasks');
+    await panel(page, 'find', false);
     await expect(page.locator('.find-tasks .find-task').nth(3)).toBeVisible();
     await whole(page, 'find-tasks');
   });

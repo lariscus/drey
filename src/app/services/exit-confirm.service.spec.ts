@@ -220,6 +220,16 @@ describe('ExitConfirmService', () => {
     });
   });
 
+  it('waits for a change across notes that is being written', async () => {
+    let written: () => void = () => undefined;
+    TestBed.inject(UnsavedTabsService).hold(new Promise<void>((resolve) => (written = resolve)));
+    request(1);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(decisions).toEqual([]);
+    written();
+    await vi.waitFor(() => expect(decisions).toEqual(['discard']));
+  });
+
   it('stores at once when Windows ends the session: list and texts first, then the tabs that save by themselves', async () => {
     const flush = vi.fn(() => Promise.resolve(0));
     TestBed.inject(UnsavedTabsService).register(flush);

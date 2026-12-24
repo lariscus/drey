@@ -159,8 +159,8 @@ whether a newer version exists. You can turn that off under Settings → *About*
 - **Middle.** Your documents, with a tab for each. The bar above a document
   shows its path, a disk while there is something to save, the reading and
   writing mode, and the `⋯` menu.
-- **Right dock.** *Find* is open and *Outline* folded; *Backlinks* and the
-  *Assistant* wait as icons.
+- **Right dock.** *Search* and *Tasks* are open and *Outline* is folded;
+  *Backlinks* and the *Assistant* wait as icons.
 - **Bottom dock.** Empty until you use it, for the Terminal for example.
 - **Status bar.** Words and characters of the note, a download in progress, and
   whatever a plugin reports.
@@ -174,8 +174,8 @@ The icons at the top of a dock open and close its panels. You can also:
   or close it,
 - drag the lines between panels, and the edge of a dock, to resize them.
 
-**Find** and the **Assistant** can also stand among your documents: right-click
-the header → *Open as a tab*. *Back to the dock* in its header sends the panel
+**Search**, **Tasks** and the **Assistant** can also stand among your documents:
+right-click the header → *Open as a tab*. *Back to the dock* in its header sends the panel
 home.
 
 `Ctrl+B` hides and shows the left dock, `Ctrl+Alt+B` the right one. When the
@@ -590,15 +590,18 @@ carry a due date and a priority, in the form Obsidian uses:
 small badges; click one to change it. `Ctrl+Enter` marks the task under the
 cursor as done.
 
-![The Find panel in Tasks mode](img/panel-tasks.png)
+![The Tasks panel](img/panel-tasks.png)
 
-**All tasks in one list.** Press `Ctrl+Shift+F` and switch the head of the Find
-panel from *Search* to **Tasks**.
+**All tasks in one list.** The **Tasks** panel stands in the right dock, below
+*Search*.
 
-- `⋯` → *Look in* chooses this note, the main folder (with the notes folder, if
-  you have one) or the whole workspace.
-- `⋯` also shows tasks that are done and sorts by file, due date or priority.
-- The field at the top filters by words and `#tags`.
+- The field at the top filters by words and `#tags` while you type.
+- *Note*, *Folder* and *Workspace* choose where the tasks come from. *Folder* is
+  the main folder, with the notes folder if you have one.
+- The icons beside them show tasks that are done, and sort by due date, file or
+  priority. By due date the tasks stand in groups: *Overdue*, *Today*, *Later*
+  and *No date*. Click a group to fold it.
+- `⋯` chooses which lines count: checkboxes, lines with `#task`, or both.
 - Click the box to mark a task as done, right in its note. Click the text to go
   there.
 
@@ -623,33 +626,47 @@ these letters there and add a description to each group.
 
 ### Search
 
-![The Find panel in Search mode](img/panel-search.png)
+![The Search panel](img/panel-search.png)
 
-`Ctrl+Shift+F` opens the **Find** panel. Type words, tags, or both, and
-press `Enter`. Results are
-grouped by note; a click opens the note at the place.
+`Ctrl+Shift+F` opens the **Search** panel. Type words, tags, or both. Matches
+appear while you type, from two letters on; `Enter` searches at once. They are
+grouped by note, with the heading and two lines of text. A click opens the note
+at the matching line.
 
-The `⋯` menu holds the rest:
+In the row below the field you choose:
 
-- *Look in*: this note, the main folder (with the notes folder, if you have
-  one), or the whole workspace,
-- *Match case*, *Whole word*, *Regular expression*,
-- *Include chats*, to find conversations with the Assistant too,
-- *Export results to a note*.
+- **Where to look**: *Note*, *Folder* (the main folder, with the notes folder if
+  you have one) or *Workspace*,
+- `Aa` *Match case*, `ab` *Whole word* and `.*` *Regular expression*,
+- **Replace**, the last icon.
+
+Accents make no difference: `cafe` also finds *Café*. Only a regular expression
+tells them apart.
+
+`⋯` in the header has *Include chats*, to find conversations with the Assistant
+too, and *Export results to a note*.
+
+With the keyboard, `Down` goes from the field into the list and `Enter` opens
+the match. `Left` and `Right` fold and unfold a note. `Esc` leads back.
 
 In a Git repository, files that Git ignores are not searched. If a folder could
 not be read, the panel names it.
 
 ### Replace
 
-The switch at the right end of the search field opens a second field. In this
-note, *Replace all* changes the text and leaves saving to you. In a folder or
-the workspace, you first see every change in every file:
+Click the **Replace** icon and type the new text. Each match shows the old words
+crossed out and the new ones beside them. What is marked is what changes. The
+button beside a note replaces only there, *Replace all* everywhere in the list.
+
+In the scope *Note* the text changes at once, `Ctrl+Z` takes it back, and saving
+is left to you. In a folder or the workspace, you first see which notes change;
+click one to see its lines:
 
 ![The replace-all confirmation](img/dialog-confirm-replace.png)
 
-Replace works in notes (`.md`), not in code files. A note that changed on disk
-meanwhile is left alone and named.
+Replace works in notes (`.md`), not in code files. Only what you saw changes: a
+note that got another text meanwhile is left alone and named, and so is one that
+could not be read. While the index is still being built, *Replace all* is greyed.
 
 ---
 
@@ -1364,9 +1381,15 @@ Below the list are the settings of *Diagrams*, *Git* and *Tasks*.
 - **Check for updates on start** asks GitHub for the newest version. Nothing
   about you or your notes is sent. Downloading and installing always wait for
   your click.
+- **Versions** says what Drey looks for. *Stable* gets finished releases.
+  *Development* gets the newest state of Drey, which is tested less. With *Stable*
+  chosen on a development state, Drey stays on it until a newer stable version is
+  out: it never goes back to an older one.
+- If a plugin you installed would not run with the new version, the update message
+  names it before you download.
 - **Skip this version** in the update message keeps it quiet until the next one.
 - The **portable** Windows file and the Linux **.deb** package do not update
-  themselves; Drey opens the download page instead. The installer version and
+  themselves; Drey opens the download page instead, and *Versions* is greyed. The installer version and
   the AppImage do.
 
 ---
@@ -1448,7 +1471,8 @@ workspace…* there. API keys have to be entered again.
   does not find Git: set its path in Settings → *Panels and plugins* → *Git*.
 - **Quick capture does nothing.** Another program uses the same keys; choose
   others in Settings → *Keyboard shortcuts*.
-- **A search misses a note.** Check where it looks (`⋯` → *Look in*). Files that
+- **A search misses a note.** Check where it looks: *Note*, *Folder* or
+  *Workspace*, below the field. Files that
   Git ignores are not searched.
 
 ---

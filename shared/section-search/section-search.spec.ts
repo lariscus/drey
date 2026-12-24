@@ -1,0 +1,186 @@
+import { isChatNotePath } from '../structural-folders';
+import {
+  chatsDirsOf,
+  filterChatHits,
+  formatSearchResultsDoc,
+  patchContent,
+  patternError,
+  replaceInNote,
+  runTagSearch,
+  sectionRecordsFor,
+  type SearchableSection,
+  type TagSearchQuery,
+} from './index';
+
+const SECTIONS: SearchableSection[] = [
+  { path: 'a.md', heading: 'Alpha', line: 1, tags: ['x'], text: 'Foo foo FOO barfoobar foobaz' },
+  { path: 'b.md', heading: 'Beta', line: 5, tags: [], text: 'plain body only' },
+];
+const words = (text: string, match: TagSearchQuery['match'] = {}): TagSearchQuery => ({ tags: [], text, match });
+const found = (text: string, match?: TagSearchQuery['match']): string[] => runTagSearch(SECTIONS, words(text, match)).map((hit) => hit.path);
+
+/** What a search marks in a line, and the line after Replace with `X`. */
+function markedAndReplaced(line: string, text: string, match?: TagSearchQuery['match']): { marked: string[]; replaced: string } {
+  const note = `# H\n\n${line}\n`;
+  const query = words(text, match);
+  const marked = runTagSearch(sectionRecordsFor('a.md', note), query).flatMap((hit) => (hit.marks ?? []).map(({ from, to }) => hit.snippet.slice(from, to)));
+  return { marked, replaced: (patchContent('a.md', note, query, 'X')?.after ?? note).split('\n')[2]! };
+}
+
+describe('filterChatHits — the panel\'s "Include chats" toggle', () => {
+  const HITS = [
+    { path: 'chats/2026/10/frage.md' },
+    { path: 'daily/2026/10/2026-10-10.md' },
+    { path: 'notes/chats/not-a-chat.md' },
+    { path: 'chatsworth.md' },
+  ];
+
+  it('drops chat notes unless they were asked for', () => {
+    expect(filterChatHits(HITS, false).map((h) => h.path)).toEqual([
+      'daily/2026/10/2026-10-10.md',
+      'notes/chats/not-a-chat.md',
+      'chatsworth.md',
+    ]);
+    expect(filterChatHits(HITS, true)).toEqual(HITS);
+  });
+
+  it('only the vault-root chats/ folder counts', () => {
+    expect(isChatNotePath('chats/a.md', 'chats')).toBe(true);
+    expect(isChatNotePath('chats', 'chats')).toBe(true);
+    expect(isChatNotePath('archive/chats/a.md', 'chats')).toBe(false);
+  });
+
+  it("reads each hit against its own vault's chats folder (req-599)", () => {
+    const hits = [
+      { path: '6 - Ressources/AI Chats/2026/11/q.md', vaultId: 'work' },
+      { path: 'chats/2026/11/old.md', vaultId: 'work' },
+      { path: 'chats/2026/11/q.md', vaultId: 'home' },
+    ];
+    const dirs = chatsDirsOf([{ id: 'work', chatsDir: '6 - Ressources/AI Chats' }, { id: 'home' }]);
+    expect(filterChatHits(hits, false, dirs).map((h) => h.path)).toEqual(['chats/2026/11/old.md']);
+  });
+});
+
+describe('how the text of a query matches', () => {
+  it('takes each word as a part of the text, in any case', () => {
+    expect(found('FOO')).toEqual(['a.md']);
+    expect(found('Foo', { caseSensitive: true })).toEqual(['a.md']);
+    expect(found('FOOX', { caseSensitive: true })).toEqual([]);
+    expect(runTagSearch(SECTIONS, { ...words('FOO', { caseSensitive: true }), tags: ['x'] }).map((hit) => hit.heading)).toEqual(['Alpha']);
+  });
+
+  it('takes whole words only where asked', () => {
+    expect(found('foo', { wholeWord: true })).toEqual(['a.md']);
+    expect(found('barfoo', { wholeWord: true })).toEqual([]);
+  });
+
+  it('takes a regular expression as one pattern, and says what is wrong with it', () => {
+    expect(found('f(o+) ', { regex: true })).toEqual(['a.md']);
+    expect(patternError(words('f(o', { regex: true }))?.toLowerCase()).toContain('regular expression');
+    expect(found('f(o', { regex: true })).toEqual([]);
+  });
+});
+
+describe('what is marked is exactly what is replaced', () => {
+  const E = 'e\u0301'; // é in two characters
+  it.each<[string, string, string, string[], string, TagSearchQuery['match']?]>([
+    ['an accent in one character', 'im Café Linden', 'cafe', ['Café'], 'im X Linden'],
+    ['an accent in two', `im Caf${E} Linden`, 'cafe', [`Caf${E}`], 'im X Linden'],
+    ['an accent in the query', `cafe, café, caf${E}`, 'CAFÉ', ['cafe', 'café', `caf${E}`], 'X, X, X'],
+    ['the last letter of a part', `Caf${E}s`, 'fe', [`f${E}`], 'CaXs'],
+    ['accents stay ignored when the case counts', 'Café café', 'Cafe', ['Café'], 'X café', { caseSensitive: true }],
+    ['two accents on one letter', 'Việt Vie\u0323\u0302t', 'viet', ['Việt', 'Vie\u0323\u0302t'], 'X X'],
+    ['a whole word with an accent', 'Café Cafés', 'cafe', ['Café'], 'X Cafés', { wholeWord: true }],
+    ['umlauts, but ß stays ß', 'Straße strasse Bär', 'straße bar', ['Straße', 'Bär'], 'X strasse X'],
+    ['a ligature is one letter', 'eﬃcient official', 'fi', ['fi'], 'eﬃcient ofXcial'],
+    ['the Turkish İ is an i, ı is none', 'İstanbul ıstanbul istanbul', 'istanbul', ['İstanbul', 'istanbul'], 'X ıstanbul X'],
+    ['places after a letter that grows in lower case', 'İİ foo bar', 'foo', ['foo'], 'İİ X bar'],
+    ['the Greek final s', 'ΟΔΟΣ οδός', 'οδοσ', ['ΟΔΟΣ', 'οδός'], 'X X'],
+    ['places after an emoji', '👩‍🌾 café 👍🏽 cafe', 'cafe', ['café', 'cafe'], '👩‍🌾 X 👍🏽 X'],
+    ['no part of a joined emoji', '👩‍🌾 👩', '👩', ['👩'], '👩‍🌾 X'],
+    ['no thumb without its skin', '👍🏽 👍', '👍', ['👍'], '👍🏽 X'],
+    ['no digit of a key', '1️⃣ and 1', '1', ['1'], '1️⃣ and X'],
+    ['no half of two flags', '🇦🇩🇪 🇩🇪', '🇩🇪', ['🇩🇪'], '🇦🇩🇪 X'],
+    ['no stroke is cut off', '≠ =', '=', ['='], '≠ X'],
+    ['no stroke is cut off, in two characters', '=\u0338 =', '=', ['='], '=\u0338 X'],
+    ['a syllable is one letter', '한글 하', '하', ['하'], '한글 X'],
+    ['of two that overlap the longer one', 'foobar', 'foo foobar', ['foobar'], 'X'],
+    ['the replacement is no pattern', 'aa bb aa', '(a+)', ['aa', 'aa'], 'X bb X', { regex: true }],
+    ['a pattern sees accents', 'café cafe', 'caf.\\b', ['cafe'], 'café X', { regex: true, caseSensitive: true }],
+    ['a pattern begins at each line', 'foo foo', '^foo', ['foo'], 'X foo', { regex: true }],
+  ])('%s', (_name, line, text, marked, replaced, match) => {
+    expect(markedAndReplaced(line, text, match)).toEqual({ marked, replaced });
+  });
+
+  it('keeps the indent, the heading signs and everything around the section', () => {
+    const note = '---\ntitle: x\n---\n\n##  Fóo ##\n\n\n  - foo one \n\tfoo\n\n# Other\nbar\n';
+    expect(patchContent('a.md', note, words('foo'), 'X')).toMatchObject({
+      after: '---\ntitle: x\n---\n\n##  X ##\n\n\n  - X one \n\tX\n\n# Other\nbar\n',
+      occurrences: 3,
+    });
+    expect(patchContent('a.md', '## Foo\nbar', words('#'), 'X')).toBeNull();
+  });
+
+  it('marks a tag of the query, and never replaces it', () => {
+    const note = '# H\n#work alpha\n';
+    const query = { tags: ['work'], text: 'alpha' };
+    expect(runTagSearch(sectionRecordsFor('a.md', note), query)[0]!.marks).toEqual([{ from: 0, to: 5, kind: 'tag' }, { from: 6, to: 11 }]);
+    expect(patchContent('a.md', note, query, 'X')?.after).toBe('# H\n#work X\n');
+    expect(patchContent('a.md', note, { tags: ['work'], text: '' }, 'X')).toBeNull();
+  });
+});
+
+describe('a hit', () => {
+  it('names the line of its first match', () => {
+    const note = '# One\n\nfirst\n\nthe  needle\nneedle\n# Needle\ntext\n';
+    const hits = runTagSearch(sectionRecordsFor('a.md', note), words('needle'));
+    expect(hits.map(({ line, matchLine }) => [line, matchLine])).toEqual([[1, 5], [7, 7]]);
+    expect(hits[1]!.headingMarks).toEqual([{ from: 0, to: 6 }]);
+  });
+
+  it('cuts its snippet around the match, however long the text before it is', () => {
+    const text = `${'İ'.repeat(400)} ${'a  '.repeat(200)}Néedle ${'b '.repeat(200)}`;
+    const [hit] = runTagSearch([{ path: 'a.md', heading: 'H', line: 1, tags: [], text }], words('Needle'));
+    const [mark] = hit!.marks!;
+    expect(hit!.snippet.slice(mark!.from, mark!.to)).toBe('Néedle');
+  });
+});
+
+describe('the part before the first heading', () => {
+  it('is found by the file name, not by its extension', () => {
+    const sections = sectionRecordsFor('notes/garden.md', 'alpha\n');
+    const find = (text: string, caseSensitive = false) => runTagSearch(sections, { tags: [], text, match: { caseSensitive } });
+    expect(find('md')).toEqual([]);
+    expect(find('md', true)).toEqual([]);
+    expect(find('garden').map((hit) => hit.heading)).toEqual(['garden.md']);
+  });
+});
+
+describe('an export over several vaults', () => {
+  const hit = (path: string, vaultId: string) => ({ path, line: 1, text: 'x', vaultId });
+  const name = (id: string): string => (id === 'v1' ? 'Work' : 'Home');
+
+  it('names the vault of each hit, and only then', () => {
+    const query = { tags: [], text: 'x' };
+    const both = formatSearchResultsDoc(query, [hit('a.md', 'v1'), hit('a.md', 'v2')], name);
+    expect(both).toContain('## a.md:1 (Work)');
+    expect(both).toContain('## a.md:1 (Home)');
+    expect(formatSearchResultsDoc(query, [hit('a.md', 'v1')], name)).toContain('## a.md:1\n');
+  });
+});
+
+describe('Replace in the sections the search shows', () => {
+  it('also where a word is only in the file name', () => {
+    const content = 'alpha is here\n';
+    expect(runTagSearch(sectionRecordsFor('a/Projekt.md', content), words('projekt alpha'))).toHaveLength(1);
+    expect(patchContent('a/Projekt.md', content, words('projekt alpha'), 'X')).toMatchObject({ after: 'X is here\n', occurrences: 1 });
+  });
+
+  it('counts a shown section in which nothing can be replaced', () => {
+    expect(replaceInNote('Projekt.md', 'text\n# H\nx', words('projekt'), 'X')).toEqual({ patch: null, unreplaced: 1 });
+    const acrossLines = words('two\\s+lines', { regex: true });
+    expect(runTagSearch(sectionRecordsFor('a.md', '# H\ntwo\nlines\n'), acrossLines)[0]!.marks).toEqual([{ from: 0, to: 9, kind: 'lines' }]);
+    expect(replaceInNote('a.md', '# H\ntwo\nlines\n', acrossLines, 'X')).toEqual({ patch: null, unreplaced: 1 });
+    expect(replaceInNote('a.md', 'nothing', words('alpha'), 'X')).toEqual({ patch: null, unreplaced: 0 });
+  });
+});

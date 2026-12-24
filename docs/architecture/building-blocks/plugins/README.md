@@ -31,7 +31,7 @@ This page opens the block *Plugins* of [Drey](../../README.md#5-building-block-v
 | Interface | Who uses it | What it is for |
 |---|---|---|
 | Panels, tab kinds, commands, settings pages | Shell | What the owner sees and runs |
-| `SectionSearchProvider` (Tags) | Editor, Find panel, vault toolset | Tag names and colors, search by section |
+| Tag styles (Tags) | Editor, Search panel | Colors and roles of tags |
 | `TaskQueryProvider` (Tasks) | Vault toolset, Assistant | The tasks of the notes |
 | `CommandRunner` (Terminal) | Crew | Run a command in a visible terminal |
 | Responder (Assistant) | Conversation core | Answer a turn |
@@ -61,8 +61,8 @@ A plugin has a part in the window, a part in the main process, or both. The wind
 | Plugin | Responsibility | Parts |
 |---|---|---|
 | **Views over notes** | | |
-| [Tags](tags/README.md) | Knows which tags stand where. Searches and replaces across notes, renames tags, owns the Find panel | both |
-| [Tasks](tasks/README.md) | Collects the task lines of all notes, changes a task in its line, reminds once a day of due tasks | both |
+| [Tags](tags/README.md) | Gives tags their colors and roles, renames and merges a tag in all notes | both |
+| [Tasks](tasks/README.md) | Collects the task lines of all notes in a panel, changes a task in its line, reminds once a day of due tasks | both |
 | [Backlinks](backlinks/README.md) | Indexes the links of all notes and shows which notes lead to the open one | both |
 | [Outline](outline/README.md) | Shows the headings of the open tab as a tree, with marks other plugins set on sections | window |
 | [Templates](templates/README.md) | Lists the templates of a vault and inserts one at the caret | both |
@@ -88,10 +88,8 @@ One plugin depends on what another registered only at the places below. A change
 
 | What | Offered by | Used by | If it is not there |
 |---|---|---|---|
-| Search by section and tag, names and colors of tags (`SectionSearchProvider`) | Tags | the editor, the vault toolset | no names are offered, and pills have automatic colors. A model that searches by tag is told that Tags is switched off |
+| Colors and roles of tags (`registerTagStyles`) | Tags | the core, for the editor and the Search panel | pills have automatic colors, and no tag has a role |
 | All tasks (`TaskQueryProvider`) | Tasks | the Assistant, the vault toolset | the Assistant does not offer its task tool. The vault tool says that Tasks is switched off |
-| A list in the Find panel (`FindModeRegistry`) | Tasks | Tags | without Tasks the panel has only Search. Without Tags there is no panel, so the task list is gone too |
-| The commands `search.open` and `find.mode` | Tags | tags in the editor, the Edit menu, the reminder of Tasks | the click does nothing |
 | Running a command in a real terminal (`CommandRunnerSlot`) | Terminal | Crew, for the steps to try a ticket | Crew refuses to run the step |
 | Who Pia is, and what she remembers (`CompanionLayersProvider`) | Crew | the Assistant, Blender | the Assistant answers under its own name with the short identity `SEED_IDENTITY` |
 | Making a ticket: the command `tickets.createTicket` | Crew | Blender | the tool for it is not offered |
@@ -104,33 +102,13 @@ One plugin depends on what another registered only at the places below. A change
 
 Two plugins that read the same file also meet, without a registry. Blender and Blender for the crew both read `.drey/blender.md`, each with its own reader, because neither may import the other. No test compares the two readers.
 
-### A list of one plugin in the panel of another
-
-```mermaid
-sequenceDiagram
-    participant TW as Tasks, window part
-    participant R as FindModeRegistry (core)
-    participant F as Find panel (Tags)
-    participant TM as Tasks, main part
-    participant V as Vault layer
-    TW->>R: register the list "Tasks"
-    F->>R: which lists are there?
-    F->>TW: mount into the panel, with the query
-    TW->>TM: change this task (note not open)
-    TM->>V: rewrite the line
-    V-->>TM: written, or refused
-    TM-->>TW: done, or not
-```
-
-The Find panel does not know what a task is. It gives the list the content of the search field and an empty element. The order of the two starts does not matter, because the panel also listens for later registrations. If the line cannot be changed, Tasks answers with "not changed"; the panel of Tags takes no part. The [Tasks page](tasks/capabilities/changing-a-task.md) shows the whole change.
-
 ## Crosscutting concepts
 
 ### Data and state
 
 | Data | Kept where | Lifetime or what happens if it is lost |
 |---|---|---|
-| Indexes of tags, tasks and links | Memory of the main process | Built again from the notes at each start |
+| Indexes of tasks and links | Memory of the main process | Built again from the notes at each start |
 | Settings, records and caches of a plugin | Drey's user data folder, or the storage of the window | Defaults apply, or the data is built again; see the page of the plugin |
 | What the owner asked a plugin to make: a changed line, a diagram, a render, the Blender project file | The vault or project folder | Ordinary files of the owner |
 
@@ -139,8 +117,8 @@ The Find panel does not know what a task is. It gives the list the content of th
 | Rule | Why | Held by |
 |---|---|---|
 | Import neither another plugin nor the code of the window or the main process. | Switching one off would break another. | `eslint.config.mjs` |
-| Handle the answer "nobody offers this". | Each plugin can be off. | `search.spec.ts` of the vault toolset for search by tag; a new meeting place needs its own test |
-| Register at most one provider for search and one for tasks. | Two answers would contradict each other. | `plugin-host.spec.ts` |
+| Handle the answer "nobody offers this". | Each plugin can be off. | *nothing* in general; a new meeting place needs its own test |
+| Register at most one provider for tasks, and none for search: the core has its own. | Two answers would contradict each other. | `plugin-host.spec.ts` |
 | Read no notes during activation. | Each start of Drey would wait. | *nothing* |
 | Ask the read point before content of a file that the plugin adds itself goes to a model ([INV-SYS-05](../../README.md#inv-sys-05-the-core-decides-what-may-reach-a-model-connection)). | The core cannot see what a plugin puts into a prompt. | *nothing* across plugins |
 | Write notes through the core, and announce files that another program wrote. | The guarded writer keeps the earlier text, and indexes and tabs follow. | *nothing* |
@@ -155,15 +133,14 @@ A new feature that may be switched off is a new plugin; the [guide for authors](
 
 **Plugins meet only in registries of the core.** Each plugin can then be off, and whoever asks a registry must accept the answer "nobody". The price is that a meeting over a command id is only a string: nothing checks at build time that somebody offers it. ([ADR-0044](../../../09_architecture_decisions/0044-runtime-plugin-system.md))
 
-**Search and tasks take one provider each.** A second one is refused and logged, so that the first is never replaced unseen. Running commands is stricter: the core accepts only the plugin with the id `terminal`, one of the few places where the core knows a plugin by name.
+**Search and tasks take one provider each.** The one for search is the core itself. A second one is refused and logged, so that the first is never replaced unseen. Running commands is stricter: the core accepts only the plugin with the id `terminal`, one of the few places where the core knows a plugin by name.
 
-**Indexes are kept in memory and built after the start.** Tags, Tasks and Backlinks each index all notes of the open workspace. All three are built on `ShownIndexes`, which keeps one index for each vault of the open workspace, and `SweptNoteIndex`, which knows what in it is old. They share one reading round of the core and ask for it only after activation, so the window does not wait. The price is that each start reads all notes again ([Large vaults](../../concepts/large-vaults.md)).
+**Indexes are kept in memory and built after the start.** Tasks and Backlinks each index all notes of the open workspace, and Search in the core does too. All three are built on `ShownIndexes`, which keeps one index for each vault of the open workspace, and `SweptNoteIndex`, which knows what in it is old. They share one reading round of the core and ask for it only after activation, so the window does not wait. The price is that each start reads all notes again ([Large vaults](../../concepts/large-vaults.md)).
 
 **A plugin that can run any program starts switched off.** Terminal runs programs with the owner's rights, and Blender runs Python in Blender. The owner has to switch such a plugin on; the manifest says `defaultEnabled: false`.
 
 ## Risks and technical debt
 
 - Plugins are trusted code and are not contained ([chapter 11](../../README.md#11-risks-and-technical-debt), row 1).
-- Search and the task list depend on Tags. The owner decided (2026-12-22) that the Find panel and search move into the core. It is not built ([The Find panel](tags/capabilities/find-panel.md#what-moves-to-the-core)).
 - Meetings over command ids have no typed contract.
 - The two readers of `.drey/blender.md` can drift apart.

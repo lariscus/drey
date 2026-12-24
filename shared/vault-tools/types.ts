@@ -2,6 +2,7 @@
  * What the vault tools share (ADR-0071): the result shape, what a tool
  * needs from the rest of the app, and what one call may do.
  */
+import type { LineMatcher } from '../note-search';
 import type { AppConfig } from '../app-config';
 import { isFolderRuleError } from './access-refusals';
 import type { OpenTabChange, OpenTabOutcome } from '../change-in-tab';
@@ -172,6 +173,8 @@ export interface VaultToolDeps {
    * has none at all (Drey Service), and no `tags` filter is offered.
    */
   getSearchProvider?: () => SectionSearchProvider | null;
+  /** Runs a model's regular expression where one that does not come back can be stopped. Absent (Drey Service): in this process. */
+  matchLines?: LineMatcher;
   /** The task index (the tasks plugin); `null` degrades `tasks_list`. */
   getTaskProvider: () => TaskQueryProvider | null;
   /** Only `mcp.yolo` is read: the write rule of a call that names none. */

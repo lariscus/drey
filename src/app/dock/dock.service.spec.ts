@@ -105,20 +105,21 @@ describe('DockService', () => {
       widget('git', 'left', 60),
       widget('outline', 'right', 20),
       widget('find', 'left', 30),
+      widget('tasks', 'right', 35),
       widget('templates', 'left', 40),
       widget('orders', 'left', 70),
     ]) {
       registry.registerPluginWidget(w);
     }
     const dock = make();
-    // The frame (req-425, D-171): Find moves right and opens; Outline is folded; the Assistant
+    // The frame (req-425, D-171): Search moves right and opens with Tasks under it; Outline is folded; the Assistant
     // waits. Templates, the stub and Orders, not on the frame, stand after the frame's panels, in the registry's order.
     const left = ['calendar', 'files', 'git', 'templates', 'stub', 'orders'];
-    const right = ['find', 'outline', 'backlinks', 'assistant'];
+    const right = ['find', 'tasks', 'outline', 'backlinks', 'assistant'];
     expect(dock.leftIds()).toEqual(left);
     expect(dock.rightIds()).toEqual(right);
     expect(left.filter((id) => !dock.closed(id))).toEqual(['calendar', 'files']);
-    expect(right.filter((id) => !dock.closed(id))).toEqual(['find', 'outline']);
+    expect(right.filter((id) => !dock.closed(id))).toEqual(['find', 'tasks', 'outline']);
     expect(right.filter((id) => dock.collapsed(id))).toEqual(['outline']);
 
     dock.move('orders', 'right', 0);

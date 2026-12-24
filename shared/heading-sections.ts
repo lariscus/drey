@@ -18,6 +18,9 @@ export interface Section {
   line: number;
   /** The section's text, heading line excluded, outer blank lines trimmed. */
   text: string;
+  /** Where `text` begins: its 1-based line, and how much white space was cut before it in that line. */
+  textLine: number;
+  textColumn: number;
 }
 
 const HEADING = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/;
@@ -34,13 +37,16 @@ export function splitSections(body: string): Section[] {
   let inFence = false;
 
   const flush = (): void => {
-    const text = buf.join('\n').replace(/^\s+|\s+$/g, '');
+    const whole = buf.join('\n');
+    const text = whole.replace(/^\s+|\s+$/g, '');
     // Drop an empty pre-heading section; keep every real heading section
     // even when its body is blank.
     if (level === 0 && text === '') {
       return;
     }
-    sections.push({ heading, level, line: startLine, text });
+    const cut = text === '' ? '' : whole.slice(0, whole.length - whole.trimStart().length);
+    const textLine = startLine + (level === 0 ? 0 : 1) + cut.split('\n').length - 1;
+    sections.push({ heading, level, line: startLine, text, textLine, textColumn: cut.length - cut.lastIndexOf('\n') - 1 });
   };
 
   for (let i = 0; i < lines.length; i++) {

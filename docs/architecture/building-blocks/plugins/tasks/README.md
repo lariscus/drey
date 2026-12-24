@@ -12,14 +12,14 @@ This page opens the block *Tasks* of [Drey](../../../README.md#5-building-block-
 
 - what counts as a task and how its marks are read and written,
 - the index of the task lines of all notes of the open workspace,
-- the list *Tasks* inside the Find panel, with its filters and order,
+- the panel *Tasks*, with its filters and order,
 - changing one task: done, due date, priority,
 - the helpers for task lines in the editor,
 - the daily digest of due tasks and its switch.
 
 **It is not responsible for**
 
-- the Find panel around the list: [Tags](../tags/README.md), which takes lists through a registry of the core,
+- the head of the panel, a field and a choice of scope: a control of the core, which [Search](../../../capabilities/search/the-search-panel.md) uses too,
 - writing a note safely: the [vault layer](../../vault-layer/README.md) and the [saving](../../../capabilities/saving.md) of the Shell,
 - deciding which tasks a model may see: the core, with a gate between the plugin and each model ([read point](../../read-point/README.md)).
 
@@ -30,7 +30,7 @@ This page opens the block *Tasks* of [Drey](../../../README.md#5-building-block-
 | Interface | Who uses it | What it is for |
 |---|---|---|
 | `TaskQueryProvider` | Assistant, vault toolset (also for programs on Drey's MCP server) | List tasks by filter and order; complete one |
-| A list in the Find panel | Tags, through the find-mode registry | The owner's view of the tasks |
+| Panel `tasks` and command `tasks.open` | Owner | See, filter and change the tasks |
 | Editor extensions and a menu row | Editor | Tick a line, pick a date or priority |
 | Settings page | Owner | Switch the digest on or off |
 
@@ -40,18 +40,17 @@ This page opens the block *Tasks* of [Drey](../../../README.md#5-building-block-
 |---|---|
 | [Plugin host](../../plugin-host/README.md) | Registration and the calls between the two parts |
 | [Vault layer](../../vault-layer/README.md) | Reading rounds, save and change notices, checked rewrite |
-| [Shell](../../shell/README.md) | Open tabs and their unsaved text, date picker, notifications |
-| [Tags](../tags/README.md), by command id only | Open the Find panel on the task list |
+| [Shell](../../shell/README.md) | Dock, head of the panel, open tabs and their unsaved text, date picker, notifications |
 
 ## Building block view
 
-![Tasks consists of the list, the editor extensions and the digest in the window, of the TaskQueryProvider and TaskIndex in the main process, and of changeTask and the task line rules that both use](parts.svg)
+![Tasks consists of the panel, the editor extensions and the digest in the window, of the TaskQueryProvider and TaskIndex in the main process, and of changeTask and the task line rules that both use](parts.svg)
 
 *The window part draws and handles open tabs; the main process part holds the index and changes closed notes.*
 
-### `createTasksFindMode`: the list
+### `TasksPanel`: the panel
 
-This function makes the mode *Tasks*, which draws the list inside the Find panel. Its choices (`TaskPrefs`) are: done tasks shown or hidden, which kinds of line, and the order by file, due date or priority. The panel gives it the search text and the scope, and `filterVisibleTasks` picks the tasks. For one note it reads the text of the tab; for a vault or all vaults it reads the index and replaces the lines of each unsaved tab with those of the tab (`withOpenBufferHits`), except for a note that git ignores (`ignoredTabs`). While the first reading round runs, it says that the index is being built. If a vault, a folder or a note in the scope could not be read, it names it.
+`TasksPanel` draws the panel: the head that `ui.createFindHeader` makes, with a filter and a scope that belong to Tasks alone, and the list below it. A search in the Search panel does not touch it. Its choices (`TaskPrefs`) are: the scope, done tasks shown or hidden, which kinds of line, and the order by due date, file or priority. By due date the tasks stand in groups; *Later* and *No date* begin folded if another group stands above them. The words in the filter are not stored, because a list that starts filtered would hide tasks. `filterVisibleTasks` picks the tasks. For one note it reads the text of the tab; for a vault or all vaults it reads the index and replaces the lines of each unsaved tab with those of the tab (`withOpenBufferHits`), except for a note that git ignores (`ignoredTabs`). While the first reading round runs, it says that the index is being built. If a vault, a folder or a note in the scope could not be read, it names it.
 
 ### `taskToggleExtension`, `taskCompletionExtension` and their neighbours: help in the editor
 
@@ -69,7 +68,7 @@ What is due depends on today. So when the day changes (`onDayChange`), `dayRedra
 
 ### `TaskIndex`: all task lines
 
-`TaskIndex` holds each task line with its text, line number, heading, marks and the tags of its section (`TaskRecord`), one index per vault of the open workspace. Templates, prompts and files that are no notes are left out, because a checkbox in a template is a pattern, not work to do. So is [what git ignores](../../../capabilities/search.md#what-git-ignores). The index is filled and kept current with the same shared code as the indexes of Tags and Backlinks ([The section index](../tags/capabilities/section-index.md)). After each change the main process part tells the window to fetch the list again.
+`TaskIndex` holds each task line with its text, line number, heading, marks and the tags of its section (`TaskRecord`), one index per vault of the open workspace. Templates, prompts and files that are no notes are left out, because a checkbox in a template is a pattern, not work to do. So is [what git ignores](../../../capabilities/search.md#what-git-ignores). The index is filled and kept current with the same shared code as the indexes of Search and Backlinks ([The section index](../../../capabilities/search/the-section-index.md)). After each change the main process part tells the window to fetch the list again.
 
 ### `changeTask` and `changeTaskIn`: one task changes
 
@@ -114,7 +113,7 @@ A task names its note and quotes its line, so it can be private text. The gate (
 |---|---|---|
 | Tasks and their marks | The text of the notes | Lost only with the notes |
 | Task index | Memory of the main process | Built again from the notes |
-| Shown done, kinds, order | Storage of the window | Defaults apply |
+| Scope, shown done, kinds, order | Storage of the window | Defaults apply |
 | Digest switch and day of the last digest | The plugin's configuration | The switch is on again, and the digest of today may come twice |
 
 ### Rules
@@ -134,7 +133,7 @@ Held by `tasks-scan.spec.ts` (a moved line is followed, a vanished one is refuse
 | A due date or priority is not part of the task's text. | A change finds its line by the text, so a changed date must not hide the task. | `tasks.spec.ts` |
 | A section and a tag mean here what they mean in the core. The plugin has its own copy of the rules, except for what a code block is: that comes from the core (`fencedLineFlags`). | A task takes over the tags of its section, so a search and the list must agree. | *nothing* compares the copy with the core |
 | An empty digest does not use up the day, and no digest goes out before the index is complete. | The owner would miss what is due today, because only one digest is sent a day. | `reminders.spec.ts` |
-| Say "being built" or "could not be read", not "no tasks", while something is missing. | An empty list reads as "nothing to do". | `find-mode.spec.ts`, `first-round.spec.ts` |
+| Say "being built" or "could not be read", not "no tasks", while something is missing. | An empty list reads as "nothing to do". | `tasks-panel.spec.ts`, `first-round.spec.ts` |
 | Each reader that serves a model puts the core's task gate around the provider ([INV-SYS-05](../../../README.md#inv-sys-05-the-core-decides-what-may-reach-a-model-connection)). | The provider gives out all tasks. | `tasks-gate.spec.ts` tests the gate; *nothing* stops a new reader from leaving it out |
 
 A new way to complete a task calls the task change. It does not look for the line itself.
@@ -149,10 +148,11 @@ A new way to complete a task calls the task change. It does not look for the lin
 
 **Who may see a task is decided outside the provider.** The core has one gate for each model. The price is that a new reader must remember to put the gate around the provider.
 
+**Tasks has a panel and a filter of its own.** A search never empties the list of tasks. The price is a second field on the screen when both panels are open. ([ADR-0154](../../../../09_architecture_decisions/0154-search-is-part-of-the-core.md), proposed)
+
 **The digest has no process of its own.** While Drey is closed nothing is sent. The next start sends one digest for all that became due in the meantime.
 
 ## Risks and technical debt
 
-- The Find panel belongs to Tags. With Tags switched off there is no task list, and a click on the digest does nothing. The owner decided that the panel moves into the core; it is not built.
 - The editor helpers and the index differ. The offers and badges skip the frontmatter and code blocks, `Ctrl+Enter` does not. The index reads the frontmatter like the body.
 - Completing through the provider passes no gate. Today only the owner's click in a task list of the Assistant does that; the tool a model gets can only list.

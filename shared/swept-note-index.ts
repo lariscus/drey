@@ -86,6 +86,9 @@ export class SweptNoteIndex<R> {
   private read = false;
   private unlistable = false;
   private gaps = NO_GAPS;
+  /** Notes that changed and could not be read since; the second set holds those of the running round. */
+  private notReread = new Set<string>();
+  private notRereadInRound = new Set<string>();
   private closed = false;
 
   constructor(private readonly options: SweptNoteIndexOptions<R>) {}
@@ -99,10 +102,10 @@ export class SweptNoteIndex<R> {
 
   /**
    * The folders and notes the last round could not read; `''` when it could not list the vault at all. What an
-   * earlier round read of them is still in the index.
+   * earlier round read of them is still in the index. With them the notes that could not be read again after a change.
    */
   get unread(): readonly string[] {
-    return this.unlistable ? [''] : this.gaps.unread;
+    return this.unlistable ? [''] : [...new Set([...this.gaps.unread, ...this.notReread])];
   }
 
   /** Whether the last round left notes or folders out because git ignores them. */
@@ -159,6 +162,7 @@ export class SweptNoteIndex<R> {
     const reindexed = new Map<string, R>();
     this.touchedInRound = touched;
     this.reindexedInRound = reindexed;
+    this.notRereadInRound = new Set();
     let gaps = NO_GAPS;
     let listing: readonly string[];
     try {
@@ -172,6 +176,7 @@ export class SweptNoteIndex<R> {
           (force || !this.byPath.has(path) || !sameStamp(this.stamps.get(path), stamp)),
         take: (note) => {
           if (!touched.has(note.path)) {
+            this.notRereadInRound.delete(note.path);
             taken.set(note.path, { record: parse(note.path, toLf(note.content)), stamp: note.stamp });
           }
         },
@@ -226,6 +231,7 @@ export class SweptNoteIndex<R> {
     this.read = true;
     this.unlistable = false;
     this.gaps = gaps;
+    this.notReread = this.notRereadInRound;
     this.byPath = next;
     this.stamps = nextStamps;
     this.listed = listedNow;
@@ -270,8 +276,19 @@ export class SweptNoteIndex<R> {
     this.listed = this.listed.filter((p) => p !== path);
   }
 
+  /** The note changed and could not be read: it keeps what is known of it, counts as unread, and the next round reads it. */
+  markUnread(path: string): void {
+    if (this.options.includes(path) && !this.gaps.isIgnored(path)) {
+      this.notReread.add(path);
+      this.notRereadInRound.add(path);
+      this.stamps.delete(path);
+    }
+  }
+
   /** A note that was read or deleted since the round is no gap any more. */
   private settle(path: string): void {
+    this.notReread.delete(path);
+    this.notRereadInRound.delete(path);
     if (this.gaps.unread.includes(path)) {
       this.gaps = { ...this.gaps, unread: this.gaps.unread.filter((place) => place !== path) };
     }

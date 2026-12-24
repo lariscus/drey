@@ -8,7 +8,7 @@ const SIDES: readonly DockSide[] = ['left', 'right', 'bottom'];
  * for them. Layouts were stored under these names, whether their plugin is there today or not; a new name never joins.
  */
 export const FRAME_VIEWS_BEFORE: readonly string[] = ['tickets.work', 'tickets.crew'];
-const STRIPS_BEFORE: Readonly<Record<SideDock, readonly string[]>> = { left: [...VIEW_FRAME.left, 'tickets', 'crew'], right: VIEW_FRAME.right };
+const STRIPS_BEFORE: Readonly<Record<SideDock, readonly string[]>> = { left: [...VIEW_FRAME.left, 'tickets', 'crew'], right: ['find', 'outline', 'backlinks', 'assistant'] };
 
 /** Every panel the frame named, in either strip. */
 const FRAME_PANELS: ReadonlySet<string> = new Set([...STRIPS_BEFORE.left, ...STRIPS_BEFORE.right]);

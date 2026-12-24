@@ -3,8 +3,8 @@
 <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
 <rect width="976" height="628" fill="#FFFFFF"/>
 <rect x="8" y="8" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
-<text x="164" y="35" font-size="15" text-anchor="middle" font-weight="600">Find panel of Tags</text>
-<text x="164" y="53" font-size="13" text-anchor="middle" fill="#52606D">shows the list</text>
+<text x="164" y="35" font-size="15" text-anchor="middle" font-weight="600">Shell</text>
+<text x="164" y="53" font-size="13" text-anchor="middle" fill="#52606D">shows the panel in a dock</text>
 <path d="M164 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
 <rect x="332" y="8" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
 <text x="488" y="35" font-size="15" text-anchor="middle" font-weight="600">Vault toolset</text>
@@ -19,8 +19,8 @@
 <rect x="22" y="134" width="932" height="110" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
 <text x="36" y="157" font-size="15" font-weight="700">In the window</text>
 <rect x="36" y="168" width="293.3" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="182.7" y="195" font-size="15" text-anchor="middle" font-weight="600">createTasksFindMode</text>
-<text x="182.7" y="213" font-size="13" text-anchor="middle" fill="#52606D">draws the list and holds its choices</text>
+<text x="182.7" y="195" font-size="15" text-anchor="middle" font-weight="600">TasksPanel</text>
+<text x="182.7" y="213" font-size="13" text-anchor="middle" fill="#52606D">filter, scope and list</text>
 <rect x="341.3" y="168" width="293.3" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="488" y="195" font-size="15" text-anchor="middle" font-weight="600">taskToggleExtension</text>
 <text x="488" y="213" font-size="13" text-anchor="middle" fill="#52606D">tick a line, pick dates and priorities</text>

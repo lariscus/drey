@@ -1,17 +1,18 @@
-/*
- * Tasks plugin styles (ADR-0044: plugin CSS is global — every rule is
- * scoped under the plugin's own root classes `.find-tasks` / `.find-task*`).
- * The Tasks mode lives inside the Find panel (req-161, board 9c); the panel's
- * group heads, empty line and the rest of its frame are the tags plugin's.
- */
+/* The panel `tasks` and the task signs in a note. This sheet is global. The panel's head, its groups and the line at its
+ * bottom edge are the base's (`find-header.css`, `search.css`). */
 
-/* ---- the Tasks mode's list: 52 px rows, checkbox 16, title 14/20, meta 13/18 ---- */
+.tasks-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 
-.find-tasks .find-task {
+/* A row: checkbox 16, title of up to two lines, and a line of due date, priority and heading. */
+.find-task {
   display: flex;
   gap: 10px;
   padding: 6px var(--space-3);
-  border-bottom: 1px solid var(--hover-bg);
 }
 
 .find-task-box {
@@ -48,7 +49,6 @@
 .find-task-body {
   display: flex;
   flex-direction: column;
-  gap: 1px;
   flex: 1;
   min-width: 0;
 }
@@ -62,9 +62,11 @@
   font-size: var(--fs-text);
   line-height: 20px;
   text-align: left;
-  white-space: nowrap;
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
@@ -87,11 +89,18 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  height: 20px;
   color: var(--text-4);
   font-size: var(--fs-text);
-  line-height: 18px;
+  line-height: 20px;
   white-space: nowrap;
   overflow: hidden;
+}
+
+.find-task-title:focus-visible,
+.find-badge:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
 }
 
 .find-task-heading {

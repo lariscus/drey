@@ -46,6 +46,7 @@ test('handbook: backlinks, outline, search, tasks, replace', async ({ page }) =>
 
   await panel(page, 'backlinks');
   await panel(page, 'find', false);
+  await panel(page, 'tasks', false);
   await panel(page, 'outline', false);
   await expect(dock(page, 'right')).toContainText('Hazel Bakery');
   await parkMouse(page);
@@ -59,26 +60,25 @@ test('handbook: backlinks, outline, search, tasks, replace', async ({ page }) =>
 
   await panel(page, 'find');
   await panel(page, 'outline', false);
-  await page.locator('.find-tab', { hasText: 'Search' }).click();
   const field = page.locator('.find .find-field .tag-field-input').first();
   await field.fill('launch');
   await field.press('Enter');
   await expect(page.locator('.find .find-hit').first()).toBeVisible();
   await shoot(page, 'panel-search', await dockPart(page, 'right', 620));
 
-  await field.fill('');
-  await field.press('Enter');
-  await page.locator('.find-tab', { hasText: 'Tasks' }).click();
-  await expect(page.locator('.find-tasks .find-task').nth(3)).toBeVisible();
+  await panel(page, 'tasks');
+  await panel(page, 'find', false);
+  await expect(page.locator('.find-tasks .find-task').first()).toBeVisible();
   await shoot(page, 'panel-tasks', await dockPart(page, 'right', 620));
 
-  await page.locator('.find-tab', { hasText: 'Search' }).click();
+  await panel(page, 'find');
+  await panel(page, 'tasks', false);
   await field.fill('routes');
   await field.press('Enter');
   await expect(page.locator('.find .find-hit').first()).toBeVisible();
-  await page.locator('.find .find-field [aria-label="Replace"]').first().click();
+  await page.locator('.find button[aria-label="Replace"]').click();
   await page.locator('.find .find-replace input').fill('rounds');
-  await page.locator('.find .find-replace [aria-label="Replace all"]').click();
+  await page.locator('.find .find-replace button', { hasText: 'Replace all' }).click();
   const modal = page.locator('.plugin-modal.tag-search-modal');
   await shoot(page, 'dialog-confirm-replace', await around(page, 16, modal));
   await page.keyboard.press('Escape');

@@ -1,0 +1,310 @@
+/* The head of a panel that finds things (`FindHeader`): Search and Tasks draw it. And the ⋯ menu of a panel. This sheet is global. */
+
+.find-header {
+  flex: none;
+}
+
+/* Read out only: the count, a second after the last change. */
+.find-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ONE bordered field carries the icon, the tag chips, the free text and Clear. */
+
+.find-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  box-sizing: border-box;
+  min-height: var(--field-h);
+  margin: 0 var(--space-2);
+  padding: 0 1px 0 var(--space-2); /* guard: Clear fills the field's height, inside its border */
+  background: var(--bg-search);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  color: var(--text-4);
+}
+
+.find-field:focus-within {
+  border-color: var(--accent);
+}
+
+/* An error beats the focus ring: the field stays red while it is typed in. */
+.find-field.find-field--error,
+.find-field.find-field--error:focus-within {
+  border-color: var(--status-deleted);
+}
+
+.find-field-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-4);
+}
+
+.find-field .tag-field {
+  position: static;
+  flex: 1;
+  min-width: 0;
+}
+
+.find-field .tag-field-chips {
+  gap: var(--space-1);
+}
+
+.find-field .tag-field-chip {
+  height: 22px;
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border-radius: var(--radius-chip);
+  font-size: var(--fs-text);
+}
+
+.find-field .tag-field-x {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-chip);
+  opacity: 1;
+}
+
+.find-field .tag-field-input,
+.find-input {
+  flex: 1 1 40px;
+  min-width: 0;
+  height: 30px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+}
+
+/* The text wraps up to three lines, then it scrolls. */
+.find-field .tag-field-input {
+  box-sizing: border-box;
+  min-width: 40px;
+  height: auto;
+  min-height: 30px;
+  max-height: 72px;
+  padding: 5px 0; /* guard: a 20 px line in the 30 px of the field */
+  overflow-y: auto;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  resize: none;
+  field-sizing: content;
+}
+
+/* Icon and Clear stay on the first line. */
+.find-field > .find-field-icon,
+.find-field > .icon-btn {
+  align-self: flex-start;
+  margin-top: 1px; /* guard: centred on the first line */
+}
+
+.find-field > .find-field-icon {
+  margin-top: 6px; /* guard: centred on the first line */
+}
+
+/* the #tag completion: under the field, the field's width */
+
+.find-field .tag-field-menu {
+  left: -1px;
+  right: -1px;
+  top: 100%;
+  min-width: 0;
+  margin-top: var(--space-2);
+  padding: var(--space-1);
+  background: var(--bg-input);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-card);
+  box-shadow: none;
+}
+
+.find-field .tag-field-option {
+  height: 28px;
+  padding: 0 var(--space-2) 0 var(--space-1);
+  border-radius: var(--radius-control);
+  gap: var(--space-2);
+}
+
+.find-field .tag-field-option:hover,
+.find-field .tag-field-option.active {
+  background: var(--hover-bg-strong);
+}
+
+.find-field .tag-field-option:active {
+  background: var(--press-bg);
+}
+
+.find-field .tag-field-option-tag {
+  font-size: var(--fs-text);
+  padding: 0 var(--space-2);
+  line-height: 22px;
+  border-radius: var(--radius-chip);
+}
+
+.find-field .tag-field-option-count {
+  font-size: var(--fs-text);
+  color: var(--text-4);
+}
+
+/* Where to look, as words, and the panel's own switches at the right. Below 320 px the long word gives way. */
+
+.find-options {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-height: 28px;
+  margin: var(--space-2);
+}
+
+.find-scope {
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 1px; /* guard: the pressed word stands inside its frame */
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+.find-scope-word {
+  height: 24px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--fs-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.find-scope-word:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.find-scope-word:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.find-scope-word[aria-checked='true'] {
+  background: var(--hover-bg-strong);
+  color: var(--text-primary);
+}
+
+.find-scope-word:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.find-scope-short {
+  display: none;
+}
+
+@container (max-width: 320px) {
+  .find-scope-word {
+    padding: 0 var(--space-1);
+  }
+
+  .find-scope-long {
+    display: none;
+  }
+
+  .find-scope-short {
+    display: inline;
+  }
+}
+
+.find-actions {
+  display: flex;
+  flex: none;
+  gap: 1px; /* guard: icons of one group */
+  margin-left: auto;
+}
+
+.find-actions .icon-btn {
+  width: 26px;
+}
+
+.find-field[hidden] {
+  display: none;
+}
+
+/* ---- the ⋯ menu (a popover in the document body) ---- */
+
+.find-menu {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2);
+  background: var(--bg-input);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-card);
+}
+
+.find-menu-label {
+  padding: var(--space-1) var(--space-2);
+  color: var(--text-4);
+  font-size: var(--fs-text);
+  line-height: 18px;
+}
+
+.find-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-text);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.find-menu-item:hover:not(:disabled),
+.find-menu-item:focus-visible {
+  background: var(--hover-bg-strong);
+  outline: none;
+}
+
+.find-menu-item:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.find-menu-item:disabled {
+  color: var(--text-4);
+  cursor: default;
+}
+
+.find-menu-check {
+  display: flex;
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.find-menu-sep {
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--border);
+}

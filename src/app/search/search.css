@@ -1,0 +1,251 @@
+/* Search (the panel `find`): its replace row, the hits and the line at the bottom edge. Its head is `find-header.css`; the group
+ * heads (`find-group`) are Tasks' as well. This sheet is global. */
+
+.find {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A letter as a switch: Aa, ab, .* */
+.find-glyph {
+  font-size: var(--fs-text);
+  line-height: 1;
+}
+
+.find-glyph.word {
+  border-bottom: 1px solid currentColor;
+}
+
+.find-replace {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  margin: 0 var(--space-2) var(--space-2);
+}
+
+.find-replace .find-field {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.find-replace[hidden],
+.find-foot[hidden],
+.find-group-rows[hidden] {
+  display: none;
+}
+
+.find-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: var(--space-1);
+}
+
+.find-group-line {
+  display: flex;
+  align-items: center;
+  margin-top: var(--space-1);
+}
+
+.find-group-line .icon-btn {
+  margin-right: var(--space-2);
+}
+
+.find-group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--text-4);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.find-group-head:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.find-group-head:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.find-group-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.find-chevron {
+  display: inline-flex;
+  flex: none;
+  /* The name stands over the hits' text. */
+  margin-right: calc(var(--space-1) * -1);
+  transition: transform var(--dur-fold) var(--ease-out);
+}
+
+.find-group-head[aria-expanded='false'] .find-chevron {
+  transform: rotate(-90deg);
+}
+
+.find-group-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+  font-size: var(--fs-text);
+  font-weight: 600;
+}
+
+.find-group-folder {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-text);
+}
+
+.find-group-vault {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 18px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+  font-size: var(--fs-text);
+}
+
+.find-group-count {
+  flex: none;
+  margin-left: auto;
+  font-size: var(--fs-text);
+}
+
+.find-hit-wrap {
+  position: relative;
+}
+
+.find-hit {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-1) var(--space-3) var(--space-2) 30px; /* guard: the text starts under the note's name, after the chevron */
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.find-hit:hover {
+  background: var(--hover-bg);
+}
+
+.find-hit:active {
+  background: var(--press-bg);
+}
+
+.find-hit[aria-current='true'] {
+  background: var(--active-bg);
+}
+
+.find-hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.find-hit-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: var(--fs-text);
+  line-height: 20px;
+}
+
+.find-hit-heading {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.find-hit-loc {
+  flex: none;
+  color: var(--text-4);
+  font-size: var(--fs-text);
+}
+
+.find-hit-unsaved {
+  flex: none;
+  color: var(--status-modified);
+  font-size: var(--fs-text);
+}
+
+.find-hit-snippet {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--text-3);
+  font-size: var(--fs-text);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.find-mark {
+  border-radius: var(--radius-chip);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--text-primary);
+}
+
+/* With Replace open: what goes, and what comes in its place. */
+.find-del {
+  background: var(--diff-del-bg);
+  color: var(--danger);
+  text-decoration: line-through;
+}
+
+.find-ins {
+  background: var(--diff-add-bg);
+  color: var(--success);
+  text-decoration: none;
+}
+
+.find-more {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-1) 0;
+}
+
+/* What the list cannot know, at the bottom edge so that no hit moves. */
+.find-foot {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  flex: none;
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-3);
+  font-size: var(--fs-text);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.find-foot svg {
+  flex: none;
+  color: var(--warning);
+}

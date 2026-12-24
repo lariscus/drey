@@ -36,7 +36,9 @@ export async function changeInTab(
   after: string,
 ): Promise<TabChangeOutcome> {
   const at = { vaultId: note.vaultId };
-  documents.setBuffer(note.path, after, at);
+  if (!documents.setBuffer(note.path, after, at)) {
+    return 'undone';
+  }
   await documents.save(note.path, at);
   const tab = documents.get(note.path, at);
   if (tab === null) {

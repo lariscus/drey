@@ -50,7 +50,6 @@ addLook({
     'apps/service-window/src/app/sessions/session-detail.css': ['.title'],
     'src/app/conversation/host/conversation-host.css': ['.assistant-head-speaker'],
     'plugins/git/renderer/git.css': ['.git-dialog-title'],
-    'plugins/tags/renderer/tags.css': ['.find-tab'],
     'plugins/terminal/renderer/terminal.css': ['.term-head .term-title'],
     'src/app/calendar/calendar.css': ['.head.in-frame .month'], // the month stands in for the panel title (headerReplacesTitle)
     'src/app/dock/dock.css': ['.editor-band .title'],
@@ -156,7 +155,7 @@ addLook({
       '.git-change .badge', // the git status letter -- borderline, req-631
       '.git-diff',
     ],
-    'plugins/tags/renderer/tags.css': ['.tag-search-diff-del'],
+    'src/app/search/note-changes.css': ['.tag-search-diff-del'],
     'plugins/templates/renderer/templates.css': [
       '.tpl-pick-head', // the template picker's head -- borderline, req-631
       '.tpl-pick-body', // the template's source

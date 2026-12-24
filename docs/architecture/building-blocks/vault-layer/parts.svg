@@ -53,12 +53,17 @@
 <rect x="651.3" y="244" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="802.7" y="271" font-size="15" text-anchor="middle" font-weight="600">DailyNoteManager</text>
 <text x="802.7" y="289" font-size="13" text-anchor="middle" fill="#52606D">creates a day's note from a template</text>
-<rect x="22" y="318" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="252" y="345" font-size="15" text-anchor="middle" font-weight="600">VaultChangeAnnouncer</text>
-<text x="252" y="363" font-size="13" text-anchor="middle" fill="#52606D">tells window and plugins what changed</text>
-<rect x="494" y="318" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="724" y="345" font-size="15" text-anchor="middle" font-weight="600">NoteSweeper</text>
-<text x="724" y="363" font-size="13" text-anchor="middle" fill="#52606D">reads all notes once for all plugins</text>
+<rect x="22" y="318" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="173.3" y="345" font-size="15" text-anchor="middle" font-weight="600">VaultChangeAnnouncer</text>
+<text x="173.3" y="363" font-size="13" text-anchor="middle" fill="#52606D">tells window and plugins what changed</text>
+<rect x="336.7" y="318" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="345" font-size="15" text-anchor="middle" font-weight="600">NoteSweeper</text>
+<text x="488" y="363" font-size="13" text-anchor="middle" fill="#52606D">reads all notes once for all indexes</text>
+<a href="../../capabilities/search/the-section-index.md">
+<rect x="651.3" y="318" width="302.7" height="62" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="802.7" y="345" font-size="15" text-anchor="middle" font-weight="600">SectionIndex <tspan fill="#2F6FAB">&#9656;</tspan></text>
+<text x="802.7" y="363" font-size="13" text-anchor="middle" fill="#52606D">all sections, for the search</text>
+</a>
 <rect x="22" y="392" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="252" y="419" font-size="15" text-anchor="middle" font-weight="600">VaultManager</text>
 <text x="252" y="437" font-size="13" text-anchor="middle" fill="#52606D">the registry: which folders are vaults, which is active</text>

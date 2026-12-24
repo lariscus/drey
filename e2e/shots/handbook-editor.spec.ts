@@ -23,7 +23,7 @@ test('handbook: window, menus, editor, palettes, columns', async ({ page }) => {
   await openNote(page, 'Spring launch');
   await fold(page, 'daily');
   const editor = page.locator('app-editor').filter({ visible: true }).first();
-  // Find with a search in it, so that the right dock shows what it is for.
+  // Search with hits in it, so that the right dock shows what it is for.
   const search = page.locator('.find .find-field .tag-field-input').first();
   await search.fill('launch');
   await search.press('Enter');

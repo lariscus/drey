@@ -51,9 +51,10 @@ describe('a Linux install and its updater (the real electron-updater classes)', 
     const service = new UpdateService({
       getMainWindow: () => null,
       quitThen: () => undefined,
-      appConfig: { get: () => DEFAULT_APP_CONFIG, patch: () => DEFAULT_APP_CONFIG } as unknown as AppConfigStore,
+      appConfig: { get: () => DEFAULT_APP_CONFIG, patch: () => DEFAULT_APP_CONFIG, onChange: () => () => undefined } as unknown as AppConfigStore,
       createUpdater: () => updater as unknown as UpdaterHandle,
       notifyOnly: () => true,
+      pluginsStoppedBy: () => Promise.resolve([]),
     });
     await service.checkManually();
     expect(service.status().error).toBe(null);
