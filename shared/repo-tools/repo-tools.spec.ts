@@ -88,7 +88,7 @@ describe('RepoTools (req-611)', () => {
   });
 
   it('searches with git grep, fixed text unless asked, and drops hits in denied files', async () => {
-    const h = host({}, () => ({ code: 0, stdout: 'src/a.ts:3:const nut = 1;\n.env:1:NUT=secret\n', stderr: '' }));
+    const h = host({ 'C:/work/game/src/a.ts': 'const nut = 1;' }, () => ({ code: 0, stdout: 'src/a.ts:3:const nut = 1;\n.env:1:NUT=secret\n', stderr: '' }));
     const out = await run(new RepoTools(h), 'repo_grep', { query: 'nut' });
     expect(h.calls[0]).toEqual(expect.arrayContaining(['grep', '-n', '-I', '-F', '-e', 'nut']));
     expect(out).toContain('src/a.ts:3: const nut = 1;');

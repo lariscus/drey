@@ -62,6 +62,19 @@ function inside(root: string, path: string): boolean {
   return fold(path) === fold(root) || fold(path).startsWith(`${fold(root)}/`);
 }
 
+/**
+ * Where `path` really lies, every link followed, relative to the repository; null: outside it; undefined: it
+ * is not there. git's own listing and search walk a folder link too, so what they name is judged by both places.
+ */
+export async function realPlace(host: RepoHost, repo: RepoRef, path: string): Promise<string | null | undefined> {
+  const real = await host.realpath(`${slashes(repo.root)}/${path}`).catch(() => null);
+  const root = slashes(await host.realpath(repo.root).catch(() => repo.root));
+  if (real === null) {
+    return undefined;
+  }
+  return inside(root, slashes(real)) ? slashes(real).slice(root.length + 1) : null;
+}
+
 /** The absolute file a read may open: on no deny list, and inside the repository once links are followed. */
 export async function resolvedFile(host: RepoHost, repo: RepoRef, path: string): Promise<string> {
   assertReadable(path, repo.deny);
