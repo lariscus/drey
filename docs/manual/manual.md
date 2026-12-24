@@ -1154,7 +1154,19 @@ plugins* and restart Drey.
   between the parts, `Ctrl+Shift+W` closes one.
 - `Ctrl+C` copies when text is selected, otherwise it interrupts the program.
   `Ctrl+V` pastes.
+- `Ctrl+F` finds text in a terminal. `Enter` and `Shift+Enter` go to the next
+  and the previous match, `Escape` closes the bar.
+- `Ctrl` and a click open a web address, or a link a program made. Hold the
+  pointer over such a link to see where it leads.
+- *Open in terminal* in the menu of a folder or file in Files opens a terminal in
+  that folder. *Open in system terminal* starts the one of your system.
 - *Maximize panel* gives the terminal the whole middle of the window.
+
+Some shells, such as the Command Prompt, take every line break of a pasted text
+as `Enter`. Drey then shows the lines and asks before it pastes them. A text with
+hidden characters is not pasted there. The first time a program in a terminal
+wants to put something on the clipboard, Drey shows the text and asks; the answer
+holds until the shell ends. Programs can never read the clipboard.
 
 Hiding the panel or switching the workspace ends nothing. Closing a tab or Drey
 asks first if a program still runs. At the next start your terminals come back in

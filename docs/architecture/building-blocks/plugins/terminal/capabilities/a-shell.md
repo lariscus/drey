@@ -74,7 +74,7 @@ sequenceDiagram
 
 **2. The program.** The window sends the name of the profile. `TerminalService` looks it up in the catalog.
 
-**3. The folder** (`resolveStartFolder`). Links are followed to their real place. This place must lie in a folder of the open workspace or in your home folder. A saved tab may point to a folder that is gone or no longer in the workspace. Then the pane tries the usual start folder, once, before it shows a refusal.
+**3. The folder** (`resolveStartFolder`). Links are followed to their real place. This place must lie in a folder of the open workspace or in your home folder. A saved tab may point to a folder that is gone or no longer in the workspace. Then the pane tries the usual start folder, once, before it shows a refusal. A folder you picked with *Open in terminal* goes before the fixed folder of a profile, and no other one takes its place.
 
 **4. The variables** (`shellEnvironment`). The shell gets your environment without the variables that belong to Drey. A Drey that you start from the terminal would otherwise take itself for a part of the running one.
 
@@ -110,6 +110,16 @@ The limit applies to each session. A flood in one terminal does not slow down th
 
 A command of another plugin has no pane that could confirm, and neither has a terminal of a workspace that is not in front. There the main process itself confirms each piece as soon as it arrives. The other plugin can therefore never slow the command down, and nothing keeps a flood of output away from it.
 
+## Pasting, the clipboard and links
+
+What a program prints is not trusted. A log file or a server at the other end of ssh can print anything, also a sequence that asks the terminal to do something.
+
+**A paste** goes through one place, whichever way it was made (`TerminalClipboard` in the core), and that place asks the plugin (`mayPaste`). Many shells mark a paste as one block and wait for your Enter. Such a shell gets the text whole. In others, such as cmd, each line break is an Enter. There you see the lines and confirm them, and a text with characters that cannot be seen is refused. A control character is refused everywhere, because it could end the mark of the block early.
+
+**The clipboard.** A program may ask the terminal to write to the clipboard. `ClipboardAsk` shows the text and asks once per shell; the settings can allow or forbid it for all. Old output that is drawn again after a switch of the workspace writes nothing. A program that asks what is on the clipboard gets no answer.
+
+**A link** a program made can carry any text. So its real target shows at the pointer, with the host first. Only `http` and `https` open, with Ctrl and a click.
+
 ## The end
 
 - **The shell ends itself**, because you type `exit` or the program is done. The PTY host sends what it still holds, then the exit code. The pane stays, so you can read the last lines, and shows **Exited** with **Restart**.
@@ -125,6 +135,7 @@ What happens when the window closes, Drey quits or something crashes is on [Clos
 | **Judge the folder only after links are followed.** | A link in a vault could lead anywhere. | `start-folder.spec.ts` |
 | **Each call checks the window it comes from.** A late call for an ended session is ignored without an error. | Another window could type into your shell. | `terminal-service.spec.ts` |
 | **Each piece of output is confirmed once, after the view has processed it.** | If a confirmation is missing, the program waits for ever. If it comes too early, the window drowns. | `host-core.spec.ts` for waiting and going on. *No test for the confirming in the window.* |
+| **Every paste and every clipboard write passes the plugin's question.** | A copied text could run a command, or a program could swap what you copied. | `typed-command.spec.ts`, `asks.spec.ts`, `osc.spec.ts`; `terminal-find.spec.ts` in the built app |
 | **Send what is collected before the end.** | The last line often holds the error message. | `host-core.spec.ts` |
 | **Load `node-pty` only in the PTY host.** It is native code. | A crash in it would take the main process down, and your unsaved notes with it. | *No test.* |
 | **Remove Drey's own variables.** | See step 4. | `shell-environment.spec.ts` |
