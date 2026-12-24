@@ -35,6 +35,7 @@ class HeldJob implements RunJob {
   constructor(
     readonly name: string,
     private readonly holder: ChildProcessWithoutNullStreams,
+    private readonly answerTimeoutMs = ANSWER_TIMEOUT_MS,
   ) {
     createInterface({ input: holder.stdout }).on('line', (line) => this.waiting.shift()?.(line));
     holder.stderr.resume();
@@ -72,7 +73,7 @@ class HeldJob implements RunJob {
     if (this.gone) {
       return Promise.resolve(null);
     }
-    const answer = this.answer(ANSWER_TIMEOUT_MS);
+    const answer = this.answer(this.answerTimeoutMs);
     this.holder.stdin.write(`${line}\n`);
     return answer;
   }
@@ -105,6 +106,7 @@ export interface RunJobsDeps {
   readonly platform?: NodeJS.Platform;
   readonly start?: (file: string, args: readonly string[], options: { readonly windowsHide: true; readonly env: NodeJS.ProcessEnv }) => ChildProcessWithoutNullStreams;
   readonly readyTimeoutMs?: number;
+  readonly answerTimeoutMs?: number;
 }
 
 /** Opens the jobs. Without one a command runs all the same; only what it leaves behind is not seen. */
@@ -122,7 +124,7 @@ export class RunJobs {
     const name = jobNameOf(sessionId);
     let job: HeldJob;
     try {
-      job = new HeldJob(name, (this.deps.start ?? spawn)('powershell.exe', holdJobArgs(name), { windowsHide: true, env: helperEnvironment(process.env) }));
+      job = new HeldJob(name, (this.deps.start ?? spawn)('powershell.exe', holdJobArgs(name), { windowsHide: true, env: helperEnvironment(process.env) }), this.deps.answerTimeoutMs);
     } catch (error) {
       return this.none(error instanceof Error ? error.message : String(error));
     }

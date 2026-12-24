@@ -34,7 +34,9 @@ const SHELLS = [undefined, ...(fs.lstatSync(STORE_SHELL, { throwIfNoEntry: false
 let dir = '';
 const strangers: ChildProcess[] = [];
 const jobs: RunJob[] = [];
-const opener = new RunJobs({ log: () => undefined, readyTimeoutMs: 30_000 });
+/** Without its helper a run says nothing of what it left, and a spec here would wait for that: the reason is printed. */
+const log = (message: string): void => console.warn(message);
+const opener = new RunJobs({ log, readyTimeoutMs: 30_000, answerTimeoutMs: 30_000 });
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'terminal-run-job-'));
@@ -58,7 +60,7 @@ function stranger(): ChildProcess {
 
 function rig(program?: string) {
   const registry = new SessionRegistry();
-  const leftovers = new RunLeftovers(() => undefined);
+  const leftovers = new RunLeftovers(log);
   let runs: CommandRuns;
   const host = {
     spawn: async ({ sessionId, file, args, cwd }: { sessionId: string; file: string; args: readonly string[]; cwd: string }) => {
@@ -82,7 +84,7 @@ function rig(program?: string) {
     newSessionId: () => `spec-${process.pid}-${path.basename(dir)}-${id++}`,
     killTree: async (pid) => void (await killProcessTree(pid)),
     killTreeNow: (pid) => void killProcessTreeNow(pid),
-    log: () => undefined,
+    log,
     openJob: async (sessionId) => {
       const job = await opener.open(sessionId);
       if (job !== null) {
