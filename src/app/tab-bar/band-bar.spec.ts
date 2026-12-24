@@ -255,10 +255,12 @@ describe('BandBar (req-766)', () => {
   });
 
   it('the tab menu divides the area, greyed with the reason where it cannot; Close others closes every other document of the area', async () => {
+    pager.setAreaHeight(600);
     const items = rightMenu(tab('b.md'));
     expect(items.map((b) => b.textContent?.trim())).toEqual([
       'Close tab',
       'Divide rightNot enough room',
+      'Divide down',
       'Move to left dock',
       'Move to right dock',
       'Move to bottom dock',
@@ -268,7 +270,7 @@ describe('BandBar (req-766)', () => {
       'Close all',
     ]);
     expect(items[1].disabled).toBe(true);
-    items[7].click();
+    items[8].click();
     await vi.waitFor(() => expect(editor.openDocs().map((d) => d.path)).toEqual(['b.md']));
     fixture.detectChanges();
     expect(el.querySelector('.ctx-menu')).toBeNull();

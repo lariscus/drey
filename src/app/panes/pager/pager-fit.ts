@@ -17,7 +17,10 @@ export const READABLE_COLUMN_PX = 768;
  */
 export const BESIDE_COLUMN_PX = 420;
 
-/** The seam between two columns. */
+/** The least height of an area, its tab row included (ADR-0156). */
+export const AREA_HEIGHT_PX = 240;
+
+/** The seam between two columns, and between two areas above each other. */
 export const COLUMN_SEAM_PX = 1;
 
 /** The lane of the comments and changes (req-831, board A): all of it, the marker strip's and the scrollbar's 16 px included. */
@@ -26,7 +29,7 @@ export const LANE_PX = 288;
 /** The text keeps this much beside the lane; under it the cards stand in the text. */
 export const LANE_TEXT_MIN_PX = 560;
 
-/** How many columns of `columnPx` (readable ones by default) fit a document area `areaWidth` px wide; 0 when not one. */
+/** How many columns of `columnPx` (readable ones by default) fit a document area `areaWidth` px wide; 0 when not one. Heights count the same way. */
 export function columnsThatFit(areaWidth: number, columnPx = READABLE_COLUMN_PX): number {
   if (!Number.isFinite(areaWidth) || areaWidth <= 0) {
     return 0;

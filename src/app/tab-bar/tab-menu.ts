@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, HostListener, computed, inject, inp
 import { EditorService } from '../services/editor.service';
 import { HistoryService } from '../history';
 import { KeybindingService } from '../keybindings';
-import { DIVIDE_REASONS, PagerService, PaneService, type PaneRegion } from '../panes';
+import { DIVIDE_REASONS, PagerService, PaneService, type DivideTo, type PaneRegion } from '../panes';
 import { I18nPipe } from '../i18n';
 import { OverlayGuardDirective } from '../services/overlay-guard.directive';
 import { ViewService, type ViewDef } from '../views';
@@ -53,6 +53,10 @@ export class TabMenu {
   protected readonly views = inject(ViewService);
 
   protected readonly reasons = DIVIDE_REASONS;
+  protected readonly divisions = [
+    { to: 'right', label: 'pager.divide_right', command: 'pager.divideRight' },
+    { to: 'down', label: 'pager.divide_down', command: 'pager.divideDown' },
+  ] as const;
 
   readonly at = input.required<TabMenuAt>();
   readonly closed = output<void>();
@@ -124,9 +128,13 @@ export class TabMenu {
     void this.history.show(path);
   }
 
-  protected divideRight(): void {
+  protected divide(to: DivideTo): void {
     this.close();
-    this.pager.divideRight(this.at().paneId);
+    if (to === 'right') {
+      this.pager.divideRight(this.at().paneId);
+    } else {
+      this.pager.divideDown(this.at().paneId);
+    }
   }
 
   /** Moves the tab's pane into a dock's editor band. */

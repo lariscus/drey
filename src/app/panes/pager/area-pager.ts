@@ -1,5 +1,6 @@
 import { computed, signal, type Signal } from '@angular/core';
-import type { DrawnArea, PaneArea } from '../pane-areas';
+import type { DrawnArea } from '../drawn-areas';
+import type { PaneArea } from '../pane-areas';
 import { caretAfterPull, pulledBy, type CaretOnPull } from '../pane-band';
 import type { PaneService } from '../pane.service';
 import { columnWidths, movedSeam } from './column-shares';
@@ -166,7 +167,7 @@ export class AreaPager {
   }
 
   seamValue(seam: number): SeamValue {
-    return seamValueOf(this.widths()[seam], this.widths()[seam + 1]);
+    return seamValueOf([this.widths()[seam], this.widths()[seam + 1]], BESIDE_COLUMN_PX);
   }
 
   /** Whether `paneId` stands in a column. */

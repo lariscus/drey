@@ -14,20 +14,21 @@ const SAME = 1e-6;
 
 /**
  * The columns' widths in px, seams taken off: each its share, none under 420 px. A column whose share would be less is
- * held there and the others give, in proportion. Equal where nothing is set or not even 420 px each fit.
+ * held there and the others give, in proportion. Equal where nothing is set or not even 420 px each fit. The heights of
+ * the areas in a column follow the same rule with another `least`.
  */
-export function columnWidths(shares: readonly number[] | undefined, count: number, areaWidth: number): number[] {
+export function columnWidths(shares: readonly number[] | undefined, count: number, areaWidth: number, least = BESIDE_COLUMN_PX): number[] {
   const room = Math.max(0, areaWidth - (count - 1) * COLUMN_SEAM_PX);
   const equal = Array.from({ length: count }, () => room / count);
-  if (shares === undefined || shares.length !== count || room <= count * BESIDE_COLUMN_PX) {
+  if (shares === undefined || shares.length !== count || room <= count * least) {
     return equal;
   }
   const held = new Set<number>();
   for (;;) {
-    const free = room - held.size * BESIDE_COLUMN_PX;
+    const free = room - held.size * least;
     const sum = shares.reduce((all, share, at) => (held.has(at) ? all : all + share), 0);
-    const widths = shares.map((share, at) => (held.has(at) ? BESIDE_COLUMN_PX : (share / sum) * free));
-    const short = widths.findIndex((width, at) => !held.has(at) && width < BESIDE_COLUMN_PX);
+    const widths = shares.map((share, at) => (held.has(at) ? least : (share / sum) * free));
+    const short = widths.findIndex((width, at) => !held.has(at) && width < least);
     if (short === -1) {
       return widths;
     }
@@ -40,9 +41,9 @@ export function columnWidths(shares: readonly number[] | undefined, count: numbe
  * wide. Only its two neighbours change, and it stops at 420 px on both sides. A column elsewhere that the window holds
  * at 420 px keeps the share it was given. `null`: every column is equal again, there is nothing to keep.
  */
-export function movedSeam(shares: readonly number[] | undefined, widths: readonly number[], seam: number, leftPx: number): readonly number[] | null {
+export function movedSeam(shares: readonly number[] | undefined, widths: readonly number[], seam: number, leftPx: number, least = BESIDE_COLUMN_PX): readonly number[] | null {
   const pair = widths[seam] + widths[seam + 1];
-  const left = Math.max(BESIDE_COLUMN_PX, Math.min(pair - BESIDE_COLUMN_PX, leftPx));
+  const left = Math.max(least, Math.min(pair - least, leftPx));
   // What a pixel is worth, read off a column that shows its share: the widest is held only when all are.
   const widest = widths.indexOf(Math.max(...widths));
   const before = shares ?? widths;

@@ -22,6 +22,7 @@ import { VaultService } from '../vault';
 import { WorkspaceService } from '../workspace';
 import { ZenService } from '../services/zen.service';
 import { WindowChromeService } from './window-chrome.service';
+import type { MessageKey } from '../../../shared/i18n';
 import { I18nService } from '../i18n';
 import { duplicateSelection } from '@markdown-surface/markdown-commands';
 import type { EditCommand } from '../../../shared/ipc-api';
@@ -145,6 +146,12 @@ export class MenuService {
    */
   private hint(commandId: string): string | undefined {
     return this.keys.hint(commandId) || undefined;
+  }
+
+  /** *Divide right* or *Divide down*: greyed with its reason in the place of the chord while it cannot run. */
+  private divideItem(label: MessageKey, commandId: string): MenuItem {
+    const blocked = this.keys.blocked(commandId);
+    return { kind: 'item', label: this.i18n.t(label), hint: blocked ?? this.hint(commandId), run: blocked === null ? () => this.run(commandId) : undefined };
   }
 
   /**
@@ -461,12 +468,8 @@ export class MenuService {
           hint: this.hint('pane.focusPrev'),
           run: () => this.run('pane.focusPrev'),
         },
-        {
-          kind: 'item',
-          label: this.i18n.t('pager.divide_right'),
-          hint: this.keys.blocked('pager.divideRight') ?? this.hint('pager.divideRight'),
-          run: this.keys.blocked('pager.divideRight') === null ? () => this.run('pager.divideRight') : undefined,
-        },
+        this.divideItem('pager.divide_right', 'pager.divideRight'),
+        this.divideItem('pager.divide_down', 'pager.divideDown'),
         {
           kind: 'item',
           label: 'Reset layout',

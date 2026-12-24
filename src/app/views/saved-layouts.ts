@@ -161,8 +161,8 @@ function fingerprint(layout: SavedLayout): string {
 }
 
 /** An area as layout: its documents and widths, not its active document or how many columns it shows. */
-function areaPrint({ id, panes, width, from, order, shares }: AreaSnapshot): unknown {
-  return { id, panes, width: Math.round(width * 1000), from, order, shares: readColumnShares(shares) };
+function areaPrint({ id, panes, column, width, height, from, order, shares }: AreaSnapshot): unknown {
+  return { id, panes, column, width: Math.round(width * 1000), height: Math.round((height ?? 1) * 1000), from, order, shares: readColumnShares(shares) };
 }
 
 function sortedEntries<T>(record: Readonly<Record<string, T>> | undefined): [string, T][] {
