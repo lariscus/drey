@@ -8,6 +8,7 @@
  * replayed as sent (the sent message holds the body), and a quote from a refused file is taken out of the question.
  */
 import type { ChatMessage } from '../../../shared/llm';
+import { namedOnly } from '../../../shared/conversation';
 import type { ChatNoteTurn } from './chat-note.js';
 
 /** Reads one attachment of the owner's turn `turn` (its index in the note) fresh; `null` = missing/unreadable. */
@@ -25,6 +26,8 @@ export interface UserTurnOptions {
   readonly closed?: (turn: number, path: string) => string | null;
   /** ADR-0141: whether the file the selection quoted into turn `turn` came from is refused to this turn's reader. */
   readonly quoteClosed?: (turn: number) => boolean;
+  /** The name the model reads a file of turn `turn` by in this call; null (or no option): its text is read and sent again. */
+  readonly named?: (turn: number, path: string) => string | null;
 }
 
 /** The line a quote from a refused file stands as. */
@@ -70,6 +73,10 @@ async function attachmentLine(path: string, index: number, read: AttachmentReade
   if (path === options.documentPath) {
     return documentLine(path);
   }
+  const name = options.named?.(index, path) ?? null;
+  if (name !== null) {
+    return `FILE (${name}): ${namedOnly(path)}`;
+  }
   const body = await read(path, index);
   if (body === null) {
     options.warnings.push(`attachment not found: ${path}`);
@@ -91,9 +98,9 @@ export function withoutQuote(text: string): string {
   return lines.slice(lines[at] === '' ? at + 1 : at).join('\n');
 }
 
-/** A past turn's document, named (req-674; the wording of `documentStub` in `main/ask-prompts.ts`). */
-function documentLine(path: string): string {
-  return `DOCUMENT (${path}): [not repeated here — the newest message carries its current text]`;
+/** A past turn's document, named (req-674): only the newest message has it, by its text or by its name. */
+export function documentLine(path: string): string {
+  return `DOCUMENT (${path}): [not repeated here: the newest message has it as it is now]`;
 }
 
 export function appendLine(text: string, line: string): string {

@@ -5,8 +5,11 @@
  * the naming call. `system-prompt.ts` assembles the system prompt around
  * the role text (environment, tools, rules — ADR-0071).
  */
-import type { AskRequest } from '../shared/ask';
+import type { AskFile, AskRequest } from '../shared/ask';
 import { MAX_EXTRA_FILES } from '../shared/ask.js';
+import { documentLine } from '../shared/replay-user-turn.js';
+import { namedOnly } from '../../../shared/conversation';
+import { CARRIED, type Naming } from './naming';
 
 export const ASK_SYSTEM = `This conversation is about a Markdown document. The user either asks a question about it or gives an instruction to change it. Further files may be attached below the document; treat them as read-only reference for this reply.
 
@@ -29,8 +32,11 @@ Earlier turns of this conversation are shown as plain text; these two reply form
  * above stays the protocol for a call without tools.
  */
 // req-675: the write rule left the signature — a change to the document always waits as a change; req-830: one call is one change, with its why.
-export function askToolsSystem(path: string): string {
-  return `This conversation is about a Markdown document: \`${path}\`. Its current text is in the user message. The user either asks a question about it or gives an instruction to change it. Further files may be attached below the document; treat them as read-only reference for this reply.
+export function askToolsSystem(path: string, named = false): string {
+  const where = named
+    ? 'The user message names it without its text: read what you need of it with vault_read before you say anything about it or change it. What you read earlier in this conversation may be older than the document.'
+    : 'Its current text is in the user message.';
+  return `This conversation is about a Markdown document: \`${path}\`. ${where} The user either asks a question about it or gives an instruction to change it. Further files may be attached below the document; treat them as read-only reference for this reply.
 
 - Question (answer only, change nothing): answer in plain prose. No JSON, no code fences around the answer.
 - Change: call vault_edit with the document's path and replace exactly the text that has to change; copy old_text from the document character for character, never from memory; when the call does not match, the error quotes the file's closest line: re-copy from it and retry. One vault_edit call is one change for the user: everything that changes for the same reason goes into that call's edits, with its why (which part it is about, what is wrong, why it matters, what your wording changes); another reason is another call. Use vault_write with mode "overwrite" only to restructure the whole document. Your changes are not written into the document: each call waits as one change, with your why, that the user accepts or rejects as a whole. Make every change the user asked for; a later edit builds on your earlier ones. When the changes are made, say in one or two sentences what you changed; never repeat the document in your reply.
@@ -88,17 +94,14 @@ export function openCommentsBlock(path: string, count: number): string {
   );
 }
 
-/** What a past turn's DOCUMENT block replays as (req-674): one call carries the document once, in its newest message. */
-export function documentStub(path: string): string {
-  return `DOCUMENT (${path}): [not repeated here — the newest message carries its current text]`;
-}
-
 /** The per-turn extras of an ask message (req-674). */
 export interface AskMessageParts {
   /** What changed in the document since Pia's last turn (`sectionChangesBlock`); null when nothing did. */
   readonly changes?: string | null;
   /** False: the document is named, not repeated — the message as the history keeps it. Default true. */
   readonly documentInline?: boolean;
+  /** Which files the call's model reads itself: they stand as a line. Absent: every file rides with its text. */
+  readonly naming?: Naming;
   /**
    * req-810: which of the questions Pia asked on cards last time the owner answered (`questionsBlock`); null when
    * her last turn asked none. Rides this call's message only.
@@ -108,9 +111,10 @@ export interface AskMessageParts {
 
 /**
  * The user message of an ask turn. `changes` (req-674) stands right before the document it
- * describes; the history keeps it, and keeps the document as one line (`documentInline: false`).
+ * describes; the history keeps it, and keeps the document as one line (`documentInline: false`, or its name).
  */
 export function buildAskUserMessage(request: AskRequest, extras: AskMessageParts = {}): string {
+  const naming = extras.naming ?? CARRIED;
   const parts = [`INSTRUCTION / QUESTION:\n${request.question.trim()}`];
   // req-810: the questions of her last turn's cards — answered or not — right after the message that holds the answers.
   if (extras.questions !== undefined && extras.questions !== null && extras.questions !== '') {
@@ -136,12 +140,20 @@ export function buildAskUserMessage(request: AskRequest, extras: AskMessageParts
     if (extras.changes !== undefined && extras.changes !== null && extras.changes !== '') {
       parts.push(extras.changes);
     }
-    parts.push(extras.documentInline === false ? documentStub(request.note.path) : `DOCUMENT (${request.note.path}):\n${request.note.body}`);
+    parts.push(documentPart(request.note, naming.document, extras.documentInline !== false));
   }
   // The renderer already caps the count (`MAX_EXTRA_FILES`); the slice is
   // defence in depth against an over-long payload.
   for (const file of request.extraFiles.slice(0, MAX_EXTRA_FILES)) {
-    parts.push(`FILE (${file.path}):\n${file.body}`);
+    const name = naming.label(file.path, file.vaultId);
+    parts.push(name === null ? `FILE (${file.path}):\n${file.body}` : `FILE (${name}): ${namedOnly(file.path, file.body, file.edited)}`);
   }
   return parts.join('\n\n');
+}
+
+function documentPart(note: AskFile, named: boolean, inline: boolean): string {
+  if (named) {
+    return `DOCUMENT (${note.path}): ${namedOnly(note.path, note.body, note.edited)}`;
+  }
+  return inline ? `DOCUMENT (${note.path}):\n${note.body}` : documentLine(note.path);
 }

@@ -74,7 +74,7 @@ import { ReviewRegistry } from '../comments/review-registry.service';
 // eslint-disable-next-line drey/module-barrel -- through the barrel this import closes a runtime ring (check-cycles)
 import { SuggestionsService } from '../comments/suggestions.service';
 import { isHttpAddress } from '../../../shared/web-address';
-import { docKey, takesNoText } from '../services/open-doc';
+import { docKey, isDirty, takesNoText } from '../services/open-doc';
 import { caretOf, selectedIn, selectionSourceOf } from './selection-source';
 import { externalDocKey } from '../../../shared/external-open';
 import { isAbsoluteNotePath } from '../../../shared/conversation';
@@ -224,6 +224,10 @@ export class PluginApiFactory {
       focusDocument: () => {
         const key = this.panes.middlePath() ?? this.editor.activePath();
         return this.editor.isReadOnlyDoc(key) ? null : key;
+      },
+      edited: (key) => {
+        const doc = this.editor.docFor(key);
+        return doc !== null && isDirty(doc);
       },
       // M1: the selection's file by path and vault — main judges it where it lies, never in the active vault by its key.
       selection: () => {

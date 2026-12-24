@@ -171,12 +171,13 @@ describe('the conversation binding of the Assistant’s note chat', () => {
     h.withJudge();
     h.calls.length = 0;
     await h.engine.ask(askRequest({ question: 'and now?', chatPath: first.chatPath }));
-    // Read only in the vault it was judged in, the refused one not at all.
-    expect(h.reads).toEqual([{ path: 'open/a.md', vaultId: 'v1' }]);
+    // The open one is named for the model to read, the refused one is neither read nor named so.
+    expect(h.reads).toEqual([]);
     const sent = JSON.stringify(h.calls[0]?.messages);
     expect(sent).not.toContain('BODY OF gone/old.md');
     // The message as first sent held the body: the turn is rebuilt, not replayed as sent.
     expect(sent).not.toContain('OLD BODY');
+    expect(sent).toContain('FILE (open/a.md): [named only: Markdown note]');
     expect(sent).toContain('[attachment gone/old.md is left out here: its folder is on the Deny list]');
   });
 

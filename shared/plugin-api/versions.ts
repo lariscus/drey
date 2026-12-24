@@ -99,8 +99,9 @@
  * Search belongs to the base (ADR-0154): the id `search` is reserved, `ctx.search.queryProvider` reads the index, `ctx.search.registerTagStyles` (`TagStyles`) gives tags their colours, `SectionSearchProvider.vocabularyOf` answers a vault's tags. A hit says where its matches stand (`TagSearchHit.matchLine`, `marks`, `headingMarks`, `HitMark`). `ui.createFindHeader` and `ui.openPanelMenu` are the head and the menu of a panel that finds things. `ui.registerFindMode`, `findModes`, `onFindModesChange` are deprecated: they do nothing and go with 2.0. `OpenDocumentInfo.otherEncoding`: the file of a tab is not UTF-8 text.
  * 1.227: `VaultStatus.templatesDir`: the notes folder's folder for templates, beside its `dailyDir`. `commands.shortcut` and `commands.onShortcutsChange`: the shortcut a command has now, the owner's own choice included.
  * 1.229: a part of Drey Service says how many things wait for the owner (`ServicePartView.waiting`) and what is new (`ServicePartView.notices`, `ServiceNotice`): the icon's dot turns amber, and the icon's process shows the news as notifications. `ctx.app.onOpenRequest`: the owner clicked one, and the plugin opens what it names. `NotifyRequest.silent`: a notification without a sound.
+ * 1.230: `ConversationTarget.readsFiles`: the target's model reads files itself, so an attached file rides as its name and size instead of its text. `FileAttachment.edited`, `ScratchAttachment.edited` and `TurnNote.edited`, set by the base: the text is a tab's with changes not saved yet. The block of the open document and one that names a file by its `subject` are judged like a selection before a target gets them.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 229 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 230 } as const;
 
 /**
  * Lifecycle status, reported to the renderer (`PluginDescriptorForRenderer`)

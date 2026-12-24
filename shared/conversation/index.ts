@@ -111,4 +111,5 @@ export {
   runWholeTurn,
 } from './target-responder';
 export { firstLine, formatArguments, hiddenWriteEntries, summarizeArguments } from './tool-text';
+export { namedOnly, readableByName, readablePath } from './named-file';
 export { isAbsoluteNotePath, parseTurnNote, type TurnNote } from './turn-note';

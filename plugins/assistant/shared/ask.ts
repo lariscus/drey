@@ -33,6 +33,8 @@ export interface AskFile {
    * for a scratch tab and for reference files.
    */
   vaultId?: string;
+  /** `body` is an open tab's with changes not saved yet; a prompt that only names the file says so. */
+  edited?: true;
 }
 
 /**

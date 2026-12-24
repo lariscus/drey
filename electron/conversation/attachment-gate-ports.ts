@@ -41,6 +41,8 @@ export interface AdmitOptions {
   readonly onPrivate?: () => void;
   /** M3 (review round 4): the window marked the selection's tab as never saved. */
   readonly unsaved?: boolean;
+  /** Only the file's name rides (`TurnSelectionFile.named`). */
+  readonly named?: boolean;
   /** Review round 4's sweep: the model picked for the turn (`TurnRequest.model`); absent or null = Settings' model. */
   readonly model?: string | null;
 }

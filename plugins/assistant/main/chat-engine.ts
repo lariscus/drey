@@ -34,6 +34,7 @@ import type {
   ChatNoteStore,
   ConversationTitles,
 } from '../../../shared/conversation';
+import { readableByName } from '../../../shared/conversation';
 import { SEED_IDENTITY } from '../../../packages/companion/src';
 import { BOUND_KEY, BUILD_BOUND, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY, EXTERNAL_BOUND, FOREIGN_UNRECORDED_KEY, MEMORY_LINE_BOUND, UNRECORDED_KEY, bindTurn, isBound, recordedAttachments, type AskRefusalKey } from './conversation-binding.js';
 import { ForeignReads, type ForeignTurn } from './foreign-reads.js';
@@ -79,6 +80,7 @@ import { ChatSessions } from './chat-sessions';
 import { buildNotePrompt, historyTurnsOf } from './note-prompt';
 import { TurnClock } from './turn-clock';
 import { buildAskUserMessage, openCommentsBlock } from './ask-prompts';
+import { CARRIED, namingOf, readInTrace, VAULT_READ_TOOL, type Naming } from './naming';
 import { sectionChangesBlock } from '../../../shared/markdown/section-changes';
 import type { SeenDocument } from './document-seen-store';
 import { isConceptNote } from '../../../shared/markdown/note-kind';
@@ -754,7 +756,8 @@ export class ChatEngine {
         : {},
       ...(withTools && action !== 'review' && noteFile !== null && (offered === undefined || offered.some((tool) => tool.name === VAULT_EDIT_TOOL))
         ? {
-            document: { path: noteFile.path },
+            // Read by name where `vault_read` rides too; a tab that was never saved has no name in the vault.
+            document: { path: noteFile.path, named: noteFile.vaultId !== null && readableByName(noteFile.path) && (offered === undefined || offered.some((tool) => tool.name === VAULT_READ_TOOL)) },
           }
         : {}),
       vaults,
@@ -778,11 +781,8 @@ export class ChatEngine {
       lastTurn !== undefined && lastTurn.role === 'assistant' && lastTurn.meta.questions !== undefined ? questionsBlock(lastTurn.meta.questions, request.answers ?? []) : null;
     // A review's hand-over is Drey's text inside the owner's message: his wording goes in here, before his note joins it.
     const outgoing = request.review === undefined ? request : { ...request, review: withLayeredPrompts(request.review, composed) };
-    const sentBody = buildAskUserMessage(outgoing, { changes, questions: questionsLine });
-    // What the history keeps of this turn (req-674): every block of it but the document, which a past turn names in
-    // one line — one call carries the document once, in its newest message.
-    const keptBody = buildAskUserMessage(outgoing, { changes, documentInline: false });
-    const userBody = sentBody;
+    // What the call whose answer stands named instead of carrying: the model read it itself, or never saw it.
+    let naming: Naming = CARRIED;
     // req-581: what the companion brings to this turn: its layers, or the seed identity where
     // no provider offers her. Read once per turn, so a retry sends what the first call sent.
     const companion = promptMode === 'ask' && action !== 'review' && note !== null && isConceptNote(note.body) ? ARCHITECT_RIDE : await this.companionOf(notePrivate);
@@ -952,17 +952,27 @@ export class ChatEngine {
       // The tools as the host merges them for this call: the budget is taken against their definitions.
       const merged = this.ports.toolSpecs?.(callOptions);
       const offered = merged ?? ((callOptions as { tools?: readonly ToolSpec[] }).tools ?? []);
+      const prompt = systemInput(withTools, merged);
+      naming = action === 'review' ? CARRIED : namingOf({ withTools, offered: merged, document: prompt.document, vaults: vaultOn ? targets : Object.keys(access?.vaults ?? {}) });
+      const { label } = naming;
+      const userBody = buildAskUserMessage(outgoing, { changes, questions: questionsLine, naming });
       const replay = useSession
         ? []
         : (
             await buildReplayMessages(
               view.turns,
               (path, turn) => this.ports.readVaultText(path, held.vaultOf(turn, path)),
-              { sent: this.sessions.sentMessages(chatPath), ...(note !== null ? { documentPath: note.path } : {}), closed: held.closed, quoteClosed: held.quoteClosed },
+              {
+                sent: this.sessions.sentMessages(chatPath, withTools),
+                ...(note !== null ? { documentPath: note.path } : {}),
+                closed: held.closed,
+                quoteClosed: held.quoteClosed,
+                named: (turn, path) => label(path, held.vaultOf(turn, path)),
+              },
             )
           ).messages;
       const assembly = buildNotePrompt({
-        prompt: systemInput(withTools, merged),
+        prompt,
         // A layer that names a tool rides only a call that offers that tool (ADR-0071).
         companion: companion.layers.filter((layer) => layer.tool === undefined || offered.some((tool) => tool.name === layer.tool)),
         history: historyTurnsOf(replay),
@@ -1225,12 +1235,14 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     if (answered !== null) {
       this.sessions.recordSession(chatPath, answered, { resumed, refused: held.refused });
     }
-    // 6b · What the next turn needs of this one (req-349): the message as it was sent.
-    this.sessions.record(
-      chatPath,
-      userTurnIndex,
-      keptBody,
-    );
+    // 6b · What the next turn needs of this one (req-349): the message as it was sent, but for the document's text
+    // (req-674), which a past turn names in one line: one call carries the document once, in its newest message.
+    this.sessions.record(chatPath, userTurnIndex, {
+      message: buildAskUserMessage(outgoing, { changes, documentInline: false, naming }),
+      naming: request.extraFiles.some((file) => naming.label(file.path, file.vaultId) !== null),
+    });
+    // The document's text reached the model: it rode the message, it was read, or the model's own changes made it.
+    const documentSeen = !naming.document || noteChanges.length > 0 || (note !== null && readInTrace(result.toolTrace, note));
     // D-314: the turn is in the chat note. What follows each runs, and what fails is said beside the answer — never
     // the turn's error, which would give the words back while the note has them.
     const lastChange = noteChanges.length > 0 ? noteChanges[noteChanges.length - 1].after : undefined;
@@ -1242,7 +1254,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         ['edit-outcome', () => (note !== null && lastChange !== undefined ? this.store.appendEditOutcome(chatPath, { path: note.path, applied: true, after: lastChange }) : undefined)],
         // req-674: what this turn saw of the document — the text sent, or what her own direct writes made
         // of it (a tab never saved; a change to a saved note waits as a suggestion and is not in the text).
-        ['seen-document', () => (note !== null && seenVaultId !== null ? this.ports.seenDocuments?.write(seenVaultId, chatPath, { path: note.path, text: lastChange ?? note.body, turns: userTurnIndex + 2 }) : undefined)],
+        ['seen-document', () => (note !== null && seenVaultId !== null && documentSeen ? this.ports.seenDocuments?.write(seenVaultId, chatPath, { path: note.path, text: lastChange ?? note.body, turns: userTurnIndex + 2 }) : undefined)],
       ],
       (message) => this.ports.log?.(`chat ${chatPath}: ${message}`, 'warn'),
     );

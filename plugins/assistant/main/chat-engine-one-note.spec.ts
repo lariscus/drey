@@ -30,7 +30,7 @@ const CAPS: LlmCapabilities = { tools: true, streaming: false, sessions: false, 
 const NOTE = { path: 'concepts/csv.md', body: '# CSV\n', vaultId: 'v1' };
 const spec = (name: string): ToolSpec => ({ name, description: name, parameters: { type: 'object', properties: {} } });
 
-function harness(over: { workspaces?: AccessWorkspace[]; tools?: Partial<AppConfig['tools']>; offered?: readonly string[]; ports?: Partial<ChatEnginePorts>; onAsked?: () => void } = {}) {
+function harness(over: { workspaces?: AccessWorkspace[]; tools?: Partial<AppConfig['tools']>; offered?: readonly string[]; ports?: Partial<ChatEnginePorts>; trace?: ChatMessage[]; onAsked?: () => void } = {}) {
   const files = new Map<string, string>();
   const store = new VaultChatNoteStore({
     read: async (path) => files.get(path) ?? Promise.reject(new Error(`missing ${path}`)),
@@ -71,7 +71,7 @@ function harness(over: { workspaces?: AccessWorkspace[]; tools?: Partial<AppConf
     async (messages: readonly ChatMessage[], options) => {
       over.onAsked?.();
       calls.push({ prompt: String(messages[0]?.content), options: (options ?? {}) as Record<string, unknown> });
-      return { text: 'Answer.' };
+      return { text: 'Answer.', ...(over.trace === undefined ? {} : { toolTrace: over.trace }) };
     },
     () => CAPS,
     ports,
@@ -115,7 +115,11 @@ describe('a turn while another project is opened', () => {
     const filed: string[] = [];
     const file = async (vaultId: string): Promise<void> => void filed.push(vaultId);
     const ports: Partial<ChatEnginePorts> = { activeVaultId: async () => front, manifests: { append: file }, seenDocuments: { read: async () => null, write: file } };
-    const { ask } = harness({ workspaces: WORKSPACES, ports, onAsked: () => (front = 'v2') });
+    const trace: ChatMessage[] = [
+      { role: 'assistant', content: null, tool_calls: [{ id: 'r', type: 'function', function: { name: 'vault_read', arguments: JSON.stringify({ path: NOTE.path }) } }] },
+      { role: 'tool', tool_call_id: 'r', content: '1: # CSV' },
+    ];
+    const { ask } = harness({ workspaces: WORKSPACES, ports, trace, onAsked: () => (front = 'v2') });
     await ask({});
     expect(front).toBe('v2');
     expect(filed).toEqual(['v1', 'v1']);

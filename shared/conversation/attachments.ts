@@ -18,6 +18,8 @@ export interface FileAttachment {
    * the active vault).
    */
   readonly vaultId?: string;
+  /** SDK 1.230: `text` is an open tab's with changes not saved yet, so the file on disk is older. Set by the base. */
+  readonly edited?: true;
 }
 
 /** An unsaved tab (`path`, its document) attached through its snapshot under `.drafts/`, written at the send. */
@@ -33,6 +35,8 @@ export interface ScratchAttachment {
    * from the editor's document (`withLiveText`), never by a plugin.
    */
   readonly unsaved?: true;
+  /** SDK 1.230: the tab holds changes not saved yet. Set by the base from the editor's document. */
+  readonly edited?: true;
 }
 
 /** A vault image (vault-relative). */
@@ -139,6 +143,8 @@ export interface TurnSelectionFile {
   readonly vaultId?: string;
   /** M3 (review round 4): the window's mark of a tab that was never saved; without a vault and without it, refused. */
   readonly unsaved?: true;
+  /** Only the file's name rides (the open document): one that no file holds yet, or that is no text, is judged by its place. */
+  readonly named?: true;
 }
 
 /** The catalog key of each reason: one sentence that names the file and, where there is something to do, what. */
@@ -189,6 +195,7 @@ export function attachmentPath(raw: string): string | null {
 export type TurnAttachment = FileAttachment | ScratchAttachment | ImageAttachment | ImageDataAttachment;
 
 const optionalText = (value: unknown): boolean => value === undefined || typeof value === 'string';
+const editedOf = (item: Record<string, unknown>): { readonly edited?: true } => (item['edited'] === true ? { edited: true } : {});
 const filled = (value: unknown): value is string => typeof value === 'string' && value !== '';
 
 /** One attachment read from untrusted data (a plugin's mention source, a turn's JSON): null where it is none. */
@@ -203,7 +210,7 @@ export function parseTurnAttachment(value: unknown): TurnAttachment | null {
     if (item['kind'] === 'image') {
       return { kind: 'image', path, ...vault };
     }
-    return optionalText(item['text']) ? { kind: 'file', path, ...(typeof item['text'] === 'string' ? { text: item['text'] } : {}), ...vault } : null;
+    return optionalText(item['text']) ? { kind: 'file', path, ...(typeof item['text'] === 'string' ? { text: item['text'] } : {}), ...vault, ...editedOf(item) } : null;
   }
   const snapshot = filled(item['snapshot']) ? attachmentPath(item['snapshot']) : null;
   if (item['kind'] === 'scratch' && path !== null && optionalText(item['text']) && (item['snapshot'] === undefined || snapshot !== null)) {
@@ -213,6 +220,7 @@ export function parseTurnAttachment(value: unknown): TurnAttachment | null {
       ...(snapshot !== null ? { snapshot } : {}),
       ...(typeof item['text'] === 'string' ? { text: item['text'] } : {}),
       ...(item['unsaved'] === true ? { unsaved: true as const } : {}),
+      ...editedOf(item),
     };
   }
   if (item['kind'] === 'image-data' && filled(item['mime']) && IMAGE_DATA_TYPES.includes(item['mime']) && filled(item['data']) && isImageData(item['data'])) {

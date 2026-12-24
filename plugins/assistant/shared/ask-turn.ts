@@ -75,7 +75,7 @@ export function askFromTurn(turn: TurnRequest): AskRequest {
   const imageVaults = Object.fromEntries(imaged.flatMap((one) => (one.vaultId === undefined ? [] : [[one.path, one.vaultId] as const])));
   const extraFiles = attachments.flatMap((one): AskFile[] => {
     if (one.kind === 'file' && one.text !== undefined) {
-      return [{ path: one.path, body: one.text, ...(one.vaultId === undefined ? {} : { vaultId: one.vaultId }) }];
+      return [{ path: one.path, body: one.text, ...(one.vaultId === undefined ? {} : { vaultId: one.vaultId }), ...editedOf(one) }];
     }
     if (one.kind === 'scratch' && one.text !== undefined) {
       return [{ path: one.snapshot ?? one.path, body: one.text }];
@@ -114,8 +114,10 @@ function noteOf(note: TurnNote | undefined): AskFile | null {
   if (note === undefined || note.text === undefined) {
     return null;
   }
-  return { path: note.path, body: note.text, ...(note.vaultId !== undefined ? { vaultId: note.vaultId } : {}) };
+  return { path: note.path, body: note.text, ...(note.vaultId !== undefined ? { vaultId: note.vaultId } : {}), ...editedOf(note) };
 }
+
+const editedOf = (from: { readonly edited?: true }): { edited?: true } => (from.edited === true ? { edited: true } : {});
 
 /** The Assistant's own fields and only those (the ask's parser checks each); an own block without data is an error. */
 function ownOf(blocks: readonly ContextBlock[] | undefined): Record<string, unknown> {
