@@ -60,7 +60,8 @@ lines, set in by two spaces. The list ends at the first page line or at the next
 | `gone` | `Component` or `Component.member`, with a reason after a colon if one helps | any |
 | `decision` | `ADR-0060 fits: ...`, `ADR-0060 replaced: ...`, or `new: ...` for one that is still to be written | any |
 
-- `fits` allows only `why` and `decision`. `changes` needs at least one other line or a page text.
+- `fits` allows only `why` and decisions that still fit. `changes` needs at least one line that says what changes, or a page
+  text; a decision that is replaced or new counts.
 - A **component** is a name the code exports, written as in the code: a class such as `NoteManager`, and just as well a
   function, a constant or a type, such as `trayVerdictOf`.
 - `Name in path: ...` says which file or folder is meant where several export the name, such as

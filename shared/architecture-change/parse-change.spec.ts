@@ -56,6 +56,9 @@ describe('parseChange', () => {
     expect(parseChange(fixture('crowded-header.change'))).toMatchObject({ verdict: 'fits', findings: [] });
     expect(kinds(chapter('- verdict: fits'))).toEqual(['refused no_why']);
     expect(kinds(chapter('- verdict: fits', '- why: x', '- gone: A'))).toEqual(['refused fits_with_items']);
+    expect(kinds(chapter('- verdict: fits', '- why: x', '- decision: ADR-0001 replaced: x'))).toEqual(['refused fits_with_items']);
+    expect(kinds(chapter('- verdict: changes', '- why: x', '- decision: new: x'))).not.toContain('refused changes_without_items');
+    expect(kinds(chapter('- verdict: fits', '- why: x', '- decision: ADR-0001 fits: x'))).toEqual([]);
   });
 
   it('reads the examples of its description', () => {
