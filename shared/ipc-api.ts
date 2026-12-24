@@ -30,6 +30,7 @@
  *   - `ipc/workspace.ts` -- the workspaces: definitions, sources, switching (ADR-0116)
  *   - `ipc/clipboard.ts` -- the Files panel's copy as a file list on the system clipboard (req-765)
  *   - `ipc/dictation.ts` -- the OS's voice typing behind the microphone buttons (req-876)
+ *   - `ipc/quick-capture.ts` -- the quick capture slip: a window, a preload and channels of its own
  *   - `ipc/live.ts`     -- the live home's builds: state, offer, switches (req-1012)
  *
  * Each topic file holds its payload types and its slice of the bridge
@@ -56,6 +57,7 @@ import type { VaultIpc } from './ipc/vault';
 import type { WorkspaceIpc } from './ipc/workspace';
 
 export * from './ipc/channels';
+export * from './ipc/quick-capture';
 export type * from './ipc/app';
 export type * from './ipc/vault';
 export type * from './ipc/notes';

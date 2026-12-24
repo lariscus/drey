@@ -7,7 +7,6 @@ Every row was read against the code on 2026-12-24. Ids like `req-505` are the ol
 
 ## Next
 
-- quick-capture: a key opens a small field; the text lands in today's daily note with the time, with a screen clipping if wanted (owner's idea).
 - update-channel: Settings lets the owner choose *Stable* or the newest development state (owner, 2026-12-24).
 - public-release: one path for giving a new version to the public: whole tests on Windows and Linux, licences, what is new, then his release. Architecture and code are held together while building (row `architecture-kept` in Crew's roadmap), so a version only checks what changed outside Crew since the last one. Before the first public version he goes through the main pages of both parts once.
 - function-and-architecture: a split view, what the software does on one side and the architecture of exactly that on the other (owner, 2026-12-24). Concept and three designs first; nothing is built before he has chosen.

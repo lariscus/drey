@@ -53,6 +53,8 @@ files:
   # type, served as-is over plugin://. Present only after
   # `npm run fetch:drawio` -- `npm run pack` runs it.
   - 'dist-electron/plugins/drawio/webapp/**'
+  # The quick capture slip: its page beside the main process that serves it.
+  - 'dist-electron/quick-capture/**'
   - 'dist/drey/browser/**'
   # Drey Service's window (req-165): the page the service window process
   # (`Drey.exe --drey-service-window`, electron/boot.ts) loads from disk.

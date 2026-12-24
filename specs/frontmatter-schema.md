@@ -179,8 +179,10 @@ updated: '2026-09-05T14:32:00'
 
 ## Daily notes — `<dir>/<year>/<month>/YYYY-MM-DD.md`
 
-One file per calendar day, nested by year/month. Created by quick-capture
-from `<templates>/daily.md`, entries appended as `## HH:mm` headings.
+One file per calendar day, nested by year/month. Created from
+`<templates>/daily.md`. Quick capture appends an entry at the end in the form of
+`<templates>/entry.md` (built in: a `## HH:mm` heading and the text), a clipping as
+`![](attachments/<file>.png)` below the text.
 Indexed for tag search. Path handling: `shared/daily.ts`.
 
 The root folder `<dir>` is configurable in Settings → Daily notes

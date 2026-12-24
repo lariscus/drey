@@ -95,7 +95,7 @@ The same class is the path guard, and it creates, moves, copies and deletes entr
 
 ### `DailyNoteManager`: the note of a day
 
-`DailyNoteManager` creates the note of one day from the daily template, and writes a starter template if the vault has none. If it cannot tell whether the note is there, or cannot read the template, it creates nothing and reports the error. The note goes to the notes folder when one is chosen, else to the active vault. It owns the knowledge of where daily notes lie and what the placeholders mean. The quick capture hotkey and plugins share this one way of creating them. [The calendar and daily notes](../../capabilities/daily-notes.md) shows the flows.
+`DailyNoteManager` creates the note of one day from the daily template, and writes a starter template if the vault has none. If it cannot tell whether the note is there, or cannot read the template, it creates nothing and reports the error. The note goes to the notes folder when one is chosen, else to the active vault. It owns the knowledge of where daily notes lie and what the placeholders mean. Quick capture and plugins share this one way of creating them. [The calendar and daily notes](../../capabilities/daily-notes.md) shows the flows.
 
 ### `NoteManager`: saving a tab
 

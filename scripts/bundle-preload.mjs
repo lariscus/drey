@@ -1,5 +1,5 @@
 /**
- * Bundles the main window's preload into ONE file with no runtime
+ * Bundles the main window's preload (and, below, those of the smaller windows) into ONE file with no runtime
  * `require()` besides `electron`:
  *
  *   electron/preload.ts -> dist-electron/electron/preload.js
@@ -13,6 +13,7 @@
  * Not chosen: channel names copied by hand into the preload (they drift), and bundling the whole main process.
  */
 import { build } from 'esbuild';
+import { copyFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,3 +43,29 @@ await build({
   sourcemap: true,
   logLevel: 'warning',
 });
+
+// The quick capture slip: its preload, and its page (`apps/quick-capture`), which the main process serves itself.
+await build({
+  entryPoints: [path.join(repoRoot, 'electron', 'quick-capture', 'capture-preload.ts')],
+  outfile: path.join(repoRoot, 'dist-electron', 'electron', 'quick-capture', 'capture-preload.js'),
+  bundle: true,
+  platform: 'node',
+  format: 'cjs',
+  target: 'es2022',
+  external: ['electron'],
+  sourcemap: true,
+  logLevel: 'warning',
+});
+const capturePage = path.join(repoRoot, 'apps', 'quick-capture', 'src');
+await build({
+  entryPoints: [path.join(capturePage, 'page.ts'), path.join(capturePage, 'page.css')],
+  outdir: path.join(repoRoot, 'dist-electron', 'quick-capture'),
+  bundle: true,
+  platform: 'browser',
+  format: 'iife',
+  target: 'es2022',
+  minifySyntax: true,
+  minifyWhitespace: true,
+  logLevel: 'warning',
+});
+await copyFile(path.join(capturePage, 'index.html'), path.join(repoRoot, 'dist-electron', 'quick-capture', 'index.html'));

@@ -549,13 +549,27 @@ writes a simple one the first time; change it like any other note. The
 placeholders `{{date}}`, `{{time}}`, `{{datetime}}` and `{{title}}` are filled
 in.
 
-**Quick capture.** Press `Ctrl+Alt+N` in any program while Drey is running:
-Drey comes to the front, opens today's note and starts a new section with the
-time. Type, then `Ctrl+S`. You can change the keys in Settings → *Keyboard
-shortcuts*.
+**Quick capture** is the slip of paper beside the keyboard. Press `Ctrl+Alt+N`
+in any program while Drey is running: a small window opens over it. Type what
+came to your mind and press `Ctrl+Enter`. The text stands at the end of today's
+note, under the time of saving, and you are back in the program you were in.
 
-**The entry block** is that section, a heading with the time. `/` → *Entry*
-inserts it anywhere. To change its shape, open it in Settings → *Daily notes* →
+- `Esc` closes the slip and keeps the text. It is there again the next time, also
+  after a restart, until you save it.
+- On Windows, *Clipping* starts the Windows function for a part of the screen.
+  The picture then stands on the slip and is saved with the entry, in
+  `attachments` beside the note. It also stays on the clipboard, in place of what
+  was there. `Esc` cancels the clipping and changes nothing.
+- If the note is open in Drey with unsaved changes, the entry joins them, and you
+  save both with `Ctrl+S`.
+- If the entry cannot be saved, the slip stays open and says why.
+- *Open today's note* brings Drey to the front with a new section for the time.
+  What stands on the slip stays there.
+
+You can change the keys in Settings → *Keyboard shortcuts*.
+
+**The entry block** is the form of such a section: a heading with the time, and
+the text under it. `/` → *Entry* inserts it anywhere. To change its shape, open it in Settings → *Daily notes* →
 *Entry block*; it may also use `{{tags}}` and `{{content}}`.
 
 ---

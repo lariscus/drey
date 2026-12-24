@@ -1,5 +1,6 @@
 import { DARK_THEME, LIGHT_THEME, SYSTEM_THEME, WASHI_THEME } from '../../../../shared/app-config';
-import { PALETTE_MODE, type ThemeMode, type ThemePalette } from '../../../../shared/theme-modes';
+import { THEME_LOOKS, type ThemeLook } from '../../../../shared/theme-look';
+import type { ThemeMode } from '../../../../shared/theme-modes';
 
 /**
  * The theme setting's choices (req-500): System -- follow the
@@ -12,26 +13,17 @@ import { PALETTE_MODE, type ThemeMode, type ThemePalette } from '../../../../sha
  * the mode and names the palette, whose tokens are the
  * `:root[data-palette='washi']` block.
  */
-export interface ThemeCatalogEntry {
+export interface ThemeCatalogEntry extends ThemeLook {
   /** Stored in `AppConfig.appearance.theme`. */
   id: string;
   /** The catalog key of the picker label. */
   labelKey: string;
-  /** The fixed mode, or null to follow the operating system. */
-  mode: ThemeMode | null;
-  /** The palette on top of the mode, or null for the mode's own colours. */
-  palette: ThemePalette | null;
 }
 
-const SYSTEM: ThemeCatalogEntry = { id: SYSTEM_THEME, labelKey: 'settings.appearance.theme_system', mode: null, palette: null };
-const DARK: ThemeCatalogEntry = { id: DARK_THEME, labelKey: 'settings.appearance.theme_dark', mode: 'dark', palette: null };
-const LIGHT: ThemeCatalogEntry = { id: LIGHT_THEME, labelKey: 'settings.appearance.theme_light', mode: 'light', palette: null };
-const WASHI: ThemeCatalogEntry = {
-  id: WASHI_THEME,
-  labelKey: 'settings.appearance.theme_washi',
-  mode: PALETTE_MODE.washi,
-  palette: 'washi',
-};
+const SYSTEM: ThemeCatalogEntry = { id: SYSTEM_THEME, labelKey: 'settings.appearance.theme_system', ...THEME_LOOKS[SYSTEM_THEME] };
+const DARK: ThemeCatalogEntry = { id: DARK_THEME, labelKey: 'settings.appearance.theme_dark', ...THEME_LOOKS[DARK_THEME] };
+const LIGHT: ThemeCatalogEntry = { id: LIGHT_THEME, labelKey: 'settings.appearance.theme_light', ...THEME_LOOKS[LIGHT_THEME] };
+const WASHI: ThemeCatalogEntry = { id: WASHI_THEME, labelKey: 'settings.appearance.theme_washi', ...THEME_LOOKS[WASHI_THEME] };
 
 export const THEME_CATALOG: readonly ThemeCatalogEntry[] = [SYSTEM, DARK, LIGHT, WASHI];
 

@@ -3,7 +3,7 @@
  * brief §5): how to use the tools, the persistence rule the project file
  * sets, and the project's own context. It stands after Pia's identity and
  * what she knows (ADR-0118), built through the one assembler. English
- * like every prompt (CLAUDE.md).
+ * like every prompt (AGENTS.md).
  */
 import type { ProjectFile } from './project-file';
 

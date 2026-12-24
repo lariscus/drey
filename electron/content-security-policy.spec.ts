@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildContentSecurityPolicy, buildPluginPagePolicy, isAppDocument } from './content-security-policy';
+import { buildCapturePagePolicy, buildContentSecurityPolicy, buildPluginPagePolicy, isAppDocument } from './content-security-policy';
 
 function directive(policy: string, name: string): string[] {
   const found = policy.split('; ').find((part) => part.startsWith(`${name} `));
@@ -61,6 +61,14 @@ describe('buildPluginPagePolicy', () => {
     expect(directive(buildPluginPagePolicy(), 'script-src')).toEqual(["'self'", "'wasm-unsafe-eval'"]);
     expect(directive(buildPluginPagePolicy(), 'default-src')).toEqual(["'none'"]);
     expect(directive(buildPluginPagePolicy(), 'form-action')).toEqual(["'none'"]);
+  });
+});
+
+describe('buildCapturePagePolicy', () => {
+  it('gives the slip its own script and stylesheet and a picture as data, and no connection', () => {
+    expect(buildCapturePagePolicy()).toBe(
+      "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    );
   });
 });
 

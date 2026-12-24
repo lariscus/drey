@@ -1,5 +1,5 @@
 import { CLASSIC_ENTRY_PATTERN } from '../../../shared/app-config';
-import { entryPatternFrom } from './entry-template.service';
+import { entryPatternFrom } from '../../../shared/entry-compose';
 
 /** req-527: `<templates>/entry.md` as the slash menu's Entry pattern. */
 describe('entryPatternFrom', () => {

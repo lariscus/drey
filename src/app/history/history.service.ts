@@ -33,6 +33,7 @@ const CATALOG_ORIGINS: Readonly<Record<string, MessageKey | undefined>> = {
   deleted: 'history.origin.deleted',
   discarded: 'history.origin.discarded',
   found: 'history.origin.found',
+  'quick-capture': 'history.origin.quick_capture',
   // The Tags plugin writes notes for a replace in Find and for a tag that is renamed or merged.
   tags: 'history.origin.tags',
 };

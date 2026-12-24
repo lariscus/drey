@@ -5,6 +5,7 @@ import { addLook } from './lists';
 addLook({
   folders: {
     src: 45,
+    'apps/quick-capture': 1,
     'apps/service-window': 11,
     'libs/angular-text': 0,
     'libs/board-surface': 1,
@@ -33,7 +34,7 @@ addLook({
   quietInk: { 'src/': '--text-4', 'plugins/': '--text-4', 'libs/': '--text-4', 'apps/service-window/': '--text-2' },
   readingSizes: ['src/styles.css'],
   smallest: { 'src/app/transcript': 12 },
-  controls: ['src', 'plugins', 'libs/cards', 'libs/board-surface'],
+  controls: ['src', 'plugins', 'apps/quick-capture', 'libs/cards', 'libs/board-surface'],
   openTokens: ['--pc-bg', '--qc-bg', '--readable-pad', '--tx-size', '--tx-accent'],
   hostTokens: [],
   framePanels: [...VIEW_FRAME.left, ...VIEW_FRAME.right],
@@ -44,6 +45,7 @@ addLook({
     /^libs\/cards\//, // the one question and plan card, in the content size of the chat and the ticket page (req-895)
   ],
   titles: {
+    'apps/quick-capture/src/page.css': ['h1'], // the title of the slip's window
     'apps/service-window/src/app/log/log-panel.css': ['.title'],
     'apps/service-window/src/app/sessions/session-detail.css': ['.title'],
     'src/app/conversation/host/conversation-host.css': ['.assistant-head-speaker'],
@@ -217,6 +219,8 @@ addLook({
     'src/app/conversation',
     'src/app/settings/service',
     'electron/service-window',
+    'electron/quick-capture',
+    'apps/quick-capture/src',
     'plugins/git/renderer',
     'plugins/outline/renderer',
     'plugins/browser/main',
