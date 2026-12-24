@@ -41,7 +41,7 @@
         <button
           type="button"
           class="category"
-          [class.active]="selected() === category.id && !searching() && !(isExpanded(category.id) && currentSection() !== null && selected() === category.id)"
+          [class.active]="selected() === category.id && !searching() && !(category.sections?.length && isExpanded(category.id) && currentSection() !== null)"
           [class.dim]="searching() && categoryHits(category.id) === 0"
           [attr.aria-current]="selected() === category.id && !searching() ? 'page' : null"
           [attr.aria-expanded]="category.sections?.length ? isExpanded(category.id) : null"

@@ -13,6 +13,7 @@ export function bindingTarget(target: AdaptedTarget, admitted: Pick<AdmittedAtta
     id: target.id,
     label: target.label,
     ...(target.stops === undefined ? {} : { stops: target.stops }),
+    ...(target.readsFiles === undefined ? {} : { readsFiles: () => target.readsFiles?.() === true }),
     send: (text, options) => {
       const bound = { ...options, readPrivate: true as const };
       return target.send(text, bound);

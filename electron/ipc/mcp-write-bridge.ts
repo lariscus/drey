@@ -23,6 +23,7 @@ export class McpWriteBridge {
     after: string;
     mode: 'overwrite' | 'append' | 'create' | 'reply';
     origin?: 'assistant';
+    program?: string | null;
     reason?: 'private-read';
     foreign?: readonly string[];
     vaultId?: string;

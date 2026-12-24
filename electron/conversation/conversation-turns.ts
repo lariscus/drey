@@ -19,6 +19,7 @@ import {
   remoteTurn,
   scopedTurn,
   type TurnNote,
+  type TurnSelectionFile,
 } from '../../shared/conversation';
 import type { AdmitOptions, AttachmentGate, NoteVerdict } from './attachment-gate';
 import { TargetPrivacy } from './target-privacy';
@@ -223,7 +224,7 @@ export class ConversationTurns {
    * whose connection may read *Private* (`targetReadsPrivate`) keeps a selection of such a file, and `onPrivate` says so.
    */
   refusedSelections(
-    selections: readonly { readonly path: string; readonly vaultId?: string; readonly unsaved?: true }[],
+    selections: readonly TurnSelectionFile[],
     reader: Pick<AdmitOptions, 'targetReadsPrivate' | 'onPrivate'> = {},
   ): Promise<RefusedAttachment[]> {
     return this.within(() => this.judgeTargetSelections(selections, reader));
@@ -234,8 +235,8 @@ export class ConversationTurns {
     reader: Pick<AdmitOptions, 'targetReadsPrivate' | 'onPrivate'>,
   ): Promise<RefusedAttachment[]> {
     const out: RefusedAttachment[] = [];
-    for (const { path, vaultId, unsaved } of selections) {
-      const verdict = this.gate === null ? { path, reason: 'no-vault' as const } : await this.gate.admitSelection(path, vaultId, { target: true, ...reader, ...(unsaved === true ? { unsaved } : {}) });
+    for (const { path, vaultId, unsaved, named } of selections) {
+      const verdict = this.gate === null ? { path, reason: 'no-vault' as const } : await this.gate.admitSelection(path, vaultId, { target: true, ...reader, ...(unsaved === true ? { unsaved } : {}), ...(named === true ? { named } : {}) });
       if (verdict !== null) {
         out.push(verdict);
       }

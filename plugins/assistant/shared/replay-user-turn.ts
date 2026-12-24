@@ -8,6 +8,7 @@
  * replayed as sent (the sent message holds the body), and a quote from a refused file is taken out of the question.
  */
 import type { ChatMessage } from '../../../shared/llm';
+import { namedOnly, ridesAlong } from '../../../shared/conversation';
 import type { ChatNoteTurn } from './chat-note.js';
 
 /** Reads one attachment of the owner's turn `turn` (its index in the note) fresh; `null` = missing/unreadable. */
@@ -25,6 +26,8 @@ export interface UserTurnOptions {
   readonly closed?: (turn: number, path: string) => string | null;
   /** ADR-0141: whether the file the selection quoted into turn `turn` came from is refused to this turn's reader. */
   readonly quoteClosed?: (turn: number) => boolean;
+  /** The name the model reads a file of turn `turn` by in this call; null (or no option): its text is sent again whatever its length. */
+  readonly named?: (turn: number, path: string) => string | null;
 }
 
 /** The line a quote from a refused file stands as. */
@@ -46,6 +49,7 @@ export async function replayUserTurn(
   if (quoteClosed) {
     content = appendLine(content, QUOTE_LEFT_OUT);
   }
+  const lines = sent === undefined ? await fileLines(turn, index, read, { ...options, refused: (at) => refusals[at] !== null }) : new Map<number, string>();
   for (const [at, attachment] of turn.attachments.entries()) {
     const refusal = refusals[at] ?? null;
     if (refusal !== null) {
@@ -61,21 +65,32 @@ export async function replayUserTurn(
     if (sent !== undefined) {
       continue; // already in the sent message
     }
-    content = appendLine(content, await attachmentLine(attachment.path, index, read, options));
+    content = appendLine(content, lines.get(at) ?? '');
   }
   return { role: 'user', content };
 }
 
-async function attachmentLine(path: string, index: number, read: AttachmentReader, options: UserTurnOptions & { readonly warnings: string[] }): Promise<string> {
-  if (path === options.documentPath) {
-    return documentLine(path);
+/** The turn's files as lines, by their place among its attachments: read again, a long one named as in the message then. */
+async function fileLines(
+  turn: ChatNoteTurn,
+  index: number,
+  read: AttachmentReader,
+  options: UserTurnOptions & { readonly warnings: string[]; readonly refused: (at: number) => boolean },
+): Promise<ReadonlyMap<number, string>> {
+  const files = turn.attachments.flatMap(({ kind, path }, at) => (kind === 'image' || options.refused(at) ? [] : [{ at, path }]));
+  const found: { at: number; path: string; name: string | null; body: string | null }[] = [];
+  for (const { at, path } of files.filter((file) => file.path !== options.documentPath)) {
+    found.push({ at, path, name: options.named?.(index, path) ?? null, body: await read(path, index) });
   }
-  const body = await read(path, index);
-  if (body === null) {
-    options.warnings.push(`attachment not found: ${path}`);
-    return `[attachment ${path} could not be read — it is missing or unreadable]`;
-  }
-  return `FILE (${path}):\n${body}`;
+  const rides = ridesAlong(found.map(({ name, body }) => (name === null ? null : body)));
+  const lines = found.map(({ at, path, name, body }, place): [number, string] => {
+    if (body === null) {
+      options.warnings.push(`attachment not found: ${path}`);
+      return [at, `[attachment ${path} could not be read — it is missing or unreadable]`];
+    }
+    return [at, name === null || rides[place] === true ? `FILE (${path}):\n${body}` : `FILE (${name}): ${namedOnly(path, body)}`];
+  });
+  return new Map([...files.filter((file) => file.path === options.documentPath).map(({ at, path }): [number, string] => [at, documentLine(path)]), ...lines]);
 }
 
 /** A user turn's text without the quoted selection it opens with (`quoteSelection`: `> ` lines, then a blank line). */
@@ -91,9 +106,9 @@ export function withoutQuote(text: string): string {
   return lines.slice(lines[at] === '' ? at + 1 : at).join('\n');
 }
 
-/** A past turn's document, named (req-674; the wording of `documentStub` in `main/ask-prompts.ts`). */
-function documentLine(path: string): string {
-  return `DOCUMENT (${path}): [not repeated here — the newest message carries its current text]`;
+/** A past turn's document, named (req-674): only the newest message has it, by its text or by its name. */
+export function documentLine(path: string): string {
+  return `DOCUMENT (${path}): [not repeated here: the newest message has it as it is now]`;
 }
 
 export function appendLine(text: string, line: string): string {

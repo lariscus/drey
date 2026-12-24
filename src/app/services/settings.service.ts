@@ -443,7 +443,7 @@ export class SettingsService {
     });
   }
 
-  /** The key of Drey's MCP server is made and stored by main; the settings are read back. False when it failed. */
+  /** The keys of Drey's MCP server are made and stored by main; the settings are read back. False when it failed. */
   async changeMcpKey(change: McpKeyChange): Promise<boolean> {
     let changed = false;
     await this.alone(async () => {

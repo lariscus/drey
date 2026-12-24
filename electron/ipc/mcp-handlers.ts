@@ -1,8 +1,9 @@
 import { ipcMain } from 'electron';
 import { IPC_CHANNELS, McpClientServerStatus, McpKeyChange, McpStatus, OpenDocsReply } from '../../shared/ipc-api';
 import { AppConfigStore } from '../app-config';
-import { McpHttpTransport, newAccessKey } from '../mcp';
+import { McpHttpTransport } from '../mcp';
 import { McpClientManager } from '../mcp-client';
+import { changeMcpKey } from '../mcp-keys';
 import { McpWriteBridge } from './mcp-write-bridge';
 import { OpenDocsBridge } from './open-docs-bridge';
 import { ToolApprovalBridge } from './tool-approval-bridge';
@@ -17,19 +18,6 @@ export interface McpHandlerDeps {
   mcpClients: McpClientManager;
   toolApprovalBridge: ToolApprovalBridge;
   openDocsBridge: OpenDocsBridge;
-}
-
-/** One change of the server's key. A new one is made only where it can be stored encrypted. */
-export function changeMcpKey(appConfig: AppConfigStore, change: McpKeyChange): void {
-  const { mcp } = appConfig.get();
-  if (change === 'stop') {
-    appConfig.patch({ mcp: { ...mcp, askKey: false } });
-    return;
-  }
-  if (!appConfig.canSealSecrets) {
-    throw new Error('This computer cannot store the key encrypted.');
-  }
-  appConfig.patch({ mcp: { ...mcp, askKey: true, key: change === 'new' || mcp.key === '' ? newAccessKey() : mcp.key } });
 }
 
 /** `mcp:status` and `mcp:key` for the Settings pane + the `mcp:write-decision` reply channel. */

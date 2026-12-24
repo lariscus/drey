@@ -50,6 +50,8 @@ const refused = (path: string, reason: AttachmentRefusal): RefusedAttachment => 
 /** How a text that rides is bounded: an attachment's with the marker; a note's never (the edit target, ask.ts). */
 type Bound = (text: string) => string;
 const whole: Bound = (text) => text;
+/** The base's word that a tab's text is not saved yet, carried on with the text. */
+const editedOf = (from: { readonly edited?: true }): { readonly edited?: true } => (from.edited === true ? { edited: true } : {});
 const isRefusal = (value: Place | RefusedAttachment): value is RefusedAttachment => 'reason' in value;
 
 export type { AdmitOptions, AttachmentGatePorts } from './attachment-gate-ports';
@@ -106,7 +108,7 @@ export class AttachmentGate {
       return place.reason === 'missing' && note.text !== undefined && judge !== null ? this.goneNote(note.path, vaultId, note.text, judge) : { refused: place };
     }
     if (note.text !== undefined) {
-      return marked(judge!, place.private, { note: { path: place.path, vaultId, text: note.text } });
+      return marked(judge!, place.private, { note: { path: place.path, vaultId, text: note.text, ...editedOf(note) } });
     }
     const read = await this.read(place, judge, (text) => ({ kind: 'file', path: place.path, text }), whole);
     return 'reason' in read ? { refused: read } : { note: { path: place.path, vaultId, ...('text' in read && read.text !== undefined ? { text: read.text } : {}) } };
@@ -119,7 +121,8 @@ export class AttachmentGate {
    * names its vault and a file missing there is refused — its text rides to a model main cannot judge. M3 (review
    * round 4, replacing round 3's L-b): a target's selection that names no vault rides only with the window's mark of a
    * never-saved tab — then no folder holds it, and it is judged as an unsaved tab at its name; without the mark it is
-   * refused (the file of a vault whose id was lost is no unsaved tab).
+   * refused (the file of a vault whose id was lost is no unsaved tab). `options.named`: only the name rides (the open
+   * document), so a picture may, and a note that no file holds yet.
    */
   async admitSelection(path: string, vaultId?: string, options: AdmitOptions = {}): Promise<RefusedAttachment | null> {
     if (isAbsoluteNotePath(path)) {
@@ -129,11 +132,11 @@ export class AttachmentGate {
       return refused(path, 'outside');
     }
     const judge = this.judgeOf(vaultId ?? this.ports.activeVaultId(), options);
-    const place = await this.open(path, 'file', judge);
+    const place = await this.open(path, options.named === true ? 'image' : 'file', judge); // a name is judged as an image's: never read
     if (!isRefusal(place)) {
       return told(judge, options, marked(judge!, place.private, null));
     }
-    if (place.reason !== 'missing' || judge === null || (options.target === true && vaultId !== undefined)) {
+    if (place.reason !== 'missing' || judge === null || (options.target === true && vaultId !== undefined && options.named !== true)) {
       return place;
     }
     const at = attachmentPath(path) ?? path; // the folders of a backslash path are judged too
@@ -145,7 +148,7 @@ export class AttachmentGate {
   private async goneNote(raw: string, vaultId: string, text: string, judge: Judge): Promise<NoteVerdict> {
     const path = attachmentPath(raw) ?? raw;
     const tab = await this.unsavedTab({ kind: 'scratch', path, unsaved: true, text }, path, judge, whole);
-    return 'reason' in tab ? { refused: tab } : { note: { path, vaultId, text } };
+    return 'reason' in tab ? { refused: tab } : { note: { path, vaultId, text, edited: true } }; // no file holds it
   }
 
   /** Why a file outside the vaults is left out; null when it may ride. One a workspace marks *Private* binds the turn. */
@@ -202,7 +205,7 @@ export class AttachmentGate {
       if (isRefusal(file) || attachment.text === undefined) {
         return isRefusal(file) ? file : this.read(file, judge, (text) => ({ kind: 'file', path, text }), bound);
       }
-      return marked(judge, file.private, { kind: 'file', path, text: bound(attachment.text) });
+      return marked(judge, file.private, { kind: 'file', path, text: bound(attachment.text), ...editedOf(attachment) });
     }
     return this.unsavedTab(attachment, path, judge, bound);
   }

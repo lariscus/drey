@@ -10,11 +10,11 @@
       </h2>
       @if (req.once) {
         <p class="summary">
-          The assistant wants to run <span class="mono">{{ toolName() }}</span>{{ req.source === 'vault' ? ' in your vault' : '' }}:
+          {{ asker() }} wants to run <span class="mono">{{ toolName() }}</span>{{ req.source === 'vault' ? ' in your vault' : '' }}:
         </p>
       } @else {
         <p class="summary">
-          The assistant wants to use <span class="mono">{{ toolName() }}</span> from
+          {{ asker() }} wants to use <span class="mono">{{ toolName() }}</span> from
           <strong>{{ sourceName() }}</strong
           >. This is what would be sent:
         </p>
