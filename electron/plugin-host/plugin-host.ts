@@ -258,17 +258,17 @@ export class PluginHost {
   private taskProvider: TaskQueryProvider | null = null;
   /** req-581: the companion-layers provider (SDK 1.96 `ctx.companion`); null while no plugin offers a companion. */
   private companionProvider: CompanionLayersProvider | null = null;
-  /** SDK 1.177: the one command runner (the terminal plugin's), null while none is registered. */
   private readonly dialogs = new PluginDialogs(() => this.deps.getMainWindow());
+  /** SDK 1.177: the one command runner (the terminal plugin's). */
   private readonly commandRunners = new CommandRunnerSlot((message) => this.deps.log(message, 'warn'));
+  /** The start found a plugin it could not read. */
+  private unread = false;
   /**
    * The discovery+activation round, assigned synchronously by the first
    * `discoverAndActivate()` call. `activationDone()` hands it to IPC
    * handlers so the renderer — which now loads while activation is still
    * running (milestone 61) — can never observe a half-activated host.
    */
-  /** The start found a plugin it could not read. */
-  private unread = false;
   private activationDonePromise: Promise<void> | null = null;
   /** Drey quits: a plugin whose turn has not come is not started any more. */
   private ending = false;

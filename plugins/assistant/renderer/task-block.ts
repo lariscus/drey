@@ -101,7 +101,7 @@ export function taskListNode(
           open.appendChild(due);
         }
       }
-      open.title = `${task.path}:${task.line}${task.heading !== null ? ` — ${task.heading}` : ''}`;
+      open.title = `${task.path}:${task.line}${task.heading !== null ? ` · ${task.heading}` : ''}`;
       open.addEventListener('click', () => {
         void api.documents.open(task.path, task.line, { vaultId: task.vaultId });
       });

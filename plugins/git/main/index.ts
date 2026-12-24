@@ -220,7 +220,7 @@ const plugin: MainPluginModule = {
       const manager = ctx.vault.managedBy(vaultId);
       if (manager !== null) {
         throw new Error(
-          `Managed by ${manager} — staging, committing, discarding, pulling and pushing are disabled for this vault.`,
+          `Managed by ${manager}: staging, committing, discarding, pulling and pushing are disabled for this vault.`,
         );
       }
     };
