@@ -211,6 +211,7 @@ export class WidgetRegistryService {
         ...(contrib.headerTitle !== undefined
           ? { headerTitleMount: (el: HTMLElement) => contrib.headerTitle!(el) }
           : {}),
+        ...(contrib.workspaceSwitcher === true ? { workspaceSwitcher: true } : {}),
         ...(contrib.aliases !== undefined ? { aliases: contrib.aliases } : {}),
         ...(contrib.tabView === true ? { tabView: true } : {}),
         ...(contrib.tabTitle !== undefined ? { tabTitle: () => contrib.tabTitle!() } : {}),

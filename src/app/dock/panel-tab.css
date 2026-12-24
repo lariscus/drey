@@ -61,6 +61,12 @@
   flex: 1;
 }
 
+/* The switcher takes the free room first, up to its whole name. */
+.beside-title ~ .spring {
+  flex: none;
+  margin-left: auto;
+}
+
 .plugin-actions {
   display: flex;
   align-items: center;

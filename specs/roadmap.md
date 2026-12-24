@@ -7,6 +7,8 @@ Every row was read against the code on 2026-12-24. Ids like `req-505` are the ol
 
 ## First: small gaps
 
+- missing-folder-drafts: while the main folder of the open workspace is missing (moved, drive not connected), text typed in that state gets no backup copy, so a crash loses it. `App` (`src/app/app.ts`, the start-up effect) has no `activeVaultPath` then and never calls `session.restore()`; `SessionService.ready` stays false, so `saveLayoutNow` stores nothing and no backup is scheduled. It concerns files outside the vault, new unsaved tabs and notes of the other folders. The tabs and copies stored before are not touched and come back with the folder: a fix must keep that, so it stores the new texts beside them, never over them.
+
 ## Next
 
 - quick-capture: a key opens a small field; the text lands in today's daily note with the time, with a screen clipping if wanted (owner's idea).

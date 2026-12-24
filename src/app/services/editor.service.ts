@@ -6,6 +6,7 @@ import { EditorPrefsService, EditorViewMode } from '../editor/editor-prefs.servi
 import { PagerService, PaneService } from '../panes';
 import type { VaultFileContent } from '../../../shared/ipc-api';
 import { dailyWritingPlace } from '../../../shared/daily';
+import { panelIdOfKey } from '../../../shared/panel-tab-key';
 import { replaceLinks, type LinkReplacement } from '../../../shared/link-scan';
 import { VaultService } from '../vault';
 import { CARET_MEMORY_LIMIT, CaretMemory, CaretMemoryStore } from './caret-memory';
@@ -406,8 +407,8 @@ export class EditorService {
    * is not an option. Resolves to whether the tab actually closed.
    */
   async closeTab(key: string, options: { silent?: boolean } = {}): Promise<boolean> {
-    // Closing what stands in one of the columns takes an "open beside" back.
-    const column = this.pager.inColumn(key);
+    // Closing the document of one of the columns takes an "open beside" back. A panel that stood there is no document.
+    const column = this.pager.inColumn(key) && panelIdOfKey(key) === null;
     const closed = await this.closeAsked(key, options);
     if (closed && column) {
       this.panes.setBeside(null);

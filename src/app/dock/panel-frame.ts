@@ -14,6 +14,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { I18nPipe } from '../i18n';
 import { Icon } from '../icons/icon';
+import { WorkspaceSwitcher } from '../workspace';
 import { OverlayGuardDirective } from '../services/overlay-guard.directive';
 import { MenuFitDirective } from './menu-fit';
 import { DockService, DockSide, PanelId } from './dock.service';
@@ -39,7 +40,7 @@ import { WidgetRegistryService } from './widget-registry.service';
 @Component({
   selector: 'app-panel-frame',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [I18nPipe, Icon, NgTemplateOutlet, OverlayGuardDirective, MenuFitDirective],
+  imports: [I18nPipe, Icon, NgTemplateOutlet, OverlayGuardDirective, MenuFitDirective, WorkspaceSwitcher],
   templateUrl: './panel-frame.html',
   styleUrl: './panel-frame.css',
   host: {
@@ -114,6 +115,8 @@ export class PanelFrame implements OnInit {
   protected readonly headerTitleMount = computed(() =>
     this.onBand() ? undefined : this.registry.descriptor(this.panelId())?.headerTitleMount,
   );
+  /** The header names the open workspace with its switcher (SDK 1.226); while the panel is a tab, the tab's header does. */
+  protected readonly switcher = computed(() => !this.onBand() && this.registry.descriptor(this.panelId())?.workspaceSwitcher === true);
   private readonly pluginTitleView = viewChild<ElementRef<HTMLSpanElement>>('pluginTitle');
   protected readonly isDragging = computed(() => this.dock.dragging() === this.panelId());
   /** True while this is the panel the user last interacted with: its header controls show. */

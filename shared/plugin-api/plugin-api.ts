@@ -258,6 +258,14 @@ export interface PluginWidgetContrib {
    */
   headerTitle?(el: HTMLElement): () => void;
   /**
+   * SDK 1.226: `true` when what the panel shows belongs to the open workspace. The header then names it after the
+   * title, with the host's own switcher: the button, the menu and the questions are those of *Files*, also while the
+   * panel stands as a tab. The host draws it and switches; the plugin is not asked and not told, because the window
+   * starts over on the next workspace. A long name is shortened, and the header's controls keep their place. Absent or
+   * false: the header is the title alone.
+   */
+  readonly workspaceSwitcher?: boolean;
+  /**
    * SDK 1.54: earlier widget ids this panel replaces (`['search', 'tasks']`
    * for a merged panel). A stored layout (any view) that names one gets the
    * panel at that place with that open / fold / size state, once; when

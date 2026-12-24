@@ -33,20 +33,24 @@ export class WorkspaceMenu {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   readonly place = input.required<WorkspaceMenuPlace>();
-  /** Closed; `byKey`: with Escape, so the focus goes back to the button. */
+  /** Closed; `byKey`: with Escape or Tab, so the focus goes back to the button. */
   readonly closed = output<{ readonly byKey: boolean }>();
 
   /** How far it goes up so that its last row stays in the window. */
   private readonly raised = signal(0);
   protected readonly top = computed(() => this.place().y - this.raised());
+  /** How far it goes to the left so that it stays in the window, from a button near the right edge. */
+  private readonly shifted = signal(0);
+  protected readonly left = computed(() => this.place().x - this.shifted());
 
   constructor() {
     const onKey = (event: KeyboardEvent): void => this.onKey(event);
     document.addEventListener('keydown', onKey);
     inject(DestroyRef).onDestroy(() => document.removeEventListener('keydown', onKey));
     afterNextRender(() => {
-      const bottom = this.host.querySelector('.ws-menu')?.getBoundingClientRect().bottom ?? 0;
+      const { bottom, right } = this.host.querySelector('.ws-menu')?.getBoundingClientRect() ?? { bottom: 0, right: 0 };
       this.raised.set(Math.max(0, bottom + WINDOW_GAP - window.innerHeight));
+      this.shifted.set(Math.max(0, right + WINDOW_GAP - window.innerWidth));
       this.host.querySelector<HTMLElement>('.ws-row.current, .ws-row')?.focus({ preventScroll: true });
     });
   }
@@ -80,7 +84,8 @@ export class WorkspaceMenu {
   }
 
   private onKey(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      event.preventDefault();
       this.close(true);
       return;
     }
