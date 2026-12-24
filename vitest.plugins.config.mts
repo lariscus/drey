@@ -11,6 +11,7 @@
  */
 import { availableParallelism } from 'node:os';
 import { configDefaults, defineConfig } from 'vitest/config';
+import { UNIT_TIME_MS } from './test-support/unit-time.mts';
 
 /**
  * Worker cap. vitest's default is one worker per core; on a 32-core box
@@ -58,6 +59,7 @@ const PROCESS_SPECS =['packages/**/*.spec.ts', 'plugins/git/**/*.spec.ts', 'elec
 export default defineConfig({
   test: {
     maxWorkers,
+    testTimeout: UNIT_TIME_MS,
     globals: true,
     setupFiles: ['./test-support/first-date.ts', './test-support/plugin-catalogs.ts', './test-support/look/drey-lists.ts'],
     projects: [

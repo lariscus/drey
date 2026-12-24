@@ -16,12 +16,14 @@
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { UNIT_TIME_MS } from './test-support/unit-time.mts';
 
 const maxWorkers = Math.max(2, Math.min(8, Math.floor(availableParallelism() / 4)));
 
 export default defineConfig({
   test: {
     maxWorkers,
+    testTimeout: UNIT_TIME_MS,
     setupFiles: [fileURLToPath(new URL('./test-support/first-date.ts', import.meta.url))],
   },
 });
