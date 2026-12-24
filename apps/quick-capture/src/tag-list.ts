@@ -74,7 +74,6 @@ export class TagList {
     this.marked = 0;
     this.list.replaceChildren(...this.rows.map((entry, index) => this.row(entry, index)));
     this.list.hidden = false;
-    this.field.setAttribute('aria-expanded', 'true');
     this.place();
     this.mark(0);
   }
@@ -82,7 +81,6 @@ export class TagList {
   private shut(): void {
     this.list.hidden = true;
     this.list.replaceChildren();
-    this.field.setAttribute('aria-expanded', 'false');
     this.field.removeAttribute('aria-activedescendant');
   }
 
