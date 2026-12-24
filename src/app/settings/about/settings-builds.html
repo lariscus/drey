@@ -45,9 +45,11 @@
       <app-set-row key="builds.offer" [label]="'settings.about.builds.offer' | t">
         @if (s.offer; as offer) {
           <p sc-desc class="sc-desc">{{ offer.head }} · {{ (offer.kind === 'app' ? 'live.kind.app' : 'live.kind.service') | t }}</p>
-          @for (title of offer.titles; track title) {
-            <p sc-desc class="sc-desc builds-title">{{ title }}</p>
-          }
+        }
+        @for (title of s.offer?.titles ?? []; track title) {
+          <p sc-desc class="sc-desc builds-title">{{ title }}</p>
+        }
+        @if (s.offer; as offer) {
           <button type="button" class="btn primary" data-builds="try" [disabled]="locked()" (click)="live.tryBuild(offer.head)">{{ 'settings.about.builds.try' | t }}</button>
         } @else if (s.offerError !== null) {
           <span class="sc-value status-error">{{ 'settings.about.builds.offer_error' | t }}</span>
