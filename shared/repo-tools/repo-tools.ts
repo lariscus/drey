@@ -11,6 +11,7 @@ import { untrustedResult } from '../llm';
 import { GIT_LOG, REPO_GREP, REPO_LIST, REPO_READ, REPO_TOOL_NAMES, repoToolSpecs } from './defs';
 import { gitLog, repoGrep, repoList, repoRead } from './repo-ops';
 import { RepoRefusal, repoOf } from './repo-paths';
+import { foreignFoldersIn, foreignLabel, foreignWithin } from '../vault-tools';
 import type { RepoHost, RepoRef } from './types';
 
 function isAbort(error: unknown, signal: AbortSignal | undefined): boolean {
@@ -24,6 +25,16 @@ function argsOf(argsJson: string): Readonly<Record<string, unknown>> | null {
   } catch {
     return null;
   }
+}
+
+/** What a call read of folders with text from others: the folder of the file it read, else every marked one it may have shown. */
+function foreignOf(name: string, repo: RepoRef, args: Readonly<Record<string, unknown>>): readonly string[] {
+  if (repo.foreign === undefined) {
+    return [];
+  }
+  const folder = name === REPO_READ && typeof args['path'] === 'string' ? foreignWithin(repo.foreign, args['path']) : null;
+  const folders = name === REPO_READ ? (folder === null ? [] : [folder]) : foreignFoldersIn(repo.foreign);
+  return folders.map((one) => foreignLabel(repo.name, one));
 }
 
 export class RepoTools {
@@ -44,8 +55,8 @@ export class RepoTools {
     return (await this.runResult(name, argsJson, repos, signal)).text;
   }
 
-  /** {@link run}'s text, and whether the call was let through on a repository that holds a *Private* folder. */
-  async runResult(name: string, argsJson: string, repos: readonly RepoRef[], signal?: AbortSignal): Promise<{ readonly text: string; readonly private?: true }> {
+  /** {@link run}'s text, whether the call was let through on a repository that holds a *Private* folder, and the folders with text from others it read. */
+  async runResult(name: string, argsJson: string, repos: readonly RepoRef[], signal?: AbortSignal): Promise<{ readonly text: string; readonly private?: true; readonly foreign?: readonly string[] }> {
     const args = argsOf(argsJson);
     if (args === null) {
       return { text: `Error: the arguments of ${name} are not a JSON object.` };
@@ -54,7 +65,8 @@ export class RepoTools {
       const repo = repoOf(repos, args['repo']);
       const text = await this.dispatch(name, repo, args, signal);
       const where = typeof args['path'] === 'string' && args['path'].trim() !== '' ? `${repo.name}/${args['path'].trim()}` : repo.name;
-      return { text: untrustedResult('repo', where, text), ...(repo.private === true ? { private: true as const } : {}) };
+      const foreign = foreignOf(name, repo, args);
+      return { text: untrustedResult('repo', where, text), ...(repo.private === true ? { private: true as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) };
     } catch (error) {
       if (isAbort(error, signal)) {
         throw error;

@@ -1,6 +1,7 @@
 /** Which vaults and paths a tool call may touch (ADR-0071), enforced where the tool runs — the prompt only tells. */
 import { DEFAULT_CHATS_DIR, isChatNotePath, isDraftPath } from '../structural-folders';
 import { deniedPath, resolvedRefusal } from '../read-deny';
+import { foreignFolderOf, foreignLabel, recordsForeign, withForeignSources } from './foreign';
 import { neverReadBy, neverReadRefusal } from './never-read';
 import { decideAccess, fromPrivate, gateFolder, hasPrivateRule, linkIntoPrivate, mayReadVault, moveAsks, namesVault, rightOf, writeAsks, type AccessDecision, type VaultAccess } from './access';
 import { accessRefusal, climbRefusal, gatedPlace, placeUnreadable, protectedRefusal, readOnlyRefusal } from './access-refusals';
@@ -32,6 +33,7 @@ export class ToolScope {
   private readonly registered: readonly ScopedVault[];
   private readonly activeId: string | null;
   private privateLetThrough = false;
+  private foreignLetThrough: readonly string[] = [];
 
   constructor(
     private readonly vault: ToolVault,
@@ -272,6 +274,7 @@ export class ToolScope {
    * ({@link readPrivate}).
    */
   private async noteRead(vaultId: string, path: string): Promise<void> {
+    await this.noteForeign(vaultId, path);
     if (this.privateLetThrough || vaultId === NO_VAULT || !hasPrivateRule(this.options.access)) {
       return;
     }
@@ -281,6 +284,44 @@ export class ToolScope {
     }
     const real = await this.realOf(vaultId, path);
     this.privateLetThrough = real === undefined || this.isPrivatePlace(vaultId, real ?? path);
+  }
+
+  /**
+   * A read let through that came from a folder with text from others, by its name or where it really lies (a place that
+   * cannot be told: by its name alone), or of the record of a conversation that read some itself.
+   */
+  private async noteForeign(vaultId: string, path: string): Promise<void> {
+    if (vaultId === NO_VAULT) {
+      return;
+    }
+    if (isConversationRecord(cleanPath(path), this.chatsDirOf(vaultId)) && (await this.vault.readFile(path, vaultId).then(({ content }) => recordsForeign(content), () => false))) {
+      this.foreignLetThrough = withForeignSources(this.foreignLetThrough, [foreignLabel(this.nameOf(vaultId), cleanPath(path))]);
+    }
+    if (this.options.access?.foreign === undefined || this.addForeign(vaultId, path)) {
+      return;
+    }
+    this.addForeign(vaultId, (await this.realOf(vaultId, path)) ?? path);
+  }
+
+  private addForeign(vaultId: string, path: string): boolean {
+    const folder = foreignFolderOf(this.options.access, vaultId, path);
+    if (folder !== null) {
+      this.foreignLetThrough = withForeignSources(this.foreignLetThrough, [foreignLabel(this.nameOf(vaultId), folder)]);
+    }
+    return folder !== null;
+  }
+
+  /** The folders with text from others this call let something of through, as the owner reads their names. */
+  get readForeign(): readonly string[] {
+    return this.foreignLetThrough;
+  }
+
+  /**
+   * What the conversation read from others before this call (its caller says so): then every change is asked (ADR-0152).
+   * What the call itself reads does not count, for no model has seen it yet.
+   */
+  get foreignSources(): readonly string[] {
+    return this.options.foreign?.() ?? [];
   }
 
   private isPrivatePlace(vaultId: string, path: string): boolean {
@@ -323,9 +364,18 @@ export class ToolScope {
 
   /** A file a result showed (a listing, a search, the task list): one of a *Private* folder binds the call. */
   disclose(vaultId: string, path: string): void {
+    if (vaultId !== NO_VAULT) {
+      this.addForeign(vaultId, path); // a name is text of whoever wrote it
+    }
     if (!this.privateLetThrough && vaultId !== NO_VAULT && hasPrivateRule(this.options.access) && this.isPrivatePlace(vaultId, path)) {
       this.privateLetThrough = true;
     }
+  }
+
+  /** The same for a file whose text a result shows (a search's lines): also judged where a link of it leads. */
+  async discloseText(vaultId: string, path: string): Promise<void> {
+    this.disclose(vaultId, path);
+    await this.noteForeign(vaultId, path);
   }
 
   /**

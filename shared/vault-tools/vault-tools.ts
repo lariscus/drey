@@ -42,6 +42,8 @@ import { vaultCommentAdd, vaultCommentReply, vaultCommentResolve, vaultComments,
 import { vaultList } from './list';
 import { vaultRead } from './read';
 import { travelTest } from './move-travel';
+import { nobodyToAsk } from './foreign';
+import { raceSignal } from './write-context';
 import { ToolScope } from './scope';
 import { vaultSearch } from './search';
 import {
@@ -69,9 +71,10 @@ export type {
   VaultWriteRule,
 } from './types';
 
-/** A result with the read point's word that the call let through something of a *Private* folder (`McpToolResult.private`). */
+/** A result with the read point's word on what the call let through: something of a *Private* folder, or text from others (`McpToolResult`). */
 function bound(result: McpToolResult, scope: ToolScope): McpToolResult {
-  return scope.readPrivate ? { ...result, private: true } : result;
+  const told = scope.readForeign.length === 0 ? result : { ...result, foreign: scope.readForeign };
+  return scope.readPrivate ? { ...told, private: true } : told;
 }
 
 /** Every name the vault set uses, offered to a caller or not: no plugin's tool may take one of them. */
@@ -141,6 +144,18 @@ export class VaultTools {
    */
   checkMove(args: Readonly<Record<string, unknown>>, options: VaultCallOptions): Promise<MoveCheck> {
     return checkMove(this.writeContext(options), { ...args });
+  }
+
+  /**
+   * Asks the owner for an action of a tool outside this set, in a conversation that read text from others (ADR-0152).
+   * Null: he agreed; else the refusal the model reads.
+   */
+  async askForeign(action: { readonly tool: string; readonly args: Record<string, unknown> }, sources: readonly string[], signal?: AbortSignal): Promise<string | null> {
+    if (this.deps.mayAsk?.() === false) {
+      return nobodyToAsk(sources);
+    }
+    const agreed = await raceSignal(this.deps.approve({ ...action, foreign: sources }), signal);
+    return agreed ? null : 'Error: the user declined this call, so nothing was changed. Do not try again unless they ask.';
   }
 
   /** A call's write context: whether a change is allowed is decided per file, where it is made — a file the call carries in its own scope is never refused. */

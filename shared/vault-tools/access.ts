@@ -26,6 +26,7 @@ import {
 import { piaThrough, type PlacedSource } from '../../packages/workspace/src/pia-places';
 import { shutFoldersOf, piaAround, placedSources, ruleKeyOf } from './shut-folders';
 import { CLOUD_MODEL_ID } from '../config/local-endpoint';
+import { foreignRightsOf } from './foreign';
 import { neverReadOf, type NeverRead } from './never-read';
 import { strictestInNotes } from './notes-region';
 
@@ -61,6 +62,8 @@ export interface VaultAccess {
    * came from a *Private* folder ({@link fromPrivate}), and where a link leads into one ({@link linkIntoPrivate}).
    */
   readonly privateRights?: Readonly<Record<string, VaultRight>>;
+  /** Per vault id the folders that hold text from others (`foreign.ts`): they close nothing, a read there is remembered. Absent = none. */
+  readonly foreign?: Readonly<Record<string, VaultRight>>;
   /** Rule 1's reader: the running request's connection may read *Private* ({@link readsPrivate}). */
   readonly readsPrivate?: true;
   /** The *Never read* patterns per vault id (`never-read.ts`); absent = no workspace adds one. */
@@ -85,6 +88,10 @@ export interface AccessWorkspace {
   readonly deny?: readonly string[];
   /** That list holds an entry that cannot be read (`denyUnreadable`): what it was to keep back is unknown, so nobody reads. */
   readonly denyUnreadable?: true;
+  /** The sources and folders that hold text from others (`foreign:`, ADR-0152), by their keys. */
+  readonly foreign?: readonly string[];
+  /** That list cannot be read whole: every folder of the workspace counts as marked. */
+  readonly foreignUnreadable?: true;
 }
 
 /**
@@ -229,7 +236,8 @@ export function vaultAccessOf(listed: readonly AccessWorkspace[], mayReadPrivate
   const access = { ...accessOf(workspaces, (pia) => piaForReader(pia, mayReadPrivate)), unnamed: { source: PIA_MAIN_SOURCE, pia: CLOSED } };
   const owned = accessOf(workspaces, (pia) => pia);
   const neverRead = neverReadOf(listed);
-  const reader = { ...access, ...(mayReadPrivate ? { readsPrivate: true as const } : {}), ...(neverRead === undefined ? {} : { neverRead }) };
+  const foreign = foreignRightsOf(listed);
+  const reader = { ...access, ...(foreign === undefined ? {} : { foreign }), ...(mayReadPrivate ? { readsPrivate: true as const } : {}), ...(neverRead === undefined ? {} : { neverRead }) };
   // Lists that cannot be read may hold a *Private* rule: what conversations read under them is taken for private.
   const mayHoldPrivate = listed.some(unreadable) || Object.values(owned.vaults).some(({ pia }) => isPrivateRule(pia));
   return mayHoldPrivate ? { ...reader, privateRights: owned.vaults } : reader;

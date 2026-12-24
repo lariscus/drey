@@ -41,6 +41,11 @@ export interface McpToolResult {
    */
   private?: true;
   /**
+   * The folders with text from others this call let something of through, by the names the owner reads (ADR-0152): the
+   * conversation asks before every change from then on. Never sent to an MCP client.
+   */
+  foreign?: readonly string[];
+  /**
    * The call was refused by a rule (a folder closed to the caller or one it may only read, the secret list, a *Never
    * read* list, the app's own folders), where another error is a failure: for the host's record. Never sent to an MCP client.
    */
@@ -65,10 +70,12 @@ export type ConfirmWrite = (request: {
   origin?: 'assistant';
   /** ADR-0141 rule 3: asked because the conversation read *Private*; the dialog says so. */
   reason?: 'private-read';
+  /** Asked because the conversation read text from others (ADR-0152): the sources, which the dialog names. */
+  foreign?: readonly string[];
 }) => Promise<boolean>;
 
 /** Asked before a move or a delete — a change a diff cannot show. */
-export type ApproveAction = (request: { tool: string; args: Record<string, unknown>; reason?: 'private-read' }) => Promise<boolean>;
+export type ApproveAction = (request: { tool: string; args: Record<string, unknown>; reason?: 'private-read'; foreign?: readonly string[] }) => Promise<boolean>;
 
 /** The slice of `VaultManager` the tools use. */
 export interface ToolVault {
@@ -169,6 +176,8 @@ export interface VaultToolDeps {
   getConfig: () => { readonly mcp: Pick<AppConfig['mcp'], 'yolo'> };
   confirmWrite: ConfirmWrite;
   approve: ApproveAction;
+  /** Whether anyone can be asked now; false: a change that has to be asked is refused with that reason. Absent: yes. */
+  mayAsk?: () => boolean;
   /** Whether Drey quits: then every changing tool is refused, because what guards the files goes too. */
   closing?: () => boolean;
   /** SDK 1.222: what a plugin closes to tools; absent: nothing. */
@@ -335,6 +344,8 @@ export interface VaultCallOptions {
   access?: VaultAccess;
   /** ADR-0141 rule 3: the conversation read *Private* — each change outside it is then asked (`ToolScope.writeAsks`). */
   bound?: () => boolean;
+  /** The sources of text from others the conversation read before this call (ADR-0152); while there is one, every change is asked, whatever `write` says. */
+  foreign?: () => readonly string[];
   /** Files in scope beside the vaults of `scope` (the attached note); always changeable — a rule of `off` asks instead. */
   files?: readonly ScopeFile[];
   /** Told about every change this call made, after it was applied. */
