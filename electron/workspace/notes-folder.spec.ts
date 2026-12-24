@@ -183,7 +183,7 @@ describe('daily notes', () => {
     fs.mkdirSync(at('N'));
     workspaces.setNotesFolder(at('N'));
     fs.rmSync(at('N'), { recursive: true });
-    await expect(daily().ensureNote('2026-09-05')).rejects.toThrow('no longer exists');
+    await expect(daily().ensureNote('2026-09-05')).rejects.toThrow('The folder is not there');
     expect(fs.existsSync(at('A/journal'))).toBe(false);
   });
 

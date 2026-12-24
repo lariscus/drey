@@ -18,7 +18,7 @@ function size(file: string, selector: string, property: 'width' | 'height' | 'bo
 describe('the frame of Notes and the views on it (req-740)', () => {
   it("leaves the document area 634 px at the owner's window of 1360 x 860: the rail, the two docks and the line at each dock's inner edge", () => {
     const rail = size('src/app/rail/rail.css', ':host', 'width');
-    const line = size('src/app/app.css', '.divider-x', 'border-left');
+    const line = size('src/app/dock/divider.css', '.divider-x', 'border-left');
     expect(WINDOW_WIDTH - rail - VIEW_FRAME.leftW - VIEW_FRAME.rightW - 2 * line).toBe(634);
   });
 
