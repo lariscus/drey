@@ -178,7 +178,7 @@ api.backend.on('changed', () => refresh());
 
 ## Between plugins
 
-A plugin never imports another one. What it offers goes through a registry of the base (search, tasks, companion, command runner, find modes and so on), or through a command:
+A plugin never imports another one. What it offers goes through a registry of the base (search, tasks, companion, command runner and so on), or through a command:
 
 ```ts
 if (api.commands.has('assistant.newNoteChat')) {

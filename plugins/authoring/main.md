@@ -78,12 +78,12 @@ The round leaves out notes that git ignores, as every search does. `listMarkdown
 
 ## Search and tasks for others
 
-One plugin offers the search by sections (`tags`), one the tasks (`tasks`). The host holds the provider, so nobody needs to know the plugin:
+The base searches the notes by section, a plugin offers the tasks (`tasks`). The host holds the provider, so nobody needs to know the plugin:
 
-- Read the tasks with `ctx.tasks.queryProvider()`, in the renderer the sections with `search.searchSectionsPage`: it answers one page, at most 500 hits, with the totals. Ask when you need it and handle null and a rejection, for the plugin may be off.
+- Read the tasks with `ctx.tasks.queryProvider()`, in the renderer the sections with `search.searchSectionsPage`: it answers one page, at most 500 hits, with the totals. Ask when you need it and handle null and a rejection, for the plugin of the tasks may be off.
 - Let the provider filter and sort (`TaskQueryOptions`); do not sort again.
 - A second provider is refused and logged.
-- A search provider calls `ctx.search.notifyChanged()` after its index or its tag colours changed.
+- A plugin that gives tags their colours registers them with `ctx.search.registerTagStyles` and calls `ctx.search.notifyChanged()` when they changed.
 
 ## Before the window closes
 

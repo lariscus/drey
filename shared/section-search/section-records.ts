@@ -14,23 +14,26 @@
 import { extractInlineTags } from '../tag-grammar.js';
 import { NOTE_FILE } from '../wikilinks.js';
 import { splitSections } from '../heading-sections.js';
-import type { SearchableSection } from './search.js';
+import { foldedHayOf } from './match.js';
+import type { SearchableSection } from './types.js';
 
 export function sectionRecordsFor(path: string, content: string): SearchableSection[] {
   const base = path.slice(path.lastIndexOf('/') + 1);
   const out: SearchableSection[] = [];
   for (const section of splitSections(content)) {
     const heading = section.heading || base;
-    const matchHeading = section.heading || base.replace(NOTE_FILE, '');
-    out.push({
+    const record: SearchableSection = {
       path,
       heading,
-      matchHeading,
+      matchHeading: section.heading || base.replace(NOTE_FILE, ''),
+      ...(section.heading === '' ? { namedByFile: true } : {}),
       line: section.line,
       tags: extractInlineTags(`${section.heading}\n${section.text}`),
       text: section.text,
-      lowerHay: `${matchHeading}\n${section.text}`.toLowerCase(),
-    });
+      textLine: section.textLine,
+      textColumn: section.textColumn,
+    };
+    out.push({ ...record, foldedHay: foldedHayOf(record) });
   }
   return out;
 }

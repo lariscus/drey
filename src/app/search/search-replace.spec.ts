@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DreyPluginApi, OpenTabOptions } from '../../../shared/plugin-api/renderer';
 import type { ApplyResult, NoteRef } from '../../../shared/note-changes/file-changes';
-import { createSearchReplace } from './search-replace';
+import { replaceInNote, type TagSearchQuery } from '../../../shared/section-search';
+import { SearchReplace } from './search-replace';
 import { createSearchSession } from './search-session';
 
 interface Tab {
@@ -39,6 +40,7 @@ function setUp(tabs: Tab[], answer: Partial<ApplyResult> = {}, onSave: (tab: Tab
     search: { searchSectionsPage: async () => ({ hits: [], total: 0, files: 0 }) },
     documents: {
       active: () => null,
+      onChange: () => () => undefined,
       list: () => tabs.map(info),
       get: (path: string, opts?: OpenTabOptions) => {
         const tab = find(path, opts);
@@ -55,8 +57,12 @@ function setUp(tabs: Tab[], answer: Partial<ApplyResult> = {}, onSave: (tab: Tab
     },
     backend: {
       invoke: async (method: string, payload: { files?: NoteRef[] }) => {
-        if (method === 'ignored-notes') {
+        if (method === 'ignored-notes' || method === 'search-texts') {
           return [];
+        }
+        if (method === 'replace-in-texts') {
+          const { query, replacement, notes } = payload as unknown as { query: TagSearchQuery; replacement: string; notes: { path: string; text: string }[] };
+          return notes.map((note) => replaceInNote(note.path, note.text, query, replacement));
         }
         // The run after a replace also asks whether the index is built: not a replace call.
         if (method.startsWith('replace')) {
@@ -72,10 +78,10 @@ function setUp(tabs: Tab[], answer: Partial<ApplyResult> = {}, onSave: (tab: Tab
   session.prefs.scope = 'vault';
   session.state.queryText = 'old';
   session.state.replacement = 'new';
-  return { session, replace: createSearchReplace(api, session), calls, saved };
+  return { session, replace: new SearchReplace(api, session), calls, saved };
 }
 
-const confirmReplace = () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Replace all')!.click();
+const confirmReplace = () => [...document.querySelectorAll('button')].find((b) => b.textContent!.startsWith('search.replace_all'))!.click();
 const shownFiles = () => [...document.querySelectorAll('.tag-search-modal-path')].map((node) => node.textContent);
 
 describe('replace across notes with unsaved tabs', () => {
@@ -84,7 +90,8 @@ describe('replace across notes with unsaved tabs', () => {
   it('covers the notes folder too where the list does (ADR-0149)', async () => {
     const { session, replace, calls } = setUp([], {}, undefined, {}, [{ id: 'v1', name: 'One', active: true }, { id: 'n', name: 'Notes', active: false, notes: true }]);
     await vi.waitFor(() => expect(session.withNotes()).toBe(true));
-    replace.replaceAll();
+    await session.run();
+    void replace.run();
     await settle();
     expect(calls[0]).toMatchObject({ method: 'replace-preview', payload: { scope: { kind: 'vaults', vaultIds: ['v1', 'n'] } } });
   });
@@ -97,7 +104,8 @@ describe('replace across notes with unsaved tabs', () => {
     ];
     const { session, replace, calls, saved } = setUp(tabs);
     await vi.waitFor(() => expect(session.activeVaultId()).toBe('v1'));
-    replace.replaceAll();
+    await session.run();
+    void replace.run();
     await settle();
     expect(shownFiles()).toEqual(['disk.md', 'tab.md']);
     expect(calls[0]!.payload.exclude).toEqual([{ vaultId: 'v1', path: 'tab.md' }]);
@@ -112,7 +120,8 @@ describe('replace across notes with unsaved tabs', () => {
     const tabs: Tab[] = [{ path: 'disk.md', vaultId: 'v1', buffer: 'old\n', dirty: false }];
     const { session, replace, calls, saved } = setUp(tabs);
     await vi.waitFor(() => expect(session.activeVaultId()).toBe('v1'));
-    replace.replaceAll();
+    await session.run();
+    void replace.run();
     await settle();
     tabs[0] = { ...tabs[0]!, buffer: 'old, typed since\n', dirty: true };
     confirmReplace();
@@ -121,11 +130,40 @@ describe('replace across notes with unsaved tabs', () => {
     expect(calls.map((call) => call.method)).toEqual(['replace-preview']);
   });
 
+  it('with a pattern changes a tab only while its text is the one the confirmation showed', async () => {
+    const tabs: Tab[] = [
+      { path: 'same.md', vaultId: 'v1', buffer: 'old one\n', dirty: true },
+      { path: 'typed.md', vaultId: 'v1', buffer: 'old one\n', dirty: true },
+    ];
+    const { session, replace } = setUp(tabs);
+    session.prefs.regex = true;
+    session.state.queryText = 'o(l)d';
+    session.state.replacement = 'l';
+    await vi.waitFor(() => expect(session.activeVaultId()).toBe('v1'));
+    await session.run();
+    void replace.run();
+    await settle();
+    tabs[1]!.buffer = 'typed since, old one\n';
+    confirmReplace();
+    await vi.waitFor(() => expect(session.state.notice).toContain('typed.md'));
+    expect(tabs.map((tab) => tab.buffer)).toEqual(['l one\n', 'typed since, old one\n']);
+  });
+
+  it('does nothing while the field asks for something else than the list shows', async () => {
+    const { session, replace, calls } = setUp([]);
+    await vi.waitFor(() => expect(session.activeVaultId()).toBe('v1'));
+    await session.run();
+    session.state.queryText = 'older';
+    await replace.run();
+    expect(calls).toEqual([]);
+  });
+
   it('covers a file that is no note neither in a tab nor on disk', async () => {
     const tabs: Tab[] = [{ path: 'site.css', vaultId: 'v1', buffer: 'old {}\n', dirty: true }];
     const { session, replace, calls } = setUp(tabs);
     await vi.waitFor(() => expect(session.activeVaultId()).toBe('v1'));
-    replace.replaceAll();
+    await session.run();
+    void replace.run();
     await settle();
     expect(shownFiles()).toEqual(['disk.md']);
     expect(calls[0]!.payload.exclude).toEqual([]);
@@ -137,7 +175,8 @@ describe('replace across notes with unsaved tabs', () => {
     const tabs: Tab[] = [{ path: 'tab.md', vaultId: 'v1', buffer: 'old\n', dirty: true }];
     const { session, replace } = setUp(tabs, {}, () => undefined);
     await vi.waitFor(() => expect(session.activeVaultId()).toBe('v1'));
-    replace.replaceAll();
+    await session.run();
+    void replace.run();
     await settle();
     confirmReplace();
     await vi.waitFor(() => expect(session.state.notice).not.toBeNull());
@@ -153,7 +192,8 @@ describe('replace across notes with unsaved tabs', () => {
     ];
     const { session, replace, saved } = setUp(tabs, {}, (tab) => Object.assign(tab, { saved: 'old theirs\n', buffer: 'old theirs\n', dirty: false }));
     await vi.waitFor(() => expect(session.activeVaultId()).toBe('v1'));
-    replace.replaceAll();
+    await session.run();
+    void replace.run();
     await settle();
     tabs[1]!.buffer = 'something else\n';
     confirmReplace();
@@ -165,7 +205,8 @@ describe('replace across notes with unsaved tabs', () => {
   it('names the notes the backend left alone, after the list has run again', async () => {
     const { session, replace } = setUp([], { applied: [], skipped: [{ vaultId: 'v1', path: 'disk.md' }] });
     await vi.waitFor(() => expect(session.activeVaultId()).toBe('v1'));
-    replace.replaceAll();
+    await session.run();
+    void replace.run();
     await settle();
     confirmReplace();
     await vi.waitFor(() => expect(session.state.notice).toContain('disk.md'));
@@ -182,7 +223,8 @@ describe('a shown match in which nothing can be replaced', () => {
     const tabs: Tab[] = [{ path: 'old.md', vaultId: 'v1', buffer: 'unsaved\n', dirty: true }];
     const { session, replace } = setUp(tabs);
     await vi.waitFor(() => expect(session.activeVaultId()).toBe('v1'));
-    replace.replaceAll();
+    await session.run();
+    void replace.run();
     await settle();
     expect(document.querySelector('dialog')!.textContent).toContain('search.change.unreplaceable {"notes":"old.md"}');
     confirmReplace();
@@ -192,7 +234,8 @@ describe('a shown match in which nothing can be replaced', () => {
   it('is named when there is nothing else to replace', async () => {
     const { session, replace } = setUp([], {}, undefined, { ops: [], unreplaced: [{ vaultId: 'v1', path: 'old.md' }] });
     await vi.waitFor(() => expect(session.activeVaultId()).toBe('v1'));
-    replace.replaceAll();
+    await session.run();
+    void replace.run();
     await vi.waitFor(() => expect(session.state.notice).toContain('old.md'));
     expect(document.querySelector('dialog')).toBeNull();
   });
@@ -207,7 +250,8 @@ describe('the confirmation of a replace across vaults', () => {
     session.prefs.scope = 'all';
     await vi.waitFor(() => expect(session.activeVaultId()).toBe('v1'));
     vi.spyOn(session, 'vaultName').mockImplementation((id) => (id === 'v2' ? 'Home notes' : id));
-    replace.replaceAll();
+    await session.run();
+    void replace.run();
     await settle();
     expect([...document.querySelectorAll('.tag-search-modal-vault')].map((node) => node.textContent)).toEqual(['Home notes']);
   });

@@ -13,8 +13,10 @@
 
 /* The base's conversation host (req-938, req-940): every conversation's panel, thread and composer. */
 @import './app/conversation/host/conversation-host.css';
-/* Search's panel, and the confirmation of a change across notes. */
+/* The head of Search and Tasks, Search's own list, and the confirmation of a change across notes. */
+@import './app/find-header/find-header.css';
 @import './app/search/search.css';
+@import './app/search/note-changes.css';
 
 /* ---- The two modes (req-500) ----
 

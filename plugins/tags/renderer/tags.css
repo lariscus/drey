@@ -219,17 +219,3 @@
   flex-direction: column;
   gap: 6px;
 }
-
-/* an error beats the focus ring: the field stays red while it is typed in */
-.find-field.find-field--error,
-.find-field.find-field--error:focus-within {
-  border-color: var(--status-deleted);
-}
-
-/* D-163: the control that loads the next page of hits */
-
-.find-more {
-  display: flex;
-  justify-content: center;
-  padding: var(--space-1) 0;
-}

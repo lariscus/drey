@@ -3,7 +3,7 @@
 Part of the [plugin guide](../AUTHORING.md). The types are in [`shared/plugin-api/plugin-api.ts`](../../shared/plugin-api/plugin-api.ts) unless another file is named. What the surfaces should look like is in [docs/agents/ui.md](../../docs/agents/ui.md).
 
 - [A panel](#a-panel)
-- [A mode of the Find panel](#a-mode-of-the-find-panel)
+- [A list with a filter](#a-list-with-a-filter)
 - [A view](#a-view)
 - [Rail item](#rail-item) and [status bar item](#status-bar-item)
 - [Commands and menu rows](#commands-and-menu-rows)
@@ -52,9 +52,17 @@ A panel (`PluginWidgetContrib`) is open, or closed to an icon in the strip of it
 
 **As a tab.** With `tabView: true` the header menu offers *Open as a tab*, and the panel can stand as a column beside the documents. It is in one place at a time. Your body is mounted once and the element moves, so it must work at any width from 280 px on. `headerTitle` and `headerActions` are mounted anew in each place.
 
-## A mode of the Find panel
+## A list with a filter
 
-The Find panel is drawn by the `tags` plugin; the registry belongs to the base. `ui.registerFindMode` (`FindModeContrib`) adds a mode: you get the shared query (`FindQuery`), draw the list into the element, and answer the status and the rows of the menu. `plugins/tasks/renderer/find-mode.ts` is a full example, the sample has a tiny one.
+`ui.createFindHeader` is the head of the Search and the Tasks panel: a field for text and tags, *Note*, *Folder* or *Workspace*, and room for icons of your own (`header.actions`). Use it when your panel lists things of the notes, so that all such panels look and work the same. You get every change with its cause, and answer with your own list.
+
+- Call `header.show(query)` with what you keep; the header keeps nothing itself.
+- `header.attachList(list)` makes the list one stop of the Tab key, with the arrow keys inside. Mark each row's button `data-find-row`, further controls of a row `data-find-part`, and the element around them `data-find-line`.
+- `header.announce(text)` tells a screen reader the count, one second after the last change.
+- The classes `find-list`, `find-group`, `find-group-line`, `find-group-head` and `find-foot` give groups, heads and the line at the bottom edge their look.
+- `ui.openPanelMenu(anchor, rows)` opens a `⋯` menu under one of your icons.
+
+`plugins/tasks/renderer/tasks-panel.ts` is a full example.
 
 ## A view
 

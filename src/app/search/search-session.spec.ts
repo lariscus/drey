@@ -10,7 +10,6 @@ import type {
   TagSearchQuery,
 } from '../../../shared/plugin-api/renderer';
 import { pageWholeResult } from '../../../shared/section-search-page';
-import { lookInRows, type FindMenuRow } from './find-menu';
 import { parsePrefs } from './search-prefs';
 import { createSearchSession, FIND_PAGE_SIZE } from './search-session';
 
@@ -54,7 +53,7 @@ function fakeApi(notes?: string): Fake {
       invoke: async (method: string, payload: { notes: { path: string }[] }) =>
         method === 'ignored-notes' ? payload.notes.filter(({ path }) => ignored.includes(path)) : {},
     },
-    documents: { list: () => dirty, active: () => null },
+    documents: { list: () => dirty, active: () => null, onChange: () => () => undefined },
     appConfig: { get: async () => ({ templates: { dir: 'templates', promptsDir: 'templates/prompts' } }) },
   } as unknown as DreyPluginApi;
   return {
@@ -75,28 +74,33 @@ describe('with a notes folder beside the project (ADR-0149)', () => {
     await session.run();
     expect(session.state.hits.map((h) => h.vaultId)).toEqual(['v2', 'v3']);
     expect(session.withNotes()).toBe(true);
-    expect(labels(lookInRows(t, 'vault', () => undefined, true))).toContain('search.scope.vault_notes');
   });
 });
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-const labels = (rows: FindMenuRow[]): string[] => rows.map((row) => ('label' in row ? row.label : ''));
-
-const t = ((key: string) => key) as DreyPluginApi['i18n']['t'];
-
-describe('the "Look in" group', () => {
-  it('offers this note, this vault and all vaults', () => {
-    expect(labels(lookInRows(t, 'vault', () => undefined))).toEqual([
-      'search.menu.look_in',
-      'search.scope.file',
-      'search.scope.vault',
-      'search.scope.all',
-    ]);
-  });
-
+describe('the stored scope', () => {
   it('reads a stored project scope as the vault scope', () => {
     expect(parsePrefs('{"scope":"project"}').scope).toBe('vault');
+  });
+});
+
+describe('a search while another one runs', () => {
+  it('throws the late answer of the earlier one away', async () => {
+    const fake = fakeApi();
+    const session = createSearchSession(fake.api);
+    await settle();
+    let late: () => void = () => undefined;
+    fake.searchSections.mockReturnValueOnce(new Promise((resolve) => (late = () => resolve({ hits: [hit('late.md', 'v2')], total: 1, files: 1 }))));
+    session.state.queryText = 'alp';
+    const first = session.run();
+    await settle();
+    session.state.queryText = 'alpha';
+    await session.run();
+    late();
+    await first;
+    expect(session.state.hits.map((h) => h.path)).toEqual(['b.md']);
+    expect(session.listIsCurrent()).toBe(true);
   });
 });
 

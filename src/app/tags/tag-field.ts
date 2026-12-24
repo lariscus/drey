@@ -72,7 +72,8 @@ export class TagField {
   readonly element: HTMLElement;
 
   private readonly chipsEl: HTMLElement;
-  private readonly input: HTMLInputElement;
+  /** One line, or in free-text mode a field that grows with its text (`.tag-field--free`). */
+  private readonly input: (HTMLInputElement | HTMLTextAreaElement) & HTMLElement;
   private readonly menu: HTMLElement;
 
   private values: string[] = [];
@@ -90,8 +91,13 @@ export class TagField {
     this.chipsEl = document.createElement('div');
     this.chipsEl.className = 'tag-field-chips';
 
-    this.input = document.createElement('input');
-    this.input.type = 'text';
+    if (opts.freeText) {
+      this.input = document.createElement('textarea');
+      this.input.rows = 1;
+    } else {
+      this.input = document.createElement('input');
+      this.input.type = 'text';
+    }
     this.input.className = 'tag-field-input';
     this.input.placeholder = opts.placeholder ?? (opts.freeText ? '' : '+ tag');
     if (opts.freeText) {
@@ -113,11 +119,12 @@ export class TagField {
 
     this.input.addEventListener('input', () => {
       if (this.opts.freeText) {
+        this.joinLines();
         this.liftTags(this.input.selectionStart ?? this.input.value.length);
       }
       this.refreshMenu();
     });
-    this.input.addEventListener('keydown', (e) => this.onKeydown(e));
+    this.input.addEventListener('keydown', (e: Event) => this.onKeydown(e as KeyboardEvent));
     this.input.addEventListener('blur', () => {
       // Commit a partial input on focus loss, like every chip field before.
       if (this.opts.freeText) {
@@ -134,6 +141,21 @@ export class TagField {
 
   focus(): void {
     this.input.focus();
+  }
+
+  /** Focuses the input with its text selected, so typing starts anew. */
+  focusAll(): void {
+    this.input.focus();
+    this.input.select();
+  }
+
+  /** The free text is one line however long it is drawn: a pasted line break becomes a space. */
+  private joinLines(): void {
+    if (/[\r\n]/.test(this.input.value)) {
+      const caret = this.input.selectionStart ?? this.input.value.length;
+      this.input.value = this.input.value.replace(/\r\n?|\n/g, ' ');
+      this.input.setSelectionRange(caret, caret);
+    }
   }
 
   setValues(values: readonly string[]): void {
@@ -331,6 +353,9 @@ export class TagField {
   }
 
   private onKeydown(e: KeyboardEvent): void {
+    if (e.isComposing) {
+      return; // Enter and the arrows belong to the input method
+    }
     const atStart = this.input.selectionStart === 0 && this.input.selectionEnd === 0;
     if (
       e.key === 'Backspace' &&

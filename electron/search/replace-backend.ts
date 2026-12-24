@@ -2,8 +2,8 @@ import type { MainPluginContext, SectionSearchScope } from '../../shared/plugin-
 import { diffStats, lineDiff, type DiffRow } from '../../shared/text-diff';
 import { noteFilter, noteKey, type ApplyResult, type NoteRef } from '../../shared/note-changes/file-changes';
 import { writePatches } from '../../shared/note-changes/write-patches';
-import { buildTextMatcher, chatsDirsOf, filterChatHits, patchContent, replaceInNote, type TagSearchQuery } from '../../shared/section-search/search';
-import type { SectionIndex } from './section-index';
+import { chatsDirsOf, filterChatHits, patchContent, patternError, type TagSearchQuery } from '../../shared/section-search';
+import type { SectionSearch } from './section-search';
 
 /** What the panel asks for: a preview, or the confirmed change. */
 export interface ReplaceRequest {
@@ -38,7 +38,7 @@ const words = (error: unknown): string => (error instanceof Error ? error.messag
 export class ReplaceBackend {
   constructor(
     private readonly vault: MainPluginContext['vault'],
-    private readonly index: SectionIndex,
+    private readonly search: SectionSearch,
     private readonly log: (message: string) => void,
   ) {}
 
@@ -55,7 +55,7 @@ export class ReplaceBackend {
         } catch {
           continue; // Gone or unreadable since the search: nothing to replace.
         }
-        const { patch, unreplaced: left } = replaceInNote(note.path, content.replace(/\r\n/g, '\n'), query, request.replacement ?? '');
+        const { patch, unreplaced: left } = await this.search.replaceIn(note.path, content.replace(/\r\n/g, '\n'), query, request.replacement ?? '');
         if (left > 0) {
           unreplaced.push(note);
         }
@@ -77,17 +77,38 @@ export class ReplaceBackend {
   async apply(request: ReplaceRequest): Promise<ApplyResult> {
     try {
       const query = this.checked(request);
-      return await writePatches(this.vault, request.files ?? [], (text, path) => patchContent(path, text, query, request.replacement ?? ''), this.log);
+      return query.match?.regex === true
+        ? await this.applyPattern(query, request)
+        : await writePatches(this.vault, request.files ?? [], (text, path) => patchContent(path, text, query, request.replacement ?? ''), this.log);
     } catch (error) {
       return { applied: [], skipped: [], error: words(error) };
     }
   }
 
+  /** A pattern is worked out beside the main process, from the text read just before; it is written only over that very text. */
+  private async applyPattern(query: TagSearchQuery, request: ReplaceRequest): Promise<ApplyResult> {
+    const applied: ApplyResult['applied'][number][] = [];
+    const skipped: NoteRef[] = [];
+    for (const note of request.files ?? []) {
+      try {
+        const seen = (await this.vault.read(note.path, { vaultId: note.vaultId })).replace(/\r\n/g, '\n');
+        const { patch } = await this.search.replaceIn(note.path, seen, query, request.replacement ?? '');
+        const result = await writePatches(this.vault, [note], (text) => (text === seen ? patch : null), this.log);
+        applied.push(...result.applied);
+        skipped.push(...result.skipped);
+      } catch (error) {
+        this.log(`${note.path} was not changed: ${words(error)}`);
+        skipped.push({ vaultId: note.vaultId, path: note.path });
+      }
+    }
+    return { applied, skipped };
+  }
+
   private checked(request: ReplaceRequest): TagSearchQuery {
     const query = queryOf(request);
-    const matcher = buildTextMatcher(query);
-    if (!matcher.ok) {
-      throw new Error(matcher.error);
+    const broken = patternError(query);
+    if (broken !== null) {
+      throw new Error(broken);
     }
     return query;
   }
@@ -95,7 +116,7 @@ export class ReplaceBackend {
   /** The notes the request covers, as the index has them; each is read and matched again before anything is said about it. */
   private async matching(query: TagSearchQuery, request: ReplaceRequest): Promise<NoteRef[]> {
     const vaults = await this.vault.listVaults();
-    const hits = this.index.search(query, request.scope, vaults.find((vault) => vault.active)?.id ?? null);
+    const hits = await this.search.all(query, request.scope, vaults.find((vault) => vault.active)?.id ?? null);
     const isWanted = noteFilter(request);
     const notes = new Map<string, NoteRef>();
     for (const { vaultId, path } of filterChatHits(hits, request.excludeChats !== true, chatsDirsOf(vaults))) {

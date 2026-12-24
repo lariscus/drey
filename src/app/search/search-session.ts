@@ -13,15 +13,11 @@ import type {
   TagSearchHit,
   TagSearchQuery,
 } from '../../../shared/plugin-api/renderer';
-import {
-  buildTextMatcher,
-  chatsDirsOf,
-  filterChatHits,
-  runTagSearch,
-} from '../../../shared/section-search/search';
+import { chatsDirsOf, filterChatHits, patternError } from '../../../shared/section-search';
 import { frontVaultIds } from '../../../shared/front-vaults';
-import { sectionRecordsFor } from '../../../shared/section-search/section-records';
-import { mergeLoadedHits, searchOpenBuffers } from './hit-list';
+import { compareSectionHits } from '../../../shared/section-search-page';
+import { mergeLoadedHits } from './hit-list';
+import { NoteTexts } from './note-texts';
 import { unsavedNotes } from '../../../shared/note-changes/open-tab-changes';
 import { loadPrefs, savePrefs, type SearchPrefs } from './search-prefs';
 
@@ -29,6 +25,12 @@ import { loadPrefs, savePrefs, type SearchPrefs } from './search-prefs';
 export const FIND_PAGE_SIZE = 100;
 /** Hits per page an export reads, the most a page may hold. */
 const EXPORT_PAGE_SIZE = 500;
+/** How long the typing rests before a search runs. */
+export const LIVE_AFTER_MS = 150;
+/** In these scripts one sign is a word. */
+const ONE_SIGN_WORDS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+
+const words = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 const frontScope = (ids: readonly string[]): SectionSearchScope => (ids.length === 1 ? { kind: 'vault', vaultId: ids[0]! } : { kind: 'vaults', vaultIds: ids });
 
@@ -61,19 +63,23 @@ export interface SearchState {
   total: number;
   /** Files in the whole result. */
   files: number;
-  searching: boolean;
+  /** The list holds an answer (which may be empty). */
   ran: boolean;
-  /** The text of the last run; what the field holds beyond it is not searched yet. */
-  ranText: string;
+  /** Counts up whenever the hits are other ones, so that the panel draws them anew only then. */
+  revision: number;
+  /** What the list answers: the query, the options and the scope. */
+  answers: string;
   /** The index's first round is not through: the last run's result is not all there. */
   indexing: boolean;
   /** What of the last run's vaults could not be read, by name. */
   unread: readonly string[];
   /** The last run's vaults hold files that Git ignores: they were not searched. */
   ignoresSome: boolean;
-  /** Matcher / provider error, surfaced instead of a silent empty list. */
+  /** Why the last search has no answer, shown in the place of the list. */
   error: string | null;
-  /** What the last replace left alone, shown above the hits until the next run. */
+  /** Why the pattern in the field cannot be used yet; the list of before stands while it is being written. */
+  unfinished: string | null;
+  /** What the last replace left alone, shown until the next run. */
   notice: string | null;
 }
 
@@ -82,7 +88,7 @@ export interface SearchSession {
   readonly prefs: SearchPrefs;
   /** Mutable; call `notify()` after a change. */
   readonly state: SearchState;
-  /** File groups the user folded; a fresh result set starts unfolded. */
+  /** Notes the owner folded; they stay folded over new hits. */
   readonly collapsedFiles: Set<string>;
   persistPrefs(): void;
   subscribe(listener: () => void): () => void;
@@ -99,6 +105,14 @@ export interface SearchSession {
   /** The focused document when it is a text tab, else null. */
   activeTextDoc(): ReturnType<DreyPluginApi['documents']['active']>;
   run(): Promise<void>;
+  /** The field changed: searches once the typing rests, if there is enough to search for. */
+  typed(): void;
+  /** Whether the field holds enough to be searched while it is typed: two letters, one sign of Chinese or Japanese, or a tag. */
+  enough(): boolean;
+  /** Whether the list answers what the field and the switches say now. Replace changes only what the list shows. */
+  listIsCurrent(): boolean;
+  /** The text of open notes, searched and changed as it stands. */
+  readonly texts: NoteTexts;
   /** What the vault / all scope covers, for the backend; undefined while the vaults are not known. */
   diskScope(): SectionSearchScope | undefined;
   /** The tabs with unsaved text a replace in the vault / all scope covers, as the hit list does. */
@@ -138,6 +152,7 @@ export function createSearchSession(api: DreyPluginApi): SearchSession {
         chatsDirs = chatsDirsOf(list);
         activeVaultId = list.find((v) => v.active)?.id ?? null;
         front = frontVaultIds(list);
+        state.revision++;
         notify();
       })
       .catch(() => undefined);
@@ -152,15 +167,17 @@ export function createSearchSession(api: DreyPluginApi): SearchSession {
     hits: [],
     total: 0,
     files: 0,
-    searching: false,
     ran: false,
-    ranText: '',
+    revision: 0,
+    answers: '',
     indexing: false,
     unread: [],
     ignoresSome: false,
     error: null,
+    unfinished: null,
     notice: null,
   };
+  const texts = new NoteTexts(api.backend);
   const hasQuery = (): boolean => state.queryTags.length > 0 || state.queryText.trim() !== '';
 
   const currentQuery = (): TagSearchQuery => ({
@@ -176,6 +193,17 @@ export function createSearchSession(api: DreyPluginApi): SearchSession {
   const activeTextDoc = (): ReturnType<typeof api.documents.active> => {
     const doc = api.documents.active();
     return doc !== null && doc.kind === 'text' ? doc : null;
+  };
+
+  /** What the field, the switches and the scope ask for, as one word to compare. */
+  const asked = (): string => {
+    const doc = prefs.scope === 'file' ? activeTextDoc() : null;
+    return JSON.stringify([currentQuery(), prefs.scope, prefs.includeChats, doc?.vaultId, doc?.path]);
+  };
+
+  const enough = (): boolean => {
+    const text = state.queryText.trim();
+    return state.queryTags.length > 0 || [...text].length > 1 || ONE_SIGN_WORDS.test(text);
   };
 
   /**
@@ -214,6 +242,7 @@ export function createSearchSession(api: DreyPluginApi): SearchSession {
 
   const resetHits = (): void => {
     runToken++;
+    state.revision++;
     paging = null;
     state.hits = [];
     tellIndex({});
@@ -224,6 +253,7 @@ export function createSearchSession(api: DreyPluginApi): SearchSession {
   /** Shows the loaded pages with the buffer hits in their place; the counts cover the whole result. */
   const showPaged = (p: Paging): void => {
     const complete = p.disk.length >= p.total;
+    state.revision++;
     state.hits = mergeLoadedHits(p.disk, p.buffer, complete);
     state.total = p.total + p.buffer.length;
     state.files = p.files + new Set(p.buffer.map((h) => `${h.vaultId ?? ''} ${h.path}`)).size;
@@ -252,7 +282,9 @@ export function createSearchSession(api: DreyPluginApi): SearchSession {
       p.files = page.files;
       showPaged(p);
     } catch (error) {
-      state.error = error instanceof Error ? error.message : String(error);
+      if (token === runToken) {
+        state.notice = words(error);
+      }
     } finally {
       loadingMore = false;
       notify();
@@ -301,100 +333,110 @@ export function createSearchSession(api: DreyPluginApi): SearchSession {
       .catch(() => undefined);
   };
 
-  /** Ends a run that cannot search: the reason shows instead of an empty list. */
-  const refuse = (message: string): void => {
-    state.error = message;
+  /** The open note, searched as it stands in its tab. */
+  const inThisNote = async (query: TagSearchQuery, token: number): Promise<void> => {
+    const doc = activeTextDoc();
+    const hits = doc === null ? [] : await texts.hits(query, [{ vaultId: doc.vaultId ?? '', path: doc.path, text: doc.buffer }]);
+    if (token !== runToken) {
+      return;
+    }
+    paging = null;
+    tellIndex({});
+    state.hits = hits.map((hit) => ({ ...hit, vaultId: doc?.vaultId ?? undefined }));
+    state.total = hits.length;
+    state.files = hits.length > 0 ? 1 : 0;
+    state.revision++;
+  };
+
+  /**
+   * The folder or the whole workspace. The hits of the files come in pages; the notes with unsaved text are left out
+   * there and searched in their tabs. Chats stay indexed and are listed only on request.
+   */
+  const inTheFiles = async (query: TagSearchQuery, token: number): Promise<void> => {
+    const scope = diskScope();
+    const dirty = await dirtyDocs(vaultsInScope());
+    // Asked before the page: a round that ends in between only costs a second run.
+    const index = await indexState(scope);
+    const notes = dirty.map((tab) => ({ vaultId: tab.vaultId ?? '', path: tab.path, text: tab.buffer }));
+    const request: SectionSearchPageRequest = {
+      ...(prefs.includeChats ? {} : { excludeChats: true }),
+      ...(notes.length > 0 ? { exclude: notes.map(({ vaultId, path }) => ({ vaultId, path })) } : {}),
+    };
+    if (token !== runToken) {
+      return;
+    }
+    const [inTabs, page] = await Promise.all([
+      texts.hits(query, notes),
+      api.search.searchSectionsPage(query, scope, { ...request, offset: 0, limit: FIND_PAGE_SIZE }),
+    ]);
+    if (token !== runToken) {
+      return;
+    }
+    const buffer = filterChatHits(inTabs, prefs.includeChats, chatsDirs)
+      .map((hit) => ({ ...hit, unsaved: true }))
+      .sort(compareSectionHits);
+    paging = { query, scope, request, buffer, disk: [...page.hits], total: page.total, files: page.files };
+    showPaged(paging);
+    tellIndex(index);
+    if (state.indexing) {
+      runWhenBuilt(token, scope);
+    }
+  };
+
+  let resting: number | undefined;
+
+  /** What an empty field shows: nothing. */
+  const empty = (): void => {
     resetHits();
-    state.ran = true;
+    Object.assign(state, { ran: false, answers: '', error: null, unfinished: null, notice: null });
     notify();
   };
 
+  /** The list of before stands until the new one is complete; an answer that comes after a newer run is thrown away. */
   const run = async (): Promise<void> => {
-    state.notice = null;
-    state.ranText = state.queryText.trim();
+    window.clearTimeout(resting);
     if (!hasQuery()) {
-      resetHits();
-      state.ran = false;
-      state.error = null;
-      notify();
+      empty();
       return;
     }
-    const matcher = buildTextMatcher(currentQuery());
-    if (!matcher.ok) {
-      refuse(matcher.error);
-      return;
-    }
-    const runScope = prefs.scope;
-    if (runScope === 'file' && activeTextDoc() === null) {
-      refuse('Open a text document to search the file scope.');
-      return;
-    }
-    state.searching = true;
-    state.error = null;
-    notify();
-    try {
-      if (runScope === 'file') {
-        runToken++;
-        paging = null;
-        tellIndex({});
-        const doc = activeTextDoc();
-        state.hits =
-          doc === null
-            ? []
-            : runTagSearch(sectionRecordsFor(doc.path, doc.buffer), currentQuery()).map((h) => ({
-                ...h,
-                vaultId: doc.vaultId ?? undefined,
-              }));
-        state.total = state.hits.length;
-        state.files = state.hits.length > 0 ? 1 : 0;
-        state.ran = true;
-      } else {
-        const token = ++runToken;
-        const query = currentQuery();
-        const inScope = vaultsInScope();
-        const searchScope = diskScope();
-        const dirty = await dirtyDocs(inScope);
-        // Asked before the page: a round that ends in between only costs a second run.
-        const index = await indexState(searchScope);
-        if (token !== runToken) {
-          return;
-        }
-        // D-163: the disk hits come in pages of snippets; the dirty tabs'
-        // files are left out there and searched here in their buffers.
-        // Chats stay indexed; the panel lists them only on request.
-        const request: SectionSearchPageRequest = {
-          ...(prefs.includeChats ? {} : { excludeChats: true }),
-          ...(dirty.length > 0
-            ? { exclude: dirty.map((d) => ({ vaultId: d.vaultId ?? '', path: d.path })) }
-            : {}),
-        };
-        const buffer = filterChatHits(searchOpenBuffers(dirty, query), prefs.includeChats, chatsDirs);
-        const page = await api.search.searchSectionsPage(query, searchScope, {
-          ...request,
-          offset: 0,
-          limit: FIND_PAGE_SIZE,
-        });
-        if (token !== runToken) {
-          return;
-        }
-        paging = { query, scope: searchScope, request, buffer, disk: [...page.hits], total: page.total, files: page.files };
-        showPaged(paging);
-        state.ran = true;
-        tellIndex(index);
-        if (state.indexing) {
-          runWhenBuilt(token, searchScope);
-        }
+    const query = currentQuery();
+    const answers = asked();
+    const token = ++runToken;
+    let error = patternError(query);
+    if (error === null) {
+      try {
+        await (prefs.scope === 'file' ? inThisNote(query, token) : inTheFiles(query, token));
+      } catch (reason) {
+        error = words(reason);
       }
-    } catch (error) {
-      // A rejected search (e.g. the tags backend is gone) is a message,
-      // never a silent empty panel.
-      state.error = error instanceof Error ? error.message : String(error);
-      resetHits();
-    } finally {
-      state.searching = false;
-      notify();
     }
+    if (token !== runToken) {
+      return;
+    }
+    if (error !== null) {
+      resetHits();
+    }
+    Object.assign(state, { ran: true, answers, error, unfinished: null, notice: null });
+    notify();
   };
+
+  const typed = (): void => {
+    window.clearTimeout(resting);
+    state.unfinished = patternError(currentQuery());
+    if (!hasQuery()) {
+      empty();
+    } else if (enough() && state.unfinished === null) {
+      resting = window.setTimeout(() => void run(), LIVE_AFTER_MS);
+    }
+    notify();
+  };
+
+  // *Note* means the note in front, so the list follows it.
+  api.documents.onChange((event) => {
+    if (event.type === 'active-changed' && prefs.scope === 'file' && state.ran && state.answers !== asked() && enough()) {
+      void run();
+    }
+  });
 
   return {
     prefs,
@@ -417,6 +459,10 @@ export function createSearchSession(api: DreyPluginApi): SearchSession {
     currentQuery,
     activeTextDoc,
     run,
+    typed,
+    enough,
+    listIsCurrent: () => state.ran && state.error === null && state.answers === asked(),
+    texts,
     unsavedTabs,
     hasMore,
     loadMore,
@@ -424,12 +470,8 @@ export function createSearchSession(api: DreyPluginApi): SearchSession {
     clear: () => {
       state.queryTags = [];
       state.queryText = '';
-      state.ranText = '';
-      resetHits();
-      state.ran = false;
-      state.error = null;
-      state.notice = null;
-      notify();
+      window.clearTimeout(resting);
+      empty();
     },
   };
 }

@@ -106,6 +106,7 @@ export type {
   SectionHit,
   SectionSearchPage,
   SectionSearchPageRequest,
+  HitMark,
   TagSearchHit,
   TagSearchQuery,
   TextMatchOptions,

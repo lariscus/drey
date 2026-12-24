@@ -1,54 +1,18 @@
-// i18n: catalog
-/**
- * The Find panel's `⋯` menu (board 9c): one popover under the header, rows
- * of 28 px with a check slot, a section label and separators. Plain DOM in
- * the document body (the panel's own box clips), closed by Escape, an outside
- * press or a pick.
- */
-import type { DreyPluginApi, FindMenuEntry } from '../../../shared/plugin-api/renderer';
-import { el } from './dom';
-import type { Scope } from './search-prefs';
-
-/** A menu row: the SDK's rows plus a plain action (Export). */
-export type FindMenuRow =
-  | FindMenuEntry
-  | {
-      readonly kind: 'item';
-      readonly label: string;
-      readonly title?: string;
-      readonly disabled?: boolean;
-      run(): void;
-    };
+import type { PanelMenuRow } from '../../../shared/plugin-api/renderer';
+import { createIconElement } from '../icons/icon';
 
 const WIDTH = 236;
 
-/** The menu's "Look in" group: This note | This vault | All vaults. `current` is the scope a run uses. */
-export function lookInRows(
-  t: DreyPluginApi['i18n']['t'],
-  current: Scope,
-  pick: (scope: Scope) => void,
-  withNotes = false,
-): FindMenuRow[] {
-  const row = (scope: Scope, label: string): FindMenuRow => ({
-    kind: 'check',
-    label,
-    checked: current === scope,
-    run: () => pick(scope),
-  });
-  return [
-    { kind: 'label', label: t('search.menu.look_in') },
-    row('file', t('search.scope.file')),
-    row('vault', t(withNotes ? 'search.scope.vault_notes' : 'search.scope.vault')),
-    row('all', t('search.scope.all')),
-  ];
-}
-
-/** Opens the menu under `anchor`'s panel header; returns the close function. */
-export function openFindMenu(
-  api: DreyPluginApi,
+/**
+ * A panel's `⋯` menu (`api.ui.openPanelMenu`): one popover under the panel's header, rows of 28 px with a check slot, a
+ * section label and separators. It stands in the document body, for the panel's own box clips, and closes on Escape, a
+ * press outside or a pick. `hold` keeps a browser page from covering it. Returns the close function.
+ */
+export function openPanelMenu(
   anchor: HTMLElement,
-  rows: readonly FindMenuRow[],
-  onClose: () => void,
+  rows: readonly PanelMenuRow[],
+  hold: (menu: HTMLElement) => void,
+  onClose: () => void = () => undefined,
 ): () => void {
   const menu = el('div', 'find-menu');
   menu.setAttribute('role', 'menu');
@@ -67,7 +31,7 @@ export function openFindMenu(
     item.type = 'button';
     const slot = el('span', 'find-menu-check');
     if (row.kind === 'check' && row.checked) {
-      slot.appendChild(api.ui.icon('check'));
+      slot.appendChild(createIconElement('check'));
     }
     item.append(slot, el('span', 'find-menu-text', row.label));
     if (row.kind === 'check') {
@@ -96,7 +60,7 @@ export function openFindMenu(
   menu.style.top = `${Math.max(box.top + 28, head.bottom + 2)}px`;
   document.body.appendChild(menu);
   let closed = false;
-  api.ui.holdOverlay(menu);
+  hold(menu);
   anchor.setAttribute('aria-expanded', 'true');
 
   const onDown = (event: MouseEvent): void => {
@@ -135,4 +99,11 @@ export function openFindMenu(
     onClose();
   }
   return close;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = text;
+  return node;
 }

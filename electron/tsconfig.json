@@ -16,7 +16,7 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["node", "electron"]
   },
-  "include": ["*.ts", "mcp/stdio-bridge.ts", "service-window/*.ts", "../packages/drey-service/src/service-entry.ts", "../shared/**/*.ts"],
+  "include": ["*.ts", "mcp/stdio-bridge.ts", "search/pattern-worker.ts", "service-window/*.ts", "../packages/drey-service/src/service-entry.ts", "../shared/**/*.ts"],
   "//": "The plugin renderer API (plugin-api.ts) and its renderer.ts barrel are DOM-typed; this compile has no DOM lib. Excluding them keeps the main process out of the renderer contribution surface — an accidental main-side import of `shared/plugin-api/renderer` fails to resolve rather than silently widening what main may touch. `shared/plugin-api/index.ts` stays DOM-free and is the main-side surface (ADR-0044). `shared/markdown/check-box.ts` (req-473) draws DOM for the editor and Find and is renderer-only too. `shared/cards/fold-toggle.ts` (the one Show more / Show less button) is DOM-typed and renderer-only likewise.",
   "exclude": ["../shared/plugin-api/plugin-api.ts", "../shared/plugin-api/renderer.ts", "../shared/plugin-api/transcript.ts", "../shared/plugin-api/board.ts", "../shared/plugin-api/files-root.ts", "../shared/plugin-api/terminal.ts", "../shared/markdown/check-box.ts", "../shared/cards/fold-toggle.ts", "**/*.spec.ts", "../shared/**/*.spec.ts"]
 }

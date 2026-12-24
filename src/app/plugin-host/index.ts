@@ -25,7 +25,6 @@ export {
   ToolbarContributionsService,
   type ContributableMenu,
 } from './menu-contributions.service';
-export { FindModeRegistry } from './find-mode-registry.service';
 export { StatusItemsService, type StatusItemView } from './status-items.service';
 export { MetaBarItemsService } from './meta-bar-items.service';
 export { HOST_CODEMIRROR } from './runtime-exports';

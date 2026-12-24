@@ -17,9 +17,7 @@
  * single file is re-indexed on `note:save` (a save hook) and dropped on
  * delete.
  */
-import { runTagSearch } from '../../shared/section-search/search';
-import { sectionRecordsFor } from '../../shared/section-search/section-records';
-import type { TagSearchHit, TagSearchQuery } from '../../shared/section-search/search';
+import { foldedHayOf, sectionRecordsFor, type SearchableSection } from '../../shared/section-search';
 import type { NoteSweepRequest, SectionSearchScope, TagEntry } from '../../shared/plugin-api';
 import { ShownIndexes } from '../../shared/shown-indexes';
 import { SweptNoteIndex, type IndexState } from '../../shared/swept-note-index';
@@ -29,26 +27,8 @@ import { inTemplateFolder } from '../../shared/template-folders';
 /** `{ tag, count }` for the vocabulary — the SDK's `TagEntry` shape. */
 export type { TagEntry };
 
-/**
- * One heading-delimited section of a note (milestone 33: whether or not it
- * carries a tag). Built by the shared `sectionRecordsFor` -- the same
- * routine the renderer runs over an open tab's unsaved buffer, so on-disk
- * and in-buffer hits are shaped identically.
- */
-export interface SectionRecord {
-  /** Vault-relative path of the note. */
-  path: string;
-  /** Section heading, or the file's base name for the pre-heading part. */
-  heading: string;
-  /** 1-based line the section starts on. */
-  line: number;
-  /** Distinct tags in the section (heading + body), lower-cased. */
-  tags: string[];
-  /** The section text (heading excluded). */
-  text: string;
-  /** `${heading}\n${text}` lower-cased, kept so a query does not lower-case the vault (D-163). */
-  lowerHay: string;
-}
+/** One section of a note as the index keeps it: with its folded text, so that a query folds only itself. */
+export type SectionRecord = SearchableSection & { readonly foldedHay: string };
 
 /** One vault's index: files → their section records, kept by a shared round (D-161). */
 class VaultIndex {
@@ -116,10 +96,6 @@ class VaultIndex {
     this.notes.removeFile(path);
   }
 
-  allRecords(): SectionRecord[] {
-    return [...this.notes.records().values()].flat();
-  }
-
   /** The records per file, as a reader sees them now (D-163's pages iterate files in path order). */
   files(): ReadonlyMap<string, readonly SectionRecord[]> {
     return this.notes.records();
@@ -183,30 +159,7 @@ export class SectionIndex extends ShownIndexes<VaultIndex> {
   }
 
   /**
-   * Tag + free-text search (`shared/search/runTagSearch`), scoped:
-   * omitted scope = the active vault (the pre-multi-vault behavior),
-   * `{ kind: 'vault' }` = exactly that vault, `{ kind: 'all' }` = every
-   * registered vault with hits stamped `vaultId` so a cross-vault click
-   * opens the right file.
-   */
-  search(
-    query: TagSearchQuery,
-    scope: SectionSearchScope | undefined,
-    activeVaultId: string | null,
-  ): TagSearchHit[] {
-    const ids = this.scopeVaultIds(scope, activeVaultId);
-    const hits: TagSearchHit[] = [];
-    for (const vaultId of ids) {
-      for (const hit of runTagSearch(this.get(vaultId)?.allRecords() ?? [], query)) {
-        hits.push({ ...hit, vaultId });
-      }
-    }
-    return hits;
-  }
-
-  /**
-   * D-163: the records per file of each vault a scope names (same scope
-   * rules as `search`), for the paged search and the word matches.
+   * The records per file of each vault a scope names: no scope is the active vault, `all` every vault of the workspace.
    */
   filesInScope(
     scope: SectionSearchScope | undefined,
@@ -230,11 +183,7 @@ export class SectionIndex extends ShownIndexes<VaultIndex> {
 }
 
 function recordsFor(path: string, content: string): SectionRecord[] {
-  return sectionRecordsFor(path, content).map((record) => ({
-    ...record,
-    tags: [...record.tags],
-    lowerHay: record.lowerHay ?? `${record.heading}\n${record.text}`.toLowerCase(),
-  }));
+  return sectionRecordsFor(path, content).map((record) => ({ ...record, foldedHay: record.foldedHay ?? foldedHayOf(record) }));
 }
 
 function sortedVocabulary(counts: ReadonlyMap<string, number>): TagEntry[] {

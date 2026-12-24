@@ -80,14 +80,30 @@ export interface TagSearchQuery {
   match?: TextMatchOptions;
 }
 
+/**
+ * A marked range of a hit (SDK 1.226), end excluded. Without a `kind` it is what the text of the query matches, and what a
+ * replace changes. `tag`: a tag of the query. `name`: in the file's name. `lines`: a pattern's match over a line's end.
+ */
+export interface HitMark {
+  readonly from: number;
+  readonly to: number;
+  readonly kind?: 'tag' | 'name' | 'lines';
+}
+
 /** One matching section: where a click should land, plus a snippet. */
 export interface TagSearchHit {
   path: string;
   heading: string;
   /** 1-based line the section starts on. */
   line: number;
+  /** SDK 1.226: the 1-based line of the first match; the section's line where the heading or the file's name matches. */
+  matchLine?: number;
   /** ~240-char window around the first match, whitespace collapsed. */
   snippet: string;
+  /** SDK 1.226: the matches in `snippet`, in order. */
+  marks?: readonly HitMark[];
+  /** SDK 1.226: the matches in `heading`. */
+  headingMarks?: readonly HitMark[];
   /** The full section body (heading excluded). */
   text: string;
   /** Set by the caller when the hit came from an unsaved buffer. */

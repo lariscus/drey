@@ -5,16 +5,10 @@ import * as path from 'node:path';
 import { tabSelector } from './fixtures/tabs';
 
 /**
- * The Tags plugin's Search panel after the milestone-33 redesign: scopes
- * (file / vault / all), the Aa / ab / .* match toggles, an inline error for
- * a broken regex, per-file grouped results, replace (buffer patch in file
- * scope, one bundled confirmation for the vault), and the Settings → Tags
- * prefix colors recoloring pills live. Text search finds UNTAGGED notes —
- * that was the long-standing "search is broken" defect.
- *
- * The notes are seeded before launch (`seedVault`): the vault index builds
- * in the background after plugin activation, and the assertions poll until
- * the first sweep landed.
+ * The Search panel: hits while typing, the scope as words, the switches Aa / ab / .*, the message for a broken pattern and
+ * the end of an endless one, Replace in the open note and, after one confirmation, in the folder's files; then the Tags
+ * settings, whose colours reach the pills at once. The notes are there before the start (`seedVault`): the index builds in
+ * the background, and the assertions poll until the first round is through.
  */
 
 const TAGGED = [
@@ -30,14 +24,15 @@ const TAGGED = [
   '',
 ].join('\n');
 
-const PLAIN = ['# Plain notes', '', '## Groceries', '', 'Buy flat peaches and bread.', ''].join(
-  '\n',
-);
+const PLAIN = ['# Plain notes', '', '## Groceries', '', 'Buy flat peaches and bread.', ''].join('\n');
+
+/** The pattern `(a+)+$` needs hours for this line. */
+const LETTERS = `# Letters\n\n${'a'.repeat(60)}!\n`;
 
 const MERGE = ['# Merge note', '', '## Link list', '', 'Ref #alpha and #beta here.', ''].join('\n');
 
 test.use({
-  seedVault: { 'sailing.md': TAGGED, 'plain.md': PLAIN, 'merge.md': MERGE },
+  seedVault: { 'sailing.md': TAGGED, 'plain.md': PLAIN, 'merge.md': MERGE, 'letters.md': LETTERS },
 });
 
 async function openSearchPanel(page: Page): Promise<void> {
@@ -60,15 +55,10 @@ async function runSearch(page: Page, text: string): Promise<void> {
   await field.press('Enter');
 }
 
-/** Picks a row of the Find panel's ⋯ menu (board 9c). */
-async function pickMenu(page: Page, label: string): Promise<void> {
-  const frame = page.locator('app-panel-frame', { has: page.locator('.find') });
-  await frame.locator('.head').hover();
-  await frame.locator('button[aria-label="More"]').click();
-  await page.locator('.find-menu-item', { hasText: label }).click();
-}
+/** One of the switches or scope words above the hits, by its label. */
+const control = (page: Page, label: string) => page.locator(`app-panel-frame .find button[aria-label="${label}"]`);
 
-test.describe('Search panel (Tags plugin, milestone 33)', () => {
+test.describe('Search panel', () => {
   test('text search finds untagged notes, grouped per file, and opens at the line', async ({
     page,
   }) => {
@@ -79,12 +69,12 @@ test.describe('Search panel (Tags plugin, milestone 33)', () => {
 
     // Terms AND within one section: only the sailing Morning section has
     // both "flat" and "water".
-    await expect(panel.locator('.status')).toHaveText(/1 in 1 file/);
+    await expect(panel.locator('.status')).toHaveText(/1 in 1 note/);
 
     // THE FIX under test: the untagged note is searchable at all — its only
     // section carries no inline #tag.
     await runSearch(page, 'peaches');
-    await expect(panel.locator('.status')).toHaveText(/1 in 1 file/);
+    await expect(panel.locator('.status')).toHaveText(/1 in 1 note/);
     await expect(panel.locator('.find-group')).toHaveCount(1);
 
     // Opening a hit lands in the file at the section's line.
@@ -92,15 +82,37 @@ test.describe('Search panel (Tags plugin, milestone 33)', () => {
     await expect(page.locator('app-editor .cm-content')).toContainText('flat peaches');
   });
 
-  test('a broken regex shows an inline error instead of an empty panel', async ({ page }) => {
+  test('finds while it is typed, without accents, and a click opens the line of the match', async ({ page }) => {
+    await openSearchPanel(page);
+    const panel = page.locator('app-panel-frame', { has: page.locator('.find') });
+    await panel.locator('.find-field .tag-field-input').pressSequentially('péaches');
+    await expect(panel.locator('.find-hit .find-mark')).toHaveText('peaches');
+    await expect(panel.locator('.find-hit-loc')).toHaveText(':5');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(panel.locator('.find-hit')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('app-editor .cm-activeLine')).toContainText('flat peaches');
+  });
+
+  test('an endless pattern is ended and Drey stays usable', async ({ page }) => {
+    await openSearchPanel(page);
+    const panel = page.locator('app-panel-frame', { has: page.locator('.find') });
+    await control(page, 'Regular expression').click();
+    await runSearch(page, '(a+)+$');
+    await expect(panel.locator('.state-line')).toContainText('too long', { timeout: 15_000 });
+    await runSearch(page, 'p.aches');
+    await expect(panel.locator('.status')).toHaveText(/1 in 1 note/);
+  });
+
+  test('a broken pattern says why once Enter asks for it', async ({ page }) => {
     await openSearchPanel(page);
     const panel = page.locator('app-panel-frame', { has: page.locator('.find') });
 
-    await pickMenu(page, 'Regular expression');
+    await control(page, 'Regular expression').click();
     await runSearch(page, 'flat(');
 
-    await expect(panel.locator('.find-error')).toBeVisible();
-    await expect(panel.locator('.find-error')).not.toBeEmpty();
+    await expect(panel.locator('.state-line')).toContainText('flat(');
   });
 
   test('whole word narrows the match', async ({ page }) => {
@@ -109,10 +121,10 @@ test.describe('Search panel (Tags plugin, milestone 33)', () => {
 
     // As a substring, "at" lives inside "flat"/"watch" — both files match.
     await runSearch(page, 'at');
-    await expect(panel.locator('.status')).toHaveText(/3 in 2 files/);
+    await expect(panel.locator('.status')).toHaveText(/3 in 2 notes/);
 
     // As a whole word, "at" occurs nowhere.
-    await pickMenu(page, 'Whole word');
+    await control(page, 'Whole word').click();
     await runSearch(page, 'at');
     await expect(panel.locator('.state-line')).toHaveText('No matches');
   });
@@ -128,13 +140,13 @@ test.describe('Search panel (Tags plugin, milestone 33)', () => {
     await page.locator('app-dock[side="left"] .node.file', { hasText: 'sailing.md' }).click();
     await expect(page.locator('app-editor .cm-content')).toContainText('flat water');
 
-    await pickMenu(page, 'This note');
+    await control(page, 'This note').click();
     await runSearch(page, 'flat');
     await expect(panel.locator('.status')).toHaveText(/1 in this note/);
 
-    await panel.locator('.find-field button[aria-label="Replace"]').click();
+    await control(page, 'Replace').click();
     await panel.locator('.find-replace input').fill('smooth');
-    await panel.locator('.find-replace [aria-label="Replace all"]').click();
+    await panel.locator('.find-replace button', { hasText: 'Replace all' }).click();
 
     // The replace patches the live buffer (like any typed edit): the tab
     // turns dirty and nothing reaches disk until the user saves.
@@ -153,11 +165,11 @@ test.describe('Search panel (Tags plugin, milestone 33)', () => {
     const panel = page.locator('app-panel-frame', { has: page.locator('.find') });
 
     await runSearch(page, 'sunset');
-    await expect(panel.locator('.status')).toHaveText(/1 in 1 file/);
+    await expect(panel.locator('.status')).toHaveText(/1 in 1 note/);
 
-    await panel.locator('.find-field button[aria-label="Replace"]').click();
+    await control(page, 'Replace').click();
     await panel.locator('.find-replace input').fill('sunrise');
-    await panel.locator('.find-replace [aria-label="Replace all"]').click();
+    await panel.locator('.find-replace button', { hasText: 'Replace all' }).click();
 
     // The bundled confirmation lists the affected file before anything lands.
     // (The host's modal box carries both classes — `plugin-modal` + the

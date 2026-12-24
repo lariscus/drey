@@ -33,6 +33,7 @@ import { KeybindingService } from '../keybindings';
 import { createIconElement } from '../icons/icon';
 import { createStateElement, ToastService } from '../states';
 import { TagField, TagVocabularyService } from '../tags';
+import { FindHeader, openPanelMenu } from '../find-header';
 import { EditTargetService } from '../services/edit-target.service';
 import { PaneService } from '../panes';
 import { EditorService } from '../services/editor.service';
@@ -57,7 +58,6 @@ import { createTranscript, DiagramFrame } from '../transcript';
 import { ComposerChipsService, CardRenderersService, ComposerRegistryService, ConversationChatsService, ConversationContextService, ConversationPartsService, ConversationTurnsService, liveDocOf, ModelConversations, TurnVaultsService } from '../conversation';
 import { createBoard, createBoardMemories } from '@board-surface/index';
 import { mountMarkdownView } from './markdown-view';
-import { FindModeRegistry } from './find-mode-registry.service';
 import { StatusItemsService } from './status-items.service';
 import { SectionStatesService } from './section-states.service';
 import { MetaBarItemsService } from './meta-bar-items.service';
@@ -130,7 +130,6 @@ export class PluginApiFactory {
   private readonly editTarget = inject(EditTargetService);
   private readonly keys = inject(KeybindingService);
   private readonly widgets = inject(WidgetRegistryService);
-  private readonly findModes = inject(FindModeRegistry);
   private readonly settingsPages = inject(SettingsCategoryRegistry);
   private readonly defaultPrompts = inject(DefaultPromptsRegistry);
   private readonly confirm = inject(ConfirmationService);
@@ -510,10 +509,25 @@ export class PluginApiFactory {
       i18n: this.i18n.pluginFacade(pluginId, track),
       ui: {
         registerWidget: (widget: PluginWidgetContrib) => track(this.widgets.registerPluginWidget(widget)),
-        registerFindMode: (mode) => track(this.findModes.register(mode)),
-        findModes: () => this.findModes.list(),
+        // Deprecated with SDK 1.226: Search has no modes. A plugin that still offers one keeps running, and the log says why nothing shows.
+        registerFindMode: (mode) => {
+          this.log.record('warn', `plugin "${pluginId}" registers the find mode "${mode.id}": nothing draws modes since SDK 1.226`);
+          return () => undefined;
+        },
+        findModes: () => [],
+        createFindHeader: (options) =>
+          new FindHeader(
+            {
+              t: (key, params) => this.i18n.t(key, params),
+              vocabulary: this.appInjector.get(TagVocabularyService),
+              toNote: () => this.editTarget.view?.focus(),
+            },
+            options,
+          ),
+        openPanelMenu: (anchor, rows, onClose) =>
+          openPanelMenu(anchor, rows, (menu) => void holdWhileShown(menu, () => this.overlayGuard.acquire(), () => undefined), onClose),
         refreshStatus: () => this.widgets.bumpStatusTick(),
-        onFindModesChange: (listener) => track(this.findModes.onChange(listener)),
+        onFindModesChange: () => () => undefined,
         registerSettingsPage: (page: PluginSettingsPageContrib) =>
           track(this.settingsPages.registerPluginPage(page, PluginSettingsHost)),
         settings: createSettingsUi(),

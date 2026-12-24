@@ -1,5 +1,8 @@
 import { sweepOver } from '../../shared/swept-note-index.spec-support';
+import type { SectionSearchScope } from '../../shared/plugin-api';
+import type { TagSearchQuery } from '../../shared/section-search';
 import { SectionIndex } from './section-index';
+import { orderedFiles, pageOf } from './section-pages';
 
 /**
  * `SectionIndex`, per-vault since milestone 33: one map per registered vault,
@@ -24,6 +27,9 @@ function makeIndex(files: Record<string, string> = FILES, templatesDir?: () => s
   }, (_vaultId, p) => Promise.resolve(files[p] ?? '')), templatesDir);
   return index;
 }
+
+const search = (index: SectionIndex, query: TagSearchQuery, scope: SectionSearchScope | undefined, activeVaultId: string | null) =>
+  pageOf(orderedFiles(index, scope, { activeVaultId }), query, { offset: 0, limit: Infinity, withText: true }).hits;
 
 const tags = (index: SectionIndex): string[] => index.getVocabulary().map((e) => e.tag);
 
@@ -63,16 +69,16 @@ describe('SectionIndex all-sections indexing (milestone 33)', () => {
     });
     await index.requestRebuild(V);
 
-    const textHits = index.search({ tags: [], text: 'sharedword' }, undefined, V);
+    const textHits = search(index, { tags: [], text: 'sharedword' }, undefined, V);
     expect(textHits.map((h) => h.path).sort()).toEqual(['notes/plain.md', 'notes/tagged.md']);
 
     // A tag-only query still requires the tag: the untagged section never
     // satisfies it.
-    const tagHits = index.search({ tags: ['alpha'], text: '' }, undefined, V);
+    const tagHits = search(index, { tags: ['alpha'], text: '' }, undefined, V);
     expect(tagHits.map((h) => h.path)).toEqual(['notes/tagged.md']);
 
     // A heading-less note is one implicit section (pre-heading part).
-    const implicit = index.search({ tags: [], text: 'findable' }, undefined, V);
+    const implicit = search(index, { tags: [], text: 'findable' }, undefined, V);
     expect(implicit.map((h) => h.path)).toEqual(['notes/none.md']);
     expect(implicit[0].heading).toBe('none.md'); // base-name fallback
     expect(implicit[0].vaultId).toBe(V);
@@ -82,7 +88,7 @@ describe('SectionIndex all-sections indexing (milestone 33)', () => {
     const index = makeIndex({ 'notes/plain.md': '## Plain\njust text\n' });
     await index.requestRebuild(V);
     expect(tags(index)).toEqual([]);
-    expect(index.search({ tags: [], text: 'just' }, undefined, V)).toHaveLength(1);
+    expect(search(index, { tags: [], text: 'just' }, undefined, V)).toHaveLength(1);
   });
 });
 
@@ -105,17 +111,17 @@ describe('SectionIndex per-vault scoping (milestone 33)', () => {
     expect(tags(index).sort()).toEqual(['one', 'two']);
 
     // Scoped: exactly one vault.
-    expect(index.search({ tags: [], text: 'content' }, { kind: 'vault', vaultId: 'vault-a' }, null).map((h) => h.path)).toEqual(['notes/a.md']);
-    expect(index.search({ tags: [], text: 'content' }, { kind: 'vault', vaultId: 'vault-b' }, null).map((h) => h.path)).toEqual(['notes/b.md']);
+    expect(search(index, { tags: [], text: 'content' }, { kind: 'vault', vaultId: 'vault-a' }, null).map((h) => h.path)).toEqual(['notes/a.md']);
+    expect(search(index, { tags: [], text: 'content' }, { kind: 'vault', vaultId: 'vault-b' }, null).map((h) => h.path)).toEqual(['notes/b.md']);
     // Several: these and no other.
-    expect(index.search({ tags: [], text: 'content' }, { kind: 'vaults', vaultIds: ['vault-b', 'gone'] }, null).map((h) => h.path)).toEqual(['notes/b.md']);
+    expect(search(index, { tags: [], text: 'content' }, { kind: 'vaults', vaultIds: ['vault-b', 'gone'] }, null).map((h) => h.path)).toEqual(['notes/b.md']);
   });
 
   it("scope { kind: 'all' } flattens every vault with vaultId stamps", async () => {
     const index = twoVaultIndex();
     await index.requestRebuild('vault-a');
     await index.requestRebuild('vault-b');
-    const hits = index.search({ tags: [], text: 'content' }, { kind: 'all' }, null);
+    const hits = search(index, { tags: [], text: 'content' }, { kind: 'all' }, null);
     expect(hits).toHaveLength(2);
     expect(hits.every((h) => h.vaultId !== undefined)).toBe(true);
     expect(hits.map((h) => h.vaultId).sort()).toEqual(['vault-a', 'vault-b']);
@@ -125,10 +131,10 @@ describe('SectionIndex per-vault scoping (milestone 33)', () => {
     const index = twoVaultIndex();
     await index.requestRebuild('vault-a');
     await index.requestRebuild('vault-b');
-    expect(index.search({ tags: [], text: 'content' }, undefined, 'vault-b').map((h) => h.path)).toEqual(['notes/b.md']);
+    expect(search(index, { tags: [], text: 'content' }, undefined, 'vault-b').map((h) => h.path)).toEqual(['notes/b.md']);
     // Unknown/never-built active vault: no hits, no throw.
-    expect(index.search({ tags: [], text: 'content' }, undefined, 'vault-x')).toEqual([]);
-    expect(index.search({ tags: [], text: 'content' }, undefined, null)).toEqual([]);
+    expect(search(index, { tags: [], text: 'content' }, undefined, 'vault-x')).toEqual([]);
+    expect(search(index, { tags: [], text: 'content' }, undefined, null)).toEqual([]);
   });
 
   it('reindexFile / removeFile target only their own vault', async () => {
@@ -138,12 +144,12 @@ describe('SectionIndex per-vault scoping (milestone 33)', () => {
 
     index.reindexFile('vault-a', 'notes/new.md', '## New #fresh\n');
     expect(tags(index)).toContain('fresh');
-    expect(index.search({ tags: ['fresh'], text: '' }, { kind: 'vault', vaultId: 'vault-b' }, null)).toEqual([]);
-    expect(index.search({ tags: ['fresh'], text: '' }, { kind: 'vault', vaultId: 'vault-a' }, null)).toHaveLength(1);
+    expect(search(index, { tags: ['fresh'], text: '' }, { kind: 'vault', vaultId: 'vault-b' }, null)).toEqual([]);
+    expect(search(index, { tags: ['fresh'], text: '' }, { kind: 'vault', vaultId: 'vault-a' }, null)).toHaveLength(1);
 
     index.removeFile('vault-a', 'notes/a.md');
-    expect(index.search({ tags: [], text: 'content-a' }, { kind: 'vault', vaultId: 'vault-a' }, null)).toEqual([]);
-    expect(index.search({ tags: [], text: 'content-b' }, { kind: 'vault', vaultId: 'vault-b' }, null)).toHaveLength(1);
+    expect(search(index, { tags: [], text: 'content-a' }, { kind: 'vault', vaultId: 'vault-a' }, null)).toEqual([]);
+    expect(search(index, { tags: [], text: 'content-b' }, { kind: 'vault', vaultId: 'vault-b' }, null)).toHaveLength(1);
   });
 
   it('forgets a vault that is no longer open', async () => {
@@ -151,7 +157,7 @@ describe('SectionIndex per-vault scoping (milestone 33)', () => {
     await index.requestRebuild('vault-a');
     await index.requestRebuild('vault-b');
     index.show(['vault-b']);
-    expect(index.search({ tags: [], text: 'content' }, { kind: 'all' }, null).map((h) => h.vaultId)).toEqual(['vault-b']);
+    expect(search(index, { tags: [], text: 'content' }, { kind: 'all' }, null).map((h) => h.vaultId)).toEqual(['vault-b']);
     expect(index.get('vault-a')).toBeUndefined();
   });
 });

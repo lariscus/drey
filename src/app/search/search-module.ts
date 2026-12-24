@@ -1,6 +1,6 @@
 import type { DreyPluginApi, PluginRendererModule } from '../../../shared/plugin-api/renderer';
-import { createFindPanel, SEARCH_MODE } from './find-panel';
-import { createSearchReplace } from './search-replace';
+import { FindPanel } from './find-panel';
+import { SearchReplace } from './search-replace';
 import { createSearchSession } from './search-session';
 
 /**
@@ -10,8 +10,7 @@ import { createSearchSession } from './search-session';
 export const searchModule: PluginRendererModule = {
   activate(api: DreyPluginApi) {
     const session = createSearchSession(api);
-    const clear = (): void => session.clear();
-    const panel = createFindPanel(api, session, createSearchReplace(api, session), clear);
+    const panel = new FindPanel(api, session, new SearchReplace(api, session));
 
     api.commands.register({
       id: 'search.open',
@@ -19,11 +18,9 @@ export const searchModule: PluginRendererModule = {
       keybinding: 'Mod+Shift+F',
       run: (payload) => {
         const tag = (payload as { tag?: unknown } | undefined)?.tag;
-        panel.showMode(SEARCH_MODE);
         if (typeof tag === 'string' && tag !== '') {
-          clear();
+          session.clear();
           session.state.queryTags = [tag.toLowerCase().replace(/^#/, '')];
-          panel.resetText();
         }
         api.ui.revealWidget('find');
         session.notify();
@@ -34,16 +31,14 @@ export const searchModule: PluginRendererModule = {
       },
     });
 
+    // A shortcut or a caller of before asks for a panel by the name of its mode: `tasks` is the panel of that id.
     api.commands.register({
       id: 'find.mode',
       label: api.i18n.t('search.command.mode'),
+      hidden: true,
       run: (payload) => {
         const mode = (payload as { mode?: unknown } | undefined)?.mode;
-        if (typeof mode === 'string' && mode !== '') {
-          panel.showMode(mode);
-        }
-        api.ui.revealWidget('find');
-        session.notify();
+        api.ui.revealWidget(typeof mode === 'string' && mode !== '' && mode !== 'search' ? mode : 'find');
       },
     });
 

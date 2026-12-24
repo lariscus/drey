@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ApplyResult, NoteOp } from '../../shared/note-changes/file-changes';
 import { names, NOTES, startOverNotes } from '../../shared/note-changes/notes-in-memory.spec-support';
-import { searchPart } from './search-part';
+import { createSearchPart } from './search-part';
 
-const start = () => startOverNotes(searchPart);
+const start = () => startOverNotes(createSearchPart(null));
 const REPLACE = { query: { tags: [], text: 'alpha' }, replacement: 'beta', scope: { kind: 'all' } };
 
 describe('a replace across notes', () => {

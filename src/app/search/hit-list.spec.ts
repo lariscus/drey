@@ -3,42 +3,13 @@
  * (`search-prefs.ts`): pure functions, tested without a DOM.
  */
 import { describe, expect, it } from 'vitest';
-import type { TagSearchHit, TagSearchQuery } from '../../../shared/plugin-api/renderer';
-import { groupHits, mergeLoadedHits, searchOpenBuffers, shownParts, snippetParts, splitPath } from './hit-list';
+import type { TagSearchHit } from '../../../shared/plugin-api/renderer';
+import { groupHits, markedParts, mergeLoadedHits, shownSnippet, splitPath } from './hit-list';
 import { DEFAULT_PREFS, parsePrefs } from './search-prefs';
 
 function hit(path: string, line: number, vaultId?: string): TagSearchHit {
   return { path, line, heading: 'H', snippet: 's', vaultId } as TagSearchHit;
 }
-
-const QUERY: TagSearchQuery = {
-  tags: [],
-  text: 'alpha',
-  match: { caseSensitive: false, wholeWord: false, regex: false },
-};
-
-describe('searchOpenBuffers', () => {
-  it('marks what an unsaved buffer matches, in its vault', () => {
-    const hits = searchOpenBuffers([{ path: 'a.md', vaultId: 'v1', buffer: '# Title\n\nalpha here\n' }], QUERY);
-    expect(hits.map((h) => [h.path, h.vaultId, h.unsaved, h.text.trim()])).toEqual([['a.md', 'v1', true, 'alpha here']]);
-  });
-
-  it('answers nothing for a buffer that no longer matches', () => {
-    expect(searchOpenBuffers([{ path: 'a.md', vaultId: 'v1', buffer: '# Title\n\nbeta\n' }], QUERY)).toEqual([]);
-  });
-
-  it('sorts by path, then vault, then line', () => {
-    const hits = searchOpenBuffers(
-      [
-        { path: 'b.md', vaultId: 'v1', buffer: 'alpha' },
-        { path: 'a.md', vaultId: 'v2', buffer: 'alpha\n# Two\nalpha' },
-        { path: 'a.md', vaultId: 'v1', buffer: 'alpha' },
-      ],
-      QUERY,
-    );
-    expect(hits.map((h) => `${h.path} ${h.vaultId} ${h.line}`)).toEqual(['a.md v1 1', 'a.md v2 1', 'a.md v2 2', 'b.md v1 1']);
-  });
-});
 
 describe('mergeLoadedHits (D-163)', () => {
   it('returns the disk hits unchanged without buffer hits', () => {
@@ -98,48 +69,34 @@ describe('parsePrefs', () => {
   });
 });
 
-describe('snippetParts', () => {
-  const text = (q: Partial<TagSearchQuery['match']> & { text: string }): TagSearchQuery => ({
-    tags: [],
-    text: q.text,
-    match: { caseSensitive: false, wholeWord: false, regex: false, ...q },
-  });
-
-  it('marks every occurrence of each term, case-insensitive by default', () => {
-    expect(snippetParts('The new Logo and the logo', text({ text: 'logo' }))).toEqual([
-      { text: 'The new ', mark: false },
-      { text: 'Logo', mark: true },
-      { text: ' and the ', mark: false },
-      { text: 'logo', mark: true },
+describe('markedParts', () => {
+  it('cuts a text at its marks and keeps their kinds', () => {
+    expect(markedParts('The new Logo #logo', [{ from: 8, to: 12 }, { from: 13, to: 18, kind: 'tag' }])).toEqual([
+      { text: 'The new ' },
+      { text: 'Logo', mark: { from: 8, to: 12 } },
+      { text: ' ' },
+      { text: '#logo', mark: { from: 13, to: 18, kind: 'tag' } },
     ]);
-  });
-
-  it('respects match case and regex, and survives an invalid pattern', () => {
-    expect(snippetParts('Logo logo', text({ text: 'logo', caseSensitive: true })).filter((p) => p.mark)).toHaveLength(1);
-    expect(snippetParts('a1 b22', text({ text: '[0-9]+', regex: true })).filter((p) => p.mark).map((p) => p.text)).toEqual(['1', '22']);
-    expect(snippetParts('x(', text({ text: 'logo(', regex: true }))).toEqual([{ text: 'x(', mark: false }]);
-    // A pattern only Unicode mode refuses finds its hits all the same, so they are marked too.
-    expect(snippetParts('a foo-bar', text({ text: 'foo\\-bar', regex: true })).filter((p) => p.mark).map((p) => p.text)).toEqual(['foo-bar']);
-  });
-
-  it('returns the snippet as one plain run without text', () => {
-    expect(snippetParts('abc', { tags: ['x'], text: '' })).toEqual([{ text: 'abc', mark: false }]);
+    expect(markedParts('abc')).toEqual([{ text: 'abc' }]);
   });
 });
 
-describe('shownParts', () => {
-  const shown = (snippet: string, tags: string[], text: string): string =>
-    shownParts(snippetParts(snippet, { tags, text })).map((part) => part.text).join('');
+describe('shownSnippet', () => {
+  const shown = (snippet: string, word: string): string => {
+    const from = snippet.indexOf(word);
+    return shownSnippet({ snippet, marks: from === -1 ? [] : [{ from, to: from + word.length }] })
+      .map((part) => part.text)
+      .join('');
+  };
 
-  it('cuts a long lead, so the searched word or tag stands in the part the panel shows', () => {
-    const line = 'Some long words come first and there is more before the word Relaunch in the line #client';
-    expect(shown(line, [], 'relaunch')).toBe('…the word Relaunch in the line #client');
-    expect(shown(line, ['client'], '')).toBe('…in the line #client');
+  it('cuts a long lead at a word, so the match stands in the two lines the panel shows', () => {
+    const line = 'Some long words come first and there is more before the word Relaunch in the line';
+    expect(shown(line, 'Relaunch')).toBe('…is more before the word Relaunch in the line');
   });
 
   it('leaves a short lead and a line without a match alone', () => {
-    expect(shown('The Relaunch', [], 'relaunch')).toBe('The Relaunch');
-    expect(shown('Only the heading had the word that was looked for', [], 'relaunch')).toBe('Only the heading had the word that was looked for');
+    expect(shown('The Relaunch', 'Relaunch')).toBe('The Relaunch');
+    expect(shown('Only the heading had the word that was looked for', 'Relaunch')).toBe('Only the heading had the word that was looked for');
   });
 });
 

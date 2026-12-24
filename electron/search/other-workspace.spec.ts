@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MainPluginContext, VaultChangeEvent } from '../../shared/plugin-api';
-import { searchPart as plugin } from './search-part';
+import { createSearchPart } from './search-part';
 
 const NOTE = '## Plan #home\nalpha\n';
 
@@ -28,7 +28,7 @@ describe('the section index and another workspace', () => {
       },
     },
   } as unknown as MainPluginContext;
-  await plugin.activate(ctx);
+  await createSearchPart(null).activate(ctx);
   const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
   /** Every way another workspace's vault can be named to the index. */
   const announceOther = async (): Promise<void> => {
@@ -68,7 +68,7 @@ describe('the section index and another workspace', () => {
         },
       },
     } as unknown as MainPluginContext;
-    await plugin.activate(ctx);
+    await createSearchPart(null).activate(ctx);
     const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
     const found = async (): Promise<unknown[]> => (await provider.search({ tags: [], text: 'alpha' }, { kind: 'all' })).map((hit) => hit.vaultId);
     changed({ kind: 'refresh' });

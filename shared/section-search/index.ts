@@ -1,0 +1,8 @@
+/** Search over heading-delimited sections: what matches, where it is marked, and what Replace changes. Pure. */
+export { chatsDirsOf, filterChatHits } from './chats.js';
+export { compileSectionMatcher, foldedHayOf, patternError, runTagSearch, tagSetMatches, type SectionMatcher } from './match.js';
+export { Words } from './occurrences.js';
+export { patchContent, replaceInNote, type ContentPatch, type NoteReplacement } from './replace.js';
+export { formatSearchResultsDoc } from './results-doc.js';
+export { sectionRecordsFor } from './section-records.js';
+export type { HitMark, SearchableSection, TagSearchHit, TagSearchQuery } from './types.js';

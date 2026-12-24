@@ -1,14 +1,9 @@
-/**
- * Replace (milestone 33). In file scope the open buffer is patched -- an
- * unsaved, undoable edit. In vault / all scope the patch is previewed per
- * file and made only after ONE bundled confirmation: in the tab where one holds
- * unsaved text, by the backend in every other file.
- */
-import type { DreyPluginApi, OpenDocumentInfo, SectionHit } from '../../../shared/plugin-api/renderer';
-import { patchContent, replaceInNote } from '../../../shared/section-search/search';
-import { button, el } from './dom';
-import { applyConfirmed, notesOf, previewInTabs, skippedNotice } from '../../../shared/note-changes/open-tab-changes';
+// i18n: catalog
+import type { DreyPluginApi, OpenDocumentInfo } from '../../../shared/plugin-api/renderer';
 import type { ApplyResult, NoteOp, NotePatch, NoteRef } from '../../../shared/note-changes/file-changes';
+import { applyConfirmed, notesOf, previewInTabs, skippedNotice } from '../../../shared/note-changes/open-tab-changes';
+import { patchContent, type TagSearchQuery } from '../../../shared/section-search';
+import { confirmReplace } from './replace-dialog';
 import type { SearchSession } from './search-session';
 
 interface ReplacePreview {
@@ -18,202 +13,126 @@ interface ReplacePreview {
   error?: string;
 }
 
-export interface SearchReplace {
-  /** The replace row's button: every match of the current scope. */
-  replaceAll(): void;
-  /** A hit's own button: the matches in that hit's file. */
-  replaceInFile(hit: SectionHit): void;
-}
+const words = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-/** What to say about shown matches in which nothing is replaced, or null when there are none. */
-function unreplacedNotice(api: DreyPluginApi, notes: readonly NoteRef[]): string | null {
-  const names = [...new Set(notes.map((note) => note.path))].join(', ');
-  return notes.length === 0 ? null : api.i18n.t('search.change.unreplaceable', { notes: names });
-}
+/**
+ * Replace. In the open note it is one undoable edit of the tab. In a folder or the whole workspace every note is shown
+ * first and changed after ONE confirmation: in its tab where that holds unsaved text, by the main process in its file
+ * otherwise. It changes what the list shows, so it does nothing while the field already asks for something else.
+ */
+export class SearchReplace {
+  constructor(
+    private readonly api: DreyPluginApi,
+    private readonly session: SearchSession,
+  ) {}
 
-export function createSearchReplace(api: DreyPluginApi, session: SearchSession): SearchReplace {
-  const { prefs, state } = session;
+  /** Every match of the scope, or those of one note. */
+  async run(only?: NoteRef): Promise<void> {
+    const { prefs, state } = this.session;
+    if (!this.session.listIsCurrent() || state.queryText.trim() === '') {
+      return;
+    }
+    try {
+      await (prefs.scope === 'file' ? this.inThisNote() : this.inNotes(only));
+    } catch (error) {
+      this.tell(words(error));
+    }
+  }
 
-  const applyInFileScope = (): void => {
+  private async inThisNote(): Promise<void> {
+    const { session, api } = this;
     const doc = session.activeTextDoc();
     if (doc === null) {
       return;
     }
-    // The buffer is the working copy: this stays an unsaved, undoable edit.
-    const { patch, unreplaced } = replaceInNote(doc.path, doc.buffer, session.currentQuery(), state.replacement);
+    const note = { vaultId: doc.vaultId ?? '', path: doc.path };
+    const [result] = await session.texts.replaced(session.currentQuery(), session.state.replacement, [{ ...note, text: doc.buffer }]);
+    const now = api.documents.get(doc.path, { vaultId: doc.vaultId });
+    const patch = result?.patch ?? null;
+    if (patch !== null && now?.buffer !== patch.before) {
+      this.tell(skippedNotice(api, { skipped: [note] }));
+      return;
+    }
     if (patch !== null && patch.after !== patch.before) {
       api.documents.setBuffer(doc.path, patch.after, { vaultId: doc.vaultId });
     }
-    const left = unreplaced > 0 ? [{ vaultId: doc.vaultId ?? '', path: doc.path }] : [];
-    void session.run().then(() => tell(unreplacedNotice(api, left)));
-  };
+    await session.run();
+    this.tell(this.leftNotice((result?.unreplaced ?? 0) > 0 ? [note] : []));
+  }
 
-  /** A run starts without a notice, so it is set after one. */
-  const tell = (notice: string | null): void => {
-    state.notice = notice;
-    session.notify();
-  };
-
-  const showConfirmation = (
-    ops: readonly NoteOp[],
-    left: string | null,
-    applyChange: () => Promise<ApplyResult>,
-  ): void => {
-    const totalOccurrences = ops.reduce((n, op) => n + op.occurrences, 0);
-    // `showModal` returns the programmatic close — the Cancel/Apply
-    // closures below close over it.
-    let close = (): void => {};
-    close = api.ui.showModal((box) => {
-      box.classList.add('tag-search-modal');
-      box.appendChild(
-        el(
-          'h3',
-          'tag-search-modal-title',
-          `Replace ${totalOccurrences} occurrence${totalOccurrences === 1 ? '' : 's'} in ${ops.length} file${ops.length === 1 ? '' : 's'}?`,
+  private async inNotes(only?: NoteRef): Promise<void> {
+    const { session, api } = this;
+    const query = session.currentQuery();
+    const replacement = session.state.replacement;
+    const target = {
+      query,
+      replacement,
+      scope: only === undefined ? session.diskScope() : { kind: 'all' },
+      excludeChats: !session.prefs.includeChats,
+      ...(only === undefined ? {} : { files: [only] }),
+    };
+    const unsaved = await session.unsavedTabs();
+    const tabs = only === undefined ? unsaved : unsaved.filter((tab) => tab.vaultId === only.vaultId && tab.path === only.path);
+    const { patch, left: leftInTabs } = await this.patchOfTabs(query, replacement, tabs);
+    const preview = (await api.backend.invoke('replace-preview', { ...target, exclude: notesOf(tabs) })) as ReplacePreview;
+    if (!preview.ok || preview.ops === undefined) {
+      this.tell(preview.error ?? api.i18n.t('search.confirm.no_preview'));
+      return;
+    }
+    const ops = [...previewInTabs(tabs, patch), ...preview.ops].sort((a, b) => a.path.localeCompare(b.path) || a.vaultId.localeCompare(b.vaultId));
+    const left = this.leftNotice([...leftInTabs, ...(preview.unreplaced ?? [])]);
+    if (ops.length === 0) {
+      this.tell(left);
+      return;
+    }
+    confirmReplace(api, {
+      ops,
+      left,
+      otherFolder: (vaultId) => (vaultId === session.activeVaultId() ? null : session.vaultName(vaultId)),
+      apply: () =>
+        this.finish(left, () =>
+          applyConfirmed(api.documents, ops, patch, (files) => api.backend.invoke('replace-apply', { ...target, files }) as Promise<ApplyResult>),
         ),
-      );
-      box.appendChild(
-        el(
-          'p',
-          'tag-search-modal-hint',
-          'Only text inside the matching sections changes. Each file is re-checked right before it is written.',
-        ),
-      );
-      if (left !== null) {
-        box.appendChild(el('p', 'tag-search-modal-hint', left));
-      }
-      for (const op of ops) {
-        const details = el('details', 'tag-search-modal-file');
-        const summary = el('summary', 'tag-search-modal-file-head');
-        const foreign = op.vaultId !== session.activeVaultId();
-        summary.appendChild(el('span', 'tag-search-modal-path', op.path));
-        if (foreign) {
-          summary.appendChild(el('span', 'tag-search-modal-vault', session.vaultName(op.vaultId)));
-        }
-        summary.appendChild(el('span', 'tag-search-modal-count', `${op.occurrences} ×`));
-        details.appendChild(summary);
-        const diff = el('div', 'tag-search-modal-diff');
-        for (const row of op.diff) {
-          if (row.type === 'context') {
-            continue; // collapsed to the changed lines by default
-          }
-          const line = el(
-            'span',
-            row.type === 'add' ? 'tag-search-diff-add' : 'tag-search-diff-del',
-            `${row.type === 'add' ? '+' : '−'} ${row.text}`,
-          );
-          diff.appendChild(line);
-        }
-        if (diff.childElementCount === 0) {
-          diff.appendChild(el('span', 'tag-search-modal-empty', '(no line changes)'));
-        }
-        details.appendChild(diff);
-        box.appendChild(details);
-      }
-      const row = el('div', 'tag-search-modal-actions');
-      row.appendChild(
-        button('ghost', 'Cancel', () => {
-          close();
-        }),
-      );
-      const apply = button('primary', 'Replace all', () => {
-        void (async () => {
-          apply.disabled = true;
-          let problem: string | null = null;
-          let notice: string | null = null;
-          try {
-            const result = await applyChange();
-            problem = result.error ?? null;
-            notice = [skippedNotice(api, result), left].filter((line) => line !== null).join(' ') || null;
-          } catch (error) {
-            problem = error instanceof Error ? error.message : String(error);
-          }
-          close();
-          // A run starts without either message, so they are set after it.
-          await session.run();
-          state.error ??= problem;
-          tell(notice);
-        })();
-      });
-      row.appendChild(apply);
-      box.appendChild(row);
     });
-  };
+  }
 
   /**
-   * Previews the patch of `target` and of the `tabs` with unsaved text, then
-   * confirms. What is applied is the notes the confirmation showed, each
-   * computed from its text at that moment.
+   * How the unsaved text of a tab changes, computed from its text at that moment. A pattern is worked out beforehand, on
+   * its own thread, and holds for the text the confirmation shows: a tab typed in until then gets no change and is named.
    */
-  const previewAndConfirm = async (
-    target: Record<string, unknown>,
-    tabs: readonly OpenDocumentInfo[],
-  ): Promise<void> => {
-    const query = session.currentQuery();
-    const replacement = state.replacement;
-    const patch: NotePatch = (content, path) => patchContent(path, content, query, replacement);
-    try {
-      const preview = (await api.backend.invoke('replace-preview', {
-        query,
-        replacement,
-        ...target,
-        exclude: notesOf(tabs),
-      })) as ReplacePreview;
-      if (!preview.ok || preview.ops === undefined) {
-        state.error = preview.error ?? 'Replace preview failed.';
-        session.notify();
-        return;
-      }
-      const ops = [...previewInTabs(tabs, patch), ...preview.ops].sort(
-        (a, b) => a.path.localeCompare(b.path) || a.vaultId.localeCompare(b.vaultId),
-      );
-      const inTabs = tabs.filter((tab) => replaceInNote(tab.path, tab.buffer, query, replacement).unreplaced > 0);
-      const left = unreplacedNotice(api, [...notesOf(inTabs), ...(preview.unreplaced ?? [])]);
-      if (ops.length === 0) {
-        tell(left);
-        return;
-      }
-      showConfirmation(ops, left, () =>
-        applyConfirmed(
-          api.documents,
-          ops,
-          patch,
-          (files) =>
-            api.backend.invoke('replace-apply', { query, replacement, ...target, files }) as Promise<ApplyResult>,
-        ),
-      );
-    } catch (error) {
-      state.error = error instanceof Error ? error.message : String(error);
-      session.notify();
-    }
-  };
+  private async patchOfTabs(query: TagSearchQuery, replacement: string, tabs: readonly OpenDocumentInfo[]): Promise<{ patch: NotePatch; left: NoteRef[] }> {
+    const notes = tabs.map((tab) => ({ vaultId: tab.vaultId ?? '', path: tab.path, text: tab.buffer }));
+    const results = await this.session.texts.replaced(query, replacement, notes);
+    return {
+      patch: (content, path) =>
+        query.match?.regex !== true
+          ? patchContent(path, content, query, replacement)
+          : (results.find((result, i) => notes[i]!.path === path && notes[i]!.text === content)?.patch ?? null),
+      left: notes.filter((_note, i) => (results[i]?.unreplaced ?? 0) > 0).map(({ vaultId, path }) => ({ vaultId, path })),
+    };
+  }
 
-  return {
-    replaceAll: () => {
-      if (prefs.scope === 'file') {
-        applyInFileScope();
-        return;
-      }
-      const target = {
-        scope: session.diskScope(),
-        excludeChats: !prefs.includeChats,
-      };
-      void session.unsavedTabs().then((tabs) => previewAndConfirm(target, tabs));
-    },
-    replaceInFile: (hit) => {
-      if (prefs.scope === 'file') {
-        applyInFileScope();
-        return;
-      }
-      // Vault/all: one file's bundled confirmation.
-      const target = {
-        scope: { kind: 'all' },
-        files: [{ vaultId: hit.vaultId, path: hit.path }],
-        excludeChats: !prefs.includeChats,
-      };
-      void session
-        .unsavedTabs()
-        .then((tabs) => previewAndConfirm(target, tabs.filter((tab) => tab.vaultId === hit.vaultId && tab.path === hit.path)));
-    },
-  };
+  private async finish(left: string | null, change: () => Promise<ApplyResult>): Promise<void> {
+    let said: (string | null)[];
+    try {
+      const result = await change();
+      said = [result.error ?? null, skippedNotice(this.api, result), left];
+    } catch (error) {
+      said = [words(error)];
+    }
+    // A run starts without a notice, so it is set after one.
+    await this.session.run();
+    this.tell(said.filter((line) => line !== null).join(' ') || null);
+  }
+
+  private tell(notice: string | null): void {
+    this.session.state.notice = notice;
+    this.session.notify();
+  }
+
+  /** What to say about shown matches in which nothing is replaced, or null when there are none. */
+  private leftNotice(notes: readonly NoteRef[]): string | null {
+    const names = [...new Set(notes.map((note) => note.path))].join(', ');
+    return notes.length === 0 ? null : this.api.i18n.t('search.change.unreplaceable', { notes: names });
+  }
 }

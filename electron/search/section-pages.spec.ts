@@ -7,9 +7,10 @@ import { sweepOver } from '../../shared/swept-note-index.spec-support';
 import { describe, expect, it } from 'vitest';
 import type { SectionSearchScope } from '../../shared/plugin-api';
 import { compareSectionHits, SECTION_PAGE_MAX } from '../../shared/section-search-page';
-import type { TagSearchQuery } from '../../shared/section-search/search';
-import { searchSectionPage } from './section-pages';
+import type { TagSearchQuery } from '../../shared/section-search';
+import { runTagSearch, type TagSearchHit } from '../../shared/section-search';
 import { SectionIndex } from './section-index';
+import { SectionSearch } from './section-search';
 
 const NOTES: Record<string, Record<string, string>> = {
   v1: {
@@ -43,10 +44,13 @@ async function denseIndex(files: number, sections: number): Promise<SectionIndex
 
 const CONTEXT = { activeVaultId: 'v1', chatsDirOf: () => 'chats' };
 
-/** Today's whole result (the `search` the panel used to read), ordered path, vault, line, without text. */
+const searchSectionPage = (index: SectionIndex, ...page: Parameters<SectionSearch['page']>) => new SectionSearch(index, null).page(...page);
+
+/** The whole result, ordered path, vault, line, without text. */
 function wholeResult(index: SectionIndex, query: TagSearchQuery, scope: SectionSearchScope | undefined): object[] {
   return index
-    .search(query, scope, 'v1')
+    .filesInScope(scope, 'v1')
+    .flatMap(({ vaultId, files }) => runTagSearch([...files.values()].flat(), query).map((hit): TagSearchHit => ({ ...hit, vaultId })))
     .sort(compareSectionHits)
     .map(({ text: _text, ...hit }) => hit);
 }
@@ -55,7 +59,7 @@ describe('searchSectionPage', () => {
   it('answers the first page equal to the whole result, with the size of the whole', async () => {
     const index = await buildIndex();
     const query = { tags: [], text: 'alpha' };
-    const page = searchSectionPage(index, query, { kind: 'all' }, { limit: 3 }, CONTEXT);
+    const page = await searchSectionPage(index, query, { kind: 'all' }, { limit: 3 }, CONTEXT);
     const whole = wholeResult(index, query, { kind: 'all' });
     expect(page.hits).toEqual(whole.slice(0, 3));
     expect(page.total).toBe(whole.length);
@@ -73,7 +77,7 @@ describe('searchSectionPage', () => {
       const whole = wholeResult(index, query, undefined);
       const pages: object[] = [];
       for (let offset = 0; ; offset += 37) {
-        const page = searchSectionPage(index, query, undefined, { offset, limit: 37 }, CONTEXT);
+        const page = await searchSectionPage(index, query, undefined, { offset, limit: 37 }, CONTEXT);
         expect(page.total).toBe(whole.length);
         if (page.hits.length === 0) {
           break;
@@ -87,8 +91,8 @@ describe('searchSectionPage', () => {
   it('caps a page: 100 by default, at most 500 whatever is asked', async () => {
     const index = await denseIndex(60, 10);
     const query = { tags: [], text: 'word' };
-    expect(searchSectionPage(index, query, undefined, {}, CONTEXT).hits).toHaveLength(100);
-    const big = searchSectionPage(index, query, undefined, { limit: 100_000 }, CONTEXT);
+    expect((await searchSectionPage(index, query, undefined, {}, CONTEXT)).hits).toHaveLength(100);
+    const big = await searchSectionPage(index, query, undefined, { limit: 100_000 }, CONTEXT);
     expect(big.hits).toHaveLength(SECTION_PAGE_MAX);
     expect(big.total).toBe(60 * 11);
   });
@@ -96,17 +100,17 @@ describe('searchSectionPage', () => {
   it('sends the text only when the page asks for it', async () => {
     const index = await buildIndex();
     const query = { tags: [], text: 'alpha' };
-    const plain = searchSectionPage(index, query, { kind: 'vault', vaultId: 'v2' }, {}, CONTEXT);
+    const plain = await searchSectionPage(index, query, { kind: 'vault', vaultId: 'v2' }, {}, CONTEXT);
     expect(plain.hits[0]).not.toHaveProperty('text');
     expect(plain.hits[0].snippet).toBe('alpha from v2');
-    const full = searchSectionPage(index, query, { kind: 'vault', vaultId: 'v2' }, { withText: true }, CONTEXT);
-    expect(full.hits[0].text).toBe(index.search(query, { kind: 'vault', vaultId: 'v2' }, null)[0].text);
+    const full = await searchSectionPage(index, query, { kind: 'vault', vaultId: 'v2' }, { withText: true }, CONTEXT);
+    expect(full.hits[0].text).toBe('alpha from v2');
   });
 
   it('leaves out chats and excluded files before counting', async () => {
     const index = await buildIndex();
     const query = { tags: [], text: 'alpha' };
-    const page = searchSectionPage(
+    const page = await searchSectionPage(
       index,
       query,
       { kind: 'vault', vaultId: 'v1' },
@@ -120,13 +124,13 @@ describe('searchSectionPage', () => {
   it('keeps the tag rules of the search (a parent tag finds its nested tags)', async () => {
     const index = await buildIndex();
     const query = { tags: ['work'], text: '' };
-    expect(searchSectionPage(index, query, undefined, {}, CONTEXT).hits).toEqual(wholeResult(index, query, undefined));
-    expect(searchSectionPage(index, query, undefined, {}, CONTEXT).total).toBe(2);
+    expect((await searchSectionPage(index, query, undefined, {}, CONTEXT)).hits).toEqual(wholeResult(index, query, undefined));
+    expect((await searchSectionPage(index, query, undefined, {}, CONTEXT)).total).toBe(2);
   });
 
   it('answers nothing for an empty query or a broken pattern', async () => {
     const index = await buildIndex();
-    expect(searchSectionPage(index, { tags: [], text: '  ' }, undefined, {}, CONTEXT)).toEqual({ hits: [], total: 0, files: 0 });
-    expect(searchSectionPage(index, { tags: [], text: 'a(', match: { regex: true } }, undefined, {}, CONTEXT).total).toBe(0);
+    expect(await searchSectionPage(index, { tags: [], text: '  ' }, undefined, {}, CONTEXT)).toEqual({ hits: [], total: 0, files: 0 });
+    expect((await searchSectionPage(index, { tags: [], text: 'a(', match: { regex: true } }, undefined, {}, CONTEXT)).total).toBe(0);
   });
 });

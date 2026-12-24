@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MainPluginContext, VaultChangeEvent, SectionSearchProvider } from '../../shared/plugin-api';
-import { searchPart as plugin } from './search-part';
+import { createSearchPart } from './search-part';
 
 const NOTE = '## Plan #home\n- [ ] alpha [[target]]\n';
 
@@ -46,7 +46,7 @@ async function activate(listable = true) {
       },
     },
   } as unknown as MainPluginContext;
-  await plugin.activate(ctx);
+  await createSearchPart(null).activate(ctx);
   const emit = (event: VaultChangeEvent): void => changed(event);
   return { handlers, registered, pushes, open, emit };
 }
