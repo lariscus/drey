@@ -22,6 +22,7 @@ import { readFootnotesAsTheEditor } from './footnote-reading';
 import { parseCalloutMarker } from './callouts';
 import { scanBracketedSpan, spanColorClass } from './color-span';
 import { EMOJI_NAME_AT_START, emojiFor } from './emoji';
+import { spanStartsOf } from './inline-ahead';
 
 export interface ExtendedMarkdownOptions {
   /**
@@ -65,6 +66,18 @@ function tokenizeInner(state: StateInline, from: number, to: number): void {
   state.posMax = outerMax;
 }
 
+/** Where a coloured span can begin in a text, looked up once: from each open bracket the scan would run to the end of the line. */
+const spanStarts = new WeakMap<StateInline, ReadonlySet<number>>();
+
+function maySpan(state: StateInline, at: number): boolean {
+  let starts = spanStarts.get(state);
+  if (starts === undefined) {
+    starts = spanStartsOf(state.src);
+    spanStarts.set(state, starts);
+  }
+  return starts.has(at);
+}
+
 /**
  * `[text]{.red}` — a Pandoc bracketed span (req-432): the content parses as
  * inline Markdown; a palette class colours it (`md-color-red`), any other
@@ -72,6 +85,9 @@ function tokenizeInner(state: StateInline, from: number, to: number): void {
  */
 function spanRule(state: StateInline, silent: boolean): boolean {
   const start = state.pos;
+  if (state.src[start] !== '[' || !maySpan(state, start)) {
+    return false;
+  }
   const span = scanBracketedSpan(state.src.slice(0, state.posMax), start);
   if (span === null) {
     return false;
@@ -170,6 +186,9 @@ function emojiRule(state: StateInline, silent: boolean): boolean {
  */
 function mathInlineRule(state: StateInline, silent: boolean): boolean {
   const start = state.pos;
+  if (state.src[start] !== '$') {
+    return false;
+  }
   const display = state.src[start + 1] === '$';
   const contentStart = start + (display ? 2 : 1);
   if (!display && (state.src[contentStart] === undefined || /\s|\$/.test(state.src[contentStart]))) {

@@ -9,6 +9,7 @@
  * markdown-it rule (`markdown-it-extended.ts`) and the transcript's renderer
  * all scan with `scanBracketedSpan`.
  */
+import { spanStartsOf } from './inline-ahead';
 
 /** The palette, in the order the manual names it. */
 export const SPAN_COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'muted'] as const;
@@ -95,9 +96,11 @@ export type SpanPart = { readonly kind: 'text'; readonly text: string } | { read
 /** `a [b]{.red} c` as text, span, text — for renderers without a grammar (the transcript). */
 export function splitBracketedSpans(text: string): SpanPart[] {
   const parts: SpanPart[] = [];
+  const starts = spanStartsOf(text);
   let cursor = 0;
   for (let i = text.indexOf('['); i >= 0; i = text.indexOf('[', i + 1)) {
-    const span = scanBracketedSpan(text, i);
+    // Only an escaped bracket is unknown to the starts.
+    const span = starts.has(i) || text[i - 1] === '\\' ? scanBracketedSpan(text, i) : null;
     if (span === null) {
       continue;
     }

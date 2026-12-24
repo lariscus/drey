@@ -88,6 +88,8 @@ export class Palette {
   }
 
   protected run(item: PaletteItem, alongside: boolean): void {
-    this.palette.run(item, alongside);
+    if (item.blocked !== true) {
+      this.palette.run(item, alongside);
+    }
   }
 }

@@ -35,7 +35,7 @@ describe('a vault whose folder is not there (its drive is disconnected)', () => 
 
   it('reports a delete as failed instead of done', async () => {
     fs.renameSync(vaults.a, `${vaults.a}-off`);
-    await expect(manager.deleteEntry('a.md')).rejects.toThrow('cannot be reached');
+    await expect(manager.deleteEntry('a.md')).rejects.toThrow('no longer exists');
     fs.renameSync(`${vaults.a}-off`, vaults.a);
     expect(await manager.deleteEntry('a.md')).toEqual({ trashed: false });
   });

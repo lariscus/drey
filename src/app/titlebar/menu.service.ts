@@ -463,6 +463,12 @@ export class MenuService {
         },
         {
           kind: 'item',
+          label: this.i18n.t('pager.divide_right'),
+          hint: this.keys.blocked('pager.divideRight') ?? this.hint('pager.divideRight'),
+          run: this.keys.blocked('pager.divideRight') === null ? () => this.run('pager.divideRight') : undefined,
+        },
+        {
+          kind: 'item',
           label: 'Reset layout',
           run: () => {
             this.close();

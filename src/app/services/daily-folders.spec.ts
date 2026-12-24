@@ -3,6 +3,7 @@ import type { DreyApi, VaultFileEntry, VaultStatus } from '../../../shared/ipc-a
 import { CalendarService } from '../calendar';
 import { VaultService } from '../vault';
 import { EditorService } from './editor.service';
+import { EntryTemplateService } from './entry-template.service';
 
 /** The daily notes once a notes folder stands beside the project (ADR-0149): new ones there, the old ones where they are. */
 describe('daily notes beside a project', () => {
@@ -15,7 +16,7 @@ describe('daily notes beside a project', () => {
   async function start(notes: boolean): Promise<EditorService> {
     const vaults: VaultStatus[] = [
       { id: 'main', name: 'main', path: 'E:/main', exists: true, active: true },
-      ...(notes ? [{ id: 'notes', name: 'notes', path: 'E:/notes', exists: true, active: false, notes: true as const, dailyDir: 'journal' }] : []),
+      ...(notes ? [{ id: 'notes', name: 'notes', path: 'E:/notes', exists: true, active: false, notes: true as const, dailyDir: 'journal', templatesDir: 'patterns' }] : []),
     ];
     window.dreyApi = {
       getActiveVault: () => Promise.resolve('E:/main'),
@@ -23,6 +24,7 @@ describe('daily notes beside a project', () => {
       listVaults: () => Promise.resolve(vaults),
       listVaultFiles: (id: string) => Promise.resolve(trees[id] ?? []),
       readVaultFileIfPresent: (path: string, id: string) => Promise.resolve(trees[id]!.some((entry) => entry.relativePath === path) ? { content: `${id} ${path}`, modifiedMs: 1 } : null),
+      readVaultFile: (path: string, id: string) => Promise.resolve({ content: `${id} ${path}`, modifiedMs: 1 }),
       buildDailyNoteContent: () => Promise.resolve('# draft\n'),
       writeVaultFile: written,
     } as unknown as DreyApi;
@@ -35,7 +37,7 @@ describe('daily notes beside a project', () => {
     return calendar.weeks().flat().filter((day) => day.hasNote).map((day) => day.iso);
   };
 
-  beforeEach(() => written.mockReset());
+  beforeEach(() => void written.mockReset());
   afterEach(() => delete (window as { dreyApi?: unknown }).dreyApi);
 
   it('opens the note of the notes folder first, then the one the project has', async () => {
@@ -53,6 +55,25 @@ describe('daily notes beside a project', () => {
     expect(editor.activePath()).toBe('notes::journal/2026/12/2026-12-11.md');
     expect(editor.activeIsDraft()).toBe(true);
     expect(written).not.toHaveBeenCalled();
+  });
+
+  it('opens the entry block of the notes folder, made from the one in effect', async () => {
+    const editor = await start(true);
+    trees['main']!.push(file('templates/entry.md'));
+    try {
+      const entry = TestBed.inject(EntryTemplateService);
+      TestBed.tick();
+      await vi.waitFor(() => expect(entry.pattern()).toBe('main templates/entry.md'));
+      expect(entry.path()).toBe('patterns/entry.md');
+      written.mockImplementation((path: string, _text: string, id: string) => void trees[id]!.push(file(path)));
+      await entry.open();
+      expect(written).toHaveBeenCalledWith('patterns/entry.md', 'main templates/entry.md\n', 'notes', { announce: true });
+      expect(editor.activePath()).toBe('notes::patterns/entry.md');
+      expect(entry.pattern()).toBe('notes patterns/entry.md');
+    } finally {
+      trees['main']!.pop();
+      trees['notes']!.pop();
+    }
   });
 
   it('puts the caret of a new day under its time heading, and leaves the one of a day that is there', async () => {

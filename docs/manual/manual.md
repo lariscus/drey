@@ -572,7 +572,8 @@ You can change the keys in Settings → *Keyboard shortcuts*.
 
 **The entry block** is the form of such a section: a heading with the time, and
 the text under it. `/` → *Entry* inserts it anywhere. To change its shape, open it in Settings → *Daily notes* →
-*Entry block*; it may also use `{{tags}}` and `{{content}}`.
+*Entry block*; it may also use `{{tags}}` and `{{content}}`. With a
+[notes folder](#notes-folder), the file lies there and counts for every project.
 
 ---
 
@@ -1141,7 +1142,7 @@ pair returns when there is room again.
   With the keyboard, run *Resize* from the command palette, move the line with
   the left and right arrow keys and press `Enter`. Drey remembers the widths for
   each number of columns and in each [view](#views).
-- Drag a tab to reorder it, or into the left or right dock to keep it there.
+- Drag a tab to reorder it in its row, or into the left or right dock to keep it there.
 - A file you open replaces the current tab, unless that tab is pinned or has
   unsaved changes. A file opened beside replaces nothing.
   To always get a new tab, choose Settings → *Appearance* → *Open documents in*
@@ -1154,7 +1155,32 @@ pair returns when there is room again.
   in its field, in the terminal at its prompt and in a note at the caret. It works
   from the terminal and from a chat's input too.
 
-Your tabs, their cursor positions and unsaved text come back at the next start.
+### Dividing the area
+
+![Two areas, each with its own tabs](img/areas.png)
+
+When two groups of notes belong apart, give each a tab row of its own: press
+`Alt+Shift++`, or choose *Divide right* in the tab's menu, in the *View* menu or
+in the command palette. The tab moves into a new area on the right. The command
+is grey when the area has only one tab or the window has no room for one more
+area; it says which.
+
+- A file you open lands in the area you used last. One that is open already is
+  shown where it stands, never twice.
+- The outlined tab shows where you are writing. The status bar, the outline and
+  the assistant follow it.
+- Drag the line between two areas to change their widths, or double-click it to
+  make them equal. Each area keeps at least 420 pixels.
+- With an area to its right, `Ctrl+Enter` in the quick switcher opens the note
+  there.
+- When you close the last tab of an area, the area closes too and its neighbour
+  takes the room.
+- In a narrow window areas share one tab row. A small mark on a tab shows where
+  the joined area begins. They stand apart again when there is room.
+- *View → Reset layout* puts all tabs back into one row.
+
+Your tabs, the areas, the cursor positions and unsaved text come back at the next
+start.
 
 ### Quick switcher and command palette
 
@@ -1271,6 +1297,9 @@ choose for each difference which one to keep.
   restart, even if the file is gone meanwhile.
 - **Untitled tabs** are kept in the hidden `.drafts/` folder when you close Drey
   and open again at the next start.
+- **A drive that does not answer** can hold up saving. If you quit or change the
+  workspace meanwhile, Drey says after a while what it is still writing and offers
+  to go on without it. It never does so by itself.
 - **Files in another encoding** than UTF-8 open for reading only, because saving
   would lose letters. *Save as…* makes a new file from the text as shown.
 - **A damaged settings file** is set aside with `.corrupt-` and the time in its
@@ -1412,6 +1441,7 @@ and Settings → *Keyboard shortcuts* changes them.
 | `Ctrl+Alt+M` | comment on the selection |
 | `Ctrl+B`, `Ctrl+Alt+B` | show or hide the left or right dock |
 | `Alt+Left`, `Alt+Right` | back and forward |
+| `Alt+Shift++` | divide the document area |
 | `Ctrl+Alt+Z` | zen mode |
 | `Ctrl+Alt+N` | quick capture, from any program |
 | `Ctrl+,` | settings |

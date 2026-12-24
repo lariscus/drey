@@ -22,6 +22,8 @@
           role="option"
           [id]="'palette-item-' + i"
           [class.active]="i === active()"
+          [class.blocked]="item.blocked"
+          [attr.aria-disabled]="item.blocked || null"
           [attr.aria-selected]="i === active()"
           (mousemove)="active.set(i)"
           (mousedown)="$event.preventDefault()"

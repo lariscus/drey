@@ -406,6 +406,7 @@ export class Editor implements AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     this.surfaceReady = true;
     this.currentView = this.surface().view;
+    this.leaveScreen = this.editor.addShownEditor(() => this.recordViewport());
     this.loadActiveDoc();
     this.applyInputLock();
     // A request may have arrived while this component was still mounting
@@ -422,7 +423,23 @@ export class Editor implements AfterViewInit, OnDestroy {
     }
   }
 
+  /** Takes this editor off the list of `EditorService.addShownEditor`. */
+  private leaveScreen: (() => void) | null = null;
+
+  private recordViewport(): void {
+    const view = this.currentView;
+    if (!view || this.loadedPath === null) {
+      return;
+    }
+    // A view that already left the document has no scroll position any more: the one recorded before it left stands.
+    if (!view.dom.isConnected && this.editor.caretFor(this.loadedPath)?.head === view.state.selection.main.head) {
+      return;
+    }
+    this.editor.recordCaret(this.loadedPath, this.viewportMemory(view));
+  }
+
   ngOnDestroy(): void {
+    this.leaveScreen?.();
     this.cancelScrollRestore();
     if (this.insetFrame !== null) {
       cancelAnimationFrame(this.insetFrame);
@@ -433,9 +450,7 @@ export class Editor implements AfterViewInit, OnDestroy {
     // viewport so reopening it lands where the user left it (milestone
     // 50). The cached view reference still works even if the surface is
     // already gone; a destroyed CodeMirror view keeps a readable state.
-    if (this.currentView && this.loadedPath !== null) {
-      this.editor.recordCaret(this.loadedPath, this.viewportMemory(this.currentView));
-    }
+    this.recordViewport();
   }
 
   /**

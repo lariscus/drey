@@ -1,5 +1,5 @@
 import type { VaultStatus } from '../../../shared/ipc-api';
-import { bandRoot, leafIds, snapshotPaneNums, type PaneLayoutSnapshot } from '../panes';
+import { FIRST_AREA_ID, bandRoot, leafIds, snapshotPaneNums, type AreaSnapshot, type PaneLayoutSnapshot } from '../panes';
 import type { SessionTab } from './session-snapshot';
 
 /** Tabs whose folder is missing (moved, its drive not connected): they stay in the stored list, in their places. */
@@ -62,7 +62,12 @@ function inBand(now: PaneLayoutSnapshot, was: PaneLayoutSnapshot, missing: Reado
     return now;
   }
   const docked = Object.entries(now.panes).filter(([id]) => !leafIds(now.root).includes(id));
-  const layout = { ...now, root: bandRoot(band.map((pane) => pane.id)), panes: { ...Object.fromEntries(docked), ...Object.fromEntries(band.map((pane) => [pane.id, pane])) } };
+  const added = band.filter((pane) => !shown.includes(pane));
+  const areas = areasWith(now, was, new Set(shown.map((pane) => pane.id)), added)?.map((area) => ({
+    ...area,
+    panes: band.map(({ id }) => id).filter((id) => area.panes.includes(id)),
+  }));
+  const layout = { ...now, ...(areas === undefined ? {} : { areas }), root: bandRoot(band.map((pane) => pane.id)), panes: { ...Object.fromEntries(docked), ...Object.fromEntries(band.map((pane) => [pane.id, pane])) } };
   if (shown.length > 0) {
     return layout;
   }
@@ -70,6 +75,33 @@ function inBand(now: PaneLayoutSnapshot, was: PaneLayoutSnapshot, missing: Reado
   const front = was.panes[was.active ?? was.focusedId]?.active;
   const { id } = band.find((pane) => pane.active === front) ?? band[0]!;
   return { ...layout, active: id, focusedId: id };
+}
+
+/** The areas of `now` with each of the `added` panes in the area its tab had in `was`; one that is gone is there again. */
+function areasWith(now: PaneLayoutSnapshot, was: PaneLayoutSnapshot, shown: ReadonlySet<string>, added: readonly Pane[]): readonly AreaSnapshot[] | undefined {
+  if (now.areas === undefined && was.areas === undefined) {
+    return undefined;
+  }
+  const before = was.areas ?? [onlyArea(was)];
+  const standing = (now.areas ?? [onlyArea(now)]).map((area) => ({ ...area, panes: area.panes.filter((id) => shown.has(id)) }));
+  return added.reduce<readonly AreaSnapshot[]>((areas, pane) => withPane(areas, before, was, pane), standing.filter((area) => area.panes.length > 0));
+}
+
+function onlyArea({ root, columns, beside, shares }: PaneLayoutSnapshot): AreaSnapshot {
+  return { id: FIRST_AREA_ID, panes: leafIds(root), width: 1, order: 0, columns, beside, shares };
+}
+
+function withPane(areas: readonly AreaSnapshot[], before: readonly AreaSnapshot[], was: PaneLayoutSnapshot, pane: Pane): readonly AreaSnapshot[] {
+  const home = before.find(({ panes }) => panes.some((id) => was.panes[id]?.tabs.includes(pane.tabs[0]!))) ?? before[0]!;
+  const at = areas.findIndex(({ id }) => id === home.id);
+  if (at >= 0) {
+    return areas.map((area, i) => (i === at ? { ...area, panes: [...area.panes, pane.id] } : area));
+  }
+  const leftOf = before.slice(0, before.indexOf(home)).map(({ id }) => id);
+  const place = Math.max(-1, ...areas.map(({ id }, i) => (leftOf.includes(id) ? i : -1))) + 1;
+  const part = areas.length === 0 ? 1 : home.width;
+  const others = areas.map((area) => ({ ...area, width: area.width * (1 - part) }));
+  return [...others.slice(0, place), { ...home, panes: [pane.id], active: pane.id, width: part }, ...others.slice(place)];
 }
 
 function inDocks(now: PaneLayoutSnapshot, was: PaneLayoutSnapshot, missing: ReadonlySet<string>, mint: () => string): PaneLayoutSnapshot {

@@ -54,6 +54,8 @@ describe('applyExtendedMarkdown', () => {
   it('renders inline math as placeholder or source spans', () => {
     expect(md().renderInline('$x^2$')).toBe('<span class="drey-math" data-display="0">x^2</span>');
     expect(md('source').renderInline('$x^2$')).toBe('<code class="drey-math-src">x^2</code>');
+    // Only a dollar sign opens a formula.
+    expect(md().renderInline('[5$ or &7$')).toBe('[5$ or &amp;7$');
     expect(md().renderInline('$$E=mc^2$$')).toContain('data-display="1"');
   });
 

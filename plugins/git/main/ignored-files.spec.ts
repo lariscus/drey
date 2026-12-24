@@ -133,6 +133,21 @@ describe('an ignored file another branch tracks', () => {
     expect(git('rev-parse', 'HEAD')).toBe(before);
   });
 
+  it.each([['fast-forward', false, 'false'], ['merge', true, 'false'], ['rebase', true, 'true']])('a pull that may run asks the remote once (%s)', async (_, apart, rebase) => {
+    publish();
+    git('config', 'pull.rebase', rebase);
+    const asked = join(home, 'asked.txt').replace(/\\/g, '/');
+    git('config', 'remote.origin.uploadpack', `echo asked >> '${asked}'; git-upload-pack`);
+    rmSync(join(repo, 'env.txt'));
+    if (apart) {
+      diverge();
+    }
+    await (await activate())('pull');
+    expect(read('env.txt')).toBe('theirs\n');
+    expect(readFileSync(asked, 'utf8').trim().split('\n')).toEqual(['asked']);
+    expect(git('log', '-1', '--format=%s').trim()).toBe(!apart ? 'two' : rebase === 'true' ? 'b' : "Merge remote-tracking branch 'origin/other'");
+  });
+
   it('stops a stash that holds a file of the name', async () => {
     rmSync(join(repo, 'env.txt'));
     write('env.txt', 'stashed\n');

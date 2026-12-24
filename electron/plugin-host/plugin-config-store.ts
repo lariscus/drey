@@ -6,7 +6,8 @@
  * inside the asar (read-only), and plugin config is app data (ADR-0010),
  * not vault content. Writes are atomic (tmp + rename) so a crash mid-write
  * cannot truncate the file; reads are cached (write-through) so the get
- * path never touches disk after the first call.
+ * path never touches disk after the first call. A `set` puts its one key on
+ * what the file holds then: a second Drey on the same data writes it too.
  *
  * A damaged file is moved to `config.json.corrupt-<time>` and the plugin
  * starts from nothing. A file that cannot be read (another program holds
@@ -48,6 +49,9 @@ export class PluginConfigStore {
   /** Plugins whose file was there but could not be read; it is copied before it is written. */
   private readonly unread = new Set<string>();
 
+  /** Plugins whose last write failed: the cache holds what the file does not. */
+  private readonly unwritten = new Set<string>();
+
   constructor(
     private readonly pluginsRoot: string,
     private readonly io: ConfigIo = nodeIo,
@@ -66,16 +70,28 @@ export class PluginConfigStore {
       // concurrent read observes a half-applied round. The base comes
       // from the cache or straight from disk — never from `readAll`,
       // whose round would queue behind THIS one (a deadlock).
-      const raced = this.cache.get(pluginId);
-      const config = { ...(raced ?? (await this.readFromDisk(pluginId))), [key]: value };
+      const held = this.cache.get(pluginId);
+      const config = { ...(held === undefined ? await this.readFromDisk(pluginId) : await this.latest(pluginId, held)), [key]: value };
       await this.keepUnread(pluginId);
       this.cache.set(pluginId, config); // write-through: the next get never waits for the disk
       const file = this.fileFor(pluginId);
+      this.unwritten.add(pluginId);
       await this.io.mkdir(path.dirname(file));
       const tmp = `${file}.tmp`;
       await this.io.writeFile(tmp, JSON.stringify(config, null, 2));
       await this.io.rename(tmp, file);
+      this.unwritten.delete(pluginId);
     });
+  }
+
+  /** What the file holds now, or `held` when it cannot be used; what could not be written yet goes on top. */
+  private async latest(pluginId: string, held: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const text = await retryWhileHeld(() => this.io.readFile(this.fileFor(pluginId))).catch(() => '');
+    const parsed = parseJsonObject(text);
+    if (!('value' in parsed)) {
+      return held;
+    }
+    return this.unwritten.has(pluginId) ? { ...parsed.value, ...held } : parsed.value;
   }
 
   /** Reads (and caches) the whole config object; missing or damaged file -> `{}`; not readable -> `{}`, uncached. */

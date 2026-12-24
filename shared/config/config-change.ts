@@ -36,11 +36,16 @@ function difference(before: Plain, after: Plain): Plain {
 /** `config` with the change, as a copy. The budgets have a channel of their own and are never part of one. */
 export function withConfigChange(config: AppConfig, change: ConfigChange): AppConfig {
   const { budgets: _own, ...fields } = change.fields ?? {};
-  const next = structuredClone(merged({ ...config }, fields)) as unknown as AppConfig;
+  const next = withFields(config, fields);
   if (change.allowTool !== undefined) {
     allow(next, change.allowTool);
   }
   return next;
+}
+
+/** `config` with every field given, the budgets too. */
+export function withFields(config: AppConfig, fields: Fields<AppConfig>): AppConfig {
+  return structuredClone(merged({ ...config }, { ...fields })) as unknown as AppConfig;
 }
 
 function merged(target: Plain, fields: Plain): Plain {

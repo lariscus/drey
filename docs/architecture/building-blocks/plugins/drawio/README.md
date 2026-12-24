@@ -91,7 +91,7 @@ sequenceDiagram
     T->>C: read the file
 ```
 
-The line is in the note before the tab opens, because the tab may take the place of the note. If the file cannot be written, a message says so and nothing else happens. If the `/` menu's typed word is gone by then, the file is made and opened but not embedded. The new file shows a dashed placeholder, so that the picture can be seen and clicked in the note.
+The line is in the note before the tab opens, because the tab may take the place of the note. If the file cannot be written, a message says so and nothing else happens. If you show another note while the file is made, the line still goes into the note you started in, at the place from then (`embed-spot.ts`). If that note was closed or changed meanwhile, no note is changed, and a message gives you the line. If the `/` menu's typed word is gone by then, the file is made and opened but not embedded. The new file shows a dashed placeholder, so that the picture can be seen and clicked in the note.
 
 A change, a tab that closes and a file that changes underneath are shown in [Editing a diagram](capabilities/editing-a-diagram.md#the-flow).
 

@@ -22,7 +22,7 @@ import type { DeviceNoteFolders } from '../shared/ipc/workspace';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { AppConfig, newInstallConfig, normalizeAppConfig } from '../shared/app-config';
-import { withConfigChange, type ConfigChange } from '../shared/config/config-change';
+import { changedFields, withConfigChange, withFields, type ConfigChange } from '../shared/config/config-change';
 import { connectionMoved, withPrivateReset } from '../shared/config/private-reset';
 import { keepUnknownSettings } from '../shared/config/unknown-keys';
 import { withKeysInPlace } from '../shared/config/provider-keys';
@@ -30,6 +30,8 @@ import { openConfigSecrets, sealConfigSecrets, stillUnopened, type SecretCipher,
 import {
   atomicWriteFileSync,
   keepCopy,
+  parseJsonObject,
+  readHeldSync,
   readJsonObjectGuarded,
 } from './safe-file';
 
@@ -69,6 +71,8 @@ export class AppConfigStore {
   private device: AppConfig;
   /** The file's content as last read or written, with the keys this Drey does not know (a newer one wrote them). */
   private stored: Readonly<Record<string, unknown>>;
+  /** The file's text as this Drey last read or wrote it before a change; another one there is somebody else's. */
+  private text: string | null = null;
   /** The active workspace's note folders (req-600), laid over `device` for every reader. */
   private folders: NoteFolderOverlay = null;
   /** `device` with `folders` laid over it: what `get()` returns. */
@@ -175,9 +179,12 @@ export class AppConfigStore {
    * the stored result. The window's changes come through `change()`,
    * main-side partial writes through `patch()`. req-1007: a write that moves the LLM connection turns its flag
    * *May read private folders* off unless it sets the flag itself (`withPrivateReset`) — every writer passes here.
+   * What another Drey on the same data wrote since stays, except in the fields `next` changes.
    */
   set(next: unknown): AppConfig {
-    const normalized = normalizeAppConfig(next);
+    const wanted = normalizeAppConfig(next);
+    const before = this.config;
+    const normalized = this.takeOverFile() ? normalizeAppConfig(withFields(this.config, changedFields(before, wanted))) : wanted;
     const llm = withPrivateReset(this.device.llm, normalized.llm);
     if (connectionMoved(this.device.llm, llm)) {
       this.stored = { ...this.stored, llm: {} }; // what a newer Drey allowed the old connection is not the new one's
@@ -193,6 +200,34 @@ export class AppConfigStore {
   /** One change from the window, onto what is stored now: a field it does not name keeps its value. */
   change(change: ConfigChange): AppConfig {
     return this.set(withConfigChange(this.config, change));
+  }
+
+  /**
+   * Reads the file again before a write when it is no longer what this Drey left there. False, and nothing taken over,
+   * when it is, or when it cannot be used: gone, damaged, or with a secret that cannot be opened and would be dropped.
+   */
+  private takeOverFile(): boolean {
+    let text: string;
+    try {
+      text = readHeldSync(configFilePath());
+    } catch {
+      return false;
+    }
+    const parsed = text === this.text ? null : parseJsonObject(text);
+    if (parsed === null || !('value' in parsed)) {
+      return false;
+    }
+    const stored = withKeysInPlace(parsed.value);
+    const opened = openConfigSecrets(normalizeAppConfig(stored), this.cipher);
+    if (opened.lost.length > Object.keys(opened.unopened.llm).length + Object.keys(opened.unopened.webSearch).length) {
+      return false;
+    }
+    this.text = text;
+    this.stored = stored;
+    this.device = opened.config;
+    this.unopened = opened.unopened;
+    this.config = overlayNoteFolders(this.device, this.folders);
+    return true;
   }
 
   private notify(): void {
@@ -219,7 +254,9 @@ export class AppConfigStore {
     const filePath = configFilePath();
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     const next = keepUnknownSettings(this.stored, sealConfigSecrets(this.device, this.cipher, this.unopened));
-    atomicWriteFileSync(filePath, JSON.stringify(next, null, 2));
+    const text = JSON.stringify(next, null, 2);
+    atomicWriteFileSync(filePath, text);
+    this.text = text;
     this.stored = next;
   }
 }

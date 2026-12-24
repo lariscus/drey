@@ -67,6 +67,16 @@ input:focus {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
+.item.blocked {
+  cursor: default;
+}
+
+/* Greyed; the reason beside it stays readable. */
+.item.blocked .label,
+.item.blocked .hint {
+  opacity: 0.45;
+}
+
 .label {
   flex: none;
   max-width: 60%;

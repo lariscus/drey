@@ -116,7 +116,7 @@ describe('App', () => {
     expect(right.classList.contains('folded')).toBe(true);
     expect(compiled.querySelector('app-dock[side="right"] app-panel-frame')).not.toBeNull();
     expect(toggle.classList.contains('on')).toBe(false);
-    expect(toggle.getAttribute('title')).toBe('Show right dock — folded because the window is too narrow for it');
+    expect(toggle.getAttribute('title')).toBe('Show right dock, folded because the window is too narrow for it');
     expect(toggle.getAttribute('aria-label')).toBe('Show right dock'); // the action alone
 
     toggle.click();

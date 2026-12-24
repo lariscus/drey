@@ -10,7 +10,8 @@
 ; the per-user `Run` value `DreyService` the service writes while
 ; Settings -> Background service -> Start with Windows is on. Without it an
 ; uninstalled Drey would leave a log-in entry pointing at a wscript
-; launcher whose binary is gone. A missing value is ignored.
+; launcher whose binary is gone. A missing value is ignored. An update runs
+; the old uninstaller too (`--updated`): the entry stays then.
 
 ; electron-builder leaves these two out once `customCheckAppRunning` exists,
 ; and its own check needs them.
@@ -39,5 +40,7 @@ Var pid
 !macroend
 
 !macro customUnInstall
-  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "DreyService"
+  ${ifNot} ${isUpdated}
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "DreyService"
+  ${endIf}
 !macroend

@@ -408,10 +408,10 @@ export class EditorService {
    */
   async closeTab(key: string, options: { silent?: boolean } = {}): Promise<boolean> {
     // Closing the document of one of the columns takes an "open beside" back. A panel that stood there is no document.
-    const column = this.pager.inColumn(key) && panelIdOfKey(key) === null;
+    const area = panelIdOfKey(key) === null ? this.pager.areaOfColumn(key) : null;
     const closed = await this.closeAsked(key, options);
-    if (closed && column) {
-      this.panes.setBeside(null);
+    if (closed && area !== null) {
+      this.panes.setBeside(null, area);
     }
     return closed;
   }
@@ -639,6 +639,23 @@ export class EditorService {
     this.carets.record(key, memory);
   }
 
+  /** How each editor on the screen records its viewport. */
+  private readonly shownEditors = new Set<() => void>();
+
+  /** An editor is on the screen until the function handed back is called. */
+  addShownEditor(record: () => void): () => void {
+    this.shownEditors.add(record);
+    return () => this.shownEditors.delete(record);
+  }
+
+  /**
+   * Before documents change their editors all at once: every editor records its viewport now. One that shows a document
+   * next can load it before the editor that had it is gone.
+   */
+  recordViewports(): void {
+    this.shownEditors.forEach((record) => record());
+  }
+
   /** The remembered viewport for `key`, or undefined when none was recorded. */
   caretFor(key: string): CaretMemory | undefined {
     return this.carets.get(key);
@@ -837,16 +854,20 @@ export class EditorService {
     // close above already picked this open's tab -- without it the pane's
     // newly-activated neighbour would be read as the replace victim.
     const savedKey = docKey(targetVault, target);
-    const beside = this.panes.beside(); // a swap of tabs, not his close: an "open beside" stands
+    // A swap of tabs, not his close: the area and its "open beside" stand.
+    const letGo = this.panes.keepAreaOf(doc.key);
     if (this.docFor(doc.key)?.bufferContent === doc.bufferContent) {
       void this.closeAsked(doc.key, { silent: true });
     }
-    if (this.docFor(savedKey) !== null && targetVault !== null) {
-      // The target stands in a tab of its own: a clean one takes the new text, unsaved text there stays and is marked.
-      await this.diskSync.reloadFromVaultChange(targetVault, [target]);
+    try {
+      if (this.docFor(savedKey) !== null && targetVault !== null) {
+        // The target stands in a tab of its own: a clean one takes the new text, unsaved text there stays and is marked.
+        await this.diskSync.reloadFromVaultChange(targetVault, [target]);
+      }
+      await this.openFile(target, targetVault ?? undefined, { keepFocused: true });
+    } finally {
+      letGo();
     }
-    await this.openFile(target, targetVault ?? undefined, { keepFocused: true });
-    this.panes.setBeside(beside);
     if (doc.pinned === true) {
       this.setPinned(savedKey, true);
     }

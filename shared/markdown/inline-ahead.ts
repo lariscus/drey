@@ -42,7 +42,7 @@ function urlEndsOf(text: string): Int32Array {
 }
 
 /** The brackets whose partner on the same line is followed by `{`; an escaped line end does not end the line. */
-function spanStartsOf(text: string): ReadonlySet<number> {
+export function spanStartsOf(text: string): ReadonlySet<number> {
   const starts = new Set<number>();
   let open: number[] = [];
   for (const { 0: char, index } of text.matchAll(/\\[^]|[[\]\n]/g)) {

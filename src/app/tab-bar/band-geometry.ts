@@ -21,9 +21,13 @@ export const TAB_GAP = 2;
 /** The `‹` slot at the bar's left edge: 4 px in, 24 px wide. */
 export const ARROW_SLOT = 28;
 
-/** Every tab is one width: a fifth of the bar, between 96 and 176 px, on the 4 px grid. */
-export function tabWidth(barPx: number): number {
-  return Math.max(96, Math.min(176, Math.floor(barPx / 5 / 4) * 4));
+const TAB_MAX = 176;
+const TAB_MIN = 142;
+
+/** Every tab of a row is one width: 176 px while all fit the strip, less while they fit with it, never under 142. */
+export function tabWidth(trackPx: number, tabs: number): number {
+  const fitting = Math.floor((trackPx + TAB_GAP) / Math.max(1, tabs)) - TAB_GAP;
+  return Math.max(TAB_MIN, Math.min(TAB_MAX, fitting));
 }
 
 export interface BandBarInput {
@@ -63,10 +67,10 @@ export interface BandBarLayout {
 
 /** Lays the strip under the fixed block and holds the wheel's scroll to what is cut. */
 export function layoutBandBar(input: BandBarInput): BandBarLayout {
-  const tabPx = tabWidth(input.barPx);
-  const pitch = tabPx + TAB_GAP;
   const trackLeft = ARROW_SLOT;
   const trackPx = Math.max(0, input.barPx - ARROW_SLOT - input.controlsPx);
+  const tabPx = tabWidth(trackPx, input.tabs);
+  const pitch = tabPx + TAB_GAP;
   const trackRight = trackLeft + trackPx;
   const count = Math.max(1, input.count);
   const start = input.tabs > 0 && input.active >= 0 ? apertureStart(input.tabs, input.active, count) : 0;

@@ -1,30 +1,9 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { enterAfter, enterAfterActive, leaveBand, ledBand, moveInBand, placedAfter, type BandState } from './pane-band';
-import { bandRoot } from './pane-ring';
-import {
-  BAND_HEIGHT,
-  DOCK_SIDES,
-  slotOfSnapshot,
-  snapshotOfSlot,
-  snapshotPaneNums,
-  type PaneDockSide,
-  type PaneLayoutSnapshot,
-  type PaneRecord,
-} from './pane-snapshot';
-import { moveWithinArray, type PaneNode } from './pane-tree';
-import type { ColumnShares } from './pager/column-shares';
-import { inAperture } from './pager/pager-window';
-import {
-  ViewSlot,
-  emptySlot,
-  slotAddTab,
-  slotHolds,
-  slotPaneIds,
-  slotRemapIds,
-  slotRemoveTab,
-  slotRenameTab,
-  slotTabs,
-} from './view-slot';
+import { withWidths, type AreaWidths, type PaneArea } from './pane-areas';
+import { BAND_HEIGHT, slotOfSnapshot, snapshotOfSlot, snapshotPaneNums, type PaneDockSide, type PaneLayoutSnapshot, type PaneRecord } from './pane-snapshot';
+import { detachPane, reattachPane, resetSlot } from './slot-docks';
+import { activateTab, closeTabIn, divideAt, focusPane, leadWith, moveEntry, moveTab, openTab, openTabAfter, paneHolding, pullTo, reorderTab, showTab, slotAddTab, slotRemoveTab, withArea, withoutEmpty } from './slot-edits';
+import { type ViewSlot, currentArea, dockSideOf, emptySlot, isEmptyArea, slotHolds, slotPaneIds, slotRemapIds, slotRenameTab, slotTabs } from './view-slot';
 
 export type { DockedPaneSnapshot, PaneDockSide, PaneLayoutSnapshot, PaneRecord } from './pane-snapshot';
 
@@ -37,101 +16,92 @@ export type PaneRegion = 'center' | `dock-${PaneDockSide}`;
 const FIRST_PANE_ID = 'p1';
 
 /**
- * Owns the editor layout (ADR-0037, req-763): the document area is a **band** -- the
- * active view's open documents in one order, one pane and one document to each entry -- seen through a fixed
- * aperture whose slots `PagerService` lays around the **active** entry (the middle one). Beside the band each
- * dock can host one editor pane with its own tab strip.
+ * Owns the editor layout (ADR-0156): the document area is one **area** or several beside each other, each with a
+ * **band** -- its open documents in one order, one pane and one document to each entry -- seen through an aperture whose
+ * slots `PagerService` lays around the **active** entry (the middle one). Beside them each dock can host one editor pane
+ * with its own tab strip.
  *
- * Two things that were one: the **active** entry is what the aperture centres on and what Pia's focus
- * document is (`activeId`, `middlePath`); the **caret's** pane is where he writes (`focusedId`). A focus
- * that lands in a column in view (a click into its editor) moves the caret only; the band is pulled only by
- * an explicit call -- `activate` (a tab click, a document opened again), `setActive` and `PagerService`'s
- * pulls. A new document enters right after the caret's entry (the active one unless he writes beside it)
- * and becomes the active one, with the caret.
+ * The **caret's** pane is where he writes (`focusedId`); its area is the **current** one, and while the caret is in a
+ * docked editor the area he used last is. `band`, `activeId`, `middlePath`, `beside` speak of the current area. A focus
+ * that lands in a column in view moves the caret only; a band is pulled only by an explicit call -- `activate`,
+ * `setActive` and the pagers' pulls. A new document enters right after the caret's entry and becomes the active one,
+ * with the caret.
  *
  * `EditorService` stays the single registry of open documents; its "active document" is the caret's pane's
- * document, so every command that edits acts on the caret's document (ADR-0037's facade, unchanged).
- * One pane per path: a document open in one pane is not open in another.
+ * document, so every command that edits acts on the caret's document. One pane per path in a view, whatever the area.
+ *
+ * The layout is one value, a `ViewSlot`; what a click or a key does to it are the pure functions of `slot-edits.ts` and
+ * `slot-docks.ts`. This service holds the slots of all views, mints the pane ids and answers questions.
  */
 @Injectable({ providedIn: 'root' })
 export class PaneService {
   // Restored across a restart by `SessionService` (ADR-0043), which calls `restore()` once at startup.
-  private readonly _band = signal<readonly string[]>([FIRST_PANE_ID]);
-  private readonly _activeId = signal<string>(FIRST_PANE_ID);
-  private readonly _panes = signal<Record<string, PaneRecord>>({
-    [FIRST_PANE_ID]: { id: FIRST_PANE_ID, tabs: [], active: null },
-  });
-  private readonly _focusedId = signal<string>(FIRST_PANE_ID);
-  private readonly _dockPanes = signal<Record<PaneDockSide, string | null>>({ left: null, right: null, bottom: null });
-  private readonly _bandHeights = signal<Record<PaneDockSide, number>>({
-    left: BAND_HEIGHT.default,
-    right: BAND_HEIGHT.default,
-    bottom: BAND_HEIGHT.default,
-  });
-  private readonly _wanted = signal<number | null>(null);
-  private readonly _beside = signal<number | null>(null);
-  private readonly _shares = signal<ColumnShares>({});
+  private readonly slot = signal<ViewSlot>(emptySlot(FIRST_PANE_ID, BAND_HEIGHT.default));
   private nextPaneNum = 2;
-  /** How many slots the aperture has; `PagerService` hands its count in. Until then every entry is in view. */
-  private apertureCount: () => number = () => Number.MAX_SAFE_INTEGER;
+  /** Whether an entry is on the screen; `PagerService` hands the answer in. Until then every entry is. */
+  private onScreen: (paneId: string) => boolean = () => true;
+  /** The area that stays while the document that is its last one is swapped for another. */
+  private keptArea: string | null = null;
 
-  /** Views (ADR-0089): the signals above are the ACTIVE view's layout; every other view's waits here as a slot. */
+  /** Views (ADR-0089): `slot` is the ACTIVE view's layout; every other view's waits here. */
   private readonly _activeView = signal<string>(DEFAULT_VIEW_ID);
   private readonly _otherViews = signal<Record<string, ViewSlot>>({});
   readonly activeViewId = this._activeView.asReadonly();
 
-  /** The band's pane ids, in order. */
-  readonly band = this._band.asReadonly();
-  /** The active entry's pane: the middle of the aperture. */
-  readonly activeId = this._activeId.asReadonly();
-  /** The active entry's index on the band. */
-  readonly activeIndex = computed(() => this._band().indexOf(this._activeId()));
-  /** The active entry's document -- Pia's focus document (§ 10.3); `null` while the band holds nothing. */
-  readonly middlePath = computed(() => this._panes()[this._activeId()]?.active ?? null);
-  /** The slider's wish for this view; `null` -- as many as fit. */
-  readonly wanted = this._wanted.asReadonly();
-  /** The columns he asked for with "open beside" in this view; `null` -- none. */
-  readonly beside = this._beside.asReadonly();
-  /** The widths he gave the columns of this view, for each number of columns. */
-  readonly shares = this._shares.asReadonly();
-  /** The band drawn as a node: one leaf, or a row of leaves. */
-  readonly root = computed<PaneNode>(() => bandRoot(this._band()));
-  /** The band's entries as leaves, in order. */
-  readonly ring = computed<readonly PaneNode[]>(() => this._band().map((paneId): PaneNode => ({ kind: 'leaf', paneId })));
+  private readonly panes = computed(() => this.slot().panes);
+  private readonly dockPanes = computed(() => this.slot().dockPanes);
+  private readonly bandHeights = computed(() => this.slot().bandHeights);
+  /** The areas, left to right. */
+  readonly areas = computed(() => this.slot().areas);
+  /** The ids of the areas from the last used on. */
+  readonly usedAreas = computed(() => this.slot().used);
+  /** The area with the caret, else the one used last. */
+  readonly currentArea = computed(() => currentArea(this.slot()));
+  /** The current area's pane ids, in order. */
+  readonly band = computed(() => this.currentArea().band);
+  /** The current area's active entry: the middle of its aperture. */
+  readonly activeId = computed(() => this.currentArea().active);
+  /** The active entry's index on its band. */
+  readonly activeIndex = computed(() => this.band().indexOf(this.activeId()));
+  /** The active entry's document -- Pia's focus document (§ 10.3); `null` while the area holds nothing. */
+  readonly middlePath = computed(() => this.pane(this.activeId())?.active ?? null);
+  /** The current area's wish of the slider; `null` -- as many as fit. */
+  readonly wanted = computed(() => this.currentArea().wanted);
+  /** The columns he asked for with "open beside" in the current area; `null` -- none. */
+  readonly beside = computed(() => this.currentArea().beside);
+  /** The widths he gave the columns of the current area, for each number of columns. */
+  readonly shares = computed(() => this.currentArea().shares);
   /** The band index of the caret's pane; -1 when the caret is in a docked editor. */
-  readonly ringFocus = computed(() => this._band().indexOf(this._focusedId()));
+  readonly ringFocus = computed(() => this.band().indexOf(this.focusedId()));
 
-  /** Every pane: the band in order first, then the dock editors left -> right -> bottom. */
-  readonly paneIds = computed(() => {
-    const dock = this._dockPanes();
-    return [...this._band(), ...DOCK_SIDES.map((side) => dock[side]).filter((id): id is string => id !== null)];
-  });
+  /** Every pane: the areas' bands left to right first, then the dock editors left -> right -> bottom. */
+  readonly paneIds = computed<readonly string[]>(() => slotPaneIds(this.slot()), { equal: sameIds });
   /** The caret's pane. */
-  readonly focusedId = this._focusedId.asReadonly();
-  readonly focusedPane = computed<PaneRecord | null>(() => this._panes()[this._focusedId()] ?? null);
+  readonly focusedId = computed(() => this.slot().focusedId);
+  readonly focusedPane = computed<PaneRecord | null>(() => this.pane(this.focusedId()));
 
   pane(id: string): PaneRecord | null {
-    return this._panes()[id] ?? null;
+    return this.panes()[id] ?? null;
   }
 
   /** The pane (if any) already showing `path` as a tab -- the caret's pane wins if it qualifies. */
   paneIdFor(path: string): string | null {
-    const panes = this._panes();
-    if (panes[this._focusedId()]?.tabs.includes(path)) {
-      return this._focusedId();
-    }
-    return this.paneIds().find((id) => panes[id]?.tabs.includes(path)) ?? null;
+    return paneHolding(this.slot(), path);
   }
 
-  /** `PagerService` hands in how many slots the aperture has, so a focus knows what is in view. */
-  useApertureCount(count: () => number): void {
-    this.apertureCount = count;
+  /** The area `paneId` stands in; `null` for a docked editor. */
+  areaOf(paneId: string): PaneArea | null {
+    return this.areas().find(({ band }) => band.includes(paneId)) ?? null;
   }
 
-  /** Whether `paneId` is a band entry the aperture shows just now. */
+  /** `PagerService` hands in which entries are on the screen, so a focus knows whether to pull. */
+  useAperture(inView: (paneId: string) => boolean): void {
+    this.onScreen = inView;
+  }
+
+  /** Whether `paneId` is a band entry on the screen just now. */
   inView(paneId: string): boolean {
-    const band = this._band();
-    return inAperture(band.indexOf(paneId), band.length, this.activeIndex(), this.apertureCount());
+    return this.areaOf(paneId) !== null && this.onScreen(paneId);
   }
 
   /**
@@ -139,20 +109,12 @@ export class PaneService {
    * entry out of view cannot be clicked: a focus sent there (F6, a command) pulls it to the middle first.
    */
   focus(paneId: string): void {
-    if (!this._panes()[paneId]) {
-      return;
-    }
-    if (this._band().includes(paneId) && !this.inView(paneId)) {
-      this._activeId.set(paneId);
-    }
-    this._focusedId.set(paneId);
+    this.slot.update((slot) => focusPane(slot, paneId, this.onScreen));
   }
 
   /** Pulls the band until `paneId` stands in the middle; the caret stays where it is. No-op off the band. */
   setActive(paneId: string): void {
-    if (this._band().includes(paneId)) {
-      this._activeId.set(paneId);
-    }
+    this.slot.update((slot) => pullTo(slot, paneId));
   }
 
   /**
@@ -164,59 +126,25 @@ export class PaneService {
    * document opens there as a tab, as a dock always did.
    */
   open(path: string): void {
-    const existing = this.paneIdFor(path);
-    if (existing) {
-      this.show(existing, path);
-      return;
-    }
-    const focusedId = this._focusedId();
-    const focused = this._panes()[focusedId];
-    if (focused !== undefined && this.regionOf(focusedId) !== 'center') {
-      this.mutatePanes((panes) => {
-        panes[focusedId] = { ...focused, tabs: [...focused.tabs, path], active: path };
-      });
-      return;
-    }
-    const empty = this.emptyEntryFor(focusedId);
-    if (empty !== null) {
-      this.mutatePanes((panes) => {
-        panes[empty] = { id: empty, tabs: [path], active: path };
-      });
-      this._activeId.set(empty);
-      this._focusedId.set(empty);
-      return;
-    }
-    const paneId = this.mintPane([path]);
-    this.applyBand(enterAfter(this.bandState(), focusedId, paneId));
-    this._focusedId.set(paneId);
+    this.slot.update((slot) => openTab(slot, path, this.onScreen, this.mint));
   }
 
   /**
    * req-890: the open document `path` moves on the band to stand right after `anchorId`'s entry, which stays the
-   * active one; the caret goes to `path`. Falls back to {@link open} when either is not on the band.
+   * active one; the caret goes to `path`. Falls back to {@link open} when the two do not share an area.
    */
   openAfter(anchorId: string, path: string): void {
-    const paneId = this.paneIdFor(path);
-    const band = this._band();
-    if (paneId === null || paneId === anchorId || !band.includes(anchorId) || !band.includes(paneId)) {
+    const placed = openTabAfter(this.slot(), anchorId, path);
+    if (placed === null) {
       this.open(path);
-      return;
+    } else {
+      this.slot.set(placed);
     }
-    this.applyBand(placedAfter(this.bandState(), anchorId, paneId));
-    this._focusedId.set(paneId);
   }
 
   /** Activates `path` in `paneId` and gives that pane the caret; a band entry is pulled to the middle. */
   activate(paneId: string, path: string): void {
-    const pane = this._panes()[paneId];
-    if (!pane || !pane.tabs.includes(path)) {
-      return;
-    }
-    this.mutatePanes((panes) => {
-      panes[paneId] = { ...panes[paneId], active: path };
-    });
-    this.setActive(paneId);
-    this._focusedId.set(paneId);
+    this.slot.update((slot) => activateTab(slot, paneId, path));
   }
 
   /**
@@ -224,70 +152,71 @@ export class PaneService {
    * stays where it stands -- nothing on the band moves; only one out of view is pulled to the middle.
    */
   show(paneId: string, path: string): void {
-    const pane = this._panes()[paneId];
-    if (!pane || !pane.tabs.includes(path)) {
-      return;
-    }
-    this.mutatePanes((panes) => {
-      panes[paneId] = { ...panes[paneId], active: path };
-    });
-    this.focus(paneId);
+    this.slot.update((slot) => showTab(slot, paneId, path, this.onScreen));
   }
 
   /** Reorders `path` within its own pane's tab strip (a docked editor's strip). */
   reorder(paneId: string, path: string, toIndex: number): void {
-    const pane = this._panes()[paneId];
-    if (!pane) {
-      return;
-    }
-    this.mutatePanes((panes) => {
-      panes[paneId] = { ...pane, tabs: moveWithinArray(pane.tabs, path, toIndex) };
-    });
+    this.slot.update((slot) => reorderTab(slot, paneId, path, toIndex));
   }
 
-  /** The band's entry at `from` goes to `to` (the drag); the active entry stays active, so its neighbours change. */
-  moveInBand(from: number, to: number): void {
-    this.applyBand(moveInBand(this.bandState(), from, to));
+  /** The entry at `from` of an area goes to `to` (the drag); the active entry stays active, so its neighbours change. */
+  moveInBand(from: number, to: number, areaId = this.currentArea().id): void {
+    this.slot.update((slot) => moveEntry(slot, areaId, from, to));
   }
 
-  /** A view's declared documents (req-743) lead the band in their order; the middle of them -- the left of two -- is active, with the caret. */
+  /** *Divide right*: the document of `paneId` goes to a new area right of its own, which takes `part` of its width. */
+  divideRight(paneId: string, part: number): void {
+    this.slot.update((slot) => divideAt(slot, paneId, part));
+  }
+
+  /** The parts of the document area the areas have from now on. */
+  setAreaWidths(widths: AreaWidths): void {
+    this.slot.update((slot) => ({ ...slot, areas: withWidths(slot.areas, widths) }));
+  }
+
+  /**
+   * The area of the document `path` stays, also without a document, until the function handed back is called: its tab is
+   * swapped. An "open beside" of that area is then what it was.
+   */
+  keepAreaOf(path: string): () => void {
+    const kept = this.areaOf(this.paneIdFor(path) ?? '');
+    this.keptArea = kept?.id ?? null;
+    return () => {
+      this.keptArea = null;
+      if (kept !== null) {
+        this.editArea(kept.id, (area) => ({ ...area, beside: kept.beside }));
+        this.slot.update((slot) => dropEmptyArea(slot, kept.id));
+      }
+    };
+  }
+
+  /** A view's declared documents (req-743) lead the current band in their order; the middle of them -- the left of two -- is active, with the caret. */
   leadBand(keys: readonly string[]): void {
-    const lead = keys.map((key) => this._band().find((id) => this._panes()[id]?.tabs.includes(key)));
-    const next = ledBand(this.bandState(), lead.filter((id): id is string => id !== undefined));
-    this.applyBand(next);
-    this._focusedId.set(this._activeId());
+    this.slot.update((slot) => leadWith(slot, keys));
   }
 
-  /** The slider's wish for this view; `null` -- as many as fit. */
-  setWanted(count: number | null): void {
-    this._wanted.set(count === null ? null : Math.max(1, Math.round(count)));
+  /** The slider's wish of an area; `null` -- as many as fit. */
+  setWanted(count: number | null, areaId = this.currentArea().id): void {
+    this.editArea(areaId, (area) => ({ ...area, wanted: count === null ? null : Math.max(1, Math.round(count)) }));
   }
 
-  /** The columns asked for with "open beside"; under two there is nothing to keep. */
-  setBeside(count: number | null): void {
-    this._beside.set(count === null || count < 2 ? null : Math.round(count));
+  /** The columns asked for with "open beside" in an area; under two there is nothing to keep. */
+  setBeside(count: number | null, areaId = this.currentArea().id): void {
+    this.editArea(areaId, (area) => ({ ...area, beside: count === null || count < 2 ? null : Math.round(count) }));
   }
 
-  /** The widths `count` columns have from now on in this view; `null` -- equal. */
-  setShares(count: number, shares: readonly number[] | null): void {
-    this._shares.update(({ [count]: _before, ...rest }) => (shares === null ? rest : { ...rest, [count]: shares }));
-  }
-
-  /** Closes `path` in `paneId` only; an entry left empty leaves the band (the band's last one stays, empty). */
-  closeInPane(paneId: string, path: string): void {
-    const pane = this._panes()[paneId];
-    if (!pane || !pane.tabs.includes(path)) {
-      return;
-    }
-    const idx = pane.tabs.indexOf(path);
-    const tabs = pane.tabs.filter((p) => p !== path);
-    const active = pane.active === path ? (tabs[idx] ?? tabs[idx - 1] ?? null) : pane.active;
-    this.mutatePanes((panes) => {
-      panes[paneId] = { ...pane, tabs, active };
+  /** The widths `count` columns have from now on in an area; `null` -- equal. */
+  setShares(count: number, shares: readonly number[] | null, areaId = this.currentArea().id): void {
+    this.editArea(areaId, (area) => {
+      const { [count]: _before, ...rest } = area.shares;
+      return { ...area, shares: shares === null ? rest : { ...rest, [count]: shares } };
     });
-    if (tabs.length === 0) {
-      this.collapse(paneId);
-    }
+  }
+
+  /** Closes `path` in `paneId` only; an area goes with its last document, the last area stays, empty. */
+  closeInPane(paneId: string, path: string): void {
+    this.slot.update((slot) => closeTabIn(slot, paneId, path, this.keptArea));
   }
 
   /** Closes `path` in the active view only (the tab's X while another view still shows it). */
@@ -310,37 +239,8 @@ export class PaneService {
    * A pane the move empties leaves the layout.
    */
   moveToPane(path: string, toPaneId: string, toIndex: number): void {
-    const fromId = this.paneIdFor(path);
-    if (!fromId || !this._panes()[toPaneId] || fromId === toPaneId) {
-      if (fromId === toPaneId) {
-        this.reorder(toPaneId, path, toIndex);
-      }
-      return;
-    }
-    this.closeInPane(fromId, path);
-    if (this.regionOf(toPaneId) === 'center' && this._panes()[toPaneId]?.tabs.length === 0) {
-      this.mutatePanes((panes) => {
-        panes[toPaneId] = { id: toPaneId, tabs: [path], active: path };
-      });
-      this._activeId.set(toPaneId);
-      this._focusedId.set(toPaneId);
-      return;
-    }
-    if (this.regionOf(toPaneId) === 'center') {
-      const paneId = this.mintPane([path]);
-      this.applyBand(enterAfter(this.bandState(), toPaneId, paneId));
-      this._focusedId.set(paneId);
-      return;
-    }
-    this.mutatePanes((panes) => {
-      const to = panes[toPaneId];
-      const tabs = to.tabs.slice();
-      tabs.splice(Math.max(0, Math.min(tabs.length, toIndex)), 0, path);
-      panes[toPaneId] = { ...to, tabs, active: path };
-    });
-    this._focusedId.set(toPaneId);
+    this.slot.update((slot) => moveTab(slot, path, toPaneId, toIndex, this.mint));
   }
-
 
   // --- views (ADR-0089) ---------------------------------------------------
 
@@ -351,36 +251,19 @@ export class PaneService {
 
   /** The ids of the views that hold a tab for `key` (the active one included). */
   viewsHolding(key: string): string[] {
-    const ids: string[] = [];
-    if (this.paneIds().some((id) => this._panes()[id]?.tabs.includes(key))) {
-      ids.push(this._activeView());
-    }
-    for (const [id, slot] of Object.entries(this._otherViews())) {
-      if (slotHolds(slot, key)) {
-        ids.push(id);
-      }
-    }
-    return ids;
+    const others = Object.entries(this._otherViews()).filter(([, slot]) => slotHolds(slot, key));
+    return [...(slotHolds(this.slot(), key) ? [this._activeView()] : []), ...others.map(([id]) => id)];
   }
 
   /** Every tab key `viewId` holds, in pane order. */
   tabsOfView(viewId: string): string[] {
-    if (viewId === this._activeView()) {
-      return this.paneIds().flatMap((id) => this._panes()[id]?.tabs ?? []);
-    }
-    const slot = this._otherViews()[viewId];
+    const slot = viewId === this._activeView() ? this.slot() : this._otherViews()[viewId];
     return slot === undefined ? [] : slotTabs(slot);
   }
 
   /** Every tab key any view holds. */
   allTabKeys(): Set<string> {
-    const keys = new Set<string>();
-    for (const id of [this._activeView(), ...Object.keys(this._otherViews())]) {
-      for (const key of this.tabsOfView(id)) {
-        keys.add(key);
-      }
-    }
-    return keys;
+    return new Set([this.slot(), ...Object.values(this._otherViews())].flatMap(slotTabs));
   }
 
   /** Brings `key` into `viewId` as a tab (one document, several views); no-op where it already is. */
@@ -392,7 +275,7 @@ export class PaneService {
       return;
     }
     const slot = this._otherViews()[viewId] ?? this.freshSlot();
-    this._otherViews.update((views) => ({ ...views, [viewId]: slotAddTab(slot, key, () => this.mintId()) }));
+    this._otherViews.update((views) => ({ ...views, [viewId]: slotAddTab(slot, key, this.mint) }));
   }
 
   /** Takes `key` out of `viewId` only; the other views keep it. */
@@ -413,19 +296,15 @@ export class PaneService {
     if (to === from) {
       return;
     }
-    const parked = this.captureSlot();
-    const next = this._otherViews()[to] ?? this.freshSlot();
-    this._otherViews.update((views) => {
-      const { [to]: _loaded, ...rest } = views;
-      return { ...rest, [from]: parked };
-    });
-    this.loadSlot(next);
+    const { [to]: next = this.freshSlot(), ...rest } = this._otherViews();
+    this._otherViews.set({ ...rest, [from]: this.slot() });
+    this.slot.set(next);
     this._activeView.set(to);
   }
 
   /** "Save current layout as a view": `newId` starts as a copy of the active layout (same documents, fresh pane ids). */
   cloneActiveViewTo(newId: string): void {
-    const copy = slotRemapIds(this.captureSlot(), () => this.mintId());
+    const copy = slotRemapIds(this.slot(), this.mint);
     this._otherViews.update((views) => ({ ...views, [newId]: copy }));
   }
 
@@ -441,28 +320,24 @@ export class PaneService {
 
   /** The pane living in `side`'s editor band, or `null`. */
   dockPane(side: PaneDockSide): string | null {
-    return this._dockPanes()[side];
+    return this.dockPanes()[side];
   }
 
   /** Which region hosts `paneId`; `null` for an unknown id. */
   regionOf(paneId: string): PaneRegion | null {
-    const dock = this._dockPanes();
-    const side = DOCK_SIDES.find((s) => dock[s] === paneId);
-    if (side !== undefined) {
-      return `dock-${side}`;
-    }
-    return this._band().includes(paneId) ? 'center' : null;
+    const side = dockSideOf(this.dockPanes(), paneId);
+    return side !== null ? `dock-${side}` : this.areaOf(paneId) !== null ? 'center' : null;
   }
 
   /** The editor band's height for `side`, in px. */
   bandHeight(side: PaneDockSide): number {
-    return this._bandHeights()[side];
+    return this.bandHeights()[side];
   }
 
   /** Band-height splitter drag; clamped to the same bounds as a dock band. */
   setBandHeight(side: PaneDockSide, px: number): void {
     const clamped = Math.max(BAND_HEIGHT.min, Math.min(BAND_HEIGHT.max, px));
-    this._bandHeights.update((h) => ({ ...h, [side]: clamped }));
+    this.slot.update((slot) => ({ ...slot, bandHeights: { ...slot.bandHeights, [side]: clamped } }));
   }
 
   /**
@@ -470,21 +345,7 @@ export class PaneService {
    * hosts one editor, and no drag ever loses a pane. The moved pane ends with the caret.
    */
   detachToDock(paneId: string, side: PaneDockSide): void {
-    const current = this.regionOf(paneId);
-    if (current === null || current === `dock-${side}`) {
-      return;
-    }
-    const occupant = this._dockPanes()[side];
-    if (occupant !== null && occupant !== paneId) {
-      this.reattachToCenter(occupant);
-    }
-    if (current === 'center') {
-      this.leaveBandKeepingPane(paneId);
-    } else {
-      this._dockPanes.update((d) => ({ ...d, [dockSideOf(current)]: null }));
-    }
-    this._dockPanes.update((d) => ({ ...d, [side]: paneId }));
-    this._focusedId.set(paneId);
+    this.slot.update((slot) => detachPane(slot, paneId, side, this.mint));
   }
 
   /**
@@ -493,64 +354,17 @@ export class PaneService {
    * entry of its own, the pane's active one first.
    */
   reattachToCenter(paneId: string): void {
-    const region = this.regionOf(paneId);
-    const pane = this._panes()[paneId];
-    if (region === null || region === 'center' || pane === undefined) {
-      return;
-    }
-    this._dockPanes.update((d) => ({ ...d, [dockSideOf(region)]: null }));
-    const first = pane.active ?? pane.tabs[0] ?? null;
-    const rest = pane.tabs.filter((t) => t !== first);
-    this.mutatePanes((panes) => {
-      panes[paneId] = { id: paneId, tabs: first === null ? [] : [first], active: first };
-    });
-    const empty = this.emptyEntryFor(null);
-    if (empty !== null) {
-      this._band.update((band) => band.map((id) => (id === empty ? paneId : id)));
-      this.mutatePanes((panes) => {
-        delete panes[empty];
-      });
-      this._activeId.set(paneId);
-    } else {
-      this.applyBand(enterAfterActive(this.bandState(), paneId));
-    }
-    let after = paneId;
-    for (const tab of rest) {
-      const id = this.mintPane([tab]);
-      this.applyBand(enterAfter(this.bandState(), after, id));
-      after = id;
-    }
-    this._activeId.set(paneId);
-    this._focusedId.set(paneId);
+    this.slot.update((slot) => reattachPane(slot, paneId, this.mint));
   }
 
-  /** View → Reset layout's editor half: every docked pane back to the band, band heights and column widths reset, the caret on the active entry. */
+  /** View → Reset layout's editor half: every docked pane back, the areas joined into one, band heights and column widths reset, the caret on the active entry. */
   resetRegions(): void {
-    for (const side of DOCK_SIDES) {
-      const id = this._dockPanes()[side];
-      if (id !== null) {
-        this.reattachToCenter(id);
-      }
-    }
-    this._bandHeights.set({ left: BAND_HEIGHT.default, right: BAND_HEIGHT.default, bottom: BAND_HEIGHT.default });
-    this._shares.set({});
-    this._focusedId.set(this._activeId());
+    this.slot.update((slot) => resetSlot(slot, this.mint));
   }
 
   /** A file/folder rename or a *Save as* fork: re-points every pane's reference to `oldPath` at `newPath`. */
   renamePath(oldPath: string, newPath: string): void {
-    this.mutatePanes((panes) => {
-      for (const id of Object.keys(panes)) {
-        const pane = panes[id];
-        if (pane.tabs.includes(oldPath)) {
-          panes[id] = {
-            ...pane,
-            tabs: pane.tabs.map((t) => (t === oldPath ? newPath : t)),
-            active: pane.active === oldPath ? newPath : pane.active,
-          };
-        }
-      }
-    });
+    this.slot.update((slot) => slotRenameTab(slot, oldPath, newPath));
     this.mapOtherViews((slot) => slotRenameTab(slot, oldPath, newPath));
   }
 
@@ -558,7 +372,7 @@ export class PaneService {
 
   /** The active view's layout, for `SessionService` to persist: the band, its active entry, the wish. */
   snapshot(): PaneLayoutSnapshot {
-    return snapshotOfSlot(this.captureSlot());
+    return snapshotOfSlot(this.slot());
   }
 
   /** The layout of every view that is not the active one, by view id. */
@@ -574,17 +388,17 @@ export class PaneService {
    */
   restore(snap: PaneLayoutSnapshot, keepPath: (path: string) => boolean): boolean {
     this.clearCounterPast(snap);
-    const slot = slotOfSnapshot(snap, keepPath, () => this.mintId());
+    const slot = slotOfSnapshot(snap, keepPath, this.mint);
     if (slot === null) {
       const taken = Object.values(this._otherViews()).flatMap((s) => slotPaneIds(s));
-      this.loadSlot(emptySlot(taken.includes(FIRST_PANE_ID) ? this.mintId() : FIRST_PANE_ID, BAND_HEIGHT.default));
+      this.slot.set(emptySlot(taken.includes(FIRST_PANE_ID) ? this.mint() : FIRST_PANE_ID, BAND_HEIGHT.default));
       if (taken.length === 0) {
         this.nextPaneNum = 2;
       }
       this.recomputeCounter();
       return false;
     }
-    this.loadSlot(slot);
+    this.slot.set(slot);
     this.recomputeCounter();
     return true;
   }
@@ -597,7 +411,7 @@ export class PaneService {
         continue;
       }
       this.clearCounterPast(snap);
-      const slot = slotOfSnapshot(snap, keepPath, () => this.mintId());
+      const slot = slotOfSnapshot(snap, keepPath, this.mint);
       if (slot !== null) {
         others[id] = slot;
       }
@@ -608,85 +422,12 @@ export class PaneService {
 
   // --- internals ------------------------------------------------------
 
-  private bandState(): BandState {
-    return { band: this._band(), active: this.activeIndex() };
-  }
+  private readonly mint = (): string => `p${this.nextPaneNum++}`;
 
-  private applyBand(state: BandState): void {
-    this._band.set(state.band);
-    // One document left: nothing stands beside anything, and the next one opened normally must not bring it back.
-    if (state.band.length <= 1) {
-      this._beside.set(null);
-    }
-    const active = state.band[state.active];
-    if (active !== undefined) {
-      this._activeId.set(active);
-    }
-  }
-
-  /** The band entry a new document may fill in place: the caret's entry when it is empty, else the lone empty pane of an empty band. */
-  private emptyEntryFor(focusedId: string | null): string | null {
-    const band = this._band();
-    const panes = this._panes();
-    if (focusedId !== null && band.includes(focusedId) && panes[focusedId]?.tabs.length === 0) {
-      return focusedId;
-    }
-    return band.length === 1 && (panes[band[0]]?.tabs.length ?? 0) === 0 ? band[0] : null;
-  }
-
-  private mintId(): string {
-    return `p${this.nextPaneNum++}`;
-  }
-
-  private mintPane(tabs: readonly string[]): string {
-    const id = this.mintId();
-    this.mutatePanes((panes) => {
-      panes[id] = { id, tabs, active: tabs[0] ?? null };
-    });
-    return id;
-  }
-
-  /** `paneId` leaves the band (its record stays -- a docked pane lives on); the band's last entry is replaced by an empty pane. */
-  private leaveBandKeepingPane(paneId: string): void {
-    if (this._band().length <= 1) {
-      const empty = this.mintPane([]);
-      this._band.set([empty]);
-      this._activeId.set(empty);
-    } else {
-      this.applyBand(leaveBand(this.bandState(), paneId));
-    }
-    if (this._focusedId() === paneId) {
-      this._focusedId.set(this._activeId());
-    }
-  }
-
-  /**
-   * Removes `paneId` once its last tab is gone: a docked pane takes its band with it; a band entry leaves the
-   * band -- the active one hands over to its right neighbour, at the end to its left (`leaveBand`) -- and the
-   * band's last entry stays, empty. A caret that was there goes to the active entry.
-   */
-  private collapse(paneId: string): void {
-    const region = this.regionOf(paneId);
-    if (region !== null && region !== 'center') {
-      this._dockPanes.update((d) => ({ ...d, [dockSideOf(region)]: null }));
-    } else if (this._band().length <= 1) {
-      return;
-    } else {
-      this.applyBand(leaveBand(this.bandState(), paneId));
-    }
-    this.mutatePanes((panes) => {
-      delete panes[paneId];
-    });
-    if (this._focusedId() === paneId) {
-      this._focusedId.set(this._activeId());
-    }
-  }
-
-  private mutatePanes(fn: (panes: Record<string, PaneRecord>) => void): void {
-    this._panes.update((current) => {
-      const next = { ...current };
-      fn(next);
-      return next;
+  private editArea(areaId: string, edit: (area: PaneArea) => PaneArea): void {
+    this.slot.update((slot) => {
+      const area = slot.areas.find(({ id }) => id === areaId);
+      return area === undefined ? slot : withArea(slot, edit(area));
     });
   }
 
@@ -695,33 +436,7 @@ export class PaneService {
   }
 
   private freshSlot(): ViewSlot {
-    return emptySlot(this.mintId(), BAND_HEIGHT.default);
-  }
-
-  private captureSlot(): ViewSlot {
-    return {
-      band: this._band(),
-      active: this._activeId(),
-      panes: this._panes(),
-      focusedId: this._focusedId(),
-      dockPanes: this._dockPanes(),
-      bandHeights: this._bandHeights(),
-      wanted: this._wanted(),
-      beside: this._beside(),
-      shares: this._shares(),
-    };
-  }
-
-  private loadSlot(slot: ViewSlot): void {
-    this._band.set(slot.band);
-    this._activeId.set(slot.active);
-    this._panes.set(slot.panes);
-    this._focusedId.set(slot.focusedId);
-    this._dockPanes.set(slot.dockPanes);
-    this._bandHeights.set(slot.bandHeights);
-    this._wanted.set(slot.wanted);
-    this._beside.set(slot.beside);
-    this._shares.set(slot.shares);
+    return emptySlot(this.mint(), BAND_HEIGHT.default);
   }
 
   /** Lifts the id counter past every pane id `snap` uses, before panes are minted for it. */
@@ -731,12 +446,18 @@ export class PaneService {
 
   /** The id counter must clear every pane of every view. */
   private recomputeCounter(): void {
-    const slots = [this.captureSlot(), ...Object.values(this._otherViews())];
+    const slots = [this.slot(), ...Object.values(this._otherViews())];
     const nums = slots.flatMap((s) => slotPaneIds(s)).map((id) => Number(id.replace(/^p/, '')) || 0);
     this.nextPaneNum = Math.max(1, ...nums, this.nextPaneNum - 1) + 1;
   }
 }
 
-function dockSideOf(region: PaneRegion): PaneDockSide {
-  return region === 'dock-left' ? 'left' : region === 'dock-right' ? 'right' : 'bottom';
+/** An area that lost its last document while it was kept, and got no other. */
+function dropEmptyArea(slot: ViewSlot, id: string): ViewSlot {
+  const area = slot.areas.find((other) => other.id === id);
+  return area !== undefined && isEmptyArea(slot, area) ? withoutEmpty(slot, area.band[0], null) : slot;
+}
+
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, at) => id === b[at]);
 }

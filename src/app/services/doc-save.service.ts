@@ -5,6 +5,7 @@ import { VaultService } from '../vault';
 import { DocDiskSyncService } from './doc-disk-sync.service';
 import { OpenDoc, docKey, isDirty, splitEol } from './open-doc';
 import { OpenDocsStore } from './open-docs.store';
+import { WriteWaits } from './write-waits.service';
 import { writeSettled, type SettleConflict, type WriteAttempt } from './settled-write';
 
 /** What both saves answer: the text as written and its time, or the version that was in the way. */
@@ -27,6 +28,7 @@ export class DocSaveService {
   private readonly vault = inject(VaultService);
   private readonly conflicts = inject(ConflictService);
   private readonly diskSync = inject(DocDiskSyncService);
+  private readonly waits = inject(WriteWaits);
 
   private get api() {
     return typeof window !== 'undefined' ? window.dreyApi : undefined;
@@ -119,7 +121,7 @@ export class DocSaveService {
         const settled = await save.settle(versions);
         return settled !== null && this.takeAnswer(doc, versions, settled) ? settled : null;
       };
-      const outcome = await writeSettled(first, doc.savedContent, (attempt) => save.write(api, attempt), settle);
+      const outcome = await writeSettled(first, doc.savedContent, (attempt) => this.waits.during(doc.path, save.write(api, attempt)), settle);
       if (outcome.kind === 'disk') {
         await this.diskSync.adoptDisk(doc.key, outcome.body);
       } else if (outcome.kind === 'stopped') {
@@ -186,7 +188,7 @@ export class DocSaveService {
     this.store.error.set(null);
     const sent = doc.bufferContent;
     try {
-      const result = await this.api.saveDraftNote({ body: sent, eol: doc.eol });
+      const result = await this.waits.during(doc.name, this.api.saveDraftNote({ body: sent, eol: doc.eol }));
       // The draft materializes in the ACTIVE vault; re-key the tab there.
       const nextKey = docKey(this.vault.activeVaultId(), result.path);
       this.store.retarget(doc.key, nextKey);
@@ -218,7 +220,7 @@ export class DocSaveService {
       const outcome = await writeSettled(
         { body: doc.bufferContent, baseModifiedMs: there.modifiedMs, origin: 'save-as' },
         there.savedContent,
-        (attempt) => api.saveNote({ path: target, vaultId: vaultId ?? undefined, eol: doc.eol, ...attempt }),
+        (attempt) => this.waits.during(target, api.saveNote({ path: target, vaultId: vaultId ?? undefined, eol: doc.eol, ...attempt })),
         this.ask(target),
       );
       return outcome.kind === 'written';

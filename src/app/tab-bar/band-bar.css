@@ -80,11 +80,17 @@
   gap: 2px; /* guard: the 2 px between two tabs, as on the docked strip */
 }
 
-/* Every tab is one width, set by the bar (a fifth of it, 96 to 176 px). */
+/* Every tab of a row is one width (`tabWidth`). */
 .tab {
   flex: none;
   min-width: 0;
   max-width: none;
+}
+
+/* Here begins an area that shares this row because the window is narrow. */
+.joined {
+  flex: none;
+  color: var(--text-4);
 }
 
 /* A neighbour in view: the one quiet fill in the full ink, on the foot line. */

@@ -1,10 +1,12 @@
+import { firstArea } from './pane-areas';
+import { slotAddTab, slotRemoveTab } from './slot-edits';
 import {
+  currentArea,
   emptySlot,
-  slotAddTab,
+  slotBand,
   slotHolds,
   slotPaneIds,
   slotRemapIds,
-  slotRemoveTab,
   slotRenameTab,
   slotTabs,
 } from './view-slot';
@@ -12,8 +14,8 @@ import type { ViewSlot } from './view-slot';
 
 function bandSlot(): ViewSlot {
   return {
-    band: ['p1', 'p2', 'p4'],
-    active: 'p2',
+    areas: [{ ...firstArea(['p1', 'p2', 'p4'], 'p2'), wanted: 2 }],
+    used: ['a1'],
     panes: {
       p1: { id: 'p1', tabs: ['a'], active: 'a' },
       p2: { id: 'p2', tabs: ['c'], active: 'c' },
@@ -23,9 +25,6 @@ function bandSlot(): ViewSlot {
     focusedId: 'p4',
     dockPanes: { left: null, right: 'p3', bottom: null },
     bandHeights: { left: 280, right: 280, bottom: 280 },
-    wanted: 2,
-    beside: null,
-    shares: {},
   };
 }
 
@@ -45,25 +44,25 @@ describe('view slots (req-763: a band)', () => {
 
   it('adds a tab right after the caret entry, active with the caret, once', () => {
     const slot = slotAddTab(bandSlot(), 'x', minter());
-    expect(slot.band).toEqual(['p1', 'p2', 'p4', 'p10']);
+    expect(slotBand(slot)).toEqual(['p1', 'p2', 'p4', 'p10']);
     expect(slot.panes['p10']).toEqual({ id: 'p10', tabs: ['x'], active: 'x' });
-    expect([slot.active, slot.focusedId]).toEqual(['p10', 'p10']);
+    expect([currentArea(slot).active, slot.focusedId]).toEqual(['p10', 'p10']);
     expect(slotAddTab(slot, 'x', minter())).toBe(slot);
   });
 
   it('the empty pane of an empty band takes the first tab', () => {
     const slot = slotAddTab(emptySlot('p9', 280), 'z', minter());
-    expect(slot.band).toEqual(['p9']);
+    expect(slotBand(slot)).toEqual(['p9']);
     expect(slot.panes['p9'].tabs).toEqual(['z']);
   });
 
   it('closing the active entry hands over to its right neighbour; a caret there goes to the active one', () => {
     const slot = slotRemoveTab(bandSlot(), 'c');
-    expect(slot.band).toEqual(['p1', 'p4']);
-    expect(slot.active).toBe('p4');
+    expect(slotBand(slot)).toEqual(['p1', 'p4']);
+    expect(currentArea(slot).active).toBe('p4');
     expect(slot.panes['p2']).toBeUndefined();
     const again = slotRemoveTab(bandSlot(), 'f');
-    expect([again.active, again.focusedId]).toEqual(['p2', 'p2']);
+    expect([currentArea(again).active, again.focusedId]).toEqual(['p2', 'p2']);
   });
 
   it('removes a docked tab and takes the dock away with its last one', () => {
@@ -76,7 +75,7 @@ describe('view slots (req-763: a band)', () => {
 
   it('keeps the band last pane, empty', () => {
     const slot = slotRemoveTab(slotAddTab(emptySlot('p9', 280), 'z', minter()), 'z');
-    expect(slot.band).toEqual(['p9']);
+    expect(slotBand(slot)).toEqual(['p9']);
     expect(slot.panes['p9']).toEqual({ id: 'p9', tabs: [], active: null });
   });
 
@@ -87,8 +86,8 @@ describe('view slots (req-763: a band)', () => {
 
   it('remaps pane ids without touching the tabs, the active entry, the caret or the wish', () => {
     const copy = slotRemapIds(bandSlot(), minter());
-    expect(copy.band).toEqual(['p10', 'p11', 'p12']);
+    expect(slotBand(copy)).toEqual(['p10', 'p11', 'p12']);
     expect(slotTabs(copy)).toEqual(['a', 'c', 'f', 'd', 'e']);
-    expect([copy.active, copy.focusedId, copy.dockPanes.right, copy.wanted]).toEqual(['p11', 'p12', 'p13', 2]);
+    expect([currentArea(copy).active, copy.focusedId, copy.dockPanes.right, currentArea(copy).wanted]).toEqual(['p11', 'p12', 'p13', 2]);
   });
 });

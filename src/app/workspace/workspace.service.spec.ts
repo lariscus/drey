@@ -290,6 +290,28 @@ describe('WorkspaceService.switchTo with unsaved text', () => {
     expect(TestBed.inject(ToastService).current()?.kind).toBe('error');
   });
 
+  it('names a write that takes long, and goes on only when the owner says so', async () => {
+    vi.useFakeTimers();
+    try {
+      const { api, ws } = open('discard');
+      TestBed.inject(UnsavedTabsService).hold(new Promise(() => undefined), 'Replace all');
+      const dialogs = TestBed.inject(ConfirmDialogService);
+      const stayed = ws.switchTo('lariscus');
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(dialogs.current()?.message).toContain('Replace all');
+      dialogs.cancel();
+      await stayed;
+      expect(api.switchWorkspace).not.toHaveBeenCalled();
+
+      const gone = expect(ws.switchTo('lariscus')).rejects.toThrow('switched');
+      await vi.advanceTimersByTimeAsync(2000);
+      dialogs.accept();
+      await gone;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('stops when the text could not be kept for the way back, and goes on once it is', async () => {
     const { api, ws } = open('discard');
     const session = { leave: vi.fn(async () => false), stay: vi.fn(), leaveUnstored: vi.fn(), dropUnsaved: vi.fn(async () => undefined), unsavedIn: vi.fn(async () => []), dropUnsavedIn: vi.fn(async () => undefined), waitingTexts: vi.fn(() => []) };

@@ -49,6 +49,7 @@ export class PanelHeader {
   private maximizeButton: HTMLButtonElement | null = null;
   private moreButton: HTMLButtonElement | null = null;
   private findButton: HTMLButtonElement | null = null;
+  private newButton: HTMLButtonElement | null = null;
   private overflowObserver: ResizeObserver | null = null;
   private view: HeaderView = { tabs: [], maximized: false, findable: false };
 
@@ -68,7 +69,10 @@ export class PanelHeader {
     tabs.setAttribute('role', 'tablist');
     tabs.setAttribute('aria-label', this.api.i18n.t('terminal.tabs.label'));
     this.tabRow = tabs;
-    const add = this.iconButton('plus', 'terminal.cmd.new', () => this.actions.newTerminal(), 'Ctrl+Shift+`');
+    const add = this.iconButton('plus', 'terminal.cmd.new', () => this.actions.newTerminal());
+    this.newButton = add;
+    this.drawNew();
+    const unlisten = this.api.commands.onShortcutsChange(() => this.drawNew());
     const chevron = this.iconButton('chevron-down', 'terminal.cmd.new_with_profile', () => this.actions.pickProfile(chevron));
     chevron.setAttribute('aria-haspopup', 'menu');
     const more = this.iconButton('more-horizontal', 'terminal.tabs.more', () => this.actions.moreTabs(more));
@@ -85,8 +89,10 @@ export class PanelHeader {
     return () => {
       this.overflowObserver?.disconnect();
       this.overflowObserver = null;
+      unlisten();
       root.remove();
       this.tabRow = null;
+      this.newButton = null;
       this.moreButton = null;
     };
   }
@@ -200,6 +206,17 @@ export class PanelHeader {
     button.classList.toggle('on', this.view.maximized);
   }
 
+  /** *New terminal* names the shortcut it has now: the owner can change it. */
+  private drawNew(): void {
+    if (this.newButton !== null) {
+      this.newButton.title = this.withShortcut(this.api.i18n.t('terminal.cmd.new'), this.api.commands.shortcut('terminal.new'));
+    }
+  }
+
+  private withShortcut(label: string, shortcut = ''): string {
+    return shortcut === '' ? label : this.api.i18n.t('terminal.action.with_shortcut', { label, shortcut });
+  }
+
   private drawFind(): void {
     const button = this.findButton;
     if (button === null) {
@@ -208,7 +225,7 @@ export class PanelHeader {
     const t = this.api.i18n.t.bind(this.api.i18n);
     button.disabled = !this.view.findable;
     button.title = this.view.findable
-      ? t('terminal.action.with_shortcut', { label: t('terminal.action.find'), shortcut: 'Ctrl+F' })
+      ? this.withShortcut(t('terminal.action.find'), 'Ctrl+F')
       : t('terminal.find.no_terminal');
   }
 
@@ -217,7 +234,7 @@ export class PanelHeader {
     button.type = 'button';
     button.className = 'icon-btn';
     const label = this.api.i18n.t(key);
-    button.title = shortcut === undefined ? label : this.api.i18n.t('terminal.action.with_shortcut', { label, shortcut });
+    button.title = this.withShortcut(label, shortcut);
     button.setAttribute('aria-label', label);
     button.append(this.api.ui.icon(icon));
     button.addEventListener('click', run);

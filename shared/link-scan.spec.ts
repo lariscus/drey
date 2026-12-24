@@ -79,6 +79,7 @@ describe('scanLinks: time', () => {
     ['20,000 addresses that never end', 20_000, (size) => `${'<a:'.repeat(size)} >`],
     ['20,000 comments and instructions that never end', 20_000, (size) => '<!--a <?b <!C '.repeat(size)],
     ['20,000 open brackets', 20_000, (size) => '['.repeat(size)],
+    ['20,000 pictures that never end before 20,000 links', 20_000, (size) => `${'!['.repeat(size)}${'[x](a.md) '.repeat(size)}`],
     ['20,000 open brackets before 20,000 links', 20_000, (size) => `${'[ '.repeat(size)}${'[x](a.md) '.repeat(size)}`],
     ['40,000 links in a picture that never ends', 40_000, (size) => `![${'[x](a.md) '.repeat(size)}`],
     ['20,000 dollar signs and backticks', 20_000, (size) => '$a ` '.repeat(size)],

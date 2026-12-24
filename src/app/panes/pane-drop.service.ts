@@ -64,16 +64,16 @@ export class PaneDropService {
   }
 
   /**
-   * The same on the band's tab strip (D-305): the file opens as one more tab
-   * of the document area, beside the active one. The tabs there are kept,
+   * The same on an area's tab row (D-305): the file opens as one more tab
+   * there, beside the area's active one (`paneId`). The tabs there are kept,
    * also a clean one a plain open would replace.
    */
-  async openOnBand(dt: DataTransfer | null): Promise<boolean> {
+  async openOnBand(dt: DataTransfer | null, paneId: string): Promise<boolean> {
     const target = this.resolvePath(dt);
     if (target === null) {
       return false;
     }
-    this.panes.focus(this.panes.activeId());
+    this.panes.focus(paneId);
     await this.editor.openFile(target.path, target.vaultId ?? undefined, { keepFocused: true });
     return true;
   }

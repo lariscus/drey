@@ -21,7 +21,7 @@
           {{ req.confirmLabel }}
         </button>
       } @else if (req.cancelLabel !== null) {
-        <button type="button" class="ghost" (click)="service.cancel()">{{ req.cancelLabel }}</button>
+        <button type="button" #cancelButton class="ghost" (click)="service.cancel()">{{ req.cancelLabel }}</button>
         <span class="spacer"></span
         ><button
           type="button"

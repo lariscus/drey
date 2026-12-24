@@ -3,7 +3,7 @@ import { holdWhileShown } from './overlay-hold';
 import { openPluginModal } from './plugin-modal';
 import { windowSettingsOf } from '../../../shared/config/plugin-settings';
 import type { PluginRegistrations } from '../../../shared/plugin-lifetime';
-import { Injectable, Injector, inject } from '@angular/core';
+import { Injectable, Injector, effect, inject, untracked } from '@angular/core';
 import type {
   BesideOptions,
   DocumentChangeEvent,
@@ -507,6 +507,17 @@ export class PluginApiFactory {
         },
         run: (id, payload) => this.keys.run(id, payload),
         has: (id) => this.keys.has(id),
+        shortcut: (id) => this.keys.hint(id),
+        onShortcutsChange: (listener) => {
+          const watch = effect(
+            () => {
+              this.keys.all();
+              untracked(listener);
+            },
+            { injector: this.appInjector },
+          );
+          return track(() => watch.destroy());
+        },
       },
       // The renderer's one catalog instance (SDK 1.46, ADR-0091): the same
       // object `I18nService` wraps, so a plugin's strings and the base's
@@ -579,8 +590,7 @@ export class PluginApiFactory {
           ),
         registerLeaveGuard: (guard) => track(this.leaveGuards.register(guard)),
         showMessage: (message, title) => this.dialogs.message({ message, title }),
-        // The key itself turns the Cancel button on (ConfirmDialogService); absent it draws OK only.
-        confirm: (request) => this.dialogs.confirm({ ...request, cancelLabel: request.cancelLabel }),
+        confirm: (request) => this.dialogs.confirm(request),
         notify: (request) => showOsNotification(request, () => this.windowChrome.focus(), browserNotificationApi()),
         createTagField: (opts) => {
           // Same component the base entry drawer mounts (milestone 33):

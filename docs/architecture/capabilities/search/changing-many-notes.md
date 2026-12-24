@@ -119,7 +119,7 @@ You type the new text below the field, and each hit shows the old word crossed o
 - **Conversations are left alone** unless the search includes them. A replacement must not change what the list did not show.
 - **The change belongs to one text.** The preview gives each note an id of its text (`textId`), and the confirmation sends it back. `ReplaceBackend` reads the file again and changes it only if the id is the same. A tab gets the change that was worked out for the list, and only while it holds that text. So whatever a sync or your typing changed meanwhile is left alone and named.
 - **A regular expression is worked out** on [a thread that can be ended](the-search-panel.md#a-pattern-that-does-not-end).
-- **The writing cannot be cancelled.** While it runs, *Cancel*, `Escape` and a press beside the dialog do nothing, and Drey closes only when it is through (`UnsavedTabsService.hold`).
+- **The writing cannot be cancelled.** While it runs, *Cancel*, `Escape` and a press beside the dialog do nothing, and Drey closes only when it is through (`UnsavedTabsService.hold`), or when you say so after [a write that takes long](../saving/restart.md#the-exit).
 
 The replacement is taken literally, also for a regular expression: `$1` writes a dollar sign and a one. And it works line by line.
 
