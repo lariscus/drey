@@ -14,7 +14,7 @@ import { workerPort } from '../fixtures/worker-port';
  * real app and real git; only the model is scripted.
  *
  * 1. The message names the open concept, and the Assistant reads it with `vault_read` as the tab shows it, a line
- *    that is not saved yet included. req-674: the owner edits it between two turns — the next call carries what
+ *    that is not saved yet included. req-674: the owner edits it between two turns, and the next call carries what
  *    changed as a section diff before the document's name.
  * 2. req-675: the Assistant's edit to the open concept arrives as a tracked change (a suggestion in its sidecar);
  *    the note on disk keeps the owner's text.
@@ -116,7 +116,7 @@ test('design phase: the Assistant reads the open concept, gets the diff of the o
   await openAssistant(page);
   const thread = page.locator('.assistant-panel .assistant-thread').first();
 
-  // Turn 1: a question — the call names the document, and the tool gives the tab's text, not the older file's.
+  // Turn 1: a question: the call names the document, and the tool gives the tab's text, not the older file's.
   await page.locator('app-editor .cm-content').click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type(`${UNSAVED_LINE}\n`);
@@ -137,7 +137,7 @@ test('design phase: the Assistant reads the open concept, gets the diff of the o
   await page.keyboard.press('Control+S');
   await expect.poll(() => fs.readFileSync(notePath, 'utf8'), { timeout: 15_000 }).toContain(OWNER_LINE);
 
-  // Turn 2: req-674 — the diff of his change since that read, before the document's name; no message holds its text.
+  // Turn 2: req-674: the diff of his change since that read, before the document's name; no message holds its text.
   await ask(page, 'Make the goal three levels.');
   await expect(thread).toContainText('I changed the goal to three levels.', { timeout: 30_000 });
   const second = model.answersOf('edit')[0]!;
