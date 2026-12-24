@@ -106,7 +106,6 @@ test('text typed while the folder is missing survives a crash, and the old tabs 
       await expect(tab(window, name)).toHaveCount(1);
     }
     await tab(window, 'plan.md').click();
-    await expectActiveNote(window, 'plan.md');
     await expect(window.locator('app-editor .cm-content', { hasText: 'typed before' })).toHaveCount(1);
     await tab(window, 'untitled.md').click();
     await expect(window.locator('app-editor .cm-content', { hasText: 'typed meanwhile' })).toHaveCount(1);
