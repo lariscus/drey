@@ -1,5 +1,5 @@
 <div class="ctx-backdrop" appOverlayGuard (pointerdown)="close()" (click)="close()" (contextmenu)="$event.preventDefault(); close()"></div>
-<div class="ctx-menu ws-menu" role="menu" [attr.aria-label]="'workspace.list' | t" [style.left.px]="place().x" [style.top.px]="top()">
+<div class="ctx-menu ws-menu" role="menu" [attr.aria-label]="'workspace.list' | t" [style.left.px]="left()" [style.top.px]="top()">
   <div class="ws-rows">
     @for (view of ws.workspaces(); track view.id) {
       <button
@@ -10,6 +10,7 @@
         [attr.aria-checked]="view.active"
         [class.current]="view.active"
         [class.missing]="!view.exists"
+        [title]="view.exists ? '' : ('workspace.settings.missing_main' | t: { path: view.mainFolder })"
         (click)="pick(view)"
       >
         <app-workspace-tile [workspace]="view" [small]="true" [filled]="view.active" />

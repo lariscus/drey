@@ -45,9 +45,9 @@ describe('WorkspaceSwitcher', () => {
     fixture.detectChanges();
   });
 
-  it('shows the open workspace as its initial in its colour and its name, the folder in the tooltip', () => {
+  it('shows the open workspace as its initial in its colour and its name, the whole name and the folder in the tooltip', () => {
     const button = root().querySelector<HTMLButtonElement>('[data-project-switcher]');
-    expect(button?.title).toBe('E:/Notes/Drey');
+    expect(button?.title).toBe('Drey · E:/Notes/Drey');
     expect(button?.querySelector('.project-name')?.textContent).toBe('Drey');
     expect(button?.querySelector('.ws-initial')?.textContent?.trim()).toBe('D');
     const tile = button?.querySelector<HTMLElement>('app-workspace-tile');
@@ -63,14 +63,15 @@ describe('WorkspaceSwitcher', () => {
     expect(states).toEqual([null, 'Waiting for you']);
   });
 
-  it('goes up as far as its last row needs to stay in the window', () => {
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 10, top: 0, bottom: window.innerHeight + 30 } as DOMRect);
+  it('goes up and to the left as far as it needs to stay in the window', () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 900, right: window.innerWidth + 30, top: 0, bottom: window.innerHeight + 30 } as DOMRect);
     root().querySelector<HTMLButtonElement>('[data-project-switcher]')?.click();
     fixture.detectChanges();
     TestBed.tick();
     fixture.detectChanges();
     vi.restoreAllMocks();
     expect(root().querySelector<HTMLElement>('.ws-menu')?.style.top).toBe(`${window.innerHeight + 30 + 4 - 38}px`);
+    expect(root().querySelector<HTMLElement>('.ws-menu')?.style.left).toBe(`${900 - 38}px`);
   });
 
   it('asks the shell for Settings on *Manage workspaces…*', () => {
@@ -139,9 +140,34 @@ describe('WorkspaceSwitcher', () => {
     }
   });
 
-  it('shows nothing before the vaults are workspaces', () => {
-    ws.state.set({ enabled: false, workspaces: [], activeId: null, newWorkspacesIn: '' });
+  it('stays in its place, greyed, and says why when nothing is open', () => {
+    const button = (): HTMLButtonElement => root().querySelector<HTMLButtonElement>('[data-project-switcher]')!;
+    ws.state.set({ enabled: true, workspaces: [view('drey', 'Drey', false)], activeId: null, newWorkspacesIn: '' });
     fixture.detectChanges();
-    expect(root().querySelector('[data-project-switcher]')).toBeNull();
+    expect(button().textContent?.trim()).toBe('No workspace');
+    expect(button().classList.contains('missing')).toBe(true);
+    expect(button().title).toBe('No workspace is open.');
+    expect(button().getAttribute('aria-label')).toBe('No workspace is open.');
+    button().click();
+    fixture.detectChanges();
+    expect(root().querySelectorAll('.ws-row')).toHaveLength(1);
+
+    ws.state.set({ enabled: false, workspaces: [], activeId: null, newWorkspacesIn: '', listUnread: true });
+    fixture.detectChanges();
+    expect(button().title).toContain('cannot be read');
+  });
+
+  it('keeps the name of a workspace whose folder is not there, greyed with the reason, in the button and the list', () => {
+    ws.state.set({ ...STATE, workspaces: [{ ...view('drey', 'Drey', true), exists: false }, view('lariscus', 'Lariscus', false)] });
+    fixture.detectChanges();
+    const button = root().querySelector<HTMLButtonElement>('[data-project-switcher]')!;
+    expect(button.querySelector('.project-name')?.textContent).toBe('Drey');
+    expect(button.classList.contains('missing')).toBe(true);
+    expect(button.title).toContain('not on this device: E:/Notes/Drey');
+    expect(button.getAttribute('aria-label')).toBe(button.title);
+    button.click();
+    fixture.detectChanges();
+    const titles = [...root().querySelectorAll<HTMLElement>('.ws-row')].map((row) => row.title);
+    expect(titles).toEqual(['The main folder is not on this device: E:/Notes/Drey', '']);
   });
 });

@@ -45,6 +45,26 @@
   display: none;
 }
 
+/* Behind the title of a panel it takes the room the controls leave, never less than its sign and a few letters. It
+   grows from there: a shrinking name would take a fraction of a pixel from the controls too, and they would wrap. */
+:host(.beside-title) {
+  flex: 1 0 88px;
+  max-width: max-content;
+}
+
+:host(.beside-title) .project {
+  height: 24px;
+  gap: var(--space-1);
+}
+
+.project.missing .project-name {
+  color: var(--text-4);
+}
+
+.project.missing app-workspace-tile {
+  opacity: 0.5;
+}
+
 .project-name {
   overflow: hidden;
   white-space: nowrap;
