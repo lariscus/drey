@@ -136,6 +136,8 @@ api.conversations.registerCardRenderer({
 
 Look at the `ComposerContext` you get to see which conversation asks; do not remember the last one. Switches and `@` rows appear only where your own plugin answers.
 
+A target gets attached files as text in `options.context`. If your model has `vault_read` over the vaults of the turn, answer true from `readsFiles`: a file is then only named, with its size, and your model reads what it needs. A file with unsaved changes keeps its text, and so does a tab that was never saved.
+
 A target that shows the open note, a selection or attachments of its own sets `composer` (`ConversationComposer`). The base does not remove attachments or selection after a message; do it in `taken`. A message written while a turn runs waits and goes out by itself.
 
 ## Context

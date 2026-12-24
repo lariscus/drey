@@ -45,8 +45,8 @@ The Assistant sends the whole chat, but not everything in the form it once had:
 | Of an earlier turn | What the model gets again |
 |---|---|
 | Your words | unchanged |
-| The open note | one line that names it. The full text goes only with the newest message |
-| An attached file | the text of then, as long as Drey still has the message in memory. Otherwise the file as it is now, or a remark that it is gone |
+| The open note | one line that names it |
+| An attached file | its name, if the model reads files itself. Otherwise the text of then, as long as Drey still has the message in memory, and after that the file as it is now, or a remark that it is gone |
 | A picture | its path |
 | The answer | unchanged, from the note. If it was a change to a note, a line that says so, with the whole new text only if no tool was used |
 | The result of a tool | the first 2,000 characters, and a remark that the tool can be called again |
@@ -105,7 +105,7 @@ sequenceDiagram
 
 ## Your note between two questions
 
-You ask, get an answer, change three sentences and ask again. The model gets the new note, but it would not notice the change. So Drey keeps the text the model saw last (`DocumentSeenStore`), compares, and adds which sections are different. It also says how many comments are waiting.
+You ask, get an answer, change three sentences and ask again. The model can read the new note, but it would not notice the change. So Drey keeps the text the model saw last (`DocumentSeenStore`), compares, and adds which sections are different. It also says how many comments are waiting.
 
 ## What is built when, and thrown away when
 
