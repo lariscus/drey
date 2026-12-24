@@ -45,16 +45,12 @@ export function sliderShown(areaWidth: number, shown: number): boolean {
 }
 
 /**
- * Whether the worked column takes the lane (req-831; D-212, the owner's later change of 2026-12-12): the columns
- * are equal at all times, so the lane's 288 px come out of the worked column's own share, as long as the text keeps
- * 560 beside the lane. No column is widened for it: a width that follows the focus moves every column at a switch.
+ * Whether a worked column `columnPx` wide takes the lane (req-831; D-212, the owner's later change of 2026-12-12): the
+ * lane's 288 px come out of the column's own width, as long as the text keeps 560 beside the lane. No column is
+ * widened for it: a width that follows the focus moves every column at a switch.
  */
-export function laneFits(areaWidth: number, columns: number): boolean {
-  if (!Number.isFinite(areaWidth) || areaWidth <= 0 || columns <= 0) {
-    return false;
-  }
-  const column = (areaWidth - (columns - 1) * COLUMN_SEAM_PX) / columns;
-  return column - LANE_PX >= LANE_TEXT_MIN_PX;
+export function laneFits(columnPx: number): boolean {
+  return columnPx - LANE_PX >= LANE_TEXT_MIN_PX;
 }
 
 /**

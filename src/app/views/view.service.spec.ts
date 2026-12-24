@@ -409,6 +409,14 @@ describe('ViewService saved layouts (D-6: a view saves only by "Save view")', ()
     expect(JSON.stringify(savedStore())).toBe(before);
   });
 
+  it('a width of a column marks the view modified, and *Revert view* takes it back', async () => {
+    panes.setShares(2, [0.7, 0.3]);
+    expect(views.modified()).toBe(true);
+    await views.revertActive();
+    expect(views.modified()).toBe(false);
+    expect(panes.shares()).toEqual({});
+  });
+
   it('a tab change marks the view modified and saves nothing', async () => {
     const before = JSON.stringify(savedStore());
     await editor.openFile('a.md');

@@ -5,6 +5,7 @@ import type { ViewLayoutDescription } from '../views';
 import { endDragChrome, moveDragChrome, startDragChrome } from '../dnd';
 import { PaneService } from '../panes';
 import { LayoutGestureService } from '../services/layout-gesture.service';
+import { followPointer, type PointerGesture } from '../services/pointer-gesture';
 import { SettingsService } from '../services/settings.service';
 import { WorkspaceService } from '../workspace';
 import {
@@ -328,10 +329,8 @@ export class DockService {
           window.removeEventListener('mouseup', this.onHeaderPressUp);
           this.headerPress = null;
         }
-        if (this.dragging() !== null || this.resizing()) {
+        if (this.dragging() !== null) {
           this.onDragEnd();
-          this.resizing.set(false);
-          this.setGlobalGesture(null);
         }
       });
     }
@@ -1786,35 +1785,9 @@ export class DockService {
     });
   }
 
-  private beginPointerGesture(
-    event: PointerEvent,
-    cursor: string,
-    onMove: (ev: PointerEvent) => void,
-  ): void {
-    const el = event.target as HTMLElement;
-    el.setPointerCapture?.(event.pointerId);
+  private beginPointerGesture(event: PointerEvent, cursor: PointerGesture['cursor'], move: PointerGesture['move']): void {
     this.resizing.set(true);
-    this.setGlobalGesture(cursor);
-    const move = (ev: PointerEvent): void => onMove(ev);
-    const up = (): void => {
-      el.releasePointerCapture?.(event.pointerId);
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-      this.resizing.set(false);
-      this.setGlobalGesture(null);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
-  }
-
-  private setGlobalGesture(cursor: string | null): void {
-    if (typeof document === 'undefined') {
-      return;
-    }
-    document.body.style.cursor = cursor ?? '';
-    document.body.style.userSelect = cursor ? 'none' : '';
+    followPointer(event, { cursor, move, end: () => this.resizing.set(false) });
   }
 
   private patch(fn: (s: DockState) => DockState): void {

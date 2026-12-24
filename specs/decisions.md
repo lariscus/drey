@@ -43,7 +43,7 @@ A rejected idea is one line here; reopening one needs the owner's word.
 ### Search, layout and window chrome
 
 - No Search and Tasks as two bands in one panel, no tasks as saved search, no always-visible segments, chips and toggles in Find: the mode is the title.
-- No manual split of the document area (split right/down), no pin for Pia, no fixed pixel threshold for the pager.
+- No tab row for each automatic column: Drey would move tabs between rows whenever a dock opens (the owner divides instead, ADR-0156). No pin for Pia, no fixed pixel threshold for the pager.
 - No empty slots at the band's ends, no ring-shaped pager turn-around, no linear pager with two ends.
 - No wider worked column for the lane, no tab strip that moves while every tab fits.
 - No complete accent frame on the active tab, no field-grey writing frame; no lit tab as the middle document.

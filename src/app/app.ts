@@ -116,7 +116,7 @@ function reportStartupReady(): void {
     ViewSpace,
   ],
   templateUrl: './app.html',
-  styleUrl: './app.css',
+  styleUrls: ['./app.css', './dock/divider.css'],
 })
 export class App {
   protected readonly ipcAvailable = typeof window !== 'undefined' && !!window.dreyApi;
@@ -471,6 +471,11 @@ export class App {
       label: i18n.t('pager.focus_next'),
       keybinding: 'Mod+Alt+ArrowRight',
       run: () => this.pager.focusNeighbour(1),
+    });
+    keys.register({
+      id: 'pager.resize',
+      label: i18n.t('pager.resize'),
+      run: () => this.pager.askForSeam(),
     });
 
     // Switch to a workspace by id (req-860: the status bar's *+1 in Website*); asked for none, it opens the list in Settings.

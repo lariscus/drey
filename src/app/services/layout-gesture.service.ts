@@ -2,7 +2,7 @@ import { Injectable, computed, signal } from '@angular/core';
 
 /**
  * A single "the user is dragging a layout boundary right now" flag
- * (ADR-0042) -- a pane splitter, a dock edge, or a dock panel
+ * (ADR-0042) -- a line between two columns, a dock edge, or a dock panel
  * header.
  *
  * Its consumer is the plugin host's native-surface visibility synthesis

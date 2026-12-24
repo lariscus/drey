@@ -202,7 +202,7 @@ A workspace switch reloads the window, so that each service starts again on the 
 
 **One list of documents, and panes only place them.** Views, plugins and commands need one answer to "what is open", and the pane layout could change without changing them. The price is that a document stands in one pane of a view only, so one view cannot show two places of the same file side by side. ([ADR-0037](../../../09_architecture_decisions/0037-split-view-editor-panes.md), [ADR-0089](../../../09_architecture_decisions/0089-views-saved-layouts-with-their-own-tabs.md))
 
-**The document area is one band, not a tree of splits.** The owner wanted one form at every window width, and keeping a tree beside the band made each change twice as hard. The price is that panes cannot be stacked or sized one by one. ([ADR-0037](../../../09_architecture_decisions/0037-split-view-editor-panes.md))
+**The document area is one band, not a tree of splits.** The owner wanted one form at every window width, and keeping a tree beside the band made each change twice as hard. The owner sets how wide each column is. The price is that panes cannot be stacked. ([ADR-0037](../../../09_architecture_decisions/0037-split-view-editor-panes.md), [ADR-0156](../../../09_architecture_decisions/0156-the-owner-divides-the-document-area.md), proposed)
 
 **A view's saved layout changes on *Save view* alone.** Resizing or opening a tab changes the working layout, which the owner can keep or revert. The price is a second stored layout per view and a mark that shows the difference. ([ADR-0089](../../../09_architecture_decisions/0089-views-saved-layouts-with-their-own-tabs.md))
 
