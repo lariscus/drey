@@ -41,7 +41,7 @@ This page opens the block *MCP server* of [Drey](../../README.md#5-building-bloc
 | [Read point](../read-point/README.md) | Build the rights of an untrusted caller for each call. |
 | Plugin host | Receive the tool groups of plugins that are marked for MCP. |
 | Shell | Ask the owner before a change. |
-| Settings | Switches, port and the choice to write without asking. |
+| Settings | Switches, port, the key and the choice to write without asking. |
 
 ## Building block view
 
@@ -51,11 +51,13 @@ This page opens the block *MCP server* of [Drey](../../README.md#5-building-bloc
 
 ### `McpHttpTransport`: the HTTP endpoint
 
-`McpHttpTransport` listens only on the loopback address, so only programs on this computer reach it. It refuses a request whose Host header is not this endpoint, or that comes from a web page of another origin (`isLocalHost`, `isLocalOrigin`). Each request gets a new protocol server and keeps no session. It does not ask for a password or token.
+`McpHttpTransport` listens only on the loopback address, so only programs on this computer reach it. It refuses a request whose Host header is not this endpoint, or that comes from a web page of another origin (`isLocalHost`, `isLocalOrigin`). Each request gets a new protocol server and keeps no session.
+
+The owner can ask for a key. Then every request without it, whatever its path or method, gets a bare 401 before anything else about it is looked at. The key is sent as `Authorization: Bearer` and compared in constant time (`admits`). It is read anew for every request, and a key newly asked for ends the connections that were let in without it. If the key is asked for but cannot be read, nobody is let in.
 
 ### `stdio-bridge.ts`: the way for clients that start a process
 
-The stdio bridge is a small script that a client starts itself. It passes each line of input to the HTTP endpoint and returns the answer. It decides nothing about content. It needs a running Drey with the endpoint switched on, and `node` on the client's side. If Drey cannot be reached, it answers a request with an error. A message that expects no answer gets none.
+The stdio bridge is a small script that a client starts itself. It passes each line of input to the HTTP endpoint and returns the answer. It decides nothing about content. It takes the key from its environment (`DREY_MCP_KEY`), where the client's configuration puts it, never from the command line. It needs a running Drey with the endpoint switched on, and `node` on the client's side. If Drey cannot be reached, it answers a request with an error. A message that expects no answer gets none.
 
 ### `createVaultMcpServer`: the protocol
 
@@ -105,6 +107,7 @@ A closed path is refused before anyone is asked. No window and no answer count a
 | Data | Kept where | Lifetime or what happens if it is lost |
 |---|---|---|
 | Switches, port, write without asking | Settings | Missing values mean off. |
+| Key | Settings, encrypted by the operating system; readable in the configuration of each client | Never written in plain text by Drey: where it cannot be encrypted, it is not made. A lost key refuses every program until the owner makes a new one. |
 | Registered plugin tools | Memory | Gone at quit, plugins register again. |
 | Open questions to the owner | Memory | Refused after two minutes or when no window exists. |
 
@@ -115,14 +118,15 @@ The server keeps no sessions and no log of calls.
 | Rule | Why | Held by |
 |---|---|---|
 | A caller reads no Private or Deny folder and no secret file. | [INV-SYS-05](../../README.md#inv-sys-05-the-core-decides-what-may-reach-a-model-connection) | `electron/mcp/server-access.spec.ts` |
-| Only a local Host and a local or absent Origin are accepted. | A web page must not reach the vault. | `electron/mcp/vault-tools.spec.ts` (the check itself, not that the endpoint applies it) |
+| Only a local Host and a local or absent Origin are accepted. | A web page must not reach the vault. | `electron/mcp/vault-tools.spec.ts` (the check itself), `electron/mcp/http-transport.spec.ts` (the endpoint applies it to Origin) |
+| While a key is asked for, a request without it is refused before a protocol server is made. | It keeps out programs that were not given the key. | `electron/mcp/http-transport.spec.ts` |
 | The server offers tools only. | Fewer ways in. | `electron/mcp/vault-tools.spec.ts` |
 
 ## Architecture decisions
 
 **The server runs inside Drey's main process and calls the same toolset as the Assistant.** There is then no second write logic. The cost: a client needs a running Drey ([ADR-0021](../../../09_architecture_decisions/0021-mcp-vault-server.md)).
 
-**The transport is loopback HTTP, and the stdio way is only a proxy to it.** One place holds the vault and the confirmation. The cost: a listening port on the computer, which any local program can call ([ADR-0021](../../../09_architecture_decisions/0021-mcp-vault-server.md)).
+**The transport is loopback HTTP, and the stdio way is only a proxy to it.** One place holds the vault and the confirmation. The cost: a listening port on the computer, which any local program can call unless the owner asks for a key ([ADR-0021](../../../09_architecture_decisions/0021-mcp-vault-server.md)).
 
 **A change is shown to the owner before it is written, unless the owner switched that off.** A remote program should not overwrite notes unseen. The cost: an unattended client waits and then fails ([ADR-0021](../../../09_architecture_decisions/0021-mcp-vault-server.md)).
 
@@ -132,7 +136,8 @@ The server keeps no sessions and no log of calls.
 
 ## Risks and technical debt
 
-- There is no authentication. Any program of any user on this computer that reaches the port can read open folders and ask to write.
+- The key is off at first. Without it, any program of any user on this computer that reaches the port can read open folders and ask to write.
+- The key does not keep out a program that runs under the owner's account or as administrator: it can read the key in a client's configuration. A program that takes the port while Drey does not listen on it is sent the key by the clients.
 - Comment tools write to comment files without a question, also when changes are asked. Only after text from others are they asked.
 - What a program reads outside Drey, for example on the web, is unknown here, so no change is asked for it. A tool that a plugin registered is not asked either.
 - Plugin tools are not judged by the read point and not confirmed by the server ([chapter 11](../../README.md#11-risks-and-technical-debt), row 5).

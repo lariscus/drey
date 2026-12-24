@@ -181,6 +181,7 @@ export const IPC_CHANNELS = {
   plantumlPick: 'plantuml:pick',
   // MCP vault server (ADR-0021).
   mcpStatus: 'mcp:status',
+  mcpKey: 'mcp:key',
   mcpWriteRequest: 'mcp:write-request',
   mcpWriteDecision: 'mcp:write-decision',
   // The assistant's external tools (milestone 63, ADR-0063).
