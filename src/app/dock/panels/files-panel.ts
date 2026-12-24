@@ -58,6 +58,8 @@ interface TreeMenu {
   pluginItems: readonly FilesContextMenuItem[];
   /** *Mark private* / *Unmark private* for a folder of a workspace; null offers neither. */
   privacy: PrivacyAction | null;
+  /** *Mark* / *Unmark as text from others*, the same way. */
+  foreign: PrivacyAction | null;
 }
 
 /** Anchor + target for a vault row's right-click menu. */
@@ -886,6 +888,7 @@ export class FilesPanel {
       dir: entry ? destinationDir(entry) : '',
       entry: entry ?? null,
       privacy: entry?.type === 'directory' ? this.privacy.actionFor(vaultId, entry.relativePath) : null,
+      foreign: entry?.type === 'directory' ? this.privacy.foreignActionFor(vaultId, entry.relativePath) : null,
       pluginItems: this.pluginMenuItems.itemsFor({
         vaultId,
         vaultName: this.vault.vaults().find((v) => v.id === vaultId)?.name ?? '',
@@ -918,6 +921,13 @@ export class FilesPanel {
     const menu = this.takeMenu();
     if (menu?.entry && menu.privacy) {
       void this.privacy.apply(menu.privacy, menu.vaultId, menu.entry.relativePath);
+    }
+  }
+
+  protected onToggleForeign(): void {
+    const menu = this.takeMenu();
+    if (menu?.entry && menu.foreign) {
+      void this.privacy.applyForeign(menu.foreign, menu.vaultId, menu.entry.relativePath);
     }
   }
 

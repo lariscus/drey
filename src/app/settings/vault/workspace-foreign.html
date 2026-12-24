@@ -1,0 +1,22 @@
+<!-- i18n: catalog -->
+<app-set-card [title]="'workspace.foreign.title' | t" section="foreign">
+  <div class="sc-block">
+    <p class="sc-desc">{{ 'workspace.foreign.lead' | t }}</p>
+    @if (unreadable()) {
+      <p class="sc-desc wf-problem" data-error="foreign-unreadable">{{ 'workspace.foreign.unreadable' | t }}</p>
+    }
+  </div>
+  @for (row of rows(); track row.key) {
+    <app-set-row [attr.data-foreign]="row.key" [label]="row.name" [description]="row.line">
+      <button type="button" class="ghost" data-action="remove" [disabled]="unreadable()" (click)="remove(row.key)">{{ 'workspace.pia.remove' | t }}</button>
+    </app-set-row>
+  }
+  <app-set-row [label]="''">
+    <button type="button" class="ghost" data-action="add-folder" [disabled]="unreadable()" (click)="addFolder.emit()">{{ 'workspace.pia.add_folder' | t }}</button>
+  </app-set-row>
+  @if (notice(); as text) {
+    <div class="sc-block">
+      <p class="sc-desc wf-problem" role="alert" data-error="foreign-folder">{{ text }}</p>
+    </div>
+  }
+</app-set-card>

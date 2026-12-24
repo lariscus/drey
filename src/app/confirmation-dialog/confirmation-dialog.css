@@ -31,6 +31,13 @@ header {
   color: var(--text-4);
 }
 
+.reason {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-text);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
 /* The scroll container; the diff itself is `DiffView`. */
 .preview {
   flex: 1;

@@ -12,6 +12,8 @@ export interface ConfirmationRequest {
   summary?: string;
   /** A small tag beside the title — the Private mark of ADR-0141 rule 3. */
   tag?: string;
+  /** Why he is asked, where the change itself does not say it. */
+  reason?: string;
   previewStyle: ActionResultKind;
   before: string;
   after: string;

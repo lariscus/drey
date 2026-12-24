@@ -121,7 +121,7 @@ describe('Settings → Workspace, list and drill-down (req-602)', () => {
     fixture.detectChanges();
     expect(root().querySelector('[data-workspace-page="drey"]')?.textContent).toContain('Drey');
     // Pia's access (req-814) stands right after Folders.
-    expect(heads()).toEqual(['Folders', 'Assistant access', 'Repository tools', 'Notes in the main folder', 'Links', 'Workspace file']);
+    expect(heads()).toEqual(['Folders', 'Assistant access', 'Text from others', 'Repository tools', 'Notes in the main folder', 'Links', 'Workspace file']);
     expect(field('templates-dir').value).toBe('tpl');
     expect(field('ws-daily').value).toBe('daily');
     expect(root().querySelector('[data-action="open"]')).toBeNull();

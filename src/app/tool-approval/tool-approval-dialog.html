@@ -19,6 +19,9 @@
           >. This is what would be sent:
         </p>
       }
+      @if (foreignText(); as text) {
+        <p class="reason" data-reason>{{ text }}</p>
+      }
     </header>
     <pre class="args">{{ argsText() }}</pre>
     <footer>

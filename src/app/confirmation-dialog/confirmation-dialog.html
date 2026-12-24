@@ -11,6 +11,9 @@
       @if (req.summary) {
         <p class="summary">{{ req.summary }}</p>
       }
+      @if (req.reason) {
+        <p class="reason" data-reason>{{ req.reason }}</p>
+      }
     </header>
 
     <div class="preview">
