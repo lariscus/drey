@@ -1,0 +1,113 @@
+import type ts from 'typescript';
+
+export type AnyCall = ts.CallExpression | ts.NewExpression;
+
+/** What the names of the tree's own code stand for. */
+export class CodeSymbols {
+  constructor(
+    private readonly typescript: typeof ts,
+    private readonly checker: ts.TypeChecker,
+    /** The files that are read, by their source. */
+    private readonly files: ReadonlyMap<ts.SourceFile, string>,
+  ) {}
+
+  /** The file of the tree a node lies in; null = not one that is read. */
+  fileOf(node: ts.Node): string | null {
+    return this.files.get(node.getSourceFile()) ?? null;
+  }
+
+  /** The declarations a name leads to, through imports and `const { save } = store`; none = nobody knows. */
+  declarationsOf(name: ts.Node): readonly ts.Declaration[] {
+    const t = this.typescript;
+    const near = t.isShorthandPropertyAssignment(name.parent) ? this.checker.getShorthandAssignmentValueSymbol(name.parent) : this.checker.getSymbolAtLocation(name);
+    const symbol = near !== undefined && (near.flags & t.SymbolFlags.Alias) !== 0 ? this.checker.getAliasedSymbol(near) : near;
+    return (symbol?.declarations ?? this.injectedMember(name)).flatMap((one) => this.takenOut(one));
+  }
+
+  /** The name of what is called: `save` of `store.save()`, of `store['save']()` and of `save()`; null = it has none. */
+  calledName({ expression }: AnyCall): ts.Node | null {
+    const t = this.typescript;
+    const callee = this.bare(expression);
+    if (t.isPropertyAccessExpression(callee)) {
+      return callee.name;
+    }
+    if (t.isElementAccessExpression(callee)) {
+      return t.isStringLiteralLike(callee.argumentExpression) ? callee.argumentExpression : null;
+    }
+    return t.isIdentifier(callee) || callee.kind === t.SyntaxKind.SuperKeyword ? callee : null;
+  }
+
+  /** An expression without the brackets and type words around it. */
+  bare(node: ts.Expression): ts.Expression {
+    const t = this.typescript;
+    let at = node;
+    while (t.isParenthesizedExpression(at) || t.isNonNullExpression(at) || t.isAsExpression(at) || t.isSatisfiesExpression(at)) {
+      at = at.expression;
+    }
+    return at;
+  }
+
+  /** The same outwards: an expression with the brackets and type words around it. */
+  wrapped(node: ts.Expression): ts.Expression {
+    const t = this.typescript;
+    let at = node;
+    while (t.isParenthesizedExpression(at.parent) || t.isNonNullExpression(at.parent) || t.isAsExpression(at.parent) || t.isSatisfiesExpression(at.parent)) {
+      at = at.parent;
+    }
+    return at;
+  }
+
+  /** Whether an expression is an object of a class or an interface of the tree. */
+  isOwnObject(node: ts.Expression): boolean {
+    const declared = this.checker.getTypeAtLocation(node).symbol?.declarations ?? [];
+    return declared.some((one) => (this.typescript.isClassLike(one) || this.typescript.isInterfaceDeclaration(one)) && this.fileOf(one) !== null);
+  }
+
+  /** Whether a declaration is a function or has one as its value or its type. */
+  isFunction(node: ts.Node): boolean {
+    const t = this.typescript;
+    if (t.isMethodDeclaration(node) || t.isMethodSignature(node) || t.isFunctionDeclaration(node)) {
+      return true;
+    }
+    if (t.isPropertySignature(node)) {
+      return node.type !== undefined && t.isFunctionTypeNode(node.type);
+    }
+    const value = t.isVariableDeclaration(node) || t.isPropertyDeclaration(node) || t.isPropertyAssignment(node) ? node.initializer : undefined;
+    return value !== undefined && (t.isArrowFunction(this.bare(value)) || t.isFunctionExpression(this.bare(value)));
+  }
+
+  /**
+   * `this.store.save` where `store = inject(Store)`: Angular's `inject` gives an object of the class it is handed. Its
+   * package is not in the tree, so the compiler cannot tell.
+   */
+  private injectedMember(name: ts.Node): readonly ts.Declaration[] {
+    const t = this.typescript;
+    const isMember = t.isPropertyAccessExpression(name.parent) && name.parent.name === name;
+    const value = isMember ? this.firstValueOf(this.bare((name.parent as ts.PropertyAccessExpression).expression)) : undefined;
+    if (value === undefined || !t.isCallExpression(value) || !t.isIdentifier(value.expression) || value.expression.text !== 'inject') {
+      return [];
+    }
+    const [wanted] = value.arguments;
+    const given = wanted !== undefined && t.isIdentifier(wanted) ? this.declarationsOf(wanted).find((one) => t.isClassLike(one)) : undefined;
+    return given === undefined ? [] : (this.checker.getTypeAtLocation(given).getProperty((name as ts.Identifier).text)?.declarations ?? []);
+  }
+
+  /** What a variable or a property was given where it is declared. */
+  private firstValueOf(holder: ts.Expression): ts.Expression | undefined {
+    const t = this.typescript;
+    const name = t.isPropertyAccessExpression(holder) ? holder.name : holder;
+    const [held] = t.isIdentifier(name) ? this.declarationsOf(name) : [];
+    return held !== undefined && (t.isPropertyDeclaration(held) || t.isVariableDeclaration(held)) ? held.initializer : undefined;
+  }
+
+  /** For a name taken out of an object the member it was taken from. */
+  private takenOut(declaration: ts.Declaration): readonly ts.Declaration[] {
+    const t = this.typescript;
+    if (!t.isBindingElement(declaration) || !t.isObjectBindingPattern(declaration.parent) || declaration.dotDotDotToken !== undefined) {
+      return [declaration];
+    }
+    const name = declaration.propertyName ?? declaration.name;
+    const member = t.isIdentifier(name) || t.isStringLiteralLike(name) ? this.checker.getTypeAtLocation(declaration.parent).getProperty(name.text) : undefined;
+    return member?.declarations ?? [declaration];
+  }
+}

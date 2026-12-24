@@ -37,6 +37,11 @@ export class FileImports {
     return names.filter((name) => name !== '' && name !== 'default').join('.');
   }
 
+  /** The module a name of this file was imported from, as it is written without `node:`; null = nothing imported. */
+  moduleOf(node: ts.Identifier): string | null {
+    return this.taken.get(node.text)?.module ?? null;
+  }
+
   private take(node: ts.Node): void {
     const t = this.typescript;
     if (t.isImportDeclaration(node) && t.isStringLiteral(node.moduleSpecifier)) {

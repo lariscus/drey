@@ -1,7 +1,7 @@
 /** The facts of one source tree, as they are kept by commit. Plain data: it crosses a process and lies in a file. */
 
 /** Counts up with every change that makes kept facts unreadable or wrong. */
-export const FACTS_FORMAT = 2;
+export const FACTS_FORMAT = 3;
 
 /** What the program says of kept facts that do not read: they are to be made anew. */
 export const KEPT_FACTS_DAMAGED = 'the kept facts cannot be read';
@@ -19,6 +19,50 @@ export interface Edge {
   readonly runtime: number;
   readonly types: number;
   readonly names: readonly string[];
+}
+
+/** A line of the code, and the exported name it stands in. */
+export interface CodePlace {
+  readonly file: string;
+  readonly line: number;
+  /** The name as in `declarations`, without its file; null = code that belongs to no exported name. */
+  readonly name: string | null;
+  /** The public member as in `Declaration.members`; null = a hidden one, or outside of every member. */
+  readonly member: string | null;
+}
+
+/** A place that uses a member. */
+export interface MemberUse extends CodePlace {
+  /** `named`: the function is named without being called here, for example to hand it on. Who calls it then is not known. */
+  readonly how: 'call' | 'named';
+  /**
+   * `<file>::<name>` of the interface or the base class the place speaks to: this member stands behind it somewhere in
+   * the code, perhaps not here. Only the file, when the interface has no name. Absent = the member itself is meant.
+   */
+  readonly through?: string;
+}
+
+/** What one side of a channel does: the main process answers and tells, a window asks and hears. */
+export type ChannelRole = 'answers' | 'asks' | 'tells' | 'hears';
+
+export interface ChannelEnd extends CodePlace {
+  readonly does: ChannelRole;
+}
+
+/** A place that takes part in a channel whose name the code alone does not tell. */
+export interface UnknownChannelEnd extends CodePlace {
+  /** null = Electron's messaging itself is handed on here. */
+  readonly does: ChannelRole | null;
+  /** What stands in the place of the name. */
+  readonly written: string;
+}
+
+/** The channels between processes. */
+export interface ChannelFacts {
+  /** The kinds of messaging that were looked for. A channel of any other kind is not read. */
+  readonly kinds: readonly 'electron-ipc'[];
+  readonly named: Readonly<Record<string, readonly ChannelEnd[]>>;
+  readonly unknown: readonly UnknownChannelEnd[];
 }
 
 /** What code can do beyond computing. */
@@ -65,6 +109,13 @@ export interface ReadingGaps {
   readonly files: readonly string[];
   /** `<file>::<name>`: names whose shape could not be read. */
   readonly names: readonly string[];
+  /**
+   * By the name of a public member: calls of something with that name whose owner is not known, for example because it
+   * comes out of an installed package. `*` = a call whose member is only known at run time.
+   */
+  readonly calls: Readonly<Record<string, readonly CodePlace[]>>;
+  /** `<file>::<name>`: classes with an HTML template, which may call any of their members. No template is read. */
+  readonly templates: readonly string[];
 }
 
 export interface TreeFacts {
@@ -79,6 +130,13 @@ export interface TreeFacts {
   readonly users: Readonly<Record<string, readonly string[]>>;
   /** `<from>><to>`. */
   readonly edges: Readonly<Record<string, Edge>>;
+  /**
+   * Who calls which member: `<file>::<name>`, then the member as in its declaration, its own file included. A member that
+   * is missing here has no call that was found; `gaps.calls`, `gaps.templates` and `gaps.files` say what may be one.
+   * Reading or setting a value is no call. `constructor()` is here also for a class that has none written.
+   */
+  readonly calls: Readonly<Record<string, Readonly<Record<string, readonly MemberUse[]>>>>;
+  readonly channels: ChannelFacts;
   /** `<file>|<ability>`. */
   readonly abilities: readonly string[];
   readonly packages: Readonly<Record<string, PackageFact>>;
