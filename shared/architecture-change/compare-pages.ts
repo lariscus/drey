@@ -34,7 +34,7 @@ const isSameSource = (before: SourceBlock, after: SourceBlock): boolean => befor
 /** The lines themselves, for what the blocks made of them do not say. */
 function linesOf(before: SourceBlock | null, after: SourceBlock | null): readonly SourceBlock[] {
   const code = (fate: Fate, block: SourceBlock | null): readonly SourceBlock[] =>
-    block === null ? [] : [{ ...block, kind: 'code', level: 0, head: false, mark: '', cells: [], source: block.lines, was: null, fate }];
+    block === null ? [] : [{ ...block, kind: 'code', level: 0, head: false, mark: '', cells: [], source: block.lines, was: null, asWritten: true, fate }];
   return [...code('gone', before), ...code('new', after)];
 }
 const allGone = (block: SourceBlock): readonly SourceBlock[] => [as('gone', block), ...(block.isFull ? [] : linesOf(block, null))];

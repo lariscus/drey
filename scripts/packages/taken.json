@@ -1,4 +1,7 @@
 [
+  {"to":"libs/cards/src/change-report-page.css","names":null,"runtime":true,"test":false},
+  {"to":"libs/cards/src/change-report.css","names":null,"runtime":true,"test":false},
+  {"to":"libs/cards/src/change-report.ts","names":["createChangeReport"],"runtime":true,"test":false},
   {"to":"libs/cards/src/modal-focus.ts","names":["holdModalFocus"],"runtime":true,"test":false},
   {"to":"libs/cards/src/plan-card.css","names":null,"runtime":true,"test":false},
   {"to":"libs/cards/src/plan-card.ts","names":["createPlanCard"],"runtime":true,"test":false},
@@ -217,6 +220,7 @@
   {"to":"shared/cards/fold-toggle.ts","names":["createFoldToggle","hiddenLinesOf","wrapFoldHeading"],"runtime":true,"test":false},
   {"to":"shared/cards/fold-toggle.ts","names":["wrapFoldHeading"],"runtime":true,"test":false},
   {"to":"shared/cards/index.ts","names":["ASK_EFFORTS","ASK_LEVELS","AskFault","DecisionAsk","DecisionCardView","DecisionDraft","askFaultsOf","completeAsk","repairText"],"runtime":true,"test":false},
+  {"to":"shared/cards/index.ts","names":["ChangeReportCallbacks","ChangeReportOutcome","ChangeReportView"],"runtime":false,"test":false},
   {"to":"shared/cards/index.ts","names":["PlanCardPart","PlanCardView","PlanPartState"],"runtime":false,"test":false},
   {"to":"shared/cards/index.ts","names":["PlanCardView","QuestionAnswer","QuestionCardView"],"runtime":false,"test":true},
   {"to":"shared/cards/index.ts","names":["PlanCardView"],"runtime":false,"test":false},

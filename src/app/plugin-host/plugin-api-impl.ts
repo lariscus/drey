@@ -54,7 +54,7 @@ import { HOST_CODEMIRROR } from './runtime-exports';
 import { highlightCode } from './code-highlight';
 import { PickerService } from '../pickers';
 import { TerminalSeamService } from '../terminal';
-import { createTranscript, DiagramFrame } from '../transcript';
+import { createTranscript, diagramBlock, DiagramFrame } from '../transcript';
 import { ComposerChipsService, CardRenderersService, ComposerRegistryService, ConversationChatsService, ConversationContextService, ConversationPartsService, ConversationTurnsService, liveDocOf, ModelConversations, TurnVaultsService } from '../conversation';
 import { createBoard, createBoardMemories } from '@board-surface/index';
 import { mountMarkdownView } from './markdown-view';
@@ -82,6 +82,7 @@ import { isAbsoluteNotePath } from '../../../shared/conversation';
 import { browserNotificationApi, showOsNotification } from './os-notify';
 import { dreyHighlightStyle } from '@markdown-surface/editor-theme';
 import { mermaidConfigFor } from '@markdown-surface/live-preview/mermaid-widget';
+import { createChangeReport } from '@cards/change-report';
 import { createDecisionCard } from '@cards/decision-card';
 import { createQuestionCard } from '@cards/question-card';
 import { createPlanCard } from '@cards/plan-card';
@@ -648,6 +649,12 @@ export class PluginApiFactory {
         createDecisionCard: (view, callbacks, begun) => createDecisionCard(view, { t: (key, params) => this.i18n.facade.t(key, params), icon: (name, size) => createIconElement(name, size) }, callbacks, begun),
         // req-896: the one plan card, its words from the catalog and its icons the host's.
         createPlanCard: (view, callbacks) => createPlanCard(view, { t: (key, params) => this.i18n.facade.t(key, params), icon: (name) => createIconElement(name) }, callbacks),
+        createChangeReport: (view, callbacks) => {
+          const t: typeof this.i18n.facade.t = (key, params) => this.i18n.facade.t(key, params);
+          const icon = (name: string, size?: number): SVGElement => createIconElement(name, size);
+          const render = (source: string, near: HTMLElement): ReturnType<DiagramFrame['draw']> => this.answerDiagrams.draw(source, mermaidConfigFor(near), near);
+          return createChangeReport(view, { t, icon, diagram: (source, asText) => diagramBlock({ t, icon, render }, source, asText) }, callbacks);
+        },
         terminal: this.terminals,
         setPanelMaximized: (widgetId, maximized) => this.dock.setMaximized(widgetId, maximized),
         panelMaximized: (widgetId) => this.dock.isMaximized(widgetId),

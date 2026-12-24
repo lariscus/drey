@@ -101,8 +101,9 @@
  * 1.228 (ADR-0158): `api.elementNotes`: the owner points at an element in the web browser and writes what should change; a plugin registers as a receiver (`ElementNoteReceiver`) and gets the note (`ElementNote`): his words, a picture, and what was read from the page, which is text from others. `asText` writes that half for a model.
  * 1.229: a part of Drey Service says how many things wait for the owner (`ServicePartView.waiting`) and what is new (`ServicePartView.notices`, `ServiceNotice`): the icon's dot turns amber, and the icon's process shows the news as notifications. `ctx.app.onOpenRequest`: the owner clicked one, and the plugin opens what it names. `NotifyRequest.silent`: a notification without a sound.
  * 1.230: `ConversationTarget.readsFiles`: the target's model reads files itself, so a long attached file rides as its name and size instead of its text; a short one keeps it. `FileAttachment.edited`, `ScratchAttachment.edited` and `TurnNote.edited`, set by the base: the text is a tab's with changes not saved yet. The block of the open document and one that names a file by its `subject` are judged like a selection before a target gets them.
+ * 1.231 (ADR-0159): `api.ui.createChangeReport`: the report of a planned architecture change, which the owner confirms or sends back, over what `checkChange` of `shared/architecture-change/` answers.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 230 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 231 } as const;
 
 /**
  * Lifecycle status, reported to the renderer (`PluginDescriptorForRenderer`)
