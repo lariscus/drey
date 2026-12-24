@@ -1087,6 +1087,9 @@ export class WorkspaceManager {
     const entry = this.entryOf(id);
     const current = readDefinitionText(entry.definitionFile);
     try {
+      if (!fs.existsSync(path.dirname(path.dirname(entry.definitionFile)))) {
+        throw new Error('The folder of this workspace is not there. Nothing was changed.'); // and never made anew, empty
+      }
       if ((changes.pia === true && listsUnreadable(current ?? '')) || (changes.foreign === true && marksUnreadable(current ?? ''))) {
         throw new Error('The access lists in the workspace file cannot be read. Nothing was changed.');
       }

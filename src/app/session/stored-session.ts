@@ -39,7 +39,7 @@ function isLayout(value: unknown): value is PaneLayoutSnapshot {
 }
 
 /** The key a tab's document opens under. */
-function keyOf(tab: SessionTab): string {
+export function keyOf(tab: SessionTab): string {
   return isExternalTab(tab) ? externalDocKey(tab.path) : docKey(tab.vaultId, tab.path);
 }
 

@@ -248,3 +248,9 @@ describe('a device config that cannot be written', () => {
     expect(fs.existsSync(definition('one'))).toBe(true);
   });
 });
+
+it('a change of a workspace whose folder is gone is refused, and the folder is not made anew', () => {
+  fs.renameSync(at('one'), at('one-away'));
+  expect(() => manager.update(one, { purpose: 'new' })).toThrow('is not there');
+  expect(fs.existsSync(at('one'))).toBe(false);
+});

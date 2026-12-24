@@ -21,7 +21,7 @@ import { holdsUnsavedText } from '../services/open-doc';
 import { LeaveGuardService } from '../services/leave-guard.service';
 import { UnsavedTabsService } from '../services/unsaved-tabs.service';
 import { VaultService } from '../vault';
-import { carryNotesTabs } from './notes-tabs';
+import { carryNotesTabs, carryUnfiledTexts } from './notes-tabs';
 import { workspaceLetters } from './workspace-initials';
 import { SESSION_KEY, moveKept, renamedIds, startFromShared, usedWorkspaceIds, vaultsOfOpenAlone } from './shared-layout';
 
@@ -129,11 +129,17 @@ export class WorkspaceService {
       this.show(next);
       return;
     }
-    this.reopen();
+    this.reopen(() => carryUnfiledTexts(this.shown ?? null, next.activeId));
   }
 
-  private reopen(): void {
-    this.reopening ??= this.settleUnsaved().then((kept) => (kept ? this.startOver() : undefined));
+  /** `kept`: once the open tabs are stored. */
+  private reopen(kept: () => void = () => undefined): void {
+    this.reopening ??= this.settleUnsaved().then((stored) => {
+      if (stored) {
+        kept();
+        this.startOver();
+      }
+    });
   }
 
   /**

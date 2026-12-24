@@ -342,6 +342,8 @@ export class VaultManager {
 
   private assertMutable(named: string, relativePath: string, change: ChangeOf = 'content'): void {
     const { id: vaultId, name, path: root } = this.registrationFor(named);
+    // Never made anew: an empty folder in its place would pass for the real one, and its tabs would find no files.
+    this.existingRootOf(vaultId);
     if (this.workspace?.readOnly.has(vaultId) === true) {
       throw new Error(`${name} is read only.`);
     }

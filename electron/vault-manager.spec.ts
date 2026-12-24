@@ -411,6 +411,16 @@ describe('VaultManager reading and writing', () => {
     await expect(manager.listFiles('va')).rejects.toThrow('no longer exists');
   });
 
+  it('makes no folder anew that is gone: an empty one would pass for it', async () => {
+    const { manager, a } = twoVaults();
+    fs.rmSync(a, { recursive: true });
+
+    await expect(manager.writeFile('note.md', 'text', 'va')).rejects.toThrow('no longer exists');
+    await expect(manager.createFile('new.md', 'va')).rejects.toThrow('no longer exists');
+    await expect(manager.createDirectory('sub', 'va')).rejects.toThrow('no longer exists');
+    expect(fs.existsSync(a)).toBe(false);
+  });
+
   it('stores a pasted image beside the note without overwriting an earlier one', async () => {
     const { manager, a } = twoVaults();
     const bytes = Uint8Array.from([1, 2, 3]);

@@ -82,7 +82,7 @@ sequenceDiagram
     participant B as SessionBackupStore
     participant V as VaultManager
     participant E as EditorService
-    A->>S: restore, once vaults and settings are known
+    A->>S: restore, once the folders and settings are known, also when the main folder is missing
     S->>S: which workspace? read its list of tabs
     par for all tabs at once
         S->>B: the copy
@@ -97,7 +97,9 @@ sequenceDiagram
 
 *Nothing is stored before everything is back. Otherwise the empty window would overwrite the session.*
 
-Sometimes Drey cannot give a text back at this start, for example because the vault lies on a drive that is not plugged in today. The text is then **parked**: no tab opens, but the entry stays in the list of tabs and the copy stays on disk. Drey tries again at every start.
+Sometimes Drey cannot give a tab back at this start, for example because its folder lies on a drive that is not plugged in today. The tab is then **parked**: it does not open, but its entry stays in the list of tabs, its place stays in the layout, and the copy of its unsaved text stays on disk. Drey tries again at every start, and at once when it reads the folders anew and finds that one is back. Everything else works as always meanwhile, also while the main folder of the workspace is the missing one: the tabs of the other folders open, and what you type gets its copy and is stored beside the parked tabs.
+
+A tab whose folder no longer belongs to the workspace is dropped, unless it has unsaved text. While a folder is missing, no tab is dropped for that reason, because the list of the workspace's folders may lie in the missing one. For the same reason Drey never creates a missing folder anew: an empty one would look as if it were back.
 
 **The list of tabs itself can be damaged**, for example by a crash while it was written, or come from another version of Drey. Then `readStoredSession` takes from it what it can: every tab that can be read, and every unsaved text the list names. A text without a readable tab comes back as an untitled tab. If the list is so broken that it may have named more, the copies that no other stored list names come back as well. Drey keeps the damaged list under another key and tells you. And one tab that fails does not end the start: the others open, and its text is parked.
 
@@ -111,7 +113,7 @@ Each tab with unsaved text falls into one of these cases:
 | it already has your text | clean |
 | gone, or not readable | your text in an unsaved tab, with a message. Saving creates the file again, or asks if it is there after all. A file outside the vaults is not created again, there you need *Save as…* |
 | no longer UTF-8 | your text, but Drey refuses to save it into this file. *Save as…* works |
-| its vault is missing | no tab, the text is parked |
+| its vault is missing | no tab, it is parked with its text |
 | any, but the copy is there and cannot be read now | no tab, the text is parked |
 
 If the tab already holds another text, because you typed into it while the session was coming back, your old text opens in an untitled tab beside it.
@@ -196,6 +198,8 @@ The message you have typed into a chat but not sent is not part of all this. [Co
 |---|---|---|
 | **A restored tab remembers the state of the file you typed over**, and not the state the file has today. | Otherwise the first save would silently erase what came in while Drey was closed. | `session-backups.spec.ts` |
 | **A text that cannot be given back now is parked, never dropped.** | The drive may be there again tomorrow. | `session-backups.spec.ts` |
+| **A session stored while a folder is missing keeps every tab of that folder, in its place.** | It takes the place of the list from before. | `session-missing-folder.spec.ts`, `waiting-tabs.spec.ts` |
+| **A missing folder is never created by a write.** | An empty one would pass for the real one, and its tabs would find no files. | `vault-manager.spec.ts`, `workspace-away.spec.ts` |
 | **Of a damaged list, everything that can be read comes back, and the list is kept.** | It is the only thing that knows which copies are whose. | `session-backups.spec.ts` |
 | ***Don't save* on removing the open workspace leaves no copy.** | Nothing would tell you that the text is still there. | `session.workspaces.spec.ts`, `workspace.service.spec.ts` |
 | **Only a released copy is removed.** | A copy that looks unused can belong to another workspace. | `session-backups.spec.ts` |
