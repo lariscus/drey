@@ -295,6 +295,7 @@ export class EditorService {
       prefetched?: VaultFileContent;
       pinned?: boolean;
       split?: DocSplit;
+      besideAsked?: boolean;
       beside?: string;
       viewMode?: 'view';
     } = {},

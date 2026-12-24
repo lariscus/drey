@@ -1084,13 +1084,12 @@ many beside each other as fit at a comfortable reading width; the tab bar above
 shows them all.
 
 To put a second note beside the one you are reading, press `Ctrl+Enter` on it in
-the quick switcher. Drey then adds a column even if the columns get narrower, as
+the quick switcher, or `Ctrl`-click it there. Drey then adds a column even if the columns get narrower, as
 long as each one keeps room enough to work in. A 1600 pixel window with both side
 panels open shows two notes this way. If there is no room, the note opens as a
 tab. The added column stays until you close the note in one of the columns or
 move the slider back. In a window that is too narrow you see one column, and the
-pair returns when there is room again. A panel you open as a tab, and a document
-a plugin opens beside another, work the same way.
+pair returns when there is room again.
 
 - Click a tab to go to its document. `Ctrl+Alt+Left` and `Ctrl+Alt+Right` move
   along the row.

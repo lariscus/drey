@@ -162,7 +162,7 @@ export class PaletteService {
       detail: file.detail,
       hint: '',
       run: (alongside) =>
-        void this.editor.openFile(file.path, file.vaultId, alongside ? { split: 'right' } : {}),
+        void this.editor.openFile(file.path, file.vaultId, alongside ? { split: 'right', besideAsked: true } : {}),
     }));
     if (items.length === 0 && query !== '' && this.vault.activeVaultId() !== null) {
       items.push({

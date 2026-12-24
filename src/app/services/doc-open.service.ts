@@ -29,6 +29,8 @@ import { SettingsService } from './settings.service';
 interface BesideAnchor {
   readonly paneId: string;
   readonly shown: number;
+  /** His own "open beside", not a plugin's `split`: it asks for the extra column. */
+  readonly asked: boolean;
 }
 
 /**
@@ -82,15 +84,18 @@ export class DocOpenService {
    * "Open in new tab") -- never the tab another open replaces, and the pin
    * rides the session snapshot. An already-open tab is revealed and pinned.
    *
-   * `split` (SDK 1.35; both values read as `'right'` since req-768) is the explicit "open beside": the tab
-   * enters the band right after the caret's document and one column more is asked for
-   * (`PagerService.openBeside`). With two columns or more the caret's document stays the active one and the
-   * new tab is its neighbour, with the caret; with one column it becomes the active
+   * `split` (SDK 1.35; both values read as `'right'` since req-768): the tab enters the band right
+   * after the caret's document, which stays the active one when the aperture shows two columns or
+   * more -- the new tab is its neighbour, with the caret; with one column it becomes the active
    * one, as every opened document does. An already-open tab reveals; from two columns on it moves to
    * stand right after the caret's document, which stays active (req-890: a ticket clicked on the board
    * opens beside the board). A focused dock band opens it there plainly. A split-open never replaces the focused document
-   * (it asked to open ALONGSIDE). A plugin opener's tab lands beside when it adds it at once; a document
-   * that opens in another program adds no tab.
+   * (it asked to open ALONGSIDE), and a file a plugin opener claims (or an external document)
+   * ignores the option: no base tab is added on those paths.
+   *
+   * `besideAsked`, with `split`: his own gesture "open beside" (`Ctrl+Enter` in the quick switcher), which
+   * asks for one column more than shown (`PagerService.openBeside`). The app's own option, not the SDK's: no
+   * plugin's open passes it on. A plugin opener's tab then lands beside too, when it adds it at once.
    *
    * `beside` (SDK 1.37): an open tab's path identity (resolved like
    * `documents.get`). Its pane takes focus BEFORE the landing decision,
@@ -106,6 +111,7 @@ export class DocOpenService {
       prefetched?: VaultFileContent;
       pinned?: boolean;
       split?: DocSplit;
+      besideAsked?: boolean;
       beside?: string;
       /** SDK 1.71: a tab opened new lands in this mode instead of the default; an open tab keeps its own. */
       viewMode?: 'view';
@@ -126,7 +132,7 @@ export class DocOpenService {
     const key = docKey(resolvedVault, relativePath);
     // A new tab enters the band right after the caret's document
     // (`OpenDocsStore.add`); a split-open names that document as the one that stays active.
-    const stays = this.activeToKeep(opts.split);
+    const stays = this.activeToKeep(opts.split, opts.besideAsked);
     if (this.store.has(key)) {
       // Already open -- reveal it (focus + activate whichever pane has it;
       // a document lives in one pane at a time, see `PaneService`). A pin
@@ -143,7 +149,9 @@ export class DocOpenService {
     // (SDK 1.16, ADR-0064) -- asked first, because `.drawio.svg` would
     // otherwise be an image.
     if (this.fileOpeners.open(relativePath, resolvedVault)) {
-      this.keepActive(stays);
+      if (stays?.asked === true) {
+        this.keepActive(stays);
+      }
       this.closeReplacedTab(victim);
       return;
     }
@@ -203,7 +211,7 @@ export class DocOpenService {
     relativePath: string,
     line: number,
     vaultId?: string,
-    opts?: { split?: DocSplit; beside?: string; viewMode?: 'view' },
+    opts?: { split?: DocSplit; besideAsked?: boolean; beside?: string; viewMode?: 'view' },
   ): Promise<void> {
     await this.openFile(relativePath, vaultId, opts);
     const key = docKey(vaultId ?? this.vault.activeVaultId(), relativePath);
@@ -443,37 +451,38 @@ export class DocOpenService {
   }
 
   /** What a `split` open stays beside: the caret's entry, when the caret is on the band, and the columns in view. */
-  private activeToKeep(split: DocSplit | undefined): BesideAnchor | null {
+  private activeToKeep(split: DocSplit | undefined, asked = false): BesideAnchor | null {
     const paneId = this.panes.focusedId();
-    return split !== undefined && this.panes.band().includes(paneId) ? { paneId, shown: this.pager.count() } : null;
+    return split !== undefined && this.panes.band().includes(paneId) ? { paneId, shown: this.pager.count(), asked } : null;
   }
 
   /**
-   * After a `split` open's add: asks for one column more, then takes the band back to the anchor when two
-   * columns or more are in view, so the new tab is its neighbour with the caret; with one column the new
-   * document stays the active one.
+   * After a `split` open's add: the band goes back to the anchor when the aperture shows two columns or more,
+   * so the new tab is its neighbour with the caret; with one column the new document stays the active one.
+   * Asked for by him, a tab that did enter beside gets its column first.
    */
   private keepActive(anchor: BesideAnchor | null): void {
-    if (anchor === null || this.panes.focusedId() === anchor.paneId) {
-      return; // not a split open, or no tab entered beside
+    if (anchor === null) {
+      return;
     }
-    this.pager.openBeside(anchor.shown);
+    if (anchor.asked && this.panes.focusedId() !== anchor.paneId) {
+      this.pager.openBeside(anchor.shown);
+    }
     if (this.pager.count() >= 2) {
       this.panes.setActive(anchor.paneId);
     }
   }
 
   /**
-   * An open tab is revealed. After a `split` open (`anchor`) a band tab out of view asks for one column more;
-   * from two columns on it moves to stand right after the anchor, which stays active, the caret in it
+   * An open tab is revealed. When he asked for it beside, a band tab out of view first gets one column more.
+   * After a `split` open (`anchor`), from two columns on it moves to stand right after the anchor, which stays active, the caret in it
    * (req-890); else it is pulled to the middle as always.
    */
   private reveal(key: string, anchor: BesideAnchor | null): void {
     const target = this.panes.paneIdFor(key);
-    if (anchor !== null && target !== null && target !== anchor.paneId && this.panes.regionOf(target) === 'center') {
-      if (!this.panes.inView(target)) {
-        this.pager.openBeside(anchor.shown);
-      }
+    const beside = anchor?.asked === true && target !== null && target !== anchor.paneId;
+    if (beside && this.panes.regionOf(target) === 'center' && !this.panes.inView(target)) {
+      this.pager.openBeside(anchor.shown);
     }
     if (anchor !== null && this.pager.count() >= 2) {
       this.panes.openAfter(anchor.paneId, key);

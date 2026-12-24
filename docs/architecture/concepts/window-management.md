@@ -283,7 +283,7 @@ The **active** document and the one with the **caret** can differ. The active on
 `PagerService` computes this from four values: the width of the document area, the number of documents, the number of columns that the owner chose for this view, and the number he asked for with *open beside*.
 
 - **Number of columns.** A column needs 768 px, with 1 px between two. As many columns are shown as fit, but not more than there are documents, and not more than the owner chose. There is always at least one.
-- **Open beside.** When the owner asks for a document beside another, one column more than shown is kept for this view, as long as every column keeps 420 px (`BESIDE_COLUMN_PX`). Closing the document of a column, moving the slider back or having only one document left ends it. A width under 420 px per column only hides it.
+- **Open beside.** When the owner asks for a document beside another (`Ctrl+Enter` in the quick switcher; not a plugin's `split` open, not a panel opened as a tab), one column more than shown is kept for this view, as long as every column keeps 420 px (`BESIDE_COLUMN_PX`). Closing the document of a column, moving the slider back or having only one document left ends it. A width under 420 px per column only hides it.
 - **Position.** The active document stands in the middle column. With an even number of columns it stands left of the middle.
 - **At the ends.** The aperture stops at the first and the last document, so that no column is empty. The active document then stands beside the middle.
 
