@@ -64,6 +64,8 @@ export type ConfirmWrite = (request: {
   before: string;
   after: string;
   mode: 'overwrite' | 'append';
+  /** There is no such file yet; the dialog says so. */
+  creates?: true;
   vaultId?: string;
   vaultName?: string;
   /** Set when the built-in assistant asks; the dialog names it. */

@@ -31,7 +31,7 @@ async function confirmChange(
   ctx: WriteContext,
   vault: ScopedVault,
   change: { readonly path: string; readonly before: string; readonly after: string; readonly mode: 'overwrite' | 'append' },
-  because: { readonly privateRead: boolean; readonly foreign: readonly string[] },
+  because: { readonly privateRead: boolean; readonly foreign: readonly string[]; readonly creates: boolean },
 ): Promise<McpToolResult | null> {
   if (because.foreign.length > 0 && ctx.deps.mayAsk?.() === false) {
     return refuse(nobodyToAsk(because.foreign));
@@ -42,6 +42,7 @@ async function confirmChange(
       vaultId: vault.id,
       vaultName: vault.name,
       ...(ctx.origin === 'assistant' ? { origin: 'assistant' as const } : {}),
+      ...(because.creates ? { creates: true as const } : {}),
       ...(because.privateRead ? { reason: 'private-read' as const } : {}),
       ...(because.foreign.length > 0 ? { foreign: because.foreign } : {}),
     }),
@@ -179,7 +180,7 @@ export async function commit(
   // that question itself, and says what was read with its reason.
   const foreign = ctx.scope.foreignSources;
   if (asked || (foreign.length > 0 && route.kind === 'write') || (rule === 'confirm' && !unasked)) {
-    const refused = await confirmChange(ctx, vault, { path, before, after, mode }, { privateRead: asked, foreign });
+    const refused = await confirmChange(ctx, vault, { path, before, after, mode }, { privateRead: asked, foreign, creates: file === null });
     if (refused !== null) {
       return refused;
     }

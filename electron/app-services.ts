@@ -198,7 +198,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     getTaskProvider: () => pluginHost?.getTaskQueryProvider() ?? null,
     getConfig: () => appConfig.get(),
     closing: () => pluginHost?.closing ?? false,
-    confirmWrite: (request) => deps.mcpWriteBridge.requestConfirmation(request),
+    confirmWrite: ({ creates, ...request }) => deps.mcpWriteBridge.requestConfirmation(creates === true ? { ...request, mode: 'create' } : request),
     // A move or a delete has no diff to show: the approval dialog asks,
     // without its "Always allow".
     approve: ({ tool, args, reason, foreign }) =>

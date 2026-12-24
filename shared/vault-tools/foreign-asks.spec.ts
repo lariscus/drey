@@ -25,7 +25,7 @@ function harness(answer: boolean, someone = true) {
     'chats/old.md': '---\nkind: drey-chat\nreadForeign: ["example.org"]\n---\n\n## User\n',
     '.drey/workspace.md': '---\nforeign:\n  - main/mails\n---\n',
   };
-  const asked: { readonly what: string; readonly foreign?: readonly string[] }[] = [];
+  const asked: { readonly what: string; readonly creates?: true; readonly foreign?: readonly string[] }[] = [];
   const vault: ToolVault = {
     listVaults: () => [{ id: 'notes', name: 'Notes', path: '/n', exists: true, active: true } as VaultStatus],
     getActiveVaultId: () => 'notes',
@@ -43,7 +43,7 @@ function harness(answer: boolean, someone = true) {
     getSearchProvider: () => null,
     getTaskProvider: () => null,
     getConfig: () => ({ mcp: { yolo: true } }),
-    confirmWrite: async ({ path, foreign }) => (asked.push({ what: path, foreign }), answer),
+    confirmWrite: async ({ path, creates, foreign }) => (asked.push({ what: path, ...(creates ? { creates } : {}), foreign }), answer),
     approve: async ({ tool, foreign }) => (asked.push({ what: tool, foreign }), answer),
     mayAsk: () => someone,
     rename: async (request) => ({ path: request.toRel, written: [], buffers: [], assets: [], failed: [] }),
@@ -67,7 +67,7 @@ describe('text from others', () => {
     const h = harness(false);
     const before = { ...h.store };
     const result = await h.tools.call(tool, args, AFTER);
-    expect([h.asked, result.isError, h.store]).toEqual([[{ what, foreign: ['example.org'] }], true, before]);
+    expect([h.asked, result.isError, h.store]).toEqual([[{ what, ...(tool === 'vault_write' ? { creates: true } : {}), foreign: ['example.org'] }], true, before]);
   });
 
   it('nothing is asked without it', async () => {
