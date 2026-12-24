@@ -7,7 +7,7 @@
  * - **stopped** (grey): no service holds the home — no `service.lock`.
  * - **problem** (red): a component reports `failed` or a part did not start, or the lock names a
  *   service whose control port does not answer.
- * - **needs-you** (amber): a part says that something waits for the owner.
+ * - **waiting** (amber): a part says that something waits for the owner.
  * - **running** (green): everything else, also a component that sleeps,
  *   starts or is switched off; those are the service at rest.
  */
@@ -15,7 +15,7 @@ import type { ComponentFacts } from '../../shared/service-window/contract';
 import { failedPartsOf } from './snapshot-map';
 import type { Translate } from './tray-menu';
 
-export type TrayStatus = 'stopped' | 'problem' | 'needs-you' | 'running';
+export type TrayStatus = 'stopped' | 'problem' | 'waiting' | 'running';
 
 export type Rgb = readonly [number, number, number];
 
@@ -41,7 +41,7 @@ export interface TrayVerdict {
 export const STATUS_COLOURS: Readonly<Record<TrayStatus, Rgb>> = {
   stopped: [0x8b, 0x90, 0x99],
   problem: [0xe5, 0x48, 0x4d],
-  'needs-you': [0xf5, 0xa5, 0x24],
+  waiting: [0xf5, 0xa5, 0x24],
   running: [0x3f, 0xb9, 0x50],
 };
 
@@ -57,7 +57,7 @@ export function trayVerdictOf(facts: TrayStatusFacts): TrayVerdict {
   if (part !== undefined) {
     return { status: 'problem', problem: { kind: 'part', part: part.name } };
   }
-  return { status: facts.waiting > 0 ? 'needs-you' : 'running', problem: null };
+  return { status: facts.waiting > 0 ? 'waiting' : 'running', problem: null };
 }
 
 function detailOf(verdict: TrayVerdict, t: Translate): string | null {
