@@ -14,4 +14,3 @@ Every row was read against the code on 2026-12-24. Ids like `req-505` are the ol
 - req-818: open documents and attachments travel as names Pia reads with `vault_read`, not as pushed text.
 - req-732: redo the manual's screenshots after the polish pass.
 - req-608: conversation compaction, deterministic first, summary in a sidecar ([details](../docs/design/open/chat-compaction.md)).
-- point-at-element: in the web browser the owner clicks an element of a page and writes what should change; Drey hands picture, element and page to whoever takes such notes, a plugin or the assistant (owner, 2026-12-24; first after the work that runs now).

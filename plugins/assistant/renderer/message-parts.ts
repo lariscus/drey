@@ -20,6 +20,8 @@ export class MessageParts {
   private selected: string | null = null;
   private selectedIn: SelectionFile | null = null;
   private selectionDropped = false;
+  /** Files that hold what a web page said, with the page's name (ADR-0152): whichever message carries one says so. */
+  private readonly foreignOf = new Map<string, string>();
   private refusedNote: { readonly path: string; readonly words: string } | null = null;
 
   constructor(
@@ -92,6 +94,15 @@ export class MessageParts {
 
   removeImage(path: string): void {
     this.attached.removeImage(path);
+  }
+
+  markForeign(path: string, source: string): void {
+    this.foreignOf.set(path, source);
+  }
+
+  /** The sources of text from others among `paths`. */
+  foreignAmong(paths: readonly string[]): readonly string[] {
+    return [...new Set(paths.flatMap((path) => this.foreignOf.get(path) ?? []))];
   }
 
   /** The open note, whose chip the message carries. */

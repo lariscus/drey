@@ -32,6 +32,7 @@ describe('browser plugin store', () => {
       stop: rec('stop'),
       find: rec('find'),
       stopFind: rec('stopFind'),
+      point: rec('point'),
     };
     const links: BrowserStoreLinks = {
       newTabTitle: 'New tab',

@@ -97,6 +97,7 @@ One plugin depends on what another registered only at the places below. A change
 | The sentence that says where tickets are made (`HandOverService.workAnswer`) | Crew | the Assistant's tool `crew_request` | the tool is not offered |
 | The commands `assistant.newNoteChat` and `assistant.appendBuildLine` | Assistant | Crew, for a new concept and after a build | no chat opens, and no line appears in one |
 | The commands `git.fileHistory` and `terminal.takeRun` | Git, Terminal | Crew, in a review and when trying a ticket | the click does nothing |
+| Notes about an element of a web page (`elementNotes`) | the Browser, which writes them | the Assistant and Crew, which take them | the Browser shows no button for pointing |
 | Marks on the sections of a note | Crew | Outline | no marks |
 | Which vaults a plugin manages (`ManagedVaults`) | Crew | Git, which then refuses to stage, commit, discard, pull and push there | Git treats the vault like any other |
 

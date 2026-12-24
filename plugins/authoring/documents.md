@@ -8,7 +8,7 @@ Part of the [plugin guide](../AUTHORING.md). The types are in [`shared/plugin-ap
 - [Extending the editor](#extending-the-editor), [the line above a document](#the-line-above-a-document), [frontmatter](#frontmatter)
 - [Links](#links)
 - [Comments and suggested changes](#comments-and-suggested-changes)
-- [Handing a document over](#handing-a-document-over)
+- [Handing a document over](#handing-a-document-over), [taking a note about an element of a web page](#taking-a-note-about-an-element-of-a-web-page)
 
 ## Which document
 
@@ -151,3 +151,26 @@ Comments are stored beside the note ([ADR-0113](../../docs/09_architecture_decis
 - An action's `run` can answer a `HandOverOutcome`. The conversation panel opens what its `ref` names, or draws it as a card that keeps itself current; the provider's `extras` do both.
 - Ask `editor.takesOrders()` before you offer an order: it says whether somebody is there to do it now. A provider answers it from its present setup.
 - `extras.workAnswer` is the sentence a chat of the Assistant answers when the user asks for work that only your own places do. Say where it is done, or what is missing. Without it the Assistant offers no such request.
+
+## Taking a note about an element of a web page
+
+In a browser tab the owner points at an element of a page and writes what should change. A plugin that does such work takes the note (SDK 1.228):
+
+```ts
+api.elementNotes.registerReceiver({
+  id: 'my-plugin.change',
+  label: api.i18n.t('myplugin.note.receiver'), // he reads it after "Send to"
+  receive: async (note) => {
+    const order = await makeOrder(note.words, api.elementNotes.asText(note), note.picture);
+    return order === null ? { taken: false, reason: api.i18n.t('myplugin.note.no_project') } : { taken: true };
+  },
+});
+```
+
+- One plugin can register several receivers, for example one for a small change and one for a ticket. While nobody registers, the Browser shows no button for pointing.
+- `note.words` are his. `note.foreign` is text of the page and `note.foreignSource` names that page. Never put a field of it before a model as it is: `asText` gives the description between marks, with the sentence that it is data. Hand `foreignSource` to your model call as text from others (`vaultToolsForeign`).
+- `note.foreign.source` holds hints at the place in the code, often none. The page can make them up: check that a file lies in the project before you open it.
+- `note.foreign.page.address` has `*` in place of every parameter value, so it does not always open the same page again.
+- `note.picture` is a PNG with form fields painted over, or null.
+- `note.id` stays the same when the user sends the same words again, which he can do after a minute without an answer. Keep the ids you have taken: for one of them do nothing and answer `taken: true`. If the first attempt is still running, answer with its result.
+- Answer when the note is safe with you, not when the work is done. With `taken: false` his text stays in the box and he reads your reason.

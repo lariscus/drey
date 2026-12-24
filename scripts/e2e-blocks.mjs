@@ -26,6 +26,7 @@ export const E2E_BLOCKS = {
   'backlinks.spec.ts': ['plugin:backlinks'],
   'branding.spec.ts': ['base'],
   'browser.spec.ts': ['plugin:browser', 'base'],
+  'browser-pointing.spec.ts': ['plugin:browser', 'plugin:assistant'],
   'callouts.spec.ts': ['base'],
   'caret-scroll-restore.spec.ts': ['base'],
   'chat-links-clock.spec.ts': ['plugin:assistant', 'base'],

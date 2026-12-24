@@ -3,11 +3,14 @@ import type {
   BrowserCreateArgs,
   BrowserFindArgs,
   BrowserNavigateArgs,
+  BrowserPointArgs,
   BrowserSetBoundsArgs,
   BrowserSetVisibleArgs,
   BrowserStopFindArgs,
   BrowserTabRef,
 } from '../shared/browser.js';
+import { pageScripts } from './pointing/page-scripts.js';
+import { Pointing } from './pointing/pointing.js';
 import { BrowserViewManager } from './view-manager.js';
 
 /** Reads one string field out of an untrusted bridge payload. */
@@ -41,6 +44,14 @@ const plugin: MainPluginModule = {
       (url) => ctx.ipc.emit('open-tab', { url }),
       (key, params) => ctx.i18n.t(key, params),
     );
+
+    const pointing = new Pointing({
+      pageOf: (tabId) => manager.pageOf(tabId),
+      originOf: (tabId) => manager.originOf(tabId),
+      scripts: pageScripts,
+      send: (event) => ctx.ipc.emit('event', event),
+      focusWindow: () => ctx.app.getMainWindow()?.webContents.focus(),
+    });
 
     // The window arrives after activation (plugins activate first) -- bind
     // then, and drop every view with it. `onWillQuit` is the shutdown
@@ -89,6 +100,14 @@ const plugin: MainPluginModule = {
     });
     ctx.ipc.handle('stop', (payload) => {
       manager.stop(str(payload as BrowserTabRef, 'tabId'));
+    });
+    ctx.ipc.handle('point', (payload) => {
+      const tabId = str(payload as BrowserPointArgs, 'tabId');
+      if (bool(payload, 'on')) {
+        pointing.start(tabId);
+      } else {
+        pointing.stop(tabId);
+      }
     });
     ctx.ipc.handle('find', (payload) => {
       const args = payload as BrowserFindArgs;
