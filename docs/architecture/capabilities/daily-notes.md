@@ -128,7 +128,7 @@ With *Open today's note at startup* switched on, Drey opens the day when nothing
 
 ## The Entry block
 
-In any note, `/entry` inserts a time heading with a place for topic, text and tags. Its form is the file `entry.md` in the templates folder. Without that file a built-in form is used. `EntryTemplateService` reads the file ahead, when you change vault or folder and when files change, so the menu has it at once.
+In any note, `/entry` inserts a time heading with a place for topic, text and tags. Its form is the file `entry.md` in the templates folder: that of the notes folder if you have one, else that of the open workspace. Without such a file a built-in form is used. Quick capture reads it in the same order, and Settings opens the first of them. `EntryTemplateService` reads the file ahead, when you change vault or folder and when files change, so the menu has it at once.
 
 ## Rules for changes
 

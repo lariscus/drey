@@ -155,7 +155,7 @@ export class PluginHostService {
     );
     const byId = new Map(await Promise.all(loadable.map(async (descriptor) => [descriptor.id, await this.fetchCode(descriptor.rendererUrl!)] as const)));
     // Search is the base's and always runs. It comes first, so no plugin can take the ids of its panel and commands.
-    await this.activate(basePartDescriptor('search', 'Search'), { imported: { default: createSearchModule((work) => this.unsavedTabs.hold(work)) } });
+    await this.activate(basePartDescriptor('search', 'Search'), { imported: { default: createSearchModule((work) => this.unsavedTabs.hold(work, this.i18n.t('search.replace_all'))) } });
     for (const descriptor of loadable) {
       await this.activate(descriptor, byId.get(descriptor.id)!);
       if (this.activated.has(descriptor.id)) {

@@ -7,6 +7,9 @@ import { EditorService } from './editor.service';
 import { holdsUnsavedText, type OpenDoc } from './open-doc';
 import { LogService } from './log.service';
 import { UnsavedTabsService } from './unsaved-tabs.service';
+import { WriteWaits, type Waited, type WaitQuestion } from './write-waits.service';
+
+const SLOW: WaitQuestion = { title: 'exit.slow.title', message: 'exit.slow', go: 'exit.slow.go' };
 
 /**
  * The renderer side of the save-before-exit prompt (bug-5), started once
@@ -35,6 +38,7 @@ import { UnsavedTabsService } from './unsaved-tabs.service';
  *     already keeps the buffers restorable) and answers `'discard'`; when
  *     they could not be written it says so and the app stays open.
  *   - *Cancel* answers `'cancel'`; nothing changes.
+ * - A write that takes long (a drive that is gone) is named, and Drey can be closed without it ({@link WriteWaits}).
  */
 @Injectable({ providedIn: 'root' })
 export class ExitConfirmService {
@@ -43,10 +47,11 @@ export class ExitConfirmService {
   private readonly session = inject(SessionService);
   private readonly log = inject(LogService);
   private readonly unsavedTabs = inject(UnsavedTabsService);
+  private readonly waits = inject(WriteWaits);
 
   private readonly _pending = signal<number | null>(null);
-  /** The `ExitConfirmRequest.id` whose dialog is showing, if any. */
-  readonly pending = this._pending.asReadonly();
+  /** The `ExitConfirmRequest.id` whose dialog is showing, if any; it gives way to the question about a slow write. */
+  readonly pending = computed(() => (this.waits.asking() ? null : this._pending()));
 
   /** True while "Save all" is running -- the button disables, cancel is ignored. */
   readonly busy = signal(false);
@@ -107,11 +112,20 @@ export class ExitConfirmService {
       return;
     }
     if (this.unsavedTabs.any && !this.session.isStoredForGood()) {
-      void this.flushTabs().then(() => this.decide(request));
+      void this.settleThenDecide(request);
       return;
     }
     this.unwritten.set(0);
     this.keptComments.set(0);
+    this.decide(request);
+  }
+
+  private async settleThenDecide(request: ExitConfirmRequest): Promise<void> {
+    const [waited] = await Promise.all([this.unsavedTabs.settled(SLOW), this.flushTabs()]);
+    if (waited === 'stay') {
+      await this.api?.resolveExitConfirm(request.id, 'cancel');
+      return;
+    }
     this.decide(request);
   }
 
@@ -139,17 +153,18 @@ export class ExitConfirmService {
 
   /** Silent "Save all" for the temp-only exit; answers 'cancel' when a write fails. */
   private async commitTempThenProceed(requestId: number): Promise<void> {
-    try {
-      await this.editor.saveAll({ runOnSaveActions: false, drafts: true });
-    } catch {
-      // save() reports through editor.error; don't exit over it.
-    }
-    if (this.unsavedFiles().length > 0) {
+    const waited = await this.saveAll();
+    if (waited === 'stay' || (waited === 'done' && this.unsavedFiles().length > 0)) {
       this.log.record('warn', `exit temp-commit left ${this.unsavedFiles().length} document(s) dirty`);
       await this.api?.resolveExitConfirm(requestId, 'cancel');
       return;
     }
     await this.leave(requestId, 'discard');
+  }
+
+  /** Saves every tab; a failure is told by `save()` through `editor.error`. */
+  private saveAll(): Promise<Waited> {
+    return this.waits.orAsk(this.editor.saveAll({ runOnSaveActions: false, drafts: true }), SLOW);
   }
 
   /** What only a save keeps out of the way of an exit: an untitled tab's text stays in the session. */
@@ -182,12 +197,12 @@ export class ExitConfirmService {
     if (decision === 'save') {
       this.busy.set(true);
       try {
-        await this.editor.saveAll({ runOnSaveActions: false, drafts: true });
-        if (this.unwritten() + this.keptComments() > 0) {
+        const waited = await this.saveAll();
+        if (waited === 'done' && this.unwritten() + this.keptComments() > 0) {
           await this.flushTabs();
         }
         const remaining = this.unsavedFiles().length + this.unwritten() + this.keptComments();
-        if (remaining > 0) {
+        if (waited === 'stay' || (waited === 'done' && remaining > 0)) {
           // A save failed (see editor.error) -- keep the app open rather
           // than exit with the user's text uncommitted.
           this.log.record('warn', `exit save all left ${remaining} document(s) dirty`);

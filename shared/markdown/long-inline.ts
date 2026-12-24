@@ -17,11 +17,13 @@ import { Ahead } from './inline-ahead';
 interface OpenGrammar {
   readonly inlineParsers: readonly (((cx: InlineContext, next: number, pos: number) => number) | null | undefined)[];
   readonly inlineNames: readonly string[];
+  getNodeType(name: string): number;
 }
 
 /** An open bracket that waits for its end; `side` 0: it can no longer become a link. */
 interface Delimiter {
-  readonly side: number;
+  readonly type: unknown;
+  side: number;
 }
 
 interface OpenContext {
@@ -49,10 +51,15 @@ class LongInline {
   private readonly parsers: OpenGrammar['inlineParsers'];
   private readonly withoutSpans: OpenGrammar['inlineParsers'];
   private readonly settled: Element[] = [];
-  private limit = AT_HAND;
+  /** What stands before the findings at hand and still waits, in pieces; the last is taken back when a bracket finds no partner at hand. */
+  private readonly shelf: (Element | Delimiter)[][] = [];
+  /** How many pieces of the shelf hold no open link: a link that ends takes that from all brackets before it. */
+  private closed = 0;
+  private readonly link: number;
 
   constructor(grammar: MarkdownParser, private readonly text: string, private readonly offset: number) {
     const { inlineParsers, inlineNames } = grammar as unknown as OpenGrammar;
+    this.link = (grammar as unknown as OpenGrammar).getNodeType('Link');
     this.cx = new Context(grammar, text, offset);
     this.ahead = new Ahead(text);
     this.withoutSpans = inlineParsers.filter((_, index) => !inlineNames[index].startsWith('DreySpan'));
@@ -65,17 +72,32 @@ class LongInline {
     while (pos < cx.end) {
       const to = this.step(pos);
       pos = to >= 0 ? to : pos + 1;
-      if (cx.parts.length > (this.waits() ? this.limit : AT_HAND)) {
+      if (cx.parts.length > AT_HAND) {
         this.setAside();
       }
     }
+    cx.parts = [...this.shelf.flat(), ...cx.parts];
     return [...this.settled, ...cx.resolveMarkers(0)];
   }
 
-  /** Whether the first finding is a bracket that can still become a link. If not (a link ends all open ones before it), some are done. */
-  private waits(): boolean {
-    const first = this.cx.parts[0];
-    return first !== null && first !== undefined && isDelimiter(first) && first.side !== 0;
+  /** `]`: its partner is the last open bracket, which may stand on the shelf. */
+  private close(pos: number): number {
+    const { cx, shelf } = this;
+    while (shelf.length > 0 && !cx.hasOpenLink) {
+      cx.parts = [...shelf.pop()!, ...this.joined(cx.parts)];
+    }
+    this.closed = Math.min(this.closed, shelf.length);
+    const to = this.ask(CLOSE_BRACKET, pos);
+    const last = cx.parts[cx.parts.length - 1];
+    if (to >= 0 && last && !isDelimiter(last) && last.type === this.link) {
+      for (const part of shelf.slice(this.closed).flat()) {
+        if (isDelimiter(part) && part.type === InlineContext.linkStart) {
+          part.side = 0;
+        }
+      }
+      this.closed = shelf.length;
+    }
+    return to;
   }
 
   private step(pos: number): number {
@@ -91,11 +113,11 @@ class LongInline {
     if (next === CLOSE_BRACKET && this.text.charCodeAt(at + 1) === OPEN_PAREN && !ahead.mayCloseTarget(at + 1)) {
       // The bracket still ends a link by name; its target would be searched to the end of the text.
       cx.text = this.text.slice(0, at + 2);
-      const to = this.ask(next, pos);
+      const to = this.close(pos);
       cx.text = this.text;
       return to;
     }
-    return this.ask(next, pos);
+    return next === CLOSE_BRACKET ? this.close(pos) : this.ask(next, pos);
   }
 
   private ask(next: number, pos: number, parsers = this.parsers): number {
@@ -109,28 +131,39 @@ class LongInline {
   }
 
   /**
-   * All before the first bracket that can still become a link is done; behind
-   * it, neighbours are put together, so that looking back stays short.
+   * All before the first bracket that can still become a link is done; of what
+   * is behind it only the end stays at hand, so that looking back stays short.
    */
   private setAside(): void {
-    const { cx } = this;
+    const { cx, shelf } = this;
     const parts = cx.parts.filter((part) => part !== null);
-    const waiting = parts.findIndex((part) => isDelimiter(part) && part.side !== 0);
-    const done = waiting === -1 ? parts : parts.slice(0, waiting);
-    for (const part of done) {
+    const waiting = shelf.length > 0 ? 0 : parts.findIndex((part) => isDelimiter(part) && part.side !== 0);
+    for (const part of waiting === -1 ? parts : parts.slice(0, waiting)) {
       if (!isDelimiter(part)) {
         this.settled.push(part);
       }
     }
+    const kept = waiting === -1 ? [] : this.joined(parts.slice(waiting));
+    if (kept.length > AT_HAND / 2) {
+      shelf.push(kept.splice(0, kept.length - AT_HAND / 4));
+    }
+    cx.parts = kept;
+  }
+
+  /** The findings with neighbours put together between the brackets. */
+  private joined(parts: readonly (Element | Delimiter | null)[]): (Element | Delimiter)[] {
     const kept: (Element | Delimiter)[] = [];
     let run: Element[] = [];
     const close = (): void => {
       if (run.length > 0) {
-        kept.push(run.length === 1 ? run[0] : cx.elt('Paragraph', run[0].from, run[run.length - 1].to, run));
+        kept.push(run.length === 1 ? run[0] : this.cx.elt('Paragraph', run[0].from, run[run.length - 1].to, run));
       }
       run = [];
     };
-    for (const part of waiting === -1 ? [] : parts.slice(waiting)) {
+    for (const part of parts) {
+      if (part === null) {
+        continue;
+      }
       if (isDelimiter(part)) {
         close();
         kept.push(part);
@@ -139,8 +172,7 @@ class LongInline {
       }
     }
     close();
-    cx.parts = kept;
-    this.limit = Math.max(AT_HAND, 2 * kept.length);
+    return kept;
   }
 }
 

@@ -99,7 +99,7 @@ export class Titlebar {
   protected toggleTitle(side: DockSide): string {
     const label = this.toggleLabel(side);
     return (side === 'left' || side === 'right') && this.dock.windowFolded(side)
-      ? `${label} — ${this.i18n.t('dock.toggle.window_folded')}`
+      ? `${label}, ${this.i18n.t('dock.toggle.window_folded')}`
       : label;
   }
 }

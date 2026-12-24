@@ -129,6 +129,20 @@ describe('a rename and the editor see the same links', () => {
     }
   });
 
+  it('a long paragraph with many brackets open at once', () => {
+    const pieces = ['![', '![', '![', '![', '[', '[', ']', ']', '](a.md)', '](p.png)', '[x](b.md)', '[[n]]', '`c`'];
+    let seed = 7;
+    const next = (from: readonly string[]): string => {
+      seed = (seed * 48271) % 2147483647;
+      return from[seed % from.length];
+    };
+    for (let round = 0; round < 30; round++) {
+      const open = Array.from({ length: 1200 }, () => `${next(pieces)} w`).join('');
+      const doc = `${open}${Array.from({ length: 1200 }, () => `${next(pieces.slice(6))} w`).join('')}`;
+      expect({ round, ...rename(doc) }).toEqual({ round, ...editor(doc) });
+    }
+  });
+
   it('a long paragraph with an escaped line end in a coloured span', () => {
     const doc = `${FILL.repeat(80)}[A\\\nb]{.red title="[x](z.md)"} ${L}`;
     expect(editor(doc).links).toEqual(['a.md']);

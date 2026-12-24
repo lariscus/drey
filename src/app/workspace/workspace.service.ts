@@ -20,6 +20,7 @@ import { EditorService } from '../services/editor.service';
 import { holdsUnsavedText } from '../services/open-doc';
 import { LeaveGuardService } from '../services/leave-guard.service';
 import { UnsavedTabsService } from '../services/unsaved-tabs.service';
+import { WriteWaits, type WaitQuestion } from '../services/write-waits.service';
 import { VaultService } from '../vault';
 import { carryNotesTabs, carryUnfiledTexts } from './notes-tabs';
 import { workspaceLetters } from './workspace-initials';
@@ -57,6 +58,8 @@ function folderKey(folder: string): string {
 
 const REOPEN_SETTINGS_KEY = 'drey.settings.reopen';
 
+const SLOW: WaitQuestion = { title: 'exit.slow.title', message: 'workspace.switch.slow', go: 'workspace.switch.slow_go' };
+
 const EMPTY: WorkspaceState = { enabled: false, workspaces: [], activeId: null, newWorkspacesIn: '' };
 
 /**
@@ -73,6 +76,7 @@ export class WorkspaceService {
   private readonly toasts = inject(ToastService);
   private readonly leaveGuards = inject(LeaveGuardService);
   private readonly unsavedTabs = inject(UnsavedTabsService);
+  private readonly waits = inject(WriteWaits);
   private readonly vault = inject(VaultService);
   private readonly api = typeof window !== 'undefined' && typeof window.dreyApi?.getWorkspaces === 'function' ? window.dreyApi : null;
 
@@ -520,7 +524,10 @@ export class WorkspaceService {
     if (!(await this.leaveGuards.mayLeave())) {
       return 'cancel';
     }
-    const count = await this.unsavedTabs.flush();
+    const [waited, count] = await Promise.all([this.unsavedTabs.settled(SLOW), this.unsavedTabs.flush()]);
+    if (waited === 'stay') {
+      return 'cancel';
+    }
     if (count > 0) {
       this.toasts.show({ text: this.i18n.t('workspace.switch.tabs_unwritten', { count }), kind: 'error' });
       return 'cancel';
@@ -530,8 +537,11 @@ export class WorkspaceService {
     }
     const decision = await this.dialogs.decide({ title: this.i18n.t(title), message: this.i18n.t(message) });
     if (decision === 'save') {
-      await this.editor.saveAll();
-      if (this.unsaved()) {
+      const saved = await this.waits.orAsk(this.editor.saveAll(), SLOW);
+      if (saved === 'leave') {
+        return 'discard';
+      }
+      if (saved === 'stay' || this.unsaved()) {
         return 'cancel'; // A save failed (the editor says so), or its question was cancelled.
       }
     }

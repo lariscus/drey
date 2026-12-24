@@ -19,7 +19,8 @@ import {
 } from './diagram-file.js';
 import { vaultOpts } from './diagram-tab.js';
 import { DiagramTabs } from './diagram-tabs.js';
-import { diagramSlashExtension } from './slash.js';
+import { embedBehind, embedSpot, isInFront, type EmbedSpot } from './embed-spot.js';
+import { diagramSlashExtension, type SlashEmbed } from './slash.js';
 
 /**
  * The diagrams plugin (ADR-0064): `.drawio.svg` / `.drawio.png` /
@@ -64,15 +65,6 @@ const plugin: PluginRendererModule = {
       open: (path, vaultId) => openDiagram({ path, vaultId }),
     });
 
-    /** The note a new diagram belongs to: the focused text document of a vault. */
-    const activeNote = (): { path: string; vaultId: string | null } | null => {
-      const doc = api.documents.active();
-      if (doc === null || doc.kind !== 'text' || doc.path.includes('://')) {
-        return null;
-      }
-      return { path: doc.path, vaultId: doc.vaultId };
-    };
-
     const newFormat = async (): Promise<PictureFormat> =>
       pictureFormat(await api.settings.get<string>(FORMAT_SETTING).catch(() => undefined));
 
@@ -80,12 +72,12 @@ const plugin: PluginRendererModule = {
      * The caret insert reaches the editor on its next render; the diagram
      * tab must not take the editor's place before it landed.
      */
-    const insertAtCaret = async (path: string, markdown: string): Promise<void> => {
+    const insertAtCaret = async ({ path, vaultId }: EmbedSpot, markdown: string): Promise<void> => {
       if (!api.documents.insertAtCursor(markdown)) {
         return;
       }
       for (let frame = 0; frame < 30; frame++) {
-        if (api.documents.get(path)?.buffer.includes(markdown) === true) {
+        if (api.documents.get(path, vaultId === null ? undefined : { vaultId })?.buffer.includes(markdown) === true) {
           return;
         }
         await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -96,18 +88,15 @@ const plugin: PluginRendererModule = {
      * Creates a blank diagram beside the focused note (the vault root's
      * `attachments/` without one), embeds it, then opens its editor tab --
      * in that order, because the tab may replace the note's editor.
-     * `embed`: `'caret'` inserts at the caret, a function receives the
-     * Markdown and places it itself (the slash menu replaces the typed
-     * text), `null` creates the file only.
+     * `embed`: `'caret'` inserts at the caret, the slash menu replaces the
+     * typed text and places the Markdown itself, `null` creates the file only.
      */
-    const createDiagram = async (
-      embed: 'caret' | ((markdown: string) => void) | null,
-    ): Promise<void> => {
+    const createDiagram = async (embed: 'caret' | SlashEmbed | null): Promise<void> => {
+      const note = embedSpot(api.documents, embed === 'caret' || embed === null ? undefined : embed);
       if ((await api.vault.listVaults()).length === 0) {
         api.commands.run('workspace.new'); // Nowhere to put a file yet.
         return;
       }
-      const note = activeNote();
       const format = await newFormat();
       const target = newDiagramTarget(note?.path ?? null, new Date(), format);
       const ref: DiagramRef = { path: target.path, vaultId: note?.vaultId ?? null };
@@ -127,10 +116,16 @@ const plugin: PluginRendererModule = {
         return;
       }
       const markdown = `![diagram](${target.reference})`;
-      if (note !== null && embed === 'caret') {
-        await insertAtCaret(note.path, markdown);
-      } else if (note !== null && typeof embed === 'function') {
-        embed(markdown);
+      if (note !== null && embed !== null) {
+        if (!isInFront(api.documents, note)) {
+          if (!embedBehind(api.documents, note, markdown)) {
+            await api.ui.showMessage(api.i18n.t('drawio.not_embedded', { note: note.path, markdown }), api.i18n.t('drawio.rail.new'));
+          }
+        } else if (embed === 'caret') {
+          await insertAtCaret(note, markdown);
+        } else {
+          embed.place(markdown);
+        }
       }
       openDiagram(ref);
     };
@@ -151,7 +146,7 @@ const plugin: PluginRendererModule = {
       { icon: 'shapes', title: 'Insert diagram', run: () => void createDiagram('caret') },
     ]);
     api.editor.registerExtension('document', () =>
-      diagramSlashExtension(api, (place) => createDiagram(place)),
+      diagramSlashExtension(api, createDiagram),
     );
 
     /** Opens the first candidate that exists (note-relative before vault-root). */

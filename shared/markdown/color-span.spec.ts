@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import MarkdownIt from 'markdown-it';
+import { growsWithLength } from '../../test-support/growth';
+import { applyExtendedMarkdown } from './markdown-it-extended';
 import { scanBracketedSpan, spanColorOf, splitBracketedSpans } from './color-span';
 
 describe('bracketed spans (req-432)', () => {
@@ -30,5 +33,16 @@ describe('bracketed spans (req-432)', () => {
       { kind: 'text', text: ', [x](y) and ' },
       { kind: 'span', text: 'kept', color: null },
     ]);
+  });
+
+  it.each([
+    ['20,000 pictures that never end', (size: number): string => '!['.repeat(size)],
+    ['20,000 open brackets before a span', (size: number): string => `${'[a '.repeat(size)}[x]{.red}`],
+  ])('reads %s in time that grows with the length', (_, textOf) => {
+    const md = new MarkdownIt({ html: true });
+    applyExtendedMarkdown(md);
+    expect(splitBracketedSpans(textOf(3)).map((part) => part.text).join('')).toContain('[');
+    expect(growsWithLength(splitBracketedSpans, textOf, 20_000)).toMatchObject({ linear: true });
+    expect(growsWithLength((text) => md.render(text), textOf, 20_000)).toMatchObject({ linear: true });
   });
 });

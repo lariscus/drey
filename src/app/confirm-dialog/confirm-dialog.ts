@@ -29,8 +29,9 @@ import { OverlayGuardDirective } from '../services/overlay-guard.directive';
 export class ConfirmDialog {
   protected readonly service = inject(ConfirmDialogService);
 
-  /** The confirm/OK button -- focused when a dialog opens, so Enter accepts. */
+  /** The confirm/OK button -- focused when a dialog opens, so Enter accepts; one nobody asked for focuses *Cancel*. */
   private readonly confirmButton = viewChild<ElementRef<HTMLButtonElement>>('confirmButton');
+  private readonly cancelButton = viewChild<ElementRef<HTMLButtonElement>>('cancelButton');
 
   constructor() {
     effect(() => {
@@ -38,7 +39,7 @@ export class ConfirmDialog {
         return;
       }
       // Once the @if has painted the dialog into the DOM.
-      setTimeout(() => this.confirmButton()?.nativeElement.focus());
+      setTimeout(() => (this.service.current()?.unasked ? this.cancelButton() : this.confirmButton())?.nativeElement.focus());
     });
   }
 }

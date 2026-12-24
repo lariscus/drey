@@ -182,7 +182,7 @@ describe('FilesPanel row tooltips (req: full path on hover)', () => {
 
     expect(rows[3].dataset['status']).toBe('modified');
     expect(rows[3].querySelector('.status-badge')?.textContent).toBe('M');
-    expect(rows[3].getAttribute('title')).toBe('C:/vault/notes/b.md — Modified');
+    expect(rows[3].getAttribute('title')).toBe('C:/vault/notes/b.md · Modified');
     // The folder inherits the tone, without a badge of its own.
     expect(rows[2].dataset['status']).toBe('modified');
     expect(rows[2].querySelector('.status-badge')).toBeNull();

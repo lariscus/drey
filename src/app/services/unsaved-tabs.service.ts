@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { LogService } from './log.service';
+import { WriteWaits, type Waited, type WaitQuestion } from './write-waits.service';
 
 /** How long a write may take before the window treats it as not done: the owner then decides. */
 const FLUSH_LIMIT_MS = 5000;
@@ -29,11 +30,12 @@ export interface WaitingChanges {
  * The tabs that save by themselves and are no text documents (a diagram): before the window closes or starts over,
  * each kind writes what still waits and says how many tabs could not. With them what is written beside a tab's text
  * ({@link WaitingChanges}), which is also asked about before its tab closes, and a change across notes that is being
- * written ({@link hold}).
+ * written ({@link hold}, {@link settled}).
  */
 @Injectable({ providedIn: 'root' })
 export class UnsavedTabsService {
   private readonly log = inject(LogService);
+  private readonly writeWaits = inject(WriteWaits);
   private readonly flushes = new Set<() => Promise<number>>();
 
   private readonly held = new Set<Promise<unknown>>();
@@ -47,11 +49,17 @@ export class UnsavedTabsService {
     return () => void this.flushes.delete(flush);
   }
 
-  /** No {@link flush} ends, and so nothing closes, before `work` has, however long it takes: stopped in between it would leave half of it undone. */
-  hold(work: Promise<unknown>): void {
+  /** Nothing closes before `work`, the change called `what`, has ended: stopped in between it would leave half of it undone. */
+  hold(work: Promise<unknown>, what: string): void {
     this.held.add(work);
+    void this.writeWaits.during(what, work).catch(() => undefined);
     const done = (): void => void this.held.delete(work);
     work.then(done, done);
+  }
+
+  /** Waits for what is held, however long it takes, unless the owner answers `question` otherwise. */
+  settled(question: WaitQuestion): Promise<Waited> {
+    return this.held.size === 0 ? Promise.resolve('done') : this.writeWaits.orAsk(Promise.allSettled([...this.held]), question);
   }
 
   accompany(changes: WaitingChanges): () => void {
@@ -92,7 +100,6 @@ export class UnsavedTabsService {
     const [tabs, beside] = await Promise.all([
       Promise.all([...this.flushes].map((flush) => this.within(flush, 1))),
       Promise.all([...this.beside].map((changes) => this.within(() => changes.flushAll(), { lost: 1, kept: 0 }))),
-      Promise.allSettled([...this.held]),
     ]);
     const kept = beside.reduce((sum, left) => sum + left.kept, 0);
     this.keptCount.set(kept);

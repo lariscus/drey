@@ -111,6 +111,7 @@ describe('VaultWatcher over the folders of a workspace', () => {
     refreshed = [];
     open(DOCS).emit('error', new Error('the share is gone'));
     expect(watched()).toEqual([MAIN.path]);
+    refreshed = [];
 
     await started(MAIN); // its drive is away: it is not among the folders that are there
     expect(refreshed).toEqual([]);

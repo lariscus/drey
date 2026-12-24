@@ -178,6 +178,14 @@ describe('daily notes', () => {
     expect(fs.existsSync(at('A/journal/2026/09/2026-09-06.md'))).toBe(false);
   });
 
+  it('tell the window where the notes folder keeps them and its templates', async () => {
+    await project('A');
+    write('N/.drey/workspace.md', '---\nformat: 1\nname: N\ndaily: diary\ntemplates: patterns\n---\n');
+    workspaces.setNotesFolder(at('N'));
+    vaults.useNotesHome(() => workspaces.dailyNotesHome());
+    expect(vaults.listVaults().map(({ dailyDir, templatesDir }) => [dailyDir, templatesDir])).toEqual([[undefined, undefined], ['diary', 'patterns']]);
+  });
+
   it('are not written elsewhere while the notes folder is away', async () => {
     await project('A');
     fs.mkdirSync(at('N'));

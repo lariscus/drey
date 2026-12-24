@@ -222,12 +222,61 @@ describe('ExitConfirmService', () => {
 
   it('waits for a change across notes that is being written', async () => {
     let written: () => void = () => undefined;
-    TestBed.inject(UnsavedTabsService).hold(new Promise<void>((resolve) => (written = resolve)));
+    TestBed.inject(UnsavedTabsService).hold(new Promise<void>((resolve) => (written = resolve)), 'Replace all');
     request(1);
     await new Promise((resolve) => setTimeout(resolve));
     expect(decisions).toEqual([]);
     written();
     await vi.waitFor(() => expect(decisions).toEqual(['discard']));
+  });
+
+  describe('with a write that takes long', () => {
+    const later = (): Promise<unknown> => vi.advanceTimersByTimeAsync(12_000);
+    const asked = (): string | undefined => TestBed.inject(ConfirmDialogService).current()?.message;
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it('names it, stays open on Cancel, asks again at the next Quit and closes on Quit anyway', async () => {
+      TestBed.inject(UnsavedTabsService).hold(new Promise(() => undefined), 'Replace all');
+      request(1);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect([asked(), decisions]).toEqual([undefined, []]);
+      await later();
+      expect(asked()).toContain('Replace all');
+      TestBed.inject(ConfirmDialogService).cancel();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(decisions).toEqual(['cancel']);
+      request(2);
+      await later();
+      TestBed.inject(ConfirmDialogService).accept();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(decisions).toEqual(['cancel', 'discard']);
+    });
+
+    it('closes by itself, and the question with it, when the write ends after all', async () => {
+      let written: () => void = () => undefined;
+      TestBed.inject(UnsavedTabsService).hold(new Promise<void>((resolve) => (written = resolve)), 'Replace all');
+      request(1);
+      await later();
+      written();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([asked(), decisions]).toEqual([undefined, ['discard']]);
+    });
+
+    it('in Save all names the note, and keeps its text before it closes', async () => {
+      await editor.openFile('note.md');
+      editor.updateBuffer('note.md', 'an edit');
+      window.dreyApi!.saveNote = () => new Promise(() => undefined);
+      request(1);
+      void service.choose('save');
+      await later();
+      expect(asked()).toContain('note.md');
+      expect(service.pending()).toBeNull();
+      TestBed.inject(ConfirmDialogService).accept();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(decisions).toEqual(['save']);
+      expect(backups).toContain('an edit');
+    });
   });
 
   it('stores at once when Windows ends the session: list and texts first, then the tabs that save by themselves', async () => {

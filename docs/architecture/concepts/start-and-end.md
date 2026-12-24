@@ -175,7 +175,7 @@ Drey does not hold Windows up. For the last second of typing you would get the p
 | At the end: the agents you want to stop do not end | after 60 seconds Drey closes. The service ends them when it leaves |
 | After the window has closed: a plugin does not end | after two seconds Drey goes on without it (`QuitWait`). The system ends what is left |
 
-*Why no time limit before the window closes?* A limit would decide for you. It would run out while you are reading the question.
+*Why no time limit before the window closes?* A limit would decide for you. It would run out while you are reading the question. So a write that never ends, on a drive that is gone, is shown to you after about ten seconds, and you decide ([The exit](../capabilities/saving/restart.md#the-exit)).
 
 ## Rules for changes
 
