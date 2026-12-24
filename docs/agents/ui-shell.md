@@ -13,7 +13,7 @@ Frameless window: custom titlebar, then rail | left dock | centre column (editor
 ## Docks and panels
 
 - Three docks, ordered panels, drag by header between docks, splitter resize, open/close from the dock's 40 px icon strip. A closed panel is only its icon (still draggable). Closing a side dock's last open panel folds it.
-- Panel header: chevron, title, status value, icon controls on hover/focus. Chevron folds; clicking the header does nothing; right-click offers move/close.
+- Panel header: chevron, title, the workspace switcher where a plugin panel asks for it (`workspaceSwitcher`, the component of Files), status value, icon controls on hover/focus. Chevron folds; clicking the header does nothing; right-click offers move/close.
 - The bottom dock puts open panels side by side (at least 260 px each); a full row closes the rightmost to its icon, never squeezes. A folded dock stays mounted (terminals keep running).
 - A panel's View-menu row, strip icon and header *Close* are one toggle: *on screen* (`DockService.shown`).
 - **One frame for Notes and every plugin view that asks for it** (`shared/view-frame.ts`, left 320, right 360; `preset.frame`, as Work and Agents do): same strips and widths, only open panels differ; the bottom dock opens folded and loads nothing until the owner opens it. A panel the frame does not name follows it by its `order` (`view-frame.spec.ts`). Stored layouts migrate by frame revision (`dock/frame-migration.ts`) keeping what is open and widths; user views are never touched. *Reset layout* returns the view's default.

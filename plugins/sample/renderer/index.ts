@@ -272,6 +272,9 @@ const plugin: PluginRendererModule = {
       defaultOpen: true,
       defaultFlex: 140,
       status: () => `evt ${bufferEvents}`,
+      // The header names the open workspace with the host's switcher (SDK 1.226).
+      workspaceSwitcher: true,
+      tabView: true,
       // shown (SDK 1.52): return false while the panel draws nothing; only a one-panel bottom dock reads it.
       mount: (body) => {
         body.appendChild(buildWidget(api));

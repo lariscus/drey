@@ -13,6 +13,7 @@ import { NgComponentOutlet } from '@angular/common';
 import { I18nPipe } from '../i18n';
 import { Icon, type IconName } from '../icons/icon';
 import { PluginWidgetHost } from '../plugin-host';
+import { WorkspaceSwitcher } from '../workspace';
 import { DockService } from './dock.service';
 import { mountHeaderPart } from './header-mount';
 import type { WidgetId } from './widget-registry';
@@ -35,7 +36,7 @@ const HOME_GLYPH: Readonly<Record<'left' | 'right' | 'bottom', IconName>> = {
 @Component({
   selector: 'app-panel-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [I18nPipe, Icon, NgComponentOutlet],
+  imports: [I18nPipe, Icon, NgComponentOutlet, WorkspaceSwitcher],
   templateUrl: './panel-tab.html',
   styleUrl: './panel-tab.css',
 })
@@ -52,6 +53,7 @@ export class PanelTab {
   protected readonly glyph = computed<IconName | null>(() => this.descriptor()?.icon ?? null);
   protected readonly flush = computed(() => this.descriptor()?.flush ?? false);
   protected readonly headerTitleMount = computed(() => this.descriptor()?.headerTitleMount);
+  protected readonly switcher = computed(() => this.descriptor()?.workspaceSwitcher === true);
   protected readonly headerActionsMount = computed(() => this.descriptor()?.headerActionsMount);
   protected readonly homeGlyph = computed<IconName>(() => HOME_GLYPH[this.dock.sideOf(this.panelId()) ?? 'right']);
   protected readonly status = computed(() => {

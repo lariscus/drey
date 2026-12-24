@@ -78,6 +78,8 @@ export interface WidgetDescriptor {
   headerActionsMount?(el: HTMLElement): () => void;
   /** A plugin widget that draws its own title into the header's title slot (SDK 1.54). */
   headerTitleMount?(el: HTMLElement): () => void;
+  /** The header names the open workspace after the title, with its switcher (SDK 1.226). */
+  workspaceSwitcher?: boolean;
   /** Earlier widget ids a stored layout may still name (SDK 1.54). */
   aliases?: readonly string[];
   /** The panel can stand on the band as a tab (SDK 1.151, req-853): its header menu offers *Open as a tab*. */

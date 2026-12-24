@@ -104,6 +104,12 @@
   min-width: 0;
 }
 
+/* A core panel's own title is a name of any length: it takes the room the controls leave. */
+.title-slot.core {
+  flex: 1 0 72px;
+  max-width: max-content;
+}
+
 /* The panel's status value after its title (a count, a state): secondary information, 12 px in the quiet
    ink, one of the named `--fs-small` roles (req-726). */
 .status {

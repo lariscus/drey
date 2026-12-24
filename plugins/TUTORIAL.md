@@ -32,7 +32,7 @@ plugins/my-plugin/
   "id": "sample",
   "name": "Sample plugin",
   "version": "1.0.0",
-  "requires": { "sdk": "1.210" },
+  "requires": { "sdk": "1.226" },
   "description": "Exercises every plugin-API surface: a dock widget, a command, a settings page, document access, and the backend roundtrip.",
   "author": "Drey",
   "main": "main/index.js",

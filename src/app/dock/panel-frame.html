@@ -21,13 +21,16 @@
   </button>
   @if (!titleReplaced()) {
     @if (headerTitle(); as tpl) {
-      <span class="title-slot" (mousedown)="onTitleSlotPress($event)">
+      <span class="title-slot core" (mousedown)="onTitleSlotPress($event)">
         <ng-container [ngTemplateOutlet]="tpl" />
       </span>
     } @else if (headerTitleMount()) {
       <span class="title-slot" #pluginTitle (mousedown)="onTitleSlotPress($event)"></span>
     } @else {
       <span class="title">{{ title() }}</span>
+    }
+    @if (switcher()) {
+      <app-workspace-switcher class="beside-title" (mousedown)="onTitleSlotPress($event)" />
     }
     @if (status(); as s) {
       <span class="status">{{ s }}</span>

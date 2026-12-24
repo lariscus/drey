@@ -8,6 +8,9 @@
   } @else {
     <span class="title">{{ title() }}</span>
   }
+  @if (switcher()) {
+    <app-workspace-switcher class="beside-title" />
+  }
   @if (status(); as s) {
     <span class="status">{{ s }}</span>
   }

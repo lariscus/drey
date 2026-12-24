@@ -45,6 +45,7 @@ A panel (`PluginWidgetContrib`) is open, or closed to an icon in the strip of it
 - `status()` is shown after the title while the panel is open and in the icon's tooltip while it is closed. Keep it short.
 - `attention()` draws the orange dot on the icon, only while the panel is closed.
 - `headerTitle` lets you draw the title yourself. It must fit the 28 px of the header. A press on a `button` in it is a click, any other press drags the panel. `title` stays required.
+- `workspaceSwitcher: true` (SDK 1.226) puts the name of the open workspace after the title, as the same switcher that Files shows. Set it when your panel shows things of one workspace only. The host draws it, asks about unsaved text and switches; there is nothing to handle, because the window starts over on the next workspace. To know which one is open, read `vault.activeWorkspace()`. The name is shortened before your `headerActions` lose their place, so keep these few.
 - `flush: true` means the body fills the frame and scrolls by itself.
 - **Bottom dock.** In the views that come with Drey the bottom dock starts folded, so the user does not see your panel until something opens it. A command of yours that needs it calls `ui.revealWidget(id)`.
 - `ui.setPanelMaximized(id, true)` lets a panel of the bottom dock cover the centre column. It answers false where that is not possible. The host may undo it, for example when the panel is folded: listen with `onPanelMaximizedChange`.
