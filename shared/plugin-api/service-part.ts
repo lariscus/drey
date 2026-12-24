@@ -230,7 +230,7 @@ export interface SecretSetting {
 
 /** A part as Drey or a plugin hands it over. */
 export interface ServicePart {
-  /** Lower-case letters, digits and hyphens; unique in the service. */
+  /** Lower-case letters, digits and hyphens, a letter first, at most 64 characters; unique in the service. */
   readonly id: string;
   readonly apiVersion: number;
   /** The names of its components, lower-case letters only and unique in the service: in the lock, the status and the log. */

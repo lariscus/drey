@@ -1,19 +1,19 @@
 import type { ComponentAction, ComponentReply, HandoverReason, RunningServicePart, ServiceComponentRow, ServicePart, ServicePartContext, ServiceReply } from '../../../shared/plugin-api/service-part';
 import type { ServicePartView } from '../../../shared/plugin-api/service-view';
 import { PLUGIN_API_VERSION } from '../../../shared/plugin-api/versions';
+import { isServicePartId } from '../../../shared/service-open';
 import { PartCalls, textOf, type PartCall, type PartLimits } from './part-calls';
 import { checkedRow } from './component-row-parser';
 import { PartViews, type StartedPart } from './part-views';
 import type { ServicePartStanding } from './service-status';
 import { PartStart, failedRow, type FailedPart } from './part-start';
 
-const PART_ID = /^[a-z][a-z0-9-]*$/;
 const COMPONENT_NAME = /^[a-z]+$/;
 /** The shell's own names in the log. */
 const SHELL_NAMES: readonly string[] = ['service', 'window'];
 
 /** Whether a part may have this id. */
-export const usablePartId = (id: string): boolean => PART_ID.test(id) && !SHELL_NAMES.includes(id);
+export const usablePartId = (id: string): boolean => isServicePartId(id) && !SHELL_NAMES.includes(id);
 
 export interface ServicePartsDeps {
   readonly context: (part: ServicePart) => Promise<ServicePartContext>;

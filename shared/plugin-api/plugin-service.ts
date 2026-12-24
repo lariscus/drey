@@ -55,7 +55,7 @@ export type PluginPartCall = keyof typeof PLUGIN_PART_LIMITS_MS;
 
 /** A part of Drey Service as the plugin registers it. */
 export interface PluginServicePart {
-  /** The id of the {@link ServicePart} the entry exports: small letters, digits and hyphens, a letter first. */
+  /** The id of the {@link ServicePart} the entry exports: small letters, digits and hyphens, a letter first, at most 64 characters. */
   readonly id: string;
   /** The absolute path of the file that exports `servicePart`; it lies in the plugin's folder. */
   readonly entry: string;

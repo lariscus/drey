@@ -15,6 +15,10 @@ export interface ServiceOpenTarget {
 
 const FLAG = '--drey-open=';
 const PART = /^[a-z][a-z0-9-]{0,63}$/;
+
+/** The rule for the id of a part of Drey Service: small letters, digits and hyphens, a letter first, at most 64 characters. */
+export const isServicePartId = (value: unknown): value is string => typeof value === 'string' && PART.test(value);
+
 /** `encodeURIComponent` makes at most nine characters of one. */
 const ENCODED = /^[\w.!~*'()%-]{1,1800}$/;
 const CONTROL = /\p{Cc}/u;
@@ -26,7 +30,7 @@ export function isOpenWord(value: unknown): value is string {
 
 /** The argument for Drey's command line; null for a target it would not take. */
 export function openArgument({ part, open }: ServiceOpenTarget): string | null {
-  return PART.test(part) && isOpenWord(open) ? `${FLAG}${part}:${encodeURIComponent(open)}` : null;
+  return isServicePartId(part) && isOpenWord(open) ? `${FLAG}${part}:${encodeURIComponent(open)}` : null;
 }
 
 const isOpenArgument = (arg: string): boolean => arg.startsWith(FLAG);
@@ -38,7 +42,7 @@ export function openTargetOf(argv: readonly string[]): ServiceOpenTarget | null 
     return null;
   }
   const [part = '', word = '', more] = arg.slice(FLAG.length).split(':');
-  if (more !== undefined || !PART.test(part) || !ENCODED.test(word)) {
+  if (more !== undefined || !isServicePartId(part) || !ENCODED.test(word)) {
     return null;
   }
   try {

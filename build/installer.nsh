@@ -15,8 +15,9 @@
 ;
 ; So does what Windows knows of the notifications of Drey Service: its app id,
 ; the class for the clicks and the shortcut Electron may have made for them
-; (electron/service-window/app-registration.ts has the same names). The Start
-; menu is the user's own, also when Drey is installed for all users.
+; (electron/service-window/app-registration.ts has the same names). All of
+; this lies with the user, so it goes for the one who uninstalls: of a Drey
+; installed for all users the entries of the others stay behind.
 
 ; electron-builder leaves these two out once `customCheckAppRunning` exists,
 ; and its own check needs them.
