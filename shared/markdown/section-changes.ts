@@ -16,7 +16,7 @@ export const SECTION_CHANGES_MAX_CHARS = 8000;
 /** Context lines kept around a changed line. */
 const CONTEXT = 1;
 
-export const SECTION_CHANGES_LEAD = "the owner's own edits, and any of your suggestions he accepted. The full current text follows in DOCUMENT.";
+export const SECTION_CHANGES_LEAD = "the owner's own edits, and any of your suggestions he accepted. The document under DOCUMENT holds them already.";
 
 interface ChangedPart {
   readonly label: string;

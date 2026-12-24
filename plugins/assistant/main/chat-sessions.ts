@@ -12,6 +12,8 @@
 
 interface ChatState {
   readonly sent: Map<number, string>;
+  /** The user turns whose message only named files: a call without tools cannot read them, so it does not replay it. */
+  readonly naming: Set<number>;
   /** The provider's session of the last answer, and the earlier files it was started without (`ReplayAccess.refused`). */
   session?: { readonly ref: string; readonly without: ReadonlySet<string> };
 }
@@ -22,14 +24,17 @@ const MAX_CHATS = 24;
 export class ChatSessions {
   private readonly chats = new Map<string, ChatState>();
 
-  /** The messages of the chat's past user turns as they were sent; empty when nothing is remembered. */
-  sentMessages(chatPath: string): ReadonlyMap<number, string> {
-    return this.chats.get(chatPath)?.sent ?? new Map();
+  /** The messages of the chat's past user turns as they were sent, for a call that takes tools or not; empty when nothing is remembered. */
+  sentMessages(chatPath: string, withTools: boolean): ReadonlyMap<number, string> {
+    const chat = this.chats.get(chatPath);
+    return new Map([...(chat?.sent ?? [])].filter(([index]) => withTools || chat?.naming.has(index) !== true));
   }
 
-  /** One answered turn: its user turn's index and the message as it was sent. */
-  record(chatPath: string, userIndex: number, sent: string): void {
-    this.touch(chatPath).sent.set(userIndex, sent);
+  /** One answered turn: its user turn's index, the message as it was sent, and whether it only named a file. */
+  record(chatPath: string, userIndex: number, sent: { readonly message: string; readonly naming: boolean }): void {
+    const chat = this.touch(chatPath);
+    chat.sent.set(userIndex, sent.message);
+    chat.naming[sent.naming ? 'add' : 'delete'](userIndex);
   }
 
   /**
@@ -58,7 +63,7 @@ export class ChatSessions {
   private touch(chatPath: string): ChatState {
     const existing = this.chats.get(chatPath);
     this.chats.delete(chatPath);
-    const state = existing ?? { sent: new Map<number, string>() };
+    const state = existing ?? { sent: new Map<number, string>(), naming: new Set<number>() };
     this.chats.set(chatPath, state);
     if (this.chats.size > MAX_CHATS) {
       const oldest = this.chats.keys().next().value;

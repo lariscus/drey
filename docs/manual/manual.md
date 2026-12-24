@@ -716,7 +716,9 @@ Type into the field at the bottom and press `Enter`; `Shift+Enter` starts a new
 line.
 
 - **The open note goes along.** A chip above the field shows it; its × leaves it
-  out of the next message.
+  out of the next message. A short note is sent whole. Of a long one the Assistant is
+  told the name and size, and it reads what it needs, unsaved changes included;
+  you see each read in the answer. Attached notes work the same way.
 - **A selection goes along too.** Select text in the note, and the chip
   *Selection · n lines* appears. The Assistant then knows which passage you
   mean.
@@ -767,7 +769,8 @@ the oldest messages are no longer sent. They stay in the note.
 It looks for what it needs in the open workspace and the notes folder: it lists
 files, searches for words and reads notes, and in a Git repository also code and
 the commit history. Which folders are open to it is decided by the workspace's
-[access card](#access). A model that cannot use tools sees only what you attach.
+[access card](#access). A model that cannot use tools gets the open note
+and what you attach as text, and sees nothing else.
 
 ### Changes the Assistant proposes {#suggestions}
 
