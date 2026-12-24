@@ -21,7 +21,7 @@
 import type { ChatMessage, LlmCapabilities, LlmDebugEntry, ManifestView } from '../llm';
 import type { AppSettings } from './app-settings';
 import type { BudgetChange, BudgetsView, SpendReport } from '../budget';
-import type { DecisionCardCallbacks, DecisionCardView, PlanCardView, QuestionAnswer, QuestionCardCallbacks, QuestionCardView } from '../cards';
+import type { ChangeReportCallbacks, ChangeReportView, DecisionCardCallbacks, DecisionCardView, PlanCardView, QuestionAnswer, QuestionCardCallbacks, QuestionCardView } from '../cards';
 import type { DictationOutcome } from './dictation';
 import type { ElementNotesApi } from './element-note';
 /* eslint-disable drey/module-barrel -- the SDK names types only; through the barrel they would lead to Drey's inside (scripts/packages/guards.mjs) */
@@ -3095,6 +3095,14 @@ export interface DreyPluginApi {
      */
     createPlanCard(view: PlanCardView, callbacks?: PlanCardCallbacks): PlanCardHandle;
     /**
+     * The report of a planned architecture change (SDK 1.231, ADR-0159), over a plan the owner confirms: why, what is
+     * new, changed and gone, who is affected, the decisions, and each changed page with its changes and as it reads
+     * afterwards. `view.change` is what `checkChange` of `@drey/kernel/architecture-change` answers; what was not looked
+     * up is shown as not checked. A change that `fits` is one line without actions. All words are drawn as text. The
+     * card decides nothing: after an action give it the `outcome` with `update`.
+     */
+    createChangeReport(view: ChangeReportView, callbacks?: ChangeReportCallbacks): ChangeReportHandle;
+    /**
      * The terminal seam (SDK 1.101, req-601b): xterm.js owned by the base,
      * loaded lazily on the first `create`, themed from the tokens and with
      * the terminal key filter. See `shared/plugin-api/terminal.ts`.
@@ -3360,6 +3368,16 @@ export interface PlanCardHandle {
   /** Opens (`true`), closes (`false`) or toggles a part's reasoning by its key. */
   toggleReasoning(key: string, show?: boolean): void;
   /** Moves the focus to the first part's title. */
+  focus(): void;
+  dispose(): void;
+}
+
+/** The report `ui.createChangeReport` hands back (SDK 1.231). */
+export interface ChangeReportHandle {
+  readonly element: HTMLElement;
+  /** Draws another view. While `view.key` stays, so do the open pages and the words begun for sending back. */
+  update(view: ChangeReportView): void;
+  /** Moves the focus to the first control. */
   focus(): void;
   dispose(): void;
 }

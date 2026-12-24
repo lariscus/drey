@@ -226,6 +226,23 @@ board.update([
 
 **A question that waits.** `ui.createDecisionCard` draws the same thing as a page of its own: what it is about, what happens without an answer, a reason for each option. Its form is `DecisionAsk`. Read what the asker wrote into a `DecisionDraft`, check it with `askFaultsOf` and give all faults back at once ([ADR-0148](../../docs/09_architecture_decisions/0148-a-question-that-waits-is-checked-by-code.md)). Show an incomplete question after two returns with `incomplete`: it can be answered too. A pick and the words of the user go together. The card has no *Send*; it gives you `onChange`, `onSend` (Enter in the field) and `pick(n)` for the number keys.
 
+**A change of the architecture.** `ui.createChangeReport` draws a planned change ([format](../../specs/architecture-change.md)) for somebody who confirms it: why, what is new, changed and gone, who else is affected, the decisions, and each changed page with its changes marked or as it reads afterwards. Findings stand at the entry they are about.
+
+```ts
+const change = checkChange(parseChange(text), { unread: 'there is no reader for this code' }, pageOf);
+const report = api.ui.createChangeReport(
+  { key: planId, change },
+  { onConfirm: (anyway) => confirm(planId, anyway), onSendBack: (words) => sendBack(planId, words) },
+);
+host.append(report.element);
+report.update({ key: planId, change, outcome: { kind: 'confirmed', by: 'Kim', at: new Date().toISOString() } });
+```
+
+- Without facts of the code the report says *Not checked*, never that all is well. `notAffected` is the caller's: leave it out when nobody has checked it.
+- An action without a callback is greyed with its reason; `closed` gives a reason of your own. No callback at all makes a report to read.
+- `onConfirm` gets `true` when something contradicts and the user confirms anyway. A callback that answers `false` or fails is shown as failed. What was decided comes back in `outcome`.
+- On a ground other than the content surface, set `--cr-bg`: the head of an open page stays in view while the text scrolls below it.
+
 **Plan.** You give the parts in order with their `state`; the card makes the counts, the grouping and *Accept all*. A callback you leave out draws no control. `below(key)` adds an element of yours under a part and is asked at every draw. `accepting` or `setBusy(true)` rests the card while you work.
 
 ## A transcript
