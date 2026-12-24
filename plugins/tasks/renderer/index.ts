@@ -7,8 +7,8 @@ import type { TaskRecord } from '../shared/tasks.js';
 import type { TaskChange } from '../shared/task-change.js';
 import { scanTasks } from '../shared/tasks.js';
 import { changeTask } from './change-task.js';
-import { filterVisibleTasks, readPrefs, writePrefs } from './filter.js';
-import { createTasksFindMode } from './find-mode.js';
+import { filterVisibleTasks, readPrefs, writePrefs, type TaskScope } from './filter.js';
+import { TasksPanel } from './tasks-panel.js';
 import { ignoredTabs, withOpenBufferHits, type LeftOut } from './open-buffer-tasks.js';
 import { taskToggleExtension, toggleInFocusedSurface } from './task-toggle.js';
 import { taskMetaExtension, useDatePicker, useOverlays } from './task-meta.js';
@@ -19,18 +19,19 @@ import { dayRedrawExtension } from './day-redraw.js';
 import { useTaskText } from './task-text.js';
 import { taskCompletionExtension } from './task-completion.js';
 import { createTasksSettingsPage, REMINDERS_ENABLED_KEY } from './settings.js';
-import type { FrontVault } from '../../../shared/front-vaults';
+import { frontVaultIds, type FrontVault } from '../../../shared/front-vaults';
 import { taskScopeVaults } from './task-scope.js';
+
+const panelScope = (scope: TaskScope): FindQuery['scope'] => (scope === 'document' ? 'file' : scope);
 
 /** The due-date digest controller (req-65) — stopped in `deactivate`. */
 let reminders: ReturnType<typeof startReminders> | null = null;
 let stopDayWatch: () => void = () => undefined;
+let resting: number | undefined;
 
 /**
- * The Tasks plugin's renderer (ADR-0033, converted in ADR-0044):
- * the task index in the renderer (document / vault / all-vaults scope), the
- * Tasks mode it offers to the Find panel (req-161, SDK 1.54 find-mode
- * registry: the list, the kind / done / order choices, the pickers) and the
+ * The Tasks plugin's renderer: the tasks of the open note, the folder or the
+ * whole workspace, the panel that lists them with a filter of its own, and the
  * `Mod+Enter` checkbox toggle as editor extensions. Plus the daily due-date
  * reminder digest (req-65) and the plugin's Settings page.
  */
@@ -39,6 +40,7 @@ const plugin: PluginRendererModule = {
     // -- state ---------------------------------------------------------------
     const prefs = readPrefs();
     const state = {
+      scope: prefs.scope,
       hideDone: prefs.hideDone,
       kinds: [...prefs.kinds],
       sort: prefs.sort,
@@ -62,9 +64,9 @@ const plugin: PluginRendererModule = {
     let knownVaults: readonly FrontVault[] = [];
     let leftOut: LeftOut = { templateDirs: [], ignored: new Set() };
     const persist = (): void => {
-      // The scope and the query belong to the Find panel's field now (req-161).
+      // The words of the filter are for this session: a list that starts filtered would hide tasks.
       writePrefs({
-        scope: 'vault',
+        scope: state.scope,
         hideDone: state.hideDone,
         kinds: state.kinds,
         queryTags: [],
@@ -77,6 +79,12 @@ const plugin: PluginRendererModule = {
       for (const listener of [...listeners]) {
         listener();
       }
+    };
+
+    /** While a note is typed in: once the typing rests, for a workspace holds many tasks. */
+    const notifySoon = (): void => {
+      window.clearTimeout(resting);
+      resting = window.setTimeout(notify, 200);
     };
 
     // -- due-date reminders (req-65) -----------------------------------------
@@ -93,8 +101,7 @@ const plugin: PluginRendererModule = {
       lastDay: () => api.settings.get<string>('remindersLastDay'),
       setLastDay: (day) => api.settings.set('remindersLastDay', day),
       notify: (request) => void api.ui.notify(request),
-      // Find in Tasks mode (the tags plugin's `find.mode` command reveals the panel).
-      onClick: () => api.commands.run('find.mode', { mode: 'tasks' }),
+      onClick: () => panel.open(),
       t: api.i18n.t,
     });
     api.ui.registerSettingsPage(createTasksSettingsPage(api));
@@ -119,7 +126,7 @@ const plugin: PluginRendererModule = {
       }
       if (event.type === 'buffer-changed' && event.path === state.activePath && event.vaultId === state.activeVault) {
         state.activeBuffer = event.content;
-        notify();
+        notifySoon();
         return;
       }
       if (event.type === 'dirty-changed' && !event.dirty) {
@@ -182,7 +189,7 @@ const plugin: PluginRendererModule = {
       return Object.entries(state.unread).flatMap(([id, names]) => (inScope === null || inScope.has(id) ? names : []));
     };
 
-    /** The tasks the Find panel's query selects: its scope, field and this mode's choices. */
+    /** The tasks the panel's filter selects, with its choices. */
     const visibleTasks = (query: FindQuery): TaskRecord[] => {
       let base: TaskRecord[];
       if (query.scope === 'file') {
@@ -251,42 +258,47 @@ const plugin: PluginRendererModule = {
       },
     ]);
 
-    // -- the Tasks mode of the Find panel ----------------------------------------
-    api.ui.registerFindMode(
-      createTasksFindMode(api, {
-        visibleTasks,
-        indexBuilding: () => state.indexBuilding,
-        unread,
-        prefs: () => ({ hideDone: state.hideDone, kinds: state.kinds, sort: state.sort }),
-        setHideDone: (hide) => {
-          state.hideDone = hide;
+    // -- the panel ----------------------------------------------------------------
+    const panel = new TasksPanel(api, {
+      visibleTasks,
+      indexBuilding: () => state.indexBuilding,
+      unread,
+      withNotes: () => frontVaultIds(knownVaults).length > 1,
+      prefs: () => ({ scope: panelScope(state.scope), hideDone: state.hideDone, kinds: state.kinds, sort: state.sort }),
+      setScope: (scope) => {
+        state.scope = scope === 'file' ? 'document' : scope;
+        notify();
+      },
+      setHideDone: (hide) => {
+        state.hideDone = hide;
+        notify();
+      },
+      toggleKind: (kind) => {
+        const next = state.kinds.includes(kind)
+          ? state.kinds.filter((k) => k !== kind)
+          : [...state.kinds, kind];
+        // Never let the selection reach empty -- that would hide everything.
+        if (next.length > 0) {
+          state.kinds = next;
           notify();
-        },
-        toggleKind: (kind) => {
-          const next = state.kinds.includes(kind)
-            ? state.kinds.filter((k) => k !== kind)
-            : [...state.kinds, kind];
-          // Never let the selection reach empty -- that would hide everything.
-          if (next.length > 0) {
-            state.kinds = next;
-            notify();
-          }
-        },
-        setSort: (sort) => {
-          state.sort = sort;
-          notify();
-        },
-        vaultName: (vaultId) => vaultNames.get(vaultId) ?? vaultId,
-        activeVaultId: () => activeVaultId,
-        toggleTask: (task) => change(task, { kind: 'done', done: !task.done }),
-        changeTaskDue: (task, due) => change(task, { kind: 'due', due }),
-        changeTaskPriority: (task, priority) => change(task, { kind: 'priority', priority }),
-        onChange: (listener) => {
-          listeners.add(listener);
-          return () => listeners.delete(listener);
-        },
-      }),
-    );
+        }
+      },
+      setSort: (sort) => {
+        state.sort = sort;
+        notify();
+      },
+      vaultName: (vaultId) => vaultNames.get(vaultId) ?? vaultId,
+      activeVaultId: () => activeVaultId,
+      toggleTask: (task) => change(task, { kind: 'done', done: !task.done }),
+      changeTaskDue: (task, due) => change(task, { kind: 'due', due }),
+      changeTaskPriority: (task, priority) => change(task, { kind: 'priority', priority }),
+      onChange: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    });
+    api.ui.registerWidget(panel.widget);
+    api.commands.register({ id: 'tasks.open', label: api.i18n.t('tasks.panel.command'), run: () => panel.open() });
   },
 
   deactivate() {
@@ -295,6 +307,7 @@ const plugin: PluginRendererModule = {
     reminders?.stop();
     reminders = null;
     stopDayWatch();
+    window.clearTimeout(resting);
   },
 };
 

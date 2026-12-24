@@ -26,7 +26,7 @@ describe('the frame of Notes and the views on it (req-740)', () => {
     expect(VIEW_FRAME.leftW).toBe(320);
     expect(VIEW_FRAME.rightW).toBe(360);
     expect(VIEW_FRAME.left).toEqual(['calendar', 'files', 'git']);
-    expect(VIEW_FRAME.right).toEqual(['find', 'outline', 'backlinks', 'assistant']);
+    expect(VIEW_FRAME.right).toEqual(['find', 'tasks', 'outline', 'backlinks', 'assistant']);
   });
 
   it('names every panel of its strips in one strip only', () => {

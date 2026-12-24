@@ -22,7 +22,7 @@ describe('a preset read as a description (req-743)', () => {
       left: { size: VIEW_FRAME.leftW, panels: VIEW_FRAME.left },
       right: { size: VIEW_FRAME.rightW, panels: VIEW_FRAME.right },
       bottom: { size: 280, panels: [] },
-      open: ['calendar', 'files', 'find', 'outline'],
+      open: ['calendar', 'files', 'find', 'tasks', 'outline'],
       collapsed: ['outline'],
     });
   });

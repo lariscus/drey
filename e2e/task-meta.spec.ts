@@ -159,12 +159,6 @@ test.describe('task metadata click-to-change', () => {
     await page.locator('app-dock[side="left"] .node.file', { hasText: 'meta-tokens.md' }).click();
     await expectActiveNote(page, 'meta-tokens.md');
     await page.locator('app-dock-strip button[aria-label="Hide Calendar"]').click();
-    // Find opens by default in the right dock now; show it only where it is hidden.
-    const showFind = page.locator('app-dock-strip button[aria-label="Show Find"]');
-    if ((await showFind.count()) > 0) {
-      await showFind.click();
-    }
-    await page.locator('.find-tab', { hasText: 'Tasks' }).click();
     const panel = page.locator('app-panel-frame', { has: page.locator('.find-tasks') });
     const row = panel.locator('.find-task', { hasText: 'water the orchids' });
     await expect(row).toBeVisible();

@@ -14,5 +14,5 @@ export function taskText(key: Parameters<PluginI18nApi['t']>[0]): string {
 
 /** A level's glyph and name. */
 export function priorityLabel(level: TaskPriority): string {
-  return `${glyphOfPriority(level)} ${taskText(`tasks.find.priority.${level}` as Parameters<typeof taskText>[0])}`;
+  return `${glyphOfPriority(level)} ${taskText(`tasks.panel.priority.${level}` as Parameters<typeof taskText>[0])}`;
 }

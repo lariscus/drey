@@ -5,6 +5,7 @@
 import type { TaskKind, TaskRecord } from '../shared/tasks.js';
 import { sortTaskRecords } from '../shared/tasks.js';
 import { tagSetMatches } from '../shared/support.js';
+import { foldText } from '../../../shared/section-search/fold.js';
 
 /** Which set of task lines the panel shows. */
 export type TaskScope = 'document' | 'vault' | 'all';
@@ -35,12 +36,12 @@ export function normalizeTag(raw: string): string {
 /** The panel's persisted state (`localStorage['drey.tasks']`), fault-tolerant. */
 export function readPrefs(): TaskPrefs {
   const base: TaskPrefs = {
-    scope: 'document',
+    scope: 'vault',
     hideDone: true,
     kinds: [...ALL_KINDS],
     queryTags: [],
     queryText: '',
-    sort: 'file',
+    sort: 'due',
   };
   try {
     const raw = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<TaskPrefs>;
@@ -51,13 +52,13 @@ export function readPrefs(): TaskPrefs {
       ? [...new Set(raw.queryTags.map(normalizeTag).filter((t) => t !== ''))]
       : base.queryTags;
     return {
-      scope: raw.scope === 'vault' || raw.scope === 'all' ? raw.scope : 'document',
+      scope: raw.scope === 'document' || raw.scope === 'all' ? raw.scope : base.scope,
       hideDone: typeof raw.hideDone === 'boolean' ? raw.hideDone : base.hideDone,
       // An empty selection would hide everything with no way back -- keep the default.
       kinds: kinds.length > 0 ? kinds : base.kinds,
       queryTags,
       queryText: typeof raw.queryText === 'string' ? raw.queryText : base.queryText,
-      sort: raw.sort === 'due' || raw.sort === 'priority' ? raw.sort : 'file',
+      sort: raw.sort === 'file' || raw.sort === 'priority' ? raw.sort : base.sort,
     };
   } catch {
     return base;
@@ -95,8 +96,8 @@ export function filterVisibleTasks(tasks: readonly TaskRecord[], filter: TaskFil
     list = list.filter((t) => !t.done);
   }
   const qTags = filter.queryTags;
-  const terms = filter.queryText
-    .toLowerCase()
+  // Without accents and case, as Search compares.
+  const terms = foldText(filter.queryText)
     .split(/\s+/)
     .filter((t) => t !== '');
   if (qTags.length > 0 || terms.length > 0) {
@@ -105,7 +106,7 @@ export function filterVisibleTasks(tasks: readonly TaskRecord[], filter: TaskFil
       if (!qTags.every((q) => tagSetMatches(tset, q))) {
         return false;
       }
-      const hay = `${t.text}\n${t.heading ?? ''}`.toLowerCase();
+      const hay = foldText(`${t.text}\n${t.heading ?? ''}`);
       return terms.every((term) => hay.includes(term));
     });
   }

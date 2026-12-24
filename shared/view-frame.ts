@@ -16,8 +16,8 @@
 export const VIEW_FRAME = {
   /** The left strip, in its order: Calendar, Files, Source control. */
   left: ['calendar', 'files', 'git'],
-  /** The right strip, in its order: Find, Outline, Backlinks, the Assistant (req-832: the Comments panel is gone). */
-  right: ['find', 'outline', 'backlinks', 'assistant'],
+  /** The right strip, in its order: Search, Tasks, Outline, Backlinks, the Assistant. */
+  right: ['find', 'tasks', 'outline', 'backlinks', 'assistant'],
   leftW: 320,
   rightW: 360,
 } as const;

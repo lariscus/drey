@@ -197,14 +197,14 @@ describe('Tasks plugin persisted prefs', () => {
     localStorage.removeItem('drey.tasks');
   });
 
-  it('defaults to done tasks hidden (board 9c), both kinds, no filter', () => {
+  it('defaults to the folder’s open tasks by due date, both kinds, no filter', () => {
     expect(readPrefs()).toEqual({
-      scope: 'document',
+      scope: 'vault',
       hideDone: true,
       kinds: ['checkbox', 'tag'],
       queryTags: [],
       queryText: '',
-      sort: 'file',
+      sort: 'due',
     });
   });
 
@@ -241,10 +241,10 @@ describe('Tasks plugin persisted prefs', () => {
 
   it('ignores a corrupt blob and an unknown scope', () => {
     localStorage.setItem('drey.tasks', '{ not json');
-    expect(readPrefs().scope).toBe('document');
+    expect(readPrefs().scope).toBe('vault');
     localStorage.setItem('drey.tasks', JSON.stringify({ scope: 'galaxy', kinds: ['bogus'] }));
     const prefs = readPrefs();
-    expect(prefs.scope).toBe('document');
+    expect(prefs.scope).toBe('vault');
     expect(prefs.kinds).toEqual(['checkbox', 'tag']);
   });
 
