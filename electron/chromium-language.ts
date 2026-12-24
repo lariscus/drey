@@ -1,7 +1,7 @@
 /**
  * Chromium's own strings (the PDF viewer's toolbar, error pages, a message
  * box's default button) are drawn in Chromium's UI language, which follows
- * the OS. Drey's UI is English (CLAUDE.md, Language Convention), so every
+ * the OS. Drey's UI is English (AGENTS.md, Language Convention), so every
  * process entry that creates windows pins it to en-GB before `ready` (D-126;
  * en-GB, not en-US, keeps 24-hour time fields). Web pages still come in the
  * user's language: the browser plugin sets its session's `Accept-Language`

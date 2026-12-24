@@ -57,7 +57,7 @@ displays are in English.
 
 | Topic | Where |
 |---|---|
-| Project rules and architecture invariants | [CLAUDE.md](CLAUDE.md), written for coding agents and binding for people too |
+| Project rules and architecture invariants | [AGENTS.md](AGENTS.md), written for coding agents and binding for people too |
 | Rules per area | [docs/agents/](docs/agents/) |
 | Architecture | [docs/architecture/README.md](docs/architecture/README.md) |
 | Decisions, and ideas already rejected | [docs/09_architecture_decisions/](docs/09_architecture_decisions/), [specs/decisions.md](specs/decisions.md) |

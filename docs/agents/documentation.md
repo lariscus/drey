@@ -6,7 +6,7 @@ Read before writing under `docs/`.
 - A rejected idea is one line in `specs/decisions.md`.
 - Update `specs/frontmatter-schema.md` when a file format changes; the manual (`docs/manual/manual.md`, shipped in the app) only when user-visible behaviour changes.
 - Architecture documentation is written only through the `architecture-documentation` skill, on its triggers.
-- ADRs (`docs/09_architecture_decisions/`, index in `docs/09_architecture_decisions.md`) are written only through the `architecture-decision-record` skill, and only for a decision that shapes the system and is expensive to change, such as a changed invariant of `CLAUDE.md`. A detail of the user interface or of the code goes into the area file or a comment.
+- ADRs (`docs/09_architecture_decisions/`, index in `docs/09_architecture_decisions.md`) are written only through the `architecture-decision-record` skill, and only for a decision that shapes the system and is expensive to change, such as a changed invariant of `AGENTS.md`. A detail of the user interface or of the code goes into the area file or a comment.
 - An ADR starts Proposed. The owner's word makes it Accepted, not the change that builds it. From then on it is closed: only the status and *Superseded by* change, and a later decision is a new ADR. A number is never used again.
 - `node scripts/adrs.mjs check` reads the form, the links and the index; `node scripts/adrs.mjs changed <base>` reports what a branch did to decided ADRs. An ADR in an older form is converted by the skill's section 8; until then it gets no additions.
 

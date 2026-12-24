@@ -8,7 +8,7 @@ import { EditorService, docKey } from './editor.service';
  * editor to start a fresh `## HH:mm` entry.
  *
  * All of the (small amount of) logic lives here, not in a component
- * (CLAUDE.md, "no business logic inside components").
+ * (AGENTS.md, "no business logic inside components").
  */
 @Injectable({ providedIn: 'root' })
 export class DailyNoteService {

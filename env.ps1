@@ -5,7 +5,7 @@
 # Usage (each new terminal session, from the repo root):
 #   . .\env.ps1
 #
-# Why: CLAUDE.md/roadmap call for no assumed global tooling; Node.js is
+# Why: AGENTS.md/roadmap call for no assumed global tooling; Node.js is
 # vendored under .tools/node/ (gitignored, see .gitignore) instead of a
 # machine-wide install, so the project's toolchain stays fully removable
 # by deleting .tools/.

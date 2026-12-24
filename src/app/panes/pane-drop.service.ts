@@ -17,7 +17,7 @@ const VAULT_PATH_DT_TYPE = 'application/x-drey-vault-path';
  * Turns a file dropped onto a pane -- its tab strip, meta bar, empty state,
  * or the padding / gutter around the text, i.e. anywhere that is *not*
  * `.cm-content` -- into an open tab in that pane. `PaneLeaf` owns the
- * `dragover` / `drop` DOM events and delegates here (CLAUDE.md: logic in
+ * `dragover` / `drop` DOM events and delegates here (AGENTS.md: logic in
  * services, not components); the band bar (req-766) does the same for the
  * document area's tab strip, which stands outside every pane (D-305).
  *
