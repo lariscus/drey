@@ -1,0 +1,7 @@
+{
+  "name": "@drey/code-facts",
+  "version": "0.0.0",
+  "description": "What the TypeScript of a source tree is made of and what changed between two trees: exported shapes, who uses them, edges between folders, abilities, packages, formats, decisions. Host-free: no Crew, no Drey, no Electron.",
+  "private": true,
+  "license": "GPL-3.0-only"
+}

@@ -157,6 +157,7 @@ export default tseslint.config(
           'packages/workspace/tsconfig.json',
           'packages/web-tools/tsconfig.json',
           'packages/companion/tsconfig.json',
+          'packages/code-facts/tsconfig.json',
         ],
         tsconfigRootDir: import.meta.dirname,
       },
