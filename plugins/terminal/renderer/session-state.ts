@@ -9,6 +9,8 @@ import type { PaneNode, SplitDirection } from './pane-tree';
 export interface SavedLeaf {
   readonly profileId: string;
   readonly cwd: string;
+  /** The owner chose this very folder (`PaneState.here`). */
+  readonly here?: true;
   /** The terminal the pane shows: only in the layout a switch of the workspace hands over, never in the config. */
   readonly sessionId?: string;
 }
@@ -30,7 +32,7 @@ const MAX_DEPTH = 6;
 export function savePane(node: PaneNode, pane: (id: string) => SavedLeaf | undefined): SavedPane | null {
   if (node.kind === 'leaf') {
     const found = pane(node.id);
-    return found === undefined ? null : { kind: 'leaf', profileId: found.profileId, cwd: found.cwd, ...(found.sessionId === undefined ? {} : { sessionId: found.sessionId }) };
+    return found === undefined ? null : { kind: 'leaf', profileId: found.profileId, cwd: found.cwd, ...(found.here === true ? { here: true } : {}), ...(found.sessionId === undefined ? {} : { sessionId: found.sessionId }) };
   }
   const first = savePane(node.first, pane);
   const second = savePane(node.second, pane);
@@ -46,9 +48,9 @@ function readPane(raw: unknown, depth: number): SavedPane | null {
   }
   const value = raw as Record<string, unknown>;
   if (value['kind'] === 'leaf') {
-    const { profileId, cwd, sessionId } = value;
+    const { profileId, cwd, here, sessionId } = value;
     return typeof profileId === 'string' && profileId !== '' && typeof cwd === 'string' && cwd !== ''
-      ? { kind: 'leaf', profileId, cwd, ...(typeof sessionId === 'string' ? { sessionId } : {}) }
+      ? { kind: 'leaf', profileId, cwd, ...(here === true ? { here } : {}), ...(typeof sessionId === 'string' ? { sessionId } : {}) }
       : null;
   }
   if (value['kind'] !== 'split' || (value['direction'] !== 'right' && value['direction'] !== 'down')) {
@@ -79,7 +81,7 @@ export function readSession(raw: unknown): SavedSession | null {
 
 /** The leaves of a saved tab, first to last. */
 export function savedLeaves(pane: SavedPane): SavedLeaf[] {
-  return pane.kind === 'leaf' ? [{ profileId: pane.profileId, cwd: pane.cwd, ...(pane.sessionId === undefined ? {} : { sessionId: pane.sessionId }) }] : [...savedLeaves(pane.first), ...savedLeaves(pane.second)];
+  return pane.kind === 'leaf' ? [{ profileId: pane.profileId, cwd: pane.cwd, ...(pane.here === true ? { here: true } : {}), ...(pane.sessionId === undefined ? {} : { sessionId: pane.sessionId }) }] : [...savedLeaves(pane.first), ...savedLeaves(pane.second)];
 }
 
 /** A saved tab without the leaves `keep` refuses (a profile that is gone); null when none is left. */

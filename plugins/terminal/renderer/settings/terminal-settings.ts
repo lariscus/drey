@@ -2,6 +2,7 @@
 import type { DreyPluginApi, TerminalAppearance } from '../../../../shared/plugin-api/renderer';
 import { TERMINAL_SETTINGS } from '../../shared/settings-keys';
 import { CURSOR_STYLES, FONT_SIZE_RANGE, loadAppearance, SCROLLBACK_RANGE } from '../appearance';
+import { PROGRAM_CLIPBOARD, programClipboard } from '../clipboard-ask';
 import { mountProfilesCard, type ProfilesCardState } from './profiles-card';
 import { TerminalSettingsStore } from './settings-store';
 
@@ -34,6 +35,8 @@ export function registerTerminalSettings(api: DreyPluginApi, events: TerminalSet
       { key: TERMINAL_SETTINGS.fontSize, label: t('terminal.settings.font_size'), section: 'appearance' },
       { key: TERMINAL_SETTINGS.scrollback, label: t('terminal.settings.scrollback'), section: 'appearance' },
       { key: TERMINAL_SETTINGS.confirmClose, label: t('terminal.settings.confirm_close'), section: 'behaviour' },
+      { key: TERMINAL_SETTINGS.confirmPaste, label: t('terminal.settings.confirm_paste'), section: 'behaviour' },
+      { key: TERMINAL_SETTINGS.programClipboard, label: t('terminal.settings.program_clipboard'), section: 'behaviour' },
       { key: TERMINAL_SETTINGS.reopenOnStart, label: t('terminal.settings.reopen'), section: 'behaviour' },
     ],
     mount(el: HTMLElement): () => void {
@@ -116,14 +119,26 @@ async function mountAppearanceCard(api: DreyPluginApi, el: HTMLElement, store: T
 
 async function mountBehaviourCard(api: DreyPluginApi, el: HTMLElement, store: TerminalSettingsStore): Promise<void> {
   const t = api.i18n.t.bind(api.i18n);
-  const [confirm, reopen] = await Promise.all([
+  const [confirm, paste, clipboard, reopen] = await Promise.all([
     store.get<boolean>(TERMINAL_SETTINGS.confirmClose, true),
+    store.get<boolean>(TERMINAL_SETTINGS.confirmPaste, true),
+    programClipboard(api),
     store.get<boolean>(TERMINAL_SETTINGS.reopenOnStart, true),
   ]);
   const card = api.ui.settings.card({ title: t('terminal.settings.behaviour'), section: 'behaviour' });
   card
     .row({ label: t('terminal.settings.confirm_close'), description: t('terminal.settings.confirm_close_desc'), key: TERMINAL_SETTINGS.confirmClose })
     .toggle({ value: confirm, onChange: (value) => void store.set(TERMINAL_SETTINGS.confirmClose, value, false) });
+  card
+    .row({ label: t('terminal.settings.confirm_paste'), description: t('terminal.settings.confirm_paste_desc'), key: TERMINAL_SETTINGS.confirmPaste })
+    .toggle({ value: paste, onChange: (value) => void store.set(TERMINAL_SETTINGS.confirmPaste, value, false) });
+  card
+    .row({ label: t('terminal.settings.program_clipboard'), description: t('terminal.settings.program_clipboard_desc'), key: TERMINAL_SETTINGS.programClipboard })
+    .select({
+      value: clipboard,
+      options: PROGRAM_CLIPBOARD.map((choice) => ({ value: choice, label: t(`terminal.settings.program_clipboard_${choice}`) })),
+      onChange: (value) => void store.set(TERMINAL_SETTINGS.programClipboard, value, false),
+    });
   card
     .row({ label: t('terminal.settings.reopen'), description: t('terminal.settings.reopen_desc'), key: TERMINAL_SETTINGS.reopenOnStart })
     .toggle({ value: reopen, onChange: (value) => void store.set(TERMINAL_SETTINGS.reopenOnStart, value, false) });

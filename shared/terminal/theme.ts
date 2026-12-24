@@ -75,6 +75,42 @@ export function withAlpha(colour: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+/** What marks the hits of a search, in the shape xterm.js's search takes. Backgrounds must be `#rrggbb`. */
+export interface TerminalSearchColours {
+  readonly matchBackground: string;
+  readonly matchOverviewRuler: string;
+  readonly activeMatchBackground: string;
+  readonly activeMatchBorder: string;
+  readonly activeMatchColorOverviewRuler: string;
+}
+
+const channels = (colour: string): number[] | null =>
+  /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(colour)?.slice(1).map((part) => parseInt(part, 16)) ?? null;
+
+/** `share` of the colour `a` over `b`, both `#rrggbb`; `a` itself when one of them is not. */
+function mixed(a: string, b: string, share: number): string {
+  const over = channels(a);
+  const under = channels(b);
+  if (over === null || under === null) {
+    return a;
+  }
+  return `#${over.map((value, i) => Math.round(value * share + under[i]! * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Every hit in a light amber, the current one stronger and framed, so it does not rest on colour alone. */
+export function terminalSearchColours(read: (token: string) => string): TerminalSearchColours {
+  const token = (name: string): string => read(name).trim();
+  const mark = token('--warning-mark');
+  const page = token('--surface-content');
+  return {
+    matchBackground: mixed(mark, page, 0.3),
+    matchOverviewRuler: mark,
+    activeMatchBackground: mixed(mark, page, 0.6),
+    activeMatchBorder: token('--text-primary'),
+    activeMatchColorOverviewRuler: mark,
+  };
+}
+
 export function terminalTheme(read: (token: string) => string, mode: 'dark' | 'light'): TerminalThemeColours {
   const token = (name: string): string => read(name).trim();
   const background = token('--surface-content');

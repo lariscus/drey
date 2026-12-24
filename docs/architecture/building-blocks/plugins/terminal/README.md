@@ -13,13 +13,14 @@ This page opens the block *Terminal* of [Drey](../../../README.md#5-building-blo
 - the panel with tabs and splits, and its settings page,
 - finding the shells of the computer and the owner's own profiles,
 - deciding whether a shell may start, in which folder, and which window may use it,
+- deciding whether a paste goes to the shell and whether a program may write to the clipboard,
 - running the shells in a process of their own and keeping their output in bounds,
 - running a command for another plugin, or putting one at a prompt for the owner to run,
 - ending what it started: at closing, at quit, after a crash and at the next start.
 
 **It is not responsible for**
 
-- drawing the text of a terminal, with colors, fonts, copy and paste and links: the [Shell](../../shell/README.md), which hands the plugin a finished view,
+- drawing the text of a terminal, with colors, fonts, copy and paste, search and links: the [Shell](../../shell/README.md), which hands the plugin a finished view,
 - what a program does that runs in a shell,
 - checking a command of another plugin: the plugin that hands it over, today Crew,
 - giving a model access: the plugin offers no tool and no text for a context.
@@ -34,7 +35,7 @@ A **profile** is a shell that can be started: a program with arguments, perhaps 
 
 | Interface | Who uses it | What it is for |
 |---|---|---|
-| Panel, settings page, commands such as `terminal.new` | Owner | Open, split and set up terminals |
+| Panel, settings page, commands such as `terminal.new`, *Open in terminal* in Files | Owner | Open, split and set up terminals |
 | `CommandRuns`, the command runner | Crew, through the core | Run a checked command in a visible session |
 | Hidden command `terminal.takeRun` | Crew | Move a running command into the panel |
 | Hidden commands `terminal.typeCommand`, `terminal.canTypeCommand` | Any plugin | Put a command at the prompt of a new terminal without running it, and ask first whether that is possible |
@@ -60,7 +61,9 @@ It owns the tabs and their splits (`TerminalTabs`), the header, the menus and th
 
 ### `PaneSession`: one pane, one shell
 
-It connects one terminal view (`createXtermTerminal`, a part of the core) to one session: it sends keys and size, writes output and confirms it. It shows the end of a shell, or one sentence on why it did not start, with a button to try again. If the saved folder is refused, it tries the usual start folder once, but never for a prepared command. While the panel can be seen, it asks every 1.5 seconds whether a program runs. ([A shell from start to end](capabilities/a-shell.md))
+It connects one terminal view (`createXtermTerminal`, a part of the core) to one session: it sends keys and size, writes output and confirms it. It shows the end of a shell, or one sentence on why it did not start, with a button to try again. If the saved folder is refused, it tries the usual start folder once, but never for a prepared command or a folder the owner picked in Files. While the panel can be seen, it asks every 1.5 seconds whether a program runs. ([A shell from start to end](capabilities/a-shell.md))
+
+Over the output it can show the `FindBar` and a question of `ClipboardAsk`. `mayPaste` decides about a paste. ([Pasting, the clipboard and links](capabilities/a-shell.md#pasting-the-clipboard-and-links))
 
 ### `TerminalService`: what may start
 
@@ -128,7 +131,7 @@ Nothing is started again: the panel takes the running session. Only the window t
 
 | Data | Kept where | Lifetime or what happens if it is lost |
 |---|---|---|
-| Own profiles, default, hidden ones, appearance, asking on close, bringing tabs back | The plugin's settings on this computer | Detected shells and defaults apply |
+| Own profiles, default, hidden ones, appearance, asking on close and before a paste, whether programs may write to the clipboard, bringing tabs back | The plugin's settings on this computer | Detected shells and defaults apply |
 | Tabs, splits and their folders | The same place | The panel starts with one terminal |
 | Detected shells, sessions and their windows | Memory of the main process | Detected again; sessions end |
 | Record of running shells (Windows only) | A file per running Drey, in the user data folder | After a hard end of Drey, shells may stay |

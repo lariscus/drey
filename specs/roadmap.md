@@ -11,7 +11,7 @@ Every row was read against the code on 2026-12-24. Ids like `req-505` are the ol
 - public-release: one path for giving a new version to the public: whole tests on Windows and Linux, licences, what is new, then his release. Architecture and code are held together while building (row `architecture-kept` in Crew's roadmap), so a version only checks what changed outside Crew since the last one. Before the first public version he goes through the main pages of both parts once.
 - function-and-architecture: a split view, what the software does on one side and the architecture of exactly that on the other (owner, 2026-12-24). Concept and three designs first; nothing is built before he has chosen.
 - req-1004: a file a worker's own program writes in a note folder keeps no version; a snapshot before such a run would settle it.
-- req-601d: terminal find, the warning before a paste of several lines, and links ([details](../docs/design/open/terminal-find-and-links.md)).
+- req-601e: `path:line` in the terminal opens a tab in Drey, and the hosts of `~/.ssh/config` are offered as profiles ([details](../docs/design/open/terminal-find-and-links.md)).
 - req-505: search ignores accents (word forms only if that is not enough).
 - req-818: open documents and attachments travel as names Pia reads with `vault_read`, not as pushed text.
 - req-519: Drey's MCP server sends instructions at initialize.

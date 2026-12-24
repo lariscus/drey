@@ -145,7 +145,7 @@
     @if (m.entry) {
       <div class="ctx-sep"></div>
       <button type="button" (click)="onRevealEntry()">Reveal in File Explorer</button>
-      <button type="button" (click)="onOpenInTerminal()">Open in Terminal</button>
+      <button type="button" (click)="onOpenInTerminal()">{{ 'files.open_system_terminal' | t }}</button>
       <button type="button" (click)="startRename()">Rename…</button>
       @if (m.privacy; as action) {
         <button type="button" data-action="private" (click)="onTogglePrivate()">

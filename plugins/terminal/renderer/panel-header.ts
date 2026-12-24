@@ -17,6 +17,8 @@ export interface TabView {
 export interface HeaderView {
   readonly tabs: readonly TabView[];
   readonly maximized: boolean;
+  /** There is a terminal to search in. */
+  readonly findable: boolean;
 }
 
 export interface HeaderActions {
@@ -28,6 +30,7 @@ export interface HeaderActions {
   moreTabs(anchor: HTMLElement): void;
   splitRight(): void;
   splitDown(): void;
+  find(): void;
   toggleMaximized(): void;
   kill(): void;
   /** Escape from the header: restore a maximized panel. */
@@ -45,8 +48,9 @@ export class PanelHeader {
   private tabRow: HTMLElement | null = null;
   private maximizeButton: HTMLButtonElement | null = null;
   private moreButton: HTMLButtonElement | null = null;
+  private findButton: HTMLButtonElement | null = null;
   private overflowObserver: ResizeObserver | null = null;
-  private view: HeaderView = { tabs: [], maximized: false };
+  private view: HeaderView = { tabs: [], maximized: false, findable: false };
 
   constructor(
     private readonly api: DreyPluginApi,
@@ -90,21 +94,22 @@ export class PanelHeader {
   mountActions(el: HTMLElement): () => void {
     const row = document.createElement('div');
     row.className = 'term-actions';
-    const find = this.iconButton('search', 'terminal.action.find', () => undefined, 'Ctrl+F');
-    find.disabled = true;
+    this.findButton = this.iconButton('search', 'terminal.action.find', () => this.actions.find());
     this.maximizeButton = this.iconButton('chevron-up', 'terminal.action.maximize', () => this.actions.toggleMaximized());
     row.append(
       this.iconButton('split-right', 'terminal.action.split_right', () => this.actions.splitRight(), 'Alt+Shift+='),
       this.iconButton('split-down', 'terminal.action.split_down', () => this.actions.splitDown(), 'Alt+Shift+-'),
-      find,
+      this.findButton,
       this.maximizeButton,
       this.iconButton('trash', 'terminal.action.kill', () => this.actions.kill()),
     );
     row.addEventListener('keydown', this.onKey);
     el.append(row);
     this.drawMaximize();
+    this.drawFind();
     return () => {
       row.remove();
+      this.findButton = null;
       this.maximizeButton = null;
     };
   }
@@ -113,6 +118,7 @@ export class PanelHeader {
     this.view = view;
     this.drawTabs();
     this.drawMaximize();
+    this.drawFind();
   }
 
   private readonly onKey = (event: KeyboardEvent): void => {
@@ -192,6 +198,18 @@ export class PanelHeader {
     button.title = this.api.i18n.t(key);
     button.setAttribute('aria-label', this.api.i18n.t(key));
     button.classList.toggle('on', this.view.maximized);
+  }
+
+  private drawFind(): void {
+    const button = this.findButton;
+    if (button === null) {
+      return;
+    }
+    const t = this.api.i18n.t.bind(this.api.i18n);
+    button.disabled = !this.view.findable;
+    button.title = this.view.findable
+      ? t('terminal.action.with_shortcut', { label: t('terminal.action.find'), shortcut: 'Ctrl+F' })
+      : t('terminal.find.no_terminal');
   }
 
   private iconButton(icon: string, key: MessageKey, run: () => void, shortcut?: string): HTMLButtonElement {

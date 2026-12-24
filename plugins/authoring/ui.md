@@ -240,6 +240,8 @@ new ResizeObserver(() => term.fit()).observe(host);
 
 - Call `fit()` after the element changed its size. It answers the new grid and fires `onResize`; tell the process.
 - The callback of `write` runs when the text was processed. Confirm there, so that a fast program does not flood the window.
+- `onPaste` is asked before a text from the clipboard goes to the program, with whether the program takes it as one block (`bracketed`). `onClipboardWrite` is asked when a program wants to write to the clipboard; without it nothing is written.
+- `onFind` tells you of `Ctrl+F`. `searchNext` and `searchPrevious` mark the hits, `onSearchResults` tells how many there are, a moment later in a long text, `clearSearch` takes the marks away.
 - `Ctrl+C` copies while something is selected, `Ctrl+V` pastes. Nearly every other chord goes to the program; keep one for yourself with `onChord`.
 - `setConpty(build)` must be called when the output comes from Windows' ConPTY.
 - To run a command in the user's visible terminal instead, see [Running a command](main.md#running-a-command-in-the-terminal).
