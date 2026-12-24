@@ -859,12 +859,15 @@ export class EditorService {
     if (this.docFor(doc.key)?.bufferContent === doc.bufferContent) {
       void this.closeAsked(doc.key, { silent: true });
     }
-    if (this.docFor(savedKey) !== null && targetVault !== null) {
-      // The target stands in a tab of its own: a clean one takes the new text, unsaved text there stays and is marked.
-      await this.diskSync.reloadFromVaultChange(targetVault, [target]);
+    try {
+      if (this.docFor(savedKey) !== null && targetVault !== null) {
+        // The target stands in a tab of its own: a clean one takes the new text, unsaved text there stays and is marked.
+        await this.diskSync.reloadFromVaultChange(targetVault, [target]);
+      }
+      await this.openFile(target, targetVault ?? undefined, { keepFocused: true });
+    } finally {
+      letGo();
     }
-    await this.openFile(target, targetVault ?? undefined, { keepFocused: true });
-    letGo();
     if (doc.pinned === true) {
       this.setPinned(savedKey, true);
     }

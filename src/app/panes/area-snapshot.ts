@@ -50,7 +50,8 @@ export function readAreas(raw: unknown, band: readonly string[]): readonly PaneA
   // The first area keeps its own order; an added document stands behind the last one that precedes it in the row.
   bands[first] = added.reduce((panes, id) => {
     const before = panes.filter((other) => band.indexOf(other) < band.indexOf(id)).at(-1);
-    return panes.toSpliced(before === undefined ? 0 : panes.indexOf(before) + 1, 0, id);
+    const at = before === undefined ? 0 : panes.indexOf(before) + 1;
+    return [...panes.slice(0, at), id, ...panes.slice(at)];
   }, bands[first]);
   return inOneTree(stored.flatMap((area, at) => (bands[at].length === 0 ? [] : [areaOf(area, bands[at])])));
 }

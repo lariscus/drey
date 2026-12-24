@@ -95,13 +95,13 @@ function withPane(areas: readonly AreaSnapshot[], before: readonly AreaSnapshot[
   const home = before.find(({ panes }) => panes.some((id) => was.panes[id]?.tabs.includes(pane.tabs[0]!))) ?? before[0]!;
   const at = areas.findIndex(({ id }) => id === home.id);
   if (at >= 0) {
-    return areas.with(at, { ...areas[at]!, panes: [...areas[at]!.panes, pane.id] });
+    return areas.map((area, i) => (i === at ? { ...area, panes: [...area.panes, pane.id] } : area));
   }
   const leftOf = before.slice(0, before.indexOf(home)).map(({ id }) => id);
-  const place = areas.findLastIndex(({ id }) => leftOf.includes(id)) + 1;
+  const place = Math.max(-1, ...areas.map(({ id }, i) => (leftOf.includes(id) ? i : -1))) + 1;
   const part = areas.length === 0 ? 1 : home.width;
   const others = areas.map((area) => ({ ...area, width: area.width * (1 - part) }));
-  return others.toSpliced(place, 0, { ...home, panes: [pane.id], active: pane.id, width: part });
+  return [...others.slice(0, place), { ...home, panes: [pane.id], active: pane.id, width: part }, ...others.slice(place)];
 }
 
 function inDocks(now: PaneLayoutSnapshot, was: PaneLayoutSnapshot, missing: ReadonlySet<string>, mint: () => string): PaneLayoutSnapshot {
