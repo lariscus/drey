@@ -11,18 +11,30 @@
  * Binding to loopback does not keep a web page out: a browser on this
  * machine can reach it too. So every request must carry a local `Host`,
  * and an `Origin` -- which only a browser sends -- must be local as well.
+ *
+ * While the owner asks for a key, a request without it gets a bare 401
+ * before anything else about it is looked at (`access-key.ts`).
  */
 import * as http from 'node:http';
 import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { isLocalHost, isLocalOrigin } from '../../shared/loopback-request';
+import { admits } from './access-key';
 
 export class McpHttpTransport {
   private server: http.Server | null = null;
   private port: number | null = null;
+  /** The key asked for when the connections now open were let in. */
+  private keyInUse: string | null = null;
 
-  /** `createServer` builds one MCP server per request (stateless mode). */
-  constructor(private readonly createServer: () => Server) {}
+  /**
+   * `createServer` builds one MCP server per request (stateless mode). `requiredKey` is read for every request:
+   * null while no key is asked for, empty when one is asked for and there is none, which lets nobody in.
+   */
+  constructor(
+    private readonly createServer: () => Server,
+    private readonly requiredKey: () => string | null = () => null,
+  ) {}
 
   /** True while the endpoint is listening. */
   get running(): boolean {
@@ -33,9 +45,13 @@ export class McpHttpTransport {
     return this.port;
   }
 
-  /** Starts (or restarts on a new port) the endpoint. Rejects if the port is taken. */
+  /**
+   * Starts (or restarts on a new port) the endpoint. Rejects if the port is taken. Called again after every change of
+   * the settings: a key newly asked for also ends the connections let in without it.
+   */
   async start(port: number): Promise<void> {
     if (this.server && this.port === port) {
+      this.endConnectionsOfOldKey(this.server);
       return;
     }
     await this.stop();
@@ -46,6 +62,7 @@ export class McpHttpTransport {
         server.removeListener('error', reject);
         this.server = server;
         this.port = port;
+        this.keyInUse = this.requiredKey();
         resolve();
       });
     });
@@ -61,7 +78,19 @@ export class McpHttpTransport {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 
+  private endConnectionsOfOldKey(server: http.Server): void {
+    const required = this.requiredKey();
+    if (required !== null && required !== this.keyInUse) {
+      server.closeAllConnections();
+    }
+    this.keyInUse = required;
+  }
+
   private async onRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    if (!admits(this.requiredKey(), req.headers.authorization)) {
+      res.writeHead(401).end();
+      return;
+    }
     if (!isLocalHost(req.headers.host, this.port) || !isLocalOrigin(req.headers.origin)) {
       res.writeHead(403, { 'Content-Type': 'text/plain' }).end('Forbidden.');
       return;

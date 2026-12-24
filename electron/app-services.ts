@@ -434,8 +434,12 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   );
   const plantuml = createPlantUmlRenderer(appConfig, path.join(app.getPath('userData'), 'plantuml-cache'));
   const programsRead = new ForeignReads();
-  const mcpHttp = new McpHttpTransport(() =>
-    createVaultMcpServer(vaultTools, app.getVersion(), pluginMcpTools, () => readPoint.mcpCallOptions(), programsRead),
+  const mcpHttp = new McpHttpTransport(
+    () => createVaultMcpServer(vaultTools, app.getVersion(), pluginMcpTools, () => readPoint.mcpCallOptions(), programsRead),
+    () => {
+      const { askKey, key } = appConfig.get().mcp;
+      return askKey ? key : null;
+    },
   );
   const sessionBackups = new SessionBackupStore();
   // The in-app update system (ADR-0074): inert unless this is a packaged

@@ -94,6 +94,23 @@ describe('sealConfigSecrets', () => {
   });
 });
 
+describe("the key of Drey's MCP server", () => {
+  const withKey = normalizeAppConfig({ mcp: { askKey: true, key: 'own-key' } });
+
+  it('is sealed and opened like the others, and left out where it cannot be sealed', () => {
+    const sealed = sealConfigSecrets(withKey, fakeCipher());
+    expect(isSealed(sealed.mcp.key)).toBe(true);
+    expect(openConfigSecrets(sealed, fakeCipher()).config).toEqual(withKey);
+    expect(sealConfigSecrets(withKey, fakeCipher(false)).mcp).toMatchObject({ askKey: true, key: '' });
+  });
+
+  it('is named when it is lost', () => {
+    const opened = openConfigSecrets(sealConfigSecrets(withKey, fakeCipher()), fakeCipher(false));
+    expect(opened.lost).toEqual(["Key of Drey's MCP server"]);
+    expect(opened.config.mcp).toMatchObject({ askKey: true, key: '' });
+  });
+});
+
 describe('openConfigSecrets', () => {
   it('returns what was sealed', () => {
     const plain = configWithSecrets();

@@ -8,16 +8,19 @@ import {
   signal,
 } from '@angular/core';
 import { MCP_PORT_MAX, MCP_PORT_MIN } from '../../../../shared/app-config';
-import { McpStatus } from '../../../../shared/ipc-api';
+import { McpKeyChange, McpStatus } from '../../../../shared/ipc-api';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { SettingsService } from '../../services/settings.service';
 import { I18nPipe, I18nService } from '../../i18n';
 import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
 import { SettingsPane } from '../settings-pane/settings-pane';
 
+const HIDDEN_KEY = '•'.repeat(12);
+
 /**
  * "MCP" settings category (ADR-0021): the vault MCP server -- an enable
- * switch, the optional localhost HTTP endpoint + port, the "YOLO mode"
+ * switch, the optional localhost HTTP endpoint + port, the optional key
+ * programs must send (made and stored by main), the "YOLO mode"
  * write-without-confirmation switch (off, and meant to stay off), and a
  * copy-paste client config snippet for the stdio bridge.
  *
@@ -42,6 +45,28 @@ export class SettingsMcp {
   protected readonly mcp = computed(() => this.settings.draft()?.mcp ?? null);
   protected readonly status = signal<McpStatus | null>(null);
   protected readonly copied = signal(false);
+  /** The key is readable, in its field and in the configuration below. */
+  protected readonly showKey = signal(false);
+  protected readonly keyFailed = signal(false);
+
+  private readonly canStoreKey = computed(() => this.status()?.canStoreKey ?? true);
+  protected readonly canAskKey = computed(() => this.canStoreKey() || this.mcp()?.askKey === true);
+  /** Why the switch cannot be used now, or null. */
+  protected readonly askKeyOff = computed<string | null>(() =>
+    this.mcp()?.enabled !== true
+      ? this.i18n.t('settings.mcp.ask_key_off_reason')
+      : this.canAskKey()
+        ? null
+        : this.i18n.t('settings.mcp.key_unstorable'),
+  );
+  /** Why the key's field and its buttons cannot be used now, or null. */
+  protected readonly keyOff = computed<string | null>(
+    () => (this.mcp()?.askKey === true ? this.askKeyOff() : this.i18n.t('settings.mcp.key_off_reason')),
+  );
+  protected readonly newKeyOff = computed<string | null>(
+    () => this.keyOff() ?? (this.canStoreKey() ? null : this.i18n.t('settings.mcp.key_unstorable')),
+  );
+  protected readonly keyMissing = computed(() => this.mcp()?.askKey === true && this.mcp()?.key === '');
 
   constructor() {
     // The status follows the SAVED config; the endpoint takes a moment to
@@ -59,7 +84,13 @@ export class SettingsMcp {
   }
 
   /** The config block an external MCP client (Claude Desktop, …) pastes in. */
-  protected readonly clientSnippet = computed<string>(() => {
+  private readonly clientSnippet = computed<string>(() => this.snippetWith(this.mcp()?.key ?? ''));
+  /** The same block as it stands on the page: the key as dots until it is shown. */
+  protected readonly shownSnippet = computed<string>(() =>
+    this.showKey() || this.keyMissing() ? this.clientSnippet() : this.snippetWith(HIDDEN_KEY),
+  );
+
+  private snippetWith(key: string): string {
     const port = this.mcp()?.httpPort ?? 4319;
     const bridge =
       this.status()?.stdioBridgePath ?? '<drey>/dist-electron/electron/mcp/stdio-bridge.js';
@@ -69,14 +100,14 @@ export class SettingsMcp {
           'drey-vault': {
             command: 'node',
             args: [bridge],
-            env: { DREY_MCP_PORT: String(port) },
+            env: { DREY_MCP_PORT: String(port), ...(this.mcp()?.askKey === true && key !== '' ? { DREY_MCP_KEY: key } : {}) },
           },
         },
       },
       null,
       2,
     );
-  });
+  }
 
   protected onEnabledChange(on: boolean): void {
     this.settings.patchMcp({ enabled: on });
@@ -91,6 +122,31 @@ export class SettingsMcp {
     if (Number.isInteger(n)) {
       this.settings.patchMcp({ httpPort: n });
     }
+  }
+
+  protected async onAskKeyChange(box: HTMLInputElement): Promise<void> {
+    await this.changeKey(box.checked ? 'ask' : 'stop');
+    // A change that failed leaves the setting as it was, which draws nothing again by itself.
+    box.checked = this.mcp()?.askKey === true;
+  }
+
+  protected async onNewKey(): Promise<void> {
+    const confirmed =
+      this.keyMissing() ||
+      (await this.dialogs.confirm({
+        title: this.i18n.t('settings.mcp.key_new_title'),
+        message: this.i18n.t('settings.mcp.key_new_message'),
+        confirmLabel: this.i18n.t('settings.mcp.key_new'),
+      }));
+    if (confirmed) {
+      await this.changeKey('new');
+    }
+  }
+
+  /** Main makes and stores the key. */
+  private async changeKey(change: McpKeyChange): Promise<void> {
+    this.showKey.set(false);
+    this.keyFailed.set(!(await this.settings.changeMcpKey(change)));
   }
 
   protected async onYoloChange(box: HTMLInputElement): Promise<void> {

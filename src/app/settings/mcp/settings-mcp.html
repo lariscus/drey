@@ -58,6 +58,61 @@
         />
       </app-set-row>
       <app-set-row
+        key="mcp.ask-key"
+        for="mcp-ask-key"
+        [sub]="true"
+        [label]="'settings.mcp.ask_key' | t"
+        [description]="(canAskKey() ? 'settings.mcp.ask_key_desc' : 'settings.mcp.key_unstorable') | t"
+      >
+        <input
+          id="mcp-ask-key"
+          type="checkbox"
+          role="switch"
+          class="sc-switch"
+          [disabled]="askKeyOff() !== null"
+          [title]="askKeyOff() ?? ''"
+          [checked]="mcp.askKey"
+          (change)="onAskKeyChange($any($event.target))"
+        />
+      </app-set-row>
+      <app-set-row key="mcp.key" for="mcp-key" [sub]="true" [label]="'settings.mcp.key' | t">
+        <p sc-desc class="sc-desc" [class.status-error]="keyFailed() || keyMissing()">
+          {{ (keyFailed() ? 'settings.mcp.key_failed' : keyMissing() ? 'settings.mcp.key_missing' : 'settings.mcp.key_desc') | t }}
+        </p>
+        <input
+          id="mcp-key"
+          [type]="showKey() ? 'text' : 'password'"
+          class="mono-input"
+          readonly
+          spellcheck="false"
+          autocomplete="off"
+          [disabled]="keyOff() !== null"
+          [title]="keyOff() ?? ''"
+          [value]="mcp.askKey ? mcp.key : ''"
+        />
+        <button
+          id="mcp-key-show"
+          type="button"
+          class="ghost"
+          [disabled]="keyOff() !== null"
+          [title]="keyOff() ?? ''"
+          [attr.aria-pressed]="showKey()"
+          (click)="showKey.set(!showKey())"
+        >
+          {{ (showKey() ? 'settings.mcp.key_hide' : 'settings.mcp.key_show') | t }}
+        </button>
+        <button
+          id="mcp-key-new"
+          type="button"
+          class="ghost"
+          [disabled]="newKeyOff() !== null"
+          [title]="newKeyOff() ?? ''"
+          (click)="onNewKey()"
+        >
+          {{ 'settings.mcp.key_new' | t }}
+        </button>
+      </app-set-row>
+      <app-set-row
         key="mcp.yolo"
         for="mcp-yolo"
         [danger]="true"
@@ -82,7 +137,7 @@
       </button>
       <!-- Kept custom block: the client config snippet is JSON to copy verbatim. -->
       <div class="sc-block" data-setting-key="mcp.client">
-        <pre class="snippet">{{ clientSnippet() }}</pre>
+        <pre class="snippet">{{ shownSnippet() }}</pre>
         <p class="sc-desc">{{ 'settings.mcp.client_desc' | t }}</p>
       </div>
     </app-set-card>

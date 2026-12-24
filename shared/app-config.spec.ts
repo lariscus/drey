@@ -73,6 +73,8 @@ describe('normalizeAppConfig', () => {
       enabled: false,
       httpEnabled: false,
       httpPort: 4319,
+      askKey: false,
+      key: '',
       yolo: false,
     });
     expect(normalizeAppConfig({ mcp: { httpPort: 80 } }).mcp.httpPort).toBe(1024);

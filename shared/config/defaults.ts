@@ -59,6 +59,8 @@ export const DEFAULT_MCP_CONFIG: McpConfig = {
   enabled: false,
   httpEnabled: false,
   httpPort: 4319,
+  askKey: false,
+  key: '',
   yolo: false,
 };
 

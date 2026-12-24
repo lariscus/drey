@@ -16,6 +16,9 @@
  *     "env": { "DREY_MCP_PORT": "4319" }
  *   }
  *
+ * While Drey asks for a key, the block also carries `DREY_MCP_KEY`. It comes in the environment, never as an argument:
+ * a command line is open to other programs of the computer.
+ *
  * Requires the Drey window to be running with the HTTP endpoint enabled.
  */
 import * as http from 'node:http';
@@ -43,6 +46,13 @@ function answerIds(line: string): unknown[] {
 }
 
 const port = Number(process.env['DREY_MCP_PORT'] ?? '4319');
+const key = (process.env['DREY_MCP_KEY'] ?? '').trim();
+
+/** Surfaces a JSON-RPC error rather than killing the client's session; empty for a line that takes no answer. */
+function errorAnswer(line: string, text: string): string {
+  const errors = answerIds(line).map((id) => ({ jsonrpc: '2.0', id, error: { code: -32000, message: text } }));
+  return errors.length === 0 ? '' : JSON.stringify(line.startsWith('[') ? errors : errors[0]);
+}
 
 function forward(message: string): Promise<string> {
   return new Promise((resolve) => {
@@ -58,22 +68,25 @@ function forward(message: string): Promise<string> {
           // The endpoint's Streamable HTTP transport requires both.
           Accept: 'application/json, text/event-stream',
           'Content-Length': body.length,
+          ...(key === '' ? {} : { Authorization: `Bearer ${key}` }),
         },
       },
       (res) => {
         const chunks: Buffer[] = [];
         res.on('data', (c: Buffer) => chunks.push(c));
-        res.on('end', () => resolve(Buffer.concat(chunks).toString('utf-8')));
+        res.on('end', () =>
+          resolve(
+            res.statusCode === 401
+              ? errorAnswer(message, 'Drey refused the key. Copy the client configuration from Settings, MCP server again.')
+              : Buffer.concat(chunks).toString('utf-8'),
+          ),
+        );
       },
     );
     req.on('error', (err) => {
-      // Surface a JSON-RPC error rather than killing the client's session.
-      const error = {
-        code: -32000,
-        message: `Drey MCP endpoint unreachable on 127.0.0.1:${port} (${err.message}). Is Drey running with the HTTP endpoint enabled?`,
-      };
-      const errors = answerIds(message).map((id) => ({ jsonrpc: '2.0', id, error }));
-      resolve(errors.length === 0 ? '' : JSON.stringify(message.startsWith('[') ? errors : errors[0]));
+      resolve(
+        errorAnswer(message, `Drey MCP endpoint unreachable on 127.0.0.1:${port} (${err.message}). Is Drey running with the HTTP endpoint enabled?`),
+      );
     });
     req.end(body);
   });

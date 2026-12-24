@@ -67,6 +67,7 @@ export const CORE_ENTRIES: Readonly<Record<string, readonly SettingsSearchEntry[
     s('server', 'mcp.enabled', i18n.t('settings.mcp.enabled'), 'Vault_list, vault_search, vault_read, vault_edit tools'),
     s('server', 'mcp.http', i18n.t('settings.mcp.http'), 'Localhost, 127.0.0.1, stdio bridge'),
     s('server', 'mcp.port', i18n.t('settings.mcp.port')),
+    s('server', 'mcp.ask-key', i18n.t('settings.mcp.ask_key'), 'Access key, token, bearer, authorization'),
     s('server', 'mcp.yolo', i18n.t('settings.mcp.yolo'), 'Apply writes without confirmation, diff'),
     s('client', 'mcp.client', i18n.t('settings.mcp.client'), 'Config snippet, Claude Desktop, stdio bridge'),
   ],
