@@ -12,7 +12,7 @@ if (process.argv.includes('--help')) {
   console.log('--text --voice --config --output-path');
 } else {
   const text = fs.readFileSync(0, 'utf8');
-  fs.appendFileSync('calls.jsonl', JSON.stringify({ text, args: process.argv.slice(2), env: process.env }) + '\\n');
+  fs.appendFileSync('calls.jsonl', JSON.stringify({ pid: process.pid, text, args: process.argv.slice(2), env: process.env }) + '\\n');
   if (text.includes('crash')) {
     console.error('ERROR: the voice is broken');
     process.exitCode = 1;

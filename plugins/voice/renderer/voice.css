@@ -1,4 +1,4 @@
 /* The voice's button in the composer: grey while something is missing, though a press still leads to the settings. */
-.voice-button[aria-disabled='true'] {
+.voice-button[data-voice='missing'] {
   opacity: 0.4;
 }

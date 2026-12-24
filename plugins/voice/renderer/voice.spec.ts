@@ -30,6 +30,10 @@ async function voice(setup: VoiceSetup = READY, on = true) {
   return { voice: made, speaker, asked, queue, halt, tell, keep, texts: () => asked.map(({ request }) => request.text) };
 }
 
+/** Two conversations on screen. */
+const PANEL = {};
+const TAB = {};
+
 const settled = async (): Promise<void> => {
   for (let turn = 0; turn < 10; turn++) {
     await Promise.resolve();
@@ -40,11 +44,11 @@ const answer = (text: string, state: ScreenAnswer['state'] = 'writing', no = 1):
 describe('Voice', () => {
   it('says each sentence once, in order, while the answer grows', async () => {
     const { voice: made, asked, texts } = await voice();
-    made.hear(answer('Eins ist da. Zwei'));
-    made.hear(answer('Eins ist da. Zwei ist da. Dr'));
+    made.hear(PANEL, answer('Eins ist da. Zwei'));
+    made.hear(PANEL, answer('Eins ist da. Zwei ist da. Dr'));
     expect(texts()).toEqual(['Eins ist da.']);
     await asked[0]!.end({ kind: 'said' });
-    made.hear(answer('Eins ist da. Zwei ist da. Drei', 'done'));
+    made.hear(PANEL, answer('Eins ist da. Zwei ist da. Drei', 'done'));
     await asked[1]!.end({ kind: 'said' });
     expect(texts()).toEqual(['Eins ist da.', 'Zwei ist da.', 'Drei.']);
     await asked[2]!.end({ kind: 'said' });
@@ -52,13 +56,13 @@ describe('Voice', () => {
   });
 
   it.each([
-    ['a new answer', (made: Voice) => made.hear(answer('', 'writing', 2))],
-    ['Stop or a new message', (made: Voice) => made.hear(answer('Eins ist da. Zwei ist da. D', 'left'))],
-    ['a closed conversation', (made: Voice) => made.hear(null)],
+    ['a new answer', (made: Voice) => made.hear(PANEL, answer('', 'writing', 2))],
+    ['Stop or a new message', (made: Voice) => made.hear(PANEL, answer('Eins ist da. Zwei ist da. D', 'left'))],
+    ['a closed conversation', (made: Voice) => made.leave(PANEL)],
     ['the button', (made: Voice) => made.press()],
   ])('is silent at once after %s, and takes no sound that comes late', async (_what, act) => {
     const { voice: made, speaker, asked, queue, halt } = await voice();
-    made.hear(answer('Eins ist da. Zwei ist da. D'));
+    made.hear(PANEL, answer('Eins ist da. Zwei ist da. D'));
     const { id } = asked[0]!.request;
     speaker.sound({ id, samples: new Uint8Array(4) });
     act(made);
@@ -73,38 +77,53 @@ describe('Voice', () => {
 
   it('does not take up a stopped answer again, but reads the next one', async () => {
     const { voice: made, texts } = await voice();
-    made.hear(answer('Eins ist da. Z'));
+    made.hear(PANEL, answer('Eins ist da. Z'));
     made.press();
-    made.hear(answer('Eins ist da. Zwei ist da.', 'done'));
+    made.hear(PANEL, answer('Eins ist da. Zwei ist da.', 'done'));
     expect([texts(), made.on]).toEqual([['Eins ist da.'], true]);
-    made.hear(answer('Neu ist das. U', 'writing', 2));
+    made.hear(PANEL, answer('Neu ist das. U', 'writing', 2));
     expect(texts()).toEqual(['Eins ist da.', 'Neu ist das.']);
+  });
+
+  it('reads the conversation that answers, whatever another one shows', async () => {
+    const { voice: made, asked, texts } = await voice();
+    made.hear(PANEL, answer('Eins ist da. Z'));
+    made.hear(TAB, null);
+    made.leave({});
+    expect(made.speaking).toBe(true);
+    made.hear(TAB, answer('Im Tab. U'));
+    await asked[0]!.end({ kind: 'stopped' });
+    made.hear(PANEL, answer('Eins ist da. Zwei ist da. D'));
+    await asked[1]!.end({ kind: 'said' });
+    expect(texts()).toEqual(['Eins ist da.', 'Im Tab.']);
+    made.hear(PANEL, answer('Eins ist da.', 'left'));
+    expect(made.speaking).toBe(false);
   });
 
   it('switched on reads an answer that is written now, not one that stands there', async () => {
     const { voice: made, keep, texts } = await voice(READY, false);
-    made.hear(answer('Alt ist das.', 'done'));
+    made.hear(PANEL, answer('Alt ist das.', 'done'));
     made.press();
-    made.hear(answer('Alt ist das.', 'done'));
+    made.hear(PANEL, answer('Alt ist das.', 'done'));
     expect([texts(), keep.mock.calls]).toEqual([[], [[true]]]);
     made.press();
-    made.hear(answer('Neu ist das. U', 'writing', 2));
+    made.hear(PANEL, answer('Neu ist das. U', 'writing', 2));
     made.press();
     expect(texts()).toEqual(['Neu ist das.']);
   });
 
   it('tells a crash once and leaves the rest of the answer', async () => {
     const { voice: made, asked, tell } = await voice();
-    made.hear(answer('Eins ist da. Zwei ist da. D'));
+    made.hear(PANEL, answer('Eins ist da. Zwei ist da. D'));
     await asked[0]!.end({ kind: 'failed', words: 'kaputt' });
-    made.hear(answer('Eins ist da. Zwei ist da. Drei ist da.', 'done'));
+    made.hear(PANEL, answer('Eins ist da. Zwei ist da. Drei ist da.', 'done'));
     expect(tell.mock.calls).toEqual([['kaputt']]);
     expect([asked.length, made.speaking]).toEqual([1, false]);
   });
 
   it('says nothing while something is missing', async () => {
     const { voice: made, asked } = await voice({ ...READY, fault: 'no_model' });
-    made.hear(answer('Eins ist da.', 'done'));
+    made.hear(PANEL, answer('Eins ist da.', 'done'));
     expect(asked).toEqual([]);
   });
 });

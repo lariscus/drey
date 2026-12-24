@@ -22,9 +22,11 @@ export class Voice {
   private readonly listeners = new Set<() => void>();
   private isOn = false;
   private found: VoiceSetup | null = null;
-  private answer: ScreenAnswer | null = null;
-  /** The answer that is read, and how many of its pieces were handed on. */
-  private no: number | null = null;
+  /** What each conversation on screen shows now; there may be one in a panel and one in a tab. */
+  private readonly screens = new Map<object, ScreenAnswer | null>();
+  /** The one that got a new answer last: it is read. */
+  private current: object | null = null;
+  /** How many pieces of its answer were handed on. */
   private said = 0;
 
   constructor(private readonly deps: VoiceDeps) {
@@ -63,24 +65,38 @@ export class Voice {
     }
     this.isOn = !this.isOn;
     this.deps.keep(this.isOn);
-    if (this.isOn && this.answer !== null) {
+    const answer = this.current === null ? null : (this.screens.get(this.current) ?? null);
+    if (this.isOn && answer !== null) {
       // An answer that is written now is read from its start; one that stands there was not asked for.
-      this.said = this.answer.state === 'writing' ? 0 : spokenPieces(this.answer.text, true).length;
-      this.read(this.answer);
+      this.said = answer.state === 'writing' ? 0 : Infinity;
+      this.read(answer);
     }
     this.changed();
   }
 
-  /** What is on screen now; null = nothing new, or no conversation. */
-  hear(answer: ScreenAnswer | null): void {
-    if ((answer?.no ?? null) !== this.no) {
-      this.no = answer?.no ?? null;
+  /** What a conversation shows now; null = no new answer. A new one, in whichever conversation, ends the one before. */
+  hear(screen: object, answer: ScreenAnswer | null): void {
+    const before = this.screens.get(screen) ?? null;
+    this.screens.set(screen, answer);
+    const other = answer?.no !== before?.no;
+    if (other && (answer !== null || screen === this.current)) {
+      this.current = screen;
       this.said = 0;
       this.speaker.stop();
     }
-    this.answer = answer;
-    if (answer !== null && this.isOn) {
+    if (answer?.state === 'left' && before?.state !== 'left') {
+      this.stop(); // he spoke, in whichever conversation
+    } else if (answer !== null && this.isOn && screen === this.current) {
       this.read(answer);
+    }
+  }
+
+  /** The conversation is closed. */
+  leave(screen: object): void {
+    this.screens.delete(screen);
+    if (screen === this.current) {
+      this.current = null;
+      this.speaker.stop();
     }
   }
 
@@ -102,11 +118,7 @@ export class Voice {
   }
 
   private read(answer: ScreenAnswer): void {
-    if (answer.state === 'left') {
-      this.stop();
-      return;
-    }
-    if (this.said === Infinity || this.found?.fault != null) {
+    if (answer.state === 'left' || this.said === Infinity || this.found?.fault != null) {
       return;
     }
     const pieces = spokenPieces(answer.text, answer.state === 'done');

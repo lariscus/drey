@@ -2,8 +2,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { writeFakeModel } from '../../../test-support/fake-speech';
 import { ChoiceStore } from './choice-store';
-import { writeFakeModel } from './fake-speech';
 import { SpeechProgram } from './speech-program';
 import { VoiceService } from './voice-service';
 

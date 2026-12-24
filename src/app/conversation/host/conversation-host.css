@@ -1732,6 +1732,11 @@ input.assistant-picker-input {
   display: contents;
 }
 
+/* The composer stands on the fill a pressed icon has elsewhere; one step stronger, so that on is seen here too. */
+.assistant-composer .composer-strip .icon-btn[aria-pressed='true'] {
+  background: var(--hover-bg-strong);
+}
+
 .assistant-composer .composer-tools[hidden] {
   display: none;
 }

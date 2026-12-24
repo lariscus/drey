@@ -27,18 +27,17 @@ export function voiceButton(api: Pick<DreyPluginApi, 'i18n' | 'ui' | 'commands'>
       button.title = title;
       button.setAttribute('aria-label', title);
       button.setAttribute('aria-pressed', String(fault === null && voice.on));
-      button.setAttribute('aria-disabled', String(fault !== null));
       button.replaceChildren(api.ui.icon(look === 'speaking' ? 'square' : 'volume-2'));
     };
     button.addEventListener('click', () => (voice.setup?.fault != null ? openVoiceSettings(api) : voice.press()));
     host.append(button);
-    const hear = (): void => voice.hear(screen.answer());
+    const hear = (): void => voice.hear(screen, screen.answer());
     const offs = [voice.subscribe(draw), screen.onChange(hear)];
     hear();
     draw();
     return () => {
       offs.forEach((off) => off());
-      voice.hear(null); // the conversation is closed
+      voice.leave(screen);
       button.remove();
     };
   };
