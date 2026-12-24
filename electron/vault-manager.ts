@@ -55,6 +55,12 @@ import { isReservedRootName } from './vault-scan-rules';
 import { isPerfProbe, perfTrace } from './perf-trace';
 import { brokenMoves, caseStagingOf, isLeftBehind, movingNameOf, originOfStaged, whileStaged } from './staged-moves';
 
+/** The folders of the notes folder, as its workspace file or this device names them. */
+interface NotesFolders {
+  readonly daily: string;
+  readonly templates: string;
+}
+
 /**
  * `vault-config.json` v2 (ADR-0051): every registered vault plus which one
  * is active. Any other shape reads as an empty registry (req-478).
@@ -461,23 +467,23 @@ export class VaultManager {
     this.unread = true;
   }
 
-  private notesDaily: () => string | undefined = () => undefined;
+  private notesHome: () => NotesFolders | null = () => null;
 
-  /** Where the folder for daily notes in the notes folder is read, each time a list is made. */
-  useNotesDaily(read: () => string | undefined): void {
-    this.notesDaily = read;
+  /** Where the notes folder's own folders are read, each time a list is made. */
+  useNotesHome(read: () => NotesFolders | null): void {
+    this.notesHome = read;
   }
 
   private statusOf(v: VaultRegistration): VaultStatus {
     const kind = this.workspace?.kinds.get(v.id);
-    const daily = v.id === this.notesFolder()?.id ? this.notesDaily() : undefined;
+    const notes = v.id === this.notesFolder()?.id ? this.notesHome() : null;
     return {
       ...v,
       exists: fs.existsSync(v.path),
       active: v.id === this.activeVaultId,
       ...(kind !== undefined ? { kind } : {}),
       ...(this.workspace?.visible.some((shown) => shown.id === v.id && shown.notes === true) === true ? { notes: true as const } : {}),
-      ...(daily === undefined ? {} : { dailyDir: daily }),
+      ...(notes === null ? {} : { dailyDir: notes.daily, templatesDir: notes.templates }),
       ...(this.workspace?.chats.has(v.id) === true ? { chatsDir: this.chatsDirOf(v.id) } : {}),
     };
   }

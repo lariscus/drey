@@ -572,7 +572,8 @@ You can change the keys in Settings → *Keyboard shortcuts*.
 
 **The entry block** is the form of such a section: a heading with the time, and
 the text under it. `/` → *Entry* inserts it anywhere. To change its shape, open it in Settings → *Daily notes* →
-*Entry block*; it may also use `{{tags}}` and `{{content}}`.
+*Entry block*; it may also use `{{tags}}` and `{{content}}`. With a
+[notes folder](#notes-folder), the file lies there and counts for every project.
 
 ---
 
