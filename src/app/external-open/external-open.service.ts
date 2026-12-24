@@ -14,7 +14,7 @@ import { EditorService } from '../services/editor.service';
  * would fire before this listener exists), and every later launch while the
  * app runs is a PUSH (`start`).
  *
- * Logic lives here, not in a component (CLAUDE.md).
+ * Logic lives here, not in a component (AGENTS.md).
  */
 @Injectable({ providedIn: 'root' })
 export class ExternalOpenService {

@@ -1,5 +1,6 @@
 import { CLASSIC_ENTRY_PATTERN } from './app-config';
 import {
+  composeCapture,
   composeEntry,
   EMPTY_ENTRY_DRAFT,
   formatEntryMeta,
@@ -92,5 +93,15 @@ describe('composeEntry (Ruled template)', () => {
         at,
       ),
     ).toBe('## 06:12 — Urlaub-Ideen\n---\n#urlaub #planung\n\nMallorca oder Kroatien.');
+  });
+});
+
+describe('composeCapture', () => {
+  it('keeps the text as it was typed, placeholders and blank lines too', () => {
+    expect(composeCapture('\n  a {{time}}\r\n\n\n\n$& b \n\n', '## {{time}}{{title}}\n{{content}}', at)).toBe('## 06:12\n  a {{time}}\n\n\n\n$& b');
+  });
+
+  it('puts the text below a block that has no place for it', () => {
+    expect(composeCapture('text', '### {{time}}', at)).toBe('### 06:12\ntext');
   });
 });

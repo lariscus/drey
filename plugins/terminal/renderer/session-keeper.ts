@@ -39,7 +39,7 @@ export class SessionKeeper {
 
 /** What the config keeps of a pane. */
 function leafOf(pane: PaneState | undefined): SavedLeaf | undefined {
-  return pane === undefined ? undefined : { profileId: pane.profileId, cwd: pane.cwd };
+  return pane === undefined ? undefined : { profileId: pane.profileId, cwd: pane.cwd, ...(pane.here === true ? { here: true } : {}) };
 }
 
 /**
@@ -60,7 +60,10 @@ export function restoreTabs(
   saved.tabs.forEach((tab, index) => {
     const kept = prunePane(tab, (leaf) => byId.has(leaf.profileId));
     if (kept !== null) {
-      panes.push(...tabs.restoreTab(kept, (leaf) => ({ profileId: leaf.profileId, cwd: folder(leaf.cwd), profileName: byId.get(leaf.profileId)!.name })));
+      panes.push(...tabs.restoreTab(kept, (leaf) => {
+        const cwd = folder(leaf.cwd);
+        return { profileId: leaf.profileId, cwd, profileName: byId.get(leaf.profileId)!.name, ...(leaf.here === true && cwd === leaf.cwd ? { here: true } : {}) };
+      }));
       if (index === saved.active || activeId === null) {
         activeId = tabs.activeTab?.id ?? null;
       }

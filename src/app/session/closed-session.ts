@@ -1,5 +1,6 @@
 import type { DreyApi } from '../../../shared/ipc-api';
-import { backupsNamedIn, isBrokenList } from './stored-session';
+import { backupsNamedIn } from '../workspace';
+import { isBrokenList } from './stored-session';
 
 type BackupApi = Partial<Pick<DreyApi, 'listSessionBackups'>>;
 
@@ -11,6 +12,14 @@ export async function unsavedIn(key: string, api: BackupApi | null): Promise<str
   }
   const there = await api.listSessionBackups().catch(() => named);
   return named.filter((id) => there.includes(id));
+}
+
+/** The list under `key` lets go of texts that are another list's; a damaged one stays as it is. */
+export function giveUpIn(key: string, ids: readonly string[]): void {
+  const raw = localStorage.getItem(key);
+  if (!isBrokenList(raw) && backupsNamedIn(raw ?? '').some((id) => ids.includes(id))) {
+    dropUnsavedIn(key, ids);
+  }
 }
 
 /** The owner gave these texts up: their tabs leave the stored session. */

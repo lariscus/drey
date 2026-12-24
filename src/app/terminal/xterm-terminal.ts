@@ -1,33 +1,33 @@
 import { Terminal, type IDisposable } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
-import { SearchAddon } from '@xterm/addon-search';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
-import { WebLinksAddon } from '@xterm/addon-web-links';
 import { WebglAddon } from '@xterm/addon-webgl';
 import type {
   TerminalAppearance,
   TerminalHandle,
   TerminalOptions,
-  TerminalSearchOptions,
   TerminalSize,
 } from '../../../shared/plugin-api/renderer';
 import { TERMINAL_HOST_ATTRIBUTE, terminalKeyAction } from '../../../shared/terminal/keys';
-import { terminalTheme, type TerminalThemeColours } from '../../../shared/terminal/theme';
+import { terminalSearchColours, terminalTheme, type TerminalThemeColours } from '../../../shared/terminal/theme';
+import { TerminalClipboard } from './terminal-clipboard';
+import { TerminalLinks, type LinkDeps } from './terminal-links';
+import { TerminalSearch } from './terminal-search';
 
 /**
- * The lazy half of the terminal seam (req-601b): the only file that imports
+ * The lazy half of the terminal seam (req-601b): with its three parts the only code that imports
  * xterm.js, reached through a dynamic `import()` from `TerminalSeamService`,
  * so it is its own chunk and never part of the startup bundle. One call
  * builds one terminal: the WebGL renderer with the DOM renderer as the
- * fallback after a lost context, Unicode 11 widths, web links on Ctrl+click,
- * search, the token theme and the key filter (`shared/terminal/keys.ts`).
+ * fallback after a lost context, Unicode 11 widths, links on Ctrl+click
+ * (`TerminalLinks`), search (`TerminalSearch`), the clipboard (`TerminalClipboard`), the token theme and the key
+ * filter (`shared/terminal/keys.ts`).
  */
 
 /** What the base hands the runtime: the token reader and the link opener. */
-export interface XtermDeps {
+export interface XtermDeps extends LinkDeps {
   readonly token: (name: string) => string;
   readonly mode: () => 'dark' | 'light';
-  readonly openLink: (uri: string) => void;
   /** Subscribes to a mode or accent change; returns the unsubscribe. */
   readonly onThemeChange: (listener: () => void) => () => void;
 }
@@ -63,6 +63,7 @@ function off(disposable: IDisposable): () => void {
 export function createXtermTerminal(element: HTMLElement, options: TerminalOptions, deps: XtermDeps): TerminalHandle {
   element.setAttribute(TERMINAL_HOST_ATTRIBUTE, '');
   element.classList.add('drey-terminal');
+  const links = new TerminalLinks(deps);
   const term = new Terminal({
     allowProposedApi: true,
     ...appearanceOptions(options, deps),
@@ -70,20 +71,14 @@ export function createXtermTerminal(element: HTMLElement, options: TerminalOptio
     minimumContrastRatio: 4.5,
     drawBoldTextInBrightColors: false,
     theme: themeOf(deps),
+    linkHandler: links.marked,
   });
   const fit = new FitAddon();
-  const search = new SearchAddon();
   term.loadAddon(fit);
-  term.loadAddon(search);
+  const search = new TerminalSearch(term, () => terminalSearchColours(deps.token), () => themeOf(deps));
   term.loadAddon(new Unicode11Addon());
   term.unicode.activeVersion = '11';
-  term.loadAddon(
-    new WebLinksAddon((event, uri) => {
-      if (event.ctrlKey && /^https?:/i.test(uri)) {
-        deps.openLink(uri);
-      }
-    }),
-  );
+  term.loadAddon(links.addresses);
   term.open(element);
   try {
     const webgl = new WebglAddon();
@@ -93,20 +88,7 @@ export function createXtermTerminal(element: HTMLElement, options: TerminalOptio
     // No WebGL here: xterm keeps its DOM renderer.
   }
 
-  const copy = async (): Promise<boolean> => {
-    const text = term.getSelection();
-    if (text === '') {
-      return false;
-    }
-    await navigator.clipboard.writeText(text);
-    return true;
-  };
-  const paste = async (): Promise<void> => {
-    const text = await navigator.clipboard.readText();
-    if (text !== '') {
-      term.paste(text);
-    }
-  };
+  const clipboard = new TerminalClipboard(term, element, options);
 
   term.attachCustomKeyEventHandler((event) => {
     if (event.type === 'keydown' && options.onChord?.(event) === true) {
@@ -119,9 +101,9 @@ export function createXtermTerminal(element: HTMLElement, options: TerminalOptio
     }
     event.preventDefault();
     if (action === 'copy') {
-      void copy().then(() => term.clearSelection());
+      void clipboard.copy().then(() => term.clearSelection());
     } else if (action === 'paste') {
-      void paste();
+      void clipboard.paste();
     } else {
       options.onFind?.();
     }
@@ -130,14 +112,10 @@ export function createXtermTerminal(element: HTMLElement, options: TerminalOptio
 
   const stopTheme = deps.onThemeChange(() => {
     term.options.theme = themeOf(deps);
+    search.recolour();
   });
 
   const size = (): TerminalSize => ({ cols: term.cols, rows: term.rows });
-  const searchOptions = (o: TerminalSearchOptions | undefined): TerminalSearchOptions => ({
-    caseSensitive: o?.caseSensitive ?? false,
-    regex: o?.regex ?? false,
-    wholeWord: o?.wholeWord ?? false,
-  });
 
   return {
     get size() {
@@ -163,12 +141,13 @@ export function createXtermTerminal(element: HTMLElement, options: TerminalOptio
     hasSelection: () => term.hasSelection(),
     selection: () => term.getSelection(),
     selectAll: () => term.selectAll(),
-    copy,
-    paste,
+    copy: () => clipboard.copy(),
+    paste: () => clipboard.paste(),
     clear: () => term.clear(),
-    searchNext: (text, o) => search.findNext(text, searchOptions(o)),
-    searchPrevious: (text, o) => search.findPrevious(text, searchOptions(o)),
-    clearSearch: () => search.clearDecorations(),
+    searchNext: (text, o) => search.find('next', text, o),
+    searchPrevious: (text, o) => search.find('previous', text, o),
+    clearSearch: () => search.clear(),
+    onSearchResults: (listener) => search.onResults(listener),
     configure: (appearance) => {
       Object.assign(term.options, appearanceOptions(appearance, deps));
       if (element.clientWidth > 0 && element.clientHeight > 0) {
@@ -181,6 +160,9 @@ export function createXtermTerminal(element: HTMLElement, options: TerminalOptio
     setDimmed: (dimmed) => element.classList.toggle('drey-terminal--dimmed', dimmed),
     dispose: () => {
       stopTheme();
+      links.hide();
+      search.dispose();
+      clipboard.dispose();
       term.dispose();
       element.removeAttribute(TERMINAL_HOST_ATTRIBUTE);
       element.classList.remove('drey-terminal', 'drey-terminal--dimmed');

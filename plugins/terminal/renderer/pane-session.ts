@@ -1,9 +1,13 @@
 // i18n: catalog
 import type { DreyPluginApi, TerminalAppearance, TerminalHandle, Unsubscribe } from '../../../shared/plugin-api/renderer';
 import { isSpawnFailure, type AdoptResult, type BusyResult, type SpawnFailure, type SpawnResult } from '../shared/protocol';
+import { ClipboardAsk } from './clipboard-ask';
 import { failureTextKey, invokeFailure, type PaneFailure } from './failure-reason';
+import { FindBar } from './find-bar';
+import { mayPaste } from './paste-ask';
 import type { PaneState } from './tab-model';
 import type { SessionRouter } from './session-router';
+import type { TypeProblem } from './type-command';
 
 /** What a pane tells the panel. */
 export interface PaneSessionEvents {
@@ -23,6 +27,8 @@ export interface PaneSessionEvents {
  * Windows, so it is asked only while the dot can be seen, and never twice at once; closing asks for itself.
  */
 const BUSY_POLL_MS = 1500;
+/** Main takes this much in one `write`; a longer paste goes in pieces. */
+const WRITE_PIECE = 512 * 1024;
 
 /**
  * One pane's terminal and its PTY session (req-601b): the xterm from
@@ -35,6 +41,10 @@ export class PaneSession {
   readonly element: HTMLElement;
   private readonly screen: HTMLElement;
   private readonly overlay: HTMLElement;
+  /** The find bar and a program's question about the clipboard, over the top right of the output. */
+  private readonly top: HTMLElement;
+  private readonly clipboard: ClipboardAsk;
+  private findBar: FindBar | null = null;
   private terminal: TerminalHandle | null = null;
   private sessionId: string | null = null;
   private unroute: (() => void) | null = null;
@@ -46,6 +56,10 @@ export class PaneSession {
   private movedFolder = false;
   /** Old output is being drawn: what the terminal answers to a question in it was answered long ago. */
   private replaying = false;
+  /** A key is still down from what opened this pane with a command: its repeats must not run the command. */
+  private heldOver = false;
+  /** What became of the command to type: null once it stands at the prompt (and for a pane without one). */
+  typed: Promise<TypeProblem | null> = Promise.resolve(null);
 
   constructor(
     private readonly api: DreyPluginApi,
@@ -62,20 +76,32 @@ export class PaneSession {
     this.overlay = document.createElement('div');
     this.overlay.className = 'term-overlay';
     this.overlay.hidden = true;
-    this.element.append(this.screen, this.overlay);
+    this.top = document.createElement('div');
+    this.top.className = 'term-top';
+    this.clipboard = new ClipboardAsk(api, this.top, pane.profileName, () => this.focus());
+    this.element.append(this.screen, this.overlay, this.top);
   }
 
-  /** Builds the terminal (the first one loads xterm) and starts the shell — or, with `runId`, takes that command run (req-988). */
-  async start(appearance: TerminalAppearance = {}, runId?: string): Promise<void> {
+  /** Builds the terminal (the first one loads xterm) and starts the shell, or, with `runId`, takes that command run (req-988). `command` is typed at the first prompt, not run. */
+  async start(appearance: TerminalAppearance = {}, runId?: string, command?: string): Promise<void> {
+    this.heldOver = command !== undefined;
     let terminal: TerminalHandle;
     try {
       terminal = await this.api.ui.terminal.create(this.screen, {
         ...appearance,
-        onChord: (event) => this.events.chord(this.pane.id, event),
+        onChord: (event) => this.isHeldOver(event) || this.events.chord(this.pane.id, event),
+        onFind: () => this.find(),
+        onPaste: async (paste) => {
+          const allowed = await mayPaste(this.api, paste);
+          this.focus();
+          return allowed;
+        },
+        onClipboardWrite: (text) => this.clipboard.allows(text),
       });
     } catch (error) {
       // The terminal itself could not be built (its chunk did not load): the pane says so, Restart tries again.
       console.error('[terminal] could not create the terminal', error);
+      this.typed = Promise.resolve('view');
       this.showFailed('view', () => void this.start(appearance));
       this.events.changed();
       return;
@@ -86,6 +112,8 @@ export class PaneSession {
       return;
     }
     this.terminal = terminal;
+    this.findBar = new FindBar(this.api, terminal);
+    this.top.prepend(this.findBar.element);
     this.offs.push(
       terminal.onData((data) => this.write(data)),
       terminal.onTitleChange((title) => {
@@ -103,7 +131,7 @@ export class PaneSession {
     );
     this.resizeObserver = new ResizeObserver(() => this.fit());
     this.resizeObserver.observe(this.screen);
-    await (runId === undefined ? this.spawn() : this.adopt(runId));
+    await (runId === undefined ? this.spawn(command) : this.adopt(runId));
   }
 
   get size(): { cols: number; rows: number } | null {
@@ -127,6 +155,10 @@ export class PaneSession {
 
   focus(): void {
     this.terminal?.focus();
+  }
+
+  find(): void {
+    this.findBar?.open();
   }
 
   setDimmed(dimmed: boolean): void {
@@ -158,12 +190,18 @@ export class PaneSession {
     for (const off of this.offs.splice(0)) {
       off();
     }
+    this.findBar?.dispose();
     this.terminal?.dispose();
     this.terminal = null;
     this.element.remove();
   }
 
-  private async spawn(): Promise<void> {
+  private isHeldOver(event: KeyboardEvent): boolean {
+    this.heldOver &&= event.repeat;
+    return this.heldOver;
+  }
+
+  private async spawn(command?: string): Promise<void> {
     const terminal = this.terminal;
     if (terminal === null) {
       return;
@@ -177,25 +215,33 @@ export class PaneSession {
         cwd: this.pane.cwd,
         cols: Math.max(1, cols),
         rows: Math.max(1, rows),
+        ...(this.pane.here === true ? { here: true } : {}),
+        ...(command === undefined ? {} : { typed: command }),
       })) as SpawnResult | SpawnFailure;
     } catch (error) {
       // No main part to answer (the plugin switched on after Drey started) or a lost IPC.
       console.error('[terminal] could not start the shell', error);
+      this.typed = Promise.resolve(invokeFailure(error));
       this.showFailed(invokeFailure(error), () => void this.spawn());
       this.events.changed();
       return;
     }
-    if (isSpawnFailure(answer) && (await this.moveToStartFolder(answer))) {
+    // A command belongs to its folder, and so does a terminal opened in one: no other one takes its place.
+    if (command === undefined && this.pane.here !== true && isSpawnFailure(answer) && (await this.moveToStartFolder(answer))) {
       return this.spawn();
     }
     if (isSpawnFailure(answer)) {
       // Main named the reason: no shell, a folder it refuses, node-pty that would not load, a stopped host.
       console.error(`[terminal] could not start the shell (${answer.failed}): ${answer.detail}`);
+      this.typed = Promise.resolve(answer.failed);
       this.showFailed(answer.failed, () => void this.spawn());
       this.events.changed();
       return;
     }
     this.attach(answer);
+    if (command !== undefined) {
+      this.typed = this.api.backend.invoke('typed', { sessionId: answer.sessionId }).then((failure) => failure as TypeProblem | null, () => 'unknown' as const);
+    }
   }
 
   /**
@@ -242,6 +288,12 @@ export class PaneSession {
       terminal.setConpty(result.conptyBuild);
     }
     this.sessionId = result.sessionId;
+    // Once all that stood before is drawn: what an ended shell or old output wrote must not reach the clipboard.
+    terminal.write('', () => {
+      if (this.sessionId === result.sessionId) {
+        this.clipboard.start();
+      }
+    });
     this.unroute = this.router.register(result.sessionId, {
       data: ({ chunk }) => terminal.write(chunk, () => this.ack(result.sessionId, chunk.length)),
       exit: ({ exitCode }) => this.exited(exitCode),
@@ -272,7 +324,13 @@ export class PaneSession {
 
   private write(data: string): void {
     if (this.sessionId !== null && this.pane.exitCode === null && !this.replaying) {
-      void this.api.backend.invoke('write', { sessionId: this.sessionId, data });
+      for (let at = 0; at < data.length; ) {
+        // Never between the two halves of a character outside the basic plane.
+        const end = at + WRITE_PIECE;
+        const piece = data.slice(at, /[\ud800-\udbff]/.test(data.charAt(end - 1)) ? end + 1 : end);
+        void this.api.backend.invoke('write', { sessionId: this.sessionId, data: piece });
+        at += piece.length;
+      }
     }
   }
 
@@ -317,6 +375,7 @@ export class PaneSession {
     this.unroute?.();
     this.unroute = null;
     this.sessionId = null;
+    this.clipboard.stop();
   }
 
   /** The exited bar (*Exited (code)* and *Restart*), or none for `null`. */

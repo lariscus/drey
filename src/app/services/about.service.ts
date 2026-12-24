@@ -47,7 +47,7 @@ export interface BuildInfo {
  * Also stamps the native window title once at boot from the build info
  * (see {@link applyWindowTitle}).
  *
- * All logic lives here, not in the pane component (CLAUDE.md, "no business
+ * All logic lives here, not in the pane component (AGENTS.md, "no business
  * logic inside components").
  */
 @Injectable({ providedIn: 'root' })

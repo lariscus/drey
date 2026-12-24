@@ -1,4 +1,5 @@
 import { BrowserWindow } from 'electron';
+import { CAPTURE_HOST } from '../shared/ipc-api';
 
 /**
  * Hands keyboard focus back to the renderer after a native surface closed
@@ -10,7 +11,8 @@ import { BrowserWindow } from 'electron';
  * when focus never left.
  */
 export function refocusRenderer(win?: BrowserWindow | null): void {
-  const target = win ?? BrowserWindow.getAllWindows().find((w) => !w.isDestroyed());
+  // The quick capture slip is a window too, and no dialog of Drey belongs to it.
+  const target = win ?? BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && !w.webContents.getURL().startsWith(`app://${CAPTURE_HOST}/`));
   if (!target) {
     return;
   }

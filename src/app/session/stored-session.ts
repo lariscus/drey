@@ -1,5 +1,6 @@
 import type { PaneLayoutSnapshot } from '../panes';
 import { externalDocKey } from '../../../shared/external-open';
+import { backupsNamedIn } from '../workspace';
 import { COMMENTS_BACKUP_ID } from '../services/comments-backup-id';
 import { docKey } from '../services/open-doc';
 import { isExternalTab, type SessionSnapshot, type SessionTab } from './session-snapshot';
@@ -39,13 +40,8 @@ function isLayout(value: unknown): value is PaneLayoutSnapshot {
 }
 
 /** The key a tab's document opens under. */
-function keyOf(tab: SessionTab): string {
+export function keyOf(tab: SessionTab): string {
   return isExternalTab(tab) ? externalDocKey(tab.path) : docKey(tab.vaultId, tab.path);
-}
-
-/** Every copy of unsaved text a stored list names, damaged or not. */
-export function backupsNamedIn(raw: string): string[] {
-  return [...new Set([...raw.matchAll(/"backupId"\s*:\s*"([^"\\]+)"/g)].map((found) => found[1]!))];
 }
 
 /**

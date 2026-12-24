@@ -1,14 +1,15 @@
-import { DestroyRef, Injectable, effect, inject } from '@angular/core';
+import { DestroyRef, Injectable, effect, inject, untracked } from '@angular/core';
 import { DocKindRegistry } from '../plugin-host';
 import type { PaneLayoutSnapshot } from '../panes';
 import { DEFAULT_VIEW_ID, PaneService } from '../panes';
 import { EditorService, docKey } from '../services/editor.service';
 import { HomeViewRouter } from '../services/home-view-router.service';
 import { LogService } from '../services/log.service';
-import type { SessionBackup, VaultFileContent } from '../../../shared/ipc-api';
+import type { SessionBackup, VaultStatus } from '../../../shared/ipc-api';
 import { VaultService } from '../vault';
 import { ViewService } from '../views';
-import { SESSION_KEY, WorkspaceService } from '../workspace';
+import { SESSION_KEY, WorkspaceService, backupsNamedIn, copiesNamedOutside } from '../workspace';
+import { ipcErrorMessage } from '../../../shared/ipc-error';
 import { externalDocKey } from '../../../shared/external-open';
 import { i18n } from '../../../shared/i18n';
 import { type OpenDoc, baseName, holdsUnsavedText, isDirty } from '../services/open-doc';
@@ -17,8 +18,10 @@ import { InputHold } from './input-hold';
 import { keptMeta, keptOver } from './kept-text';
 import { ReleasedBackups } from './released-backups';
 import { isExternalTab, isTextTab, type ExternalTab, type SessionSnapshot, type SessionTab, type TextTab } from './session-snapshot';
-import { dropUnsavedIn, unsavedIn } from './closed-session';
-import { EMPTY_LAYOUT, backupsNamedIn, isBrokenList, keepUnreadList, readStoredSession, unnamedBackups, type StoredSession } from './stored-session';
+import { dropUnsavedIn, giveUpIn, unsavedIn } from './closed-session';
+import { EMPTY_LAYOUT, isBrokenList, keepUnreadList, keyOf, readStoredSession, unnamedBackups, type StoredSession } from './stored-session';
+import { readTabs, type ReadTab, type TabReads } from './tab-reads';
+import { copyOf, isFolderMissing, standingOf, withWaiting, type Layouts } from './waiting-tabs';
 import { TabsComingBack } from '../services/tabs-coming-back';
 
 const LAYOUT_DEBOUNCE = 400;
@@ -26,11 +29,12 @@ const BACKUP_DEBOUNCE = 700;
 /** Typing without a pause does not put either off for longer. */
 const MAX_WAIT = 3000;
 
-/** What the parallel reads of a restore found for one tab. */
-interface TabReads {
-  readonly backup: SessionBackup | null;
-  readonly file: VaultFileContent | null;
-}
+/** A tab that could not be given back now and is tried again: its unsaved text is still there. */
+const WAITS = Symbol('waits');
+/** The key a tab opened under, or null when it did not. */
+type Reopened = string | typeof WAITS | null;
+
+const reachableOf = (folders: readonly VaultStatus[]): Set<string> => new Set(folders.filter((folder) => folder.exists).map((folder) => folder.id));
 
 /**
  * Restores the editor to the exact layout it had on the previous launch
@@ -43,8 +47,8 @@ interface TabReads {
  * buffer text needs a real file (it can be large and must not be lost); the
  * main process keeps those under `<userData>/session-backups/`.
  *
- * `App` calls `restore()` once at startup, after the vault and config are
- * known and before the "open today's note" fallback. Persistence then runs
+ * `App` calls `restore()` once at startup, after the folders and config are
+ * known (whether the folders are there or not) and before the "open today's note" fallback. Persistence then runs
  * off a single effect for the rest of the session.
  */
 @Injectable({ providedIn: 'root' })
@@ -63,15 +67,21 @@ export class SessionService {
   private written = new Set<string>();
   private readonly released = new ReleasedBackups();
   /**
-   * Tabs with unsaved text that could not come back at this start (the vault is missing, the backup could not be
-   * read): they stay in the snapshot, and their backups on disk, for the next one.
+   * Tabs that cannot be opened now (their folder is missing, the backup could not be read): they stay in the
+   * snapshot, in the places of {@link places}, and their backups on disk, for when they can.
    */
-  private parked: (TextTab | ExternalTab)[] = [];
+  private parked = new Set<SessionTab>();
+  private places: Layouts = {};
+  /** The folders that were there when the tabs were last given back. */
+  private reachable: ReadonlySet<string> = new Set();
   /** Files that could not be read at this start; their unsaved text was opened instead. */
   private unreadable: string[] = [];
 
   private ready = false;
-  private restoring = false;
+  /** The tabs that wait are read or opened now. */
+  private isBringingBack = false;
+  /** While those that were read open: for a moment nothing is stored. */
+  private opening: Promise<void> | null = null;
   private readonly comingBack = inject(TabsComingBack);
   /** The window is about to start over on another workspace: what is stored for this one is final. */
   private leaving = false;
@@ -93,7 +103,7 @@ export class SessionService {
   }
 
   constructor() {
-    this.workspaces.keepSession({ leave: () => this.leave(), leaveUnstored: () => this.leaveUnstored(), dropUnsaved: () => this.dropUnsaved(), stay: () => this.stay(), unsavedIn: (key) => unsavedIn(key, this.api ?? null), dropUnsavedIn: (key, ids) => this.dropUnsavedOf(key, ids) });
+    this.workspaces.keepSession({ leave: () => this.leave(), leaveUnstored: () => this.leaveUnstored(), dropUnsaved: (waiting) => this.dropUnsaved(waiting), waitingTexts: (besides) => this.waitingTexts(besides), stay: () => this.stay(), unsavedIn: (key) => unsavedIn(key, this.api ?? null), dropUnsavedIn: (key, ids) => this.dropUnsavedOf(key, ids) });
     // One subscription to everything that defines "the session": the open
     // documents (buffers, dirty state, kind) and the pane layout. It no-ops
     // until `restore()` has run so the initial re-open doesn't thrash the
@@ -102,11 +112,16 @@ export class SessionService {
       this.editor.openDocs();
       this.panes.snapshot();
       this.panes.snapshotOtherViews();
-      if (!this.ready || this.restoring) {
+      if (!this.ready) {
         return;
       }
       this.layoutSave.schedule();
       this.backupSave.schedule();
+    });
+
+    effect(() => {
+      this.vault.vaults();
+      untracked(() => this.lookForFolders());
     });
 
     if (typeof window !== 'undefined') {
@@ -130,8 +145,9 @@ export class SessionService {
    * Rebuilds the previous session. Returns `true` when at least one tab was
    * restored, so `App` can skip its "open today's note" fallback.
    *
-   * A tab whose vault is no longer registered is dropped, the rest restore. Of a list that is damaged or of another
-   * version comes back what can be read (`stored-session.ts`), and the owner is told.
+   * A tab whose folder is missing waits for it (`waiting-tabs.ts`); one whose folder is no longer registered is dropped,
+   * the rest restore. Of a list that is damaged or of another version comes back what can be read
+   * (`stored-session.ts`), and the owner is told.
    */
   async restore(): Promise<boolean> {
     let restoredAny = false;
@@ -140,92 +156,167 @@ export class SessionService {
     // doc kind or opener may switch views -- the snapshot knows the places.
     this.views.settleStartup();
     await this.workspaces.ready;
+    const folders = this.vault.vaults();
     const releaseHomeViews = this.homeViews.suspend();
     try {
       const stored = await this.readStored();
-      if (stored === null) {
-        return false;
+      if (stored !== null) {
+        this.comingBack.active.set(true);
+        this.places = { ...stored.views, [DEFAULT_VIEW_ID]: stored.layout };
+        this.parked = new Set(stored.tabs);
+        restoredAny = await this.giveBack(await this.readParked(folders));
+        this.log.record('info', `[startup] renderer: session restored (${this.editor.openDocs().length} tabs) in ${Math.round(performance.now())}ms since navigation start`);
+        this.tell(stored.whole ? [] : [i18n.t('session.damaged')]);
       }
-      const { tabs, layout, views } = stored;
-
-      this.restoring = true;
-      this.comingBack.active.set(true);
-      const restoredKeys = new Set<string>();
-      // Milestone 61: every tab's IPC read goes out in parallel first —
-      // the loop below used to be one serial `readVaultFile` /
-      // `readSessionBackup` round trip per tab, a visible tail with many
-      // tabs. Tabs still OPEN (and doc kinds still restore) sequentially:
-      // `openFile`'s replacement logic and the pane layout expect order.
-      const present = tabs.filter((tab) => !this.parkOfMissingVault(tab));
-      const validTabs = present.filter(
-        (tab) => tab.vaultId === null || this.vault.vaults().some((v) => v.id === tab.vaultId),
-      );
-      const prefetched = await Promise.all(validTabs.map((tab) => this.prefetchTab(tab)));
-      for (const [index, tab] of validTabs.entries()) {
-        // The key of the doc the restore actually opened: what the layout keeps and D-332's check skips.
-        const key = await this.restoreTab(tab, prefetched[index]!).catch((error: unknown) => this.parkFailed(tab, error));
-        if (key !== null) {
-          restoredKeys.add(key);
-          if ('pinned' in tab && tab.pinned === true) {
-            this.editor.setPinned(key, true);
-          }
-        }
-      }
-      const keep = (p: string): boolean => restoredKeys.has(p);
-      // Each view gets its own layout back (ADR-0089); the active one is
-      // the one ViewService restored from its own storage.
-      const layouts: Record<string, PaneLayoutSnapshot> = {
-        ...views,
-        [DEFAULT_VIEW_ID]: layout,
-      };
-      const known = new Set(this.views.views().map((v) => v.id));
-      const active = this.views.activeId();
-      const others = Object.fromEntries(
-        Object.entries(layouts).filter(([id]) => id !== active && known.has(id)),
-      );
-      this.panes.restoreOtherViews(others, keep);
-      restoredAny = this.panes.restore(layouts[active] ?? EMPTY_LAYOUT, keep);
-      // A tab only a vanished view held has no place any more; a document
-      // held by no view cannot stay open (ADR-0089).
-      const placed = this.panes.allTabKeys();
-      for (const key of restoredKeys) {
-        if (placed.has(key)) {
-          continue;
-        }
-        const doc = this.editor.docFor(key);
-        if (doc !== null && doc.kind === 'text' && isDirty(doc)) {
-          // Unsaved text is never closed unasked: it gets a place in the view that is shown.
-          this.panes.open(key);
-          restoredAny = true;
-        } else {
-          void this.editor.closeTab(key, { silent: true });
-        }
-      }
-      this.keepOpenedMeanwhile(restoredKeys, placed);
-      const told = [
-        ...(stored.whole ? [] : [i18n.t('session.damaged')]),
-        ...(this.unreadable.length > 0 ? [i18n.t('session.unreadable', { files: this.unreadable.join(', ') })] : []),
-      ];
-      if (told.length > 0) {
-        this.editor.error.set(told.join(' '));
-      }
-      this.log.record(
-        'info',
-        `[startup] renderer: session restored (${restoredKeys.size} tabs) in ${Math.round(
-          performance.now(),
-        )}ms since navigation start`,
-      );
     } catch (error) {
       // Nothing stored may block the startup.
       this.log.record('error', `the session could not be restored: ${String(error)}`);
     } finally {
       releaseHomeViews();
-      this.restoring = false;
       this.comingBack.active.set(false);
       this.ready = true;
       void this.pruneReleasedBackups();
     }
+    this.lookAgain(folders);
     return restoredAny;
+  }
+
+  /** Reads what the parked tabs need whose folder is there; those of a folder that is gone for good leave the list. */
+  private async readParked(folders: readonly VaultStatus[], again = false): Promise<ReadTab[]> {
+    this.parked = new Set([...this.parked].filter((tab) => standingOf(tab, folders) !== 'gone'));
+    const present = [...this.parked].filter((tab) => standingOf(tab, folders) === 'here');
+    const reads = await readTabs(present, { api: this.api, isReachable: (vaultId) => this.vault.isReachable(vaultId) }, again);
+    // One that does not give its files yet counts as missing: the next look at the folders tries it again.
+    const silent = new Set(reads.filter((read) => read.waits).map((read) => read.tab.vaultId));
+    this.reachable = new Set([...reachableOf(folders)].filter((id) => !silent.has(id)));
+    return reads;
+  }
+
+  /**
+   * Opens the tabs that were read in their {@link places}, beside the tabs of `standing`, which are open already. One
+   * that cannot be opened now stays in {@link parked}. True when the view that is shown holds a tab.
+   */
+  private async giveBack(reads: readonly ReadTab[], standing: ReadonlySet<string> = new Set()): Promise<boolean> {
+    this.unreadable = [];
+    const restoredKeys = new Set<string>();
+    // One after another: `openFile`'s replacement logic and the pane layout expect order.
+    for (const { tab, pre } of reads.filter((read) => !read.waits)) {
+      // The key of the doc the restore actually opened: what the layout keeps and D-332's check skips.
+      const key = await this.restoreTab(tab, pre).catch((error: unknown) => this.failed(tab, error));
+      if (key === WAITS || (key === null && this.mayReturn(tab))) {
+        continue;
+      }
+      this.parked.delete(tab);
+      if (key !== null) {
+        restoredKeys.add(key);
+        if ('pinned' in tab && tab.pinned === true) {
+          this.editor.setPinned(key, true);
+        }
+      }
+    }
+    return this.placeTabs(this.places, restoredKeys, standing);
+  }
+
+  /** Lays the open tabs out in every view; true when the shown one holds a tab. */
+  private placeTabs(layouts: Layouts, restoredKeys: ReadonlySet<string>, standing: ReadonlySet<string>): boolean {
+    const keep = (p: string): boolean => restoredKeys.has(p) || (standing.has(p) && this.openKey(p) !== null);
+    // Each view gets its own layout back (ADR-0089); the active one is
+    // the one ViewService restored from its own storage.
+    const known = new Set(this.views.views().map((v) => v.id));
+    const active = this.views.activeId();
+    const others = Object.fromEntries(
+      Object.entries(layouts).filter(([id]) => id !== active && known.has(id)),
+    );
+    this.panes.restoreOtherViews(others, keep);
+    let restoredAny = this.panes.restore(layouts[active] ?? EMPTY_LAYOUT, keep);
+    // A tab only a vanished view held has no place any more; a document
+    // held by no view cannot stay open (ADR-0089).
+    const placed = this.panes.allTabKeys();
+    for (const key of restoredKeys) {
+      if (placed.has(key)) {
+        continue;
+      }
+      const doc = this.editor.docFor(key);
+      if (doc !== null && doc.kind === 'text' && isDirty(doc)) {
+        // Unsaved text is never closed unasked: it gets a place in the view that is shown.
+        this.panes.open(key);
+        restoredAny = true;
+      } else {
+        void this.editor.closeTab(key, { silent: true });
+      }
+    }
+    this.keepOpenedMeanwhile(restoredKeys, placed);
+    return restoredAny;
+  }
+
+  private tell(about: readonly string[]): void {
+    const told = [...about, ...(this.unreadable.length > 0 ? [i18n.t('session.unreadable', { files: this.unreadable.join(', ') })] : [])];
+    if (told.length > 0) {
+      this.editor.error.set(told.join(' '));
+    }
+  }
+
+  /** Brings the tabs that wait back once a folder is there that was missing. */
+  private lookForFolders(): void {
+    if (!this.ready || this.leaving || this.isBringingBack) {
+      return;
+    }
+    const before = this.reachable;
+    this.reachable = reachableOf(this.vault.vaults());
+    if (this.parked.size > 0 && [...this.reachable].some((id) => !before.has(id))) {
+      void this.bringBackWaiting();
+    }
+  }
+
+  /** After a look at `folders`: what changed about them meanwhile. */
+  private lookAgain(folders: readonly VaultStatus[]): void {
+    if (this.vault.vaults() !== folders) {
+      this.lookForFolders();
+    }
+  }
+
+  /** Reads first, however long the folder takes: the window works on and stores what is typed. Then the tabs open at once. */
+  private async bringBackWaiting(): Promise<void> {
+    const folders = this.vault.vaults();
+    this.isBringingBack = true;
+    try {
+      const reads = await this.readParked(folders, true);
+      if (this.leaving) {
+        this.reachable = new Set(); // Should the window stay after all, it looks again.
+      } else if (reads.some((read) => !read.waits)) {
+        this.opening = this.openWaiting(reads);
+        await this.opening;
+      }
+    } catch (error) {
+      this.log.record('error', `the tabs of a folder that is back could not be opened: ${String(error)}`);
+    } finally {
+      this.opening = null;
+      this.isBringingBack = false;
+    }
+    this.lookAgain(folders);
+  }
+
+  /** Opens them among the tabs that stand, which keep the front. Until then the stored session stays as it is. */
+  private async openWaiting(reads: readonly ReadTab[]): Promise<void> {
+    this.input.hold();
+    const stored = this.storeNow();
+    this.ready = false;
+    const releaseHomeViews = this.homeViews.suspend();
+    try {
+      await stored;
+      const standing = new Set(this.editor.openDocs().map((doc) => doc.key));
+      this.places = this.layoutsNow();
+      await this.giveBack(reads, standing);
+      this.tell([]);
+    } finally {
+      releaseHomeViews();
+      this.ready = true;
+      if (!this.leaving) {
+        this.input.release();
+      }
+    }
+    this.layoutSave.schedule();
+    this.backupSave.schedule();
   }
 
   /** The stored list. One that is not whole is kept as a copy first, and no text it names counts as given back. */
@@ -239,7 +330,25 @@ export class SessionService {
       keepUnreadList(key, raw);
       this.released.drop(backupsNamedIn(raw));
     }
-    return stored;
+    return stored === null ? null : { ...stored, tabs: this.ownTabs(key, stored.tabs) };
+  }
+
+  /**
+   * A text has one list. One that both the list of plain vaults and that of a workspace name is the workspace's, which
+   * took it along; so it leaves the plain one.
+   */
+  private ownTabs(key: string, tabs: readonly SessionTab[]): SessionTab[] {
+    if (key !== SESSION_KEY) {
+      giveUpIn(SESSION_KEY, tabs.map(copyOf).filter((id) => id !== undefined));
+      return [...tabs];
+    }
+    const elsewhere = copiesNamedOutside(key);
+    return tabs.flatMap((tab) => {
+      if (!elsewhere.has(copyOf(tab) ?? '')) {
+        return [tab];
+      }
+      return isTextTab(tab) && tab.onDisk ? [{ ...tab, backupId: undefined }] : [];
+    });
   }
 
   /** Unsaved texts on disk that no other stored list names: a broken list may have. */
@@ -249,12 +358,15 @@ export class SessionService {
   }
 
   /** A tab that could not come back; its unsaved text waits for the next start. */
-  private parkFailed(tab: SessionTab, error: unknown): null {
+  private failed(tab: SessionTab, error: unknown): typeof WAITS | null {
     this.log.record('error', `the tab "${tab.path}" could not be restored: ${String(error)}`);
-    if ((isTextTab(tab) || isExternalTab(tab)) && tab.backupId !== undefined) {
-      this.parked.push(tab);
-    }
-    return null;
+    return copyOf(tab) === undefined ? null : WAITS;
+  }
+
+  /** A plugin's tab or a file outside the vaults that did not open while a folder is missing: what it shows may lie there. */
+  private mayReturn(tab: SessionTab): boolean {
+    const isVaultFile = tab.vaultId !== null || isTextTab(tab);
+    return !isVaultFile && isFolderMissing(this.vault.vaults());
   }
 
   /**
@@ -270,51 +382,8 @@ export class SessionService {
     }
   }
 
-  /** Whether `tab` waits for the next start: it has unsaved text and its vault is not there (not registered, drive not connected). */
-  private parkOfMissingVault(tab: SessionTab): boolean {
-    if (!isTextTab(tab) || tab.vaultId === null || tab.backupId === undefined) {
-      return false;
-    }
-    if (this.vault.vaults().some((v) => v.id === tab.vaultId && v.exists)) {
-      return false;
-    }
-    this.parked.push(tab);
-    return true;
-  }
-
-  /** One tab's parallel-read result: the backup and/or file content, if any. */
-  private async prefetchTab(tab: SessionTab): Promise<TabReads> {
-    // Only text reads anything (the same `data`-member discrimination
-    // `restoreTab` uses); doc kinds carry their payload.
-    if (!isTextTab(tab) && !isExternalTab(tab)) {
-      return { backup: null, file: null };
-    }
-    const backup = tab.backupId
-      ? (await this.api?.readSessionBackup(tab.backupId).catch(() => null)) ?? null
-      : null;
-    if (isExternalTab(tab)) {
-      return { backup, file: null };
-    }
-    const file =
-      tab.onDisk && this.api
-        ? await this.api
-            .readVaultFile(tab.path, tab.vaultId ?? undefined)
-            .then(
-              (f) => ({
-                content: f.content,
-                modifiedMs: f.modifiedMs,
-                ...(f.title === undefined ? {} : { title: f.title }),
-                // A tab with unsaved text gets that text back and stays open to typing: main still refuses its save.
-                ...(f.otherEncoding === true && backup === null ? { otherEncoding: true as const } : {}),
-              }),
-              () => null,
-            )
-        : null;
-    return { backup, file };
-  }
-
-  /** Reopens one saved tab; answers the key of the doc it opened, or null when the tab could not come back. */
-  private async restoreTab(tab: SessionTab, pre: TabReads): Promise<string | null> {
+  /** Reopens one saved tab; answers the key of the doc it opened, null when the tab could not come back, or that it waits. */
+  private async restoreTab(tab: SessionTab, pre: TabReads): Promise<Reopened> {
     const key = docKey(tab.vaultId, tab.path);
     if (tab.kind === 'image' || tab.kind === 'pdf') {
       // `keepFocused`: restore reopens the WHOLE saved tab set -- the clean-
@@ -324,7 +393,7 @@ export class SessionService {
       return this.openKey(key);
     }
     if (isExternalTab(tab)) {
-      return this.restoreExternal(tab, pre.backup);
+      return this.restoreExternal(tab, pre);
     }
     if (!isTextTab(tab)) {
       // A registered doc kind (ADR-0044): its owner recreates the tab from
@@ -354,20 +423,21 @@ export class SessionService {
    * A file outside the vaults. Without unsaved text only a routed one comes back (D-328: main reads it in any run); one
    * with unsaved text always does, on its file or, when that cannot be read, on what was last read of it.
    */
-  private async restoreExternal(tab: ExternalTab, kept: SessionBackup | null): Promise<string | null> {
+  private async restoreExternal(tab: ExternalTab, { backup: kept, outside }: TabReads): Promise<Reopened> {
     const key = externalDocKey(tab.path);
     if (kept === null) {
       if (await this.backupIsThere(tab.backupId)) {
-        this.parked.push(tab);
-        return null;
+        return WAITS;
       }
-      if ((await this.api?.readExternalFile(tab.path).then((file) => file.routed === true, () => false)) !== true) {
+      if (outside?.routed !== true) {
         return null;
       }
     } else if (this.holdsOther(key)) {
       return this.giveBackBeside(tab, kept.content);
     }
-    await this.editor.openExternalFile(tab.path, tab.viewMode === 'view' ? { viewMode: 'view' } : {});
+    if (outside !== null) {
+      await this.editor.openExternalFile(tab.path, { prefetched: outside, ...(tab.viewMode === 'view' ? { viewMode: 'view' as const } : {}) });
+    }
     if (kept === null) {
       return this.openKey(key);
     }
@@ -379,26 +449,22 @@ export class SessionService {
   }
 
   /** A text tab: from its file, its backup, or both; the key it opened under. */
-  private async restoreText(tab: TextTab, pre: TabReads): Promise<string | null> {
+  private async restoreText(tab: TextTab, pre: TabReads): Promise<Reopened> {
     const key = docKey(tab.vaultId, tab.path);
     if (pre.backup === null && (await this.backupIsThere(tab.backupId))) {
-      this.parked.push(tab);
-      return null;
+      return WAITS;
     }
     const kept = pre.backup;
     if (kept !== null && this.holdsOther(key)) {
       return this.giveBackBeside(tab, kept.content);
     }
-    if (tab.onDisk) {
-      // `prefetched`: the parallel read from `restore()`: a null (failed
-      // read) falls back to `openFile`'s own read so the error path and
-      // its UX stay exactly the sequential-era behaviour.
-      await this.editor.openFile(tab.path, tab.vaultId ?? undefined, {
-        keepFocused: true,
-        ...(pre.file !== null ? { prefetched: pre.file } : {}),
-      });
+    if (pre.file !== null) {
+      await this.editor.openFile(tab.path, tab.vaultId ?? undefined, { keepFocused: true, prefetched: pre.file });
     }
     if (kept === null) {
+      if (pre.failure !== undefined && this.openKey(key) === null) {
+        this.editor.error.set(ipcErrorMessage(pre.failure));
+      }
       return tab.onDisk ? this.openKey(key) : null;
     }
     if (this.openKey(key) !== null) {
@@ -446,7 +512,8 @@ export class SessionService {
   }
 
   private givenBack(key: string, tab: TextTab | ExternalTab): string | null {
-    if (tab.backupId !== undefined) {
+    // A copy another workspace's list names too stays that one's: here the text gets a copy of its own.
+    if (tab.backupId !== undefined && !copiesNamedOutside(this.key()).has(tab.backupId)) {
       this.backupIds.set(key, tab.backupId);
       this.written.add(tab.backupId);
     }
@@ -468,14 +535,15 @@ export class SessionService {
 
   // --- persistence ---------------------------------------------------
 
+  /** Every view's layout, the tabs that wait in their places: the active view's lives in the pane signals, the others in slots. */
+  private layoutsNow(): Record<string, PaneLayoutSnapshot> {
+    const now = { ...this.panes.snapshotOtherViews(), [this.panes.activeViewId()]: this.panes.snapshot() };
+    return withWaiting(now, this.places, new Set([...this.parked].map(keyOf)));
+  }
+
   private buildSnapshot(): SessionSnapshot {
-    // The active view's layout lives in the pane signals, the others in
-    // parked slots; Notes goes in `layout`, the rest in `views`.
-    const all: Record<string, PaneLayoutSnapshot> = {
-      ...this.panes.snapshotOtherViews(),
-      [this.panes.activeViewId()]: this.panes.snapshot(),
-    };
-    const { [DEFAULT_VIEW_ID]: notes, ...rest } = all;
+    // Notes goes in `layout`, the rest in `views`.
+    const { [DEFAULT_VIEW_ID]: notes, ...rest } = this.layoutsNow();
     const layout = notes ?? EMPTY_LAYOUT;
     const keys = this.panes.allTabKeys();
     const tabs: SessionTab[] = [];
@@ -572,6 +640,13 @@ export class SessionService {
    * that has none yet. False when unsaved text would not come back.
    */
   async flushNow(): Promise<boolean> {
+    if (this.opening !== null) {
+      await this.opening.catch(() => undefined);
+    }
+    return this.storeNow();
+  }
+
+  private async storeNow(): Promise<boolean> {
     if (!this.ready) {
       return !this.editor.openDocs().some(holdsUnsavedText);
     }
@@ -584,6 +659,7 @@ export class SessionService {
    * typed, or it would be in no copy. False when it could not be stored; the window then goes on as before.
    */
   private async leave(): Promise<boolean> {
+    await this.opening?.catch(() => undefined);
     this.input.hold();
     if (!(await this.flushNow()) && this.editor.openDocs().some(holdsUnsavedText)) {
       this.editor.error.set(i18n.t('session.not_kept'));
@@ -599,11 +675,19 @@ export class SessionService {
     this.leaving = true;
   }
 
-  /** Closes the tabs whose text the owner gave up, and stores the session without them: their copies go. */
-  private async dropUnsaved(): Promise<void> {
+  /** The copies of tabs that wait, but not those of the vault `besides`. */
+  private waitingTexts(besides: string | null): string[] {
+    return [...this.parked].filter((tab) => besides === null || tab.vaultId !== besides).map(copyOf).filter((id) => id !== undefined);
+  }
+
+  /** Closes the tabs whose text the owner gave up, those of the `waiting` copies too, and stores the session without them: their copies go. */
+  private async dropUnsaved(waiting: readonly string[]): Promise<void> {
+    await this.opening?.catch(() => undefined);
     for (const doc of this.editor.openDocs().filter(holdsUnsavedText)) {
       await this.editor.closeTab(doc.key, { silent: true });
     }
+    this.parked = new Set([...this.parked].filter((tab) => !waiting.includes(copyOf(tab) ?? '')));
+    waiting.forEach((id) => this.written.add(id));
     this.leaving = false;
     await this.flushNow();
     this.leaving = true;
@@ -617,6 +701,7 @@ export class SessionService {
   private stay(): void {
     this.leaving = false;
     this.input.release();
+    this.lookForFolders();
   }
 
   private async flushBackups(): Promise<boolean> {
@@ -652,10 +737,12 @@ export class SessionService {
     return results.every((write) => write.status === 'fulfilled');
   }
 
-  /** Backups this run holds that no open tab needs any more: their text was saved or discarded. */
+  /** Backups this run holds that no tab needs any more, here or in another stored list: their text was saved or discarded. */
   private staleBackups(): string[] {
     const live = new Set([...this.backupIds].filter(([key]) => this.editor.docFor(key)?.kind === 'text').map(([, id]) => id));
-    return [...this.written].filter((id) => !live.has(id));
+    const stale = [...this.written].filter((id) => !live.has(id));
+    const elsewhere = stale.length === 0 ? live : copiesNamedOutside(this.key());
+    return stale.filter((id) => !elsewhere.has(id));
   }
 
   /** The texts a session that is not open keeps, given up by the owner. */
@@ -667,7 +754,7 @@ export class SessionService {
 
   /** On startup: finishes the deletions the last run did not. Any other backup may hold text nobody was given back. */
   private async pruneReleasedBackups(): Promise<void> {
-    const kept = new Set([...this.backupIds.values(), ...this.parked.map((tab) => tab.backupId)]);
+    const kept = new Set([...this.backupIds.values(), ...[...this.parked].map(copyOf), ...copiesNamedOutside(this.key())]);
     const gone = this.released.ids().filter((id) => !kept.has(id));
     if (gone.length > 0) {
       await this.api?.deleteSessionBackups?.(gone).then(() => this.released.drop(gone), () => undefined);

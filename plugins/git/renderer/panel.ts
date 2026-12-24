@@ -25,6 +25,7 @@ import {
   keyOf,
   pullButtonLabel,
   pushButtonLabel,
+  remoteBlock,
   repoLabel,
   syncText,
   unreadText,
@@ -432,17 +433,25 @@ export function createSourceControlWidget(
       );
       moreButton.setAttribute('aria-haspopup', 'menu');
       moreButton.setAttribute('aria-expanded', 'false');
+      // Always in sight (git.css): one that cannot be used stays in its place, greyed, and says why.
+      for (const button of [pullButton, pushButton, moreButton]) {
+        button.classList.add('git-head-action');
+      }
+      const show = (button: HTMLButtonElement, label: string, reason: string | null): void => {
+        button.disabled = reason !== null;
+        button.title = reason ?? label;
+        button.setAttribute('aria-label', label);
+      };
       const render = (): void => {
         const vault = session.currentOk();
-        const off = vault === null || state.busy !== null;
-        // A plugin-managed vault (SDK 1.32) refuses pull and push
-        // main-side; a repository found by the scan (T-0045) too.
-        const locked = vault !== null && (vault.managedBy !== null || vault.discovered);
-        pullButton.disabled = off || locked;
-        pushButton.disabled = off || locked;
-        moreButton.disabled = state.busy !== null;
-        setLabel(pullButton, pullButtonLabel(api.i18n, vault?.status.behind ?? 0));
-        setLabel(pushButton, pushButtonLabel(api.i18n, vault?.status.ahead ?? 0));
+        const found = {
+          busy: state.busy !== null,
+          inWorkspace: state.inWorkspace,
+          vaultName: vault === null ? '' : (state.names.get(vault.vaultId) ?? vault.vaultId),
+        };
+        show(pullButton, pullButtonLabel(api.i18n, vault?.status.behind ?? 0), remoteBlock(api.i18n, 'pull', vault, found));
+        show(pushButton, pushButtonLabel(api.i18n, vault?.status.ahead ?? 0), remoteBlock(api.i18n, 'push', vault, found));
+        show(moreButton, t('git.more'), found.busy ? t('git.more.off.busy') : null);
       };
       host.append(pullButton, pushButton, moreButton);
       render();

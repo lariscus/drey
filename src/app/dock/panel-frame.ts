@@ -46,6 +46,7 @@ import { WidgetRegistryService } from './widget-registry.service';
   host: {
     '[class.dragging]': 'isDragging()',
     '[class.active]': 'isActive()',
+    '[attr.data-panel-id]': 'panelId()',
   },
 })
 export class PanelFrame implements OnInit {

@@ -20,7 +20,7 @@ import { SharedTreeReads } from './shared-tree-reads';
  * for components to read. Holds no logic beyond "call the IPC bridge and
  * remember the result" -- the actual vault logic (persistence, directory
  * reading) lives in the main process (electron/vault-manager.ts), per
- * CLAUDE.md's "no business logic inside components" (this extends to "no
+ * AGENTS.md's "no business logic inside components" (this extends to "no
  * filesystem access outside the main process" -- see ADR-0001).
  *
  * Since ADR-0051 the service mirrors the whole vault REGISTRY: every

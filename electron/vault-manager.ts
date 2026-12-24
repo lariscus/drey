@@ -342,6 +342,8 @@ export class VaultManager {
 
   private assertMutable(named: string, relativePath: string, change: ChangeOf = 'content'): void {
     const { id: vaultId, name, path: root } = this.registrationFor(named);
+    // Never made anew: an empty folder in its place would pass for the real one, and its tabs would find no files.
+    this.existingRootOf(vaultId);
     if (this.workspace?.readOnly.has(vaultId) === true) {
       throw new Error(`${name} is read only.`);
     }
@@ -1090,6 +1092,14 @@ export class VaultManager {
     // the ledger's directory-prefix rule.
     this.ownWrites?.recordStructural(resolvedVault.id, dirRelToVault);
     return `${ATTACHMENTS_DIR}/${name}`;
+  }
+
+  /** Takes back what {@link saveAsset} just wrote, when the note that was to name it could not be written. */
+  async dropAsset(stored: string, noteRelPath: string, vaultId?: string): Promise<void> {
+    const file = this.resolveAssetPath(`${noteRelPath.slice(0, noteRelPath.lastIndexOf('/') + 1)}${stored}`, vaultId);
+    if (file !== null) {
+      await fsp.rm(file, { force: true }).catch(() => undefined);
+    }
   }
 
   /**

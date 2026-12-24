@@ -95,7 +95,7 @@ export interface OpenDocumentInfo {
    * changed file). Absent = false. A conversation's note and selection chips do not follow it.
    */
   readonly readOnly?: boolean;
-  /** SDK 1.227: the file is not UTF-8 text, so nothing may change it (`setBuffer` answers false). Absent = false. */
+  /** SDK 1.226: the file is not UTF-8 text, so nothing may change it (`setBuffer` answers false). Absent = false. */
   readonly otherEncoding?: boolean;
 }
 

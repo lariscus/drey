@@ -66,6 +66,7 @@ import { TooltipService } from './tooltip';
 import { watchScrollActivity } from './scrollbars/scroll-activity';
 import { opensDailyNote } from './startup-daily';
 import { focusShownText } from './startup-focus';
+import { FocusRoundService } from './focus-round';
 
 /**
  * Root shell: a custom titlebar with the HTML menu bar, then a
@@ -168,18 +169,8 @@ export class App {
     destroyRef.onDestroy(() => observer.disconnect());
   }
 
-  /** Guards the one-shot "open today's daily note on startup" effect. */
-  private dailyNoteStartupDone = false;
-
-  /** Moves editor focus to the next (`+1`) / previous (`-1`) pane, wrapping. */
-  private stepPaneFocus(dir: 1 | -1): void {
-    const ids = this.panes.paneIds();
-    if (ids.length < 2) {
-      return;
-    }
-    const at = Math.max(0, ids.indexOf(this.panes.focusedId()));
-    this.panes.focus(ids[(at + dir + ids.length) % ids.length]);
-  }
+  /** Guards the one-shot start-up effect. */
+  private startupDone = false;
 
   constructor() {
     this.tooltips.start();
@@ -233,7 +224,7 @@ export class App {
     // its own right-click menu in place of the OS one.
     inject(EditorContextMenuService).start();
 
-    // Startup, once, after both the vault path and the persisted config are
+    // Startup, once, after both the registered folders and the persisted config are
     // known: restore the previous session's layout + tabs (ADR-0043), then
     // fall back to opening today's daily note only if nothing was restored.
     // `vault.refresh()` re-runs after saves, so the boolean guard (not just
@@ -243,22 +234,12 @@ export class App {
     const viewService = inject(ViewService);
     const injector = inject(Injector);
     effect(() => {
-      const vaultPath = this.vault.activeVaultPath();
-      const loaded = this.settings.loaded();
-      // No active vault: nothing to restore, but a file the OS handed to Drey
-      // still opens (as an external tab, ADR-0054).
-      if (loaded && this.vault.registryLoaded() && !vaultPath) {
-        void externalOpen.onStartupSettled().then(() => {
-          history.resume();
-          // The splash handover: main shows the (hidden) main window and
-          // closes the splash. Optional-chained: harmless without a bridge.
-          reportStartupReady();
-        });
-      }
-      if (this.dailyNoteStartupDone || !vaultPath || !loaded) {
+      if (this.startupDone || !this.settings.loaded() || !this.vault.registryLoaded()) {
         return;
       }
-      this.dailyNoteStartupDone = true;
+      this.startupDone = true;
+      // Without a main folder (none yet, or it is missing) the session comes back all the same: it keeps what is typed.
+      const hasMainFolder = this.vault.activeVaultPath() !== null;
       void (async () => {
         // The splash's activity line while the tabs come back.
         window.dreyApi?.reportStartupProgress?.({ label: 'Restoring session…', pct: 92 });
@@ -275,16 +256,19 @@ export class App {
         if (reopen !== null) {
           this.settingsTab.open(reopen);
         }
-        if (opensDailyNote({ restored, openedFromOs, shownTabs, openKeys, enabled: this.settings.dailyOpenOnStartup() })) {
+        if (opensDailyNote({ restored, openedFromOs, shownTabs, openKeys, enabled: hasMainFolder && this.settings.dailyOpenOnStartup() })) {
           // Awaited so the window the splash hands over to already carries
           // the daily note instead of gaining it a beat later.
           await this.editor.openDailyNote(formatDate(new Date()));
         }
         // The layouts as they stand now are the saved ones until the owner saves another (D-6).
-        viewService.adoptBaselines();
+        if (hasMainFolder) {
+          viewService.adoptBaselines();
+        }
         history.resume();
         // Once the text is drawn: what is typed right after the start goes into the note that shows.
         afterNextRender(() => focusShownText(this.panes.focusedId()), { injector });
+        // The splash handover: main shows the (hidden) main window and closes the splash.
         reportStartupReady();
       })();
     });
@@ -300,6 +284,7 @@ export class App {
     // App-wide keyboard commands. Features register here the same way; the
     // titlebar menu bar invokes the same command ids.
     const keys = inject(KeybindingService);
+    const i18n = inject(I18nService);
     // The user's chords (Settings → Keyboard shortcuts) — the
     // persisted config, never the Settings draft.
     effect(() => {
@@ -409,18 +394,20 @@ export class App {
       run: () => void history.forward(),
     });
 
-    // The caret through the columns in view and then the docked editors (req-763: no split by hand).
+    // The keys round the open areas. After the next render: run from the palette, its dialog is gone by then.
+    const focusRound = inject(FocusRoundService);
+    const step = (direction: 1 | -1): void => void afterNextRender(() => focusRound.step(direction), { injector });
     keys.register({
       id: 'pane.focusNext',
-      label: 'Focus next pane',
+      label: i18n.t('area.focus_next'),
       keybinding: 'F6',
-      run: () => this.stepPaneFocus(1),
+      run: () => step(1),
     });
     keys.register({
       id: 'pane.focusPrev',
-      label: 'Focus previous pane',
+      label: i18n.t('area.focus_previous'),
       keybinding: 'Shift+F6',
-      run: () => this.stepPaneFocus(-1),
+      run: () => step(-1),
     });
 
     // Fold a whole side dock away (the titlebar toggles + View menu rows).
@@ -452,7 +439,6 @@ export class App {
     // content together, in Chromium's steps; the View menu rows share the
     // ids. Injecting the service also installs its Ctrl+wheel guard.
     const windowZoom = inject(WindowZoomService);
-    const i18n = inject(I18nService);
     keys.register({
       id: 'view.zoomIn',
       label: i18n.t('view.zoom.in'),

@@ -1,9 +1,11 @@
 // i18n: catalog
 import type { DreyPluginApi, PluginRendererModule } from '../../../shared/plugin-api/renderer';
 import type { DataEvent, ExitEvent, TerminalProfile } from '../shared/protocol';
+import { registerFilesMenu } from './files-menu';
 import { registerTerminalSettings } from './settings/terminal-settings';
 import { chooseStartFolder, restoredFolder } from './start-folder';
 import { TerminalPanel } from './terminal-panel';
+import { registerTypeCommand } from './type-command';
 
 /**
  * The terminal plugin's renderer (req-601b): one *Terminal*
@@ -78,6 +80,8 @@ const plugin: PluginRendererModule = {
         }
       },
     });
+    registerTypeCommand(api, panel);
+    registerFilesMenu(api, panel);
     api.ui.registerMenuContributions([
       { menu: 'file', label: api.i18n.t('terminal.cmd.new'), commandId: 'terminal.new' },
     ]);

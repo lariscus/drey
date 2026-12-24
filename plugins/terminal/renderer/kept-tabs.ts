@@ -16,7 +16,7 @@ export function layoutToKeep(tabs: TerminalTabs, sessionOf: (paneId: string) => 
       savePane(tab.root, (id) => {
         const pane = tabs.pane(id);
         const sessionId = sessionOf(id);
-        return pane === undefined ? undefined : { profileId: pane.profileId, cwd: pane.cwd, ...(sessionId === null ? {} : { sessionId }) };
+        return pane === undefined ? undefined : { profileId: pane.profileId, cwd: pane.cwd, ...(pane.here === true ? { here: true } : {}), ...(sessionId === null ? {} : { sessionId }) };
       }) ?? [],
   );
   return { tabs: saved, active: Math.max(0, active) };
@@ -31,7 +31,7 @@ export function restoreKept(tabs: TerminalTabs, kept: KeptTerminalsResult, profi
   const tabIds: string[] = [];
   for (const tab of saved?.tabs ?? []) {
     const leaves = savedLeaves(tab);
-    const panes = tabs.restoreTab(tab, (leaf) => ({ profileId: leaf.profileId, cwd: leaf.cwd, profileName: nameOf(leaf.profileId) }));
+    const panes = tabs.restoreTab(tab, (leaf) => ({ profileId: leaf.profileId, cwd: leaf.cwd, profileName: nameOf(leaf.profileId), ...(leaf.here === true ? { here: true } : {}) }));
     tabIds.push(tabs.activeTab!.id);
     panes.forEach((pane, index) => {
       const sessionId = leaves[index]?.sessionId;

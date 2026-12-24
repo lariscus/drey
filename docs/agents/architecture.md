@@ -1,6 +1,6 @@
 # Architecture and design decisions: the detail
 
-The binding detail behind the invariants in `CLAUDE.md`. Read the bullet of the area you are about to change. A changed invariant needs an ADR.
+The binding detail behind the invariants in `AGENTS.md`. Read the bullet of the area you are about to change. A changed invariant needs an ADR.
 
 ## Process and storage
 

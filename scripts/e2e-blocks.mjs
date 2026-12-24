@@ -96,6 +96,8 @@ export const E2E_BLOCKS = {
   'table-formulas.spec.ts': ['base'],
   'task-meta.spec.ts': ['plugin:tasks', 'base', 'plugin:tags'],
   'tasks.spec.ts': ['plugin:tasks', 'plugin:tags'],
+  'terminal-find.spec.ts': ['plugin:terminal'],
+  'terminal-type-command.spec.ts': ['plugin:terminal'],
   'terminal.spec.ts': ['plugin:terminal'],
   'undo.spec.ts': ['base'],
   'window-zoom.spec.ts': ['base'],

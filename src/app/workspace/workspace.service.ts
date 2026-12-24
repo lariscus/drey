@@ -21,9 +21,9 @@ import { holdsUnsavedText } from '../services/open-doc';
 import { LeaveGuardService } from '../services/leave-guard.service';
 import { UnsavedTabsService } from '../services/unsaved-tabs.service';
 import { VaultService } from '../vault';
-import { carryNotesTabs } from './notes-tabs';
+import { carryNotesTabs, carryUnfiledTexts } from './notes-tabs';
 import { workspaceLetters } from './workspace-initials';
-import { SESSION_KEY, moveKept, renamedIds, startFromShared, usedWorkspaceIds, vaultsOfOpenAlone } from './shared-layout';
+import { SESSION_KEY, moveKept, renamedIds, startFromShared, takeShared, usedWorkspaceIds, vaultsOfOpenAlone } from './shared-layout';
 
 /** What *Add workspace…* did (req-771). */
 export type AddWorkspaceOutcome =
@@ -39,8 +39,10 @@ export interface SessionKeeper {
   leave(): Promise<boolean>;
   /** The same, but nothing is stored: the owner gave the unsaved text up. It is in its tabs until {@link dropUnsaved}. */
   leaveUnstored(): void;
-  /** After {@link leaveUnstored}: the tabs with unsaved text close, and no copy of it stays behind. */
-  dropUnsaved(): Promise<void>;
+  /** After either: the tabs with unsaved text close, and no copy of it stays behind, nor of the `waiting` ones. */
+  dropUnsaved(waiting: readonly string[]): Promise<void>;
+  /** The copies of tabs that cannot be opened now, but not those of the vault `besides`. */
+  waitingTexts(besides: string | null): readonly string[];
   /** The window stays after all. */
   stay(): void;
   /** The unsaved texts of a session that is not open, stored under `key`. */
@@ -129,11 +131,17 @@ export class WorkspaceService {
       this.show(next);
       return;
     }
-    this.reopen();
+    this.reopen(() => carryUnfiledTexts(this.shown ?? null, next.activeId));
   }
 
-  private reopen(): void {
-    this.reopening ??= this.settleUnsaved().then((kept) => (kept ? this.startOver() : undefined));
+  /** `kept`: once the open tabs are stored. */
+  private reopen(kept: () => void = () => undefined): void {
+    this.reopening ??= this.settleUnsaved().then((stored) => {
+      if (stored) {
+        kept();
+        this.startOver();
+      }
+    });
   }
 
   /**
@@ -192,7 +200,7 @@ export class WorkspaceService {
     const isFirst = this.shown === null && id === this.state().activeId;
     await this.leaving(this.api.switchWorkspace(id));
     if (isFirst) {
-      startFromShared(`${SESSION_KEY}:${id}`, SESSION_KEY, (raw) => raw);
+      takeShared(`${SESSION_KEY}:${id}`);
     } else {
       this.carryNotes(id);
     }
@@ -201,10 +209,14 @@ export class WorkspaceService {
 
   /** The notes folder stays beside the next project, and so do its open tabs. */
   private carryNotes(to: string | null): void {
-    const vault = this.notes()?.sources.find((source) => source.kind === 'main')?.vaultId;
-    if (vault !== undefined && this.shown !== undefined) {
+    const vault = this.notesVault();
+    if (vault !== null && this.shown !== undefined) {
       carryNotesTabs(this.shown, to, vault);
     }
+  }
+
+  private notesVault(): string | null {
+    return this.notes()?.sources.find((source) => source.kind === 'main')?.vaultId ?? null;
   }
 
   async create(request: NewWorkspaceRequest): Promise<NewWorkspaceResult> {
@@ -308,13 +320,17 @@ export class WorkspaceService {
     if (!ok) {
       return;
     }
-    const wasActive = view?.active === true;
-    if (!wasActive) {
-      await this.forgetClosed(id, view?.name ?? id);
+    await (view?.active === true ? this.forgetOpen(view) : this.forgetClosed(id, view?.name ?? id));
+  }
+
+  private async forgetOpen({ id, name }: WorkspaceView): Promise<void> {
+    if (this.api === null) {
       return;
     }
     const decision = await this.askUnsaved('workspace.forget.unsaved_title', 'workspace.forget.unsaved');
-    if (decision === 'cancel') {
+    // Those of the notes folder go along to the next project.
+    const waiting = this.session?.waitingTexts(this.notesVault()) ?? [];
+    if (decision === 'cancel' || !(await this.givesUp(waiting.length, name))) {
       return;
     }
     // The workspace leaves the list: a text kept for it would be found nowhere.
@@ -325,12 +341,21 @@ export class WorkspaceService {
       return;
     }
     const state = await this.leaving(this.api.forgetWorkspace(id));
-    await (drops ? this.session?.dropUnsaved() : undefined);
+    await (drops || waiting.length > 0 ? this.session?.dropUnsaved(waiting) : undefined);
     this.carryNotes(state.activeId);
     this.show(state);
     // The window starts over on the workspace that took its place, or on none; Settings comes back open (D-175).
     sessionStorage.setItem(REOPEN_SETTINGS_KEY, 'vault');
     this.startOver();
+  }
+
+  /** Text of files whose folder is missing cannot be saved now: the workspace goes without it, or it stays. */
+  private givesUp(count: number, name: string): Promise<boolean> {
+    return count === 0 ? Promise.resolve(true) : this.dialogs.confirm({
+      title: this.i18n.t('workspace.forget.unsaved_title'),
+      message: this.i18n.t('workspace.forget.unsaved_waiting', { name, count }),
+      confirmLabel: this.i18n.t('workspace.forget.without_them'),
+    });
   }
 
   /** One that is not open may keep unsaved text too. It can be saved only in its tabs: saving opens the workspace, and it stays. */

@@ -13,7 +13,7 @@ Frameless window: custom titlebar, then rail | left dock | centre column (editor
 ## Docks and panels
 
 - Three docks, ordered panels, drag by header between docks, splitter resize, open/close from the dock's 40 px icon strip. A closed panel is only its icon (still draggable). Closing a side dock's last open panel folds it.
-- Panel header: chevron, title, the workspace switcher where a plugin panel asks for it (`workspaceSwitcher`, the component of Files), status value, icon controls on hover/focus. Chevron folds; clicking the header does nothing; right-click offers move/close.
+- Panel header: chevron, title, the workspace switcher where a plugin panel asks for it (`workspaceSwitcher`, the component of Files), status value, icon controls on hover/focus (the Git panel's Pull, Push and More stay in sight, greyed with the reason, in one row). Chevron folds; clicking the header does nothing; right-click offers move/close.
 - The bottom dock puts open panels side by side (at least 260 px each); a full row closes the rightmost to its icon, never squeezes. A folded dock stays mounted (terminals keep running).
 - A panel's View-menu row, strip icon and header *Close* are one toggle: *on screen* (`DockService.shown`).
 - **One frame for Notes and every plugin view that asks for it** (`shared/view-frame.ts`, left 320, right 360; `preset.frame`, as Work and Agents do): same strips and widths, only open panels differ; the bottom dock opens folded and loads nothing until the owner opens it. A panel the frame does not name follows it by its `order` (`view-frame.spec.ts`). Stored layouts migrate by frame revision (`dock/frame-migration.ts`) keeping what is open and widths; user views are never touched. *Reset layout* returns the view's default.
@@ -21,6 +21,8 @@ Frameless window: custom titlebar, then rail | left dock | centre column (editor
 - Calendar takes its content height; its title is the month/year dropdown, with *Today*.
 - A dock may host one docked editor band above its panels.
 - **Files panel:** one section per vault with a header row, in-place create/rename/delete, drag and drop within and across vaults. Under a workspace the main folder has no root row (tree hangs under the panel head; its menu is on the head and empty area); other roots follow after a gap. With a notes folder, *Notes* stands on top with a height limit, and the project follows under a head that is its switcher (`[data-project-switcher]`). Without one, that switcher is the title of the panel head (`headerTitleOf('files')`).
+
+- `F6` / `Shift+F6` go round the open areas (`src/app/focus-round/`): left dock, columns in view, bottom dock, right dock. A panel needs nothing for it: the keys go to its terminal, else to what had them last, else to its first control. A core panel that knows better marks its host `data-area-entry` (Files).
 
 ## Centre column
 

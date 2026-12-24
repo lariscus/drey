@@ -20,6 +20,8 @@ export const TERMINAL_KEPT_COMMANDS: ReadonlySet<string> = new Set([
   'search.open', // the Find panel
   'terminal.new', // Ctrl+Shift+`
   'terminal.newWithProfile', // Ctrl+Shift+Alt+`
+  'pane.focusNext', // F6: the way out of the terminal
+  'pane.focusPrev', // Shift+F6
 ]);
 
 /** The attribute the seam sets on every terminal's host element. */

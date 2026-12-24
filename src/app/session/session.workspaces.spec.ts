@@ -205,4 +205,40 @@ describe('the session of a window and the workspace it was read for', () => {
     expect(session('old')).toBe('its own tabs');
     expect(session()).toContain('plain.md');
   });
+
+  /** Lists from before that name one copy twice: `untitled.md` with the text `copy`, and a clean note in each. */
+  function share(...keys: string[]): void {
+    backups = new Map([['copy', 'typed']]);
+    const tabs = [{ vaultId: null, path: 'untitled.md', kind: 'text', onDisk: false, backupId: 'copy' }, { vaultId: 'v', path: 'plan.md', kind: 'text', onDisk: true }];
+    const layout = { root: { kind: 'leaf', paneId: 'p1' }, panes: { p1: { id: 'p1', tabs: ['untitled.md', 'v::plan.md'], active: 'untitled.md' } }, focusedId: 'p1' };
+    keys.forEach((key) => localStorage.setItem(key, JSON.stringify({ version: 2, savedAt: 1, tabs, layout })));
+  }
+  const shown = (editor: EditorService): string[] => editor.openDocs().map((doc) => doc.path);
+
+  it('a text of a workspace that the list of plain vaults names too shows in the workspace only, and stays there', async () => {
+    share('drey.session', 'drey.session:a');
+    const unread: WorkspaceState = { ...stateOf(null), listUnread: true };
+    first = () => Promise.resolve(unread);
+    const { editor, workspaces } = await startWindow();
+    expect(shown(editor)).toEqual(['plan.md']);
+    push(stateOf('b'));
+    const over = (workspaces as unknown as { startOver(): void }).startOver;
+    await vi.waitFor(() => expect(over).toHaveBeenCalled());
+    expect(session('b') ?? '').not.toContain('copy');
+    first = () => Promise.resolve(stateOf('a'));
+    expect(shown((await startWindow()).editor)).toEqual(['untitled.md', 'plan.md']);
+    expect([...backups]).toEqual([['copy', 'typed']]);
+  });
+
+  it('a text two workspaces name comes back in both, and giving it up in one leaves the other its copy', async () => {
+    share('drey.session:a', 'drey.session:b');
+    first = () => Promise.resolve(stateOf('b'));
+    const { editor, session: window_ } = await startWindow();
+    editor.updateBuffer('untitled.md', 'typed on');
+    await window_.flushNow();
+    expect(backups.get('copy')).toBe('typed');
+    await editor.closeTab('untitled.md', { silent: true });
+    await window_.flushNow();
+    expect([...backups]).toEqual([['copy', 'typed']]);
+  });
 });

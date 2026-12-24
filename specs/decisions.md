@@ -19,7 +19,7 @@ A rejected idea is one line here; reopening one needs the owner's word.
 - No iPad/iPhone Drey running on the device itself (remote control of the board is separate).
 - No stable task ids written into Markdown (built, reverted: permanent noise in the file).
 - No save-state colouring of file names; no autosave (manual save stays); a save never adds frontmatter.
-- No popup window with a field of its own for quick capture: the hotkey opens the day's note in the main window, because a popup is a second, limited place to edit.
+- Quick capture stays a slip of paper: one field and one clipping. No choice of folder, no tags field, no AI, no settings beyond its key.
 - No "New note from template", no split of templates into whole notes and pieces: a template is always inserted at the cursor, without its header.
 - No Templates dock panel, template drag, second template modal, template button, editor snippets or Settings pages for templates and entry format: `Template...` in the slash menu and `/` in the composer.
 - A drop writes a link, never inserts the file's contents.
@@ -53,6 +53,7 @@ A rejected idea is one line here; reopening one needs the owner's word.
 - No third mode beside Dark and Light and no theme file loaded at runtime: a further look is a palette on a mode, so every shipped colour is measured.
 - No splash drawn inside the main window: a small window of its own shows before the app is loaded.
 - No move of existing daily notes into the notes folder, no second search over it, no question before a switch because of running terminals (ADR-0149).
+- No words "unsaved draft" above a note that has no file yet: they annoyed the owner (2026-12-24).
 - No rail Work or Agents item, no switchers-only rail, no divider line in the rail.
 - No terminal in the three shipped views; a disabled plugin stays off.
 - No last-reply buttons always in view, no title that shortens only on hover, no tooltip that returns after a click.

@@ -149,6 +149,45 @@ export function pushButtonLabel(i18n: PluginI18nApi, ahead: number): string {
   return ahead > 0 ? i18n.t('git.push.count', { count: ahead }) : i18n.t('git.push');
 }
 
+/** Why *Pull* or *Push* cannot be used now, as its tooltip; null: it can. */
+export function remoteBlock(
+  i18n: PluginI18nApi,
+  method: 'pull' | 'push',
+  vault: OkVault | null,
+  found: { readonly busy: boolean; readonly inWorkspace: boolean; readonly vaultName: string },
+): string | null {
+  if (vault === null) {
+    return i18n.t(`git.${method}.off.no_repository`);
+  }
+  // A plugin-managed vault (SDK 1.32) and a repository found by the scan (T-0045) are refused main-side.
+  if (vault.managedBy !== null) {
+    return i18n.t('git.cmd.managed_by', { plugin: vault.managedBy });
+  }
+  if (vault.discovered) {
+    return i18n.t(foundKeys(found.inWorkspace).refused, { name: found.vaultName });
+  }
+  if (found.busy) {
+    return i18n.t(`git.${method}.off.busy`);
+  }
+  if (!vault.hasRemote) {
+    return i18n.t(`git.${method}.off.no_remote`);
+  }
+  const { branch, head, upstream, ahead } = vault.status;
+  if (branch === null) {
+    return i18n.t(`git.${method}.off.detached`);
+  }
+  if (method === 'pull') {
+    if (vault.operation !== null) {
+      return i18n.t('git.pull.off.operation');
+    }
+    return upstream === null ? i18n.t('git.pull.off.no_upstream') : null;
+  }
+  if (head === null) {
+    return i18n.t('git.push.off.no_commit');
+  }
+  return upstream !== null && ahead === 0 ? i18n.t('git.push.off.nothing') : null;
+}
+
 /** What the branch button shows: the branch, or where a detached HEAD sits. */
 export function branchLabel(i18n: PluginI18nApi, branch: string | null, head: string | null): string {
   if (branch !== null) {

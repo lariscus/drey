@@ -54,6 +54,11 @@ function onKeyLast(event: KeyboardEvent): void {
   }
 }
 
+/** Whether a modal dialog is open and holds the keyboard. */
+export function modalOpen(): boolean {
+  return open.length > 0;
+}
+
 /** Holds the keyboard in `root` until the returned function is called. Call it when the dialog opens. */
 export function holdModalFocus(root: HTMLElement): () => void {
   const active = document.activeElement;

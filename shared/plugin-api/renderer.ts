@@ -221,7 +221,9 @@ export type {
   TerminalAppearance,
   TerminalHandle,
   TerminalOptions,
+  TerminalPaste,
   TerminalSearchOptions,
+  TerminalSearchResults,
   TerminalSeam,
   TerminalSize,
 } from './terminal';
