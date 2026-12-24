@@ -943,7 +943,9 @@ in the left dock shows its state. Drey uses the Git installed on your computer.
 The panel follows the document you are in.
 
 - **Head**: *Pull*, *Push* and, under *More Git actions*, fetch, commit and
-  push, merge a branch, stash, amend, and the history of the open file.
+  push, merge a branch, stash, amend, and the history of the open file. The three
+  buttons are always there; one that cannot be used is grey, and its tooltip says
+  why.
 - **Branch**: click it to switch, create or check out a branch. At the right end
   you see how many commits wait to be pushed (↑) and pulled (↓).
 - **Message**: write what you changed and press `Ctrl+Enter` to commit the

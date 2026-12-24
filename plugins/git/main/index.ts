@@ -234,6 +234,9 @@ const plugin: MainPluginModule = {
       }
     };
 
+    const hasRemote = async (repo: Repo, upstream: string | null): Promise<boolean> =>
+      upstream !== null || (await git.run(repo.root, ['remote'], { readOnly: true })).trim() !== '';
+
     const computeState = async (vaultId: string, subPath = '', scan?: readonly DiscoveredRepo[]): Promise<VaultGitState> => {
       if (subPath !== '') {
         // A discovered repository: repository-relative paths parsed with
@@ -263,6 +266,7 @@ const plugin: MainPluginModule = {
           operation,
           fetchedAt,
           stashCount,
+          hasRemote: await hasRemote(repo, status.upstream),
           managedBy: null,
           subPath,
           discovered: true,
@@ -305,6 +309,7 @@ const plugin: MainPluginModule = {
         operation,
         fetchedAt,
         stashCount,
+        hasRemote: await hasRemote(repo, status.upstream),
         managedBy: ctx.vault.managedBy(vaultId),
         subPath: '',
         discovered: false,

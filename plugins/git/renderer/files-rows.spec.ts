@@ -13,7 +13,7 @@ const change = (path: string, kind: GitChange['kind'] = 'modified'): GitChange =
 const status = (over: object = {}): object => ({ branch: 'main', head: 'abc', upstream: 'origin/main', ahead: 2, behind: 1, staged: [], unstaged: [], conflicts: [], ...over });
 const repo = (over: object = {}): VaultGitState =>
   ({
-    vaultId: 'v', state: 'ok', root: '/repo', prefix: '', stagedOutside: 0, conflictsOutside: [], operation: null, fetchedAt: null, stashCount: 0,
+    vaultId: 'v', state: 'ok', root: '/repo', prefix: '', stagedOutside: 0, conflictsOutside: [], operation: null, fetchedAt: null, stashCount: 0, hasRemote: true,
     managedBy: null, subPath: '', discovered: false, status: status(), ...over,
   }) as VaultGitState;
 
