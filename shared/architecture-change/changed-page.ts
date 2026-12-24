@@ -4,7 +4,8 @@ export type Fate = 'same' | 'new' | 'gone';
 /** Some words with one look. */
 export interface Run {
   readonly text: string;
-  readonly look: 'plain' | 'strong' | 'em' | 'code';
+  /** `struck`: words the page strikes out itself, which has nothing to do with the change. */
+  readonly look: 'plain' | 'strong' | 'em' | 'code' | 'struck';
   readonly href: string | null;
   readonly fate: Fate;
 }
@@ -24,6 +25,11 @@ export interface PageBlock {
   readonly source: string;
   /** The source it had, when that changes. */
   readonly was: string | null;
+  /**
+   * These are lines of the file as they are written, there to show a change no reader of the page sees or the block above
+   * does not say. They are not part of the page as it reads.
+   */
+  readonly asWritten: boolean;
 }
 
 export interface ChangedPage {

@@ -5,6 +5,7 @@ export type { Affected, Checked, CheckedChange, Standing } from './checked-chang
 export type { CodeFacts, CodeReading, ExportedName, KnownDecision } from './code-facts';
 export { comparePage } from './compare-pages';
 export { isRefused, sentenceOf, type Finding, type FindingKind, type FindingNames, type FindingWeight } from './findings';
+export { withNamedSigns } from './hidden-signs';
 export { parseChange } from './parse-change';
 export { movedIn } from './planned-change';
 export type { PagePlace, PageStep, PlannedChange, PlannedComponent, PlannedDecision, PlannedEdge, PlannedItem } from './planned-change';
