@@ -73,7 +73,7 @@ export interface ReportState {
 
 export interface ChangeReport {
   readonly title: string;
-  /** The plan says that it needs nothing new; then `why` is all there is to say. */
+  /** The plan needs nothing new, and nothing in it or in the check says otherwise; then `why` and `findings` are all there is to say. */
   readonly fits: boolean;
   readonly why: string;
   readonly state: ReportState;
@@ -88,11 +88,13 @@ export interface ChangeReport {
 export function changeReportOf({ change: checked, notAffected }: ChangeReportView): ChangeReport {
   const { change } = checked;
   const byPlace = new Findings(checked);
-  const parts = change.verdict === 'fits' ? [] : partsOf(checked, byPlace, notAffected);
-  const pages = pagesOf(checked, byPlace);
+  const fits = fitsAsItSays(checked);
+  // Only what is drawn may take a finding.
+  const parts = fits ? [] : partsOf(checked, byPlace, notAffected);
+  const pages = fits ? [] : pagesOf(checked, byPlace);
   return {
     title: change.title,
-    fits: change.verdict === 'fits',
+    fits,
     why: change.why,
     state: stateOf(checked),
     unread: checked.codeUnread,
@@ -102,6 +104,10 @@ export function changeReportOf({ change: checked, notAffected }: ChangeReportVie
     findings: byPlace.rest(),
   };
 }
+
+/** The verdict is only a word of the plan: a decision that changes, or a finding with weight, says something else. */
+const fitsAsItSays = ({ change, findings, decisions }: CheckedChange): boolean =>
+  change.verdict === 'fits' && findings.every(({ weight }) => weight === 'noted') && decisions.every(({ stance }) => stance === 'fits');
 
 const shown = (finding: Finding): ReportFinding => ({ weight: finding.weight, text: sentenceOf(finding) });
 
