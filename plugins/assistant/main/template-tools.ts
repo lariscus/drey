@@ -125,6 +125,8 @@ export interface TemplateToolsPort {
   /** Flat walk of the vault's `.md` files (the library listing + existence check). */
   listMarkdownFiles(): Promise<readonly string[]>;
   read(path: string): Promise<string>;
+  /** The text a change replaces, unsaved words of the open tab included; absent: {@link read}. */
+  current?(path: string): Promise<string>;
   /** Announced write — the templates UI reloads on the same round. */
   writeAnnounced(path: string, content: string): Promise<unknown>;
   /** Announced delete to the recycle bin; resolves `true` when trashed. */
@@ -297,8 +299,16 @@ export function createTemplateTools(port: TemplateToolsPort): TemplateTools {
     return { ...(privateRead ? { reason: 'private-read' as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) };
   };
 
+  /** The template's text now, its line ends as `\n`; null: there is none. */
+  const textNow = async (path: string): Promise<string | null> =>
+    (await existingPaths()).has(path) ? (await (port.current ?? port.read)(path)).replace(/\r\n/g, '\n') : null;
+
+  /** The question may stand for minutes: what was typed or saved meanwhile was not in the text he agreed to replace. */
+  const changedSince = async (path: string, before: string | null): Promise<string | null> =>
+    (await textNow(path)) === before ? null : `Error: ${path} changed while the user was asked, so nothing was changed. Read it again with template_read, then decide anew.`;
+
   /** Puts a write to the owner where the group's rule or what the conversation read asks for it; null: it may be written. */
-  const refusedWrite = async (change: { readonly path: string; readonly after: string; readonly exists: boolean }, signal: AbortSignal | undefined): Promise<string | null> => {
+  const refusedWrite = async (change: { readonly path: string; readonly after: string }, signal: AbortSignal | undefined): Promise<string | null> => {
     const reasons = because((await port.asks?.(change.path)) === true);
     const asked = reasons.reason !== undefined || reasons.foreign !== undefined;
     const ask = asked ? (port.confirmDelete ?? port.confirm) : port.confirm;
@@ -308,8 +318,9 @@ export function createTemplateTools(port: TemplateToolsPort): TemplateTools {
     if (!ask) {
       return null;
     }
-    const before = change.exists ? await port.read(change.path) : '';
-    return (await raceSignal(ask({ path: change.path, before, after: change.after, ...reasons }), signal)) ? null : 'The user declined the change.';
+    const before = await textNow(change.path);
+    const agreed = await raceSignal(ask({ path: change.path, before: before ?? '', after: change.after, ...reasons }), signal);
+    return agreed ? changedSince(change.path, before) : 'The user declined the change.';
   };
 
   const list = async (): Promise<string> => {
@@ -373,7 +384,7 @@ export function createTemplateTools(port: TemplateToolsPort): TemplateTools {
     if (exists && !overwrite) {
       return `A template already exists at ${resolved.path}. Pass "overwrite": true to replace it, or choose another name.`;
     }
-    const refused = await refusedWrite({ path: resolved.path, after: content, exists }, signal);
+    const refused = await refusedWrite({ path: resolved.path, after: content }, signal);
     if (refused !== null) {
       return refused;
     }
@@ -404,9 +415,13 @@ export function createTemplateTools(port: TemplateToolsPort): TemplateTools {
     }
     const askDelete = port.confirmDelete ?? port.confirm;
     if (askDelete) {
-      const before = await port.read(resolved.path);
-      if (!(await raceSignal(askDelete({ path: resolved.path, before, after: '', ...because(false) }), signal))) {
+      const before = await textNow(resolved.path);
+      if (!(await raceSignal(askDelete({ path: resolved.path, before: before ?? '', after: '', ...because(false) }), signal))) {
         return 'The user declined the deletion.';
+      }
+      const changed = await changedSince(resolved.path, before);
+      if (changed !== null) {
+        return changed;
       }
     }
     const trashed = await port.remove(resolved.path);

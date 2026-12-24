@@ -10,13 +10,14 @@ import { createTemplateTools, type TemplateChange, type TemplateToolsPort } from
 const CONFIG = { ...DEFAULT_APP_CONFIG, llm: { ...DEFAULT_APP_CONFIG.llm, enabled: true, provider: 'openai-compat', model: 'm1', baseUrl: 'https://models.example.com/v1' } } as typeof DEFAULT_APP_CONFIG;
 
 function world(files = new Map<string, string>()) {
-  const state = { reads: [] as readonly string[], fails: false, agrees: false };
+  const state = { reads: [] as readonly string[], fails: false, agrees: false, locked: false, during: undefined as ((options: NonNullable<ChatCallOptions>) => Promise<void>) | undefined };
+  const built: unknown[] = [];
   /** What the host was told the conversation had read, per call. */
   const told: (readonly string[])[] = [];
   const asked: unknown[] = [];
   const store = new VaultChatNoteStore({
     read: async (path) => files.get(path) ?? Promise.reject(new Error(`missing ${path}`)),
-    writeAnnounced: async (path, content) => void files.set(path, content),
+    writeAnnounced: async (path, content) => (state.locked && content.includes('readForeign') ? Promise.reject(new Error('EBUSY')) : void files.set(path, content)),
     listMarkdownFiles: async () => [...files.keys()],
   });
   const nothing = (): null => null;
@@ -34,9 +35,16 @@ function world(files = new Map<string, string>()) {
     onToolEvent: nothing,
     tasksTool: nothing,
     templateTools: nothing,
+    log: nothing,
+    build: async (order: unknown) => (built.push(order), { ok: true, ticket: 'T-1', started: true }),
+    confirmCall: async (call: unknown) => (asked.push(call), state.agrees ? null : 'Error: declined'),
   } as unknown as ChatEnginePorts;
   const chat = async (_messages: unknown, options: ChatCallOptions): Promise<{ text: string }> => {
     told.push(options!.vaultToolsForeign!());
+    if (state.during !== undefined) {
+      await state.during(options!);
+      return { text: 'Answer.' };
+    }
     if (state.reads.length > 0) {
       await options!.vaultToolsReadForeign!(state.reads);
     }
@@ -44,7 +52,7 @@ function world(files = new Map<string, string>()) {
   };
   const engine = new ChatEngine(store, () => CONFIG, chat as never, () => ({ tools: true, streaming: false, sessions: false, modelListing: false, imageAttachments: false }), ports);
   const ask = (chatPath: string | null, more: Partial<AskRequest> = {}) => engine.ask({ question: 'Hello.', note: null, extraFiles: [], images: [], chatPath, noteKey: null, vaultIds: [], web: false, ...more });
-  return { files, state, told, asked, engine, ask, recorded: (path: string) => readChatNoteFrontmatter(files.get(path)!).readForeign };
+  return { files, state, told, asked, built, ports, engine, ask, recorded: (path: string) => readChatNoteFrontmatter(files.get(path)!).readForeign };
 }
 
 describe('what a chat read of text from others', () => {
@@ -67,6 +75,64 @@ describe('what a chat read of text from others', () => {
     const { chatPath } = await w.ask(null, { extraFiles: [{ path: 'mails/m.md', body: 'x', vaultId: 'v1' }, { path: 'C:/Downloads/report.md', body: 'x' }, { path: 'own.md', body: 'x', vaultId: 'v1' }] });
     expect(w.told).toEqual([['Home/mails', 'report.md']]);
     expect(w.recorded(chatPath)).toEqual(['Home/mails', 'report.md']);
+  });
+
+  it('is kept back while the note cannot say it, and recorded at the next read or turn', async () => {
+    const w = world();
+    const { chatPath } = await w.ask(null);
+    w.state.locked = true;
+    w.state.during = async (options) => {
+      await expect(options.vaultToolsReadForeign!(['example.org'])).rejects.toThrow('text from others');
+      await expect(options.vaultToolsReadForeign!(['example.org'])).rejects.toThrow('text from others');
+      expect(options.vaultToolsForeign!()).toEqual(['example.org']);
+    };
+    await w.ask(chatPath);
+    await expect(w.ask(chatPath, { extraFiles: [{ path: 'mails/m.md', body: 'x', vaultId: 'v1' }] })).rejects.toThrow('assistant.ask.foreign_unrecorded');
+    Object.assign(w.state, { locked: false, during: undefined });
+    await w.ask(chatPath);
+    expect(w.recorded(chatPath)).toEqual(['example.org', 'Home/mails']);
+    const later = world(w.files);
+    await later.ask(chatPath);
+    expect(later.told).toEqual([['example.org', 'Home/mails']]);
+  });
+
+  it('goes with a deleted chat and along with a renamed one, while the turn that runs keeps it', async () => {
+    const w = world();
+    w.state.reads = ['example.org'];
+    const { chatPath } = await w.ask(null);
+    w.state.reads = [];
+    const renamed = chatPath.replace(/[^/]+$/, 'other.md');
+    w.state.during = async (options) => {
+      w.files.set(renamed, w.files.get(chatPath)!.replace(/^readForeign:.*\n/m, ''));
+      w.engine.follow(chatPath, renamed);
+      expect(options.vaultToolsForeign!()).toEqual(['example.org']);
+      w.files.set(chatPath, w.files.get(renamed)!);
+    };
+    await w.ask(chatPath);
+    w.state.during = undefined;
+    await w.ask(renamed);
+    await w.ask(chatPath);
+    expect(w.told.slice(2)).toEqual([['example.org'], []]);
+    w.engine.forget(renamed.slice(0, renamed.lastIndexOf('/')));
+    await w.ask(renamed);
+    expect(w.told.at(-1)).toEqual([]);
+  });
+
+  it('is asked with the whole order before work goes to Crew; declined, or with nobody to ask, nothing starts', async () => {
+    const w = world();
+    const order = `Build it.\n${'x'.repeat(3000)}`;
+    const answers: string[] = [];
+    w.state.during = async (options) => void answers.push(await options.onToolCall!('build', JSON.stringify({ order })));
+    await w.ask(null, { crew: 'elsewhere' });
+    expect([w.asked, w.built]).toEqual([[], [{ kind: 'order', text: order }]]);
+    const from = { crew: 'elsewhere' as const, extraFiles: [{ path: 'mails/m.md', body: 'x', vaultId: 'v1' }] };
+    const { chatPath } = await w.ask(null, from);
+    expect(w.asked).toEqual([{ tool: 'build', args: { order }, foreign: ['Home/mails'] }]);
+    expect(answers.at(-1)).toBe('Error: declined');
+    Object.assign(w.ports, { confirmCall: undefined });
+    await w.ask(chatPath, { crew: 'elsewhere' });
+    expect(answers.at(-1)).toContain('nobody can be asked');
+    expect(w.built).toHaveLength(1);
   });
 
   it('is asked before the answer goes into a comment thread; declined, the words stay in the chat', async () => {
@@ -92,5 +158,22 @@ describe('the template tools after text from others', () => {
     expect(asked).toEqual([{ path: 'templates/a.md', before: '', after: 'x', foreign: ['example.org'] }]);
     expect(await tools({}, written).run('template_write', args)).toContain('example.org');
     expect(written).toEqual([]);
+  });
+
+  it.each([
+    ['template_write', { name: 'a', content: 'new', overwrite: true }],
+    ['template_delete', { name: 'a' }],
+  ])('%s keeps what was typed while the owner was asked', async (tool, args) => {
+    const written: string[] = [];
+    let text = 'old\r\n';
+    const answered = (during: string) => {
+      const port = tools({ listMarkdownFiles: async () => ['templates/a.md'], read: async () => 'on disk', current: async () => text, remove: async (path) => (written.push(path), true), confirmDelete: async () => ((text = during), true) }, written);
+      return port.run(tool, JSON.stringify(args));
+    };
+    expect(await answered('typed meanwhile')).toContain('changed while the user was asked');
+    expect(written).toEqual([]);
+    text = 'old\r\n';
+    await answered('old\n');
+    expect(written).toEqual(['templates/a.md']);
   });
 });

@@ -17,6 +17,9 @@ export const BOUND_KEY = 'assistant.ask.bound';
 /** What it carries is *Private* and its chat could not take the record: nothing is sent. */
 export const UNRECORDED_KEY = 'assistant.ask.unrecorded';
 
+/** The same for text from others (ADR-0152). */
+export const FOREIGN_UNRECORDED_KEY = 'assistant.ask.foreign_unrecorded';
+
 /** The catalog's sentence such a turn fails with while the lists cannot be read and earlier turns carried files. */
 export const UNCHECKED_KEY = 'assistant.ask.history_unchecked';
 
@@ -24,7 +27,7 @@ export const UNCHECKED_KEY = 'assistant.ask.history_unchecked';
 export const CONNECTION_CHANGED_KEY = 'assistant.ask.connection_changed';
 
 /** The catalog keys a turn is refused with before anything is sent. */
-export type AskRefusalKey = typeof BOUND_KEY | typeof UNCHECKED_KEY | typeof UNRECORDED_KEY | typeof CONNECTION_CHANGED_KEY;
+export type AskRefusalKey = typeof BOUND_KEY | typeof UNCHECKED_KEY | typeof UNRECORDED_KEY | typeof FOREIGN_UNRECORDED_KEY | typeof CONNECTION_CHANGED_KEY;
 
 /** Point 9 of the access review: the refusal of `build` in a bound conversation — to the model (Pia's too). */
 export const BUILD_BOUND = HAND_OVER_BOUND;

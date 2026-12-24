@@ -84,7 +84,7 @@ export {
   type RunningTool,
   type StreamingTurn,
 } from './model-conversation';
-export { PRIVATE_UNRECORDED } from './private-unrecorded';
+export { FOREIGN_UNRECORDED, PRIVATE_UNRECORDED } from './private-unrecorded';
 export { deskTurn, remoteTurn, scopedTurn } from './remote-turn';
 export type {
   AfterWriteFailure,

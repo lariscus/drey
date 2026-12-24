@@ -22,6 +22,7 @@ import { ChatEngine } from './chat-engine';
 import { sdkChatOptions } from './sdk-chat-options';
 import { AssistantResponder } from './assistant-responder';
 import { AssistantPromptLayers } from './assistant-prompt-layers';
+import { promptSources } from './prompt-sources';
 import { ensureLayerFile } from './ensure-layer-file';
 import { BuildRelay } from './build-tool';
 import { ViewRelay } from './view-tool';
@@ -222,6 +223,21 @@ const plugin: MainPluginModule = {
         workspaces: turnWorkspaces,
         // req-842: the owner rule over his personal and the active workspace's prompt layer.
         promptLayers: () => promptLayers.composeAll(),
+        promptSources: (message, layers) =>
+          promptSources(
+            {
+              workspaces: turnWorkspaces,
+              folder: async () => {
+                const vaultId = (await turnVaults()).find((vault) => vault.active)?.id;
+                return vaultId === undefined ? null : { vaultId, dir: ctx.appConfig.get().templates.promptsDir };
+              },
+              list: (vaultId) => ctx.vault.listMarkdownFiles({ vaultId }),
+              read: (vaultId, path) => ctx.vault.read(path, { vaultId }),
+            },
+            message,
+            layers,
+          ),
+        confirmCall: (call) => ctx.llm.confirmCall(call),
         log: (message, level) => ctx.log(message, level),
         // ADR-0141: an earlier turn's file, judged first (`judgeRead`), is read in the vault it was judged in — no other.
         readVaultText: (path, vaultId) => ctx.vault.read(path, vaultId === null ? undefined : { vaultId }).catch(() => null),
@@ -310,6 +326,8 @@ const plugin: MainPluginModule = {
             promptsDir: () => ctx.appConfig.get().templates?.promptsDir,
             listMarkdownFiles: () => ctx.vault.listMarkdownFiles(at),
             read: (path) => ctx.vault.read(path, at),
+            // What he sees and what is compared after his answer is the open tab's text, unsaved words included.
+            current: async (path) => (await ctx.vault.openTab(path, at))?.content ?? ctx.vault.read(path, at),
             // D-274: a model's template write or delete never lands outside the vault through a folder link.
             writeAnnounced: (path, content) => ctx.vault.writeAnnounced(path, content, { ...at, insideOnly: true }),
             remove: async (path) => ctx.vault.delete(path, { ...at, insideOnly: true }),

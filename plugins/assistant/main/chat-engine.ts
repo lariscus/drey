@@ -25,7 +25,7 @@ import type {
   TurnManifest,
 } from '../../../shared/llm';
 import { calledToolsOf, manifestFor, manifestUsageOf } from '../../../shared/llm';
-import { accessReach, readsPrivate, vaultAccessOf, type AccessWorkspace, type VaultAccess } from '../../../shared/vault-tools';
+import { accessReach, nobodyToAsk, readsPrivate, vaultAccessOf, type AccessWorkspace, type VaultAccess } from '../../../shared/vault-tools';
 import { connectionKey } from '../../../shared/config/connection-key';
 import { isLocalEndpoint } from '../../../shared/config/local-endpoint';
 import type {
@@ -35,7 +35,7 @@ import type {
   ConversationTitles,
 } from '../../../shared/conversation';
 import { SEED_IDENTITY } from '../../../packages/companion/src';
-import { BOUND_KEY, BUILD_BOUND, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY, EXTERNAL_BOUND, MEMORY_LINE_BOUND, UNRECORDED_KEY, bindTurn, isBound, recordedAttachments, type AskRefusalKey } from './conversation-binding.js';
+import { BOUND_KEY, BUILD_BOUND, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY, EXTERNAL_BOUND, FOREIGN_UNRECORDED_KEY, MEMORY_LINE_BOUND, UNRECORDED_KEY, bindTurn, isBound, recordedAttachments, type AskRefusalKey } from './conversation-binding.js';
 import { ForeignReads, type ForeignTurn } from './foreign-reads.js';
 import { PrivateReads, TurnRead } from './private-reads.js';
 import { nameJudge, type ReadJudge } from './replay-access.js';
@@ -261,6 +261,10 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts {
    * of the defaults' bytes. Absent or empty = the defaults.
    */
   promptLayers?(): Promise<readonly ComposedPrompt[]>;
+  /** ADR-0152: the marked folders whose prompt files ride along with the message (`prompt-sources.ts`). */
+  promptSources?(message: string, layers: readonly ComposedPrompt[]): Promise<readonly string[]>;
+  /** ADR-0152: asks the owner for a call of the Assistant's own (`ctx.llm.confirmCall`); absent: nobody can be asked. */
+  confirmCall?(call: { readonly tool: string; readonly args: Readonly<Record<string, unknown>>; readonly foreign: readonly string[]; readonly signal?: AbortSignal }): Promise<string | null>;
   /**
    * req-654a: how many comment threads on the attached note are open (SDK 1.105
    * `ctx.vault.openCommentCount`). Absent: the open comments do not ride the turn.
@@ -572,8 +576,13 @@ export class ChatEngine {
     }
     const view = earlier ?? (await this.store.read(chatPath));
     // ADR-0152: what the conversation read from others stays with it, for its text, or what was made of it, does too.
-    const foreign = this.foreignReads.turn(chatPath, view.frontmatter.readForeign ?? []);
-    await foreign.note(binding.foreign);
+    const composed = await this.promptLayers();
+    const foreign = await this.foreignReads.turn(chatPath, view.frontmatter.readForeign ?? []);
+    const prompts = (await this.ports.promptSources?.(request.question, composed).catch((error: unknown) => {
+      this.ports.log?.(`the prompt files were not checked for text from others: ${String(error)}`, 'warn');
+      return [];
+    })) ?? [];
+    await foreign.note([...binding.foreign, ...prompts]).catch(() => Promise.reject(new Error(this.sentence(FOREIGN_UNRECORDED_KEY))));
 
     // 2 · The user turn (question + attachment PATHS; bodies ride the
     // message only) is persisted BEFORE the call — a crash leaves a
@@ -768,7 +777,6 @@ export class ChatEngine {
     const questionsLine =
       lastTurn !== undefined && lastTurn.role === 'assistant' && lastTurn.meta.questions !== undefined ? questionsBlock(lastTurn.meta.questions, request.answers ?? []) : null;
     // A review's hand-over is Drey's text inside the owner's message: his wording goes in here, before his note joins it.
-    const composed = await this.promptLayers();
     const outgoing = request.review === undefined ? request : { ...request, review: withLayeredPrompts(request.review, composed) };
     const sentBody = buildAskUserMessage(outgoing, { changes, questions: questionsLine });
     // What the history keeps of this turn (req-674): every block of it but the document, which a past turn names in
@@ -863,6 +871,11 @@ export class ChatEngine {
                     const asked = buildRequestOf(argsJson, attachedNote);
                     if (typeof asked === 'string') {
                       return Promise.resolve(asked);
+                    }
+                    // ADR-0152: a text from others may have dictated the order; he sees all of it before Crew does.
+                    const refused = await this.refusedBuild(asked, foreign.sources(), signal);
+                    if (refused !== null) {
+                      return refused;
                     }
                     return buildPort(asked, signal).then((outcome) => {
                       buildStarted = outcome.ok ? buildMetaOf(asked, outcome) : buildStarted;
@@ -1253,6 +1266,15 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     };
   }
 
+  /** Null: the build may start; else the refusal the model reads. */
+  private async refusedBuild(asked: BuildRequest, foreign: readonly string[], signal: AbortSignal | undefined): Promise<string | null> {
+    if (foreign.length === 0) {
+      return null;
+    }
+    const args = asked.kind === 'order' ? { order: asked.text } : { note: asked.path };
+    return this.ports.confirmCall?.({ tool: BUILD_TOOL_NAME, args, foreign, ...(signal === undefined ? {} : { signal }) }) ?? nobodyToAsk(foreign);
+  }
+
   /** A first question that failed leaves no chat behind, unless somebody wrote into its note meanwhile. */
   private async discardNew(chatPath: string): Promise<boolean> {
     const gone = await this.store.discardNew(chatPath).catch((error: unknown) => {
@@ -1267,9 +1289,10 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     return gone;
   }
 
-  /** The chat, or the folder of chats, at `deleted` is gone: nothing of it is sent again. What binds it stays, should it come back. */
+  /** The chat, or the folder of chats, at `deleted` is gone: nothing of it is sent again, and another chat under its path starts free. A Private read its note does not say yet stays, should it come back. */
   forget(deleted: string): void {
     this.sessions.forget(deleted);
+    this.foreignReads.forget(deleted);
   }
 
   /** The chat, or the folder of chats, was renamed or moved: its next turn is built from its note, and what binds it goes along. */

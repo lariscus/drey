@@ -1,64 +1,90 @@
 /**
  * What each chat read of text from others (ADR-0152): a web page, an outside tool, a folder the owner marked. It holds
  * for the whole conversation, for the text, or an answer made of it, stays in what the model gets, also where the
- * window cut the text itself. It stands in the chat's note (`readForeign:`), so it holds after a restart too; where the
- * note cannot take it, the chat keeps it here for as long as Drey runs. A new chat starts with nothing.
+ * window cut the text itself. It stands in the chat's note (`readForeign:`) before the model gets the text, so it holds
+ * after a restart too; a text whose record cannot be written is kept back. A new chat starts with nothing.
  */
-import type { ChatNoteStore } from '../../../shared/conversation';
+import { FOREIGN_UNRECORDED, type ChatNoteStore } from '../../../shared/conversation';
 import { withForeignSources } from '../../../shared/vault-tools';
 
 /** The reads of the chat one turn belongs to. */
 export interface ForeignTurn {
   /** Every source so far, by the names the owner reads. */
   readonly sources: () => readonly string[];
-  /** Adds what was read; resolves once the note was tried. Never rejects. */
+  /** Adds what was read; rejects while the chat's note does not say it, and then what was read must not go on. */
   readonly note: (sources: readonly string[]) => Promise<void>;
 }
 
+/** One chat while Drey runs: a turn holds it, so it keeps its reads although the chat is renamed or deleted meanwhile. */
+interface Chat {
+  path: string;
+  sources: readonly string[];
+  /** The note does not say all of it yet. */
+  unwritten: boolean;
+}
+
 export class ForeignReads {
-  private readonly chats = new Map<string, readonly string[]>();
+  private readonly chats = new Map<string, Chat>();
 
   constructor(
     private readonly store: Pick<ChatNoteStore, 'markForeign'>,
     private readonly log: (message: string) => void,
   ) {}
 
-  /** The reads of `chatPath`, with what its note says (`written`). */
-  turn(chatPath: string, written: readonly string[]): ForeignTurn {
-    this.chats.set(chatPath, withForeignSources(this.of(chatPath), written));
-    return { sources: () => this.of(chatPath), note: (sources) => this.add(chatPath, sources) };
+  /** The reads of `chatPath`, with what its note says (`written`). A record that failed before is tried again. */
+  async turn(chatPath: string, written: readonly string[]): Promise<ForeignTurn> {
+    const chat = this.chats.get(chatPath) ?? { path: chatPath, sources: [], unwritten: false };
+    this.chats.set(chatPath, chat);
+    chat.sources = withForeignSources(chat.sources, written);
+    if (chat.unwritten) {
+      await this.record(chat);
+    }
+    return { sources: () => chat.sources, note: (sources) => this.add(chat, sources) };
   }
 
-  /** A new chat whose first turn failed is gone, and what it read with it. */
-  forget(chatPath: string): void {
-    this.chats.delete(chatPath);
+  /** The chat, or the folder of chats, is gone: another one under its path starts with nothing. */
+  forget(gone: string): void {
+    this.under(gone).forEach(([path]) => this.chats.delete(path));
   }
 
-  /** The chat, or the folder of chats, has a new path; the old one stays, for the turn that still runs under it. */
+  /** The chat, or the folder of chats, has a new path. */
   follow(from: string, to: string): void {
-    for (const [path, sources] of [...this.chats].filter(([one]) => one === from || one.startsWith(`${from}/`))) {
+    for (const [path, chat] of this.under(from)) {
       const moved = `${to}${path.slice(from.length)}`;
-      this.chats.set(moved, withForeignSources(this.of(moved), sources));
+      this.chats.delete(path);
+      this.chats.set(moved, Object.assign(chat, { path: moved }));
     }
   }
 
-  private of(chatPath: string): readonly string[] {
-    return this.chats.get(chatPath) ?? [];
+  private under(place: string): [string, Chat][] {
+    return [...this.chats].filter(([path]) => path === place || path.startsWith(`${place}/`));
   }
 
-  private async add(chatPath: string, sources: readonly string[]): Promise<void> {
-    const before = this.of(chatPath);
-    const now = withForeignSources(before, sources);
-    if (now === before) {
+  private async add(chat: Chat, sources: readonly string[]): Promise<void> {
+    if (sources.length === 0) {
       return;
     }
-    this.chats.set(chatPath, now);
-    const written = await this.store.markForeign(chatPath, now).catch((error: unknown) => {
-      this.log(`chat ${chatPath}: ${error instanceof Error ? error.message : String(error)}`);
+    const now = withForeignSources(chat.sources, sources);
+    chat.unwritten ||= now !== chat.sources;
+    chat.sources = now;
+    if (chat.unwritten && !(await this.record(chat))) {
+      throw new Error(FOREIGN_UNRECORDED);
+    }
+  }
+
+  /** Whether the note says it all now. Never rejects. */
+  private async record(chat: Chat): Promise<boolean> {
+    const { sources } = chat;
+    const written = await this.store.markForeign(chat.path, sources).catch((error: unknown) => {
+      this.log(`chat ${chat.path}: ${error instanceof Error ? error.message : String(error)}`);
       return false;
     });
-    if (!written) {
-      this.log(`chat ${chatPath}: its note does not say that it read text from others; it is kept until Drey ends`);
+    if (written && chat.sources === sources) {
+      chat.unwritten = false;
     }
+    if (!written) {
+      this.log(`chat ${chat.path}: its note does not say that it read text from others, so what was read is kept back`);
+    }
+    return written;
   }
 }
