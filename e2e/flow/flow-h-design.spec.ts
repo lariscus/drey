@@ -13,8 +13,9 @@ import { workerPort } from '../fixtures/worker-port';
  * owner works on a concept with the Assistant in the concept's chat, on an install WITHOUT the tickets plugin. The
  * real app and real git; only the model is scripted.
  *
- * 1. req-674: the owner edits the concept between two turns — the next call carries what changed as a
- *    section diff before the document, and the document once.
+ * 1. The message names the open concept, and the Assistant reads it with `vault_read` as the tab shows it, a line
+ *    that is not saved yet included. req-674: the owner edits it between two turns — the next call carries what
+ *    changed as a section diff before the document's name.
  * 2. req-675: the Assistant's edit to the open concept arrives as a tracked change (a suggestion in its sidecar);
  *    the note on disk keeps the owner's text.
  * 3. req-611: the Assistant answers a question about the work repository with a repository tool (`repo_grep`),
@@ -25,6 +26,7 @@ const PORT = workerPort(41917);
 const NOTE = 'concepts/nuts.md';
 const UNIQUE = 'A squirrel stores nuts in holes in the treetops.';
 const CONCEPT = ['# Nuts', '', UNIQUE, '', '## Goals', '', 'One level.', '', '## Controls', '', 'Arrow keys move the basket.', ''].join('\n');
+const UNSAVED_LINE = 'The basket holds five nuts.';
 const OWNER_LINE = 'Space collects the nut.';
 
 const model = new ScriptedModel([
@@ -38,8 +40,9 @@ const model = new ScriptedModel([
   { name: 'edit-answer', when: { afterTool: 'vault_edit' }, reply: { content: 'I changed the goal to three levels.' } },
   // Turn 4 (notes only): "implement this concept" is a question like any other, for nothing here takes orders.
   { name: 'implement', when: { user: /setze das konzept um/i, test: (r) => r.messages.at(-1)?.role === 'user' }, reply: { content: 'I can work on the note, and nothing here builds it.' } },
-  // Turn 1: a plain question.
-  { name: 'first', when: { user: /what do you think/i }, reply: { content: 'The goal is clear; the controls need a launch key.' } },
+  // Turn 1: a plain question; the message only names the concept, so the Assistant reads it.
+  { name: 'read', when: { offers: 'vault_read', user: /what do you think/i, test: (r) => r.messages.at(-1)?.role === 'user' }, reply: { toolCalls: [{ name: 'vault_read', args: { path: NOTE } }] } },
+  { name: 'first', when: { afterTool: 'vault_read' }, reply: { content: 'The goal is clear; the controls need a launch key.' } },
 ]);
 
 let repoDir = '';
@@ -92,7 +95,7 @@ async function ask(page: Page, question: string): Promise<void> {
   await page.keyboard.press('Enter');
 }
 
-test('design phase: the owner edits a concept, the Assistant gets the diff and the document once, edits as a tracked change, and reads the code', async ({ page }) => {
+test('design phase: the Assistant reads the open concept, gets the diff of the owner\'s edit, edits as a tracked change, and reads the code', async ({ page }) => {
   test.setTimeout(240_000);
 
   // A workspace with the work repository, the concept in its main folder.
@@ -113,10 +116,19 @@ test('design phase: the owner edits a concept, the Assistant gets the diff and t
   await openAssistant(page);
   const thread = page.locator('.assistant-panel .assistant-thread').first();
 
-  // Turn 1: a question — the document rides the call in full.
+  // Turn 1: a question — the call names the document, and the tool gives the tab's text, not the older file's.
+  await page.locator('app-editor .cm-content').click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type(`${UNSAVED_LINE}\n`);
   await ask(page, 'What do you think of this concept?');
   await expect(thread).toContainText('the controls need a launch key', { timeout: 30_000 });
-  expect(lastOf(turns()[0]!, 'user')).toContain(`DOCUMENT (${NOTE}):\n${CONCEPT}`);
+  const asked = lastOf(turns()[0]!, 'user');
+  expect(asked).toMatch(/DOCUMENT \(concepts\/nuts\.md\): \[named only: Markdown note, \d+ lines, \d+ characters, with changes that are not saved yet\]/);
+  expect(asked).not.toContain(UNIQUE);
+  const read = lastOf(model.answersOf('first')[0]!, 'tool');
+  expect(read).toContain(UNIQUE);
+  expect(read).toContain(UNSAVED_LINE);
+  expect(fs.readFileSync(notePath, 'utf8')).not.toContain(UNSAVED_LINE);
 
   // The owner adds a line under Controls and saves.
   await page.locator('app-editor .cm-content').click();
@@ -125,7 +137,7 @@ test('design phase: the owner edits a concept, the Assistant gets the diff and t
   await page.keyboard.press('Control+S');
   await expect.poll(() => fs.readFileSync(notePath, 'utf8'), { timeout: 15_000 }).toContain(OWNER_LINE);
 
-  // Turn 2: req-674 — the diff of his change before the document, the document once in the whole call.
+  // Turn 2: req-674 — the diff of his change since that read, before the document's name; no message holds its text.
   await ask(page, 'Make the goal three levels.');
   await expect(thread).toContainText('I changed the goal to three levels.', { timeout: 30_000 });
   const second = model.answersOf('edit')[0]!;
@@ -133,10 +145,10 @@ test('design phase: the owner edits a concept, the Assistant gets the diff and t
   expect(message).toContain(`CHANGES SINCE YOUR LAST TURN (${NOTE})`);
   expect(message).toContain('## Controls — changed');
   expect(message).toContain(`+${OWNER_LINE}`);
+  expect(message).not.toContain(`+${UNSAVED_LINE}`);
   expect(message.indexOf('CHANGES SINCE')).toBeLessThan(message.indexOf(`DOCUMENT (${NOTE}):`));
   const copies = second.messages.filter((m) => typeof m.content === 'string' && m.content.includes(UNIQUE));
-  expect(copies).toHaveLength(1);
-  expect(second.messages.some((m) => typeof m.content === 'string' && m.content.includes(`DOCUMENT (${NOTE}): [not repeated here`))).toBe(true);
+  expect(copies.map((m) => m.role)).toEqual(['tool']);
 
   // req-675: her edit is a tracked change in the sidecar; the note on disk keeps the owner's text.
   const sidecar = `${notePath}.review.yaml`;
