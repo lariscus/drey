@@ -89,7 +89,8 @@ export function activateConversationHost(api: ConversationPanelApi, parts: Conve
     icon: 'sparkles',
     defaultDock: 'right',
     defaultOpen: true,
-    defaultFlex: 100,
+    // More than any neighbour: the composer stands in it too, and beside Search and Tasks the transcript must stay readable.
+    defaultFlex: 400,
     order: 10,
     flush: true,
     tabView: true,
