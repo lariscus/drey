@@ -18,6 +18,7 @@
  *                          external files, note history, session backups
  *   - `ipc/llm.ts`      -- model list, connection test, debug log, streaming, cancel
  *   - `ipc/tags.ts`     -- tag vocabulary
+ *   - `ipc/topic-page.ts` -- the topic page: a topic's entries and tasks, writing on
  *   - `ipc/spelling.ts` -- spellcheck
  *   - `ipc/plantuml.ts` -- PlantUML rendering through the installed jar (req-654c)
  *   - `ipc/budget.ts` -- the month budget per API key (req-871)
@@ -52,6 +53,7 @@ import type { ReviewIpc } from './ipc/review';
 import type { PlantUmlIpc } from './ipc/plantuml';
 import type { SpellingIpc } from './ipc/spelling';
 import type { TagsIpc } from './ipc/tags';
+import type { TopicIpc } from './ipc/topic-page';
 import type { UpdatesIpc } from './ipc/updates';
 import type { VaultIpc } from './ipc/vault';
 import type { WorkspaceIpc } from './ipc/workspace';
@@ -63,6 +65,7 @@ export type * from './ipc/vault';
 export type * from './ipc/notes';
 export type * from './ipc/llm';
 export type * from './ipc/tags';
+export type * from './ipc/topic-page';
 export type * from './ipc/spelling';
 export type * from './ipc/plantuml';
 export type * from './ipc/mcp';
@@ -94,6 +97,7 @@ export interface DreyApi
     NotesIpc,
     LlmIpc,
     TagsIpc,
+    TopicIpc,
     SpellingIpc,
     PlantUmlIpc,
     McpIpc,

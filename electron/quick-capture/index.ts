@@ -6,13 +6,16 @@ import { CAPTURE_CHANNELS, type CaptureState, type CaptureTag, type CaptureTexts
 import { appearanceLook } from '../../shared/theme-look';
 import { accentSurfaces } from '../../shared/theme-modes';
 import { Clipping, CLIPPING_ADDRESS } from './clipping';
-import { DayEntryWriter, type DayEntryDeps } from './day-entry';
+import type { DayEntryWriter } from './day-entry';
 import { KeptSlip } from './kept-slip';
 import { SlipWindow } from './slip-window';
 
+export { DayEntryWriter } from './day-entry';
 export { slipTags } from './slip-tags';
 
-export interface QuickCaptureDeps extends DayEntryDeps {
+export interface QuickCaptureDeps {
+  /** The one way into the day's note, shared with the topic page. */
+  readonly entries: DayEntryWriter;
   readonly config: () => Pick<AppConfig, 'appearance'>;
   /** Opens the day's note in the main window. */
   readonly openNote: () => void;
@@ -31,7 +34,6 @@ const SMALL = { width: 224, height: 152 };
  */
 export class QuickCapture {
   private readonly kept = new KeptSlip(path.join(app.getPath('userData'), 'quick-capture'));
-  private readonly entries: DayEntryWriter;
   private readonly slip: SlipWindow;
   private readonly canClip = process.platform === 'win32' && app.getApplicationNameForProtocol(CLIPPING_ADDRESS) !== '';
   private clipping: Clipping | null = null;
@@ -39,7 +41,6 @@ export class QuickCapture {
   private problem: string | null = null;
 
   constructor(private readonly deps: QuickCaptureDeps) {
-    this.entries = new DayEntryWriter(deps);
     this.slip = new SlipWindow({
       onCreated: (webContents) => this.answer(webContents.ipc),
       onClose: () => this.close(),
@@ -110,7 +111,7 @@ export class QuickCapture {
       return null;
     }
     try {
-      await this.entries.add({ text, clipping: this.kept.clipping });
+      await this.deps.entries.add({ text, clipping: this.kept.clipping });
       this.kept.clear();
       this.close();
     } catch (error) {
