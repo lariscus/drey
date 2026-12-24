@@ -1,0 +1,169 @@
+# Architecture change
+
+How a planned change of an architecture is written, before it is built: what comes, what becomes different, what goes,
+and how the architecture pages read afterwards. A person confirms it, code checks it, and the confirmed texts are woven
+into the pages.
+
+For whoever writes such a change, a person or an agent, and for whoever reads one with code. The code is
+`shared/architecture-change/`, for a plugin `@drey/kernel/architecture-change`. The decision is
+[ADR-0159](../docs/09_architecture_decisions/0159-a-planned-change-of-the-architecture-is-text-that-code-checks.md).
+
+The format is Markdown text and says nothing about where the text lies. It can be a file of its own or one chapter among
+others.
+
+## An example
+
+`````markdown
+# A save that finds the note locked is tried again
+
+### Architecture change
+
+- verdict: changes
+- why: A save gives up when another program holds the note. You have to notice it and press Ctrl+S again.
+- new: SaveRetryQueue in src/app/services; decides: when a locked save is tried again; not: whether the file may be replaced
+- edge: EditorService -> SaveRetryQueue: later
+- change: NoteManager.saveNote: answers "locked", where it was an error
+- decision: ADR-0060 fits: without the lock, still nothing is written
+
+<!-- page: docs/architecture/capabilities/saving.md -->
+
+```markdown
+### When it fails
+
+A save that finds the note locked is tried again after five seconds, at most three times.
+```
+
+<!-- end of pages -->
+`````
+
+A change that needs nothing new in the architecture is two lines:
+
+```markdown
+### Architecture change
+
+- verdict: fits
+- why: Only the styles of the header change. No component gets another task.
+```
+
+## The chapter
+
+The heading is `### Architecture change`. Below it stands a list of `- key: value`. A long value goes on in the next
+lines, set in by two spaces. The list ends at the first page line or at the next heading.
+
+| Key | Value | How often |
+|---|---|---|
+| `verdict` | `fits`, or `changes` | once |
+| `why` | The reason, for somebody who does not know the code | once |
+| `new` | `Name in folder; decides: ...; not: ...` for a component, `Component.member: ...` for a member, `note:save: ...` for a channel | any |
+| `edge` | `A -> B: member`: A begins to use this member of B. The member can be left out | any |
+| `change` | `Component: ...` or `Component.member: ...`: what becomes different | any |
+| `gone` | `Component` or `Component.member`, with a reason after a colon if one helps | any |
+| `decision` | `ADR-0060 fits: ...`, `ADR-0060 replaced: ...`, or `new: ...` for one that is still to be written | any |
+
+- `fits` allows only `why` and `decision`. `changes` needs at least one other line or a page text.
+- A **component** is a name the code exports, written as in the code: a class such as `NoteManager`, and just as well a
+  function, a constant or a type, such as `trayVerdictOf`.
+- `Name in path: ...` says which file or folder is meant where several export the name, such as
+  `plugin in plugins/terminal/main/index.ts`. It works for `change`, `gone` and a new member.
+- A component that **moves** stands under `gone` and under `new` with the same name.
+- A **channel** such as `note:save` and a **command** such as `terminal.openAt` stand under `new`, `change` and `gone` by
+  their id. A command whose first part is also an exported name is read as a member of that component.
+
+## The page texts
+
+Below the list stands how the pages read afterwards. A page line says which place is meant. After it follows the whole new
+text of that place in a code block called `markdown`.
+
+The fence of the block is longer than every fence in the text: four backticks around a text that has a block with three.
+So the headings of a text are not taken for headings of the chapter, also when another text takes the chapter in and moves
+its headings. Nothing else stands between the blocks.
+
+The last line of a chapter with the verdict `changes` is `<!-- end of pages -->`, also when there is no page text. Without
+it the text may have been cut off and is refused. A chapter that `fits` does not need it. What stands after it belongs to
+the text around the chapter: it is not read, and that is noted.
+
+| Page line | What happens |
+|---|---|
+| `<!-- page: a.md -->` | The section whose heading the text begins with reads like this, all sections below it included |
+| `<!-- page: a.md; was: ## Old heading -->` | The same for a section that gets another heading |
+| `<!-- page: a.md; intro: ## Heading -->` | Only the text between this heading and the next one changes. The text begins with the heading |
+| `<!-- page: a.md; after: ## Heading -->` | A new section stands after this one and all below it |
+| `<!-- page: a.md; before: ## Heading -->` | A new section stands before this one |
+| `<!-- page: a.md; gone: ## Heading -->` | The section goes, with all below it. No text follows |
+| `<!-- page: a.md; new -->` | A new page |
+| `<!-- page: a.md; gone -->` | The page goes. No text follows |
+
+- The path starts at the top of the project, uses `/` and ends with `.md`. No part of it begins with a dot, holds a sign
+  that cannot be seen or turns the direction of the text, or is a name Windows keeps for a device, such as `con`.
+- A heading is written with its `#` signs and as the page has it now. Where a page has it more than once, the one above
+  it is named too: `was: ## Reading > ### Example`.
+- One text is one section. For two sections there are two page lines.
+- A text for a whole section names every heading that stood below it. One that is left out on purpose gets a `gone` line
+  of its own.
+- The text says how it is, not what was changed: it becomes part of the page.
+
+## Reading it
+
+`parseChange` always answers with what it could read, and with findings. Each finding has a line and a weight:
+
+| Weight | Means |
+|---|---|
+| `refused` | The text cannot be taken for what it says: an unknown key, a line that cannot be read, a missing `why`, a missing last line. Nothing is woven |
+| `noted` | The form is unusual, the meaning is clear: `*` for `-`, a key in bold or with a capital, names in backticks, a page line in capitals. Text that belongs to no key is left out and quoted. Signs in a page text that cannot be seen, such as zero-width ones, are named with their line and code point |
+
+An unknown key is refused by its name, also when it looks harmless. A key that nobody checks would look as if it had
+been checked.
+
+A line that cannot be read is quoted together with the form its key wants. A text with more than 400,000 characters is
+refused without reading it.
+
+## Checking it
+
+`checkChange` compares a change with the facts of the code and with the pages. It reads no file: `CodeFacts` holds the
+exported names with their public members and the files that use them, the decisions, and what the reading left out.
+
+- Two more weights: `contradicts` when code, decisions or pages say otherwise, and `not_found`.
+- **A name that is not among the facts is "not found among the exported names".** The check never says that it does not
+  exist.
+- Each line gets a standing: `agrees`, `contradicts`, `not_found` or `unchecked`. `agrees` means that everything the line
+  needs was looked up and fits. It says nothing about whether the plan is good, nor whether a decision really fits: only
+  that the decision is there and accepted.
+- `unchecked` is a line the facts cannot settle: every line without facts, a channel or a command, a new component, a new
+  use or a removal while something was left out of the reading, a member of a component that the file uses already, and a
+  decision that is not accepted yet. A finding says which.
+- A component is new only in its folder. One with the same name in another folder is noted.
+- A line that counts on something the change takes away is a contradiction, and so is a decision that does not hold any more.
+- `affected` lists the files that use what changes and that the change does not speak of. `usersUnknown` names what this
+  could not be found out for. The facts know who uses a component, not who uses one member of it.
+- A component that goes while a file with exported names still uses it is a contradiction. A line under `change`, `gone` or
+  `new` about a component of that file settles it; an `edge` line does not. A file that exports nothing, which only starts
+  or passes on, is listed as affected.
+- For the pages the check asks the same code as the weaving. What would stop the weaving at that moment stands among the
+  findings.
+
+`comparePage` gives a page as one list of blocks in which each block and word stays, comes or goes. Where a block
+does not say what changes on it, its old and its new lines follow as blocks of kind `code`: words that are struck out, the
+number of an item, how a table is aligned, a code block that becomes live HTML, the title of a link. Lines no block is
+made of, such as the frontmatter, a link definition or a ruler, stand there as `code` too when they change. `unseen` is
+true when two texts differ only in spaces, empty lines or line ends. Two very long texts are given as gone and new, not
+word by word. A page that could not be compared is named in `pagesNotCompared`.
+
+## Weaving it in
+
+`weaveChange` gets each page as it reads now and as it read at confirmation. It gives the new texts and writes nothing.
+**Whoever writes them decides where writing is allowed:** the writer takes only paths in the documentation folder of the
+project and makes sure that no link on the disk leads out of it. The format knows neither the folder nor the disk.
+
+- **All or nothing.** If one place of one page stands in the way, no page is given, and the findings name the place.
+- **A place is replaced only if it still reads as at confirmation.** Changes elsewhere on the page stay. For a new
+  section only the heading beside it has to be there.
+- **No text is lost.** Every line outside the places stays byte for byte, with its line end. A heading that a new text
+  leaves out stops the weaving unless a line says that it goes.
+- **No text stands twice.** A section that is there already stops it. A page that reads as planned already is given back
+  as it is, so a second run does no harm.
+- **The rest of the page is read as before.** It stops when a new text would swallow what follows it, when a link
+  definition that comes or goes would change a link elsewhere on the page, or when sections that stay would come to stand
+  below another heading.
+- A page with more than 400,000 characters is not worked on.
+- Headings are the ones Markdown sees: not a `#` in a code block or a comment, but also an underlined heading.
+  Frontmatter is never changed. The page ends with a line break or without one, as it did.

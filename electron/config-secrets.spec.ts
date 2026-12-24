@@ -94,20 +94,22 @@ describe('sealConfigSecrets', () => {
   });
 });
 
-describe("the key of Drey's MCP server", () => {
-  const withKey = normalizeAppConfig({ mcp: { askKey: true, key: 'own-key' } });
+describe("the keys of Drey's MCP server", () => {
+  const withKeys = normalizeAppConfig({ mcp: { askKey: true, keys: ['Claude Desktop', 'Cursor'].map((name) => ({ name, key: `key of ${name}`, lastUsed: null })) } });
 
-  it('is sealed and opened like the others, and left out where it cannot be sealed', () => {
-    const sealed = sealConfigSecrets(withKey, fakeCipher());
-    expect(isSealed(sealed.mcp.key)).toBe(true);
-    expect(openConfigSecrets(sealed, fakeCipher()).config).toEqual(withKey);
-    expect(sealConfigSecrets(withKey, fakeCipher(false)).mcp).toMatchObject({ askKey: true, key: '' });
+  it('are sealed and opened like the others, and left out where they cannot be sealed', () => {
+    const sealed = sealConfigSecrets(withKeys, fakeCipher());
+    expect(sealed.mcp.keys.every(({ key }) => isSealed(key))).toBe(true);
+    expect(openConfigSecrets(sealed, fakeCipher()).config).toEqual(withKeys);
+    expect(sealConfigSecrets(withKeys, fakeCipher(false)).mcp.keys.map(({ key }) => key)).toEqual(['', '']);
   });
 
-  it('is named when it is lost', () => {
-    const opened = openConfigSecrets(sealConfigSecrets(withKey, fakeCipher()), fakeCipher(false));
-    expect(opened.lost).toEqual(["Key of Drey's MCP server"]);
-    expect(opened.config.mcp).toMatchObject({ askKey: true, key: '' });
+  it('are lost one by one and named', () => {
+    const { mcp, ...rest } = sealConfigSecrets(withKeys, fakeCipher());
+    const foreign = `enc:v1:${Buffer.from('from another machine').toString('base64')}`;
+    const opened = openConfigSecrets({ ...rest, mcp: { ...mcp, keys: [{ ...mcp.keys[0], key: foreign }, mcp.keys[1]] } }, fakeCipher());
+    expect(opened.lost).toEqual(["Key of Drey's MCP server (Claude Desktop)"]);
+    expect(opened.config.mcp.keys.map(({ key }) => key)).toEqual(['', 'key of Cursor']);
   });
 });
 

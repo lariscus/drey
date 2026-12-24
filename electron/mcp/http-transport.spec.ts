@@ -4,14 +4,20 @@ import type { AddressInfo } from 'node:net';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { McpKey } from '../../shared/app-config';
 import { newAccessKey } from './access-key';
+import { askForCaller } from './caller';
 import { McpHttpTransport } from './http-transport';
 
 const LIST = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
 
 let port = 0;
-let required: string | null = null;
+let askKey = false;
+let keys: McpKey[] = [];
+let used: string[] = [];
 let built = 0;
+/** What a tool does while its call runs; the tool list stands for any call. */
+let duringCall: () => Promise<unknown> = async () => undefined;
 let transport: McpHttpTransport;
 
 async function freePort(): Promise<number> {
@@ -25,9 +31,14 @@ async function freePort(): Promise<number> {
 function mcpServer(): Server {
   built++;
   const server = new Server({ name: 'test', version: '1' }, { capabilities: { tools: {} } });
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [] }));
+  server.setRequestHandler(ListToolsRequestSchema, async () => {
+    await duringCall();
+    return { tools: [] };
+  });
   return server;
 }
+
+const keyOf = (name: string): McpKey => ({ name, key: newAccessKey(), lastUsed: null });
 
 interface Asked {
   readonly key?: string;
@@ -57,11 +68,26 @@ function ask({ key, authorization, method = 'POST', path = '/mcp', headers = {},
   });
 }
 
+/** An open request that was let in: its body is still to come. */
+async function openRequest(key?: string): Promise<{ socket: net.Socket; closed: Promise<void> }> {
+  const before = built;
+  const socket = net.connect(port, '127.0.0.1');
+  socket.on('error', () => undefined);
+  const closed = new Promise<void>((resolve) => socket.once('close', () => resolve()));
+  const auth = key === undefined ? '' : `Authorization: Bearer ${key}\r\n`;
+  socket.write(`POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\n${auth}Content-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: ${LIST.length}\r\n\r\n`);
+  await vi.waitFor(() => expect(built).toBe(before + 1));
+  return { socket, closed };
+}
+
 beforeEach(async () => {
-  required = null;
+  askKey = false;
+  keys = [];
+  used = [];
   built = 0;
+  duringCall = async () => undefined;
   port = await freePort();
-  transport = new McpHttpTransport(mcpServer, () => required);
+  transport = new McpHttpTransport(mcpServer, () => ({ askKey, keys }), (name) => used.push(name));
   await transport.start(port);
 });
 
@@ -78,18 +104,28 @@ describe('the MCP endpoint without a key asked for', () => {
 });
 
 describe('the MCP endpoint with a key asked for', () => {
-  it('answers the right key, and gives everything else a bare 401 before a server is built', async () => {
-    required = newAccessKey();
-    expect((await ask({ key: required })).status).toBe(200);
+  let claude: McpKey;
+  let cursor: McpKey;
+
+  beforeEach(() => {
+    askKey = true;
+    keys = [(claude = keyOf('Claude Desktop')), (cursor = keyOf('Cursor'))];
+  });
+
+  it('answers each key alone, and gives everything else a bare 401 before a server is built', async () => {
+    expect((await ask({ key: claude.key })).status).toBe(200);
+    expect((await ask({ key: cursor.key })).status).toBe(200);
+    expect(used).toEqual(['Claude Desktop', 'Cursor']);
     built = 0;
     const refused: Asked[] = [
       {},
       { key: newAccessKey() },
-      { key: `${required}x` },
-      { authorization: required },
-      { authorization: `Basic ${required}` },
+      { key: `${claude.key}x` },
+      { key: claude.key + cursor.key },
+      { authorization: claude.key },
+      { authorization: `Basic ${claude.key}` },
       { authorization: 'Bearer ' },
-      { path: `/mcp?key=${required}` },
+      { path: `/mcp?key=${claude.key}` },
       { path: '/other' },
       { headers: { Origin: 'https://evil.example' } },
       ...['GET', 'DELETE', 'OPTIONS', 'PUT'].map((method) => ({ method })),
@@ -97,53 +133,76 @@ describe('the MCP endpoint with a key asked for', () => {
     for (const one of refused) {
       expect(await ask(one), JSON.stringify(Object.keys(one))).toEqual({ status: 401, body: '' });
     }
-    expect(built).toBe(0);
+    expect([built, used.length]).toEqual([0, 2]);
   });
 
-  it('lets nobody in while the key is missing', async () => {
-    required = '';
-    expect((await ask()).status).toBe(401);
+  it('lets nobody in with an empty list or by a key that cannot be read, and the readable one still works', async () => {
+    keys = [{ ...claude, key: '' }, cursor];
     expect((await ask({ authorization: 'Bearer ' })).status).toBe(401);
+    expect((await ask({ key: cursor.key })).status).toBe(200);
+    keys = [];
+    expect((await ask({ key: cursor.key })).status).toBe(401);
   });
 
-  it('refuses the old key after a new one, also on a connection that is open', async () => {
+  it('ends only the connections of the removed key, and refuses it from then on', async () => {
+    const [gone, stays] = [await openRequest(claude.key), await openRequest(cursor.key)];
+    keys = [cursor];
+    await transport.start(port);
+    await gone.closed;
+    const answered = new Promise<string>((resolve) => stays.socket.once('data', (data) => resolve(String(data))));
+    stays.socket.write(LIST);
+    expect(await answered).toContain('200 OK');
+    stays.socket.destroy();
+    expect((await ask({ key: claude.key })).status).toBe(401);
+  });
+
+  it('refuses a replaced key on a connection that stays open, before the settings are applied', async () => {
     const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
     try {
-      expect((await ask({ agent })).status).toBe(200);
-      const old = newAccessKey();
-      required = old;
-      expect((await ask({ agent })).status).toBe(401);
-      expect((await ask({ agent, key: old })).status).toBe(200);
-      required = newAccessKey();
-      expect((await ask({ agent, key: old })).status).toBe(401);
-      expect((await ask({ agent, key: required })).status).toBe(200);
+      expect((await ask({ agent, key: claude.key })).status).toBe(200);
+      keys = [keyOf('Claude Desktop'), cursor];
+      expect((await ask({ agent, key: claude.key })).status).toBe(401);
+      expect((await ask({ agent, key: keys[0].key })).status).toBe(200);
     } finally {
       agent.destroy();
     }
   });
 
-  it('ends a request let in before the change, when the settings are applied', async () => {
-    const socket = net.connect(port, '127.0.0.1');
-    socket.on('error', () => undefined);
-    const closed = new Promise<void>((resolve) => socket.once('close', () => resolve()));
-    socket.write(`POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: ${LIST.length}\r\n\r\n`);
-    await vi.waitFor(() => expect(built).toBe(1));
-    required = newAccessKey();
+  it('ends what was let in without a key once one is asked for', async () => {
+    askKey = false;
+    const open = await openRequest();
+    askKey = true;
     await transport.start(port);
-    await closed;
-    expect((await ask({ key: required })).status).toBe(200);
+    await open.closed;
+  });
+
+  it('names the program that asks by its key, and a yes no longer counts once the key is gone', async () => {
+    const asked: unknown[] = [];
+    const answers: boolean[] = [];
+    let meanwhile = (): void => undefined;
+    duringCall = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      answers.push(await askForCaller(async (named) => (asked.push(named), meanwhile(), true)));
+    };
+    await ask({ key: cursor.key });
+    meanwhile = () => (keys = [cursor]);
+    await ask({ key: claude.key });
+    askKey = false;
+    await ask();
+    expect(asked).toEqual([{ program: 'Cursor' }, { program: 'Claude Desktop' }, { program: null }]);
+    expect(answers).toEqual([true, false, true]);
+    expect(await askForCaller(async (named) => Object.keys(named).length === 0)).toBe(true);
   });
 
   it('writes no key to the log', async () => {
     const said: string[] = [];
     const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) => vi.spyOn(console, level).mockImplementation((...args) => void said.push(args.map(String).join(' '))));
     try {
-      required = newAccessKey();
       const wrong = newAccessKey();
-      await ask({ key: required });
+      await ask({ key: claude.key });
       await ask({ key: wrong });
-      await ask({ key: required, headers: { 'Content-Type': 'text/plain' } });
-      expect(said.filter((line) => line.includes(required!) || line.includes(wrong))).toEqual([]);
+      await ask({ key: claude.key, headers: { 'Content-Type': 'text/plain' } });
+      expect(said.filter((line) => line.includes(claude.key) || line.includes(wrong))).toEqual([]);
     } finally {
       spies.forEach((spy) => spy.mockRestore());
     }

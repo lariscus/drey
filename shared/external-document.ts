@@ -99,3 +99,11 @@ export function localFileHref(absolutePath: string): string | null {
     .join('/');
   return `file://${encoded}`;
 }
+
+/** Files that are not text beside the documents of other programs: reading them as text would hand the model noise. */
+const NOT_TEXT = /\.(png|jpe?g|gif|webp|bmp|ico|avif|heic|pdf|zip|7z|gz|mp3|mp4|m4a|wav|mov|woff2?|ttf)$/i;
+
+/** Whether `vault_read` reads a file of this name as text. */
+export function isReadAsText(path: string): boolean {
+  return !NOT_TEXT.test(path) && !isBinaryDocument(path);
+}

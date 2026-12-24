@@ -208,11 +208,11 @@ function selectionFilesOf(raw: unknown): TurnSelectionFile[] {
     return [];
   }
   return (raw as unknown[]).flatMap((item) => {
-    const one = item as { path?: unknown; vaultId?: unknown; unsaved?: unknown } | null;
+    const one = item as { path?: unknown; vaultId?: unknown; unsaved?: unknown; named?: unknown } | null;
     if (one === null || typeof one !== 'object' || typeof one.path !== 'string' || one.path === '') {
       return [];
     }
     // M3 (review round 4): only a literal `true` marks a never-saved tab.
-    return [{ path: one.path, ...(typeof one.vaultId === 'string' ? { vaultId: one.vaultId } : one.unsaved === true ? { unsaved: true as const } : {}) }];
+    return [{ path: one.path, ...(typeof one.vaultId === 'string' ? { vaultId: one.vaultId } : one.unsaved === true ? { unsaved: true as const } : {}), ...(one.named === true ? { named: true as const } : {}) }];
   });
 }

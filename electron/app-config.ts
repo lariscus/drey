@@ -13,7 +13,7 @@
  * class only does fs and holds the in-memory copy. Writes are atomic and an
  * unusable file is set aside rather than overwritten (`safe-file.ts`).
  *
- * Secrets (API keys, the key of Drey's MCP server, MCP server env and header values) are encrypted on
+ * Secrets (API keys, the keys of Drey's MCP server, MCP server env and header values) are encrypted on
  * disk with the OS user's key and plain in memory (`config-secrets.ts`).
  */
 import { keepDeviceFolders, overlayNoteFolders, sameNoteFolders, type NoteFolderOverlay } from './note-folder-overlay';

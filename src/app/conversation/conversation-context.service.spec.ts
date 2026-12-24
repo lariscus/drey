@@ -38,6 +38,11 @@ describe('ConversationContextService (req-883)', () => {
       'OPEN DOCUMENT notes/focus.md — the document the owner has open; this message is about it.',
       'SELECTION in notes/focus.md — the passage the owner has selected; read-only reference.\nthe passage',
     ]);
+    service.useSources({ focusDocument: () => 'v1::notes/focus.md', edited: () => true, selection: () => null });
+    expect((await service.gather(draft(['base.document'])))[0]?.text).toBe(
+      'OPEN DOCUMENT v1:notes/focus.md — the document the owner has open; this message is about it. It has changes that are not saved yet: the file still holds the text before them.',
+    );
+    service.useSources({ focusDocument: () => null, selection: () => null });
     expect((await service.gather(draft(['base.document'], { document: 'concepts/a.md' })))[0]?.text).toMatch(/^OPEN DOCUMENT concepts\/a\.md/);
   });
 

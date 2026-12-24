@@ -82,6 +82,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0156](09_architecture_decisions/0156-the-owner-divides-the-document-area.md) | The documents stand in one row, and the owner sets its widths and divides it into areas | Proposed |
 | [0157](09_architecture_decisions/0157-development-states-are-pre-releases.md) | Who chooses Development is offered pre-releases, and nobody an older version | Proposed |
 | [0158](09_architecture_decisions/0158-main-points-at-an-element-of-a-web-page.md) | The main process points at an element of a web page, and a plugin takes the note | Proposed |
+| [0159](09_architecture_decisions/0159-a-planned-change-of-the-architecture-is-text-that-code-checks.md) | A planned change of the architecture is a Markdown chapter that code checks and weaves into the pages | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per

@@ -9,6 +9,7 @@
 import { turnAttachments, type RefusedAttachment, type TurnAttachment } from './attachments';
 import { scopedTurn } from './remote-turn';
 import { BASE_SELECTION_CONTEXT, flattenContext } from './context';
+import { namedOnly, readableByName, readablePath, ridesAlong } from './named-file';
 import type { ConversationModels, ConversationRef, ConversationResponder, ModelChoice, TurnRequest, TurnResult } from './responder';
 
 /**
@@ -26,6 +27,8 @@ export interface AdaptedTarget {
   models?(): ConversationModels | null;
   setModel?(id: string | null): Promise<void>;
   setEffort?(id: string | null): Promise<void>;
+  /** SDK 1.230: the model of the next turn reads files of the turn's vaults itself (`vault_read`). */
+  readsFiles?(): boolean;
 }
 
 /** The responder a target stands for. */
@@ -68,16 +71,22 @@ async function chooseOnTarget(target: AdaptedTarget, choice: ModelChoice): Promi
  * SDK 1.169 (req-944): a turn's attachments as the reference a target reads — a target's `send` takes text only. A
  * file rides with the text main read for it when it admitted it; one without that text was not admitted (an excluded
  * folder, the deny list, a path outside the vault) and is neither read nor named. A vault image is named; an image a
- * client sent is named as one the target cannot see.
+ * client sent is named as one the target cannot see. SDK 1.230: a text file of a vault in `readable`, whose tools the
+ * target's model has, is named only when it is too long to ride along (`ridesAlong`); one with changes not saved yet keeps its
+ * text, for the file does not hold them.
  */
-export function attachedText(attachments: readonly TurnAttachment[]): string {
+export function attachedText(attachments: readonly TurnAttachment[], readable: readonly string[] = []): string {
+  const rides = ridesAlong(attachments.map((one) => (one.kind === 'file' && one.edited !== true && readable.includes(one.vaultId ?? '') && readableByName(one.path) ? (one.text ?? null) : null)));
   return attachments
-    .map((attachment) => {
+    .map((attachment, index) => {
       if (attachment.kind === 'image-data') {
         return 'ATTACHED IMAGE — the owner sent an image this conversation cannot show you.';
       }
       if (attachment.kind === 'image') {
         return `ATTACHED IMAGE ${attachment.path} — an image in the vault.`;
+      }
+      if (attachment.kind === 'file' && attachment.text !== undefined && rides[index] === false) {
+        return `ATTACHED FILE ${readablePath(attachment.path, attachment.vaultId)} ${namedOnly(attachment.path, attachment.text)}. Read what you need of it with vault_read.`;
       }
       const path = attachment.kind === 'scratch' ? (attachment.snapshot ?? attachment.path) : attachment.path;
       return attachment.text === undefined ? '' : `ATTACHED FILE ${path} — read-only reference.\n${attachment.text}`;
@@ -136,7 +145,8 @@ export async function runTargetTurn(target: AdaptedTarget, request: TurnRequest,
   // D-253: a remote turn reaches the target as the one rule leaves it (`remote-turn.ts`).
   const turn = scopedTurn(request);
   // req-883: the blocks as the one string `send` takes, after the deprecated string where a caller still sends one.
-  const context = [turn.context ?? '', flattenContext(turn.blocks ?? []), attachedText(turnAttachments(turn))].filter((part) => part !== '').join('\n\n');
+  const readable = target.readsFiles?.() === true ? (turn.vaults ?? []) : [];
+  const context = [turn.context ?? '', flattenContext(turn.blocks ?? []), attachedText(turnAttachments(turn), readable)].filter((part) => part !== '').join('\n\n');
   const options = {
     conversation: turn.conversation, // D-293: the chat it was sent in, which may not be the open one by now
     ...(context === '' ? {} : { context }),

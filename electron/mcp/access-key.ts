@@ -1,8 +1,9 @@
 /**
- * The key a program must send to Drey's MCP server while the owner asks for one (`McpConfig.askKey`). The key itself
- * lives in the settings, sealed on disk like the other secrets (`config-secrets.ts`).
+ * The keys programs send to Drey's MCP server, one per program (`McpConfig.keys`). They live in the settings, sealed on
+ * disk like the other secrets (`config-secrets.ts`).
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import type { McpKey } from '../../shared/app-config';
 
 const KEY_BYTES = 32;
 
@@ -13,14 +14,16 @@ export function newAccessKey(): string {
 const digest = (text: string): Buffer => createHash('sha256').update(text, 'utf8').digest();
 
 /**
- * Whether a request with this `Authorization` header may enter. `required` null: no key is asked. An empty one lets
- * nobody in: the key was asked for and could not be read. Digests have one length, so the comparison takes the same
- * time for every key sent.
+ * The entry whose key this `Authorization` header carries, or null. Digests have one length and every entry is
+ * compared, so the time says neither how much of a key was right nor which one matched. An entry without a key (it
+ * could not be read) matches nothing.
  */
-export function admits(required: string | null, authorization: string | undefined): boolean {
-  if (required === null) {
-    return true;
+export function keySent(keys: readonly McpKey[], authorization: string | undefined): McpKey | null {
+  const sent = digest(/^Bearer +(\S+) *$/i.exec(authorization ?? '')?.[1] ?? '');
+  let found: McpKey | null = null;
+  for (const entry of keys) {
+    const same = timingSafeEqual(sent, digest(entry.key));
+    found = same && entry.key !== '' ? entry : found;
   }
-  const sent = /^Bearer +(\S+) *$/i.exec(authorization ?? '')?.[1] ?? '';
-  return timingSafeEqual(digest(sent), digest(required)) && required !== '';
+  return found;
 }

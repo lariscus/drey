@@ -90,7 +90,7 @@ describe("the turn's note (review of 95f3e3f18: main decides it as an attachment
 
   it('a vault note open in a tab but gone on disk rides its editor text, judged as an unsaved tab at its path', async () => {
     const { value } = gate({ access: RIGHT });
-    expect(await value.admitNote({ path: 'notes/gone.md', vaultId: 'v1', text: 'still open' })).toEqual({ note: { path: 'notes/gone.md', vaultId: 'v1', text: 'still open' } });
+    expect(await value.admitNote({ path: 'notes/gone.md', vaultId: 'v1', text: 'still open' })).toEqual({ note: { path: 'notes/gone.md', vaultId: 'v1', text: 'still open', edited: true } });
     expect(await value.admitNote({ path: 'closed/gone.md', vaultId: 'v1', text: 'still open' })).toEqual({ refused: { path: 'closed/gone.md', reason: 'closed' } });
     expect(await value.admitNote({ path: 'notes/gone.md', vaultId: 'v1' })).toEqual({ refused: { path: 'notes/gone.md', reason: 'missing' } });
   });

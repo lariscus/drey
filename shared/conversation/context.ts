@@ -4,6 +4,7 @@
  * one flattened string. The base provides the open document (`base.document`) and the selection (`base.selection`);
  * a plugin may add its own (on its own chip).
  */
+import { EXTERNAL_KEY_PREFIX } from '../external-open';
 import type { ConversationRef } from './responder';
 import type { ContextChipId } from './context-chips';
 
@@ -24,7 +25,8 @@ export interface ContextBlock {
    * later change of 858: `vaultId`, the vault of a selection's file (the active one when absent) — main judges a
    * selection as text of that file, whatever the note chip says. `unsaved` (milestone 937, review
    * round 4, M3): the selection's tab was never saved — the window's mark; main refuses a target's selection of no
-   * known vault without it.
+   * known vault without it. SDK 1.230: a plugin's block that names a file here (of the active vault) reaches a target
+   * only where a reader without the *Private* flag may read that file.
    */
   readonly subject?: { readonly path: string | null; readonly text?: string; readonly vaultId?: string; readonly unsaved?: true };
   /**
@@ -122,9 +124,14 @@ export interface ContextProvider {
   gather(draft: ContextDraft): Promise<readonly ContextBlock[]>;
 }
 
-/** The base's document block (`base.document`): the document named, never pasted (req-813). */
-export function documentBlock(path: string): ContextBlock {
-  return { source: BASE_DOCUMENT_CONTEXT, text: `OPEN DOCUMENT ${path} — the document the owner has open; this message is about it.`, subject: { path } };
+/**
+ * The base's document block (`base.document`): the document named, never pasted (req-813). `key` is its tab's: the text
+ * names the file as a tool reads it (`vault:path`). `edited`: the tab holds changes the file does not have yet.
+ */
+export function documentBlock(key: string, edited = false): ContextBlock {
+  const name = key.startsWith(EXTERNAL_KEY_PREFIX) ? key.slice(EXTERNAL_KEY_PREFIX.length) : key.replace('::', ':');
+  const older = edited ? ' It has changes that are not saved yet: the file still holds the text before them.' : '';
+  return { source: BASE_DOCUMENT_CONTEXT, text: `OPEN DOCUMENT ${name} — the document the owner has open; this message is about it.${older}`, subject: { path: key } };
 }
 
 /** The base's selection block: the passage the owner selected (in `path`), read-only reference. */
