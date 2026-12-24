@@ -1,4 +1,4 @@
-@if (pending(); as req) {
+@if (shown(); as req) {
   <div class="backdrop" appOverlayGuard (click)="onCancel()"></div>
   <div class="dialog" role="dialog" appModalFocus aria-modal="true" aria-labelledby="confirm-title">
     <header>

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { visibleLine, visibleText } from '../../../shared/visible-text';
 import { DiffView } from '../diff-view';
 import { ConfirmationService } from '../llm';
 import { ModalFocusDirective } from '../services/modal-focus.directive';
@@ -27,6 +28,15 @@ import { OverlayGuardDirective } from '../services/overlay-guard.directive';
 export class ConfirmationDialog {
   protected readonly confirmation = inject(ConfirmationService);
   protected readonly pending = this.confirmation.pending;
+  /** The request with characters that make a text look like another one written out: paths and texts come from files and models. */
+  protected readonly shown = computed(() => {
+    const request = this.pending();
+    if (request === null) {
+      return null;
+    }
+    const { title, summary, reason, before, after } = request;
+    return { ...request, title: visibleLine(title), summary: visibleLine(summary ?? ''), reason: visibleLine(reason ?? ''), before: visibleText(before), after: visibleText(after) };
+  });
 
   protected onConfirm(): void {
     this.confirmation.confirm();

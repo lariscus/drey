@@ -1,3 +1,4 @@
+import { visibleLine } from '../../../shared/visible-text';
 import type { I18nService } from '../i18n';
 
 /** The sources the question names; a conversation may have read more. */
@@ -8,5 +9,5 @@ export function foreignReason(i18n: Pick<I18nService, 't'>, sources: readonly st
   if (sources === undefined || sources.length === 0) {
     return null;
   }
-  return i18n.t('confirm.foreign_read', { sources: sources.slice(0, NAMED).join(', '), more: Math.max(0, sources.length - NAMED) });
+  return i18n.t('confirm.foreign_read', { sources: visibleLine(sources.slice(0, NAMED).join(', ')), more: Math.max(0, sources.length - NAMED) });
 }

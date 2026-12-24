@@ -1,0 +1,42 @@
+import { TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ConfirmationDialog } from '../confirmation-dialog/confirmation-dialog';
+import { ConfirmationService } from '../llm';
+import { ToolApprovalDialog } from './tool-approval-dialog';
+import { ToolApprovalService } from './tool-approval.service';
+
+/** Names, paths and texts of a question come from models, files and servers: none may look like another one. */
+const TURNED = '\u202e';
+
+describe('a question with hostile names', () => {
+  beforeEach(() => TestBed.resetTestingModule());
+
+  const shown = (dialog: typeof ToolApprovalDialog | typeof ConfirmationDialog): string => {
+    const fixture = TestBed.createComponent<unknown>(dialog);
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).textContent!.replace(/[ \n]+/g, ' ');
+  };
+
+  it('writes them out in a call, and says "in your vault" only of the vault', () => {
+    const approvals = TestBed.inject(ToolApprovalService);
+    const ask = (source: string) => approvals.enqueue({ id: 1, source, sourceName: source, tool: `build${TURNED}`, args: { order: `one\ntwo${TURNED}` }, once: true, foreign: [`evil${TURNED}.org`] });
+    ask('plugin');
+    const text = shown(ToolApprovalDialog);
+    expect(text).toContain('build\\u202e:');
+    expect(text).toContain('one two\\u202e');
+    expect(text).toContain('evil\\u202e.org');
+    expect(text).not.toContain(TURNED);
+    expect(text).not.toContain('in your vault');
+    approvals.withdraw(1);
+    ask('vault');
+    expect(shown(ToolApprovalDialog)).toContain('in your vault:');
+  });
+
+  it('writes them out in a change', () => {
+    void TestBed.inject(ConfirmationService).request({ title: 'Apply', summary: `Create a${TURNED}dm.exe`, reason: `x${TURNED}`, previewStyle: 'document', before: '', after: `safe${TURNED}\n` });
+    const text = shown(ConfirmationDialog);
+    expect(text).toContain('Create a\\u202edm.exe');
+    expect(text).toContain('safe\\u202e');
+    expect(text).not.toContain(TURNED);
+  });
+});

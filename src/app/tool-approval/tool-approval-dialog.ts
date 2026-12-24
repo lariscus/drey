@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, HostListener, computed, inject } from '@angular/core';
+import { visibleArgs, visibleLine } from '../../../shared/visible-text';
 import { I18nPipe, I18nService } from '../i18n';
 import { foreignReason } from '../llm';
 import { ToolApprovalService } from './tool-approval.service';
@@ -24,8 +25,12 @@ export class ToolApprovalDialog {
   protected readonly waiting = computed(() => this.approvals.waiting());
   protected readonly argsText = computed(() => {
     const args = this.request()?.args ?? {};
-    return Object.keys(args).length === 0 ? '(no arguments)' : JSON.stringify(args, null, 2);
+    return Object.keys(args).length === 0 ? '(no arguments)' : visibleArgs(args);
   });
+
+  /** Names come from a connected server or a plugin: characters that make them look like others are written out. */
+  protected readonly toolName = computed(() => visibleLine(this.request()?.tool ?? ''));
+  protected readonly sourceName = computed(() => visibleLine(this.request()?.sourceName ?? ''));
 
   /** What the conversation read from others, when that is why he is asked. */
   protected readonly foreignText = computed(() => foreignReason(this.i18n, this.request()?.foreign));
