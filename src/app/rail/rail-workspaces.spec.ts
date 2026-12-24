@@ -62,6 +62,15 @@ describe('the workspaces in the rail', () => {
     expect(tiles()[2]!.getAttribute('data-tooltip-waiting')).toBe('Waiting for you: 1 question');
   });
 
+  it('says of a greyed tile why it is greyed', () => {
+    show(2);
+    ws.state.update((state) => ({ ...state, workspaces: state.workspaces.map((view) => (view.id === 'w0' ? { ...view, exists: false, mainFolder: 'E:/Drey' } : view)) }));
+    fixture.detectChanges();
+    const why = 'Workspace: Drey. Its main folder is not on this device: E:/Drey';
+    expect(tiles().map((tile) => tile.title)).toEqual([why, 'Kitchen planner']);
+    expect(tiles()[0]!.getAttribute('aria-label')).toBe(why);
+  });
+
   it('shrinks before an action folds, keeps the arrows’ room, and moves by whole tiles', () => {
     TestBed.inject(RailService).register('p', { id: 'new', icon: 'file-text', label: 'New', opens: { kind: 'command', commandId: 'p.new' } });
     show(7);
