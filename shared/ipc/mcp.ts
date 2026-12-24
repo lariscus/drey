@@ -55,8 +55,8 @@ export interface ToolApprovalRequest {
   tool: string;
   args: Record<string, unknown>;
   /**
-   * Asked every time (a move or a delete in the vault, ADR-0071): the
-   * dialog offers no "Always allow".
+   * Asked every time (a move or a delete in the vault, ADR-0071; `source` `'plugin'`: a tool of a plugin's own,
+   * ADR-0152): the dialog offers no "Always allow".
    */
   once?: boolean;
   /** ADR-0141 rule 3: asked because the conversation read *Private* — the dialog says so in one line. */

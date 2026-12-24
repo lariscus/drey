@@ -154,7 +154,7 @@ export class VaultTools {
     if (this.deps.mayAsk?.() === false) {
       return nobodyToAsk(sources);
     }
-    const agreed = await raceSignal(this.deps.approve({ ...action, foreign: sources }), signal);
+    const agreed = await raceSignal(this.deps.approve({ ...action, foreign: sources, outside: true }), signal);
     return agreed ? null : 'Error: the user declined this call, so nothing was changed. Do not try again unless they ask.';
   }
 

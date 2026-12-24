@@ -77,7 +77,7 @@ export type ConfirmWrite = (request: {
 }) => Promise<boolean>;
 
 /** Asked before a move or a delete — a change a diff cannot show. */
-export type ApproveAction = (request: { tool: string; args: Record<string, unknown>; reason?: 'private-read'; foreign?: readonly string[] }) => Promise<boolean>;
+export type ApproveAction = (request: { tool: string; args: Record<string, unknown>; reason?: 'private-read'; foreign?: readonly string[]; outside?: true }) => Promise<boolean>;
 
 /** The slice of `VaultManager` the tools use. */
 export interface ToolVault {

@@ -124,11 +124,11 @@ class ForeignInCall {
 
   readonly sources = (): readonly string[] => withForeignSources(this.options?.vaultToolsForeign?.() ?? [], this.here);
 
+  /** Rejects while the caller cannot record it: the text then stays here, and the next read tries again. */
   async add(sources: readonly string[]): Promise<void> {
-    const now = withForeignSources(this.here, sources);
-    if (now !== this.here) {
-      this.here = now;
-      await this.options?.vaultToolsReadForeign?.(now);
+    if (sources.length > 0) {
+      this.here = withForeignSources(this.here, sources);
+      await this.options?.vaultToolsReadForeign?.(this.here);
     }
   }
 }

@@ -93,6 +93,12 @@ describe('a change after text from others', () => {
     expect([w.asked, w.written, w.groupRan]).toEqual([[['example.org'], ['example.org']], [], []]);
   });
 
+  it('is kept from the model while the caller cannot record it, at every read', async () => {
+    const w = world({ vaultToolsReadForeign: () => Promise.reject(new Error('not recorded')) });
+    await expect(w.call('web_fetch', { url: 'https://example.org' })).rejects.toThrow('not recorded');
+    await expect(w.call('web_fetch', { url: 'https://example.org' })).rejects.toThrow('not recorded');
+  });
+
   it('a call the owner declined, or one Drey refused, brought nothing', async () => {
     const w = world();
     const config = structuredClone(DEFAULT_APP_CONFIG);

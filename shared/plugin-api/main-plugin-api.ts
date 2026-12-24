@@ -1080,6 +1080,17 @@ export interface MainPluginContext {
      * turn manifest does, req-581). Empty for a call without tools.
      */
     toolSpecs(options?: MainChatOptions): readonly ToolSpec[];
+    /**
+     * SDK 1.226 (ADR-0152): asks the user before a tool of the plugin's own acts in a conversation that read text from
+     * others: the dialog shows `args` whole and names the sources (`foreign`). Null: he agreed; else the refusal the
+     * model reads, also where nobody can be asked. The vault set and the tool groups ask by themselves.
+     */
+    confirmCall(call: {
+      readonly tool: string;
+      readonly args: Readonly<Record<string, unknown>>;
+      readonly foreign: readonly string[];
+      readonly signal?: AbortSignal;
+    }): Promise<string | null>;
     /** What the ACTIVE provider can and cannot do (ADR-0047 capability descriptor). */
     capabilities(): LlmCapabilities;
     /**

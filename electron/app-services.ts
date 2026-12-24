@@ -201,8 +201,9 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     confirmWrite: ({ creates, ...request }) => deps.mcpWriteBridge.requestConfirmation(creates === true ? { ...request, mode: 'create' } : request),
     // A move or a delete has no diff to show: the approval dialog asks,
     // without its "Always allow".
-    approve: ({ tool, args, reason, foreign }) =>
-      deps.toolApprovalBridge.request({ source: 'vault', sourceName: 'Vault', tool, args, once: true, ...(reason !== undefined ? { reason } : {}), ...(foreign !== undefined ? { foreign } : {}) }),
+    // `outside`: a plugin's own tool, which may change something else than the vault.
+    approve: ({ tool, args, reason, foreign, outside }) =>
+      deps.toolApprovalBridge.request({ source: outside === true ? 'plugin' : 'vault', sourceName: outside === true ? 'Plugin' : 'Vault', tool, args, once: true, ...(reason !== undefined ? { reason } : {}), ...(foreign !== undefined ? { foreign } : {}) }),
     mayAsk: () => deps.getMainWindow() !== null,
     // D-274: the move runs its own link rewriter over the guard -- the plan is judged before anything moves.
     rename: (request, mayTravel) => toolVault.rename(request, mayTravel),
