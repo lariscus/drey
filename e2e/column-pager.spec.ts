@@ -184,6 +184,37 @@ test('the slider sets the number of columns and a narrow window shows one column
   await expect(bar.locator('.strip .tab')).toHaveCount(3);
 });
 
+test('`Ctrl+Enter` in the quick switcher shows two notes at 1600 px; a narrower window hides the pair, the slider ends it', async ({
+  electronApp,
+  page,
+}) => {
+  await closeStartDocument(page);
+  await page.locator('app-dock[side="left"] .node', { hasText: 'Garden' }).first().click();
+  await open(page, 'Garden plan 2027.md');
+  await resize(electronApp, page, NARROW);
+  const bar = page.locator('app-band-bar');
+  const columns = page.locator('app-pane-pager .column');
+
+  await page.keyboard.press('Control+p');
+  await page.keyboard.type('Rain barrel');
+  await page.keyboard.press('Control+Enter');
+  await expect(columns).toHaveCount(2);
+  await expect(columns.first().locator('span.path')).toContainText('Garden plan 2027');
+  await expect(columns.last()).toHaveClass(/frame/);
+  await page.keyboard.type('XX'); // the keyboard is in the opened note
+  await expect(columns.last().locator('.cm-content')).toContainText('XX');
+  await expect(bar.locator('.slider')).toHaveAttribute('max', '2');
+
+  await resize(electronApp, page, 1400);
+  await expect(columns).toHaveCount(1);
+  await resize(electronApp, page, NARROW);
+  await expect(columns).toHaveCount(2);
+
+  await bar.locator('.slider').fill('1');
+  await expect(columns).toHaveCount(1);
+  await expect(bar.locator('.slider')).toHaveCount(0);
+});
+
 test('one document: one column, both arrows dead, no empty slot, no outline', async ({ electronApp, page }) => {
   await closeStartDocument(page);
   await page.locator('app-dock[side="left"] .node', { hasText: 'Garden' }).first().click();

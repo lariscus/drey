@@ -1080,15 +1080,26 @@ your computer can run code in Blender.
 ![Two documents side by side](img/panes-split.png)
 
 Open documents stand in one row, like pages on a long table. The window shows as
-many beside each other as fit; the tab bar above shows them all.
+many beside each other as fit at a comfortable reading width; the tab bar above
+shows them all.
+
+To put a second note beside the one you are reading, press `Ctrl+Enter` on it in
+the quick switcher, or `Ctrl`-click it there. Drey then adds a column even if the columns get narrower, as
+long as each one keeps room enough to work in. A 1600 pixel window with both side
+panels open shows two notes this way. If there is no room, the note opens as a
+tab. The added column stays until you close the note in one of the columns or
+move the slider back. In a window that is too narrow you see one column, and the
+pair returns when there is room again.
 
 - Click a tab to go to its document. `Ctrl+Alt+Left` and `Ctrl+Alt+Right` move
   along the row.
-- The slider at the right end of the bar sets how many columns you see. Pulled
-  to the end it means *as many as fit*. Nothing is closed when you show fewer.
+- The slider at the right end of the bar sets how many columns you see. It is
+  there when the window has room for two comfortable columns, or while two or
+  more are shown. Pulled to the end it means *as many as fit*. Nothing is closed
+  when you show fewer.
 - Drag a tab to reorder it, or into the left or right dock to keep it there.
 - A file you open replaces the current tab, unless that tab is pinned or has
-  unsaved changes. `Ctrl+Enter` in the quick switcher opens it beside instead.
+  unsaved changes. A file opened beside replaces nothing.
   To always get a new tab, choose Settings → *Appearance* → *Open documents in*
   → *A new tab*.
 - Right-click a tab to pin it or to close others.

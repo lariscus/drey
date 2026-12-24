@@ -9,6 +9,14 @@
  */
 export const READABLE_COLUMN_PX = 768;
 
+/**
+ * The least width of a column he asked for himself ("open beside", the owner's decision of 2026-12-24). The
+ * readable 768 stays the rule for what Drey does by itself; asked for two notes side by side, he gets them in
+ * narrower columns, so a 1600 px window with both side panels open shows both. 420 is the floor under which a
+ * column no longer serves.
+ */
+export const BESIDE_COLUMN_PX = 420;
+
 /** The seam between two columns. */
 export const COLUMN_SEAM_PX = 1;
 
@@ -18,17 +26,22 @@ export const LANE_PX = 288;
 /** The text keeps this much beside the lane; under it the cards stand in the text. */
 export const LANE_TEXT_MIN_PX = 560;
 
-/** How many readable columns a document area `width` px wide can show side by side; 0 when not one fits. */
-export function columnsThatFit(areaWidth: number): number {
+/** How many columns of `columnPx` (readable ones by default) fit a document area `areaWidth` px wide; 0 when not one. */
+export function columnsThatFit(areaWidth: number, columnPx = READABLE_COLUMN_PX): number {
   if (!Number.isFinite(areaWidth) || areaWidth <= 0) {
     return 0;
   }
-  return Math.floor((areaWidth + COLUMN_SEAM_PX) / (READABLE_COLUMN_PX + COLUMN_SEAM_PX));
+  return Math.floor((areaWidth + COLUMN_SEAM_PX) / (columnPx + COLUMN_SEAM_PX));
 }
 
-/** Whether the slider shows: from the width where two readable columns fit (§ 10.2). */
-export function sliderShown(areaWidth: number): boolean {
-  return columnsThatFit(areaWidth) >= 2;
+/** The most columns he can ask for with "open beside": what fits at 420 px, never more than the open documents. */
+export function besideMax(areaWidth: number, documents: number): number {
+  return Math.max(1, Math.min(columnsThatFit(areaWidth, BESIDE_COLUMN_PX), documents));
+}
+
+/** Whether the slider shows: from the width where two readable columns fit (§ 10.2), and whenever two or more are shown. */
+export function sliderShown(areaWidth: number, shown: number): boolean {
+  return columnsThatFit(areaWidth) >= 2 || shown >= 2;
 }
 
 /**
@@ -55,14 +68,16 @@ export function sliderMax(areaWidth: number, documents: number): number {
 /**
  * How many slots the aperture has: the owner's wish (`null` -- as many as fit), never more than the slider's
  * end; one at least while anything is open, none while nothing is. The wish is kept by the caller, so a
- * document opened later or a wider area lifts the count again.
+ * document opened later or a wider area lifts the count again. `beside` is the count he asked for with
+ * "open beside" (`null` -- none): it lifts the result over the readable rule while every column keeps 420 px.
  */
-export function shownColumns(wanted: number | null, areaWidth: number, documents: number): number {
+export function shownColumns(wanted: number | null, areaWidth: number, documents: number, beside: number | null = null): number {
   if (documents <= 0) {
     return 0;
   }
   const max = sliderMax(areaWidth, documents);
-  return Math.max(1, Math.min(wanted ?? max, max));
+  const ruled = Math.max(1, Math.min(wanted ?? max, max));
+  return Math.max(ruled, Math.min(beside ?? 1, besideMax(areaWidth, documents)));
 }
 
 /**

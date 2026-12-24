@@ -2,7 +2,7 @@ import { Injectable, computed, inject, linkedSignal, signal } from '@angular/cor
 import { panelIdOfKey } from '../../../../shared/panel-tab-key';
 import { caretAfterPull, pulledBy, type CaretOnPull } from '../pane-band';
 import { PaneService } from '../pane.service';
-import { laneFits, shownColumns, sliderMax, sliderShown, wishFromSlider } from './pager-fit';
+import { besideMax, laneFits, shownColumns, sliderMax, sliderShown, wishFromSlider } from './pager-fit';
 import { apertureSlots, canTurn, turnedActive } from './pager-window';
 
 /**
@@ -30,12 +30,12 @@ export class PagerService {
     const band = this.panes.band();
     return band.length === 1 && (this.panes.pane(band[0])?.tabs.length ?? 0) === 0 ? 0 : band.length;
   });
-  /** The slider's end: what the width fits, never more than the open documents (req-762). */
-  readonly maxColumns = computed(() => sliderMax(this.areaWidth(), this.documents()));
-  /** Whether the slider shows: from the width where two readable columns fit. */
-  readonly sliderShown = computed(() => sliderShown(this.areaWidth()));
   /** How many slots the aperture has. */
-  readonly count = computed(() => Math.max(1, shownColumns(this.panes.wanted(), this.areaWidth(), this.documents())));
+  readonly count = computed(() => Math.max(1, shownColumns(this.panes.wanted(), this.areaWidth(), this.documents(), this.panes.beside())));
+  /** The slider's end: what the readable width fits, never more than the open documents (req-762) -- or what is shown, when he asked for more. */
+  readonly maxColumns = computed(() => Math.max(this.count(), sliderMax(this.areaWidth(), this.documents())));
+  /** Whether the slider shows: from the width where two readable columns fit, and while two or more are shown. */
+  readonly sliderShown = computed(() => sliderShown(this.areaWidth(), this.count()));
   /** The pane id each slot shows, left to right; `null` for an empty slot past the band's first or last entry. */
   readonly slots = computed<readonly (string | null)[]>(() => {
     const band = this.panes.band();
@@ -84,9 +84,38 @@ export class PagerService {
     this.areaWidth.set(px);
   }
 
-  /** The slider: the thumb at its end means *as many as fit*; anywhere else a fixed count, kept per view. */
+  /**
+   * The slider: the thumb at its end means *as many as fit*; anywhere else a fixed count, kept per view. Above
+   * what the readable width fits it can only take columns he asked for away, one by one; at or below, that
+   * request is over. Where only one readable column fits, leaving the pair does not touch the kept wish.
+   */
   setColumns(count: number): void {
-    this.panes.setWanted(wishFromSlider(count, this.maxColumns()));
+    const readable = sliderMax(this.areaWidth(), this.documents());
+    if (count > readable) {
+      this.panes.setBeside(count);
+      return;
+    }
+    const asked = this.panes.beside() !== null;
+    this.panes.setBeside(null);
+    if (!asked || readable >= 2) {
+      this.panes.setWanted(wishFromSlider(count, readable));
+    }
+  }
+
+  /**
+   * An explicit "open beside" while `shown` columns were in view: one more, where every column then keeps
+   * 420 px (`BESIDE_COLUMN_PX`); otherwise nothing changes. Kept per view like the slider's wish.
+   */
+  openBeside(shown: number): void {
+    if (shown + 1 <= besideMax(this.areaWidth(), this.documents())) {
+      this.panes.setBeside(shown + 1);
+    }
+  }
+
+  /** Whether the tab `key` stands in one of two or more columns in view. */
+  inColumn(key: string): boolean {
+    const pane = this.panes.paneIdFor(key);
+    return pane !== null && this.count() >= 2 && this.panes.inView(pane);
   }
 
   /**

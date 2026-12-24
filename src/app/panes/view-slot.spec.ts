@@ -24,6 +24,7 @@ function bandSlot(): ViewSlot {
     dockPanes: { left: null, right: 'p3', bottom: null },
     bandHeights: { left: 280, right: 280, bottom: 280 },
     wanted: 2,
+    beside: null,
   };
 }
 

@@ -22,6 +22,8 @@ export interface ViewSlot {
   readonly bandHeights: Record<PaneDockSide, number>;
   /** The slider's wish; `null` -- as many as fit. */
   readonly wanted: number | null;
+  /** The columns asked for with "open beside"; `null` -- none. */
+  readonly beside: number | null;
 }
 
 const SIDES: readonly PaneDockSide[] = ['left', 'right', 'bottom'];
@@ -36,6 +38,7 @@ export function emptySlot(paneId: string, bandHeight: number): ViewSlot {
     dockPanes: { left: null, right: null, bottom: null },
     bandHeights: { left: bandHeight, right: bandHeight, bottom: bandHeight },
     wanted: null,
+    beside: null,
   };
 }
 
@@ -166,5 +169,6 @@ export function slotRemapIds(slot: ViewSlot, newPaneId: () => string): ViewSlot 
     dockPanes,
     bandHeights: { ...slot.bandHeights },
     wanted: slot.wanted,
+    beside: slot.beside,
   };
 }
