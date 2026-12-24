@@ -287,6 +287,7 @@ This map leads from what the owner can do to the page that explains it and to th
 | Read text from a picture | [OCR](building-blocks/plugins/ocr/README.md) | Plugins, Model connection |
 | **Finding** | | |
 | Search text and tags, jump to a note | [Search](capabilities/search.md) | Shell, Vault layer, Vault toolset |
+| Read everything on one topic, and write on | [The page of a topic](capabilities/topic-page.md) | Shell, Vault layer |
 | Replace in many notes, rename a tag | [Changing many notes at once](capabilities/search/changing-many-notes.md) | Shell, Vault layer, Plugins (Tags) |
 | See and tick tasks, be reminded | [Tasks](building-blocks/plugins/tasks/README.md) | Plugins |
 | See the headings of a note | [Outline](building-blocks/plugins/outline/README.md) | Plugins |
@@ -713,6 +714,7 @@ Rows 1 to 8 are ordered by severity; rows 9 to 14 are medium.
     - [A model searches](capabilities/search/a-model-searches.md)
   - [Spelling and dictation](capabilities/spelling-and-dictation.md)
   - [Text from others](capabilities/text-from-others.md)
+  - [The page of a topic](capabilities/topic-page.md)
   - [Updating Drey](capabilities/updating.md)
 - Concepts that every part follows
   - [Window management](concepts/window-management.md)

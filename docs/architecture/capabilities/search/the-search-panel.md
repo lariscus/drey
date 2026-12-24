@@ -126,7 +126,7 @@ The window never runs a pattern itself, not even for an open note. The patterns 
 
 ## Commands
 
-`search.open` shows the panel and puts the cursor into the field. With a tag it starts a search for it: this is what a `Ctrl` click on a tag in a note does. `find.mode` shows the panel with the given name.
+`search.open` shows the panel and puts the cursor into the field. With a tag it starts a search for it: this is what the magnifier on the [page of a topic](../topic-page.md) and the menu of a tag do. `find.mode` shows the panel with the given name.
 
 ## Rules for changes
 

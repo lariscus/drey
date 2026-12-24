@@ -618,7 +618,33 @@ plugins* → *Tasks*.
 
 Write `#tag` anywhere in a note. A tag belongs to the section it stands in, so
 one note can hold several topics. Slashes group tags: `#project/relaunch`. Drey
-suggests tags you already use. `Ctrl`+click a tag to find everything that has it.
+suggests tags you already use.
+
+### The page of a topic
+
+![The page of a topic](img/topic-page.png)
+
+`Ctrl`+click a tag to open its page: everything you wrote on it in one tab. In
+reading view a plain click is enough.
+
+- At the top stand the open tasks. Click the box to mark one as done, right in
+  its note. It stays there, struck through, until you open the page again.
+- Below stands every section with the tag, the newest first. Click the date to
+  open the note there. Notes that are no daily notes stand in the same list: the
+  date is the one in the heading, else the note's `updated:`, else the last
+  change of the file. Hold the pointer over it to see which.
+- At the foot you write on. `Ctrl+Enter` adds the text to today's note, with the
+  time and the tag. If you close the tab before, the text is still there when you
+  open the page again.
+
+A long section is cut; the line below it opens the rest. With more than 30
+sections the page is grouped by month, and older months are folded. If the notes
+change while the page is open, a button to refresh appears at the top right.
+
+The magnifier leads to the same tag in the [search](#search). A right-click on a
+tag offers both.
+
+### Manage tags
 
 Settings → **Tags** renames and merges tags in all notes, after a preview, and
 gives colors to groups of tags. Three groups have a fixed meaning you can use if
