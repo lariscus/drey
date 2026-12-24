@@ -1,0 +1,10 @@
+{
+  "id": "wordcount",
+  "name": "Word count",
+  "version": "1.0.0",
+  "requires": { "sdk": "1.210" },
+  "description": "Counts the words and headings of the open note.",
+  "main": "main/index.js",
+  "renderer": "renderer/index.js",
+  "css": ["renderer/wordcount.css"]
+}

@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 586" width="976" height="586" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<title>Drey / Shell: building blocks</title>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
+<rect width="976" height="586" fill="#FFFFFF"/>
+<rect x="8" y="8" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="245" y="35" font-size="15" text-anchor="middle" font-weight="600">Owner</text>
+<text x="245" y="53" font-size="13" text-anchor="middle" fill="#52606D">writes, arranges, decides</text>
+<path d="M245 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="494" y="8" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="731" y="35" font-size="15" text-anchor="middle" font-weight="600">Plugins</text>
+<text x="731" y="53" font-size="13" text-anchor="middle" fill="#52606D">add panels, tabs, commands, settings pages</text>
+<path d="M731 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="8" y="100" width="960" height="386" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<text x="22" y="123" font-size="17" font-weight="700">Drey / Shell</text>
+<rect x="22" y="134" width="302.7" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="173.3" y="161" font-size="15" text-anchor="middle" font-weight="600">ViewService</text>
+<text x="173.3" y="179" font-size="13" text-anchor="middle" fill="#52606D">title bar, rail, status bar, saved</text>
+<text x="173.3" y="197" font-size="13" text-anchor="middle" fill="#52606D">layouts</text>
+<rect x="336.7" y="134" width="302.7" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="488" y="170" font-size="15" text-anchor="middle" font-weight="600">KeybindingService</text>
+<text x="488" y="188" font-size="13" text-anchor="middle" fill="#52606D">keys, palette, menu rows</text>
+<rect x="651.3" y="134" width="302.7" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="802.7" y="170" font-size="15" text-anchor="middle" font-weight="600">SettingsService</text>
+<text x="802.7" y="188" font-size="13" text-anchor="middle" fill="#52606D">pages of settings that save themselves</text>
+<rect x="22" y="226" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="173.3" y="253" font-size="15" text-anchor="middle" font-weight="600">DockService</text>
+<text x="173.3" y="271" font-size="13" text-anchor="middle" fill="#52606D">side and bottom panels</text>
+<rect x="336.7" y="226" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="253" font-size="15" text-anchor="middle" font-weight="600">PaneService, PagerService</text>
+<text x="488" y="271" font-size="13" text-anchor="middle" fill="#52606D">a band of panes and tabs</text>
+<rect x="651.3" y="226" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="802.7" y="253" font-size="15" text-anchor="middle" font-weight="600">CommentsService</text>
+<text x="802.7" y="271" font-size="13" text-anchor="middle" fill="#52606D">comments and suggestions beside the text</text>
+<rect x="22" y="300" width="302.7" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="173.3" y="336" font-size="15" text-anchor="middle" font-weight="600">Editor</text>
+<text x="173.3" y="354" font-size="13" text-anchor="middle" fill="#52606D">one Markdown editor with three modes</text>
+<rect x="336.7" y="300" width="302.7" height="80" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="488" y="327" font-size="15" text-anchor="middle" font-weight="600">OpenDocsStore</text>
+<text x="488" y="345" font-size="13" text-anchor="middle" fill="#52606D">buffers, saving, conflicts, changes on</text>
+<text x="488" y="363" font-size="13" text-anchor="middle" fill="#52606D">disk</text>
+<rect x="651.3" y="300" width="302.7" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="802.7" y="336" font-size="15" text-anchor="middle" font-weight="600">PickerService etc.</text>
+<text x="802.7" y="354" font-size="13" text-anchor="middle" fill="#52606D">terminal, pickers, tag fields, toasts</text>
+<rect x="22" y="392" width="302.7" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="173.3" y="428" font-size="15" text-anchor="middle" font-weight="600">SessionService</text>
+<text x="173.3" y="446" font-size="13" text-anchor="middle" fill="#52606D">brings back tabs and unsaved text</text>
+<rect x="336.7" y="392" width="302.7" height="80" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="488" y="419" font-size="15" text-anchor="middle" font-weight="600">VaultService, WorkspaceService</text>
+<text x="488" y="437" font-size="13" text-anchor="middle" fill="#52606D">the window's copy of vaults and</text>
+<text x="488" y="455" font-size="13" text-anchor="middle" fill="#52606D">workspaces</text>
+<rect x="651.3" y="392" width="302.7" height="80" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="802.7" y="428" font-size="15" text-anchor="middle" font-weight="600">OpenDocsBridgeService etc.</text>
+<text x="802.7" y="446" font-size="13" text-anchor="middle" fill="#52606D">confirmations, open buffers, exit</text>
+<rect x="8" y="516" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="164" y="543" font-size="15" text-anchor="middle" font-weight="600">Plugin host</text>
+<text x="164" y="561" font-size="13" text-anchor="middle" fill="#52606D">loads plugins and takes their registrations</text>
+<path d="M164 489V512" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="332" y="516" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="488" y="543" font-size="15" text-anchor="middle" font-weight="600">Conversation core</text>
+<text x="488" y="561" font-size="13" text-anchor="middle" fill="#52606D">the chat panel</text>
+<path d="M488 489V512" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="656" y="516" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="812" y="543" font-size="15" text-anchor="middle" font-weight="600">Vault layer</text>
+<text x="812" y="561" font-size="13" text-anchor="middle" fill="#52606D">files, saves and history, over the bridge</text>
+<path d="M812 489V512" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+</svg>

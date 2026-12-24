@@ -1,0 +1,180 @@
+<!-- i18n: catalog -->
+<app-settings-pane
+  [title]="'settings.appearance.title' | t"
+  [description]="'settings.appearance.description' | t"
+>
+  <app-set-card>
+    <app-set-row key="theme" for="app-theme" [label]="'settings.appearance.theme' | t">
+      <select
+        id="app-theme"
+        [value]="settings.appearanceTheme()"
+        (change)="onThemeChange($any($event.target).value)"
+      >
+        @for (entry of themes; track entry.id) {
+          <option [value]="entry.id" [selected]="entry.id === settings.appearanceTheme()">
+            {{ entry.labelKey | t }}
+          </option>
+        }
+      </select>
+    </app-set-row>
+
+    <app-set-row key="codeColours" for="app-code-colours" [label]="'settings.appearance.code_colours' | t">
+      <select
+        id="app-code-colours"
+        [value]="settings.appearanceCodeColours()"
+        (change)="onCodeColoursChange($any($event.target).value)"
+      >
+        @for (entry of codeColours; track entry.id) {
+          <option [value]="entry.id" [selected]="entry.id === settings.appearanceCodeColours()">
+            {{ entry.labelKey | t }}
+          </option>
+        }
+      </select>
+    </app-set-row>
+
+    <app-set-row key="accent" [label]="'settings.appearance.accent' | t">
+      <div class="swatches">
+        <button
+          type="button"
+          class="swatch"
+          [class.active]="settings.appearanceAccent() === themeAccent"
+          [style.background]="seedAccentHex()"
+          [title]="'settings.appearance.accent_theme' | t"
+          [attr.aria-label]="'settings.appearance.accent_theme' | t"
+          (click)="onAccentChange(themeAccent)"
+        ></button>
+        @for (accent of accents; track accent.id) {
+          <button
+            type="button"
+            class="swatch"
+            [class.active]="settings.appearanceAccent() === accent.id"
+            [style.background]="accent.hex"
+            [title]="accent.label"
+            [attr.aria-label]="accent.label"
+            (click)="onAccentChange(accent.id)"
+          ></button>
+        }
+        <button
+          type="button"
+          class="swatch custom"
+          [class.active]="accentIsCustom()"
+          [title]="'settings.appearance.accent_custom' | t"
+          [attr.aria-label]="'settings.appearance.accent_custom_aria' | t"
+          (click)="onCustomAccent($event)"
+        ></button>
+      </div>
+    </app-set-row>
+
+    <app-set-row
+      key="editorFont"
+      for="editor-font-family"
+      [label]="'settings.appearance.editor_font' | t"
+      [description]="'settings.appearance.editor_font_desc' | t"
+    >
+      <select
+        id="editor-font-family"
+        [value]="settings.editorFontFamily()"
+        (change)="onFontFamilyChange($any($event.target).value)"
+      >
+        @for (font of fontFamilies; track font.id) {
+          <option [value]="font.id" [selected]="font.id === settings.editorFontFamily()">
+            {{ font.label }}
+          </option>
+        }
+      </select>
+    </app-set-row>
+
+    <app-set-row
+      key="textSize"
+      [label]="'settings.editor.text_size' | t"
+      [description]="'settings.appearance.text_size_desc' | t"
+    >
+      <div class="segmented" role="group" [attr.aria-label]="'settings.editor.text_size' | t">
+        @for (size of textSizes; track size) {
+          <button
+            type="button"
+            [class.active]="settings.editorTextSize() === size"
+            [attr.aria-pressed]="settings.editorTextSize() === size"
+            (click)="onTextSizeChange(size)"
+          >
+            {{ size }}
+          </button>
+        }
+      </div>
+    </app-set-row>
+
+    <app-set-row
+      key="readableLine"
+      for="editor-readable-line"
+      [label]="'settings.editor.readable_line' | t"
+      [description]="'settings.appearance.readable_line_desc' | t"
+    >
+      <input
+        id="editor-readable-line"
+        type="checkbox"
+        role="switch"
+        class="sc-switch"
+        [checked]="settings.editorReadableLine()"
+        (change)="onReadableLineChange($any($event.target).checked)"
+      />
+    </app-set-row>
+  </app-set-card>
+
+  <app-set-card [title]="'settings.tabs.title' | t" section="tabs">
+    <app-set-row
+      key="openDocuments"
+      for="open-documents"
+      [label]="'settings.tabs.open_documents' | t"
+      [description]="'settings.tabs.open_documents_desc' | t"
+    >
+      <select
+        id="open-documents"
+        [value]="settings.openDocuments()"
+        (change)="onOpenDocumentsChange($any($event.target).value)"
+      >
+        @for (mode of openModes; track mode.id) {
+          <option [value]="mode.id" [selected]="mode.id === settings.openDocuments()">
+            {{ mode.labelKey | t }}
+          </option>
+        }
+      </select>
+    </app-set-row>
+  </app-set-card>
+
+  <!-- req-654c: PlantUML is drawn by the installed plantuml.jar under the installed Java. -->
+  <app-set-card [title]="'settings.plantuml.title' | t" section="diagrams">
+    <app-set-row key="plantuml.jar" for="plantuml-jar" [label]="'settings.plantuml.jar' | t" [description]="'settings.plantuml.jar_desc' | t">
+      <input
+        id="plantuml-jar"
+        type="text"
+        class="sc-wide"
+        spellcheck="false"
+        autocomplete="off"
+        [value]="settings.plantUmlPaths().jarPath"
+        (change)="onPlantUmlPath('jar', $any($event.target).value)"
+      />
+      <button type="button" class="icon-btn" [title]="'settings.plantuml.choose' | t" [attr.aria-label]="'settings.plantuml.choose' | t" (click)="pickPlantUml('jar')">
+        <app-icon name="folder" />
+      </button>
+    </app-set-row>
+    <app-set-row key="plantuml.java" for="plantuml-java" [label]="'settings.plantuml.java' | t" [description]="'settings.plantuml.java_desc' | t">
+      <input
+        id="plantuml-java"
+        type="text"
+        class="sc-wide"
+        spellcheck="false"
+        autocomplete="off"
+        [value]="settings.plantUmlPaths().javaPath"
+        (change)="onPlantUmlPath('java', $any($event.target).value)"
+      />
+      <button type="button" class="icon-btn" [title]="'settings.plantuml.choose' | t" [attr.aria-label]="'settings.plantuml.choose' | t" (click)="pickPlantUml('java')">
+        <app-icon name="folder" />
+      </button>
+    </app-set-row>
+    @if (plantUmlStatus(); as status) {
+      <app-set-row key="plantuml.status" [label]="'settings.plantuml.status' | t">
+        <span class="sc-value plantuml-status" [attr.data-status]="status">{{ 'settings.plantuml.status.' + status | t }}</span>
+      </app-set-row>
+    }
+  </app-set-card>
+</app-settings-pane>

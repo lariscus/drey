@@ -1,0 +1,52 @@
+:host {
+  display: flex;
+  min-width: 0;
+}
+
+.project {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 28px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.project:hover,
+.project.on {
+  background: var(--fill);
+}
+
+.project:active {
+  background: var(--press-bg);
+}
+
+.project app-icon {
+  flex: none;
+  color: var(--text-4);
+}
+
+/* In the panel's head the name stands where the title stood, without the sign. */
+:host(.in-head) .project {
+  height: 24px;
+  gap: var(--space-1);
+  margin-left: calc(-1 * var(--space-1));
+}
+
+:host(.in-head) app-workspace-tile {
+  display: none;
+}
+
+.project-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

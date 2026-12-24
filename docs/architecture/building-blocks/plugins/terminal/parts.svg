@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 694" width="976" height="694" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<title>Drey / Plugins / Terminal: building blocks</title>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
+<rect width="976" height="694" fill="#FFFFFF"/>
+<rect x="8" y="8" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="245" y="35" font-size="15" text-anchor="middle" font-weight="600">Shell</text>
+<text x="245" y="53" font-size="13" text-anchor="middle" fill="#52606D">shows the panel and the settings page</text>
+<path d="M245 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="494" y="8" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="731" y="35" font-size="15" text-anchor="middle" font-weight="600">Crew</text>
+<text x="731" y="53" font-size="13" text-anchor="middle" fill="#52606D">runs a command of a ticket</text>
+<path d="M731 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="8" y="100" width="960" height="494" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<text x="22" y="123" font-size="17" font-weight="700">Drey / Plugins / Terminal</text>
+<rect x="22" y="134" width="932" height="110" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="36" y="157" font-size="15" font-weight="700">In the window</text>
+<rect x="36" y="168" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="259" y="195" font-size="15" text-anchor="middle" font-weight="600">TerminalPanel</text>
+<text x="259" y="213" font-size="13" text-anchor="middle" fill="#52606D">tabs, splits, saved layout and settings</text>
+<a href="capabilities/a-shell.md">
+<rect x="494" y="168" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="717" y="195" font-size="15" text-anchor="middle" font-weight="600">PaneSession <tspan fill="#2F6FAB">&#9656;</tspan></text>
+<text x="717" y="213" font-size="13" text-anchor="middle" fill="#52606D">connects one terminal view to one shell</text>
+</a>
+<rect x="22" y="256" width="932" height="202" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
+<text x="36" y="279" font-size="15" font-weight="700">In the main process</text>
+<a href="capabilities/a-shell.md">
+<rect x="36" y="290" width="293.3" height="80" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="182.7" y="317" font-size="15" text-anchor="middle" font-weight="600">TerminalService <tspan fill="#2F6FAB">&#9656;</tspan></text>
+<text x="182.7" y="335" font-size="13" text-anchor="middle" fill="#52606D">decides what starts and which window may</text>
+<text x="182.7" y="353" font-size="13" text-anchor="middle" fill="#52606D">use it</text>
+</a>
+<rect x="341.3" y="290" width="293.3" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="326" font-size="15" text-anchor="middle" font-weight="600">ProfileCatalog</text>
+<text x="488" y="344" font-size="13" text-anchor="middle" fill="#52606D">the shells that this computer has</text>
+<rect x="646.7" y="290" width="293.3" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="793.3" y="317" font-size="15" text-anchor="middle" font-weight="600">CommandRuns</text>
+<text x="793.3" y="335" font-size="13" text-anchor="middle" fill="#52606D">runs a command that another plugin hands</text>
+<text x="793.3" y="353" font-size="13" text-anchor="middle" fill="#52606D">over</text>
+<rect x="36" y="382" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="259" y="409" font-size="15" text-anchor="middle" font-weight="600">PtyHostClient</text>
+<text x="259" y="427" font-size="13" text-anchor="middle" fill="#52606D">starts the host process and survives its crash</text>
+<a href="capabilities/closing-and-crashes.md">
+<rect x="494" y="382" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="717" y="409" font-size="15" text-anchor="middle" font-weight="600">LostShells etc. <tspan fill="#2F6FAB">&#9656;</tspan></text>
+<text x="717" y="427" font-size="13" text-anchor="middle" fill="#52606D">quit question and leftovers of killed Dreys</text>
+</a>
+<rect x="22" y="470" width="932" height="110" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
+<text x="36" y="493" font-size="15" font-weight="700">In the PTY host</text>
+<rect x="36" y="504" width="904" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="531" font-size="15" text-anchor="middle" font-weight="600">HostCore</text>
+<text x="488" y="549" font-size="13" text-anchor="middle" fill="#52606D">runs the shells and holds back floods of output</text>
+<rect x="8" y="624" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="164" y="651" font-size="15" text-anchor="middle" font-weight="600">Plugin host</text>
+<text x="164" y="669" font-size="13" text-anchor="middle" fill="#52606D">connects the two parts and the core</text>
+<path d="M164 597V620" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="332" y="624" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="488" y="651" font-size="15" text-anchor="middle" font-weight="600">Vault layer</text>
+<text x="488" y="669" font-size="13" text-anchor="middle" fill="#52606D">names the folders a shell may use</text>
+<path d="M488 597V620" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="656" y="624" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="812" y="651" font-size="15" text-anchor="middle" font-weight="600">Shells</text>
+<text x="812" y="669" font-size="13" text-anchor="middle" fill="#52606D">programs on this computer</text>
+<path d="M812 597V620" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+</svg>

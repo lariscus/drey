@@ -1,0 +1,241 @@
+<app-settings-pane [title]="'settings.service.title' | t">
+  <app-set-card [title]="'settings.service.group.service' | t" section="service">
+    <app-set-row key="service.status" [label]="'settings.service.status.name' | t">
+      <span sc-desc class="sc-desc" role="status">
+        @if (statusLine(); as line) {
+          {{
+            'settings.service.status.running'
+              | t: { time: since(line.since), components: line.components, runs: line.runs }
+          }}
+        } @else {
+          {{ stoppedKey() | t }}
+        }
+        @if (status().deferred; as reason) {
+          <br />{{ 'settings.service.status.deferred' | t: { reason } }}
+        }
+        @if (unconnected(); as reason) {
+          <br />{{ reason }}
+        }
+        @if (refused(); as reason) {
+          <br />{{ reason }}
+        }
+      </span>
+      @for (action of statusActions(); track action) {
+        <button
+          type="button"
+          class="ghost"
+          [disabled]="busy() !== null || unavailable()"
+          (click)="serviceAction(action)"
+        >
+          {{ actionKeys[action] | t }}
+        </button>
+      }
+    </app-set-row>
+
+    <app-set-row
+      key="service.enabled"
+      for="service-enabled"
+      [label]="'settings.service.enabled.name' | t"
+      [description]="'settings.service.enabled.desc' | t"
+    >
+      @if (notStored('enabled'); as reason) {
+        <p sc-desc class="sc-desc" role="status">{{ 'settings.service.not_stored' | t: { reason } }}</p>
+      }
+      <input
+        id="service-enabled"
+        type="checkbox"
+        role="switch"
+        class="sc-switch"
+        [checked]="prefs().enabled"
+        [disabled]="unavailable()"
+        (change)="toggle('enabled', $any($event.target))"
+      />
+    </app-set-row>
+
+    <app-set-row
+      key="service.autostart"
+      for="service-autostart"
+      [label]="'settings.service.autostart.name' | t"
+      [description]="'settings.service.autostart.desc' | t"
+    >
+      @if (notStored('autostart'); as reason) {
+        <p sc-desc class="sc-desc" role="status">{{ 'settings.service.not_stored' | t: { reason } }}</p>
+      }
+      <input
+        id="service-autostart"
+        type="checkbox"
+        role="switch"
+        class="sc-switch"
+        [checked]="prefs().autostart"
+        [disabled]="unavailable() || !prefs().enabled"
+        (change)="toggle('autostart', $any($event.target))"
+      />
+    </app-set-row>
+
+    <app-set-row
+      key="service.idle"
+      for="service-idle"
+      [label]="'settings.service.idle.name' | t"
+      [description]="status().stays ?? ('settings.service.idle.desc' | t)"
+    >
+      @if (notStored('idleMinutes'); as reason) {
+        <p sc-desc class="sc-desc" role="status">{{ 'settings.service.not_stored' | t: { reason } }}</p>
+      }
+      <input
+        id="service-idle"
+        type="text"
+        inputmode="numeric"
+        class="num"
+        [class.invalid]="invalid().has('idleMinutes')"
+        [value]="prefs().idleMinutes"
+        [disabled]="unavailable()"
+        (change)="commitNumber('idleMinutes', $any($event.target))"
+      />
+      <span class="sc-value">{{ 'settings.service.idle.unit' | t: { minutes: prefs().idleMinutes } }}</span>
+    </app-set-row>
+
+    <app-set-row key="service.tray" [label]="'settings.service.tray.name' | t">
+      @if (notStored('trayIcon'); as reason) {
+        <p sc-desc class="sc-desc" role="status">{{ 'settings.service.not_stored' | t: { reason } }}</p>
+      }
+      <span class="sc-value">
+        {{ (prefs().trayIcon ? 'settings.service.tray.shown' : 'settings.service.tray.hidden') | t }}
+      </span>
+      <button type="button" class="ghost" [disabled]="unavailable()" (click)="setTray(!prefs().trayIcon)">
+        {{ (prefs().trayIcon ? 'settings.service.tray.hide' : 'settings.service.tray.show') | t }}
+      </button>
+    </app-set-row>
+  </app-set-card>
+
+  <app-set-card [title]="'settings.service.group.components' | t" section="components">
+    @for (row of rows(); track row.id) {
+      <app-set-row
+        [key]="'service.component.' + row.id"
+        [label]="textOf(row.name)"
+        [description]="textOf(row.description)"
+      >
+        <span class="sc-value">{{ textOf(row.state) }}</span>
+        @for (action of row.actions; track action) {
+          <button
+            type="button"
+            class="ghost"
+            [disabled]="busy() !== null"
+            (click)="rowAction(row, action)"
+          >
+            {{ actionKeys[action] | t }}
+          </button>
+        }
+      </app-set-row>
+    }
+  </app-set-card>
+
+  <app-set-card [title]="'settings.service.group.load' | t" section="load">
+    <app-set-row
+      key="service.load.seats"
+      for="service-seats"
+      [label]="'settings.service.load.seats.name' | t"
+      [description]="'settings.service.load.seats.desc' | t"
+    >
+      @if (notStored('heavySeats'); as reason) {
+        <p sc-desc class="sc-desc" role="status">{{ 'settings.service.not_stored' | t: { reason } }}</p>
+      }
+      <input
+        id="service-seats"
+        type="text"
+        inputmode="numeric"
+        class="num"
+        [class.invalid]="invalid().has('heavySeats')"
+        [value]="prefs().heavySeats"
+        [disabled]="unavailable()"
+        (change)="commitNumber('heavySeats', $any($event.target))"
+      />
+      <span class="sc-value">{{ 'settings.service.load.seats.unit' | t }}</span>
+    </app-set-row>
+
+    <app-set-row
+      key="service.load.low"
+      for="service-low"
+      [label]="'settings.service.load.low.name' | t"
+      [description]="'settings.service.load.low.desc' | t"
+    >
+      @if (notStored('lowPriority'); as reason) {
+        <p sc-desc class="sc-desc" role="status">{{ 'settings.service.not_stored' | t: { reason } }}</p>
+      }
+      <input
+        id="service-low"
+        type="checkbox"
+        role="switch"
+        class="sc-switch"
+        [checked]="prefs().lowPriority"
+        [disabled]="unavailable()"
+        (change)="toggle('lowPriority', $any($event.target))"
+      />
+    </app-set-row>
+
+    <app-set-row
+      key="service.load.quiet"
+      for="service-quiet"
+      [label]="'settings.service.load.quiet.name' | t"
+      [description]="'settings.service.load.quiet.desc' | t"
+    >
+      @if (notStored('quietHours'); as reason) {
+        <p sc-desc class="sc-desc" role="status">{{ 'settings.service.not_stored' | t: { reason } }}</p>
+      }
+      <input
+        id="service-quiet"
+        type="text"
+        [class.invalid]="invalid().has('quietHours')"
+        [value]="prefs().quietHours"
+        [disabled]="unavailable()"
+        (change)="commitQuiet($any($event.target))"
+      />
+    </app-set-row>
+  </app-set-card>
+
+  <app-set-card [title]="'settings.service.group.logs' | t" section="logs">
+    <app-set-row key="service.logs.level" [label]="'settings.service.logs.level.name' | t">
+      @if (notStored('logLevel'); as reason) {
+        <p sc-desc class="sc-desc" role="status">{{ 'settings.service.not_stored' | t: { reason } }}</p>
+      }
+      <span class="sc-value">{{ levelKeys[prefs().logLevel] | t }}</span>
+      <div class="level-pick">
+        <button
+          type="button"
+          class="ghost"
+          aria-haspopup="menu"
+          [attr.aria-expanded]="levelMenu()"
+          [disabled]="unavailable()"
+          (click)="levelMenu.set(!levelMenu())"
+        >
+          {{ 'settings.service.logs.level.change' | t }}
+        </button>
+        @if (levelMenu()) {
+          <div class="level-menu" role="menu" appOverlayGuard>
+            @for (level of levels; track level) {
+              <button
+                type="button"
+                role="menuitemradio"
+                [attr.aria-checked]="prefs().logLevel === level"
+                [class.on]="prefs().logLevel === level"
+                (click)="pickLevel(level)"
+              >
+                {{ levelKeys[level] | t }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    </app-set-row>
+
+    <app-set-row
+      key="service.logs.folder"
+      [label]="'settings.service.logs.folder.name' | t"
+      [description]="'settings.service.logs.folder.desc' | t"
+    >
+      <span class="sc-value path">{{ logFolder() }}</span>
+      <button type="button" class="ghost" [disabled]="logFolder() === ''" (click)="openLogFolder()">
+        {{ 'settings.service.logs.folder.open' | t }}
+      </button>
+    </app-set-row>
+  </app-set-card>
+</app-settings-pane>

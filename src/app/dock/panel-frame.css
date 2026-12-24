@@ -1,0 +1,243 @@
+/* clip, not hidden: a frame never scrolls sideways, not even to reveal a focused
+   control (D-48). Up and down stay open for a header's overlaying second row; the
+   body clips itself. */
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
+/* Board 9a's panel header. The controls show on hover or keyboard focus only
+   (:focus-visible, not :focus-within -- a mouse click leaves focus on the
+   chevron and would pin them, D-58) or while the panel is the active one
+   (req-163: the owner amended 9a's hover-only rule); they read the same switch through --head-actions, so a title-replacing row
+   (the calendar) can hide its parts from its own stylesheet. */
+.head {
+  --head-actions: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  /* Wraps instead of clipping (T-0086): a panel with many header
+     controls grows a second row at narrow widths -- the controls stay
+     reachable, the drag surface grows with them. */
+  min-height: var(--panel-head-h);
+  padding: 0 6px 0 var(--space-1);
+  cursor: grab;
+  user-select: none;
+}
+
+.head:hover,
+.head:has(:focus-visible),
+:host(.active) .head {
+  --head-actions: 1;
+}
+
+.head:hover {
+  background: var(--active-bg);
+}
+
+/* A drag over a header that takes drops (req-772): the fill and accent edge a folder row shows. */
+.head.drop-target {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.head:active {
+  background: var(--press-bg);
+}
+
+:host(.dragging) {
+  opacity: 0.4;
+}
+
+:host(.dragging) .head {
+  cursor: grabbing;
+}
+
+.chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-4);
+  cursor: pointer;
+}
+
+.chevron:hover {
+  color: var(--text-primary);
+}
+
+.chevron:active {
+  color: var(--text-heading);
+}
+
+.chevron:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.title {
+  flex: none;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  font-size: var(--fs-title);
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--text-primary);
+}
+
+/* A plugin that draws its own title (SDK 1.54) gets this slot, the title's height. */
+.title-slot {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 24px;
+  min-width: 0;
+}
+
+/* The panel's status value after its title (a count, a state): secondary information, 12 px in the quiet
+   ink, one of the named `--fs-small` roles (req-726). */
+.status {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-left: var(--space-1);
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  font-size: var(--fs-small);
+  line-height: 20px;
+  color: var(--text-4);
+}
+
+/* A panel's own controls, moved into this header (req-7). Pinned to the
+   right: the `auto` margin eats all the free space. The controls themselves
+   are styled by the panel that contributes them (its emulated-encapsulation
+   styles reach the projected template); this only lays them out inside the
+   head. May shrink and wrap (T-0086): under space pressure the controls flow
+   onto a second row instead of out of view. */
+.head-actions {
+  margin-left: auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: var(--head-actions);
+  transition: opacity var(--dur-press) var(--ease-out);
+  /* Undo the header's grab cursor for the interactive strip. */
+  cursor: default;
+}
+
+/* A title-replacing row (the calendar's month + nav) takes the whole header;
+   its gaps keep the header's grab cursor and gestures, and it stays visible:
+   the row hides its own controls with --head-actions. */
+.head-actions.fill {
+  flex: 1;
+  min-width: 0;
+  margin-left: 0;
+  align-self: stretch;
+  opacity: 1;
+  cursor: inherit;
+}
+
+/* The plugin actions' mount point (T-0086): can shrink, so a plugin's
+   wide header row wraps inside .head-actions rather than overflowing. */
+.plugin-actions {
+  min-width: 0;
+}
+
+/* The header is always its one row (board 9a). A plugin's row that needs a second one
+   shows it over the panel on hover or keyboard focus: every control stays reachable
+   (D-48) and nothing below moves, so no click lands beside its row. */
+.head-actions:has(.plugin-actions) {
+  position: relative;
+  z-index: 2;
+  align-items: flex-start;
+  max-height: var(--panel-head-h);
+}
+
+.head:not(:hover):not(:has(:focus-visible)) .head-actions:has(.plugin-actions) {
+  overflow: clip;
+}
+
+.body-wrap {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+/* Folded to the header: stays mounted, so it keeps its state. */
+.body-wrap.folded {
+  display: none;
+}
+
+.body {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.body--flush {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ctx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.ctx-menu {
+  position: fixed;
+  z-index: 41;
+  min-width: 168px;
+  padding: var(--space-1);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.ctx-menu button {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 6px 9px;
+  border-radius: var(--radius-control);
+  font-size: var(--fs-text);
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.ctx-menu button:hover {
+  background: var(--hover-bg-strong);
+  color: var(--text-primary);
+}
+
+.ctx-menu button:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.ctx-sep {
+  height: 0;
+  margin: var(--space-1) 2px;
+  border-top: 1px solid var(--divider-faint);
+}

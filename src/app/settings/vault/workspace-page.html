@@ -1,0 +1,139 @@
+<!-- i18n: catalog -->
+<!-- req-602: one workspace's own page. -->
+@let view = workspace();
+@let off = !view.exists;
+<app-settings-pane [title]="view.name">
+  <h2 paneTitle class="ws-page-title" [attr.data-workspace-page]="view.id">
+    <button type="button" class="icon-btn ws-back" data-action="back" [title]="'workspace.settings.back' | t" [attr.aria-label]="'workspace.settings.back' | t" (click)="nav.back($event.currentTarget)">
+      <app-icon name="arrow-left" />
+    </button>
+    @if (view.icon !== '') {
+      <span class="ws-chip ws-chip-icon">{{ view.icon }}</span>
+    } @else {
+      <span class="ws-chip" [style.background]="colorOf(view)">{{ initialOf(view.name) }}</span>
+    }
+    <span class="ws-page-name">{{ view.name }}</span>
+    @if (view.active) {
+      <span class="ws-tag">{{ 'workspace.settings.active' | t }}</span>
+    } @else if (view.notes !== 'only') {
+      <span class="ws-page-end">
+        <button type="button" class="ws-open" data-action="open" [disabled]="off" (click)="ws.switchTo(view.id)">{{ 'workspace.settings.open' | t }}</button>
+      </span>
+    }
+  </h2>
+
+  <app-set-card section="workspace">
+    @if (off) {
+      <div class="sc-block">
+        <p class="sc-desc ws-problem" data-warning="missing">{{ 'workspace.settings.missing_main' | t: { path: view.mainFolder } }}</p>
+      </div>
+    }
+    <app-set-row key="workspace.name" for="ws-name" [label]="'workspace.name' | t">
+      <input id="ws-name" type="text" [disabled]="off" [value]="view.name" (change)="rename($any($event.target).value)" />
+    </app-set-row>
+    <app-set-row key="workspace.icon" [label]="'workspace.icon' | t">
+      <button type="button" class="ws-icon-pick" data-field="icon" [disabled]="off" [title]="'workspace.icon_pick' | t" [attr.aria-label]="'workspace.icon_pick' | t" (click)="pickIcon($event)">
+        @if (view.icon !== '') {
+          <span class="glyph">{{ view.icon }}</span>
+        } @else {
+          <app-icon name="smile" />
+        }
+      </button>
+    </app-set-row>
+    <app-set-row key="workspace.color" [label]="'workspace.color' | t">
+      <span class="ws-swatches" role="radiogroup" [attr.aria-label]="'workspace.color' | t">
+        @for (c of colors; track c) {
+          <button
+            type="button"
+            class="ws-swatch"
+            role="radio"
+            [disabled]="off"
+            [attr.aria-checked]="view.color === c"
+            [attr.aria-label]="c"
+            [class.on]="view.color === c"
+            [style.background]="c"
+            (click)="ws.update(view.id, { color: c })"
+          ></button>
+        }
+      </span>
+    </app-set-row>
+    <app-set-row key="workspace.about" for="ws-purpose" [label]="'workspace.about' | t" [description]="'workspace.settings.purpose_desc' | t">
+      <textarea id="ws-purpose" class="sc-wide ws-purpose" rows="3" [disabled]="off" [value]="view.purpose" (change)="ws.update(view.id, { purpose: $any($event.target).value })"></textarea>
+    </app-set-row>
+    <app-set-row key="workspace.language" for="ws-language" [label]="'workspace.settings.language' | t" [description]="'workspace.settings.language_desc' | t">
+      <select id="ws-language" [disabled]="off" (change)="ws.update(view.id, { language: $any($event.target).value })">
+        <option value="en" [selected]="(view.language ?? 'en') === 'en'">{{ 'workspace.settings.language_en' | t }}</option>
+        <option value="de" [selected]="view.language === 'de'">{{ 'workspace.settings.language_de' | t }}</option>
+      </select>
+    </app-set-row>
+  </app-set-card>
+
+  <app-workspace-sources [workspace]="view" />
+
+  <app-workspace-access [workspace]="view" [right]="piaNow()" [notice]="piaNotice()" (changed)="setPia($event)" (addFolder)="addPiaFolder($event)" />
+
+  <app-set-card [title]="'workspace.settings.repo_tools' | t" section="repo-tools">
+    <app-set-row key="workspace.deny" for="ws-deny" [label]="'workspace.settings.deny' | t" [description]="'workspace.settings.deny_desc' | t">
+      <textarea id="ws-deny" class="sc-wide ws-deny" rows="3" spellcheck="false" autocomplete="off" [disabled]="off" [value]="denyText()" (change)="setDeny($any($event.target).value)"></textarea>
+    </app-set-row>
+  </app-set-card>
+
+  <app-set-card [title]="'workspace.settings.notes' | t" section="notes">
+    <app-set-row key="templates.dir" for="templates-dir" [label]="'settings.vault.templates_dir' | t">
+      <input id="templates-dir" type="text" spellcheck="false" autocomplete="off" [disabled]="off" [value]="folders().templates" (change)="setNoteFolder({ templatesFolder: $any($event.target).value })" />
+    </app-set-row>
+    <app-set-row key="templates.promptsDir" for="prompts-dir" [label]="'settings.vault.prompts_dir' | t">
+      <input id="prompts-dir" type="text" spellcheck="false" autocomplete="off" [disabled]="off" [value]="folders().prompts" (change)="setNoteFolder({ promptsFolder: $any($event.target).value })" />
+    </app-set-row>
+    <app-set-row key="workspace.chats" for="ws-chats" [label]="'workspace.settings.chats' | t" [description]="'workspace.settings.chats_desc' | t">
+      <input id="ws-chats" type="text" spellcheck="false" autocomplete="off" [disabled]="off" [value]="folders().chats" (change)="ws.update(view.id, { chatsFolder: $any($event.target).value })" />
+    </app-set-row>
+    <app-set-row key="workspace.daily" for="ws-daily" [label]="'workspace.settings.daily' | t" [description]="'workspace.settings.daily_desc' | t">
+      <input id="ws-daily" type="text" spellcheck="false" autocomplete="off" [disabled]="off" [value]="folders().daily" (change)="setNoteFolder({ dailyFolder: $any($event.target).value })" />
+    </app-set-row>
+  </app-set-card>
+
+  @if (!off) {
+    <app-workspace-plugin-cards [workspace]="view" />
+  }
+
+  @if (linkSources().length > 0) {
+    <app-set-card [title]="'settings.vault.section.links' | t" section="workspace-links">
+      @for (source of linkSources(); track source.vaultId) {
+        <app-set-row
+          [for]="'vault-fallback-' + source.vaultId"
+          [label]="'settings.vault.fallback' | t: { name: source.name }"
+          [description]="'settings.vault.fallback_desc' | t: { name: source.name }"
+        >
+          <input
+            [id]="'vault-fallback-' + source.vaultId"
+            type="checkbox"
+            role="switch"
+            class="sc-switch"
+            [checked]="fallbacks().includes(source.vaultId)"
+            (change)="onLinkFallbackChange(source.vaultId, $any($event.target).checked)"
+          />
+        </app-set-row>
+      }
+    </app-set-card>
+  }
+
+  <app-set-card [title]="'workspace.settings.definition' | t" section="definition">
+    <app-set-row key="workspace.definition" for="ws-definition-in" [label]="'workspace.settings.definition_in' | t" [description]="view.definitionFile">
+      <select id="ws-definition-in" [disabled]="off" (change)="ws.setDefinitionIn(view.id, $any($event.target).value)">
+        <option value="main" [selected]="view.definitionIn === 'main'">{{ 'workspace.settings.definition_main' | t }}</option>
+        @for (source of view.sources; track source.vaultId) {
+          @if (source.kind === 'repository' && source.exists) {
+            <option [value]="source.name" [selected]="view.definitionIn === source.name">{{ source.name }}</option>
+          }
+        }
+      </select>
+      <button type="button" class="ghost" [disabled]="off" (click)="ws.openDefinition(view.id)">{{ 'workspace.settings.open_file' | t }}</button>
+    </app-set-row>
+    @if (view.problems.length > 0) {
+      <div class="sc-block">
+        <p class="sc-desc ws-problem">{{ 'workspace.settings.problems' | t: { list: view.problems.join(' ') } }}</p>
+      </div>
+    }
+  </app-set-card>
+</app-settings-pane>

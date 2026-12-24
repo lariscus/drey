@@ -1,0 +1,78 @@
+<!-- i18n: catalog -->
+@if (updates(); as updates) {
+  <app-set-card [title]="'settings.updates.title' | t" section="updates">
+    <app-set-row
+      key="updates.check-on-start"
+      for="updates-check-on-start"
+      [label]="'settings.updates.check_on_start' | t"
+    >
+      <input
+        id="updates-check-on-start"
+        type="checkbox"
+        role="switch"
+        class="sc-switch"
+        [checked]="updates.checkOnStartup"
+        (change)="onStartupChange($any($event.target).checked)"
+      />
+    </app-set-row>
+
+    <app-set-row key="updates.status" [label]="'settings.updates.status' | t">
+      @if (statusLine(); as line) {
+        <p
+          sc-desc
+          class="sc-desc"
+          [class.status-ok]="update.status()?.phase === 'up-to-date'"
+          [class.status-error]="update.status()?.phase === 'error'"
+        >
+          {{ line }}
+        </p>
+      }
+      @if (update.status()?.phase === 'error' && update.status()?.error) {
+        <p sc-desc class="sc-desc status-error">{{ update.status()?.error }}</p>
+      }
+      @if (downloadPercent(); as percent) {
+        <div
+          sc-desc
+          class="download-bar"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="percent.value"
+          [attr.aria-label]="'settings.updates.progress' | t"
+        >
+          <span class="download-fill" [style.width.%]="percent.value"></span>
+        </div>
+      }
+      @if (canInstall()) {
+        <p sc-desc class="sc-desc">{{ 'settings.updates.install_note' | t }}</p>
+      }
+      <button type="button" class="ghost" [disabled]="busy()" (click)="update.checkNow()">
+        {{ 'settings.updates.check_now' | t }}
+      </button>
+      @if (canDownload()) {
+        <button type="button" class="primary" (click)="update.download()">
+          {{ 'settings.updates.download' | t }}
+        </button>
+      }
+      @if (canInstall()) {
+        <button type="button" class="primary" (click)="update.install()">
+          {{ 'settings.updates.install' | t }}
+        </button>
+      }
+      <button type="button" class="link" (click)="update.openReleasesPage()">
+        {{ 'settings.updates.releases' | t }}
+      </button>
+    </app-set-row>
+
+    @if (updates.skippedVersion !== null) {
+      <app-set-row
+        key="updates.skipped"
+        [label]="'settings.updates.skipped' | t: { version: updates.skippedVersion }"
+      >
+        <button type="button" class="ghost" (click)="onClearSkip()">
+          {{ 'settings.updates.ask_again' | t }}
+        </button>
+      </app-set-row>
+    }
+  </app-set-card>
+}

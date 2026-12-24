@@ -1,0 +1,139 @@
+/**
+ * Which blocks each Playwright spec file needs (req-997): the one table the scoped e2e gate
+ * (`e2e-scope.mjs`, `e2e-gate.mjs`) selects from. A `.mjs` under `scripts/`, not a `.ts` beside the
+ * fixtures, because the gate runs on plain Node without a TypeScript loader.
+ *
+ * Key: the spec file relative to `e2e/`, forward slashes (no `fixtures/`, no `shots/`). Value: every block
+ * whose change can break the file, its own block first. A block is `base` (the app without plugins:
+ * `src/app/`, `libs/`), `crew` (Drey Service, runner, Mission Control: `packages/`, `apps/`) or
+ * `plugin:<id>` (`plugins/<id>/`). A spec that needs several lists each one; there is no "cross" bucket.
+ * Whatever reaches every block (`electron/`, `shared/`, `src/styles.css`, the build) runs {@link CORE_SPECS}
+ * and needs no entry here. Only the release runs the whole suite (`--whole`).
+ *
+ * `e2e-blocks.spec.mjs` fails on a spec file that is not listed, a listed file that is gone, and a block
+ * id that names no plugin. A new spec gets its row in the same change.
+ */
+
+/** @type {Readonly<Record<string, readonly string[]>>} */
+export const E2E_BLOCKS = {
+  'answer-diagram.spec.ts': ['base'],
+  'assistant-selection-chip.spec.ts': ['plugin:assistant', 'base'],
+  'assistant-steady.spec.ts': ['plugin:assistant', 'base'],
+  'assistant-stop.spec.ts': ['plugin:assistant'],
+  'assistant-tools.spec.ts': ['plugin:assistant', 'base'],
+  'assistant.spec.ts': ['plugin:assistant'],
+  'backlinks.spec.ts': ['plugin:backlinks'],
+  'branding.spec.ts': ['base'],
+  'browser.spec.ts': ['plugin:browser', 'base'],
+  'callouts.spec.ts': ['base'],
+  'caret-scroll-restore.spec.ts': ['base'],
+  'chat-links-clock.spec.ts': ['plugin:assistant', 'base'],
+  'chat-question-card.spec.ts': ['plugin:assistant', 'base'],
+  'code-palette.spec.ts': ['base'],
+  'column-pager.spec.ts': ['base', 'plugin:drawio'],
+  'comments-lane.spec.ts': ['base'],
+  'comments-revise.spec.ts': ['base', 'plugin:assistant'],
+  'comments-suggestions.spec.ts': ['base', 'plugin:assistant'],
+  'csp.spec.ts': ['base'],
+  'daily-dir.spec.ts': ['base'],
+  'divider-hairline.spec.ts': ['base'],
+  'dock-bottom-row.spec.ts': ['base', 'plugin:outline'],
+  'dock-bottom-toggle.spec.ts': ['base'],
+  'dock-fold.spec.ts': ['base'],
+  'dock-free-resize.spec.ts': ['base'],
+  'drawio.spec.ts': ['plugin:drawio'],
+  'drop-guard.spec.ts': ['base'],
+  'editor-chrome.spec.ts': ['base'],
+  'editor-context-menu.spec.ts': ['base'],
+  'editor-gutter.spec.ts': ['base'],
+  'editor-headings.spec.ts': ['base'],
+  'editor-line-height.spec.ts': ['base'],
+  'editor-narrow-wraps.spec.ts': ['base'],
+  'editor-reading.spec.ts': ['base'],
+  'external-open.spec.ts': ['base'],
+  'fidelity-editor-toolbar.spec.ts': ['base', 'plugin:assistant'],
+  'fidelity-files-roots.spec.ts': ['base'],
+  'fidelity-settings-cards.spec.ts': ['base', 'plugin:assistant', 'plugin:git', 'plugin:tasks', 'plugin:drawio'],
+  'files-rename.spec.ts': ['base'],
+  'first-start.spec.ts': ['base'],
+  'git.spec.ts': ['plugin:git'],
+  'help.spec.ts': ['base'],
+  'image-drag.spec.ts': ['base'],
+  'image-embed-pane-switch.spec.ts': ['base'],
+  'image-viewer.spec.ts': ['base'],
+  'images.spec.ts': ['base'],
+  'link-fallback.spec.ts': ['base'],
+  'link-navigation.spec.ts': ['base'],
+  'markdown-extended.spec.ts': ['base'],
+  'menu-and-dock.spec.ts': ['base', 'plugin:backlinks'],
+  'mermaid.spec.ts': ['base'],
+  'open-replaces.spec.ts': ['base'],
+  'outcome-inks.spec.ts': ['plugin:assistant', 'base'],
+  'pane-dock.spec.ts': ['base', 'plugin:assistant'],
+  'pane-drop.spec.ts': ['base'],
+  'pia-access-card.spec.ts': ['base'],
+  'plantuml.spec.ts': ['base'],
+  'plugin-disable.spec.ts': ['base', 'plugin:sample'],
+  'plugin-views.spec.ts': ['base', 'plugin:sample'],
+  'plugins.spec.ts': ['base', 'plugin:sample'],
+  'req-746-propose-view.spec.ts': ['plugin:assistant', 'base'],
+  'review-profiles.spec.ts': ['plugin:assistant', 'base'],
+  'search.spec.ts': ['plugin:tags'],
+  'settings-appearance.spec.ts': ['base'],
+  'settings-row-clear.spec.ts': ['base'],
+  'settings-row-narrow.spec.ts': ['base'],
+  'settings-vscode.spec.ts': ['base'],
+  'shortcuts.spec.ts': ['base'],
+  'slash-entry.spec.ts': ['plugin:templates', 'base'],
+  'smoke.spec.ts': ['base'],
+  'source-mode.spec.ts': ['base'],
+  'spellcheck.spec.ts': ['base'],
+  'splash.spec.ts': ['base'],
+  'tab-drag.spec.ts': ['base'],
+  'tab-overflow.spec.ts': ['base'],
+  'tab-plus-open-mode.spec.ts': ['base'],
+  'table-cell-edit.spec.ts': ['base'],
+  'table-formulas.spec.ts': ['base'],
+  'task-meta.spec.ts': ['plugin:tasks', 'base', 'plugin:tags'],
+  'tasks.spec.ts': ['plugin:tasks', 'plugin:tags'],
+  'terminal.spec.ts': ['plugin:terminal'],
+  'undo.spec.ts': ['base'],
+  'window-zoom.spec.ts': ['base'],
+  'workspace-simple.spec.ts': ['base'],
+  'workspace.spec.ts': ['base'],
+  'zen.spec.ts': ['base'],
+  'flow/flow-h-design.spec.ts': ['plugin:assistant', 'base'],
+};
+
+/**
+ * What boots the real app over its main paths: added to a scoped run for a path that reaches every block, and
+ * when a block's specs do not fit {@link SPEC_LIMIT}. Keys of the table above; prefer fast and steady files.
+ */
+export const CORE_SPECS = [
+  'smoke.spec.ts',
+  'workspace-simple.spec.ts',
+  'files-rename.spec.ts',
+  'editor-chrome.spec.ts',
+  'undo.spec.ts',
+  'link-navigation.spec.ts',
+  'search.spec.ts',
+  'settings-appearance.spec.ts',
+  'pane-dock.spec.ts',
+  'plugins.spec.ts',
+  'assistant.spec.ts',
+];
+
+/** The most spec files block, importer and helper specs may bring a scoped run to; changed and named specs always run. */
+export const SPEC_LIMIT = 40;
+
+/** `base`, `crew`, `plugin:<id>`. */
+export const BLOCK_ID = /^(base|crew|plugin:[a-z0-9-]+)$/;
+
+/** The spec files (`e2e/...`) whose table row names at least one of `blocks`, sorted. */
+export function specsOfBlocks(blocks, table = E2E_BLOCKS) {
+  const wanted = new Set(blocks);
+  return Object.entries(table)
+    .filter(([, needs]) => needs.some((block) => wanted.has(block)))
+    .map(([file]) => `e2e/${file}`)
+    .sort();
+}

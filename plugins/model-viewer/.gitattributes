@@ -1,0 +1,6 @@
+# The pinned three.js bundle and the generated test files are kept byte for byte
+# (three-version.json pins the bundle's SHA-256; the specs measure the test files).
+renderer/three.bundle.mjs -text
+renderer/three.LICENSE.txt -text
+renderer/fflate.LICENSE.txt -text
+test-files/** -text

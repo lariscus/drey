@@ -1,0 +1,46 @@
+:host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface-chrome);
+}
+
+/* A soft dark wash, matching the dock's drop-target, when this pane is
+   where a drop would land: a dragged tab on its body (`.drop-target`), or a
+   file drag anywhere but its text (`.file-drop-target`). `pointer-events:
+   none` so the overlay never eats the `dragover` / `drop` it signals. */
+:host(.drop-target)::after,
+:host(.file-drop-target)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+
+app-editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  background: var(--surface-content);
+}
+
+/* The content surface is frameless and square (req-418): it meets the docks and the status line, and the open tab joins it. */
+.empty {
+  flex: 1;
+  background: var(--surface-content);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 13px; /* what 1rem was at the old 13 px root (req-726) */
+}
+
+.empty p {
+  color: var(--text-6);
+  font-size: var(--fs-text);
+}

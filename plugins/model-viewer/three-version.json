@@ -1,0 +1,11 @@
+{
+  "package": "three",
+  "version": "0.187.0",
+  "licence": "MIT",
+  "source": "https://registry.npmjs.org/three/-/three-0.187.0.tgz",
+  "tarballSha256": "ff540832ded0cfe919764d24a3d88f3e2a05f23303f876423e4f893841e90728",
+  "bundle": "renderer/three.bundle.mjs",
+  "bundleSha256": "fd461cf6b59b15f8af90b263f165da1f7ffdfeab61ebb3f2642d89006a8d10dc",
+  "contents": "three core, GLTFLoader, OBJLoader, MTLLoader, STLLoader, FBXLoader (with fflate and NURBSCurve), OrbitControls — tools/three-entry.js",
+  "approved": "owner, 2026-11-29"
+}

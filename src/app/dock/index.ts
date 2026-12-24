@@ -1,0 +1,16 @@
+export { Dock } from './dock';
+export { DockService } from './dock.service';
+export { CLAMP_TABLE } from './dock-clamp';
+export { bottomRoom, fitSideWidths, sideRoom } from './dock-fit';
+export type { DockLayoutSize } from './dock-fit';
+export { placeSubmenu } from './menu-fit';
+export { FRAME_REVISION, reframeSavedLayouts } from './frame-migration';
+export { PanelHeaderActions, PanelHeaderActionsStore } from './panel-header-actions';
+export { PanelTabService } from './panel-tab.service';
+export { FRAME_LAYOUT, presetDescription } from './preset-description';
+export type { DockLayout, PanelId, DockSide, SideDock, DockDragPayload, DockDropTarget } from './dock.service';
+export { WidgetRegistryService } from './widget-registry.service';
+export type { PanelHeaderMenuEntry } from './widget-registry.service';
+export { CORE_WIDGETS } from './widget-registry';
+export type { WidgetId, WidgetDescriptor, WidgetStatusContext } from './widget-registry';
+export { PanelBodyKeeper } from './panel-body-keeper.service';

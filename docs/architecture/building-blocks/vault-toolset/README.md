@@ -1,0 +1,163 @@
+# Vault toolset
+
+The vault toolset has one responsibility: it is the set of operations a model has on the vault and on the code of a workspace. It is a block of its own because the Assistant, programs on the MCP server and Crew all need these operations. With one copy for each, checks, limits and write rules would drift apart, and a new capability would have to be built several times.
+
+This page opens the block *Vault toolset* of [Drey](../../README.md#5-building-block-view).
+
+## Context and scope
+
+### Responsibility
+
+**It is responsible for**
+
+- the tools a model can call: their names, arguments, limits and result texts;
+- applying the scope, the write rule and the access rules to each call;
+- deciding whether a change is written, asked first or kept as a suggestion;
+- repeating, before a write, the check that the file is still the one that was shown;
+- stating the port that a host implements to give the tools a vault.
+
+**It is not responsible for**
+
+- the rules of who may read what (the [read point](../read-point/README.md));
+- reading and writing files and rewriting links (the vault layer);
+- talking to a model and running the loop of tool calls (the conversation and the responder, see [Tools](../plugins/assistant/capabilities/tools.md));
+- showing a question to the owner (the Shell);
+- offering the tools to other programs (the [MCP server](../mcp-server/README.md)).
+
+### Interfaces
+
+**Offers**
+
+| Interface | Who uses it | What it is for |
+|---|---|---|
+| `VaultTools`: list the offered tools, run one call | Plugin host, MCP server, Crew's tool service and Pia in Drey Service | The note tools, the comment tools and the task list. |
+| `RepoTools`: the four repository tools | Plugin host | Read code of the active workspace's repositories, as far as the reader may. |
+| `VaultCallOptions`, the options of one tool call | Every caller | Say who calls: scope, write rule, write grant, reader's rights, attached files. |
+
+**Uses**
+
+| Neighbour | What for |
+|---|---|
+| `ToolVault`, the port the host fills | Listing, reading, writing and deleting files, and their comment files. |
+| [Read point](../read-point/README.md) | Refuse or allow each path, and say whether a change must be asked. |
+| Open tabs of the window | Read unsaved text, and apply a change in the tab that holds the file. |
+| Search and task providers of plugins | Tag search and the task list. |
+| Host callbacks | Ask the owner, rename with links, announce changed files. |
+
+## Building block view
+
+![The vault toolset: VaultTools routes calls to reading, changing, moving and commenting; all work over the port ToolVault. RepoTools works beside it over RepoHost](parts.svg)
+
+*Calls enter at the top, the middle row does the work, and the bottom row is how the work reaches files.*
+
+### `VaultTools`: which tools, and where a call goes
+
+`VaultTools` decides which tools a caller gets and routes each call. With the write rule "off", it leaves out the tools that change notes, unless a file is attached: then edit and write stay for that file and ask first. Comment tools stay, because they do not change a note. It turns every failure into a text that starts with "Error:", so that a model can read it and try again. It also marks a result that showed Private content.
+
+### `vaultList`, `vaultSearch`, `vaultRead`: finding and reading
+
+These three functions decide the limits: how many files a list names before it summarises by folder, how many hits a search returns, how many lines a read gives. Search is exact matching over the files, with no index of its own, and only the tag filter asks the Tags plugin. It leaves out what git ignores, unless the model names one such file; a listing shows it. If a vault, a folder or a note could not be read, the others are searched, and the answer says how much is missing (`SearchGaps`, `openGaps`). What is closed to the caller is not counted ([A model searches](../../capabilities/search/a-model-searches.md#what-the-answer-says-when-something-is-missing)). Read and search take the unsaved text of an open tab before the file on disk (`currentText`); a listing takes headings from disk. Folders a model may not read are named once and not shown.
+
+### `vaultEdit` and `vaultWrite`: changes
+
+`vaultEdit` replaces given passages, `vaultWrite` a whole file. Both check in a fixed order: the file is in scope, the caller may write there, and the change can be applied. Then `commit` takes the route: write now, ask the owner first, or keep it as a suggestion. After a question it reads the file again and writes nothing if the text has changed. Each write to a file that is not open also names the time the file had when its text was read, so a change of another program in between is refused, whether or not there was a question. An open tab takes a change only while it still holds the text the change was made from, so what the owner typed meanwhile stays. None of the two writes a comment file. After a conversation has read Private content, a change to a place outside Private folders is always asked.
+
+### `vaultMove` and `vaultDelete`: moving and deleting
+
+`vaultMove` renames a file or folder through the vault layer's rename, which keeps links. `checkMove` decides what must not move, for example a folder that holds a closed file or one that cannot be read, the workspace file or a comment file, and `travelTest` which attachments go along. A deletion (`vaultDelete`) is refused when the write rule is "off" and asked in every other case. A deleted file goes to the recycle bin; where there is none, it is gone for good.
+
+### `changeComments` and `suggestChange`: comments and suggestions
+
+This part owns what lies beside a note in its comment file. Four tools read, add, answer and resolve comment threads. They need no confirmation, except that a conversation that has read Private content is asked before it comments outside Private folders. An agent cannot comment in a folder that is Read only for its workspace. A suggestion is a change that waits there until the owner accepts or rejects it. `suggestChange` requires a reason for each suggestion, and it refuses to overwrite or settle a suggestion of someone else. `changeComments` sends each change of a comment as an operation, which the host applies to the comment file as it stands, under the save lock of the note. [Comments](../../capabilities/comments.md) explains both for the owner.
+
+### `ToolVault`: the port to the files
+
+`ToolVault` is the contract between the tools and their host. It names the vault operations and nothing of Electron. Every host must also say where a path really lies after all links are followed, because the tools judge a link by its target. The access to open tabs (`OpenDocs`) and the callbacks to the owner stand beside it. Drey's main process fills the port with `VaultManager`. Drey Service fills it with `DiskToolVault`, which changes notes and comment files under the same save lock as Drey. There nobody is asked: a worker writes within its grant or not at all, workers are offered no deletion, and Pia moves nothing.
+
+### `LinkGuardedVault`: nothing lands outside the vault
+
+`LinkGuardedVault` wraps `VaultManager` for the tools in the main process. Before every write, delete or move it checks that the target really lies inside the vault after all links are followed. It is a second line behind the checks of the tools. The owner's own saves do not pass it.
+
+### `RepoTools`: reading code
+
+`RepoTools` list files, search text, read a file and show the git history of a repository. They decide limits, refuse paths outside the repository and files on the deny list, and wrap the result as untrusted content. They offer nothing without a repository. They never change anything.
+
+### `NodeRepoHost`: the port for code
+
+`RepoTools` have a port of their own, `RepoHost`, and `NodeRepoHost` implements it. It runs the installed git without a shell, with time and size limits, and reads files that have one name only. `workspaceRepositories` answers which repositories the active workspace has and which rights the reader holds there.
+
+## Runtime view
+
+The [Tools](../plugins/assistant/capabilities/tools.md) page shows how a call of the Assistant arrives. This scenario shows what happens inside, for a change.
+
+```mermaid
+sequenceDiagram
+    participant C as Caller
+    participant T as VaultTools
+    participant W as vaultEdit
+    participant R as ToolScope
+    participant V as ToolVault
+    participant O as Owner
+    C->>T: edit note
+    T->>W: call with its options
+    W->>R: may this caller write here?
+    R-->>W: yes, or a refusal
+    W->>V: current text (open tab first)
+    alt suggestion
+        W->>V: write the suggestion beside the note
+    else ask first
+        W->>O: show before and after
+        O-->>W: accept or decline
+        W->>V: read again, write if unchanged
+    else write now
+        W->>V: change the open tab, else the file, if unchanged
+    end
+    W-->>C: result text
+```
+
+A suggestion needs an existing Markdown file in a session that asks for suggestions. Without that the change takes one of the other two routes. There are two exceptions: a review pass is refused, because it may only suggest, and an existing diagram is written at once with a record of the change, unless writing is switched off: then an attached one is asked first. A declined change writes nothing and tells the model so. If the file changed while the owner was thinking, nothing is written and the model is asked to read again.
+
+## Crosscutting concepts
+
+### Data and state
+
+| Data | Kept where | Lifetime or what happens if it is lost |
+|---|---|---|
+| Notes and attachments | The vault | The toolset keeps no copy. |
+| Comment threads and suggestions | Comment file beside the note | Travels with the vault. Lost file means lost threads. |
+| Scope, rights and grant of a call | Call options in memory | Built by the caller for one call. |
+| Write rule and switches | Settings | Read at each call. |
+
+### Rules
+
+| Rule | Why | Held by |
+|---|---|---|
+| A new vault capability is added here, not beside it. | One behaviour for all callers ([ADR-0071](../../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)). | *nothing* |
+| A deletion is asked before it happens. | A comparison of texts cannot show a deletion, so it gets a question of its own. | `electron/mcp/vault-tools.spec.ts` |
+| A comment file is changed only by the comment tools and by suggestions. | A model could otherwise write a decision of the owner into it. | `shared/vault-tools/comment-file-guard.spec.ts` |
+| A closed folder is neither read nor changed by any tool. | [INV-SYS-05](../../README.md#inv-sys-05-the-core-decides-what-may-reach-a-model-connection) | `shared/vault-tools/access.spec.ts` |
+| What a plugin closes to tools is read but not changed, moved or deleted by them. | A plugin's settings steer what its agents may do. | `electron/mcp/closed-to-tools.spec.ts` |
+| In the main process, a change that lands outside the vault is refused again at the last step. | A link can change after the first check. | `electron/mcp/link-guarded-vault.spec.ts` |
+| Every host passes the tools a guarded vault. | The tools' own checks are not the only line. | *nothing* |
+
+## Architecture decisions
+
+**One implementation serves every caller.** Two tool families existed for the same job, with different arguments and answers, and a tool could run that was never offered. The cost: the same code must fit three very different hosts, so its call options are many ([ADR-0071](../../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)).
+
+**The tools work over a port, not over `VaultManager`.** The same tools then run in the main process and in Drey Service, which has no Electron. The cost: the port has optional members, and each host must be checked for what it leaves out `⚠ inferred`.
+
+**A change to part of a file is an exact replacement that must match once, unless the model asks to replace every match.** A model then cannot change a place it did not quote. The cost: a model with a stale or wrong quote must read again ([ADR-0071](../../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)).
+
+**Search has no embeddings and no index of its own.** Exact matching needs no model and no data that can go stale. The cost: a model must guess the words, and a large vault hits the search limits ([ADR-0072](../../../09_architecture_decisions/0072-vault-context-by-text-search.md)).
+
+**A deletion is always asked.** A caller that may write without asking still cannot delete on its own. The cost: an unattended program cannot clean up, and Drey Service offers no deletion ([ADR-0071](../../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)).
+
+**Suggestions are stored beside the note, not in it.** The note stays plain Markdown until the owner accepts. The cost: a second file that must follow renames and has no version history ([ADR-0113](../../../09_architecture_decisions/0113-comments-and-suggestions-as-mrsf-sidecars.md)).
+
+## Risks and technical debt
+
+- The folder is entered from two sides: the code is in `shared/vault-tools/`, but the plugin host imports it through `electron/mcp/`, which only passes it on. That reads as if the toolset were part of the MCP server.
+- Some files are over the limit of 300 lines, among them the one of `ToolScope` (about 400).
+- A plugin can reach the vault by its own code. The rule "no second way" holds by review only ([chapter 11](../../README.md#11-risks-and-technical-debt)).
+- Repository tools are a separate family with their own port. A new limit or check must be added in both.
+- Comment changes are not confirmed, even where the caller's writes are. The one exception is a conversation that has read Private content.

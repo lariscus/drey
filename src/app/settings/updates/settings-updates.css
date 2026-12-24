@@ -1,0 +1,15 @@
+/* A 4 px accent bar under the status line while a download runs (req-420). */
+.download-bar {
+  height: 4px;
+  margin: 6px 0 2px;
+  border-radius: 999px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.download-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.18s ease-out;
+}

@@ -1,0 +1,194 @@
+/* The document area's tab bar as the band (req-766, boards band-dark / band-light):
+   40 px on the chrome with the frame line along its foot; the strip of equal tabs slides under a block that stands
+   in the middle; `‹` at the left edge, `›`, the + and the slider standing still at the right end. */
+:host {
+  position: relative;
+  display: block;
+  flex: none;
+  min-width: 0;
+  height: var(--tab-bar-h);
+  background: var(--surface-bar);
+  overflow: hidden;
+}
+
+/* Frame lines (req-493): the hairline along the foot, under the strip, so the active tab covers it. */
+:host::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  border-top: 1px solid var(--divider-faint);
+  pointer-events: none;
+}
+
+/* A file dragged over the bar opens here (D-305): the wash a pane shows for the same drag. */
+:host(.file-drop-target)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+
+/* The two arrows at the band's edges, in slots of 24: a click pulls the band one document; live in the full ink,
+   dead at the end they point to in the quiet one (board band details). */
+.turn {
+  width: 24px;
+  color: var(--text-primary);
+}
+
+.turn:disabled {
+  color: var(--text-4);
+}
+
+.turn.previous {
+  position: absolute;
+  top: 50%;
+  left: var(--space-1);
+  z-index: 2;
+  transform: translateY(-50%);
+}
+
+/* The strip's visible part; where the bar cuts the band, it fades over 11 px. The mask makes it its own stacking
+   context, so it covers the foot line only where a tab stands on a surface or a fill. */
+.track {
+  --fade-left: 0px;
+  --fade-right: 0px;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    #000 var(--fade-left),
+    #000 calc(100% - var(--fade-right)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent 100%);
+}
+
+.strip {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px; /* guard: the 2 px between two tabs, as on the docked strip */
+}
+
+/* Every tab is one width, set by the bar (a fifth of it, 96 to 176 px). */
+.tab {
+  flex: none;
+  min-width: 0;
+  max-width: none;
+}
+
+/* A neighbour in view: the one quiet fill in the full ink, on the foot line. */
+.tab.inv {
+  background: var(--fill);
+  color: var(--text-primary);
+  box-shadow: inset 0 -1px 0 var(--divider-faint);
+}
+
+/* A tab out of view takes the same fill on hover. */
+.tab:hover:not(.active) { /* guard: a tab out of view or in view; .tab carries the states */
+  background: var(--fill);
+}
+
+/* The faint 14 px mark between two tabs out of view (req-406). */
+.tab.sep::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -2px;
+  width: 0;
+  height: 14px;
+  margin-top: -7px; /* guard: centres the 14 px mark */
+  border-left: 1px solid var(--divider-faint);
+  pointer-events: none;
+}
+
+/* The open card, over the strip and outside its fade so no cut touches it (req-775): at its place, held inside the
+   strip, at the edge the wheel carried it past. It is the single view's open tab (tab.css) -- the content surface,
+   merged into its column -- and stands wherever its column stands: the middle, or a side column he activated (D-193). */
+.tab.over {
+  position: absolute;
+  bottom: 0;
+  z-index: 7; /* over the frame of its column (6, pane-pager.css), which runs along the bar's foot */
+}
+
+/* The outline (req-796): on the open card, from two columns on -- the muted accent along the edges that are already
+   there, never a frame of its own: its own hairline on three sides, the foot staying open into the column. The frame
+   of the column below is the same line (pane-pager.css). */
+.tab.over.outline {
+  box-shadow:
+    inset 1px 1px 0 var(--accent-muted),
+    inset -1px 0 0 var(--accent-muted);
+}
+
+.tab.away {
+  visibility: hidden;
+}
+
+/* The bar's right end, standing still: `›`, the +, then the count and the slider -- inside the bar's height, clear
+   of the foot line, which runs on under them, and 16 px clear of the dock's separator at the right (req-775). */
+.controls {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 1px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) 0 0;
+  background: var(--surface-bar);
+}
+
+/* The count as a figure beside the slider; secondary, so the quiet ink at the chrome's one size. */
+.count {
+  flex: none;
+  min-width: 10px;
+  margin-left: var(--space-1);
+  text-align: center;
+  color: var(--text-4);
+  font-size: var(--fs-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The slider: a 96 px track of 4 on the fill, the part up to the thumb in the accent, a 12 px thumb. */
+.slider { /* guard: a slider */
+  --ratio: 100%;
+  flex: none;
+  width: 96px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.slider:disabled {
+  cursor: default;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) var(--ratio), var(--fill) var(--ratio));
+}
+
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px; /* guard: centres the 12 px thumb on the 4 px track */
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}

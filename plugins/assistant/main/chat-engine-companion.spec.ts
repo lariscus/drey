@@ -1,0 +1,239 @@
+import { describe, expect, it } from 'vitest';
+import { ChatEngine, type ChatEnginePorts } from './chat-engine';
+import { parseChatNote } from '../../../shared/conversation';
+import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
+import { DEFAULT_APP_CONFIG, normalizeAppConfig, type AppConfig } from '../../../shared/app-config';
+import type { ChatMessage, LlmCapabilities, LlmChatResult, ToolSpec, TurnManifest } from '../../../shared/llm';
+import type { CompanionLayer, CompanionLayersProvider } from '../../../shared/plugin-api';
+import { SEED_IDENTITY } from '../../../packages/companion/src';
+
+/**
+ * req-581: a note turn is Pia's — her layers from the SDK's companion seam come first in the system
+ * message the one context assembler builds, the turn's manifest lists them with their tokens, and
+ * with no provider the turn runs on the seed identity: Drey's own assistant.
+ */
+
+interface Call {
+  readonly messages: ChatMessage[];
+  readonly opts: Record<string, unknown>;
+}
+
+const JOURNAL: ToolSpec = { name: 'journal_read', description: 'Reads a day of your journal.', parameters: { type: 'object', properties: { day: { type: 'string' } } } };
+
+const LAYERS: CompanionLayer[] = [
+  { id: 'identity', group: 'identity', text: '## Who Pia is\n\nPia is Mission Control.' },
+  { id: 'owner', group: 'standing', text: '## The owner\n\nRobert is the owner.' },
+  { id: 'focus', group: 'standing', text: '## Focus\n\nExport by Friday.' },
+  { id: 'memory', group: 'standing', text: '## Memory\n\n- The owner prefers short answers.' },
+  { id: 'journal', group: 'standing', text: 'Your journal: yesterday, 3 entries (journal_read).', tool: 'journal_read' },
+];
+
+function provider(over: Partial<CompanionLayersProvider> = {}): CompanionLayersProvider & { calls: string[] } {
+  const calls: string[] = [];
+  return {
+    calls,
+    layers: async () => LAYERS,
+    propose: async () => ({ ok: true }),
+    tools: [JOURNAL],
+    call: async (name) => {
+      calls.push(name);
+      return 'There is no daily note for 2026-11-24.';
+    },
+    readOnlyPaths: () => ['tickets/_meta/personas/pia/memory.md'],
+    ...over,
+  };
+}
+
+function harness(options: { companion?: CompanionLayersProvider | null; reply?: (call: Call, index: number) => LlmChatResult | Promise<LlmChatResult>; tools?: boolean } = {}) {
+  const files = new Map<string, string>();
+  const calls: Call[] = [];
+  const manifests: TurnManifest[] = [];
+  const store = new VaultChatNoteStore({
+    read: async (path) => {
+      const text = files.get(path);
+      if (text === undefined) {
+        throw new Error(`missing ${path}`);
+      }
+      return text;
+    },
+    writeAnnounced: async (path, text) => {
+      files.set(path, text);
+      return 0;
+    },
+    listMarkdownFiles: async () => [...files.keys()],
+  });
+  const config: AppConfig = {
+    ...normalizeAppConfig({ ...DEFAULT_APP_CONFIG, llm: { ...DEFAULT_APP_CONFIG.llm, enabled: true, model: 'glm-5.3' } }),
+    tools: { ...structuredClone(DEFAULT_APP_CONFIG.tools), vault: { write: 'confirm' } },
+  };
+  const capabilities: LlmCapabilities = { tools: options.tools !== false, streaming: true, sessions: false, modelListing: true, imageAttachments: false };
+  const ports: ChatEnginePorts = {
+    readVaultText: async () => null,
+    listVaults: async () => [{ id: 'v1', name: 'Notes', active: true }],
+    resolveAssetPath: () => null,
+    readAssetBase64: async () => null,
+    onDelta: () => undefined,
+    onReasoning: () => undefined,
+    onToolEvent: () => undefined,
+    tasksTool: () => null,
+    templateTools: () => null,
+    companion: () => (options.companion === undefined ? null : options.companion),
+    toolSpecs: (opts) => [...((opts as { tools?: readonly ToolSpec[] } | undefined)?.tools ?? [])],
+    manifests: { append: async (_vault, _chat, manifest) => void manifests.push(manifest) },
+    activeVaultId: async () => 'v1',
+  };
+  const engine = new ChatEngine(
+    store,
+    () => config,
+    async (messages, opts) => {
+      const call: Call = { messages: [...messages], opts: (opts ?? {}) as Record<string, unknown> };
+      const index = calls.length;
+      calls.push(call);
+      return (await options.reply?.(call, index)) ?? { text: 'Antwort.', usage: { inputTokens: 900, outputTokens: 40 } };
+    },
+    () => capabilities,
+    ports,
+  );
+  return { engine, calls, manifests, files };
+}
+
+const ASK = {
+  question: 'Worum geht es?',
+  note: null,
+  extraFiles: [] as { path: string; body: string }[],
+  images: [] as string[],
+  chatPath: null as string | null,
+  noteKey: null as string | null,
+  vaultIds: [] as string[],
+  web: false,
+};
+
+describe('a note turn on Pia’s layers (req-581)', () => {
+  it('puts her layers first in the system message, and the manifest lists identity, owner, focus and memory with tokens', async () => {
+    const h = harness({ companion: provider() });
+    await h.engine.ask(ASK);
+
+    const system = h.calls[0]!.messages[0]!.content ?? '';
+    expect(system.startsWith('## Who Pia is')).toBe(true);
+    // Her layers stand before the Assistant's own parts (the role, the environment, the rules).
+    expect(h.manifests[0]!.assembly.layers.map((layer) => layer.id).slice(0, 5)).toEqual(['identity', 'owner', 'focus', 'memory', 'journal']);
+    const manifest = h.manifests[0]!;
+    const figures = new Map(manifest.assembly.layers.map((layer) => [layer.id, layer]));
+    for (const id of ['identity', 'owner', 'focus', 'memory']) {
+      expect(figures.get(id)?.tokens).toBeGreaterThan(0);
+      expect(figures.get(id)?.dropped).toBe(false);
+    }
+    expect(manifest.conversation).toMatch(/^chats\//);
+    expect(manifest.model).toBe('glm-5.3');
+    expect(manifest.usage).toMatchObject({ input: 900, output: 40 });
+  });
+
+  it('offers her journal_read with the layer that names it, and answers a call to it through the provider', async () => {
+    const companion = provider();
+    const h = harness({
+      companion,
+      reply: (call) => {
+        const onToolCall = call.opts['onToolCall'] as ((name: string, args: string) => Promise<string>) | undefined;
+        void onToolCall?.('journal_read', '{"day":"2026-11-24"}');
+        return { text: 'Antwort.' };
+      },
+    });
+    await h.engine.ask(ASK);
+
+    expect((h.calls[0]!.opts['tools'] as ToolSpec[]).map((tool) => tool.name)).toContain('journal_read');
+    expect(h.calls[0]!.messages[0]!.content).toContain('(journal_read)');
+    expect(companion.calls).toEqual(['journal_read']);
+  });
+
+  it('a model without tools gets no journal layer — a prompt names a tool only when it rides the call (ADR-0071)', async () => {
+    const h = harness({ companion: provider(), tools: false });
+    await h.engine.ask(ASK);
+
+    expect(h.calls[0]!.opts['tools']).toBeUndefined();
+    expect(h.calls[0]!.messages[0]!.content).not.toContain('journal_read');
+    expect(h.calls[0]!.messages[0]!.content).toContain('## Memory');
+  });
+
+  it('a provider that offers no companion (the tickets plugin before its setup) means the seed, as no provider does', async () => {
+    const h = harness({ companion: provider({ layers: async () => null }) });
+    await h.engine.ask(ASK);
+
+    expect(h.calls[0]!.messages[0]!.content?.startsWith(SEED_IDENTITY.slice(0, 40))).toBe(true);
+  });
+});
+
+describe('no provider: Drey’s own assistant answers', () => {
+  it('names no companion, no crew and no memory it lacks, in the whole prompt', async () => {
+    const h = harness();
+    await h.engine.ask(ASK);
+    const sent = h.calls[0]!.messages.map((message) => message.content ?? '').join('\n');
+    expect(sent).toContain("say in one or two sentences that you are Drey's assistant");
+    expect(sent).not.toMatch(/\bPia\b|squirrel|headset|crew|ticket|journal|your memory|\bshe\b/i);
+  });
+
+  it('runs on the seed with no memory, journal or focus, and a follow-up replays the first turn as it was sent', async () => {
+    const h = harness();
+    const first = await h.engine.ask(ASK);
+    await h.engine.ask({ ...ASK, question: 'Und weiter?', chatPath: first.chatPath });
+
+    const [one, two] = h.calls;
+    expect(one!.messages[0]!.content?.startsWith(SEED_IDENTITY.slice(0, 40))).toBe(true);
+    expect(one!.messages[0]!.content).not.toContain('## Memory');
+    // The second turn replays the first exactly as it was sent (req-349): the cached prefix holds.
+    expect(two!.messages[1]!.content).toBe(one!.messages.at(-1)!.content);
+    expect(two!.messages[0]!.content).toBe(one!.messages[0]!.content);
+  });
+});
+
+/** req-844: on a concept the architect speaks; the companion's layers and journal stay out. */
+describe('a concept turn is the architect’s (req-844)', () => {
+  const CONCEPT = { ...ASK, note: { path: 'concepts/export.md', body: '---\nkind: concept\n---\n# Export\n' } };
+
+  it('leaves her layers and her journal tool out, and carries the architect’s layer', async () => {
+    const h = harness({ companion: provider() });
+    await h.engine.ask(CONCEPT);
+    const system = h.calls[0]!.messages[0]!.content ?? '';
+    expect(system).not.toContain('## Who Pia is');
+    expect(system).not.toContain('## Memory');
+    expect(system).toContain('## The architect');
+    expect(((h.calls[0]!.opts['tools'] as ToolSpec[] | undefined) ?? []).map((tool) => tool.name)).not.toContain('journal_read');
+    expect(h.manifests[0]!.assembly.layers.map((layer) => layer.id)).not.toContain('identity');
+  });
+
+  it('says nothing of the seed where no companion is offered, and an ordinary note stays hers', async () => {
+    const seeded = harness();
+    await seeded.engine.ask(CONCEPT);
+    expect(seeded.calls[0]!.messages[0]!.content).not.toContain(SEED_IDENTITY);
+    const plain = harness({ companion: provider() });
+    await plain.engine.ask({ ...ASK, note: { path: 'a.md', body: '# A\n' } });
+    expect(plain.calls[0]!.messages[0]!.content?.startsWith('## Who Pia is')).toBe(true);
+  });
+});
+
+/** H2 (ADR-0141): a journal note of a *Private* folder that `journal_read` lets through binds the conversation. */
+describe('her journal binds the conversation (ADR-0141)', () => {
+  const readingJournal = async (call: Call): Promise<LlmChatResult> => {
+    const onToolCall = call.opts['onToolCall'] as ((name: string, args: string) => Promise<string>) | undefined;
+    await onToolCall?.('journal_read', '{"day":"2026-11-24"}');
+    return { text: 'Antwort.' };
+  };
+  const answerOf = (files: Map<string, string>) => parseChatNote([...files.values()][0]!).turns.filter((turn) => turn.role === 'assistant').at(-1);
+
+  it('a call the provider reports as Private marks the answer meta.localOnly', async () => {
+    const companion = provider({
+      call: async (_name, _args, view) => {
+        view?.readPrivate?.();
+        return 'A Private day.';
+      },
+    });
+    const h = harness({ companion, reply: readingJournal });
+    await h.engine.ask(ASK);
+    expect(answerOf(h.files)?.meta.localOnly).toBe(true);
+  });
+
+  it('a call that reports nothing leaves the answer unbound', async () => {
+    const h = harness({ companion: provider(), reply: readingJournal });
+    await h.engine.ask(ASK);
+    expect(answerOf(h.files)?.meta.localOnly).toBeUndefined();
+  });
+});

@@ -1,0 +1,66 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The slots share the area equally, at all times (D-212): no column has a width of its own, so a switch of the
+   worked column moves none. The aperture only holds as many as are at least a readable column wide; the lane of
+   the comments and changes stands inside its column (`laneFits`, pager-fit.ts). */
+.columns {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.column {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The writing frame (req-767; board band, .focus): on the column the caret is in, from two columns on. One frame,
+   standing still while he types; it marks where he writes, not a control, so it is not the focus ring. Its line is the
+   outline's, the muted accent (req-796 -- until then a field's edge): the same mark above on the card's tab. The
+   surface says which document is the active one (the middle of the band).
+   It lies on the lines that bound the column already -- the bar's foot, the seams, a dock's edge, the status line --
+   and draws none inside it (owner 2026-12-16): one pixel out on every side, over the bar's strip and under its open
+   card, whose foot stays open into the column (band-bar.css). */
+.column.frame::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: 6;
+  border: 1px solid var(--accent-muted);
+  pointer-events: none;
+}
+
+/* Where no dock and no status line bounds the area, the window's own edge does: the line stays inside it. */
+:host(.open-right) .column.frame:last-child::after {
+  right: 0;
+}
+
+:host(.open-left) .column.frame:first-child::after {
+  left: 0;
+}
+
+:host(.open-bottom) .column.frame::after {
+  bottom: 0;
+}
+
+/* A slot the band does not reach: the chrome, nothing in it (board band, .col.gap). */
+.column.gap {
+  background: var(--surface-chrome);
+}
+
+/* The seam between two columns: the split tree's 1 px line, with nothing to drag. */
+.seam {
+  flex: none;
+  width: 0;
+  border-left: 1px solid var(--divider-faint);
+}

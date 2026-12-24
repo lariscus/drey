@@ -1,0 +1,61 @@
+:host {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.head {
+  height: 36px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) 0 var(--space-3);
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.title {
+  font-size: var(--fs-title);
+  font-weight: 600;
+}
+.grow {
+  flex-grow: 1;
+}
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px var(--space-3);
+  background: var(--bg);
+  font-family: var(--mono);
+  font-size: var(--fs-text);
+  line-height: 18px;
+}
+.line {
+  height: 18px;
+  display: flex;
+  gap: 10px;
+  white-space: nowrap;
+}
+.time {
+  width: 56px;
+  flex-shrink: 0;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+.text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+.warn .text {
+  color: var(--warn);
+}
+.error .text {
+  color: var(--danger);
+}

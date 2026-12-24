@@ -1,0 +1,174 @@
+# Windows and Linux packaging for Drey (electron-builder). See
+# docs/09_architecture_decisions/0023-windows-packaging-electron-builder.md.
+#
+# Build inputs must be current: `npm run pack` cleans + `npm run build`
+# (renderer -> dist/drey/browser, main -> dist-electron) first.
+
+appId: de.lariscus.drey
+productName: drey
+copyright: Copyright © 2026 Henrik Puls
+
+# The in-app updater's source (milestone 82, ADR-0074): GitHub Releases.
+# With a publish config present, electron-builder writes `latest.yml`
+# (the version + SHA512 manifest electron-updater reads), the
+# `*.exe.blockmap` files (differential downloads) and the packaged
+# `app-update.yml` even under `--publish never` — CI attaches them to the
+# release; the app never publishes itself.
+publish:
+  provider: github
+  owner: lariscus
+  repo: drey
+
+directories:
+  # NOT the default `dist/` -- Angular owns dist/drey/.
+  output: release
+  buildResources: build
+
+asar: true
+asarUnpack:
+  # ESM packages that read their own .aff/.dic via import.meta.url --
+  # must be real files, not asar entries.
+  - '**/node_modules/dictionary-de/**'
+  - '**/node_modules/dictionary-en/**'
+  # Spawned by an EXTERNAL `node` (an MCP client) -- cannot live in the asar.
+  - 'dist-electron/electron/mcp/stdio-bridge.js'
+  # The first native module (ADR-0122): node-pty's .node files, conpty.dll and
+  # OpenConsole.exe cannot load from inside an asar, and it starts a worker
+  # thread and forks a helper from its own folder. The terminal plugin's PTY
+  # host requires it from app.asar.unpacked by path.
+  - '**/node_modules/node-pty/**'
+
+# node-pty ships N-API prebuilds (ABI-stable across Electron versions), so
+# nothing is ever compiled at pack time -- and node-gyp would fail on a build
+# machine without a C++ toolchain.
+npmRebuild: false
+
+files:
+  - 'dist-electron/**/*.js'
+  - 'dist-electron/**/*.json'
+  # Plugin renderer stylesheets (the .js/.json globs above already carry
+  # the plugin mains, manifests and renderer modules).
+  - 'dist-electron/plugins/**/*.css'
+  # The draw.io web app the diagrams plugin embeds (ADR-0064): every file
+  # type, served as-is over plugin://. Present only after
+  # `npm run fetch:drawio` -- `npm run pack` runs it.
+  - 'dist-electron/plugins/drawio/webapp/**'
+  - 'dist/drey/browser/**'
+  # Drey Service's window (req-165): the page the service window process
+  # (`Drey.exe --drey-service-window`, electron/boot.ts) loads from disk.
+  - 'dist/service-window/browser/**'
+  - 'package.json'
+  - '!dist-electron/**/*.map'
+  # Orphaned tsc output (tsc never cleans outDir); `npm run pack` also
+  # wipes dist-electron/ first, this is belt-and-braces.
+  - '!dist-electron/electron/quick-capture.js'
+  - '!dist-electron/electron/timestamp.js'
+  - '!dist-electron/electron/zoom.js'
+  # The sample plugin is the executable authoring reference
+  # (plugins/TUTORIAL.md) and dev/e2e fixture — still built into
+  # dist-electron/, but never shipped in the installer / portable exe.
+  - '!dist-electron/plugins/sample/**'
+  # node-pty (ADR-0122): Windows x64 with ConPTY only. Out: ~50 MB of debug
+  # symbols, the sources and build inputs, the other platforms' prebuilds,
+  # winpty (ConPTY is on every supported Windows; `useConpty: true`) and the
+  # package's own tests.
+  - '!**/node_modules/node-pty/**/*.pdb'
+  - '!**/node_modules/node-pty/deps/**'
+  - '!**/node_modules/node-pty/src/**'
+  - '!**/node_modules/node-pty/third_party/**'
+  - '!**/node_modules/node-pty/scripts/**'
+  - '!**/node_modules/node-pty/binding.gyp'
+  - '!**/node_modules/node-pty/typings/**'
+  - '!**/node_modules/node-pty/prebuilds/darwin-*/**'
+  - '!**/node_modules/node-pty/prebuilds/win32-arm64/**'
+  - '!**/node_modules/node-pty/prebuilds/*/winpty*'
+  - '!**/node_modules/node-pty/lib/**/*.test.js'
+  - '!**/node_modules/node-pty/lib/**/*.map'
+
+# The BrowserWindow / taskbar icon at runtime (win.icon below covers the
+# exe + installer). Copied to resources/ ; main.ts reads it from
+# process.resourcesPath when packaged. Keep this list to {from,to} entries
+# only -- a bare negation string here makes electron-builder default the
+# positive pattern to the whole project root and recurse into release/.
+extraResources:
+  - from: build/icon.ico
+    to: icon.ico
+  - from: build/icon.png
+    to: icon.png
+
+# Explorer "Open with" / default-program registration (ADR-0054). NSIS only:
+# a per-user install writes HKCU/Software/Classes entries, the uninstaller
+# removes them; the portable build registers nothing. Keep the extensions in
+# step with shared/external-open.ts (EXTERNAL_OPEN_EXTENSIONS), which is what
+# main accepts from argv. NOTE: the NSIS macro also claims the class default
+# for each extension, so a .txt the user never explicitly bound to another
+# app (Windows' UserChoice) starts opening in Drey.
+fileAssociations:
+  # `name` becomes the ProgId (the registry class key) and the uninstaller
+  # deletes it again -- so it must be unique to Drey, never a generic label
+  # another program might register too; `description` is what Explorer shows.
+  - ext: [md, markdown, mdx]
+    name: Drey.Markdown
+    description: Markdown document
+    role: Editor
+  - ext: txt
+    name: Drey.Text
+    description: Text document
+    role: Editor
+
+win:
+  target:
+    - nsis
+    - portable
+  icon: build/icon.ico
+  files:
+    # A list of exclusions alone would stand for the whole project folder, and override the list above.
+    - 'package.json'
+    # Windows runs node-pty's prebuilds.
+    - '!**/node_modules/node-pty/build/**'
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  license: LICENSE
+  artifactName: ${productName}-${version}-setup.${ext}
+  # The uninstaller removes Drey Service's start with Windows (req-165).
+  include: build/installer.nsh
+
+portable:
+  artifactName: ${productName}-${version}-portable.${ext}
+
+# Linux: an AppImage (runs anywhere, updates itself in place) and a .deb
+# (notify-only, electron/updater/update-service.ts). The file associations
+# above double as the desktop entry's MimeType list.
+linux:
+  target:
+    - AppImage
+    - deb
+  icon: build/icon.png
+  category: Office
+  synopsis: Notes as plain Markdown files in folders you own
+  maintainer: Drey <info@lariscus.de>
+  executableName: drey
+  files:
+    # As for Windows: never a list of exclusions alone.
+    - 'package.json'
+    # node-pty has no Linux prebuild: `npm ci` compiles build/Release/pty.node,
+    # and that is all the package takes from build/. (electron-builder reads only
+    # the exclusions of this list for node modules, so nothing is re-included.)
+    - '!**/node_modules/node-pty/build/{Makefile,*.Makefile,*.mk,*.gypi}'
+    - '!**/node_modules/node-pty/node-addon-api/**'
+    - '!**/node_modules/node-pty/prebuilds/**'
+  desktop:
+    entry:
+      Name: Drey
+      Keywords: notes;markdown;vault;
+      StartupWMClass: drey
+
+appImage:
+  artifactName: ${productName}-${version}.${ext}
+
+deb:
+  artifactName: ${productName}_${version}_${arch}.${ext}

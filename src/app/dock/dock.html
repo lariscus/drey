@@ -1,0 +1,68 @@
+@if (isEmpty() && !bandPaneId() && dock.dragActive()) {
+  <div class="drop-hint">Drop a panel here</div>
+}
+
+@if (!isEmpty() && !soloBottom()) {
+  <app-dock-strip [side]="side()" />
+  @if (showPickHint()) {
+    <div class="drop-hint">Pick a panel above</div>
+  }
+}
+
+@if (bandPaneId(); as bpid) {
+  <div
+    class="editor-band"
+    [class.resizes]="ids().length > 0"
+    [style.flexBasis.px]="ids().length > 0 ? panes.bandHeight(side()) : null"
+  >
+    <div class="head" role="button" tabindex="0" (mousedown)="dock.beginEditorBandPress(bpid, bandTitle(bpid), $event)">
+      <span class="title">{{ bandTitle(bpid) }}</span>
+    </div>
+    <div class="band-pane">
+      <ng-container *ngComponentOutlet="bandLeaf(); inputs: { paneId: bpid }" />
+    </div>
+  </div>
+  @if (ids().length > 0) {
+    <div class="split" title="Drag to resize" (pointerdown)="dock.startEditorBandResize(side(), $event)"></div>
+  }
+}
+
+<ng-template #panelList>
+@for (id of ids(); track id; let i = $index, count = $count) {
+  @if (dropBefore(i)) {
+    <div class="drop-line"></div>
+  }
+
+  <app-panel-frame
+    [panelId]="id"
+    [status]="statusFor(id)"
+    [class.closed]="dock.closed(id)"
+    [class.folded]="dock.collapsed(id)"
+    [style.flex]="flexStyle(id)"
+  >
+    @if (!dock.onBand(id)) {
+      <ng-container *ngComponentOutlet="component(id); inputs: componentInputs(id)" />
+    }
+  </app-panel-frame>
+
+  @if (splitTarget(id); as next) {
+    <div
+      class="split"
+      title="Drag to resize"
+      (pointerdown)="dock.startSplit(id, next, $event)"
+    ></div>
+  }
+
+  @if (dropAtEnd(i, count)) {
+    <div class="drop-line"></div>
+  }
+}
+</ng-template>
+
+@if (side() === 'bottom') {
+  <div class="row">
+    <ng-container *ngTemplateOutlet="panelList" />
+  </div>
+} @else {
+  <ng-container *ngTemplateOutlet="panelList" />
+}

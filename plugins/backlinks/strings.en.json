@@ -1,0 +1,8 @@
+{
+  "backlinks.title": "Backlinks",
+  "backlinks.empty.no_note": "Open a note to see its backlinks.",
+  "backlinks.empty.none": "No backlinks.",
+  "backlinks.other_vault": "{note} ({vault})",
+  "backlinks.index_building": "The index is still being built.",
+  "backlinks.unread": "Could not be read: {places}."
+}

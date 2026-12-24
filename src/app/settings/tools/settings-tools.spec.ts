@@ -1,0 +1,59 @@
+import { withConfigChange, type ConfigChange } from '../../../../shared/config/config-change';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { normalizeAppConfig, type AppConfig } from '../../../../shared/app-config';
+import type { DreyApi } from '../../../../shared/ipc-api';
+import { SettingsService } from '../../services/settings.service';
+import { SettingsTools } from './settings-tools';
+
+describe('Settings, web search: one key per search provider', () => {
+  let fixture: ComponentFixture<SettingsTools>;
+  let settings: SettingsService;
+  let disk: AppConfig;
+  const field = <T extends HTMLElement>(id: string): T => (fixture.nativeElement as HTMLElement).querySelector<T>(`#${id}`)!;
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    disk = normalizeAppConfig({ tools: { webSearch: { enabled: true, provider: 'brave' } } });
+    window.dreyApi = {
+      getConfig: () => Promise.resolve(structuredClone(disk)),
+      changeConfig: (change: ConfigChange) => {
+        disk = normalizeAppConfig(withConfigChange(disk, change));
+        return Promise.resolve(structuredClone(disk));
+      },
+    } as unknown as DreyApi;
+    settings = TestBed.inject(SettingsService);
+    await settings.load();
+    settings.openScreen();
+    fixture = TestBed.createComponent(SettingsTools);
+    fixture.detectChanges();
+  });
+
+  afterEach(async () => {
+    fixture.destroy();
+    await settings.flush();
+    vi.useRealTimers();
+    delete (window as { dreyApi?: unknown }).dreyApi;
+  });
+
+  function set(id: string, value: string): void {
+    const element = field<HTMLInputElement>(id);
+    element.value = value;
+    element.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+  const shownKey = (): string => field<HTMLInputElement>('tools-search-key').value;
+
+  it('switching shows the key of the new provider or an empty field, and back needs no new entry', async () => {
+    set('tools-search-key', 'invented-brave-key');
+    set('tools-search-provider', 'tavily');
+    expect(shownKey()).toBe('');
+    set('tools-search-key', 'invented-tavily-key');
+    await settings.flush();
+    set('tools-search-provider', 'duckduckgo');
+    set('tools-search-provider', 'brave');
+    expect(shownKey()).toBe('invented-brave-key');
+    set('tools-search-key', '');
+    await settings.flush();
+    expect(disk.tools.webSearch).toMatchObject({ provider: 'brave', apiKeys: { tavily: 'invented-tavily-key' } });
+  });
+});

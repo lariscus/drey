@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 638" width="976" height="638" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<title>Drey / Plugins: building blocks</title>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
+<rect width="976" height="638" fill="#FFFFFF"/>
+<rect x="8" y="8" width="960" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="488" y="35" font-size="15" text-anchor="middle" font-weight="600">Shell</text>
+<text x="488" y="53" font-size="13" text-anchor="middle" fill="#52606D">shows what the plugins register</text>
+<path d="M488 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="8" y="100" width="960" height="438" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<text x="22" y="123" font-size="17" font-weight="700">Drey / Plugins</text>
+<rect x="22" y="134" width="224" height="316" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="36" y="157" font-size="15" font-weight="700">Views over notes</text>
+<a href="tags/README.md">
+<rect x="36" y="168" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="134" y="195" font-size="15" text-anchor="middle" font-weight="600">Tags <tspan fill="#2F6FAB">&#9656;</tspan></text>
+</a>
+<a href="tasks/README.md">
+<rect x="36" y="224" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="134" y="251" font-size="15" text-anchor="middle" font-weight="600">Tasks <tspan fill="#2F6FAB">&#9656;</tspan></text>
+</a>
+<a href="backlinks/README.md">
+<rect x="36" y="280" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="134" y="307" font-size="15" text-anchor="middle" font-weight="600">Backlinks <tspan fill="#2F6FAB">&#9656;</tspan></text>
+</a>
+<a href="outline/README.md">
+<rect x="36" y="336" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="134" y="363" font-size="15" text-anchor="middle" font-weight="600">Outline <tspan fill="#2F6FAB">&#9656;</tspan></text>
+</a>
+<a href="templates/README.md">
+<rect x="36" y="392" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="134" y="419" font-size="15" text-anchor="middle" font-weight="600">Templates <tspan fill="#2F6FAB">&#9656;</tspan></text>
+</a>
+<rect x="258" y="134" width="224" height="316" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="272" y="157" font-size="15" font-weight="700">Tabs for files</text>
+<a href="drawio/README.md">
+<rect x="272" y="168" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="370" y="195" font-size="15" text-anchor="middle" font-weight="600">Diagrams <tspan fill="#2F6FAB">&#9656;</tspan></text>
+</a>
+<a href="browser/README.md">
+<rect x="272" y="224" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="370" y="251" font-size="15" text-anchor="middle" font-weight="600">Browser <tspan fill="#2F6FAB">&#9656;</tspan></text>
+</a>
+<a href="model-viewer/README.md">
+<rect x="272" y="280" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="370" y="307" font-size="15" text-anchor="middle" font-weight="600">3D models <tspan fill="#2F6FAB">&#9656;</tspan></text>
+</a>
+<rect x="494" y="134" width="224" height="316" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="508" y="157" font-size="15" font-weight="700">Tools</text>
+<a href="git/README.md">
+<rect x="508" y="168" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="606" y="195" font-size="15" text-anchor="middle" font-weight="600">Git <tspan fill="#2F6FAB">&#9656;</tspan></text>
+</a>
+<a href="terminal/README.md">
+<rect x="508" y="224" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="606" y="251" font-size="15" text-anchor="middle" font-weight="600">Terminal <tspan fill="#2F6FAB">&#9656;</tspan></text>
+</a>
+<a href="ocr/README.md">
+<rect x="508" y="280" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="606" y="307" font-size="15" text-anchor="middle" font-weight="600">OCR <tspan fill="#2F6FAB">&#9656;</tspan></text>
+</a>
+<a href="blender-bridge/README.md">
+<rect x="508" y="336" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="606" y="363" font-size="15" text-anchor="middle" font-weight="600">Blender <tspan fill="#2F6FAB">&#9656;</tspan></text>
+</a>
+<rect x="730" y="134" width="224" height="316" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="744" y="157" font-size="15" font-weight="700">Answers in chats</text>
+<a href="assistant/README.md">
+<rect x="744" y="168" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="842" y="195" font-size="15" text-anchor="middle" font-weight="600">Assistant <tspan fill="#2F6FAB">&#9656;</tspan></text>
+</a>
+<rect x="22" y="462" width="932" height="62" rx="6" fill="#D5DDE5" stroke="#7B8794" stroke-width="1.4"/>
+<text x="488" y="489" font-size="15" text-anchor="middle" font-weight="600">Plugin SDK</text>
+<text x="488" y="507" font-size="13" text-anchor="middle" fill="#52606D">the only way from a plugin to the core</text>
+<rect x="8" y="568" width="960" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="488" y="595" font-size="15" text-anchor="middle" font-weight="600">Plugin host</text>
+<text x="488" y="613" font-size="13" text-anchor="middle" fill="#52606D">part of the core</text>
+<path d="M488 541V564" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+</svg>

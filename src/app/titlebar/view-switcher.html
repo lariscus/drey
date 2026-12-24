@@ -1,0 +1,114 @@
+<!-- i18n: catalog -->
+<div class="vs-seg-group" role="tablist" [attr.aria-label]="'views.switch' | t">
+  @for (view of shown(); track view.id) {
+    <button
+      type="button"
+      role="tab"
+      class="vs-seg"
+      [class.on]="view.id === views.activeId()"
+      [attr.aria-selected]="view.id === views.activeId()"
+      [title]="titleOf(view)"
+      (click)="pick(view)"
+      (contextmenu)="onContextMenu($event, view)"
+      (keydown)="onSegmentKey($event)"
+    >
+      @if (view.icon) {
+        <!-- A plugin view's tab carries its plugin's glyph (SDK 1.124, req-745). -->
+        <app-icon class="vs-glyph" [name]="view.icon" />
+      }
+      <span class="vs-name">{{ view.label }}</span>
+      @if (views.badge(view.id)) {
+        <span class="vs-dot" role="img" [attr.aria-label]="'views.needs_you' | t: { view: view.label }"></span>
+      }
+    </button>
+  }
+  <button
+    #menuButton
+    type="button"
+    class="vs-seg vs-menu-btn"
+    aria-haspopup="menu"
+    [attr.aria-expanded]="menu() !== null"
+    [attr.aria-label]="'views.list' | t"
+    [title]="'views.list' | t"
+    (click)="openFromButton()"
+  >
+    <app-icon name="chevron-down" />
+  </button>
+</div>
+
+@if (menu(); as m) {
+  <div
+    class="ctx-backdrop"
+    appOverlayGuard
+    (click)="closeMenu()"
+    (contextmenu)="$event.preventDefault(); closeMenu()"
+  ></div>
+  <div
+    #menuEl
+    class="ctx-menu"
+    role="menu"
+    [attr.aria-label]="'views.list' | t"
+    [style.left.px]="m.x"
+    [style.top.px]="m.y"
+    (keydown)="onMenuKey($event)"
+  >
+    @for (view of views.views(); track view.id) {
+      <button
+        type="button"
+        role="menuitemradio"
+        class="vs-item"
+        [attr.aria-checked]="view.id === views.activeId()"
+        [title]="titleOf(view)"
+        (click)="pick(view)"
+      >
+        <span class="check" aria-hidden="true">
+          @if (view.id === views.activeId()) {
+            <app-icon name="check" />
+          }
+        </span>
+        <span class="vs-item-name">{{ view.label }}</span>
+        @if (views.badge(view.id)) {
+          <span class="vs-dot" role="img" [attr.aria-label]="'views.needs_you' | t: { view: view.label }"></span>
+        }
+      </button>
+    }
+    <div class="ctx-sep" role="separator"></div>
+    <button type="button" role="menuitem" (click)="newView()">
+      <span class="check" aria-hidden="true"><app-icon name="plus" /></span>{{ 'views.new_from_layout' | t }}
+    </button>
+    <button type="button" role="menuitem" [disabled]="!isUnsaved(m.view)" (click)="save()">
+      <span class="check" aria-hidden="true"><app-icon name="save" /></span>{{ 'views.save_changes' | t: { view: m.view.label } }}
+    </button>
+    <button type="button" role="menuitem" [disabled]="!isUnsaved(m.view)" (click)="reset()">
+      <span class="check" aria-hidden="true"></span>{{ 'views.reset_named' | t: { view: m.view.label } }}
+    </button>
+    <button type="button" role="menuitem" [disabled]="m.view.builtin" (click)="rename(m.view)">
+      <span class="check" aria-hidden="true"><app-icon name="pencil" /></span>{{ 'views.rename_named' | t: { view: m.view.label } }}
+    </button>
+    <div class="ctx-sep" role="separator"></div>
+    <button type="button" role="menuitem" class="danger" [disabled]="m.view.builtin" (click)="remove(m.view)">
+      <span class="check" aria-hidden="true"></span>{{ 'views.delete_named' | t: { view: m.view.label } }}
+    </button>
+  </div>
+}
+
+@if (views.prompt(); as p) {
+  <div class="ctx-backdrop" appOverlayGuard (click)="cancel()"></div>
+  <div class="name-pop">
+    <input
+      #name
+      type="text"
+      class="name-input"
+      [class.rejected]="rejected()"
+      [value]="p.initial"
+      [attr.aria-label]="'views.name' | t"
+      spellcheck="false"
+      (input)="rejected.set(false)"
+      (keydown.enter)="commit(name.value)"
+      (keydown.escape)="cancel()"
+    />
+    @if (rejected()) {
+      <span class="name-error" role="alert">{{ 'views.name.rejected' | t }}</span>
+    }
+  </div>
+}

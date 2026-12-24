@@ -1,0 +1,119 @@
+:host {
+  display: contents;
+}
+
+.ctx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.ctx-menu {
+  position: fixed;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  max-height: calc(100vh - 160px);
+  padding: var(--space-1);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.ctx-menu button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.ctx-menu button:hover,
+.ctx-menu button:focus-visible,
+.ctx-menu button.current {
+  background: var(--hover-bg-strong);
+}
+
+.ctx-menu button:active {
+  background: var(--press-bg);
+}
+
+.ctx-menu button app-icon {
+  flex: none;
+  color: var(--text-4);
+}
+
+/* Many workspaces scroll; what stands below them stays in reach. */
+.ws-rows {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* A workspace row: two lines, so it overrides the shared 28 px row height. */
+.ctx-menu.ctx-menu.ctx-menu button.ws-row {
+  height: auto;
+  min-height: 44px;
+  padding: 6px var(--space-2);
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* Without a line about it the name stands in the middle. */
+.ctx-menu.ctx-menu.ctx-menu button.ws-row:not(:has(.ws-path)) {
+  align-items: center;
+}
+
+.ws-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 19px;
+}
+
+.ws-name {
+  font-size: var(--fs-text);
+}
+
+.ws-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-text);
+  color: var(--text-faint);
+}
+
+.ws-row:not(.current) app-workspace-tile {
+  background: var(--surface-content);
+}
+
+.ws-state {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  flex: none;
+  gap: var(--space-1);
+  font-size: var(--fs-small);
+  color: var(--text-4);
+  white-space: nowrap;
+}
+
+.ws-row.missing .ws-name {
+  color: var(--text-faint);
+}
+
+.ws-check {
+  margin-left: auto;
+  align-self: center;
+}
+
+.ctx-sep {
+  height: 0;
+  margin: var(--space-1) 0;
+  border-top: 1px solid var(--divider-faint);
+}

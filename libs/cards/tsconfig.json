@@ -1,0 +1,11 @@
+/* The cards lib's own lint/typecheck config (req-895): sources and specs in one
+   program (Drey's renderer compiles the sources through its imports;
+   `ng test cards` compiles the specs through
+   tsconfig.spec.json). */
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": ["vitest/globals"]
+  },
+  "include": ["src/**/*.ts", "../../shared/**/*.d.ts"]
+}

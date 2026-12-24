@@ -1,0 +1,4 @@
+{
+  "//": "The main side is loaded as CommonJS; without this file TypeScript would take it for an ES module.",
+  "type": "commonjs"
+}

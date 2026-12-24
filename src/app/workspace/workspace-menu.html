@@ -1,0 +1,40 @@
+<div class="ctx-backdrop" appOverlayGuard (pointerdown)="close()" (click)="close()" (contextmenu)="$event.preventDefault(); close()"></div>
+<div class="ctx-menu ws-menu" role="menu" [attr.aria-label]="'workspace.list' | t" [style.left.px]="place().x" [style.top.px]="top()">
+  <div class="ws-rows">
+    @for (view of ws.workspaces(); track view.id) {
+      <button
+        type="button"
+        role="menuitemradio"
+        class="ws-row"
+        [attr.data-workspace]="view.id"
+        [attr.aria-checked]="view.active"
+        [class.current]="view.active"
+        [class.missing]="!view.exists"
+        (click)="pick(view)"
+      >
+        <app-workspace-tile [workspace]="view" [small]="true" [filled]="view.active" />
+        <span class="ws-text">
+          <span class="ws-name">{{ view.name }}</span>
+          @if (firstLine(view.purpose); as about) {
+            <span class="ws-path">{{ about }}</span>
+          }
+        </span>
+        @if (mark(view); as kind) {
+          <span class="ws-state">
+            <app-workspace-mark [kind]="kind" />{{ (kind === 'waiting' ? 'workspace.state.waiting' : 'workspace.state.running') | t }}
+          </span>
+        }
+        @if (view.active) {
+          <app-icon class="ws-check" name="check" />
+        }
+      </button>
+    }
+  </div>
+  <div class="ctx-sep" role="separator"></div>
+  <button type="button" role="menuitem" (click)="create()">
+    <app-icon name="plus" /><span>{{ 'workspace.new' | t }}</span>
+  </button>
+  <button type="button" role="menuitem" (click)="manage()">
+    <app-icon name="settings" /><span>{{ 'workspace.manage' | t }}</span>
+  </button>
+</div>

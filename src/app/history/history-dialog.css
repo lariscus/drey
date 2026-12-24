@@ -1,0 +1,157 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 40;
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  z-index: 41;
+  width: min(var(--dialog-w-review), calc(100vw - 48px));
+  height: min(720px, calc(100vh - 64px));
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-main);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  box-shadow: var(--dialog-shadow);
+}
+
+header {
+  padding: var(--space-4) 20px var(--space-3);
+  border-bottom: 1px solid var(--divider-faint);
+}
+
+.summary {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  color: var(--text-3);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.empty {
+  margin: auto;
+  font-size: var(--fs-text);
+  color: var(--text-6);
+}
+
+.versions {
+  flex: none;
+  width: 230px;
+  margin: 0;
+  padding: var(--space-2);
+  list-style: none;
+  overflow: auto;
+  border-right: 1px solid var(--border);
+}
+
+.versions button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 6px var(--space-2);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.versions button:hover {
+  background: var(--hover-bg);
+}
+
+.versions button:active {
+  background: var(--press-bg);
+}
+
+.versions button.on {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.when {
+  font-size: var(--fs-text);
+  color: var(--text-2);
+}
+
+.what {
+  font-size: var(--fs-text);
+  color: var(--text-6);
+}
+
+.preview {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  margin: var(--space-3);
+}
+
+footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 20px 14px;
+  border-top: 1px solid var(--divider-faint);
+}
+
+.note {
+  font-size: var(--fs-text);
+  color: var(--text-6);
+}
+
+.spacer {
+  flex: 1;
+}
+
+footer button { /* guard: the .ghost and .primary rules carry the states */
+  font-family: inherit;
+  font-size: var(--fs-text);
+  padding: 7px 14px;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.ghost {
+  background: transparent;
+  border-color: var(--border-strong);
+  color: var(--text-3);
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.ghost:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.ghost:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.primary:active:not(:disabled) {
+  background: var(--accent-press);
+}
+
+.primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

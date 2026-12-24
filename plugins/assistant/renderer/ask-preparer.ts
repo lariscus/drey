@@ -1,0 +1,92 @@
+/**
+ * What a message of the Assistant's chat becomes, and what its result means (split from `state.ts`, req-940): the
+ * responder's `prepare` and `landed` of the base's conversation. It keeps one thing between them — the note the
+ * running turn named, because main may leave it out and a rewrite goes into its comments.
+ */
+import { cancelledError } from '../../../shared/abort';
+import type { ModelAsk, ModelTurnParts, TurnResult } from '../../../shared/plugin-api/renderer';
+import type { AskRequest } from '../shared/ask';
+import { gatherFiles, partsOfTurn, type AskParts } from './ask-parts.js';
+import type { AssistantShared } from './assistant-shared.js';
+import type { MessageParts } from './message-parts.js';
+import type { AskOptions, AssistantPorts, AssistantTurnDetail } from './state.js';
+
+type OwnData = Pick<AskOptions, 'selection' | 'answers'>;
+
+export interface AskPreparerDeps {
+  readonly ports: AssistantPorts;
+  readonly shared: AssistantShared;
+  readonly parts: MessageParts;
+  /** The open chat's path; null for a new one. */
+  chat(): string | null;
+}
+
+export class AskPreparer {
+  private sentNote: AskRequest['note'] = null;
+
+  constructor(private readonly deps: AskPreparerDeps) {}
+
+  async prepare(ask: ModelAsk): Promise<{ parts: ModelTurnParts; notice?: string }> {
+    const { ports, parts } = this.deps;
+    const own = (ask.data ?? {}) as OwnData;
+    const carried = this.carried(ask, own);
+    const { extraFiles, skipped } = await gatherFiles(ports, carried);
+    if (skipped.length > 0 && carried.note === null && extraFiles.length === 0 && carried.images.length === 0) {
+      throw new Error('The attached files are no longer in the workspace.');
+    }
+    const request = this.request(ask, { carried, extraFiles, answers: own.answers ?? [] });
+    if (ask.signal.aborted) {
+      throw cancelledError(); // stopped meanwhile: another message may be on its way already
+    }
+    parts.sent();
+    this.sentNote = carried.note;
+    const { parts: turn, notice } = await ports.turnParts(request);
+    const said = [...skipped, ...(notice === undefined ? [] : [notice])];
+    return { parts: turn, ...(said.length > 0 ? { notice: said.join(' ') } : {}) };
+  }
+
+  async landed(result: TurnResult): Promise<{ notice?: string }> {
+    const { ports, parts } = this.deps;
+    const { outcome } = result.detail as AssistantTurnDetail;
+    const note = this.sentNote;
+    const left = note === null ? undefined : result.refused?.find((one) => one.path === note.path);
+    parts.refuse(left === undefined || ports.describeRefused === undefined ? null : { path: left.path, words: ports.describeRefused([left]) });
+    if (outcome.kind === 'edit') {
+      // A reply without tools that rewrites the document becomes a change in the note's comments (req-404, req-830), not
+      // the confirmation dialog. Nothing was applied, so the turn records no outcome: its fence stays the proposal.
+      const written = await ports.suggestChange({ vaultId: note?.vaultId ?? null, path: note?.path ?? parts.notePath() ?? '', after: outcome.after, why: outcome.summary });
+      // D-284: a change the store refused is said under the answer, never read as "the text matches the note".
+      if (written.refused !== null) {
+        return { notice: written.refused.words };
+      }
+    }
+    return {};
+  }
+
+  /** The turn the base host handed over, or the chips as they stand for a question the chat asks by itself. */
+  private carried(ask: ModelAsk, own: OwnData): AskParts {
+    const { parts } = this.deps;
+    return ask.turn === undefined
+      ? parts.now(own.selection)
+      : partsOfTurn(ask.turn, parts.scratchFiles());
+  }
+
+  private request(ask: ModelAsk, { carried, extraFiles, answers }: { carried: AskParts; extraFiles: AskRequest['extraFiles']; answers: NonNullable<OwnData['answers']> }): AskRequest {
+    const { shared, chat } = this.deps;
+    return {
+      question: ask.text,
+      note: carried.note,
+      extraFiles,
+      images: [...carried.images],
+      chatPath: chat(),
+      noteKey: ask.document,
+      // The turn names its vaults (`askTurnParts`: every vault of the workspace in front).
+      vaultIds: [],
+      // Only what the chip shows: with nothing switched on in Settings it is hidden, and a remembered "on" must not ride unseen.
+      web: shared.web() && shared.webAvailable(),
+      ...(carried.selection !== null ? { selection: carried.selection, ...(carried.selectionIn === null ? {} : { selectionIn: carried.selectionIn }) } : {}),
+      // req-810: what he answered from Pia's cards rides his turn; the message above is composed from it.
+      ...(answers.length > 0 ? { answers: [...answers] } : {}),
+    };
+  }
+}

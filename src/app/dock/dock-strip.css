@@ -1,0 +1,82 @@
+/* One row of panel toggles, as tall as the tab bar beside it. Ten
+   icons stay on one row at any dock width: the buttons shrink (E12-18)
+   instead of wrapping the last one onto a second row. */
+:host {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  height: var(--dock-strip-h);
+  padding: 0 var(--space-2);
+  user-select: none;
+  position: relative;
+}
+
+/* The strip's edge (req-406): the faint hairline under the strip, like the one
+   between stacked panels. */
+:host::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  border-top: 1px solid var(--divider-faint);
+  pointer-events: none;
+}
+
+/* A button keeps its 28px (req-497): once the row no longer fits it scrolls, with ‹ › at its ends,
+   instead of squeezing the icons. Open or closed is the global grey of a pressed icon button
+   (styles.css). */
+.icon-btn {
+  flex: 0 0 28px;
+  height: 28px;
+  min-width: 28px;
+}
+
+.icon-btn {
+  position: relative;
+  color: var(--ink-dim);
+}
+
+/* The open panel's mark (req-409): the open panel shows by its ink -- full, on the fill -- not by
+   the fill alone (1.2:1); the others rest dimmed and come up under the pointer. */
+.icon-btn[aria-pressed='true'] {
+  color: var(--text-primary);
+  background: var(--fill);
+}
+
+/* A closed panel with news carries a peach dot, never a coloured icon. */
+.strip-led {
+  position: absolute;
+  top: 7px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: var(--accent-peach);
+}
+
+.icon-btn.dragging {
+  opacity: 0.4;
+}
+
+/* The drop slot during a panel drag: a 2px accent bar in the gap between
+   two icons, taking no room of its own. */
+.drop-mark {
+  position: relative;
+  width: 0;
+  align-self: stretch;
+}
+
+.drop-mark::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: -2px;
+  width: 2px;
+  background: var(--accent);
+}

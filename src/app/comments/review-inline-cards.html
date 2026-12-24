@@ -1,0 +1,4 @@
+<!-- i18n: catalog -->
+@for (entry of entries(); track entry.id) {
+  <app-review-card [entry]="entry" [key]="key()" [inline]="true" [open]="isOpen(entry)" />
+}

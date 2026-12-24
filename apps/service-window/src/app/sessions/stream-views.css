@@ -1,0 +1,61 @@
+:host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pane {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px var(--space-4);
+  font-family: var(--mono);
+  font-size: var(--fs-text);
+  line-height: 18px;
+}
+.ll {
+  display: flex;
+  gap: 10px;
+}
+.t {
+  width: 56px;
+  flex-shrink: 0;
+  color: var(--text-2);
+}
+.k {
+  width: 64px;
+  flex-shrink: 0;
+  color: var(--text-2);
+}
+.x {
+  min-width: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.error .x {
+  color: var(--danger);
+}
+.instruction {
+  margin: 0;
+  white-space: pre-wrap;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  gap: 6px var(--space-4);
+}
+.gr {
+  display: contents;
+}
+.gk {
+  color: var(--text-2);
+}
+.gv {
+  overflow-wrap: anywhere;
+}
+.raw {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

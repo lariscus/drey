@@ -1,0 +1,64 @@
+/**
+ * What a plugin can read of Drey's own settings, and no more: a setting that is not named here can change without the
+ * SDK changing. The window's part never gets a key.
+ */
+export interface AppSettings {
+  /** The Assistant's connection. */
+  readonly llm: {
+    readonly enabled: boolean;
+    /** Null until one is chosen. `llm.chooseModel` changes it. */
+    readonly model: string | null;
+  };
+  readonly templates: TemplateFolders;
+  readonly tools: {
+    /** Whether a tool that leaves this computer is switched on: web search, web pages, a tool server. */
+    readonly external: boolean;
+  };
+}
+
+/** Both relative to the vault, with `/`. */
+export interface TemplateFolders {
+  readonly dir: string;
+  readonly promptsDir: string;
+}
+
+/** The keys by the provider and the address each was entered for. */
+export type SettingsKeys = Readonly<Record<string, string>>;
+
+/** The main process's part: the connection with its keys, and the switches of the tools. */
+export interface MainAppSettings {
+  readonly llm: {
+    readonly enabled: boolean;
+    readonly provider: string;
+    readonly baseUrl: string;
+    readonly apiKeys: SettingsKeys;
+    readonly model: string | null;
+    /** Of one reply, in tokens; null = Drey's default. */
+    readonly maxOutputTokens: number | null;
+    /** By model id, in tokens; a model without an entry takes its provider's default. */
+    readonly contextWindows: Readonly<Record<string, number>>;
+    /** *May read private folders* of this connection. */
+    readonly mayReadPrivate: boolean;
+  };
+  readonly templates: TemplateFolders;
+  /** The folder of the daily notes, relative to the vault. */
+  readonly daily: { readonly dir: string };
+  /** The vaults whose links, when nothing in them matches, are looked up in the other vaults. */
+  readonly vault: { readonly linkFallbackVaults: readonly string[] };
+  readonly tools: {
+    readonly vault: { readonly write: 'off' | 'confirm' | 'auto' };
+    readonly tasks: { readonly enabled: boolean };
+    readonly templates: { readonly enabled: boolean; readonly write: 'confirm' | 'auto' };
+    readonly webFetch: { readonly enabled: boolean };
+    readonly webSearch: WebSearchSettings;
+    readonly servers: readonly { readonly enabled: boolean }[];
+  };
+}
+
+export interface WebSearchSettings {
+  readonly enabled: boolean;
+  readonly provider: 'duckduckgo' | 'brave' | 'tavily' | 'searxng';
+  readonly apiKeys: SettingsKeys;
+  /** Of a SearXNG instance. */
+  readonly baseUrl: string;
+}

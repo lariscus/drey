@@ -1,0 +1,194 @@
+/* The left rail: 44 px of chrome, a 1 px line on its inner edge (the frame's hairline),
+   32 px buttons with the one quiet fill for hover and active; in two groups (req-741):
+   the actions at the top, the workspaces below them (rail-workspaces.css), the view switchers above
+   the foot on the content surface. */
+:host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  width: 44px;
+  min-height: 0;
+  padding: 6px 0 var(--space-2);
+  background: var(--surface-chrome);
+  user-select: none;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  width: 100%;
+}
+
+.spacer {
+  flex: 1;
+  min-height: 0;
+}
+
+/* The switchers above the foot (req-741): the tab group turned upright, as the title bar draws the view tabs
+   (view-switcher.css) -- on the content surface, 2 px of padding and 2 px gaps. No line above it. */
+.views {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  margin-bottom: var(--space-2);
+  padding: 2px;
+  border-radius: var(--radius-control);
+  background: var(--surface-content);
+}
+
+/* A switcher's attention dot is cut out of the surface it sits on. */
+.views .dot {
+  box-shadow: 0 0 0 2px var(--surface-content);
+}
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  padding-top: var(--space-1);
+}
+
+.rb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-7);
+  cursor: pointer;
+}
+
+.rb:hover {
+  background: var(--fill);
+  color: var(--text-2);
+}
+
+.rb:active {
+  background: var(--press-bg);
+  color: var(--text-2);
+}
+
+.rb.on {
+  background: var(--active-bg);
+  color: var(--text-primary);
+}
+
+/* Orange means needs you, and nothing else (the views' dot). */
+.dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--needs-you, var(--status-modified));
+  box-shadow: 0 0 0 2px var(--surface-chrome);
+}
+
+.rb:hover .dot,
+.rb.on .dot {
+  box-shadow: 0 0 0 2px var(--fill);
+}
+
+.dot.inline {
+  position: static;
+  margin-left: auto;
+  box-shadow: none;
+}
+
+/* The rail's menus: the shared context-menu look (styles.css carries rows and motion). */
+.ctx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.ctx-menu {
+  position: fixed;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: var(--space-1);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.ctx-menu button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ctx-menu button:hover:not(:disabled),
+.ctx-menu button:focus-visible {
+  background: var(--hover-bg-strong);
+}
+
+.ctx-menu button:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.ctx-menu button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ctx-menu button app-icon {
+  flex: none;
+  color: var(--text-4);
+}
+
+.ctx-menu .name {
+  flex: 1;
+}
+
+.ctx-sep {
+  height: 0;
+  margin: var(--space-1) 0;
+  border-top: 1px solid var(--divider-faint);
+}
+
+/* The frame's hairline (req-493): 1 px on the rail's inner edge. */
+:host::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 0;
+  border-left: 1px solid var(--divider-faint);
+  pointer-events: none;
+}

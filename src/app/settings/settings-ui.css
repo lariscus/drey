@@ -1,0 +1,799 @@
+/*
+ * The Settings vocabulary — the one stylesheet every Settings page is built
+ * from: the core category panes (Angular) and the plugin-contributed pages
+ * (plain DOM, ADR-0044 rule 2) alike. Global (angular.json `styles`), and
+ * every rule is scoped under `.settings-ui`, the class the Settings dialog
+ * panel carries.
+ *
+ * The scope sits inside `:where()`, so a rule weighs no more than its own
+ * class or element: a pane's emulated-encapsulation rules and a plugin's
+ * prefixed rules win without a specificity fight. Pages style only what is
+ * genuinely their own; anything two pages share belongs here.
+ *
+ * Type is sans throughout; mono is for code, paths and tool
+ * names only. Sizes and colours are design tokens only.
+ * Author guide for plugin pages: plugins/authoring/settings.md.
+ */
+
+.settings-ui {
+  --set-hint: var(--text-4);
+  --set-gap: 16px; /* between fields */
+  --set-control-h: var(--field-h);
+  --set-control-h-compact: 28px;
+  /* E13-22: ONE page width for every Settings page -- it grows with the
+     window (the dialog does), and wide editors fill it. No page sets its
+     own cap. */
+  --set-page-w: min(100%, 760px);
+
+  font-size: var(--fs-text);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+/* ---- Page frame: title, description, the field column ---- */
+
+:where(.settings-ui) .pane-head {
+  margin-bottom: var(--space-1);
+  max-width: var(--set-page-w);
+}
+
+:where(.settings-ui) .pane-head h2 {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-sans);
+  font-size: var(--fs-title);
+  font-weight: 600;
+  line-height: 34px;
+  color: var(--text-heading);
+}
+
+:where(.settings-ui) .pane-description {
+  margin: 0;
+  font-size: var(--fs-text);
+  line-height: 21px;
+  color: var(--set-hint);
+}
+
+:where(.settings-ui) .pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--set-gap);
+  max-width: var(--set-page-w);
+  container: settings-page / inline-size;
+}
+
+/* ---- Sections ---- */
+
+:where(.settings-ui) section {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+}
+
+/* Board 7g: a group is a heading, no divider line. */
+:where(.settings-ui) h3 {
+  margin: 22px 0 var(--space-1);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: 0;
+  color: var(--text-primary);
+}
+
+/* A heading with an action on its right (e.g. "Plugins" + "Install…"). */
+:where(.settings-ui) .section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+:where(.settings-ui) p {
+  margin: 0;
+}
+
+:where(.settings-ui) .section-hint,
+:where(.settings-ui) .field-hint,
+:where(.settings-ui) .empty {
+  margin: 0;
+  font-size: var(--fs-text);
+  line-height: 21px;
+  color: var(--set-hint);
+}
+
+:where(.settings-ui) :is(.section-hint, .field-hint, .switch-hint, .pane-description) strong {
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+/* ---- Fields: label, control, hint ---- */
+
+:where(.settings-ui) fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--set-gap);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+:where(.settings-ui) fieldset[disabled] {
+  opacity: 0.5;
+}
+
+/* A setting (board 7g): bold name, description, control -- stacked. */
+:where(.settings-ui) .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: var(--space-3) 0 var(--space-3) 14px;
+  margin-left: -14px;
+  border-left: 2px solid transparent;
+}
+
+:where(.settings-ui) .field > label,
+:where(.settings-ui) .field-label {
+  font-size: var(--fs-text);
+  font-weight: 400;
+  color: var(--text-primary);
+}
+
+/* A dependent option, aligned under its switch's label, not its checkbox. */
+:where(.settings-ui) .field.sub {
+  margin-left: var(--space-5);
+}
+
+:where(.settings-ui) .row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* ---- Text controls: every input but the toggles and pickers ---- */
+
+:where(.settings-ui)
+  :is(input, select, textarea):where(
+    :not([type='checkbox'], [type='radio'], [type='color'], [type='range'], [type='file'])
+  ) {
+  min-width: 0;
+  height: var(--set-control-h);
+  padding: 0 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-text);
+  outline: none;
+}
+
+:where(.settings-ui) textarea {
+  height: auto;
+  padding: 7px 9px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+:where(.settings-ui) select {
+  padding-right: var(--space-1);
+  cursor: pointer;
+}
+
+:where(.settings-ui) select:hover:not(:disabled) {
+  border-color: var(--text-4);
+}
+
+:where(.settings-ui) select:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-ring);
+}
+
+:where(.settings-ui) input[type='number'] {
+  width: 120px;
+  align-self: flex-start;
+}
+
+:where(.settings-ui) .narrow {
+  width: 100%;
+  max-width: 280px;
+  align-self: flex-start;
+}
+
+/* Beside a button, the control takes the row's free width. */
+:where(.settings-ui) .field .row > :is(input, select):where(:not([type='checkbox'], [type='radio'], [type='color'])) {
+  flex: 1;
+}
+
+:where(.settings-ui)
+  :is(input, select, textarea):where(:not([type='checkbox'], [type='radio'], [type='color'])):focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-ring);
+}
+
+:where(.settings-ui) :is(input, select, textarea):disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:where(.settings-ui) :is(input, textarea).invalid {
+  border-color: var(--status-deleted);
+}
+
+/* Code-like values: commands, addresses, prompt bodies, patterns. */
+:where(.settings-ui) .mono-input {
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+}
+
+/* Dense row lists carry compact controls. */
+:where(.settings-ui) :is(.rows, .compact) :is(input, select):where(:not([type='checkbox'], [type='radio'], [type='color'])) {
+  height: var(--set-control-h-compact);
+}
+
+/* ---- Checkboxes and radios ---- */
+
+:where(.settings-ui) input:is([type='checkbox'], [type='radio']) {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+:where(.settings-ui) input:is([type='checkbox'], [type='radio']):hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+
+:where(.settings-ui) input:is([type='checkbox'], [type='radio']):active:not(:disabled) {
+  filter: brightness(1.3);
+}
+
+:where(.settings-ui) input:is([type='checkbox'], [type='radio']):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:where(.settings-ui) input:is([type='checkbox'], [type='radio']):disabled {
+  cursor: default;
+}
+
+:where(.settings-ui) .switch-row { /* guard: the native box inside is the control, the row has no look of its own */
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+/* Centre the box on the label's first line. */
+:where(.settings-ui) .switch-row > input {
+  margin-top: 2px;
+}
+
+:where(.settings-ui) .switch-label {
+  display: block;
+  font-size: var(--fs-text);
+  font-weight: 400;
+  color: var(--text-primary);
+}
+
+:where(.settings-ui) .switch-hint {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-text);
+  line-height: 21px;
+  color: var(--set-hint);
+}
+
+:where(.settings-ui) .switch-row.danger .switch-label {
+  color: var(--status-deleted);
+}
+
+/* An inline checkbox / radio with a short label (row lists). */
+:where(.settings-ui) :is(.check, .radio) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-text);
+  color: var(--text-3);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:where(.settings-ui) :is(.check, .radio):hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+:where(.settings-ui) :is(.check, .radio):active:not(:disabled) {
+  color: var(--text-heading);
+}
+
+/* ---- Buttons ---- */
+
+:where(.settings-ui) button:is(.ghost, .primary) { /* guard: button.ghost and button.primary below carry the states */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  align-self: flex-start;
+  height: 30px;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-size: var(--fs-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:where(.settings-ui) .row > button:is(.ghost, .primary) {
+  align-self: center;
+}
+
+:where(.settings-ui) button.ghost {
+  background: transparent;
+  border-color: var(--field-border);
+  color: var(--text-primary);
+}
+
+:where(.settings-ui) button.ghost:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+:where(.settings-ui) button.ghost:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+:where(.settings-ui) button.ghost.danger {
+  color: var(--status-deleted);
+}
+
+:where(.settings-ui) button.primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+:where(.settings-ui) button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+:where(.settings-ui) button.primary:active:not(:disabled) {
+  background: var(--accent-press);
+}
+
+:where(.settings-ui) button:is(.ghost, .primary).small,
+:where(.settings-ui) :is(.rows, .compact) button:is(.ghost, .primary) {
+  height: var(--set-control-h-compact);
+  padding: 0 10px;
+}
+
+:where(.settings-ui) button:is(.ghost, .primary):disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Quiet in-row actions: "Edit", "Reconnect", "Remove". */
+:where(.settings-ui) button:is(.link, .link-danger) { /* guard: button.link and button.link-danger below carry the states */
+  flex: none;
+  padding: 2px var(--space-1);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--fs-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:where(.settings-ui) button.link:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--hover-bg);
+}
+
+:where(.settings-ui) button.link:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+:where(.settings-ui) button.link-danger:hover:not(:disabled) {
+  color: var(--status-deleted);
+  background: var(--hover-bg);
+}
+
+:where(.settings-ui) button.link-danger:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+:where(.settings-ui) button:is(.link, .link-danger):disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ---- Lists, cards, chips ---- */
+
+/* Divided rows: panels, plugins, dictionaries, tags, licenses. */
+:where(.settings-ui) .list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.settings-ui) .list > * {
+  padding: var(--space-2) 0;
+}
+
+:where(.settings-ui) .list > * + * {
+  border-top: 1px solid var(--border);
+}
+
+/* Dense editable rows without dividers (triggers, prefixes, indexes). */
+:where(.settings-ui) .rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.settings-ui) .row > .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* One editable item with several fields: a server, a template, a snippet. */
+:where(.settings-ui) .card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+:where(.settings-ui) .cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.settings-ui) .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.settings-ui) .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-1) 2px 9px;
+  background: var(--hover-bg);
+  border-radius: var(--radius-chip);
+  font-size: var(--fs-text);
+  color: var(--text-2);
+}
+
+/* ---- Status, notes, code ---- */
+
+:where(.settings-ui) .badge {
+  flex: none;
+  padding: 0 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  line-height: 1.6;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+:where(.settings-ui) .badge.status-error {
+  border-color: currentColor;
+  color: var(--ink-error);
+}
+
+:where(.settings-ui) .status-pending {
+  color: var(--accent-fg);
+}
+
+/* A message that needs attention inside the page flow. */
+:where(.settings-ui) .callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 9px var(--space-3);
+  background: var(--hover-bg);
+  border-left: 2px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  font-size: var(--fs-text);
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+:where(.settings-ui) p.callout {
+  display: block;
+}
+
+:where(.settings-ui) .callout.warn {
+  background: color-mix(in srgb, var(--status-modified) 10%, transparent);
+  border-left-color: var(--status-modified);
+}
+
+:where(.settings-ui) .mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+  color: var(--text-3);
+}
+
+:where(.settings-ui) pre {
+  margin: 0;
+  padding: var(--space-2) 10px;
+  overflow: auto;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+  line-height: 1.5;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ---- Keyboard focus ---- */
+
+:where(.settings-ui) :is(button, a, summary, [tabindex]):focus-visible,
+:where(.settings-ui) input:is([type='checkbox'], [type='radio'], [type='color']):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---- Cards, rows and switches (req-491, board settings-cards.html) ----
+   THE way a Settings page is drawn, core and plugin alike: a section head,
+   then one card per section; each row a name, one quiet line of
+   description and its control on the right. Angular pages use
+   `<app-set-card>` / `<app-set-row>`, plugins `api.ui.settings` -- both
+   write exactly this DOM. A card sits on the chrome surface (the page is
+   the content surface: still two surfaces); rows are split by the faint
+   line (req-491). */
+
+.settings-ui {
+  --sc-line: color-mix(in srgb, var(--text-primary) 8%, var(--surface-chrome));
+}
+
+:where(.settings-ui) .sc-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+:where(.settings-ui) .sc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 10px 0 var(--space-2) var(--space-1);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  font-weight: 600;
+  line-height: 28px;
+  color: var(--text-primary);
+}
+
+:where(.settings-ui) .sc-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 18px;
+  background: var(--surface-chrome);
+  border-radius: var(--radius-card);
+}
+
+:where(.settings-ui) .sc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px var(--space-5);
+  min-width: 0;
+  min-height: 52px;
+  padding: 14px 0;
+}
+
+:where(.settings-ui) .sc-card > :is(.sc-row, .sc-block) + :is(.sc-row, .sc-block) {
+  border-top: 1px solid var(--sc-line);
+}
+
+:where(.settings-ui) .sc-row.sc-sub .sc-text {
+  padding-left: 20px;
+}
+
+:where(.settings-ui) .sc-row[hidden],
+:where(.settings-ui) .sc-block[hidden] {
+  display: none;
+}
+
+/* The text column never runs under the controls: a long name or description (a path) wraps inside it (req-594).
+   It keeps a readable minimum width; a control too wide to sit beside it drops to its own line and wraps there (req-603). */
+:where(.settings-ui) .sc-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: min(12em, 100%);
+  overflow-wrap: anywhere;
+}
+
+:where(.settings-ui) .sc-name {
+  font-size: var(--fs-text);
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--text-primary);
+}
+
+:where(.settings-ui) .sc-row.sc-danger .sc-name {
+  color: var(--status-deleted);
+}
+
+:where(.settings-ui) .sc-desc {
+  margin: 0;
+  font-size: var(--fs-text);
+  line-height: 20px;
+}
+
+/* The quiet ink weighs nothing, so an outcome class on the line (`.status-ok` / `.status-error`,
+   src/styles.css, req-604) colours it. */
+:where(.settings-ui .sc-desc) {
+  color: var(--set-hint);
+}
+
+/* A description that comes from elsewhere (a plugin's manifest): one line, the rest in its tooltip. */
+:where(.settings-ui) .sc-desc.sc-one-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(.settings-ui) .sc-ctl {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+
+/* A long inline group (colour swatches) wraps inside the control column instead of squeezing the name. */
+:where(.settings-ui) .sc-ctl > * {
+  min-width: 0;
+}
+
+:where(.settings-ui) .sc-ctl > :is(select, input):where(:not([type='checkbox'], [type='radio'], [type='color'])) {
+  width: 240px;
+  max-width: 100%;
+}
+
+:where(.settings-ui) .sc-ctl > input[type='number'] {
+  width: 102px;
+}
+
+:where(.settings-ui) .sc-ctl > .sc-wide {
+  width: 320px;
+}
+
+:where(.settings-ui) .sc-value {
+  font-size: var(--fs-text);
+  line-height: 20px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+/* Free content inside a card where a page truly needs it (a list editor, a preview). */
+:where(.settings-ui) .sc-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 0;
+}
+
+/* The switch: a native checkbox (`role="switch"`) drawn 36 x 20; on = the accent (req-491). */
+:where(.settings-ui) input[type='checkbox'].sc-switch { /* guard: a switch, drawn by its own rules */
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  background: var(--hover-bg-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background var(--dur-press) var(--ease-out);
+}
+
+:where(.settings-ui) input[type='checkbox'].sc-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-4);
+  transition: left var(--dur-press) var(--ease-out), background var(--dur-press) var(--ease-out);
+}
+
+:where(.settings-ui) input[type='checkbox'].sc-switch:checked {
+  background: var(--accent);
+}
+
+:where(.settings-ui) input[type='checkbox'].sc-switch:checked::after {
+  left: 19px;
+  background: var(--accent-contrast);
+}
+
+:where(.settings-ui) input[type='checkbox'].sc-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:where(.settings-ui) input[type='checkbox'].sc-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Text buttons in a row or a head: 28 px, radius 6 -- secondary is the fill. */
+:where(.settings-ui) :is(.sc-ctl, .sc-head, .sc-block) button:is(.ghost, .primary) {
+  height: 28px;
+  border-color: transparent;
+  border-radius: var(--radius-control);
+}
+
+:where(.settings-ui) :is(.sc-ctl, .sc-head, .sc-block) button.ghost {
+  background: var(--fill);
+}
+
+:where(.settings-ui) :is(.sc-ctl, .sc-head, .sc-block) button.ghost:hover:not(:disabled) {
+  background: var(--hover-bg-strong);
+}
+
+:where(.settings-ui) :is(.sc-ctl, .sc-head, .sc-block) button.ghost:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+/* A narrow page: a wide control (a list, a field) drops under the text; a switch stays beside it. */
+@container settings-page (max-width: 520px) {
+  :where(.settings-ui) .sc-row:has(> .sc-ctl > :is(select, textarea, input:not([type='checkbox'], [type='number']))) > .sc-text {
+    flex-basis: 100%;
+  }
+}
+
+/* A setting the search opened: briefly marked (E13-22). */
+:where(.settings-ui) .setting-found {
+  border-radius: var(--radius-control);
+  box-shadow: 0 0 0 3px var(--accent-surface);
+  background: var(--accent-surface);
+  transition: background var(--dur-dialog) var(--ease-out), box-shadow var(--dur-dialog) var(--ease-out);
+}

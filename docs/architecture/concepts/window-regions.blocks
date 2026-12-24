@@ -1,0 +1,12 @@
+Main window
+  Title bar [entry]: menu, view switcher, dock toggles, window buttons
+  --
+  Rail [entry]: plugin entries, workspaces
+  Left dock: panels, one under the other
+  Document area
+    Band: open documents in one order, some of them visible
+    --
+    Bottom dock: panels, side by side
+  Right dock: panels, one under the other
+  --
+  Status bar [entry]: state of the active document

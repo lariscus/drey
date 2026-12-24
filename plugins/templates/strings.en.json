@@ -1,0 +1,16 @@
+{
+  "templates.slash.browse": "Template…",
+  "templates.command.insert": "Insert template…",
+  "templates.menu.insert": "Template…",
+  "templates.insert_failed": "Insert template failed",
+  "templates.picker.recent": "Recent",
+  "templates.picker.all": "All templates",
+  "templates.picker.filter": "Filter templates",
+  "templates.picker.list": "Templates",
+  "templates.picker.hint": "Enter inserts at the caret",
+  "templates.picker.count": "{count, plural, one {# template} other {# templates}}",
+  "templates.picker.none": "No templates in {dir}. Add .md files to the folder.",
+  "templates.picker.no_match": "No matching template",
+  "templates.unreadable": "The template could not be read.",
+  "templates.note_changed": "Nothing inserted: another note is open now."
+}

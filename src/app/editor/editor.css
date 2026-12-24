@@ -1,0 +1,249 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--bg-editor);
+}
+
+.chrome {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  min-width: 0;
+  height: var(--meta-h);
+  padding: 0 var(--space-2) 0 0;
+  overflow: hidden;
+}
+
+/* The path starts on the text column's left edge (req-728). The column is centred by CSS and moved by the
+   gutters and the scrollbar, so the editor measures where the text begins and writes the distance from the
+   pane's edge to `--path-inset` (`Editor`); this spacer takes it, the row's gap included. It gives way
+   first where the row is narrow: the path leaves the column's edge, down to the pane's own 16 px, then the
+   path is cut, then the formatting strip's buttons move into …, and only then are the notices cut (D-113). */
+.chrome:not(.chrome-lines)::before {
+  content: '';
+  flex: 0 1000000000 var(--path-inset, 16px);
+  min-width: 16px;
+  margin-right: -2px;
+}
+
+/* The path is the one element allowed to shrink (DESIGN.md layout
+   hardening: exactly one min-width:0 + ellipsis child per fixed-height row).
+   Secondary information: 12 px in the quiet ink, one of the named `--fs-small`
+   roles (req-726). */
+.path {
+  flex: 0 1000000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  font-size: var(--fs-small);
+  line-height: 20px;
+  color: var(--text-4);
+}
+/* Beside the formatting toolbar a long path takes at most 40 %: the rest is the toolbar's (req-468). */
+.path.capped {
+  max-width: 40%;
+}
+
+/* A notice after the path keeps its distance; the row's own gap is the
+   board's tight one between the icons. */
+.external-note,
+.meta-item,
+.disk-changed,
+.format {
+  margin-left: var(--space-2);
+}
+
+.disk-changed:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.disk-changed:active:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.actions {
+  margin-left: 6px;
+}
+
+.external-note {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  color: var(--text-4);
+}
+
+/* With the formatting strip pinned the plugins' lines sit in a row of their own under the bar, right-aligned
+   like the board's (req-310, boards 7s / 7t): the bar itself keeps the path, the strip and the notices. */
+.chrome-lines {
+  height: 30px;
+  justify-content: flex-end;
+  padding-right: var(--space-3);
+}
+
+/* A plugin's line for the document (SDK 1.68), after the bar's own marks:
+   a quiet message and at most one button (board 7t). The text and the path
+   both ellipsize; the text gives way three times as fast. */
+.meta-item {
+  flex: 0 3000000 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  color: var(--text-4);
+}
+
+.meta-item-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* SDK 1.116 (req-684): a line that says what went wrong, the activity light of one that is under way
+   (req-628, `led-glow`), and the line's link (a ticket) as link text. */
+.meta-item.problem {
+  color: var(--ink-error);
+}
+
+.meta-item-led {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  --led: var(--status-modified);
+  background: var(--led);
+  animation: led-glow var(--led-cycle) ease-in-out infinite;
+}
+
+.meta-item-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent-fg);
+  cursor: pointer;
+}
+
+.meta-item-link:hover {
+  text-decoration: underline;
+}
+
+.meta-item-link:active {
+  color: var(--text-heading);
+  text-decoration: underline;
+}
+
+/* req-679: the bar's actions sit in `.actions`, before Save and the view switch; a text fallback never
+   shrinks (req-497: the path and the item's text give way first). */
+.meta-action {
+  flex: none;
+}
+
+
+/* The file changed underneath unsaved edits (ADR-0060): opens the
+   conflict dialog. */
+.disk-changed {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px var(--space-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  color: var(--accent-fg);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: var(--radius-chip);
+  cursor: pointer;
+}
+
+/* The formatting buttons, merged into the meta bar (milestone 43). They
+   sit between the path and the save cluster and never shrink -- the path
+   stays the row's one ellipsis child. */
+.format {
+  /* The … button matches Save and the mode button beside it. */
+  --tb-more-size: var(--chrome-btn);
+}
+
+/* Full ink while the editor (or the strip itself) has focus (req-408). */
+:host(:focus-within) .format {
+  --tb-ink: var(--text-primary);
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.actions .icon-btn {
+  width: var(--chrome-btn);
+  height: var(--chrome-btn);
+}
+
+.err {
+  margin: 0;
+  padding: 5.2px 11.7px; /* what 0.4rem 0.9rem were at the old 13 px root (req-726) */
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface-content));
+  color: var(--danger);
+  font-size: var(--fs-text);
+  flex-shrink: 0;
+}
+
+/* Why a file that is not UTF-8 takes no typing: stays while the file is shown, so quiet, not a failure. */
+.encoding-note {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  background: var(--fill);
+  color: var(--text-primary);
+  font-size: var(--fs-text);
+  flex-shrink: 0;
+}
+
+/* Action noop/error notice -- informational, not a hard error, and click-to-dismiss. */
+.err.notice {
+  background: var(--bg-input);
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.err.notice:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.err.notice:active:not(:disabled) {
+  color: var(--text-heading);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+}
+
+.cm-host {
+  height: 100%;
+}
+
+/* req-654c: a PlantUML file in View mode — the diagram in place of the text. */
+.cm-host.puml-hidden {
+  display: none;
+}
+
+.puml-host {
+  height: 100%;
+  overflow: auto;
+  padding: var(--space-5);
+  box-sizing: border-box;
+}

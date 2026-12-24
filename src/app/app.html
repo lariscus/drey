@@ -1,0 +1,104 @@
+<div class="shell">
+  @if (!ipcAvailable) {
+    <div class="ipc-warning">
+      Not running inside Electron (no <code>window.dreyApi</code>) &mdash; expected when opening
+      this page directly in a browser via plain <code>ng serve</code>. Vault selection and file
+      access need the Electron main process.
+    </div>
+  }
+
+  @if (!zen.active()) {
+    <app-titlebar />
+  }
+
+  <!-- data-typing-area: held while the window leaves a workspace (InputHold); the title bar and the dialogs stay usable. -->
+  <div class="layout" #layout data-typing-area [class.whole-space]="views.wholeSpace()">
+    @if (!zen.active()) {
+      <app-rail><app-live-builds-button railFoot /></app-rail>
+    }
+    <!-- A plugin view in the whole space (SDK 1.124, req-745): drawn by its plugin; the docks and the document area wait behind it. -->
+    <app-view-space />
+    <!-- Zen hides the docks and keeps them mounted: their panels go on (a running shell, a chat being answered). -->
+    @if (dock.hasLeft() || dock.dragActive()) {
+      <app-dock side="left" [class.folded]="zen.active() || folded('left')" />
+      @if (!zen.active() && dock.hasLeft() && !folded('left')) {
+        <div
+          class="divider divider-x"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize left dock"
+          (pointerdown)="dock.startDockResize('left', $event)"
+        ></div>
+      }
+    }
+
+    <div class="center-col">
+      <main
+        class="main-pane"
+        [class.editor-drop]="dock.dropDock() === 'center'"
+        [class.under-maximized]="!zen.active() && dock.bottomMaximized()"
+      >
+        @if (editor.openDocs().length > 0) {
+          <app-pane-pager
+            [class.open-left]="zen.active()"
+            [class.open-right]="zen.active() || !dock.hasRight() || folded('right')"
+            [class.open-bottom]="zen.active()"
+          />
+        } @else {
+          <app-no-document />
+        }
+      </main>
+
+      @if (dock.hasBottom() || dock.dragActive()) {
+        @if (
+          !zen.active() &&
+          dock.hasBottom() &&
+          !folded('bottom') &&
+          !dock.noBodyShown('bottom') &&
+          !dock.bottomMaximized()
+        ) {
+          <div
+            class="divider divider-y"
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize bottom dock"
+            (pointerdown)="dock.startDockResize('bottom', $event)"
+          ></div>
+        }
+        <app-dock side="bottom" [class.folded]="zen.active() || folded('bottom')" />
+      }
+    </div>
+
+    @if (dock.hasRight() || dock.dragActive()) {
+      @if (!zen.active() && dock.hasRight() && !folded('right')) {
+        <div
+          class="divider divider-x"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize right dock"
+          (pointerdown)="dock.startDockResize('right', $event)"
+        ></div>
+      }
+      <app-dock side="right" [class.folded]="zen.active() || folded('right')" />
+    }
+  </div>
+
+  @if (!zen.active()) {
+    <app-status-bar />
+  }
+
+  <app-confirmation-dialog />
+  <app-new-workspace-dialog />
+  <app-link-update-dialog />
+  <app-history-dialog />
+  <app-diff-dialog />
+  <app-palette />
+  <app-confirm-dialog />
+  <app-exit-confirm-dialog />
+  <app-conflict-dialog />
+  <app-tool-approval-dialog />
+  <app-image-lightbox />
+  <app-editor-context-menu />
+  <app-emoji-picker />
+  <app-toast-host />
+</div>

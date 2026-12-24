@@ -1,0 +1,9 @@
+/* The board lib's own lint/typecheck config: sources and their specs in one program (Drey's renderer compiles the
+   sources through its imports; the specs run in the vitest plugins suite, jsdom per file). */
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": ["vitest/globals"]
+  },
+  "include": ["src/**/*.ts", "../../shared/**/*.d.ts"]
+}

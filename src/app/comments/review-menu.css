@@ -1,0 +1,137 @@
+/* The one control of the comments and changes (req-831; board F): an icon button with the count of the open cards,
+   and under it the one menu surface — the per-component copy the toolbar's and the tab's menus are too. */
+
+/* The icon and its count: as wide as the two, the icon button's height. */
+:host {
+  display: inline-flex;
+  flex: none;
+}
+
+/* req-832: the comments file cannot be read or written — a quiet warning, the sentence in its title. Not a control. */
+.notice {
+  color: var(--text-4);
+  cursor: default;
+}
+
+.review-btn {
+  width: auto;
+  gap: var(--space-1);
+  padding: 0 var(--space-1) 0 var(--space-2);
+}
+
+/* req-849: the send button — the accent while there is something to send (the primary action of the review). */
+.send-btn {
+  width: auto;
+  gap: var(--space-1);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  color: var(--accent);
+}
+
+.send-btn .cnt {
+  font-size: var(--fs-text);
+  line-height: 20px;
+  color: var(--accent);
+}
+
+.send-btn.working {
+  padding: 0 var(--space-2);
+  color: var(--text-4);
+}
+
+.review-btn .cnt {
+  font-size: var(--fs-text);
+  line-height: 20px;
+  color: var(--text-4);
+}
+
+.review-btn:hover:not(:disabled) .cnt,
+.review-btn:active:not(:disabled) .cnt,
+.review-btn.open .cnt {
+  color: var(--text-primary);
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+}
+
+.menu {
+  /* Fixed, anchored under the button: the meta bar clips its contents. */
+  position: fixed;
+  z-index: 46;
+  display: flex;
+  flex-direction: column;
+  width: 248px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  padding: var(--space-1);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  height: var(--menu-row-h, 28px);
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-primary);
+  font: 400 var(--fs-text) / 1.3 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu button:hover:not(:disabled) {
+  background: var(--hover-bg-strong);
+}
+
+.menu button:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.menu button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.menu .ck {
+  display: inline-flex;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  color: var(--ink-dim);
+}
+
+.menu .lbl {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.menu-sep {
+  flex: none;
+  height: 1px;
+  margin: var(--space-1) var(--space-2);
+  background: var(--border);
+}
+
+/* A group head inside a menu (req-469). */
+.menu-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  height: var(--menu-row-h, 28px);
+  padding: 0 var(--space-2);
+  color: var(--ink-dim);
+  font: 600 var(--fs-text) / 1.3 var(--font-sans);
+}

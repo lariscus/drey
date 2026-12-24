@@ -1,0 +1,11 @@
+{
+  "id": "model-viewer",
+  "name": "3D models",
+  "version": "1.0.0",
+  "requires": { "sdk": "1.208" },
+  "description": "Shows 3D models (.glb, .gltf, .obj, .stl, .fbx) with their dimensions, and opens CAD and Blender files in their own program.",
+  "author": "Drey",
+  "main": "main/index.js",
+  "renderer": "renderer/index.js",
+  "css": ["renderer/model-viewer.css"]
+}

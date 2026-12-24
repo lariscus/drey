@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "vitest/globals"
+    ]
+  },
+  "include": [
+    "src/**/*.d.ts",
+    "src/**/*.spec.ts",
+    "plugins/**/*.spec.ts",
+    "shared/**/*.d.ts",
+    "plugins/*/shared/message-keys.d.ts"
+  ]
+}

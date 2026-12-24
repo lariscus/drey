@@ -1,0 +1,23 @@
+<!-- i18n: catalog -->
+<!-- The threads in the order of the text: the open card at its line, every other one a row (owner's draft A); a
+     hairline leads from the line to a card that stands off it (board A). -->
+<div class="cards">
+  @for (entry of entries(); track entry.id) {
+    @if (placed().get(entry.id); as at) {
+      @if (at.pushed) {
+        <i class="con" aria-hidden="true" [style.top.px]="at.lineTop" [style.height.px]="at.lineHeight"></i>
+      }
+      <app-review-card
+        class="card"
+        [entry]="entry"
+        [key]="key()"
+        [open]="openIds().has(entry.id)"
+        [foldable]="!comments.expandAll()"
+        [long]="isLong(entry.id)"
+        [style.top.px]="at.y"
+        [laneCard]="this"
+        [laneCardId]="entry.id"
+      />
+    }
+  }
+</div>

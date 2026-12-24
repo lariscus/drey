@@ -1,0 +1,289 @@
+import { registerComposerSeams } from './composer-seams.js';
+import type {
+  DreyPluginApi,
+  PluginRendererModule,
+} from '../../../shared/plugin-api/renderer';
+import { AssistantModels } from './assistant-models.js';
+import { documentChatsProvider } from './context-providers.js';
+import { createChatComposer, createGuestParts } from './chat-composer.js';
+import { createChatTarget } from './chat-target.js';
+import { doorStrip } from './door.js';
+import { promptsSlashSource } from './prompt-slash.js';
+import { promptEntriesFrom } from './prompts.js';
+import { createVaultFileCache } from './vault-files.js';
+import { askTurnParts, createAssistantTurns } from './assistant-turns.js';
+import { ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
+import { createThreadAnswers } from './thread-answer.js';
+import { registerReview } from './review.js';
+import { latestDocChat } from './doc-chat.js';
+import { docKeyOf, noteTitleOf } from './work.js';
+import { answerBuildCall } from './build-call.js';
+import { answerViewCall } from './view-call.js';
+import { followFocus } from './follow-focus.js';
+import { turnCards } from './turn-cards.js';
+import { uid } from './uid.js';
+import { AssistantState, type AssistantPorts } from './state.js';
+import { createAssistantShared } from './assistant-shared.js';
+import { STAGE_IMAGE_EXTENSIONS } from '../shared/stage.js';
+import { registerDefaultPrompts } from './default-prompt-source.js';
+import { assistantCardRenderers } from './card-renderers.js';
+import { refusedNotice, afterWriteLine } from '../../../shared/conversation';
+import { contentHash } from '../../../shared/review/diagram-change';
+
+/**
+ * The Assistant plugin's renderer (ADR-0044): the assistant dock
+ * chat. Since req-945 B2 the base host draws it (the panel `assistant`, the composer, the chat
+ * list): this module registers the chat as a conversation target (`chat-target.ts`), its composer
+ * parts (`chat-composer.ts`) and the door to the open document's chats. The Actions engine went with req-481 and the chat's
+ * timeline switch with req-809: the plugin has no setting of its own. Since req-537 a prompt file starts from the
+ * composer's `/` menu only (`prompt-slash.ts`). Since req-490 the open note's selection rides
+ * the composer as a chip (`selection-changed`, SDK 1.86). The panel reuses the built-in widget id
+ * `assistant` so every persisted dock layout and the `widgets.disabled`
+ * list survive the conversion (ADR-0044 rule 5).
+ */
+/** req-854: what `deactivate` takes down — the chat too, so it does not stream on without its Stop. */
+let teardown: (() => void) | null = null;
+
+const plugin: PluginRendererModule = {
+  activate(api: DreyPluginApi) {
+    // -- ports + state ---------------------------------------------------------
+    // req-878 (ADR-0133): every ask is a turn of the base on the Assistant's responder; Stop is the turn's.
+    const turns = createAssistantTurns(api);
+    // req-880 (SDK 1.161): the Assistant's name and its model menu, the one the composer draws for every responder.
+    const assistantModels = new AssistantModels(api);
+    assistantModels.watch();
+    api.conversations.registerResponder(assistantModels.responder());
+    // req-883 (SDK 1.163): the document's chats, as a context provider.
+    api.conversations.registerContext(documentChatsProvider(api));
+    // req-942 (SDK 1.167): its own rows as card renderers, drawn wherever a conversation's card names one.
+    for (const renderer of assistantCardRenderers(api)) {
+      api.conversations.registerCardRenderer(renderer);
+    }
+    const ports: AssistantPorts = {
+      // req-962 (SDK 1.175): the chat note, its turns and their state are the base's; `state.ts` keeps what rides them.
+      openConversation: (spec) => api.conversations.openModelConversation({ ...spec, responder: ASSISTANT_RESPONDER_ID }),
+      turnCards: (turn) => turnCards(api.i18n.t.bind(api.i18n), turn),
+      turnParts: (request) => {
+        // req-551, D-155: a crew request in the model's chat gets the sentence that says where the crew is. The plugin
+        // that takes orders brings the sentence; without such a plugin there is no crew and nothing to say of it.
+        // req-684: with a crew there, the call also carries `build` (its work comes back here, `chat:build`).
+        // Another conversation beside this chat (Blender's) is no crew: who takes orders decides.
+        const crewAnswer = api.editor.workAnswer();
+        const crew = api.editor.takesOrders() ? 'elsewhere' : crewAnswer !== null ? 'absent' : undefined;
+        // req-746: what a proposed view may name now rides the ask, so `propose_view` is handed this call's lists.
+        return askTurnParts(api, { ...request, ...(crew === undefined ? {} : { crew }), ...(crewAnswer === null ? {} : { crewAnswer }), views: api.ui.viewProposals.facts() }).then(({ parts, vaultsUnread }) => ({
+          parts,
+          ...(vaultsUnread ? { notice: api.i18n.t('assistant.ask.vaults_unread') } : {}),
+        }));
+      },
+      attachExternal: (referenceNote) =>
+        api.backend.invoke('chat:attachExternal', { referenceNote }) as Promise<{
+          staged: { path: string; kind: 'file' | 'image' }[];
+          skipped: string[];
+        }>,
+
+      // -- shared -----------------------------------------------------------------
+      describeRefused: (refused) => refusedNotice(refused, (key, params) => api.i18n.t(key, params)),
+      readVaultFile: async (path) => {
+        const open = api.documents.get(path);
+        if (open !== null && open.kind === 'text') {
+          return open.buffer;
+        }
+        try {
+          return (await api.vault.readFile(path)).content;
+        } catch {
+          return null; // Gone from the vault (or unreadable).
+        }
+      },
+      scratchBody: (docPath) => {
+        const open = api.documents.get(docPath);
+        return open !== null && open.kind === 'text' ? open.buffer : null;
+      },
+      // The snapshot lives in the hidden `.drafts/` scratch area (invisible
+      // to the file tree and indexes), name derived from the tab so each
+      // scratch source owns one file that later sends overwrite.
+      writeScratchSnapshot: async (docPath, body) => {
+        const open = api.documents.get(docPath);
+        const base = docPath.split(/[\\/]/).pop() ?? 'untitled';
+        const safe = (base.replace(/[^A-Za-z0-9._-]/g, '_') || 'untitled').replace(
+          /\.md$/i,
+          '',
+        );
+        // Milestone 857's second later change: one file per tab's full path, so two tabs of one name never share it.
+        const path = `.drafts/assistant/${open?.vaultId ?? 'scratch'}-${safe}-${contentHash(`${open?.vaultId ?? ''}::${docPath}`)}.md`;
+        await api.vault.writeFile(path, body);
+        return path;
+      },
+      noteDoc: (path, vaultId) => {
+        const open = api.documents.get(path, vaultId === undefined ? undefined : { vaultId });
+        return open !== null && open.kind === 'text' ? { path: open.path, body: open.buffer, vaultId: open.vaultId, ...(open.readOnly === true ? { readOnly: true } : {}) } : null;
+      },
+      // req-404: a proposed rewrite becomes suggestions in the Comments panel (ADR-0113), not a dialog.
+      suggestChange: (request) => api.comments.suggest({ vaultId: request.vaultId, path: request.path, after: request.after, why: request.why }),
+      externalTools: async () => (await api.appConfig.get()).tools.external,
+      listVaults: async () => {
+        const list = await api.vault.listVaults();
+        return list.map((vault) => ({
+          id: vault.id,
+          name: vault.name,
+          active: vault.active === true,
+          ...(vault.chatsDir !== undefined ? { chatsDir: vault.chatsDir } : {}),
+        }));
+      },
+    };
+
+    // req-854: the chips that are one setting for every conversation, and the chat's own state (it outlives the panel's
+    // mounts).
+    const shared = createAssistantShared(ports);
+    // req-881 (SDK 1.164): the prompts folder in the `/` menu, the active vault's; a chat's commands are the base host's.
+    const promptFiles = createVaultFileCache(api, '.md');
+    api.conversations.registerSlashSource(
+      promptsSlashSource(api.i18n.t('assistant.prompt.section_prompts'), {
+        load: async () => {
+          const dir = (await api.appConfig.get()).templates.promptsDir;
+          const read = (path: string): Promise<string> => api.vault.readFile(path).then((file) => file.content);
+          return { dir, prompts: await promptEntriesFrom(await promptFiles.ensureLoaded(), read, dir) };
+        },
+        emptyLabel: (dir) => api.i18n.t('assistant.prompt.empty', { dir }),
+      }),
+    );
+    // req-944 (SDK 1.169): the Web chip and the vault's notes for `@`, on the base's composer seams.
+    const offComposerSeams = registerComposerSeams(api, shared, promptFiles);
+    const state = new AssistantState(ports, shared);
+    // req-945 B2 (SDK 1.174): the chat, its composer parts (a guest's over Pia's day) and the door, for the base host.
+    const lists = { files: promptFiles, images: createVaultFileCache(api, ...STAGE_IMAGE_EXTENSIONS) };
+    const chat = createChatTarget({ api, state, composer: createChatComposer({ api, state, shared, lists }) });
+    api.conversations.registerTargets({ targets: () => [chat.target], onChange: () => () => undefined });
+    api.conversations.registerComposerParts(createGuestParts({ api, state, shared, lists }));
+    api.conversations.registerStrip(doorStrip(api, state, (path) => chat.open(path)));
+    teardown = () => {
+      offComposerSeams();
+      chat.dispose();
+      lists.files.dispose();
+      lists.images.dispose();
+      state.dispose();
+    };
+    // req-684: the `build` tool's work — the hand-over seam runs the bar's very Build; the outcome goes back.
+    api.backend.on('chat:build', (data) => void answerBuildCall(api, data));
+    api.backend.on('chat:view', (data) => void answerViewCall(api, data));
+    // Calls that were on their way to this window before it started over are answered by nobody: main lets them go.
+    void api.backend.invoke('chat:windowStarted');
+    void shared.refreshWeb();
+    // Vault writes elsewhere (or our own chat-note appends) stale the
+    // picker cache; the lazy cache reloads on the next open. The same
+    // round covers registry mutations (add/remove).
+    api.vault.onChanged(() => {
+      void state.refreshChats();
+      void shared.refreshVaults();
+    });
+
+    followFocus(api, state.parts);
+
+    // req-348 (New concept): the seam other plugins reach through the base command registry. A new chat with the
+    // Model, the note attached (since req-404 without live edit: changes arrive as suggestions); `path` names the note (default: the open one). The note is opened
+    // by the caller, so the panel follows it like any focus change. `opening` (req-806) is sent at once as the owner's
+    // first message — the idea a concept starts with.
+    api.commands.register({
+      id: 'assistant.newNoteChat',
+      label: 'Assistant: new chat on the open note',
+      run: (payload) => {
+        const given = (payload as { path?: unknown; opening?: unknown } | undefined) ?? {};
+        const named = given.path;
+        const active = api.documents.active();
+        const path = typeof named === 'string' ? named : active !== null && active.kind === 'text' ? active.path : null;
+        // SDK 1.179: no chat starts on a read-only claimed file.
+        if (path === null || api.documents.get(path)?.readOnly === true) {
+          return;
+        }
+        const opening = typeof given.opening === 'string' && given.opening.trim() !== '' ? given.opening.trim() : undefined;
+        const vaultId = api.documents.get(path)?.vaultId ?? api.documents.active()?.vaultId ?? null;
+        state.parts.openNote(path);
+        void chat.startOn({ kind: 'note', key: docKeyOf(vaultId, path), title: noteTitleOf(path) }, opening);
+      },
+    });
+    // req-686 (board P1): Build pressed on the bar — its line goes into the chat open in the panel (a new chat when
+    // none is), where the order's proposal card then appears. Reached through the base command registry.
+    api.commands.register({
+      id: 'assistant.appendBuildLine',
+      label: 'Assistant: show a build in the open chat',
+      hidden: true, // Crew runs it by its id; without Crew the palette has nothing to offer there
+      run: (payload) => {
+        const { ticket, note } = (payload ?? {}) as { ticket?: unknown; note?: unknown };
+        if (typeof ticket !== 'string' || ticket === '') {
+          return;
+        }
+        void api.backend
+          .invoke('chat:appendBuild', { path: state.activeChatPath(), ticket, ...(typeof note === 'string' ? { note } : {}) })
+          .then((reply) => {
+            const path = (reply as { path?: unknown } | null)?.path;
+            if (typeof path !== 'string') {
+              return;
+            }
+            // The panel may show another conversation: the line is in this chat, so the panel goes there.
+            chat.open(path);
+          })
+          .catch((error: unknown) => api.ui.toast({ text: error instanceof Error ? error.message : String(error) }));
+      },
+    });
+    // req-699 (D5): a reply of the owner in a comment thread is answered at once, in that thread. The turn
+    // runs in the note's chat (its newest, a new one when it has none) with the note attached, but the panel
+    // stays where it is (D3) — only a chat that is on screen anyway is read again when the turn is in it.
+    api.comments.registerReviser(
+      createThreadAnswers({
+        llmEnabled: () => api.llm.enabled(),
+        noteDoc: (path) => ports.noteDoc(path),
+        listChats: async () => {
+          await state.refreshChats();
+          if (state.chatsFailed()) {
+            throw new Error(api.i18n.t('assistant.no_chats'));
+          }
+          return state.chats();
+        },
+        // No `crew`: the answer to a reply starts no build and no crew request.
+        ask: (request, taskId) => turns.ask(request, taskId),
+        cancel: (taskId) => turns.cancel(taskId),
+        suggestChange: (request) => ports.suggestChange(request),
+        question: (count) => api.i18n.t('assistant.thread_send', { count }),
+        author: () => api.i18n.t('assistant.speaker.assistant'),
+        // The base has the conversations showing that chat read it again (req-962).
+        landed: () => void state.refreshChats(),
+        // D-314: the answer stands in the thread; what failed after its write is said apart, in the error toast.
+        afterWrite: (failed) => {
+          const line = afterWriteLine(failed, (key, params) => api.i18n.t(key, params));
+          if (line !== null) {
+            api.ui.toast({ text: line, kind: 'error' });
+          }
+        },
+        newId: uid,
+      }),
+    );
+    // req-698 (D11): Review on a concept's bar — fresh passes by the profiles the owner picks; the panel stays.
+    registerReview(
+      api,
+      () => {
+        void state.refreshChats();
+      },
+      uid,
+      {
+        count: (vaultId, path) => state.chats().filter((chat) => chat.note === docKeyOf(vaultId, path)).length,
+        open: (vaultId, path) => {
+          const latest = latestDocChat(state.chats().filter((candidate) => candidate.note === docKeyOf(vaultId, path)));
+          if (latest !== null) {
+            chat.open(latest.path);
+          }
+        },
+        subscribe: (listener) => state.subscribe(listener),
+      },
+    );
+
+    // req-847: the shipped defaults on Settings → Assistant's *Default prompts* card.
+    registerDefaultPrompts(api);
+  },
+
+  deactivate() {
+    teardown?.();
+    teardown = null;
+  },
+};
+
+export default plugin;

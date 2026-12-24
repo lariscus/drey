@@ -1,0 +1,951 @@
+/* The chat transcript (req-390, ADR-0110): the base component every
+   conversation surface draws with -- the Assistant, a ticket's run stream.
+   The look is the run view's (req-58). req-417 (ADR-0110):
+   ONE font size per surface for every part -- reply, the owner's words,
+   step rows, thinking, headings, code -- read from --tx-s / --tx-lh;
+   hierarchy by colour and weight only. The chat is main content (req-419,
+   ADR-0110): the editor's body size, 15 px on a 24 px line, in
+   the Assistant panel as in a tab. A host tunes it with two custom
+   properties on an ancestor: --tx-size (the one size) and --tx-accent
+   (a running call's dot, default the accent). */
+
+.tx-frame {
+  --tx-s: var(--tx-size, var(--fs-body));
+  --tx-lh: calc(var(--tx-s) * 1.6);
+  position: relative;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+}
+
+.tx:focus {
+  outline: none;
+}
+
+.tx {
+  flex: 1;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-4) var(--space-5);
+}
+
+.tx-column {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  max-width: 880px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--tx-s);
+  line-height: var(--tx-lh);
+  color: var(--text-primary);
+}
+
+/* The step icon and the trailing chevron are the chat look's (req-417); the run view keeps its dot and lead chevron. */
+.tx-step-icon,
+.tx-chev {
+  display: none;
+}
+
+.tx-empty {
+  color: var(--text-4);
+  }
+
+/* Replies: readable prose, set off from the tool rows by air. */
+.tx-reply {
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+/* Prose keeps a reading width; tables and code may use the whole column. */
+.tx-reply > p,
+.tx-reply > ul,
+.tx-reply > ol,
+.tx-reply > blockquote,
+.tx-reply > .tx-h {
+  max-width: 76ch;
+}
+
+.tx-reply > :first-child {
+  margin-top: 0;
+}
+
+.tx-reply > :last-child {
+  margin-bottom: 0;
+}
+
+.tx-reply p,
+.tx-reply ul,
+.tx-reply ol,
+.tx-reply blockquote {
+  margin: 0 0 var(--space-2);
+}
+
+.tx-reply ul,
+.tx-reply ol {
+  padding-left: 22px;
+}
+
+/* req-474: the editor's reading look -- a quiet bullet, the quote's tinted bar. */
+.tx-reply ul > li::marker {
+  color: var(--text-faint);
+}
+
+.tx-reply blockquote {
+  padding-left: 14px;
+  border-left: 2px solid var(--accent-quote);
+  color: var(--text-3);
+}
+
+.tx-reply hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 10px 0;
+}
+
+.tx-h {
+  margin: var(--space-3) 0 6px;
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.tx-code {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-chip);
+  background: var(--hover-bg);
+  font-family: var(--font-mono);
+  font-size: var(--tx-s);
+}
+
+.tx-codeblock {
+  margin: 0 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-dock);
+  overflow: hidden;
+  font-style: normal;
+}
+
+.tx-codeblock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+  padding: 0 6px 0 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--tx-s);
+  color: var(--text-4);
+}
+
+.tx-codeblock-lang {
+  font-family: var(--font-mono);
+}
+
+.tx-codeblock-copy {
+  height: 20px;
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-4);
+  font: inherit;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.tx-codeblock:hover .tx-codeblock-copy,
+.tx-codeblock-copy:focus-visible {
+  opacity: 1;
+}
+
+.tx-codeblock-copy:hover {
+  background: var(--hover-bg);
+  color: var(--text-heading);
+}
+
+.tx-codeblock-copy:active {
+  background: var(--press-bg);
+  color: var(--text-heading);
+}
+
+.tx-pre {
+  margin: 0;
+  padding: var(--space-2) 10px;
+  font-family: var(--font-mono);
+  font-size: var(--tx-s);
+  line-height: var(--tx-lh);
+  color: var(--text-primary);
+  white-space: pre;
+  overflow-x: auto;
+  overflow-wrap: normal;
+}
+
+.tx-diff-add {
+  color: var(--status-added);
+}
+
+.tx-diff-del {
+  color: var(--status-deleted);
+}
+
+.tx-diff-hunk {
+  color: var(--text-4);
+}
+
+.tx-table {
+  margin: 0 0 var(--space-2);
+  overflow-x: auto;
+}
+
+.tx-table table {
+  border-collapse: collapse;
+  font-size: var(--tx-s);
+}
+
+.tx-table td {
+  overflow-wrap: normal;
+}
+
+.tx-table th,
+.tx-table td {
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tx-table th {
+  font-weight: 600;
+  color: var(--text-heading);
+  border-bottom-color: var(--field-border);
+}
+
+.tx-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* The live reply's block is the global `.model-working-after` (src/styles.css, req-357); its last child carries it. */
+
+/* Tool calls: one quiet row each. */
+.tx-step {
+  display: flex;
+  /* D-173 (owner 2026-12-08): a step's line wraps inside the column -- what does not fit after the name goes on
+     under it, never past the panel's edge and never cut. A fold's head (`.tx-group-head`) stays one line. */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  row-gap: 0;
+  min-width: 0;
+  min-height: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-chip);
+  font-size: var(--tx-s);
+}
+
+.tx-step:hover {
+  background: var(--hover-bg);
+}
+
+.tx-step:active {
+  background: var(--press-bg);
+}
+
+.tx-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+
+.tx-step[data-state='done'] .tx-dot {
+  background: var(--status-added);
+}
+
+.tx-step[data-state='failed'] .tx-dot {
+  background: var(--status-deleted);
+}
+
+.tx-step[data-state='running'] .tx-dot {
+  --led: var(--tx-accent, var(--accent));
+  background: var(--led);
+  animation: led-glow var(--led-cycle) ease-in-out infinite;
+}
+
+.tx-time,
+.tx-changes {
+  flex: none;
+  font-size: var(--tx-s);
+  color: var(--text-4);
+}
+
+.tx-changes {
+  font-family: var(--font-mono);
+}
+
+.tx-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.tx-tool {
+  flex: none;
+  font-weight: 400;
+  color: var(--text-heading);
+}
+
+.tx-step-edit .tx-tool {
+  color: var(--status-modified, var(--tx-accent, var(--accent)));
+}
+
+.tx-target {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--tx-s);
+  color: var(--text-2);
+}
+
+.tx-outcome {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-4);
+  font-size: var(--tx-s);
+}
+
+.tx-outcome::before {
+  content: '— ';
+}
+
+.tx-step[data-state='failed'] .tx-outcome {
+  color: var(--status-deleted);
+}
+
+/* req-819: a call a gate refused — the lock for the dot, the reason in the quiet ink. */
+.tx-step[data-state='locked'] .tx-dot.tx-lock {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  color: var(--text-4);
+}
+
+.tx-step[data-state='locked'] .tx-outcome {
+  color: var(--text-4);
+}
+
+/* A row with more to show: the row is the fold's summary. */
+.tx-step-fold > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.tx-step-fold > summary:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.tx-step-fold > summary:active:not(:disabled) {
+  color: var(--text-heading);
+}
+
+.tx-step-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tx-step-detail {
+  margin: 2px 0 6px 20px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: var(--tx-s);
+  line-height: var(--tx-lh);
+  color: var(--text-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+/* Folds: thinking and runs of tool calls. */
+.tx-think,
+.tx-group {
+  margin: 2px 0;
+}
+
+.tx-think > summary,
+.tx-group > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-control);
+  list-style: none;
+  cursor: pointer;
+  font-size: var(--tx-s);
+  color: var(--text-4);
+}
+
+.tx-think > summary::-webkit-details-marker,
+.tx-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tx-think > summary:hover,
+.tx-group > summary:hover {
+  background: var(--hover-bg);
+  color: var(--text-2);
+}
+
+.tx-think > summary:active, .tx-group > summary:active {
+  background: var(--press-bg);
+  color: var(--text-2);
+}
+
+.tx-think > summary:focus-visible,
+.tx-group > summary:focus-visible,
+.tx-step-fold > summary:focus-visible,
+.tx-jump:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tx-chevron {
+  flex: none;
+  width: 8px;
+  font-size: var(--tx-s);
+  line-height: 1;
+  transition: transform 0.12s ease;
+}
+
+details[open] > summary > .tx-chevron {
+  transform: rotate(90deg);
+}
+
+.tx-think-label,
+.tx-group-count {
+  flex: none;
+  font-weight: 500;
+}
+
+.tx-think-preview,
+.tx-group-last {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx-think-preview {
+  font-style: italic;
+}
+
+details[open] > summary > .tx-think-preview {
+  visibility: hidden;
+}
+
+.tx-group-last {
+  font-family: var(--font-mono);
+}
+
+.tx-group-failed {
+  flex: none;
+  color: var(--status-deleted);
+}
+
+/* D-85: thinking sits in the text flow, left-aligned like the replies; its head and tone set it apart. */
+.tx-think-body {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.tx-think-body > .tx-reply {
+  margin: 2px 0 var(--space-2);
+  padding: 0;
+  font-size: var(--tx-s);
+  font-style: italic;
+  color: var(--text-3, var(--text-4));
+}
+
+.tx-group-body {
+  margin-left: 10px;
+  padding-left: var(--space-1);
+  border-left: 2px solid var(--border);
+}
+
+/* The owner's own messages: a bubble on the right, images and files under it. */
+.tx-you {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  margin: var(--space-3) 0 6px;
+}
+
+.tx-you-bubble {
+  max-width: min(460px, 75%);
+  padding: var(--space-2) 14px;
+  border-radius: var(--radius-card) var(--radius-card) var(--radius-chip) var(--radius-card);
+  background: color-mix(in srgb, var(--bg-sidebar) 92%, var(--text-heading) 8%);
+  color: var(--text-heading);
+  font-size: var(--tx-s);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tx-you-rich {
+  white-space: normal;
+}
+
+.tx-you-rich > .tx-reply {
+  margin: 0;
+}
+
+.tx-images {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 75%;
+}
+
+.tx-image {
+  display: block;
+  max-width: 240px;
+  max-height: 180px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  object-fit: contain;
+  background: var(--bg-dock);
+}
+
+.tx-image.tx-openable {
+  cursor: zoom-in;
+}
+
+.tx-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.tx-attachment {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--tx-s);
+  cursor: pointer;
+}
+
+.tx-attachment:hover {
+  background: var(--hover-bg);
+  color: var(--text-heading);
+}
+
+.tx-attachment:active {
+  background: var(--press-bg);
+  color: var(--text-heading);
+}
+
+/* An answer with its model line and its buttons. */
+.tx-answer {
+  margin: 10px 0;
+}
+
+.tx-answer > .tx-reply {
+  margin: 0;
+}
+
+/* The model line, a muted tail of the reply's button row (req-423). */
+.tx-meta {
+  align-self: center;
+  margin-left: var(--space-2);
+  font-size: var(--tx-s);
+  color: var(--text-4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* req-809: a message's clock leads its quiet line, before the message's buttons; the line rests and comes back
+   with them (below), so no time stands in the chat until the pointer rests on the message. */
+.tx-actions > .tx-time {
+  align-self: center;
+  margin-right: var(--space-2);
+  font-size: var(--tx-s);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* How long a fold's work took: `· 4s` after its label (req-423). */
+.tx-duration {
+  flex: none;
+  color: var(--text-7);
+  font-weight: 400;
+}
+
+/* The line of a running turn, led by the accent dot (req-423). */
+.tx-system[data-tone='working'] {
+  align-items: center;
+}
+
+.tx-working-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-chip);
+  background: var(--accent);
+}
+
+/* Icon buttons under a message: quiet until the message is hovered; they come back under the pointer and on keyboard
+   focus. Since req-736 they cannot be clicked while they are invisible, and they fade in the motion tokens (140 ms;
+   instant under reduced motion, below). */
+.tx-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-menu) var(--ease-out);
+}
+
+.tx-actions-start {
+  justify-content: flex-start;
+  margin-top: var(--space-1);
+}
+
+.tx-you:hover .tx-actions,
+.tx-answer:hover .tx-actions,
+.tx-actions:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.tx-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-4);
+  cursor: pointer;
+}
+
+.tx-action:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-heading);
+}
+
+.tx-action:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-heading);
+}
+
+.tx-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.tx-setup {
+  padding: 0 6px;
+  font-size: var(--tx-s);
+  color: var(--text-4);
+  overflow-wrap: anywhere;
+}
+
+.tx-system {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 2px 6px;
+  font-size: var(--tx-s);
+  color: var(--text-4);
+  overflow-wrap: anywhere;
+}
+
+.tx-system[data-tone='warn'] {
+  color: var(--text-2);
+}
+
+.tx-system[data-tone='error'] {
+  color: var(--status-deleted);
+  font-style: normal;
+}
+
+.tx-system.tx-dismissible {
+  cursor: pointer;
+}
+
+.tx-system.tx-dismissible:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.tx-system.tx-dismissible:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.tx-notice-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  font-style: normal;
+}
+
+.tx-diag-head {
+  display: flex;
+  gap: 6px;
+  padding: 0 6px;
+  font-size: var(--tx-s);
+  color: var(--text-4);
+  cursor: pointer;
+}
+
+.tx-diag-head:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.tx-diag-head:active:not(:disabled) {
+  color: var(--text-heading);
+}
+
+.tx-diag-body {
+  padding: 2px 6px var(--space-1) 18px;
+  font-family: var(--font-mono);
+  font-size: var(--tx-s);
+  color: var(--text-4);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Where a turn ends: a rule with its label. */
+.tx-result {
+  margin: var(--space-3) 0 var(--space-1);
+}
+
+.tx-result-rule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: var(--space-2);
+  font-size: var(--tx-s);
+}
+
+.tx-result-rule::before,
+.tx-result-rule::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+
+.tx-result-chip {
+  color: var(--status-added);
+  font-weight: 500;
+}
+
+.tx-result-paused {
+  color: var(--text-2);
+}
+
+.tx-error {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0;
+  padding: var(--space-2) 10px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--status-deleted) 12%, transparent);
+  overflow-wrap: anywhere;
+}
+
+/* req-465: the red label is the headline, the reason stands under it in the primary ink, full width. */
+.tx-error-label {
+  font-weight: 600;
+  color: var(--status-deleted);
+}
+
+.tx-error-text {
+  color: var(--text-primary);
+}
+
+/* An action card: what is proposed, its answers; superseded is struck through. */
+.tx-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 6px 0;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--divider-faint);
+  border-radius: var(--radius-card);
+  background: var(--card-fill);
+}
+
+.tx-card-title {
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.tx-card > .tx-reply {
+  margin: 0;
+}
+
+.tx-card[data-state='superseded'] .tx-card-title,
+.tx-card[data-state='superseded'] > .tx-reply {
+  text-decoration: line-through;
+  color: var(--text-4);
+}
+
+.tx-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tx-btn {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong, var(--field-border));
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-3, var(--text-heading));
+  font-family: var(--font-sans);
+  font-size: var(--tx-s);
+  cursor: pointer;
+}
+
+.tx-btn:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.tx-btn:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.tx-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tx-btn.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-contrast, var(--bg-main));
+}
+
+.tx-card-note {
+  margin: 0;
+  font-size: var(--tx-s);
+  color: var(--text-4);
+}
+
+/* Jump to latest (req-531, board chat-timeline-day E/F): a round icon button centred just
+   above the bottom edge -- the composer sits below it; the dot says something arrived. */
+.tx-jump {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg-dock);
+  color: var(--text-2);
+  cursor: pointer;
+  box-shadow: var(--popover-shadow);
+}
+
+.tx-jump:hover {
+  color: var(--text-heading);
+}
+
+.tx-jump:active {
+  color: var(--text-heading);
+}
+
+/* Unread below: the arrow itself breathes in opacity -- no dot, no colour flash. */
+.tx-jump.tx-jump-unread svg {
+  animation: tx-jump-breathe calc(var(--led-cycle) * 1.5) ease-in-out infinite;
+}
+
+@keyframes tx-jump-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.tx-jump[hidden] {
+  display: none;
+}
+
+/* req-785: while a turn runs a quiet ring around the button swells and falls back -- a reader who scrolled up sees
+   she still works. The ring is a layer of its own in the quiet ink; the button's fill, icon and shadow stay. */
+.tx-jump[data-working]::before {
+  --led: var(--text-3);
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: tx-jump-pulse var(--led-cycle) ease-in-out infinite;
+}
+
+@keyframes tx-jump-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 0 var(--space-1) color-mix(in srgb, var(--led) 32%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tx-step[data-state='running'] .tx-dot,
+  .tx-jump[data-working]::before,
+  .tx-jump.tx-jump-unread svg {
+    animation: none;
+  }
+
+  .tx-jump.tx-jump-unread {
+    color: var(--accent);
+  }
+
+  .tx-chevron,
+  .tx-actions,
+  .tx-codeblock-copy {
+    transition: none;
+  }
+}
+
+/* req-432: `[text]{.red}` in a reply -- the palette on the theme's tokens (shared/markdown/color-span.ts). */
+.tx .md-color-red { color: var(--md-red); }
+.tx .md-color-orange { color: var(--md-orange); }
+.tx .md-color-yellow { color: var(--md-yellow); }
+.tx .md-color-green { color: var(--md-green); }
+.tx .md-color-blue { color: var(--md-blue); }
+.tx .md-color-purple { color: var(--md-purple); }
+.tx .md-color-muted { color: var(--text-4); }

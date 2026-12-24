@@ -1,0 +1,373 @@
+/**
+ * What the vault tools share (ADR-0071): the result shape, what a tool
+ * needs from the rest of the app, and what one call may do.
+ */
+import type { AppConfig } from '../app-config';
+import { isFolderRuleError } from './access-refusals';
+import type { OpenTabChange, OpenTabOutcome } from '../change-in-tab';
+import type { RenameLinksRequest, RenameLinksResult, VaultFileEntry, VaultStatus } from '../ipc-api';
+import type { SectionSearchProvider, TaskQueryProvider } from '../plugin-api';
+import type { VaultAccess } from './access';
+import type { ClosedToTools } from './closed';
+import type { HeldSpan } from '../review';
+import type { LinkWriteOptions, TravelTest } from '../link-rewrite/rewriter';
+import type { SidecarChange } from '../review';
+import type { LinkReplacement } from '../link-scan';
+
+/** JSON-Schema-ish tool descriptor, as MCP `tools/list` returns it. */
+export interface McpToolDef {
+  name: string;
+  description: string;
+  inputSchema: {
+    type: 'object';
+    properties: Record<string, unknown>;
+    required?: string[];
+  };
+}
+
+/** A single content block of a `tools/call` result. */
+export interface McpTextContent {
+  type: 'text';
+  text: string;
+}
+
+export interface McpToolResult {
+  content: McpTextContent[];
+  isError?: boolean;
+  /**
+   * The read point's word: this call let through something of a *Private* folder (a read, a name a listing, a search
+   * or the task list showed) — what binds its conversation to connections allowed to read *Private*. Never sent to an
+   * MCP client.
+   */
+  private?: true;
+  /**
+   * The call was refused by a rule (a folder closed to the caller or one it may only read, the secret list, a *Never
+   * read* list, the app's own folders), where another error is a failure: for the host's record. Never sent to an MCP client.
+   */
+  refused?: true;
+  /** Where a `vault_move` put the entry (vault-relative), for a caller of Drey's own; never sent to an MCP client. */
+  movedTo?: string;
+}
+
+/**
+ * Asked before a change to a file hits disk, unless the caller writes
+ * without asking. `vaultId` / `vaultName` are present when the change
+ * targets a vault other than the active one.
+ */
+export type ConfirmWrite = (request: {
+  path: string;
+  before: string;
+  after: string;
+  mode: 'overwrite' | 'append';
+  vaultId?: string;
+  vaultName?: string;
+  /** Set when the built-in assistant asks; the dialog names it. */
+  origin?: 'assistant';
+  /** ADR-0141 rule 3: asked because the conversation read *Private*; the dialog says so. */
+  reason?: 'private-read';
+}) => Promise<boolean>;
+
+/** Asked before a move or a delete — a change a diff cannot show. */
+export type ApproveAction = (request: { tool: string; args: Record<string, unknown>; reason?: 'private-read' }) => Promise<boolean>;
+
+/** The slice of `VaultManager` the tools use. */
+export interface ToolVault {
+  listVaults(): VaultStatus[];
+  getActiveVaultId(): string | null;
+  listFiles(vaultId?: string): Promise<VaultFileEntry[]>;
+  listMarkdownFiles(vaultId?: string): Promise<string[]>;
+  /**
+   * The notes a search covers: those of {@link listMarkdownFiles} git does not ignore (ADR-0116), and the folders that
+   * could not be read. Rejects when the vault as a whole cannot be. Absent: a search covers every note.
+   */
+  searchableNotes?(vaultId?: string): Promise<{ readonly paths: readonly string[]; readonly unread: readonly string[] }>;
+  readFile(relativePath: string, vaultId?: string): Promise<{ content: string; modifiedMs: number }>;
+  writeFile(
+    relativePath: string,
+    content: string,
+    vaultId?: string,
+    /** What the write checks inside the save lock; a file that is not as the writer read it rejects with `NoteChangedError`. */
+    opts?: LinkWriteOptions,
+  ): Promise<number>;
+  deleteEntry(relativePath: string, vaultId?: string): Promise<{ trashed: boolean }>;
+  /** A note's MRSF review sidecar as text, `null` when it has none (ADR-0113). Absent: no comment tools work. */
+  readReviewSidecar?(notePath: string, vaultId?: string): Promise<string | null>;
+  /**
+   * Changes a note's review sidecar: under the note's save lock (every process of this computer takes it) the file is
+   * read, `change` makes its new text from it, and that is written atomically; `null` removes the file, the same text
+   * writes nothing. There is no write of a whole sidecar: that would drop what another writer said meanwhile.
+   */
+  changeReviewSidecar?(notePath: string, change: SidecarChange, vaultId?: string): Promise<void>;
+  /**
+   * req-540: where `relativePath` really lies after following every link, relative to the vault's own
+   * real root; `null` when it lies outside the vault. Rejects when nothing is there. Every host answers it: without
+   * it a link into a closed folder is judged by its name alone (`packages/workspace/src/deny/real-place.ts`).
+   */
+  realPath(relativePath: string, vaultId: string): Promise<string | null>;
+  /**
+   * M-c: {@link realPath} of many paths at once, the vault's root resolved once; a path that cannot be resolved
+   * (gone) stands as itself. Absent: each is resolved with `realPath`.
+   */
+  realPaths?(relativePaths: readonly string[], vaultId: string): Promise<readonly (string | null)[]>;
+  /**
+   * D-274: whether anything stands at `relativePath`, a link that leads nowhere included (an `lstat`): a
+   * path whose link leads nowhere is neither read nor written. Rejects when that cannot be told.
+   */
+  entryExists(relativePath: string, vaultId: string): Promise<boolean>;
+  /**
+   * Whether the file at `relativePath` has a second name on disk (a hard link, D-337); false for a folder or a file
+   * that does not exist. A hard link has no "where it points", so where a change to it lands cannot be told
+   * (`landingOf` rejects, ADR-0141 rule 3 asks). Absent: every file counts as having one name.
+   */
+  linked?(relativePath: string, vaultId: string): Promise<boolean>;
+  /** Whether the file exists and is not UTF-8: no change of it is offered or suggested, since its write is refused. */
+  otherEncoding?(relativePath: string, vaultId: string): Promise<boolean>;
+}
+
+/**
+ * The editor's open tabs (ADR-0071). A tool reads the buffer of an open
+ * file and puts a change into its tab; a file that is not open is read
+ * and written on disk.
+ */
+export interface OpenDocs {
+  /**
+   * The buffer (LF line ends) of `path` when it is open in a tab, else `null`; `changes`: where the tab holds the
+   * note's open changes in it (D-279).
+   */
+  peek(vaultId: string, path: string): Promise<{ content: string; dirty: boolean; changes?: Record<string, HeldSpan[]> } | null>;
+  /** Every open vault file with unsaved changes. */
+  dirty(): Promise<{ vaultId: string; path: string; content: string }[]>;
+  /** Makes a change in the open tab, `save` also writes it to disk; `refused` when the tab holds another text than `change.before`. */
+  apply(
+    vaultId: string,
+    path: string,
+    change: OpenTabChange,
+    options: { save: boolean; origin: string; reveal: boolean },
+  ): Promise<OpenTabOutcome>;
+  /**
+   * Exchanges links in the open tab's text as it is now, unsaved (ADR-0059); false when no tab took it, null when
+   * the window gave no answer in time, so it is not known.
+   */
+  relink(vaultId: string, path: string, replacements: LinkReplacement[]): Promise<boolean | null>;
+  /** The file was moved on disk: its tab follows. */
+  moved(vaultId: string, from: string, to: string): Promise<void>;
+  /** The file was deleted on disk: its tab closes. */
+  closed(vaultId: string, path: string): Promise<void>;
+}
+
+/** Everything the tool set is built over. */
+export interface VaultToolDeps {
+  vault: ToolVault;
+  /**
+   * The section index (the tags plugin); `null` degrades a tag search with a clear error. Absent: this host
+   * has none at all (Drey Service), and no `tags` filter is offered.
+   */
+  getSearchProvider?: () => SectionSearchProvider | null;
+  /** The task index (the tasks plugin); `null` degrades `tasks_list`. */
+  getTaskProvider: () => TaskQueryProvider | null;
+  /** Only `mcp.yolo` is read: the write rule of a call that names none. */
+  getConfig: () => { readonly mcp: Pick<AppConfig['mcp'], 'yolo'> };
+  confirmWrite: ConfirmWrite;
+  approve: ApproveAction;
+  /** Whether Drey quits: then every changing tool is refused, because what guards the files goes too. */
+  closing?: () => boolean;
+  /** SDK 1.222: what a plugin closes to tools; absent: nothing. */
+  closedToTools?: ClosedToTools;
+  /** A rename that keeps links intact (ADR-0059); `mayTravel` decides which attachments go along with a moved note. */
+  rename: (request: RenameLinksRequest, mayTravel: TravelTest) => Promise<RenameLinksResult>;
+  /** Files changed or went away in one vault: index events and the renderer push. */
+  announce: (changes: {
+    vaultId: string;
+    changedPaths: string[];
+    deletedPaths: string[];
+  }) => void;
+  /** Something moved in a vault: rebuild its indexes and refresh the tree. */
+  announceRefresh: (vaultId: string, moved: { readonly from: string; readonly to: string }) => void;
+  /** A comment tool changed a note's review sidecar: an open Comments panel reads it again (ADR-0113). */
+  announceReview?: (vaultId: string, notePath: string) => void;
+  /** Absent (no window, a spec): every tool works on the files on disk. */
+  openDocs?: OpenDocs;
+}
+
+/**
+ * The `vaultId` of a file that belongs to no vault: a tab that was never
+ * saved. It exists in the editor only — a tool reads and changes it
+ * through its tab and never touches the disk for it.
+ */
+export const NO_VAULT = '';
+
+/** One file a call may read and change whatever its vault scope says. */
+export interface ScopeFile {
+  /** A registered vault, or {@link NO_VAULT} for a tab outside every vault. */
+  vaultId: string;
+  /** Vault-relative — or, with {@link NO_VAULT}, the tab's own name. */
+  path: string;
+  /**
+   * Live edit (ADR-0049): a change goes into the file's open tab at once,
+   * without the diff dialog and without saving.
+   */
+  live?: boolean;
+  /**
+   * A live file's text as the model last saw it. A caller that passes a box gets a guard:
+   * an overwrite of a text that differs is refused once (the text has changed under the model),
+   * and every change the call makes moves the box on.
+   */
+  liveSeen?: { text: string };
+}
+
+/**
+ * The built-in Assistant's ask (ADR-0113, req-404; req-830): a change to an
+ * existing Markdown note becomes a change that waits in its sidecar instead of a
+ * write — one `vault_edit` call is one change, with its required `why`.
+ * `drafts` holds the proposed text per note, so a second edit of the same ask
+ * builds on the first; `ids` the changes this ask wrote, by note (they follow
+ * the ask's text). The runs of changed words are the places of one change
+ * (ADR-0124), and a diagram is written live with a change record (req-654).
+ */
+export interface SuggestSession {
+  readonly author: string;
+  /**
+   * req-829: a review pass signed by a profile. Its changes only ever become suggestions (a file that
+   * cannot carry them is refused, never written), and a change that would act on another author's open
+   * suggestion is refused with its own message before the store is asked (since D-286 the store refuses
+   * such a call too, for every author).
+   */
+  readonly reviewer?: boolean;
+  readonly drafts: Map<string, string>;
+  readonly ids: Map<string, Set<string>>;
+}
+
+/** One change a call made to a file. */
+export interface VaultFileChange {
+  vaultId: string;
+  path: string;
+  before: string;
+  after: string;
+}
+
+/** Whether a call may change files, and whether it asks first. */
+export type VaultWriteRule = 'off' | 'confirm' | 'auto';
+
+/**
+ * Per-vault write rights (req-167, ADR-0094): who calls, and
+ * the vaults it may change. Drey Service hands every worker call one, built
+ * from the run's workspace and persona; Drey's own callers never do.
+ */
+export interface VaultWriteGrant {
+  /** The caller as the refusal names it — a persona id. */
+  readonly who: string;
+  /** The vault ids it may change; every other vault is read-only for it. */
+  readonly vaults: readonly string[];
+}
+
+export interface ToolReach {
+  readonly vaults: readonly VaultStatus[];
+  readonly activeVaultId: string | null;
+}
+
+/** What one call — or one tool listing — is allowed. */
+export interface VaultCallOptions {
+  /**
+   * The vaults this call may touch (the turn's vaults). Absent:
+   * every registered vault. A `vault` argument outside it is refused.
+   */
+  scope?: readonly string[];
+  /**
+   * The vaults and the active one as they were when the request started: a request that still runs when another
+   * project is opened keeps its own and never gets that one's. Absent: read at every call (a connected program).
+   */
+  reach?: ToolReach;
+  /** The call has its `files` and nothing beside them: `access` still judges those, and opens no vault. */
+  filesOnly?: boolean;
+  /** Absent: `mcp.yolo` decides between `auto` and `confirm`. */
+  write?: VaultWriteRule;
+  /**
+   * Per-vault write rights (req-167): a change to a vault outside
+   * `grant.vaults` is refused with `Error: <who> may not write vault
+   * "<id>" (allowed: read)`, whatever `write` says. Absent: `write` alone
+   * decides.
+   */
+  grant?: VaultWriteGrant;
+  /** Tools this caller is neither offered nor may call (Drey Service leaves out `vault_delete` and `tasks_list`). */
+  exclude?: readonly string[];
+  /** Who writes, for the local note history. Default `mcp`. */
+  origin?: 'mcp' | 'assistant';
+  /**
+   * The name a comment reply is signed with (ADR-0113: the persona's).
+   * Absent: the name its `suggest` session signs with, else "Assistant" for the built-in assistant and
+   * "MCP client" for every other caller.
+   */
+  author?: string;
+  /** Present: a change to an existing Markdown note becomes suggestions (req-404). */
+  suggest?: SuggestSession;
+  /**
+   * The app's own folders — `chats/` and `.drafts/` — stay out of
+   * listings and searches and cannot be changed (the assistant; a
+   * connected program sees the vault as it is).
+   */
+  protectAppFolders?: boolean;
+  /**
+   * req-581: paths — in whatever vault — this call's tools
+   * may read and never change, move or delete. They change only through a
+   * card the owner confirms: the companion's `memory.md`, which a note turn
+   * proposes a line for instead of writing. Unlike the app's own folders
+   * they stay listed and searchable.
+   */
+  readOnlyPaths?: readonly string[];
+  /**
+   * req-540: the read deny list applies — secrets, keys, credential and token files and
+   * binaries are neither listed nor read, and a link is judged by where it points (`shared/read-deny`).
+   * Pia's reads carry it; absent for every other caller.
+   */
+  denyList?: boolean;
+  /**
+   * Whose rights decide which attachments go along with a moved note, where the call itself is the owner's click on
+   * a proposal: he confirmed the note, not the files it links to. Absent: the call's own.
+   */
+  attachments?: Pick<VaultCallOptions, 'access' | 'denyList'>;
+  /**
+   * The read point — the right the owner set per folder (*Allow*, *Private*, *Deny*) as the running request's
+   * reader reads it, for every vault a workspace names (`./access`). A vault it names is in reach whatever `scope` says (the
+   * reach comes from the right, decision 4), and every list, search, read, comment and change in it asks the
+   * gate; a vault it does not name is bounded by `scope` as before (decision 7). Absent: no gate (a connected
+   * program, the crew).
+   */
+  access?: VaultAccess;
+  /** ADR-0141 rule 3: the conversation read *Private* — each change outside it is then asked (`ToolScope.writeAsks`). */
+  bound?: () => boolean;
+  /** Files in scope beside the vaults of `scope` (the attached note); always changeable — a rule of `off` asks instead. */
+  files?: readonly ScopeFile[];
+  /** Told about every change this call made, after it was applied. */
+  onChange?: (change: VaultFileChange) => void;
+  /**
+   * The call's cancellation signal (SDK 1.36, ADR-0071): an
+   * already-aborted call refuses to run (rejecting with an
+   * `AbortError`-shaped error), and every wait on the user — the diff
+   * confirm, a move or delete approval — races against it. Absent for
+   * programs on the MCP server: they have their own cancellation.
+   */
+  signal?: AbortSignal;
+}
+
+export function ok(text: string): McpToolResult {
+  return { content: [{ type: 'text', text }] };
+}
+
+/** A failed call. The text says what was wrong and how to correct it. */
+export function fail(text: string): McpToolResult {
+  return { content: [{ type: 'text', text }], isError: true };
+}
+
+/** A call a rule stops: {@link fail}, marked as refused for the host's record. */
+export function refuse(text: string): McpToolResult {
+  return { ...fail(text), refused: true };
+}
+
+/** A failure told with `text`: refused where a folder rule threw it on the way to the disk. */
+export function failBy(error: unknown, text: string): McpToolResult {
+  return isFolderRuleError(error) ? refuse(text) : fail(text);
+}
+
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
+}

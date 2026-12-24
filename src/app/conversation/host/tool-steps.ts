@@ -1,0 +1,182 @@
+/**
+ * How the Assistant names its steps in the transcript (req-417, board
+ * *Transcript*): one quiet summary line for the work between two replies
+ * ("Read 2 files · Searched the workspace"), and per step an icon, a verb, the
+ * target and a muted meta ("48 lines"). A `vault_read` that succeeded
+ * carries its note, so the opened row shows it in the read-only editor.
+ * Pure functions; the words come from the base's catalog (req-939, the literal guard over
+ * `src/app/conversation/`), handed in as `t`.
+ */
+import type { MessageKey, MessageParams } from '../../../../shared/i18n';
+
+/** The catalog's `t`, as `api.i18n.t`. */
+export type Translate = (key: MessageKey, params?: MessageParams) => string;
+
+/** `mcp__<server>__<tool>` reads as "server · tool"; any other name as it is. */
+function toolDisplayName(name: string): string {
+  const match = /^mcp__(.+?)__(.+)$/.exec(name);
+  return match !== null ? `${match[1]} · ${match[2]}` : name;
+}
+
+/** The host icon of each tool's row. */
+const ICONS: Readonly<Record<string, string>> = {
+  vault_read: 'file-text',
+  vault_search: 'search',
+  vault_list: 'list',
+  vault_edit: 'pencil',
+  vault_write: 'pencil',
+  vault_move: 'arrow-right',
+  vault_delete: 'trash',
+  vault_comments: 'message-square',
+  vault_comment_reply: 'message-square',
+  vault_comment_resolve: 'check',
+  tasks_list: 'check-square',
+  web_search: 'globe',
+  web_fetch: 'globe',
+  question: 'message-square',
+  // The companion's tools (SDK `CompanionLayers.tools`).
+  journal_read: 'book-open',
+  propose: 'sparkles',
+};
+
+/** The verb a step's row starts with. */
+const VERBS: Readonly<Record<string, MessageKey>> = {
+  vault_read: 'conversation.step.verb.read',
+  vault_search: 'conversation.step.verb.searched',
+  vault_list: 'conversation.step.verb.listed',
+  vault_edit: 'conversation.step.verb.edited',
+  vault_write: 'conversation.step.verb.wrote',
+  vault_move: 'conversation.step.verb.moved',
+  vault_delete: 'conversation.step.verb.deleted',
+  vault_comments: 'conversation.step.verb.read_comments',
+  vault_comment_reply: 'conversation.step.verb.replied',
+  vault_comment_resolve: 'conversation.step.verb.resolved',
+  tasks_list: 'conversation.step.verb.listed_tasks',
+  web_search: 'conversation.step.verb.searched_the_web',
+  web_fetch: 'conversation.step.verb.fetched',
+  question: 'conversation.step.verb.asked',
+  __suggested: 'conversation.step.verb.suggested',
+  journal_read: 'conversation.step.verb.read_journal',
+  propose: 'conversation.step.verb.proposed',
+};
+
+/** Each tool's words in the summary line: an ICU plural on `count` (req-939: from the catalog). */
+const SUMMARY: Readonly<Record<string, MessageKey>> = {
+  vault_read: 'conversation.step.summary.vault_read',
+  vault_search: 'conversation.step.summary.vault_search',
+  vault_list: 'conversation.step.summary.vault_list',
+  vault_edit: 'conversation.step.summary.vault_edit',
+  vault_write: 'conversation.step.summary.vault_write',
+  vault_move: 'conversation.step.summary.vault_move',
+  vault_delete: 'conversation.step.summary.vault_delete',
+  vault_comments: 'conversation.step.summary.vault_comments',
+  vault_comment_reply: 'conversation.step.summary.vault_comment_reply',
+  vault_comment_resolve: 'conversation.step.summary.vault_comment_resolve',
+  tasks_list: 'conversation.step.summary.tasks_list',
+  web_search: 'conversation.step.summary.web_search',
+  web_fetch: 'conversation.step.summary.web_fetch',
+  question: 'conversation.step.summary.question',
+  __suggested: 'conversation.step.summary.suggested',
+  __applied: 'conversation.step.summary.applied',
+  __discarded: 'conversation.step.summary.discarded',
+};
+
+/**
+ * A suggesting edit's answer (req-404): the change waits, or rewrote the model's open change in place
+ * (req-830) — both count as a suggestion.
+ */
+const SUGGESTED = /It is not written into the note: it (?:waits as|rewrote your open change)/;
+
+/** The icon of a tool this file names, or undefined for one it does not know (req-848: a worker's own tools keep theirs). */
+export function knownStepIcon(name: string): string | undefined {
+  return ICONS[name];
+}
+
+export function stepIcon(name: string): string {
+  return ICONS[name] ?? 'circle-check';
+}
+
+export function stepVerb(t: Translate, name: string): string {
+  const key = VERBS[name];
+  return key === undefined ? toolDisplayName(name) : t(key);
+}
+
+/** The name a call counts under in the summary: a suggesting edit counts as a suggestion. */
+export function stepKind(name: string, result: string | undefined): string {
+  return (name === 'vault_edit' || name === 'vault_write') && result !== undefined && SUGGESTED.test(result) ? '__suggested' : name;
+}
+
+/** "Read 2 files · Searched the workspace": the calls of one turn, in first-occurrence order. */
+export function stepSummary(t: Translate, kinds: readonly string[]): string {
+  const counts = new Map<string, number>();
+  for (const kind of kinds) {
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([kind, n]) => {
+      const key = SUMMARY[kind];
+      if (key !== undefined) {
+        return t(key, { count: n });
+      }
+      return n === 1 ? toolDisplayName(kind) : t('conversation.step.mcp_count', { name: toolDisplayName(kind), count: n });
+    })
+    .join(' · ');
+}
+
+/** A call's arguments: the persisted object, or the provider's raw JSON while it streams. */
+function argsOf(raw: unknown): Record<string, unknown> {
+  if (typeof raw === 'string') {
+    return JSON.parse(raw || '{}') as Record<string, unknown>;
+  }
+  return raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+}
+
+/** A step's muted meta when its answer has a better one than its first line: `2 open` for a comment read. */
+export function stepMeta(t: Translate, name: string, result: string | undefined): string | null {
+  if (name === 'vault_comments' && result !== undefined) {
+    const open = /— (\d+) threads?/.exec(result);
+    return open !== null ? t('conversation.step.open', { count: Number(open[1]) }) : /has no open comments/.test(result) ? t('conversation.step.open', { count: 0 }) : null;
+  }
+  return null;
+}
+
+/** The file name of a call's `path` argument, or null; req-810: a question card's row names its question. */
+export function stepTarget(rawArgs: unknown): string | null {
+  try {
+    const args = argsOf(rawArgs);
+    const path = typeof args['path'] === 'string' ? args['path'] : typeof args['from'] === 'string' ? args['from'] : null;
+    if (path === null) {
+      return typeof args['question'] === 'string' && args['question'] !== '' ? args['question'] : null;
+    }
+    return path.slice(path.lastIndexOf('/') + 1);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The note a successful `vault_read` showed: its numbered lines without the
+ * numbers, numbered from where they start, and the line count as meta.
+ * `null` for anything else.
+ */
+export function readNote(name: string, rawArgs: unknown, result: string | undefined): { note: { name: string; text: string; firstLine: number }; meta: string } | null {
+  // i18n-ignore: the tool loop's failure prefix, not text on screen
+  if (name !== 'vault_read' || result === undefined || result.startsWith('Error')) {
+    return null;
+  }
+  const lines: string[] = [];
+  let first: number | null = null;
+  for (const line of result.split('\n')) {
+    const match = /^(\d+): ?(.*)$/.exec(line);
+    if (match === null) {
+      continue;
+    }
+    first ??= Number(match[1]);
+    lines.push(match[2] ?? '');
+  }
+  if (first === null) {
+    return null;
+  }
+  const target = stepTarget(rawArgs) ?? 'note';
+  return { note: { name: target, text: lines.join('\n'), firstLine: first }, meta: `${lines.length} line${lines.length === 1 ? '' : 's'}` };
+}

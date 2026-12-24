@@ -1,0 +1,13 @@
+above: Plugins: bring the parts and ask for a start | Settings, Drey Service: switches, state, Start and Stop
+Drey / Drey Service
+  DreyService [entry]: Drey's side, knows the parts, starts and finds the service
+  serviceQuitGuard [guard]: asks before Drey ends work
+  --
+  ServiceHost: the shell, starts, asks and ends the parts
+  ServiceParts: the parts asked as one, each call with a limit
+  ServiceStay: whether the service leaves now
+  --
+  ControlServer [guard]: the door for Drey and the window, password on every request
+  FileConfigStore [store]: the shared settings, one section per part
+  WindowProcesses: keeps the icon and the window running
+below: Service window: the icon next to the clock and its page | Read point: what a part may read | Service folder: lock file, settings, logs

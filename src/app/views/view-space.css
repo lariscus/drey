@@ -1,0 +1,25 @@
+/* The whole space (SDK 1.124, req-745): the room between the rail and the window's right edge, on the
+   content surface. A plugin draws in it; the host draws nothing of its own here. Not encapsulated: the
+   bodies are made by script, so an emulated attribute would never reach them. */
+app-view-space {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-editor);
+}
+
+app-view-space[hidden] {
+  display: none;
+}
+
+app-view-space > .view-space-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+app-view-space > .view-space-body[hidden] {
+  display: none;
+}

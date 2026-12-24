@@ -1,0 +1,131 @@
+<ng-template #button let-entry>
+  <button
+    type="button"
+    class="rb"
+    draggable="true"
+    [class.on]="isActive(entry)"
+    [attr.data-rail-item]="entry.key"
+    [attr.aria-label]="entry.spec.label"
+    [attr.aria-current]="isActive(entry) ? 'page' : null"
+    [title]="titleOf(entry)"
+    (click)="open(entry)"
+    (contextmenu)="openContext($event, entry)"
+    (dragstart)="onDragStart($event, entry)"
+    (dragover)="onDragOver($event)"
+    (drop)="$event.stopPropagation(); onDrop($event, entry)"
+    (dragend)="onDragEnd()"
+  >
+    <app-icon [name]="entry.icon" />
+    @if (hasBadge(entry)) {
+      <span class="dot" aria-hidden="true"></span>
+    }
+  </button>
+</ng-template>
+
+<div class="body" #body>
+  <nav class="items" [attr.aria-label]="'rail.label' | t" (dragover)="onDragOver($event)" (drop)="onDrop($event, null)">
+    @for (entry of shownActions(); track entry.key) {
+      <ng-container [ngTemplateOutlet]="button" [ngTemplateOutletContext]="{ $implicit: entry }" />
+    }
+    @if (overflow()) {
+      <button
+        type="button"
+        class="rb more"
+        [class.on]="popup()?.kind === 'overflow'"
+        [attr.aria-label]="'rail.more' | t"
+        [title]="'rail.more' | t"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="popup()?.kind === 'overflow'"
+        (click)="openOverflow($event)"
+      >
+        <app-icon name="more-horizontal" />
+      </button>
+    }
+  </nav>
+  @if (shownWorkspaces() > 0) {
+    <app-rail-workspaces [visible]="shownWorkspaces()" />
+  }
+  <div class="spacer" (dragover)="onDragOver($event)" (drop)="onDrop($event, null)"></div>
+  @if (shownSwitchers().length > 0) {
+    <nav class="views" [attr.aria-label]="'rail.views' | t" (dragover)="onDragOver($event)">
+      @for (entry of shownSwitchers(); track entry.key) {
+        <ng-container [ngTemplateOutlet]="button" [ngTemplateOutletContext]="{ $implicit: entry }" />
+      }
+    </nav>
+  }
+</div>
+
+<div class="foot">
+  <ng-content select="[railFoot]" />
+  <button
+    type="button"
+    class="rb"
+    data-rail-foot="help"
+    [class.on]="popup()?.kind === 'help'"
+    [attr.aria-label]="'rail.help' | t"
+    [title]="'rail.help' | t"
+    aria-haspopup="menu"
+    [attr.aria-expanded]="popup()?.kind === 'help'"
+    (click)="openHelp($event)"
+  >
+    <app-icon name="help-circle" />
+  </button>
+  <button
+    type="button"
+    class="rb"
+    data-rail-foot="settings"
+    [attr.aria-label]="'rail.settings' | t"
+    [title]="keys.titled(('rail.settings' | t), 'settings.open')"
+    (click)="openSettings()"
+  >
+    <app-icon name="settings" />
+  </button>
+</div>
+
+@if (popup(); as p) {
+  <div class="ctx-backdrop" appOverlayGuard (pointerdown)="close()" (contextmenu)="$event.preventDefault(); close()"></div>
+  @switch (p.kind) {
+    @case ('overflow') {
+      <div class="ctx-menu rail-menu" role="menu" [style.left.px]="p.x" [style.top.px]="p.y">
+        @for (entry of folded(); track entry.key) {
+          <button type="button" role="menuitem" [attr.data-rail-item]="entry.key" (click)="open(entry)">
+            <app-icon [name]="entry.icon" /><span class="name">{{ entry.spec.label }}</span>
+            @if (hasBadge(entry)) {
+              <span class="dot inline" aria-hidden="true"></span>
+            }
+          </button>
+        }
+        <div class="ctx-sep" role="separator"></div>
+        <button type="button" role="menuitem" (click)="reset()">
+          <app-icon name="rotate-ccw" /><span class="name">{{ 'rail.reset' | t }}</span>
+        </button>
+      </div>
+    }
+    @case ('help') {
+      <div class="ctx-menu rail-menu" role="menu" [style.left.px]="p.x" [style.bottom.px]="p.bottom">
+        @for (row of helpRows(); track $index) {
+          @if (row.kind === 'separator') {
+            <div class="ctx-sep" role="separator"></div>
+          } @else {
+            <button type="button" role="menuitem" [disabled]="!row.run" (click)="runHelp(row.run)">
+              <span class="name">{{ row.label }}</span>
+              @if (row.hint) {
+                <span class="ctx-key">{{ row.hint }}</span>
+              }
+            </button>
+          }
+        }
+      </div>
+    }
+    @case ('context') {
+      <div class="ctx-menu rail-menu" role="menu" [style.left.px]="p.x" [style.top.px]="p.y">
+        <button type="button" role="menuitem" (click)="hide(p.key)">
+          <app-icon name="eye-off" /><span class="name">{{ 'rail.hide' | t }}</span>
+        </button>
+        <button type="button" role="menuitem" (click)="reset()">
+          <app-icon name="rotate-ccw" /><span class="name">{{ 'rail.reset' | t }}</span>
+        </button>
+      </div>
+    }
+  }
+}

@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 608" width="976" height="608" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<title>Drey / Plugin host: building blocks</title>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
+<rect width="976" height="608" fill="#FFFFFF"/>
+<rect x="8" y="8" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="164" y="35" font-size="15" text-anchor="middle" font-weight="600">Shell</text>
+<text x="164" y="53" font-size="13" text-anchor="middle" fill="#52606D">draws what the registries hold</text>
+<path d="M164 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="332" y="8" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="488" y="35" font-size="15" text-anchor="middle" font-weight="600">Plugins</text>
+<text x="488" y="53" font-size="13" text-anchor="middle" fill="#52606D">register features and call the core</text>
+<path d="M488 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="656" y="8" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="812" y="35" font-size="15" text-anchor="middle" font-weight="600">MCP server</text>
+<text x="812" y="53" font-size="13" text-anchor="middle" fill="#52606D">lists tools that plugins add</text>
+<path d="M812 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="8" y="100" width="960" height="408" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<text x="22" y="123" font-size="17" font-weight="700">Drey / Plugin host</text>
+<rect x="22" y="134" width="932" height="128" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="36" y="157" font-size="15" font-weight="700">In the window</text>
+<rect x="36" y="168" width="217" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="144.5" y="195" font-size="15" text-anchor="middle" font-weight="600">PluginHostService</text>
+<text x="144.5" y="213" font-size="13" text-anchor="middle" fill="#52606D">loads, activates and switches</text>
+<text x="144.5" y="231" font-size="13" text-anchor="middle" fill="#52606D">off plugins</text>
+<rect x="265" y="168" width="217" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="373.5" y="204" font-size="15" text-anchor="middle" font-weight="600">PluginApiFactory</text>
+<text x="373.5" y="222" font-size="13" text-anchor="middle" fill="#52606D">the one object a plugin gets</text>
+<rect x="494" y="168" width="217" height="80" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="602.5" y="195" font-size="15" text-anchor="middle" font-weight="600">DocKindRegistry etc.</text>
+<text x="602.5" y="213" font-size="13" text-anchor="middle" fill="#52606D">tab kinds, editor, menus,</text>
+<text x="602.5" y="231" font-size="13" text-anchor="middle" fill="#52606D">marks</text>
+<rect x="723" y="168" width="217" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="831.5" y="195" font-size="15" text-anchor="middle" font-weight="600">PluginWidgetHost etc.</text>
+<text x="831.5" y="213" font-size="13" text-anchor="middle" fill="#52606D">put a plugin's elements into</text>
+<text x="831.5" y="231" font-size="13" text-anchor="middle" fill="#52606D">the window</text>
+<rect x="22" y="274" width="932" height="62" rx="6" fill="#D5DDE5" stroke="#7B8794" stroke-width="1.4"/>
+<text x="488" y="301" font-size="15" text-anchor="middle" font-weight="600">shared/plugin-api</text>
+<text x="488" y="319" font-size="13" text-anchor="middle" fill="#52606D">manifest, both interfaces, version</text>
+<rect x="22" y="348" width="932" height="146" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
+<text x="36" y="371" font-size="15" font-weight="700">In the main process</text>
+<rect x="36" y="382" width="171.2" height="98" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="121.6" y="418" font-size="15" text-anchor="middle" font-weight="600">discoverPlugins</text>
+<text x="121.6" y="436" font-size="13" text-anchor="middle" fill="#52606D">finds and checks</text>
+<text x="121.6" y="454" font-size="13" text-anchor="middle" fill="#52606D">plugin folders</text>
+<rect x="219.2" y="382" width="171.2" height="98" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="304.8" y="418" font-size="15" text-anchor="middle" font-weight="600">PluginInstaller</text>
+<text x="304.8" y="436" font-size="13" text-anchor="middle" fill="#52606D">adds and removes</text>
+<text x="304.8" y="454" font-size="13" text-anchor="middle" fill="#52606D">plugin packages</text>
+<rect x="402.4" y="382" width="171.2" height="98" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="409" font-size="15" text-anchor="middle" font-weight="600">PluginHost</text>
+<text x="488" y="427" font-size="13" text-anchor="middle" fill="#52606D">starts plugins,</text>
+<text x="488" y="445" font-size="13" text-anchor="middle" fill="#52606D">isolates failures,</text>
+<text x="488" y="463" font-size="13" text-anchor="middle" fill="#52606D">routes calls</text>
+<rect x="585.6" y="382" width="171.2" height="98" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="671.2" y="418" font-size="15" text-anchor="middle" font-weight="600">MainPluginContext</text>
+<text x="671.2" y="436" font-size="13" text-anchor="middle" fill="#52606D">what one plugin may</text>
+<text x="671.2" y="454" font-size="13" text-anchor="middle" fill="#52606D">use</text>
+<rect x="768.8" y="382" width="171.2" height="98" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="854.4" y="418" font-size="15" text-anchor="middle" font-weight="600">DocumentRoutes etc.</text>
+<text x="854.4" y="436" font-size="13" text-anchor="middle" fill="#52606D">providers, hooks,</text>
+<text x="854.4" y="454" font-size="13" text-anchor="middle" fill="#52606D">claims, settings</text>
+<rect x="8" y="538" width="182.4" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="99.2" y="565" font-size="15" text-anchor="middle" font-weight="600">Vault layer</text>
+<text x="99.2" y="583" font-size="13" text-anchor="middle" fill="#52606D">files and saves</text>
+<path d="M99.2 511V534" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="202.4" y="538" width="182.4" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="293.6" y="565" font-size="15" text-anchor="middle" font-weight="600">Read point</text>
+<text x="293.6" y="583" font-size="13" text-anchor="middle" fill="#52606D">may it be read</text>
+<path d="M293.6 511V534" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="396.8" y="538" width="182.4" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="488" y="565" font-size="15" text-anchor="middle" font-weight="600">Model connection</text>
+<text x="488" y="583" font-size="13" text-anchor="middle" fill="#52606D">model calls</text>
+<path d="M488 511V534" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="591.2" y="538" width="182.4" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="682.4" y="565" font-size="15" text-anchor="middle" font-weight="600">Vault toolset</text>
+<text x="682.4" y="583" font-size="13" text-anchor="middle" fill="#52606D">tools for models</text>
+<path d="M682.4 511V534" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="785.6" y="538" width="182.4" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="876.8" y="565" font-size="15" text-anchor="middle" font-weight="600">Conversation core</text>
+<text x="876.8" y="583" font-size="13" text-anchor="middle" fill="#52606D">chats and responders</text>
+<path d="M876.8 511V534" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+</svg>

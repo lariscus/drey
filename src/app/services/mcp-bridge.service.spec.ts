@@ -1,0 +1,63 @@
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { McpWriteRequest } from '../../../shared/ipc-api';
+import { ConfirmationService } from '../llm';
+import { McpBridgeService } from './mcp-bridge.service';
+
+type ConfirmationRequest = Parameters<ConfirmationService['request']>[0];
+
+/**
+ * ADR-0141 rule 3: a change a conversation that read Private asks for carries the small Private tag beside the
+ * confirm's title (a catalog key); any other change shows none.
+ */
+describe('McpBridgeService — the reason of a rule-3 confirm', () => {
+  let shown: ConfirmationRequest[];
+  let push: ((request: McpWriteRequest) => void) | undefined;
+  const resolved: Array<[number, boolean]> = [];
+
+  beforeEach(() => {
+    shown = [];
+    push = undefined;
+    resolved.length = 0;
+    (window as unknown as { dreyApi: unknown }).dreyApi = {
+      onMcpWriteRequest: (listener: (request: McpWriteRequest) => void) => (push = listener),
+      resolveMcpWrite: async (id: number, approved: boolean) => void resolved.push([id, approved]),
+    };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [{ provide: ConfirmationService, useValue: { request: async (request: ConfirmationRequest) => (shown.push(request), true) } }],
+    });
+    TestBed.inject(McpBridgeService).start();
+  });
+
+  afterEach(() => {
+    delete (window as unknown as { dreyApi?: unknown }).dreyApi;
+    vi.restoreAllMocks();
+  });
+
+  const request = (over: Partial<McpWriteRequest> = {}): McpWriteRequest => ({ id: 1, path: 'open/a.md', before: 'a', after: 'b', mode: 'overwrite', origin: 'assistant', ...over });
+
+  it('tags the confirm Private when the conversation read Private', async () => {
+    push?.(request({ reason: 'private-read' }));
+    await vi.waitFor(() => expect(resolved).toEqual([[1, true]]));
+    expect(shown[0]?.tag).toBe('Private');
+  });
+
+  it('says Create for a new file and names its vault (SDK 1.191)', async () => {
+    push?.(request({ before: '', mode: 'create', vaultId: 'v1', vaultName: 'Notes' }));
+    await vi.waitFor(() => expect(resolved).toEqual([[1, true]]));
+    expect(shown[0]?.summary).toBe('Create open/a.md in vault Notes');
+  });
+
+  it('says that a reply goes into the comments of a note, not that it overwrites the note (SDK 1.201)', async () => {
+    push?.(request({ path: 'notes/plan.md', before: '', after: 'One sentence.', mode: 'reply', vaultId: 'v1', vaultName: 'Notes', reason: 'private-read' }));
+    await vi.waitFor(() => expect(resolved).toEqual([[1, true]]));
+    expect(shown[0]).toMatchObject({ title: 'Reply to a comment', summary: 'Add this reply to the comments of notes/plan.md in vault Notes', tag: 'Private' });
+  });
+
+  it('shows no tag for any other change', async () => {
+    push?.(request());
+    await vi.waitFor(() => expect(resolved).toEqual([[1, true]]));
+    expect(shown[0]?.tag).toBeUndefined();
+  });
+});

@@ -1,0 +1,15 @@
+@if (sketch(); as s) {
+  <svg class="sketch" [attr.viewBox]="s.viewBox" preserveAspectRatio="xMidYMid meet" role="img">
+    @for (e of s.edges; track $index) {
+      <line [attr.x1]="e.x1" [attr.y1]="e.y1" [attr.x2]="e.x2" [attr.y2]="e.y2" class="edge" />
+    }
+    @for (b of s.boxes; track b.id) {
+      <rect [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" rx="5" class="box" [class.new]="added().has(b.label)" />
+      <text [attr.x]="b.x + b.w / 2" [attr.y]="b.y + b.h / 2" class="label">{{ b.label }}</text>
+    }
+  </svg>
+} @else if (plantUml()) {
+  <app-plantuml-view class="puml" [source]="content()" [compact]="true" />
+} @else {
+  <pre class="source">{{ content() }}</pre>
+}

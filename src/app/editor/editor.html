@@ -1,0 +1,167 @@
+<div class="chrome" #bar>
+  <span class="path" [class.capped]="stripPinned()" [title]="shownDoc()?.path ?? shownPath()">{{ shownDoc()?.path ?? shownPath() }}</span>
+  @if (editor.isExternal(shownPath())) {
+    <span
+      class="external-note"
+      title="This file sits outside your vaults. Save writes it back to its original location; Save as… copies it into a vault."
+    >
+      Outside your vaults
+    </span>
+  }
+  @if (shownDoc()?.diskChanged) {
+    <button
+      type="button"
+      class="disk-changed"
+      title="This file was changed outside this tab. Click to compare and choose a version."
+      (click)="editor.resolveDiskChange(shownPath()!)"
+    >
+      Changed on disk
+    </button>
+  }
+  @if (!stripPinned()) {
+    <ng-container *ngTemplateOutlet="pluginLines" />
+  }
+
+  <!-- The formatting toolbar and the bar's one … menu (req-468, board ui-redesign/boards/editor-toolbar.html):
+       the toolbar fills what the path leaves and moves what does not fit into …; Save and the mode button
+       sit between the toolbar and …, which is always rightmost. -->
+  <app-markdown-toolbar
+    class="format"
+    [fill]="true"
+    [formatting]="formattingOn()"
+    [stripShown]="prefs.toolbar()"
+    [toolbarToggle]="prefs.toolbar()"
+    [toolbarToggleKey]="keys.hint('editor.toggleFormattingToolbar')"
+    [documentRows]="documentRows()"
+    [imagesEnabled]="true"
+    [currentLine]="currentLine"
+    [currentColour]="currentColour"
+    (action)="surface().applyToolbarAction($event)"
+    (imageFiles)="surface().insertToolbarImages($event)"
+    (emojiPick)="surface().openEmojiPicker()"
+    (clearFormatting)="surface().eraseFormattingAtSelection()"
+    (toolbarToggled)="prefs.toggleToolbar()"
+    (moreOpened)="moreOpenings.update((n) => n + 1)"
+  >
+    <div class="actions">
+      @for (action of metaBarActions(); track action.id) {
+        <!-- req-679: the bar's actions (a plugin's button), before Save and the view switch;
+             icon-only, the label as tooltip and name; the one primary action carries the accent. -->
+        @if (action.icon; as icon) {
+          <button
+            type="button"
+            class="icon-btn meta-action"
+            [class.primary]="action.primary"
+            [attr.data-action]="action.id"
+            [disabled]="action.disabled !== null"
+            [attr.title]="action.disabled ?? action.label"
+            [attr.aria-label]="action.label"
+            (click)="action.run()"
+          >
+            <app-icon [name]="icon" />
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="btn meta-action"
+            [class.primary]="action.primary"
+            [attr.data-action]="action.id"
+            [disabled]="action.disabled !== null"
+            [attr.title]="action.disabled ?? action.label"
+            (click)="action.run()"
+          >
+            {{ action.label }}
+          </button>
+        }
+      }
+      @let dirty = shownDoc() && shownDoc()!.bufferContent !== shownDoc()!.savedContent;
+      @if (dirty) {
+        <!-- Only while there is something to save: the floppy disk (owner, req-373). -->
+        <button
+          type="button"
+          class="icon-btn save"
+          [disabled]="editor.isSaving()"
+          (click)="editor.save({ path: shownPath() ?? undefined })"
+          [attr.title]="keys.titled((editor.isSaving() ? 'editor.saving' : 'editor.save') | t, 'note.save')"
+          [attr.aria-label]="(editor.isSaving() ? 'editor.saving' : 'editor.save') | t"
+        >
+          <app-icon name="save" />
+        </button>
+      }
+      @if (editor.isMarkdown(shownPath())) {
+        <!-- req-831 (board F): the one control of the comments and changes, beside the mode button, while the note has a thread. -->
+        <app-review-menu [vaultId]="shownDoc()?.vaultId ?? null" [path]="shownDoc()?.path ?? ''" />
+        <!-- View · Live Preview · Source (req-373, variant B). -->
+        <app-editor-mode-switch
+          [mode]="shownDoc()?.viewMode ?? 'live'"
+          [disabled]="editor.isHelpDoc(shownPath())"
+          (modeChange)="chooseMode($event)"
+        />
+      } @else if (plantUmlFile()) {
+        <!-- req-654c: a PlantUML file is shown as its diagram (View) or edited as text (Source). -->
+        <app-editor-mode-switch [mode]="shownDoc()?.viewMode ?? 'view'" [modes]="plantUmlModes" (modeChange)="chooseMode($event)" />
+      }
+    </div>
+  </app-markdown-toolbar>
+</div>
+
+<!-- With the formatting strip pinned the bar has no room for a plugin's line (the concept line is longer
+     than the path's share of it), so the lines get a row of their own under the bar (req-310, board 7s). -->
+@if (stripPinned() && metaBarLines().length > 0) {
+  <div class="chrome chrome-lines">
+    <ng-container *ngTemplateOutlet="pluginLines" />
+  </div>
+}
+
+<ng-template #pluginLines>
+  @for (item of metaBarLines(); track $index) {
+    <!-- A plugin's line for this document (SDK 1.68): its catalog message. Its button is an action at the
+         bar's right end (req-679). -->
+    <!-- SDK 1.116 (req-684): a busy line carries the activity light, a problem the danger ink; a link and a
+         tail follow the text, each after the bar's separator. -->
+    <span class="meta-item" [class.problem]="item.tone === 'problem'" [attr.data-tone]="item.tone ?? null">
+      @if (item.tone === 'busy') {
+        <span class="meta-item-led" aria-hidden="true"></span>
+      }
+      <span class="meta-item-text"
+        >{{ metaItemText(item)
+        }}@if (item.link; as link) {
+          · <button type="button" class="meta-item-link" (click)="link.run()">{{ link.text }}</button>
+        }@if (item.tailKey; as tail) {
+          · {{ metaItemTail(item, tail) }}
+        }</span
+      >
+    </span>
+  }
+</ng-template>
+
+@if (editor.error(); as error) {
+  <p class="err">{{ error }}</p>
+}
+@if (shownDoc()?.otherEncoding) {
+  <p class="encoding-note">{{ 'editor.other_encoding' | t }}</p>
+}
+
+<div class="body">
+  <!-- One shared MarkdownSurface for both modes; Live Preview is a set of
+       extensions swapped in/out via its mode input (ADR-0009). -->
+  @if (plantUmlShown(); as source) {
+    <app-plantuml-view class="puml-host" [source]="source" />
+  }
+  <app-markdown-surface
+    class="cm-host"
+    [class.puml-hidden]="plantUmlShown() !== null"
+    [mode]="plantUmlFile() ? 'source' : (shownDoc()?.viewMode ?? 'live')"
+    [lineNumbers]="editor.lineNumbersFor(shownDoc()?.path ?? shownPath())"
+    [foldFrontmatter]="true"
+    [languageFilename]="shownDoc()?.path ?? shownPath()"
+    [docVaultId]="shownDoc()?.vaultId ?? null"
+    [spellcheck]="spellcheckSource"
+    [imageCapture]="true"
+    [reviewRoom]="reviewRoom()"
+    [onLinkActivate]="activateLink"
+    [onWikilinkActivate]="activateWikilink"
+    [formattingToolbar]="slashToolbar"
+    (docChanged)="takeText($event)"
+  />
+</div>

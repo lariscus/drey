@@ -1,0 +1,154 @@
+/**
+ * The replay at the one read point (ADR-0141, review of the one read point H1): the replay sends an earlier owner's
+ * turn's files again — the attachments re-read, the quote as typed — so each is judged again for THIS turn's reader,
+ * where it really lies (`ctx.vault.judgeRead`: links followed, the deny list and the workspaces' lists included).
+ * A refused file is not read; one that lies in a *Private* folder binds the conversation (a reader without the flag is
+ * refused before the model is called). A file is judged in the vault it was attached from (recorded on the
+ * attachment, `vaultId`), else in the active vault — never in another vault by fallback.
+ */
+import type { MainPluginContext } from '../../../shared/plugin-api';
+import { decideAccess, fromPrivate, isClosed, type VaultAccess } from '../../../shared/vault-tools';
+import type { ChatNoteTurn } from '../shared/chat-note.js';
+
+/** The read point's verdict on one file (`MainPluginContext.vault.judgeRead`). */
+export interface ReadVerdict {
+  readonly closed: string | null;
+  readonly private: boolean;
+}
+
+/** Judges reading one vault file for a reader with or without the *Private* flag; never rejects. */
+export type ReadJudge = (path: string, opts: { readonly vaultId?: string; readonly mayReadPrivate: boolean }) => Promise<ReadVerdict>;
+
+/** A recorded attachment: the chat note's, with the vault it was read in when the record keeps one. */
+export interface StoredAttachment {
+  readonly kind: string;
+  readonly path: string;
+  readonly vaultId?: string;
+}
+
+/** One file an earlier owner's turn carried: an attachment, or the file its quoted selection came from (`quote`). */
+export interface HeldFile {
+  readonly turn: number;
+  readonly path: string;
+  readonly vaultId: string | null;
+  readonly quote: boolean;
+}
+
+/** The verdicts on a conversation's earlier files, for one turn's reader. */
+export interface ReplayAccess {
+  /** The conversation's earlier turns carry a file at all. */
+  readonly held: boolean;
+  /** One of them lies in a *Private* folder now. */
+  readonly private: boolean;
+  /** The refusal of a file of turn `turn`; null when it may be read again. */
+  closed(turn: number, path: string): string | null;
+  /** Whether the file turn `turn`'s quote came from is refused. */
+  quoteClosed(turn: number): boolean;
+  /** Every refused file and quote, named by its turn. */
+  readonly refused: readonly string[];
+  /** The vault a file of turn `turn` is read from. */
+  vaultOf(turn: number, path: string): string | null;
+}
+
+/** What a turn on a reader without the flag is refused for, by its conversation's earlier files. */
+export type HeldRefusal = 'bound' | 'unchecked';
+
+/** Where the host cannot judge (an older host, a judge that failed): the file stays closed. */
+export const NOT_JUDGED = 'the app could not check this file against the access lists, so it is not read';
+
+/** Lists that cannot be read close every file (point 11). */
+export const LISTS_UNREAD = 'the access lists of the workspaces could not be read, so no file of a vault is read';
+
+const CLOSED_HERE = 'its folder is closed to this connection';
+
+/** The host's read point as a {@link ReadJudge}; a host without one, or a failure, answers closed (fail closed). */
+export function hostReadJudge(vault: Pick<MainPluginContext['vault'], 'judgeRead'>): ReadJudge {
+  const closed: ReadVerdict = { closed: NOT_JUDGED, private: false };
+  return async (path, opts) => vault.judgeRead(path, opts).catch(() => closed);
+}
+
+/**
+ * The judge where the engine's host wires none (the specs): the access lists by name, the turn's own `access`
+ * (built for its reader); lists that cannot be read close everything.
+ */
+export function nameJudge(access: VaultAccess | undefined, unreadable: boolean): ReadJudge {
+  return async (path, opts) => {
+    if (unreadable) {
+      return { closed: LISTS_UNREAD, private: false };
+    }
+    if (access === undefined || opts.vaultId === undefined) {
+      return { closed: null, private: false };
+    }
+    return { closed: isClosed(decideAccess(access, opts.vaultId, path)) ? CLOSED_HERE : null, private: fromPrivate(access, opts.vaultId, path) };
+  };
+}
+
+/** Every file the owner's turns carried: attachments, and the file a stamped quote came from. */
+export function heldFiles(turns: readonly ChatNoteTurn[], activeVaultId: string | null): HeldFile[] {
+  const files: HeldFile[] = [];
+  for (const [turn, entry] of turns.entries()) {
+    if (entry.role !== 'user') {
+      continue;
+    }
+    const attachments: readonly StoredAttachment[] = entry.attachments;
+    for (const attachment of attachments) {
+      files.push({ turn, path: attachment.path, vaultId: attachment.vaultId ?? activeVaultId, quote: false });
+    }
+    const selection = entry.meta.selection;
+    if (selection !== undefined && selection !== 'none' && selection.path !== undefined) {
+      files.push({ turn, path: selection.path, vaultId: selection.vault ?? activeVaultId, quote: true });
+    }
+  }
+  return files;
+}
+
+/** Judges every earlier file once, for the turn's reader. */
+export async function judgeReplay(
+  turns: readonly ChatNoteTurn[],
+  judge: ReadJudge,
+  opts: { readonly activeVaultId: string | null; readonly mayReadPrivate: boolean },
+): Promise<ReplayAccess> {
+  const files = heldFiles(turns, opts.activeVaultId);
+  const verdicts = await Promise.all(files.map((file) => judgeOne(judge, file, opts.mayReadPrivate)));
+  const key = (turn: number, path: string): string => `${turn}\u0000${path}`;
+  const closed = new Map<string, string>();
+  const quotes = new Set<number>();
+  const vaults = new Map<string, string | null>();
+  for (const [at, file] of files.entries()) {
+    const refusal = verdicts[at]!.closed;
+    if (file.quote) {
+      if (refusal !== null) quotes.add(file.turn);
+      continue;
+    }
+    vaults.set(key(file.turn, file.path), file.vaultId);
+    if (refusal !== null) closed.set(key(file.turn, file.path), refusal);
+  }
+  return {
+    held: files.length > 0,
+    private: verdicts.some((verdict) => verdict.private),
+    closed: (turn, path) => closed.get(key(turn, path)) ?? null,
+    quoteClosed: (turn) => quotes.has(turn),
+    refused: [...closed.keys(), ...[...quotes].map((turn) => key(turn, ''))],
+    vaultOf: (turn, path) => vaults.get(key(turn, path)) ?? opts.activeVaultId,
+  };
+}
+
+/**
+ * Whether a turn is refused by its conversation's earlier files: a reader without the flag, when one lies in a *Private*
+ * folder (`bound`), or when the lists cannot be read and there are any (`unchecked`: nothing says they are not Private).
+ */
+export function heldRefusal(access: ReplayAccess, mayReadPrivate: boolean, unreadable: boolean): HeldRefusal | null {
+  if (mayReadPrivate) {
+    return null;
+  }
+  if (access.private) {
+    return 'bound';
+  }
+  return unreadable && access.held ? 'unchecked' : null;
+}
+
+/** One file judged in its vault; a file without one (no active vault) is judged where the host reads by default. */
+export async function judgeOne(judge: ReadJudge, file: { readonly path: string; readonly vaultId: string | null }, mayReadPrivate: boolean): Promise<ReadVerdict> {
+  const verdict = await judge(file.path, { ...(file.vaultId === null ? {} : { vaultId: file.vaultId }), mayReadPrivate }).catch((): ReadVerdict => ({ closed: NOT_JUDGED, private: false }));
+  return verdict;
+}

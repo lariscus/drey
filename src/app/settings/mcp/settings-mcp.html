@@ -1,0 +1,90 @@
+<!-- i18n: catalog -->
+<app-settings-pane
+  [title]="'settings.mcp.title' | t"
+  [description]="'settings.mcp.description' | t"
+>
+  @if (mcp(); as mcp) {
+    <app-set-card [title]="'settings.mcp.server' | t" section="server">
+      <app-set-row
+        key="mcp.enabled"
+        for="mcp-enabled"
+        [label]="'settings.mcp.enabled' | t"
+        [description]="'settings.mcp.enabled_desc' | t"
+      >
+        <input
+          id="mcp-enabled"
+          type="checkbox"
+          role="switch"
+          class="sc-switch"
+          [checked]="mcp.enabled"
+          (change)="onEnabledChange($any($event.target).checked)"
+        />
+      </app-set-row>
+      <app-set-row
+        key="mcp.http"
+        for="mcp-http"
+        [sub]="true"
+        [label]="'settings.mcp.http' | t"
+        [description]="'settings.mcp.http_desc' | t"
+      >
+        <input
+          id="mcp-http"
+          type="checkbox"
+          role="switch"
+          class="sc-switch"
+          [disabled]="!mcp.enabled"
+          [checked]="mcp.httpEnabled"
+          (change)="onHttpEnabledChange($any($event.target).checked)"
+        />
+      </app-set-row>
+      <app-set-row key="mcp.port" for="mcp-port" [sub]="true" [label]="'settings.mcp.port' | t">
+        @if (status(); as status) {
+          <p sc-desc class="sc-desc">
+            @if (status.httpListening) {
+              {{ 'settings.mcp.listening' | t: { url: 'http://127.0.0.1:' + status.httpPort + '/mcp' } }}
+            } @else {
+              {{ 'settings.mcp.not_listening' | t }}
+            }
+          </p>
+        }
+        <input
+          id="mcp-port"
+          type="number"
+          [disabled]="!mcp.enabled"
+          [min]="portMin"
+          [max]="portMax"
+          [value]="mcp.httpPort"
+          (input)="onPortChange($any($event.target).value)"
+        />
+      </app-set-row>
+      <app-set-row
+        key="mcp.yolo"
+        for="mcp-yolo"
+        [danger]="true"
+        [label]="'settings.mcp.yolo' | t"
+        [description]="'settings.mcp.yolo_desc' | t"
+      >
+        <input
+          id="mcp-yolo"
+          type="checkbox"
+          role="switch"
+          class="sc-switch"
+          [disabled]="!mcp.enabled"
+          [checked]="mcp.yolo"
+          (change)="onYoloChange($any($event.target))"
+        />
+      </app-set-row>
+    </app-set-card>
+
+    <app-set-card [title]="'settings.mcp.client' | t" section="client">
+      <button sc-head type="button" class="ghost" (click)="copySnippet()">
+        {{ (copied() ? 'settings.mcp.copied' : 'settings.mcp.copy') | t }}
+      </button>
+      <!-- Kept custom block: the client config snippet is JSON to copy verbatim. -->
+      <div class="sc-block" data-setting-key="mcp.client">
+        <pre class="snippet">{{ clientSnippet() }}</pre>
+        <p class="sc-desc">{{ 'settings.mcp.client_desc' | t }}</p>
+      </div>
+    </app-set-card>
+  }
+</app-settings-pane>

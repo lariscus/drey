@@ -1,0 +1,132 @@
+# The main side
+
+Part of the [plugin guide](../AUTHORING.md). `MainPluginContext` is in [`shared/plugin-api/main-plugin-api.ts`](../../shared/plugin-api/main-plugin-api.ts).
+
+- [Reading and writing vault files](#reading-and-writing-vault-files), [reacting to changes](#reacting-to-changes), [an index over the notes](#an-index-over-the-notes)
+- [Search and tasks for others](#search-and-tasks-for-others)
+- [Before the window closes](#before-the-window-closes)
+- [Running a command in the terminal](#running-a-command-in-the-terminal)
+- [Tools for programs outside](#tools-for-programs-outside)
+
+```ts
+const plugin: MainPluginModule = {
+  activate(ctx) {
+    ctx.save.onNoteSaved((event) => {
+      if (!event.applyingAction) {
+        ctx.log(`saved ${event.path}`);
+      }
+    });
+  },
+};
+export default plugin;
+```
+
+Do not call the export `module`: that hides the name CommonJS needs, and the file does not load.
+
+## Reading and writing vault files
+
+Paths are relative to a vault, with forward slashes. Without `vaultId` a call means the active vault, which may change between two calls. Pass the id when you mean a certain one.
+
+| You want to | Use |
+|---|---|
+| change a file from the text it holds | `ctx.vault.rewrite` |
+| write a file, whatever it holds | `ctx.vault.writeAnnounced` |
+| ask the user about a change first | `ctx.vault.confirmWrite`, then write |
+| delete | `ctx.vault.delete`: into the recycle bin where there is one |
+| rename or move a note with its links | `ctx.vault.moveNote`, only on a click of the user |
+| the daily note, created if needed | `ctx.vault.ensureDailyNote`; it answers the vault too, which may be the notes folder and not the active one |
+| where a day's note is or would be | `ctx.vault.dailyNotePlace` |
+| write an attachment | `ctx.vault.saveAsset` |
+
+- `rewrite` is the safe one. It keeps the line ends, notices when the file changed in between and tries once more; `conflict` means that nothing was written. A read followed by a write overwrites whatever came between.
+- Prefer the open tab where there is one: `openTab` gives its text and whether it is dirty. `unsavedTabs()` lists all open files with unsaved text. Ask it right before a command rewrites many files, and stop on null: nobody could answer then.
+- `confirmWrite` writes nothing. Set `mode: 'create'` for a new file, so that the dialog does not speak of overwriting, `mode: 'reply'` for words added to a comment thread, and `vaultId` so that the dialog names the vault.
+- **A write that a model asked for** passes `insideOnly: true`: it is refused when the file would really land outside the vault, all links followed. Ask `landingRefusal` before you show the change to the user; it answers the sentence for the model. More on this in [Models and tools](models.md#private-folders).
+- Some members of `ctx.vault` and `ctx.conversations` are marked optional. They are always there in Drey; the mark is for test doubles.
+
+## Reacting to changes
+
+- `ctx.save.onNoteSaved` runs after each save of a note in the editor. Your hook may return a new `content`, and the editor takes it over. Leave a save with `applyingAction` alone, or your own rewrite calls you again.
+- `ctx.vault.onChanged` (`VaultChangeEvent`) reports writes, deletions and renames of single files, and `refresh` for the whole vault. `force` on a refresh means that the user asked for it: read everything again, also what looks unchanged.
+- When **your** plugin changed files behind the app's back, with a git command for example, call `ctx.vault.announceChanges`. With paths, exactly those are indexed again and their clean tabs reload; without, the whole vault is read again and open tabs are left alone. List a moved file in `movedPaths` so that its open tab follows with its unsaved text, and also as deleted and changed. For files outside the vaults use `announceFileChanges` with absolute paths.
+- `ctx.app.onMainWindowCreated` is also called for a window that is already there. A workspace switch loads the page again, so the renderer's state is gone while yours is not.
+
+## An index over the notes
+
+Do not list all notes and read each one. `ctx.vault.sweepNotes` lists the vault once with size and time of every note, asks you which ones you want and reads those, one at a time. Plugins that ask at the same moment share the round, so each note is read once for all.
+
+`SweptNoteIndex` in [`shared/swept-note-index.ts`](../../shared/swept-note-index.ts) keeps the records and reads again only what changed; the indexes of tags, tasks and backlinks use it:
+
+```ts
+const index = new SweptNoteIndex<number>({
+  vaultId,
+  sweep: (request) => ctx.vault.sweepNotes(request),
+  parse: (_path, content) => content.split(/\s+/).length,
+  includes: (path) => !path.startsWith('templates/'),
+});
+await index.ready();
+ctx.vault.onChanged((event) => {
+  if (event.kind === 'refresh') {
+    void index.requestRebuild({ force: event.force === true });
+  }
+});
+```
+
+Say in an answer when the first round is not through yet. An empty result from an index that is still being built reads like "nothing found".
+
+The round leaves out notes that git ignores, as every search does. `listMarkdownFiles({ under })` walks a single folder and lists them too; with `searchable: true` it leaves them out, and `gaps` tells what is missing in it, such as folders that could not be read. `vault.list` builds the whole tree and is dearer.
+
+## Search and tasks for others
+
+One plugin offers the search by sections (`tags`), one the tasks (`tasks`). The host holds the provider, so nobody needs to know the plugin:
+
+- Read the tasks with `ctx.tasks.queryProvider()`, in the renderer the sections with `search.searchSectionsPage`: it answers one page, at most 500 hits, with the totals. Ask when you need it and handle null and a rejection, for the plugin may be off.
+- Let the provider filter and sort (`TaskQueryOptions`); do not sort again.
+- A second provider is refused and logged.
+- A search provider calls `ctx.search.notifyChanged()` after its index or its tag colours changed.
+
+## Before the window closes
+
+What happens at the end, in which order and what is waited for is described in [Drey quits](../../docs/architecture/building-blocks/plugin-host/README.md#drey-quits). For you it means:
+
+- Save when something changes. A crash asks nobody.
+- What must still be written at the end goes into `flush` of a [tab kind](documents.md#a-tab-kind-of-your-own) or into `ctx.app.registerQuitGuard`. The guard may finish a write and answer true, or ask the user with `ctx.app.ask`, and answer false to keep Drey open. A later guard can still say no, so what it does must also be right if Drey goes on.
+- `deactivate` is for ending what runs. Drey waits for it, two seconds at most for all plugins together. Of `onWillQuit`, only what happens before its first `await` is certain.
+- For a system dialog use `ctx.app.pickFile` and `ctx.app.ask`; hand on the window id of the `handle` call that asked, so that the dialog belongs to that window.
+- `ctx.app.userRoot` is the place for data of the app that is not the user's notes. Never write notes there. Keep yours in one folder, `<userRoot>/<your id>/data`. An upgrade carries over every file in `<userRoot>/<your id>` that did not come with your package, so never ship a file under a name that you also write: the package's one wins, except for `config.json`. *Remove* deletes them all.
+
+## Running a command in the terminal
+
+`ctx.terminal.commandRunner()` runs a command as a session of the Terminal plugin and hands you its output (`CommandRunner` in [`command-runner.ts`](../../shared/plugin-api/command-runner.ts)). It is null while the Terminal is off.
+
+- **You check what is run.** Never pass on a command that the renderer sent. `plugins/tickets/main/try/try-runs.ts` takes it from the ticket itself.
+- Output can arrive before `run` has answered. There is no time limit; `stop()` ends the whole process tree, and closing the window ends the run.
+- The user can take the run into the Terminal panel: your renderer calls the command `terminal.takeRun` with `{ runId }`. From then on you hear `moved` and `exit`, but no more output.
+
+Only the Terminal plugin may register a runner.
+
+## Work that outlives the window
+
+Drey has one background process, [Drey Service](../../docs/architecture/building-blocks/drey-service/README.md). A plugin puts a part into it and never starts a process of its own for lasting work. A part has two halves: `ctx.service.register` takes the one in Drey (`PluginServicePart` in [`plugin-service.ts`](../../shared/plugin-api/plugin-service.ts)) with the path of a file that exports the other one as `servicePart` (`ServicePart` in [`service-part.ts`](../../shared/plugin-api/service-part.ts)).
+
+- Your part has the folder `parts/<id>` and settings under `part.<id>.`. `ownsHome` gives one part the folder of the service itself and keys without a prefix. It is there for files older than the parts. The home remembers the one part that has it, and any other that asks stays out of the service with an error. Leave it out.
+- Every call has a limit, an action on a component (`control`) and a choice in the menu included. After it the service goes on without your answer.
+- `words` on the registration says two things in your own sentences: `work(count)` in the question when Drey quits while your work runs, and `stays()` under *Settings > Drey Service* (the page is there while a plugin brings a part), what keeps the service running. Without them Drey uses its own.
+
+**What the owner sees of it** your part says itself, from its own catalog. The service draws it in the icon's menu, the service window and *Settings > Drey Service* (`ServicePartView` in [`service-view.ts`](../../shared/plugin-api/service-view.ts)). `view()` on the running part answers with:
+
+| Member | What it is |
+|---|---|
+| `rows` | each component in the order it is drawn: name, line, buttons, whether the log can be narrowed to it, and its row in the settings or none |
+| `blocks` | titled lines below the components, with places, a bar and a mark where they are gauges |
+| `menu` | entries of the icon's menu, with choices or a question before it is done. The service asks it, and tells `choose(entry)` the id only after a yes |
+| `gone` | what stands there while the service is gone |
+| `sessions` | the words around the list of sessions |
+
+It is asked every few seconds while somebody looks and has five seconds to answer, so do no work in it. When it takes longer or fails, your last good answer stands, and one that hangs is asked again after a minute. The service checks the answer: what is not as the contract says, over its limits (they stand in `service-view.ts`) or a component of another part is left out, and the log says so once. The state of a component, and with it the colour of its dot, comes from `components()` and not from here. All of it is optional: without `view` the components are shown by their names.
+
+A part with `sessions` answers `GET /status?view=window` on its own port with `ServiceSession` records. What only you know about a session goes into `title`, `tags`, `facts` and `process` in finished words.
+
+## Tools for programs outside
+
+Drey's own MCP server offers tools to programs the user connects. Put yours there with `mcp: true` on a [tool group](models.md#tool-groups), and the same tools serve chats too. With `chat: false` they serve the server alone. Name the tools after your plugin; the earlier of two equal names stays.

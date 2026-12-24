@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 554" width="976" height="554" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<title>Drey on Electron: building blocks</title>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
+<rect width="976" height="554" fill="#FFFFFF"/>
+<rect x="8" y="8" width="960" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="488" y="35" font-size="15" text-anchor="middle" font-weight="600">Owner</text>
+<text x="488" y="53" font-size="13" text-anchor="middle" fill="#52606D">writes, searches, asks</text>
+<path d="M488 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="8" y="100" width="960" height="354" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<text x="22" y="123" font-size="17" font-weight="700">Drey on Electron</text>
+<rect x="22" y="134" width="932" height="110" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="36" y="157" font-size="15" font-weight="700">Window process, Chromium in a sandbox</text>
+<rect x="36" y="168" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="259" y="195" font-size="15" text-anchor="middle" font-weight="600">Core, window blocks</text>
+<text x="259" y="213" font-size="13" text-anchor="middle" fill="#52606D">Shell and conversation panel, with Angular and CodeMirror</text>
+<rect x="494" y="168" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="717" y="195" font-size="15" text-anchor="middle" font-weight="600">Plugins, window parts</text>
+<text x="717" y="213" font-size="13" text-anchor="middle" fill="#52606D">panels and tabs, plain DOM</text>
+<rect x="22" y="256" width="932" height="62" rx="6" fill="#D5DDE5" stroke="#7B8794" stroke-width="1.4"/>
+<text x="488" y="283" font-size="15" text-anchor="middle" font-weight="600">Bridge</text>
+<text x="488" y="301" font-size="13" text-anchor="middle" fill="#52606D">one typed interface for every request and command</text>
+<rect x="22" y="330" width="932" height="110" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
+<text x="36" y="353" font-size="15" font-weight="700">Main process, Node.js</text>
+<rect x="36" y="364" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="259" y="391" font-size="15" text-anchor="middle" font-weight="600">Core, main-process blocks</text>
+<text x="259" y="409" font-size="13" text-anchor="middle" fill="#52606D">files, models, access, conversations, plugin host</text>
+<rect x="494" y="364" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="717" y="391" font-size="15" text-anchor="middle" font-weight="600">Plugins, main-process parts</text>
+<text x="717" y="409" font-size="13" text-anchor="middle" fill="#52606D">features that need files, programs or models</text>
+<rect x="8" y="484" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="164" y="511" font-size="15" text-anchor="middle" font-weight="600">Vault folders</text>
+<text x="164" y="529" font-size="13" text-anchor="middle" fill="#52606D">Markdown files</text>
+<path d="M164 457V480" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="332" y="484" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="488" y="511" font-size="15" text-anchor="middle" font-weight="600">Other programs</text>
+<text x="488" y="529" font-size="13" text-anchor="middle" fill="#52606D">git, shells, command-line models</text>
+<path d="M488 457V480" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="656" y="484" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="812" y="511" font-size="15" text-anchor="middle" font-weight="600">Network</text>
+<text x="812" y="529" font-size="13" text-anchor="middle" fill="#52606D">model providers, web, updates</text>
+<path d="M812 457V480" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+</svg>

@@ -1,0 +1,1673 @@
+/* Global styles + design tokens.
+
+   The tokens below are the single source of truth for the palette,
+   typography, spacing and the line grid lifted from the v3 design
+   prototype (`handoff/Drey App v3.dc.html`, spec in `handoff/DESIGN.md`).
+   Component stylesheets reference these variables and never hard-code a
+   hex value, so the accent-colour switch the prototype offers (four
+   options) stays a one-line change here.
+
+   Dark theme is applied at the root (not per component) so there's no
+   light-mode flash before the app shell paints -- see CLAUDE.md, "UI/UX
+   Design". */
+
+/* The base's conversation host (req-938, req-940): every conversation's panel, thread and composer. */
+@import './app/conversation/host/conversation-host.css';
+
+/* ---- The two modes (req-500) ----
+
+   Drey ships one Dark and one Light mode; Settings -> Appearance -> Theme picks Dark, Light or
+   System (the default, which follows the operating system). `ThemeService` writes
+   `data-theme='dark' | 'light'` on <html>. `:root` below IS the Dark mode, so nothing flashes before
+   the service runs; `:root[data-theme='light']` further down overrides every colour token.
+
+   The values come from the theme audit: body
+   text at 11-13:1, headings no brighter than about 15:1 in dark mode, four inks (heading, body,
+   secondary, quiet), one desaturated accent, no solid line beyond the hairline. Every text/background
+   pair and every syntax class of both modes is held to 4.5:1 by `shared/theme-contrast.spec.ts`. */
+:root {
+  color-scheme: dark;
+
+  /* ---- Surfaces ---- */
+  --bg-dock: #1e1f23; /* app background + both docks: one chrome */
+  --bg-editor: #0f1012; /* editor / main surface + search-field surfaces: a clear step under the chrome, 1.16:1 (req-723) */
+  --bg-input: #2d2e33; /* input fields, menu popover */
+  --bg-search: var(--bg-editor);
+  --bg-bar: var(--bg-dock); /* chrome bars sit on the dock colour */
+  /* Back-compat aliases for stylesheets not yet migrated to the new names. */
+  --bg-sidebar: var(--bg-dock);
+  --bg-main: var(--bg-editor);
+  /* Two surfaces and one fill. Chrome = titlebar, strips, docks, panel headers,
+     status bar; content = the editor and what a panel shows as its body. The fill is the one
+     quiet shade for hover, selected and open. */
+  --surface-chrome: var(--bg-dock);
+  --surface-content: var(--bg-editor);
+  --fill: var(--hover-bg);
+  --surface-bar: var(--surface-chrome); /* title bar, tab bar, status bar: the same chrome */
+  --divider-faint: #3d3f45; /* the one separator line: frame, stacked panels, splits; 1.56:1 on the chrome (req-592, req-723) */
+  --card-fill: color-mix(in srgb, #fff 3%, var(--surface-chrome)); /* a card in the chrome: 3 % lighter, 1 px --divider-faint, radius 8 (req-428) */
+  /* A board (req-891, ADR-0134): the lanes on the chrome, the cards one step above them on the
+     field/menu surface, never the tab colour; an edge only in Light, an order's frame in the one separator line. */
+  --board-lane: var(--surface-chrome);
+  --board-card: var(--bg-input);
+  --board-card-edge: var(--bg-input);
+  --board-frame: var(--divider-faint);
+
+  /* ---- Text: four inks (heading, body, secondary, quiet) ---- */
+  --text-heading: #e4e5e7; /* document titles: 15.1:1 on the editor (req-723: the page went darker), no glare */
+  --text-primary: #d9dadd; /* primary text */
+  --text-2: #d0d2d5; /* body copy / menu entries: 12.6:1 on the editor */
+  --text-3: #b0b4ba; /* secondary */
+  --text-4: #9fa3aa; /* quiet: labels, placeholders, icons at rest */
+  /* The chat look (req-392): the body ink, no glare. */
+  --chat-fg: #d0d2d5; /* reading text */
+  --chat-fg-strong: #d9dadd; /* the user's words, bold, card titles */
+  --chat-fg-dim: #c4c7cb; /* tool names */
+  --chat-muted: #b0b4ba; /* thinking, tool paths, times */
+  --chat-turn-bg: #2d2e33; /* the user's block */
+  --text-5: var(--text-4); /* the old ramp folds into the quiet ink */
+  --text-6: var(--text-4);
+  --text-7: var(--text-4);
+  --text-faint: var(--text-4); /* faint text and placeholders */
+  --ink-dim: var(--text-4); /* dimmed ink for tools at rest (req-408, req-409) */
+
+  /* ---- Code palette, "Muted" (req-361, req-500 audit § 7): nine classes, the same class the same colour in
+     every language and every place code shows -- a code tab, a fenced block in any editor mode, the
+     Markdown renders, the Assistant and the run view. Colourful but muted: hue-separated, told apart
+     under protanopia, deuteranopia and tritanopia, and at 4.5:1 or better on the editor and on a code
+     block, comments included (`shared/theme-contrast.spec.ts`). Constant, variable, regex and
+     punctuation are aliases: thirteen colours do not stay apart, nine do. The roles added by
+     req-976 (control keyword, doc comment, built-in type, interface, field,
+     parameter, namespace, attribute) are aliases too: in Muted they read as the class they were part of
+     before. "Vivid", the default, restates all of them below (`:root:not([data-code-colours='muted'])`,
+     after the Washi block); Settings -> Appearance -> Code colours writes `<html data-code-colours>`. ---- */
+  --code-keyword: #b99bde; /* keywords, modifiers, this/self */
+  --code-string: #99c68f; /* strings, attribute values, inserted lines, regular expressions */
+  --code-number: #f4d29b; /* numbers, units, constants, true/false/null */
+  --code-function: #9ccdf8; /* function and method names, macros */
+  --code-type: #4da6a5; /* types, classes, namespaces, labels */
+  --code-property: #eba6c6; /* properties, object keys, attribute names */
+  --code-tag: #d2827c; /* HTML/XML tag names, deleted lines, errors */
+  --code-operator: #acb2b9; /* operators, brackets, separators */
+  --code-comment: #9299a1; /* comments */
+  --code-constant: var(--code-number);
+  --code-variable: var(--text-2);
+  --code-regex: var(--code-string);
+  --code-punctuation: var(--code-operator);
+  --code-control: var(--code-keyword); /* if, for, return, await ... */
+  --code-doc-comment: var(--code-comment); /* documentation comments */
+  --code-builtin: var(--code-type); /* int, string, bool ... */
+  --code-interface: var(--code-type);
+  --code-field: var(--code-property);
+  --code-parameter: var(--code-variable);
+  --code-namespace: var(--code-type);
+  --code-attribute: var(--code-type); /* C# [Attribute] */
+
+  /* ---- Terminal ANSI palette (req-601b): the code palette's hues with brighter / deeper
+     siblings, each 4.5:1 on the terminal background (--surface-content) except ANSI 0 in Dark and ANSI 7 / 15
+     in Light, which programs use as backgrounds (`shared/theme-contrast.spec.ts`). ---- */
+  --term-ansi-0: #2a2c31; /* black */
+  --term-ansi-1: #d2827c; /* red */
+  --term-ansi-2: #99c68f; /* green */
+  --term-ansi-3: #f4d29b; /* yellow */
+  --term-ansi-4: #9ccdf8; /* blue */
+  --term-ansi-5: #b99bde; /* magenta */
+  --term-ansi-6: #4da6a5; /* cyan */
+  --term-ansi-7: #d0d2d5; /* white */
+  --term-ansi-8: #9299a1; /* bright black */
+  --term-ansi-9: #e8a29c; /* bright red */
+  --term-ansi-10: #b5dcab; /* bright green */
+  --term-ansi-11: #f8e2b8; /* bright yellow */
+  --term-ansi-12: #bfe0fb; /* bright blue */
+  --term-ansi-13: #d0bdeb; /* bright magenta */
+  --term-ansi-14: #7cc6c4; /* bright cyan */
+  --term-ansi-15: #e4e5e7; /* bright white */
+
+  /* ---- Markdown syntax in Source mode, by role (audit § 7). Colour only. Frozen literals of their own
+     per mode since req-976: the code palette (`--code-*`) has its own setting and
+     must not move a note's headings, callouts or coloured text. ---- */
+  --syn-heading: #d2827c; /* heading lines, marker included */
+  --syn-strong: #f4d29b; /* bold, table header */
+  --syn-emphasis: #b99bde; /* italic */
+  --syn-code: #99c68f; /* inline and fenced code, math */
+  --syn-link: #9ccdf8; /* link text, wikilinks, footnote references */
+  --syn-url: #9299a1; /* URLs and link titles */
+  --syn-list: #4da6a5; /* list, task and rule markers */
+  --syn-quote: #acb2b9; /* blockquotes */
+  --syn-meta: #9299a1; /* struck text, escapes, comments */
+  --syn-key: #eba6c6; /* frontmatter keys, fence language, link labels */
+  --syn-mark: #9299a1; /* the remaining syntax marks */
+
+  /* ---- Coloured text, `[text]{.red}` (req-432): the six hues of the Pandoc spans. ---- */
+  --md-red: #d2827c;
+  --md-orange: #f4d29b;
+  --md-yellow: #f4d29b;
+  --md-green: #99c68f;
+  --md-blue: #9ccdf8;
+  --md-purple: #b99bde;
+
+  /* ---- Callout families: by hue. Live Preview's callouts read the
+     callout palette below since req-489. ---- */
+  --callout-blue: #9ccdf8; /* note, info, todo */
+  --callout-teal: #4da6a5; /* abstract, tip */
+  --callout-green: #99c68f; /* success */
+  --callout-yellow: #f4d29b; /* question */
+  --callout-orange: #f4d29b; /* warning */
+  --callout-red: #d2827c; /* failure, danger, bug, caution */
+  --callout-violet: #b99bde; /* important */
+  --callout-pink: #eba6c6; /* example */
+  --callout-grey: var(--text-4); /* quote */
+
+  /* ---- Callout look (req-489): the bar and the title carry the colour, the body sits on one quiet
+     fill; each title >= 4.5:1 on that fill. Mid-tones pulled 30 % toward the body ink (req-500). ---- */
+  --callout-fill: color-mix(in srgb, var(--text-primary) 5%, transparent); /* over whatever surface the editor draws */
+  --callout-note: #7db5e8; /* note, info, todo */
+  --callout-tip: #6bc5a1; /* tip, abstract, success */
+  --callout-important: #b5a0e8; /* important */
+  --callout-warning: #dbb269; /* warning */
+  --callout-caution: #e68d8c; /* caution, failure, danger, bug */
+  --callout-question: #d6c074; /* question */
+  --callout-example: #dd98be; /* example */
+
+  --gutter: #8a8e95; /* editor line-number gutter */
+  --placeholder: var(--text-faint);
+
+  /* ---- Accent. `AppearanceService` writes `--accent` at runtime from Settings -> Appearance, fitted
+     to the mode (`accentForMode`, shared/config/accent.ts); every tint below is `color-mix()`ed off
+     it, so one value re-colours the whole app. The default is the mode's own accent. ---- */
+  --accent: #6eaff7;
+  --accent-hover: color-mix(in srgb, var(--accent) 78%, white);
+  --accent-press: color-mix(in srgb, var(--accent) 88%, black); /* the primary action while pressed (req-731) */
+  --accent-fg: color-mix(in srgb, var(--accent) 72%, var(--text-heading)); /* accent as TEXT: clears 4.5:1 on dock, editor and field surfaces */
+  --accent-contrast: #121315; /* text/glyph on a filled accent surface */
+  --on-workspace: #121315; /* the letter on a workspace's own colour, in every theme */
+  --workspace-letter: 100%; /* how much of its colour the letter of a workspace keeps */
+  --accent-surface: color-mix(in srgb, var(--accent) 15%, transparent); /* tag chip fill */
+  --accent-text: color-mix(in srgb, var(--accent) 58%, var(--text-heading)); /* tag chip text */
+  --accent-ring: color-mix(in srgb, var(--accent) 55%, transparent);
+  --accent-edge: color-mix(in srgb, var(--accent) 45%, transparent); /* quote / selected day */
+  --accent-muted: color-mix(in srgb, var(--accent) 70%, var(--bg-editor)); /* the writing mark: the outline of the card he writes in and the frame of its column (req-796; req-775's tab frame at 65 %), 3:1 on chrome, content and fill */
+  --accent-quote: color-mix(in srgb, var(--accent) 45%, transparent);
+  --resize-hover: color-mix(in srgb, var(--accent) 30%, transparent); /* splitter / dock-edge hover */
+  --on-accent: #121315; /* text on a filled accent button */
+  --path-muted: color-mix(in srgb, var(--accent) 42%, var(--text-4)); /* file paths in search hits */
+
+  /* ---- Lines and fills: the hairline is the only solid line ---- */
+  --border: #2d2e33;
+  --border-strong: #3e3f45;
+  --field-border: #777b82; /* 3:1 on chrome, content and a field (3.2:1 there), WCAG 1.4.11 */
+  --popover-border: #3e3f45;
+  --hover-bg: #2d2e33; /* the one fill: 1.22:1 on the chrome (req-723) */
+  --hover-bg-strong: #393a40;
+  --hover-bg-loud: #45464c;
+  --press-bg: var(--hover-bg-loud); /* a pressed control: one step above the strong hover fill (req-731), never the accent */
+  --active-bg: var(--hover-bg); /* active row / active file: the one fill */
+
+  /* ---- Radii: three, by role (req-727; the polish pass, boards
+     in git history) ----
+     A chip, a tag, a badge, a checkbox or a mark takes the chip radius; a button, a field, a row, a tab,
+     a segment or a menu entry takes the control radius; a card and what floats -- a menu, a popover, a
+     dialog, the palette, the toast -- takes the card radius. Circles and pills are 50 % and 999 px, a
+     docked panel is square. The legacy steps (xs, sm, md, lg, tab, dialog) are folded into these three,
+     and `test-support/look/design-scale.spec.ts` holds every stylesheet of the base and the plugins to them. ---- */
+  --radius-chip: 4px; /* chip, tag, badge, checkbox, mark */
+  --radius-control: 6px; /* button, field, row, tab, segment, menu entry */
+  --radius-card: 10px; /* a card, and what floats: menu, popover, dialog, palette, toast */
+
+  /* ---- Spacing: seven steps on the 4 px grid (req-729; the polish pass) ----
+     Every padding, margin and gap of the base and the plugins is 0, one of these, or a value not yet
+     moved onto the grid; `test-support/look/spacing-scale.spec.ts` fails on a literal 4, 8, 12, 16, 24, 32 or 48 px
+     and holds the rest to a baseline that only shrinks. ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* ---- Anthrazit attention pastels (ds/anthrazit/tokens.json). The same
+     in every theme: they are fills, and text on them is `--on-pastel`.
+     peach = needs you, pink = shaping / info, mint = positive. ---- */
+  --accent-peach: #f2cfae;
+  --accent-pink: #f2d3e2;
+  --accent-mint: #bfe3cd;
+  --on-pastel: #101113;
+
+  /* ---- Comments and changes beside the text (req-831; the board of req-776, A and I): the fill of a commented
+     passage in All markup, its hairline in Simple markup, the one ink of the bars, the dots and the marker strip,
+     a card's surface (the page mixed 5 % toward the ink, no border) and the hairline that leads to a pushed card. ---- */
+  --comment-highlight: rgb(242 207 174 / 0.24);
+  --comment-line: color-mix(in srgb, var(--accent-peach) 70%, var(--bg-editor));
+  --review-ink: var(--text-4);
+  --lane-card-bg: color-mix(in srgb, var(--text-primary) 5%, var(--bg-editor));
+  --lane-connector: color-mix(in srgb, var(--text-4) 45%, var(--bg-editor));
+
+  /* ---- Shadow ---- */
+  /* Only what floats casts a shadow (req-492): --popover-shadow for a menu, popover, tooltip or
+     floating pill; --dialog-shadow for a dialog, sheet or the palette. Soft, wide, low in opacity, with a
+     faint 1 px ring for the edge on a dark ground. Docked panels and cards stay flat. */
+  --popover-shadow: 0 0 0 1px rgb(255 255 255 / 0.05), 0 6px 20px rgb(0 0 0 / 0.32);
+  --dialog-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 18px 48px rgb(0 0 0 / 0.42);
+
+  /* ---- Z-index ---- the rest of the ladder is hardcoded per component
+     (dock 6, content 5, menu-bar 30/40, Settings 30/31, plugin modals 39,
+     confirmation dialog / menus 40/41); the image lightbox is the ceiling. */
+  --z-modal: 39; /* api.ui.showModal overlay — below the confirmation dialog */
+  --z-lightbox: 60;
+  --z-exit: 80; /* the save question at exit: above every menu and dialog that may stand open then */
+
+  /* ---- Line grid (DESIGN.md principle 2: no in-between sizes) ---- */
+  --row-h: 28px; /* every list row (28 since req-727, the polish pass) */
+  /* The frame's bars (board 9a). The app is border-box, so each value is the
+     whole bar including its 1px line. The tab bar and the docks' icon strips
+     sit side by side under the titlebar and share one height, so their
+     bottom lines read as one (owner, 2026-11-07, against the board). */
+  --bar-h: 36px; /* titlebar (no line, the bar is its content) */
+  --tab-bar-h: 40px; /* the editor's tab bar */
+  --dock-strip-h: var(--tab-bar-h); /* a dock's icon strip */
+  --meta-h: 36px; /* editor meta bar (path + source toggle + more) */
+  --panel-head-h: 32px; /* panel headers, the line above comes on top (req-727) */
+  --bottom-panel-min: 260px; /* a panel of the bottom dock's row, least width (req-744) */
+  --status-h: 24px; /* status bar (req-727) */
+  --field-h: 32px; /* text inputs */
+  --icon-btn: 28px; /* an icon button inside a panel (milestone 43; 28 since req-727) */
+  --chrome-btn: 32px; /* an icon button of the frame: titlebar, strip, meta bar (req-727) */
+
+  /* ---- The type scale as tokens ("two sizes", req-462; req-726) ----
+     Every chrome text is 14 px (`--fs-text`) and the title of a panel or a page 14 px / 600 (`--fs-title`);
+     a group head inside a panel is the text size, set apart by weight alone. `--fs-small` is 12 px for a
+     named list of secondary roles only -- the path of the open document, counts in the Files panel and in
+     panel headers, an age or a time beside a title, the calendar's weekday row, the status bar -- each in
+     the quiet ink `--text-4`; req-726 reverses req-462's "never a smaller size" for this list alone, and
+     `test-support/look/type-scale.spec.ts` names the selectors that may set it: every other size below the text size
+     still fails the guard. The root font size follows `--fs-text`, so a stylesheet writes no `rem` -- a
+     dimension in rem would grow with the chrome text (req-460, req-726). Chrome is rows, meta lines,
+     labels, hints, empty states, menus, tabs, chips, badges, settings; only code, source mode and line
+     numbers are mono. Content keeps its own scale (below) and the notes' heading levels. */
+  --fs-text: 14px; /* every chrome text; the root font size follows it */
+  --fs-title: 14px; /* the title of a panel or a page, weight 600 */
+  --fs-small: 12px; /* secondary information, the named roles only, always in --text-4 */
+  /* Content only -- the editor, the chat transcript and the ticket document; never the chrome. */
+  /* The content scale (req-488, board editor-headings, option C): its own size, apart from the chrome's.
+     --content-size is the Settings -> Appearance text size (14-17, default 16 since req-726; set on the
+     root by ThemeService); the editor (`.cm-scroller`), the chat transcript and the ticket document read
+     it, on a line height of x 1.6. A note's H1 is one step up, every lower heading the text size at 600. */
+  --content-size: 16px;
+  --fs-body: var(--content-size); /* the editor's body and the chat transcript (line height x 1.6) */
+  --fs-h2: var(--fs-body); /* second-level heading of a note: the body size, set apart by weight 600 */
+  --fs-h1: calc(var(--fs-body) * 1.625); /* first-level heading of a note: 26 at 16 */
+
+  /* ---- Layout ---- */
+
+  /* ---- Type families ---- */
+  /* IBM Plex Mono is self-hosted -- drop the .woff2 into public/fonts/ and add
+     the @font-face rule (see public/fonts/README.md). Until then it falls back
+     to the platform monospace, which DESIGN.md accepts. */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', sans-serif;
+  --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Consolas', monospace;
+
+  /* Editor heading typeface. `editor-theme.ts` keys its heading rules off this;
+     `Editor` overrides it (and `--font-sans`) on its own host per the
+     Settings -> Appearance choice. The default keeps editor headings on the
+     body sans font. */
+  --drey-heading-font: var(--font-sans);
+  /* A table cell's padding in a note (`libs/markdown-surface/src/live-preview/theme.ts` reads it). In px on
+     purpose: the root font size follows the chrome text, and in rem the padding grew with it. The value is what
+     0.35rem 0.7rem were at the old 13 px root (req-726). */
+  --drey-table-cell-pad: 4.55px 9.1px;
+
+  /* ---- Role colours (req-628): one set per mode in OKLCH -- mid
+     lightness, chroma near the screen's edge for yellow, moderate for red -- clearly visible, never
+     neon. Every role clears 4.5:1 as text on chrome, content, field, fill and card; the status, outcome
+     and diff colours below are these roles. `--warning-mark` is the fill of a dot or light (the same
+     yellow in Dark; Light's bright yellow sits under 3:1 by the owner's ruling 2026-11-27). ---- */
+  --success: #6cc581;
+  --warning: #e7ad01;
+  --warning-mark: var(--warning);
+  --danger: #e88f89;
+  --info: #b69ae9;
+  --on-role: #121315; /* a check or label on a filled role colour */
+
+  /* ---- Misc ---- */
+  --spell-error: var(--danger);
+
+  /* ---- File status (Files-panel decorations, SDK 1.17): each state clears 4.5:1 on dock, editor
+     and field surfaces. ---- */
+  --status-modified: var(--warning);
+  /* The one orange: needs you (boards 7a, 7e, 7h, 10t), not a file's git status. */
+  --needs-you: #ff9b5a;
+  --running: var(--accent); /* a ticket at work: the accent, unless a palette gives the state its own colour (req-974) */
+  --status-added: var(--success);
+  --status-untracked: #66c4be;
+  --status-deleted: var(--danger);
+  --status-conflict: var(--danger);
+
+  /* ---- Outcome inks (req-604): a line that reports how something ended -- a connection test, a save,
+     a clone, an install: the success and danger roles (req-628). Text only. ---- */
+  --ink-success: var(--success);
+  --ink-error: var(--danger);
+
+  /* ---- Diff (req-628): added lines green, removed lines red; the + / - sign stays beside the tint. ---- */
+  --diff-add-bg: color-mix(in srgb, var(--success) 16%, transparent);
+  --diff-del-bg: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+/* ---- Light (req-500) ----
+
+   The paper mode. Content is the page and sits brighter than the chrome (audit D4): content `#fbfbfa`
+   on a soft chrome `#f2f2f0` -- the reverse of the dark order. Every colour token of `:root` is
+   restated here; the metrics, radii and type stay shared. Same four inks, the deep syntax palette of
+   audit § 7, callout and status inks darkened until each clears its surfaces. */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-dock: #f2f2f0;
+  --bg-editor: #fbfbfa;
+  --bg-input: #ffffff;
+  --divider-faint: #cbcbc7;
+  --card-fill: color-mix(in srgb, #000 3%, var(--surface-chrome));
+  --board-card-edge: var(--border); /* the white card's quiet 1 px edge on the light lane (req-891) */
+
+  --text-heading: #1c1d1f;
+  --text-primary: #26272a;
+  --text-2: #2e3033; /* body: 12.8:1 on the page */
+  --text-3: #565a60;
+  --text-4: #62666c; /* quiet: 4.6:1 even on the fill */
+  --chat-fg: #2e3033;
+  --chat-fg-strong: #1c1d1f;
+  --chat-fg-dim: #3e4146;
+  --chat-muted: #565a60;
+  --chat-turn-bg: #ececea;
+
+  /* Code palette (see :root): deep, nothing washed out. */
+  --code-keyword: #693996;
+  --code-string: #236228;
+  --code-number: #966127;
+  --code-function: #2c6fae;
+  --code-type: #004c57;
+  --code-property: #a44b79;
+  --code-tag: #a5342b;
+  --code-operator: #565b61;
+  --code-comment: #676c73;
+
+  /* Markdown syntax, coloured text and callout families: frozen per mode, not the code palette's (see :root). */
+  --syn-heading: #a5342b;
+  --syn-strong: #966127;
+  --syn-emphasis: #693996;
+  --syn-code: #236228;
+  --syn-link: #2c6fae;
+  --syn-url: #676c73;
+  --syn-list: #004c57;
+  --syn-quote: #565b61;
+  --syn-meta: #676c73;
+  --syn-key: #a44b79;
+  --syn-mark: #676c73;
+  --md-red: #a5342b;
+  --md-orange: #966127;
+  --md-yellow: #966127;
+  --md-green: #236228;
+  --md-blue: #2c6fae;
+  --md-purple: #693996;
+  --callout-blue: #2c6fae;
+  --callout-teal: #004c57;
+  --callout-green: #236228;
+  --callout-yellow: #966127;
+  --callout-orange: #966127;
+  --callout-red: #a5342b;
+  --callout-violet: #693996;
+  --callout-pink: #a44b79;
+
+  /* Terminal ANSI palette (see :root). */
+  --term-ansi-0: #26272a; /* black */
+  --term-ansi-1: #a5342b; /* red */
+  --term-ansi-2: #236228; /* green */
+  --term-ansi-3: #966127; /* yellow */
+  --term-ansi-4: #2c6fae; /* blue */
+  --term-ansi-5: #693996; /* magenta */
+  --term-ansi-6: #004c57; /* cyan */
+  --term-ansi-7: #d6d6d3; /* white */
+  --term-ansi-8: #676c73; /* bright black */
+  --term-ansi-9: #b8473d; /* bright red */
+  --term-ansi-10: #2f7a35; /* bright green */
+  --term-ansi-11: #7f5a1e; /* bright yellow */
+  --term-ansi-12: #376792; /* bright blue */
+  --term-ansi-13: #8e5071; /* bright magenta */
+  --term-ansi-14: #00626f; /* bright cyan */
+  --term-ansi-15: #ececea; /* bright white */
+
+  --callout-note: #376792;
+  --callout-tip: #257151;
+  --callout-important: #6c599a;
+  --callout-warning: #805d21;
+  --callout-caution: #a04a48;
+  --callout-question: #756328;
+  --callout-example: #8e5071;
+
+  --gutter: #6e7278;
+
+  --accent: #0064b5;
+  --accent-hover: color-mix(in srgb, var(--accent) 82%, black);
+  --accent-press: color-mix(in srgb, var(--accent) 66%, black);
+  --accent-fg: color-mix(in srgb, var(--accent) 78%, var(--text-heading));
+  --accent-contrast: #ffffff;
+  --workspace-letter: 45%;
+  --accent-text: color-mix(in srgb, var(--accent) 70%, var(--text-heading));
+  --on-accent: #ffffff;
+  --accent-muted: color-mix(in srgb, var(--accent) 80%, var(--bg-editor));
+  /* req-831: a commented passage is clearer on the page in Light (board I); its hairline is the peach mixed toward the heading ink. */
+  --comment-highlight: rgb(242 207 174 / 0.5);
+  --comment-line: color-mix(in srgb, var(--accent-peach) 55%, var(--text-primary));
+
+  --border: #e3e3e0;
+  --border-strong: #d4d4d0;
+  --field-border: #878b91;
+  --popover-border: #d4d4d0;
+  --hover-bg: #e6e6e3;
+  --hover-bg-strong: #dcdcd8;
+  --hover-bg-loud: #d2d2ce;
+  --press-bg: var(--hover-bg-loud);
+
+  --popover-shadow: 0 0 0 1px rgb(0 0 0 / 0.06), 0 6px 20px rgb(0 0 0 / 0.1);
+  --dialog-shadow: 0 0 0 1px rgb(0 0 0 / 0.06), 0 18px 48px rgb(0 0 0 / 0.16);
+
+  /* Role colours (req-628): the statuses, outcome inks, spell mark and diff tints follow by var(). */
+  --success: #137738;
+  --warning: #965901; /* text yellow must stay dark on a light page: a warm amber */
+  --warning-mark: #f7b902; /* dots and lights: the bright yellow, under 3:1 by the owner's ruling 2026-11-27 */
+  --danger: #a83636;
+  --info: #714ca6;
+  --on-role: #ffffff;
+  --needs-you: #b44200;
+  --status-untracked: #06726e;
+  --diff-add-bg: color-mix(in srgb, var(--success) 11%, transparent);
+  --diff-del-bg: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+/* ---- Washi (req-974) ----
+
+   A palette on the Light mode (`data-theme` stays `light`): handmade paper and the inks of Japanese
+   painting, named after the traditional colours. Every colour token of Light is restated; nothing
+   else changes. Each hue says one thing and its strength follows the weight: indigo is "act here"
+   and what waits for you, vermilion is critical, orange warns, green is fine. The stages of a ticket
+   keep a pastel each. `shared/theme-contrast.spec.ts` holds the block to Light's floors. */
+:root[data-palette='washi'] {
+  --bg-dock: #f0eee8; /* the chrome: the same paper, a wash of ink over it, a step below the page */
+  --bg-editor: #faf9f6; /* the page: undyed paper, warm without a yellow cast */
+  --bg-input: #fffffc;
+  --divider-faint: #ccc8bd;
+  --card-fill: color-mix(in srgb, #292825 4%, var(--surface-chrome));
+  --board-card-edge: var(--border);
+
+  --text-heading: #1c1b19; /* sumi-iro, ground ink */
+  --text-primary: #292825;
+  --text-2: #292825; /* body: 14:1 on the page */
+  --text-3: #585650;
+  --text-4: #605d57; /* quiet: 5:1 even on the fill */
+  --chat-fg: #292825;
+  --chat-fg-strong: #1c1b19;
+  --chat-fg-dim: #3e3c37;
+  --chat-muted: #585650;
+  --chat-turn-bg: #ebe8e1;
+
+  --code-keyword: #66327c;
+  --code-string: #2d5f33;
+  --code-number: #8a5a12;
+  --code-function: #1e50a2;
+  --code-type: #0c4f5a;
+  --code-property: #a03f78;
+  --code-tag: #9a2c1c;
+  --code-operator: #524e4d;
+  --code-comment: #66625f;
+
+  /* Markdown syntax, coloured text and callout families: frozen per mode, not the code palette's (see :root). */
+  --syn-heading: #9a2c1c;
+  --syn-strong: #8a5a12;
+  --syn-emphasis: #66327c;
+  --syn-code: #2d5f33;
+  --syn-link: #1e50a2;
+  --syn-url: #66625f;
+  --syn-list: #0c4f5a;
+  --syn-quote: #524e4d;
+  --syn-meta: #66625f;
+  --syn-key: #a03f78;
+  --syn-mark: #66625f;
+  --md-red: #9a2c1c;
+  --md-orange: #8a5a12;
+  --md-yellow: #8a5a12;
+  --md-green: #2d5f33;
+  --md-blue: #1e50a2;
+  --md-purple: #66327c;
+  --callout-blue: #1e50a2;
+  --callout-teal: #0c4f5a;
+  --callout-green: #2d5f33;
+  --callout-yellow: #8a5a12;
+  --callout-orange: #8a5a12;
+  --callout-red: #9a2c1c;
+  --callout-violet: #66327c;
+  --callout-pink: #a03f78;
+
+  --term-ansi-0: #2b2724;
+  --term-ansi-1: #9a2c1c;
+  --term-ansi-2: #2d5f33;
+  --term-ansi-3: #8a5a12;
+  --term-ansi-4: #1e50a2;
+  --term-ansi-5: #66327c;
+  --term-ansi-6: #0c4f5a;
+  --term-ansi-7: #d9d2c0;
+  --term-ansi-8: #66625f;
+  --term-ansi-9: #b0402d;
+  --term-ansi-10: #3a7540;
+  --term-ansi-11: #7a5410;
+  --term-ansi-12: #33619f;
+  --term-ansi-13: #7d4a8f;
+  --term-ansi-14: #1a6470;
+  --term-ansi-15: #ebe8e1;
+
+  --callout-note: #006284;
+  --callout-tip: #2a6b4a;
+  --callout-important: #6a4c9c;
+  --callout-warning: #7f5a16;
+  --callout-caution: #9e2835;
+  --callout-question: #6b5f1f;
+  --callout-example: #8e4a72;
+
+  --gutter: #6c6864;
+
+  --accent: #165e83; /* ai-iro, indigo: act here */
+  --accent-hover: color-mix(in srgb, var(--accent) 82%, black);
+  --accent-press: color-mix(in srgb, var(--accent) 66%, black);
+  --accent-fg: color-mix(in srgb, var(--accent) 74%, var(--text-heading)); /* 74%, not Light's 78%: the palest preset still reads as a link on the warm hover fill */
+  --accent-contrast: #fffffc;
+  --accent-text: color-mix(in srgb, var(--accent) 70%, var(--text-heading));
+  --on-accent: #fffffc;
+  --accent-muted: color-mix(in srgb, var(--accent) 80%, var(--bg-editor));
+  --accent-peach: #f0d2c6; /* the commented passage and the waiting chip */
+  --accent-pink: #c9c6e6; /* Shaping: fuji-iro, wisteria */
+  --accent-mint: #d6e9ca; /* Ready: byakuroku, pale malachite */
+  --on-pastel: #27221f;
+  --comment-highlight: rgb(242 201 172 / 0.5);
+  --comment-line: color-mix(in srgb, var(--accent-peach) 55%, var(--text-primary));
+
+  --border: #e3e0d8;
+  --border-strong: #d5d1c7;
+  --field-border: #868279;
+  --popover-border: #d5d1c7;
+  --hover-bg: #e4e1d9;
+  --hover-bg-strong: #dad7ce;
+  --hover-bg-loud: #cfcbc1;
+  --press-bg: var(--hover-bg-loud);
+
+  --popover-shadow: 0 0 0 1px rgb(58 47 26 / 0.07), 0 6px 20px rgb(58 47 26 / 0.1);
+  --dialog-shadow: 0 0 0 1px rgb(58 47 26 / 0.07), 0 18px 48px rgb(58 47 26 / 0.16);
+
+  --success: #1d6b3a; /* fine: running, done, added */
+  --warning: #a04408; /* warning as text: a burnt orange */
+  --warning-mark: #d46300; /* warning as a dot or light: 3:1 on the chrome, the floor Light's yellow is excused from */
+  --danger: #a42c23; /* critical: shu-iro, vermilion, deepened until a hovered Delete reads at 4.8:1 */
+  --info: #1d6b3a; /* the light of a running step: green, as --running */
+  --on-role: #fffffc;
+  --needs-you: #165e83; /* what waits for you takes the indigo of "act here"; orange is the warning here */
+  --running: var(--success); /* at work is "fine", so the indigo stays with what waits for you */
+  --status-untracked: #1d6b3a;
+  --diff-add-bg: color-mix(in srgb, var(--success) 11%, transparent);
+  --diff-del-bg: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+/* ---- Code colours "Vivid" on Dark (req-976) ----
+   The default. The owner's preview of 2026-12-15 (ReSharper / Visual Studio look): comments green,
+   control keywords apart from keywords, types, interfaces, methods, properties, fields, parameters,
+   namespaces and attributes each their own colour; operators, punctuation and locals stay in the body ink,
+   constants take the keyword colour. Every colour 4.5:1 on the editor and on a code block
+   (`shared/theme-contrast.spec.ts`). The tag and regex classes keep Muted's values. */
+:root:not([data-code-colours='muted']) {
+  --code-keyword: #569cd6;
+  --code-control: #c586c0;
+  --code-string: #ce9178;
+  --code-number: #b5cea8;
+  --code-comment: #6a9955;
+  --code-doc-comment: #5fae7a;
+  --code-builtin: #569cd6;
+  --code-type: #4ec9b0;
+  --code-interface: #86e1ee;
+  --code-function: #dcdcaa;
+  --code-property: #b69cf0;
+  --code-field: #d2a6e8;
+  --code-parameter: #9cdcfe;
+  --code-namespace: #8fa8b0;
+  --code-attribute: #4ec9b0;
+  --code-tag: #d2827c;
+  --code-operator: var(--text-2);
+  --code-punctuation: var(--text-2);
+  --code-variable: var(--text-2);
+  --code-constant: var(--code-keyword);
+  --code-regex: var(--code-string);
+}
+
+/* ---- Code colours "Vivid" on Light (req-976) ----
+   The default. The owner's preview of 2026-12-15 (ReSharper / Visual Studio look): comments green,
+   control keywords apart from keywords, types, interfaces, methods, properties, fields, parameters,
+   namespaces and attributes each their own colour; operators, punctuation and locals stay in the body ink,
+   constants take the keyword colour. Every colour 4.5:1 on the editor and on a code block
+   (`shared/theme-contrast.spec.ts`). The tag and regex classes keep Muted's values. */
+:root:not([data-code-colours='muted'])[data-theme='light'] {
+  --code-keyword: #0b3fc4;
+  --code-control: #9c1f9c;
+  --code-string: #a8341a;
+  --code-number: #b0145f;
+  --code-comment: #3f7a22;
+  --code-doc-comment: #2f7d4a;
+  --code-builtin: #0b3fc4;
+  --code-type: #1a6a78;
+  --code-interface: #0b7a55;
+  --code-function: #7a5a00;
+  --code-property: #5a3fc0;
+  --code-field: #7e3aa8;
+  --code-parameter: #2a6a9a;
+  --code-namespace: #5c6670;
+  --code-attribute: #1a6a78;
+  --code-tag: #a5342b;
+  --code-operator: var(--text-2);
+  --code-punctuation: var(--text-2);
+  --code-variable: var(--text-2);
+  --code-constant: var(--code-keyword);
+  --code-regex: var(--code-string);
+}
+
+/* ---- Code colours "Vivid" on Washi (req-976) ----
+   The default. The owner's preview of 2026-12-15 (ReSharper / Visual Studio look): comments green,
+   control keywords apart from keywords, types, interfaces, methods, properties, fields, parameters,
+   namespaces and attributes each their own colour; operators, punctuation and locals stay in the body ink,
+   constants take the keyword colour. Every colour 4.5:1 on the editor and on a code block
+   (`shared/theme-contrast.spec.ts`). The tag and regex classes keep Muted's values. */
+:root:not([data-code-colours='muted'])[data-palette='washi'] {
+  --code-keyword: #1e4fa3;
+  --code-control: #7a2a7c;
+  --code-string: #9a3b1a;
+  --code-number: #a3234f;
+  --code-comment: #3c7728;
+  --code-doc-comment: #2f7050;
+  --code-builtin: #1e4fa3;
+  --code-type: #0f5f78;
+  --code-interface: #0b6e57;
+  --code-function: #7a5200;
+  --code-property: #4b3fa8;
+  --code-field: #6f3fa0;
+  --code-parameter: #2f6f9f;
+  --code-namespace: #5b6770;
+  --code-attribute: #0f5f78;
+  --code-tag: #9a2c1c;
+  --code-operator: var(--text-2);
+  --code-punctuation: var(--text-2);
+  --code-variable: var(--text-2);
+  --code-constant: var(--code-keyword);
+  --code-regex: var(--code-string);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg-dock);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  /* The root font size follows the chrome text (`--fs-text`, 14 px): it is what the `em` of an
+     unstyled element -- and, were a stylesheet to use it, `rem` -- resolves against. The window
+     zoom (Ctrl +/-/0, req-475) scales the whole renderer on top of this via
+     `webContents.setZoomFactor` (`AppearanceService`); this value is just the unscaled baseline.
+     No stylesheet writes `rem` (req-460, req-726): a dimension would grow with the chrome text. */
+  font-size: var(--fs-text);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+input,
+textarea,
+button,
+select {
+  font-family: inherit;
+}
+
+/* The native popup of a <select> takes its colours from the options, not from the select:
+   a select drawn on a transparent fill otherwise opens a white list with the light text
+   colour (req-532). */
+select option,
+select optgroup {
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--placeholder);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* Full-viewport layer mounted for the duration of a press-then-promote
+   drag (dock panel header, editor tab -- see `src/app/dnd/`). It captures
+   the pointer so nothing underneath shows a hover state or starts a text
+   selection mid-drag, and it owns the cursor (`grabbing` / `no-drop`, set
+   inline from JS). Sits just below the ghost chip. */
+.drag-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 49;
+}
+
+/* The label chip that follows the cursor while a dock panel header or an
+   editor tab is dragged (created in `src/app/dnd/`, appended to <body>).
+   Low-profile: just the title on a flat surface, no accent fill. */
+.dock-drag-ghost,
+.tab-drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  pointer-events: none;
+  padding: var(--space-1) 9px;
+  border-radius: var(--radius-chip);
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--popover-shadow);
+  color: var(--text-2);
+  font-family: var(--font-sans);
+}
+
+.dock-drag-ghost {
+  font-size: var(--fs-text);
+  font-weight: 600;
+}
+
+/* A tab ghost reads like a tab label: mixed case, the tab font size, and a
+   small dirty dot when the buffer is unsaved. */
+.tab-drag-ghost {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--fs-text);
+}
+
+.tab-drag-ghost .dirty {
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--text-primary);
+}
+
+/* req-761: the width of a chat (the transcript's column and the composer under it, one property so they
+   cannot drift) and the scrollbar's width, which the column leaves room for (the rule below is its one literal;
+   `shared/edges-guard.spec.ts` holds the two equal). */
+:root {
+  --chat-column-max: 880px;
+  --scrollbar-w: 6px;
+}
+
+/* Overlay-style scrollbars everywhere (req-415): 6 px, the thumb only while the area scrolls
+   (`data-scrolling`) or the pointer is over it (`data-scroll-hover`, req-431: an attribute because
+   Chromium does not repaint a custom scrollbar on a `:hover` change); both set by
+   `watchScrollActivity`; transparent track. */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+
+[data-scroll-hover]::-webkit-scrollbar-thumb,
+[data-scrolling]::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Styling any scrollbar part switches Chromium to custom painting; the
+   otherwise unstyled corner between both axes would render as a solid
+   white square (e.g. the assistant panel's composer). */
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ---------------------------------------------------------------------------
+ * Shared chrome controls (milestone 43). Global on purpose: core
+ * panels and plugin panels (plain DOM over `plugin://`) draw the same icon
+ * button and the same segmented switch instead of one copy per panel.
+ * ------------------------------------------------------------------------- */
+
+/* One working indicator wherever a model is at work (req-357): the Assistant's blinking block.
+   `.model-working` is the inline element, `.model-working-after` puts the same block after a
+   streaming text (`::after`); `[data-idle]` keeps the place and shows nothing. Mission Control cannot
+   import this file: its chat carries the same glyph, colour token and timing. */
+.model-working {
+  display: inline-block;
+  flex: none;
+  width: 1ch;
+  color: var(--accent-fg);
+  line-height: 1;
+}
+
+.model-working[data-idle] {
+  visibility: hidden;
+}
+
+.model-working::before,
+.model-working-after::after {
+  content: '▍';
+  color: var(--accent-fg);
+  animation: model-working-blink 1.1s steps(2) infinite;
+}
+
+@keyframes model-working-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .model-working::before,
+  .model-working-after::after {
+    animation: none;
+  }
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--icon-btn);
+  height: var(--icon-btn);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-4);
+  font: inherit;
+  cursor: pointer;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.icon-btn:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Board 9a: an active icon is grey, never accent -- several are on at once. */
+.icon-btn.on,
+.icon-btn[aria-pressed='true'],
+.icon-btn[aria-selected='true'] {
+  background: var(--active-bg);
+  color: var(--text-primary);
+}
+
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* req-679: the one primary action of a surface drawn as an icon -- the accent fill, like the
+   composer's send. At most one per surface. */
+.icon-btn.primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.icon-btn.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  color: var(--accent-contrast);
+}
+
+.icon-btn.primary:active:not(:disabled) {
+  background: var(--accent-press);
+  color: var(--accent-contrast);
+}
+
+/* Text buttons, three ranks: 28 px, radius 6. `.btn` is the secondary (the one
+   fill); `.btn.primary` is the accent, at most one per surface; `.btn.quiet` is transparent. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 6px;
+  height: 28px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--fill);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-text);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--hover-bg-strong);
+}
+
+.btn:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.btn.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.btn.primary:active:not(:disabled) {
+  background: var(--accent-press);
+}
+
+.btn.quiet {
+  background: transparent;
+  color: var(--text-4);
+}
+
+.btn.quiet:hover:not(:disabled) {
+  background: var(--fill);
+  color: var(--text-primary);
+}
+
+.btn.quiet:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* A text glyph in an icon button (`Aa`, `.*`): same box, small label. */
+.icon-btn.glyph {
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+}
+
+.seg {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 0;
+  padding: 1px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.seg .icon-btn {
+  width: 22px;
+  height: 20px;
+  border-radius: var(--radius-control);
+}
+
+/* ---------------------------------------------------------------------------
+ * Tag field (milestone 33) — the shared tag chip field mounted by the entry
+ * drawer and, through `api.ui.createTagField`, by plugin panels (Search,
+ * Tasks). Chip colors come in as inline `color`/`background` (resolved per
+ * tag from the configured prefix styles / auto palette); only the neutral
+ * chrome lives here. Global sheet: plugin documents get it for free.
+ * ------------------------------------------------------------------------- */
+
+.tag-field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.tag-field-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* The Private tag beside a dialog's title (ADR-0141 rule 3: a conversation that read a Private folder asks). */
+.private-tag {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-chip);
+  color: var(--text-3);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  font-weight: 400;
+  vertical-align: middle;
+}
+
+.tag-field-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 22px;
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border-radius: var(--radius-chip);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  white-space: nowrap;
+}
+
+.tag-field-x {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-chip);
+  padding: 0;
+  color: inherit;
+  font-size: var(--fs-text);
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.65;
+}
+
+.tag-field-x:hover {
+  opacity: 1;
+  background: var(--hover-bg-loud);
+}
+
+.tag-field-x:active {
+  opacity: 1;
+  background: var(--press-bg);
+}
+
+.tag-field-input {
+  flex: 1;
+  min-width: 80px;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: inherit;
+}
+
+/* Free-text mode (milestone 43): the input is the query field itself, so
+   it may shrink much further before it wraps under the chips. */
+.tag-field--free .tag-field-input {
+  min-width: 40px;
+}
+
+.tag-field-input::placeholder {
+  color: var(--placeholder);
+}
+
+.tag-field-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 30;
+  margin: 2px 0 0;
+  padding: var(--space-1);
+  min-width: 180px;
+  max-height: 210px;
+  overflow-y: auto;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+  list-style: none;
+}
+
+.tag-field-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 3px 6px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.tag-field-option:hover,
+.tag-field-option.active {
+  background: var(--hover-bg-strong);
+}
+
+.tag-field-option:active {
+  background: var(--press-bg);
+}
+
+.tag-field-option-tag {
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  padding: 0 5px;
+  border-radius: var(--radius-chip);
+}
+
+.tag-field-option-count {
+  color: var(--text-3);
+  font-size: var(--fs-text);
+}
+
+/* ---------------------------------------------------------------------------
+ * Completion popup + the slash menu's preview card (milestone 43). Global:
+ * the popup is CodeMirror DOM inside every Markdown surface, and the
+ * templates plugin builds the same `.slash-preview` card in plain DOM.
+ * The doubled `.cm-editor` outranks CodeMirror's generated base theme.
+ * ------------------------------------------------------------------------- */
+
+.cm-editor.cm-editor .cm-tooltip {
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+  color: var(--text-2);
+}
+
+.cm-editor.cm-editor .cm-tooltip-autocomplete > ul {
+  min-width: 220px;
+  max-height: 320px;
+  padding: var(--space-1);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+}
+
+.cm-editor.cm-editor .cm-tooltip-autocomplete > ul > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--row-h);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
+  color: var(--text-2);
+}
+
+.cm-editor.cm-editor .cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--hover-bg-strong);
+  color: var(--text-primary);
+}
+
+.cm-editor.cm-editor .cm-tooltip-autocomplete > ul > completion-section {
+  display: block;
+  padding: 6px var(--space-2) 2px;
+  border-bottom: 0;
+  color: var(--text-5);
+  font-size: var(--fs-text);
+  font-weight: 600;
+  opacity: 1;
+}
+
+.cm-editor.cm-editor .cm-completionIcon-slash {
+  display: none;
+}
+
+.cm-editor.cm-editor .cm-completionDetail {
+  margin-left: auto;
+  color: var(--text-5);
+  font-size: var(--fs-text);
+  font-style: normal;
+}
+
+.cm-editor.cm-editor .cm-tooltip.cm-completionInfo {
+  width: 260px;
+  max-width: 260px;
+  margin: 0 6px;
+  padding: 0;
+}
+
+.slash-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  font-family: var(--font-sans);
+}
+
+.slash-preview-head,
+.slash-preview-foot {
+  color: var(--text-5);
+  font-size: var(--fs-text);
+}
+
+.slash-preview-body {
+  margin: 0;
+  max-height: 200px;
+  overflow: hidden;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-editor);
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Completion option for `#tag` suggestions (base editor tag completion,
+ * milestone 33): the colored chip inside the autocomplete tooltip. */
+.cm-tooltip-autocomplete .cm-tag-option {
+  border-radius: var(--radius-chip);
+  padding: 0 5px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+}
+
+/* -- plugin modals (api.ui.showModal) ----------------------------------------
+   Base-owned chrome for the overlay plugin-api-impl mounts on document.body:
+   every plugin modal (the pickers, the OCR progress view, the tags replace
+   confirmation) gets the same dimmed backdrop + raised box, so a plugin
+   without its own CSS never renders transparent. Plugins style only their
+   content; a host class on the box (`.plugin-modal.<host>`) may override
+   width and other box metrics. */
+.plugin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+}
+
+.plugin-modal {
+  max-width: calc(100vw - 48px);
+  max-height: 72vh;
+  padding: var(--space-4);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+/* ---- Readable line length (req-416) ----
+   On, the text column of a note (Live Preview and Source mode) is 37.5em, 600 px at the default 16
+   (req-989, about 75 characters a line; 720 px from req-728, 80 characters from req-500 per WCAG
+   1.4.8) and centres beyond that; the text size and the window zoom scale it, so a line keeps its characters.
+   The ticket document and a plugin's Markdown document take the same column. A code tab (`.cm-code`) keeps the
+   full width; a chat in a tab keeps 80ch, the same width in the chat's font within a few characters. Narrower, the text fills the width. The meta bar is outside `.cm-content`, so it keeps
+   the full width, and its path starts on the column's left edge (`src/app/editor/editor.css`); a wide table
+   and a code block stay inside the column and scroll there (`.lp-table`). Off: no rule applies.
+   The comments lane (D-292, owner 2026-12-15, variant A) is the next flex item of the same
+   scroller and docks to the column's right edge: the column does not move when the lane opens while the free
+   space right of the centred column holds the lane; with less, the column moves left by exactly what is
+   missing; with less than the column and the lane together, the column gives way (narrow window, unchanged).
+   `--lane-w` is the lane's own basis (`review-lane.ts`, on the editor while the lane stands), `--lane-gutter`
+   the fold gutter in the row, `--lane-strip` the scroller's right margin the lane brings (`review-lane.ts`
+   `STRIP_PX`): it narrows the scroller, so the centre is taken from the width without it. */
+:root[data-readable-line='on'] app-editor .cm-editor:not(.cm-code) .cm-content {
+  --readable-column: 37.5em;
+  --readable-w: calc(var(--readable-column) + 2 * var(--readable-pad, 24px));
+  flex-grow: 1;
+  max-width: var(--readable-w);
+  margin-inline: auto;
+}
+
+:root[data-readable-line='on'] app-editor .cm-editor[data-review-lane]:not(.cm-code) .cm-content {
+  --lane-gutter: 18px;
+  --lane-strip: 10px;
+  margin-left: max(
+    0px,
+    min(
+      calc((100% + var(--lane-strip) - var(--lane-gutter) - var(--readable-w)) / 2),
+      calc(100% - var(--lane-gutter) - var(--readable-w) - var(--lane-w))
+    )
+  );
+  margin-right: 0;
+}
+
+:root[data-readable-line='on'] .plugin-markdown-document .cm-content {
+  flex-grow: 1;
+  max-width: calc(37.5em + 2 * var(--readable-pad, 24px));
+  margin-inline: auto;
+}
+
+:root[data-readable-line='on'] {
+  --chat-column-max: 80ch;
+}
+
+/* ---- Polish: states and the toast (req-413) ----
+   Empty: one upright line and the action. Loading: quiet line placeholders. Failed: one plain
+   sentence and Retry — no red box, only the glyph carries the colour. Done: the one toast. */
+:root {
+  --toast-bg: var(--fill);
+  --toast-tick: var(--callout-green);
+  --state-failed-ink: var(--callout-red);
+  --state-skeleton: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  color: var(--text-2);
+  font-size: var(--fs-text);
+}
+
+.state-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-style: normal;
+}
+
+.state-empty .state-line {
+  color: var(--text-4);
+}
+
+.state-failed .state-line svg {
+  color: var(--state-failed-ink);
+}
+
+.state-loading {
+  gap: var(--space-2);
+}
+
+/* ---- Outcome lines (req-604) ----
+   The one pair of classes for a line that reports a result: `.status-ok` when it worked, `.status-error`
+   when it did not. Only the ink changes -- same size and weight, no icon, no fill. Neutral information
+   keeps the quiet ink and takes neither class. */
+.status-ok {
+  color: var(--ink-success);
+}
+
+.status-error {
+  color: var(--ink-error);
+}
+
+/* req-451: a load shorter than the delay never shows; the placeholder holds its room meanwhile. */
+.state-loading.is-pending {
+  visibility: hidden;
+}
+
+.state-skeleton {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--state-skeleton);
+}
+
+/* ---- Polish: motion (req-414) ----
+   Short, ease-out, never over 200 ms, nothing that bounces, and only where something changes.
+   Hover and press: colour only, 100 ms. Menu and tooltip: fade + 2 px, 140 ms. Panel body: 160 ms.
+   Toast: slide 8 px, 160 ms. Dialog: fade + scale 0.98, 180 ms. With "reduce motion" set in the
+   system everything is instant. */
+:root {
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur-press: 100ms;
+  --dur-menu: 140ms;
+  --dur-fold: 160ms;
+  --dur-toast: 160ms;
+  --dur-dialog: 180ms;
+  --led-cycle: 2.4s; /* one pulse of a running activity light (req-628) */
+}
+
+/* ---- Activity light (req-628, owner 2026-11-27): a light that shows work in progress pulses like an
+   LED -- the core swells from half to full colour with a soft glow around it, then falls back; it never
+   goes out. The element sets `--led` to its colour and `animation: led-glow var(--led-cycle) ...`.
+   Failed, idle and every badge (needs you, news) stay still. Reduced motion: still, full colour. ---- */
+@keyframes led-glow {
+  0%,
+  100% {
+    background: color-mix(in srgb, var(--led) 55%, transparent);
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    background: var(--led);
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--led) 28%, transparent),
+      0 0 8px 1px color-mix(in srgb, var(--led) 55%, transparent);
+  }
+}
+
+@keyframes motion-menu-in {
+  from {
+    opacity: 0;
+    translate: 0 -2px;
+  }
+}
+
+@keyframes motion-toast-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@keyframes motion-dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+
+@keyframes motion-fold-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+button,
+[role='button'],
+[role='menuitem'],
+[role='tab'],
+[role='option'],
+[tabindex],
+summary,
+label,
+input,
+textarea,
+select,
+a,
+.node,
+.row,
+.tab,
+.day {
+  transition:
+    background-color var(--dur-press) var(--ease-out),
+    filter var(--dur-press) var(--ease-out),
+    color var(--dur-press) var(--ease-out),
+    border-color var(--dur-press) var(--ease-out);
+}
+
+/* What a plugin draws itself names these keyframes in its own stylesheet. */
+.ctx-menu,
+.popover,
+.emoji-panel,
+.picker-pop,
+.assistant-anchored,
+.cm-tooltip,
+.tooltip {
+  animation: motion-menu-in var(--dur-menu) var(--ease-out);
+}
+
+.dialog,
+.plugin-modal {
+  animation: motion-dialog-in var(--dur-dialog) var(--ease-out);
+}
+
+.toast {
+  animation: motion-toast-in var(--dur-toast) var(--ease-out);
+}
+
+/* A panel unfolds with a short fade; its height follows the dock's own sizing. */
+.body-wrap:not(.folded) > .body {
+  animation: motion-fold-in var(--dur-fold) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- Polish: the shared edges (req-415) ----
+   Scrollbars (above), the tooltip, menus and dropdowns, dialogs and the keyboard focus ring:
+   one make each, for base and plugins. */
+:root {
+  --scroll-thumb: color-mix(in srgb, var(--text-primary) 22%, transparent);
+  --scroll-thumb-hover: color-mix(in srgb, var(--text-primary) 38%, transparent);
+  --tooltip-bg: color-mix(in srgb, var(--text-primary) 14%, var(--surface-chrome));
+  --menu-row-h: 28px;
+  --dialog-w: 420px; /* a plain question */
+  --dialog-w-content: 860px; /* a dialog that carries content to read */
+  --dialog-w-review: 1120px; /* a side-by-side review */
+}
+
+/* The tooltip: name, then the shortcut dimmed. Shown by `TooltipService` after 500 ms. */
+.tooltip {
+  position: fixed;
+  z-index: 3000;
+  display: flex;
+  gap: 10px;
+  max-width: 320px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--tooltip-bg);
+  box-shadow: var(--popover-shadow);
+  color: var(--text-primary);
+  font-size: var(--fs-text);
+  line-height: 18px;
+  pointer-events: none;
+}
+
+/* What waits or runs there, under a bold name. */
+.tooltip.stated {
+  flex-direction: column;
+  gap: var(--space-1);
+  font-weight: 600;
+}
+
+.tooltip-state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 400;
+}
+
+.tooltip-state::before {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.tooltip-state[data-mark='waiting']::before {
+  background: var(--needs-you);
+}
+
+.tooltip-state[data-mark='running']::before {
+  border: 2.5px solid var(--running);
+}
+
+.tooltip-key {
+  flex: none;
+  color: var(--text-faint);
+}
+
+/* Context menus and dropdowns: 28 px rows, 14 px, the shortcut dimmed at the right. The selector is
+   doubled to win over the per-component copies of the same menu. */
+.ctx-menu.ctx-menu.ctx-menu button,
+.popover .row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--menu-row-h);
+  min-height: var(--menu-row-h);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
+  font-size: var(--fs-text);
+  line-height: 1;
+}
+
+/* A row that cannot be used now stays in its place; its tooltip says why. */
+.ctx-menu button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ctx-menu .ctx-key,
+.ctx-menu .shortcut,
+.popover .hint {
+  flex: none;
+  margin-left: auto;
+  font-size: var(--fs-text);
+  color: var(--text-faint);
+}
+
+/* Dialogs: three widths by what they carry (the tokens above, read by each dialog's own `.dialog`);
+   the primary button sits right, Escape closes. */
+
+/* The title of a base dialog: UI sans, --fs-title 14 / 600 (req-470, req-502) -- one rule for every dialog, not a copy
+   each; `.dialog` is the box every base dialog draws. */
+.dialog h2 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-title);
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+/* The keyboard focus ring: 2 px accent at offset 2, from :focus-visible only, everywhere. Text
+   fields and the editor keep their own focus look (a field is focused by a click, not only the keys). */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[contenteditable]:focus-visible,
+.cm-editor :focus-visible {
+  outline: none;
+}

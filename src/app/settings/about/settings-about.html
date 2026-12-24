@@ -1,0 +1,96 @@
+<!-- i18n: catalog -->
+<app-settings-pane
+  [title]="'settings.about.title' | t"
+  [description]="'settings.about.description' | t"
+>
+  <app-set-card [title]="'settings.about.section.application' | t" section="application">
+    @if (about.appInfo(); as info) {
+      <div class="sc-block">
+        <!-- i18n-ignore --><img class="app-mark" [src]="theme.markUrl()" alt="drey" />
+      </div>
+      <app-set-row [label]="'settings.about.name' | t">
+        <!-- i18n-ignore --><span class="sc-value">drey</span>
+      </app-set-row>
+      <app-set-row [label]="'settings.about.app_version' | t">
+        <span class="sc-value">{{ info.appVersion }}</span>
+      </app-set-row>
+      @if (about.buildInfo(); as build) {
+        <app-set-row [label]="'settings.about.build' | t">
+          <span class="sc-value">{{ build.buildNumber }} · {{ build.commit }}</span>
+        </app-set-row>
+        @if (build.branch) {
+          <app-set-row [label]="'settings.about.branch' | t">
+            <span class="sc-value">{{ build.branch }}</span>
+          </app-set-row>
+        }
+        @if (build.checkoutPath) {
+          <app-set-row [label]="'settings.about.checkout' | t">
+            <span class="sc-value">{{ build.checkoutPath }}</span>
+          </app-set-row>
+        }
+      }
+      <app-set-row [label]="'settings.about.copyright' | t">
+        <span class="sc-value">{{ 'settings.about.copyright_value' | t }}</span>
+      </app-set-row>
+      <app-set-row [label]="'settings.about.electron' | t">
+        <span class="sc-value">{{ info.electronVersion }}</span>
+      </app-set-row>
+      <app-set-row [label]="'settings.about.chromium' | t">
+        <span class="sc-value">{{ info.chromeVersion }}</span>
+      </app-set-row>
+      <app-set-row [label]="'settings.about.node' | t">
+        <span class="sc-value">{{ info.nodeVersion }}</span>
+      </app-set-row>
+      <app-set-row [label]="'settings.about.platform' | t">
+        <span class="sc-value">{{ info.platform }}</span>
+      </app-set-row>
+    } @else {
+      <div class="sc-block">
+        <p class="sc-desc">{{ 'settings.about.no_info' | t }}</p>
+      </div>
+    }
+  </app-set-card>
+
+  <app-settings-builds />
+
+  <app-settings-updates />
+
+  <app-set-card [title]="'settings.about.section.licenses' | t" section="licenses">
+    <div class="sc-block">
+      <p class="sc-desc">{{ 'settings.about.licenses.intro' | t }}</p>
+
+      @if (about.licensesError(); as error) {
+        <p class="sc-desc">{{ 'settings.about.licenses.error' | t: { error: error } }}</p>
+      } @else if (about.licenses().length === 0) {
+        <app-state kind="loading" [text]="'settings.about.licenses.loading' | t" />
+      } @else {
+        <p class="sc-desc">
+          {{ 'settings.about.licenses.count' | t: { n: about.licenses().length } }}
+        </p>
+        <ul class="list deps">
+          @for (dep of about.licenses(); track dep.name) {
+            <li class="dep">
+              <details>
+                <summary>
+                  <span class="dep-name mono">{{ dep.name }}</span>
+                  <span class="dep-version mono">{{ dep.version }}</span>
+                  <span class="dep-license">{{ dep.license }}</span>
+                </summary>
+                @if (dep.repository) {
+                  <a class="dep-repo mono" [href]="dep.repository" target="_blank" rel="noreferrer">
+                    {{ dep.repository }}
+                  </a>
+                }
+                @if (dep.licenseText) {
+                  <pre class="dep-text">{{ dep.licenseText }}</pre>
+                } @else {
+                  <p class="field-hint">{{ 'settings.about.licenses.no_text' | t }}</p>
+                }
+              </details>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </app-set-card>
+</app-settings-pane>

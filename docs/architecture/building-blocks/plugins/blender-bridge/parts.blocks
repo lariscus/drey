@@ -1,0 +1,17 @@
+above: Owner: uses panels, chats, allows code | Conversation core: draws the Blender conversation
+Drey / Plugins / Blender
+  In the window [entry]
+    BlenderPanel etc.: live picture, scene switches, settings, Files menu
+    registerTarget: shows the chat about the scene
+    registerApprovals [guard]: approval of code, hand-over of a ticket
+  --
+  In the main process
+    BlenderBridge: answers the window, asks it questions
+    PiaTurnHost > capabilities/conversation.md: lead the model through one message
+    --
+    ToolRunner [guard] > capabilities/running-code.md: checks, asks and runs each tool
+    ProjectContext: vault, project file and address of Blender
+    --
+    BlenderService: the operations and the fixed Python programs
+    BlenderConnector > capabilities/connection.md: one request at a time to the add-on
+below: Model connection: calls the model | Read point: judges each file | Vault layer: reads scripts, announces renders | Blender with add-on: runs the scene

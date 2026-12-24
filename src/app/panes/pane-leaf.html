@@ -1,0 +1,28 @@
+@if (pane(); as p) {
+  @if (p.tabs.length > 0) {
+    @if (!ringColumn()) {
+      <app-tab-bar [paneId]="paneId()" />
+    }
+    @if (activeDoc(); as doc) {
+      @if (diagramChange()) {
+        <app-diagram-change />
+      } @else if (doc.kind === 'image') {
+        <app-image-tab [path]="doc.path" [vaultId]="doc.vaultId" [focused]="focused()" />
+      } @else if (doc.kind === 'pdf') {
+        <app-pdf-tab [path]="doc.path" [vaultId]="doc.vaultId" [focused]="focused()" />
+      } @else if (pluginDocKind(); as dk) {
+        <app-plugin-doc-host [contrib]="dk" [path]="doc.path" [focused]="focused()" />
+      } @else if (pluginDocKind() === null) {
+        <div class="empty">
+          <p>This tab's kind is not available - its plugin is disabled or failed to load.</p>
+        </div>
+      } @else {
+        <app-editor [paneId]="paneId()" />
+      }
+    }
+  } @else {
+    <div class="empty">
+      <p>Select a file in the Files panel, or click a calendar day to start a note.</p>
+    </div>
+  }
+}

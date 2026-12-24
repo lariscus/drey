@@ -1,0 +1,82 @@
+:host {
+  position: relative;
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  align-self: stretch;
+}
+
+/* The row: its content in a line, scrolling sideways with no bar. Once the arrows show it keeps
+   clear of their 24 px slots. */
+.scroller {
+  position: relative;
+  display: flex;
+  align-items: var(--strip-align, center);
+  gap: 2px;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  --fade-l: 0px;
+  --fade-r: 0px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+}
+
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.scroller.over {
+  margin: 0 var(--space-5);
+}
+
+/* Where an arrow cuts the content, it fades out over about one and a half characters; at an end
+   nothing is cut and nothing fades. */
+.scroller.cut-left {
+  --fade-l: 11px;
+}
+
+.scroller.cut-right {
+  --fade-r: 11px;
+}
+
+/* The arrows: flat, white while they can be pressed, grey and dead at the end they cannot go to. */
+.sa {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  z-index: 1;
+}
+
+.sa.left {
+  left: 0;
+}
+
+.sa.right {
+  right: 0;
+}
+
+.sa:hover:not(:disabled) {
+  background: var(--fill);
+}
+
+.sa:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.sa:disabled {
+  color: var(--text-5);
+  cursor: default;
+}

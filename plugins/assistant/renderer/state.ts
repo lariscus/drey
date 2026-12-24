@@ -1,0 +1,259 @@
+/**
+ * The Assistant's half of its chat (req-962, ADR-0133). The conversation — which chat is open, its note, the
+ * running turn, Stop, the restart — is the base's (`ModelConversation`, `api.conversations.openModelConversation`);
+ * this keeps what is the Assistant's own: what rides a message (`message-parts.ts`, the shared chips), how that
+ * becomes a turn and what its result means (`ask-preparer.ts`). Its ports are injected; no DOM.
+ */
+import type { AskRequest, AssistantOutcome } from '../shared/ask';
+import type { ChatAnswerMeta } from '../shared/chat-question.js';
+import type { CommentSuggestResult, ConversationMessage, ModelConversation, ModelConversationSpec, ModelTurnParts, TurnRequest } from '../../../shared/plugin-api/renderer';
+import type { FileReader } from './ask-parts.js';
+import { AskPreparer } from './ask-preparer.js';
+import type { ChatSummary } from '../shared/chat-note.js';
+import { ipcErrorMessage } from '../../../shared/ipc-error';
+import type { RefusedAttachment } from '../../../shared/conversation';
+import { isAutoSavePath } from '../../../shared/structural-folders';
+import { MessageParts, type NoteDoc } from './message-parts.js';
+import type { AssistantShared, VaultEntry } from './assistant-shared.js';
+import { docKeyOf, type PanelWork } from './work.js';
+
+/** What a turn of the Assistant hands back beside the base's fields (`TurnResult.detail`, the engine's result). */
+export interface AssistantTurnDetail {
+  readonly outcome: AssistantOutcome;
+}
+
+/** Everything the state needs from the host API; injected for testability. */
+export interface AssistantPorts extends FileReader {
+  /** The base's conversation for the Assistant's responder. */
+  openConversation(spec: Omit<ModelConversationSpec, 'responder'>): ModelConversation;
+  /** The ask as the parts of a turn: the base's fields and the Assistant's own blocks; `notice` says once what went without. */
+  turnParts(request: AskRequest): Promise<{ readonly parts: ModelTurnParts; readonly notice?: string }>;
+  /** The Assistant's own cards of an answer (`turn-cards.ts`). */
+  readonly turnCards: NonNullable<ModelConversationSpec['cards']>;
+  /** Native file dialog; each pick is staged into the vault and returned as a chip path. `skipped`: neither text nor image. */
+  attachExternal(referenceNote: string): Promise<{ staged: { path: string; kind: 'file' | 'image' }[]; skipped: string[] }>;
+  /** Milestone 857's later change: what main left out of a message, in the catalog's words. */
+  describeRefused?(refused: readonly RefusedAttachment[]): string;
+  /**
+   * req-585: the note a message carries is the panel's note, not the tab in focus: a held chat (a draft, a running
+   * turn) keeps its note while the owner looks elsewhere.
+   */
+  readonly noteDoc: NoteDoc;
+  /**
+   * A proposed new text for a note becomes a change in its comments (req-404, req-830: one change with its places and,
+   * when given, `why` as its reason): nothing is written into the note. Resolves to how many places were written and,
+   * when the store refused the change, why (D-284). `vaultId`: the note's own vault, whatever tab is in front by now;
+   * `null` only for a note the message named no vault for.
+   */
+  suggestChange(request: { vaultId: string | null; path: string; after: string; why?: string }): Promise<CommentSuggestResult>;
+  /** Whether Settings has anything switched on that leaves the machine (live); the Web chip shows only then. */
+  externalTools(): Promise<boolean>;
+  /** The registered vaults of the workspace in front. */
+  listVaults(): Promise<readonly VaultEntry[]>;
+}
+
+export interface AskOptions {
+  readonly selection?: string;
+  readonly answers?: readonly ChatAnswerMeta[];
+  /** req-945 B2 (SDK 1.174): the turn the base host handed over; its parts ride instead of the state's chips. */
+  readonly turn?: TurnRequest;
+  readonly signal?: AbortSignal;
+}
+
+/**
+ * One conversation of the Assistant (req-854): the base's, in the plugin's words, and what its next message carries
+ * (`parts`). `shared` is the plugin's store: the Vault and the Web chip, the vault registry.
+ */
+export class AssistantState {
+  readonly parts: MessageParts;
+  private readonly conversation: ModelConversation;
+  private readonly listeners = new Set<() => void>();
+  private readonly offs: (() => void)[];
+  private bound: PanelWork | null = null;
+
+  constructor(
+    private readonly ports: AssistantPorts,
+    private readonly shared: AssistantShared,
+  ) {
+    const notify = (): void => this.notify();
+    this.parts = new MessageParts(ports.noteDoc, notify);
+    const preparer = new AskPreparer({ ports, shared, parts: this.parts, chat: () => this.activeChatPath() });
+    this.conversation = ports.openConversation({
+      prepare: (ask) => preparer.prepare(ask),
+      landed: (result) => preparer.landed(result),
+      cards: ports.turnCards,
+    });
+    this.offs = [shared.subscribe(notify), this.conversation.subscribe(notify)];
+  }
+
+  /** req-854: this conversation's id. */
+  id(): string {
+    return this.conversation.id;
+  }
+
+  chats(): readonly ChatSummary[] {
+    return this.conversation.chats().map((chat) => ({ path: chat.id, title: chat.title, updated: chat.updated, note: chat.document ?? null }));
+  }
+
+  chatsFailed(): boolean {
+    return this.conversation.chatsFailed();
+  }
+
+  refreshChats(): Promise<void> {
+    return this.conversation.refreshChats();
+  }
+
+  /** req-697: what a NEW chat binds to — a note after *new chat on the open note*, the day or null (general) otherwise. */
+  work(): PanelWork | null {
+    return this.bound;
+  }
+
+  /** req-697: the open document's doc key (`<vault>::<path>`), the `note:` of its chats; null without a text document. */
+  openDocKey(): string | null {
+    const path = this.parts.notePath();
+    return path === null ? null : docKeyOf(this.ports.noteDoc(path)?.vaultId ?? null, path);
+  }
+
+  /** req-697: the chats bound to the open document, newest first — what the door counts. */
+  docChats(): readonly ChatSummary[] {
+    const key = this.openDocKey();
+    return key === null ? [] : this.chats().filter((one) => one.note === key);
+  }
+
+  /** The open chat's path, or null when the next ask starts a NEW chat. */
+  activeChatPath(): string | null {
+    return this.conversation.chat();
+  }
+
+  newChatToken(): string | null {
+    return this.conversation.newChatToken();
+  }
+
+  /** The open chat's turns, and the running one, as the host draws them. */
+  messages(): readonly ConversationMessage[] {
+    return this.conversation.messages();
+  }
+
+  live(): readonly ConversationMessage[] {
+    return this.conversation.live();
+  }
+
+  asking(): boolean {
+    return this.conversation.asking();
+  }
+
+  /** When the running turn started (ms), or null. */
+  since(): number | null {
+    return this.conversation.since();
+  }
+
+  error(): string | null {
+    return this.conversation.error();
+  }
+
+  notice(): string | null {
+    return this.conversation.notice();
+  }
+
+  dismiss(): void {
+    this.conversation.say({});
+  }
+
+  /** Says which attachments did not go with the message, and why (the notice line). */
+  noteRefused(refused: readonly RefusedAttachment[]): void {
+    if (refused.length > 0 && this.ports.describeRefused !== undefined) {
+      this.conversation.say({ notice: this.ports.describeRefused(refused) });
+    }
+  }
+
+  /**
+   * req-585, req-697: places the chat on a work — a note (its bound chats; a new one binds to it) or the day — opening
+   * its newest chat or a new one; `chat` opens that chat instead, `null` a new one. Skipped while a turn runs.
+   */
+  async followWork(work: PanelWork, chat?: string | null): Promise<void> {
+    if (!this.asking()) {
+      this.bound = work;
+      await this.conversation.place(placeOf(work), chat);
+    }
+  }
+
+  openChat(path: string): Promise<void> {
+    return this.conversation.open(path);
+  }
+
+  newChat(): void {
+    if (!this.asking()) {
+      this.bound = null; // req-697: a chat begun with New chat is general; only a document's own start binds
+      this.conversation.startNew();
+    }
+  }
+
+  /** Sends a question; false when it was not sent (so the composer can keep the text). */
+  ask(question: string, options: AskOptions = {}): Promise<boolean> {
+    const { turn, signal, ...data } = options;
+    // A card's answer is of the chat it stands in; a Retry asks for the chat it cut.
+    return this.conversation.ask(question, { data, onScreen: options.answers !== undefined, ...(turn === undefined ? {} : { turn }), ...(signal === undefined ? {} : { signal }) });
+  }
+
+  /**
+   * Replay (req-374): rewinds to just before the question `messageId` names (an answer's: the one it replied to), puts that question's attached notes and
+   * images back as chips, and returns its text for the composer; null when nothing was rewound.
+   */
+  async restartFrom(messageId: string): Promise<string | null> {
+    const removed = await this.conversation.rewind(messageId);
+    // What rode the question rides again. The note chip is the open note (addFile re-includes it if it was left
+    // out); a `.drafts/` snapshot belongs to a scratch chip that is still there, so it is not attached twice.
+    for (const attachment of removed?.attachments ?? []) {
+      if (attachment.kind === 'image') {
+        this.parts.addImage(attachment.path);
+      } else if (!isAutoSavePath(attachment.path, this.shared.chatsDir())) {
+        this.parts.addFile(attachment.path);
+      }
+    }
+    return removed?.text ?? null;
+  }
+
+  cancelRunning(): void {
+    this.conversation.stop();
+  }
+
+  /** Stages external files into the vault and adds chips. Returns how many landed. */
+  async attachExternal(): Promise<number> {
+    // The reference decides where the staged copies land (its attachments/ folder): the chat being built, else the open note.
+    try {
+      const { staged, skipped } = await this.ports.attachExternal(this.activeChatPath() ?? this.parts.notePath() ?? 'chats/scratch.md');
+      staged.forEach((item) => (item.kind === 'image' ? this.parts.addImage(item.path) : this.parts.addFile(item.path)));
+      if (skipped.length > 0) {
+        this.conversation.say({ notice: `Skipped ${skipped.join(', ')} — not a text or image file.` });
+      }
+      return staged.length;
+    } catch (error) {
+      this.conversation.say({ error: ipcErrorMessage(error) });
+      return 0;
+    }
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    this.shared.ensureLoaded();
+    return () => this.listeners.delete(listener);
+  }
+
+  /** req-854: the conversation goes away: its running turn is stopped, its listeners are released. */
+  dispose(): void {
+    this.conversation.dispose();
+    this.offs.splice(0).forEach((off) => off());
+    this.listeners.clear();
+  }
+
+  private notify(): void {
+    for (const listener of [...this.listeners]) {
+      listener();
+    }
+  }
+}
+
+/** How a work places the chat: the base knows documents and days; no chat note is a ticket's. */
+function placeOf(work: PanelWork): { document: string } | { day: string } {
+  return work.kind === 'note' ? { document: work.key } : { day: work.kind === 'day' ? work.day : '' };
+}

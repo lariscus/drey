@@ -1,0 +1,11 @@
+{
+  "id": "git",
+  "name": "Git",
+  "version": "1.0.0",
+  "requires": { "sdk": "1.225" },
+  "description": "Shows which files of a Git repository changed. Commit, push, pull, switch branches, compare and discard changes. Uses the Git installed on your computer.",
+  "author": "Drey",
+  "main": "main/index.js",
+  "renderer": "renderer/index.js",
+  "css": ["renderer/git.css"]
+}

@@ -1,0 +1,15 @@
+<app-band-bar />
+<div class="columns" #area>
+  @for (slot of pager.slots(); track $index; let first = $first) {
+    @if (!first) {
+      <div class="seam" aria-hidden="true"></div>
+    }
+    @if (slot !== null) {
+      <div class="column" [class.frame]="slot === pager.frameKey()" [attr.data-ring-entry]="slot">
+        <app-pane-leaf [paneId]="slot" />
+      </div>
+    } @else {
+      <div class="column gap" aria-hidden="true"></div>
+    }
+  }
+</div>

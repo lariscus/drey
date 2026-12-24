@@ -1,0 +1,472 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+/*
+ * A form dialog (artboard NewWorkspaceDialog, req-535): 420 px, primary right, Escape closes.
+ * Nothing in it scrolls and nothing clips — the menus float over the footer and the edge; only
+ * the list of extra entries scrolls, and only on a window too small for it.
+ */
+.dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--dialog-w), calc(100vw - 48px));
+  height: fit-content;
+  max-height: calc(100vh - 64px);
+  margin: auto;
+  background: var(--surface-chrome);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  box-shadow: var(--dialog-shadow);
+}
+
+h2 {
+  padding: 20px 20px var(--space-4);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 0 20px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--fs-text);
+  color: var(--text-3);
+}
+
+.input {
+  flex: none;
+  box-sizing: border-box;
+  height: 32px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text-heading);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+}
+
+.row .input {
+  flex: 1;
+}
+
+.input.path {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-primary);
+  user-select: text;
+}
+
+/* About: 3 lines even when empty, grows with the text to 8, then scrolls inside. */
+.input.area {
+  height: auto;
+  min-height: calc(3 * 20px + 12px + 2px);
+  max-height: calc(8 * 20px + 12px + 2px);
+  padding: 6px 10px;
+  line-height: 20px;
+  field-sizing: content;
+  overflow-y: auto;
+  resize: none;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.input.bad,
+.input.bad:focus {
+  border-color: var(--status-deleted);
+}
+
+.input:disabled,
+.held .input,
+.held .icon-pick {
+  color: var(--text-4);
+}
+
+.icon-pick {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text-4);
+  cursor: pointer;
+}
+
+.icon-pick:hover:not(:disabled) {
+  background: var(--hover-bg-strong);
+}
+
+.icon-pick:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.icon-pick:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.icon-pick:disabled {
+  cursor: default;
+}
+
+.icon-pick .glyph {
+  font-size: var(--fs-title);
+  line-height: 1;
+}
+
+.btn.change {
+  flex: none;
+  height: 32px;
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-text);
+  line-height: 20px;
+  color: var(--text-3);
+}
+
+.hint > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hint app-icon {
+  flex: none;
+  color: var(--text-4);
+}
+
+.hint app-icon.bad {
+  color: var(--status-deleted);
+}
+
+.hint app-icon.ok {
+  color: var(--status-added);
+}
+
+.hint.error {
+  align-items: flex-start;
+}
+
+.hint.error > span {
+  white-space: normal;
+}
+
+.hint.error app-icon {
+  margin-top: 2px;
+}
+
+.hint.error small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+  color: var(--text-4);
+  overflow-wrap: anywhere;
+}
+
+.btn.hint-action {
+  flex: none;
+  margin-left: auto;
+  height: 24px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.extra {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.src {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  font-size: var(--fs-text);
+  color: var(--text-primary);
+}
+
+.src app-icon {
+  flex: none;
+  color: var(--text-4);
+}
+
+.anchor {
+  position: relative;
+}
+
+.add {
+  align-self: flex-start;
+}
+
+.quiet-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin-left: -8px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-3);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  cursor: pointer;
+}
+
+.quiet-link:hover:not(:disabled),
+.quiet-link[aria-expanded='true'] {
+  background: var(--fill);
+  color: var(--text-heading);
+}
+
+.quiet-link:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-heading);
+}
+
+.quiet-link:disabled {
+  color: var(--text-4);
+  cursor: default;
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: 20px;
+}
+
+/* Disabled is greyed and has no hover (aria-disabled keeps it focusable and announced). */
+.btn.primary[aria-disabled='true'],
+.btn.primary[aria-disabled='true']:hover,
+.btn.primary[aria-disabled='true']:active {
+  background: var(--fill);
+  color: var(--text-4);
+  cursor: default;
+}
+
+.ctx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 42;
+}
+
+.ctx-menu {
+  position: absolute;
+  z-index: 43;
+  display: flex;
+  flex-direction: column;
+  min-width: 240px;
+  padding: var(--space-1);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.add-menu {
+  left: -8px;
+  top: 32px;
+}
+
+.location-menu {
+  right: 0;
+  top: 36px;
+  min-width: 220px;
+}
+
+.ctx-menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--menu-row-h);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  text-align: left;
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.ctx-menu button:hover,
+.ctx-menu button:focus-visible {
+  background: var(--hover-bg-strong);
+}
+
+.ctx-menu button:active {
+  background: var(--press-bg);
+}
+
+.ctx-menu button app-icon {
+  flex: none;
+  color: var(--text-4);
+}
+
+/*
+ * Code repositories (req-644b, board option A): a group head under a line, one row per
+ * repository on the quiet fill, the open clone field, Add repository, and the layout preview.
+ */
+.repos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.dsec {
+  margin: 6px 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--divider-faint);
+  font-size: var(--fs-text);
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--text-heading);
+}
+
+.list {
+  gap: 10px;
+}
+
+.drow {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: var(--space-2) 10px;
+  border-radius: var(--radius-control);
+  background: var(--fill);
+  font-size: var(--fs-text);
+  line-height: 20px;
+}
+
+.drow > app-icon {
+  flex: none;
+  margin-top: 3px;
+  color: var(--text-4);
+}
+
+.drow .icon-btn {
+  flex: none;
+}
+
+.dm {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.dn {
+  color: var(--text-heading);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dd {
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+
+.df {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-3);
+}
+
+.df .input.small {
+  flex: 1;
+  height: 26px;
+}
+
+.dtree {
+  padding: var(--space-2) 10px;
+  border: 1px solid var(--divider-faint);
+  border-radius: var(--radius-card);
+  font-size: var(--fs-text);
+  line-height: 20px;
+  color: var(--text-3);
+}
+
+.tl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.tl.inside {
+  padding-left: 20px;
+}
+
+.tl app-icon {
+  flex: none;
+  color: var(--text-4);
+}
+
+.tl b {
+  font-weight: 400;
+  color: var(--text-primary);
+}
+
+.tl span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

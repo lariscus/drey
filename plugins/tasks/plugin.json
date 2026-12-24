@@ -1,0 +1,11 @@
+{
+  "id": "tasks",
+  "name": "Tasks",
+  "version": "1.2.0",
+  "requires": { "sdk": "1.208" },
+  "description": "Collects the checkboxes and #task lines of all your notes in one list, in the Find panel.",
+  "author": "Drey",
+  "main": "main/index.js",
+  "renderer": "renderer/index.js",
+  "css": ["renderer/tasks.css"]
+}

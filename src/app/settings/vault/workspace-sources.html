@@ -1,0 +1,85 @@
+<!-- i18n: catalog -->
+<!-- req-600/602/703: the folders of one workspace — one list, a Read only switch on each. -->
+@let view = workspace();
+<app-set-card [title]="'workspace.settings.sources' | t" section="sources">
+  @for (source of view.sources; track source.vaultId) {
+      <app-set-row class="ws-in-kind" [label]="source.name" [attr.data-source]="source.name" [attr.data-kind]="source.kind">
+        <p sc-desc class="sc-desc" [class.ws-missing]="!source.exists && source.clone === undefined">{{ sourceLine(source) }}</p>
+        @if (source.kind === 'main') {
+          <button type="button" class="ghost" [disabled]="!source.exists" (click)="reveal(source)">{{ 'workspace.settings.main_folder_reveal' | t }}</button>
+        } @else {
+          <span class="ws-actions">
+          @if (source.clone?.state === 'cloning') {
+            <span class="ws-tag" data-clone="cloning">{{ 'workspace.clone.progress' | t: { percent: source.clone?.percent ?? 0 } }}</span>
+            <button type="button" class="ghost" (click)="ws.cancelClone(view.id, source.name)">{{ 'workspace.clone.cancel' | t }}</button>
+          } @else if (source.clone?.state === 'failed') {
+            <span class="ws-tag ws-failed" data-clone="failed" [title]="source.clone?.error ?? ''">{{ 'workspace.clone.failed' | t }}</span>
+            <button type="button" class="ghost" (click)="ws.clone(view.id, source.name)">{{ 'workspace.clone.retry' | t }}</button>
+          } @else if (!source.exists) {
+            @if (source.url !== undefined) {
+              <button type="button" class="ghost" (click)="ws.clone(view.id, source.name)">{{ 'workspace.clone.one' | t }}</button>
+            }
+            <button type="button" class="ghost" (click)="ws.locate(view.id, source.vaultId)">{{ 'workspace.locate' | t }}</button>
+          }
+          <label class="ws-ro">
+            <span class="ws-tag">{{ 'workspace.read_only' | t }}</span>
+            <input
+              type="checkbox"
+              role="switch"
+              class="sc-switch"
+              data-action="read-only"
+              [checked]="source.readOnly === true"
+              [disabled]="source.clone?.state === 'cloning'"
+              (change)="ws.setReadOnly(view.id, source.name, $any($event.target).checked)"
+            />
+          </label>
+          @if (source.localGit !== undefined && source.clone === undefined) {
+            <button type="button" class="ghost" data-action="add-remote" [attr.aria-expanded]="remoteFor() === source.name" (click)="openRemote(source.name)">{{ 'workspace.settings.add_remote' | t }}</button>
+          }
+          <button type="button" class="ghost" (click)="ws.removeSource(view.id, source.name)">{{ 'workspace.remove_source' | t }}</button>
+          </span>
+        }
+      </app-set-row>
+      @if (source.kind === 'repository' && source.exists && source.clone === undefined) {
+        <app-set-row class="ws-in-kind ws-branch" [sub]="true" key="workspace.branch" [for]="'ws-branch-' + source.vaultId" [label]="'workspace.settings.branch' | t" [attr.data-branch-for]="source.name">
+          @if (branchError()?.name === source.name) {
+            <p sc-desc class="sc-desc ws-failed" role="alert" data-error="branch">{{ branchError()?.detail }}</p>
+          }
+          <select [id]="'ws-branch-' + source.vaultId" [disabled]="settingBranch() === source.name" (change)="setBranch(source.name, $any($event.target).value)">
+            @for (branch of branchChoices(source); track branch) {
+              <option [value]="branch" [selected]="branch === source.branch">{{ branch }}</option>
+            }
+          </select>
+        </app-set-row>
+      }
+      @if (remoteFor() === source.name) {
+        <app-set-row class="ws-in-kind ws-remote" key="workspace.remoteUrl" for="ws-remote-url" [label]="'workspace.settings.remote_url' | t" [attr.data-remote-for]="source.name">
+          @if (remoteError(); as detail) {
+            <p sc-desc class="sc-desc ws-failed" role="alert" data-error="remote" [title]="detail">{{ 'workspace.new.remote_failed' | t }}</p>
+          }
+          <input id="ws-remote-url" type="text" class="sc-wide" spellcheck="false" #remoteUrl [disabled]="addingRemote()" (input)="remoteError.set(null)" (keydown.enter)="addRemote(source.name, remoteUrl.value)" (keydown.escape)="closeRemote()" />
+          <button type="button" class="ghost" data-action="add-remote-confirm" [disabled]="addingRemote()" (click)="addRemote(source.name, remoteUrl.value)">{{ 'workspace.settings.add_remote_confirm' | t }}</button>
+        </app-set-row>
+      }
+  }
+  @if (cloneUrlOpen()) {
+    <app-set-row key="workspace.cloneUrl" for="ws-clone-url" [label]="'workspace.git_url' | t">
+      <input id="ws-clone-url" type="text" class="sc-wide" spellcheck="false" #cloneUrl (keydown.enter)="cloneFrom(cloneUrl.value)" (keydown.escape)="cloneUrlOpen.set(false)" />
+      <button type="button" class="ghost" (click)="cloneFrom(cloneUrl.value)">{{ 'workspace.clone.one' | t }}</button>
+    </app-set-row>
+  }
+  @if (view.exists) {
+    <app-set-row key="workspace.add" [label]="''">
+      <span class="ws-add">
+        <button type="button" class="ghost" data-action="add-more" aria-haspopup="menu" [attr.aria-expanded]="addMenu()" (click)="addMenu.set(!addMenu())">{{ 'workspace.add_more' | t }}</button>
+        @if (addMenu()) {
+          <span class="ws-add-backdrop" appOverlayGuard (pointerdown)="addMenu.set(false)"></span>
+          <span class="ws-add-menu" role="menu">
+            <button type="button" role="menuitem" (click)="openCloneUrl()">{{ 'workspace.clone_url' | t }}</button>
+            <button type="button" role="menuitem" data-action="add-folder" (click)="add()">{{ 'workspace.add_folder' | t }}</button>
+          </span>
+        }
+      </span>
+    </app-set-row>
+  }
+</app-set-card>

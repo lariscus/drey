@@ -1,0 +1,6 @@
+@import '@drey/ui/tokens.css';
+@import '@drey/ui/cards/plan-card.css';
+
+.sample {
+  color: var(--text-primary);
+}

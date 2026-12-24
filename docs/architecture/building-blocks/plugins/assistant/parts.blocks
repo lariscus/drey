@@ -1,0 +1,16 @@
+above: Conversation core: runs turns and keeps chat notes | Crew: opens chats and offers Pia's layers
+Drey / Plugins / Assistant
+  In the window [entry]
+    AssistantState: connects the chats to the panel
+    ThreadAnswers etc.: answers comments, runs review passes
+    ComposerSeams etc.: prompts, Web button, cards, window calls
+  --
+  In the main process
+    AssistantResponder: takes a turn from the core
+    ChatEngine > capabilities/a-turn.md: owns the order of a turn
+    bindTurn etc. [guard]: decides which connection may continue a chat
+    --
+    buildNotePrompt > capabilities/the-prompt.md: composes the instructions and the messages
+    TemplateTools etc. > capabilities/tools.md: tasks, templates, questions, views, building
+    TurnManifestStore [store]: what each turn was made of
+below: Read point: judges each file | Vault toolset: reads and changes notes | Model connection > capabilities/providers.md: reaches the model

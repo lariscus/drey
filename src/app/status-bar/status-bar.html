@@ -1,0 +1,88 @@
+@if (editor.activeKind() === 'image') {
+  <span class="count">{{ imageInfo() }}</span>
+} @else if (docKindStatus(); as url) {
+  <span class="count url" [title]="url">{{ url }}</span>
+} @else {
+  <span class="count">{{ 'status.counts' | t: { words: editor.wordCount(), chars: editor.charCount() } }}</span>
+}
+@if (update.notice(); as note) {
+  <span class="update-note">{{ note }}</span>
+}
+<div class="slots">
+@if (updateItem(); as item) {
+  <button
+    type="button"
+    class="slot slot-btn update-slot"
+    data-status-item="update"
+    [title]="(item.kind === 'progress' ? 'status.update.progress_tip' : 'status.update.restart_tip') | t: { version: item.version }"
+    (click)="onUpdateClick(item.kind)"
+  >
+    @if (item.kind === 'progress') {
+      <span class="update-ring" aria-hidden="true" [style.--p]="item.percent"></span>
+      <span>{{ 'status.update.progress' | t: { percent: item.percent } }}</span>
+    } @else {
+      <span>{{ 'status.update.restart' | t }}</span>
+    }
+  </button>
+}
+@for (item of statusItems(); track item.key) {
+  @if (item.spec.commandId; as cmd) {
+    <button
+      type="button"
+      class="slot slot-btn"
+      [class.slot-open]="item.spec.expanded === true"
+      [attr.data-status-item]="item.key"
+      [attr.aria-haspopup]="item.spec.expanded === undefined ? null : 'dialog'"
+      [attr.aria-expanded]="item.spec.expanded ?? null"
+      [class.slot-has-ring]="item.spec.ring !== undefined"
+      [title]="item.spec.tooltip ?? ''"
+      [attr.aria-label]="item.spec.ring !== undefined ? (item.spec.tooltip ?? null) : null"
+      (click)="runItem(cmd)"
+    >
+      @if (item.spec.dot; as dot) {
+        <span class="slot-dot" [class]="'slot-dot dot-' + dot" aria-hidden="true"></span>
+      }
+      @if (item.spec.pips; as pips) {
+        <span class="slot-pips" aria-hidden="true">
+          @for (on of pipsOf(pips); track $index) {
+            <span class="slot-pip" [class.slot-pip-on]="on"></span>
+          }
+        </span>
+      }
+      @if (item.spec.ring; as ring) {
+        <svg class="slot-ring" aria-hidden="true" [attr.width]="14" [attr.height]="14" viewBox="0 0 14 14">
+          <circle class="slot-ring-track" [class.slot-ring-dashed]="ringShape(ring).dashed" cx="7" cy="7" [attr.r]="ringShape(ring).radius" [attr.stroke-width]="ringShape(ring).stroke" />
+          @if (ring.percent !== null) {
+            <circle [class]="'slot-ring-arc slot-ring-' + ring.tone" cx="7" cy="7" [attr.r]="ringShape(ring).radius" [attr.stroke-width]="ringShape(ring).stroke" [attr.stroke-dasharray]="ringShape(ring).arc" transform="rotate(-90 7 7)" />
+          }
+        </svg>
+      }
+      @if (item.icon; as ic) {
+        <app-icon [name]="ic" />
+      }
+      @if (item.spec.text !== '') {
+        <span class="slot-text" [class]="item.spec.ring ? 'slot-text slot-tone-' + item.spec.ring.tone : 'slot-text'">{{ item.spec.text }}</span>
+      }
+    </button>
+  } @else {
+    <span class="slot" [attr.data-status-item]="item.key" [title]="item.spec.tooltip ?? ''">
+      @if (item.spec.dot; as dot) {
+        <span class="slot-dot" [class]="'slot-dot dot-' + dot" aria-hidden="true"></span>
+      }
+      @if (item.spec.pips; as pips) {
+        <span class="slot-pips" aria-hidden="true">
+          @for (on of pipsOf(pips); track $index) {
+            <span class="slot-pip" [class.slot-pip-on]="on"></span>
+          }
+        </span>
+      }
+      @if (item.icon; as ic) {
+        <app-icon [name]="ic" />
+      }
+      @if (item.spec.text !== '') {
+        <span>{{ item.spec.text }}</span>
+      }
+    </span>
+  }
+}
+</div>

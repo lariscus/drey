@@ -1,0 +1,85 @@
+import { EventEmitter } from 'node:events';
+import * as http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * The bridge is a script a foreign client starts with `node`: it reads stdin when it is loaded. Here its reader is
+ * an emitter, and the endpoint a server that answers everything or a port nobody listens on.
+ */
+const stdin = new EventEmitter();
+vi.mock('node:readline', () => ({ createInterface: () => stdin }));
+
+const REQUEST = '{"jsonrpc":"2.0","id":7,"method":"tools/list"}';
+const NOTIFICATION = '{"jsonrpc":"2.0","method":"notifications/initialized"}';
+const REPLY = '{"jsonrpc":"2.0","id":3,"result":{}}';
+
+let server: http.Server | null = null;
+
+async function listen(answer: string): Promise<number> {
+  server = http.createServer((_req, res) => res.end(answer));
+  await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
+  return (server.address() as AddressInfo).port;
+}
+
+async function closed(): Promise<void> {
+  await new Promise<void>((resolve) => (server === null ? resolve() : server.close(() => resolve())));
+  server = null;
+}
+
+/** What the bridge writes for these lines, then for two more requests: by the second answer the line's own has been written. */
+async function answersTo(port: number, lines: readonly string[]): Promise<unknown[]> {
+  const written: unknown[] = [];
+  vi.resetModules();
+  stdin.removeAllListeners();
+  vi.stubEnv('DREY_MCP_PORT', String(port));
+  const out = vi.spyOn(process.stdout, 'write').mockImplementation((text) => written.push(JSON.parse(String(text))) > 0);
+  try {
+    await import('./stdio-bridge.js');
+    for (const line of lines) {
+      stdin.emit('line', line);
+      for (const through of [REQUEST, REQUEST]) {
+        const before = written.length;
+        stdin.emit('line', through);
+        await vi.waitFor(() => expect(written.length).toBeGreaterThan(before));
+      }
+    }
+  } finally {
+    out.mockRestore();
+  }
+  return written;
+}
+
+const idsOf = (answers: readonly unknown[]): unknown[] => answers.map((answer) => (Array.isArray(answer) ? answer.map((one: { id: unknown }) => one.id) : (answer as { id: unknown }).id));
+
+describe('the stdio bridge', () => {
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await closed();
+  });
+
+  it('gives a notification and a reply no answer when Drey is not there, and a request its error', async () => {
+    const port = await listen('');
+    await closed();
+
+    expect(idsOf(await answersTo(port, [NOTIFICATION, REPLY]))).toEqual([7, 7, 7, 7]);
+  });
+
+  it('answers the requests of a batch only, and a line that is not JSON without an id', async () => {
+    const port = await listen('');
+    await closed();
+
+    const batch = idsOf(await answersTo(port, [`[${REQUEST},${NOTIFICATION}]`]));
+    expect(batch).toHaveLength(3);
+    expect(batch).toContainEqual([7]);
+    const broken = idsOf(await answersTo(port, ['{broken']));
+    expect(broken).toHaveLength(3);
+    expect(broken).toContain(null);
+  });
+
+  it('passes no error on that the endpoint answers to a notification', async () => {
+    const port = await listen('{"jsonrpc":"2.0","id":null,"error":{"code":-32000,"message":"no"}}');
+
+    expect(await answersTo(port, [NOTIFICATION])).toHaveLength(2);
+  });
+});

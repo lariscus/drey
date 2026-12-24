@@ -1,0 +1,19 @@
+above: Shell: shows the conversation panel | Plugins: register responders, chips and tools
+Drey / Conversation core
+  mountComposer [entry]: draws the chat, takes the next message
+  ModelConversations [entry]: state of each chat note on screen
+  createTranscript [entry]: draws messages, tool steps and cards
+  --
+  ComposerRegistryService [entry]: where plugins add to the composer
+  ConversationTurnsService [entry]: starts and stops turns from the window
+  --
+  TurnRequest, TurnSink, TurnResult [contract]: what a turn and a responder look like
+  --
+  ConversationTurns: hands turns to responders in the main process
+  AttachmentGate [guard]: admits and reads what rides a turn
+  ConversationTitleService: names a chat after its first exchange
+  ConversationTools: tools that plugins offer to model calls
+  --
+  VaultChatNoteStore [store]: keeps conversations as Markdown notes
+  assemble: fits a prompt into the model's window
+below: Model connection: writes the titles | Read point: says what may be read | Vault layer: reads and writes files

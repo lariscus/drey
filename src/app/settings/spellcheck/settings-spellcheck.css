@@ -1,0 +1,34 @@
+/* Local rules on top of settings-ui.css. */
+
+/* One dictionary: label, id, then "bundled" or Remove at the right. */
+.dict {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: var(--fs-text);
+  color: var(--text-2);
+}
+
+.dict.broken .dict-label {
+  color: var(--status-deleted);
+}
+
+.dict > .badge,
+.dict > button {
+  margin-left: auto;
+}
+
+.dict-error {
+  flex-basis: 100%;
+}
+
+.chip .icon-btn {
+  width: 18px;
+  height: 18px;
+}
+
+/* Beside its Add button, the word input takes the free width. */
+.sc-block .row > input[type="text"] {
+  flex: 1;
+}

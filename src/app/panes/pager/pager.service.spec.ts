@@ -1,0 +1,202 @@
+import { TestBed } from '@angular/core/testing';
+import { PaneService } from '../pane.service';
+import { PagerService } from './pager.service';
+
+/** The document each slot shows, left to right; `-` for an empty slot. */
+const shown = (panes: PaneService, pager: PagerService): string[] =>
+  pager.slots().map((id) => (id === null ? '-' : (panes.pane(id)?.active ?? '?')));
+
+const caretDoc = (panes: PaneService): string | null => panes.focusedPane()?.active ?? null;
+
+/** The document area beside the default docks (rail 44, docks 320 + 360 and their seams) and without them. */
+const area = (window: number, docks: boolean): number => window - 44 - (docks ? 682 : 0);
+
+const BAND = ['garden', 'barrel', 'seeds', 'meeting', 'inbox', 'compost'];
+
+describe('PagerService: the fixed aperture (req-763)', () => {
+  let panes: PaneService;
+  let pager: PagerService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({});
+    panes = TestBed.inject(PaneService);
+    pager = TestBed.inject(PagerService);
+    BAND.forEach((doc) => panes.open(doc));
+  });
+
+  /** The document at band index `at` in the middle, the caret in it. */
+  const at = (index: number): void => pager.focusIndex(index);
+
+  it('is the document area at every width: one slot under two readable columns, no slider', () => {
+    pager.setAreaWidth(area(1360, true));
+    expect(pager.count()).toBe(1);
+    expect(pager.sliderShown()).toBe(false);
+    expect(shown(panes, pager)).toEqual(['compost']);
+  });
+
+  it.each([
+    [1920, true, 1],
+    [2300, true, 2],
+    [2560, true, 2],
+    [2560, false, 3],
+    [3840, true, 4],
+  ])('at a window of %i px (docks: %s) has %i slots', (window, docks, count) => {
+    pager.setAreaWidth(area(window, docks));
+    expect(pager.count()).toBe(count);
+    expect(pager.maxColumns()).toBe(count);
+  });
+
+  it('lays the slots around the active document; the band stops at its ends, no slot empty (req-775)', () => {
+    pager.setAreaWidth(area(2560, false)); // three
+    at(2);
+    expect(shown(panes, pager)).toEqual(['barrel', 'seeds', 'meeting']);
+    at(0);
+    expect(shown(panes, pager)).toEqual(['garden', 'barrel', 'seeds']);
+    at(5);
+    expect(shown(panes, pager)).toEqual(['meeting', 'inbox', 'compost']);
+  });
+
+  it('with two slots the active document is the left one; at the last it stands in the right slot', () => {
+    pager.setAreaWidth(area(2300, true));
+    at(0);
+    expect(shown(panes, pager)).toEqual(['garden', 'barrel']);
+    at(5);
+    expect(shown(panes, pager)).toEqual(['inbox', 'compost']);
+  });
+
+  it('at the first document the slots show the band from it, the active one in the left slot', () => {
+    pager.setAreaWidth(area(2560, false));
+    at(0);
+    expect(pager.slots()).toEqual(panes.band().slice(0, 3));
+  });
+
+  it('the arrows pull one document, are dead once the end they point to is in view, and keep the caret while it stays in view', () => {
+    pager.setAreaWidth(area(2560, false));
+    at(2); // barrel, seeds, meeting
+    panes.focus(panes.band()[3]); // he writes in the right column
+    expect(pager.canPrevious()).toBe(true);
+    expect(pager.turn(1)).toBe(true); // seeds, meeting, inbox
+    expect([panes.middlePath(), caretDoc(panes)]).toEqual(['meeting', 'meeting']);
+    panes.focus(panes.band()[2]); // the left column now
+    expect(pager.turn(1)).toBe(true); // meeting, inbox, compost
+    expect([panes.middlePath(), caretDoc(panes)]).toEqual(['inbox', 'inbox']); // seeds left the aperture
+    expect(pager.canNext()).toBe(false); // compost, the last, is in view
+    expect(pager.turn(1)).toBe(false);
+    expect(panes.middlePath()).toBe('inbox');
+    at(1);
+    expect(pager.canPrevious()).toBe(false); // garden, the first, is in view
+    expect(pager.turn(-1)).toBe(false);
+  });
+
+  it('Ctrl+Alt+arrow near an end makes the neighbour active without pulling the band past its end (req-775)', () => {
+    pager.setAreaWidth(area(2560, false));
+    at(1);
+    pager.focusNeighbour(-1);
+    expect(panes.middlePath()).toBe('garden');
+    expect(shown(panes, pager)).toEqual(['garden', 'barrel', 'seeds']);
+    pager.focusIndex(5);
+    expect(shown(panes, pager)).toEqual(['meeting', 'inbox', 'compost']);
+    expect(caretDoc(panes)).toBe('compost');
+  });
+
+  it('Ctrl+Alt+arrow pulls one document and puts the caret into the middle column', () => {
+    pager.setAreaWidth(area(2560, false));
+    at(2);
+    panes.focus(panes.band()[1]);
+    pager.focusNeighbour(1);
+    expect([panes.middlePath(), caretDoc(panes)]).toEqual(['meeting', 'meeting']);
+    at(5);
+    pager.focusNeighbour(1);
+    expect(panes.middlePath()).toBe('compost');
+  });
+
+  it('a click into a side column moves the caret and not the band; the frame follows the caret from two columns on', () => {
+    pager.setAreaWidth(area(2560, false));
+    at(2);
+    const right = panes.band()[3];
+    panes.focus(right);
+    expect(panes.middlePath()).toBe('seeds');
+    expect(pager.frameKey()).toBe(right);
+    pager.setAreaWidth(area(1360, true));
+    expect(pager.frameKey()).toBeNull();
+  });
+
+  it('the frame stays on the document while the caret is in a panel standing as a tab (req-853)', () => {
+    pager.setAreaWidth(area(2560, false));
+    at(2);
+    const doc = panes.band()[2];
+    panes.focus(doc);
+    expect(pager.frameKey()).toBe(doc); // drawn: the band reads it on every change
+    panes.open('panel://assistant');
+    const panel = panes.paneIdFor('panel://assistant')!;
+    panes.focus(panel);
+    expect(pager.slots()).toContain(panel);
+    expect(pager.frameKey()).toBe(doc);
+    panes.focus(panes.band()[1]);
+    expect(pager.frameKey()).toBe(panes.band()[1]);
+  });
+
+  it('a change of the count keeps the active document and lays the slots anew', () => {
+    pager.setAreaWidth(area(3840, true)); // four
+    at(3);
+    expect(shown(panes, pager)).toEqual(['seeds', 'meeting', 'inbox', 'compost']);
+    pager.setAreaWidth(area(2300, true)); // two
+    expect(shown(panes, pager)).toEqual(['meeting', 'inbox']);
+    pager.setAreaWidth(area(3840, true));
+    expect(shown(panes, pager)).toEqual(['seeds', 'meeting', 'inbox', 'compost']);
+  });
+
+  it('the slider: a fixed count kept by a wider window, the thumb at its end as many as fit', () => {
+    pager.setAreaWidth(area(2560, false)); // three fit
+    pager.setColumns(2);
+    expect(pager.count()).toBe(2);
+    expect(panes.wanted()).toBe(2);
+    pager.setAreaWidth(area(3840, false));
+    expect(pager.count()).toBe(2);
+    pager.setColumns(pager.maxColumns());
+    expect(panes.wanted()).toBeNull();
+    expect(pager.count()).toBe(4);
+  });
+
+  it('ends the slider at the open documents', () => {
+    pager.setAreaWidth(area(3840, false));
+    ['barrel', 'seeds', 'meeting', 'inbox', 'compost'].forEach((d) => panes.closeEverywhere(d));
+    expect([pager.maxColumns(), pager.count()]).toEqual([1, 1]);
+    panes.open('barrel');
+    expect(pager.count()).toBe(2);
+    expect(shown(panes, pager)).toEqual(['garden', 'barrel']);
+  });
+
+  it('an opened document enters after the active one and stands in the middle with the caret', () => {
+    pager.setAreaWidth(area(2560, false));
+    at(1);
+    panes.open('new');
+    expect(shown(panes, pager)).toEqual(['barrel', 'new', 'seeds']);
+    expect(caretDoc(panes)).toBe('new');
+  });
+
+  it('a view leads the band with its documents', () => {
+    pager.setAreaWidth(area(2300, true));
+    pager.lead(['inbox', 'garden']);
+    expect(shown(panes, pager)).toEqual(['inbox', 'garden']);
+  });
+
+  it('shows the lane in the column he works in where its 288 px leave room, in none where they do not (req-831)', () => {
+    // 1360 with both docks (634): too little for text and a lane — the cards stand in the text.
+    pager.setAreaWidth(area(1360, true));
+    expect(pager.laneKey()).toBeNull();
+    // 1360 with the right dock open (955): one column, the lane in it.
+    pager.setAreaWidth(955);
+    expect(pager.laneKey()).toBe(pager.slots()[0]);
+    // 2560 with both docks: two columns, the lane in the focused one — the column he works in.
+    pager.setAreaWidth(area(2560, true));
+    expect(pager.count()).toBe(2);
+    at(1);
+    expect(pager.laneKey()).toBe(pager.frameKey());
+    expect(pager.laneKey()).toBe(panes.focusedId());
+    // 3840 with both docks (3114): four columns, no slack for the lane.
+    pager.setAreaWidth(area(3840, true));
+    expect(pager.count()).toBe(4);
+    expect(pager.laneKey()).toBeNull();
+  });
+});

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 532" width="976" height="532" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<title>Drey / Vault toolset: building blocks</title>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
+<rect width="976" height="532" fill="#FFFFFF"/>
+<rect x="8" y="8" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="164" y="35" font-size="15" text-anchor="middle" font-weight="600">Assistant and other plugins</text>
+<text x="164" y="53" font-size="13" text-anchor="middle" fill="#52606D">through the plugin host</text>
+<path d="M164 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="332" y="8" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="488" y="35" font-size="15" text-anchor="middle" font-weight="600">MCP server</text>
+<text x="488" y="53" font-size="13" text-anchor="middle" fill="#52606D">other programs</text>
+<path d="M488 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="656" y="8" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="812" y="35" font-size="15" text-anchor="middle" font-weight="600">Drey Service</text>
+<text x="812" y="53" font-size="13" text-anchor="middle" fill="#52606D">Crew workers and Pia</text>
+<path d="M812 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="8" y="100" width="960" height="332" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<text x="22" y="123" font-size="17" font-weight="700">Drey / Vault toolset</text>
+<rect x="22" y="134" width="460" height="62" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="252" y="161" font-size="15" text-anchor="middle" font-weight="600">VaultTools</text>
+<text x="252" y="179" font-size="13" text-anchor="middle" fill="#52606D">offers the tools and routes each call</text>
+<rect x="494" y="134" width="460" height="62" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="724" y="161" font-size="15" text-anchor="middle" font-weight="600">RepoTools</text>
+<text x="724" y="179" font-size="13" text-anchor="middle" fill="#52606D">list, search, read and history of code</text>
+<rect x="22" y="208" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="252" y="235" font-size="15" text-anchor="middle" font-weight="600">vaultList, vaultSearch, vaultRead</text>
+<text x="252" y="253" font-size="13" text-anchor="middle" fill="#52606D">list, search and read</text>
+<rect x="494" y="208" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="724" y="235" font-size="15" text-anchor="middle" font-weight="600">vaultEdit, vaultWrite</text>
+<text x="724" y="253" font-size="13" text-anchor="middle" fill="#52606D">edit and write, asked or applied</text>
+<rect x="22" y="282" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="252" y="309" font-size="15" text-anchor="middle" font-weight="600">vaultMove, vaultDelete</text>
+<text x="252" y="327" font-size="13" text-anchor="middle" fill="#52606D">links kept, deletion always asked</text>
+<rect x="494" y="282" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="724" y="309" font-size="15" text-anchor="middle" font-weight="600">changeComments, suggestChange</text>
+<text x="724" y="327" font-size="13" text-anchor="middle" fill="#52606D">beside the note, for the owner</text>
+<rect x="22" y="356" width="302.7" height="62" rx="6" fill="#D5DDE5" stroke="#7B8794" stroke-width="1.4"/>
+<text x="173.3" y="383" font-size="15" text-anchor="middle" font-weight="600">ToolVault</text>
+<text x="173.3" y="401" font-size="13" text-anchor="middle" fill="#52606D">what a host must provide</text>
+<rect x="336.7" y="356" width="302.7" height="62" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="488" y="383" font-size="15" text-anchor="middle" font-weight="600">LinkGuardedVault</text>
+<text x="488" y="401" font-size="13" text-anchor="middle" fill="#52606D">no change lands outside the vault</text>
+<rect x="651.3" y="356" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="802.7" y="383" font-size="15" text-anchor="middle" font-weight="600">NodeRepoHost</text>
+<text x="802.7" y="401" font-size="13" text-anchor="middle" fill="#52606D">installed git and files, read only</text>
+<rect x="8" y="462" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="245" y="489" font-size="15" text-anchor="middle" font-weight="600">Read point</text>
+<text x="245" y="507" font-size="13" text-anchor="middle" fill="#52606D">judges every path</text>
+<path d="M245 435V458" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="494" y="462" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="731" y="489" font-size="15" text-anchor="middle" font-weight="600">Vault layer</text>
+<text x="731" y="507" font-size="13" text-anchor="middle" fill="#52606D">files, renames, open tabs</text>
+<path d="M731 435V458" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+</svg>

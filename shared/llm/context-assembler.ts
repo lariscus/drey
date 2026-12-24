@@ -1,0 +1,218 @@
+/**
+ * The context assembler (req-540): one pure
+ * function that builds a companion turn's prompt from its layers within a
+ * token budget and says what it did. No model, file or clock is read here:
+ * the same layers and budget give the same prompt and manifest.
+ *
+ * The prompt's order is the prompt cache's: the system
+ * message holds what changes rarely (identity, then the standing knowledge),
+ * the conversation follows, and every per-turn block rides the owner's turn
+ * at the end, so two turns of one conversation share their system prefix.
+ *
+ * Over budget it drops in this order: the oldest conversation turns first
+ * (a leading reply of the companion goes with the turn before it, so the
+ * history still opens with the owner), then the layers that carry a
+ * `dropRank`, lowest first. The identity layers and the layers without a
+ * rank (the owner's words) are never dropped; a prompt that still does not
+ * fit goes out whole, and the manifest says `overBudget`.
+ *
+ * A history turn is one exchange as its host replays it: its own text, or
+ * the messages the host sends for it (`HistoryTurn.messages`, req-581 — an
+ * assistant turn's tool calls and their results). Either way it is measured
+ * and dropped as one.
+ */
+import { estimateTokens, MESSAGE_OVERHEAD_TOKENS } from './context-tokens';
+import type { ChatMessage } from './llm';
+
+/** Where a layer sits in the manifest: who the companion is, what she knows, what this turn brings. */
+export type LayerGroup = 'identity' | 'standing' | 'turn';
+
+/** One block of the prompt. */
+export interface ContextLayer {
+  /** A stable name (`persona`, `mission`, `board`, `named`, `owner` …): the manifest's key. */
+  readonly id: string;
+  readonly group: LayerGroup;
+  readonly text: string;
+  /** Dropped over budget, after the conversation, lowest rank first; absent = never. Ignored on identity layers. */
+  readonly dropRank?: number;
+}
+
+/** One earlier message of the conversation. */
+export interface HistoryTurn {
+  readonly role: 'user' | 'assistant';
+  readonly text: string;
+  /**
+   * req-581: the turn's messages exactly as its host replays them — an assistant turn's tool calls
+   * and their results (the assistant's chat notes). Sent in place of the turn's own message, and
+   * dropped with the turn; absent for a plain turn.
+   */
+  readonly messages?: readonly ChatMessage[];
+}
+
+/** Everything a turn is built from. */
+export interface ContextLayers {
+  /** The system message's layers in order: identity first, then standing knowledge. */
+  readonly system: readonly ContextLayer[];
+  /** The conversation so far, oldest first. */
+  readonly history: readonly HistoryTurn[];
+  /** The owner's turn in order: the per-turn blocks, his words last. */
+  readonly turn: readonly ContextLayer[];
+}
+
+/** How much the prompt may fill: the model's context window minus what the reply and the tools need. */
+export interface ContextBudget {
+  readonly contextTokens: number;
+  readonly reserveTokens: number;
+}
+
+/** What a turn may fill: the model's window and what its reply and its tool definitions take off it. */
+export interface PromptBudget {
+  readonly contextTokens: number;
+  readonly maxOutputTokens: number;
+  /** The call's tool definitions as they are sent; measured whole. */
+  readonly tools: readonly object[];
+}
+
+/**
+ * The budget of a turn (req-540): the window minus the output cap and the tool
+ * definitions — never more than half the window, so a large output cap on a small window never
+ * leaves the prompt with nothing. The one rule for every turn that goes through the assembler.
+ */
+export function budgetOf(budget: PromptBudget): ContextBudget {
+  const tools = budget.tools.length === 0 ? 0 : estimateTokens(JSON.stringify(budget.tools));
+  return { contextTokens: budget.contextTokens, reserveTokens: Math.min(budget.maxOutputTokens + tools, Math.floor(budget.contextTokens / 2)) };
+}
+
+/** One layer's figure in the manifest. */
+export interface LayerFigure {
+  readonly id: string;
+  readonly group: LayerGroup;
+  readonly tokens: number;
+  readonly dropped: boolean;
+}
+
+/** What the assembler did — the layer half of the turn manifest. */
+export interface AssemblyManifest {
+  readonly layers: readonly LayerFigure[];
+  /** The conversation: turns sent, their tokens, turns left out (oldest first). */
+  readonly conversation: { readonly turns: number; readonly tokens: number; readonly droppedTurns: number };
+  /** The estimated prompt size as sent. */
+  readonly totalTokens: number;
+  /** What the prompt may fill: context window minus reserve. */
+  readonly budgetTokens: number;
+  /** True when even the never-dropped layers exceed the budget. */
+  readonly overBudget: boolean;
+}
+
+export interface AssembledPrompt {
+  readonly messages: ChatMessage[];
+  /** Index of the owner's turn among the messages — where a cache's history breakpoint sits. */
+  readonly turnStart: number;
+}
+
+export interface Assembly {
+  readonly prompt: AssembledPrompt;
+  readonly manifest: AssemblyManifest;
+}
+
+interface Sized<T> {
+  readonly item: T;
+  readonly tokens: number;
+}
+
+/** A history turn with its framing: one message, or the messages its host replays for it (req-581). */
+interface SizedTurn extends Sized<HistoryTurn> {
+  readonly framing: number;
+}
+
+const blank = (text: string): boolean => text.trim() === '';
+
+/** The text of the messages a host replays for a turn: each one's content and the calls it carries. */
+function textOfMessages(messages: readonly ChatMessage[]): string {
+  return messages
+    .map((message) =>
+      [message.content ?? '', ...(message.tool_calls ?? []).map((call) => `${call.function.name} ${call.function.arguments}`)]
+        .filter((part) => part !== '')
+        .join('\n'),
+    )
+    .join('\n\n');
+}
+
+function sizedTurn(entry: HistoryTurn): SizedTurn {
+  if (entry.messages === undefined) {
+    return { item: entry, tokens: estimateTokens(entry.text), framing: 1 };
+  }
+  return { item: entry, tokens: estimateTokens(textOfMessages(entry.messages)), framing: entry.messages.length };
+}
+
+function sizedLayers(layers: readonly ContextLayer[]): Sized<ContextLayer>[] {
+  return layers.filter((layer) => !blank(layer.text)).map((layer) => ({ item: layer, tokens: estimateTokens(layer.text) }));
+}
+
+function droppable(layer: ContextLayer): boolean {
+  return layer.dropRank !== undefined && layer.group !== 'identity';
+}
+
+/** The size of what would be sent: two framing messages (system, owner) plus each history message. */
+function totalOf(system: readonly Sized<ContextLayer>[], history: readonly SizedTurn[], turn: readonly Sized<ContextLayer>[], gone: ReadonlySet<ContextLayer>): number {
+  const layers = [...system, ...turn].filter((entry) => !gone.has(entry.item)).reduce((sum, entry) => sum + entry.tokens, 0);
+  const past = history.reduce((sum, entry) => sum + entry.tokens + entry.framing * MESSAGE_OVERHEAD_TOKENS, 0);
+  return layers + past + 2 * MESSAGE_OVERHEAD_TOKENS;
+}
+
+/** Drops the oldest conversation turns until the prompt fits; a reply left at the front goes too. */
+function dropHistory(history: SizedTurn[], fits: () => boolean): number {
+  let dropped = 0;
+  while (history.length > 0 && !fits()) {
+    history.shift();
+    dropped++;
+    while (history[0]?.item.role === 'assistant') {
+      history.shift();
+      dropped++;
+    }
+  }
+  return dropped;
+}
+
+/** The messages a history turn is sent as: its host's, or its own text. */
+function turnMessages(entry: HistoryTurn): readonly ChatMessage[] {
+  return entry.messages ?? [{ role: entry.role, content: entry.text }];
+}
+
+/** Builds the prompt from `layers` within `budget`; see the file comment for the drop order. */
+export function assemble(layers: ContextLayers, budget: ContextBudget): Assembly {
+  const system = sizedLayers(layers.system);
+  const turn = sizedLayers(layers.turn);
+  const history: SizedTurn[] = layers.history.map(sizedTurn);
+  const gone = new Set<ContextLayer>();
+  const budgetTokens = Math.max(0, budget.contextTokens - budget.reserveTokens);
+  const fits = (): boolean => totalOf(system, history, turn, gone) <= budgetTokens;
+
+  const droppedTurns = dropHistory(history, fits);
+  const ranked = [...system, ...turn].filter((entry) => droppable(entry.item)).sort((a, b) => (a.item.dropRank ?? 0) - (b.item.dropRank ?? 0));
+  for (const entry of ranked) {
+    if (fits()) {
+      break;
+    }
+    gone.add(entry.item);
+  }
+
+  const kept = (entries: readonly Sized<ContextLayer>[]): string => entries.filter((entry) => !gone.has(entry.item)).map((entry) => entry.item.text).join('\n\n');
+  const messages: ChatMessage[] = [
+    { role: 'system', content: kept(system) },
+    ...history.flatMap((entry) => turnMessages(entry.item)),
+    { role: 'user', content: kept(turn) },
+  ];
+  const figure = (entry: Sized<ContextLayer>): LayerFigure => ({ id: entry.item.id, group: entry.item.group, tokens: entry.tokens, dropped: gone.has(entry.item) });
+  const totalTokens = totalOf(system, history, turn, gone);
+  return {
+    prompt: { messages, turnStart: messages.length - 1 },
+    manifest: {
+      layers: [...system.map(figure), ...turn.map(figure)],
+      conversation: { turns: history.length, tokens: history.reduce((sum, entry) => sum + entry.tokens, 0), droppedTurns },
+      totalTokens,
+      budgetTokens,
+      overBudget: totalTokens > budgetTokens,
+    },
+  };
+}

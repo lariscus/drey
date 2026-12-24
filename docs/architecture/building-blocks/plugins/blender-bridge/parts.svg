@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 664" width="976" height="664" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<title>Drey / Plugins / Blender: building blocks</title>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
+<rect width="976" height="664" fill="#FFFFFF"/>
+<rect x="8" y="8" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="245" y="35" font-size="15" text-anchor="middle" font-weight="600">Owner</text>
+<text x="245" y="53" font-size="13" text-anchor="middle" fill="#52606D">uses panels, chats, allows code</text>
+<path d="M245 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="494" y="8" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="731" y="35" font-size="15" text-anchor="middle" font-weight="600">Conversation core</text>
+<text x="731" y="53" font-size="13" text-anchor="middle" fill="#52606D">draws the Blender conversation</text>
+<path d="M731 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="8" y="100" width="960" height="446" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<text x="22" y="123" font-size="17" font-weight="700">Drey / Plugins / Blender</text>
+<rect x="22" y="134" width="932" height="128" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="36" y="157" font-size="15" font-weight="700">In the window</text>
+<rect x="36" y="168" width="293.3" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="182.7" y="195" font-size="15" text-anchor="middle" font-weight="600">BlenderPanel etc.</text>
+<text x="182.7" y="213" font-size="13" text-anchor="middle" fill="#52606D">live picture, scene switches, settings,</text>
+<text x="182.7" y="231" font-size="13" text-anchor="middle" fill="#52606D">Files menu</text>
+<rect x="341.3" y="168" width="293.3" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="204" font-size="15" text-anchor="middle" font-weight="600">registerTarget</text>
+<text x="488" y="222" font-size="13" text-anchor="middle" fill="#52606D">shows the chat about the scene</text>
+<rect x="646.7" y="168" width="293.3" height="80" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="793.3" y="204" font-size="15" text-anchor="middle" font-weight="600">registerApprovals</text>
+<text x="793.3" y="222" font-size="13" text-anchor="middle" fill="#52606D">approval of code, hand-over of a ticket</text>
+<rect x="22" y="274" width="932" height="258" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
+<text x="36" y="297" font-size="15" font-weight="700">In the main process</text>
+<rect x="36" y="308" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="259" y="335" font-size="15" text-anchor="middle" font-weight="600">BlenderBridge</text>
+<text x="259" y="353" font-size="13" text-anchor="middle" fill="#52606D">answers the window, asks it questions</text>
+<a href="capabilities/conversation.md">
+<rect x="494" y="308" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="717" y="335" font-size="15" text-anchor="middle" font-weight="600">PiaTurnHost <tspan fill="#2F6FAB">&#9656;</tspan></text>
+<text x="717" y="353" font-size="13" text-anchor="middle" fill="#52606D">lead the model through one message</text>
+</a>
+<a href="capabilities/running-code.md">
+<rect x="36" y="382" width="446" height="62" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="259" y="409" font-size="15" text-anchor="middle" font-weight="600">ToolRunner <tspan fill="#2F6FAB">&#9656;</tspan></text>
+<text x="259" y="427" font-size="13" text-anchor="middle" fill="#52606D">checks, asks and runs each tool</text>
+</a>
+<rect x="494" y="382" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="717" y="409" font-size="15" text-anchor="middle" font-weight="600">ProjectContext</text>
+<text x="717" y="427" font-size="13" text-anchor="middle" fill="#52606D">vault, project file and address of Blender</text>
+<rect x="36" y="456" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="259" y="483" font-size="15" text-anchor="middle" font-weight="600">BlenderService</text>
+<text x="259" y="501" font-size="13" text-anchor="middle" fill="#52606D">the operations and the fixed Python programs</text>
+<a href="capabilities/connection.md">
+<rect x="494" y="456" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="717" y="483" font-size="15" text-anchor="middle" font-weight="600">BlenderConnector <tspan fill="#2F6FAB">&#9656;</tspan></text>
+<text x="717" y="501" font-size="13" text-anchor="middle" fill="#52606D">one request at a time to the add-on</text>
+</a>
+<rect x="8" y="576" width="231" height="80" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="123.5" y="612" font-size="15" text-anchor="middle" font-weight="600">Model connection</text>
+<text x="123.5" y="630" font-size="13" text-anchor="middle" fill="#52606D">calls the model</text>
+<path d="M123.5 549V572" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="251" y="576" width="231" height="80" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="366.5" y="612" font-size="15" text-anchor="middle" font-weight="600">Read point</text>
+<text x="366.5" y="630" font-size="13" text-anchor="middle" fill="#52606D">judges each file</text>
+<path d="M366.5 549V572" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="494" y="576" width="231" height="80" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="609.5" y="603" font-size="15" text-anchor="middle" font-weight="600">Vault layer</text>
+<text x="609.5" y="621" font-size="13" text-anchor="middle" fill="#52606D">reads scripts, announces</text>
+<text x="609.5" y="639" font-size="13" text-anchor="middle" fill="#52606D">renders</text>
+<path d="M609.5 549V572" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="737" y="576" width="231" height="80" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="852.5" y="612" font-size="15" text-anchor="middle" font-weight="600">Blender with add-on</text>
+<text x="852.5" y="630" font-size="13" text-anchor="middle" fill="#52606D">runs the scene</text>
+<path d="M852.5 549V572" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+</svg>

@@ -1,0 +1,205 @@
+/* The drawn pickers (req-471): the date picker reuses the Calendar panel's
+   month grid look (22 px rows, today in the accent, the chosen day on the
+   fill's stronger step); the colour picker is an area, a hue strip and
+   a hex field. Both sit in the popover look of the context menus. */
+
+.picker-pop {
+  z-index: var(--z-modal);
+  padding: var(--space-2);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+  color: var(--text-2);
+  font: var(--fs-text) / 1.4 var(--font-sans);
+}
+
+/* ---- date ---- */
+
+.date-picker {
+  width: 224px;
+}
+
+.date-picker-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: var(--space-1);
+}
+
+.date-picker-month {
+  flex: 1;
+  padding-left: var(--space-1);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.date-picker-weekdays,
+.date-picker-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.date-picker-row + .date-picker-row {
+  margin-top: 2px;
+}
+
+.date-picker-weekday {
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-5);
+}
+
+.date-picker-day {
+  position: relative;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The popover sits on --bg-input, which is the plain fill in some themes:
+   the stronger step of the same fill keeps hover and the chosen day visible. */
+.date-picker-day:hover {
+  background: var(--hover-bg-strong);
+}
+
+.date-picker-day:active {
+  background: var(--press-bg);
+}
+
+.date-picker-day:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.date-picker-day.out {
+  color: var(--text-5);
+}
+
+.date-picker-day.selected {
+  background: var(--hover-bg-strong);
+  color: var(--text-primary);
+}
+
+/* req-628: today is the filled accent pill, as in the Calendar panel. */
+.date-picker-day.today {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.date-picker-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.date-picker-action {
+  height: 24px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  cursor: pointer;
+}
+
+.date-picker-action:hover {
+  background: var(--hover-bg-strong);
+  color: var(--text-primary);
+}
+
+.date-picker-action:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+/* ---- colour ---- */
+
+.color-picker {
+  width: 208px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.color-picker-area {
+  --picker-hue: #ff0000;
+  position: relative;
+  height: 128px;
+  border-radius: var(--radius-control);
+  background:
+    linear-gradient(to top, #000, transparent),
+    linear-gradient(to right, #fff, var(--picker-hue));
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.color-picker-hue { /* guard: a slider */
+  position: relative;
+  height: 10px;
+  border-radius: var(--radius-control);
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.color-picker-area:focus-visible,
+.color-picker-hue:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.color-picker-thumb {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.color-picker-hue .color-picker-thumb {
+  top: 50%;
+}
+
+.color-picker-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.color-picker-swatch {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: var(--radius-chip);
+  box-shadow: inset 0 0 0 1px var(--popover-border);
+}
+
+.color-picker-hex {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+}
+
+.color-picker-hex:focus {
+  outline: none;
+  border-color: var(--accent);
+}

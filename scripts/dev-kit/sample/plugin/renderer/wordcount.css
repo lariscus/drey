@@ -1,0 +1,5 @@
+.wordcount-line {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--text-secondary);
+}

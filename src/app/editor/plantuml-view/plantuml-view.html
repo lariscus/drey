@@ -1,0 +1,28 @@
+<!-- i18n: catalog -->
+@let s = shown();
+@if (s.state === 'rendering') {
+  <div class="puml-pending">
+    <span>{{ 'plantuml.rendering' | t }}</span>
+    @if (!compact()) {
+      <button type="button" class="icon-btn puml-stop" [title]="'plantuml.stop' | t" [attr.aria-label]="'plantuml.stop' | t" (click)="stop()">
+        <app-icon name="square" />
+      </button>
+    }
+  </div>
+} @else if (s.state === 'diagram') {
+  <div class="puml-diagram">
+    <img class="puml-img" alt="" [src]="s.src" />
+    @if (!compact()) {
+      <button type="button" class="icon-btn puml-zoom" [title]="'plantuml.zoom' | t" [attr.aria-label]="'plantuml.zoom' | t" (click)="zoom(s.src)">
+        <app-icon name="search" />
+      </button>
+    }
+  </div>
+} @else {
+  <pre class="puml-source">{{ source() }}</pre>
+  @if (s.note === 'needs' && !compact()) {
+    <p class="puml-note">{{ 'plantuml.needs_renderer' | t }}</p>
+  } @else if (s.note === 'failed') {
+    <p class="puml-note">{{ 'plantuml.failed' | t: { message: s.message } }}</p>
+  }
+}

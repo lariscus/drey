@@ -1,0 +1,33 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-control);
+  background: var(--fill);
+  color: color-mix(in srgb, var(--workspace-color) var(--workspace-letter), var(--text-primary));
+  font-size: var(--fs-text);
+  font-weight: 600;
+  line-height: 1;
+}
+
+:host(.sm) {
+  width: 20px;
+  height: 20px;
+}
+
+:host(.filled) {
+  background: var(--workspace-color);
+  color: var(--on-workspace);
+}
+
+:host(.filled.emoji) {
+  background: var(--hover-bg-loud);
+}
+
+/* An emoji fills its tile more than a letter does. */
+.ws-icon {
+  transform: scale(1.15);
+}

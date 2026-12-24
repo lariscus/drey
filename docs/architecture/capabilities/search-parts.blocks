@@ -1,0 +1,21 @@
+above: Owner: presses a key, types | Model: calls a tool
+Drey
+  Window
+    Find in note [entry]: looks in the text of one open tab
+    Go to file [entry]: looks for names and paths
+    Link completion [entry]: offers note names while a link is typed
+    Find panel [entry] *2: finds sections and tasks in many notes, replaces text
+    --
+    File tree [store] *3: names and paths of all files, no text
+    Open tabs [store] *2: text, also when it is not saved yet
+  --
+  Main process
+    Indexes of the plugins *3
+      Section index [store]: Tags
+      Task index [store]: Tasks
+      Link index [store]: Backlinks
+      --
+      Shared reading of a vault: each note once for all three
+    Vault toolset [entry] *2: opens the notes for each word search
+      Read point [guard]: decides what a model may see
+below: Vault folders: the notes, as plain files

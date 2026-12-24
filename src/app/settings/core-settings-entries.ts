@@ -1,0 +1,97 @@
+import { i18n } from '../../../shared/i18n';
+import type { SettingsSearchEntry } from './settings-model';
+
+const e = (key: string, label: string, description?: string): SettingsSearchEntry => ({ key, label, description });
+/** An entry in a section of its page; the description holds search words, including a merged page's old ones (req-491). */
+const s = (section: string, key: string, label: string, description?: string): SettingsSearchEntry => ({
+  key,
+  label,
+  description,
+  section,
+});
+
+/**
+ * The searchable settings of the core pages (E13-22), by category id. The
+ * Settings search matches label, description and key; a click opens the
+ * page and scrolls to the element showing the label. A page not listed is
+ * still found by its own label and hint.
+ */
+export const CORE_ENTRIES: Readonly<Record<string, readonly SettingsSearchEntry[]>> = {
+  appearance: [
+    e('theme', i18n.t('settings.appearance.theme'), 'System, Dark, Light or Washi'),
+    e('codeColours', i18n.t('settings.appearance.code_colours'), 'Syntax highlighting, vivid or muted, code blocks'),
+    e('accent', i18n.t('settings.appearance.accent'), 'Accent colour of buttons, links and the selected row'),
+    e('editorFont', i18n.t('settings.appearance.editor_font'), i18n.t('settings.appearance.editor_font_desc')),
+    e('textSize', i18n.t('settings.editor.text_size'), i18n.t('settings.editor.text_size_hint')),
+    e('readableLine', i18n.t('settings.editor.readable_line'), i18n.t('settings.appearance.readable_line_desc')),
+    e('openDocuments', i18n.t('settings.tabs.open_documents'), 'Tabs, replace the current tab, new tab, preview'),
+    e('plantuml.jar', i18n.t('settings.plantuml.jar'), 'PlantUML, diagrams, plantuml.jar'),
+    e('plantuml.java', i18n.t('settings.plantuml.java'), 'PlantUML, Java, JAVA_HOME'),
+  ],
+  service: [
+    e('service.enabled', i18n.t('settings.service.enabled.name'), i18n.t('settings.service.enabled.desc')),
+    e('service.autostart', i18n.t('settings.service.autostart.name'), i18n.t('settings.service.autostart.desc')),
+    e('service.idle', i18n.t('settings.service.idle.name'), i18n.t('settings.service.idle.desc')),
+    e('service.tray', i18n.t('settings.service.tray.name')),
+    e('service.load.seats', i18n.t('settings.service.load.seats.name'), i18n.t('settings.service.load.seats.desc')),
+    e('service.load.low', i18n.t('settings.service.load.low.name'), i18n.t('settings.service.load.low.desc')),
+    e('service.load.quiet', i18n.t('settings.service.load.quiet.name'), i18n.t('settings.service.load.quiet.desc')),
+    e('service.logs.level', i18n.t('settings.service.logs.level.name')),
+    e('service.logs.folder', i18n.t('settings.service.logs.folder.name'), i18n.t('settings.service.logs.folder.desc')),
+  ],
+  daily: [
+    e('daily.open', i18n.t('settings.daily.open_on_start'), i18n.t('settings.daily.open_hint')),
+    e('daily.dir', i18n.t('settings.daily.folder'), i18n.t('settings.daily.folder_desc')),
+    e('daily.entry', i18n.t('settings.daily.entry'), 'Entry block, entry.md, the / menu Entry row'),
+  ],
+  assistant: [
+    s('model', 'llm.enabled', i18n.t('settings.llm.enable'), 'LLM, language model'),
+    s('model', 'llm.provider', i18n.t('settings.llm.provider'), 'LLM provider, local endpoint, OpenRouter, Anthropic, CLI'),
+    s('model', 'llm.base-url', i18n.t('settings.llm.base_url'), 'Local endpoint, endpoint of the model server'),
+    s('model', 'llm.api-key', i18n.t('settings.llm.api_key')),
+    s('model', 'llm.budget', i18n.t('settings.llm.budget')),
+    s('model', 'llm.model', i18n.t('settings.llm.model'), 'Model id'),
+    s('model', 'llm.max-output', i18n.t('settings.llm.max_output'), 'Tokens, reply length'),
+    s('model', 'llm.context-window', i18n.t('settings.llm.context_window'), 'Tokens, context length, budget'),
+    s('model', 'llm.log', i18n.t('settings.llm.log.title'), 'Debug, curl'),
+    s('tools', 'tools.rounds', i18n.t('settings.tools.rounds')),
+    s('tools', 'tools.notes', i18n.t('settings.tools.notes'), 'Vault tools, read only, write'),
+    s('tools', 'tools.tasks', i18n.t('settings.tools.tasks')),
+    s('tools', 'tools.templates', i18n.t('settings.tools.templates')),
+    s('web', 'tools.web-search', i18n.t('settings.tools.web_search'), 'DuckDuckGo, SearXNG, search provider'),
+    s('web', 'tools.web-fetch', i18n.t('settings.tools.web_fetch'), 'Read a page'),
+    s('mcp-servers', 'tools.mcp', i18n.t('settings.assistant.section.mcp_servers'), 'Model Context Protocol, external servers'),
+    s('default-prompts', 'prompts.defaults', i18n.t('settings.default_prompts.title'), 'Writing for you, senior architect, prompt layers, profile prompts, newer default'),
+  ],
+  mcp: [
+    s('server', 'mcp.enabled', i18n.t('settings.mcp.enabled'), 'Vault_list, vault_search, vault_read, vault_edit tools'),
+    s('server', 'mcp.http', i18n.t('settings.mcp.http'), 'Localhost, 127.0.0.1, stdio bridge'),
+    s('server', 'mcp.port', i18n.t('settings.mcp.port')),
+    s('server', 'mcp.yolo', i18n.t('settings.mcp.yolo'), 'Apply writes without confirmation, diff'),
+    s('client', 'mcp.client', i18n.t('settings.mcp.client'), 'Config snippet, Claude Desktop, stdio bridge'),
+  ],
+  vault: [
+    s('notes', 'templates.dir', i18n.t('settings.vault.templates_dir'), 'Templates, the / menu Template row, Ctrl+T'),
+    s('notes', 'templates.promptsDir', i18n.t('settings.vault.prompts_dir'), 'Prompts, the / menu Prompt row'),
+    s('notes', 'workspace.chats', i18n.t('workspace.settings.chats'), 'Chat notes, conversations'),
+    s('notes', 'workspace.daily', i18n.t('workspace.settings.daily'), 'Daily notes, journal'),
+    s('repo-tools', 'workspace.deny', i18n.t('workspace.settings.deny'), 'Deny list, secrets, repository tools, .gitignore patterns'),
+    s('definition', 'workspace.definition', i18n.t('workspace.settings.definition_in'), '.drey/workspace.md, definition'),
+    s('external', 'vault.watch', i18n.t('settings.vault.watch'), 'File watcher, sync service, reload from disk'),
+    s('links', 'vault.links', i18n.t('settings.vault.update_links'), 'Update links, attachments'),
+    s('history', 'vault.history', i18n.t('settings.vault.history'), 'File history, versions'),
+    s('history', 'vault.historyDays', i18n.t('settings.vault.history_days')),
+  ],
+  about: [
+    s('updates', 'updates.check-on-start', i18n.t('settings.updates.check_on_start'), 'Automatic check, updates'),
+    s('updates', 'updates.status', i18n.t('settings.updates.check_now'), 'Update status, download, install'),
+  ],
+  shortcuts: [e('shortcuts', 'Keyboard shortcuts', 'Commands, chords and quick capture')],
+  widgets: [e('widgets', 'Panels and plugins', 'Toggle panels and plugins')],
+  spellcheck: [
+    e('spelling', i18n.t('settings.spellcheck.enabled'), 'Spelling, red wavy underline, correct a word'),
+    e('spelling.language', i18n.t('settings.spellcheck.language'), 'Dictionaries and language'),
+    s('dictionaries', 'spelling.dictionaries', i18n.t('settings.spellcheck.dictionaries'), 'Hunspell, .dic, .aff'),
+    s('words', 'spelling.words', i18n.t('settings.spellcheck.words'), 'Personal words, dictionary words'),
+  ],
+};

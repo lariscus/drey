@@ -1,0 +1,72 @@
+import { execFile, spawnSync } from 'node:child_process';
+
+/** How long `taskkill` may take. It is quick, but a process it waits for could hold it up, and the terminal with it. */
+const END_TIMEOUT_MS = 10_000;
+/** The same while Drey quits and nothing else can go on. */
+const END_NOW_TIMEOUT_MS = 5_000;
+/** `taskkill`: no such process. It ended by itself. */
+const GONE = 128;
+
+interface TaskkillAnswer {
+  readonly code: number | null;
+  readonly detail: string;
+}
+
+const argsFor = (pid: number): string[] => ['/PID', String(pid), '/T', '/F'];
+
+/** Runs a program for `timeoutMs` at most; `code` is null when it did not end by itself. */
+export function runBounded(file: string, args: readonly string[], timeoutMs: number): Promise<TaskkillAnswer> {
+  return new Promise((resolve) => {
+    execFile(file, [...args], { windowsHide: true, timeout: timeoutMs, killSignal: 'SIGKILL' }, (error, _stdout, stderr) => {
+      if (error === null) {
+        resolve({ code: 0, detail: '' });
+        return;
+      }
+      const code = typeof error.code === 'number' ? error.code : null;
+      resolve({ code, detail: error.killed === true ? `no answer after ${timeoutMs} ms` : stderr.trim() || error.message });
+    });
+  });
+}
+
+const failure = ({ code, detail }: TaskkillAnswer): string | null => (code === 0 || code === GONE ? null : detail);
+
+/**
+ * Ends a process and every process it started (req-988's Stop): `taskkill /T /F` on Windows, which
+ * walks the children by parent id — a window a build started is ended too, not only what is attached to the
+ * console —, the process group elsewhere (node-pty starts each shell as a group leader). Resolves in bounded time,
+ * with null, or with why some of them may still run; a process that is already gone is no error.
+ */
+export async function killProcessTree(
+  pid: number,
+  platform: NodeJS.Platform = process.platform,
+  taskkill: (args: readonly string[]) => Promise<TaskkillAnswer> = (args) => runBounded('taskkill.exe', args, END_TIMEOUT_MS),
+): Promise<string | null> {
+  if (!Number.isInteger(pid) || pid <= 0) {
+    return null;
+  }
+  return platform === 'win32' ? failure(await taskkill(argsFor(pid))) : endGroup(pid);
+}
+
+/**
+ * The same end, waited for before it returns: Drey's quit, where the PTY host goes right after and nothing async
+ * would still run.
+ */
+export function killProcessTreeNow(pid: number, platform: NodeJS.Platform = process.platform, timeoutMs: number = END_NOW_TIMEOUT_MS): string | null {
+  if (!Number.isInteger(pid) || pid <= 0) {
+    return null;
+  }
+  if (platform !== 'win32') {
+    return endGroup(pid);
+  }
+  const { status, error, stderr } = spawnSync('taskkill.exe', argsFor(pid), { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', timeout: timeoutMs });
+  return failure({ code: status, detail: error?.message ?? (stderr.trim() || `exit ${status}`) });
+}
+
+function endGroup(pid: number): null {
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch {
+    // Gone already, or no group of its own.
+  }
+  return null;
+}

@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 590" width="976" height="590" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<title>Drey / Plugins / Assistant: building blocks</title>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
+<rect width="976" height="590" fill="#FFFFFF"/>
+<rect x="8" y="8" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="245" y="35" font-size="15" text-anchor="middle" font-weight="600">Conversation core</text>
+<text x="245" y="53" font-size="13" text-anchor="middle" fill="#52606D">runs turns and keeps chat notes</text>
+<path d="M245 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="494" y="8" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="731" y="35" font-size="15" text-anchor="middle" font-weight="600">Crew</text>
+<text x="731" y="53" font-size="13" text-anchor="middle" fill="#52606D">opens chats and offers Pia's layers</text>
+<path d="M731 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="8" y="100" width="960" height="390" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<text x="22" y="123" font-size="17" font-weight="700">Drey / Plugins / Assistant</text>
+<rect x="22" y="134" width="932" height="110" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="36" y="157" font-size="15" font-weight="700">In the window</text>
+<rect x="36" y="168" width="293.3" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="182.7" y="195" font-size="15" text-anchor="middle" font-weight="600">AssistantState</text>
+<text x="182.7" y="213" font-size="13" text-anchor="middle" fill="#52606D">connects the chats to the panel</text>
+<rect x="341.3" y="168" width="293.3" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="195" font-size="15" text-anchor="middle" font-weight="600">ThreadAnswers etc.</text>
+<text x="488" y="213" font-size="13" text-anchor="middle" fill="#52606D">answers comments, runs review passes</text>
+<rect x="646.7" y="168" width="293.3" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="793.3" y="195" font-size="15" text-anchor="middle" font-weight="600">ComposerSeams etc.</text>
+<text x="793.3" y="213" font-size="13" text-anchor="middle" fill="#52606D">prompts, Web button, cards, window calls</text>
+<rect x="22" y="256" width="932" height="220" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
+<text x="36" y="279" font-size="15" font-weight="700">In the main process</text>
+<rect x="36" y="290" width="293.3" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="182.7" y="326" font-size="15" text-anchor="middle" font-weight="600">AssistantResponder</text>
+<text x="182.7" y="344" font-size="13" text-anchor="middle" fill="#52606D">takes a turn from the core</text>
+<a href="capabilities/a-turn.md">
+<rect x="341.3" y="290" width="293.3" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="326" font-size="15" text-anchor="middle" font-weight="600">ChatEngine <tspan fill="#2F6FAB">&#9656;</tspan></text>
+<text x="488" y="344" font-size="13" text-anchor="middle" fill="#52606D">owns the order of a turn</text>
+</a>
+<rect x="646.7" y="290" width="293.3" height="80" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="793.3" y="317" font-size="15" text-anchor="middle" font-weight="600">bindTurn etc.</text>
+<text x="793.3" y="335" font-size="13" text-anchor="middle" fill="#52606D">decides which connection may continue a</text>
+<text x="793.3" y="353" font-size="13" text-anchor="middle" fill="#52606D">chat</text>
+<a href="capabilities/the-prompt.md">
+<rect x="36" y="382" width="293.3" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="182.7" y="409" font-size="15" text-anchor="middle" font-weight="600">buildNotePrompt <tspan fill="#2F6FAB">&#9656;</tspan></text>
+<text x="182.7" y="427" font-size="13" text-anchor="middle" fill="#52606D">composes the instructions and the</text>
+<text x="182.7" y="445" font-size="13" text-anchor="middle" fill="#52606D">messages</text>
+</a>
+<a href="capabilities/tools.md">
+<rect x="341.3" y="382" width="293.3" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="409" font-size="15" text-anchor="middle" font-weight="600">TemplateTools etc. <tspan fill="#2F6FAB">&#9656;</tspan></text>
+<text x="488" y="427" font-size="13" text-anchor="middle" fill="#52606D">tasks, templates, questions, views,</text>
+<text x="488" y="445" font-size="13" text-anchor="middle" fill="#52606D">building</text>
+</a>
+<rect x="646.7" y="382" width="293.3" height="80" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="793.3" y="418" font-size="15" text-anchor="middle" font-weight="600">TurnManifestStore</text>
+<text x="793.3" y="436" font-size="13" text-anchor="middle" fill="#52606D">what each turn was made of</text>
+<rect x="8" y="520" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="164" y="547" font-size="15" text-anchor="middle" font-weight="600">Read point</text>
+<text x="164" y="565" font-size="13" text-anchor="middle" fill="#52606D">judges each file</text>
+<path d="M164 493V516" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="332" y="520" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="488" y="547" font-size="15" text-anchor="middle" font-weight="600">Vault toolset</text>
+<text x="488" y="565" font-size="13" text-anchor="middle" fill="#52606D">reads and changes notes</text>
+<path d="M488 493V516" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<a href="capabilities/providers.md">
+<rect x="656" y="520" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="812" y="547" font-size="15" text-anchor="middle" font-weight="600">Model connection <tspan fill="#2F6FAB">&#9656;</tspan></text>
+<text x="812" y="565" font-size="13" text-anchor="middle" fill="#52606D">reaches the model</text>
+</a>
+<path d="M812 493V516" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+</svg>

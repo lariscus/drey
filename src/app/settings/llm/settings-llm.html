@@ -1,0 +1,315 @@
+<!-- i18n: catalog -->
+@if (llm(); as llm) {
+  <app-set-card [title]="'settings.assistant.section.model' | t" section="model">
+    <app-set-row
+      key="llm.enabled"
+      for="llm-enabled"
+      [label]="'settings.llm.enable' | t"
+      [description]="'settings.llm.enable_hint' | t"
+    >
+      <input
+        id="llm-enabled"
+        type="checkbox"
+        role="switch"
+        class="sc-switch"
+        [checked]="llm.enabled"
+        (change)="onEnabledChange($any($event.target).checked)"
+      />
+    </app-set-row>
+
+    <app-set-row key="llm.provider" for="llm-provider" [label]="'settings.llm.provider' | t">
+      @if (capabilityHints(activePreset().capabilities); as hints) {
+        @if (hints.length > 0) {
+          <p sc-desc class="sc-desc">{{ hints.join(' · ') }}.</p>
+        }
+      }
+      @if (pendingProviderNote(); as note) {
+        <p sc-desc class="sc-desc">{{ note }}</p>
+      }
+      <select
+        id="llm-provider"
+        [value]="llm.provider"
+        (change)="onProviderChange($any($event.target).value)"
+      >
+        @for (id of providerIds(); track id) {
+          <option [value]="id" [selected]="id === llm.provider" [disabled]="!!presets[id].unbuilt">{{ presets[id].label }}</option>
+        }
+      </select>
+    </app-set-row>
+
+    <app-set-row
+      key="llm.may-read-private"
+      for="llm-may-read-private"
+      [label]="'settings.llm.may_read_private' | t"
+      [description]="'settings.llm.may_read_private_hint' | t"
+    >
+      <input
+        id="llm-may-read-private"
+        type="checkbox"
+        role="switch"
+        class="sc-switch"
+        [checked]="llm.mayReadPrivate"
+        (change)="onMayReadPrivateChange($any($event.target).checked)"
+      />
+    </app-set-row>
+
+    @switch (activePreset().fieldGroup) {
+      @case ('http') {
+        <app-set-row key="llm.base-url" for="llm-base-url" [label]="'settings.llm.base_url' | t">
+          <input
+            id="llm-base-url"
+            type="text"
+            spellcheck="false"
+            [disabled]="!llm.enabled"
+            [value]="llm.baseUrl"
+            (input)="onBaseUrlChange($any($event.target).value)"
+          />
+        </app-set-row>
+
+        <app-set-row key="llm.api-key" for="llm-api-key" [label]="'settings.llm.api_key' | t">
+          <p
+            sc-desc
+            class="sc-desc"
+            [class.status-ok]="savedKeyMask() !== null && !apiKeyUnsaved()"
+          >
+            {{ keyStatus() }}
+          </p>
+          <input
+            id="llm-api-key"
+            [type]="showApiKey() ? 'text' : 'password'"
+            spellcheck="false"
+            autocomplete="off"
+            [disabled]="!llm.enabled"
+            [value]="apiKey()"
+            (input)="onApiKeyChange($any($event.target).value)"
+          />
+          <button
+            type="button"
+            class="ghost"
+            [disabled]="!llm.enabled"
+            (click)="showApiKey.set(!showApiKey())"
+            [attr.aria-pressed]="showApiKey()"
+          >
+            {{ (showApiKey() ? 'settings.llm.key_hide' : 'settings.llm.key_show') | t }}
+          </button>
+          @if (keyOffered()) {
+            <button id="llm-use-stored-key" type="button" class="ghost" [disabled]="!llm.enabled" (click)="settings.useOfferedKey()">
+              {{ 'settings.llm.key_use' | t }}
+            </button>
+          }
+        </app-set-row>
+
+        @if (budgets()?.connection) {
+          <app-set-row key="llm.budget" for="llm-budget" [label]="'settings.llm.budget' | t">
+            <input
+              id="llm-budget"
+              type="text"
+              inputmode="decimal"
+              spellcheck="false"
+              autocomplete="off"
+              [disabled]="!llm.enabled"
+              [value]="budgetText()"
+              [attr.aria-invalid]="budgetInvalid() ? 'true' : null"
+              (change)="onBudgetChange($any($event.target).value)"
+            />
+          </app-set-row>
+        }
+
+        <app-set-row key="llm.model" for="llm-model" [label]="'settings.llm.model' | t">
+          <input
+            id="llm-model"
+            type="text"
+            list="llm-model-options"
+            spellcheck="false"
+            autocomplete="off"
+            [disabled]="!llm.enabled"
+            [value]="llm.model ?? ''"
+            (input)="onModelChange($any($event.target).value)"
+          />
+          <datalist id="llm-model-options">
+            @for (model of modelOptions(); track model) {
+              <option [value]="model"></option>
+            }
+          </datalist>
+          <button
+            type="button"
+            class="ghost"
+            (click)="settings.refreshModels()"
+            [disabled]="!llm.enabled || settings.modelsLoading()"
+          >
+            {{ (settings.modelsLoading() ? 'settings.llm.models_loading' : 'settings.llm.models_load') | t }}
+          </button>
+        </app-set-row>
+
+        <app-set-row
+          key="llm.max-output"
+          for="llm-max-output"
+          [label]="'settings.llm.max_output' | t"
+          [description]="'settings.llm.max_output_hint' | t: { default: defaultMaxOutputTokens }"
+        >
+          <input
+            id="llm-max-output"
+            type="number"
+            min="256"
+            step="256"
+            inputmode="numeric"
+            [disabled]="!llm.enabled"
+            [value]="llm.maxOutputTokens ?? ''"
+            (input)="onMaxOutputChange($any($event.target).value)"
+          />
+        </app-set-row>
+
+        <app-set-row
+          key="llm.context-window"
+          for="llm-context-window"
+          [label]="'settings.llm.context_window' | t"
+          [description]="'settings.llm.context_window_hint' | t: { default: defaultContextWindow() }"
+        >
+          <input
+            id="llm-context-window"
+            type="number"
+            min="2048"
+            step="1024"
+            inputmode="numeric"
+            [disabled]="!llm.enabled || !llm.model"
+            [value]="(llm.model && llm.contextWindows[llm.model]) ?? ''"
+            (input)="onContextWindowChange($any($event.target).value)"
+          />
+        </app-set-row>
+
+        <app-set-row key="llm.test" for="llm-test" [label]="'settings.llm.connection' | t">
+          @if (settings.connectionTest(); as test) {
+            <p
+              sc-desc
+              class="sc-desc"
+              [class.status-ok]="test.ok"
+              [class.status-error]="!test.ok"
+            >
+              {{ test.message }}
+            </p>
+          }
+          <button
+            id="llm-test"
+            type="button"
+            class="ghost"
+            (click)="settings.testConnection()"
+            [disabled]="!llm.enabled || settings.testing()"
+          >
+            {{ (settings.testing() ? 'settings.llm.testing' : 'settings.llm.test') | t }}
+          </button>
+        </app-set-row>
+      }
+      @case ('cli') {
+        <app-set-row
+          key="llm.model"
+          for="llm-model-cli"
+          [label]="'settings.llm.model' | t"
+          [description]="'settings.llm.cli_hint' | t"
+        >
+          <input
+            id="llm-model-cli"
+            type="text"
+            spellcheck="false"
+            autocomplete="off"
+            [disabled]="!llm.enabled || activePreset().unbuilt"
+            [title]="pendingProviderNote() ?? ''"
+            [value]="llm.model ?? ''"
+            (input)="onModelChange($any($event.target).value)"
+          />
+        </app-set-row>
+      }
+    }
+  </app-set-card>
+
+  <app-set-card section="log">
+    <app-set-row
+      key="llm.log"
+      for="llm-log-toggle"
+      [label]="'settings.llm.log.title' | t"
+    >
+      <p sc-desc class="sc-desc">{{ 'settings.llm.log.count' | t: { n: entries().length } }}</p>
+      @if (logOpen()) {
+        <button type="button" class="ghost" (click)="debug.clear()" [disabled]="!entries().length">
+          {{ 'settings.llm.log.clear' | t }}
+        </button>
+      }
+      <button
+        id="llm-log-toggle"
+        type="button"
+        class="ghost"
+        [attr.aria-expanded]="logOpen()"
+        (click)="logOpen.set(!logOpen())"
+      >
+        {{ (logOpen() ? 'settings.llm.log.hide' : 'settings.llm.log.show') | t }}
+      </button>
+    </app-set-row>
+
+    @if (logOpen()) {
+      <div class="sc-block">
+        <p class="sc-desc">{{ 'settings.llm.log.hint' | t }}</p>
+
+        @if (debug.error()) {
+          <p class="callout warn">{{ 'settings.llm.log.error' | t }}</p>
+        }
+
+        @if (unauthorizedWithoutKey()) {
+          <p class="callout warn">{{ 'settings.llm.log.refused' | t }}</p>
+        }
+
+        @if (!entries().length) {
+          <p class="empty">{{ 'settings.llm.log.empty' | t }}</p>
+        } @else {
+          <ul class="cards entries">
+            @for (entry of entries(); track entry.id) {
+              <li class="entry" [class.bad]="entry.error !== null || (entry.status ?? 0) >= 400">
+                <button type="button" class="entry-head" (click)="toggleEntry(entry.id)">
+                  <span class="status">
+                    {{ entry.error !== null ? ('settings.llm.log.err' | t) : entry.status }}
+                  </span>
+                  <span class="method">{{ entry.method }}</span>
+                  @if (entry.provider) {
+                    <span class="method">{{ entry.provider }}</span>
+                  }
+                  <span class="url">{{ entry.url }}</span>
+                  <span class="auth" [class.missing]="!entry.authSent">
+                    {{ (entry.authSent ? 'settings.llm.log.auth' : 'settings.llm.log.no_auth') | t }}
+                  </span>
+                  <span class="timing">{{ 'settings.llm.log.ms' | t: { ms: entry.durationMs } }}</span>
+                  <span class="at">{{ entry.at }}</span>
+                </button>
+
+                @if (openEntry() === entry.id) {
+                  <div class="entry-body">
+                    <div class="block">
+                      <div class="block-head">
+                        <span class="block-label">{{ 'settings.llm.log.request' | t }}</span>
+                        <button type="button" class="link" (click)="copyCurl(entry)">
+                          {{ (copied() === entry.id ? 'settings.llm.log.copied' : 'settings.llm.log.copy') | t }}
+                        </button>
+                      </div>
+                      <pre>{{ curlFor(entry) }}</pre>
+                    </div>
+
+                    @if (entry.body) {
+                      <div class="block">
+                        <span class="block-label">{{ 'settings.llm.log.body' | t }}</span>
+                        <pre>{{ entry.body }}</pre>
+                      </div>
+                    }
+
+                    <div class="block">
+                      <span class="block-label">
+                        {{ entry.status !== null ? ('settings.llm.log.response_http' | t: { status: entry.status }) : ('settings.llm.log.response' | t) }}
+                      </span>
+                      <pre>{{ entry.error ?? entry.responseBody ?? ('settings.llm.log.empty_body' | t) }}</pre>
+                    </div>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
+  </app-set-card>
+}

@@ -1,0 +1,5 @@
+{
+  "wordcount.title": "Word count",
+  "wordcount.none": "No note is open",
+  "wordcount.counted": "{words, plural, one {# word} other {# words}} under {headings, plural, one {# heading} other {# headings}}"
+}

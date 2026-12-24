@@ -1,0 +1,15 @@
+above: Assistant and other plugins: through the plugin host | MCP server: other programs | Drey Service: Crew workers and Pia
+Drey / Vault toolset
+  VaultTools [entry]: offers the tools and routes each call
+  RepoTools [entry]: list, search, read and history of code
+  --
+  vaultList, vaultSearch, vaultRead: list, search and read
+  vaultEdit, vaultWrite: edit and write, asked or applied
+  --
+  vaultMove, vaultDelete: links kept, deletion always asked
+  changeComments, suggestChange: beside the note, for the owner
+  --
+  ToolVault [contract]: what a host must provide
+  LinkGuardedVault [guard]: no change lands outside the vault
+  NodeRepoHost: installed git and files, read only
+below: Read point: judges every path | Vault layer: files, renames, open tabs

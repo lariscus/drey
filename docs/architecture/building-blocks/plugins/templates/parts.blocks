@@ -1,0 +1,10 @@
+above: Shell: runs the command and the menu row | Editor: merges the slash menu sources
+Drey / Plugins / Templates
+  Ways in [entry]: command, menu row, opening the picker
+  --
+  TemplatePicker: searchable list with folders and preview
+  SlashExtension: Template row and typed names
+  --
+  TemplateLibrary: which files are templates, and their text
+  Main process part: passes renames to the window
+below: Plugin SDK: vault files, folder settings, caret insert | Shared placeholders: fills date, time and title

@@ -1,0 +1,47 @@
+/* req-847: the *Default prompts* card. The kind head reads like a row's name in 600; the row after it
+   carries no line, so the head and its rows read as one group (board frame A). */
+:host {
+  display: contents;
+}
+
+.dp-kind {
+  padding: var(--space-3) 0 var(--space-1);
+}
+
+.dp-kind-name {
+  margin: 0;
+  font-size: var(--fs-text);
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--text-primary);
+}
+
+.dp-kind + app-set-row {
+  border-top: 0;
+}
+
+.dp-changed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.dp-show {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--accent-fg);
+  font: inherit;
+  font-size: var(--fs-text);
+  cursor: pointer;
+}
+
+.dp-show:hover {
+  text-decoration: underline;
+}
+
+.dp-show:active {
+  color: var(--text-heading);
+  text-decoration: underline;
+}

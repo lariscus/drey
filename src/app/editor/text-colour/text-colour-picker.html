@@ -1,0 +1,22 @@
+<div class="lab">{{ 'editor.colour.label' | t }}</div>
+<div class="sw" role="group" [attr.aria-label]="'editor.colour.label' | t">
+  @for (colour of palette; track colour) {
+    <button
+      type="button"
+      class="dot"
+      [class.on]="current() === colour"
+      [style.background]="tokens[colour]"
+      [title]="'editor.colour.' + colour | t"
+      [attr.aria-label]="'editor.colour.' + colour | t"
+      (click)="pick.emit(colour)"
+    ></button>
+  }
+  <button
+    type="button"
+    class="dot none"
+    [class.on]="current() === null"
+    [title]="'editor.colour.none' | t"
+    [attr.aria-label]="'editor.colour.none' | t"
+    (click)="pick.emit(null)"
+  ></button>
+</div>

@@ -1,0 +1,7 @@
+{
+  "name": "@drey/drey-service",
+  "version": "0.0.0",
+  "description": "Drey Service's shell: the one background process of a service home, with lock file, log, control port, sleep and handover. What it runs comes in as parts (shared/plugin-api/service-part.ts). No imports from a plugin.",
+  "private": true,
+  "license": "GPL-3.0-only"
+}

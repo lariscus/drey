@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 580" width="976" height="580" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<title>The owner's computer: building blocks</title>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
+<rect width="976" height="580" fill="#FFFFFF"/>
+<rect x="8" y="8" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="245" y="35" font-size="15" text-anchor="middle" font-weight="600">Other programs</text>
+<text x="245" y="53" font-size="13" text-anchor="middle" fill="#52606D">AI clients, over HTTP or the MCP bridge process</text>
+<path d="M245 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="494" y="8" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="731" y="35" font-size="15" text-anchor="middle" font-weight="600">Owner</text>
+<text x="731" y="53" font-size="13" text-anchor="middle" fill="#52606D">starts Drey, one instance by default</text>
+<path d="M731 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="8" y="100" width="960" height="380" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<text x="22" y="123" font-size="17" font-weight="700">The owner's computer</text>
+<rect x="22" y="134" width="932" height="258" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
+<text x="36" y="157" font-size="15" font-weight="700">Drey</text>
+<rect x="36" y="168" width="446" height="62" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="259" y="195" font-size="15" text-anchor="middle" font-weight="600">Window process</text>
+<text x="259" y="213" font-size="13" text-anchor="middle" fill="#52606D">core blocks and plugin parts that draw</text>
+<rect x="494" y="168" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="717" y="195" font-size="15" text-anchor="middle" font-weight="600">Main process</text>
+<text x="717" y="213" font-size="13" text-anchor="middle" fill="#52606D">core blocks and plugin parts that act</text>
+<rect x="36" y="242" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="259" y="269" font-size="15" text-anchor="middle" font-weight="600">Child processes</text>
+<text x="259" y="287" font-size="13" text-anchor="middle" fill="#52606D">git, PlantUML, a command-line model</text>
+<rect x="494" y="242" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="717" y="269" font-size="15" text-anchor="middle" font-weight="600">Processes of a plugin</text>
+<text x="717" y="287" font-size="13" text-anchor="middle" fill="#52606D">the terminal's shell host, web pages</text>
+<rect x="36" y="316" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="259" y="343" font-size="15" text-anchor="middle" font-weight="600">Drey Service</text>
+<text x="259" y="361" font-size="13" text-anchor="middle" fill="#52606D">goes on without Drey; runs parts of plugins, today Crew's</text>
+<rect x="494" y="316" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="717" y="343" font-size="15" text-anchor="middle" font-weight="600">Service window process</text>
+<text x="717" y="361" font-size="13" text-anchor="middle" fill="#52606D">tray icon and window</text>
+<rect x="22" y="404" width="460" height="62" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="252" y="431" font-size="15" text-anchor="middle" font-weight="600">Vault folders</text>
+<text x="252" y="449" font-size="13" text-anchor="middle" fill="#52606D">notes, attachments, comment files, workspace definition</text>
+<rect x="494" y="404" width="460" height="62" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="724" y="431" font-size="15" text-anchor="middle" font-weight="600">User data folder</text>
+<text x="724" y="449" font-size="13" text-anchor="middle" fill="#52606D">settings, versions, session, installed plugins</text>
+<rect x="8" y="510" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="164" y="537" font-size="15" text-anchor="middle" font-weight="600">Model server</text>
+<text x="164" y="555" font-size="13" text-anchor="middle" fill="#52606D">on this computer or hosted</text>
+<path d="M164 483V506" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="332" y="510" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="488" y="537" font-size="15" text-anchor="middle" font-weight="600">Web and tool servers</text>
+<text x="488" y="555" font-size="13" text-anchor="middle" fill="#52606D">when switched on</text>
+<path d="M488 483V506" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="656" y="510" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="812" y="537" font-size="15" text-anchor="middle" font-weight="600">GitHub Releases</text>
+<text x="812" y="555" font-size="13" text-anchor="middle" fill="#52606D">check for updates</text>
+<path d="M812 483V506" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+</svg>

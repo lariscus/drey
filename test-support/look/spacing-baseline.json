@@ -1,0 +1,294 @@
+{
+  "apps/service-window/src/app/components/component-list.css": [
+    1,
+    0
+  ],
+  "apps/service-window/src/app/log/log-panel.css": [
+    2,
+    0
+  ],
+  "apps/service-window/src/app/sessions/composer.css": [
+    3,
+    0
+  ],
+  "apps/service-window/src/app/sessions/session-detail.css": [
+    5,
+    0
+  ],
+  "apps/service-window/src/app/sessions/session-list.css": [
+    2,
+    0
+  ],
+  "apps/service-window/src/app/sessions/stream-views.css": [
+    3,
+    0
+  ],
+  "apps/service-window/src/app/shell/tab-strip.css": [
+    1,
+    0
+  ],
+  "apps/service-window/src/app/ui/segmented.css": [
+    3,
+    0
+  ],
+  "apps/service-window/src/styles.css": [
+    1,
+    0
+  ],
+  "plugins/assistant/renderer/assistant.css": [
+    27,
+    0
+  ],
+  "plugins/backlinks/renderer/backlinks.css": [
+    5,
+    0
+  ],
+  "plugins/blender-bridge/renderer/blender-bridge.css": [
+    2,
+    0
+  ],
+  "plugins/browser/renderer/browser.css": [
+    3,
+    0
+  ],
+  "plugins/drawio/renderer/drawio.css": [
+    1,
+    0
+  ],
+  "plugins/git/renderer/git.css": [
+    29,
+    0
+  ],
+  "plugins/model-viewer/renderer/model-viewer.css": [
+    14,
+    0
+  ],
+  "plugins/ocr/renderer/index.ts": [
+    5,
+    0
+  ],
+  "plugins/outline/renderer/outline.css": [
+    3,
+    0
+  ],
+  "plugins/tags/renderer/tags.css": [
+    25,
+    0
+  ],
+  "plugins/tasks/renderer/tasks.css": [
+    9,
+    0
+  ],
+  "plugins/templates/renderer/templates.css": [
+    9,
+    0
+  ],
+  "plugins/terminal/renderer/terminal.css": [
+    15,
+    0
+  ],
+  "src/app/app.css": [
+    2,
+    0
+  ],
+  "src/app/calendar/calendar.css": [
+    9,
+    0
+  ],
+  "src/app/confirm-dialog/confirm-dialog.css": [
+    8,
+    0
+  ],
+  "src/app/confirmation-dialog/confirmation-dialog.css": [
+    5,
+    0
+  ],
+  "src/app/conflict/conflict-dialog.css": [
+    14,
+    0
+  ],
+  "src/app/conversation/host/conversation-host.css": [
+    73,
+    0
+  ],
+  "src/app/diff-view/diff-dialog.css": [
+    5,
+    0
+  ],
+  "src/app/diff-view/diff-view.css": [
+    5,
+    0
+  ],
+  "src/app/dock/dock-strip.css": [
+    1,
+    0
+  ],
+  "src/app/dock/dock.css": [
+    5,
+    0
+  ],
+  "src/app/dock/panel-frame.css": [
+    6,
+    0
+  ],
+  "src/app/dock/panels/files-panel.css": [
+    16,
+    0
+  ],
+  "src/app/editor-context-menu/editor-context-menu.css": [
+    1,
+    0
+  ],
+  "src/app/editor/editor.css": [
+    7,
+    0
+  ],
+  "src/app/editor/markdown-toolbar.css": [
+    7,
+    0
+  ],
+  "src/app/editor/mode-switch/mode-switch.css": [
+    3,
+    0
+  ],
+  "src/app/editor/text-colour/text-colour-picker.css": [
+    3,
+    0
+  ],
+  "src/app/emoji-picker/emoji-picker.css": [
+    8,
+    0
+  ],
+  "src/app/exit-confirm-dialog/exit-confirm-dialog.css": [
+    6,
+    0
+  ],
+  "src/app/history/history-dialog.css": [
+    7,
+    0
+  ],
+  "src/app/image-viewer/image-viewer.css": [
+    3,
+    0
+  ],
+  "src/app/link-update/link-update-dialog.css": [
+    7,
+    0
+  ],
+  "src/app/palette/palette.css": [
+    8,
+    0
+  ],
+  "src/app/panes/pane-leaf.css": [
+    1,
+    0
+  ],
+  "src/app/pickers/pickers.css": [
+    4,
+    0
+  ],
+  "src/app/rail/rail.css": [
+    3,
+    0
+  ],
+  "src/app/scroll-strip/scroll-strip.css": [
+    1,
+    0
+  ],
+  "src/app/settings/about/settings-about.css": [
+    6,
+    0
+  ],
+  "src/app/settings/appearance/settings-appearance.css": [
+    1,
+    0
+  ],
+  "src/app/settings/llm/settings-llm.css": [
+    5,
+    0
+  ],
+  "src/app/settings/settings-ui.css": [
+    31,
+    0
+  ],
+  "src/app/settings/settings.css": [
+    17,
+    0
+  ],
+  "src/app/settings/spellcheck/settings-spellcheck.css": [
+    1,
+    0
+  ],
+  "src/app/settings/updates/settings-updates.css": [
+    2,
+    0
+  ],
+  "src/app/settings/vault/settings-vault.ts": [
+    5,
+    0
+  ],
+  "src/app/settings/vault/workspace-page.ts": [
+    3,
+    0
+  ],
+  "src/app/settings/vault/workspace-sources.ts": [
+    1,
+    0
+  ],
+  "src/app/states/toast-host.css": [
+    3,
+    0
+  ],
+  "src/app/status-bar/status-bar.css": [
+    2,
+    0
+  ],
+  "src/app/tab-bar/tab-bar.css": [
+    3,
+    0
+  ],
+  "src/app/tab-bar/tab-menu.css": [
+    5,
+    0
+  ],
+  "src/app/tab-bar/tab.css": [
+    5,
+    0
+  ],
+  "src/app/titlebar/menu-button.css": [
+    2,
+    0
+  ],
+  "src/app/titlebar/titlebar.css": [
+    6,
+    0
+  ],
+  "src/app/titlebar/view-switcher.css": [
+    6,
+    0
+  ],
+  "src/app/tool-approval/tool-approval-dialog.css": [
+    9,
+    0
+  ],
+  "src/app/transcript/transcript-chat.css": [
+    40,
+    0
+  ],
+  "src/app/transcript/transcript.css": [
+    45,
+    0
+  ],
+  "src/app/workspace/new-workspace-dialog.css": [
+    24,
+    0
+  ],
+  "src/app/workspace/workspace-menu.css": [
+    1,
+    0
+  ],
+  "src/styles.css": [
+    15,
+    0
+  ]
+}

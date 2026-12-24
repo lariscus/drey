@@ -1,0 +1,35 @@
+<app-scroll-strip
+  [leftLabel]="'dock.strip.scroll_left' | t"
+  [rightLabel]="'dock.strip.scroll_right' | t"
+>
+  @for (item of items(); track item.id; let i = $index) {
+    @if (dropIndex() === i) {
+      <span class="drop-mark"></span>
+    }
+    <button
+      #btn
+      type="button"
+      class="icon-btn"
+      [class.glyph]="!item.icon"
+      [class.dragging]="dock.dragging() === item.id"
+      [attr.data-widget]="item.id"
+      [attr.aria-pressed]="item.open"
+      [attr.aria-label]="item.label"
+      [title]="item.tip"
+      (mousedown)="dock.beginStripPress(item.id, item.title, $event)"
+      (click)="onClick(item.id, $event)"
+    >
+      @if (item.icon; as name) {
+        <app-icon [name]="name" />
+      } @else {
+        {{ item.letter }}
+      }
+      @if (item.attention) {
+        <span class="strip-led" aria-hidden="true"></span>
+      }
+    </button>
+  }
+  @if (dropIndex() === items().length) {
+    <span class="drop-mark"></span>
+  }
+</app-scroll-strip>

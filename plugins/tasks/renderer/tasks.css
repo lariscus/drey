@@ -1,0 +1,246 @@
+/*
+ * Tasks plugin styles (ADR-0044: plugin CSS is global — every rule is
+ * scoped under the plugin's own root classes `.find-tasks` / `.find-task*`).
+ * The Tasks mode lives inside the Find panel (req-161, board 9c); the panel's
+ * group heads, empty line and the rest of its frame are the tags plugin's.
+ */
+
+/* ---- the Tasks mode's list: 52 px rows, checkbox 16, title 14/20, meta 13/18 ---- */
+
+.find-tasks .find-task {
+  display: flex;
+  gap: 10px;
+  padding: 6px var(--space-3);
+  border-bottom: 1px solid var(--hover-bg);
+}
+
+.find-task-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  cursor: pointer;
+}
+
+.find-task-box:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.find-task-box:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.find-task-box:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.find-task-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
+.find-task-title {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-text);
+  line-height: 20px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.find-task-title:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.find-task-title:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.find-task.done .find-task-title {
+  color: var(--text-4);
+  text-decoration: line-through;
+}
+
+.find-task-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-4);
+  font-size: var(--fs-text);
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.find-task-heading {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.find-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-text);
+  cursor: pointer;
+}
+
+.find-badge:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.find-badge:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.find-badge.overdue {
+  color: var(--status-deleted);
+}
+
+.find-badge.today {
+  color: var(--accent);
+  font-weight: 400;
+}
+
+/* ---- editor token chips (req-37): the same metadata decorated in the
+        note editor -- a plain click on a chip re-opens its picker ---- */
+
+.cm-task-due,
+.cm-task-prio {
+  cursor: pointer;
+  border-radius: var(--radius-chip);
+}
+
+.cm-task-due:hover,
+.cm-task-prio:hover {
+  background: var(--hover-bg);
+}
+
+.cm-task-due:active, .cm-task-prio:active {
+  background: var(--press-bg);
+}
+
+.cm-task-due.overdue {
+  color: var(--danger);
+}
+
+.cm-task-due.today {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+/* ---- the task badge in Live Preview (req-472, board editor-reading): the
+        `📅` date and the priority glyph drawn as Find's badge, on the
+        quiet fill; the raw tokens return with the caret on the line ---- */
+
+.task-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-chip);
+  background: var(--fill);
+  color: var(--text-4);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  font-weight: 400;
+  line-height: 20px;
+  text-indent: 0;
+  vertical-align: middle;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.task-badge:hover {
+  background: var(--hover-bg-strong);
+}
+
+.task-badge:active {
+  background: var(--press-bg);
+}
+
+.task-badge.today {
+  color: var(--accent);
+}
+
+.task-badge.overdue {
+  color: var(--status-deleted);
+}
+
+/* ---- the shared pickers (date + priority; editor and panel hosts) ----
+   `.tasks-picker` is the root hook for both variants. */
+
+.tasks-picker {
+  animation: motion-menu-in var(--dur-menu) var(--ease-out);
+  z-index: var(--z-modal);
+  background: var(--bg-input);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-2);
+}
+
+.tasks-picker.tasks-prio-picker {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 150px;
+}
+
+.tasks-picker.tasks-prio-picker button {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-2);
+  font: var(--fs-text)/1 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tasks-picker.tasks-prio-picker button:hover {
+  background: var(--hover-bg);
+}
+
+.tasks-picker.tasks-prio-picker button:active {
+  background: var(--press-bg);
+}
+
+.tasks-picker.tasks-prio-picker button.normal {
+  color: var(--text-5);
+}

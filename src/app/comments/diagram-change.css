@@ -1,0 +1,127 @@
+/* A diagram Pia changed, in its own tab (req-832; board J): the path, the row, the diagram with what changed in
+   colour — added and changed parts in the success colour, removed ones in the danger colour, faint, as the lines of
+   a diff. Nothing is labelled. */
+:host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-content);
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  font-size: var(--fs-small);
+  color: var(--text-4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-4) 0 var(--space-6);
+  color: var(--text-2);
+}
+
+.drow .when {
+  color: var(--text-4);
+}
+
+.drow .sp {
+  flex: 1;
+}
+
+.before.on {
+  background: var(--active-bg);
+  color: var(--text-primary);
+}
+
+.view {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-5) var(--space-6);
+}
+
+.sketch {
+  display: block;
+  width: 100%;
+  max-height: 100%;
+}
+
+.box {
+  fill: var(--surface-content);
+  stroke: var(--text-4);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.label {
+  fill: var(--text-2);
+  font-size: var(--fs-text);
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-family: var(--font-sans);
+}
+
+.edge {
+  stroke: var(--text-4);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.part.added .box,
+.part.changed .box {
+  fill: color-mix(in srgb, var(--success) 16%, var(--surface-content));
+  stroke: var(--success);
+}
+
+.part.removed {
+  opacity: 0.6;
+}
+
+.part.removed .box {
+  stroke: var(--danger);
+  stroke-dasharray: 4 4;
+}
+
+.edge.added,
+.edge.changed {
+  stroke: var(--success);
+}
+
+.edge.removed {
+  stroke: var(--danger);
+  stroke-dasharray: 4 4;
+  opacity: 0.6;
+}
+
+.source {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+  line-height: 20px;
+  color: var(--text-2);
+  white-space: pre-wrap;
+}
+
+.ln.add {
+  color: var(--success);
+}
+
+.ln.del {
+  color: var(--danger);
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+.whole {
+  height: 100%;
+}

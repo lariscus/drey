@@ -1,0 +1,35 @@
+# UI: window, titlebar, rail, docks, panels, centre column, Settings
+
+Read [`ui.md`](ui.md) first.
+
+## Layout
+
+Frameless window: custom titlebar, then rail | left dock | centre column (editor area above a bottom dock) | right dock, then a status bar.
+
+- **Titlebar:** menu button (File/Edit/Selection/View/Help; Alt opens), back/forward, view segments in the centre between drag areas, dock toggles (`Ctrl+B`, `Ctrl+Alt+B`), window controls. No logo, no search field. The views menu (chevron, right-click, View > Views) holds new/save/reset/rename/delete. An orange dot marks a view showing a ticket that needs you.
+- **Rail** (44 px, `src/app/rail/`): actions at the top (plugins' `ui.registerRailItem`), every workspace as a 32 px tile below them (`rail-workspaces.*`, ADR-0149), switchers above the foot (views of `ui.registerView`), Help and Settings at the foot; no line between groups. Work and Agents are titlebar tabs only. Dock panels never go on the rail. When short, the workspaces shrink first (down to one, whole tiles, wheel and arrows; the arrows' room is always kept), then actions fold into `⋯`. A tile's ring or orange dot comes only from a plugin (`ui.reportWorkspaceStates`); the arrow carries the mark of a hidden tile.
+- **Plugin views:** on the frame they draw only what their description names (undrawn regions have a disabled toggle); a whole-space view (`app-view-space`) hides docks and document area.
+
+## Docks and panels
+
+- Three docks, ordered panels, drag by header between docks, splitter resize, open/close from the dock's 40 px icon strip. A closed panel is only its icon (still draggable). Closing a side dock's last open panel folds it.
+- Panel header: chevron, title, status value, icon controls on hover/focus. Chevron folds; clicking the header does nothing; right-click offers move/close.
+- The bottom dock puts open panels side by side (at least 260 px each); a full row closes the rightmost to its icon, never squeezes. A folded dock stays mounted (terminals keep running).
+- A panel's View-menu row, strip icon and header *Close* are one toggle: *on screen* (`DockService.shown`).
+- **One frame for Notes and every plugin view that asks for it** (`shared/view-frame.ts`, left 320, right 360; `preset.frame`, as Work and Agents do): same strips and widths, only open panels differ; the bottom dock opens folded and loads nothing until the owner opens it. A panel the frame does not name follows it by its `order` (`view-frame.spec.ts`). Stored layouts migrate by frame revision (`dock/frame-migration.ts`) keeping what is open and widths; user views are never touched. *Reset layout* returns the view's default.
+- Sizes: docks drag freely down to 180 x 100 and the editor keeps 360 x 200 (`dock/dock-fit.ts`). A side dock folds itself in a narrow window so the document area keeps 634 px (`dock/dock-fold.ts`); such a fold is not stored and returns when there is room.
+- Calendar takes its content height; its title is the month/year dropdown, with *Today*.
+- A dock may host one docked editor band above its panels.
+- **Files panel:** one section per vault with a header row, in-place create/rename/delete, drag and drop within and across vaults. Under a workspace the main folder has no root row (tree hangs under the panel head; its menu is on the head and empty area); other roots follow after a gap. With a notes folder, *Notes* stands on top with a height limit, and the project follows under a head that is its switcher (`[data-project-switcher]`). Without one, that switcher is the title of the panel head (`headerTitleOf('files')`).
+
+## Centre column
+
+- Tab bar 40 px, then a 36 px meta bar: path (starts on the text column's left edge), plugin text line, document actions as icon buttons (one primary filled), Save disk while dirty, mode button, `⋯` (actions only). The formatting strip is off unless pinned (`EditorPrefsService.toolbar`; `Ctrl+F1`, `⋯`, `/`); everything is also in `⋯` > Formatting. Capture is the `/` menu's Entry block.
+- **The band** (`src/app/panes/pager/`, ADR-0037): open documents are one band, one per pane, in open order, shown through a fixed aperture with as many equal columns as fit a readable 768 px; no split by hand, no splitter, no pin. A click into a side column moves the writing, not the band; the band stops at its ends. A new document enters after the caret's; closing the active one hands over right, else left.
+- **Band bar** (`src/app/tab-bar/band-bar.*`): one tab per document, equal widths; while all fit, tabs never move. The open card (content surface, X shown) is the focused column's; tabs in view get the fill. From two columns the focused column and open card carry a 1 px `--accent-muted` outline drawn only along existing edges, never a frame inside the column. `‹ ›` (and `Ctrl+Alt+←/→`) pull the band; typing stays with the marked column. The wheel over the bar scrolls tabs only. Clicking a tab in view (or reopening an open document) only moves the caret.
+- A docked editor keeps a classic tab strip.
+
+## Settings
+
+- An editor tab (`settings://`, `Mod+,`, ADR-0010), one instance. Nav: search (the one field with a placeholder), core pages alphabetical, Plugins group, About. Every page: title, description, section heads over cards; a row is name, at most one quiet description line, control at the right; on/off is a switch. Use `<app-set-card>` / `<app-set-row>` or `api.ui.settings`; a plugin with few settings registers `placement: 'plugins'`.
+- **Every change applies as made:** no Save or Discard. Confirmations are centred modals with a diff.

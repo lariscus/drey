@@ -1,0 +1,34 @@
+import type { AppServices } from './app-services';
+
+/** How long a quit waits for a running service: to ask about its runs while it is still being connected, and for a change it was given last. */
+export const QUIT_WAITS_MS = 5_000;
+
+export interface LastParts {
+  /** Null when Drey ends before its services were there. */
+  readonly services: Pick<AppServices, 'mcpHttp' | 'mcpClients' | 'plantuml' | 'vaultWatcher' | 'pluginHost' | 'dreyService' | 'updateService'> | null;
+  readonly endRunningClis: () => void;
+  readonly shortcuts: { unregisterAll(): void };
+  readonly splash: { close(): void } | null;
+}
+
+/** What ends with Drey. Only the plugins and a change given to Drey Service last are waited for, each for its short limit. */
+export async function lastSteps({ services, endRunningClis, shortcuts, splash }: LastParts): Promise<void> {
+  // The answers that still run end with Drey; the CLIs behind them would not.
+  endRunningClis();
+  shortcuts.unregisterAll();
+  splash?.close();
+  void services?.mcpHttp.stop();
+  void services?.mcpClients.dispose();
+  services?.plantuml.dispose();
+  void services?.vaultWatcher.stop();
+  // Plugin will-quit hooks first (native teardown, e.g. the browser
+  // plugin's WebContentsViews), then deactivate.
+  services?.pluginHost.runWillQuitHooks();
+  // From here on nothing brings the service back; it hears that this Drey is gone.
+  const left = services?.dreyService.close(QUIT_WAITS_MS);
+  await services?.pluginHost.deactivateAll();
+  await left;
+  // A confirmed update install runs its installer now (ADR-0074): all
+  // windows are gone, the exit prompt already decided over dirty tabs.
+  services?.updateService.finishQuit();
+}

@@ -1,0 +1,1360 @@
+# Drey: user manual
+
+Drey is a workspace for your knowledge: notes as Markdown files in folders you own,
+with links, tags, tasks, search and an editor that shows the finished text while
+you write. It works without an account and without a network. If you like, a
+language model can read the notes with you, inside Drey or from another program
+over MCP; that part is switched off until you connect one.
+
+The pictures show the dark theme on Windows and example notes. The program is in
+English; your notes can be in any language.
+
+**Contents**
+
+1. [First steps](#1-first-steps)
+2. [The window at a glance](#2-the-window-at-a-glance)
+3. [Workspaces and files](#3-workspaces-and-files)
+4. [Writing notes](#4-writing-notes)
+5. [Daily notes and quick capture](#5-daily-notes-and-quick-capture)
+6. [Tasks](#6-tasks)
+7. [Tags and search](#7-tags-and-search)
+8. [Templates and prompts](#8-templates-and-prompts)
+9. [The Assistant](#9-the-assistant)
+10. [AI providers](#10-ai-providers)
+11. [Tools and MCP](#11-tools-and-mcp)
+12. [Git](#12-git)
+13. [Diagrams](#13-diagrams)
+14. [Pictures, PDFs, 3D models and Office files](#14-pictures-pdfs-3d-models-and-office-files)
+15. [Tabs, columns and views](#15-tabs-columns-and-views)
+16. [Terminal and web browser](#16-terminal-and-web-browser)
+17. [Earlier versions and save conflicts](#17-earlier-versions-and-save-conflicts)
+18. [Settings](#18-settings)
+19. [Getting help](#19-getting-help)
+20. [The most useful keys](#20-the-most-useful-keys)
+21. [Where your data lives](#21-where-your-data-lives)
+22. [Troubleshooting](#22-troubleshooting)
+
+---
+
+## 1. First steps
+
+### Installing
+
+**Windows** offers two files:
+
+- `drey-<version>-setup.exe` installs Drey for your user account. You choose
+  the folder. It also adds Drey to the *Open with* menu of `.md`, `.markdown`,
+  `.mdx` and `.txt` files.
+- `drey-<version>-portable.exe` is a single file you start directly. It
+  installs and registers nothing, and it does not update itself.
+
+The files are not signed yet, so Windows SmartScreen may show *Windows
+protected your PC* at the first start. *More info* → *Run anyway* starts Drey.
+
+**Linux** offers two files as well. They are built and get a short automatic
+test, but far fewer people have used them than the Windows version:
+
+- `drey-<version>.AppImage`: make it executable and run it.
+- `drey_<version>_<architecture>.deb`: `sudo apt install ./drey_*.deb`.
+
+Git features need [Git](https://git-scm.com) on your computer. Everything else
+works without another program.
+
+### Your first workspace
+
+Drey keeps your notes in ordinary folders. A **workspace** is one main folder
+for notes, plus any other folders you want beside it.
+
+1. At the first start the middle of the window says *Drey needs a folder for
+   your notes.* It has two buttons:
+   - **Choose a folder…** takes a folder you have, one with Markdown notes for
+     example, an Obsidian vault too. Your files stay as they are.
+   - **New folder…** makes a new one.
+2. The *New workspace* dialog opens. For a folder you chose, the **Name** is
+   filled in. For a new one, enter a name: Drey makes a folder of that name
+   under `%USERPROFILE%\Drey` (`~/Drey` on Linux). **Change… → Choose
+   location…** puts it elsewhere.
+3. Click **Create workspace**. The rest of the dialog can stay empty. If the
+   folder you chose already holds a workspace, the button says **Open
+   workspace**.
+
+Drey then shows today's [daily note](#5-daily-notes-and-quick-capture) with the
+cursor under the time: you can write at once, and `Ctrl+S` saves.
+
+As long as there is no workspace, everything that needs one, such as `Ctrl+N`
+or a click on a day, opens the same dialog. Later you make more workspaces with
+*File → New workspace…*.
+
+The folder may lie on OneDrive or another synchronized drive. There is no
+database and no import: every note is a Markdown file that any other editor can
+open too.
+
+### Your first note
+
+Press `Ctrl+N` for an empty note and start writing. `Ctrl+S` saves it; the first
+time Drey asks for a name and a folder.
+
+A few things worth trying right away:
+
+- Click today's date in the **Calendar** for a daily note.
+- Type `/` on an empty line for headings, lists, tables and templates.
+- Type `[[` and the name of another note to link to it.
+- Type `#` and a word to tag a passage.
+- Press `Ctrl+P` to jump to a file by its name, `Ctrl+Shift+F` to search in all
+  notes.
+- Press `F1` to open this manual inside Drey.
+
+### Folders Drey uses
+
+Drey makes these folders when it first needs them, all but `attachments/` in the
+main folder. For the first four you can choose other names and places in
+Settings → [Workspace](#settings-workspace):
+
+| Folder | What is in it |
+| --- | --- |
+| `daily/` | daily notes, in a folder per year and month |
+| `templates/` | your templates, `daily.md` for new daily notes, `entry.md` for the entry block |
+| `templates/prompts/` | prompts for the Assistant |
+| `chats/` | conversations with the Assistant, one Markdown note each |
+| `attachments/` | pictures and files you paste or drop into a note; the folder is beside that note |
+| `.drafts/` | hidden: untitled tabs that were unsaved when Drey closed |
+| `.drey/` | the workspace's own file and settings |
+
+Everything about the program itself (theme, shortcuts, connections) is kept in
+your user data folder, not beside your notes. See
+[Where your data lives](#21-where-your-data-lives).
+
+### What is switched off at first
+
+Your notes work without any of these. Switch on what you want in Settings:
+
+- **The Assistant's model.** No language model is called until you turn one on.
+  See [AI providers](#10-ai-providers).
+- **The MCP server**, which lets another program read your notes. See
+  [Tools and MCP](#11-tools-and-mcp).
+- **Web search and web fetch** for the Assistant.
+- **Terminal** and **Blender**, under *Panels and plugins*.
+
+The only thing Drey does on the network by itself is ask GitHub at the start
+whether a newer version exists. You can turn that off under Settings → *About*.
+
+---
+
+## 2. The window at a glance
+
+![The Drey main window](img/window-overview.png)
+
+- **Title bar.** The menu button at the far left holds the *File*, *Edit*,
+  *Selection*, *View* and *Help* menus (`Alt` opens it, `Alt+F` and its
+  neighbors open one menu directly). Then come the back and forward arrows, the
+  [views](#views) in the middle, and three buttons that show or hide the left,
+  bottom and right dock.
+- **Rail.** The narrow strip at the left edge. On top are actions of plugins,
+  such as *New diagram* and *New browser tab*, below them your
+  [workspaces](#workspaces). *Help* and *Settings* are at the foot. Drag an
+  action to reorder it; right-click → *Hide from rail* removes it, and *Reset
+  rail* brings everything back.
+- **Left dock.** *Calendar* and *Files* are open at first; *Source control*
+  waits as an icon.
+- **Middle.** Your documents, with a tab for each. The bar above a document
+  shows its path, a disk while there is something to save, the reading and
+  writing mode, and the `⋯` menu.
+- **Right dock.** *Find* is open and *Outline* folded; *Backlinks* and the
+  *Assistant* wait as icons.
+- **Bottom dock.** Empty until you use it, for the Terminal for example.
+- **Status bar.** Words and characters of the note, a download in progress, and
+  whatever a plugin reports.
+
+### Panels and docks
+
+The icons at the top of a dock open and close its panels. You can also:
+
+- fold a panel to its header with its chevron,
+- drag a panel by its header to another dock, or right-click the header to move
+  or close it,
+- drag the lines between panels, and the edge of a dock, to resize them.
+
+**Find** and the **Assistant** can also stand among your documents: right-click
+the header → *Open as a tab*. *Back to the dock* in its header sends the panel
+home.
+
+`Ctrl+B` hides and shows the left dock, `Ctrl+Alt+B` the right one. When the
+window gets too narrow, docks fold by themselves so that the text keeps its
+room, and return when the window grows. What runs in a hidden panel goes on.
+
+The **View** menu lists every panel; a check mark means it is on screen. *Reset
+layout* there brings the current view back to the arrangement it opens with.
+
+![The View menu](img/titlebar-view-menu.png)
+
+### Back and forward
+
+The arrows in the title bar walk through the documents you visited, like a
+browser. `Alt+Left`, `Alt+Right` and the side buttons of a mouse do the same.
+Going back to a closed note opens it again.
+
+### Zoom and text size {#zoom}
+
+`Ctrl +`, `Ctrl -` and `Ctrl 0` zoom the whole window between 50% and 300%.
+Drey remembers the level. To make only the text larger, set *Text size* under
+Settings → *Appearance*: it changes notes and chats and leaves the panels as
+they are.
+
+### Zen mode
+
+`Ctrl+Alt+Z` hides everything but the document. Press it again to bring
+everything back as it was. It works together with full screen (`F11`).
+
+---
+
+## 3. Workspaces and files
+
+### Workspaces
+
+A workspace has:
+
+- one **main folder**, where new notes, daily notes, templates and chats go,
+- any number of other **folders**: another notes folder, a project, a Git
+  repository. They stay where they are on your disk.
+
+One workspace is open at a time. Every workspace has a tile on the
+[rail](#2-the-window-at-a-glance): its icon, or its initials in its color. Click
+a tile to switch. The same list opens from the name of the open workspace in
+Files and from the command *Switch workspace…*.
+
+Each workspace remembers its open tabs and its panels. Switching asks about
+unsaved tabs first. Nothing that runs is stopped: terminals keep running, and an
+answer the Assistant is writing is finished in the chat it began in. A plugin
+can mark a tile: a ring means something runs there, an orange dot that something
+waits for you.
+
+**New workspace…** is in the File menu, in the list of workspaces and in
+Settings. Besides the name you can give an icon, a few words *About* it (the
+Assistant gets them as context) and more folders:
+
+- **Add folder → Clone from URL…** clones a Git repository. Drey checks the
+  address first; Files shows the progress. You can choose the folder name and
+  the branch.
+- **Add folder → Add folder…** links a folder where it is. The lock switches it
+  to *Read only*.
+
+You can add folders later under Settings → Workspace → the workspace →
+*Folders*.
+
+**Read only** means that Drey changes nothing in the folder: not the editor, not
+the Assistant, not a connected program. Use it for an archive or for documents
+of somebody else.
+
+**Share or move a workspace.** The workspace describes itself in
+`.drey/workspace.md` in its main folder: name, icon, color, folders, access.
+Where a folder lies on your computer is not in that file. On another computer,
+choose Settings → Workspace → **Add workspace…** and pick the main folder. If
+the workspace is described in a Git repository, Drey offers **Clone all** for
+the repositories that are missing.
+
+**A folder that is gone.** A folder that is not on this computer, or that you
+moved outside Drey, is grey in Files and offers **Locate…**. Choose the new
+place and the folder keeps its settings and the earlier versions of its notes.
+If Drey is not sure that it is the same folder, it asks.
+
+**Plain vaults.** If you prefer to work without workspaces, Drey also shows single
+folders, called vaults (*File → Add vault…*).
+They are listed until you create your first workspace; from then on Drey opens
+workspaces. The folders themselves are not changed: add each one you still want
+to a workspace.
+
+### Notes beside every project {#notes-folder}
+
+![The notes folder standing above the open project in Files, with three workspaces on the rail](img/notes-folder.png)
+
+Daily notes and general notes often have nothing to do with the project you have
+open. Choose a **notes folder** for them, with the book button in the head of
+Files or under Settings → Workspace → *Notes folder*. It then stands on top of
+Files as **Notes**, whatever workspace is open. The open workspace follows
+below; its name is the switcher, and the arrow before it folds it away.
+
+- New daily notes and quick capture go to the notes folder. Daily notes you
+  already have are not moved.
+- Search, tags, tasks, links and the Assistant see the notes folder and the open
+  workspace, never the other workspaces.
+- Its tabs stay open when you switch workspaces.
+- **×** in Settings stops using it. The folder and its notes stay as they are.
+
+### Files
+
+![The Files panel](img/panel-files.png)
+
+The main folder's notes are at the top of the tree; each other folder follows
+with its own name. A Git repository shows its branch.
+
+- **Open** a file with a click. *Open in new tab* is in the right-click menu.
+- **Create, rename, delete**: right-click a file or folder. Right-click the head
+  of the panel, or the empty space below the tree, for the top level. You type
+  names in place. Deleted files go to the recycle bin.
+- **Move**: drag files and folders. Drop them on the empty space below the tree
+  for the top level.
+- **Copy** (`Ctrl+C`) also puts files on the system clipboard, so you can paste
+  them in File Explorer. *Paste* in the menu copies them into the folder you
+  clicked. Pasting files from File Explorer into Files does not work; drag them
+  into a note instead.
+- **Link**: drag a file into a note. A note becomes a `[[link]]`, a picture or
+  PDF is embedded, any other file gets a link.
+- **Open as a tab**: drag a file onto the tab bar.
+
+The row of a **Git repository** shows its branch, and a right-click on one of its
+files compares, shows the history or discards changes: see
+[Git in the Files panel](#git-in-the-files-panel).
+
+![A folder's context menu](img/panel-files-context-menu.png)
+
+**Links follow.** When you rename or move a note, Drey offers to update the
+links to it, and moves attachments that only this note uses. You can set this to
+*Always* or *Never* in Settings → [Workspace](#settings-workspace). In a large
+workspace the check takes a moment; the line under the head shows its progress,
+and its × cancels the rename.
+
+### Files from outside
+
+- **Office documents** (`.docx`, `.xlsx`, `.pptx` and similar) open in their own
+  program, not in Drey. Dropping one into a note copies it to `attachments/` and
+  links the copy; hold `Alt` to link the original instead.
+- **Text files from anywhere** on your disk can be opened with Drey, for example
+  by *Open with* in File Explorer. They open as a pinned tab, are saved where
+  they are, and close with Drey.
+
+### Changes by other programs
+
+Drey does not watch your folders by default. After another program changed
+files, choose *Refresh* in the menu of the Files head. Or switch on *Watch for
+external changes* in Settings → [Workspace](#settings-workspace).
+
+If a file changed on disk while you have it open, Drey never overwrites it
+silently: see [Save conflicts](#save-conflicts).
+
+### What a language model may read {#access}
+
+![The access card of a workspace with its Allow, Private and Deny lists](img/access-card.png)
+
+Every workspace has an access card in its settings: Settings → Workspace → the
+workspace → *Assistant access*. It decides which folders the Assistant and
+connected programs may read:
+
+| List | Meaning |
+| --- | --- |
+| **Allow** | every model you connected reads it |
+| **Private** | only a model connection you trust with private folders reads it |
+| **Deny** | no model reads it |
+
+**A folder on no list counts as *Allow*.** Put a folder on *Private* or *Deny*
+before you use a hosted model, if it holds something the provider must not see.
+*Mark private* in a folder's right-click menu is a shortcut; the folder then
+carries a small lock.
+
+- You decide which connection is trusted: *May read private folders* under
+  Settings → Assistant → *Model*. It is off until you switch it on, and goes off
+  again when the provider, the address or the key changes. Models whose name
+  ends in `:cloud` or `-cloud` never count as trusted, because a local server
+  only passes them on.
+- **The lists hold for changes too.** No model writes, moves or deletes anything
+  in a *Deny* folder, and only a trusted connection does in a *Private* one. A
+  move out of a *Private* folder is always asked. What you do yourself is never
+  restricted.
+- **A conversation that read something private stays private.** It continues only
+  on a trusted connection, does not use the web or your MCP servers, and asks
+  before it changes anything outside a *Private* folder.
+- **Programs connected to Drey's MCP server** never read *Private* or *Deny*
+  folders.
+- **Keys and credentials** (`.env` files, key files and the like) are never read
+  by a model, whatever the lists say. Add patterns of your own under *Repository
+  tools → Never read*, one per line, for example `*.sql`.
+- A mark follows its folder when you rename or move it in Drey. If you rename it
+  outside Drey, the card says *Folder not found*: add the folder again under its
+  new name.
+- If Drey cannot read the workspace file, no model reads that workspace until
+  the file is repaired. The settings page says what is wrong.
+
+---
+
+## 4. Writing notes
+
+### Three modes
+
+The mode button at the right end of the bar above a note switches between:
+
+- **Live Preview** (the default). You write in the finished-looking document.
+  Markdown marks show only where the cursor is; tables, pictures and diagrams
+  are drawn and show their source when you click into them.
+- **View**. For reading; a click changes nothing.
+- **Source**. The plain Markdown text, with every mark visible.
+
+In Live Preview a link opens with `Ctrl`+click, in View with a plain click.
+
+![The mode menu](img/editor-mode-menu.png)
+![Source mode](img/editor-source.png)
+
+### Formatting
+
+You can type Markdown, or use one of these:
+
+- **The slash menu.** Type `/` on an empty line, then a few letters: headings,
+  lists, table, code block, callout, footnote, math, link, emoji, a diagram.
+  *Entry* inserts a heading with the time, *Template…* one of your
+  [templates](#8-templates-and-prompts).
+- **The `⋯` menu** in the bar above the note, under *Formatting*.
+- **The formatting toolbar.** It is hidden at first; `Ctrl+F1` pins it into the
+  bar and hides it again.
+
+![The slash menu](img/slash-menu.png)
+![The … menu](img/editor-more-menu.png)
+
+`Ctrl+\` clears the formatting of the selection.
+
+**Callouts** are boxes with an icon and a color. Write `> [!note]` and the text
+below it, each line starting with `>`. Other kinds are `tip`, `info`,
+`warning`, `danger`, `success`, `question`, `example` and `quote`. `> [!note]-`
+starts folded; a click on the title folds and unfolds it.
+
+**Colored text** is written `[text]{.red}`. The colors are red, orange, yellow,
+green, blue, purple and muted. *Text color* in the toolbar or the `⋯` menu
+writes it for you. Other programs show the brackets as plain text.
+
+**Math** is written `$…$` in a line, or between two lines with `$$`.
+**Diagrams** as text: a code block with the language `mermaid` or
+[`plantuml`](#plantuml) is drawn in the note.
+
+**Code** in a code block with a language (` ```python `) is colored by meaning,
+and so are code files you open in a tab. Settings → *Appearance* → *Code colors*
+offers a vivid and a muted set.
+
+### Tables
+
+Click a cell in Live Preview to edit it. `Tab` and `Shift+Tab` go to the next
+and the previous cell, `Enter` to the cell below; `Tab` in the last cell adds a
+row. `Escape` drops the change.
+
+- Right-click a table to insert or delete rows and columns, or to copy the
+  table.
+- Drag over cells to select them; `Ctrl+C` copies them so that Word or Excel
+  paste a real table.
+- A cell that starts with `=` is a formula. `=SUM(Effort)` adds up a column,
+  `=Hours*Rate` calculates in the row. `AVG`, `MIN`, `MAX` and `COUNT` work too.
+  Name a column by its header (`[Due date]` in brackets when it has spaces) or
+  by its letter. The note keeps the formula, the preview shows the value.
+- A column headed `ID`, `#`, `No` or `Nr` with whole numbers numbers new rows by
+  itself.
+
+### Links between notes {#links}
+
+- `[[Note name]]` links to a note. Drey suggests names while you type. A link to
+  a note that does not exist is pale and dotted; following it creates the note.
+- `[[Note#Heading]]` jumps to a heading, `[[Note|other words]]` shows other
+  words.
+- `[[paper.pdf]]` opens a file; `![[paper.pdf#page=3]]` shows the PDF in the
+  note, at page 3.
+- Ordinary Markdown links work as well: `[costs](Plan.md#Costs)`.
+
+A link is looked for in the folder of the workspace it stands in. To search the
+other folders of the workspace too, switch on *Links* for that folder in
+Settings → [Workspace](#settings-workspace). A link that finds nothing in the
+notes folder is looked for in the open workspace, and the other way round.
+
+The **Backlinks** panel in the right dock lists every note that links to the
+open one. The **Outline** panel shows its headings; click one to jump there.
+
+![The Backlinks panel](img/panel-backlinks.png)
+![The Outline panel](img/panel-outline.png)
+
+### Small helpers
+
+- **The right-click menu** acts on what you clicked: text, table, link or
+  picture.
+- **Find in the note**: `Ctrl+F`.
+- **Fold a section** with the arrow that appears beside its heading.
+- **Line numbers**: `Ctrl+G`. Notes and code files remember the choice
+  separately.
+- **Move lines** with `Alt+Up` and `Alt+Down`; `Ctrl+L` selects the line.
+- **Spelling** is checked while you type, in English and German out of the box.
+  A new installation starts in German on a German system, in English otherwise.
+  Click a marked word for suggestions. More languages: Settings →
+  *Spelling*.
+- **Export as PDF…** is in the `⋯` menu.
+
+### Comments {#comments}
+
+Comment on a passage without changing the note: select it and choose **Comment**
+in the right-click menu, or press `Ctrl+Alt+M`. `Enter` saves the comment,
+`Shift+Enter` starts a new line, `Esc` in an empty field drops it.
+
+Comments stand as cards beside the text, or below the paragraph when the window
+is narrow. Click a card to open it and to jump to its passage. In a card you can
+**Reply**, **Resolve** (the card leaves; *Show resolved* brings it back) or
+delete it under `⋯`.
+
+The comments button in the bar above the note counts the open cards. Its menu
+sets how much you see (*Simple markup*, *All markup*, *Hidden*), opens all cards
+and shows resolved ones.
+
+The cards also carry changes the Assistant proposes; see
+[Changes the Assistant proposes](#suggestions). Comments you wrote are not sent
+to it by themselves: the send button beside the comments button sends all new
+ones at once, and the Assistant answers in each card.
+
+Comments are saved beside the note in `<note>.md.review.yaml`, an open format
+(MRSF) that some other editors read too. The file moves and is copied with the
+note, and Files does not list it. If a commented passage is deleted, its card
+stays, marked *Detached*.
+
+### Saving {#saving}
+
+`Ctrl+S` saves the note, `Ctrl+Alt+S` all of them, `Ctrl+Shift+S` saves under
+another name. Drey writes only what you typed: it does not add a header
+(frontmatter) to your notes. If a note already has an `updated:` field, saving
+renews it.
+
+The text before each save is kept for a while on your computer; see
+[Earlier versions](#17-earlier-versions-and-save-conflicts).
+
+---
+
+## 5. Daily notes and quick capture
+
+![The calendar and today's daily note](img/panel-calendar.png)
+
+- Click a day in the **Calendar** to open its note. A dot marks days that have
+  one. *Today* appears when the pointer is on the calendar's head; the arrows
+  and the month name move through the year.
+- With the keyboard, `Tab` reaches the calendar once. The arrow keys move by day
+  and week, `Page Up` and `Page Down` by month, and `Enter` opens the note.
+- When no tabs from last time come back, Drey opens today's note at the start.
+  Nothing is saved until you type. Switch it off in Settings → *Daily notes*.
+- The notes are saved as `daily/<year>/<month>/<date>.md`, for example
+  `daily/2026/12/2026-12-24.md`.
+- With a [notes folder](#notes-folder), new daily notes go there. A click on a
+  day opens the note in the notes folder; if there is none, the one of the open
+  workspace.
+
+**Your own layout.** New daily notes are made from `templates/daily.md`. Drey
+writes a simple one the first time; change it like any other note. The
+placeholders `{{date}}`, `{{time}}`, `{{datetime}}` and `{{title}}` are filled
+in.
+
+**Quick capture.** Press `Ctrl+Alt+N` in any program while Drey is running:
+Drey comes to the front, opens today's note and starts a new section with the
+time. Type, then `Ctrl+S`. You can change the keys in Settings → *Keyboard
+shortcuts*.
+
+**The entry block** is that section, a heading with the time. `/` → *Entry*
+inserts it anywhere. To change its shape, open it in Settings → *Daily notes* →
+*Entry block*; it may also use `{{tags}}` and `{{content}}`.
+
+---
+
+## 6. Tasks
+
+Every line `- [ ] …` is a task, and so is a line with the tag `#task`. A task can
+carry a due date and a priority, in the form Obsidian uses:
+
+```markdown
+- [ ] Clarify image rights with the editor 📅 2026-10-14 ⏫
+```
+
+🔺 is the highest priority, ⏫ high and 🔽 low. You need not type them: write
+`due` or `prio` on a task line and choose from the list. In the note they show as
+small badges; click one to change it. `Ctrl+Enter` marks the task under the
+cursor as done.
+
+![The Find panel in Tasks mode](img/panel-tasks.png)
+
+**All tasks in one list.** Press `Ctrl+Shift+F` and switch the head of the Find
+panel from *Search* to **Tasks**.
+
+- `⋯` → *Look in* chooses this note, the main folder (with the notes folder, if
+  you have one) or the whole workspace.
+- `⋯` also shows tasks that are done and sorts by file, due date or priority.
+- The field at the top filters by words and `#tags`.
+- Click the box to mark a task as done, right in its note. Click the text to go
+  there.
+
+**Reminder.** Once a day a notification counts the tasks that are due or
+overdue. Drey must be running. Switch it off in Settings → *Panels and
+plugins* → *Tasks*.
+
+---
+
+## 7. Tags and search
+
+### Tags
+
+Write `#tag` anywhere in a note. A tag belongs to the section it stands in, so
+one note can hold several topics. Slashes group tags: `#project/relaunch`. Drey
+suggests tags you already use. `Ctrl`+click a tag to find everything that has it.
+
+Settings → **Tags** renames and merges tags in all notes, after a preview, and
+gives colors to groups of tags. Three groups have a fixed meaning you can use if
+you like: meetings (`#m/…`), people (`#p/…`) and topics (`#t/…`). You can change
+these letters there and add a description to each group.
+
+### Search
+
+![The Find panel in Search mode](img/panel-search.png)
+
+`Ctrl+Shift+F` opens the **Find** panel. Type words, tags, or both, and
+press `Enter`. Results are
+grouped by note; a click opens the note at the place.
+
+The `⋯` menu holds the rest:
+
+- *Look in*: this note, the main folder (with the notes folder, if you have
+  one), or the whole workspace,
+- *Match case*, *Whole word*, *Regular expression*,
+- *Include chats*, to find conversations with the Assistant too,
+- *Export results to a note*.
+
+In a Git repository, files that Git ignores are not searched. If a folder could
+not be read, the panel names it.
+
+### Replace
+
+The switch at the right end of the search field opens a second field. In this
+note, *Replace all* changes the text and leaves saving to you. In a folder or
+the workspace, you first see every change in every file:
+
+![The replace-all confirmation](img/dialog-confirm-replace.png)
+
+Replace works in notes (`.md`), not in code files. A note that changed on disk
+meanwhile is left alone and named.
+
+---
+
+## 8. Templates and prompts
+
+**Templates** are Markdown files in the `templates/` folder; use subfolders as
+you like. `Ctrl+T` opens the picker with a preview, and `Enter` inserts the
+template at the cursor. `/` followed by the name of a template works too.
+`{{date}}`, `{{time}}`, `{{datetime}}` and `{{title}}` are filled in.
+
+**Prompts** are texts you send to the Assistant again and again. They are
+Markdown files in `templates/prompts/`: a title, a description and the prompt.
+
+```markdown
+# Meeting summary
+> Decisions and open points of the attached note
+
+Summarize the attached note. List the decisions first, then the open points
+with the person who takes care of them.
+```
+
+Type `/` at the start of the Assistant's message field to choose one. Drey puts
+the text into the field; you can change it before you send it.
+
+If a workspace has no prompts folder when Drey starts, Drey writes two files
+into its main folder: `templates/prompts/structure-note.md` and
+`templates/prompts/autotag.md`. *Structure note (lossless)* brings order into a
+raw note without adding or dropping anything, and *Autotag* suggests tags. They
+are yours to edit or delete; deleted, they do not come back.
+
+---
+
+## 9. The Assistant
+
+![A chat in the Assistant panel](img/assistant-chat.png)
+
+The Assistant is a chat with a language model beside your notes. It can read
+them, answer questions about them and propose changes. It is optional: without a
+model the rest of Drey works as before. To use it, connect a model first (see
+[AI providers](#10-ai-providers)), then open the **Assistant** panel with its
+icon in the right dock.
+
+### Asking
+
+Type into the field at the bottom and press `Enter`; `Shift+Enter` starts a new
+line.
+
+- **The open note goes along.** A chip above the field shows it; its × leaves it
+  out of the next message.
+- **A selection goes along too.** Select text in the note, and the chip
+  *Selection · n lines* appears. The Assistant then knows which passage you
+  mean.
+- **Attach more** with `@` and the name of a note, with the paperclip, or by
+  pasting or dropping a picture. Files from your computer are copied into the
+  workspace.
+- **Prompts** you saved are listed when you type `/`; see
+  [Templates and prompts](#8-templates-and-prompts).
+- **The model** can be changed in the menu under the field.
+- **The microphone** starts Windows voice typing (`Win+H`). Your Windows
+  settings decide where the speech is recognized. The button exists on Windows
+  only.
+
+While the answer is written, the send button becomes **Stop**; `Esc` in the
+field does the same. What you type and send meanwhile waits for its turn.
+
+Under an answer you find *Copy*, *Retry* and *Insert into note*. **Replay from
+here** under a question of yours removes that question and everything after it
+from the chat and puts the question back into the field, so that you can change
+it.
+
+Above an answer, folded lines show what the model thought, if it reports that,
+and what it did: which notes it read, what it searched for. Open a line for the
+details.
+
+### Chats
+
+The head of the panel names the chat. **Chat history** lists all chats, newest
+first; **+** starts a new one. The panel keeps the chat while you move through
+your notes. If the open document has chats of its own, a line at the top offers
+to open the latest.
+
+Chats are ordinary notes in the `chats/` folder. The Assistant gives each a
+short title; a title you wrote is kept. Moving a chat out of the folder takes it
+off the list.
+
+![The chat picker](img/assistant-chat-picker.png)
+
+A long chat does not fit into the model's memory forever: when it gets too long,
+the oldest messages are no longer sent. They stay in the note.
+
+### What the Assistant can read
+
+It looks for what it needs in the open workspace and the notes folder: it lists
+files, searches for words and reads notes, and in a Git repository also code and
+the commit history. Which folders are open to it is decided by the workspace's
+[access card](#access). A model that cannot use tools sees only what you attach.
+
+### Changes the Assistant proposes {#suggestions}
+
+![A proposed change shown in the text, with its card and reason beside it](img/assistant-proposal.png)
+
+Ask for a change, and the Assistant does not write into your note. It proposes
+the change as a card beside the text, with its reason. One card can cover
+several places, for example a term renamed in the whole note.
+
+- **Accept** puts the change into the note. It is unsaved until you save, and
+  `Ctrl+Z` takes it back.
+- **Reject** leaves your text as it is.
+- **Reply** answers in the card. The send button in the bar above the note then
+  sends your replies and new comments, and the Assistant answers with a new
+  proposal.
+- *Accept all* and *Reject all* are in the menu of the comments button.
+
+That menu also sets how changes look: *Simple markup* shows the text as it would
+read with a bar in the margin, *All markup* shows deleted text struck out and
+new text underlined, *Hidden* shows neither.
+
+If you edit a passage a proposal belongs to, the card is marked *Detached*: it
+can no longer be placed. Reject it and ask again.
+
+New notes are written directly or after a question, depending on the
+[tool settings](#11-tools-and-mcp). Diagrams are changed directly, but a row
+above the diagram lets you see the version **before**, *Keep the change* or
+*Restore the previous version*.
+
+### Having a note reviewed
+
+Ask the Assistant to review the open note, and each finding becomes a proposed
+change you accept or reject.
+
+For plans and designs there is more. Add the line `kind: concept` to the note's
+header:
+
+```markdown
+---
+kind: concept
+---
+```
+
+The bar above the note then has a **Review** button. Choose one or more points
+of view: architecture, product, UX or implementation. Each reviews the note on
+its own and leaves its findings as proposed changes. In the chat of such a note
+the Assistant answers as a software architect, who weighs alternatives and says
+what a decision costs.
+
+### Question cards and proposed views
+
+If the Assistant needs a decision from you, it may ask with a card: tick the
+answers that fit or write your own, then *Send answers*. Ask for a
+[view](#views), for example *a view with the plan beside the open tasks*, and it
+shows a sketch of the arrangement with *Keep as view* and *Discard*.
+
+### How the Assistant writes {#writing-rules}
+
+Drey gives the model a few rules, such as plain words and no filler. To add your
+own, write a file `.drey/prompts/owner-writing.md` in the workspace's main
+folder, for that workspace, or in the folder where Drey makes new workspaces,
+for all of them. Settings → Assistant → **Default prompts** lists the texts
+Drey uses and opens these files for you.
+
+---
+
+## 10. AI providers
+
+![The model settings](img/settings-llm.png)
+
+Settings → Assistant → **Model** connects one model.
+
+1. Switch on **Enable LLM features**.
+2. Choose a **Provider**.
+3. For a server, check the **Base URL**. For a hosted service, enter your **API
+   key**.
+4. Click **Load models** and choose one, or type its name.
+5. Click **Test connection**.
+
+| Provider | Where it runs |
+| --- | --- |
+| LM Studio (the default) | on your computer, at `http://localhost:1234/v1` |
+| OpenAI-compatible server | wherever the server is: Ollama, llama.cpp, vLLM and others |
+| OpenRouter, Anthropic API, Z.ai GLM | at the provider; your question and the notes it reads are sent there |
+| Claude Code (CLI) | through the Claude Code program on your computer, with its own sign-in, at Anthropic |
+
+With **Claude Code** the Assistant has no tools: it sees the attached notes and
+pictures and nothing else of your workspace, and proposes changes to the
+attached note.
+
+The other settings:
+
+- **May read private folders** marks the connection as trusted; see
+  [What a language model may read](#access).
+- **Monthly budget (USD)**, for hosted providers, shows what you spent as a ring
+  in the status bar.
+- **Chat output limit** is the longest reply, thinking included. If an answer
+  says *Cut off at the model’s output limit*, raise it. If the provider refuses
+  the value, lower it.
+- **Context window** is how much text the model can take in at once. For a local
+  model enter what your server loaded it with.
+- **Request log** shows what was sent in this session and what came back.
+
+Drey has no time limit for an answer, because a local model may think for
+minutes. Press *Stop* when you have waited enough.
+
+**Your API keys** are kept in Drey's settings file, encrypted with your operating
+system account. On a Linux system without a keyring Drey can only store them as
+plain text. A key belongs to the provider and address you entered it for and is
+sent nowhere else.
+
+---
+
+## 11. Tools and MCP
+
+### What the Assistant may do
+
+![The tool settings](img/settings-assistant-tools.png)
+
+Settings → Assistant → **Tools** sets what the model may do on its own.
+
+**Notes** has three levels:
+
+| Level | A change to a note | A new note, a move |
+| --- | --- | --- |
+| Read only | only in the attached note, as a proposal | not possible |
+| Suggest changes, ask before new notes and moves (default) | a proposal | asked first |
+| Suggest changes, create and move freely | a proposal | done at once |
+
+A deletion is always asked, and the file goes to the recycle bin.
+
+**Tasks** lets the Assistant answer questions about your tasks. **Templates**
+lets it read and write templates. **Tool rounds per question** limits how often
+it may look something up before it must answer.
+
+### Web search
+
+Settings → Assistant → **Web** lets the Assistant search the web and read pages.
+Both are off at first.
+
+- **DuckDuckGo** needs no account but may stop working at any time.
+- **Brave Search** and **Tavily** need an API key.
+- **SearXNG** is a search server you run yourself.
+
+Once one of them is on, a **globe** appears under the message field. It decides
+for each question: off, and nothing leaves your computer through a tool; on, and
+the Assistant may search, read pages and use your MCP servers. With *Ask every
+time* you see each search before it is sent.
+
+### MCP servers for the Assistant
+
+MCP is a common way to give a language model more tools. Under Settings →
+Assistant → **MCP servers** you add a server, either a command on your computer
+or a web address. Its tools are used only while the globe is on, and by default
+each call is asked.
+
+### Drey as an MCP server {#mcp-server}
+
+![The MCP server settings](img/settings-mcp.png)
+
+Other programs such as Claude Desktop, Claude Code or Cursor can work with your
+notes through Drey:
+
+1. Open Settings → **MCP server** and switch on *Enable the workspace MCP
+   server* and *Open the localhost HTTP endpoint*.
+2. Copy the *Client configuration* into the other program's settings.
+3. Keep Drey running while you use it. The configuration shown starts a small
+   bridge with `node`, so [Node.js](https://nodejs.org) must be installed. A
+   program that speaks MCP over HTTP can use the address under *HTTP port*
+   directly.
+
+The program can then list, search, read, write, move and delete notes, read your
+tasks, and read and answer comments in the open workspace and the notes folder.
+
+- The server listens only on your own computer (`127.0.0.1`).
+- You see every change before it is made and accept or decline it. **YOLO mode**
+  skips that question; a deletion is asked even then.
+- *Private*, *Deny* and *Read only* folders and *Never read* files stay closed,
+  as described under [What a language model may read](#access).
+- Any program on your computer can use the server while it is on.
+
+---
+
+## 12. Git
+
+![The Source control panel](img/panel-git.png)
+
+If a folder of your workspace is a Git repository, the **Source control** panel
+in the left dock shows its state. Drey uses the Git installed on your computer.
+The panel follows the document you are in.
+
+- **Head**: *Pull*, *Push* and, under *More Git actions*, fetch, commit and
+  push, merge a branch, stash, amend, and the history of the open file.
+- **Branch**: click it to switch, create or check out a branch. At the right end
+  you see how many commits wait to be pushed (↑) and pulled (↓).
+- **Message**: write what you changed and press `Ctrl+Enter` to commit the
+  staged files. `Ctrl+Shift+Enter` commits and pushes.
+- **Staged changes** and **Changes**: click a file to compare it with the last
+  commit. The buttons on a row open, discard, stage or unstage it.
+- **History**: the latest commits; those not yet pushed are marked.
+
+Drey asks before it commits while tabs have unsaved text, and does not pull or
+switch branches until they are saved.
+
+![The diff dialog](img/dialog-diff.png)
+
+**Conflicts.** When a merge or a rebase stops, a banner says so. For each file in
+conflict choose *Keep mine* or *Keep theirs*, or edit it and choose *Mark as
+resolved*. Then commit to finish, or abort with the button in the banner.
+
+### Git in the Files panel
+
+Changed files carry a letter and a color: `M` for changed, `U` for new.
+
+![Git decorations in the Files panel](img/git-files-badges.png)
+
+The row of a repository in Files shows the **branch** and beside it how
+many commits wait: `↑2 ↓1` means two to push and one to pull, as of the last
+fetch. Drey asks no server for this by itself; the tooltip names the
+time of the last fetch.
+
+**Click the branch** for the list of branches: choose one to switch, type to
+filter, or type a new name to create a branch. A branch that is checked out in another folder is grey, because
+Git keeps a branch in one folder at a time. *Switch branch…* in the
+right-click menu of the row opens the same list. If Git refuses a switch because
+uncommitted changes would be overwritten, Drey names the file and
+nothing changes. Files Git ignores are safe as well: no switch, pull, merge or
+stash replaces one, Drey names it and stops.
+
+**Right-click a file** of a repository for:
+
+- **Compare with the last commit**: the file as you see it, unsaved text
+  included, beside its last commit.
+- **Git history…**: its commits.
+- **Discard changes…**: asks first, then takes the file back to its staged version if it
+  has one, else to its last commit. What it held before is kept: a note in its
+  [earlier versions](#17-earlier-versions-and-save-conflicts), any other file
+  in the recycle bin. If it cannot be kept, nothing is discarded. A file that is not in
+  the repository yet moves to the recycle bin, or stays if there is none.
+
+What cannot be used right now is grey, and its tooltip says why. Committing,
+conflicts and stashes stay in the Source control panel. With the git plugin
+switched off, Files shows only the name of the branch.
+
+![The diff dialog](img/dialog-diff.png)
+
+### A new or empty repository
+
+A repository without a commit says *No commit yet* in Files and offers **Make
+first commit**. One without a remote offers **Add remote…** in Settings →
+Workspace → the workspace → *Folders*. The first push publishes the branch.
+
+### Repositories inside a folder
+
+If a folder of your workspace is not a repository but contains some, Drey finds
+them up to three levels down, 25 at most, and shows them in the panel. They are
+read only there: you can look at changes and history. To work with one, add it
+to the workspace as a folder of its own.
+
+---
+
+## 13. Diagrams
+
+### draw.io
+
+![A diagram embedded in a note](img/editor-drawio-embed.png)
+
+The draw.io editor is part of Drey and works without a network.
+
+- `/diagram` in a note, or *Insert* in the `⋯` menu, makes a diagram and puts it
+  into the note. *New diagram* on the rail makes one on its own.
+- A diagram is a picture file (`.drawio.svg` or `.drawio.png`) that carries the
+  drawing inside, so other programs show it like any picture. Settings →
+  *Panels and plugins* → *Diagrams* sets which of the two new diagrams get.
+- Opening a diagram file, or right-click → *Edit diagram* on its picture, opens
+  the editor in a tab. It saves by itself, and notes that show the diagram
+  follow.
+- A picture that a diagram shows by its web address is not loaded, because the
+  editor reaches no server: insert it as a file instead. Drey warns when you open
+  such a diagram, since the picture saved after a change is without it.
+
+![The draw.io editor tab](img/tab-drawio.png)
+
+### Mermaid
+
+A code block with the language `mermaid` is drawn in the note. Nothing needs to
+be installed.
+
+### PlantUML {#plantuml}
+
+A code block with the language `plantuml` and files ending in `.puml` or
+`.plantuml` are drawn by PlantUML on your own computer. For that you need Java
+and the file `plantuml.jar`. Drey looks in the usual places; otherwise enter the
+paths in Settings → *Appearance* → *Diagrams*. Diagrams cannot load files or web
+addresses.
+
+---
+
+## 14. Pictures, PDFs, 3D models and Office files
+
+- **Pictures**: paste or drop them into a note. The magnifier on a picture opens
+  it large. A picture pasted from a web page is downloaded and gets a link to
+  its source.
+- **Text in pictures**: right-click a picture → *Recognize text*. This needs a
+  connected model that can read pictures; the picture is sent to that model.
+- **PDFs** open in a tab.
+- **Office files** open in their own program; see
+  [Files from outside](#files-from-outside).
+
+### 3D models
+
+`.glb`, `.gltf`, `.obj`, `.stl` and `.fbx` files open in a 3D view: drag to turn,
+scroll to zoom, right-drag to move, double-click to fit. The bar offers fixed
+views, a grid, the outer dimensions and a pane with details. The unit is set in
+Settings → *3D models*.
+
+Drey does not draw `.blend`, `.dwg`, `.dxf`, `.3ds`, `.max` and `.skp` files. It
+shows a card with their details and opens them in the program you choose.
+
+### Blender
+
+The **Blender** plugin connects Drey to a running Blender. It is off at first:
+switch it on in Settings → *Panels and plugins* and restart Drey. In Blender you
+need the add-on *MCP for Blender*. While that add-on listens, any program on
+your computer can run code in Blender.
+
+- The *Blender* panel shows the scene and a current picture, and *Proof render*
+  renders through the project's camera. The *Properties* panel changes switches
+  of the scene.
+- The speech bubble in the panel opens a chat about the scene. The Assistant can
+  look at it, change switches, render and run scripts. You see every script
+  before it runs and allow or deny it.
+- In Files, right-click a script → *Run in Blender*, a model → *Import into
+  Blender*, or a `.blend` file → *Open in Blender*.
+- Settings → *Blender* → *Create from the open scene* writes a project file,
+  `.drey/blender.md`, with the scene, its scripts and the camera for proof
+  renders.
+
+---
+
+## 15. Tabs, columns and views
+
+### Documents side by side
+
+![Two documents side by side](img/panes-split.png)
+
+Open documents stand in one row, like pages on a long table. The window shows as
+many beside each other as fit; the tab bar above shows them all.
+
+- Click a tab to go to its document. `Ctrl+Alt+Left` and `Ctrl+Alt+Right` move
+  along the row.
+- The slider at the right end of the bar sets how many columns you see. Pulled
+  to the end it means *as many as fit*. Nothing is closed when you show fewer.
+- Drag a tab to reorder it, or into the left or right dock to keep it there.
+- A file you open replaces the current tab, unless that tab is pinned or has
+  unsaved changes. `Ctrl+Enter` in the quick switcher opens it beside instead.
+  To always get a new tab, choose Settings → *Appearance* → *Open documents in*
+  → *A new tab*.
+- Right-click a tab to pin it or to close others.
+- `F6` moves the keyboard to the next column or dock.
+
+Your tabs, their cursor positions and unsaved text come back at the next start.
+
+### Quick switcher and command palette
+
+![The quick switcher](img/palette-files.png)
+
+`Ctrl+P` finds a file by parts of its name, recently visited ones first. If
+nothing fits, it offers to create the note.
+
+![The command palette](img/palette-commands.png)
+
+`Ctrl+Shift+P` finds every command by its name and shows its shortcut.
+
+### Views {#views}
+
+A view is an arrangement you can return to: its panels, columns and tabs. The
+views stand in the middle of the title bar. At first there is one, *Notes*.
+
+- **New view from this layout**, in the menu behind the arrow, saves the current
+  arrangement under a name.
+- Click a view to switch, or press `Ctrl+1` to `Ctrl+9`.
+- Changes to a view last until you close Drey. *Save changes* keeps them,
+  *Reset … to saved* drops them.
+- A tab belongs to the view it was opened in. *Show this tab in* in its menu
+  adds it to others.
+
+---
+
+## 16. Terminal and web browser
+
+### Terminal
+
+The terminal runs real shells in the bottom dock, with your own rights, like any
+other terminal. Switch on the *Terminal* plugin in Settings → *Panels and
+plugins* and restart Drey.
+
+- `` Ctrl+Shift+` `` opens a new terminal in the project folder: the first Git
+  repository of the workspace, or the main folder.
+- The arrow beside it lists the shells found on your computer: PowerShell,
+  Command Prompt, Git Bash, WSL and those of Windows Terminal; on Linux your
+  login shell.
+- `Alt+Shift+=` and `Alt+Shift+-` split a tab, `Alt` with an arrow key moves
+  between the parts, `Ctrl+Shift+W` closes one.
+- `Ctrl+C` copies when text is selected, otherwise it interrupts the program.
+  `Ctrl+V` pastes.
+- *Maximize panel* gives the terminal the whole middle of the window.
+
+Hiding the panel or switching the workspace ends nothing. Closing a tab or Drey
+asks first if a program still runs. At the next start your terminals come back in
+their folders with new shells; their old output is gone. Settings → *Terminal*
+holds your own profiles, the font, the cursor, and these questions.
+
+### Web browser
+
+*New browser tab* on the rail, or `Ctrl+Shift+B`, opens a web page as a tab
+beside your notes. Type an address or words to search for. `Ctrl+F` searches in
+the page. Links in notes open in your normal browser.
+
+---
+
+## 17. Earlier versions and save conflicts
+
+### Earlier versions
+
+Before a save replaces the text of a note, Drey keeps the old text on your
+computer, outside the workspace. `⋯` → **History…** lists these versions and
+shows what differs. **Restore** puts a version into the editor; saving makes it
+permanent. The text you discard with Git is kept here too, as *Before its changes
+were discarded*.
+
+![The history dialog](img/dialog-history.png)
+
+Drey keeps versions for 30 days and at most 50 per note; you can change both in
+Settings → [Workspace](#settings-workspace). It keeps none of chats, of files
+that are not notes, and of notes over 2 MB.
+
+This is a safety net, not a backup. Back up your folders as you do with other
+files.
+
+### Save conflicts {#save-conflicts}
+
+If another program changed a file while you were editing it, `Ctrl+S` does not
+overwrite it. You see the text on disk, yours, and the result in between, and
+choose for each difference which one to keep.
+
+![The conflict view](img/dialog-conflict.png)
+
+### If something goes wrong
+
+- **Unsaved text** is copied every few seconds. It comes back after a crash or a
+  restart, even if the file is gone meanwhile.
+- **Untitled tabs** are kept in the hidden `.drafts/` folder when you close Drey
+  and open again at the next start.
+- **Files in another encoding** than UTF-8 open for reading only, because saving
+  would lose letters. *Save as…* makes a new file from the text as shown.
+- **A damaged settings file** is set aside with `.corrupt-` and the time in its
+  name. Drey tells you and starts with the default settings.
+
+---
+
+## 18. Settings
+
+Open the settings with `Ctrl+,` or the gear at the foot of the rail. Every change
+applies at once; there is no Save button. The search field at the top finds a
+setting on any page. `Esc` closes the settings.
+
+| Page | What you set there |
+| --- | --- |
+| [Appearance](#settings-appearance) | theme, colors, font, text size, tabs, PlantUML |
+| Assistant | the [model](#10-ai-providers), [tools, web and MCP servers](#11-tools-and-mcp), [default prompts](#writing-rules) |
+| Daily notes | whether today's note opens at the start, the entry block |
+| [Keyboard shortcuts](#settings-keyboard-shortcuts) | the keys of every command |
+| MCP server | [access for other programs](#mcp-server) |
+| Spelling | dictionaries and your own words |
+| [Workspace](#settings-workspace) | workspaces, notes folder, links, history |
+| [Panels and plugins](#settings-panels-plugins) | what is switched on, and the settings of small plugins |
+| Tags, 3D models, Blender, Terminal | pages of plugins that are switched on |
+| [About](#settings-about) | version, updates, licenses |
+
+### Appearance {#settings-appearance}
+
+![Appearance settings](img/settings-appearance.png)
+
+- **Theme**: *System* follows your operating system; *Dark*, *Light*, and
+  *Washi*, a light theme in the colors of handmade paper.
+- **Highlight color**: the theme's own, one of a few, or your own.
+- **Editor font**, **Text size**, and **Code colors**.
+- **Readable line length** limits a note's text to a comfortable width.
+- **Open documents in** the current tab or a new one.
+
+### Keyboard shortcuts {#settings-keyboard-shortcuts}
+
+![Keyboard shortcuts settings](img/settings-keyboard-shortcuts.png)
+
+*Change* waits for the new keys, *Remove* takes them away, *Reset* brings back
+the original. If another command has the keys, Drey asks whether to replace it.
+Keys the editor itself needs, such as copy and undo, cannot be changed.
+
+### Workspace {#settings-workspace}
+
+![Workspace settings](img/settings-vault.png)
+
+**General** holds for all workspaces on this computer:
+
+- **New workspaces in**: where new workspaces are made.
+- **Notes folder**: see [Notes beside every project](#notes-folder). *Options…*
+  opens its access card and its folders for daily notes and templates.
+- **Watch for external changes**: off at first. While it is on, other programs
+  cannot rename a folder that contains a watched one.
+- **When a note is renamed or moved**: ask before updating links, always, or
+  never.
+- **Keep a local history of notes**, and for how many days.
+
+**Workspaces** lists yours. Click one for its page:
+
+- **Name, icon, color** and **About**, a few sentences the Assistant gets as
+  context.
+- **Project language**: the language in which documents and notes are written for
+  this workspace.
+- **Folders**: add, remove or locate folders, switch them to *Read only*, choose
+  the branch of a repository.
+- **Assistant access** and **Repository tools**: see
+  [What a language model may read](#access).
+- **Notes in the main folder**: other folders for templates, prompts, chats and
+  daily notes. Existing files are not moved.
+- **Links**: whether links also look in the other folders.
+- **Workspace file**: where it is stored, and what is wrong with it if Drey
+  cannot read it.
+
+The × at a workspace removes it from the list. Its folders and files stay where
+they are; **Add workspace…** brings it back.
+
+### Panels and plugins {#settings-panels-plugins}
+
+![Panels and plugins settings](img/settings-panels-plugins.png)
+
+One switch for every panel and every plugin. After a change to a plugin, Drey
+asks you to restart. If a plugin could not be loaded, its row says why.
+
+*Install…* adds a plugin from a file. A plugin is a program that runs with your
+rights: install only what you trust.
+
+Below the list are the settings of *Diagrams*, *Git* and *Tasks*.
+
+### About and updates {#settings-about}
+
+- **Check for updates on start** asks GitHub for the newest version. Nothing
+  about you or your notes is sent. Downloading and installing always wait for
+  your click.
+- **Skip this version** in the update message keeps it quiet until the next one.
+- The **portable** Windows file and the Linux **.deb** package do not update
+  themselves; Drey opens the download page instead. The installer version and
+  the AppImage do.
+
+---
+
+## 19. Getting help
+
+The **Help** menu, also behind the **?** at the foot of the rail, offers:
+
+- **User manual** (`F1`): this document.
+- **Keyboard shortcuts**: every command with its keys, as they are set now.
+- **Check for updates**.
+- **About Drey**: version and licenses.
+
+Questions and reports are welcome at
+[github.com/lariscus/drey](https://github.com/lariscus/drey/issues).
+
+---
+
+## 20. The most useful keys
+
+`Ctrl` is `Cmd` on a Mac keyboard. *Help → Keyboard shortcuts* has the full list,
+and Settings → *Keyboard shortcuts* changes them.
+
+| Keys | What they do |
+| --- | --- |
+| `Ctrl+N` | new note |
+| `Ctrl+S` | save |
+| `Ctrl+P` | go to a file |
+| `Ctrl+Shift+P` | run a command |
+| `Ctrl+F` | find in the note |
+| `Ctrl+Shift+F` | search in all notes |
+| `Ctrl+T` | insert a template |
+| `Ctrl+Enter` | mark a task as done |
+| `Ctrl+Alt+M` | comment on the selection |
+| `Ctrl+B`, `Ctrl+Alt+B` | show or hide the left or right dock |
+| `Alt+Left`, `Alt+Right` | back and forward |
+| `Ctrl+Alt+Z` | zen mode |
+| `Ctrl+Alt+N` | quick capture, from any program |
+| `Ctrl+,` | settings |
+| `F1` | this manual |
+
+---
+
+## 21. Where your data lives
+
+| What | Where |
+| --- | --- |
+| Notes, templates, chats, attachments | in your workspace's folders, as ordinary files |
+| Comments on a note | beside it, `<note>.md.review.yaml` |
+| The description of a workspace | `.drey/workspace.md` in its main folder |
+| Program settings and encrypted API keys | `app-config.json` in the user data folder |
+| The list of your workspaces and folders | `workspace-config.json` and `vault-config.json` in the user data folder |
+| Earlier versions of notes | `history/` in the user data folder |
+| Plugins you installed | `plugins/` in the user data folder |
+
+The user data folder is `%APPDATA%\drey` on Windows and `~/.config/drey` on
+Linux.
+
+To move to another computer, copy the workspace folders and choose *Add
+workspace…* there. API keys have to be entered again.
+
+---
+
+## 22. Troubleshooting
+
+- **The Assistant does not answer.** Check in Settings → Assistant that *Enable
+  LLM features* is on and a model is chosen, then *Test connection*. The *Request
+  log* on that page shows the exact error. 401 or 403 means the API key is wrong.
+- **The Assistant says it cannot read or change a note.** Look at *Notes* in
+  Settings → Assistant → *Tools* and at the workspace's [access card](#access).
+- **A program connected over MCP changes nothing.** Its change waits for your
+  answer in Drey's window.
+- **New files from another program do not appear.** Choose *Refresh* in the menu
+  of the Files head, or switch on *Watch for external changes*.
+- **A panel is missing.** Look in the *View* menu, then in Settings → *Panels and
+  plugins*.
+- **Source control is empty.** The folder is not in a Git repository, or Drey
+  does not find Git: set its path in Settings → *Panels and plugins* → *Git*.
+- **Quick capture does nothing.** Another program uses the same keys; choose
+  others in Settings → *Keyboard shortcuts*.
+- **A search misses a note.** Check where it looks (`⋯` → *Look in*). Files that
+  Git ignores are not searched.
+
+---
+
+*Manual for Drey {{MANUAL_VERSION}}, last changed {{MANUAL_GENERATED}}.*

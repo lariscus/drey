@@ -1,0 +1,31 @@
+@for (block of blocks(); track $index) {
+  <section class="block">
+    <div class="head">{{ block.title }}</div>
+    @for (row of block.rows; track $index) {
+      @if (row.places; as places) {
+        <div class="srow">
+          <span class="gauge-name">{{ row.label }}</span>
+          <span class="seats" [attr.aria-label]="places.words" [title]="places.words">
+            @for (busy of dots(places); track $index) {
+              <span class="seat" [class.on]="busy"></span>
+            }
+          </span>
+          <span class="bar">
+            @if (row.percent !== null && row.percent !== undefined) {
+              <span class="fill" [class.warn]="row.mark?.tone === 'warn'" [style.width.%]="row.percent"></span>
+            }
+          </span>
+          <span class="quota">{{ row.text }}</span>
+          @if (row.mark; as mark) {
+            <span class="chip" [class.warn]="mark.tone === 'warn'" [class.good]="mark.tone === 'good'">{{ mark.text }}</span>
+          }
+        </div>
+      } @else {
+        <div class="grow-row">
+          <span class="label">{{ row.label }}</span>
+          <span>{{ row.text }}</span>
+        </div>
+      }
+    }
+  </section>
+}

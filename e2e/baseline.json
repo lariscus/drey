@@ -1,0 +1,10 @@
+{
+  "red": [],
+  "unsteady": [],
+  "skipped": [
+    {
+      "test": "plantuml.spec.ts:with Java and plantuml.jar › the fence and the .puml file are drawn as images of the SVG",
+      "why": "needs Java on the PATH and PLANTUML_JAR"
+    }
+  ]
+}

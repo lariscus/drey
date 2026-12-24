@@ -1,0 +1,213 @@
+import { describe, expect, it } from 'vitest';
+import { HAND_OVER_BOUND } from '../../../shared/vault-tools';
+import { ApprovalPolicy, type ApprovalAnswer } from '../shared/approvals';
+import { DEFAULT_PROJECT } from '../shared/project-file';
+import type { ApprovedCode } from '../shared/python-instance';
+import type { BlenderService } from './blender-service';
+import { ImageStore } from './image-store';
+import type { ProjectContext, ReadVerdict, VaultFile } from './project-context';
+import { CONVERSATION_ENDED, ToolRunner, type ApprovalQuestion, type ToolCaller } from './tool-runner';
+
+const OPEN: ReadVerdict = { closed: null, private: false };
+
+/** A runner over one fake Blender (`instance`), whose files and their verdicts a test sets. */
+function rig(answer: ApprovalAnswer = 'always') {
+  const world = {
+    instance: 'first',
+    holdsPrivate: false,
+    current: true,
+    whileLooking: (): void => undefined,
+    vaultId: 'v1',
+    content: 'x = 1',
+    verdict: OPEN,
+    answer,
+    asked: [] as ApprovalQuestion[],
+    ran: [] as ApprovedCode[],
+    imported: [] as [string, boolean][],
+    tickets: 0,
+    judged: [] as [string, string, boolean][],
+    bound: 0,
+    whileAsking: (): void => undefined,
+  };
+  const blender = {
+    address: 'localhost:9876',
+    instance: async () => ({ id: world.instance, version: '5.3.0', private: world.holdsPrivate }),
+    holdsPrivate: async () => world.holdsPrivate,
+    look: async () => (world.whileLooking(), new Uint8Array([1])),
+    runApproved: async (code: ApprovedCode) => {
+      if (code.instance !== world.instance) {
+        throw new Error('restarted');
+      }
+      world.ran.push(code);
+      return '';
+    },
+    importFile: async (path: string, _collection: string | null, isPrivate: boolean) => (world.imported.push([path, isPrivate]), { objects: ['Chair'] }),
+  } as unknown as BlenderService;
+  const project = {
+    resolve: (path: string): VaultFile => ({ vaultId: world.vaultId, path, absolute: `C:/${world.vaultId}/${path}` }),
+    judge: async (file: VaultFile, mayReadPrivate: boolean) => (world.judged.push([file.vaultId, file.path, mayReadPrivate]), world.verdict),
+    readText: async () => world.content,
+  } as unknown as ProjectContext;
+  const images = new ImageStore();
+  const runner = new ToolRunner(blender, project, images, new ApprovalPolicy(), {
+    ask: async (question) => {
+      world.asked.push(question);
+      world.whileAsking();
+      return world.answer;
+    },
+    makeTicket: async () => (world.tickets++, true),
+    announce: () => undefined,
+    privateAsks: async () => false,
+    confirmPrivate: async () => true,
+  });
+  const caller = (over: Partial<ToolCaller> = {}): ToolCaller => ({ bound: false, mayReadPrivate: false, project: DEFAULT_PROJECT, readPrivate: () => void world.bound++, current: () => world.current, ...over });
+  const execute = (code: string, over?: Partial<ToolCaller>): Promise<string> => runner.run('blender_execute', { code }, caller(over));
+  const script = (path = 'build.py', over?: Partial<ToolCaller>): Promise<string> => runner.run('blender_run_script', { path }, caller(over));
+  const importModel = (over?: Partial<ToolCaller>): Promise<string> => runner.run('blender_import', { path: 'chair.glb' }, caller(over));
+  const call = (name: string, args: Record<string, unknown> = {}, over?: Partial<ToolCaller>): Promise<string> => runner.run(name, args, caller(over));
+  return { world, images, call, execute, script, importModel };
+}
+
+describe('ToolRunner: an approval holds for the Blender it was given for', () => {
+  it('asks again when Blender was started anew, though no status check saw it', async () => {
+    const { world, execute, script } = rig();
+    await execute('x = 1');
+    await execute('x = 2');
+    await script();
+    await script();
+    expect(world.asked.map((question) => question.kind)).toEqual(['execute', 'script']);
+    expect(world.asked[0]).toMatchObject({ blender: '5.3.0', code: 'x = 1' });
+    world.instance = 'second';
+    await execute('x = 3');
+    await script();
+    expect(world.asked.map((question) => question.kind)).toEqual(['execute', 'script', 'execute', 'script']);
+  });
+
+  it('runs nothing when Blender was started anew while the question stood', async () => {
+    const { world, execute } = rig();
+    world.whileAsking = () => void (world.instance = 'second');
+    expect(await execute('x = 1')).toBe('Error: restarted');
+    expect(world.ran).toEqual([]);
+    world.whileAsking = () => undefined;
+    await execute('x = 1');
+    expect(world.asked).toHaveLength(2);
+  });
+
+  it('runs nothing the owner declined', async () => {
+    const { world, execute, script } = rig('deny');
+    expect(await execute('x = 1')).toMatch(/^Error: the owner declined/);
+    expect(await script()).toMatch(/^Error: the owner declined/);
+    expect(world.ran).toEqual([]);
+  });
+});
+
+describe('ToolRunner: an approval of a script names its vault, path and content', () => {
+  it('asks a changed script again, and one of the same name in another vault', async () => {
+    const { world, script } = rig();
+    await script();
+    world.content = 'x = 2';
+    await script();
+    await script();
+    expect(world.asked).toHaveLength(2);
+    world.vaultId = 'v2';
+    await script();
+    expect(world.asked).toHaveLength(3);
+    await script('other.py');
+    expect(world.asked).toHaveLength(4);
+  });
+
+  it('runs the content the owner was asked about, not what the file holds by then', async () => {
+    const { world, script } = rig();
+    world.whileAsking = () => void (world.content = 'import shutil');
+    await script();
+    expect(world.ran).toEqual([{ instance: 'first', source: 'x = 1', file: 'C:/v1/build.py', private: false }]);
+  });
+});
+
+describe('ToolRunner: every file it runs or imports is judged', () => {
+  it('for the connection of the caller, and a closed one is neither asked, run nor imported', async () => {
+    const { world, script, importModel } = rig();
+    world.verdict = { closed: 'Error: "plans/" is private.', private: false };
+    expect(await script()).toBe('Error: "plans/" is private.');
+    expect(await importModel({ mayReadPrivate: true })).toBe('Error: "plans/" is private.');
+    expect(world.judged).toEqual([
+      ['v1', 'build.py', false],
+      ['v1', 'chair.glb', true],
+    ]);
+    expect([world.asked, world.ran, world.imported]).toEqual([[], [], []]);
+  });
+
+  it('a Private one binds the conversation, and a Private script is asked every time', async () => {
+    const { world, script, importModel } = rig();
+    world.verdict = { closed: null, private: true };
+    await script();
+    await script();
+    expect(world.asked.map((question) => question.privateRead)).toEqual([true, true]);
+    expect(world.bound).toBe(2);
+    await importModel();
+    expect(world.bound).toBe(3);
+    world.answer = 'deny';
+    await script();
+    expect(world.bound).toBe(3);
+  });
+
+  it('asks execute and an allowed script again once the conversation is bound, with the Private tag', async () => {
+    const { world, execute, script } = rig();
+    await execute('x = 1');
+    await script();
+    await execute('x = 3', { bound: true });
+    await script('build.py', { bound: true });
+    expect(world.asked.map((question) => [question.kind, question.privateRead])).toEqual([
+      ['execute', false],
+      ['script', false],
+      ['execute', true],
+      ['script', true],
+    ]);
+  });
+});
+
+describe('ToolRunner: what is Private is marked where it goes', () => {
+  it('in Blender, for a Private file and for code of a bound conversation', async () => {
+    const { world, execute, script, importModel } = rig('once');
+    await execute('x = 1');
+    await execute('x = 1', { bound: true });
+    await script('build.py', { bound: true });
+    await importModel();
+    world.verdict = { closed: null, private: true };
+    await script();
+    await importModel();
+    expect(world.ran.map((code) => code.private)).toEqual([false, true, true, true]);
+    expect(world.imported.map(([, isPrivate]) => isPrivate)).toEqual([false, true]);
+  });
+
+  it('on a picture of such a Blender or of a bound conversation, and no ticket takes it', async () => {
+    const { world, images, call } = rig();
+    const ticket = (over?: Partial<ToolCaller>): Promise<string> => call('blender_make_ticket', { title: 'T', plan: 'P' }, over);
+    await call('blender_look');
+    expect(images.current?.private).toBe(false);
+    expect(await ticket()).toMatch(/was handed to the Crew plugin/);
+    expect(await ticket({ bound: true })).toBe(HAND_OVER_BOUND);
+    await call('blender_look', {}, { bound: true });
+    expect(images.current?.private).toBe(true);
+    world.holdsPrivate = true;
+    await call('blender_look');
+    expect(images.current?.private).toBe(true);
+    expect(await ticket()).toBe(HAND_OVER_BOUND);
+    expect(world.tickets).toBe(1);
+  });
+});
+
+describe('ToolRunner: a call of a conversation that ended', () => {
+  it('leaves no picture, and runs nothing though the owner still allows it', async () => {
+    const { world, images, call, execute, script } = rig('once');
+    world.whileLooking = () => void (world.current = false);
+    expect(await call('blender_look')).toBe(CONVERSATION_ENDED);
+    expect(images.current).toBeNull();
+    world.current = true;
+    world.whileAsking = () => void (world.current = false);
+    expect(await execute('x = 1')).toBe(CONVERSATION_ENDED);
+    world.current = true;
+    expect(await script()).toBe(CONVERSATION_ENDED);
+    expect(world.ran).toEqual([]);
+  });
+});

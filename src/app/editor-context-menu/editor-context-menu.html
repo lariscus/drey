@@ -1,0 +1,112 @@
+<!-- i18n: catalog -->
+@if (svc.anchor(); as a) {
+  <div
+    class="ctx-backdrop"
+    appOverlayGuard
+    (click)="close()"
+    (contextmenu)="$event.preventDefault(); close()"
+  ></div>
+  <div class="ctx-wrap" [style.left.px]="a.x" [style.top.px]="a.y">
+    <div class="ctx-menu" role="menu">
+      <!-- Clipboard rows are editor-surface only: an image tab has nothing to cut. -->
+      @if (!onImage()) {
+        <!-- A read-only surface (View mode, a reading view, the manual) changes no text: no Cut, no Paste. -->
+        @if (!readOnly()) {
+          <button type="button" role="menuitem" [disabled]="!hasSelection()" (click)="edit('cut')">
+            <span class="ck"><app-icon name="scissors" /></span><span class="lbl">{{ 'editor.menu.cut' | t }}</span><span class="ctx-key">{{ 'editor.menu.cut_key' | t }}</span>
+          </button>
+        }
+        <button type="button" role="menuitem" [disabled]="!canCopy()" (click)="edit('copy')">
+          <span class="ck"><app-icon name="copy" /></span><span class="lbl">{{ 'editor.menu.copy' | t }}</span><span class="ctx-key">{{ 'editor.menu.copy_key' | t }}</span>
+        </button>
+        @if (!readOnly()) {
+          <button type="button" role="menuitem" (click)="edit('paste')">
+            <span class="ck"><app-icon name="clipboard" /></span><span class="lbl">{{ 'editor.menu.paste' | t }}</span><span class="ctx-key">{{ 'editor.menu.paste_key' | t }}</span>
+          </button>
+        }
+        <button type="button" role="menuitem" (click)="edit('selectAll')">
+          <span class="ck"></span><span class="lbl">{{ 'editor.menu.select_all' | t }}</span><span class="ctx-key">{{ 'editor.menu.select_all_key' | t }}</span>
+        </button>
+      }
+
+      <!-- The actions on the selected text (req-440): Ask the Assistant about this, Add comment. -->
+      @if (groups().selection.length > 0) {
+        <div class="ctx-sep"></div>
+        @for (item of groups().selection; track item.label) {
+          <button type="button" role="menuitem" [disabled]="item.disabled === true" (click)="runItem(item)">
+            <span class="ck">@if (iconOf(item); as icon) {<app-icon [name]="icon" />}</span>
+            <span class="lbl">{{ item.label }}</span><span class="ctx-key">{{ keyOf(item) }}</span>
+          </button>
+        }
+      }
+
+      <!-- In a table (req-468): the table operations live here only, never in the toolbar. -->
+      @if (tableRows().length > 0) {
+        <div class="ctx-sep"></div>
+        @for (row of tableRows(); track row.op) {
+          @if (row.separated) {
+            <div class="ctx-sep"></div>
+          }
+          <button type="button" role="menuitem" [attr.data-op]="row.op" [disabled]="!row.enabled" (click)="table(row.op)">
+            <span class="ck"></span><span class="lbl">{{ row.label | t }}</span>
+          </button>
+        }
+      }
+
+      <!-- Copying a table (req-596): the cell rectangle if one is up in it, else the whole table. -->
+      @if (tableFrom() !== null) {
+        <div class="ctx-sep"></div>
+        <button type="button" role="menuitem" data-op="copyTable" (click)="copyTable('markdown')">
+          <span class="ck"></span><span class="lbl">{{ 'editor.menu.copy_table' | t }}</span>
+        </button>
+        <button type="button" role="menuitem" data-op="copyTableTsv" (click)="copyTable('tsv')">
+          <span class="ck"></span><span class="lbl">{{ 'editor.menu.copy_table_tsv' | t }}</span>
+        </button>
+      }
+
+      <!-- On a link (req-468). -->
+      @if (link()) {
+        <div class="ctx-sep"></div>
+        @if (canOpenLink()) {
+          <button type="button" role="menuitem" (click)="openLink()">
+            <span class="ck"><app-icon name="external-link" /></span><span class="lbl">{{ 'editor.menu.open_link' | t }}</span>
+          </button>
+        }
+        @if (canEditLink()) {
+          <button type="button" role="menuitem" (click)="editLink()">
+            <span class="ck"><app-icon name="link" /></span><span class="lbl">{{ 'editor.menu.edit_link' | t }}</span>
+          </button>
+        }
+        <button type="button" role="menuitem" (click)="copyLink()">
+          <span class="ck"><app-icon name="copy" /></span><span class="lbl">{{ 'editor.menu.copy_link' | t }}</span>
+        </button>
+        @if (canEditLink()) {
+          <button type="button" role="menuitem" [disabled]="!canRemoveLink()" (click)="removeLink()">
+            <span class="ck"><app-icon name="unlink" /></span><span class="lbl">{{ 'editor.menu.remove_link' | t }}</span>
+          </button>
+        }
+      }
+
+      <!-- What plugins offer on the clicked element: an image's Recognize text, Edit diagram. -->
+      @if (groups().element.length > 0) {
+        @if (!onImage()) {
+          <div class="ctx-sep"></div>
+        }
+        @for (item of groups().element; track item.label) {
+          <button type="button" role="menuitem" [disabled]="item.disabled === true" (click)="runItem(item)">
+            <span class="ck">@if (iconOf(item); as icon) {<app-icon [name]="icon" />}</span>
+            <span class="lbl">{{ item.label }}</span><span class="ctx-key">{{ keyOf(item) }}</span>
+          </button>
+        }
+      }
+      <!-- The formatting strip's pin, the menu's last row (req-728): with the strip off by default, the right-click menu is one of its doors. -->
+      @if (toolbarRow()) {
+        <div class="ctx-sep"></div>
+        <button type="button" role="menuitemcheckbox" class="toolbar-toggle" [attr.aria-checked]="prefs.toolbar()" (click)="toggleToolbar()">
+          <span class="ck">@if (prefs.toolbar()) {<app-icon name="check" />}</span>
+          <span class="lbl">{{ 'editor.toolbar.show_toolbar' | t }}</span><span class="ctx-key">{{ keys.hint('editor.toggleFormattingToolbar') }}</span>
+        </button>
+      }
+    </div>
+  </div>
+}

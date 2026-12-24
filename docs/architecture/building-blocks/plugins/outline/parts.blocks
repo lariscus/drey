@@ -1,0 +1,8 @@
+above: Shell: shows the panel in a dock
+Drey / Plugins / Outline
+  In the window [entry]
+    Outline panel: draws the tree, folds it and jumps
+    Caret tracker: reports where the caret stands
+    --
+    buildOutlineTree: headings of a text as a tree
+below: Editor: text, caret and jump | Section states: marks of other plugins | Heading rule: what a heading is

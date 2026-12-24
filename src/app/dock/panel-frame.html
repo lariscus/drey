@@ -1,0 +1,90 @@
+<!-- i18n: catalog -->
+<div
+  class="head"
+  [attr.title]="'dock.panel.header_hint' | t"
+  (mousedown)="onHeaderPress($event)"
+  [class.drop-target]="headerDrop()?.hover() ?? false"
+  (contextmenu)="openMenu($event)"
+  (dragover)="headerDrop()?.over($event)"
+  (dragleave)="headerDrop()?.leave($event)"
+  (drop)="headerDrop()?.drop($event)"
+>
+  <button
+    type="button"
+    class="chevron"
+    [attr.aria-expanded]="!collapsed()"
+    [attr.aria-label]="(collapsed() ? 'dock.panel.expand' : 'dock.panel.collapse') | t: { panel: title() }"
+    (mousedown)="$event.stopPropagation()"
+    (click)="toggleCollapsed()"
+  >
+    <app-icon chevron [name]="collapsed() ? 'chevron-right' : 'chevron-down'" />
+  </button>
+  @if (!titleReplaced()) {
+    @if (headerTitle(); as tpl) {
+      <span class="title-slot" (mousedown)="onTitleSlotPress($event)">
+        <ng-container [ngTemplateOutlet]="tpl" />
+      </span>
+    } @else if (headerTitleMount()) {
+      <span class="title-slot" #pluginTitle (mousedown)="onTitleSlotPress($event)"></span>
+    } @else {
+      <span class="title">{{ title() }}</span>
+    }
+    @if (status(); as s) {
+      <span class="status">{{ s }}</span>
+    }
+  }
+  @if (headerActions(); as tpl) {
+    <div
+      class="head-actions"
+      [class.fill]="titleReplaced()"
+      (mousedown)="onActionsPress($event)"
+      (keydown)="$event.stopPropagation()"
+    >
+      <ng-container [ngTemplateOutlet]="tpl" />
+    </div>
+  }
+  @if (headerActionsMount() && !headerActions()) {
+    <div
+      class="head-actions"
+      (mousedown)="$event.stopPropagation()"
+      (keydown)="$event.stopPropagation()"
+    >
+      <div class="plugin-actions" #pluginActions></div>
+    </div>
+  }
+</div>
+
+@if (menu(); as m) {
+  <div
+    class="ctx-backdrop"
+    appOverlayGuard
+    (click)="closeMenu()"
+    (contextmenu)="$event.preventDefault(); closeMenu()"
+  ></div>
+  <div class="ctx-menu" role="menu" [appMenuFit]="m">
+    @for (entry of panelEntries(); track entry.label) {
+      @if (entry.separated) {
+        <div class="ctx-sep" role="separator"></div>
+      }
+      <button type="button" role="menuitem" (click)="runEntry(entry.run)">{{ entry.label }}</button>
+    }
+    @if (panelEntries().length > 0) {
+      <div class="ctx-sep" role="separator"></div>
+    }
+    @for (side of moveTargets(); track side) {
+      <button type="button" role="menuitem" (click)="moveTo(side)">{{ moveLabel[side] | t }}</button>
+    }
+    @if (canOpenAsTab()) {
+      <div class="ctx-sep" role="separator"></div>
+      <button type="button" role="menuitem" (click)="openAsTab()">{{ 'dock.panel.open_as_tab' | t }}</button>
+    }
+    <div class="ctx-sep" role="separator"></div>
+    <button type="button" role="menuitem" (click)="closePanel()">{{ 'common.close' | t }}</button>
+  </div>
+}
+
+<div class="body-wrap" [class.folded]="collapsed()">
+  <div class="body" [class.body--flush]="flush()">
+    <ng-content />
+  </div>
+</div>

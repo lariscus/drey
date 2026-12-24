@@ -1,0 +1,138 @@
+<div
+  class="panel settings-ui"
+  role="region"
+  aria-label="Settings"
+  (focusin)="onFocusIn($event)"
+  (focusout)="onFocusOut($event)"
+  (keydown.enter)="onEnter($event)"
+>
+  <div class="body">
+    <nav class="categories" aria-label="Settings categories">
+      <div class="searchbar">
+        <app-icon name="search" class="search-icon" />
+        <input
+          type="search"
+          class="search"
+          aria-label="Search settings"
+          [placeholder]="'settings.search.placeholder' | t"
+          autocomplete="off"
+          spellcheck="false"
+          [value]="query()"
+          (input)="onSearch($event)"
+          (keydown)="onSearchKey($event)"
+        />
+        @if (searching()) {
+          <span class="found" role="status">{{ 'settings.search.found' | t: { n: hits().length } }}</span>
+          <button
+            type="button"
+            class="clear"
+            [attr.aria-label]="'settings.search.clear' | t"
+            [title]="'settings.search.clear' | t"
+            (click)="clearSearch()"
+          >
+            <app-icon name="x" />
+          </button>
+        }
+      </div>
+      @for (category of categories(); track category.id; let i = $index) {
+        @if (groupHeadBefore(i); as head) {
+          <div class="group-head" [class.end]="head === 'end'">{{ head === 'end' ? '' : (groupLabel(head) | t) }}</div>
+        }
+        <button
+          type="button"
+          class="category"
+          [class.active]="selected() === category.id && !searching() && !(isExpanded(category.id) && currentSection() !== null && selected() === category.id)"
+          [class.dim]="searching() && categoryHits(category.id) === 0"
+          [attr.aria-current]="selected() === category.id && !searching() ? 'page' : null"
+          [attr.aria-expanded]="category.sections?.length ? isExpanded(category.id) : null"
+          [title]="category.hint"
+          (click)="selectCategory(category.id)"
+        >
+          <span class="chev" aria-hidden="true">
+            @if (category.sections?.length) {
+              <app-icon [name]="isExpanded(category.id) ? 'chevron-down' : 'chevron-right'" />
+            }
+          </span>
+          <span class="label">{{ category.label }}</span>
+          @if (searching() && categoryHits(category.id) > 0) {
+            <span class="count">{{ categoryHits(category.id) }}</span>
+          }
+        </button>
+        @if (category.sections?.length && isExpanded(category.id)) {
+          @for (section of sectionsOf(category); track section.id) {
+            <button
+              type="button"
+              class="section-entry"
+              [class.active]="
+                selected() === category.id && !searching() && currentSection() === section.id
+              "
+              [attr.aria-current]="
+                selected() === category.id && !searching() && currentSection() === section.id
+                  ? 'location'
+                  : null
+              "
+              (click)="openSection(category.id, section.id)"
+            >
+              <span class="section-label">{{ section.label }}</span>
+              @if (searching() && sectionHits(category.id, section.id) > 0) {
+                <span class="count">{{ sectionHits(category.id, section.id) }}</span>
+              }
+            </button>
+          }
+        }
+      }
+    </nav>
+
+    <div class="right">
+      <div
+        #detail
+        class="detail"
+        (scroll)="onScroll()"
+        (scrollend)="onScrollEnd()"
+        (wheel)="onUserScroll($event)"
+        (touchstart)="onUserScroll($event)"
+        (keydown)="onUserScroll($event)"
+        (pointerdown)="onUserScroll($event)"
+      >
+        @if (searching()) {
+          <h1 class="results-title">{{ 'settings.results.title' | t }}</h1>
+          <div class="results" role="list" aria-label="Search results">
+            @for (hit of hits(); track hit.categoryId + hit.entry.key) {
+              <button type="button" class="result" role="listitem" (click)="openHit(hit)">
+                <span class="result-title">
+                  <span class="result-where">
+                    {{ hit.categoryLabel }}{{ hit.sectionLabel ? ' › ' + hit.sectionLabel : '' }} ›
+                  </span>
+                  <b class="result-label">{{ hit.entry.label }}</b>
+                </span>
+                @if (hit.entry.description) {
+                  <span class="result-desc">{{ hit.entry.description }}</span>
+                }
+              </button>
+            } @empty {
+              <div class="no-match" role="status">
+                <p>No setting matches "{{ query().trim() }}". Try another word, or clear the search.</p>
+                <button type="button" class="ghost" (click)="clearSearch()">Clear search</button>
+              </div>
+            }
+          </div>
+        } @else if (settings.draft()) {
+          <ng-container
+            *ngComponentOutlet="selectedComponent(); inputs: selectedInputs()"
+          />
+        } @else {
+          <app-state class="loading" kind="loading" text="Loading settings…" />
+        }
+      </div>
+
+      @if (settings.saveError(); as error) {
+        <div class="save-error" role="alert">
+          <span>Could not save settings: {{ error }}</span>
+          <button type="button" class="ghost" (click)="closeWithoutSaving()">
+            Close without saving
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+</div>

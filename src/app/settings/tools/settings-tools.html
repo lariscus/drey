@@ -1,0 +1,356 @@
+<!-- i18n: catalog -->
+@if (tools(); as tools) {
+  @if (!providerHasTools()) {
+    <p class="callout warn">{{ 'settings.tools.no_tools' | t }}</p>
+  }
+
+  <app-set-card [title]="'settings.assistant.section.tools' | t" section="tools">
+    <app-set-row
+      key="tools.rounds"
+      for="tools-max-rounds"
+      [label]="'settings.tools.rounds' | t"
+      [description]="'settings.tools.rounds_hint' | t"
+    >
+      <input
+        id="tools-max-rounds"
+        type="number"
+        [min]="roundsMin"
+        [max]="roundsMax"
+        [value]="tools.maxRounds"
+        (change)="setMaxRounds($any($event.target).value)"
+      />
+    </app-set-row>
+
+    <app-set-row
+      key="tools.notes"
+      for="tools-vault-write"
+      [label]="'settings.tools.notes' | t"
+      [description]="'settings.tools.notes_hint' | t"
+    >
+      <select id="tools-vault-write" (change)="setVaultWrite($any($event.target).value)">
+        <option value="off" [selected]="tools.vault.write === 'off'">
+          {{ 'settings.tools.notes.off' | t }}
+        </option>
+        <option value="confirm" [selected]="tools.vault.write === 'confirm'">
+          {{ 'settings.tools.notes.confirm' | t }}
+        </option>
+        <option value="auto" [selected]="tools.vault.write === 'auto'">
+          {{ 'settings.tools.notes.auto' | t }}
+        </option>
+      </select>
+    </app-set-row>
+
+    <app-set-row
+      key="tools.tasks"
+      for="tools-tasks"
+      [label]="'settings.tools.tasks' | t"
+      [description]="'settings.tools.tasks_hint' | t"
+    >
+      <input
+        id="tools-tasks"
+        type="checkbox"
+        role="switch"
+        class="sc-switch"
+        [checked]="tools.tasks.enabled"
+        (change)="setTasksEnabled($any($event.target).checked)"
+      />
+    </app-set-row>
+
+    <app-set-row
+      key="tools.templates"
+      for="tools-templates"
+      [label]="'settings.tools.templates' | t"
+      [description]="'settings.tools.templates_hint' | t"
+    >
+      <input
+        id="tools-templates"
+        type="checkbox"
+        role="switch"
+        class="sc-switch"
+        [checked]="tools.templates.enabled"
+        (change)="setTemplatesEnabled($any($event.target).checked)"
+      />
+    </app-set-row>
+    <app-set-row
+      [sub]="true"
+      for="tools-templates-write"
+      [label]="'settings.tools.templates_write' | t"
+    >
+      <select
+        id="tools-templates-write"
+        [disabled]="!tools.templates.enabled"
+        (change)="setTemplatesWrite($any($event.target).value)"
+      >
+        <option value="confirm" [selected]="tools.templates.write === 'confirm'">
+          {{ 'settings.tools.ask_first' | t }}
+        </option>
+        <option value="auto" [selected]="tools.templates.write === 'auto'">
+          {{ 'settings.tools.without_asking' | t }}
+        </option>
+      </select>
+    </app-set-row>
+  </app-set-card>
+
+  <app-set-card [title]="'settings.assistant.section.web' | t" section="web">
+    <app-set-row
+      key="tools.web-search"
+      for="tools-web-search"
+      [label]="'settings.tools.web_search' | t"
+      [description]="'settings.tools.web_search_hint' | t"
+    >
+      <input
+        id="tools-web-search"
+        type="checkbox"
+        role="switch"
+        class="sc-switch"
+        [checked]="tools.webSearch.enabled"
+        (change)="setWebSearchEnabled($any($event.target).checked)"
+      />
+    </app-set-row>
+    <app-set-row [sub]="true" for="tools-search-provider" [label]="'settings.tools.search_provider' | t">
+      @if (tools.webSearch.provider === 'duckduckgo') {
+        <p sc-desc class="sc-desc">{{ 'settings.tools.ddg_hint' | t }}</p>
+      }
+      <select
+        id="tools-search-provider"
+        [disabled]="!tools.webSearch.enabled"
+        (change)="setWebSearchProvider($any($event.target).value)"
+      >
+        @for (provider of searchProviders; track provider.id) {
+          <option [value]="provider.id" [selected]="tools.webSearch.provider === provider.id">
+            {{ provider.label }}
+          </option>
+        }
+      </select>
+    </app-set-row>
+    @if (searchNeeds(tools.webSearch.provider) === 'key') {
+      <app-set-row [sub]="true" for="tools-search-key" [label]="'settings.tools.api_key' | t">
+        <p sc-desc class="sc-desc">
+          @if (searchKey() === '') {
+            <span class="status-error">{{ 'settings.tools.need_key' | t }}</span>
+          } @else {
+            {{ 'settings.tools.key_stored' | t }}
+          }
+        </p>
+        <input
+          id="tools-search-key"
+          type="password"
+          spellcheck="false"
+          autocomplete="off"
+          [disabled]="!tools.webSearch.enabled"
+          [value]="searchKey()"
+          (change)="setWebSearchKey($any($event.target).value)"
+        />
+      </app-set-row>
+    }
+    @if (searchNeeds(tools.webSearch.provider) === 'url') {
+      <app-set-row [sub]="true" for="tools-search-url" [label]="'settings.tools.instance_address' | t">
+        <p sc-desc class="sc-desc">
+          @if (tools.webSearch.baseUrl === '') {
+            <span class="status-error">{{ 'settings.tools.need_address' | t }}</span>
+          } @else {
+            {{ 'settings.tools.searxng_hint' | t }}
+          }
+        </p>
+        <input
+          id="tools-search-url"
+          type="text"
+          class="mono-input"
+          spellcheck="false"
+          [disabled]="!tools.webSearch.enabled"
+          [value]="tools.webSearch.baseUrl"
+          (change)="setWebSearchUrl($any($event.target).value)"
+        />
+      </app-set-row>
+    }
+    <app-set-row [sub]="true" for="tools-search-approval" [label]="'settings.tools.before_search' | t">
+      <select
+        id="tools-search-approval"
+        [disabled]="!tools.webSearch.enabled"
+        (change)="setWebSearchApproval($any($event.target).value)"
+      >
+        <option value="ask" [selected]="tools.webSearch.approval === 'ask'">
+          {{ 'settings.tools.ask_every' | t }}
+        </option>
+        <option value="allow" [selected]="tools.webSearch.approval === 'allow'">
+          {{ 'settings.tools.allow' | t }}
+        </option>
+      </select>
+    </app-set-row>
+
+    <app-set-row
+      key="tools.web-fetch"
+      for="tools-web-fetch"
+      [label]="'settings.tools.web_fetch' | t"
+      [description]="'settings.tools.web_fetch_hint' | t"
+    >
+      <input
+        id="tools-web-fetch"
+        type="checkbox"
+        role="switch"
+        class="sc-switch"
+        [checked]="tools.webFetch.enabled"
+        (change)="setWebFetchEnabled($any($event.target).checked)"
+      />
+    </app-set-row>
+    <app-set-row [sub]="true" for="tools-web-approval" [label]="'settings.tools.before_page' | t">
+      <select
+        id="tools-web-approval"
+        [disabled]="!tools.webFetch.enabled"
+        (change)="setWebFetchApproval($any($event.target).value)"
+      >
+        <option value="ask" [selected]="tools.webFetch.approval === 'ask'">
+          {{ 'settings.tools.ask_every' | t }}
+        </option>
+        <option value="allow" [selected]="tools.webFetch.approval === 'allow'">
+          {{ 'settings.tools.allow' | t }}
+        </option>
+      </select>
+    </app-set-row>
+  </app-set-card>
+
+  <app-set-card [title]="'settings.assistant.section.mcp_servers' | t" section="mcp-servers">
+    <button sc-head type="button" class="ghost" (click)="addServer()">
+      {{ 'settings.tools.server.add' | t }}
+    </button>
+    <div class="sc-block">
+      <p class="sc-desc">{{ 'settings.tools.mcp_hint' | t }}</p>
+
+      @for (server of tools.servers; track $index) {
+        <div class="card">
+          <div class="row head">
+            <input
+              type="checkbox"
+              [title]="'settings.tools.server.enabled' | t"
+              [attr.aria-label]="'settings.tools.server.enabled' | t"
+              [checked]="server.enabled"
+              (change)="setServerEnabled(server.id, $any($event.target).checked)"
+            />
+            <input
+              type="text"
+              [attr.aria-label]="'settings.tools.server.name' | t"
+              [value]="server.name"
+              (change)="setName(server.id, $any($event.target).value)"
+            />
+            <button type="button" class="link-danger" (click)="removeServer(server.id)">
+              {{ 'settings.tools.server.remove' | t }}
+            </button>
+          </div>
+
+          <p class="field-hint status">
+            @if (isIncomplete(server)) {
+              {{ (server.transport.kind === 'http' ? 'settings.tools.server.need_address' : 'settings.tools.server.need_command') | t }}
+            } @else if (isUnsaved(server)) {
+              {{ 'settings.tools.server.saving' | t }}
+            } @else if (!server.enabled) {
+              {{ 'settings.tools.server.disabled' | t }}
+            } @else {
+              @if (statusOf(server.id); as st) {
+                @if (st.state === 'ready') {
+                  <span class="status-ok">{{ 'settings.tools.server.connected' | t: { summary: toolSummary(st.tools) } }}</span>
+                } @else if (st.state === 'connecting') {
+                  {{ 'settings.tools.server.connecting' | t }}
+                } @else {
+                  <span class="status-error">{{ 'settings.tools.server.failed' | t: { error: st.error } }}</span>
+                }
+                <button type="button" class="link" (click)="reconnect(server.id)">
+                  {{ 'settings.tools.server.reconnect' | t }}
+                </button>
+              } @else {
+                {{ 'settings.tools.server.connecting' | t }}
+              }
+            }
+          </p>
+
+          <div class="field">
+            <label [for]="'srv-kind-' + $index">{{ 'settings.tools.server.connection' | t }}</label>
+            <select class="narrow" [id]="'srv-kind-' + $index" (change)="setKind(server.id, $any($event.target).value)">
+              <option value="stdio" [selected]="server.transport.kind === 'stdio'">
+                {{ 'settings.tools.server.stdio' | t }}
+              </option>
+              <option value="http" [selected]="server.transport.kind === 'http'">
+                {{ 'settings.tools.server.http' | t }}
+              </option>
+            </select>
+          </div>
+
+          @if (server.transport.kind === 'stdio') {
+            <div class="field">
+              <label [for]="'srv-cmd-' + $index">{{ 'settings.tools.server.command' | t }}</label>
+              <input
+                type="text"
+                class="mono-input"
+                [id]="'srv-cmd-' + $index"
+                [value]="server.transport.command"
+                (change)="setCommand(server.id, $any($event.target).value)"
+              />
+            </div>
+            <div class="field">
+              <label [for]="'srv-args-' + $index">{{ 'settings.tools.server.args' | t }}</label>
+              <textarea
+                rows="3"
+                class="mono-input"
+                spellcheck="false"
+                [id]="'srv-args-' + $index"
+                [value]="argsText(server.transport.args)"
+                (change)="setArgs(server.id, $any($event.target).value)"
+              ></textarea>
+            </div>
+            <div class="field">
+              <label [for]="'srv-env-' + $index">{{ 'settings.tools.server.env' | t }}</label>
+              <textarea
+                rows="2"
+                class="mono-input"
+                spellcheck="false"
+                [id]="'srv-env-' + $index"
+                [value]="formatPairs(server.transport.env, '=')"
+                (change)="setEnv(server.id, $any($event.target).value)"
+              ></textarea>
+            </div>
+          } @else {
+            <div class="field">
+              <label [for]="'srv-url-' + $index">{{ 'settings.tools.server.address' | t }}</label>
+              <input
+                type="text"
+                class="mono-input"
+                [id]="'srv-url-' + $index"
+                [value]="server.transport.url"
+                (change)="setUrl(server.id, $any($event.target).value)"
+              />
+            </div>
+            <div class="field">
+              <label [for]="'srv-headers-' + $index">{{ 'settings.tools.server.headers' | t }}</label>
+              <textarea
+                rows="2"
+                class="mono-input"
+                spellcheck="false"
+                [id]="'srv-headers-' + $index"
+                [value]="formatPairs(server.transport.headers, ':')"
+                (change)="setHeaders(server.id, $any($event.target).value)"
+              ></textarea>
+            </div>
+          }
+
+          <div class="field">
+            <label [for]="'srv-approval-' + $index">{{ 'settings.tools.server.approval' | t }}</label>
+            <select
+              class="narrow"
+              [id]="'srv-approval-' + $index"
+              (change)="setServerApproval(server.id, $any($event.target).value)"
+            >
+              <option value="ask" [selected]="server.approval === 'ask'">
+                {{ 'settings.tools.ask_every' | t }}
+              </option>
+              <option value="allow" [selected]="server.approval === 'allow'">
+                {{ 'settings.tools.allow' | t }}
+              </option>
+            </select>
+          </div>
+        </div>
+      } @empty {
+        <p class="empty">{{ 'settings.tools.server.empty' | t }}</p>
+      }
+
+    </div>
+  </app-set-card>
+}

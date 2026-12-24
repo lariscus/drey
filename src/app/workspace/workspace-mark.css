@@ -1,0 +1,13 @@
+:host {
+  display: block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+:host([data-mark='waiting']) {
+  background: var(--needs-you);
+}
+:host([data-mark='running']) {
+  border: 2.5px solid var(--running);
+}

@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bundledPluginCatalogs } from '../../../test-support/plugin-catalogs';
+import type { MessageKey } from '../../../shared/i18n';
+import type { BrowserEvent } from '../shared/browser.js';
+import { mountBrowserTab } from './browser-tab.js';
+import { createBrowserStore, type BrowserPorts, type BrowserStore } from './state.js';
+
+/** The tab's own page (crash, failed load) against the native view, which paints above everything in the tab. */
+
+const TAB = 'browser://1';
+const i18n = {
+  t: (key: MessageKey, params: Record<string, unknown> = {}): string =>
+    (bundledPluginCatalogs.browser as Record<string, string>)[key].replace(/\{(\w+)\}/g, (_all, name: string) => String(params[name])),
+};
+
+let store: BrowserStore;
+let host: HTMLElement;
+let shown: boolean;
+let unmount: () => void;
+
+const say = (event: object): void => store.reduce({ tabId: TAB, ...event } as BrowserEvent);
+const page = (): HTMLElement => host.querySelector<HTMLElement>('.drey-browser-crashed')!;
+
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe(): void { return; } disconnect(): void { return; } });
+  const none = (): void => undefined;
+  const ports = {
+    create: none, destroy: none, setBounds: none, navigate: none, goBack: none, goForward: none, reload: none, stop: none, find: none, stopFind: none,
+    setVisible: ({ visible }) => (shown = visible),
+  } as BrowserPorts;
+  store = createBrowserStore(ports, { openDoc: none, renameDoc: none, newTabTitle: 'New tab' });
+  store.openTab('https://nowhere.invalid');
+  host = document.createElement('div');
+  document.body.append(host);
+  unmount = mountBrowserTab(host, TAB, store, ports, i18n).cleanup;
+});
+afterEach(() => {
+  unmount();
+  host.remove();
+  vi.unstubAllGlobals();
+});
+
+describe('a restored tab', () => {
+  it('loads its page when it is mounted, before the view is shown', () => {
+    const calls: string[] = [];
+    const none = (): void => undefined;
+    const ports = {
+      create: ({ url }) => calls.push(`create ${url}`), destroy: none, setBounds: none, navigate: none, goBack: none, goForward: none, reload: none, stop: none, find: none, stopFind: none,
+      setVisible: ({ visible }) => calls.push(`visible ${visible}`),
+    } as BrowserPorts;
+    const restored = createBrowserStore(ports, { openDoc: none, renameDoc: none, newTabTitle: 'New tab' });
+    restored.restoreTab('browser://7', 'https://example.com/');
+    expect(calls).toEqual([]);
+
+    const el = document.createElement('div');
+    mountBrowserTab(el, 'browser://7', restored, ports, i18n).cleanup();
+
+    expect(calls.slice(0, 2)).toEqual(['create https://example.com/', 'visible true']);
+  });
+});
+
+describe('a tab without a page to show', () => {
+  it('says that the page crashed where the view makes room for it, until it loads again', () => {
+    expect(shown).toBe(true);
+    say({ kind: 'crashed', reason: 'crashed' });
+    expect(shown).toBe(false);
+    expect(page().hidden).toBe(false);
+    expect(page().textContent).toContain('This page crashed.');
+    say({ kind: 'loading', loading: true });
+    expect(shown).toBe(true);
+    expect(page().hidden).toBe(true);
+  });
+
+  it.each([
+    ['ERR_NAME_NOT_RESOLVED', 'nowhere.invalid was not found.'],
+    ['ERR_INTERNET_DISCONNECTED', 'This computer is not connected to the internet.'],
+    ['ERR_CONNECTION_REFUSED', 'nowhere.invalid refused the connection.'],
+    ['ERR_CONNECTION_TIMED_OUT', 'nowhere.invalid did not answer in time.'],
+    ['ERR_CERT_AUTHORITY_INVALID', 'The certificate of nowhere.invalid is not valid'],
+    ['ERR_SSL_PROTOCOL_ERROR', 'does not answer over a secure connection'],
+    ['ERR_EMPTY_RESPONSE', 'nowhere.invalid could not be loaded (ERR_EMPTY_RESPONSE).'],
+  ])('says why a page did not load: %s', (reason, text) => {
+    say({ kind: 'loading', loading: true });
+    say({ kind: 'failed', url: 'https://nowhere.invalid/a', reason });
+    say({ kind: 'loading', loading: false });
+    expect(shown).toBe(false);
+    expect(page().textContent).toContain(text);
+    expect(host.querySelector<HTMLInputElement>('.drey-browser-address')!.value).toBe('https://nowhere.invalid/a');
+    say({ kind: 'did-navigate', url: 'https://nowhere.invalid/a', canGoBack: false, canGoForward: false });
+    expect(shown).toBe(true);
+  });
+
+  it.each([
+    ['https://192.168.1.20/', 'ERR_CONNECTION_REFUSED', true],
+    ['https://nas.local:8443/', 'ERR_CONNECTION_TIMED_OUT', true],
+    ['http://192.168.1.20/', 'ERR_CONNECTION_REFUSED', false],
+    ['https://172.32.0.1/', 'ERR_CONNECTION_REFUSED', false],
+    ['https://example.com/', 'ERR_CONNECTION_REFUSED', false],
+  ])('suggests http:// only for an https address of the own network: %s', (url, reason, hinted) => {
+    say({ kind: 'failed', url, reason });
+    expect(page().textContent!.includes('try http://')).toBe(hinted);
+  });
+
+  it('opens the find bar when the page asks for it', () => {
+    say({ kind: 'find-requested' });
+    expect(host.querySelector<HTMLElement>('.drey-browser-findbar')!.hidden).toBe(false);
+    expect(document.activeElement).toBe(host.querySelector('.drey-browser-find-input'));
+  });
+});

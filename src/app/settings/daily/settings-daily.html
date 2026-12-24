@@ -1,0 +1,55 @@
+<!-- i18n: catalog -->
+<app-settings-pane
+  [title]="'settings.daily.title' | t"
+  [description]="'settings.daily.description' | t"
+>
+  @if (daily(); as daily) {
+    <app-set-card section="daily">
+      <app-set-row
+        key="daily.open"
+        for="daily-open"
+        [label]="'settings.daily.open_on_start' | t"
+        [description]="'settings.daily.open_hint' | t"
+      >
+        <input
+          id="daily-open"
+          type="checkbox"
+          role="switch"
+          class="sc-switch"
+          [checked]="daily.openOnStartup"
+          (change)="onOpenOnStartupChange($any($event.target).checked)"
+        />
+      </app-set-row>
+      <!-- In a workspace the folder is the workspace's (req-600): Settings → Workspace, Notes in the main folder. -->
+      @if (!ws.enabled()) {
+      <app-set-row
+        key="daily.dir"
+        for="daily-dir"
+        [label]="'settings.daily.folder' | t"
+        [description]="'settings.daily.folder_desc' | t"
+      >
+        <input
+          id="daily-dir"
+          type="text"
+          spellcheck="false"
+          autocomplete="off"
+          [value]="daily.dir"
+          (input)="onDirChange($any($event.target).value)"
+        />
+      </app-set-row>
+      }
+      <app-set-row key="daily.entry" [label]="'settings.daily.entry' | t" [description]="entry.path()">
+        <button
+          type="button"
+          class="icon-btn"
+          data-action="open-entry"
+          [title]="'settings.daily.entry_open' | t"
+          [attr.aria-label]="'settings.daily.entry_open' | t"
+          (click)="entry.open()"
+        >
+          <app-icon name="external-link" />
+        </button>
+      </app-set-row>
+    </app-set-card>
+  }
+</app-settings-pane>

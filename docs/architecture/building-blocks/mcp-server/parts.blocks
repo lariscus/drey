@@ -1,0 +1,11 @@
+above: Other programs: AI clients that use the vault
+Drey / MCP server
+  stdio-bridge.ts [entry]: for clients that start a process
+  McpHttpTransport [entry]: this computer only, one request each
+  --
+  createVaultMcpServer: lists the tools and routes each call
+  PluginMcpTools: tools that plugins add to the list
+  --
+  McpWriteBridge, ToolApprovalBridge [guard]: ask the owner before a change
+  syncMcpHttpTransport: starts and stops the endpoint by the settings
+below: Vault toolset: runs every vault call | Read point: the caller counts as untrusted | Plugin host: lets plugins register tools | Shell: shows the question

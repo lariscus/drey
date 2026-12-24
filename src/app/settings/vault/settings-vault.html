@@ -1,0 +1,158 @@
+<!-- i18n: catalog -->
+<!-- req-602: General and the list, or one workspace's page. -->
+@if (opened(); as view) {
+  <app-workspace-page [workspace]="view" />
+} @else {
+  <app-settings-pane [title]="'settings.vault.title' | t" [description]="'settings.vault.description' | t">
+    <h3 class="ws-part" data-part="general">
+      <app-icon name="monitor" />
+      <span>{{ 'settings.vault.section.general' | t }}</span>
+    </h3>
+    @if (ws.enabled()) {
+      <!-- Only with workspaces: a plain device writes no workspace config before its first workspace. -->
+      <app-set-card section="general">
+        <app-set-row key="workspace.newIn" [label]="'workspace.settings.new_in' | t" [description]="ws.state().newWorkspacesIn">
+          <button type="button" class="ghost" (click)="changeNewIn()">{{ 'workspace.settings.change' | t }}</button>
+        </app-set-row>
+        <app-set-row key="workspace.notesFolder" [label]="'workspace.notes.title' | t" [description]="ws.notes()?.mainFolder ?? ('workspace.notes.desc' | t)">
+          @if (ws.notes(); as notes) {
+            @if (notes.notes === 'only') {
+              <button type="button" class="ghost" data-action="notes-options" (click)="nav.open(notes.id, $event.currentTarget)">{{ 'workspace.notes.options' | t }}</button>
+            }
+            <button type="button" class="ghost" data-action="notes-change" (click)="ws.chooseNotesFolder()">{{ 'workspace.settings.change' | t }}</button>
+            <button type="button" class="icon-btn" data-action="notes-remove" [title]="'workspace.notes.remove' | t" [attr.aria-label]="'workspace.notes.remove' | t" (click)="removeNotes()">
+              <app-icon name="x" />
+            </button>
+          } @else {
+            <button type="button" class="ghost" data-action="notes-choose" (click)="ws.chooseNotesFolder()">{{ 'workspace.notes.choose' | t }}</button>
+          }
+        </app-set-row>
+      </app-set-card>
+    }
+
+    @if (vault(); as vault) {
+      <app-set-card [title]="'settings.vault.section.external' | t" section="external">
+        <app-set-row key="vault.watch" for="vault-watch" [label]="'settings.vault.watch' | t" [description]="'settings.vault.watch_desc' | t">
+          <input id="vault-watch" type="checkbox" role="switch" class="sc-switch" [checked]="vault.watch" (change)="onWatchChange($any($event.target).checked)" />
+        </app-set-row>
+      </app-set-card>
+
+      <app-set-card [title]="'settings.vault.section.links' | t" section="links">
+        <app-set-row key="vault.links" for="vault-update-links" [label]="'settings.vault.update_links' | t" [description]="'settings.vault.update_links_desc' | t">
+          <select id="vault-update-links" [value]="vault.updateLinksOnRename" (change)="onUpdateLinksChange($any($event.target).value)">
+            <option value="ask" [selected]="vault.updateLinksOnRename === 'ask'">{{ 'settings.vault.update_links.ask' | t }}</option>
+            <option value="always" [selected]="vault.updateLinksOnRename === 'always'">{{ 'settings.vault.update_links.always' | t }}</option>
+            <option value="never" [selected]="vault.updateLinksOnRename === 'never'">{{ 'settings.vault.update_links.never' | t }}</option>
+          </select>
+        </app-set-row>
+        @if (!ws.enabled()) {
+          <!-- Plain vaults have no workspace page: their link fallbacks stay here (req-602). -->
+          @for (v of vaults(); track v.id) {
+            <app-set-row [for]="'vault-fallback-' + v.id" [label]="'settings.vault.fallback' | t: { name: v.name }" [description]="'settings.vault.fallback_desc' | t: { name: v.name }">
+              <input
+                [id]="'vault-fallback-' + v.id"
+                type="checkbox"
+                role="switch"
+                class="sc-switch"
+                [checked]="vault.linkFallbackVaults.includes(v.id)"
+                (change)="onLinkFallbackChange(v.id, $any($event.target).checked)"
+              />
+            </app-set-row>
+          }
+        }
+      </app-set-card>
+
+      <app-set-card [title]="'settings.vault.section.history' | t" section="history">
+        <app-set-row key="vault.history" for="vault-history" [label]="'settings.vault.history' | t" [description]="'settings.vault.history_desc' | t">
+          <input id="vault-history" type="checkbox" role="switch" class="sc-switch" [checked]="vault.history.enabled" (change)="onHistoryEnabledChange($any($event.target).checked)" />
+        </app-set-row>
+        <app-set-row
+          key="vault.historyDays"
+          for="vault-history-days"
+          [sub]="true"
+          [label]="'settings.vault.history_days' | t"
+          [description]="'settings.vault.history_days_desc' | t: { n: vault.history.maxPerFile }"
+        >
+          <input
+            id="vault-history-days"
+            type="number"
+            min="1"
+            max="365"
+            [disabled]="!vault.history.enabled"
+            [value]="vault.history.keepDays"
+            (change)="onHistoryDaysChange($any($event.target).value)"
+          />
+        </app-set-row>
+      </app-set-card>
+    }
+
+    @if (!ws.enabled()) {
+      @if (templates(); as templates) {
+        <!-- Without a workspace the note folders stay this device's (req-600). -->
+        <app-set-card [title]="'settings.vault.section.folders' | t" section="notes">
+          <app-set-row key="templates.dir" for="templates-dir" [label]="'settings.vault.templates_dir' | t">
+            <input id="templates-dir" type="text" spellcheck="false" autocomplete="off" [value]="templates.dir" (input)="onTemplatesDirChange($any($event.target).value)" />
+          </app-set-row>
+          <app-set-row key="templates.promptsDir" for="prompts-dir" [label]="'settings.vault.prompts_dir' | t">
+            <input id="prompts-dir" type="text" spellcheck="false" autocomplete="off" [value]="templates.promptsDir" (input)="onPromptsDirChange($any($event.target).value)" />
+          </app-set-row>
+        </app-set-card>
+      }
+    }
+
+    <h3 class="ws-part ws-part-next" data-part="workspaces">
+      <app-icon name="layers" />
+      <span>{{ 'workspace.settings.list' | t }}</span>
+    </h3>
+    <app-set-card section="workspaces">
+      @if (ws.enabled()) {
+        @for (view of ws.workspaces(); track view.id) {
+          <div class="sc-row ws-item" [class.shown]="shown() === view.id">
+            <button type="button" class="ws-link" [attr.data-workspace]="view.id" (click)="nav.open(view.id, $event.currentTarget)">
+              @if (view.icon !== '') {
+                <span class="ws-chip ws-chip-icon">{{ view.icon }}</span>
+              } @else {
+                <span class="ws-chip" [style.background]="colorOf(view)">{{ initialOf(view.name) }}</span>
+              }
+              <span class="sc-text">
+                <span class="sc-name">{{ view.name }}</span>
+                <span class="sc-desc">{{ view.mainFolder }}</span>
+              </span>
+              <span class="sc-ctl">
+                @if (view.active) {
+                  <span class="ws-tag">{{ 'workspace.settings.active' | t }}</span>
+                }
+                <app-icon chevron class="ws-chevron" name="chevron-right" />
+              </span>
+            </button>
+            <button
+              type="button"
+              class="icon-btn ws-remove"
+              [attr.data-remove]="view.id"
+              [title]="'workspace.settings.remove' | t"
+              [attr.aria-label]="'workspace.settings.remove' | t"
+              (click)="ws.forget(view.id)"
+            >
+              <app-icon name="x" />
+            </button>
+          </div>
+        }
+        @if (noWorkspace(); as folder) {
+          <div class="sc-block">
+            <p class="sc-desc" data-warning="no-workspace">{{ 'workspace.add.none' | t }}</p>
+            <button type="button" class="ghost" data-action="new-here" (click)="newHere(folder)">{{ 'workspace.add.new_here' | t }}</button>
+          </div>
+        }
+        <app-set-row key="workspace.new" [label]="''">
+          <button type="button" class="ws-new" data-action="add" (click)="add()"><app-icon name="folder" />{{ 'workspace.add' | t }}</button>
+          <button type="button" class="ws-new" (click)="ws.creating.set(true)"><app-icon name="plus" />{{ 'workspace.new' | t }}</button>
+        </app-set-row>
+      } @else {
+        <!-- Plain vaults stay as they are; the first workspace is made by hand (no conversion, owner 2026-11-23). -->
+        <app-set-row key="workspace.new" [label]="'workspace.new' | t" [description]="'workspace.settings.first' | t">
+          <button type="button" class="ghost" (click)="ws.creating.set(true)">{{ 'workspace.new' | t }}</button>
+        </app-set-row>
+      }
+    </app-set-card>
+  </app-settings-pane>
+}

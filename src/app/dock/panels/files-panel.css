@@ -1,0 +1,625 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.files {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--space-2);
+}
+
+/* ---- vault sections (one header row per registered vault, ADR-0051) ---- */
+
+/* The vault header is the tree's top level (board 9a): a bold name, no band. */
+.node.vault-row {
+  padding-left: var(--space-1);
+}
+
+.node.vault-row .node-name,
+.node.vault-row .named {
+  font-weight: 600;
+}
+
+/* A vault whose folder is gone (moved drive, OneDrive unmounted): muted,
+   but still registered -- it recovers on its own when the path returns. */
+.vault-row.missing {
+  opacity: 0.5;
+}
+
+.vault-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.vault-menu-item:hover {
+  background: var(--hover-bg-strong);
+  color: var(--text-heading);
+}
+
+.vault-menu-item:active {
+  background: var(--press-bg);
+  color: var(--text-heading);
+}
+
+.vault-menu-item.active {
+  color: var(--text-heading);
+  cursor: default;
+}
+
+.vault-menu-item .mark {
+  flex: none;
+  width: 10px;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  color: var(--accent-fg);
+}
+
+.vault-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.vault-menu-item:hover {
+  background: var(--hover-bg-strong);
+  color: var(--text-heading);
+}
+
+.vault-menu-item.active {
+  color: var(--text-heading);
+  cursor: default;
+}
+
+.vault-menu-item .mark {
+  flex: none;
+  width: 10px;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  color: var(--accent-fg);
+}
+
+/* ---- tree ---- */
+
+.tree-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  outline: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* The notes folder on top (ADR-0149): it scrolls in itself, so the project below keeps its place. */
+.notes-part {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 1px; /* guard: the rows' gap of the tree below */
+  max-height: 45%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  outline: none;
+}
+
+.notes-part.alone {
+  flex: 0 1 auto;
+  max-height: none;
+}
+
+.project-head {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-1);
+  height: 32px;
+  margin-top: var(--space-2);
+  border-radius: var(--radius-control);
+}
+
+.project-fold {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 28px;
+  padding: 0 0 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  cursor: pointer;
+}
+
+.project-fold:hover {
+  background: var(--hover-bg);
+}
+
+.project-fold:active {
+  background: var(--press-bg);
+}
+
+/* A further folder of the project stands under its head, at the inset of the main folder's rows. */
+.node.vault-row.inner {
+  padding-left: var(--space-4);
+}
+
+/* The strip under the tree (req-772): always there, so a full tree still has
+   a top-level drop target and a right-click place; it grows into any space left. */
+.tree-tail {
+  flex: 1 0 var(--row-h);
+}
+
+/* In-place editing (milestone 43): a new file / folder or a rename is a
+   row of the tree itself -- an input where the name would be -- instead of
+   a field pinned above the tree. */
+.node.editing { /* guard: a row being renamed */
+  cursor: default;
+  gap: var(--space-1);
+}
+
+.node.editing:hover { /* guard: a row being renamed */
+  background: transparent;
+}
+
+.create-input {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--bg-editor);
+  color: var(--text-primary);
+  font-size: var(--fs-text);
+  font-family: inherit;
+  padding: 0 6px;
+  outline: none;
+}
+
+.create-ext {
+  flex: none;
+  font-size: var(--fs-text);
+  color: var(--text-5);
+}
+
+.ctx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.ctx-menu {
+  position: fixed;
+  z-index: 41;
+  min-width: 156px;
+  padding: var(--space-1);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.ctx-menu button {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 6px 9px;
+  border-radius: var(--radius-control);
+  font-size: var(--fs-text);
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.ctx-menu button:hover:not(:disabled) {
+  background: var(--hover-bg-strong);
+  color: var(--text-primary);
+}
+
+.ctx-menu button:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.ctx-menu button.danger {
+  color: var(--danger);
+}
+
+.ctx-menu button.danger:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.ctx-menu button.danger:active:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.ctx-sep {
+  height: 0;
+  margin: var(--space-1) 2px;
+  border-top: 1px solid var(--divider-faint);
+}
+
+.primary {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--hover-bg);
+  color: var(--text-primary);
+  font-size: var(--fs-text);
+  cursor: pointer;
+}
+
+.primary:hover {
+  background: var(--hover-bg-strong);
+}
+
+.primary:active {
+  background: var(--press-bg);
+}
+
+.hint {
+  margin: var(--space-1) var(--space-2);
+  font-size: var(--fs-text);
+  color: var(--text-6);
+}
+
+.hint.error {
+  color: var(--danger);
+}
+
+/* Board 9a: 30px of row plus a 1px edge all round. */
+.node {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  height: var(--row-h);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  font-size: var(--fs-text);
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--text-2);
+  overflow: hidden;
+}
+
+.node:hover {
+  background: var(--hover-bg);
+}
+
+.node:active {
+  background: var(--press-bg);
+}
+
+/* One line per name; a name longer than the dock fades out at the right
+   edge (so it reads as "there is more") and the row's tooltip carries the
+   full path. */
+.node-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
+
+.twist {
+  flex: none;
+  color: var(--text-4);
+  transition: transform var(--dur-fold) var(--ease-out);
+}
+
+/* A file lines up with the names of the folders beside it. */
+.twist-slot {
+  flex: none;
+  width: 14px;
+}
+
+/* A folder's child count: secondary information, 12 px in the quiet ink, one of the named `--fs-small`
+   roles (req-726). */
+/* A folder on the Private list: the mark sits right after the name, which gives way first. */
+.named {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.named-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.private-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-4);
+}
+
+.count {
+  flex: none;
+  margin-left: auto;
+  font-size: var(--fs-small);
+  color: var(--text-4);
+  font-family: var(--font-sans);
+}
+
+.file.active {
+  background: var(--active-bg);
+  color: var(--text-primary);
+}
+
+/* While working in the tree, selected rows share the open file's fill; the
+   keyboard's position is the ring of the focused row. */
+.tree-scroll:focus-within .node.selected {
+  background: var(--active-bg);
+}
+
+.node:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
+}
+
+/* Hover target of an in-panel drag (req-23): the accent-tinted fill the
+   dock drag uses, plus a solid accent left edge -- "drop goes IN here". */
+.node.drop-target,
+.tree-tail.drop-target {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* ---- row decorations (SDK 1.17: the git status) ----
+   The tone colours the name; a file also carries the badge at the right
+   edge. A folder shows only the tone of what changed inside it. */
+.node[data-status='modified'] {
+  --status: var(--status-modified);
+}
+
+.node[data-status='added'] {
+  --status: var(--status-added);
+}
+
+.node[data-status='untracked'] {
+  --status: var(--status-untracked);
+}
+
+.node[data-status='deleted'] {
+  --status: var(--status-deleted);
+}
+
+.node[data-status='conflict'] {
+  --status: var(--status-conflict);
+}
+
+.node[data-status] .node-name,
+.node[data-status]:hover .node-name {
+  color: var(--status);
+}
+
+.status-badge {
+  flex: none;
+  margin-left: auto;
+  min-width: 12px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+  color: var(--status);
+}
+
+/* ---- a rename that checks or rewrites links (req-792) ----
+   One quiet line under the header once the rename has run a moment: what
+   happens and how far it is, and the cancel while nothing is written yet.
+   The count moving is the only motion. */
+.rename-progress {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) 0 var(--space-3);
+  color: var(--text-4);
+  font-size: var(--fs-text);
+  min-width: 0;
+}
+
+.rename-progress-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* What a row only reads, or could not be read. */
+.read-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+  color: var(--text-4);
+  font-size: var(--fs-text);
+  font-weight: 400;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* Workspaces (ADR-0116, req-494, board workspace.html cell 2): a repository root's branch, a missing source's Locate…. */
+.ws-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.ws-link:hover:not(:disabled) {
+  color: var(--accent-hover);
+}
+
+.ws-link:active:not(:disabled) {
+  color: var(--accent-press);
+}
+
+.ws-link.locate {
+  flex: none;
+  margin-left: auto;
+}
+
+.src-meta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+  overflow: hidden;
+  max-width: 50%;
+  color: var(--text-4);
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* What a plugin puts on a folder's row (the branch of a repository): the text gives way, the detail never. */
+.src-meta.root-item {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.src-meta.root-item:hover,
+.src-meta.root-item[aria-expanded='true'] {
+  background: var(--hover-bg-strong);
+  color: var(--text-primary);
+}
+
+.src-meta.root-item:active {
+  background: var(--press-bg);
+}
+
+.root-item-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.root-item-detail {
+  flex: none;
+}
+
+/* req-508b (board workspace-simple §2, §6): a repository's clone on its root row, the shared-definition line. */
+.src-meta.clone {
+  max-width: none;
+}
+
+.src-meta.clone + .ws-link,
+.clone-failed + .ws-link + .ws-link {
+  flex: none;
+  margin-left: var(--space-2);
+}
+
+.clone-failed {
+  flex: none;
+  margin-left: auto;
+  margin-right: var(--space-2);
+  color: var(--ink-error);
+  font-weight: 400;
+}
+
+.clone-failed + .ws-link {
+  flex: none;
+}
+
+.clone-spin {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: files-clone-spin 0.8s linear infinite;
+}
+
+@keyframes files-clone-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ws-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 6px 6px;
+  padding: 6px var(--space-2);
+  border: 1px solid var(--divider-faint);
+  border-radius: var(--radius-card);
+  background: var(--card-fill);
+  color: var(--text-3);
+  font-size: var(--fs-text);
+  line-height: 19px;
+}
+
+/* req-605: under a workspace the main folder has no root row -- its tree
+   hangs under the panel head, and every other root follows after a 10 px
+   gap (no line inside the chrome). */
+.tree-scroll.headless .node.vault-row {
+  margin-top: 10px;
+}
+
+.tree-scroll.headless .node.vault-row:first-child {
+  margin-top: 0;
+}
+
+/* The main folder is not on this device: one row in place of its tree. */
+.main-missing {
+  flex: none;
+  height: var(--row-h);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  color: var(--text-4);
+  font-size: var(--fs-text);
+  white-space: nowrap;
+}

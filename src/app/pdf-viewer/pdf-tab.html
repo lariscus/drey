@@ -1,0 +1,13 @@
+<div class="meta">
+  <span class="path" [title]="path()">{{ path() }}</span>
+</div>
+
+<div class="body">
+  @for (frame of frames(); track frame.id) {
+    <iframe class="frame" [src]="frame.url" [title]="path()"></iframe>
+  } @empty {
+    <div class="empty">
+      <p>This PDF's path could not be resolved.</p>
+    </div>
+  }
+</div>

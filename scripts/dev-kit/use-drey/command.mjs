@@ -1,0 +1,49 @@
+/** `use:drey` in words: which kit, whether it is the one the project names, and what is left to do. */
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { Refusal, openKit } from './kit.mjs';
+import { folderOf, kitsFolder, storeKit } from './kit-store.mjs';
+import { linkKit, readPin, stillNeeded, writePin } from './project.mjs';
+
+export const USAGE = `use:drey                 links the Drey that drey-version.json names, when this machine has it
+use:drey <kit>           takes that Drey from a kit (a folder or the .tgz)
+use:drey <kit> --take    takes whatever Drey the kit holds and writes it into drey-version.json`;
+
+/** Runs the command for `project` and returns the lines to print. Throws a `Refusal` when it changed nothing. */
+export function useDrey({ project, args, kits = kitsFolder(), platform = `${process.platform}-${process.arch}` }) {
+  const unknown = args.filter((arg) => arg.startsWith('--') && arg !== '--take');
+  const [from, ...more] = args.filter((arg) => !arg.startsWith('--'));
+  if (unknown.length > 0 || more.length > 0) throw new Refusal(`I do not know ${[...unknown, ...more].join(' ')}.\n${USAGE}`);
+  const wanted = readPin(project);
+  const kit = from === undefined ? storedKit(wanted, kits) : givenKit(path.resolve(project, from), wanted, args.includes('--take'));
+  if (kit.manifest.platform !== platform) throw new Refusal(`This kit is for ${kit.manifest.platform}, and this machine is ${platform}.`);
+  const packages = linkKit(project, storeKit(kit, kits), kit.pin);
+  if (kit.pin !== wanted) writePin(project, kit.pin);
+  return report(kit, wanted, stillNeeded(project, packages, kit.manifest.electron));
+}
+
+function storedKit(wanted, kits) {
+  if (wanted === null) throw new Refusal(`This project does not say which Drey it uses.\n${USAGE}`);
+  const folder = folderOf(wanted, kits);
+  if (!existsSync(folder)) throw new Refusal(`This machine does not have Drey ${nameOf(wanted)} yet. Get its dev kit and run use:drey <kit>.`);
+  const kit = openKit(folder);
+  if (kit.pin !== wanted) throw new Refusal(`${folder} holds another Drey than its name says. Delete it and run use:drey <kit>.`);
+  return kit;
+}
+
+function givenKit(from, wanted, take) {
+  const kit = openKit(from);
+  if (take || kit.pin === wanted) return kit;
+  if (wanted === null) throw new Refusal(`This project does not say which Drey it uses. use:drey <kit> --take writes ${nameOf(kit.pin)} into drey-version.json.`);
+  throw new Refusal(`The kit is Drey ${nameOf(kit.pin)}, and drey-version.json names ${nameOf(wanted)}. To change to the kit's: use:drey <kit> --take.`);
+}
+
+/** Version and the start of the checksum: two kits of one version differ in the latter. */
+const nameOf = (pin) => pin.replace(/\+sha256\.(.{12}).*/, ' ($1)');
+
+function report({ manifest, pin }, wanted, needed) {
+  const lines = [`Drey ${nameOf(pin)}, SDK ${manifest.sdk}, is linked${pin === wanted ? '' : ' and written into drey-version.json'}.`];
+  if (manifest.uncommitted) lines.push('It was built from uncommitted changes: do not commit this drey-version.json.');
+  if (needed.length > 0) lines.push(`Still to install here: npm install --save-dev ${needed.map((name) => `"${name}"`).join(' ')}`, 'and use:drey once more: npm removes packages it did not install itself.');
+  return lines;
+}

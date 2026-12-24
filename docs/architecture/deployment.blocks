@@ -1,0 +1,15 @@
+above: Other programs: AI clients, over HTTP or the MCP bridge process | Owner: starts Drey, one instance by default
+The owner's computer
+  Drey
+    Window process [entry]: core blocks and plugin parts that draw
+    Main process: core blocks and plugin parts that act
+    --
+    Child processes: git, PlantUML, a command-line model
+    Processes of a plugin: the terminal's shell host, web pages
+    --
+    Drey Service: goes on without Drey; runs parts of plugins, today Crew's
+    Service window process: tray icon and window
+  --
+  Vault folders [store]: notes, attachments, comment files, workspace definition
+  User data folder [store]: settings, versions, session, installed plugins
+below: Model server: on this computer or hosted | Web and tool servers: when switched on | GitHub Releases: check for updates

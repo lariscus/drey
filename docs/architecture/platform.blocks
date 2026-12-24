@@ -1,0 +1,12 @@
+above: Owner: writes, searches, asks
+Drey on Electron
+  Window process, Chromium in a sandbox [entry]
+    Core, window blocks: Shell and conversation panel, with Angular and CodeMirror
+    Plugins, window parts: panels and tabs, plain DOM
+  --
+  Bridge [contract]: one typed interface for every request and command
+  --
+  Main process, Node.js
+    Core, main-process blocks: files, models, access, conversations, plugin host
+    Plugins, main-process parts: features that need files, programs or models
+below: Vault folders: Markdown files | Other programs: git, shells, command-line models | Network: model providers, web, updates

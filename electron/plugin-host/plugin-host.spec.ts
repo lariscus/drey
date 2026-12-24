@@ -1,0 +1,143 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { PLUGIN_API_VERSION, type SectionSearchProvider, type TaskQueryProvider } from '../../shared/plugin-api';
+import { ConversationTools } from '../conversation';
+import { PluginMcpTools } from '../mcp';
+import { assistantVaultOptions, PluginHost, type PluginHostDeps } from './plugin-host';
+
+vi.mock('electron', () => ({ app: { getVersion: () => '1.0.0', getPath: () => '' }, webContents: { fromId: () => undefined } }));
+
+/**
+ * What a plugin call may do with the vault tools (ADR-0071): the scope it
+ * names bounds reading and writing, the vault group's rule decides about
+ * changes, and the app's own folders stay out.
+ */
+describe('assistantVaultOptions', () => {
+  it('carries the scope, the write rule and the assistant as origin', () => {
+    expect(assistantVaultOptions(['docs'], 'confirm')).toEqual({
+      scope: ['docs'],
+      write: 'confirm',
+      origin: 'assistant',
+      protectAppFolders: true,
+      denyList: true,
+      suggest: expect.objectContaining({ author: 'Assistant' }),
+    });
+  });
+
+  it('leaves the scope open when the caller names none', () => {
+    expect(assistantVaultOptions(undefined, 'off')).toEqual({
+      write: 'off',
+      origin: 'assistant',
+      protectAppFolders: true,
+      denyList: true,
+      suggest: expect.objectContaining({ author: 'Assistant' }),
+    });
+  });
+});
+
+describe('the query seams hold one provider', () => {
+  const host = () => {
+    const log = vi.fn();
+    const deps = { userRoot: 'unused', vaultManager: {}, getMainWindow: () => null, log } as unknown as PluginHostDeps;
+    return { host: new PluginHost(deps), log };
+  };
+
+  it('refuses and logs a second section search; the first answers until it lets go', () => {
+    const { host: h, log } = host();
+    const first = { id: 1 } as unknown as SectionSearchProvider;
+    const second = { id: 2 } as unknown as SectionSearchProvider;
+    const release = h.search.registerSectionSearch(first, 'tags');
+    const releaseSecond = h.search.registerSectionSearch(second, 'other');
+    expect(h.getSectionSearchProvider()).toBe(first);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('"other"'), 'warn');
+    releaseSecond();
+    expect(h.getSectionSearchProvider()).toBe(first);
+    release();
+    h.search.registerSectionSearch(second, 'other');
+    expect(h.getSectionSearchProvider()).toBe(second);
+  });
+
+  it('refuses and logs a second task query', () => {
+    const { host: h, log } = host();
+    const first = { id: 1 } as unknown as TaskQueryProvider;
+    h.tasks.registerTaskQuery(first, 'tasks');
+    h.tasks.registerTaskQuery({ id: 2 } as unknown as TaskQueryProvider, 'other');
+    expect(h.getTaskQueryProvider()).toBe(first);
+    expect(log).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('drey.llm.chooseModel', () => {
+  const chooser = () => {
+    const config = { now: { llm: { enabled: true, model: 'a', mayReadPrivate: false }, daily: { dir: 'daily' } } };
+    const patch = vi.fn((part: object) => void (config.now = { ...config.now, ...part }));
+    const host = new PluginHost({ userRoot: os.tmpdir(), appConfig: { get: () => config.now, patch }, log: () => undefined } as unknown as PluginHostDeps);
+    const choose = (model: unknown): Promise<unknown> => host.handleInvoke({ pluginId: 'assistant', method: 'drey.llm.chooseModel', payload: { model } }, 1);
+    return { config, patch, choose };
+  };
+
+  it('changes the model alone, and keeps a change of another setting made at the same time', async () => {
+    const { config, choose } = chooser();
+    const chosen = choose('b');
+    config.now = { ...config.now, llm: { ...config.now.llm, mayReadPrivate: true } };
+    await chosen;
+    expect(config.now).toEqual({ llm: { enabled: true, model: 'b', mayReadPrivate: true }, daily: { dir: 'daily' } });
+    await choose(null);
+    expect(config.now.llm.model).toBeNull();
+  });
+
+  it('refuses what is no model', async () => {
+    const { patch, choose } = chooser();
+    for (const model of [undefined, 3, ' ']) {
+      await expect(choose(model)).rejects.toThrow('a model is its id');
+    }
+    expect(patch).not.toHaveBeenCalled();
+  });
+});
+
+describe('the tools a plugin puts on the MCP server leave with it', () => {
+  const activated = async (after: string): Promise<{ host: PluginHost; mcpTools: PluginMcpTools }> => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'drey-plugin-host-'));
+    try {
+      const dir = path.join(root, 'plugins', 'tooly');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ id: 'tooly', name: 'Tooly', version: '1.0.0', apiVersion: PLUGIN_API_VERSION.major, main: 'main.cjs' }));
+      const tools = `{ group: 'tooly.tools', writes: false, mcp: true, specs: () => [{ name: 'tooly_do', description: 'd', parameters: { type: 'object', properties: {} } }], call: async () => '' }`;
+      fs.writeFileSync(path.join(dir, 'main.cjs'), `exports.default = { activate(ctx) { ctx.tools.register(${tools}); ${after} } };`);
+      const mcpTools = new PluginMcpTools(() => undefined);
+      const clearPlugin = (): void => undefined;
+      const host = new PluginHost({
+        builtinRoot: path.join(root, 'plugins'),
+        userRoot: path.join(root, 'user'),
+        extraRoot: null,
+        appConfig: { get: () => ({ plugins: { disabled: [], enabled: [] } }) },
+        vaultManager: {},
+        mcpTools,
+        conversationTools: new ConversationTools(() => undefined),
+        managedVaults: { clearPlugin },
+        documentRoutes: { clearPlugin },
+        getMainWindow: () => null,
+        log: () => undefined,
+      } as unknown as PluginHostDeps);
+      await host.discoverAndActivate();
+      return { host, mcpTools };
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  it('when its activation fails after it registered them', async () => {
+    const { host, mcpTools } = await activated(`throw new Error('no');`);
+    expect(host.listForRenderer().map((plugin) => plugin.status)).toEqual(['failed']);
+    expect(mcpTools.list()).toEqual([]);
+  });
+
+  it('when it is deactivated', async () => {
+    const { host, mcpTools } = await activated('');
+    expect(mcpTools.has('tooly_do')).toBe(true);
+    await host.deactivateAll();
+    expect(mcpTools.has('tooly_do')).toBe(false);
+  });
+});

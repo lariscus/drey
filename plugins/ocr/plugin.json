@@ -1,0 +1,10 @@
+{
+  "id": "ocr",
+  "name": "OCR",
+  "version": "1.0.0",
+  "requires": { "sdk": "1.208" },
+  "description": "Reads the text in an image, with a model that can see. Right-click an image to use it.",
+  "author": "Drey",
+  "main": "main/index.js",
+  "renderer": "renderer/index.js"
+}

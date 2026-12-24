@@ -1,0 +1,12 @@
+above: Vault toolset: every tool call | MCP server: its callers | Plugin host: model calls of plugins | Conversation core: attachments of a turn
+Drey / Read point
+  ReadPoint, RequestRoute [entry]: whose connection reads, fixed per request
+  ToolScope [entry]: judges each path of a tool call
+  --
+  decideAccess [guard]: open, private or denied for one path
+  accessRefusal: what a model is told, without content
+  --
+  PiaAccess: the stored Allow, Private and Deny lists
+  placeOf, AccessMarks: a mark belongs to a folder on disk
+  ReadGate, DenyList [guard]: secrets, Never read, binary files, hard links
+below: Vault layer: reads workspace files, follows links | Settings: the model connection and its trust flag

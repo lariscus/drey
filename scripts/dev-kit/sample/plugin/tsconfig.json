@@ -1,0 +1,4 @@
+{
+  "extends": "@drey/plugin-tools/tsconfig.renderer.json",
+  "include": ["renderer", "shared"]
+}

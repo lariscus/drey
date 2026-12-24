@@ -1,0 +1,240 @@
+@if (ws.creating()) {
+  <div class="backdrop" appOverlayGuard (click)="cancel()"></div>
+  <div class="dialog" role="dialog" appModalFocus aria-modal="true" aria-labelledby="new-workspace-title" (keydown.escape)="onEscape($event)">
+    <h2 id="new-workspace-title">{{ 'workspace.new.title' | t }}</h2>
+
+    <div class="body">
+      <div class="field" [class.held]="held() !== null">
+        <label class="label" for="ws-name">{{ 'workspace.name' | t }}</label>
+        <div class="row">
+          <button
+            type="button"
+            class="icon-pick"
+            data-field="icon"
+            [attr.aria-label]="'workspace.icon_pick' | t"
+            [title]="'workspace.icon_pick' | t"
+            [disabled]="checking() || held() !== null"
+            (click)="pickIcon($event)"
+          >
+            @if ((held()?.icon ?? icon()) !== '') {
+              <span class="glyph">{{ held()?.icon ?? icon() }}</span>
+            } @else {
+              <app-icon name="smile" />
+            }
+          </button>
+          <input
+            id="ws-name"
+            type="text"
+            class="input"
+            data-field="name"
+            [value]="held()?.name ?? name()"
+            [disabled]="checking() || held() !== null"
+            (input)="onName($any($event.target).value)"
+            (keydown.enter)="onSubmitKey($event)"
+          />
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label" id="ws-location-label">{{ 'workspace.location' | t }}</span>
+        <div class="row">
+          <div class="input path" data-field="location" role="textbox" aria-readonly="true" aria-labelledby="ws-location-label" [class.bad]="notEmpty() || missing()" [title]="location()">
+            {{ location() }}
+          </div>
+          <div class="anchor">
+            <button
+              type="button"
+              class="btn change"
+              data-action="change-location"
+              aria-haspopup="menu"
+              [attr.aria-expanded]="locationMenu()"
+              [disabled]="checking()"
+              (click)="toggleLocationMenu()"
+            >
+              {{ 'workspace.location.change' | t }}
+            </button>
+            @if (locationMenu()) {
+              <div class="ctx-backdrop" appOverlayGuard (pointerdown)="locationMenu.set(false)"></div>
+              <div class="ctx-menu location-menu" role="menu">
+                <button type="button" role="menuitem" data-action="choose-location" (click)="chooseLocation()">
+                  <app-icon name="folder" /><span>{{ 'workspace.location.choose' | t }}</span>
+                </button>
+                <button type="button" role="menuitem" data-action="use-existing" (click)="chooseExisting()">
+                  <app-icon name="git-branch" /><span>{{ 'workspace.location.use_existing' | t }}</span>
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+        @if (notEmpty()) {
+          <div class="hint" data-hint="location">
+            <app-icon name="circle-alert" class="bad" /><span>{{ 'workspace.location.not_empty' | t }}</span>
+            <button type="button" class="btn hint-action" data-action="use-as-existing" (click)="useAsExisting()">
+              {{ 'workspace.location.use_as_existing' | t }}
+            </button>
+          </div>
+        } @else if (missing()) {
+          <div class="hint" data-hint="location"><app-icon name="circle-alert" class="bad" /><span>{{ 'workspace.location.missing' | t }}</span></div>
+        } @else if (held(); as h) {
+          <div class="hint" data-hint="location"><app-icon name="info" /><span>{{ 'workspace.location.holds' | t: { name: h.name } }}</span></div>
+        } @else if (useExisting()) {
+          <div class="hint" data-hint="location"><app-icon name="folder" /><span>{{ 'workspace.location.existing' | t }}</span></div>
+        }
+      </div>
+
+      <div class="field" [class.held]="held() !== null">
+        <label class="label" for="ws-about">{{ 'workspace.about' | t }}</label>
+        <textarea
+          id="ws-about"
+          class="input area"
+          data-field="about"
+          rows="3"
+          [value]="held()?.purpose ?? about()"
+          [disabled]="checking() || held() !== null"
+          (input)="about.set($any($event.target).value)"
+          (keydown.control.enter)="onSubmitKey($event)"
+        ></textarea>
+      </div>
+
+      @if (held() === null) {
+        <div class="repos" data-section="repositories">
+          <h3 class="dsec">{{ 'workspace.repos.title' | t }}</h3>
+
+          <div class="list">
+            @for (row of listed(); track row.id) {
+              <div class="drow" [attr.data-repo]="row.id" [attr.data-repo-kind]="row.kind" [attr.data-read-only]="row.readOnly" [title]="row.kind === 'folder' ? row.path : ''">
+                <app-icon [name]="row.readOnly ? 'lock' : row.kind === 'clone' ? 'git-branch' : 'folder'" />
+                <div class="dm">
+                  <span class="dn">{{ rowName(row) }}</span>
+                  @switch (row.kind) {
+                    @case ('clone') {
+                      <span class="dd">{{ 'workspace.repos.clone_of' | t: { url: shortUrl(row) } }}</span>
+                    }
+                    @case ('folder') {
+                      <span class="dd">{{ (row.readOnly ? 'workspace.repos.read_only_desc' : 'workspace.repos.folder_desc') | t: { path: row.path } }}</span>
+                    }
+                  }
+                  @if (row.kind === 'clone') {
+                    <label class="df">
+                      <span>{{ 'workspace.repos.folder' | t }}</span>
+                      <input
+                        type="text"
+                        class="input small"
+                        data-field="repo-folder"
+                        spellcheck="false"
+                        [class.bad]="folderProblem(row) !== null"
+                        [value]="row.folder"
+                        [disabled]="checking()"
+                        (input)="onFolder(row, $any($event.target).value)"
+                        (keydown.enter)="onSubmitKey($event)"
+                      />
+                    </label>
+                    @if (folderProblem(row); as problem) {
+                      <div class="hint" data-hint="repo-folder">
+                        <app-icon name="circle-alert" class="bad" />
+                        <span>{{ (problem === 'taken' ? 'workspace.repos.folder_taken' : 'workspace.location.not_empty') | t }}</span>
+                      </div>
+                    }
+                  }
+                  @if (hasBranchField(row) && (row.kind === 'clone' || branchesOf(row).length > 0)) {
+                    <label class="df">
+                      <span>{{ 'workspace.repos.branch' | t }}</span>
+                      <select class="input small" data-field="repo-branch" [disabled]="checking()" (change)="onBranch(row, $any($event.target).value)">
+                        @if (row.kind === 'clone') {
+                          <option value="" [selected]="row.branch === ''">{{ 'workspace.repos.branch_default' | t }}</option>
+                        }
+                        @for (branch of branchesOf(row); track branch) {
+                          <option [value]="branch" [selected]="branch === row.branch">{{ branch }}</option>
+                        }
+                      </select>
+                    </label>
+                  }
+                </div>
+                @if (row.kind === 'folder') {
+                  <button type="button" class="icon-btn" data-action="read-only" role="switch" [attr.aria-checked]="row.readOnly" [attr.aria-label]="'workspace.read_only' | t" [title]="'workspace.read_only' | t" [class.on]="row.readOnly" [disabled]="checking()" (click)="toggleReadOnly(row)">
+                    <app-icon [name]="'lock'" />
+                  </button>
+                }
+                <button type="button" class="icon-btn" data-action="remove-repo" [attr.aria-label]="'workspace.remove_source' | t" [title]="'workspace.remove_source' | t" [disabled]="checking()" (click)="removeRow(row)">
+                  <app-icon name="x" />
+                </button>
+              </div>
+            }
+
+            @for (row of rows(); track row.id) {
+              @if (row.kind === 'clone' && row.open) {
+                <div class="field" [attr.data-repo]="row.id">
+                  <label class="label" [for]="'ws-url-' + row.id">{{ 'workspace.repos.clone_url' | t }}</label>
+                  <input
+                    [id]="'ws-url-' + row.id"
+                    type="text"
+                    class="input"
+                    data-field="url"
+                    spellcheck="false"
+                    [class.bad]="row.remoteError !== null || urlState(row) === 'bad'"
+                    [attr.aria-invalid]="row.remoteError !== null || urlState(row) === 'bad'"
+                    [value]="row.url"
+                    [disabled]="checking()"
+                    (input)="onUrl(row, $any($event.target).value)"
+                    (blur)="onUrlBlur(row)"
+                    (keydown.enter)="onSubmitKey($event)"
+                  />
+                  @if (row.remoteError; as detail) {
+                    <div class="hint error" role="alert" data-error="remote">
+                      <app-icon name="circle-alert" class="bad" />
+                      <span>{{ 'workspace.new.remote_failed' | t }}<small>{{ detail }}</small></span>
+                    </div>
+                  } @else if (urlState(row) === 'bad') {
+                    <div class="hint" data-hint="url"><app-icon name="circle-alert" class="bad" /><span>{{ 'workspace.url.bad' | t }}</span></div>
+                  } @else if (urlState(row) === 'ok') {
+                    <div class="hint" data-hint="url" [title]="clonesInto(row)"><app-icon name="circle-check" class="ok" /><span>{{ 'workspace.url.clones_into' | t: { folder: clonesInto(row) } }}</span></div>
+                  }
+                </div>
+              }
+            }
+          </div>
+
+          <div class="anchor add">
+            <button type="button" class="quiet-link" data-action="add-repository" [disabled]="checking()" aria-haspopup="menu" [attr.aria-expanded]="addMenu()" (click)="toggleAddMenu()">
+              <app-icon name="plus" />{{ 'workspace.repos.add' | t }}
+            </button>
+            @if (addMenu()) {
+              <div class="ctx-backdrop" appOverlayGuard (pointerdown)="addMenu.set(false)"></div>
+              <div class="ctx-menu add-menu" role="menu">
+                <button type="button" role="menuitem" data-action="clone-url" (click)="cloneFromUrl()"><app-icon name="link" /><span>{{ 'workspace.clone_url' | t }}</span></button>
+                <button type="button" role="menuitem" data-action="add-folder" (click)="addFolder()"><app-icon name="folder" /><span>{{ 'workspace.repos.folder_menu' | t }}</span></button>
+              </div>
+            }
+          </div>
+
+          @if (tree().length > 0) {
+            <div class="dtree" data-section="layout">
+              @for (line of tree(); track $index) {
+                <div class="tl" [class.inside]="line.inside">
+                  <app-icon [name]="line.icon" /><b>{{ line.name }}</b><span>{{ line.key | t: line.values }}</span>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+
+      @if (error(); as e) {
+        <div class="hint" role="alert"><app-icon name="circle-alert" class="bad" /><span>{{ e }}</span></div>
+      }
+    </div>
+
+    <div class="foot">
+      <button type="button" class="btn quiet" (click)="cancel()">{{ 'workspace.cancel' | t }}</button>
+      <button type="button" class="btn primary" data-action="create" [attr.aria-disabled]="!canCreate()" (click)="create()">
+        @if (checking()) {
+          {{ 'workspace.new.checking' | t }}
+        } @else if (held() !== null) {
+          {{ 'workspace.new.open' | t }}
+        } @else {
+          {{ 'workspace.new.create' | t }}
+        }
+      </button>
+    </div>
+  </div>
+}

@@ -1,0 +1,67 @@
+<div
+  class="ctx-backdrop"
+  appOverlayGuard
+  (click)="close()"
+  (contextmenu)="$event.preventDefault(); close()"
+></div>
+<div class="ctx-menu" role="menu" [style.left.px]="at().x" [style.top.px]="at().y">
+  @if (views.views().length > 1) {
+    <div class="ctx-label">{{ 'views.show_tab_in' | t }}</div>
+    @for (view of views.views(); track view.id) {
+      <button
+        type="button"
+        class="ctx-view"
+        role="menuitemcheckbox"
+        [attr.aria-checked]="inView(at().path, view.id)"
+        (click)="toggleView(at().path, view.id)"
+      >
+        <span class="ctx-check">{{ inView(at().path, view.id) ? '✓' : '' }}</span>
+        <span class="ctx-grow">{{ view.label }}</span>
+      </button>
+    }
+    <div class="ctx-sep" role="separator"></div>
+    @for (target of otherViewsOf(); track target.view.id) {
+      <button type="button" role="menuitem" (click)="goToView(at().path, target.view.id)">
+        <span class="ctx-grow">{{ 'views.go_to' | t: { view: target.view.label } }}</span>
+        @if (keys.hint('view.switch.' + (target.index + 1)); as key) {
+          <span class="ctx-key">{{ key }}</span>
+        }
+      </button>
+    }
+  }
+  <button type="button" role="menuitem" (click)="closeTab(at().path)">{{ 'views.close_tab' | t }}</button>
+  @if (region() !== 'dock-left') {
+    <button type="button" role="menuitem" (click)="moveToDock('left')">{{ 'tab.move_left' | t }}</button>
+  }
+  @if (region() !== 'dock-right') {
+    <button type="button" role="menuitem" (click)="moveToDock('right')">{{ 'tab.move_right' | t }}</button>
+  }
+  @if (region() !== 'dock-bottom') {
+    <button type="button" role="menuitem" (click)="moveToDock('bottom')">{{ 'tab.move_bottom' | t }}</button>
+  }
+  @if (docked()) {
+    @if (pinnable(at().path)) {
+      <button type="button" role="menuitem" (click)="togglePin(at().path)">
+        {{ (editor.docFor(at().path)?.pinned ? 'tab.unpin' : 'tab.pin') | t }}
+      </button>
+    }
+    <div class="ctx-sep" role="separator"></div>
+    <button type="button" role="menuitem" (click)="backToCenter()">{{ 'tab.move_back' | t }}</button>
+  } @else {
+    <div class="ctx-sep" role="separator"></div>
+    @if (pinnable(at().path)) {
+      <button type="button" role="menuitem" (click)="togglePin(at().path)">
+        {{ (editor.docFor(at().path)?.pinned ? 'tab.unpin' : 'tab.pin') | t }}
+      </button>
+    }
+    @if (editor.isMarkdown(editor.docFor(at().path)?.path ?? '')) {
+      <button type="button" role="menuitem" (click)="exportPdf(at().path)">{{ 'tab.export_pdf' | t }}</button>
+    }
+    @if (history.canShow(at().path)) {
+      <button type="button" role="menuitem" (click)="showHistory(at().path)">{{ 'tab.history' | t }}</button>
+    }
+    <div class="ctx-sep" role="separator"></div>
+    <button type="button" role="menuitem" (click)="closeOthers(at().path)">{{ 'tab.close_others' | t }}</button>
+    <button type="button" role="menuitem" (click)="closeAll()">{{ 'tab.close_all' | t }}</button>
+  }
+</div>

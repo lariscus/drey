@@ -1,0 +1,34 @@
+import type { ModelTurn } from '../../../../shared/conversation';
+import type { ConversationCard, ModelConversationSpec, ModelTurnCards } from '../../../../shared/plugin-api/renderer';
+
+export type CardsHook = NonNullable<ModelConversationSpec['cards']>;
+export type DrawnCards = Required<ModelTurnCards>;
+
+const NO_CARDS: DrawnCards = { before: [], steps: {}, written: [], under: [] };
+
+/** A card the base can place: with an id of its turn, so no turn's card takes the place of another's. */
+function isCardOf(id: string, value: unknown): value is ConversationCard {
+  const card = value as Partial<ConversationCard> | null | undefined;
+  return typeof card?.id === 'string' && card.id.startsWith(`${id}.`);
+}
+
+/** The responder's cards of a turn. Its fault costs the turn its cards, never its answer. */
+export function cardsOf(hook: CardsHook | undefined, turn: ModelTurn): DrawnCards {
+  if (hook === undefined) {
+    return NO_CARDS;
+  }
+  try {
+    const made: unknown = hook(turn);
+    if (made instanceof Promise) {
+      made.catch(() => undefined); // not waited for: the warning says it
+      throw new Error('it returned a promise; the cards are drawn at once'); // i18n-ignore: a fault of the plugin, for the log
+    }
+    const { before, steps, written, under } = (made ?? {}) as ModelTurnCards;
+    const listed = (cards: unknown): readonly ConversationCard[] => (Array.isArray(cards) ? cards.filter((card) => isCardOf(turn.id, card)) : []);
+    const placed = Object.entries(steps ?? {}).filter(([, card]) => isCardOf(turn.id, card));
+    return { before: listed(before), steps: Object.fromEntries(placed), written: listed(written), under: listed(under) };
+  } catch (error) {
+    console.warn(`the cards of "${turn.id}" failed; it is drawn without them:`, error);
+    return NO_CARDS;
+  }
+}

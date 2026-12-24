@@ -1,0 +1,43 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+
+/** The home this worker started with: the real one, never handed to the app. */
+const SUITE_HOME = process.env['USERPROFILE'] ?? process.env['HOME'] ?? '';
+
+/**
+ * The home a launch runs under. Drey Service is one process per user
+ * (`~/.drey-engine/service.lock`, adopted by every Drey that starts), so a
+ * shared home would hand a test the owner's live engine and board, or the
+ * engine an earlier test left behind with another vault. A spec that sets
+ * `process.env.USERPROFILE` keeps its home for its whole file (it removes
+ * it in `afterAll`, so a removed one is a previous spec's, not this one's);
+ * every other launch gets a fresh home of its own.
+ */
+export function launchHome(): { readonly home: string; readonly ownedByFixture: boolean } {
+  const current = process.env['USERPROFILE'] ?? process.env['HOME'] ?? '';
+  if (current !== SUITE_HOME && fs.existsSync(current)) {
+    return { home: current, ownedByFixture: false };
+  }
+  return { home: fs.mkdtempSync(path.join(os.tmpdir(), 'drey-e2e-home-')), ownedByFixture: true };
+}
+
+/**
+ * Stops the Drey Service a launch under `home` started (req-164: engine and
+ * Crew runner in one process); it outlives Drey by design. `engine.lock` is
+ * the pre-service name, read for a home an older build left.
+ */
+export function stopEngineOf(home: string, stopped: Set<number> = new Set()): void {
+  for (const name of ['service.lock', 'engine.lock']) {
+    try {
+      const lock = JSON.parse(fs.readFileSync(path.join(home, '.drey-engine', name), 'utf8')) as { pid?: number };
+      // Each pid once: a killed service leaves its lock, and its pid may belong to another process by now.
+      if (typeof lock.pid === 'number' && !stopped.has(lock.pid)) {
+        stopped.add(lock.pid);
+        process.kill(lock.pid);
+      }
+    } catch {
+      // no service was started, or it is already gone
+    }
+  }
+}

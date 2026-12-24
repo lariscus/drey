@@ -1,0 +1,179 @@
+/**
+ * `vault_search` (ADR-0071).
+ *
+ * `vault_search` is exact matching over the note files themselves — no
+ * index of its own (a full-text index was decided against,
+ * `specs/decisions.md`): words must all occur in one heading-delimited
+ * section, a regular expression matches line by line. Reading the files
+ * is what gives every hit its line number, and what lets `path` narrow
+ * the search to one note. Only a `tags` filter goes to the section index,
+ * which owns the tag grammar.
+ */
+import { queryTerms } from '../note-search';
+import { unindexedNote, unreadNote } from '../swept-note-index';
+import { raceSignal } from './write-context';
+import { cleanPath, isUnder, ResolvedVaults, ToolScope } from './scope';
+import { goneNotes, openGaps } from './search-gaps';
+import { clip, describeQuery, heldNotes, searchByWords } from './search-words';
+import { fail, McpToolResult, ok, plural, VaultToolDeps } from './types';
+import { gatedSummary } from './gated-summary';
+import { compileSearchPattern } from '../search-pattern';
+
+const DEFAULT_MAX_RESULTS = 30;
+const HARD_MAX_RESULTS = 100;
+const MAX_CONTEXT_LINES = 5;
+function clampInt(raw: unknown, fallback: number, min: number, max: number): number {
+  return typeof raw === 'number' && Number.isFinite(raw)
+    ? Math.min(max, Math.max(min, Math.floor(raw)))
+    : fallback;
+}
+
+/**
+ * The query over one tagged section, by the rules of a search without tags: all words in the section (heading
+ * included), a regular expression line by line. The part before the first heading carries the file's name as
+ * its heading, which is not text of the note.
+ */
+function sectionMatches(
+  path: string,
+  hit: { readonly heading: string; readonly text: string },
+  how: { readonly regex: RegExp } | { readonly terms: readonly string[]; readonly caseSensitive: boolean },
+): boolean {
+  const heading = hit.heading === path.slice(path.lastIndexOf('/') + 1) ? '' : hit.heading;
+  const section = `${heading}\n${hit.text}`;
+  if ('regex' in how) {
+    return section.split('\n').some((line) => {
+      how.regex.lastIndex = 0;
+      return how.regex.test(line);
+    });
+  }
+  const fold = (text: string): string => (how.caseSensitive ? text : text.toLowerCase());
+  const body = fold(section);
+  return how.terms.every((term) => body.includes(fold(term)));
+}
+
+async function searchByTags(
+  deps: VaultToolDeps,
+  scope: ToolScope,
+  resolved: ResolvedVaults,
+  tags: string[],
+  query: string,
+  filter: RegExp | null,
+  caseSensitive: boolean,
+  folder: string,
+  limit: number,
+  gone: readonly string[],
+  signal: AbortSignal | undefined,
+): Promise<McpToolResult> {
+  if (deps.getSearchProvider === undefined) {
+    return fail('Error: searching by tag is not offered here: Drey Service has no tag index. Search by `query` alone.');
+  }
+  const provider = deps.getSearchProvider();
+  if (provider === null) {
+    return fail(
+      'Error: searching by tag is unavailable — the Tags plugin is switched off. Search by `query` alone.',
+    );
+  }
+  // The index narrows by the words; case and quoted phrases are then held here, as without tags.
+  const terms = queryTerms(query);
+  const blocks: string[] = [];
+  const gated: string[] = [];
+  let total = 0;
+  const missing: string[] = [...gone];
+  for (const target of resolved.vaults) {
+    // An answer before the first round would read as "no sections"; a closed vault is neither waited for nor named.
+    const indexed = (scope.mayReadVault(target.id) ? provider.whenIndexed?.({ kind: 'vault', vaultId: target.id }) : undefined) ?? Promise.resolve([]);
+    if ((await raceSignal(indexed, signal)).length > 0) {
+      missing.push(unindexedNote(target.name));
+    }
+    const unread = scope.mayReadVault(target.id) ? ((await provider.unread?.({ kind: 'vault', vaultId: target.id })) ?? []) : [];
+    const gaps = openGaps(scope, target.id, unread.map(({ path }) => path), folder);
+    missing.push(...(gaps > 0 ? [unreadNote(target.name, gaps)] : []));
+    const hits = await provider.search(
+      { tags, text: filter === null ? terms.join(' ') : '' },
+      { kind: 'vault', vaultId: target.id },
+    );
+    for (const hit of hits) {
+      const path = hit.path.replace(/\\/g, '/');
+      if (!isUnder(path, folder) || scope.isProtected(path, target.id)) {
+        continue;
+      }
+      // req-817: a section of a folder the gate holds back is not shown.
+      if (!scope.isReleased(target.id, path)) {
+        continue;
+      }
+      if ((await scope.readRefusal(target.id, path, false)) !== null) {
+        continue;
+      }
+      if (!sectionMatches(path, hit, filter === null ? { terms, caseSensitive } : { regex: filter })) {
+        continue;
+      }
+      total++;
+      if (blocks.length < limit) {
+        scope.disclose(target.id, path);
+        blocks.push(
+          `${scope.label(target, path, resolved.labelled)}:${hit.line} — ${hit.heading}\n  ${clip(hit.snippet)}`,
+        );
+      }
+    }
+    // The closed folders are named whether or not something in them matches: that would tell the words.
+    gated.push(...gatedSummary(scope, target, await heldNotes({ deps, scope, folder }, target), resolved.labelled));
+  }
+  const tail = gated.length === 0 ? [] : ['', '[searched allowed folders only]', ...gated];
+  if (total === 0) {
+    return ok([`No sections match ${describeQuery(query, tags, filter !== null)}.`, ...missing, ...tail].join('\n'));
+  }
+  return ok(
+    [
+      `${plural(total, 'section')} match ${describeQuery(query, tags, filter !== null)}${total > blocks.length ? ` (first ${blocks.length} shown)` : ''}:`,
+      '',
+      blocks.join('\n\n'),
+      ...missing,
+      ...tail,
+    ].join('\n'),
+  );
+}
+
+export async function vaultSearch(
+  deps: VaultToolDeps,
+  scope: ToolScope,
+  args: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<McpToolResult> {
+  const resolved = scope.many(args['vault']);
+  if ('error' in resolved) {
+    return fail([resolved.error, ...goneNotes(scope)].join('\n'));
+  }
+  // A named vault is there, or the call was refused above.
+  const gone = typeof args['vault'] === 'string' && args['vault'] !== '' && args['vault'] !== 'all' ? [] : goneNotes(scope);
+  const query = typeof args['query'] === 'string' ? args['query'].trim() : '';
+  const tags = Array.isArray(args['tags'])
+    ? (args['tags'] as unknown[])
+        .filter((tag): tag is string => typeof tag === 'string')
+        .map((tag) => tag.trim().replace(/^#/, ''))
+        .filter((tag) => tag !== '')
+    : [];
+  if (query === '' && tags.length === 0) {
+    return fail('Error: vault_search needs `query`, `tags`, or both.');
+  }
+  const caseSensitive = args['case_sensitive'] === true;
+  const isRegex = args['regex'] === true && query !== '';
+  let regex: RegExp | null = null;
+  if (isRegex) {
+    const pattern = compileSearchPattern(query, { caseSensitive });
+    if (!pattern.ok) {
+      return fail(
+        `Error: \`query\` is not a valid regular expression (${pattern.error}) — correct it, or leave out \`regex\` to search for the words as they are.`,
+      );
+    }
+    regex = pattern.regex;
+  }
+  const folder = cleanPath(args['path']);
+  const limit = clampInt(args['max_results'], DEFAULT_MAX_RESULTS, 1, HARD_MAX_RESULTS);
+  const context = clampInt(args['context_lines'], 0, 0, MAX_CONTEXT_LINES);
+
+  if (tags.length > 0) {
+    return searchByTags(deps, scope, resolved, tags, query, regex, caseSensitive, folder, limit, gone, signal);
+  }
+
+  return searchByWords({ deps, scope, resolved, folder, limit, context, query, gone, how: regex !== null ? { kind: 'regex', regex } : { kind: 'words', terms: queryTerms(query), caseSensitive } });
+}

@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { createI18n, loadCatalog } from '../../../../shared/i18n';
+import { readNote, stepIcon, stepKind, stepMeta, stepSummary, stepTarget, stepVerb } from './tool-steps';
+
+// req-939: the words come from the base's catalog, as the host hands them in.
+const i18n = createI18n({ locale: 'en', catalog: loadCatalog('en') });
+const t = i18n.t.bind(i18n);
+
+describe('tool steps (req-417)', () => {
+  it('summarizes the work between two replies as the board does', () => {
+    expect(stepSummary(t, ['vault_read', 'vault_search', 'vault_read'])).toBe('Read 2 files · Searched the workspace');
+    expect(stepSummary(t, ['vault_comments', '__suggested'])).toBe('Read comments · Suggested 1 change');
+    expect(stepSummary(t, ['mcp__git__log'])).toBe('git · log');
+  });
+
+  it('names a step by icon, verb and the file it touched', () => {
+    expect([stepIcon('vault_read'), stepVerb(t, 'vault_read'), stepTarget({ path: 'projekte/Game brief.md' })]).toEqual(['file-text', 'Read', 'Game brief.md']);
+    expect(stepTarget('{"path":"a/b.md"}')).toBe('b.md');
+    expect(stepTarget({ query: 'x' })).toBeNull();
+    expect(stepIcon('something_new')).toBe('circle-check');
+  });
+
+  it('counts an edit that waits as a suggestion as "Suggested"', () => {
+    expect(stepKind('vault_edit', 'Edited a.md: 1 replacement at line 3. It is not written into the note: it waits as 1 suggestion ("A").')).toBe('__suggested');
+    expect(stepKind('vault_edit', 'Edited a.md: 1 replacement at line 3. It is not written into the note: it waits as one change in 2 places ("A", "B") for the owner to accept, reject or answer in one click.')).toBe('__suggested');
+    expect(stepKind('vault_edit', 'Edited a.md: 1 replacement at line 3. It is not written into the note: it rewrote your open change in thread t1 in place — one change at "A", and its reason is your why.')).toBe('__suggested');
+    expect(stepKind('vault_edit', 'Edited a.md: 1 replacement at line 3. It matches the note as it is — nothing new waits for the owner.')).toBe('vault_edit');
+    expect(stepKind('vault_edit', 'Edited a.md: 1 replacement at line 3.')).toBe('vault_edit');
+    expect(stepVerb(t, '__suggested')).toBe('Suggested');
+  });
+
+  it('turns a vault_read result into the note the row opens, numbered from its first line', () => {
+    const result = ['14: ## Gameplay loop', '15: ', '16: A round starts.', '[projekte/Game brief.md — lines 14–16 of 48. Continue with start_line=17.]'].join('\n');
+    expect(readNote('vault_read', { path: 'projekte/Game brief.md' }, result)).toEqual({
+      note: { name: 'Game brief.md', text: '## Gameplay loop\n\nA round starts.', firstLine: 14 },
+      meta: '3 lines',
+    });
+    expect(readNote('vault_read', {}, 'Error: there is no file')).toBeNull();
+    expect(readNote('vault_search', {}, '1: x')).toBeNull();
+  });
+});
+
+describe('the tool row of a question card (req-810)', () => {
+  it('reads as a question asked, with its question where a read names its file', () => {
+    expect([stepVerb(t, 'question'), stepIcon('question')]).toEqual(['Asked', 'message-square']);
+    expect(stepTarget('{"question":"Platform — macOS, Linux, or both?","options":["macOS","Linux"]}')).toBe('Platform — macOS, Linux, or both?');
+    expect(stepTarget('{"question":"","options":["a","b"]}')).toBeNull();
+    expect(stepTarget('{"path":"notes/a.md","question":"x"}')).toBe('a.md'); // a file still wins
+    expect(stepTarget('{not json')).toBeNull();
+  });
+});
+
+describe('stepMeta', () => {
+  it('reads the open thread count of a comment read', () => {
+    expect(stepMeta(t, 'vault_comments', 'Comments on a.md — 2 threads:\n\n[thread c1] …')).toBe('2 open');
+    expect(stepMeta(t, 'vault_comments', 'a.md has no open comments.')).toBe('0 open');
+    expect(stepMeta(t, 'vault_read', '1: x')).toBeNull();
+  });
+});

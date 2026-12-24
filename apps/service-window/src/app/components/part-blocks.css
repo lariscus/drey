@@ -1,0 +1,94 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  flex-shrink: 0;
+}
+.block {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.head {
+  height: 28px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  font-size: var(--fs-text);
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
+.srow,
+.grow-row {
+  height: 28px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px; /* guard: the board's gap between a gauge's name, dots, bar and chip, off the 4 px grid */
+  padding: 0 var(--space-3);
+}
+.gauge-name {
+  width: 64px;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seats {
+  width: 40px;
+  flex-shrink: 0;
+  display: flex;
+  gap: var(--space-1);
+}
+.seat {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid var(--control-border);
+}
+.seat.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.bar {
+  width: 48px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.fill {
+  display: block;
+  height: 4px;
+  background: var(--accent);
+}
+.fill.warn {
+  background: var(--warn);
+}
+.quota {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.chip {
+  height: 22px;
+  padding: 0 var(--space-2);
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-chip);
+  color: var(--text-2);
+  margin-left: auto;
+}
+.chip.good {
+  color: var(--mint);
+}
+.chip.warn {
+  color: var(--warn);
+}
+.label {
+  width: 96px;
+  flex-shrink: 0;
+  color: var(--text-2);
+}

@@ -1,0 +1,12 @@
+above: Shell: tabs, menus, settings | Editor: picture menu, slash and formatting entries
+Drey / Plugins / Diagrams
+  Ways in [entry]: which file, new file, settings
+  --
+  DiagramTab: reads file, hosts editor frame, watches changes
+  --
+  EmbedSession > capabilities/editing-a-diagram.md: when to ask, write and reload
+  draw.io editor: foreign app in a frame, does all drawing
+  --
+  diagramXmlOf etc. [contract]: diagram inside SVG, PNG or plain XML
+  fetch-drawio.mjs: pins, fetches and copies the editor
+below: Vault layer: reads and writes the files | Plugin protocol: delivers the editor's pages

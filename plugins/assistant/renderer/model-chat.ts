@@ -1,0 +1,105 @@
+/**
+ * The Assistant's own chat as the base host draws it (req-943, req-945, ADR-0133): its messages are the base's
+ * (req-962, `ModelConversation.messages`); the adapter adds the notice and error lines as a `ConversationThread` and
+ * its `live()` list, and `ModelChatActions` does what the chat's buttons and cards ask. `chat-target.ts` hands both to
+ * the host as the target `assistant.chat`.
+ */
+import type { ConversationMessage, ConversationThread, DreyPluginApi } from '../../../shared/plugin-api/renderer';
+import { MODEL_ACTION } from '../../../shared/conversation';
+import type { ChatAnswerMeta } from '../shared/chat-note.js';
+import { MODEL_CHAT } from './card-renderers.js';
+import type { AssistantState } from './state.js';
+import { COMMENTS_CARD } from './turn-cards.js';
+import type { PanelWork } from './work.js';
+
+/** The chat's id in its own controller (`card-renderers.ts`, whose renderers name it): never the switcher's model id. */
+export { MODEL_CHAT };
+
+/** The adapter: the chat as a thread (its persisted turns, the notice and the error line) and its running turn. */
+export interface ModelThread {
+  /** The thread without the running turn, whose messages are `live()` (the base host adds them itself). */
+  kept(): ConversationThread;
+  live(): readonly ConversationMessage[];
+}
+
+/** `unplaced`: the chats could not be read, so no open chat does not mean a new one (D-293). */
+export function createModelThread(api: DreyPluginApi, state: AssistantState, unplaced: () => boolean = () => false): ModelThread {
+  const t = api.i18n.t.bind(api.i18n);
+  const empty = (): string => (api.llm.enabled() ? t('assistant.thread.empty') : t('assistant.thread.empty_off'));
+  const kept = (): ConversationThread => {
+    const notice = state.notice();
+    const error = state.error();
+    const newChat = state.newChatToken();
+    return {
+      id: state.activeChatPath(),
+      ...(newChat === null ? {} : { newChat, ...(unplaced() ? { unread: true } : {}), ...boundTo(state.work()) }),
+      title: '',
+      messages: state.messages(),
+      empty: empty(),
+      ...(notice !== null ? { notice } : {}),
+      ...(error !== null ? { error: { title: error, lines: [] } } : {}),
+    };
+  };
+  return { live: () => state.live(), kept };
+}
+
+/** What a new chat is bound to, for the host; a day's or a general one is bound to nothing. */
+export const boundTo = (work: PanelWork | null): { readonly boundTo?: string } =>
+  work === null || work.kind === 'day' ? {} : { boundTo: work.kind === 'note' ? work.key : work.id };
+
+/** The question a Replay (or a Retry whose chat was left meanwhile) gives back, and the chat it came from. */
+export type Restarted = (question: string, chat?: string) => void;
+
+/** The one place the chat's buttons and cards act: Replay, Retry, Insert, the questions' Send, a comments line's open. */
+export class ModelChatActions {
+  constructor(
+    private readonly api: Pick<DreyPluginApi, 'documents'>,
+    private readonly state: AssistantState,
+    private readonly onRestarted: Restarted,
+  ) {}
+
+  async actMessage(messageId: string, actionId: string): Promise<void> {
+    const { api, state } = this;
+    if (actionId === MODEL_ACTION.insert) {
+      const message = state.messages().find((one) => one.id === messageId);
+      if (message !== undefined) {
+        api.documents.insertAtCursor(message.text);
+      }
+      return;
+    }
+    if (state.asking() || (actionId !== MODEL_ACTION.replay && actionId !== MODEL_ACTION.retry)) {
+      return;
+    }
+    const chat = state.activeChatPath();
+    const question = await state.restartFrom(messageId);
+    if (question === null) {
+      return;
+    }
+    if (actionId === MODEL_ACTION.replay || state.activeChatPath() !== chat) {
+      this.onRestarted(question, chat ?? undefined); // a Retry too, once another chat was opened meanwhile: his words wait in the one they came from
+    } else {
+      await state.ask(question);
+    }
+  }
+
+  async act(cardId: string, actionId: string, value?: string): Promise<void> {
+    const comments = cardId.indexOf(COMMENTS_CARD);
+    if (actionId === 'open' && comments >= 0) {
+      await this.openNote(cardId.slice(comments + COMMENTS_CARD.length));
+    } else if (actionId === 'answer' && value !== undefined && !this.state.asking()) {
+      // req-810: the questions' Send goes the composer's way, the answers riding his turn.
+      const { text, answers } = JSON.parse(value) as { text: string; answers: readonly ChatAnswerMeta[] };
+      // Review of req-943: an ask that did not go out rejects, so the Send keeps what he ticked.
+      if (!(await this.state.ask(text, { answers }))) {
+        throw new Error('the answers were not sent');
+      }
+    }
+  }
+
+  /** req-832: the note's cards stand beside its text or in it; opening the note (`<vault>:<path>`, or a path) shows them. */
+  private async openNote(path: string): Promise<void> {
+    const { documents } = this.api;
+    const colon = path.indexOf(':');
+    await (colon > 0 ? documents.open(path.slice(colon + 1), undefined, { vaultId: path.slice(0, colon) }) : documents.open(path));
+  }
+}

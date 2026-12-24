@@ -1,0 +1,19 @@
+above: Shell: tabs, Files menu, settings page
+Drey / Plugins / 3D models
+  In the window [entry]
+    Ways in [entry]: tab kind, file opener, menu rows
+    --
+    ViewerTab: draws, measures, shows details
+    mountInfoCard: file facts and open buttons
+    SettingsStore: unit, grid, box, card kinds
+    --
+    loadModel > capabilities/opening-a-model.md: reads named files, only from vault
+    --
+    three.js: reads formats and draws
+  --
+  In the main process
+    File actions [guard]: opens or shows files, never a named program
+    blendThumbnail: picture inside a .blend
+    --
+    ProgramStore [store]: programs and allowed kinds chosen by dialog
+below: Vault layer: bytes and paths | Other programs: default or chosen program, File Explorer

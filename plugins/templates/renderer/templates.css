@@ -1,0 +1,165 @@
+/* Templates plugin (ADR-0044): all classes prefixed `tpl-`. Uses the
+   shell's global design tokens so the picker matches the theme. */
+
+/* -- template picker (req-41, req-527): the `/` menu's "Template…" row
+      and Mod+T -- filter + folder tree beside a preview ---------------- */
+
+.tpl-pick {
+  display: flex;
+  width: min(560px, calc(100vw - 16px));
+  height: 340px;
+  font: 400 var(--fs-text)/1.4 var(--font-sans);
+  color: var(--text-2);
+}
+
+.tpl-pick-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+
+.tpl-pick-float {
+  animation: motion-menu-in var(--dur-menu) var(--ease-out);
+  position: fixed;
+  overflow: hidden;
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.tpl-pick-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 220px;
+  border-right: 1px solid var(--border);
+}
+
+.tpl-pick-filter {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-5);
+}
+
+.tpl-pick-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  outline: none;
+}
+
+.tpl-pick-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-1);
+}
+
+.tpl-pick-label {
+  padding: 6px 10px 3px;
+  color: var(--text-5);
+  font-size: var(--fs-text);
+}
+
+.tpl-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--row-h);
+  padding-right: 10px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tpl-pick-row:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.tpl-pick-row:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.tpl-pick-row.folder {
+  color: var(--text-3);
+}
+
+.tpl-pick-row.active {
+  background: var(--active-bg);
+  color: var(--text-primary);
+}
+
+.tpl-pick-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tpl-pick-detail {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--text-6);
+  font-size: var(--fs-text);
+  text-overflow: ellipsis;
+}
+
+.tpl-pick-empty {
+  padding: var(--space-2) 10px;
+  color: var(--text-5);
+  font-size: var(--fs-text);
+  white-space: normal;
+}
+
+.tpl-pick-preview {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tpl-pick-head,
+.tpl-pick-foot {
+  flex: none;
+  height: 32px;
+  padding: 0 var(--space-3);
+  overflow: hidden;
+  color: var(--text-5);
+  font-size: var(--fs-text);
+  line-height: 32px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tpl-pick-head {
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+}
+
+.tpl-pick-foot {
+  border-top: 1px solid var(--border);
+}
+
+.tpl-pick-body {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 10px var(--space-3);
+  overflow: hidden;
+  background: var(--bg-editor);
+  color: var(--text-2);
+  font: 400 var(--fs-text)/1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

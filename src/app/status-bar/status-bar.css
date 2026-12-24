@@ -1,0 +1,197 @@
+/* The status bar is secondary information throughout: 12 px in the quiet ink, one of the named
+   `--fs-small` roles (req-726). */
+:host {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex: none;
+  min-width: 0;
+  height: var(--status-h);
+  padding: 0 var(--space-3);
+  background: var(--surface-bar);
+  font-size: var(--fs-small);
+  line-height: 20px;
+  color: var(--text-4);
+}
+
+/* The bar's edge (req-418): one solid 1 px line across the whole window directly above the
+   status bar, whatever the layout. */
+:host::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 0;
+  border-top: 1px solid var(--divider-faint);
+  pointer-events: none;
+}
+
+.count {
+  flex: none;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  color: var(--text-4);
+}
+
+.count.url {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The transient positive answer of a manual update check (req-45):
+   green inline text instead of a dialog; auto-clears via the service. */
+.update-note {
+  flex: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-sans);
+  color: var(--status-added);
+}
+
+/* Plugin status items (SDK 1.38): right-aligned. */
+.slots {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.slot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text-4);
+  font-family: var(--font-sans);
+  font-size: var(--fs-small);
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.slot-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.slot-dot.dot-attention {
+  background: var(--needs-you, var(--status-modified));
+}
+
+.slot-dot.dot-positive {
+  background: var(--status-added);
+}
+
+/* Pips (SDK 1.148, req-862): the sessions in use as small squares, filled while a session works. */
+.slot-pips {
+  flex: none;
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.slot-pip {
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--text-4);
+  border-radius: 0;
+}
+
+.slot-pip-on {
+  border-color: var(--text-primary);
+  background: var(--text-primary);
+}
+
+/* An item that does something: the bar's full height, square. */
+.slot-btn {
+  height: var(--status-h);
+  padding: 0 10px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.slot-btn:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.slot-btn:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+/* The update item: a small ring that fills with the download (req-420). */
+.update-ring {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--p, 0) * 1%), var(--fill) 0);
+  mask: radial-gradient(circle, transparent 3px, #000 3.5px);
+}
+
+/* A usage ring (SDK 1.119, req-719): the board's 14 px ring; the text goes below 600 px and the ring stays. */
+.slot-ring {
+  flex: none;
+}
+
+.slot-ring circle {
+  fill: none;
+}
+
+.slot-ring-track {
+  stroke: var(--hover-bg-strong);
+}
+
+.slot-ring-track.slot-ring-dashed {
+  stroke: var(--text-4);
+  stroke-dasharray: 2 2.5;
+}
+
+.slot-ring-arc {
+  stroke-linecap: round;
+}
+
+.slot-ring-quiet {
+  stroke: var(--text-4);
+}
+
+.slot-ring-warn {
+  stroke: var(--warning-mark);
+}
+
+.slot-ring-bad {
+  stroke: var(--danger);
+}
+
+.slot-tone-bad {
+  color: var(--danger);
+}
+
+@media (max-width: 600px) {
+  .slot-has-ring .slot-text {
+    display: none;
+  }
+}
+
+/* Its popup is open (SDK 1.49): lit. Same box as closed, so nothing moves. */
+.slot-open,
+.slot-open:hover {
+  background: var(--active-bg);
+  color: var(--text-primary);
+}
+
+.slot-open:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+

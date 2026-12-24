@@ -1,0 +1,414 @@
+/*
+ * Terminal panel styles (req-601b; ADR-0044: plugin CSS is global, so every
+ * rule is scoped under the plugin's own classes `.term-*`). Its parts:
+ * (`.thead`, `.ttab`,
+ * `.tbody`, `.tpane`, `.term`, `.menu`).
+ */
+
+/* ---- header: the title slot takes the row, the tabs sit on its bottom edge ---- */
+
+.head .title-slot:has(> .term-head) {
+  flex: 1 1 auto;
+  align-self: stretch;
+  height: auto;
+  min-width: 0;
+}
+
+.term-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+  height: 100%;
+}
+
+.term-head .term-title {
+  align-self: center;
+  margin-right: 10px;
+  white-space: nowrap;
+  font-size: var(--fs-title);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.term-head > .icon-btn {
+  align-self: center;
+}
+
+.term-head > .icon-btn:first-of-type {
+  margin-left: 2px;
+}
+
+.term-tabs {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+  align-self: stretch;
+}
+
+.term-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 76px;
+  height: 28px;
+  max-width: 220px;
+  padding: 0 6px 0 10px;
+  border: 0;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--fs-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.term-tab:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.term-tab:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.term-tab > svg {
+  flex: none;
+  color: var(--text-4);
+}
+
+.term-tab--active {
+  background: var(--surface-content);
+  color: var(--text-primary);
+}
+
+.term-tab--active > svg {
+  color: var(--text-primary);
+}
+
+.term-tab--exited .term-tab-label {
+  color: var(--text-4);
+}
+
+.term-tab-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.term-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.term-tab-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-control);
+  color: var(--text-4);
+}
+
+.term-tab-x:hover {
+  background: var(--fill);
+  color: var(--text-primary);
+}
+
+.term-tab-x:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+/* The close cross shows on the open tab and on hover; the slot keeps its room (board Main). */
+.term-tab:not(.term-tab--active):not(:hover) .term-tab-x svg {
+  visibility: hidden;
+}
+
+.term-tab-busy {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-2);
+}
+
+/* The controls never shrink out of the header: the tabs give way (and *More* lists them). */
+.head .head-actions:has(.term-actions) {
+  flex: none;
+}
+
+.term-head > .term-more[hidden] {
+  display: none;
+}
+
+.term-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* ---- body: the panes on the content surface, no frame ---- */
+
+.term-body {
+  position: relative;
+  height: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: var(--surface-content);
+}
+
+.term-tab-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.term-tab-body[hidden] {
+  display: none;
+}
+
+.term-split {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.term-split--down {
+  flex-direction: column;
+}
+
+.term-split-line {
+  flex: none;
+}
+
+.term-split--right > .term-split-line {
+  width: 0;
+  border-left: 1px solid var(--divider-faint);
+}
+
+.term-split--down > .term-split-line {
+  height: 0;
+  border-top: 1px solid var(--divider-faint);
+}
+
+/* The padding sits on the pane, not on the terminal's element: xterm's fit sizes the grid to that
+   element's whole box, so padding there would count as rows. */
+.term-pane {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-4) 10px;
+}
+
+.term-screen {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* xterm's own overlay scrollbar in the app's 6 px shape (req-415): only the thumb, rounded. */
+.term-screen .xterm-scrollable-element > .scrollbar.vertical {
+  width: 6px !important;
+}
+
+.term-screen .xterm-scrollable-element > .scrollbar.vertical > .slider {
+  width: 6px !important;
+  border-radius: 999px;
+}
+
+/* The unfocused pane draws a little quieter (board Split, `.tpane.dimmed`). */
+.term-screen.drey-terminal--dimmed .xterm-screen {
+  opacity: 0.82;
+}
+
+.term-overlay {
+  position: absolute;
+  z-index: 5;
+  left: 16px;
+  right: 16px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--fs-text);
+  color: var(--text-4);
+}
+
+.term-overlay[hidden] {
+  display: none;
+}
+
+.term-overlay--failed {
+  inset: 0;
+  justify-content: center;
+  background: var(--surface-content);
+}
+
+/* ---- menus: the profile picker and the pane's context menu (board Picker `.menu`) ---- */
+
+.term-menu {
+  position: fixed;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  min-width: 260px;
+  padding: var(--space-1);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.term-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 10px 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-text);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.term-menu-item > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--text-4);
+}
+
+.term-menu-item:focus,
+.term-menu-item:hover {
+  outline: none;
+  background: var(--fill);
+  color: var(--text-primary);
+}
+
+.term-menu-item:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.term-menu-item:disabled {
+  color: var(--text-4);
+  background: transparent;
+  cursor: default;
+}
+
+.term-menu-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.term-menu-tag {
+  margin-left: auto;
+  padding-left: var(--space-4);
+  color: var(--text-4);
+}
+
+.term-menu-sep {
+  height: 0;
+  margin: var(--space-1) 2px;
+  border-top: 1px solid var(--divider-faint);
+}
+
+/* ---- Settings → Terminal (req-601c, board Settings) ---- */
+
+/* A profile row: the terminal glyph before the name, the source as a quiet tag after it. */
+.term-settings .term-set-profile {
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.term-settings .term-set-glyph {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-4);
+}
+
+.term-settings .term-set-profile .sc-text {
+  margin-right: 14px;
+}
+
+.term-settings .term-set-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-chip);
+  background: var(--fill);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.term-settings .term-set-profile .sc-desc {
+  font-family: var(--font-mono);
+  color: var(--text-4);
+  overflow-wrap: anywhere;
+}
+
+.term-settings .term-set-hidden {
+  opacity: 0.6;
+}
+
+/* The edit rows: one field width, one left edge; the folder button in the slot right of it (owner, 2026-11-26). */
+.term-settings .term-set-slot {
+  display: inline-flex;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.term-settings .sc-ctl > .term-set-field {
+  width: 320px;
+}
+
+.term-settings textarea.term-set-field {
+  min-height: 72px;
+  font-family: var(--font-mono);
+  resize: vertical;
+}
+
+.term-settings .term-set-top {
+  align-items: flex-start;
+}
+
+/* The foot: Refresh profiles and Add profile at the right, no label column. */
+.term-settings .term-set-actions .sc-text {
+  display: none;
+}
+
+.term-settings .term-set-actions .sc-ctl {
+  margin-left: auto;
+}
+
+.term-settings .term-set-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

@@ -1,0 +1,92 @@
+# See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+
+# Compiled output
+/dist
+/dist-electron
+/dist-plugins
+/dist-packages
+/dist-dev-kit
+/tmp
+/out-tsc
+/bazel-out
+
+# What `npm run typecheck` keeps between two runs of this checkout
+/.check-cache/
+
+# electron-builder output (installer + portable)
+/release
+
+# Project-local portable Node.js runtime (see env.ps1) -- deliberately not
+# a machine-wide install, but also not something to check into git.
+/.tools/
+/.worktrees/
+/handoff/
+
+# The draw.io web app the diagrams plugin embeds -- fetched by
+# scripts/fetch-drawio.mjs (pinned release + checksum), never checked in.
+/plugins/*/vendor/
+
+# The dricket CLI the installer ships -- fetched by scripts/fetch-dk.mjs
+# (pinned release + checksum), never checked in (req-277).
+/build/dk/
+
+# Node (at any depth: Vitest also caches under apps/*/node_modules/.vite)
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# IDEs and editors
+.idea/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# Visual Studio Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/mcp.json
+.history/*
+
+# Playwright E2E
+/test-results
+/playwright-report
+/blob-report
+/playwright/.cache
+
+# Generated per build by scripts/stamp-build.mjs -- not byte-stable, so
+# checking it in would only add noise.
+/src/assets/build-info.json
+
+# Miscellaneous
+/.angular/cache
+.sass-cache/
+/connect.lock
+/coverage
+/libpeerconnection.log
+testem.log
+/typings
+__screenshots__/
+.claude/*
+!.claude/skills/
+!.claude/rules/
+
+# Local leftovers: scratch dumps, run logs, Windows shortcuts
+/scratch*
+*.log
+*.lnk
+
+# System files
+.DS_Store
+Thumbs.db
+
+# The in-app manual: generated from docs/manual/ by scripts/sync-manual.mjs
+/public/manual/
+
+# Design drafts: variants, screenshot series, exports (docs/agents/ui.md)
+docs/design/_drafts/

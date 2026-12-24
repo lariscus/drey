@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node", "electron", "vitest/globals"]
+  },
+  "//": "Typechecks the main-process and shared specs (run by vitest.plugins.config.mts). They are kept out of tsconfig.json so they are not emitted into dist-electron/ and packaged. Some of them start a plugin, so the keys of the plugins are in this program; the core itself is checked without them in tsconfig.json.",
+  "include": ["**/*.spec.ts", "../shared/**/*.spec.ts", "../shared/**/*.d.ts", "../test-support/look/*.ts", "../plugins/*/shared/message-keys.d.ts"],
+  "exclude": []
+}

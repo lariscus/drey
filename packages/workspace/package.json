@@ -1,0 +1,7 @@
+{
+  "name": "@drey/workspace",
+  "version": "0.0.0",
+  "description": "The Drey workspace definition (.drey/workspace.md): types, parser, writer, ids and source paths. The core writes, the crew reads (ADR-0116). No Drey/Electron/plugin imports.",
+  "private": true,
+  "license": "GPL-3.0-only"
+}

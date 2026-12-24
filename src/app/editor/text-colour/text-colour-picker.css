@@ -1,0 +1,47 @@
+:host {
+  display: block;
+}
+
+.lab {
+  font-size: var(--fs-text);
+  color: var(--text-4);
+  padding: 6px var(--space-2) var(--space-1);
+}
+
+.sw {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 2px var(--space-2) var(--space-2);
+}
+
+/* `:host .sw button.dot` outranks the global menu-row rule (styles.css, req-415) when the picker
+   sits inside a menu. */
+:host .sw button.dot { /* guard: a colour mark */
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  gap: 0;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+
+:host .sw button.dot.on,
+:host .sw button.dot:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--bg-input), 0 0 0 3.5px var(--text-primary);
+}
+
+:host .sw button.dot:focus-visible:not(.on) {
+  box-shadow: 0 0 0 2px var(--bg-input), 0 0 0 3.5px var(--accent);
+}
+
+:host .sw button.dot.none {
+  background: linear-gradient(135deg, transparent 45%, var(--md-orange) 45%, var(--md-orange) 55%, transparent 55%);
+  box-shadow: inset 0 0 0 1px var(--text-6);
+}

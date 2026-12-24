@@ -1,0 +1,22 @@
+above: Shell: shows what the plugins register
+Drey / Plugins
+  Views over notes [entry] (stacked)
+    Tags > tags/README.md
+    Tasks > tasks/README.md
+    Backlinks > backlinks/README.md
+    Outline > outline/README.md
+    Templates > templates/README.md
+  Tabs for files [entry] (stacked)
+    Diagrams > drawio/README.md
+    Browser > browser/README.md
+    3D models > model-viewer/README.md
+  Tools [entry] (stacked)
+    Git > git/README.md
+    Terminal > terminal/README.md
+    OCR > ocr/README.md
+    Blender > blender-bridge/README.md
+  Answers in chats [entry] (stacked)
+    Assistant > assistant/README.md
+  --
+  Plugin SDK [contract]: the only way from a plugin to the core
+below: Plugin host: part of the core

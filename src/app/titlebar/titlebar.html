@@ -1,0 +1,84 @@
+<span class="lead" [class.mac]="chrome.isMac()"></span>
+
+<!-- The menu button: File / Edit / Selection / View / Help behind one icon; Alt opens it. -->
+<app-menu-button />
+
+<!-- Session document history (back / forward); in a narrow bar they move into the menu. -->
+@if (!menu.compact()) {
+  <span class="hist-nav">
+    <button
+      type="button"
+      class="icon-btn"
+      [disabled]="!history.canBack()"
+      aria-label="Go back"
+      [title]="keys.titled('Go back', 'doc.back')"
+      (click)="history.back()"
+    >
+      <app-icon name="arrow-left" />
+    </button>
+    <button
+      type="button"
+      class="icon-btn"
+      [disabled]="!history.canForward()"
+      aria-label="Go forward"
+      [title]="keys.titled('Go forward', 'doc.forward')"
+      (click)="history.forward()"
+    >
+      <app-icon name="arrow-right" />
+    </button>
+  </span>
+}
+
+<!-- The views, centred (req-434) between two drag areas of at least 48 px. -->
+<app-view-switcher />
+
+<span class="toggles">
+  <ng-container
+    [ngTemplateOutlet]="dockToggle"
+    [ngTemplateOutletContext]="{ side: 'left', icon: 'panel-left' }"
+  />
+  <ng-container
+    [ngTemplateOutlet]="dockToggle"
+    [ngTemplateOutletContext]="{ side: 'bottom', icon: 'panel-bottom' }"
+  />
+  <ng-container
+    [ngTemplateOutlet]="dockToggle"
+    [ngTemplateOutletContext]="{ side: 'right', icon: 'panel-right' }"
+  />
+</span>
+
+<!-- One toggle per dock; open docks in full ink, folded ones dimmed. -->
+<ng-template #dockToggle let-side="side" let-icon="icon">
+  <button
+    type="button"
+    class="icon-btn dock-toggle"
+    [attr.data-dock-toggle]="side"
+    [class.on]="isOn(side)"
+    [disabled]="!hasPanels(side)"
+    [attr.aria-expanded]="isOn(side)"
+    [attr.aria-label]="toggleLabel(side)"
+    [title]="toggleTitle(side)"
+    (click)="toggle(side)"
+  >
+    <app-icon [name]="icon" />
+  </button>
+</ng-template>
+
+@if (!chrome.isMac()) {
+  <div class="controls">
+    <button type="button" class="ctl" (click)="chrome.minimize()" aria-label="Minimize">
+      <app-icon name="minus" />
+    </button>
+    <button
+      type="button"
+      class="ctl"
+      (click)="chrome.toggleMaximize()"
+      [attr.aria-label]="chrome.maximized() ? 'Restore' : 'Maximize'"
+    >
+      <app-icon name="square" />
+    </button>
+    <button type="button" class="ctl close" (click)="chrome.close()" aria-label="Close">
+      <app-icon name="x" />
+    </button>
+  </div>
+}

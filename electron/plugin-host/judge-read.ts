@@ -1,0 +1,132 @@
+/**
+ * `ctx.vault.judgeRead` (SDK 1.189, ADR-0141): the one read point's verdict on reading one vault file, for a reader
+ * with or without the *Private* flag — what a plugin asks before it hands a file it reads itself to a model (a
+ * replayed attachment, a template, an image for OCR). Judged as `ToolScope` judges a read of the vault tools:
+ *
+ * - the path as given, then where it really lies, every link followed — a link out of the vault, a missing file and a
+ *   path that is no vault path are refused; a missing file in a closed folder is refused for the folder, like one there;
+ * - the read deny list's keys and credentials, by name and by target (not its binary rule: an image is read as one);
+ * - the workspace's *Never read* list, by name and by target;
+ * - the workspaces' lists for that reader (`ReadPoint.access`; lists that cannot be read close the workspace), by
+ *   name and by target;
+ * - a conversation's own record while any rule is *Private*: closed to a reader without the flag.
+ *
+ * `private`: what is read lies in a *Private* folder where it really lies, or is such a record — a read of it binds
+ * the caller's conversation. Never rejects: anything that fails to answer refuses.
+ */
+import type { MainPluginContext } from '../../shared/plugin-api';
+import { attachmentPath } from '../../shared/conversation';
+import { deniedPath } from '../../shared/read-deny';
+import { DEFAULT_CHATS_DIR } from '../../shared/structural-folders';
+import {
+  accessRefusal,
+  CONVERSATION_RECORD_REFUSAL,
+  decideAccess,
+  fromPrivate,
+  gatedPlace,
+  gateFolder,
+  hasPrivateRule,
+  isClosed,
+  isConversationRecord,
+  nearestRealPlace,
+  neverReadBy,
+  neverReadRefusal,
+  placeUnreadable,
+  type VaultAccess,
+} from '../../shared/vault-tools';
+import { entryExistsIn } from '../mcp';
+import type { PluginHostDeps } from './plugin-host';
+
+export type JudgeReadDeps = Pick<PluginHostDeps, 'readPoint'> & {
+  readonly vaultManager: Pick<PluginHostDeps['vaultManager'], 'resolveVaultId' | 'realPath' | 'listAllVaults' | 'listVaults' | 'getActiveVaultId'>;
+};
+type Verdict = Awaited<ReturnType<NonNullable<MainPluginContext['vault']['judgeRead']>>>;
+
+const closedBy = (closed: string): Verdict => ({ closed, private: false });
+const notAFile = (path: string): Verdict => closedBy(`Error: ${path} is not a file of this vault and is not read.`);
+const UNJUDGED = 'Error: the access lists of this workspace could not be read, so no file is read.';
+
+export async function judgeRead(deps: JudgeReadDeps, raw: string, opts: { readonly vaultId?: string; readonly mayReadPrivate: boolean }): Promise<Verdict> {
+  try {
+    return await judge(deps, raw, opts);
+  } catch {
+    return closedBy(UNJUDGED);
+  }
+}
+
+async function judge(deps: JudgeReadDeps, raw: string, opts: { readonly vaultId?: string; readonly mayReadPrivate: boolean }): Promise<Verdict> {
+  const path = attachmentPath(raw);
+  if (path === null) {
+    return notAFile(raw);
+  }
+  const { vaultManager } = deps;
+  let vaultId: string;
+  try {
+    vaultId = vaultManager.resolveVaultId(opts.vaultId);
+  } catch {
+    return notAFile(path);
+  }
+  const access = deps.readPoint.access(opts.mayReadPrivate === true);
+  const vault = vaultManager.listAllVaults().find((entry) => entry.id === vaultId);
+  const judged: Judged = { access, vaultId, name: vault?.name ?? vaultId, chatsDir: vault?.chatsDir ?? DEFAULT_CHATS_DIR };
+  const named = refusalAt(judged, path, path);
+  if (named !== null) {
+    return closedBy(named);
+  }
+  const place = await nearestRealPlace(path, (rel) => vaultManager.realPath(rel, vaultId), { present: (rel) => entryExistsIn(vaultManager, rel, vaultId) });
+  if (place.kind === 'outside') {
+    return closedBy(`Error: ${path} links to a place outside its folder and is never read.`);
+  }
+  if (place.kind === 'failed') {
+    return closedBy(placeUnreadable(path));
+  }
+  const real = place.kind === 'at' ? place.path : path;
+  const refused = refusalAt(judged, path, real);
+  if (refused !== null) {
+    return closedBy(refused);
+  }
+  if (!(await vaultManager.realPath(path, vaultId).then(() => true, () => false))) {
+    return closedBy(`Error: ${path} does not exist.`);
+  }
+  return { closed: null, private: isRecord(judged, path) || isRecord(judged, real) || fromPrivate(access, vaultId, real) };
+}
+
+/** What one file is judged by: the reader's lists and the vault it lies in. */
+interface Judged {
+  readonly access: VaultAccess | undefined;
+  readonly vaultId: string;
+  readonly name: string;
+  readonly chatsDir: string;
+}
+
+/** The refusal of `path` by one of its two places, its name or where it really lies; null: this place lets it through. */
+function refusalAt(judged: Judged, path: string, place: string): string | null {
+  const { access, vaultId } = judged;
+  const secret = secretRefusal(path, place);
+  if (secret !== null) {
+    return secret;
+  }
+  if (neverReadBy(access, vaultId, place)) {
+    return neverReadRefusal(path);
+  }
+  const decision = decideAccess(access, vaultId, place);
+  if (decision !== null && isClosed(decision)) {
+    return accessRefusal(decision, gatedPlace(judged.name, gateFolder(access, vaultId, place))) ?? UNJUDGED;
+  }
+  return isRecord(judged, place) && access?.readsPrivate !== true ? CONVERSATION_RECORD_REFUSAL : null;
+}
+
+/** The read deny list's refusal of a key or credential, by its name or where its link leads; its binary rule is not judged. */
+function secretRefusal(path: string, real: string): string | null {
+  const own = deniedPath(path);
+  if (own !== null && own.reason !== 'binary') {
+    return own.message;
+  }
+  const target = deniedPath(real);
+  return target === null || target.reason === 'binary' ? null : `Error: ${path} links to ${real}, which is on the read deny list, and is never read.`;
+}
+
+/** Whether a place is a conversation's own record while a rule is *Private* (`ToolScope.isClosedRecord`). */
+function isRecord({ access, chatsDir }: Judged, place: string): boolean {
+  return hasPrivateRule(access) && isConversationRecord(place, chatsDir);
+}

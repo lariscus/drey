@@ -1,0 +1,288 @@
+:host {
+  display: block;
+  /* The panel's own width decides how many months show (req-430, a grid and a container
+     query, not the window): each month is between 220 and 400 px wide, as many as fit
+     side by side; the rest are not drawn, so no key reaches them. Cells keep a
+     fixed height and the dock gives the Calendar panel its content height
+     (`DockService.contentHeight`), so the panel never grows taller than one month. */
+  container-type: inline-size;
+  padding: 2px var(--space-3) var(--space-1);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0 var(--space-5);
+}
+
+.mon {
+  min-width: 0;
+  max-width: 400px;
+}
+
+.mon-cap {
+  display: none;
+}
+
+.mon-cap {
+  margin: 0 0 2px;
+  padding-left: var(--space-1);
+  font-size: var(--fs-text);
+  line-height: 17px;
+  color: var(--text-5);
+}
+
+/* A month is drawn from the width at which its column fits: n * 220 px and the gaps between them. */
+.mon.second {
+  display: none;
+}
+
+/* From two months on every grid carries its month's name. */
+@container (min-width: 464px) {
+  .mon-cap,
+  .mon:nth-child(2) {
+    display: block;
+  }
+}
+
+@container (min-width: 708px) {
+  .mon:nth-child(3) {
+    display: block;
+  }
+}
+
+@container (min-width: 952px) {
+  .mon:nth-child(4) {
+    display: block;
+  }
+}
+
+@container (min-width: 1196px) {
+  .mon:nth-child(5) {
+    display: block;
+  }
+}
+
+@container (min-width: 1440px) {
+  .mon:nth-child(6) {
+    display: block;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+}
+
+/* As the dock panel's header: fill the header row; the gap between the
+   month button and the nav stays the panel's click-to-hide / drag area. */
+.head.in-frame {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+/* Board 9a: the month reads as the panel's title; everything else about the
+   row shows with the header's other controls. */
+.head.in-frame .month {
+  color: var(--text-primary);
+  font-size: var(--fs-title);
+  line-height: 20px;
+}
+
+.head.in-frame .month-chev,
+.head.in-frame .nav {
+  opacity: var(--head-actions, 1);
+  transition: opacity var(--dur-press) var(--ease-out);
+}
+
+.month {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border: 0;
+  background: transparent;
+  padding: 2px var(--space-1);
+  margin-left: -4px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  font-size: var(--fs-text);
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.month:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.month:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.month app-icon {
+  display: flex;
+  color: var(--text-5);
+  transition: transform var(--dur-fold) var(--ease-out);
+}
+
+.month.open app-icon {
+  transform: rotate(180deg);
+}
+
+.nav {
+  display: flex;
+  gap: 2px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.grid + .grid {
+  margin-top: 2px;
+}
+
+/* The weekday row: secondary information, 12 px in the quiet ink, one of the named `--fs-small` roles
+   (req-726). */
+.weekday {
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-sans);
+  font-size: var(--fs-small);
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--text-4);
+  transform: translateZ(0);
+}
+
+.day {
+  position: relative;
+  /* Fixed, compact row height -- never taller as the dock widens. Six
+     rows are always rendered, so the whole grid is one constant height in
+     every month and at every width. */
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  font-weight: 400;
+  line-height: 22px;
+  color: var(--text-2);
+  padding: 0;
+  /* Grayscale anti-aliasing like the Files rows: sub-pixel (LCD) text on a button reads heavier
+     and shows colour fringes on the digits. */
+  transform: translateZ(0);
+}
+
+.day:hover {
+  background: var(--hover-bg);
+}
+
+.day:active {
+  background: var(--press-bg);
+}
+
+.day.out {
+  color: var(--field-border);
+}
+
+/* req-628: today is the filled accent pill, so it stands out at a glance; the selected day keeps the quiet fill. */
+.day.today {
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.day.today::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-chip);
+  background: var(--accent);
+}
+
+.day.selected:not(.today)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-control);
+  background: var(--fill);
+}
+
+/* The number's box is as tall as its text and sits 1px high in the row; the note dot hangs under
+ * that box, so it follows the number and is never drawn over it (D-215). */
+.num {
+  position: relative;
+  top: -1px;
+  line-height: 1;
+}
+
+.dot {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  margin-left: -1.5px;
+  border-radius: 50%;
+  background: var(--text-4);
+}
+
+/* Today's dot sits on the pill in the pill's label colour. */
+.day.today .dot {
+  background: var(--on-accent);
+}
+
+.months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  /* The weekday row + six day rows it replaces, 22px each, so the panel
+     keeps one height whether the day grid or the picker is showing. */
+  min-height: 152px;
+  align-content: center;
+}
+
+.month-cell {
+  position: relative;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  color: var(--text-3);
+  padding: 0;
+}
+
+.month-cell:hover {
+  background: var(--hover-bg);
+}
+
+.month-cell:active {
+  background: var(--press-bg);
+}
+
+.month-cell.current {
+  color: var(--accent-fg);
+  background: var(--fill);
+  font-weight: 600;
+}
+
+.month-cell.shown:not(.current) {
+  background: var(--fill);
+  color: var(--text-primary);
+}

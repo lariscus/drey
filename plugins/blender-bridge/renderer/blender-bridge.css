@@ -1,0 +1,225 @@
+/* Blender plugin (req-638). Tokens only (src/styles.css) */
+
+.bb-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  color: var(--text-2);
+  font-size: var(--fs-text);
+}
+
+.bb-scene {
+  width: 100%;
+  min-width: 0;
+}
+
+.bb-view {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.bb-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-card);
+  background: var(--fill);
+}
+
+.bb-caption,
+.bb-quiet,
+.bb-detail {
+  color: var(--text-4);
+  font-size: var(--fs-text);
+}
+
+.bb-detail p {
+  margin: 0 var(--space-3);
+}
+
+.bb-detail p + p {
+  margin-top: var(--space-1);
+}
+
+.bb-problem {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Properties: label and its one quiet line on the left, the control on the right. */
+.bb-prop {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 32px;
+  padding: var(--space-1) 0;
+}
+
+.bb-prop-text {
+  min-width: 0;
+}
+
+.bb-prop-label {
+  color: var(--text-2);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.bb-prop-desc {
+  color: var(--text-4);
+}
+
+.bb-group {
+  margin-top: var(--space-2);
+  color: var(--text-heading);
+  font-size: var(--fs-text);
+  font-weight: 600;
+}
+
+.bb-number {
+  width: 84px;
+  flex: none;
+  text-align: right;
+}
+
+.bb-prop-select {
+  max-width: 55%;
+  flex: none;
+}
+
+.bb-switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  background: var(--hover-bg-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background var(--dur-press) var(--ease-out);
+}
+
+.bb-switch:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.bb-switch:active:not(:disabled) {
+  filter: brightness(1.25);
+}
+
+.bb-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-4);
+  transition:
+    left var(--dur-press) var(--ease-out),
+    background var(--dur-press) var(--ease-out);
+}
+
+.bb-switch:checked {
+  background: var(--accent);
+}
+
+.bb-switch:checked::after {
+  left: 19px;
+  background: var(--accent-contrast);
+}
+
+.bb-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The strip pinned above Pia's thread. */
+.bb-pinned:empty {
+  display: none;
+}
+
+.bb-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-2);
+  font-size: var(--fs-text);
+}
+
+.bb-thumb {
+  width: 132px;
+  flex: none;
+  height: auto;
+  border-radius: var(--radius-card);
+  background: var(--fill);
+}
+
+.bb-strip-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.bb-drop {
+  margin: var(--space-2) var(--space-3);
+  padding: var(--space-4);
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-card);
+  background: var(--accent-surface);
+  color: var(--accent-fg);
+  font-size: var(--fs-text);
+  text-align: center;
+}
+
+/* The approval dialog: the host's .plugin-modal box, 560 px wide. */
+.plugin-modal.bb-approval {
+  width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  color: var(--text-2);
+  font-size: var(--fs-text);
+}
+
+.bb-approval-title {
+  margin: 0;
+  color: var(--text-heading);
+  font-size: var(--fs-text);
+  font-weight: 600;
+}
+
+.bb-approval-message {
+  margin: 0;
+}
+
+.bb-code {
+  max-height: 40vh;
+  margin: 0;
+  padding: var(--space-2) 10px;
+  overflow: auto;
+  border-radius: var(--radius-control);
+  background: var(--surface-content);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+  white-space: pre;
+}
+
+.bb-approval-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Settings: the risk line says it in the warning ink. */
+.bb-risk .sc-desc {
+  color: var(--warning);
+}

@@ -1,0 +1,117 @@
+# The prompt: what the model gets to read
+
+A model knows nothing about you, your notes or the question before this one. Everything it should know has to be in the text it gets, the **prompt**. What is in it, in which order, and what happens when it gets too long?
+
+## The idea
+
+You ask the third question about `winter-mode.md`: "Is ten centimetres of snow realistic?" Drey does not send one sentence. It sends something like this:
+
+| Part | In our example |
+|---|---|
+| **Instructions** | Who you are, how you work with a note. Today is 14 November. You can use these tools, and these are the rules for them. |
+| **The conversation so far** | Your first two questions with the answers, and what the tools found |
+| **Your message** | "Is ten centimetres of snow realistic?", then what you changed in the note since the last answer, then the note as it is now |
+
+Three things are not obvious.
+
+**What stays the same comes first, what is new comes last.** Many providers keep the beginning of a prompt ready and charge less for it when the next one starts in the same way. So nothing that changes from question to question may be in the instructions. The date is there without the time, and the number of open comments is in your message, not above.
+
+**Your note is in the prompt once.** It goes along in full with the newest message. In older messages, one line stands in its place. Otherwise a chat of ten questions would contain the note ten times, nine of them out of date.
+
+**The instructions are made for this one request.** They name `web_search` only if the model can really call it now. The same goes for every other tool.
+
+## Who takes part
+
+```mermaid
+flowchart TB
+    CO["Companion (Crew)<br/>who she is, what she remembers"]
+    SL["systemLayers<br/>role, tools, rules"]
+    RE["buildReplayMessages<br/>the conversation so far"]
+    UM["buildAskUserMessage<br/>your message"]
+    NP["buildNotePrompt"]
+    AS["assemble (core)<br/>order and length"]
+    LA["AssistantPromptLayers<br/>your own wording"]
+    M(["Model"])
+    CO --> NP
+    SL --> NP
+    RE --> NP
+    UM --> NP
+    NP --> AS --> LA --> M
+```
+
+*Four sources, and one place that puts them together.*
+
+| Component | Decides | Does not decide |
+|---|---|---|
+| `systemLayers` | the text of the instructions, from the list of tools | which tools there are |
+| `buildReplayMessages` | how an earlier turn is sent again | how many turns fit |
+| `buildAskUserMessage` | the order inside your message | what may be attached |
+| `buildNotePrompt` | what goes in at all | the length |
+| `assemble` | the order of the parts, and what is dropped | what a part says |
+| `AssistantPromptLayers` | whether a text of yours replaces or extends one of Drey's | when that text is used |
+
+## The flow
+
+**1. The tools come first.** `ChatEngine` asks the plugin context which tools this request will really carry (`toolSpecs`). It is the same function that later runs the request, so the two cannot differ.
+
+**2. The instructions are written in parts**, called *layers*:
+
+| Layer | Says |
+|---|---|
+| Companion | Who is speaking. Without Crew it is the short built-in identity of Drey's own assistant (`SEED_IDENTITY`), which claims no memory. With Crew it is Pia, with what she knows about you. |
+| Role | What this conversation is: a question about a note, a question without a note, or a review |
+| Working with notes (`noteVoice`) | How to write, how to review, when to draw a diagram |
+| Architect (`conceptArchitect`) | Only for concept notes, and not in a review: how a concept is worked out. The companion's layers stay out then. Its last step, building, goes along only while `build` is offered. |
+| Surroundings (`buildDateNote` and the vaults) | The date, the vaults and what is open to the model there |
+| Tools, and rules for them | One line for each kind of tool in this request, and when it asks you first |
+| Links | How to write a link to a note |
+
+**3. The conversation is read from the chat note** and turned back into messages. If Drey still has a message of yours in memory (`ChatSessions`), it sends the same text again, with one line in place of the note. Otherwise, or if one of its files is now closed to this model, `replayUserTurn` builds the message again and reads the open files anew. The model's answers always come from the chat note. Long results of tools are cut to 2,000 characters, with a remark that the tool can be called again. The model's own thinking is not sent again, and an old picture is only mentioned. The full list is on [Conversations](../../../../capabilities/conversations/what-the-model-remembers.md#what-is-sent-again).
+
+**4. Your message is put together** in this order: your question, your answers to cards of the last turn, the comment you replied to or the task of a review (`reviewHandOver`), the passage you selected, what you changed since the last answer, the note, the other files. If you asked in the chat panel and comments on the note are waiting, a last block gives their number and says how to deal with them.
+
+*What you changed* is a comparison with the text that the model saw in the last turn, section by section (`sectionChangesBlock`). If it is longer than 8,000 characters, only the changed sections are named. So the model does not have to compare two versions itself, which it is bad at.
+
+**5. `assemble` checks the length.** Every model has a **context window**, the amount of text it can take in at once. Drey keeps room free for the answer and for the descriptions of the tools, at most half of the window.
+
+```mermaid
+flowchart TD
+    A{"Does it fit?"} -->|yes| S["Send"]
+    A -->|no| B["Leave out the oldest turn"]
+    B --> C{"Any turns left?"}
+    C -->|yes| A
+    C -->|no| D["Send all that remains,<br/>even if it is too long"]
+```
+
+*Instructions and your message are never cut. If they alone are too long, the provider may refuse the request, and you see its reason.*
+
+A question and its answer always go together, so the conversation never begins with an answer to nothing. Drey does not summarise what it leaves out. The model doesn't know it, and you see it only in the details behind the usage line.
+
+If no size is set for a model in Settings, Drey assumes (`defaultContextWindow`) 32,768 tokens (pieces of words) for a server on your own computer, 200,000 for Anthropic and 400,000 for other hosted providers.
+
+**6. Your own wording is put in.** You can replace or extend three of Drey's texts, once for all your work and once for a workspace: the rule for texts that are addressed to you, the rule for plain writing, and the profile of the architect. The files with your wording are read by `PromptLibrary`, which Crew uses for its workers too. This happens in the instructions as the very last step, so their length is measured with Drey's own text, and in the task of a review. Your question, the attached note and the other files are never changed, even if they quote one of the three texts.
+
+## Rules for changes
+
+| Rule | Why | Held by |
+|---|---|---|
+| **Name a tool only if it goes along.** Text about a tool belongs into `systemLayers`, with a check for this tool. | The model would promise something and then fail, or claim that it had done it. | `system-prompt.spec.ts` for tools in general, `engine.spec.ts` for the web, `chat-engine-one-note.spec.ts` for a tool server that is not connected, `chat-engine-companion.spec.ts` for Pia's journal |
+| **Nothing that changes from question to question belongs into the instructions.** | The provider could no longer reuse its work. Every question would be slower and cost more. | `system-prompt.spec.ts` compares two times of one day, `context-assembler.spec.ts` two different messages |
+| **Never cut who the model is, or what you just wrote.** | An answer to half a question is worse than a refusal. | `context-assembler.spec.ts` |
+| **Drop an old turn whole.** | A result without its call is refused by some providers. | `context-assembler.spec.ts` |
+| **There is one place that builds prompts, `assemble`.** Do not join texts beside it. | Length and order would no longer be right, and the record of the turn would be wrong. | Nothing |
+
+## Where a change goes
+
+**A new instruction:** a line in the fitting layer of `system-prompt.ts` or `note-voice.ts`. First ask whether it holds for a question, a reply and a review alike, because each has its own set.
+
+**A new kind of information with every question:** a block in `buildAskUserMessage`. Decide at the same time what the history keeps of it. The note, for example, shrinks to one line.
+
+**A part that may be left out when it gets tight:** give the layer a `dropRank`. The core then drops it after the old turns, lowest number first. Crew uses this for Pia, the Assistant does not yet.
+
+**Changing how old turns are sent:** `chat-replay.ts` for the whole, `replay-user-turn.ts` for your messages. A change to your messages shows only once the message is no longer in memory, so restart Drey before you look. Answers and results of tools are built anew each time and show it at once.
+
+## Architecture decisions
+
+- [Your own layers over the shipped prompts](../../../../../09_architecture_decisions/0131-default-prompts-with-a-personal-and-a-workspace-layer.md)
+- [Tools are named only when they go along](../../../../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)

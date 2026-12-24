@@ -1,0 +1,4 @@
+/* The config snippet is JSON to copy verbatim: keep its line breaks. */
+.snippet {
+  white-space: pre;
+}

@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 606" width="976" height="606" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<title>Drey / Model connection: building blocks</title>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
+<rect width="976" height="606" fill="#FFFFFF"/>
+<rect x="8" y="8" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="164" y="35" font-size="15" text-anchor="middle" font-weight="600">Plugin host</text>
+<text x="164" y="53" font-size="13" text-anchor="middle" fill="#52606D">model calls of plugins</text>
+<path d="M164 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="332" y="8" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="488" y="35" font-size="15" text-anchor="middle" font-weight="600">Conversation core</text>
+<text x="488" y="53" font-size="13" text-anchor="middle" fill="#52606D">titles</text>
+<path d="M488 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="656" y="8" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="812" y="35" font-size="15" text-anchor="middle" font-weight="600">Shell</text>
+<text x="812" y="53" font-size="13" text-anchor="middle" fill="#52606D">settings, budgets</text>
+<path d="M812 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="8" y="100" width="960" height="406" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<text x="22" y="123" font-size="17" font-weight="700">Drey / Model connection</text>
+<rect x="22" y="134" width="302.7" height="62" rx="6" fill="#D5DDE5" stroke="#7B8794" stroke-width="1.4"/>
+<text x="173.3" y="161" font-size="15" text-anchor="middle" font-weight="600">LlmClient</text>
+<text x="173.3" y="179" font-size="13" text-anchor="middle" fill="#52606D">the one form of a model call</text>
+<rect x="336.7" y="134" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="161" font-size="15" text-anchor="middle" font-weight="600">LlmRouter</text>
+<text x="488" y="179" font-size="13" text-anchor="middle" fill="#52606D">picks the provider from Settings per call</text>
+<rect x="651.3" y="134" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="802.7" y="161" font-size="15" text-anchor="middle" font-weight="600">LlmTaskRegistry</text>
+<text x="802.7" y="179" font-size="13" text-anchor="middle" fill="#52606D">makes a running generation cancellable</text>
+<rect x="22" y="208" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="173.3" y="235" font-size="15" text-anchor="middle" font-weight="600">OpenAiCompatProvider</text>
+<text x="173.3" y="253" font-size="13" text-anchor="middle" fill="#52606D">local servers and OpenRouter</text>
+<rect x="336.7" y="208" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="235" font-size="15" text-anchor="middle" font-weight="600">AnthropicMessagesProvider</text>
+<text x="488" y="253" font-size="13" text-anchor="middle" fill="#52606D">Anthropic API and Z.ai</text>
+<rect x="651.3" y="208" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="802.7" y="235" font-size="15" text-anchor="middle" font-weight="600">ClaudeCodeCliProvider</text>
+<text x="802.7" y="253" font-size="13" text-anchor="middle" fill="#52606D">runs Claude Code without tools</text>
+<rect x="22" y="282" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="252" y="309" font-size="15" text-anchor="middle" font-weight="600">runToolLoop</text>
+<text x="252" y="327" font-size="13" text-anchor="middle" fill="#52606D">runs a model's tool calls, round by round</text>
+<rect x="494" y="282" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="724" y="309" font-size="15" text-anchor="middle" font-weight="600">Dialect adapters</text>
+<text x="724" y="327" font-size="13" text-anchor="middle" fill="#52606D">translate messages, tools and streams</text>
+<rect x="22" y="356" width="460" height="62" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="252" y="383" font-size="15" text-anchor="middle" font-weight="600">AssistantToolbox, McpClientManager</text>
+<text x="252" y="401" font-size="13" text-anchor="middle" fill="#52606D">web and tool servers, asked first</text>
+<rect x="494" y="356" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="724" y="383" font-size="15" text-anchor="middle" font-weight="600">runWebSearch, web fetch</text>
+<text x="724" y="401" font-size="13" text-anchor="middle" fill="#52606D">search, and fetch with address guard</text>
+<rect x="22" y="430" width="460" height="62" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="252" y="457" font-size="15" text-anchor="middle" font-weight="600">sealConfigSecrets</text>
+<text x="252" y="475" font-size="13" text-anchor="middle" fill="#52606D">keys encrypted in the settings file</text>
+<rect x="494" y="430" width="460" height="62" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="724" y="457" font-size="15" text-anchor="middle" font-weight="600">BudgetService, BudgetLedger</text>
+<text x="724" y="475" font-size="13" text-anchor="middle" fill="#52606D">monthly spend per API key</text>
+<rect x="8" y="536" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="245" y="563" font-size="15" text-anchor="middle" font-weight="600">Model providers</text>
+<text x="245" y="581" font-size="13" text-anchor="middle" fill="#52606D">local server, hosted API, CLI</text>
+<path d="M245 509V532" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="494" y="536" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="731" y="572" font-size="15" text-anchor="middle" font-weight="600">External tool servers and the web</text>
+<path d="M731 509V532" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+</svg>

@@ -1,0 +1,11 @@
+above: Shell: shows tabs, says when space is needed
+Drey / Plugins / Browser
+  In the window [entry]
+    Tab registration: tab kind, command and saved addresses
+    BrowserStore: state of each tab, address or search
+    mountBrowserTab: toolbar and the place for the page
+  --
+  In the main process
+    BrowserViewManager [guard]: one restricted web view per tab
+    isAllowedAddress [guard]: which addresses a tab may load
+below: Web sites: pages of strangers | Mail program: e-mail links in new windows

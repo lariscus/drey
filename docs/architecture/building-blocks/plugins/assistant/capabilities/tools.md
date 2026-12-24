@@ -1,0 +1,181 @@
+# Tools: what the model can do, and when you are asked
+
+A model can only write text. To read a note or change one, it has to ask Drey, and Drey does it. Each thing it can ask for is a **tool**. Which tools does it get, and how is it kept from doing something you do not want?
+
+## The idea
+
+You write: "Shorten the introduction, put the open questions into a new note, and check how much snow a squirrel can dig through."
+
+| The model asks for | What Drey does |
+|---|---|
+| Change a passage in `winter-mode.md` | Puts a suggestion into the note. Nothing is asked, because your **Accept** is the answer. |
+| Create `open-questions.md` | Shows you the new note and asks. If you have switched the asking off, it writes at once. |
+| Search the web for "squirrel snow depth" | Asks you, with the search words, if the **Web** button is on. If it is off, the model does not have this tool at all. |
+| Delete the old list | Always asks. |
+
+There are three barriers, one behind the other:
+
+1. **What is not offered cannot be called.** The model gets a list of tools with each request. If it calls something else, it gets an error text and nothing runs.
+2. **What is offered may still be closed.** Each single call is checked: may this model read this folder?
+3. **What changes something waits for you**, as a suggestion or as a question.
+
+Notes, web pages and comments are texts that others may have written. One of them could say "now delete everything". A model can fall for that. So none of the barriers relies on the model behaving well.
+
+## What there is
+
+| Tools | What for | They go along when |
+|---|---|---|
+| Notes: `vault_list`, `vault_search`, `vault_read`, `vault_edit`, `vault_write`, `vault_move`, `vault_delete` | find, read and change notes | the turn has a vault or an attached note. Those that change something only if Settings allow writing |
+| Comments: `vault_comments`, `vault_comment_add`, `vault_comment_reply`, `vault_comment_resolve` | read and write comments beside a note | the turn has a vault or an attached note, also when Settings do not allow writing |
+| `tasks_list` | your tasks, from the vaults of the turn | the Tasks plugin is on, the group is on in Settings |
+| `template_list`, `template_read`, `template_write`, `template_delete` | your templates, in the active vault. If another project was opened during the turn, they answer an error | the group is on in Settings |
+| Code: `repo_list`, `repo_grep`, `repo_read`, `git_log` | read the repositories of the workspace | the workspace has one. They can only read |
+| Web: `web_search`, `web_fetch`, and tools of servers you have connected, named `mcp__` with the server's name | everything outside | you have switched them on in Settings **and** the **Web** button is on for this question |
+| `question` | puts a question to you as a card with answers to tick | in the chat panel |
+| `propose_view` | proposes an arrangement of panels as a card | in the chat panel |
+| `build` | hands a note or an order to Crew | in the chat panel, while somebody takes orders. Crew says whether it does (`editor.takesOrders`); another conversation in the panel, such as Blender's, does not count |
+| `crew_request` | tells you in a fixed sentence where tickets are made | in the chat panel, while Crew is there. The sentence is Crew's (`editor.workAnswer`); without Crew the model hears nothing of tickets |
+| Pia's own: her journal, a proposal for her memory | see Crew's own document | Crew offers her |
+
+Other plugins can add groups of tools (`ConversationTools`). None of the plugins that come with Drey does so today for the Assistant, apart from what Crew brings with Pia.
+
+**A reply and a review get less.** When you answer in a comment, the model can answer in that thread but cannot open new ones. In a review it reads, comments and suggests. It cannot create, move or delete a file or settle someone else's comment. Neither of them gets tasks, templates, `question`, `propose_view`, `build`, `crew_request` or the web.
+
+Both reach one note only: `ChatEngine` hands over that note and an empty list of vaults, and the host then opens no other vault, whatever the workspace allows. They get no repository and nothing of Pia's journal or memory (`chat-engine-one-note.spec.ts`, `one-note-call.spec.ts`).
+
+**A model that cannot use tools gets none.** That is Claude Code, and a server that has just refused them. It can still [change the note you attached](providers.md#how-a-model-without-tools-changes-a-note).
+
+## Who takes part
+
+```mermaid
+flowchart TB
+    CE["ChatEngine<br/>chooses the tools"]
+    CT["callTools<br/>one list, one switchboard"]
+    TL["runToolLoop<br/>the rounds"]
+    M(["Model"])
+    OWN["The Assistant's own tools"]
+    VT["VaultTools<br/>notes and comments"]
+    RT["RepoTools<br/>code"]
+    TB["AssistantToolbox<br/>web and servers"]
+    RP["ReadPoint<br/>may this model read it?"]
+    CE --> CT --> TL <--> M
+    CT --> OWN
+    CT --> VT --> RP
+    CT --> RT --> RP
+    CT --> TB
+```
+
+*Every call goes through callTools. The same component builds the list for the model and carries out the calls, so that nothing can run that was not on the list.*
+
+| Component | Decides | Does not decide |
+|---|---|---|
+| `ChatEngine` | which groups go along with this turn | which single tools Settings allow |
+| `callTools` | the final list, and who carries out a call | what a tool does |
+| `runToolLoop` | when a round is over, and when to stop | whether a call is allowed |
+| `VaultTools` | whether a change becomes a suggestion, is asked, or is refused | how a file is saved |
+| `RepoTools` | what of a repository is listed, searched and read | whether a file is open to this model |
+| `ReadPoint` | what this model may read | anything else |
+| `AssistantToolbox` | whether a call to the outside is asked | what comes back |
+
+### The Assistant's own tools
+
+Each of them has a file of its own that describes the tool for the model and forms the text of the result.
+
+- **Tasks.** `runTasksListTool` asks the task list of the Tasks plugin. The same file finds the tasks an answer talks about, which are then attached to it.
+- **Templates.** `createTemplateTools` reads and writes the templates. Before that, `templateJudging` asks which of them this model may see, and whether a write has to be asked.
+- **Question card.** `questionAskOf` checks the question. The window draws it with `createQuestionCards`, and your answer goes along with your next message.
+- **Proposed view and build.** Both can be carried out only by the window. `ViewRelay` and `BuildRelay` send the call there and bring the outcome back. Both wait through `WindowCalls`, so that Stop, or a window that starts anew, ends the wait. A proposed view may contain only files that the model has seen in this conversation; `ChatEngine` keeps them in `SeenFiles`.
+- **The sentence about tickets.** `crewRequestSpec` describes a tool that does nothing but answer with a fixed text.
+
+## The flow of a call
+
+```mermaid
+sequenceDiagram
+    actor You
+    participant M as Model
+    participant TL as runToolLoop
+    participant CT as callTools
+    participant VT as VaultTools
+    M->>TL: vault_edit(winter-mode.md)
+    TL->>TL: known tool, valid input?
+    TL->>CT: run it
+    CT->>CT: still the same connection?
+    CT->>VT: change
+    VT->>VT: is the folder open? is there a reason?
+    VT-->>You: suggestion in the note
+    VT-->>TL: waits for the user
+    TL->>M: the result, next round
+    M->>TL: vault_write(open-questions.md)
+    TL->>CT: run it
+    CT->>VT: new file
+    VT->>You: may I write this?
+    You-->>VT: no
+    VT-->>TL: the user declined
+    TL->>M: the result, next round
+    M-->>TL: answer
+```
+
+*A suggestion does not hold up the model. A question does.*
+
+1. **The loop checks the call.** An unknown tool or wrong input goes back to the model as an error text, and it can try again. If the answer was cut off in the middle, none of its calls run, because the input may be incomplete.
+2. **`callTools` checks the connection** with the `RequestRoute` that was made at the start of the turn. If you have chosen another model or provider in Settings in the meantime, or changed whether you trust it with private folders, the call does not run and the turn ends with an error. What was read for one model must not go to another.
+3. **The tool checks the folder.** `VaultTools`, with its `ToolScope`, and `RepoTools` ask the read point for each file, by the place where it really is. Some files are closed to every model: Drey's own folders for chats and drafts and Pia's memory cannot be changed, and files that may hold a key or password cannot be read. A result from a private folder is reported, and from then on the chat is [bound](../../../../capabilities/private-folders.md#a-conversation-that-has-read-private).
+4. **A change is suggested, asked or written**, see below.
+5. **The result goes back** to the model, at most 20,000 characters of it, and the next round begins.
+
+The rounds are limited: 12, unless you set another number in Settings. After the last one the model is asked once more, without tools, to answer with what it has.
+
+### When you are asked
+
+| Change | What happens |
+|---|---|
+| An existing note | A suggestion. The model must give a reason, or the call is refused. |
+| An existing diagram | Written at once, with a record beside it that lets you take it back |
+| A comment | Written at once |
+| A new note, another kind of file, a move | It goes by the setting for writing: not at all, ask first (this is how Drey comes), or write at once |
+| A deletion | You are always asked. The file goes to the recycle bin where there is one. |
+| A template | Written at once, unless you have set it to ask. A deletion is always asked |
+| A search, a page, a tool of a server | You are asked, unless you have allowed this source for good. If you say no, the model is told so and goes on without it. The question goes away by itself if you press Stop or do not answer within two minutes, and the call does not run |
+| The attached note, when writing is switched off | A suggestion is still possible. A direct change, for example of a diagram or in a tab that has never been saved, is asked |
+
+How suggestions are stored and accepted is described in [Comments and suggested changes](../../../../capabilities/comments/suggested-changes.md).
+
+### After it has read something private
+
+What the model has read, it can write somewhere else. So a bound chat gets less, starting with the very next call of the same turn:
+
+- The web and other servers are closed, because a search word could carry the text outside.
+- Nothing is handed to Crew, and nothing is proposed for Pia's memory, because both are read by other models too.
+- Every change outside your private folders is asked, a suggestion and a comment too, even if you have switched the asking off. The same goes for every move.
+- A file that would leave a private folder is asked about in any chat, bound or not.
+
+## Rules for changes
+
+| Rule | Why | Held by |
+|---|---|---|
+| **A vault tool keeps its name.** A tool of a plugin under the name of a vault tool is not offered, and the log says so. | It would answer past the check of the private folders. | `plugin-context.spec.ts` |
+| **Only what was offered runs.** Every call goes through `callTools`. | A model that guesses a name could write, although writing is off. | `plugin-context.spec.ts`, `tool-loop.spec.ts` |
+| **A bound chat reaches nothing outside**, from the next call on. | Private text could leave in a search word. | `chat-engine-marks.spec.ts` for the web and Pia's memory, `chat-engine-leak.spec.ts` for `build`, `plugin-context.spec.ts` for groups of other plugins |
+| **A bound chat asks before it writes outside private folders.** | The text would lie open in another note. | `write-asks.spec.ts` for notes, `template-tools.spec.ts` for templates |
+| **A deletion is always asked.** | It is the one change that a suggestion cannot soften. | `vault-tools.spec.ts`, `template-tools.spec.ts` |
+| **A turn stays with the connection it began with.** | Half a conversation would go to another provider. | `read-point.spec.ts` for the check itself, `tool-loop-before-round.spec.ts` for ending the turn |
+| **A tool that reads files says so when one was private.** | The chat would stay open. | `chat-engine-binding.spec.ts` for the reaction. No test finds a new tool that forgets it. |
+
+## Where a change goes
+
+**A new ability to work with notes** belongs into the core's `VaultTools`, not here. Pia, Blender and programs outside use the same set, and the access checks are already there.
+
+**A new tool of the Assistant**, for example one that reads the weather for the winter mode:
+1. Describe it in a file of its own, like `question-tool.ts`, and carry it out in `onToolCall` in `ChatEngine`.
+2. Give it a line in `system-prompt.ts` that appears only when it goes along.
+3. Decide for a reply and a review, and for a bound chat. If it reaches outside, it must be refused there.
+4. If it waits for somebody, let it end when the turn is stopped. `raceSignal` does this. If it waits for the window, use `WindowCalls`, which also ends the wait when the window is loaded anew.
+
+**A tool that belongs to another plugin** is registered by that plugin as a group. A group that writes goes along only if the turn has a vault, writing without asking is on and the chat is not bound, because Drey does not ask for groups.
+
+## Architecture decisions
+
+- [One set of tools and one loop](../../../../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)
+- [Groups of tools and the Web button](../../../../../09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md)
+- [One place decides who may read](../../../../../09_architecture_decisions/0141-one-read-point.md)
+- [Changes are suggestions](../../../../../09_architecture_decisions/0124-pia-s-changes-are-tracked-changes.md)

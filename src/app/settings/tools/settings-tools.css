@@ -1,0 +1,11 @@
+/* Local rules on top of settings-ui.css. */
+
+
+/* A server card's head: enabled box, name, remove. */
+.row.head input[type='text'] {
+  flex: 1;
+}
+
+.status .link {
+  margin-left: var(--space-1);
+}

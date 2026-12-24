@@ -1,0 +1,543 @@
+/* What the Assistant draws itself: its cards (tasks, sources, questions, a proposed view), the door and its pickers.
+   The panel, the thread, the composer and the menus are the base's (`src/app/conversation/host/conversation-host.css`,
+   req-940). Plugin CSS is global, so every class is prefixed; tokens only. */
+
+/* The interactive task block (SDK 1.11): a tasks_list tool result renders
+   as rows — checkbox, text, priority glyph, due badge — instead of the
+   raw tool chips. Same visual family as the tool chips. */
+.assistant-thread .task-block {
+  margin: var(--space-1) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  font-size: var(--fs-text);
+  overflow: hidden;
+}
+
+.assistant-thread .task-block-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  color: var(--text-5);
+  border-bottom: 1px solid var(--border);
+}
+
+/* The filter chips a tasks_list call carried (57c): #tag · "text" · overdue. */
+.assistant-thread .task-block-filter {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-4);
+}
+
+.assistant-thread .task-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  border-bottom: 1px solid var(--border);
+}
+
+.assistant-thread .task-row:last-child {
+  border-bottom: none;
+}
+
+.assistant-thread .task-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: transparent;
+  cursor: pointer;
+}
+
+.assistant-thread .task-check:hover {
+  border-color: var(--accent);
+}
+
+.assistant-thread .task-check:active {
+  background: var(--press-bg);
+}
+
+.assistant-thread .task-check.checked {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.assistant-thread .task-open {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.assistant-thread .task-open:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.assistant-thread .task-open:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.assistant-thread .task-open:hover .task-text {
+  color: var(--text-primary);
+}
+
+.assistant-thread .task-row.done .task-text {
+  color: var(--text-6);
+  text-decoration: line-through;
+}
+
+.assistant-thread .task-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assistant-thread .task-prio {
+  flex: none;
+  font-size: var(--fs-text);
+}
+
+.assistant-thread .task-due {
+  flex: none;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-text);
+  color: var(--text-5);
+}
+
+.assistant-thread .task-due.today {
+  color: var(--accent-fg);
+}
+
+.assistant-thread .task-due.overdue {
+  color: var(--accent-hover);
+}
+
+.assistant-thread .task-block-error {
+  padding: 3px 7px;
+  color: var(--accent-hover);
+}
+
+.assistant-thread .task-block-empty {
+  padding: 3px 7px;
+  color: var(--text-6);
+}
+
+/* The chip of the notes an answer read: collapsed by default, its head one line. */
+.assistant-thread .tool-chip {
+  margin: var(--space-1) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+  background: var(--bg-input);
+  font-size: var(--fs-text);
+  overflow: hidden;
+}
+
+.assistant-thread .tool-chip-summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 3px 7px;
+  border: none;
+  background: transparent;
+  color: var(--text-5);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* A chip head is one line, whatever its text (D-77). */
+.assistant-thread .tool-chip-summary > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.assistant-thread .tool-chip-summary:hover {
+  color: var(--text-3);
+}
+
+.assistant-thread .tool-chip-summary:active {
+  color: var(--text-heading);
+}
+
+.assistant-thread .tool-chip.open .tool-chip-summary {
+  color: var(--text-4);
+  border-bottom: 1px solid var(--border);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.assistant-thread .tool-chip-body {
+  margin: 0;
+  padding: 6px var(--space-2);
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+  line-height: 1.5;
+  color: var(--text-5);
+}
+
+/* Retrieved-vault citations (ADR-0055): the collapsible context chip. */
+.assistant-thread .context-chip .tool-chip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.assistant-thread .context-cite {
+  border: 0;
+  background: transparent;
+  color: var(--text-4);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  text-align: left;
+  cursor: pointer;
+  padding: 1px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assistant-thread .context-cite:hover {
+  color: var(--text-6, var(--text-4));
+  text-decoration: underline;
+}
+
+.assistant-thread .context-cite:active {
+  color: var(--text-heading);
+  text-decoration: underline;
+}
+
+/* A chip-on turn that retrieved nothing: the status chip reads muted, its
+   body carries the why (floor hint / disabled hint / error message). */
+.assistant-thread .context-chip.muted .tool-chip-summary {
+  color: var(--text-5);
+}
+
+.assistant-thread .context-hint {
+  color: var(--text-5);
+  font-size: var(--fs-text);
+  line-height: 1.5;
+  padding: 2px 0;
+}
+
+.assistant-picker-row.this-note::after {
+  content: 'this note';
+  float: right;
+  opacity: 0.5;
+  font-size: var(--fs-text);
+  letter-spacing: 0.08em;
+}
+
+/* The attach picker's unsaved-tab rows: the detail label carries the accent instead of the muted dir name. */
+.assistant-picker-row.scratch .assistant-picker-detail {
+  color: var(--accent-quote);
+}
+
+/* req-810, on the one card since req-899: Pia's questions are the one question card (libs/cards);
+   here only a question he left, quiet, and the one Send under the last card of an answer */
+.question-left {
+  padding: var(--space-1) var(--space-3);
+  overflow-wrap: anywhere;
+  color: var(--text-4);
+  font-size: var(--fs-text);
+}
+
+.question-send-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  min-height: 28px;
+}
+
+.question-send-count {
+  color: var(--text-4);
+}
+
+.assistant-thread .note-row .note-row-mark {
+  flex: none;
+  width: 14px;
+  text-align: center;
+  color: var(--status-added);
+}
+
+.assistant-thread .note-row.running {
+  color: var(--accent-fg);
+}
+
+.assistant-thread .note-row.running .note-row-mark {
+  color: inherit;
+}
+
+.assistant-thread .note-row .note-row-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* req-813 (board req-813 D): the door — the thread's first row names the open document and its chat; one fill, the
+   accent only on the one action. */
+.assistant-door {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) var(--space-3) 0;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  min-height: 32px;
+  border-radius: var(--radius-control);
+  background: var(--fill);
+  font-size: var(--fs-text);
+}
+
+.assistant-door-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-heading);
+}
+
+.assistant-door-count {
+  flex: none;
+  color: var(--text-3);
+}
+
+.assistant-door-open {
+  flex: none;
+  height: 24px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.assistant-door-open:hover {
+  background: var(--accent-hover);
+}
+
+.assistant-door-open:active {
+  background: var(--accent-press);
+}
+
+.assistant-door[hidden] {
+  display: none;
+}
+
+/* req-746 (board *A view Pia defines*): the card of a view Pia proposed -- its name, a small plan of the regions, her sentence, Keep and Discard */
+.view-card {
+  padding: var(--space-3);
+  border: 1px solid var(--divider-faint);
+  border-radius: var(--radius-card);
+  background: var(--card-fill);
+}
+
+.view-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: 10px;
+}
+
+.view-card-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--fs-text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-card-who {
+  flex: none;
+  color: var(--text-4);
+  font-size: var(--fs-small);
+  line-height: 16px;
+}
+
+/* The plan: the regions in their sizes' proportions, the bottom dock as a strip under the row */
+.view-card-plan {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--divider-faint);
+  border-radius: var(--radius-control);
+  background: var(--bg-dock);
+  color: var(--text-4);
+  font-size: var(--fs-small);
+}
+
+.view-card-row {
+  display: flex;
+  height: 82px;
+}
+
+.view-card-region {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  border-right: 1px solid var(--divider-faint);
+}
+
+.view-card-region:last-child {
+  border-right: 0;
+}
+
+.view-card-region b,
+.view-card-tab b {
+  overflow: hidden;
+  color: var(--text-primary);
+  line-height: 16px;
+  text-overflow: ellipsis;
+}
+
+.view-card-region b {
+  font-weight: 600;
+}
+
+.view-card-region span,
+.view-card-tab span {
+  overflow: hidden;
+  line-height: 14px;
+}
+
+.view-card-docs {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 2px;
+  padding: 6px;
+  background: var(--bg-editor);
+}
+
+.view-card-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.view-card-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 1px solid var(--divider-faint);
+  border-radius: var(--radius-chip) var(--radius-chip) 0 0;
+}
+
+.view-card-tab b {
+  font-weight: 400;
+  line-height: 14px;
+}
+
+.view-card-bottom {
+  height: 40px;
+  border-top: 1px solid var(--divider-faint);
+  border-right: 0;
+}
+
+.view-card-note {
+  margin: var(--space-2) 0 0;
+  color: var(--text-2);
+}
+
+.view-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: 10px;
+}
+
+/* req-698 (D11): the pick of Review — one check row per review profile, one Review button below. */
+.assistant-review-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.assistant-review-row .row-check {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: var(--accent-fg);
+}
+
+.assistant-review-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.assistant-review-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.assistant-attach-list .assistant-picker-row:hover:not(:disabled),
+.assistant-attach-list .assistant-picker-row.active {
+  background: var(--hover-bg-strong);
+}
+
+.assistant-attach-list .assistant-picker-row:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+/* The vault list it opens: as wide as a path wants, never wider than the anchored surface allows. */
+.assistant-picker.assistant-attach-list {
+  width: 360px;
+}

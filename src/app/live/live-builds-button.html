@@ -1,0 +1,117 @@
+@if (view(); as v) {
+  @if (v.mode !== 'none') {
+    <button
+      type="button"
+      class="rb"
+      data-rail-foot="live-builds"
+      [class.on]="menu() !== null"
+      aria-haspopup="menu"
+      [attr.aria-expanded]="menu() !== null"
+      [attr.aria-label]="titleKey() | t: { build: v.build }"
+      [title]="titleKey() | t: { build: v.build }"
+      (click)="toggle($event)"
+    >
+      <app-icon name="git-merge" />
+      @if (v.dot) {
+        <span class="dot" aria-hidden="true"></span>
+      }
+    </button>
+  }
+
+  @if (menu(); as m) {
+    <!-- While a switch is on its way (handed over here, or a launcher works) every switch control is off. -->
+    <div class="ctx-backdrop" appOverlayGuard (pointerdown)="close()" (contextmenu)="$event.preventDefault(); close()"></div>
+    <div class="ctx-menu live-menu" role="menu" [attr.aria-label]="'live.menu.label' | t" [style.left.px]="m.x" [style.bottom.px]="m.bottom">
+      @switch (v.mode) {
+        @case ('trial') {
+          @if (rejecting()) {
+            <ng-container *ngTemplateOutlet="rejectForm" />
+          } @else {
+            @if (v.warning !== null) {
+              <p class="live-line live-quiet">{{ failureKey(v.warning) | t }}</p>
+            }
+            <button type="button" role="menuitem" class="live-row" data-live="accept" [disabled]="locked()" (click)="accept()">
+              <app-icon name="check" /><span class="live-name">{{ 'live.menu.accept' | t: { build: v.build } }}</span>
+            </button>
+            <div class="ctx-sep" role="separator"></div>
+            <button type="button" role="menuitem" class="live-row" data-live="reject" [disabled]="locked()" (click)="rejecting.set(true)">
+              <app-icon name="rotate-ccw" /><span class="live-name">{{ 'live.menu.reject' | t }}</span>
+            </button>
+          }
+        }
+        @case ('switching') {
+          <p class="live-line">{{ ('live.step.' + v.step) | t: { build: v.build } }}</p>
+        }
+        @case ('stuck') {
+          @if (rejecting()) {
+            <ng-container *ngTemplateOutlet="rejectForm" />
+          } @else {
+            <p class="live-line status-error">{{ 'live.stuck.line' | t: { build: v.build } }}</p>
+            @if (v.clearable) {
+              <button type="button" role="menuitem" class="live-row" data-live="clear" [disabled]="locked()" (click)="clear()">
+                <app-icon name="x" /><span class="live-name">{{ 'live.menu.clear' | t }}</span>
+              </button>
+            }
+            <button type="button" role="menuitem" class="live-row" data-live="reject" [disabled]="locked()" (click)="rejecting.set(true)">
+              <app-icon name="rotate-ccw" /><span class="live-name">{{ 'live.menu.reject' | t }}</span>
+            </button>
+          }
+        }
+        @case ('failed') {
+          @if (live.status()?.lastFailure; as failure) {
+            <p class="live-line status-error">{{ 'live.button.failed' | t: { build: failure.build } }}</p>
+            <p class="live-line live-quiet">{{ failureKey(failure.code) | t }}</p>
+          }
+          <button type="button" role="menuitem" class="live-row" data-live="dismiss" [disabled]="locked()" (click)="dismiss()">
+            <app-icon name="x" /><span class="live-name">{{ 'live.menu.dismiss' | t }}</span>
+          </button>
+        }
+        @case ('offer') {
+          <button type="button" role="menuitem" class="live-row two" data-live="try" [disabled]="locked()" (click)="tryOffer()">
+            <app-icon name="arrow-up" />
+            <span class="live-text">
+              <span class="live-name">{{ 'live.menu.try' | t: { build: v.build } }}</span>
+              <span class="live-quiet">{{ (v.kind === 'app' ? 'live.kind.app' : 'live.kind.service') | t }}</span>
+            </span>
+          </button>
+          @for (title of shownTitles(); track title) {
+            <p class="live-line live-quiet live-title">{{ title }}</p>
+          }
+          @if (moreTitles() > 0) {
+            <p class="live-line live-quiet">{{ 'live.menu.more' | t: { n: moreTitles() } }}</p>
+          }
+        }
+      }
+      @if (v.backTo !== null) {
+        <div class="ctx-sep" role="separator"></div>
+        <button type="button" role="menuitem" class="live-row two" data-live="back" [disabled]="locked()" (click)="back()">
+          <app-icon name="arrow-left" />
+          <span class="live-text">
+            <span class="live-name">{{ 'live.menu.back' | t: { build: v.backTo } }}</span>
+            <span class="live-quiet">{{ (live.status()?.backKind === 'app' ? 'live.kind.app' : 'live.kind.service') | t }}</span>
+          </span>
+        </button>
+      }
+      @if (live.error(); as error) {
+        <p class="live-line status-error">{{ errorKeys[error] | t }}</p>
+      } @else if (locked()) {
+        <p class="live-line live-quiet">{{ 'live.busy' | t }}</p>
+      }
+      <div class="ctx-sep" role="separator"></div>
+      <button type="button" role="menuitem" class="live-row" data-live="details" (click)="details()">
+        <app-icon name="settings" /><span class="live-name">{{ 'live.menu.details' | t }}</span>
+      </button>
+    </div>
+  }
+}
+
+<ng-template #rejectForm>
+  <form class="live-reject" (submit)="$event.preventDefault(); confirmReject()">
+    <label class="live-reject-label" for="live-reject-reason">{{ 'live.reject.label' | t }}</label>
+    <textarea id="live-reject-reason" rows="3" [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea>
+    <div class="live-reject-actions">
+      <button type="button" class="btn quiet" (click)="rejecting.set(false)">{{ 'live.reject.cancel' | t }}</button>
+      <button type="submit" class="btn" [disabled]="locked()">{{ 'live.reject.confirm' | t }}</button>
+    </div>
+  </form>
+</ng-template>

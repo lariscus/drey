@@ -1,0 +1,197 @@
+# Terminal
+
+The Terminal plugin runs real shells in a panel of the window and owns their processes. It is a block of its own because a shell can do everything the owner can do on the computer: what may start, which window may use it and what ends it are decided in one place, which can be switched off.
+
+This page opens the block *Terminal* of [Drey](../../../README.md#5-building-block-view), inside [Plugins](../README.md#the-plugins).
+
+## Context and scope
+
+### Responsibility
+
+**It is responsible for**
+
+- the panel with tabs and splits, and its settings page,
+- finding the shells of the computer and the owner's own profiles,
+- deciding whether a shell may start, in which folder, and which window may use it,
+- running the shells in a process of their own and keeping their output in bounds,
+- running a command for another plugin,
+- ending what it started: at closing, at quit, after a crash and at the next start.
+
+**It is not responsible for**
+
+- drawing the text of a terminal, with colors, fonts, copy and paste and links: the [Shell](../../shell/README.md), which hands the plugin a finished view,
+- what a program does that runs in a shell,
+- checking a command of another plugin: the plugin that hands it over, today Crew,
+- giving a model access: the plugin offers no tool and no text for a context.
+
+The plugin is off until the owner switches it on, and Drey has to be started again then.
+
+A **profile** is a shell that can be started: a program with arguments, perhaps a fixed folder and variables. A **session** is one running shell. It belongs to the window that started it. A **PTY** (pseudo terminal) makes a program believe that a person sits in front of it.
+
+### Interfaces
+
+**Offers**
+
+| Interface | Who uses it | What it is for |
+|---|---|---|
+| Panel, settings page, commands such as `terminal.new` | Owner | Open, split and set up terminals |
+| `CommandRuns`, the command runner | Crew, through the core | Run a checked command in a visible session |
+| Hidden command `terminal.takeRun` | Crew | Move a running command into the panel |
+
+**Uses**
+
+| Neighbour | What for |
+|---|---|
+| [Plugin host](../../plugin-host/README.md) | Calls between the two parts, settings, quit guard, the slot for the command runner |
+| [Vault layer](../../vault-layer/README.md) | The list of vaults, for the check of the start folder |
+| [Shell](../../shell/README.md) | Panel, status bar, the terminal view |
+| `node-pty` | Start and drive the shells |
+
+## Building block view
+
+![Terminal consists of TerminalPanel and PaneSession in the window, of TerminalService, ProfileCatalog, CommandRuns, PtyHostClient and the shell cleanup in the main process, and of HostCore in a process of its own](parts.svg)
+
+*The window never reaches a shell directly; the main process decides, and a third process runs.*
+
+### `TerminalPanel`: tabs and splits
+
+It owns the tabs and their splits (`TerminalTabs`), the header, the menus and the status bar items, and starts one `PaneSession` per pane. `SessionKeeper` saves the layout and brings back at most 20 tabs, with new shells; the settings can switch this off. `chooseStartFolder` chooses the start folder: the first repository of the workspace, else its main folder, else the active vault. The panel asks before closing a pane in which a program runs. Before a switch of the workspace it hands its layout to `KeptTerminals`, and the panel of a workspace that comes back takes its terminals again. If the panel leaves the page, because it moves to another dock for example, it keeps its sessions and shows them again where it appears next. The settings page for profiles and appearance belongs to it (`TerminalSettingsStore`).
+
+### `PaneSession`: one pane, one shell
+
+It connects one terminal view (`createXtermTerminal`, a part of the core) to one session: it sends keys and size, writes output and confirms it. It shows the end of a shell, or one sentence on why it did not start, with a button to try again. If the saved folder is refused, it tries the usual start folder once. While the panel can be seen, it asks every 1.5 seconds whether a program runs. ([A shell from start to end](capabilities/a-shell.md))
+
+### `TerminalService`: what may start
+
+Every request of a window for a shell passes it; only taking over a run goes to `CommandRuns`, which checks the window itself. It turns a profile id into a program, checks the start folder after links are followed (`resolveStartFolder`), removes Drey's own variables (`shellEnvironment`) and notes which window owns the session (`SessionRegistry`). It refuses a call for another window's session and ignores a late one for an ended session. A new message between window and shell needs its check here.
+
+### `ProfileCatalog`: the shells of this computer
+
+It finds the shells on first use and on refresh, and Drey's start does not wait for it: the system's shells, PowerShell, Visual Studio, WSL, Git Bash and what Windows Terminal knows. It adds the owner's own profiles, hides the hidden ones and picks the default. On macOS and Linux there are only the login shell and own profiles. A new source of shells belongs here.
+
+### `CommandRuns`: a command of another plugin
+
+It runs a command of another plugin in a session of its own. It confirms the output itself and sends it to the caller, and keeps the last 256 K characters for the panel. When the panel takes the run over, the same session goes on, and the caller then only hears the end. Stop ends the whole family of processes, and so does closing the pane of a run that was taken over.
+
+On Windows a helper (`RunJob`) keeps track of the family, so it stays known when the command itself has ended. What a command leaves running, such as an app it started, stays open: `RunLeftovers` tells the caller which programs these are until the last one is gone, and Stop still ends them. A browser the owner works in and Drey Service are let be. ([What a command leaves running](capabilities/closing-and-crashes.md#what-a-command-leaves-running))
+
+### `KeptTerminals`: the terminals of the projects not in front
+
+A switch of the workspace loads the page again, but what runs in its terminals goes on. `KeptTerminals` keeps them per window and workspace: the tabs as they stood, the last 512 K characters of each terminal, and how one ended meanwhile. It confirms the output, so no program stands still because nobody looks. When the workspace is in front again, its panel takes them back. The terminals of a workspace that was removed from the list go to the panel that is open, so that nobody loses sight of them.
+
+### `PtyHostClient`: the main process's side of the PTY host
+
+It is the main process's side of the PTY host. It starts the host with the first shell, matches replies to requests and turns a crash into an end for every session. It starts a crashed host again once; after a second crash the terminal stays off until Drey is started again.
+
+### `createQuitGuard`, `InstanceShellRecord` and `LostShells`: nothing is left behind
+
+`createQuitGuard` asks the owner before Drey quits while a program runs. On Windows `InstanceShellRecord` records the running shells in a file, and at the next start `sweepEarlierDreys` ends those that a killed Drey left behind, unless a program still runs in them. It ends a process only if parent, creation time and program prove that it is the recorded shell. `LostShells` ends the shells of a crashed host and what was started in them: on Windows when Drey quits, elsewhere at the crash. ([Closing, crashes and leftovers](capabilities/closing-and-crashes.md))
+
+### `HostCore`: the PTY host
+
+The PTY host is a separate process, and the only one that loads the native module `node-pty`. `HostCore` holds one PTY per session there. `OutputBatcher` collects output for 8 milliseconds or 64 K characters, and `FlowControl` pauses a program while more than 128 K characters are unconfirmed. The PTY host knows nothing about rights.
+
+## Runtime view
+
+The start of a shell, the way of its output, a quit and a crash are on the two capability pages. One flow crosses two plugins.
+
+### A command of a ticket moves into the panel
+
+```mermaid
+sequenceDiagram
+    participant C as Crew
+    participant R as CommandRuns
+    participant H as PtyHostClient
+    participant P as TerminalPanel
+    participant S as PaneSession
+    C->>R: run this command, folder, window (through the core)
+    R->>R: are the window and the folder there?
+    R->>H: spawn a session for this window
+    H-->>R: output
+    R-->>C: output, confirmed by CommandRuns
+    C->>P: take over this run
+    P->>S: new tab for the run
+    S->>R: adopt, with the size of the pane
+    R-->>C: moved
+    R-->>S: what was printed so far
+    H-->>S: further output
+```
+
+Nothing is started again: the panel takes the running session. Only the window that started the run can take it. If the run has ended or was taken already, the pane shows only that the terminal could not be started, and offers a new shell. The rule about profiles does not hold here: the caller has checked the command, and only the window and the folder have to exist. For a window that is gone nothing is started, because nobody could see the command or end it. Closing the pane ends the command with everything it started, as Stop in Crew does.
+
+## Crosscutting concepts
+
+### Data and state
+
+| Data | Kept where | Lifetime or what happens if it is lost |
+|---|---|---|
+| Own profiles, default, hidden ones, appearance, asking on close, bringing tabs back | The plugin's settings on this computer | Detected shells and defaults apply |
+| Tabs, splits and their folders | The same place | The panel starts with one terminal |
+| Detected shells, sessions and their windows | Memory of the main process | Detected again; sessions end |
+| Record of running shells (Windows only) | A file per running Drey, in the user data folder | After a hard end of Drey, shells may stay |
+| What a shell printed | Memory of the window; its last part also in memory of the main process, for the return after a switch | Gone when the pane closes; never written to disk |
+
+### Rules
+
+The rules of each flow are on its capability page. Three invariants hold for the whole plugin, and other documents refer to them by their number.
+
+##### INV-TERM-01 The window and the vault never decide what runs
+
+A shell starts from a profile that was found on this computer or that the owner made in the settings. It starts in a folder of the open workspace or in the home folder. The window sends only the name of the profile and a folder.
+
+**Why:** A cloned repository could claim in its files that a profile is a certain command. If Drey believed that, opening a folder would be enough to run a stranger's program with the owner's rights.
+
+**How:** `TerminalService` looks up the profile and refuses an unknown one. It follows links before it judges the folder, so a link inside a vault does not lead out of it. An own profile may have a fixed folder elsewhere, because the owner wrote it.
+
+**Limits:** Own profiles are written by the settings page, which is in the window. A script in the window could therefore add one. It gains nothing by it: it could type into a shell anyway. A command of another plugin comes in on the other way described above.
+
+**Held by:** `terminal-service.spec.ts` (unknown profile, folder outside), `start-folder.spec.ts` (links).
+
+##### INV-TERM-02 A session belongs to one window and ends with it
+
+Only the window that started a session can write to it, resize it or end it, and only that window gets its output. When the window closes, loads its page anew or crashes, or when Drey quits, the session ends. A switch of the workspace is the exception: the session goes on for the same window, and its panel takes it back when the workspace is in front again. A program that a command of another plugin left running after its own end is no session: it stays until it ends, is stopped, or the owner agrees to end it when Drey quits.
+
+**Why:** A server in a closed window would go on running and hold its port. Nobody could see it or stop it.
+
+**How:** `SessionRegistry` in the main process notes the window for each session, and every call is checked against it. `WindowWatch` tells when the page of a window is gone. After a switch of the workspace `LeavingPage` hands the sessions to `KeptTerminals` instead of ending them. They are still sessions of this window: the question at quit counts them, and closing the window ends them. How sessions end in each case is on [Closing, crashes and leftovers](capabilities/closing-and-crashes.md).
+
+**Held by:** `terminal-service.spec.ts` (only its own window, no shell for a page that is gone), `window-watch.spec.ts` (when a page is gone), `command-runs.spec.ts` (commands and everything they started), `lost-shells.spec.ts` (after a crash of the PTY host), `quit-guard.spec.ts` and `running-programs.spec.ts` (the question), `leaving-page.spec.ts` (what ends with a page), `kept-terminals.spec.ts` (what goes on after a switch).
+
+##### INV-TERM-03 A model never touches a terminal
+
+The plugin offers nothing to a model: no tool, no text for its context. Output goes to the window that owns the session, or to the plugin that started a command, and to nobody else.
+
+**Why:** With a shell a model would have all the owner's rights. And what a terminal shows may contain passwords. The rules about [what a model may read](../../../README.md#inv-sys-05-the-core-decides-what-may-reach-a-model-connection) are about vaults and do not help here.
+
+**Limits:** The plugin that started a command gets its output and is responsible for what it does with it. What a program does that the owner starts in a shell is outside the plugin, also if it is an AI program.
+
+**Held by:** `no-terminal-tools.spec.ts`. It starts the plugin and checks that it registers no tool, and looks through the tools of a model call, of Drey's MCP server and of Mission Control's chat.
+
+| Rule | Why | Held by |
+|---|---|---|
+| Load `node-pty` only in the PTY host. | A crash in native code would take the main process and unsaved notes with it. | *nothing* |
+| Never end a process because of its id alone. | The id may belong to another program by now. | `leftover-shells.spec.ts`, `start-sweep.spec.ts`, `lost-shells.spec.ts` |
+| Confirm each piece of output once, after the view has processed it. | The program waits for ever, or the window drowns. | *nothing* for the window; `host-core.spec.ts` proves the waiting |
+
+## Architecture decisions
+
+**The window names a profile and a folder, never a command line.** A compromised window or a cloned vault must not define what runs. The price is that every new way to start something needs its own check in the main process. ([ADR-0122](../../../../09_architecture_decisions/0122-terminal-plugin-node-pty-pty-host-and-shell-trust-boundary.md))
+
+**The shells run in a process of their own.** A crash of native code or a flood of output must not take down the process that saves notes. The price is a second protocol and a confirmation for each piece of output. ([ADR-0122](../../../../09_architecture_decisions/0122-terminal-plugin-node-pty-pty-host-and-shell-trust-boundary.md))
+
+**The plugin is off by default.** It runs programs with the owner's rights, so the owner has to switch it on. ([ADR-0122](../../../../09_architecture_decisions/0122-terminal-plugin-node-pty-pty-host-and-shell-trust-boundary.md))
+
+**A command of another plugin is a terminal session.** It is then counted at quit, ends with its window and can move into the panel. A second process owner in Crew would have needed all of this again. The price is that the core accepts a command runner only from the plugin with the id `terminal`. ([ADR-0137](../../../../09_architecture_decisions/0137-a-command-a-plugin-runs-is-a-terminal-session.md))
+
+**A leftover process is ended only with proof.** Windows gives a freed process id to the next program. The price is that a shell may stay alive when one piece of proof is missing. ([Closing, crashes and leftovers](capabilities/closing-and-crashes.md#the-idea))
+
+## Risks and technical debt
+
+- On macOS and Linux nothing tells a busy shell from an idle one. A running program ends without a question, except commands of other plugins at quit.
+- On Windows each busy check starts a helper process, every 1.5 seconds for each terminal while the panel can be seen. It sees only the terminal's console, so the dot stays away for a window opened from the shell. The questions look closer.
+- On Windows closing an idle terminal waits for PowerShell to list what its shell started, usually about a second.
+- After a hard end of Drey, shells can live until the next start, and those with a running program longer. On macOS and Linux nothing looks for them.
+- At quit, ending the commands of other plugins may take six seconds, and five more for each one whose helper is missing or gone.
+- On Windows each command of another plugin starts a PowerShell of its own that keeps track of what it starts. The command waits for it, about half a second to a second. If it takes more than three, the command starts without, and so does every later one until Drey is started again. The helper stays as long as something the command started runs.
+- A command of another plugin is confirmed on arrival, so nothing holds back a flood of its output until the panel takes it over.
+- Whether the core may know this plugin by name is not decided. ⚠ open. Recommendation: accept it and list it among the known exceptions of [INV-SYS-04](../../../README.md#inv-sys-04-the-core-and-the-plugins-meet-only-in-registries-and-the-sdk).

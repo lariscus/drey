@@ -1,0 +1,11 @@
+{
+  "id": "backlinks",
+  "name": "Backlinks",
+  "version": "1.0.0",
+  "requires": { "sdk": "1.208" },
+  "description": "Lists every note that links to the open one, and opens it at the line.",
+  "author": "Drey",
+  "main": "main/index.js",
+  "renderer": "renderer/index.js",
+  "css": ["renderer/backlinks.css"]
+}

@@ -1,0 +1,136 @@
+/**
+ * `electron/ipc/` -- the `ipcMain.handle` registrations, split by domain
+ * (they were one 300-line function in `main.ts`). Each `register*Handlers`
+ * takes exactly the collaborators its channels need; `registerIpcHandlers`
+ * wires them from the composition root in `main.ts`.
+ */
+import { execFile } from 'node:child_process';
+import { BrowserWindow } from 'electron';
+import { AppConfigStore } from '../app-config';
+import { CaptureHotkey } from '../capture-hotkey';
+import { GlobalShortcuts } from '../global-shortcuts';
+import { DailyNoteManager } from '../daily-note';
+import { ExternalFileGate } from '../external-open';
+import { NoteHistoryStore } from '../../packages/workspace/src/note-history/note-history-store';
+import { LlmClient, LlmDebugLog, LlmTaskRegistry } from '../llm';
+import { McpHttpTransport } from '../mcp';
+import { McpClientManager } from '../mcp-client';
+import { NoteManager } from '../note-manager';
+import { PluginHost, PluginInstaller } from '../plugin-host';
+import { SessionBackupStore } from '../session';
+import { SpellcheckService } from '../spellcheck';
+import type { PlantUmlRenderer } from '../plantuml';
+import { VaultManager } from '../vault-manager';
+import type { SystemClipboardCopier } from '../system-clipboard';
+import { registerClipboardHandlers } from './clipboard-handlers';
+import { registerDictationHandlers } from './dictation-handlers';
+import { registerAppHandlers } from './app-handlers';
+import { registerConfigHandlers } from './config-handlers';
+import { ExitBridge } from './exit-bridge';
+import { registerExitHandlers } from './exit-handlers';
+import { registerExternalHandlers } from './external-handlers';
+import { registerExportHandlers } from './export-handlers';
+import { registerLlmHandlers } from './llm-handlers';
+import { registerMcpHandlers } from './mcp-handlers';
+import { McpWriteBridge } from './mcp-write-bridge';
+import { OpenDocsBridge } from './open-docs-bridge';
+import { ToolApprovalBridge } from './tool-approval-bridge';
+import { registerPluginHandlers } from './plugin-handlers';
+import { registerQueryHandlers } from './query-handlers';
+import { registerReviewHandlers } from './review-handlers';
+import { registerSessionHandlers } from './session-handlers';
+import { registerSpellHandlers } from './spell-handlers';
+import { registerPlantUmlHandlers } from './plantuml-handlers';
+import { registerBudgetHandlers } from './budget-handlers';
+import { registerServiceHandlers } from './service-handlers';
+import type { DreyService } from '../service';
+import { registerConversationHandlers } from './conversation-handlers';
+import type { ConversationChats, ConversationTurns } from '../conversation';
+import type { BudgetService } from '../budget';
+import { registerUpdateHandlers } from './update-handlers';
+import { registerVaultHandlers } from './vault-handlers';
+import { registerWorkspaceHandlers } from './workspace-handlers';
+import type { WorkspaceManager } from '../workspace';
+import type { ExternalVaultChanges } from '../vault-change-announcer';
+import { UpdateService } from '../updater/update-service';
+
+export { McpWriteBridge } from './mcp-write-bridge';
+export { ToolApprovalBridge } from './tool-approval-bridge';
+export { OpenDocsBridge } from './open-docs-bridge';
+export { ExitBridge } from './exit-bridge';
+
+export interface IpcHandlerDeps {
+  getMainWindow: () => BrowserWindow | null;
+  /** Quits through the exit prompt and runs the step once the window is closed. */
+  quitThen: (step: () => void) => void;
+  sessionBackups: SessionBackupStore;
+  noteHistory: NoteHistoryStore;
+  vaultManager: VaultManager;
+  /** The workspaces (ADR-0116, req-494). */
+  workspaces: WorkspaceManager;
+  dailyNotes: DailyNoteManager;
+  noteManager: NoteManager;
+  appConfig: AppConfigStore;
+  llm: LlmClient;
+  llmTasks: LlmTaskRegistry;
+  llmDebug: LlmDebugLog;
+  spellcheck: SpellcheckService;
+  /** PlantUML through the installed jar (req-654c). */
+  plantuml: PlantUmlRenderer;
+  /** The month budget per API key (req-871). */
+  budgets: BudgetService;
+  /** Drey's side of Drey Service. */
+  dreyService: DreyService;
+  /** The responders' turns and their Stop (req-878, ADR-0133). */
+  conversationTurns: ConversationTurns;
+  /** The base's chat notes served to the window (req-945, ADR-0133). */
+  conversationChats: ConversationChats;
+  /** The Files panel's copy as a file list on the system clipboard (req-765). */
+  systemClipboard: SystemClipboardCopier;
+  mcpHttp: McpHttpTransport;
+  mcpWriteBridge: McpWriteBridge;
+  mcpClients: McpClientManager;
+  toolApprovalBridge: ToolApprovalBridge;
+  openDocsBridge: OpenDocsBridge;
+  syncMcpClients: () => void;
+  exitBridge: ExitBridge;
+  externalFiles: ExternalFileGate;
+  stdioBridgePath: () => string;
+  syncMcpHttp: () => Promise<void>;
+  syncVaultWatcher: () => Promise<void>;
+  syncWindowIcon: () => void;
+  captureHotkey: CaptureHotkey;
+  /** The system-wide chords of global plugin commands (SDK 1.37, req-75 W5a). */
+  globalShortcuts: GlobalShortcuts;
+  /** `force`: the owner asked to re-read every note (D-161 review). */
+  fullVaultRefresh: (force?: boolean) => void;
+  announceVaultChange: (changes: ExternalVaultChanges) => void;
+  pluginHost: PluginHost;
+  pluginInstaller: PluginInstaller;
+  updateService: UpdateService;
+}
+
+export function registerIpcHandlers(deps: IpcHandlerDeps): void {
+  registerAppHandlers(deps.getMainWindow, deps.quitThen);
+  registerExportHandlers(deps.getMainWindow, deps.vaultManager);
+  registerSessionHandlers(deps);
+  registerVaultHandlers(deps);
+  registerExitHandlers(deps);
+  registerExternalHandlers(deps);
+  registerWorkspaceHandlers(deps);
+  registerQueryHandlers(deps);
+  registerLlmHandlers(deps);
+  registerConfigHandlers(deps);
+  registerMcpHandlers(deps);
+  registerSpellHandlers(deps);
+  registerPlantUmlHandlers(deps);
+  registerBudgetHandlers(deps);
+  registerServiceHandlers(deps);
+  registerConversationHandlers(deps);
+  registerClipboardHandlers(deps);
+  registerDictationHandlers({ platform: process.platform, run: execFile });
+  registerReviewHandlers(deps);
+  registerPluginHandlers(deps);
+  registerUpdateHandlers(deps);
+}
+export { liveActionOf, registerLiveHandlers } from './live-handlers';

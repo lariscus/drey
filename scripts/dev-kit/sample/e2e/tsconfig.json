@@ -1,0 +1,5 @@
+{
+  "extends": "@drey/plugin-tools/tsconfig.renderer.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": [".", "../playwright.config.ts"]
+}

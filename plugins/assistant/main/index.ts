@@ -1,0 +1,519 @@
+import type {
+  MainPluginContext,
+  MainPluginModule,
+  SdkTaskRecord,
+  TaskQueryProvider,
+} from '../../../shared/plugin-api';
+import type { VaultStatus } from '../../../shared/plugin-api/vault-types';
+import type { ChatNoteView, ChatSummary } from '../shared/chat-note.js';
+import { SEEDED_VAULTS_KEY, folderExists, promptsToSeed } from '../shared/seed-prompts.js';
+import {
+  TASKS_LIST_SPEC,
+  hydrateTaskRecords,
+  runTasksListTool,
+} from './tasks-tool.js';
+import {
+  extensionOf,
+  externalFileKind,
+  stagedAttachmentsDir,
+  uniqueStagedName,
+} from '../shared/stage.js';
+import { ChatEngine } from './chat-engine';
+import { sdkChatOptions } from './sdk-chat-options';
+import { AssistantResponder } from './assistant-responder';
+import { AssistantPromptLayers } from './assistant-prompt-layers';
+import { ensureLayerFile } from './ensure-layer-file';
+import { BuildRelay } from './build-tool';
+import { ViewRelay } from './view-tool';
+import { TurnManifestStore } from '../../../shared/node/turn-manifest-store';
+import { DocumentSeenStore } from './document-seen-store';
+import { ChatSideFiles } from './chat-side-files';
+import { sideFileDisk } from './side-file-disk';
+import { manifestViewOf } from '../../../shared/llm';
+import { fromPrivate, gatedTasks, heldTask } from '../../../shared/vault-tools';
+import { MODEL_CHAT } from '../shared/ask';
+import { chatPrivacy } from './chat-privacy';
+import { hostReadJudge } from './replay-access';
+import { templateJudging } from './template-judge';
+import { DEFAULT_CHATS_DIR } from '../../../shared/structural-folders';
+import { formatDateTime } from '../../../shared/timestamp';
+import { createTemplateTools } from './template-tools';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { app } from 'electron';
+import * as path from 'node:path';
+
+/**
+ * Flattens the tree-shaped `ctx.vault.list()` result into vault-relative
+ * file paths (`children` recursed). `ctx.vault.list()` is the ONLY port
+ * carrying non-`.md` files, so the staging-uniquing needs this walk —
+ * everything markdown-shaped goes through `listMarkdownFiles()` (flat).
+ */
+function flattenFileTree(
+  entries: readonly {
+    relativePath: string;
+    type: 'file' | 'directory';
+    children?: readonly unknown[];
+  }[],
+): string[] {
+  const out: string[] = [];
+  for (const entry of entries) {
+    if (entry.type === 'file') {
+      out.push(entry.relativePath);
+      continue;
+    }
+    out.push(...flattenFileTree((entry.children ?? []) as typeof entries));
+  }
+  return out;
+}
+
+/**
+ * The Assistant plugin's main entry (ADR-0044): the chat engine +
+ * chat-note store behind the chat-first panel (ADR-0048). The Actions engine
+ * went with req-481.
+ */
+const plugin: MainPluginModule = {
+  activate(ctx: MainPluginContext) {
+    // req-481: the two prompt files that replaced the Action templates, once per vault.
+    void seedPrompts(ctx);
+
+    // req-877 (ADR-0133): the chat notes are the base's store now; the Assistant reaches them through the port.
+    const chatStore = ctx.conversations.chatNotes;
+
+    // The registry view the chat engine and the scan ports share
+    // (ADR-0051): id + display name + the active flag (the scope
+    // resolution and the tools note both read it).
+    const vaultInfos = async (): Promise<
+      readonly { id: string; name: string; active: boolean; chatsDir?: string; exists: boolean }[]
+    > => {
+      return infosOf(await ctx.vault.listVaults());
+    };
+    const infosOf = (list: readonly VaultStatus[]) =>
+      list.map((vault) => ({
+        id: vault.id,
+        name: vault.name,
+        active: vault.active === true,
+        exists: vault.exists,
+        ...(vault.chatsDir !== undefined ? { chatsDir: vault.chatsDir } : {}),
+      }));
+    // What a running turn asks: the project it was sent from, not the one in front by now (ADR-0149).
+    const turnVaults = async () => {
+      const own = ctx.conversations.turnProject();
+      return own === null ? vaultInfos() : infosOf(own.vaults);
+    };
+    const turnWorkspaces = async () => ctx.conversations.turnProject()?.workspaces ?? ctx.vault.listWorkspaces();
+
+    // The embedding retrieval is gone (ADR-0072): what it left in the
+    // app's own data folder — the vector indexes and the downloaded
+    // model — is removed once, quietly.
+    const userData = app.getPath('userData');
+    for (const leftover of [
+      path.join(userData, 'plugins', ctx.pluginId, 'semantic-index'),
+      path.join(userData, 'models'),
+    ]) {
+      void rm(leftover, { recursive: true, force: true }).catch(() => undefined);
+    }
+
+    // req-581: one JSON line per note turn, kept on this machine, never in the vault (shared/node/turn-manifest-store.ts).
+    const manifests = new TurnManifestStore({
+      owner: 'assistant',
+      root: path.join(ctx.app.userRoot, ctx.pluginId, 'turn-manifests'),
+      files: {
+        readFile: (file) => readFile(file, 'utf8'),
+        writeFile: (file, text) => writeFile(file, text, 'utf8'),
+        mkdir: async (dir) => {
+          await mkdir(dir, { recursive: true });
+        },
+      },
+      log: (message, level) => ctx.log(message, level === 'error' ? 'warn' : level),
+      spend: (report) => ctx.usage.addSpend(report),
+    });
+
+    // req-674: the document text a chat's last turn saw, kept on this machine beside the manifests (document-seen-store.ts).
+    const seenDocuments = new DocumentSeenStore({
+      root: path.join(ctx.app.userRoot, ctx.pluginId, 'document-seen'),
+      files: {
+        readFile: (file) => readFile(file, 'utf8'),
+        writeFile: (file, text) => writeFile(file, text, 'utf8'),
+        mkdir: async (dir) => {
+          await mkdir(dir, { recursive: true });
+        },
+      },
+      log: (message, level) => ctx.log(message, level),
+    });
+
+    // What is kept beside a chat goes with it, and when it does.
+    const sideFiles = new ChatSideFiles({
+      stores: [manifests, seenDocuments],
+      notesIn: (vaultId, under) => ctx.vault.listMarkdownFiles({ vaultId, ...(under === undefined ? {} : { under }) }),
+      disk: sideFileDisk,
+      log: (message, level) => ctx.log(message, level),
+    });
+    ctx.vault.onChanged(({ kind, path: at, vaultId, from }) => {
+      if (at === undefined || vaultId === undefined) {
+        return;
+      }
+      if (kind === 'delete') {
+        chatEngine.forget(at);
+        void sideFiles.forget(vaultId, at);
+      } else if (kind === 'rename' && from !== undefined) {
+        chatEngine.follow(from.path, at);
+        void sideFiles.follow(from, { vaultId, path: at });
+      }
+    });
+
+    // req-684: a `build` call goes to the renderer (`chat:build`), its outcome comes back (`chat:buildResult`).
+    const buildRelay = new BuildRelay((call) => ctx.ipc.emit('chat:build', call));
+    // req-746: a `propose_view` call goes to the renderer, where the host checks it (`chat:view`); the verdict comes back (`chat:viewResult`).
+    const viewRelay = new ViewRelay((call) => ctx.ipc.emit('chat:view', call));
+    const promptLayers = new AssistantPromptLayers({
+      newWorkspacesIn: async () => (await ctx.vault.newWorkspacesIn?.()) ?? null,
+      workspaces: turnWorkspaces,
+      files: { read: (file) => readFile(file, 'utf8').catch(() => null) },
+      ensure: ensureLayerFile,
+      log: (message, level) => ctx.log(message, level),
+    });
+    // req-847: Settings → Assistant's *Default prompts* card — the defaults as composed now, and the file *Open* opens.
+    ctx.ipc.handle('prompts:defaults', () => promptLayers.states());
+    ctx.ipc.handle('prompts:open', (payload) => {
+      const id = (payload as { id?: unknown } | null)?.id;
+      return typeof id === 'string' ? promptLayers.openPath(id) : null;
+    });
+    // req-878 (ADR-0133): the model is the first responder — the base starts its turn and owns its Stop.
+    const responder = new AssistantResponder({
+      ask: (request, taskId) => chatEngine.ask(request, taskId),
+      cancel: (taskId) => void ctx.llm.cancelTask(taskId),
+      // req-581, req-945: a note turn's manifests, keyed by the reply's stamp — added to the base's read of the note.
+      annotations: async (chatPath) => {
+        const vaultId = (await vaultInfos()).find((vault) => vault.active)?.id;
+        const stored = vaultId === undefined ? [] : await manifests.read(vaultId, chatPath);
+        return stored.length === 0 ? null : { manifests: Object.fromEntries(stored.map((manifest) => [formatDateTime(new Date(manifest.at)), manifestViewOf(manifest)])) };
+      },
+    });
+    ctx.conversations.registerResponder(responder);
+    // D-293 (SDK 1.199): whether a chat has read *Private* content, so the base keeps its draft off the disk.
+    ctx.conversations.registerTargetPrivacy(MODEL_CHAT, (chatId) =>
+      chatPrivacy(chatId, {
+        vaults: () => ctx.vault.listAllVaults(),
+        notesIn: (vaultId, under) => ctx.vault.listMarkdownFiles({ vaultId, under }),
+        note: (id) => chatStore.read(id),
+        readPrivate: (id) => chatEngine.privateReads.holds(id),
+        lists: () => ctx.vault.listWorkspaces(),
+        judge: hostReadJudge(ctx.vault),
+      }),
+    );
+    const chatEngine = new ChatEngine(
+      chatStore,
+      () => ctx.appConfig.get(),
+      (messages, options) => ctx.llm.chat(messages, sdkChatOptions(options)),
+      () => ctx.llm.capabilities(),
+      {
+        // req-581: Pia's layers through the SDK's companion seam (the tickets plugin's provider), the
+        // tools a call offers as the host merges them, and the note turns' manifests on this machine.
+        companion: () => ctx.companion.layersProvider(),
+        // req-874: the base's title service after a new chat's first exchange.
+        titles: ctx.conversations.titles,
+        toolSpecs: (options) => ctx.llm.toolSpecs(sdkChatOptions(options)),
+        manifests,
+        seenDocuments,
+        discarded: (chatPath, vaultId) => sideFiles.forget(vaultId, chatPath),
+        vaultInFront: async () => (await vaultInfos()).find((vault) => vault.active)?.id ?? null,
+        activeVaultId: async () => (await turnVaults()).find((vault) => vault.active)?.id ?? null,
+        // req-817: the workspaces with Pia's right on their folders — the gate decides the reach inside one.
+        workspaces: turnWorkspaces,
+        // req-842: the owner rule over his personal and the active workspace's prompt layer.
+        promptLayers: () => promptLayers.composeAll(),
+        log: (message, level) => ctx.log(message, level),
+        // ADR-0141: an earlier turn's file, judged first (`judgeRead`), is read in the vault it was judged in — no other.
+        readVaultText: (path, vaultId) => ctx.vault.read(path, vaultId === null ? undefined : { vaultId }).catch(() => null),
+        judgeRead: hostReadJudge(ctx.vault),
+        // ADR-0141 rule 3 for the words of a model without tools (`words-only.ts`).
+        landingOf: (path, vaultId) => ctx.vault.landingOf(path, vaultId === null ? undefined : { vaultId }),
+        confirmOutside: (change) => ctx.vault.confirmWrite({ ...change, reason: 'private-read' }),
+        listVaults: turnVaults,
+        // req-654a: the attached note's open comments ride every turn (SDK 1.105).
+        openCommentCount: (path, vaultId) => ctx.vault.openCommentCount(path, { vaultId }),
+        resolveAssetPath: (path, vaultId) => ctx.vault.resolveAssetPath(path, vaultId === undefined ? undefined : { vaultId }),
+        readAssetBase64: async (abs) => {
+          try {
+            return Buffer.from(await readFile(abs)).toString('base64');
+          } catch {
+            return null;
+          }
+        },
+        onDelta: (taskId, text) => responder.delta(taskId, text),
+        onReasoning: (taskId, text) => responder.reasoning(taskId, text),
+        onToolEvent: (taskId, event) =>
+          responder.step(taskId, { phase: event.phase, id: event.id, name: event.name, argsJson: event.argsJson, ...(event.ok === undefined ? {} : { ok: event.ok }) }),
+        tasksTool: (access, onPrivate, ownVaults) => {
+          // Live at call time: the tasks plugin can (de)activate between
+          // asks only via an app restart, but the getter keeps the engine
+          // decoupled from the registration order.
+          const index = ctx.tasks.queryProvider();
+          if (index === null) {
+            return null;
+          }
+          // req-817: the tasks of a folder that is not released are not hers to see — the index is asked
+          // through the gate, so `tasks_list` and the task block answer from released folders only.
+          // H1 (round 3): and a task of a note the read deny list holds back is not listed either. Round 4: by the one
+          // rule of the vault tool set's `tasks_list` (Never read, a conversation's record, the app's own folders), and
+          // under the turn's right (H3).
+          const vaultIds = async (): Promise<string[]> => (await vaultInfos()).map((vault) => vault.id).filter((id) => ownVaults.has(id));
+          const gated = async (): Promise<TaskQueryProvider> => {
+            const vaults = await vaultInfos();
+            const chatsDirOf = (vaultId: string): string => vaults.find((vault) => vault.id === vaultId)?.chatsDir ?? DEFAULT_CHATS_DIR;
+            return gatedTasks(index, access, vaultIds, heldTask({ denyList: true, protectAppFolders: true, chatsDirOf }));
+          };
+          const provider: TaskQueryProvider = {
+            query: async (opts) => {
+              const records = await (await gated()).query(opts);
+              // The conversation binding: a task shown from a Private folder means the turn read one.
+              const right = records.length === 0 ? undefined : await access().catch(() => undefined);
+              if (records.some((record) => fromPrivate(right, record.vaultId, record.path))) {
+                await onPrivate();
+              }
+              return records;
+            },
+            setDone: (task, done) => index.setDone(task, done),
+            whenIndexed: (vaultId) => gatedTasks(index, access, vaultIds).whenIndexed!(vaultId),
+            unread: async (vaultId) => (await gated()).unread!(vaultId),
+          };
+          const vaultNames = async (): Promise<ReadonlyMap<string, string>> =>
+            new Map((await vaultInfos()).map((vault) => [vault.id, vault.name]));
+          return {
+            spec: TASKS_LIST_SPEC,
+            run: async (argsJson, signal) => {
+              const names = await vaultNames();
+              return runTasksListTool(provider, argsJson, { signal, vaultName: (id) => names.get(id) ?? id });
+            },
+            query: (opts) => provider.query(opts),
+          };
+        },
+        // Live at call time too: the folder is user-configurable
+        // (Settings → Workspace), and a fresh bundle carries its current
+        // name in the tool descriptions.
+        // The conversation binding: a turn refused before anything is sent fails with the catalog's sentence.
+        sentence: (key) => ctx.i18n.t(key),
+        // req-684: the `build` tool's work is the desk's — the renderer's hand-over seam runs the bar's Build.
+        build: (request, signal) => buildRelay.request(request, signal),
+        proposeView: (proposal, signal) => viewRelay.check(proposal, signal),
+        templateTools: (access, onPrivate, mayReadPrivate, bound) => {
+          // The library of the turn's project, also for a change whose question is answered after a switch.
+          const home = ctx.conversations.turnProject()?.vaults.find((vault) => vault.active);
+          const at = home === undefined ? {} : { vaultId: home.id };
+          return createTemplateTools({
+            templatesDir: () => ctx.appConfig.get().templates?.dir,
+            promptsDir: () => ctx.appConfig.get().templates?.promptsDir,
+            listMarkdownFiles: () => ctx.vault.listMarkdownFiles(at),
+            read: (path) => ctx.vault.read(path, at),
+            // D-274: a model's template write or delete never lands outside the vault through a folder link.
+            writeAnnounced: (path, content) => ctx.vault.writeAnnounced(path, content, { ...at, insideOnly: true }),
+            remove: async (path) => ctx.vault.delete(path, { ...at, insideOnly: true }),
+            landingRefusal: (path) => ctx.vault.landingRefusal(path, at),
+            // The group's write rule (ADR-0063): `confirm` shows the
+            // change in the shared diff first.
+            confirm:
+              ctx.appConfig.get().tools.templates.write === 'confirm'
+                ? (request) => ctx.vault.confirmWrite(request)
+                : null,
+            // ADR-0071: a model's deletion is always asked.
+            confirmDelete: (request) => ctx.vault.confirmWrite(request),
+            // ADR-0141: the template library is judged by the one read point, under the turn's reader.
+            ...templateJudging({ judgeRead: hostReadJudge(ctx.vault), access, active: async () => home ?? (await vaultInfos()).find((vault) => vault.active), mayReadPrivate, onPrivate, bound, landing: (path) => ctx.vault.landingOf?.(path, at) ?? Promise.resolve(path) }),
+          });
+        },
+      },
+    );
+
+    // -- the panel's task block (SDK 1.11) -----------------------------------
+    // Fence rows carry identity; the LIVE done/due state hydrates from the
+    // task provider at render time (ADR-0055's fresh-hydration rule). The
+    // checkbox toggle goes through the provider's setDone — the tasks
+    // plugin owns the line grammar, the assistant never edits task lines
+    // itself.
+    ctx.ipc.handle('tasks:hydrate', (payload) => {
+      const { records } = (payload ?? {}) as { records?: unknown };
+      if (!Array.isArray(records)) {
+        throw new Error('malformed tasks:hydrate payload');
+      }
+      const provider = ctx.tasks.queryProvider();
+      if (provider === null) {
+        return records as readonly SdkTaskRecord[];
+      }
+      return provider
+        .query({ includeDone: true })
+        .then((current) => hydrateTaskRecords(records as readonly SdkTaskRecord[], current));
+    });
+
+    ctx.ipc.handle('tasks:setDone', (payload) => {
+      const { task, done } = (payload ?? {}) as { task?: unknown; done?: unknown };
+      if (typeof task !== 'object' || task === null || typeof done !== 'boolean') {
+        throw new Error('malformed tasks:setDone payload');
+      }
+      const provider = ctx.tasks.queryProvider();
+      if (provider === null) {
+        throw new Error('The task index is not available.');
+      }
+      return provider.setDone(task as SdkTaskRecord, done);
+    });
+
+    ctx.ipc.handle('chat:buildResult', (payload) => buildRelay.settle(payload));
+    ctx.ipc.handle('chat:viewResult', (payload) => viewRelay.settle(payload));
+    // A window that starts, or starts over, answers no call from before: none of them waits any longer.
+    ctx.ipc.handle('chat:windowStarted', () => {
+      buildRelay.windowStarted();
+      viewRelay.windowStarted();
+    });
+
+    // req-945: the chat list, a note's read (with the manifests, the responder's annotations) and its truncation are
+    // the base's (`conversation:chats:*`).
+
+    // req-686 (board P1): Build pressed on the bar puts its line into the chat open in the panel — or a new chat
+    // when none is — so the proposal card appears there, as if "build it" had been said. A turn of Pia's with no
+    // words and the build in its meta; never part of a model's history (an empty answer is skipped by the replay).
+    ctx.ipc.handle('chat:appendBuild', async (payload) => {
+      const { path, ticket, note } = shape(payload) as { path?: unknown; ticket?: unknown; note?: unknown };
+      if ((path !== null && typeof path !== 'string') || typeof ticket !== 'string' || ticket === '') {
+        throw new Error('malformed chat:appendBuild payload');
+      }
+      let chatPath = path;
+      if (chatPath === null) {
+        const config = ctx.appConfig.get();
+        chatPath = await chatStore.create({
+          text: typeof note === 'string' ? `Build ${note.split('/').pop() ?? note}` : 'Build',
+          provider: config.llm.provider,
+          model: config.llm.model || null,
+        });
+      }
+      await chatStore.append(chatPath, {
+        role: 'assistant',
+        at: formatDateTime(new Date()),
+        meta: { build: { ticket, ...(typeof note === 'string' && note !== '' ? { note } : {}) } },
+        text: '',
+        attachments: [],
+        tool: [],
+        context: [],
+        contextStatus: null,
+        start: 0,
+      });
+      return { path: chatPath };
+    });
+
+    ctx.ipc.handle('chat:attachExternal', (payload) => {
+      // Files NOT yet in the vault: a native multi-select dialog, then each
+      // pick is staged into the vault (images hash-named via saveAsset,
+      // text files copied name-preserving under the reference note's
+      // attachments/) so the chat note's attachment links resolve and a
+      // replay re-reads them like any other attachment (ADR-0048).
+      const { referenceNote } = shape(payload) as { referenceNote?: unknown };
+      if (typeof referenceNote !== 'string') {
+        throw new Error('malformed chat:attachExternal payload');
+      }
+      return stageExternalFiles(ctx, referenceNote);
+    });
+  },
+};
+
+/**
+ * Writes the seed prompts (req-481) into the active vault's prompts folder when that folder does
+ * not exist and the vault was never seeded (the owner's choice A); remembers the vault so a deleted
+ * file never returns.
+ */
+async function seedPrompts(ctx: MainPluginContext): Promise<void> {
+  try {
+    const active = (await ctx.vault.listVaults()).find((vault) => vault.active);
+    if (active === undefined) {
+      return;
+    }
+    const seeded = (await ctx.config.get<string[]>(SEEDED_VAULTS_KEY)) ?? [];
+    if (seeded.includes(active.id)) {
+      return; // D-161: a seeded vault needs no walk of its tree at every start
+    }
+    const dir = ctx.appConfig.get().templates.promptsDir;
+    const todo = promptsToSeed(dir, folderExists(await ctx.vault.list(), dir), false);
+    for (const prompt of todo) {
+      await ctx.vault.writeAnnounced(prompt.path, prompt.text);
+    }
+    if (todo.length > 0) {
+      await ctx.config.set(SEEDED_VAULTS_KEY, [...seeded, active.id]);
+    }
+  } catch (error) {
+    ctx.log('prompts not seeded: ' + (error instanceof Error ? error.message : String(error)), 'warn');
+  }
+}
+
+/** One staged external file: the vault path it landed on, and its chip kind. */
+interface StagedFile {
+  path: string;
+  kind: 'file' | 'image';
+}
+
+/**
+ * Native multi-select, then copy each pick into the vault: images through
+ * the hash-named asset path, text files name-preserving and
+ * uniqued against the target folder (`report.md`, `report-2.md` — also
+ * across one batch). Anything neither text nor image is reported as
+ * skipped. Collisions and unreadable files skip instead of failing the
+ * batch — the renderer surfaces them as a quiet notice.
+ */
+async function stageExternalFiles(
+  ctx: MainPluginContext,
+  referenceNote: string,
+): Promise<{ staged: StagedFile[]; skipped: string[] }> {
+  const picked = await ctx.app.pickFile({
+    title: 'Attach files to the chat',
+    multiple: true,
+    filters: [
+      { name: 'Text and images', extensions: [...STAGE_DIALOG_EXTENSIONS] },
+      { name: 'All files', extensions: ['*'] },
+    ],
+  });
+  if (picked.length === 0) {
+    return { staged: [], skipped: [] };
+  }
+
+  const targetDir = stagedAttachmentsDir(referenceNote);
+  const existing = new Set(flattenFileTree(await ctx.vault.list()));
+  const staged: StagedFile[] = [];
+  const skipped: string[] = [];
+  for (const absolute of picked) {
+    const name = path.basename(absolute);
+    const kind = externalFileKind(name);
+    if (kind === null) {
+      skipped.push(name);
+      continue;
+    }
+    try {
+      if (kind === 'image') {
+        const bytes = await readFile(absolute);
+        const assetPath = await ctx.vault.saveAsset(
+          new Uint8Array(bytes),
+          extensionOf(name),
+          referenceNote,
+        );
+        staged.push({ path: assetPath, kind });
+        existing.add(assetPath);
+        continue;
+      }
+      const unique = uniqueStagedName(name, [...existing].map((p) => p.split('/').pop() ?? p));
+      const target = `${targetDir}/${unique}`;
+      await ctx.vault.writeAnnounced(target, await readFile(absolute, 'utf8'));
+      staged.push({ path: target, kind });
+      existing.add(target);
+    } catch {
+      skipped.push(name);
+    }
+  }
+  return { staged, skipped };
+}
+
+/** The dialog filter union — staging itself routes per file via `externalFileKind`. */
+const STAGE_DIALOG_EXTENSIONS = [
+  ...'md markdown mdx txt csv json ts js py c h cpp cs xml yaml yml log'.split(' '),
+  ...'png jpg jpeg webp gif'.split(' '),
+];
+
+function shape(payload: unknown): Record<string, unknown> {
+  return (payload ?? {}) as Record<string, unknown>;
+}
+
+export default plugin;

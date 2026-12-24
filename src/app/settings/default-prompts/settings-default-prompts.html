@@ -1,0 +1,29 @@
+<!-- i18n: catalog -->
+<!-- req-847 frames A and B. -->
+@if (shown()) {
+  <app-set-card [title]="'settings.default_prompts.title' | t" section="default-prompts">
+    @for (entry of prompts(); track entry.id + '/' + entry.row.key) {
+      <ng-container *ngTemplateOutlet="row; context: { $implicit: entry }" />
+    }
+    @if (profiles().length > 0) {
+      <div class="sc-block dp-kind" data-default-prompts-kind="profile">
+        <p class="dp-kind-name">{{ 'settings.default_prompts.profiles' | t }}</p>
+      </div>
+      @for (entry of profiles(); track entry.id + '/' + entry.row.key) {
+        <ng-container *ngTemplateOutlet="row; context: { $implicit: entry }" />
+      }
+    }
+  </app-set-card>
+}
+
+<ng-template #row let-entry>
+  <app-set-row [label]="entry.row.label" [description]="entry.row.source" [attr.data-default-prompt]="entry.row.key">
+    @if (entry.row.difference) {
+      <p sc-desc class="sc-desc dp-changed">
+        <span>{{ 'settings.default_prompts.changed' | t }}</span>
+        <button type="button" class="dp-show" data-action="show-difference" (click)="showDifference(entry)">{{ 'settings.default_prompts.show_difference' | t }}</button>
+      </p>
+    }
+    <button type="button" class="ghost" data-action="open" (click)="open(entry)">{{ 'settings.default_prompts.open' | t }}</button>
+  </app-set-row>
+</ng-template>

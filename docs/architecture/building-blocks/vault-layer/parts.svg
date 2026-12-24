@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 642" width="976" height="642" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<title>Drey / Vault layer: building blocks</title>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
+<rect width="976" height="642" fill="#FFFFFF"/>
+<rect x="8" y="8" width="150" height="80" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="83" y="35" font-size="15" text-anchor="middle" font-weight="600">Shell</text>
+<text x="83" y="53" font-size="13" text-anchor="middle" fill="#52606D">edits, file tree,</text>
+<text x="83" y="71" font-size="13" text-anchor="middle" fill="#52606D">settings</text>
+<path d="M83 91V114" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="170" y="8" width="150" height="80" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="245" y="35" font-size="15" text-anchor="middle" font-weight="600">Vault toolset</text>
+<text x="245" y="53" font-size="13" text-anchor="middle" fill="#52606D">what models read</text>
+<text x="245" y="71" font-size="13" text-anchor="middle" fill="#52606D">and write</text>
+<path d="M245 91V114" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="332" y="8" width="150" height="80" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="407" y="35" font-size="15" text-anchor="middle" font-weight="600">Plugin host</text>
+<text x="407" y="53" font-size="13" text-anchor="middle" fill="#52606D">plugin calls and</text>
+<text x="407" y="71" font-size="13" text-anchor="middle" fill="#52606D">save hooks</text>
+<path d="M407 91V114" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="494" y="8" width="150" height="80" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="569" y="44" font-size="15" text-anchor="middle" font-weight="600">Conversation core</text>
+<text x="569" y="62" font-size="13" text-anchor="middle" fill="#52606D">chat notes</text>
+<path d="M569 91V114" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="656" y="8" width="150" height="80" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="731" y="35" font-size="15" text-anchor="middle" font-weight="600">Read point</text>
+<text x="731" y="53" font-size="13" text-anchor="middle" fill="#52606D">reads the access</text>
+<text x="731" y="71" font-size="13" text-anchor="middle" fill="#52606D">lists</text>
+<path d="M731 91V114" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="818" y="8" width="150" height="80" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="893" y="35" font-size="15" text-anchor="middle" font-weight="600">Crew</text>
+<text x="893" y="53" font-size="13" text-anchor="middle" fill="#52606D">Drey Service saves</text>
+<text x="893" y="71" font-size="13" text-anchor="middle" fill="#52606D">notes</text>
+<path d="M893 91V114" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="8" y="118" width="960" height="424" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<text x="22" y="141" font-size="17" font-weight="700">Drey / Vault layer</text>
+<rect x="22" y="152" width="302.7" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="173.3" y="188" font-size="15" text-anchor="middle" font-weight="600">NoteManager</text>
+<text x="173.3" y="206" font-size="13" text-anchor="middle" fill="#52606D">saves a tab's note, then tells plugins</text>
+<rect x="336.7" y="152" width="302.7" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="488" y="179" font-size="15" text-anchor="middle" font-weight="600">VaultManager</text>
+<text x="488" y="197" font-size="13" text-anchor="middle" fill="#52606D">file operations: lists, reads, creates,</text>
+<text x="488" y="215" font-size="13" text-anchor="middle" fill="#52606D">moves and deletes</text>
+<rect x="651.3" y="152" width="302.7" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="802.7" y="179" font-size="15" text-anchor="middle" font-weight="600">ExternalFileGate</text>
+<text x="802.7" y="197" font-size="13" text-anchor="middle" fill="#52606D">opens and saves files the system hands</text>
+<text x="802.7" y="215" font-size="13" text-anchor="middle" fill="#52606D">over</text>
+<rect x="22" y="244" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="173.3" y="271" font-size="15" text-anchor="middle" font-weight="600">LinkRewriter</text>
+<text x="173.3" y="289" font-size="13" text-anchor="middle" fill="#52606D">keeps links working across a rename</text>
+<rect x="336.7" y="244" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="271" font-size="15" text-anchor="middle" font-weight="600">CommentFiles</text>
+<text x="488" y="289" font-size="13" text-anchor="middle" fill="#52606D">the second file beside a note</text>
+<rect x="651.3" y="244" width="302.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="802.7" y="271" font-size="15" text-anchor="middle" font-weight="600">DailyNoteManager</text>
+<text x="802.7" y="289" font-size="13" text-anchor="middle" fill="#52606D">creates a day's note from a template</text>
+<rect x="22" y="318" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="252" y="345" font-size="15" text-anchor="middle" font-weight="600">VaultChangeAnnouncer</text>
+<text x="252" y="363" font-size="13" text-anchor="middle" fill="#52606D">tells window and plugins what changed</text>
+<rect x="494" y="318" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="724" y="345" font-size="15" text-anchor="middle" font-weight="600">NoteSweeper</text>
+<text x="724" y="363" font-size="13" text-anchor="middle" fill="#52606D">reads all notes once for all plugins</text>
+<rect x="22" y="392" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="252" y="419" font-size="15" text-anchor="middle" font-weight="600">VaultManager</text>
+<text x="252" y="437" font-size="13" text-anchor="middle" fill="#52606D">the registry: which folders are vaults, which is active</text>
+<rect x="494" y="392" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="724" y="419" font-size="15" text-anchor="middle" font-weight="600">WorkspaceManager</text>
+<text x="724" y="437" font-size="13" text-anchor="middle" fill="#52606D">groups folders and keeps their access lists</text>
+<rect x="22" y="466" width="460" height="62" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="252" y="493" font-size="15" text-anchor="middle" font-weight="600">GuardedNoteWriter</text>
+<text x="252" y="511" font-size="13" text-anchor="middle" fill="#52606D">locks, checks and replaces a note</text>
+<rect x="494" y="466" width="460" height="62" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="724" y="493" font-size="15" text-anchor="middle" font-weight="600">NoteHistoryStore</text>
+<text x="724" y="511" font-size="13" text-anchor="middle" fill="#52606D">keeps replaced texts outside the vault</text>
+<rect x="8" y="572" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="164" y="599" font-size="15" text-anchor="middle" font-weight="600">Vault folders</text>
+<text x="164" y="617" font-size="13" text-anchor="middle" fill="#52606D">the owner's Markdown files</text>
+<path d="M164 545V568" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="332" y="572" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="488" y="599" font-size="15" text-anchor="middle" font-weight="600">User data folder</text>
+<text x="488" y="617" font-size="13" text-anchor="middle" fill="#52606D">registry, history, locks</text>
+<path d="M488 545V568" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="656" y="572" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="812" y="599" font-size="15" text-anchor="middle" font-weight="600">Operating system</text>
+<text x="812" y="617" font-size="13" text-anchor="middle" fill="#52606D">trash, dialogs, other programs</text>
+<path d="M812 545V568" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+</svg>

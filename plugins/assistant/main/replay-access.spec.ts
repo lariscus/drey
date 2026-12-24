@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { heldRefusal, hostReadJudge, judgeReplay, NOT_JUDGED, type ReadJudge } from './replay-access';
+import { recordedAttachments } from './conversation-binding';
+import type { ChatNoteTurn } from '../shared/chat-note';
+
+/**
+ * ADR-0141 (review of the one read point, H1): the replay's files judged at the read point — in the vault each was
+ * attached from, else the active one, never another; a host without a read point closes every file.
+ */
+function turn(overrides: Partial<ChatNoteTurn>): ChatNoteTurn {
+  return { role: 'user', at: null, meta: {}, text: '', attachments: [], tool: [], context: [], contextStatus: null, start: 0, ...overrides };
+}
+
+describe('the replay at the read point', () => {
+  it('judges each earlier file in its stored vault, else the active one, for the turn’s reader', async () => {
+    const asked: Array<[string, string | undefined, boolean]> = [];
+    const judge: ReadJudge = async (path, opts) => {
+      asked.push([path, opts.vaultId, opts.mayReadPrivate]);
+      return { closed: path === 'deny/x.md' ? 'closed' : null, private: path === 'p/q.md' };
+    };
+    const stored = { kind: 'note' as const, path: 'deny/x.md', vaultId: 'v2' };
+    const turns = [
+      turn({ attachments: [stored, { kind: 'note', path: 'a.md' }], meta: { selection: { path: 'p/q.md', vault: 'v3' } } }),
+      turn({ role: 'assistant', text: 'A.' }),
+    ];
+    const access = await judgeReplay(turns, judge, { activeVaultId: 'v1', mayReadPrivate: false });
+    expect(asked).toEqual([
+      ['deny/x.md', 'v2', false],
+      ['a.md', 'v1', false],
+      ['p/q.md', 'v3', false],
+    ]);
+    expect(access.closed(0, 'deny/x.md')).toBe('closed');
+    expect(access.closed(0, 'a.md')).toBeNull();
+    expect(access.quoteClosed(0)).toBe(false);
+    expect(access.vaultOf(0, 'deny/x.md')).toBe('v2');
+    expect(access.vaultOf(0, 'a.md')).toBe('v1');
+    expect(access.private).toBe(true);
+    expect(heldRefusal(access, false, false)).toBe('bound');
+    expect(heldRefusal(access, true, false)).toBeNull();
+  });
+
+  it('refuses an unflagged turn while the lists cannot be read and earlier turns carried files; none carried, it runs', async () => {
+    const closed: ReadJudge = async () => ({ closed: 'lists unread', private: false });
+    const carried = await judgeReplay([turn({ attachments: [{ kind: 'note', path: 'a.md' }] })], closed, { activeVaultId: 'v1', mayReadPrivate: false });
+    expect(heldRefusal(carried, false, true)).toBe('unchecked');
+    expect(heldRefusal(carried, true, true)).toBeNull();
+    const none = await judgeReplay([turn({ text: 'q' })], closed, { activeVaultId: 'v1', mayReadPrivate: false });
+    expect(heldRefusal(none, false, true)).toBeNull();
+  });
+
+  it('a read point that fails closes the file', async () => {
+    const failing = hostReadJudge({ judgeRead: () => Promise.reject(new Error('down')) });
+    await expect(failing('a.md', { mayReadPrivate: true })).resolves.toEqual({ closed: NOT_JUDGED, private: false });
+  });
+
+  it('records each attachment with the vault main stamped, else the active vault', () => {
+    const recorded = recordedAttachments(
+      { note: { path: 'n.md', body: '', vaultId: 'v2' }, extraFiles: [{ path: 'e.md', body: '' }], images: ['i.png'], imageVaults: { 'i.png': 'v3' }, noteKey: null },
+      'v1',
+    );
+    expect(recorded).toEqual([
+      { kind: 'note', path: 'n.md', vaultId: 'v2' },
+      { kind: 'note', path: 'e.md', vaultId: 'v1' },
+      { kind: 'image', path: 'i.png', alt: '', vaultId: 'v3' },
+    ]);
+  });
+});

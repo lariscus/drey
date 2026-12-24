@@ -1,0 +1,202 @@
+/**
+ * The chat-note format's constants and shapes (ADR-0048): what a conversation note under the chats folder holds,
+ * read by `parse.ts` and written by `write.ts`. Owned by the base since req-877 (ADR-0133).
+ */
+import type { ManifestView } from '../../llm';
+import type { ViewPlan } from '../../plugin-api';
+import type { TurnUsage } from '../conversation';
+import type { ChatAnswerMeta, ChatQuestionMeta } from './chat-question.js';
+
+/** The fence tag around persisted tool calls/results/edit outcomes. */
+export const TOOL_FENCE_TAG = 'drey-tool';
+
+/** The fence tag around one assistant turn's model thinking (req-371). */
+export const THINKING_FENCE_TAG = 'drey-thinking';
+
+/** The fence tag around one ask turn's vault-context citations (ADR-0072). */
+export const CONTEXT_FENCE_TAG = 'drey-context';
+
+/** Frontmatter `kind:` marking an assistant conversation note (ADR-0048). */
+export const CHAT_KIND = 'chat';
+
+/** Turn text standing in for "this turn proposed an edit" (the outcome line carries the result). */
+export const EDIT_PROPOSAL_MARKER = '[Proposed a change to';
+
+/** What one answered turn cost in tokens (req-349) — the conversation model's `TurnUsage`, as a chat note's meta comment holds it. */
+export type ChatTurnUsage = TurnUsage;
+
+/** The `<!-- drey: … -->` payload under an Assistant heading. */
+export interface ChatTurnMeta {
+  durationMs?: number;
+  /** How long the model thought, first to last reasoning delta (req-423). */
+  thinkingMs?: number;
+  /** How long the turn's tools ran, first call's start to last call's end (req-423). */
+  toolsMs?: number;
+  model?: string;
+  usage?: ChatTurnUsage;
+  /** The model reached its output limit, so the answer ends early; the transcript says so under it. */
+  truncated?: true;
+  /** Beside `truncated`: the model's context window ended the answer, not its output limit. */
+  contextFull?: true;
+  /** req-684: this turn started a build — the transcript draws one line with its ticket. */
+  build?: ChatBuildMeta;
+  /** req-746: this turn proposed a view the host accepted — the transcript draws its card. */
+  view?: ChatViewMeta;
+  /** req-810: the questions this turn asked on cards — the transcript draws a card under the answer for each. */
+  questions?: ChatQuestionMeta[];
+  /** req-810: what the owner answered from those cards — on his turn that follows them. */
+  answers?: ChatAnswerMeta[];
+  /**
+   * Milestone 896: a model on this computer answered this turn from a *Local only* folder
+   * (an attachment, a retrieved section, a tool read) or from an earlier turn that did. Such a turn is never replayed
+   * to a model outside this computer, and its title is written by a local model only.
+   */
+  localOnly?: true;
+  /**
+   * Milestone 937 (H-a): on the owner's turn, the file the selection quoted into it came from
+   * (`vault`: its vault id); `{}` when the file was not known. Judged like an attached note for replay and the mark.
+   * M-a (review round 3): `'none'` stamps a new owner's turn that quotes no selection; absent = a turn from before.
+   */
+  selection?: ChatSelectionMeta | 'none';
+}
+
+/** The file of a quoted selection: its vault-relative path and vault id; both absent = not known. */
+export interface ChatSelectionMeta {
+  readonly path?: string;
+  readonly vault?: string;
+}
+
+/** req-684: a build a turn started: the analysis' ticket, and the note's file name (absent = a plain order). */
+export interface ChatBuildMeta {
+  readonly ticket: string;
+  readonly note?: string;
+}
+
+/**
+ * req-746: a view a turn proposed, as the host accepted it — the name, the layout clamped (what *Keep as view*
+ * hands the host again) and the plan the card draws, and her one sentence for the card.
+ */
+export interface ChatViewMeta {
+  readonly label: string;
+  readonly layout: unknown;
+  readonly plan: ViewPlan;
+  readonly sentence?: string;
+}
+
+/** One attachment link in the link-only block at the end of a User turn. */
+/**
+ * ADR-0141: `vaultId` is the vault main judged and read the file in, so a replay judges the same file again. It rides
+ * in the turn's meta comment as `attachmentVaults` (path → vault id), not in the link the owner reads; absent = a turn
+ * from before, read in the active vault.
+ */
+export type ChatNoteAttachment =
+  | { kind: 'note'; path: string; vaultId?: string }
+  | { kind: 'image'; path: string; alt: string; vaultId?: string };
+
+/**
+ * One persisted tool line inside a ```drey-tool fence — exactly one of
+ * `call` / `result` / `edit` per line. `arguments` keeps whatever the
+ * line parsed to (object when it was written readable, raw string
+ * otherwise); replay stringifies it back for `ChatToolCall.function`.
+ */
+export type ChatToolEntry =
+  | { kind: 'call'; id: string; name: string; arguments: unknown }
+  | { kind: 'result'; id: string; content: string }
+  | { kind: 'edit'; path: string; applied: boolean; after?: string }
+  /** An ASSISTANT turn: the sections its tool calls changed in the note — the row *written*. */
+  | { kind: 'written'; path: string; sections: string[] };
+
+/** One turn: `## User`, or an answer under the assistant's name (`speaker.ts`). Identity is the turn INDEX in the note. */
+export interface ChatNoteTurn {
+  role: 'user' | 'assistant';
+  /** Local ISO timestamp from the heading (`2026-09-13T14:32:00`), or null. */
+  at: string | null;
+  meta: ChatTurnMeta;
+  /** Body text without the attachment block, tool fences, or the meta comment. */
+  text: string;
+  /**
+   * Assistant turns only: the model's own reasoning of this turn
+   * (req-371), persisted inside a ````drey-thinking fence — display
+   * only, never replayed to the model. Absent when it sent none.
+   */
+  thinking?: string;
+  /** User turns only: the trailing link-only block. */
+  attachments: ChatNoteAttachment[];
+  /** ```drey-tool lines in persisted order. */
+  tool: ChatToolEntry[];
+  /** ```drey-context citations (ADR-0072): what this turn was given; assistant turns only. */
+  context: ChatContextEntry[];
+  /** Why a chip-on turn retrieved nothing (`null` when off or hits came back). */
+  contextStatus: ChatContextStatus | null;
+  /** Char offset of this turn's heading — `truncateFrom` slices here. */
+  start: number;
+}
+
+/**
+ * One persisted citation line inside a ```drey-context fence.
+ */
+export interface ChatContextEntry {
+  /** The vault's display name; absent on notes written before it existed. */
+  vault?: string;
+  path: string;
+  heading: string;
+  line: number;
+}
+
+/**
+ * What happened when this turn asked the vault (ADR-0072): persisted as a
+ * `{"status":…}` line inside the ```drey-context fence whenever the Vault
+ * chip was on but produced NO hits — so the panel can say WHY nothing
+ * came back (nothing found / no section index / the lookup failed / the
+ * custom selection references no registered vault) instead of staying
+ * silent. Plain hits carry no status, just cites.
+ *
+ * `disabled` and the `floor` of `empty` are only read, never written:
+ * notes from before milestone 80 carry them (the embedding retrieval was
+ * switched off / nothing scored above its floor).
+ */
+export type ChatContextStatus =
+  | { kind: 'empty'; floor?: number }
+  | { kind: 'unavailable' }
+  | { kind: 'disabled' }
+  | { kind: 'unregistered' }
+  | { kind: 'error'; message: string };
+
+/** The frontmatter fields a chat note reads. Everything else is the user's. */
+export interface ChatNoteFrontmatter {
+  kind: string | null;
+  provider: string | null;
+  model: string | null;
+  session: string | null;
+  title: string | null;
+  created: string | null;
+  updated: string | null;
+  /**
+   * The document the chat is bound to, as the app's doc key
+   * (`vaultId::relativePath`); null/absent = an unbound chat (req: the
+   * panel follows the active document — switching to a note opens the
+   * newest chat bound to it).
+   */
+  note: string | null;
+  /** D-293: `readPrivate: true`, a turn of the chat read a *Private* folder, whatever became of the turn. */
+  readPrivate?: true;
+}
+
+export interface ChatNoteView {
+  frontmatter: ChatNoteFrontmatter;
+  turns: ChatNoteTurn[];
+  /**
+   * req-581: the turn manifests of the note turns, keyed by the reply's `at` stamp — added by the
+   * plugin's read (they live on this machine, never in the note); absent when there are none.
+   */
+  manifests?: Readonly<Record<string, ManifestView>>;
+}
+
+/** One chat in the picker: path + display title + last-activity stamp. */
+export interface ChatSummary {
+  path: string;
+  title: string;
+  updated: string | null;
+  /** The bound document's doc key, or null for an unbound chat. */
+  note: string | null;
+}

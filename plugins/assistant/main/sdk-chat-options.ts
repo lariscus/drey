@@ -1,0 +1,39 @@
+import type { MainChatOptions } from '../../../shared/plugin-api';
+import type { ChatCallOptions } from './chat-engine';
+
+/**
+ * The chat engine's call options as `ctx.llm` takes them — one mapping for `chat` and `toolSpecs` (req-581).
+ * Every option the engine names is handed on: one left out here is lost without a type error (the engine builds
+ * its options with spreads). D-309: `vaultToolsAuthor` was.
+ */
+export function sdkChatOptions(options: ChatCallOptions): MainChatOptions {
+  return {
+    taskId: options?.taskId,
+    ...(options?.vaultTools !== undefined ? { vaultTools: options.vaultTools } : {}),
+    ...(options?.vaultToolsScope !== undefined ? { vaultToolsScope: options.vaultToolsScope } : {}),
+    ...(options?.vaultToolsFiles !== undefined ? { vaultToolsFiles: options.vaultToolsFiles } : {}),
+    ...(options?.vaultToolsExclude !== undefined ? { vaultToolsExclude: options.vaultToolsExclude } : {}),
+    // req-698: a review pass signs its comments and suggestions with its profile.
+    ...(options?.vaultToolsAuthor !== undefined ? { vaultToolsAuthor: options.vaultToolsAuthor } : {}),
+    ...(options?.onVaultChange !== undefined ? { onVaultChange: options.onVaultChange } : {}),
+    ...(options?.externalTools !== undefined ? { externalTools: options.externalTools } : {}),
+    // The conversation binding: the host's word that a call let through a Private folder, and the external calls' vet.
+    ...(options?.vaultToolsReadPrivate !== undefined ? { vaultToolsReadPrivate: options.vaultToolsReadPrivate } : {}),
+    ...(options?.vaultToolsBound !== undefined ? { vaultToolsBound: options.vaultToolsBound } : {}),
+    ...(options?.vetExternalCall !== undefined ? { vetExternalCall: options.vetExternalCall } : {}),
+    ...(options?.repoTools !== undefined ? { repoTools: options.repoTools } : {}),
+    ...(options?.finalTools !== undefined ? { finalTools: options.finalTools } : {}),
+    ...(options?.toolGroups !== undefined ? { toolGroups: options.toolGroups } : {}),
+    ...(options?.tools !== undefined ? { tools: options.tools } : {}),
+    ...(options?.onToolCall !== undefined ? { onToolCall: options.onToolCall } : {}),
+    ...(options?.maxToolRounds !== undefined ? { maxToolRounds: options.maxToolRounds } : {}),
+    ...(options?.sessionRef !== undefined ? { sessionRef: options.sessionRef } : {}),
+    ...(options?.attachments !== undefined ? { attachments: options.attachments } : {}),
+    ...(options?.onDelta !== undefined ? { onDelta: options.onDelta } : {}),
+    ...(options?.onReasoning !== undefined ? { onReasoning: options.onReasoning } : {}),
+    ...(options?.maxOutputTokens !== undefined ? { maxOutputTokens: options.maxOutputTokens } : {}),
+    ...(options?.onToolEvent !== undefined ? { onToolEvent: options.onToolEvent } : {}),
+    // req-349's breakpoints: the engine asks for them on every chat call; the mapping dropped the flag before req-581.
+    ...(options?.promptCache === true ? { promptCache: true } : {}),
+  };
+}

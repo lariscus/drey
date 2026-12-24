@@ -1,0 +1,169 @@
+# Browser
+
+The Browser plugin shows web pages in a tab beside the notes. It is a small browser on purpose: address bar, back and forward, reload, search in the page and a right-click menu, but no bookmarks and no history list. It is a block of its own because it runs programs of strangers, and everything that keeps them away from the notes stands in one place.
+
+This page opens the block *Browser* of [Drey](../../../README.md#5-building-block-view), inside [Plugins](../README.md#the-plugins).
+
+## Context and scope
+
+### Responsibility
+
+**It is responsible for**
+
+- browser tabs: opening, restoring and closing them,
+- one web view per tab, a separate surface with a process of its own, which the main process lays over the window,
+- what a page may load and do,
+- reading what the owner types as an address or a search.
+
+**It is not responsible for**
+
+- tabs, panes and the saved session as such: the [Shell](../../shell/README.md),
+- knowing when a dialog is open: the Shell, which tells the plugin,
+- giving a model the content of a page. Nothing in the plugin hands the text or a picture of a page to a model. The model's `web_fetch` tool is a separate one of the [model connection](../../model-connection/README.md): it fetches an address itself, is not signed in anywhere, cannot reach the owner's own network, and runs only when the web is allowed for the question.
+
+### Interfaces
+
+**Offers**
+
+| Interface | Who uses it | What it is for |
+|---|---|---|
+| Tab kind `browser` | Shell | Draw, restore and close browser tabs |
+| Command `browser.new`, File menu row, rail item | Owner | Open a new tab (`Mod+Shift+B`) |
+
+**Uses**
+
+| Neighbour | What for |
+|---|---|
+| [Shell](../../shell/README.md) | Documents and tabs, the session, the notice that the window needs the space |
+| [Plugin host](../../plugin-host/README.md) | Messages between the two parts |
+| Web sites | The pages |
+| Mail program | Links with an e-mail address that the owner clicks |
+
+A browser tab is a document without a file. The core knows it by a key such as `browser://3`, which can never be the path of a note. So it is moved, split and closed like any other tab.
+
+## Building block view
+
+![The Browser consists of the tab registration, BrowserStore and mountBrowserTab in the window, and of BrowserViewManager and isAllowedAddress in the main process](parts.svg)
+
+*The window knows what a tab is about; the main process holds the page.*
+
+### The tab registration
+
+It registers the tab kind, the command and the menu entries, and connects the store with the messages from the main process (`BrowserEvent`). It saves the address and title of each tab with the session and restores them. A new way to open a tab belongs here.
+
+### `BrowserStore`: the state of each tab
+
+It owns the state of each browser tab: address, title, icon, loading, search, and whether the page crashed or did not load. It mints the tab keys and tells the main process to create or destroy a view. `normalizeAddress` reads typed text as an address or a search: `http://` or `https://`, `about:` and host names are opened, and a host without a scheme gets `https://`. An address of this computer, such as `localhost:3000`, gets `http://`, because a development server rarely has a certificate. Everything else, including `file:` text, goes to a search at DuckDuckGo, which cannot be changed.
+
+### `mountBrowserTab`: the frame around a page
+
+It draws the toolbar, the search field and an empty area where the page belongs. It measures that area in every drawn frame and sends a message only if it moved, so the page is in the right place again after a splitter was dragged. It hides the view when the frame goes away or the window needs the space. It also hides it when the page crashed or did not load, and says so in its place with one sentence (`loadFailureText`), because the view would cover it. The view keeps running while hidden.
+
+### `BrowserViewManager`: the web views
+
+It owns one web view per tab, with its restrictions, and binds them to the main window. It decides where a page may go and whether a view can be seen now. It hides all views when the window loses focus, is minimised or hidden. It also takes `Ctrl+F` out of the page and asks the frame to open the search. It tells web sites the languages that the owner has set in the operating system (`acceptLanguagesOf`), although Drey itself runs in English. A new permission or a new action on a page belongs here.
+
+### `isAllowedAddress` and `isAllowedNavigation`: which addresses
+
+They say which addresses a tab may load: `http`, `https` and `about:` pages, and in frames inside a page also the built-in PDF viewer and content the page made itself. They apply to every way in. A new kind of address belongs here, not in the address bar, which only affects comfort.
+
+## Runtime view
+
+### Opening a tab
+
+```mermaid
+sequenceDiagram
+    participant S as BrowserStore
+    participant C as Shell
+    participant F as mountBrowserTab
+    participant M as BrowserViewManager
+    S->>C: add a document
+    S->>M: create the view
+    M->>M: load, still hidden
+    C->>F: draw the tab
+    F->>M: show at this rectangle
+    M-->>S: title, address, loading
+    S-->>F: draw them
+```
+
+The view exists before the frame, and appears when the frame says where. A restored tab comes back with its title and address and without a view: `BrowserStore` asks for the view when the tab is first mounted, and the Shell mounts nothing while the session comes back. So the start of Drey contacts only the site of a browser tab that is on screen ([INV-SYS-06](../../../README.md#inv-sys-06-nothing-leaves-the-machine-unasked); `state.spec.ts`, `browser-tab.spec.ts`, `plugin-doc-host.spec.ts`).
+
+### A dialog opens over a page
+
+```mermaid
+sequenceDiagram
+    participant C as Shell
+    participant S as BrowserStore
+    participant F as mountBrowserTab
+    participant M as BrowserViewManager
+    C->>S: the space is needed
+    S->>F: hidden
+    F->>M: hide the view
+    C->>S: free again
+    F->>M: show, measured anew
+```
+
+A web view is always drawn above everything the window draws, so it has to step aside. The same happens while a splitter or dock is dragged, because the view would follow too late. The right-click menu of a page needs none of this, because it is a menu of the operating system.
+
+## Crosscutting concepts
+
+### Data and state
+
+| Data | Kept where | Lifetime or what happens if it is lost |
+|---|---|---|
+| Sign-ins, cookies and caches of web sites | A store of its own in Drey's user data folder | The owner signs in again |
+| Address of each open tab | The Shell's saved session | The tab is not opened again |
+| Title, loading state, reason of a failed load, search in the page | Memory | Title and state come back with the page, a search does not |
+
+### Rules
+
+##### INV-BROWSER-01 A web page has no reach into Drey
+
+**The rule:** A page gets no bridge to Drey, no access to files and no permission. It sees neither Drey's own web store nor any vault.
+
+**Why:** A page runs programs of a stranger. With the bridge of Drey's window it could read the notes ([the window has no reach of its own](../../../README.md#inv-sys-03-the-window-has-no-reach-of-its-own)). A check in the address bar would not help, because a page can move on by itself.
+
+**How:** `BrowserViewManager` holds the rule for every view, in the main process. It creates the view in a sandbox, without Node and without a preload script, with a store of its own, and refuses every permission request. It checks an address at each way in: what the window sends, what a saved session holds, where a page goes, redirects and frames.
+
+**Held by:** `view-manager.spec.ts`, for the addresses only. No test holds the sandbox, the missing preload script, the refused permissions or the handling of new windows. Check these by hand after a change to `create`, `preparePartition` or `wireSecurity`.
+
+##### INV-BROWSER-02 A web page never covers the window's own dialogs and menus
+
+**The rule:** While the window shows something that needs the space, while the layout is being dragged, or while the window is not in front, every web view is hidden.
+
+**Why:** Otherwise a page covers a question such as "Save your changes?", and it can neither be read nor answered.
+
+**How:** The core counts what is open and tells the plugins when the first thing opens and the last one closes. Each dialog and menu of the core has to report itself, with the directive `appOverlayGuard` or through `OverlayGuardService`. Dialogs that a plugin opens with `ui.showModal` are counted by the core. A menu that a plugin draws itself is reported with `ui.holdOverlay`. That hold is bound to the element and ends when the element is gone or hidden, because a menu goes in more ways than through its own close.
+
+**Held by:** `overlay-guard.service.spec.ts` proves the counting, `state.spec.ts` that the tab store takes the notice, and `overlay-hold.spec.ts` that a hold ends with its element. `shared/overlay-guard.spec.ts` reads the templates of the app, `test-support/look/overlay-guard.spec.ts` the sources of app and plugins, and they name a dialog or menu that does not report itself.
+
+#### What a page may do
+
+| A page wants to | What happens |
+|---|---|
+| go to another web page | allowed for `http` and `https` |
+| open a file, a file of a vault or another program | stopped, also through a redirect or a frame |
+| show a PDF | allowed, in the viewer of the browser engine |
+| open a new window | `http` and `https` become a new browser tab, an e-mail address is treated as in the next row, the rest is dropped |
+| open an e-mail address | goes to the mail program, but only within two seconds after the owner pressed a key or the mouse in that page, and once for each press. A script of the page alone starts nothing |
+| use camera, microphone or location, or send notifications | refused without asking |
+| remember a sign-in | allowed, in the one store of the browser tabs |
+
+A crashed page process takes only the page with it. The tab says so and offers **Reload**. A page that could not be loaded is reported in the same place, with the reason: no connection, an unknown host, no answer, or a certificate that is not valid.
+
+## Architecture decisions
+
+**Each tab is a native web view, not an element of the window.** This gives the page its own process and session, and avoids the discouraged `<webview>` tag. The price is that the window must move the view, and hide it under every dialog. ([ADR-0042](../../../../09_architecture_decisions/0042-in-editor-web-browser-tab.md))
+
+**The frame is drawn by the window, the page by the main process.** The two share only a short list of messages, so the page never enters the window's document. The price is that the position lags by about one frame. ([ADR-0042](../../../../09_architecture_decisions/0042-in-editor-web-browser-tab.md))
+
+**All browser tabs share one stored session, separate from Drey's own.** A sign-in survives a restart and stays away from the vault. The price is that the data stays on the machine with no way to clear it in Drey, and a permission given would hold for every site. ([ADR-0042](../../../../09_architecture_decisions/0042-in-editor-web-browser-tab.md))
+
+**Keys typed into a page stay with the page.** The window's keyboard shortcuts do not reach it, as in a normal browser. `Ctrl+F` is the one exception: `BrowserViewManager` catches it before the page does. The price is that Drey's other shortcuts do nothing while the page has the keyboard. ([ADR-0042](../../../../09_architecture_decisions/0042-in-editor-web-browser-tab.md))
+
+## Risks and technical debt
+
+- There is no button for the search in a page, only `Ctrl+F`.
+- An address in the owner's own network without a scheme, such as `192.168.1.5`, gets `https://`. If the device answers there without a secure connection, the tab says so and suggests `http://`. If nothing answers at the port for secure connections, as with many devices, the tab says that the connection was refused or timed out, and suggests `http://` for a private IPv4 address and for names ending in `.local`, `.lan`, `.home.arpa` or `.internal`, not for other names.
+- The sign-ins of web sites cannot be cleared from within Drey.
+- `BrowserViewManager` is over the limit of 300 lines per file.

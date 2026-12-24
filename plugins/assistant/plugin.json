@@ -1,0 +1,11 @@
+{
+  "id": "assistant",
+  "name": "Assistant",
+  "version": "1.0.0",
+  "requires": { "sdk": "1.215" },
+  "description": "Chat about your notes with a language model you choose. It answers beside the text and proposes changes you accept or reject.",
+  "author": "Drey",
+  "main": "main/index.js",
+  "renderer": "renderer/index.js",
+  "css": ["renderer/assistant.css"]
+}

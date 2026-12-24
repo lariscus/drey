@@ -1,0 +1,43 @@
+<!-- i18n: catalog -->
+<div class="head">
+  @if (glyph(); as g) {
+    <app-icon class="glyph" [name]="g" />
+  }
+  @if (headerTitleMount()) {
+    <span class="title-slot" #pluginTitle></span>
+  } @else {
+    <span class="title">{{ title() }}</span>
+  }
+  @if (status(); as s) {
+    <span class="status">{{ s }}</span>
+  }
+  <span class="spring"></span>
+  @if (headerActionsMount()) {
+    <div class="plugin-actions" #pluginActions></div>
+  }
+  <button
+    type="button"
+    class="icon-btn"
+    [attr.title]="'dock.panel.back_to_dock' | t"
+    [attr.aria-label]="'dock.panel.back_to_dock' | t"
+    (click)="backToDock()"
+  >
+    <app-icon [name]="homeGlyph()" />
+  </button>
+  <button
+    type="button"
+    class="icon-btn"
+    [attr.title]="'common.close' | t"
+    [attr.aria-label]="'common.close' | t"
+    (click)="close()"
+  >
+    <app-icon name="x" />
+  </button>
+</div>
+<div class="body" [class.body--flush]="flush()">
+  @if (body(); as b) {
+    <ng-container *ngComponentOutlet="b.component; inputs: b.inputs" />
+  } @else {
+    <p class="empty">{{ 'dock.panel.tab_unavailable' | t }}</p>
+  }
+</div>

@@ -1,0 +1,131 @@
+<ng-template #face let-tab>
+  @if (tabIcon(tab.doc); as icon) {
+    @if (faviconOk(icon.url)) {
+      <img class="favicon" [src]="icon.url" alt="" (error)="onFaviconError(icon.url)" />
+    } @else {
+      <app-icon class="favicon" [name]="icon.glyph" />
+    }
+  }
+  @if (tab.doc.pinned) {
+    @if (pinnable(tab.path)) {
+      <button type="button" class="pin pin-btn" [title]="'tab.unpin' | t" [attr.aria-label]="'tab.unpin' | t" (click)="onUnpin($event, tab.path)">
+        <app-icon name="pin" />
+      </button>
+    } @else {
+      <app-icon class="pin" name="pin" [attr.aria-label]="'tab.pinned' | t" />
+    }
+  }
+  <span class="name">{{ tab.doc.name }}</span>
+  <span class="slot" [class.is-dirty]="tab.dirty">
+    @if (tab.dirty) {
+      <span class="dirty" [title]="'tab.unsaved' | t" [attr.aria-label]="'tab.unsaved' | t"></span>
+    }
+    <button
+      type="button"
+      class="close"
+      (click)="onClose($event, tab.path)"
+      [attr.aria-label]="(tab.dirty ? 'tab.close_unsaved' : 'tab.close') | t: { name: tab.doc.name }"
+    >
+      <app-icon name="x" />
+    </button>
+  </span>
+</ng-template>
+
+@let l = layout();
+<button
+  type="button"
+  class="icon-btn turn previous"
+  [disabled]="!pager.canPrevious()"
+  [title]="'pager.previous' | t"
+  [attr.aria-label]="'pager.previous' | t"
+  (click)="pager.turn(-1)"
+>
+  <app-icon name="chevron-left" />
+</button>
+<div
+  class="track"
+  role="tablist"
+  [style.left.px]="l.trackLeft"
+  [style.width.px]="l.trackPx"
+  [style.--fade-left.px]="l.cutLeft ? 11 : 0"
+  [style.--fade-right.px]="l.cutRight ? 11 : 0"
+>
+  <div class="strip" [style.left.px]="l.firstLeft - l.trackLeft">
+    @for (tab of tabs(); track tab.paneId) {
+      @if (dropAt(tab.index)) {
+        <div class="drop-line"></div>
+      }
+      <div
+        class="tab"
+        role="tab"
+        [class.active]="tab.open"
+        [class.inv]="tab.inView"
+        [class.sep]="tab.sep"
+        [class.away]="tab.open"
+        [class.dragging]="isDragging(tab.path)"
+        [style.width.px]="l.tabPx"
+        [attr.data-band-index]="tab.index"
+        [attr.aria-selected]="tab.open"
+        [title]="tab.doc.path"
+        (mousedown)="onTabMouseDown($event, tab)"
+        (auxclick)="onAuxClick($event, tab)"
+        (contextmenu)="openMenu($event, tab)"
+      >
+        <ng-container [ngTemplateOutlet]="face" [ngTemplateOutletContext]="{ $implicit: tab }" />
+      </div>
+    }
+    @if (dropAtEnd()) {
+      <div class="drop-line"></div>
+    }
+  </div>
+</div>
+@if (openTab(); as tab) {
+  <div
+    class="tab active over"
+    [class.outline]="tab.outline"
+    [class.stuck]="openHeld(tab, l)"
+    [style.left.px]="openLeft(tab, l)"
+    [style.width.px]="l.tabPx"
+    [title]="tab.doc.path"
+    (mousedown)="onTabMouseDown($event, tab)"
+    (auxclick)="onAuxClick($event, tab)"
+    (contextmenu)="openMenu($event, tab)"
+  >
+    <ng-container [ngTemplateOutlet]="face" [ngTemplateOutletContext]="{ $implicit: tab }" />
+  </div>
+}
+<div class="controls" #controls>
+  <button
+    type="button"
+    class="icon-btn turn"
+    [disabled]="!pager.canNext()"
+    [title]="'pager.next' | t"
+    [attr.aria-label]="'pager.next' | t"
+    (click)="pager.turn(1)"
+  >
+    <app-icon name="chevron-right" />
+  </button>
+  <button type="button" class="icon-btn new-tab" [title]="newNoteTitle()" [attr.aria-label]="'tab.new_note' | t" (click)="newNote()">
+    <app-icon name="plus" />
+  </button>
+  @if (pager.sliderShown()) {
+    <span class="count" aria-hidden="true">{{ pager.count() }}</span>
+    <input
+      type="range"
+      class="slider"
+      min="1"
+      step="1"
+      [max]="pager.maxColumns()"
+      [value]="pager.count()"
+      [disabled]="pager.maxColumns() <= 1"
+      [style.--ratio]="sliderRatio()"
+      [title]="'pager.columns_title' | t: { count: pager.count(), max: pager.maxColumns() }"
+      [attr.aria-label]="'pager.columns' | t"
+      (input)="onSlide($event)"
+    />
+  }
+</div>
+
+@if (menu(); as m) {
+  <app-tab-menu [at]="m" (closed)="closeMenu()" />
+}

@@ -1,0 +1,126 @@
+:host {
+  display: block;
+  height: 100vh;
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.ipc-warning {
+  padding: 6.5px 13px; /* what 0.5rem 1rem were at the old 13 px root: px because the root follows the chrome text (req-726) */
+  background: color-mix(in srgb, var(--warning) 14%, var(--surface-chrome));
+  color: var(--warning);
+  font-size: var(--fs-text);
+  border-bottom: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
+}
+
+.layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* A plugin view in the whole space (SDK 1.124, req-745): beside the rail only its space shows; the docks,
+   their lines and the document area stay mounted behind it. */
+.layout.whole-space > :not(app-rail):not(app-view-space) {
+  display: none;
+}
+
+/* Drag handles. A 1px visible line sits inside a 7px hit area so the
+   pointer target is comfortable without a thick seam. */
+.divider {
+  flex-shrink: 0;
+  position: relative;
+  background: transparent;
+  z-index: 5;
+}
+
+.divider::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+}
+
+/* Frame lines (req-493): a side dock's inner edge carries the hairline; the handle
+   only gets stronger on hover. The bottom dock draws its own line at its top (req-418).
+   The line is a border, never a 1px background box: Chromium floors a border to whole device
+   pixels (at least one), while a box at a fractional position (125 % display scale) snaps each
+   edge on its own and paints 2 px. The border lies outside the padding box, so the 7 px hit area
+   (::before) starts one pixel further out to stay where it was. */
+.divider-x {
+  width: 0;
+  border-left: 1px solid var(--divider-faint);
+  cursor: col-resize;
+}
+
+.divider-x::before {
+  inset: -3px -3px -3px -4px;
+}
+
+.divider-y {
+  height: 0;
+  border-top: 1px solid transparent;
+  cursor: row-resize;
+}
+
+.divider-y::before {
+  inset: -4px -3px -3px -3px;
+}
+
+.divider-x:hover,
+.divider-x:active {
+  border-left-color: var(--resize-hover);
+}
+
+.divider-y:hover,
+.divider-y:active {
+  border-top-color: var(--resize-hover);
+}
+
+/* A dock folded away by its titlebar toggle -- the bottom one too (D-184).
+   It stays mounted, so its panels keep their state (a streaming chat, scroll
+   positions, a docked editor, a running shell) and reappear as they were. */
+app-dock.folded {
+  display: none;
+}
+
+/* The editor area stacked above the bottom dock. */
+.center-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.main-pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-editor);
+}
+
+/* A bottom-dock panel maximized over the column (SDK 1.101): the editor stays mounted, unseen. */
+.main-pane.under-maximized {
+  display: none;
+}
+
+/* While an editor band is dragged over the centre column, the whole main
+   pane shows the same soft dark wash the docks get (dock.css) -- "drop
+   here to bring the editor back". */
+.main-pane.editor-drop {
+  position: relative;
+}
+
+.main-pane.editor-drop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  z-index: 5;
+}

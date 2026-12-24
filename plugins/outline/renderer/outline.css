@@ -1,0 +1,164 @@
+/*
+ * Outline plugin styles (ADR-0044: plugin CSS is global — every rule is
+ * scoped under the plugin's own root classes `.outline-panel` /
+ * `.outline-hdr`). Measures: board 9e `DeskOutline` (req-162).
+ */
+
+/* ---- body: fills the (flush) PanelFrame; only the tree scrolls ---- */
+
+.outline-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 6px;
+}
+
+.outline-panel .tree {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.outline-panel .empty {
+  flex: none;
+  margin: 0;
+  padding: var(--space-3);
+  font-size: var(--fs-text);
+  line-height: 20px;
+  color: var(--text-4);
+}
+
+/* ---- header-strip control (rendered in the PanelFrame header) ---- */
+
+.outline-hdr {
+  display: flex;
+  align-items: center;
+}
+
+/* ---- tree rows: 28 px, 14 px, the same weight at every level ---- */
+
+.outline-panel .row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--row-h);
+  margin: 0 var(--space-1);
+  padding-right: var(--space-2);
+  border-radius: var(--radius-control);
+  font-size: var(--fs-text);
+  color: var(--text-primary);
+}
+
+.outline-panel .row:hover {
+  background: var(--hover-bg);
+}
+
+.outline-panel .row:active {
+  background: var(--press-bg);
+}
+
+/* The heading at the caret (or its nearest visible ancestor when folded). */
+.outline-panel .row.current {
+  background: var(--active-bg);
+}
+
+/* The fold chevron of a heading with children; a leaf keeps a spacer of
+   the same width so titles align across the tree. */
+.outline-panel .row .twist {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-4);
+  cursor: pointer;
+}
+
+.outline-panel .row .twist:hover {
+  color: var(--text-primary);
+}
+
+.outline-panel .row .twist:active {
+  color: var(--text-heading);
+}
+
+.outline-panel .row .twist:focus-visible,
+.outline-panel .row .label:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.outline-panel .row .twist-sp {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.outline-panel .row .label { /* guard: the row around it carries the states */
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- section state chips (SDK 1.68; boards 7s, 7ak-7an) ---- */
+
+.outline-panel .row .chip {
+  flex: none;
+  margin-left: var(--space-2);
+  padding: 0 6px;
+  font-size: var(--fs-text);
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--text-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-chip);
+}
+
+.outline-panel .row .chip-ok {
+  color: var(--status-added);
+  border-color: color-mix(in srgb, var(--status-added) 35%, transparent);
+}
+
+.outline-panel .row .chip-changed {
+  color: var(--status-modified);
+  border-color: color-mix(in srgb, var(--status-modified) 35%, transparent);
+}
+
+.outline-panel .row .chip-new {
+  color: var(--accent-fg);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.outline-panel .row .chip-busy {
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--status-added) 35%, transparent);
+}
+
+.outline-panel .row .chip-attention {
+  color: var(--accent-peach);
+  border-color: color-mix(in srgb, var(--accent-peach) 35%, transparent);
+}
+
+.outline-panel .row .chip-question {
+  color: var(--status-modified);
+  border-color: color-mix(in srgb, var(--status-modified) 35%, transparent);
+}

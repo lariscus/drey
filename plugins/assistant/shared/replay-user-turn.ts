@@ -1,0 +1,101 @@
+/**
+ * One owner's turn of the replay (ADR-0048, req-349; `chat-replay.ts` is the whole builder). Its question, as sent
+ * where the engine still holds the message, else rebuilt from the note with the attachments read again.
+ *
+ * ADR-0141 (review of the one read point, H1): every file an earlier turn carried is judged again at the read point
+ * for THIS turn's reader before it is read — a folder put on *Deny* later, *Private* for a reader without the flag,
+ * lists that cannot be read. A refused file is never read and stands as one line; its turn is rebuilt instead of
+ * replayed as sent (the sent message holds the body), and a quote from a refused file is taken out of the question.
+ */
+import type { ChatMessage } from '../../../shared/llm';
+import type { ChatNoteTurn } from './chat-note.js';
+
+/** Reads one attachment of the owner's turn `turn` (its index in the note) fresh; `null` = missing/unreadable. */
+export type AttachmentReader = (path: string, turn: number) => Promise<string | null>;
+
+export interface UserTurnOptions {
+  /** User-turn index (in the note) → the message exactly as it was sent. */
+  readonly sent?: ReadonlyMap<number, string>;
+  /**
+   * req-674: the document of this turn — its current text rides the newest message, so a past turn
+   * names it in one line instead of re-reading it, and an applied edit of it replays without it.
+   */
+  readonly documentPath?: string;
+  /** ADR-0141: the read point's refusal of a file of turn `turn` for this turn's reader; null when it may be read. */
+  readonly closed?: (turn: number, path: string) => string | null;
+  /** ADR-0141: whether the file the selection quoted into turn `turn` came from is refused to this turn's reader. */
+  readonly quoteClosed?: (turn: number) => boolean;
+}
+
+/** The line a quote from a refused file stands as. */
+export const QUOTE_LEFT_OUT = '[a quoted selection is left out here: its file is closed to this connection]';
+
+/** The message one owner's turn replays as; a degraded piece (a missing or refused file) adds a line to `warnings`. */
+export async function replayUserTurn(
+  turn: ChatNoteTurn,
+  index: number,
+  read: AttachmentReader,
+  options: UserTurnOptions & { readonly warnings: string[] },
+): Promise<ChatMessage> {
+  const quoteClosed = options.quoteClosed?.(index) === true;
+  const refusals = turn.attachments.map((attachment) => options.closed?.(index, attachment.path) ?? null);
+  const anyClosed = quoteClosed || refusals.some((refusal) => refusal !== null);
+  // A message sent with the body of a file now refused is not replayed as sent.
+  const sent = anyClosed ? undefined : options.sent?.get(index);
+  let content = sent ?? (quoteClosed ? withoutQuote(turn.text) : turn.text);
+  if (quoteClosed) {
+    content = appendLine(content, QUOTE_LEFT_OUT);
+  }
+  for (const [at, attachment] of turn.attachments.entries()) {
+    const refusal = refusals[at] ?? null;
+    if (refusal !== null) {
+      options.warnings.push(`attachment closed: ${attachment.path}`);
+      content = appendLine(content, `[attachment ${attachment.path} is left out here: ${refusal}]`);
+      continue;
+    }
+    if (attachment.kind === 'image') {
+      // Past images degrade to mentions; vision parts ride the current turn only.
+      content = appendLine(content, `[image attached: ${attachment.path}]`);
+      continue;
+    }
+    if (sent !== undefined) {
+      continue; // already in the sent message
+    }
+    content = appendLine(content, await attachmentLine(attachment.path, index, read, options));
+  }
+  return { role: 'user', content };
+}
+
+async function attachmentLine(path: string, index: number, read: AttachmentReader, options: UserTurnOptions & { readonly warnings: string[] }): Promise<string> {
+  if (path === options.documentPath) {
+    return documentLine(path);
+  }
+  const body = await read(path, index);
+  if (body === null) {
+    options.warnings.push(`attachment not found: ${path}`);
+    return `[attachment ${path} could not be read — it is missing or unreadable]`;
+  }
+  return `FILE (${path}):\n${body}`;
+}
+
+/** A user turn's text without the quoted selection it opens with (`quoteSelection`: `> ` lines, then a blank line). */
+export function withoutQuote(text: string): string {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  let at = 0;
+  while (at < lines.length && lines[at]!.startsWith('>')) {
+    at++;
+  }
+  if (at === 0) {
+    return text;
+  }
+  return lines.slice(lines[at] === '' ? at + 1 : at).join('\n');
+}
+
+/** A past turn's document, named (req-674; the wording of `documentStub` in `main/ask-prompts.ts`). */
+function documentLine(path: string): string {
+  return `DOCUMENT (${path}): [not repeated here — the newest message carries its current text]`;
+}
+
+export function appendLine(text: string, line: string): string {
+  return text === '' ? line : `${text}\n\n${line}`;
+}

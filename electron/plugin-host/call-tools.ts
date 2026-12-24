@@ -1,0 +1,300 @@
+/**
+ * The tools of one plugin chat call (ADR-0049, ADR-0063, ADR-0071), split from `plugin-context.ts`: the vault set's
+ * options, the merge of every tool set a call opts into, and the dispatcher that runs a name where it was offered
+ * from. The reader of the call is its {@link CallReader} — decided once when the request starts (ADR-0141, M3).
+ */
+import type { ToolSpec } from '../../shared/llm';
+import type { MainPluginContext } from '../../shared/plugin-api';
+import { companionSignature } from '../../shared/review';
+import { i18n } from '../../shared/i18n';
+import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '../../packages/web-tools/src';
+import { REPO_TOOL_NAMES } from '../../shared/repo-tools';
+import { TASKS_LIST_TOOL_NAME } from '../../shared/tasks-list-tool';
+import { VAULT_TOOL_NAMES } from '../../shared/vault-tools';
+import { NO_VAULT, suggestSession, type VaultCallOptions, type VaultTools, type VaultWriteRule } from '../mcp';
+import type { CallGroupTools } from '../conversation';
+import type { PluginHostDeps } from './plugin-host';
+
+/**
+ * What a plugin call may do with the vault tools (ADR-0071): the vaults
+ * the caller named are the scope of reading AND writing, the vault
+ * group's rule decides whether it may write and whether it asks, and the
+ * app's own folders stay out. `extra` carries the files that are in scope
+ * by themselves (the attached note), the caller's change listener, and
+ * the call's cancellation signal. A change to an existing Markdown note
+ * becomes suggestions (req-404): every call gets its own suggest session.
+ * Pure, spec-covered.
+ */
+export function assistantVaultOptions(
+  scope: readonly string[] | undefined,
+  write: VaultWriteRule,
+  extra: Pick<VaultCallOptions, 'files' | 'onChange' | 'signal' | 'readOnlyPaths' | 'exclude' | 'author' | 'access' | 'bound' | 'reach'> = {},
+): VaultCallOptions {
+  return {
+    ...(scope !== undefined ? { scope } : {}),
+    write,
+    origin: 'assistant',
+    protectAppFolders: true,
+    // D-199 (closed in req-817): the read deny list holds on this door as on a companion's turn, a link judged by its target.
+    denyList: true,
+    // req-817: the gate of the assistant's access — inside a workspace the right per folder decides the reach (decision 4).
+    ...(extra.access !== undefined ? { access: extra.access } : {}),
+    ...(extra.bound !== undefined ? { bound: extra.bound } : {}),
+    ...(extra.reach !== undefined ? { reach: extra.reach } : {}),
+    // ADR-0113 (req-404), ADR-0124 (req-675): the built-in assistant's change to an existing note waits as
+    // tracked changes, one suggestion per change — one session per call.
+    // req-829: a review pass signed by a profile never proposes over another author's open suggestion.
+    suggest: suggestSession(extra.author ?? companionSignature(i18n.names()['pia']), extra.author !== undefined),
+    // req-698 (SDK 1.127 `vaultToolsAuthor`): a review pass signs its comments with its profile's label.
+    ...(extra.author !== undefined ? { author: extra.author } : {}),
+    ...(extra.files !== undefined && extra.files.length > 0 ? { files: extra.files } : {}),
+    ...(extra.onChange !== undefined ? { onChange: extra.onChange } : {}),
+    ...(extra.signal !== undefined ? { signal: extra.signal } : {}),
+    // req-581: the companion's memory file — read-only for the assistant's tools while a companion is offered.
+    ...(extra.readOnlyPaths !== undefined && extra.readOnlyPaths.length > 0 ? { readOnlyPaths: extra.readOnlyPaths } : {}),
+    // req-675: the tools the caller left out of this call (SDK 1.110 `vaultToolsExclude`).
+    ...(extra.exclude !== undefined && extra.exclude.length > 0 ? { exclude: extra.exclude } : {}),
+  };
+}
+
+/**
+ * Bridges one model tool call to the base `VaultTools`, flattening the
+ * result to text. A failed call reads `Error: …` — the one convention the
+ * tool loop and the model go by (ADR-0071).
+ */
+export async function runVaultTool(
+  vaultTools: VaultTools | undefined,
+  name: string,
+  argsJson: string,
+  callOptions?: VaultCallOptions,
+): Promise<string> {
+  return (await runVaultToolResult(vaultTools, name, argsJson, callOptions)).text;
+}
+
+/** {@link runVaultTool}'s text, and the read point's word that the call let through something of a *Private* folder. */
+export async function runVaultToolResult(
+  vaultTools: VaultTools | undefined,
+  name: string,
+  argsJson: string,
+  callOptions?: VaultCallOptions,
+): Promise<{ readonly text: string; readonly private?: true }> {
+  if (!vaultTools) {
+    return { text: 'Error: the vault tools are not available.' };
+  }
+  let args: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = JSON.parse(argsJson || '{}');
+    if (parsed && typeof parsed === 'object') {
+      args = parsed as Record<string, unknown>;
+    }
+  } catch {
+    return { text: `Error: the arguments of ${name} are not valid JSON — send one JSON object.` };
+  }
+  const result = await vaultTools.call(name, args, callOptions);
+  const text = result.content.map((block) => block.text).join('\n');
+  return { text: result.isError === true && !text.startsWith('Error:') ? `Error: ${text}` : text, ...(result.private === true ? { private: true as const } : {}) };
+}
+
+/** What a call that let through something of a *Private* folder tells its caller (`vaultToolsReadPrivate`, SDK 1.188). */
+type ReadPrivate = NonNullable<NonNullable<ChatOptions>['vaultToolsReadPrivate']>;
+
+/** One vault or repository call of a plugin's chat; a call that read Private is reported to the caller, who records it before the text goes on: a record that fails rejects, and the text stays here. */
+async function reporting(call: { readonly name: string; readonly argsJson: string; readonly readPrivate: ReadPrivate }, result: Promise<{ readonly text: string; readonly private?: true }>): Promise<string> {
+  const done = await result;
+  if (done.private === true) {
+    await call.readPrivate({ name: call.name, argsJson: call.argsJson });
+  }
+  return done.text;
+}
+
+/** What the chat facade asks of the companion seam (req-581): the files the assistant's tools may not change. */
+export interface CompanionGuard {
+  readOnlyPaths(): readonly string[];
+}
+
+export const NO_COMPANION: CompanionGuard = { readOnlyPaths: () => [] };
+
+/** What `ctx.llm.chat` and `ctx.llm.toolSpecs` both read of a call's options (SDK 1.96). */
+export type ChatOptions = Parameters<MainPluginContext['llm']['chat']>[1];
+export type ToolDeps = Pick<PluginHostDeps, 'appConfig' | 'vaultManager' | 'vaultTools' | 'assistantToolbox' | 'repoTools' | 'readPoint' | 'conversationTools' | 'turnProject' | 'log'>;
+
+/** A call's tools: the merged definitions, and the dispatcher that runs each name where it was offered from. */
+export interface CallTools {
+  readonly merged: readonly ToolSpec[];
+  /** Null when the call offers no tool. */
+  readonly run: ((name: string, argsJson: string, signal?: AbortSignal) => Promise<string>) | null;
+  readonly maxToolRounds: number;
+}
+
+/**
+ * The read point's reader of one call: rule 1's flag, decided when the request starts, and — for a request that runs
+ * — the check that it still goes to the connection it was judged on (`RequestRoute`). `toolSpecs` measures without it.
+ */
+export interface CallReader {
+  readonly readsPrivate: boolean;
+  check?(): void;
+}
+
+/** What one call's tools are built from besides the deps and the options. */
+export interface CallContext {
+  readonly signal?: AbortSignal;
+  readonly companion: CompanionGuard;
+  readonly reader: CallReader;
+  /** Whether Drey quits: then no tool of a running answer runs any more. */
+  readonly closing?: () => boolean;
+}
+
+/** The access a vault-tool call of this process carries, for its reader — none outside a workspace. */
+function callAccess(deps: { readonly readPoint: Pick<PluginHostDeps['readPoint'], 'access'> }, reader: CallReader): Pick<VaultCallOptions, 'access'> {
+  const access = deps.readPoint.access(reader.readsPrivate);
+  return access === undefined ? {} : { access };
+}
+
+/** The files of the call, each in the vault it belongs to (an unnamed one: the active vault). */
+function callFiles(options: ChatOptions, activeVaultId: string | null): VaultCallOptions['files'] {
+  return (options?.vaultToolsFiles ?? []).flatMap((file) => {
+    const vaultId = file.vaultId === null ? NO_VAULT : (file.vaultId ?? activeVaultId);
+    return vaultId === null
+      ? []
+      : [{ vaultId, path: file.path, ...(file.live === true ? { live: true } : {}), ...(file.liveSeen !== undefined ? { liveSeen: file.liveSeen } : {}) }];
+  });
+}
+
+/** What a writing tool group answers in a bound conversation (ADR-0141 rule 3): its calls are not asked. */
+export const GROUP_BOUND =
+  'Error: this conversation read a Private folder, and this tool changes things without asking the user — it does not run here. Tell the user what you would have done instead.';
+
+/** The vault set's options for one call (ADR-0071): the caller's scope, the group's rule, the reader's access. */
+function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContext, bound: () => boolean): VaultCallOptions {
+  const { signal, companion, reader } = call;
+  // With the rights, the vaults they are for: a project opened since the turn was sent is none of them.
+  const reach = {
+    vaults: deps.turnProject?.listVaults() ?? deps.vaultManager.listVaults(),
+    activeVaultId: deps.turnProject === undefined ? deps.vaultManager.getActiveVaultId() : deps.turnProject.activeVaultId(),
+  };
+  // `tasks_list` is not part of the set — the assistant brings its own and leaves it out on purpose where the task
+  // index would answer for the wrong vault.
+  const vaultOptions = assistantVaultOptions(options?.vaultToolsScope, deps.appConfig.get().tools.vault.write, {
+    files: callFiles(options, reach.activeVaultId),
+    ...(options?.onVaultChange !== undefined ? { onChange: options.onVaultChange } : {}),
+    ...(signal !== undefined ? { signal } : {}),
+    readOnlyPaths: companion.readOnlyPaths(),
+    ...(options?.vaultToolsExclude !== undefined ? { exclude: options.vaultToolsExclude } : {}),
+    ...(options?.vaultToolsAuthor !== undefined && options.vaultToolsAuthor.trim() !== '' ? { author: options.vaultToolsAuthor.trim() } : {}),
+    // The read point judges the reader of this call: its connection with the model it picked.
+    ...callAccess(deps, reader),
+    reach,
+    bound,
+  });
+  // An empty scope is a call for its files alone, also where the rights name vaults.
+  return options?.vaultToolsScope?.length === 0 ? { ...vaultOptions, filesOnly: true } : vaultOptions;
+}
+
+/** The specs one call offers, by where each runs. */
+interface Offered {
+  readonly pluginNames: ReadonlySet<string>;
+  readonly vaultSpecs: readonly ToolSpec[];
+  readonly repoSpecs: readonly ToolSpec[];
+  readonly repos: ReturnType<NonNullable<ToolDeps['repoTools']>['repositories']>;
+  readonly grouped: CallGroupTools | null;
+  readonly externalSpecs: readonly ToolSpec[];
+  readonly merged: readonly ToolSpec[];
+}
+
+/**
+ * The names of the vault, repository and web tools are Drey's own in every call, also in one they do not ride: a tool
+ * under such a name would answer past the read check or the approval. `tasks_list` is no part of the vault set for a
+ * model; the Assistant brings its own.
+ */
+const DREY_NAMES: ReadonlySet<string> = new Set([
+  ...[...VAULT_TOOL_NAMES].filter((name) => name !== TASKS_LIST_TOOL_NAME),
+  ...REPO_TOOL_NAMES,
+  WEB_FETCH_TOOL_NAME,
+  WEB_SEARCH_TOOL_NAME,
+]);
+
+/** The plugin's own tools of the call, without one that takes the name of a tool of Drey's. */
+function ownTools(deps: ToolDeps, options: ChatOptions): ToolSpec[] {
+  return (options?.tools ?? []).filter((tool) => {
+    if (!DREY_NAMES.has(tool.name)) {
+      return true;
+    }
+    deps.log(`a plugin's tool "${tool.name}" is not offered to the model: a tool of Drey's own has that name`, 'warn');
+    return false;
+  });
+}
+
+/** The merge (the names of Drey's own tools are reserved; then the plugin's tools, the repositories, the groups, the external tools). */
+function offered(deps: ToolDeps, options: ChatOptions, reader: CallReader, vault: { readonly options: VaultCallOptions; readonly bound: () => boolean }): Offered {
+  const pluginTools = ownTools(deps, options);
+  const pluginNames = new Set(pluginTools.map((tool) => tool.name));
+  // req-817: offered only where the call reaches a vault or a file — the right's vaults count (decision 4).
+  const vaultSpecs =
+    options?.vaultTools === true && deps.vaultTools !== undefined && deps.vaultTools.reaches(vault.options)
+      ? deps.vaultTools.toolSpecs(vault.options)
+      : [];
+  // req-611: the repository tools, read once per call — none outside a workspace or without a repository.
+  const repoHost = options?.repoTools === true ? deps.repoTools : undefined;
+  const repos = repoHost?.repositories(reader.readsPrivate) ?? [];
+  const repoSpecs = repoHost === undefined ? [] : repoHost.tools.specs(repos);
+  // req-883 (SDK 1.163): a writing group only while the call reaches a vault and the vault set writes unasked
+  // (`tools.vault.write` is auto) — a group's call is not asked; ADR-0141 rule 3: never in a bound conversation.
+  const writable = (options?.vaultToolsScope ?? []).length > 0 && deps.appConfig.get().tools.vault.write === 'auto' && !vault.bound();
+  const grouped = options?.toolGroups === undefined || deps.conversationTools === undefined ? null : deps.conversationTools.forCall({ groups: options.toolGroups, writable, taken: new Set([...pluginNames, ...DREY_NAMES]) });
+  const taken = new Set([...pluginNames, ...vaultSpecs, ...repoSpecs, ...(grouped?.specs ?? [])].map((spec) => (typeof spec === 'string' ? spec : spec.name)));
+  const toolbox = deps.assistantToolbox;
+  const externalSpecs = options?.externalTools === true && toolbox !== undefined ? toolbox.specs().filter((spec) => !taken.has(spec.name)) : [];
+  const merged = [...pluginTools, ...vaultSpecs, ...repoSpecs, ...(grouped?.specs ?? []), ...externalSpecs];
+  return { pluginNames, vaultSpecs, repoSpecs, repos, grouped, externalSpecs, merged };
+}
+
+const offers = (specs: readonly ToolSpec[], name: string): boolean => specs.some((spec) => spec.name === name);
+
+/**
+ * The tools of one call (ADR-0049, ADR-0063, ADR-0071): one merge for the request and for `toolSpecs`, so what a
+ * caller measures and records is what the model is given. Each name runs where it was offered from — and a name
+ * that was not offered runs nowhere: a vault tool the scope or the group switch left out must not execute because
+ * the model asked for it anyway.
+ */
+export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContext): CallTools {
+  const { signal, reader } = call;
+  // ADR-0141 rule 3: the conversation read *Private* before (the caller says so) or a call of this request did.
+  let readHere = false;
+  const readPrivate: ReadPrivate = async (done) => {
+    readHere = true;
+    await options?.vaultToolsReadPrivate?.(done);
+  };
+  const bound = (): boolean => readHere || options?.vaultToolsBound?.() === true;
+  const vaultOptions = callVaultOptions(deps, options, call, bound);
+  const tools = offered(deps, options, reader, { options: vaultOptions, bound });
+  const maxRounds = deps.appConfig.get().tools.maxRounds;
+  if (tools.merged.length === 0) {
+    return { merged: tools.merged, run: null, maxToolRounds: maxRounds };
+  }
+  const run = async (name: string, argsJson: string, callSignal?: AbortSignal): Promise<string> => {
+    if (call.closing?.() === true) {
+      return 'Error: Drey is closing, so no tool runs any more.';
+    }
+    // M3 (ADR-0141): no tool runs for a request whose connection changed in Settings since it was judged.
+    reader.check?.();
+    if (tools.pluginNames.has(name) && options?.onToolCall !== undefined) {
+      return options.onToolCall(name, argsJson, callSignal);
+    }
+    if (offers(tools.externalSpecs, name) && deps.assistantToolbox !== undefined) {
+      // SDK 1.182: the caller may refuse an external call before it runs (a conversation bound to Private readers).
+      const refusal = options?.vetExternalCall?.(name, argsJson) ?? null;
+      return refusal !== null ? Promise.resolve(refusal) : deps.assistantToolbox.run(name, argsJson, callSignal);
+    }
+    if (offers(tools.vaultSpecs, name)) {
+      return reporting({ name, argsJson, readPrivate }, runVaultToolResult(deps.vaultTools, name, argsJson, vaultOptions));
+    }
+    if (deps.repoTools !== undefined && offers(tools.repoSpecs, name)) {
+      return reporting({ name, argsJson, readPrivate }, deps.repoTools.tools.runResult(name, argsJson, tools.repos, callSignal ?? signal));
+    }
+    if (tools.grouped !== null && offers(tools.grouped.specs, name)) {
+      return tools.grouped.writes(name) && bound() ? Promise.resolve(GROUP_BOUND) : tools.grouped.run(name, argsJson, callSignal ?? signal);
+    }
+    return Promise.resolve(`Error: there is no tool "${name}" in this call.`);
+  };
+  return { merged: tools.merged, run, maxToolRounds: options?.maxToolRounds ?? maxRounds };
+}

@@ -1,0 +1,86 @@
+/* A panel standing on the band as a tab (req-853; board D2, D3): content, never chrome, like every view in a
+   tab (req-419). The header is the meta bar's height; the body fills the column. */
+:host {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-content);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  height: var(--meta-h);
+  padding: 0 var(--space-2) 0 var(--space-3);
+  user-select: none;
+}
+
+.glyph {
+  flex: none;
+  color: var(--text-3);
+}
+
+.title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  font-size: var(--fs-title);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* A plugin that draws its own title (SDK 1.54) gets this slot, as in its dock header. */
+.title-slot {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 24px;
+}
+
+/* The panel's status value: a count beside the title, one of the named `--fs-small` roles (req-726). */
+.status {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  font-size: var(--fs-small);
+  color: var(--text-4);
+}
+
+.spring {
+  flex: 1;
+}
+
+.plugin-actions {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.body--flush {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.empty {
+  margin: var(--space-4);
+  color: var(--text-3);
+}

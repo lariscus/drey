@@ -1,0 +1,7 @@
+{
+  "name": "@drey/web-tools",
+  "version": "0.0.0",
+  "description": "The built-in web tools (ADR-0063): web_search over the configured provider and web_fetch with its private-address guard. Used by the assistant's toolbox and Mission Control's turns in the engine (req-534). No Drey/Electron/plugin imports.",
+  "private": true,
+  "license": "GPL-3.0-only"
+}

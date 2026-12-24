@@ -1,0 +1,91 @@
+<!-- i18n: catalog -->
+@if (notice(); as text) {
+  <span class="icon-btn notice" role="img" [title]="text" [attr.aria-label]="text">
+    <app-icon name="triangle-alert" />
+  </span>
+}
+<!-- req-849 (board A, E): his comments go to Pia on his word — the send icon and how many wait; Stop while she answers. -->
+@if (sending()) {
+  <button
+    type="button"
+    class="icon-btn send-btn working"
+    [title]="'comments.send.stop' | t"
+    [attr.aria-label]="'comments.send.stop' | t"
+    (click)="stopSend()"
+  >
+    <span class="model-working" aria-hidden="true"></span>
+    <app-icon name="square" />
+  </button>
+} @else if (unsentCount() > 0) {
+  <button
+    type="button"
+    class="icon-btn send-btn"
+    [title]="'comments.send.title' | t: { count: unsentCount() }"
+    [attr.aria-label]="'comments.send.title' | t: { count: unsentCount() }"
+    (click)="send()"
+  >
+    <app-icon name="send" />
+    <span class="cnt">{{ unsentCount() }}</span>
+  </button>
+}
+<!-- The button beside the mode button (board F): the count of the open cards, the state in its title. -->
+@if (shown()) {
+  <button
+    #button
+    type="button"
+    class="icon-btn review-btn"
+    [class.open]="isOpen()"
+    aria-haspopup="menu"
+    [attr.aria-expanded]="isOpen()"
+    [title]="title()"
+    [attr.aria-label]="title()"
+    (click)="toggle()"
+  >
+    <app-icon name="message-square" />
+    <span class="cnt">{{ openCount() }}</span>
+  </button>
+}
+
+@if (isOpen()) {
+  <div class="backdrop" appOverlayGuard (click)="close()" (contextmenu)="$event.preventDefault(); close()"></div>
+  <!-- The one menu surface: the three states, the settled cards, the two bulk acts. -->
+  <nav class="menu" role="menu" [attr.aria-label]="'comments.display.menu' | t" [style.left.px]="menuAt().x" [style.top.px]="menuAt().y">
+    <div class="menu-label">{{ 'comments.display.menu' | t }}</div>
+    @for (state of states; track state) {
+      <button type="button" role="menuitemradio" [attr.aria-checked]="markup() === state" (click)="setMarkup(state)">
+        <span class="ck">
+          @if (markup() === state) {
+            <app-icon name="check" />
+          }
+        </span>
+        <span class="lbl">{{ stateKey[state] | t }}</span>
+      </button>
+    }
+    <div class="menu-sep" role="separator"></div>
+    <button type="button" role="menuitemcheckbox" [attr.aria-checked]="showResolved()" (click)="toggleResolved()">
+      <span class="ck">
+        @if (showResolved()) {
+          <app-icon name="check" />
+        }
+      </span>
+      <span class="lbl">{{ 'comments.show_resolved' | t }}</span>
+    </button>
+    <button type="button" role="menuitemcheckbox" [attr.aria-checked]="expandAll()" (click)="toggleExpandAll()">
+      <span class="ck">
+        @if (expandAll()) {
+          <app-icon name="check" />
+        }
+      </span>
+      <span class="lbl">{{ 'comments.expand_all' | t }}</span>
+    </button>
+    <div class="menu-sep" role="separator"></div>
+    <button type="button" role="menuitem" [disabled]="!canSettleAll()" (click)="acceptAll()">
+      <span class="ck"></span>
+      <span class="lbl">{{ 'comments.accept_all' | t }}</span>
+    </button>
+    <button type="button" role="menuitem" [disabled]="!canSettleAll()" (click)="rejectAll()">
+      <span class="ck"></span>
+      <span class="lbl">{{ 'comments.reject_all' | t }}</span>
+    </button>
+  </nav>
+}

@@ -1,0 +1,14 @@
+[
+  "tsconfig.plugins.json",
+  "plugins/tsconfig.renderer.json",
+  "plugins/tsconfig.main.json",
+  "electron/tsconfig.spec.json",
+  "tsconfig.app.json",
+  "electron/tsconfig.json",
+  "tsconfig.e2e.json",
+  "libs/markdown-surface/tsconfig.json",
+  "libs/cards/tsconfig.json",
+  "apps/service-window/tsconfig.spec.json",
+  "apps/service-window/tsconfig.app.json",
+  "libs/board-surface/tsconfig.json"
+]

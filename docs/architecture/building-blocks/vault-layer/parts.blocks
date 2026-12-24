@@ -1,0 +1,19 @@
+above: Shell: edits, file tree, settings | Vault toolset: what models read and write | Plugin host: plugin calls and save hooks | Conversation core: chat notes | Read point: reads the access lists | Crew: Drey Service saves notes
+Drey / Vault layer
+  NoteManager [entry]: saves a tab's note, then tells plugins
+  VaultManager [entry]: file operations: lists, reads, creates, moves and deletes
+  ExternalFileGate [entry]: opens and saves files the system hands over
+  --
+  LinkRewriter: keeps links working across a rename
+  CommentFiles: the second file beside a note
+  DailyNoteManager: creates a day's note from a template
+  --
+  VaultChangeAnnouncer: tells window and plugins what changed
+  NoteSweeper: reads all notes once for all plugins
+  --
+  VaultManager: the registry: which folders are vaults, which is active
+  WorkspaceManager: groups folders and keeps their access lists
+  --
+  GuardedNoteWriter [guard]: locks, checks and replaces a note
+  NoteHistoryStore [store]: keeps replaced texts outside the vault
+below: Vault folders: the owner's Markdown files | User data folder: registry, history, locks | Operating system: trash, dialogs, other programs

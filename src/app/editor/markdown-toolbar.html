@@ -1,0 +1,242 @@
+<!-- i18n: catalog -->
+<div class="strip" #strip>
+  @if (formatting()) {
+    @for (run of barRuns(); track run.group; let first = $first) {
+      @if (!first) {
+        <span class="divider" aria-hidden="true"></span>
+      }
+      @for (it of run.items; track it.id) {
+        @let name = it.plugin ? it.plugin.title : (it.labelKey | t);
+        @if (it.kind === 'paragraph') {
+          <button
+            type="button"
+            class="tb-btn para"
+            [class.open]="isOpen(it)"
+            [attr.data-item]="it.id"
+            [title]="name"
+            [attr.aria-label]="name"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="isOpen(it)"
+            (click)="activate(it, $event, false)"
+          >
+            <span class="para-label">{{ paragraphLabel() | t }}</span>
+            <app-icon chevron class="caret" name="chevron-down" />
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="icon-btn tb-btn"
+            [class.open]="isOpen(it)"
+            [attr.data-item]="it.id"
+            [title]="name"
+            [attr.aria-label]="name"
+            [attr.aria-haspopup]="it.kind === 'action' ? null : 'menu'"
+            (click)="activate(it, $event, false)"
+          >
+            <app-icon [name]="it.icon" />
+          </button>
+        }
+      }
+    }
+  }
+</div>
+
+<ng-content />
+
+@if (moreShown()) {
+  <button
+    type="button"
+    class="icon-btn tb-btn more"
+    data-item="more"
+    [class.open]="menuOpen() === 'more'"
+    [title]="'editor.more' | t"
+    [attr.aria-label]="'editor.more' | t"
+    aria-haspopup="menu"
+    [attr.aria-expanded]="menuOpen() === 'more'"
+    (click)="toggleMore($event)"
+  >
+    <app-icon name="more-horizontal" />
+  </button>
+}
+
+<!-- Outside the menus on purpose: the menu closes before the OS file dialog answers, the input must outlive it. -->
+@if (imagesEnabled()) {
+  <input #imageInput type="file" accept="image/*" multiple hidden (change)="pickImages(imageInput)" />
+}
+
+@if (menuOpen(); as open) {
+  <div class="backdrop" appOverlayGuard (click)="closeMenu()" (contextmenu)="$event.preventDefault(); closeMenu()"></div>
+  @switch (open) {
+    @case ('more') {
+      <nav class="menu more-menu" role="menu" [attr.aria-label]="'editor.more' | t" [style.left.px]="menuPos().x" [style.top.px]="menuPos().y" [style.max-height.px]="menuRoom()">
+        @if (formatting()) {
+          <div class="menu-label">{{ 'editor.toolbar.group_formatting' | t }}</div>
+          @for (run of overflowRuns(); track run.group; let first = $first) {
+            @if (!first) {
+              <div class="menu-sep" role="separator"></div>
+            }
+            @for (it of run.items; track it.id) {
+              @let rowName = it.kind === 'paragraph' ? ('editor.toolbar.paragraph' | t) : it.plugin ? it.plugin.title : (it.labelKey | t);
+              <button type="button" role="menuitem" [attr.data-item]="it.id" (click)="activate(it, $event, true)">
+                <span class="ck"><app-icon [name]="it.icon" /></span>
+                <span class="lbl">{{ rowName }}</span>
+                @if (it.kind !== 'action' && !(it.kind === 'plugin' && it.plugin?.popover === undefined)) {
+                  <span class="key">›</span>
+                }
+              </button>
+            }
+          }
+          @if (overflowRuns().length > 0) {
+            <div class="menu-sep" role="separator"></div>
+          }
+          @for (row of rareRows; track row.labelKey) {
+            <ng-container *ngTemplateOutlet="menuRow; context: { $implicit: row }" />
+          }
+          @if (toolbarToggle() !== null) {
+            <button type="button" role="menuitemcheckbox" class="toolbar-toggle" [attr.aria-checked]="toolbarToggle()" (click)="toggleToolbar()">
+              <span class="ck">
+                @if (toolbarToggle()) {
+                  <app-icon name="check" />
+                }
+              </span>
+              <span class="lbl">{{ 'editor.toolbar.show_toolbar' | t }}</span>
+              @if (toolbarToggleKey()) {
+                <span class="key">{{ toolbarToggleKey() }}</span>
+              }
+            </button>
+          }
+        }
+        @if (documentRows().length > 0) {
+          @if (formatting()) {
+            <div class="menu-sep" role="separator"></div>
+          }
+          <div class="menu-label">{{ 'editor.toolbar.group_document' | t }}</div>
+          @for (row of documentRows(); track row.label) {
+            <button
+              type="button"
+              [attr.role]="row.checked === undefined ? 'menuitem' : 'menuitemcheckbox'"
+              [attr.aria-checked]="row.checked ?? null"
+              [disabled]="row.disabled === true"
+              (click)="runDocumentRow(row)"
+            >
+              <span class="ck">
+                @if (row.checked === true) {
+                  <app-icon name="check" />
+                } @else if (row.checked === undefined && row.icon) {
+                  <app-icon [name]="row.icon" />
+                }
+              </span>
+              <span class="lbl">{{ row.label }}</span>
+              <span class="key">{{ row.key }}</span>
+            </button>
+          }
+        }
+      </nav>
+    }
+    @case ('paragraph') {
+      <nav class="menu" role="menu" [attr.aria-label]="'editor.toolbar.paragraph' | t" [style.left.px]="menuPos().x" [style.top.px]="menuPos().y" [style.max-height.px]="menuRoom()">
+        @for (p of paragraphRows; track p.level) {
+          <button
+            type="button"
+            role="menuitemradio"
+            [class.current]="currentLevel() === p.level"
+            [attr.aria-checked]="currentLevel() === p.level"
+            (click)="emit({ kind: 'heading', level: p.level })"
+          >
+            <span class="lbl">{{ p.labelKey | t }}</span>
+          </button>
+        }
+        <div class="menu-sep" role="separator"></div>
+        <div class="menu-label">{{ 'editor.toolbar.callout' | t }}</div>
+        @for (c of calloutRows; track c.variant) {
+          <button type="button" role="menuitem" (click)="emit({ kind: 'callout', variant: c.variant })">
+            <span class="ck">{{ c.glyph }}</span>
+            <span class="lbl">{{ c.labelKey | t }}</span>
+          </button>
+        }
+      </nav>
+    }
+    @case ('colour') {
+      <div class="menu colour-menu" [style.left.px]="menuPos().x" [style.top.px]="menuPos().y" [style.max-height.px]="menuRoom()">
+        <app-text-colour-picker [current]="pickerColour()" [autofocus]="true" (pick)="colour($event)" (dismiss)="closeMenu()" />
+      </div>
+    }
+    @case ('format') {
+      <nav class="menu" role="menu" [attr.aria-label]="'editor.toolbar.more_formats' | t" [style.left.px]="menuPos().x" [style.top.px]="menuPos().y" [style.max-height.px]="menuRoom()">
+        @for (row of formatRows; track row.labelKey) {
+          <ng-container *ngTemplateOutlet="menuRow; context: { $implicit: row }" />
+        }
+      </nav>
+    }
+    @case ('insert') {
+      <nav class="menu" role="menu" [attr.aria-label]="'editor.toolbar.insert' | t" [style.left.px]="menuPos().x" [style.top.px]="menuPos().y" [style.max-height.px]="menuRoom()">
+        @if (imagesEnabled()) {
+          <button type="button" role="menuitem" (click)="chooseImages()">
+            <span class="ck"><app-icon name="image" /></span><span class="lbl">{{ 'editor.toolbar.image' | t }}</span>
+          </button>
+        }
+        <!-- Plugin buttons (SDK 1.16): one row each, labelled by title. -->
+        @for (button of insertButtons(); track button) {
+          <button type="button" role="menuitem" (click)="runContributed(button)">
+            <span class="ck"></span><span class="lbl">{{ button.title }}</span>
+          </button>
+        }
+        <button type="button" role="menuitem" (click)="pickEmoji()">
+          <span class="ck"><app-icon name="smile" /></span><span class="lbl">{{ 'editor.toolbar.emoji' | t }}</span>
+        </button>
+        @for (row of insertRows; track row.labelKey) {
+          <ng-container *ngTemplateOutlet="menuRow; context: { $implicit: row }" />
+        }
+      </nav>
+    }
+    @case ('table') {
+      <!-- The table picker: a 5x5 grid, hover-selected like in Word. -->
+      <nav class="menu table-menu" role="menu" [attr.aria-label]="'editor.toolbar.table' | t" [style.left.px]="menuPos().x" [style.top.px]="menuPos().y" [style.max-height.px]="menuRoom()">
+        <span class="menu-label grid-head">
+          {{ 'editor.toolbar.table' | t }}
+          @if (tableHover(); as h) {
+            <span class="grid-size">{{ 'editor.toolbar.table_size' | t: { rows: h.r + 1, cols: h.c + 1 } }}</span>
+          }
+        </span>
+        <div class="grid" (mouseleave)="tableHover.set(null)">
+          @for (r of gridRange; track r) {
+            @for (c of gridRange; track c) {
+              <button
+                type="button"
+                class="cell"
+                [class.on]="isCellOn(r, c)"
+                [attr.aria-label]="'editor.toolbar.table_insert' | t: { rows: r + 1, cols: c + 1 }"
+                (mouseenter)="tableHover.set({ r: r, c: c })"
+                (click)="emit({ kind: 'table', rows: r + 1, cols: c + 1 })"
+              ></button>
+            }
+          }
+        </div>
+      </nav>
+    }
+    @case ('plugin') {
+      <!-- A plugin's own popover: the host owns the box and its anchor, the plugin mounts plain DOM into the inner node. -->
+      <div class="menu plugin-pop" [style.left.px]="menuPos().x" [style.top.px]="menuPos().y" [style.max-height.px]="menuRoom()">
+        <div #pluginPop></div>
+      </div>
+    }
+  }
+}
+
+<ng-template #menuRow let-row>
+  <button type="button" role="menuitem" [attr.aria-haspopup]="row.sub ? 'menu' : null" (click)="runRow(row)">
+    <span class="ck">
+      @if (row.icon) {
+        <app-icon [name]="row.icon" />
+      }
+    </span>
+    <span class="lbl">{{ row.labelKey | t }}</span>
+    @if (row.sub) {
+      <span class="key">›</span>
+    } @else if (row.keyKey) {
+      <span class="key">{{ row.keyKey | t }}</span>
+    } @else if (row.keyCommand) {
+      <span class="key">{{ keys.hint(row.keyCommand) }}</span>
+    }
+  </button>
+</ng-template>

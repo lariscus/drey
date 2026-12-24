@@ -1,0 +1,405 @@
+/* One card of a note's comments and changes (req-831, req-832; boards A, C, D, G, H, I).
+   A card is the page mixed 5 % toward the ink, without a border; the active card carries the muted accent's ring —
+   the mark of the column he writes in (req-796). A card reads in the chrome's 14 px; the text beside it keeps the
+   text size. In the lane it is 256 px wide and placed by the lane (`review-lane.css`); in the text it takes the
+   text's width, and is a row until it is the open one (board H). */
+:host {
+  display: block;
+  font-size: var(--fs-text);
+  line-height: 20px;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--lane-card-bg);
+  color: var(--text-2);
+  cursor: default;
+}
+
+/* Under the pointer, the keyboard focus inside, the active card and one with its places open: the ring. The head
+   holds room for the actions at rest (invisible), so nothing moves under the pointer. A card is no control: the
+   ring says which card is the one under the pointer (board A). In the text the open card is told by being whole, so
+   being active draws no ring there (board H). */
+:host(:hover), /* guard: a card's ring is a highlight, not a control — it has no pressed state */
+:host(:focus-within),
+:host(.act:not(.inline)),
+:host(.open) {
+  box-shadow: inset 0 0 0 1px var(--accent-muted);
+}
+
+:host(.done) {
+  opacity: 0.75;
+}
+
+.cdh {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--icon-btn);
+  color: var(--text-4);
+}
+
+.cdh .k {
+  display: flex;
+  flex: none;
+  color: var(--text-4);
+}
+
+.cdh b {
+  flex: none;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.cdh .who {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* An author too long for the kind's line beside the actions stands on a line of its own (`LaneCardMeasure`). */
+:host(.long) .cdh {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+:host(.long) .who {
+  order: 3;
+  flex: 0 0 100%;
+  line-height: 20px;
+}
+
+.cdh .tag {
+  flex: none;
+  color: var(--text-4);
+}
+
+.cdh .acts {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  margin-left: auto;
+  visibility: hidden;
+}
+
+:host(:hover) .acts,
+:host(:focus-within) .acts,
+:host(.act) .acts,
+:host(.open) .acts {
+  visibility: visible;
+}
+
+.cdh .acts .icon-btn {
+  color: var(--text-4);
+}
+
+.tx {
+  margin: 0;
+  font-size: var(--fs-text);
+  line-height: 20px;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tx a {
+  color: var(--accent);
+}
+
+/* Where a change acts (board C): a row of its own, opened by a click; each place its section and its wording. */
+.pls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-4);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pls:hover {
+  color: var(--text-primary);
+}
+
+.pls:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.pls:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.plist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.plo {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plo:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.plo:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.plo:disabled {
+  cursor: default;
+}
+
+.plo:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.plo .sec {
+  display: block;
+  color: var(--text-4);
+}
+
+.plo .d {
+  display: block;
+}
+
+.del {
+  color: var(--danger);
+  text-decoration: line-through;
+}
+
+.ins {
+  color: var(--success);
+  text-decoration: underline dotted var(--success);
+  text-underline-offset: 4px;
+}
+
+.del ~ .ins {
+  margin-left: var(--space-1);
+}
+
+/* The reply field and the composer (board C, D, G). */
+.field {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 32px;
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  outline: 1px solid var(--accent);
+  background: var(--surface-content);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-text);
+  line-height: 20px;
+  resize: none;
+}
+
+.row-end {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.ans {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--text-4);
+}
+
+/* req-849: a message not sent to Pia yet — a quiet dot in the accent after its author (board D). */
+.unsent {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.rp {
+  margin-top: var(--space-2);
+}
+
+.rh {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rh b {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.out {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--text-4);
+}
+
+/* ⋯ → Delete: the one menu surface (the global `.ctx-menu` rows). */
+.menu-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.ctx-menu {
+  position: absolute;
+  right: 0;
+  top: 22px;
+  z-index: 41;
+  min-width: 140px;
+  padding: var(--space-1);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.ctx-menu button {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
+  font-size: var(--fs-text);
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.ctx-menu button:hover {
+  background: var(--hover-bg-strong);
+  color: var(--text-primary);
+}
+
+.ctx-menu button:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.ctx-menu button.danger {
+  color: var(--danger);
+}
+
+.ctx-menu button.danger:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.ctx-menu button.danger:active:not(:disabled) {
+  color: var(--text-primary);
+}
+
+/* The composer: the field is the card's first line. */
+.field.first {
+  margin-top: 0;
+}
+
+/* req-832 (board H): in the text, a card takes the whole width of the text, and is a row until it is the open one —
+   who, and the first words of the reason or the remark, cut at the end; a click opens it. */
+:host(.fold) {
+  cursor: pointer;
+}
+
+:host(.fold:hover) {
+  box-shadow: inset 0 0 0 1px var(--accent-muted);
+}
+
+:host(.fold:active) {
+  background: var(--press-bg);
+}
+
+/* The open card's head in the text folds it: the same gesture that opened the row. */
+:host(.inline:not(.fold):not(.composer)) .cdh {
+  cursor: pointer;
+}
+
+:host(.inline:not(.fold):not(.composer)) .cdh:hover {
+  color: var(--text-primary);
+}
+
+:host(.inline:not(.fold):not(.composer)) .cdh:active {
+  color: var(--text-3);
+}
+
+:host(.fold) .cdh {
+  flex-wrap: nowrap;
+}
+
+.tease {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-2);
+}
+
+.chev {
+  display: flex;
+  flex: none;
+  color: var(--text-4);
+}
+
+/* The keyboard on a row: the ring is the accent's own, drawn inside so a neighbouring row does not cover it. */
+:host(.fold:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The lane's row (owner's draft A, 2026-12-15): one line of the lane's 24 px rhythm, so a comment per text line stands
+   beside its line. At rest it has no ground of its own; the pointer and the keyboard give it the card's. */
+:host(.fold:not(.inline)) {
+  height: 24px;
+  padding: 0 var(--space-3);
+  overflow: hidden;
+  background: transparent;
+}
+
+:host(.fold:not(.inline):hover),
+:host(.fold:not(.inline):focus-visible) {
+  background: var(--lane-card-bg);
+}
+
+:host(.fold:not(.inline):active) {
+  background: var(--press-bg);
+}
+
+:host(.fold:not(.inline)) .cdh {
+  min-height: 24px;
+  line-height: 24px;
+}
+
+:host(.fold:not(.inline)) .tease {
+  line-height: 24px;
+}
+
+.tease .del,
+.tease .ins {
+  white-space: nowrap;
+}

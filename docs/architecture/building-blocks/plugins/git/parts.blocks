@@ -1,0 +1,15 @@
+above: Shell: shows the panel and the commands | Crew: opens the history of a file
+Drey / Plugins / Git
+  In the window [entry]
+    Source control panel: shows one repository, its menus and dialogs
+    RepoCommands > capabilities/committing.md: asks the owner before a command can lose text
+    RepoSession: holds the state the window shows
+  --
+  In the main process
+    Command handlers > capabilities/pulling-and-merging.md: check, run git, tell the core what changed
+    VaultGitState: reads the state of each repository anew
+    --
+    discoverRepos > capabilities/finding-repositories.md: finds repositories below a vault
+    refuseUnsaved [guard]: stops commands that would overwrite typed text
+    GitRunner: starts git, one command per repository
+below: Plugin host: connects the two parts and the core | Vault layer: hears of rewritten files | git: the installed program | Repositories [store]: folders with history

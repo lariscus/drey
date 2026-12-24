@@ -1,0 +1,396 @@
+/* req-896: the one plan card -- proposed, running and done. Content-sized like the
+   transcript it sits in; on the app's tokens, so Dark and Light follow the theme. A host may set --pc-bg for the
+   card's ground (the board: the chrome's ground on content, the content's ground in the chrome). */
+.pc {
+  box-sizing: border-box;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--pc-bg, var(--bg-dock));
+  color: var(--text-2);
+  font-size: var(--content-size);
+  line-height: 1.55;
+}
+
+.pc-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.pc-title {
+  min-width: 0;
+  color: var(--text-heading);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pc-id {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-fg);
+  font: inherit;
+}
+
+button.pc-id {
+  cursor: pointer;
+}
+
+button.pc-id:hover {
+  color: var(--accent-hover);
+}
+
+button.pc-id:active {
+  color: var(--accent-press);
+}
+
+.pc-parts {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(8 * (1.55em + var(--space-4)));
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* The list scrolls inside the card past about eight parts, its scrollbar drawn whenever it overflows (owner rule
+   2026-12-03); a part with its line of what happens now is two lines high, so the same eight need twice the height. */
+.pc-parts:has(.pc-now),
+.pc-parts:has(.pc-why) {
+  max-height: calc(8 * (3.1em + var(--space-4)));
+}
+
+.pc-parts::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+}
+
+.pc-parts::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
+
+.pc-part {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+}
+
+.pc-part:hover,
+.pc-part.is-open,
+.pc-part.is-talking {
+  background: var(--fill);
+}
+
+.pc-part:active {
+  background: var(--press-bg);
+}
+
+.pc-dot {
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  margin-top: var(--space-2);
+  border-radius: 50%;
+}
+
+.pc-dot.is-wait,
+.pc-dot.is-off {
+  box-shadow: inset 0 0 0 1.5px var(--text-4);
+}
+
+.pc-dot.is-run {
+  --led: var(--info);
+  background: var(--led);
+}
+
+.pc-dot.is-live {
+  animation: led-glow var(--led-cycle) ease-in-out infinite;
+}
+
+.pc-dot.is-need {
+  background: var(--needs-you);
+}
+
+.pc-dot.is-done {
+  background: var(--success);
+}
+
+.pc-part-title {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-heading);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.pc-part-title:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.pc-part-title:active:not(:disabled) {
+  color: var(--text-2);
+}
+
+span.pc-part-title {
+  cursor: default;
+}
+
+.pc-part.is-dropped .pc-part-title {
+  color: var(--text-4);
+}
+
+.pc-side {
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: var(--space-1);
+  min-height: 1.55em;
+}
+
+.pc-mark {
+  color: var(--text-4);
+}
+
+.pc-chip {
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: var(--fill);
+  color: var(--text-4);
+  font: inherit;
+  font-size: var(--fs-text);
+  white-space: nowrap;
+}
+
+.pc-part:hover .pc-chip,
+.pc-part.is-open .pc-chip {
+  background: var(--bg-input);
+}
+
+.pc-chip.is-pick {
+  cursor: pointer;
+}
+
+.pc-chip.is-pick:hover:not(:disabled) {
+  color: var(--text-2);
+}
+
+.pc-chip.is-pick:active:not(:disabled) {
+  color: var(--text-heading);
+}
+
+.pc-caret {
+  margin-left: var(--space-1);
+}
+
+/* The actions of a proposed part take no room at rest, so a narrow chat keeps the title; on hover or focus they show. */
+.pc-act {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-4);
+  font: inherit;
+  font-size: var(--fs-text);
+  cursor: pointer;
+}
+
+.pc-part:hover .pc-act,
+.pc-part:focus-within .pc-act,
+.pc-part.is-open .pc-act,
+.pc-part.is-talking .pc-act {
+  display: inline-flex;
+}
+
+.pc-act:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-2);
+}
+
+.pc-act:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-heading);
+}
+
+.pc-act:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pc-act svg,
+.pc-count svg {
+  width: 16px;
+  height: 16px;
+}
+
+.pc-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-4);
+  font: inherit;
+  font-size: var(--fs-text);
+  cursor: pointer;
+}
+
+.pc-count:hover {
+  color: var(--text-2);
+}
+
+.pc-count:active {
+  color: var(--text-heading);
+}
+
+.pc-now {
+  grid-column: 2 / 4;
+  color: var(--text-4);
+  overflow-wrap: anywhere;
+}
+
+/* A part's reasoning: the plan's prose, its facts as label and value, then the links. */
+.pc-why {
+  display: flex;
+  flex-direction: column;
+  grid-column: 2 / 4;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  color: var(--text-3);
+}
+
+.pc-reason {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.pc-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--fs-text);
+}
+
+.pc-fact-key {
+  color: var(--text-4);
+}
+
+.pc-fact-value {
+  min-width: 0;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.pc-fact-value.is-mono {
+  font-family: var(--font-mono);
+}
+
+.pc-links {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.pc-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-fg);
+  font: inherit;
+  font-size: var(--fs-text);
+  cursor: pointer;
+}
+
+.pc-link:hover {
+  color: var(--accent-hover);
+}
+
+.pc-link:active {
+  color: var(--accent-press);
+}
+
+/* Accepted parts stand above the proposed ones until every part is accepted or removed. */
+.pc-sep {
+  height: 0;
+  margin: var(--space-1) var(--space-2);
+  border-top: 1px solid var(--divider-faint);
+}
+
+.pc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.pc-discard,
+.pc-accept-all {
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-size: var(--fs-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Discard is quiet and on the left; Accept all is the card's one primary action. */
+.pc-discard {
+  margin-right: auto;
+  background: var(--fill);
+  color: var(--text-2);
+}
+
+.pc-discard:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.pc-discard:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.pc-accept-all {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.pc-accept-all:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.pc-accept-all:active:not(:disabled) {
+  background: var(--accent-press);
+}
+
+.pc-discard:disabled,
+.pc-accept-all:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pc button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-dot.is-live {
+    animation: none;
+  }
+}

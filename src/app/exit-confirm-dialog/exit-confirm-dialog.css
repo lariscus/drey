@@ -1,0 +1,100 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: var(--z-exit);
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  z-index: calc(var(--z-exit) + 1);
+  width: min(var(--dialog-w), calc(100vw - 48px));
+  height: fit-content;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-main);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  box-shadow: var(--dialog-shadow);
+}
+
+header {
+  padding: var(--space-4) 20px var(--space-3);
+  border-bottom: 1px solid var(--divider-faint);
+}
+
+.summary {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-text);
+  color: var(--text-4);
+}
+
+.hint {
+  margin: 0;
+  padding: var(--space-3) 20px;
+  font-size: var(--fs-text);
+  line-height: 1.5;
+  color: var(--text-4);
+}
+
+.hint code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+}
+
+footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 20px 14px;
+  border-top: 1px solid var(--divider-faint);
+}
+
+.spacer {
+  flex: 1;
+}
+
+button { /* guard: the .ghost and .primary rules carry the states */
+  font-family: inherit;
+  font-size: var(--fs-text);
+  padding: 7px 14px;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.ghost {
+  background: transparent;
+  border-color: var(--border-strong);
+  color: var(--text-3);
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.ghost:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.ghost:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.primary:active:not(:disabled) {
+  background: var(--accent-press);
+}

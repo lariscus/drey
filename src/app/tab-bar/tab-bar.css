@@ -1,0 +1,71 @@
+/* Board Tabs: tabs sit on the chrome, the open one is the content surface
+   with a top radius of 6 and merges into the editor below. The one line is the frame
+   line along the row's foot (below). */
+:host {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  flex: none;
+  min-width: 0;
+  height: var(--tab-bar-h);
+  /* The first tab keeps a gap to the column's edge (owner, 2026-11-27, req-615; req-418 had dropped it). */
+  padding: 0 6px;
+  background: var(--surface-bar);
+  overflow: hidden;
+}
+
+/* Frame lines (req-493): a hairline along the foot of the tab row. The open tab
+   goes up and over it (its own left, top and right edge) and stays open toward its content;
+   closed tabs sit behind the line. */
+:host::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  border-top: 1px solid var(--divider-faint);
+  pointer-events: none;
+}
+
+/* The row of tabs scrolls sideways once they no longer fit (req-497); the tabs sit on its bottom edge. */
+.strip {
+  --strip-align: flex-end;
+  /* Above the foot line: the strip's fade mask makes it its own stacking context, so only the
+     strip as a whole can cover the line where the open tab stands. Closed tabs are transparent
+     and let the line through. */
+  z-index: 1;
+  /* As wide as its tabs, so the + (req-626) follows the last one; short of room it shrinks and scrolls. */
+  flex: 0 1 auto;
+}
+
+/* req-626: the New note button after the last tab, centred on the tabs' row
+   (32 px tabs on the bar's foot: 4 px below a 24 px button). */
+.new-tab {
+  margin: 0 0 var(--space-1) var(--space-1);
+}
+
+/* The tab divider (req-406): between two closed tabs a faint 14px mark, centred in the
+   gap. None beside the open tab or a hovered one (their surface or fill separates them)
+   and none after the last tab. */
+.tab::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -2px;
+  width: 0;
+  height: 14px;
+  margin-top: -7px;
+  border-left: 1px solid var(--divider-faint);
+  pointer-events: none;
+}
+
+.tab.active::after,
+.tab:hover::after,
+.tab:has(+ .tab.active)::after,
+.tab:has(+ .tab:hover)::after,
+.tab:not(:has(~ .tab))::after {
+  content: none;
+}
+

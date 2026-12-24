@@ -1,0 +1,93 @@
+/* The editor's right-click menu (req-440; req-468, board *Editor toolbar*): one 300 px column of
+   28 px rows — an icon column, the label, the shortcut at the end. The list scrolls when its rows
+   outgrow the window. */
+
+.ctx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+
+.ctx-wrap {
+  position: fixed;
+  z-index: 61;
+}
+
+.ctx-menu {
+  width: 300px;
+  box-sizing: border-box;
+  max-height: 460px;
+  overflow-y: auto;
+  padding: var(--space-1);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.ctx-menu > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
+  font-size: var(--fs-text);
+  color: var(--text-primary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ctx-menu .ck {
+  flex: none;
+  width: 16px;
+  display: inline-flex;
+  justify-content: center;
+  color: var(--text-4);
+}
+
+.ctx-menu .lbl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ctx-key {
+  flex: none;
+  margin-left: auto;
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  color: var(--text-4);
+}
+
+.ctx-menu > button:hover {
+  background: var(--hover-bg);
+}
+
+.ctx-menu > button:active {
+  background: var(--press-bg);
+}
+
+.ctx-menu > button:disabled { /* guard: disabled */
+  color: var(--text-6);
+  cursor: default;
+}
+
+.ctx-menu > button:disabled .ctx-key {
+  color: var(--text-7);
+}
+
+.ctx-menu > button:disabled:hover { /* guard: disabled */
+  background: transparent;
+}
+
+.ctx-sep {
+  height: 1px;
+  margin: var(--space-1) 6px;
+  background: var(--border);
+}

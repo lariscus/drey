@@ -1,0 +1,12 @@
+{
+  "ocr.summary": "Text recognized in {image}",
+  "ocr.summary_cut": "Text recognized in {image}. It ends early: the model reached the chat output limit (Settings → Assistant).",
+  "ocr.cut": "The text of {image} ends early: the model reached the chat output limit (Settings → Assistant).",
+  "ocr.note_not_open": "The note was closed or changed, so the text of {image} is in a new tab instead.",
+  "ocr.place_gone": "{image} is no longer where it was in the note. Its text is in a new tab.",
+  "ocr.main.denied": "{path} lies in a folder on Deny in this workspace's access lists, so it is not sent to a model.",
+  "ocr.main.local_only": "{path} lies in a folder on Private in this workspace's access lists, and the active model's connection may not read private folders, so the image is not sent.",
+  "ocr.main.connection_changed": "The model connection changed in Settings while the image was being read, so it was not sent. Run it again.",
+  "ocr.main.access_unreadable": "The workspace's access lists could not be read, so no image is sent to a model.",
+  "ocr.main.not_readable": "{path} is not sent to a model: it is missing, a key or credential file, or a link to a file this connection may not read."
+}

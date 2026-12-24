@@ -1,0 +1,163 @@
+<!-- i18n: catalog -->
+<app-settings-pane
+  [title]="'settings.spellcheck.title' | t"
+  [description]="'settings.spellcheck.description' | t"
+>
+  @if (config(); as spell) {
+    <app-set-card>
+      <app-set-row
+        key="spelling"
+        for="spell-enabled"
+        [label]="'settings.spellcheck.enabled' | t"
+      >
+        <input
+          id="spell-enabled"
+          type="checkbox"
+          role="switch"
+          class="sc-switch"
+          [checked]="spell.enabled"
+          (change)="onEnabledChange($any($event.target).checked)"
+        />
+      </app-set-row>
+      <app-set-row
+        for="spell-auto"
+        [label]="'settings.spellcheck.auto_detect' | t"
+        [description]="'settings.spellcheck.auto_detect_desc' | t"
+      >
+        <input
+          id="spell-auto"
+          type="checkbox"
+          role="switch"
+          class="sc-switch"
+          [disabled]="!spell.enabled"
+          [checked]="spell.autoDetect"
+          (change)="onAutoDetectChange($any($event.target).checked)"
+        />
+      </app-set-row>
+      <app-set-row key="spelling.language" for="spell-language" [label]="'settings.spellcheck.language' | t">
+        <select
+          id="spell-language"
+          [disabled]="!spell.enabled"
+          [value]="spell.language"
+          (change)="onLanguageChange($any($event.target).value)"
+        >
+          @for (language of languages(); track language.id) {
+            <option [value]="language.id" [disabled]="!language.loaded">
+              {{
+                language.loaded
+                  ? language.label
+                  : ('settings.spellcheck.cannot_load' | t: { name: language.label })
+              }}
+            </option>
+          }
+        </select>
+      </app-set-row>
+    </app-set-card>
+
+    <fieldset [disabled]="!spell.enabled">
+      <app-set-card [title]="'settings.spellcheck.dictionaries' | t" section="dictionaries">
+        <button sc-head type="button" class="ghost" (click)="addDictionary()">
+          {{ 'settings.spellcheck.add_dictionary' | t }}
+        </button>
+        <!-- Kept custom block: the dictionary list (label, id, bundled badge or Remove, load error). -->
+        <div class="sc-block">
+          <ul class="list">
+            @for (language of languages(); track language.id) {
+              <li class="dict" [class.broken]="!language.loaded">
+                <span class="dict-label">{{ language.label }}</span>
+                <span class="dict-id mono">{{ language.id }}</span>
+                @if (bundledIds.has(language.id)) {
+                  <span class="badge">{{ 'settings.spellcheck.bundled' | t }}</span>
+                } @else {
+                  <button type="button" class="link-danger" (click)="removeDictionary(language.id)">
+                    {{ 'settings.spellcheck.remove' | t }}
+                  </button>
+                }
+                @if (language.error) {
+                  <span class="dict-error status-error">{{ language.error }}</span>
+                }
+              </li>
+            }
+          </ul>
+          <p class="sc-desc">{{ 'settings.spellcheck.dictionaries_desc' | t }}</p>
+        </div>
+      </app-set-card>
+
+      <app-set-card [title]="'settings.spellcheck.words' | t" section="words">
+        <!-- Kept custom block: the personal word list (input, add, removable chips). -->
+        <div class="sc-block">
+          <label class="sc-name" for="spell-personal">{{ 'settings.spellcheck.personal' | t }}</label>
+          <div class="row">
+            <input
+              id="spell-personal"
+              type="text"
+              autocomplete="off"
+              (keydown.enter)="addWord($any($event.target), 'personal'); $event.preventDefault()"
+              #personalInput
+            />
+            <button type="button" class="ghost" (click)="addWord(personalInput, 'personal')">
+              {{ 'settings.spellcheck.add' | t }}
+            </button>
+          </div>
+          <ul class="chips">
+            @for (word of personalWords(); track word) {
+              <li class="chip">
+                <span class="word-text">{{ word }}</span>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  [title]="'settings.spellcheck.remove_word' | t: { word: word }"
+                  [attr.aria-label]="'settings.spellcheck.remove_word' | t: { word: word }"
+                  (click)="removeWord(word, 'personal')"
+                >
+                  <app-icon name="x" />
+                </button>
+              </li>
+            } @empty {
+              <li class="empty">{{ 'settings.spellcheck.personal_empty' | t }}</li>
+            }
+          </ul>
+          <p class="sc-desc">{{ 'settings.spellcheck.personal_desc' | t }}</p>
+        </div>
+
+        <!-- Kept custom block: the word list of the active dictionary. -->
+        <div class="sc-block">
+          <label class="sc-name" for="spell-lang-word">{{
+            'settings.spellcheck.language_words' | t: { language: activeLanguageLabel() }
+          }}</label>
+          <div class="row">
+            <input
+              id="spell-lang-word"
+              type="text"
+              autocomplete="off"
+              (keydown.enter)="addWord($any($event.target), 'language'); $event.preventDefault()"
+              #langInput
+            />
+            <button type="button" class="ghost" (click)="addWord(langInput, 'language')">
+              {{ 'settings.spellcheck.add' | t }}
+            </button>
+          </div>
+          <ul class="chips">
+            @for (word of languageWords(); track word) {
+              <li class="chip">
+                <span class="word-text">{{ word }}</span>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  [title]="'settings.spellcheck.remove_word' | t: { word: word }"
+                  [attr.aria-label]="'settings.spellcheck.remove_word' | t: { word: word }"
+                  (click)="removeWord(word, 'language')"
+                >
+                  <app-icon name="x" />
+                </button>
+              </li>
+            } @empty {
+              <li class="empty">{{ 'settings.spellcheck.language_words_empty' | t }}</li>
+            }
+          </ul>
+          <p class="sc-desc">{{ 'settings.spellcheck.language_words_desc' | t }}</p>
+        </div>
+      </app-set-card>
+    </fieldset>
+  }
+</app-settings-pane>

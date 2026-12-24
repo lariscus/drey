@@ -1,0 +1,40 @@
+/** The two parts of a kit that are programs: `@drey/plugin-tools`, and `use-drey.mjs`, which needs nothing installed. */
+import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { build } from 'esbuild';
+
+const NEEDS = ['esbuild', 'eslint', 'typescript', 'typescript-eslint'];
+const AT_BUILD = new Set(['esbuild', 'typescript']);
+
+const bundle = (repoRoot, entry, outfile) =>
+  build({ absWorkingDir: repoRoot, entryPoints: [`scripts/dev-kit/${entry}`], outfile, bundle: true, platform: 'node', format: 'esm', target: 'node22', packages: 'external', logLevel: 'warning' });
+
+export const writeUseDrey = (repoRoot, kit) => bundle(repoRoot, 'use-drey/use-drey.mjs', path.join(kit, 'use-drey.mjs'));
+
+/** Writes the package into `folder` and returns its manifest. */
+export async function writeToolsPackage(repoRoot, folder, root) {
+  mkdirSync(folder, { recursive: true });
+  for (const file of ['build-plugin.mjs', 'eslint.mjs']) await bundle(repoRoot, `plugin-tools/${file}`, path.join(folder, file));
+  for (const file of ['tsconfig.main.json', 'tsconfig.renderer.json']) cpSync(path.join(repoRoot, 'scripts/dev-kit/plugin-tools', file), path.join(folder, file));
+  const known = { ...root.dependencies, ...root.devDependencies };
+  const manifest = {
+    name: '@drey/plugin-tools',
+    version: root.version,
+    description: 'What a Drey plugin in its own repository is built, type checked and linted with.',
+    license: root.license,
+    author: root.author,
+    repository: root.repository,
+    type: 'module',
+    engines: root.engines,
+    exports: { './build-plugin': './build-plugin.mjs', './eslint': './eslint.mjs', './tsconfig.main.json': './tsconfig.main.json', './tsconfig.renderer.json': './tsconfig.renderer.json' },
+    peerDependencies: Object.fromEntries(NEEDS.map((name) => [name, rangeOf(known, name)])),
+    peerDependenciesMeta: Object.fromEntries(NEEDS.filter((name) => !AT_BUILD.has(name)).map((name) => [name, { optional: true }])),
+  };
+  writeFileSync(path.join(folder, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  return manifest;
+}
+
+function rangeOf(known, name) {
+  if (!(name in known)) throw new Error(`Drey's package.json no longer names ${name}, which @drey/plugin-tools needs`);
+  return known[name];
+}

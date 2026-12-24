@@ -1,0 +1,40 @@
+:host {
+  display: block;
+}
+
+.puml-pending {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-faint);
+  font-size: var(--fs-text);
+}
+
+.puml-diagram {
+  position: relative;
+  text-align: center;
+}
+
+.puml-img {
+  max-width: 100%;
+  height: auto;
+}
+
+.puml-zoom {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.puml-source {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+}
+
+.puml-note {
+  margin: var(--space-2) 0 0;
+  color: var(--text-faint);
+  font-size: var(--fs-text);
+}

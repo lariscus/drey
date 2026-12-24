@@ -1,0 +1,180 @@
+<!-- i18n: catalog -->
+@let e = entry();
+@if (e.thread === null) {
+  <!-- The composer (board G): the field and its two buttons, at the passage being commented. -->
+  <textarea #draftField class="field first" rows="2" [attr.aria-label]="'comments.add' | t" (keydown)="onDraftKey($event, draftField)"></textarea>
+  <div class="row-end">
+    <button type="button" class="btn quiet" (click)="comments.dropDraft()">{{ 'comments.cancel' | t }}</button>
+    <button type="button" class="btn" (click)="comments.submitDraft(draftField.value)">{{ 'comments.add' | t }}</button>
+  </div>
+} @else if (folded()) {
+  <!-- A row, not the open card (board H, pin 3): who, and the first words of the reason or the remark — in the lane of a change, its words. A click opens it. -->
+  @let thread = e.thread;
+  <div class="cdh">
+    <app-icon class="k" [name]="e.change ? 'pencil-line' : 'message-square'" />
+    <b>{{ (e.change ? 'comments.change' : 'comments.comment') | t }}</b>
+    <span class="who">{{ thread.root.author }}</span>
+    @if (comments.isUnsent(thread.root.id, key())) {
+      <i class="unsent" [title]="'comments.unsent' | t" [attr.aria-label]="'comments.unsent' | t"></i>
+    }
+    @if (e.detached) {
+      <span class="tag" [title]="(e.change ? 'comments.detached.change' : 'comments.detached.title') | t">{{ 'comments.detached' | t }}</span>
+    }
+    @if (rowChange(); as words) {
+      <!-- In the lane a change's row is what it changes: the old words struck, the new beside them. -->
+      <span class="tease">@if (words.before !== '') {<span class="del">{{ words.before }}</span>}@if (words.after !== '') {<span class="ins">{{ words.after }}</span>}</span>
+    } @else {
+      <span class="tease">{{ tease() }}</span>
+    }
+    <app-icon class="chev" name="chevron-right" />
+  </div>
+} @else {
+  @let thread = e.thread;
+  @let settled = e.resolved;
+  <!-- A change (board C) or a comment (board D): who and what in the head, the actions on the pointer. A click on
+       the active card's head, left of its actions, folds it back to its row — the way a click on the row opened it. -->
+  <div class="cdh" (click)="onHead($event)">
+    <app-icon class="k" [name]="e.change ? 'pencil-line' : 'message-square'" />
+    <b>{{ (e.change ? 'comments.change' : 'comments.comment') | t }}</b>
+    <span class="who">{{ thread.root.author }}</span>
+    @if (comments.isUnsent(thread.root.id, key())) {
+      <i class="unsent" [title]="'comments.unsent' | t" [attr.aria-label]="'comments.unsent' | t"></i>
+    }
+    @if (e.detached) {
+      <span class="tag" [title]="(e.change ? 'comments.detached.change' : 'comments.detached.title') | t">{{ 'comments.detached' | t }}</span>
+    }
+    <span class="acts">
+      @if (e.change) {
+        @if (!settled && writable()) {
+          <button
+            type="button"
+            class="icon-btn"
+            [disabled]="e.detached"
+            [title]="'comments.accept.title' | t"
+            [attr.aria-label]="'comments.accept' | t"
+            (mousedown)="$event.preventDefault()"
+            (click)="accept($event)"
+          >
+            <app-icon name="check" />
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            [title]="'comments.reject.title' | t"
+            [attr.aria-label]="'comments.reject' | t"
+            (mousedown)="$event.preventDefault()"
+            (click)="reject($event)"
+          >
+            <app-icon name="x" />
+          </button>
+          <button type="button" class="icon-btn" [title]="'comments.reply.title' | t" [attr.aria-label]="'comments.reply' | t" (click)="requestReply()">
+            <app-icon name="corner-down-left" />
+          </button>
+        } @else if (settled && writable() && thread.root.x_drey_outcome !== 'accepted') {
+          <!-- D-283: a superseded or rejected change opens again; an accepted one is in the text. -->
+          <button type="button" class="btn quiet" (mousedown)="$event.preventDefault()" (click)="reopen($event)">
+            {{ 'comments.reopen' | t }}
+          </button>
+        }
+      } @else {
+        @if (settled) {
+          <button type="button" class="btn quiet" (mousedown)="$event.preventDefault()" (click)="reopen($event)">
+            {{ 'comments.reopen' | t }}
+          </button>
+        } @else {
+          <button type="button" class="icon-btn" [title]="'comments.reply.title' | t" [attr.aria-label]="'comments.reply' | t" (click)="requestReply()">
+            <app-icon name="corner-down-left" />
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            [title]="'comments.resolve.title' | t"
+            [attr.aria-label]="'comments.resolve' | t"
+            (mousedown)="$event.preventDefault()"
+            (click)="resolve($event)"
+          >
+            <app-icon name="archive" />
+          </button>
+        }
+      }
+      <span class="menu-anchor" [class.open]="menuOpen()">
+        <button type="button" class="icon-btn" [title]="'comments.more' | t" [attr.aria-label]="'comments.more' | t" (click)="toggleMenu($event)">
+          <app-icon name="more-horizontal" />
+        </button>
+        @if (menuOpen()) {
+          <div class="ctx-menu" appOverlayGuard (click)="$event.stopPropagation()">
+            <button type="button" class="danger" (click)="onDelete()">{{ 'comments.delete.row' | t }}</button>
+          </div>
+        }
+      </span>
+      @if (foldable()) {
+        <!-- The open card folds back to its row: the row's chevron, turned down, at the same place. -->
+        <button type="button" class="icon-btn" [title]="'comments.fold' | t" [attr.aria-label]="'comments.fold' | t" (mousedown)="$event.preventDefault()" (click)="foldBack($event)">
+          <app-icon name="chevron-down" />
+        </button>
+      }
+    </span>
+  </div>
+
+  @if (e.change) {
+    <!-- The reason the model gave (req-830), and where the change acts: a row per place (req-831). -->
+    <p class="tx">{{ thread.root.text }}</p>
+    @if (e.detached && !settled) {
+      <!-- D-280: the text under it changed; it is never applied in part, only Reject is left. -->
+      <div class="ans">{{ 'comments.detached.change' | t }}</div>
+    }
+    <button type="button" class="pls" [class.open]="placesOpen()" (click)="togglePlaces($event)">
+      <app-icon chevron [name]="placesOpen() ? 'chevron-down' : 'chevron-right'" />
+      <span>{{ 'comments.places' | t: { count: e.places.length } }}</span>
+    </button>
+    @if (placesOpen()) {
+      <div class="plist">
+        @for (place of e.places; track $index) {
+          <button type="button" class="plo" [disabled]="e.detached" (click)="jump($event, $index)">
+            <span class="sec">{{ place.section === '' ? ('comments.change' | t) : place.section }}</span>&ngsp;<span class="d">@if (place.before !== '') {<span class="del">{{ place.before }}</span>&ngsp;}@if (place.after !== '') {<span class="ins">{{ place.after }}</span>}</span>
+          </button>
+        }
+      </div>
+    }
+  } @else {
+    <p class="tx">@for (seg of segments(thread.root.text); track $index) {@if (seg.href) {<a [href]="seg.href" (click)="openLink($event, seg.href)">{{ seg.text }}</a>} @else {{{ seg.text }}}}</p>
+  }
+  <!-- The thread's replies, under a comment and under a change's reason alike (board req-849 C). -->
+  @for (message of thread.replies; track message.id) {
+    <div class="rp">
+      <div class="rh">
+        <b>{{ message.author }}</b>
+        @if (comments.isUnsent(message.id, key())) {
+          <i class="unsent" [title]="'comments.unsent' | t" [attr.aria-label]="'comments.unsent' | t"></i>
+        }
+      </div>
+      <p class="tx">@for (seg of segments(message.text); track $index) {@if (seg.href) {<a [href]="seg.href" (click)="openLink($event, seg.href)">{{ seg.text }}</a>} @else {{{ seg.text }}}}</p>
+    </div>
+  }
+
+  @if (!settled && comments.replyFor() === e.id) {
+    <!-- *Reply* (board C, D): a field in the card; it only writes — the bar's Send to Pia sends (req-849). -->
+    <textarea #replyField class="field" rows="1" [attr.aria-label]="'comments.reply' | t" (click)="$event.stopPropagation()" (keydown)="onReplyKey($event, replyField)"></textarea>
+    <div class="row-end">
+      <button type="button" class="btn quiet" (click)="closeReply()">{{ 'comments.cancel' | t }}</button>
+      <button type="button" class="btn" (click)="send(replyField)">{{ 'comments.reply' | t }}</button>
+    </div>
+  }
+
+  @if (!settled && comments.isAnswering(e.id, key())) {
+    <!-- req-849: a send carried this thread; its Stop is the bar's send button (ADR-0014). -->
+    <div class="ans">
+      <span class="model-working" aria-hidden="true"></span>
+      <span>{{ 'comments.answering' | t }}</span>
+    </div>
+  } @else if (!settled && comments.isUnanswered(e.id, key())) {
+    <div class="ans">{{ 'comments.unanswered' | t }}</div>
+  }
+
+  @if (settled) {
+    <div class="out">
+      <app-icon [name]="outcome().icon" />
+      <span>{{ outcome().label | t }}</span>
+    </div>
+  }
+}

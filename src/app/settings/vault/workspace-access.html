@@ -1,0 +1,37 @@
+<!-- i18n: catalog -->
+<!-- req-814 frames A, B and J; its second shape since req-820: what Pia may
+     read — one sentence and the lists Allow, Private (req-819, req-1007) and Deny, each with a row per folder, Remove and Add folder…
+     Every change is reported to the page. -->
+@let right = this.right();
+@let labels = this.labels();
+<app-set-card [title]="'workspace.pia.title' | t" section="pia-access">
+  <div class="sc-block">
+    <p class="sc-desc" data-pia-lead>{{ 'workspace.pia.lead' | t }}</p>
+    @if (unreadable()) {
+      <p class="sc-desc wa-problem" data-error="pia-unreadable">{{ 'workspace.pia.unreadable' | t }}</p>
+    }
+  </div>
+  @if (defaultElsewhere()) {
+    <app-set-row [label]="'workspace.pia.rest' | t" [description]="'workspace.pia.rest_other' | t: { state: labels[right.default] ?? '' }">
+      <button type="button" class="ghost" data-action="default-reset" [disabled]="unreadable()" (click)="resetDefault()">{{ 'workspace.pia.default_reset' | t }}</button>
+    </app-set-row>
+  }
+  @for (list of lists(); track list.id) {
+    <app-set-row [label]="list.label" [description]="list.description" />
+    @for (entry of list.entries; track entry.key) {
+      <app-set-row [attr.data-pia-entry]="entry.key" [attr.data-pia-list]="list.id" [label]="entry.name" [description]="entry.line">
+        <button type="button" class="ghost" data-action="remove" [disabled]="unreadable()" (click)="remove(entry)">{{ 'workspace.pia.remove' | t }}</button>
+      </app-set-row>
+    }
+    @if (list.add) {
+      <app-set-row [label]="''">
+        <button type="button" class="ghost" data-action="add-folder" [disabled]="unreadable()" [attr.data-list]="list.id" (click)="add(list.state)">{{ 'workspace.pia.add_folder' | t }}</button>
+      </app-set-row>
+    }
+  }
+  @if (notice(); as text) {
+    <div class="sc-block">
+      <p class="sc-desc wa-problem" role="alert" data-error="pia-folder">{{ text }}</p>
+    </div>
+  }
+</app-set-card>

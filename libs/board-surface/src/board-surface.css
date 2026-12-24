@@ -1,0 +1,230 @@
+/* The board (req-891, ADR-0134; board: the canvas's artboards *Work board – lanes, dark / light*).
+   Three surfaces: the tab's content surface under the board, each lane on the chrome
+   colour, the cards one step above the lane on the field/menu surface -- never the tab colour, which would make a card
+   look like a window. No coloured lanes. */
+
+.bs-board {
+  display: flex;
+  gap: var(--space-3);
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: var(--space-4);
+  overflow-x: auto;
+  background: var(--surface-content);
+  color: var(--text-2);
+  font-size: var(--fs-text);
+}
+
+.bs-lane {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 240px;
+  border-radius: var(--radius-card);
+  background: var(--board-lane);
+}
+
+.bs-lane.bs-lane-drop {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.bs-lane-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: 44px;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+}
+
+.bs-lane-title {
+  color: var(--text-heading);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bs-lane-count {
+  flex: 1;
+  min-width: 0;
+  margin-left: var(--space-1);
+  overflow: hidden;
+  color: var(--text-4);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bs-head-btn[aria-pressed='true'], .bs-head-btn[aria-expanded='true'][aria-haspopup] {
+  background: var(--fill);
+  color: var(--text-heading);
+}
+
+.bs-lane-filter {
+  flex: none;
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.bs-lane-filter[hidden] {
+  display: none;
+}
+
+.bs-filter-input {
+  width: 100%;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-content);
+  color: var(--text-2);
+  font: inherit;
+  outline: none;
+}
+
+.bs-filter-input:focus {
+  border-color: var(--accent);
+}
+
+.bs-lane-cards {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: 0 var(--space-2) var(--space-2);
+  overflow-y: auto;
+}
+
+.bs-lane-empty {
+  padding: var(--space-2) var(--space-1);
+  color: var(--text-4);
+}
+
+/* A card: one step above the lane; in Light white with a quiet 1 px edge, in Dark the edge is the card itself. */
+.bs-card {
+  flex: none;
+  box-sizing: border-box;
+  border: 1px solid var(--board-card-edge);
+  border-radius: var(--radius-card);
+  background: var(--board-card);
+  color: var(--text-2);
+}
+
+/* A frame around cards the caller draws inside it (an order and its parts): an outline, no fill. */
+.bs-frame {
+  flex: none;
+  box-sizing: border-box;
+  border: 1px solid var(--board-frame);
+  border-radius: var(--radius-card);
+  background: transparent;
+}
+
+.bs-plain {
+  flex: none;
+}
+
+.bs-card[draggable='true'], .bs-frame[draggable='true'] {
+  cursor: grab;
+}
+
+.bs-dragging .bs-dim {
+  opacity: 0.4;
+}
+
+.bs-drop-before {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+
+.bs-drop-after {
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+/* A folded lane: a narrow strip on the lane colour, its name on its side and its count; a click opens it. */
+.bs-strip {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 40px;
+  padding: var(--space-3) 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--board-lane);
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.bs-strip:hover {
+  background: var(--fill);
+}
+
+.bs-strip:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.bs-strip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.bs-strip-name {
+  font-weight: 600;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+.bs-strip-count {
+  color: var(--text-4);
+  font-size: var(--fs-small);
+}
+
+/* A lane's sort menu: on the menu surface, at its button. */
+.bs-menu {
+  position: absolute;
+  z-index: 3;
+  width: 200px;
+  box-sizing: border-box;
+  padding: var(--space-1);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-input);
+  box-shadow: var(--popover-shadow);
+}
+
+.bs-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bs-menu-item:hover, .bs-menu-item:focus-visible, .bs-menu-item[aria-checked='true'] {
+  background: var(--hover-bg-strong);
+  outline: none;
+}
+
+.bs-menu-item:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.bs-menu-tick {
+  display: inline-flex;
+  width: 16px;
+  color: var(--accent);
+}

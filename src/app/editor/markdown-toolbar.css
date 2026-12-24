@@ -1,0 +1,214 @@
+:host {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  min-width: 0;
+}
+/* In the meta bar (req-468): the toolbar takes the room the path leaves, the strip measures it. */
+:host(.fill) {
+  /* In the meta bar the path gives way before the toolbar does, the bar's notices after it (`editor.css`). */
+  flex: 1 1000 auto;
+}
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+:host(.fill) .strip {
+  flex: 1 1 auto;
+  /* What the strip asks the row for is the A buttons' width, whatever it holds; where the row has less, it
+     shrinks and the buttons move into … (D-113), so … and the host's buttons are never pushed out. */
+  contain: inline-size;
+  width: var(--strip-basis, 0px);
+  justify-content: flex-end;
+  overflow: hidden;
+}
+.strip:empty {
+  display: none;
+}
+:host(.fill) .strip:empty {
+  display: flex;
+}
+/* Dimmed ink until the pointer is on a button or the editor has focus (req-408). */
+.tb-btn {
+  color: var(--tb-ink, var(--ink-dim));
+}
+
+.tb-btn:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+.tb-btn:hover,
+.tb-btn:focus-visible {
+  color: var(--text-primary);
+}
+.tb-btn.open {
+  background: var(--hover-bg-strong);
+  color: var(--text-primary);
+}
+.more {
+  width: var(--tb-more-size, var(--icon-btn));
+  height: var(--tb-more-size, var(--icon-btn));
+  margin-left: 2px;
+}
+/* The paragraph picker: the caret line's style, a fixed width so the bar does not jump as the caret moves. */
+.para {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  flex: none;
+  width: 104px;
+  height: var(--icon-btn);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  font: 400 var(--fs-text) / 1.3 var(--font-sans);
+  cursor: pointer;
+}
+.para:hover {
+  background: var(--hover-bg);
+}
+
+.para:active {
+  background: var(--press-bg);
+}
+.para-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.para .caret {
+  flex: none;
+  opacity: 0.7;
+}
+.divider {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 6px;
+  background: var(--border);
+}
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+}
+.menu {
+  /* Fixed, anchored under the trigger: the meta bar clips its contents. */
+  position: fixed;
+  z-index: 46;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  padding: var(--space-1);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+.more-menu {
+  width: 300px;
+}
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  height: var(--menu-row-h, 28px);
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-primary);
+  font: 400 var(--fs-text) / 1.3 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.menu button:hover:not(:disabled) {
+  background: var(--hover-bg-strong);
+}
+
+.menu button:active:not(:disabled) {
+  background: var(--press-bg);
+}
+.menu button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+.menu .ck {
+  display: inline-flex;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  color: var(--ink-dim);
+}
+.menu .lbl {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.menu .key {
+  flex: none;
+  margin-left: var(--space-3);
+  color: var(--ink-dim);
+}
+/* The paragraph style the caret's line has. */
+.menu button.current {
+  background: var(--hover-bg);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.menu-sep {
+  flex: none;
+  height: 1px;
+  margin: var(--space-1) 6px;
+  background: var(--border);
+}
+/* A group head inside a menu: 13 / 600 (req-469). */
+.menu-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  height: var(--menu-row-h, 28px);
+  padding: 0 var(--space-2);
+  color: var(--ink-dim);
+  font: 600 var(--fs-text) / 1.3 var(--font-sans);
+}
+.grid-size {
+  font-weight: 400;
+}
+.table-menu,
+.colour-menu {
+  min-width: 0;
+}
+.plugin-pop {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(5, 18px);
+  grid-auto-rows: 18px;
+  gap: 3px;
+  padding: var(--space-1) var(--space-2) 6px;
+}
+.menu .grid .cell {
+  height: auto;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--hover-bg);
+}
+.menu .grid .cell.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}

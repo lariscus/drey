@@ -1,0 +1,1062 @@
+/* The chat look of the transcript (req-392,
+   variant A+): a conversation set for reading, as a host asks for it with
+   `createTranscript({ look: 'chat' })` -- the Assistant. The run view keeps
+   the dense stream of transcript.css. 15 px system sans at 1.6 and an 80ch
+   measure, softened text (--chat-*), the user's words in a tinted block,
+   no bubble for the model, quiet tool rows, flat cards. Every top-level node carries its kind
+   (data-tx-entry); a message shows its clock in the line under it (req-809).
+   Nothing under 12 px; radii are the 4 / 8 tokens. */
+
+.tx-chat .tx {
+  padding: var(--space-4) clamp(16px, 4%, 28px) var(--space-5);
+}
+
+.tx-chat .tx-column {
+  position: relative;
+  max-width: var(--chat-column-max);
+  margin-inline: auto;
+  gap: var(--space-4);
+  font-family: var(--font-sans);
+  font-size: var(--tx-s);
+  line-height: var(--tx-lh);
+  color: var(--chat-fg);
+}
+
+/* ---- the model's text: no bubble, a reading measure, 1em between paragraphs ---- */
+
+.tx-chat .tx-reply {
+  margin: 0;
+}
+
+.tx-chat .tx-reply > p,
+.tx-chat .tx-reply > ul,
+.tx-chat .tx-reply > ol,
+.tx-chat .tx-reply > blockquote,
+.tx-chat .tx-reply > .tx-h {
+  max-width: 80ch;
+}
+
+.tx-chat .tx-reply > *,
+.tx-chat .tx-reply li > p,
+.tx-chat .tx-reply blockquote > * {
+  margin: 0;
+}
+
+.tx-chat .tx-reply > * + *,
+.tx-chat .tx-reply blockquote > * + * {
+  margin-top: var(--space-3);
+}
+
+/* The document's lists (`libs/markdown-surface/src/live-preview/theme.ts`): the marker on the text's edge, the text
+   24 px in, wrapped rows under it; a dot, a ring, a dash; numbers end on one line, in a wider column from ten on. */
+.tx-chat .tx-reply ul,
+.tx-chat .tx-reply ol {
+  --tx-marker: 24px;
+  padding-left: var(--tx-marker);
+  list-style: none;
+}
+
+.tx-chat .tx-reply ol:has(> li:nth-child(10)) {
+  --tx-marker: calc(2ch + 0.25em + 8px);
+}
+
+.tx-chat .tx-reply ol:has(> li:nth-child(100)) {
+  --tx-marker: calc(3ch + 0.25em + 8px);
+}
+
+.tx-chat .tx-reply li {
+  position: relative;
+}
+
+.tx-chat .tx-reply li + li,
+.tx-chat .tx-reply li > ul,
+.tx-chat .tx-reply li > ol {
+  margin-top: var(--space-1);
+}
+
+.tx-chat .tx-reply ul > li::before {
+  content: '';
+  position: absolute;
+  left: calc(1px - var(--tx-marker));
+  top: calc(0.8em - 2px);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--chat-muted);
+}
+
+.tx-chat .tx-reply :is(ul, ol) ul > li::before {
+  box-sizing: border-box;
+  border: 1.25px solid var(--chat-muted);
+  background: transparent;
+}
+
+.tx-chat .tx-reply :is(ul, ol) :is(ul, ol) ul > li::before {
+  top: 0.8em;
+  width: 8px;
+  height: 1.5px;
+  border: 0;
+  border-radius: 0;
+  background: var(--chat-muted);
+}
+
+.tx-chat .tx-reply ol > li::before {
+  content: counter(list-item) '.';
+  position: absolute;
+  left: calc(-1 * var(--tx-marker));
+  min-width: calc(var(--tx-marker) - 8px);
+  color: var(--chat-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tx-chat .tx-reply ol:has(> li:nth-child(10)) > li::before {
+  text-align: right;
+}
+
+.tx-chat .tx-reply strong {
+  font-weight: 600;
+  color: var(--chat-fg-strong);
+}
+
+.tx-chat .tx-reply blockquote {
+  padding-left: var(--space-4);
+  border-left-color: color-mix(in srgb, var(--chat-muted) 55%, transparent);
+  color: var(--chat-muted);
+}
+
+.tx-chat .tx-h {
+  margin: 0;
+  font-size: var(--tx-s);
+  font-weight: 600;
+  color: var(--chat-fg-strong);
+}
+
+/* One step below the document's scale: an answer often stands in a narrow panel. */
+.tx-chat .tx-h1 {
+  font-size: calc(var(--tx-s) * 1.3125);
+  line-height: 1.3;
+}
+
+.tx-chat .tx-h2 {
+  font-size: calc(var(--tx-s) * 1.125);
+  line-height: 1.3;
+}
+
+.tx-chat .tx-reply > * + .tx-h {
+  margin-top: var(--space-5);
+}
+
+.tx-chat .tx-reply > .tx-h + * {
+  margin-top: var(--space-2);
+}
+
+/* Code: a chip inline, a flat block. */
+.tx-chat .tx-code {
+  padding: 0 var(--space-1);
+  background: color-mix(in srgb, var(--chat-fg) 6%, transparent);
+  color: var(--chat-fg-strong);
+  font-size: calc(var(--tx-s) * 0.9375);
+}
+
+.tx-chat .tx-codeblock {
+  border: none;
+  background: var(--bg-dock);
+}
+
+.tx-chat .tx-codeblock-head {
+  border-bottom: none;
+}
+
+/* The document's code face: Cascadia at 350 is as dark as the body's 400. */
+.tx-chat .tx-code,
+.tx-chat .tx-pre {
+  font-family: 'Cascadia Mono', var(--font-mono);
+  font-weight: 350;
+  font-variant-ligatures: none;
+}
+
+.tx-chat .tx-pre {
+  padding: var(--space-1) var(--space-3) 10px;
+  font-size: var(--tx-s);
+  color: var(--chat-fg-strong);
+}
+
+.tx-chat .tx-table table {
+  font-size: var(--tx-s);
+}
+
+.tx-chat .tx-table th {
+  color: var(--chat-fg-strong);
+}
+
+/* ---- the user's words: a tinted block across the column ---- */
+
+.tx-chat .tx-you {
+  align-items: stretch;
+  gap: 6px;
+  margin: 0;
+}
+
+.tx-chat .tx-you-bubble {
+  max-width: none;
+  padding: 10px 14px;
+  border-radius: var(--radius-card);
+  background: var(--chat-turn-bg);
+  color: var(--chat-fg-strong);
+  font-size: var(--tx-s);
+}
+
+.tx-chat .tx-images,
+.tx-chat .tx-attachments,
+.tx-chat .tx-you .tx-actions {
+  justify-content: flex-start;
+  max-width: none;
+}
+
+.tx-chat .tx-image {
+  max-width: 132px;
+  max-height: 132px;
+  border: none;
+  border-radius: var(--radius-card);
+}
+
+.tx-chat .tx-attachment {
+  border: none;
+  background: var(--chat-turn-bg);
+  color: var(--chat-fg);
+}
+
+/* An answer with its buttons; the model line sits close above what follows. */
+.tx-chat .tx-answer {
+  margin: 0;
+}
+
+.tx-chat .tx-setup {
+  margin-bottom: -10px;
+  padding: 0;
+  color: var(--chat-muted);
+}
+
+.tx-chat .tx-action {
+  color: var(--chat-muted);
+}
+
+/* The hover-only buttons under a message sit in the gap to the next entry, not in a row of their own. */
+.tx-chat .tx-you > .tx-actions,
+.tx-chat .tx-answer > .tx-actions {
+  margin-top: -4px;
+  margin-bottom: -12px;
+}
+
+/* ---- folds: thinking and the turn's tool calls, quieter than the text ---- */
+
+.tx-chat .tx-think,
+.tx-chat .tx-group {
+  margin: 0;
+}
+
+.tx-chat .tx-think > summary,
+.tx-chat .tx-group > summary {
+  gap: 6px;
+  height: auto;
+  padding: 0;
+  font-size: var(--tx-s);
+  line-height: var(--tx-lh);
+  color: var(--chat-muted);
+}
+
+.tx-chat .tx-group > summary:active:not(:disabled) {
+  color: var(--text-heading);
+}
+
+.tx-chat .tx-think > summary:active:not(:disabled) {
+  color: var(--text-heading);
+}
+
+.tx-chat .tx-think > summary:hover,
+.tx-chat .tx-group > summary:hover {
+  background: none;
+  color: var(--chat-fg-dim);
+}
+
+.tx-chat .tx-think-preview {
+  font-style: normal;
+}
+
+.tx-chat .tx-think-body > .tx-reply {
+  margin: 6px 0 0 18px;
+  font-size: var(--tx-s);
+  line-height: var(--tx-lh);
+  font-style: italic;
+  color: var(--chat-muted);
+}
+
+.tx-chat .tx-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0 0 18px;
+  padding: 0;
+  border-left: none;
+}
+
+/* Tool calls: time, green dot, name, mono path -- no boxes. */
+.tx-chat .tx-step {
+  align-items: baseline;
+  height: auto;
+  padding: 0;
+  font-size: var(--tx-s);
+  line-height: var(--tx-lh);
+  color: var(--chat-muted);
+}
+
+.tx-chat .tx-step:active:not(:disabled) {
+  color: var(--text-heading);
+}
+
+.tx-chat .tx-step:hover {
+  background: none;
+}
+
+.tx-chat .tx-dot {
+  align-self: center;
+}
+
+.tx-chat .tx-tool {
+  font-weight: 500;
+  color: var(--chat-fg-dim);
+}
+
+.tx-chat .tx-target,
+.tx-chat .tx-changes {
+  font-size: var(--tx-s);
+  color: var(--chat-muted);
+}
+
+.tx-chat .tx-outcome,
+.tx-chat .tx-time {
+  color: var(--chat-muted);
+}
+
+.tx-chat .tx-outcome {
+  font-size: var(--tx-s);
+}
+
+.tx-chat .tx-step-detail {
+  margin: var(--space-1) 0 6px 14px;
+  border-left-width: 1px;
+  color: var(--chat-muted);
+}
+
+/* ---- the end of a turn, notices ---- */
+
+.tx-chat .tx-result {
+  margin: 0;
+}
+
+.tx-chat .tx-result-rule {
+  margin-bottom: 0;
+  font-size: var(--tx-s);
+}
+
+.tx-chat .tx-result-chip {
+  font-weight: 400;
+  color: var(--chat-muted);
+}
+
+.tx-chat .tx-result > .tx-reply {
+  margin-top: var(--space-2);
+}
+
+.tx-chat .tx-system {
+  padding: 0;
+  font-size: var(--tx-s);
+  color: var(--chat-muted);
+}
+
+/* ---- action cards: flat on the dock surface; a decided card is a quiet row ---- */
+
+.tx-chat .tx-card {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: var(--space-3) 14px;
+  border: 1px solid var(--divider-faint);
+  border-radius: var(--radius-card);
+  background: var(--card-fill);
+  line-height: var(--tx-lh);
+}
+
+.tx-chat .tx-card-title {
+  flex: 1 1 190px;
+  min-width: 0;
+  font-size: var(--tx-s);
+  font-weight: 500;
+  color: var(--chat-fg-strong);
+}
+
+.tx-chat .tx-card > .tx-reply {
+  flex-basis: 100%;
+  font-size: var(--tx-s);
+}
+
+.tx-chat .tx-card-actions {
+  gap: var(--space-2);
+}
+
+.tx-chat .tx-btn {
+  height: 28px;
+  padding: 0 var(--space-3);
+  border: none;
+  background: var(--chat-turn-bg);
+  color: var(--chat-fg-strong);
+  font-size: var(--tx-s);
+  font-weight: 400;
+}
+
+.tx-chat .tx-btn.primary {
+  background: var(--accent);
+  color: var(--accent-contrast, var(--bg-main));
+}
+
+.tx-chat .tx-card[data-state='done'] {
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+
+.tx-chat .tx-card[data-state='done'] .tx-card-title {
+  flex: none;
+  font-size: var(--tx-s);
+  color: var(--chat-fg-dim);
+}
+
+.tx-chat .tx-card-note {
+  font-size: var(--tx-s);
+  color: var(--chat-muted);
+}
+
+.tx-chat .tx-card[data-state='done'] .tx-card-note::before {
+  content: '✓ ';
+  color: var(--status-added);
+}
+
+/* ---- the day label (req-528, board chat-timeline-day): a group head above the first entry
+   of a new day, 13 / 600 in the quiet ink, no line; in the timeline it sits with the text ---- */
+
+.tx-chat .tx-day {
+  margin: var(--space-2) 0 -8px;
+  font-size: var(--fs-text);
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--chat-muted);
+}
+
+.tx-chat .tx-column > .tx-day:first-child {
+  margin-top: 0;
+}
+
+/* req-785: a thought that is still being written pulses in its fold's head before the label (the activity
+   light, req-628). Since req-809 the chat has no time column, so this is the one mark. */
+.tx-chat .tx-think.tx-live > summary::before {
+  --led: var(--chat-muted);
+  content: '';
+  flex: none;
+  align-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--led);
+  animation: led-glow var(--led-cycle) ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tx-chat .tx-think.tx-live > summary::before {
+    animation: none;
+  }
+}
+
+/* ---- req-417 (board Transcript, ADR-0110): one size, steps as quiet rows ----
+   The work between two replies is one quiet summary line that opens on its chevron; opened,
+   each step is one 26 px row: icon, verb, target (muted), meta (muted), chevron. Thinking
+   opened is muted and indented. Cards (a note, a fence) take the other surface's colour. */
+
+.tx-chat .tx-think > summary > .tx-chevron,
+.tx-chat .tx-group > summary > .tx-chevron,
+.tx-chat .tx-think-preview,
+.tx-chat .tx-glyph,
+.tx-chat .tx-dot {
+  display: none;
+}
+
+.tx-chat .tx-chev,
+.tx-chat .tx-step-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.tx-chat .tx-chev {
+  color: var(--text-faint);
+  transition: transform 0.12s ease;
+}
+
+.tx-chat details[open] > summary > .tx-chev {
+  transform: rotate(90deg);
+}
+
+.tx-chat .tx-think > summary,
+.tx-chat .tx-group > summary {
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  width: fit-content;
+  max-width: 100%;
+  color: var(--text-4);
+}
+
+.tx-chat .tx-think[open] > summary,
+.tx-chat .tx-group[open] > summary {
+  color: var(--text-2);
+}
+
+.tx-chat .tx-think-label,
+.tx-chat .tx-group-count {
+  font-weight: 400;
+}
+
+.tx-chat .tx-group-last {
+  font-family: inherit;
+  color: var(--text-7);
+}
+
+.tx-chat .tx-group-last::before {
+  content: '· ';
+}
+
+.tx-chat .tx-group-body {
+  gap: 0;
+  margin: -2px 0 var(--space-1);
+}
+
+.tx-chat .tx-step {
+  align-items: center;
+  gap: var(--space-2);
+  row-gap: 0;
+  min-height: 26px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-chip);
+  color: var(--text-4);
+}
+
+.tx-chat .tx-step-fold > summary.tx-step:hover,
+.tx-chat .tx-step.tx-step-link:hover {
+  background: var(--hover-bg);
+}
+
+.tx-chat .tx-step-fold > summary.tx-step:active, .tx-chat .tx-step.tx-step-link:active {
+  background: var(--press-bg);
+}
+
+/* D-153: a row that opens something is a control; a row without a target stays plain text. */
+.tx-step.tx-step-link {
+  cursor: pointer;
+}
+
+.tx-step.tx-step-link:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.tx-step.tx-step-link:active:not(:disabled) {
+  color: var(--text-heading);
+}
+
+.tx-step.tx-step-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.tx-chat .tx-step-icon,
+.tx-chat .tx-target,
+.tx-chat .tx-changes,
+.tx-chat .tx-outcome,
+.tx-chat .tx-time {
+  font-family: inherit;
+  color: var(--text-7);
+}
+
+.tx-chat .tx-tool,
+.tx-chat .tx-step-edit .tx-tool {
+  font-weight: 400;
+  color: var(--text-4);
+}
+
+.tx-chat .tx-outcome::before {
+  content: none;
+}
+
+.tx-chat .tx-step[data-state='failed'] .tx-outcome {
+  color: var(--status-deleted);
+}
+
+.tx-chat .tx-step[data-state='locked'] .tx-step-icon,
+.tx-chat .tx-step[data-state='locked'] .tx-outcome {
+  color: var(--text-4);
+}
+
+.tx-chat .tx-think-body > .tx-reply {
+  margin: 0 0 var(--space-1) 26px;
+  font-style: normal;
+  color: var(--text-7);
+}
+
+.tx-chat .tx-step-detail {
+  margin: 2px 0 var(--space-1) 26px;
+}
+
+.tx-chat .tx-h {
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+/* A note an opened step shows: the read-only editor in Source mode, in a card with its own scroll after 8 lines. */
+.tx-note,
+.tx-chat .tx-codeblock {
+  background: var(--bg-dock);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+app-dock .tx-note,
+app-dock .tx-chat .tx-codeblock {
+  background: var(--bg-editor);
+}
+
+.tx-note {
+  margin: 2px 0 var(--space-1) 26px;
+}
+
+.tx-note-head,
+.tx-chat .tx-codeblock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding: 0 6px 0 var(--space-3);
+  color: var(--text-2);
+}
+
+.tx-note-body .cm-editor {
+  max-height: calc(8 * var(--tx-lh) + 10px);
+  background: transparent;
+  font-size: var(--tx-s);
+}
+
+.tx-note-body .cm-scroller {
+  overflow: auto;
+  line-height: var(--tx-lh);
+}
+
+/* The editor theme sets its own size; inside the card the note reads at the transcript's one size. */
+.tx-note .tx-note-body .cm-content,
+.tx-note .tx-note-body .cm-gutters,
+.tx-note .tx-note-body .cm-line,
+.tx-note .tx-note-body .cm-gutterElement {
+  font-size: var(--tx-s);
+  line-height: var(--tx-lh);
+}
+
+/* The gutter as the board draws it: faint numbers, no fill, no rule; the text starts at the top. */
+.tx-note .tx-note-body .cm-gutters {
+  display: flex;
+  border: none;
+  background: transparent;
+  color: var(--text-faint);
+}
+
+.tx-note .tx-note-body .cm-content {
+  padding: 2px 0 var(--space-2);
+}
+
+/* The editor hides line numbers unless its toggle is on (editor-theme.ts, !important); the card always shows them, and no fold column. */
+.tx-note .tx-note-body .cm-lineNumbers {
+  display: flex !important;
+}
+
+.tx-note .tx-note-body .cm-foldGutter {
+  display: none !important;
+}
+
+.tx-note .tx-note-body .cm-lineNumbers .cm-gutterElement {
+  padding: 0 10px 0 var(--space-3);
+  text-align: right;
+  color: var(--text-faint);
+}
+
+.tx-note .tx-note-body .cm-line *,
+.tx-note .tx-note-body .cm-gutterElement * {
+  font-size: inherit;
+}
+
+.tx-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-7);
+  cursor: pointer;
+}
+
+.tx-copy:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.tx-copy:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+/* ---- req-423: the Assistant panel as board Transcript A ----
+   A 6 px rhythm between blocks under an 8 px top padding; the owner's words a right-aligned
+   bubble at most 85 % wide with its hover buttons beside it; a step row cuts its target, never
+   its verb or meta; the fill of a row is hover only. A message's buttons and usage line come on
+   hover only (req-736): the last finished reply no longer keeps its buttons in view. */
+
+/* req-736: the column starts close to the panel's left edge -- 8 px, 16 before. The right keeps its 16 px
+   for the scrollbar and the owner's bubble. */
+/* req-761: past the cap the padding grows to (panel - cap) / 2 on both sides, the scrollbar's gutter held
+   back on the right, so the column stands in the middle of its panel and on the composer's edges
+   (`.assistant-composer` takes the same `max(...)`). A panel narrower than the cap keeps the 8 / 16 px. */
+.tx-chat .tx {
+  scrollbar-gutter: stable;
+  padding: var(--space-2) max(var(--space-4), calc((100% - var(--chat-column-max)) / 2 - var(--scrollbar-w))) var(--space-4) max(var(--space-2), calc((100% - var(--chat-column-max)) / 2));
+}
+
+.tx-chat .tx-column {
+  gap: 6px;
+}
+
+.tx-chat .tx-you {
+  display: grid;
+  grid-template-columns: minmax(15%, 1fr) minmax(0, auto);
+  align-items: end;
+  column-gap: var(--space-1);
+  row-gap: 6px;
+  margin: var(--space-1) 0 6px;
+}
+
+.tx-chat .tx-you > * {
+  grid-column: 2;
+  justify-self: end;
+}
+
+.tx-chat .tx-you > .tx-actions {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+}
+
+.tx-chat .tx-you-bubble {
+  padding: 6px 10px;
+  border-radius: var(--radius-card);
+  overflow-wrap: anywhere;
+}
+
+.tx-chat .tx-answer > .tx-actions {
+  align-items: center;
+  margin: 2px 0 0 -4px;
+}
+
+/* req-736: the copy button and the usage line of every answer, the last one included, rest invisible and cannot
+   be clicked there; they fade in under the pointer over the message and on keyboard focus inside it, and out again
+   when it leaves -- the base's rules (transcript.css, `.tx-actions`), 140 ms in the motion tokens. This reverses
+   Transcript A's rule that the last finished reply keeps its buttons in view (owner 2026-12-06,
+   specs/decisions.md). The usage line has no visibility of its own: it rides its row's fade. */
+.tx-chat .tx-actions > .tx-meta {
+  color: var(--text-7);
+}
+
+.tx-chat .tx-tool,
+.tx-chat .tx-step-icon,
+.tx-chat .tx-step > .tx-chev {
+  flex: none;
+}
+
+.tx-chat .tx-step .tx-target {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* D-153: a row with no target is one sentence (an engine line naming no ticket), not a verb. D-173: it wraps. */
+.tx-chat .tx-step:not(:has(.tx-target)) > .tx-tool {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* D-173: the outcome wraps too -- it was `flex: none` without a width, and a long one ran past the panel's edge. */
+.tx-chat .tx-step .tx-outcome {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tx-chat .tx-step-fold[open] > summary.tx-step:not(:hover) { /* guard: an open step, drawn flat */
+  background: none;
+}
+
+.tx-chat .tx-system[data-tone='working'] {
+  margin-top: var(--space-1);
+  color: var(--text-7);
+}
+
+/* req-582 (board stage2-pia-panel B): a diagram in an answer -- a block on the chrome surface,
+   radius 8, the editor's `</>` in its corner; *View source* shows the Mermaid text as a code block. */
+.tx-diagram {
+  position: relative;
+  margin: 0 0 10px;
+  padding: 14px 10px 10px;
+  border-radius: var(--radius-card);
+  background: var(--surface-chrome);
+}
+
+.tx-diagram.source,
+.tx-diagram.failed {
+  padding: var(--space-6) 0 0;
+}
+
+.tx-diagram-view.pending {
+  min-height: 48px;
+}
+
+.tx-diagram-svg {
+  display: flex;
+  justify-content: center;
+}
+
+.tx-diagram-svg svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.tx-diagram .tx-codeblock {
+  margin: 0;
+}
+
+.tx-diagram-source {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--text-4);
+  cursor: pointer;
+}
+
+.tx-diagram-source:hover,
+.tx-diagram-source[aria-pressed='true'] {
+  background: var(--fill);
+  color: var(--text-primary);
+}
+
+.tx-diagram-source:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.tx-diagram-source:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.tx-diagram-error {
+  position: absolute;
+  top: 6px;
+  left: 12px;
+  right: 12px;
+  color: var(--text-3);
+  font-size: var(--fs-text);
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- req-848: the conversation read cleanly ----
+   One rhythm: 12 px between everything of a turn, 32 px before the owner's next message. The turn's work is one
+   quiet line before its answer (`transcript-activity.ts`): at rest *Thought for 9 s · 4 steps* behind a chevron,
+   while it runs the activity light, what she does now and a clock. Opened, her thought in the quiet ink at the
+   chrome size, then a row per step: one icon, the time at the right, a refusal indented under its call. */
+
+.tx-chat .tx-column {
+  gap: var(--space-3);
+}
+
+.tx-chat .tx-column > [data-tx-entry='user']:not(:first-child) {
+  margin-top: calc(var(--space-6) - var(--space-3));
+}
+
+.tx-chat .tx-turn {
+  margin: 0;
+}
+
+.tx-chat .tx-turn > summary.tx-turn-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  max-width: 100%;
+  min-height: 26px;
+  margin-left: calc(-1 * var(--space-1));
+  padding: 0 var(--space-2) 0 var(--space-1);
+  border-radius: var(--radius-chip);
+  list-style: none;
+  cursor: pointer;
+  font-size: var(--fs-text);
+  line-height: 20px;
+  color: var(--text-4);
+}
+
+.tx-chat .tx-turn > summary.tx-turn-head::-webkit-details-marker {
+  display: none;
+}
+
+.tx-chat .tx-turn > summary.tx-turn-head:hover {
+  background: var(--hover-bg);
+  color: var(--text-2);
+}
+
+.tx-chat .tx-turn > summary.tx-turn-head:active {
+  background: var(--press-bg);
+  color: var(--text-heading);
+}
+
+.tx-chat .tx-turn[open] > summary.tx-turn-head,
+.tx-chat .tx-turn[data-live] > summary.tx-turn-head {
+  color: var(--text-2);
+}
+
+.tx-chat .tx-turn-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx-chat .tx-turn-clock {
+  flex: none;
+  margin-left: calc(-1 * var(--space-1));
+  color: var(--text-4);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The activity light (req-628): the running turn's one mark. */
+.tx-chat .tx-turn-led {
+  --led: var(--accent);
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 var(--space-1);
+  border-radius: 50%;
+  background: var(--led);
+  animation: led-glow var(--led-cycle) ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tx-chat .tx-turn-led {
+    animation: none;
+  }
+}
+
+.tx-chat .tx-turn-body {
+  display: flex;
+  flex-direction: column;
+  margin: var(--space-1) 0 0 var(--space-5);
+}
+
+.tx-chat .tx-turn-body > .tx-turn-thought {
+  max-width: 72ch;
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-text);
+  line-height: 20px;
+  font-style: normal;
+  color: var(--text-4);
+}
+
+.tx-chat .tx-turn-body > .tx-turn-thought > * + * {
+  margin-top: var(--space-2);
+}
+
+/* Inside the turn's line the rows are chrome-sized, like the line itself (the board: 14, the time 12). */
+.tx-chat .tx-turn-body > .tx-step,
+.tx-chat .tx-turn-body > .tx-step-fold > summary > .tx-step {
+  font-size: var(--fs-text);
+  line-height: 20px;
+}
+
+.tx-chat .tx-turn-body .tx-step > .tx-target,
+.tx-chat .tx-turn-body .tx-step > .tx-outcome {
+  font-size: inherit;
+}
+
+.tx-chat .tx-turn-body .tx-step > .tx-outcome {
+  color: var(--text-4);
+}
+
+/* A row: one icon in a 16 px slot, the name, the target; the time at the right in 12; a refusal under the name. */
+.tx-chat .tx-step-icon {
+  justify-content: center;
+  width: var(--space-4);
+}
+
+.tx-chat .tx-step[data-state='locked'] .tx-dot.tx-lock {
+  display: none;
+}
+
+.tx-chat .tx-step > .tx-time {
+  order: 10;
+  margin-left: auto;
+  padding-left: var(--space-3);
+  font-size: var(--fs-small);
+  color: var(--text-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.tx-chat .tx-step > .tx-chev {
+  order: 11;
+}
+
+.tx-chat .tx-step[data-state='locked'] > .tx-outcome,
+.tx-chat .tx-step[data-state='failed'] > .tx-outcome {
+  order: 12;
+  flex-basis: 100%;
+  margin-top: calc(-1 * var(--space-1));
+  padding: 0 0 var(--space-1) calc(var(--space-4) + var(--space-2));
+  color: var(--text-4);
+}
+
+.tx-chat .tx-step[data-state='failed'] > .tx-outcome {
+  color: var(--status-deleted);
+}
+
+/* The answer's hover row (copy, clock, usage) sits in the gap to the next entry, as the base rule above meant:
+   at rest the next line follows the text at the turn's rhythm, not a reserved row below it. */
+.tx-chat .tx-answer > .tx-actions {
+  margin-bottom: calc(-1 * var(--space-3));
+}

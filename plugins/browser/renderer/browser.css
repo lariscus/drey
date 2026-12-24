@@ -1,0 +1,148 @@
+/*
+ * The browser plugin's pane chrome (ADR-0042). Global CSS -- every class
+ * is prefixed with the plugin id (ADR-0044 rule 2). Ported from the old
+ * Angular component styles; the root element is the PluginDocHost mount
+ * div, carrying `drey-browser`.
+ */
+
+.drey-browser {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.drey-browser-toolbar {
+  height: var(--bar-h);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  background: var(--surface-chrome);
+}
+
+.drey-browser-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-6);
+  cursor: pointer;
+  padding: 0;
+}
+
+.drey-browser-nav:hover:not(:disabled) {
+  background: var(--hover-bg-strong);
+  color: var(--text-primary);
+}
+
+.drey-browser-nav:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.drey-browser-nav:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.drey-browser-address {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin-left: var(--space-1);
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-input, var(--hover-bg));
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+}
+
+.drey-browser-address:focus {
+  outline: none;
+  border-color: var(--accent, var(--text-6));
+}
+
+.drey-browser-findbar {
+  height: 30px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  background: var(--surface-chrome);
+}
+
+.drey-browser-findbar[hidden] {
+  display: none;
+}
+
+.drey-browser-find-input {
+  width: 220px;
+  height: 22px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-input, var(--hover-bg));
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.drey-browser-find-count {
+  min-width: 52px;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-text);
+  color: var(--text-6);
+  font-variant-numeric: tabular-nums;
+}
+
+.drey-browser-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  /* The page is a native view painted on top; this is just the anchor
+     rect. A neutral fill shows during load / while the view is hidden. */
+  background: var(--bg-editor, var(--bg-bar));
+}
+
+.drey-browser-crashed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--text-6);
+}
+
+.drey-browser-crashed[hidden] {
+  display: none;
+}
+
+.drey-browser-crashed button {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--hover-bg);
+  color: var(--text-primary);
+  font: inherit;
+  padding: 5px var(--space-3);
+  cursor: pointer;
+}
+
+.drey-browser-crashed button:hover:not(:disabled) {
+  background: var(--hover-bg-strong);
+}
+
+.drey-browser-crashed button:active:not(:disabled) {
+  background: var(--press-bg);
+}

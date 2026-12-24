@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 458" width="976" height="458" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<title>Drey / MCP server: building blocks</title>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
+<rect width="976" height="458" fill="#FFFFFF"/>
+<rect x="8" y="8" width="960" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="488" y="35" font-size="15" text-anchor="middle" font-weight="600">Other programs</text>
+<text x="488" y="53" font-size="13" text-anchor="middle" fill="#52606D">AI clients that use the vault</text>
+<path d="M488 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="8" y="100" width="960" height="258" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<text x="22" y="123" font-size="17" font-weight="700">Drey / MCP server</text>
+<rect x="22" y="134" width="460" height="62" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="252" y="161" font-size="15" text-anchor="middle" font-weight="600">stdio-bridge.ts</text>
+<text x="252" y="179" font-size="13" text-anchor="middle" fill="#52606D">for clients that start a process</text>
+<rect x="494" y="134" width="460" height="62" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="724" y="161" font-size="15" text-anchor="middle" font-weight="600">McpHttpTransport</text>
+<text x="724" y="179" font-size="13" text-anchor="middle" fill="#52606D">this computer only, one request each</text>
+<rect x="22" y="208" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="252" y="235" font-size="15" text-anchor="middle" font-weight="600">createVaultMcpServer</text>
+<text x="252" y="253" font-size="13" text-anchor="middle" fill="#52606D">lists the tools and routes each call</text>
+<rect x="494" y="208" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="724" y="235" font-size="15" text-anchor="middle" font-weight="600">PluginMcpTools</text>
+<text x="724" y="253" font-size="13" text-anchor="middle" fill="#52606D">tools that plugins add to the list</text>
+<rect x="22" y="282" width="460" height="62" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="252" y="309" font-size="15" text-anchor="middle" font-weight="600">McpWriteBridge, ToolApprovalBridge</text>
+<text x="252" y="327" font-size="13" text-anchor="middle" fill="#52606D">ask the owner before a change</text>
+<rect x="494" y="282" width="460" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="724" y="309" font-size="15" text-anchor="middle" font-weight="600">syncMcpHttpTransport</text>
+<text x="724" y="327" font-size="13" text-anchor="middle" fill="#52606D">starts and stops the endpoint by the settings</text>
+<rect x="8" y="388" width="231" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="123.5" y="415" font-size="15" text-anchor="middle" font-weight="600">Vault toolset</text>
+<text x="123.5" y="433" font-size="13" text-anchor="middle" fill="#52606D">runs every vault call</text>
+<path d="M123.5 361V384" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="251" y="388" width="231" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="366.5" y="415" font-size="15" text-anchor="middle" font-weight="600">Read point</text>
+<text x="366.5" y="433" font-size="13" text-anchor="middle" fill="#52606D">the caller counts as untrusted</text>
+<path d="M366.5 361V384" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="494" y="388" width="231" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="609.5" y="415" font-size="15" text-anchor="middle" font-weight="600">Plugin host</text>
+<text x="609.5" y="433" font-size="13" text-anchor="middle" fill="#52606D">lets plugins register tools</text>
+<path d="M609.5 361V384" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="737" y="388" width="231" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="852.5" y="415" font-size="15" text-anchor="middle" font-weight="600">Shell</text>
+<text x="852.5" y="433" font-size="13" text-anchor="middle" fill="#52606D">shows the question</text>
+<path d="M852.5 361V384" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+</svg>

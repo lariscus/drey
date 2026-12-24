@@ -1,0 +1,28 @@
+above: Owner: writes, searches, asks | Other programs: AI clients that use the vault | Crew: AI coding agents, a system of its own
+Drey
+  Plugins [entry] > building-blocks/plugins/README.md: features that can be switched on and off
+  --
+  Core
+    Shell [entry] > building-blocks/shell/README.md: the window with editor, panels and settings
+    MCP server [entry] > building-blocks/mcp-server/README.md: lets other programs use the vault
+    --
+    Plugin host > building-blocks/plugin-host/README.md: finds, starts and connects plugins and offers them the SDK
+    --
+    Vault toolset > building-blocks/vault-toolset/README.md: what a model can do with notes
+    Conversation core > building-blocks/conversation-core/README.md: chats, turns, prompts
+    Model connection > building-blocks/model-connection/README.md: one way to every AI model
+    --
+    Read point [guard] > building-blocks/read-point/README.md: decides what a model may see
+    Vault layer [store] > building-blocks/vault-layer/README.md: the files of every vault and the one guarded way to save a note
+  --
+  Holds everywhere [across]
+    Window management > concepts/window-management.md
+    Text and languages > concepts/text-and-languages.md
+    The look > concepts/the-look.md
+    Commands and keys > concepts/commands-and-keys.md
+    Errors and the log > concepts/errors-and-the-log.md
+    --
+    Large vaults > concepts/large-vaults.md
+    Stored formats > concepts/stored-formats.md
+    Guards > concepts/guards.md
+below: Vault folders: the owner's Markdown files | AI models and web: local or hosted

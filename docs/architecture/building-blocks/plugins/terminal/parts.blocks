@@ -1,0 +1,17 @@
+above: Shell: shows the panel and the settings page | Crew: runs a command of a ticket
+Drey / Plugins / Terminal
+  In the window [entry]
+    TerminalPanel: tabs, splits, saved layout and settings
+    PaneSession > capabilities/a-shell.md: connects one terminal view to one shell
+  --
+  In the main process
+    TerminalService [guard] > capabilities/a-shell.md: decides what starts and which window may use it
+    ProfileCatalog: the shells that this computer has
+    CommandRuns: runs a command that another plugin hands over
+    --
+    PtyHostClient: starts the host process and survives its crash
+    LostShells etc. > capabilities/closing-and-crashes.md: quit question and leftovers of killed Dreys
+  --
+  In the PTY host
+    HostCore: runs the shells and holds back floods of output
+below: Plugin host: connects the two parts and the core | Vault layer: names the folders a shell may use | Shells: programs on this computer

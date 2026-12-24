@@ -1,0 +1,93 @@
+<!-- i18n: catalog -->
+@if (live.status(); as s) {
+  <app-set-card [title]="'settings.about.builds.title' | t" section="builds">
+    <app-set-row key="builds.current" [label]="'settings.about.builds.current' | t">
+      <span class="sc-value">{{ s.current ?? '—' }}</span>
+    </app-set-row>
+
+    @if (s.trial; as trial) {
+      <app-set-row key="builds.trial" [label]="'settings.about.builds.trial' | t">
+        <p sc-desc class="sc-desc">{{ ('live.step.' + trial.state) | t: { build: trial.build } }} · {{ (trial.kind === 'app' ? 'live.kind.app' : 'live.kind.service') | t }}</p>
+        @if (view().warning; as warning) {
+          <p sc-desc class="sc-desc">{{ failureKey(warning) | t }}</p>
+        }
+        @if (view().mode === 'stuck') {
+          <p sc-desc class="sc-desc status-error">{{ 'live.stuck.line' | t: { build: trial.build } }}</p>
+        }
+        @if (view().mode === 'trial' || view().mode === 'stuck') {
+          @if (rejecting()) {
+            <textarea sc-desc class="builds-reason" rows="3" [attr.aria-label]="'live.reject.label' | t" [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea>
+            <button type="button" class="btn quiet" (click)="rejecting.set(false)">{{ 'live.reject.cancel' | t }}</button>
+            <button type="button" class="btn" data-builds="confirm-reject" [disabled]="locked()" (click)="confirmReject()">{{ 'live.reject.confirm' | t }}</button>
+          } @else {
+            <button type="button" class="btn quiet" data-builds="reject" [disabled]="locked()" (click)="rejecting.set(true)">{{ 'settings.about.builds.reject' | t }}</button>
+            @if (view().mode === 'trial') {
+              <button type="button" class="btn primary" data-builds="accept" [disabled]="locked()" (click)="live.accept()">{{ 'settings.about.builds.accept' | t }}</button>
+            } @else if (view().clearable) {
+              <button type="button" class="btn" data-builds="clear" [disabled]="locked()" (click)="live.clear()">{{ 'live.menu.clear' | t }}</button>
+            }
+          }
+        }
+      </app-set-row>
+    }
+
+    @if (s.lastFailure; as failure) {
+      <app-set-row key="builds.failed" [label]="'settings.about.builds.failed' | t">
+        <p sc-desc class="sc-desc status-error">{{ failure.build }}: {{ failureKey(failure.code) | t }}</p>
+        @if (failure.log !== '') {
+          <p sc-desc class="sc-desc">{{ failure.log }}</p>
+        }
+        <button type="button" class="btn quiet" [disabled]="locked()" (click)="live.dismiss()">{{ 'live.menu.dismiss' | t }}</button>
+      </app-set-row>
+    }
+
+    @if (s.trial === null) {
+      <app-set-row key="builds.offer" [label]="'settings.about.builds.offer' | t">
+        @if (s.offer; as offer) {
+          <p sc-desc class="sc-desc">{{ offer.head }} · {{ (offer.kind === 'app' ? 'live.kind.app' : 'live.kind.service') | t }}</p>
+          @for (title of offer.titles; track title) {
+            <p sc-desc class="sc-desc builds-title">{{ title }}</p>
+          }
+          <button type="button" class="btn primary" data-builds="try" [disabled]="locked()" (click)="live.tryBuild(offer.head)">{{ 'settings.about.builds.try' | t }}</button>
+        } @else if (s.offerError !== null) {
+          <span class="sc-value status-error">{{ 'settings.about.builds.offer_error' | t }}</span>
+        } @else if (s.offerDiverged; as head) {
+          <p sc-desc class="sc-desc" data-builds="diverged">{{ 'settings.about.builds.offer_diverged' | t: { head: head } }}</p>
+        } @else {
+          <span class="sc-value">{{ 'settings.about.builds.offer_none' | t }}</span>
+        }
+      </app-set-row>
+    }
+
+    @if (s.previous !== null && s.trial === null) {
+      <app-set-row key="builds.previous" [label]="'settings.about.builds.previous' | t">
+        <p sc-desc class="sc-desc">{{ s.previous }} · {{ (s.backKind === 'app' ? 'live.kind.app' : 'live.kind.service') | t }}</p>
+        <button type="button" class="btn" [disabled]="locked()" (click)="live.back()">{{ 'settings.about.builds.back' | t }}</button>
+      </app-set-row>
+    }
+
+    @for (row of rejected(); track row.build) {
+      <app-set-row [key]="'builds.rejected.' + row.build" [label]="(row.noTicket ? 'settings.about.builds.rejected_no_ticket' : 'settings.about.builds.rejected') | t">
+        <p sc-desc class="sc-desc">{{ row.build }}{{ row.reason === '' ? '' : ': ' + row.reason }}</p>
+        @if (row.reopened.length > 0) {
+          <p sc-desc class="sc-desc">{{ 'settings.about.builds.reopened' | t: { tickets: row.reopened.join(', ') } }}</p>
+        }
+        @if (row.noTicket) {
+          @for (title of row.titles; track title) {
+            <p sc-desc class="sc-desc builds-title">{{ title }}</p>
+          }
+        }
+      </app-set-row>
+    }
+
+    @if (live.error(); as error) {
+      <div class="sc-block">
+        <p class="sc-desc status-error">{{ errorKeys[error] | t }}</p>
+      </div>
+    } @else if (locked()) {
+      <div class="sc-block">
+        <p class="sc-desc">{{ 'live.busy' | t }}</p>
+      </div>
+    }
+  </app-set-card>
+}

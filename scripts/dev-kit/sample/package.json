@@ -1,0 +1,14 @@
+{
+  "name": "drey-example-plugin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "use:drey": "node tools/use-drey.mjs",
+    "build": "node node_modules/@drey/plugin-tools/build-plugin.mjs plugin",
+    "typecheck": "tsc -p plugin/main && tsc -p plugin && tsc -p e2e",
+    "lint": "eslint plugin",
+    "test": "vitest run",
+    "e2e": "npm run build && playwright test"
+  }
+}

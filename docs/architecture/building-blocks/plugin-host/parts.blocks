@@ -1,0 +1,17 @@
+above: Shell: draws what the registries hold | Plugins: register features and call the core | MCP server: lists tools that plugins add
+Drey / Plugin host
+  In the window [entry]
+    PluginHostService: loads, activates and switches off plugins
+    PluginApiFactory: the one object a plugin gets
+    DocKindRegistry etc. [store]: tab kinds, editor, menus, marks
+    PluginWidgetHost etc.: put a plugin's elements into the window
+  --
+  shared/plugin-api [contract]: manifest, both interfaces, version
+  --
+  In the main process
+    discoverPlugins: finds and checks plugin folders
+    PluginInstaller: adds and removes plugin packages
+    PluginHost: starts plugins, isolates failures, routes calls
+    MainPluginContext: what one plugin may use
+    DocumentRoutes etc. [store]: providers, hooks, claims, settings
+below: Vault layer: files and saves | Read point: may it be read | Model connection: model calls | Vault toolset: tools for models | Conversation core: chats and responders

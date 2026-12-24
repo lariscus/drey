@@ -1,0 +1,4 @@
+{
+  "comment": "Plugins that have unit tests only and no e2e spec. The e2e fixture launches every test with them off unless the test lists the id in plugins.enabled; docs/agents/toolchain.md names them.",
+  "unitOnly": ["blender-bridge", "model-viewer", "ocr"]
+}

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 694" width="976" height="694" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<title>Drey: building blocks</title>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
+<rect width="976" height="694" fill="#FFFFFF"/>
+<rect x="8" y="8" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="245" y="35" font-size="15" text-anchor="middle" font-weight="600">Owner</text>
+<text x="245" y="53" font-size="13" text-anchor="middle" fill="#52606D">presses a key, types</text>
+<path d="M245 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="494" y="8" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="731" y="35" font-size="15" text-anchor="middle" font-weight="600">Model</text>
+<text x="731" y="53" font-size="13" text-anchor="middle" fill="#52606D">calls a tool</text>
+<path d="M731 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="8" y="100" width="960" height="494" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<text x="22" y="123" font-size="17" font-weight="700">Drey</text>
+<rect x="22" y="134" width="932" height="202" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
+<text x="36" y="157" font-size="15" font-weight="700">Window</text>
+<rect x="36" y="168" width="173.6" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="122.8" y="195" font-size="15" text-anchor="middle" font-weight="600">Find in note</text>
+<text x="122.8" y="213" font-size="13" text-anchor="middle" fill="#52606D">looks in the text of</text>
+<text x="122.8" y="231" font-size="13" text-anchor="middle" fill="#52606D">one open tab</text>
+<rect x="221.6" y="168" width="173.6" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="308.4" y="195" font-size="15" text-anchor="middle" font-weight="600">Go to file</text>
+<text x="308.4" y="213" font-size="13" text-anchor="middle" fill="#52606D">looks for names and</text>
+<text x="308.4" y="231" font-size="13" text-anchor="middle" fill="#52606D">paths</text>
+<rect x="407.2" y="168" width="173.6" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="494" y="195" font-size="15" text-anchor="middle" font-weight="600">Link completion</text>
+<text x="494" y="213" font-size="13" text-anchor="middle" fill="#52606D">offers note names</text>
+<text x="494" y="231" font-size="13" text-anchor="middle" fill="#52606D">while a link is typed</text>
+<rect x="592.8" y="168" width="347.2" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="766.4" y="195" font-size="15" text-anchor="middle" font-weight="600">Find panel</text>
+<text x="766.4" y="213" font-size="13" text-anchor="middle" fill="#52606D">finds sections and tasks in many notes, replaces</text>
+<text x="766.4" y="231" font-size="13" text-anchor="middle" fill="#52606D">text</text>
+<rect x="36" y="260" width="535.2" height="62" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="303.6" y="287" font-size="15" text-anchor="middle" font-weight="600">File tree</text>
+<text x="303.6" y="305" font-size="13" text-anchor="middle" fill="#52606D">names and paths of all files, no text</text>
+<rect x="583.2" y="260" width="356.8" height="62" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="761.6" y="287" font-size="15" text-anchor="middle" font-weight="600">Open tabs</text>
+<text x="761.6" y="305" font-size="13" text-anchor="middle" fill="#52606D">text, also when it is not saved yet</text>
+<rect x="22" y="348" width="932" height="232" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
+<text x="36" y="371" font-size="15" font-weight="700">Main process</text>
+<rect x="36" y="382" width="535.2" height="184" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
+<text x="50" y="405" font-size="15" font-weight="700">Indexes of the plugins</text>
+<rect x="50" y="416" width="161.1" height="62" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="130.5" y="443" font-size="15" text-anchor="middle" font-weight="600">Section index</text>
+<text x="130.5" y="461" font-size="13" text-anchor="middle" fill="#52606D">Tags</text>
+<rect x="223.1" y="416" width="161.1" height="62" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="303.6" y="443" font-size="15" text-anchor="middle" font-weight="600">Task index</text>
+<text x="303.6" y="461" font-size="13" text-anchor="middle" fill="#52606D">Tasks</text>
+<rect x="396.1" y="416" width="161.1" height="62" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="476.7" y="443" font-size="15" text-anchor="middle" font-weight="600">Link index</text>
+<text x="476.7" y="461" font-size="13" text-anchor="middle" fill="#52606D">Backlinks</text>
+<rect x="50" y="490" width="507.2" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="303.6" y="517" font-size="15" text-anchor="middle" font-weight="600">Shared reading of a vault</text>
+<text x="303.6" y="535" font-size="13" text-anchor="middle" fill="#52606D">each note once for all three</text>
+<rect x="583.2" y="382" width="356.8" height="184" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="597.2" y="405" font-size="15" font-weight="700">Vault toolset<tspan font-size="13" font-weight="400" fill="#52606D" dx="10">opens the notes for each word search</tspan></text>
+<rect x="597.2" y="416" width="328.8" height="62" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="761.6" y="443" font-size="15" text-anchor="middle" font-weight="600">Read point</text>
+<text x="761.6" y="461" font-size="13" text-anchor="middle" fill="#52606D">decides what a model may see</text>
+<rect x="8" y="624" width="960" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="488" y="651" font-size="15" text-anchor="middle" font-weight="600">Vault folders</text>
+<text x="488" y="669" font-size="13" text-anchor="middle" fill="#52606D">the notes, as plain files</text>
+<path d="M488 597V620" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+</svg>

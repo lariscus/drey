@@ -1,0 +1,123 @@
+:host {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  -webkit-app-region: no-drag;
+}
+
+.mb-btn {
+  width: var(--chrome-btn);
+  height: var(--chrome-btn);
+  color: var(--text-4);
+}
+
+.mb-btn:hover,
+.mb-btn.open {
+  background: var(--fill);
+  color: var(--text-primary);
+}
+
+.mb-btn:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+}
+
+.popover {
+  position: absolute;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.mb-list {
+  top: calc(var(--chrome-btn) + 4px);
+  left: 0;
+  width: 220px;
+}
+
+.mb-sub {
+  left: calc(100% + 2px);
+  min-width: 260px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.row:hover:not(.disabled),
+.row.open,
+.row.cursor {
+  background: var(--hover-bg-strong);
+  color: var(--text-primary);
+}
+
+.row:active:not(.disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.row.disabled {
+  color: var(--text-6);
+  cursor: default;
+}
+
+.check {
+  flex: none;
+  width: 12px;
+  text-align: center;
+  font-size: var(--fs-text);
+  color: var(--accent-fg);
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-text);
+}
+
+/* The access letter is underlined while Alt is held (Windows convention). */
+.mb-list.alt .ak {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.more {
+  flex: none;
+  color: var(--text-7);
+}
+
+.hint {
+  flex: none;
+  font-size: var(--fs-text);
+  color: var(--text-7);
+}
+
+.sep {
+  flex: none;
+  height: 1px;
+  margin: var(--space-1) 7px;
+  background: var(--border-strong);
+}

@@ -1,0 +1,74 @@
+<app-scroll-strip
+  class="strip"
+  [leftLabel]="'tab.scroll_left' | t"
+  [rightLabel]="'tab.scroll_right' | t"
+  [revealKey]="panes.pane(paneId())?.active"
+  revealSelector=".tab.active"
+>
+  @for (path of panes.pane(paneId())?.tabs; track path; let i = $index) {
+    @let doc = editor.docFor(path);
+    @if (doc) {
+      @if (dropBefore(i)) {
+        <div class="drop-line"></div>
+      }
+      <div
+        class="tab"
+        role="tab"
+        [class.active]="path === panes.pane(paneId())?.active"
+        [class.dragging]="isDragging(path)"
+        [attr.aria-selected]="path === panes.pane(paneId())?.active"
+        (mousedown)="onTabMouseDown($event, path, doc.name, doc.bufferContent !== doc.savedContent)"
+        (contextmenu)="openMenu($event, path)"
+        [title]="doc.path"
+      >
+        @if (tabIcon(doc); as icon) {
+          @if (faviconOk(icon.url)) {
+            <img class="favicon" [src]="icon.url" alt="" (error)="onFaviconError(icon.url)" />
+          } @else {
+            <app-icon class="favicon" [name]="icon.glyph" />
+          }
+        }
+        @if (doc.pinned) {
+          @if (pinnable(path)) {
+            <button type="button" class="pin pin-btn" [title]="'tab.unpin' | t" [attr.aria-label]="'tab.unpin' | t" (click)="onUnpin($event, path)">
+              <app-icon name="pin" />
+            </button>
+          } @else {
+            <app-icon class="pin" name="pin" [attr.aria-label]="'tab.pinned' | t" />
+          }
+        }
+        <span class="name">{{ doc.name }}</span>
+        <!-- One slot at the right end: the unsaved dot, or the close X (the dot turns into it on hover). -->
+        <span class="slot" [class.is-dirty]="doc.bufferContent !== doc.savedContent">
+          @if (doc.bufferContent !== doc.savedContent) {
+            <span class="dirty" [title]="'tab.unsaved' | t" [attr.aria-label]="'tab.unsaved' | t"></span>
+          }
+          <button
+            type="button"
+            class="close"
+            (click)="onClose($event, path)"
+            [attr.aria-label]="(doc.bufferContent !== doc.savedContent ? 'tab.close_unsaved' : 'tab.close') | t: { name: doc.name }"
+          >
+            <app-icon name="x" />
+          </button>
+        </span>
+      </div>
+    }
+  }
+  @if (dropAtEnd()) {
+    <div class="drop-line"></div>
+  }
+</app-scroll-strip>
+<button
+  type="button"
+  class="icon-btn new-tab"
+  [title]="newNoteTitle()"
+  [attr.aria-label]="'tab.new_note' | t"
+  (click)="newNote()"
+>
+  <app-icon name="plus" />
+</button>
+
+@if (menu(); as m) {
+  <app-tab-menu [at]="m" (closed)="closeMenu()" />
+}

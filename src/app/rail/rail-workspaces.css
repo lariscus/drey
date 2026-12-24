@@ -1,0 +1,91 @@
+/* Every workspace as a tile, on the content surface; the measures are those of rail-workspaces-layout.ts. */
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  margin-top: var(--space-2);
+  padding: 2px; /* guard: the ring of the open workspace stands in it */
+  border-radius: var(--radius-control);
+  background: var(--surface-content);
+}
+
+.tiles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  overflow: hidden;
+}
+
+.tile,
+.arrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.tile {
+  height: 32px;
+  cursor: pointer;
+}
+
+.tile:hover,
+button.arrow:hover:not(:disabled) {
+  background: var(--fill);
+}
+
+.tile:active,
+button.arrow:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+/* The open one: the ring round the tile. */
+.tile.active {
+  box-shadow: inset 0 0 0 2px var(--text-primary);
+}
+
+.tile.missing app-workspace-tile {
+  opacity: 0.5;
+}
+
+/* The mark is cut out of the surface the list stands on. */
+app-workspace-mark {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background-color: var(--surface-content);
+  box-shadow: 0 0 0 2px var(--surface-content);
+}
+
+app-workspace-mark[data-mark='waiting'] {
+  background-color: var(--needs-you);
+}
+
+.arrow {
+  height: 16px;
+}
+
+button.arrow {
+  cursor: pointer;
+}
+
+button.arrow:disabled {
+  color: var(--text-4);
+  opacity: 0.75;
+  cursor: default;
+}
+
+.arrow app-workspace-mark {
+  top: 4px;
+  right: 1px;
+  width: 8px;
+  height: 8px;
+}

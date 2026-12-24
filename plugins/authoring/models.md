@@ -1,0 +1,133 @@
+# Models and tools
+
+Part of the [plugin guide](../AUTHORING.md). `MainChatOptions` is in [`shared/plugin-api/main-plugin-api.ts`](../../shared/plugin-api/main-plugin-api.ts), the messages and results in [`shared/llm/llm.ts`](../../shared/llm/llm.ts).
+
+- [Calling the model](#calling-the-model)
+- [Tools of your own](#tools-of-your-own) for one call, [tool groups](#tool-groups) for every chat and for the MCP server
+- [Vault tools](#vault-tools), [external tools](#external-tools), [repository tools](#repository-tools)
+- [Private folders](#private-folders)
+- [The companion](#the-companion), [what a call costs](#what-a-call-costs)
+
+Drey has one tool loop, one prompt builder and one set of vault tools ([ADR-0071](../../docs/09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)). Use them; do not build a loop or a vault tool of your own. If a tool for the vault is missing, it belongs into `shared/vault-tools/`.
+
+## Calling the model
+
+```ts
+const result = await ctx.llm.chat(
+  [
+    { role: 'system', content: 'You summarize notes in one sentence.' },
+    { role: 'user', content: text },
+  ],
+  { taskId, onDelta: (part) => ctx.ipc.emit('part', part) },
+);
+if (result.truncated === true) {
+  ctx.log('the answer was cut');
+}
+```
+
+- The user picks provider and model. Never name a model in the code. `llm.enabled()` is false while models are off, and `chat` then rejects; `llm.capabilities()` says what the provider can do.
+- There is no timeout, because a local model may take minutes. Give a `taskId` and a Stop that calls `llm.cancelTask(taskId)`.
+- `truncated: true` means that the model's output limit cut the answer. Say so next to it, and never take the text for a whole file or a whole list.
+- `onDelta`, `onReasoning` and `onToolEvent` work only in the main process. Send on to your renderer what it should show.
+- `promptCache` pays off only when several calls share a long beginning, such as the turns of a chat. A single call only pays more for it.
+- Compose a longer prompt with `assemble` from `shared/llm`. It keeps the parts in order and within the budget. `llm.toolSpecs(options)` answers which tools a call with the same options would offer, without calling anything.
+
+## Tools of your own
+
+For one call, pass `tools` and `onToolCall`:
+
+- Arguments are checked against your `parameters` before `onToolCall` runs, and small errors are repaired (`"5"` for a number). So declare `type`, `required` and `enum` honestly.
+- **A failure is a text that starts with `Error:`** and says how to correct the call: `Error: no note at "x.md". List the folder first.` The model, the loop and the screen recognise a failure by this prefix. A throw becomes such a text.
+- A result is cut after 20,000 characters. Return less yourself: a range or a limit, and a line on how to get the rest.
+- `maxToolRounds` limits the rounds; without it the user's setting counts. When they are used up, the model answers once more without tools, and the result has `toolBudgetExhausted`. `toolsDropped` means that the model does not take tools and answered without them.
+- `finalTools` names tools whose answer ends the call word for word.
+- A tool that waits for the user listens to the `signal` and rejects when it aborts.
+
+If a name appears twice, your tools win over the vault tools, those over the repository tools, then come groups and external tools.
+
+## Tool groups
+
+A tool that should be there in **every** chat is registered once, in main:
+
+```ts
+ctx.tools.register({
+  group: 'note-tools.count',
+  writes: false,
+  mcp: true,
+  specs: () => [
+    {
+      name: 'note_words',
+      description: 'Counts the words of a note.',
+      parameters: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+    },
+  ],
+  call: async (_name, argsJson) => {
+    const { path } = JSON.parse(argsJson) as { path: string };
+    return String((await ctx.vault.read(path)).split(/\s+/).length);
+  },
+});
+```
+
+- A call takes a group only if it names it in `toolGroups`, or `'all'`, as the Assistant does. `mcp: true` also offers it on Drey's MCP server, `chat: false` only there.
+- **`writes: true` is honest and strict.** The user is never asked about a group's call. So such a group is offered only when the user lets the vault tools write without asking, when the call names at least one vault in `vaultToolsScope`, and when the conversation has not read *Private* content.
+- Name group and tools after your plugin. A second registration of a group is refused and logged. The user has no switch for a group; it goes with your plugin.
+- On the MCP server a plain text is a plain result, also with `Error:` in front. Answer `{ text, isError: true }` for a failure; it works for both.
+- The example reads a note without a check. A real tool asks [`judgeRead`](#private-folders) first.
+
+## Vault tools
+
+`vaultTools: true` lets the model list, search and read the vault, read and write comments, and change files as far as the user allows it. The tools are in [`shared/vault-tools/`](../../shared/vault-tools/).
+
+- **Pass `vaultToolsScope`.** Without it the tools reach every vault Drey knows. An empty list means no vault.
+- The user's rule decides whether a change is asked. A deletion always is. A change to an existing note may become a suggestion that the user accepts in the note.
+- `vaultToolsFiles` adds single files, which can be changed even where the scope is empty. `live: true` writes into the open tab at once, unsaved and unasked: only for a file the user handed to this turn. Add `liveSeen`, so that a text the user typed meanwhile is not lost.
+- `vaultToolsExclude` leaves tools out. Do that rather than ask the model in the prompt not to use them.
+- `vaultToolsAuthor` signs comments and suggestions. Without it they carry the companion's name.
+- `onVaultChange` tells you what was changed.
+- Tasks are not included. Offer `TASKS_LIST_SPEC` from `shared/tasks-list-tool` as a tool of yours and answer it with `runTasksList`.
+
+If a tool of your own writes into the vault, use `insideOnly`, `landingRefusal` and `confirmWrite` ([Reading and writing](main.md#reading-and-writing-vault-files)).
+
+## External tools
+
+`externalTools: true` adds web search, web fetch and the tools of the user's MCP servers, as far as Settings enables them ([ADR-0063](../../docs/09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md)). The host runs them and asks the user where the source is set so. Leave it off unless the user switched the web on for this message, because this is how text leaves the machine. `vetExternalCall` is asked before each of these calls and may refuse it.
+
+## Repository tools
+
+`repoTools: true` offers read-only tools over the repositories of the open workspace (`repo_list`, `repo_grep`, `repo_read`, `git_log`). `ctx.repoTools` gives the same to a plugin that runs its turn outside `ctx.llm.chat`: `offer` answers what there is, `run` runs one call. A result with `private: true` binds your conversation, see below.
+
+## Private folders
+
+The user lists folders as *Private* or *Deny*. One place decides what a model may read ([ADR-0141](../../docs/09_architecture_decisions/0141-one-read-point.md)): *Deny* and secret files are for nobody, *Private* only for a connection with the switch *May read private folders*. A model picked for one call inherits the switch, unless its id marks it as a cloud model.
+
+The vault and repository tools do this for you. The rest is yours:
+
+| When | Do |
+|---|---|
+| you read a file and put it into a prompt | ask `ctx.vault.judgeRead` first; do not judge by the address of the model |
+| a tool let *Private* content through | `vaultToolsReadPrivate` is called: record it **then**, not with the answer. A turn that is stopped or fails has read it too. A promise you return is waited for, and if it rejects, the model does not get the text |
+| your conversation has read *Private* | it stays bound: refuse a next turn on a connection without the switch before calling the model, and send nothing of it to memory, crew or web. Refuse external calls in `vetExternalCall`, answer true in `vaultToolsBound`, and changes outside *Private* are then always asked |
+| you write for such a conversation | ask `ctx.vault.landingOf` where the file really lands, and `confirmWrite` with `reason: 'private-read'` when that is not *Private* |
+
+`judgeRead` answers `closed` and `private`, follows links and never rejects:
+
+```ts
+const verdict = await ctx.vault.judgeRead?.(path, { mayReadPrivate });
+if (verdict === undefined || verdict.closed) {
+  return `Error: ${path} is closed to the model.`;
+}
+```
+
+## The companion
+
+The companion is the character the Assistant speaks with; the `tickets` plugin provides it ([ADR-0118](../../docs/09_architecture_decisions/0118-pia-lives-in-drey-a-thin-companion-core.md)). A plugin that runs a chat asks `ctx.companion.layersProvider()` at every turn and handles null. The provider (`CompanionLayersProvider` in [`companion.ts`](../../shared/plugin-api/companion.ts)) gives layers for the prompt, tools and files that are read-only:
+
+- A layer that names a `tool` goes into the prompt only when the call offers this tool.
+- `propose` puts a line for the memory in front of the user. It never writes the memory.
+- Pass the turn's model and a `readPrivate` in the `CompanionTurnView`; the journal is judged for that model.
+
+Only one plugin registers a companion, and a later one would replace it.
+
+## What a call costs
+
+`LlmChatResult.usage` holds the tokens where the provider reports them. The month budget of a key counts only what is reported: after a paid call, book its price with `ctx.usage.addSpend`. `key: null` means the key of the Assistant's connection, and a second report with the same `ref` replaces the first.

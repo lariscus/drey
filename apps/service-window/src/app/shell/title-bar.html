@@ -1,0 +1,12 @@
+<img class="mark" src="icon.png" alt="" aria-hidden="true" />
+<span class="name">{{ 'service_window.title' | t }}</span>
+<span class="grow"></span>
+<button type="button" class="wc" [attr.aria-label]="'service_window.window.minimize' | t" (click)="control('minimize')">
+  <sw-icon name="minimize" />
+</button>
+<button type="button" class="wc" [attr.aria-label]="'service_window.window.maximize' | t" (click)="control('maximize')">
+  <sw-icon name="maximize" />
+</button>
+<button type="button" class="wc" [attr.aria-label]="'service_window.window.close' | t" (click)="control('close')">
+  <sw-icon name="close" />
+</button>

@@ -1,0 +1,59 @@
+{
+  "e2e/column-pager.spec.ts": {
+    "test.skip(": 1
+  },
+  "e2e/drawio.spec.ts": {
+    "test.skip(": 1
+  },
+  "e2e/git.spec.ts": {
+    "test.skip(": 1
+  },
+  "e2e/plantuml.spec.ts": {
+    "test.skip(": 1
+  },
+  "e2e/terminal.spec.ts": {
+    "test.skip(": 5
+  },
+  "electron/mcp/link-guarded-vault.spec.ts": {
+    "ctx.skip(": 1
+  },
+  "electron/open-document.spec.ts": {
+    ".runIf(": 1
+  },
+  "electron/path-guard.spec.ts": {
+    ".runIf(": 1
+  },
+  "electron/vault-manager-same-entry.spec.ts": {
+    ".runIf(": 1
+  },
+  "electron/vault-rename-watcher.process.spec.ts": {
+    ".runIf(": 2
+  },
+  "packages/drey-service/src/file-config.spec.ts": {
+    ".skipIf(": 1
+  },
+  "packages/drey-service/src/launch.spec.ts": {
+    ".runIf(": 1
+  },
+  "packages/drey-service/src/lock-writer.spec.ts": {
+    ".skipIf(": 1
+  },
+  "packages/workspace/src/note-history/note-locks.spec.ts": {
+    ".runIf(": 1
+  },
+  "plugins/git/main/git-runner.spec.ts": {
+    ".skipIf(": 1
+  },
+  "plugins/terminal/main/pty-host/host-core.process.spec.ts": {
+    ".runIf(": 2
+  },
+  "plugins/terminal/main/run-job/run-job.process.spec.ts": {
+    ".runIf(": 2
+  },
+  "plugins/terminal/main/run-shell.process.spec.ts": {
+    ".runIf(": 1
+  },
+  "scripts/test-app-plan.spec.mjs": {
+    ".runIf(": 1
+  }
+}

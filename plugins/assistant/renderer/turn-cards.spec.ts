@@ -1,0 +1,54 @@
+/**
+ * The Assistant's own cards of an answer (req-943, req-962) as they stand in the messages the base makes of its chat
+ * note: the context chip, the task block, the written sections, the view, the questions, the comments, above the usage line.
+ */
+import { describe, expect, it } from 'vitest';
+/* eslint-disable @typescript-eslint/no-restricted-imports -- the spec stands in for the host: its catalog and its messages */
+import { i18n } from '../../../shared/i18n';
+import { USAGE_CARD } from '../../../src/app/conversation/host/usage-card';
+import { turnMessages } from '../../../src/app/conversation/model/turn-messages';
+import type { ChatNoteTurn, ChatToolEntry } from '../shared/chat-note.js';
+import { CARD_RENDERER } from './card-renderers';
+import { chatTurn } from './model-chat-fake';
+import { turnCards } from './turn-cards';
+
+const t = i18n.t.bind(i18n);
+const messagesOf = (...turns: ChatNoteTurn[]) => turnMessages(t, 'c', { turns }, (turn) => turnCards(t, turn));
+const ids = (...turns: ChatNoteTurn[]): string[] => messagesOf(...turns).map((message) => message.id);
+
+describe("the Assistant's cards of a turn", () => {
+  it("under her answer: the view, the questions and their Send, the comments, then the base's usage line; his turn's meta draws none", () => {
+    const meta = { view: { label: 'Writing', layout: {}, plan: { columns: [] } }, questions: [{ q: 'Platform?', options: ['A', 'B'] }], usage: { inputTokens: 1, outputTokens: 2 } };
+    const tool: ChatToolEntry[] = [{ kind: 'call', id: 'c', name: 'vault_comment_add', arguments: { path: 'notes/b.md' } }, { kind: 'result', id: 'c', content: 'Opened' }];
+    const [his, hers] = messagesOf(chatTurn('user', 'Hi.', { meta } as never), chatTurn('assistant', 'Hello.', { meta, tool } as never));
+    expect(his?.cards ?? []).toEqual([]);
+    expect((hers?.cards ?? []).map((card) => card.render?.renderer ?? card.title)).toEqual([CARD_RENDERER.view, CARD_RENDERER.question, CARD_RENDERER.send, '1 comment on b', USAGE_CARD]);
+  });
+
+  it('a context chip opens the turn; a written section splits it around the answer, named by its file where it has no name', () => {
+    expect(ids(chatTurn('assistant', 'Hello.', { context: [{ path: 'a.md', heading: 'A', line: 1 }] }))).toEqual(['c#t0.ctx', 'c#t0']);
+    const [head, reply] = messagesOf(chatTurn('assistant', 'Wrote it.', { tool: [{ kind: 'written', path: 'notes/a.md', sections: [] }] }));
+    expect([head!.id, reply!.id]).toEqual(['c#t0', 'c#t0.a']);
+    expect(head!.cards?.map((card) => [card.render?.renderer, card.text])).toEqual([[CARD_RENDERER.written, 'a.md']]);
+  });
+
+  it('the edit rows give way to the section rows in a turn that wrote', () => {
+    const tool: ChatToolEntry[] = [
+      { kind: 'edit', path: 'notes/a.md', applied: true, after: 'the new text' },
+      { kind: 'written', path: 'notes/a.md', sections: ['Plan'] },
+    ];
+    const [head] = messagesOf(chatTurn('assistant', 'Wrote.', { tool }));
+    expect([head!.steps, head!.cards?.map((card) => card.text)]).toEqual([undefined, ['Plan']]);
+  });
+
+  it('a tasks_list call with its result is one card of the task renderer, in its place among the rows', () => {
+    const tool: ChatToolEntry[] = [
+      { kind: 'call', id: 'r', name: 'vault_read', arguments: { path: 'a.md' } },
+      { kind: 'result', id: 'r', content: 'text' },
+      { kind: 'call', id: 'l', name: 'tasks_list', arguments: {} },
+      { kind: 'result', id: 'l', content: 'No tasks found.' },
+    ];
+    const entries = messagesOf(chatTurn('assistant', 'None open.', { tool }))[0]!.steps?.entries ?? [];
+    expect(entries.map((entry) => ('card' in entry ? entry.card.render?.renderer : 'tool'))).toEqual(['tool', CARD_RENDERER.tasks]);
+  });
+});

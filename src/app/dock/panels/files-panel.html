@@ -1,0 +1,429 @@
+@if (ws.active() !== null && notesVault() === null) {
+  <ng-template [appPanelHeaderActions]="titleId"><app-workspace-switcher class="in-head" /></ng-template>
+}
+<ng-template appPanelHeaderActions="files">
+  @if (ws.enabled() && notesVault() === null) {
+    <button type="button" class="icon-btn hdr-btn" data-action="choose-notes" (click)="onChooseNotes()" [title]="'files.notes.choose' | t" [attr.aria-label]="'files.notes.choose' | t">
+      <app-icon name="book-open" />
+    </button>
+  }
+  @if (vault.vaults().length > 0) {
+    <button
+      type="button"
+      class="icon-btn hdr-btn"
+      (click)="toggleAllFolders()"
+      [title]="allFoldersExpanded() ? 'Collapse all folders' : 'Expand all folders'"
+      [attr.aria-label]="allFoldersExpanded() ? 'Collapse all folders' : 'Expand all folders'"
+    >
+      <app-icon name="chevrons-down-up" />
+    </button>
+  }
+</ng-template>
+
+@if (linkUpdate.progress.shown(); as progress) {
+  <div class="rename-progress" role="status" aria-live="polite">
+    <span class="rename-progress-text">{{
+      (progress.phase === 'checking' ? 'files.rename_progress.checking' : 'files.rename_progress.updating')
+        | t: { done: progress.done, total: progress.total }
+    }}</span>
+    @if (progress.phase === 'checking') {
+      <button
+        type="button"
+        class="icon-btn"
+        data-action="cancel-rename"
+        (click)="linkUpdate.cancelRename()"
+        [title]="'files.rename_progress.cancel' | t"
+        [attr.aria-label]="'files.rename_progress.cancel' | t"
+      >
+        <app-icon name="x" />
+      </button>
+    }
+  </div>
+}
+
+<div class="files">
+  @if (vault.vaults().length === 0) {
+    <app-state kind="empty" [text]="'workspace.empty' | t" [actionLabel]="'workspace.new' | t" actionIcon="plus" (action)="ws.creating.set(true)" />
+  } @else {
+    @if (notesVault() !== null) {
+      <div class="notes-part" [class.alone]="projectFolded()" data-files="notes" tabindex="0" (keydown)="onTreeKeydown($event)">
+        <ng-container *ngTemplateOutlet="tree; context: { nodes: notesNodes(), project: false }" />
+      </div>
+      @if (ws.active() === null) {
+        <app-state kind="empty" [text]="'workspace.empty' | t" [actionLabel]="'workspace.new' | t" actionIcon="plus" (action)="ws.creating.set(true)" />
+      } @else {
+        <div
+          class="project-head"
+          data-files="project"
+          [class.drop-target]="tailHover()"
+          (contextmenu)="onProjectMenu($event)"
+          (dragover)="onProjectDragOver($event)"
+          (dragleave)="onTreeAreaDragLeave()"
+          (drop)="onProjectDrop($event)"
+        >
+          <button
+            type="button"
+            class="project-fold"
+            [attr.aria-expanded]="!projectFolded()"
+            [title]="(projectFolded() ? 'files.project.unfold' : 'files.project.fold') | t"
+            [attr.aria-label]="(projectFolded() ? 'files.project.unfold' : 'files.project.fold') | t"
+            (click)="toggleProject()"
+          >
+            <app-icon class="twist" chevron name="chevron-right" [style.transform]="projectFolded() ? 'none' : 'rotate(90deg)'" />
+          </button>
+          <app-workspace-switcher />
+        </div>
+      }
+    }
+    @if (!projectFolded() && (notesVault() === null || ws.active() !== null)) {
+    <div
+      class="tree-scroll"
+      [class.headless]="headlessVault() !== null"
+      tabindex="0"
+      (keydown)="onTreeKeydown($event)"
+      (contextmenu)="onTreeAreaMenu($event)"
+      (dragover)="onTreeAreaDragOver($event)"
+      (drop)="onTreeAreaDrop($event)"
+    >
+      @if (sharedNotice(); as notice) {
+        <div class="ws-notice" data-notice="shared">
+          @if (notice.from !== null) {
+            <span>{{ 'workspace.clone.uses' | t: { name: notice.from } }}</span>
+          }
+          @if (notice.missing > 0) {
+            <span>
+              {{ 'workspace.clone.missing' | t: { count: notice.missing } }} ·
+              <span class="ws-link" role="button" tabindex="0" data-action="clone-all" (click)="onCloneAll()" (keydown.enter)="onCloneAll()">{{ 'workspace.clone.all' | t }}</span>
+            </span>
+          }
+        </div>
+      }
+      <ng-container *ngTemplateOutlet="tree; context: { nodes: projectNodes(), project: true }" />
+      <div
+        class="tree-tail"
+        [class.drop-target]="tailHover()"
+        (contextmenu)="onTreeAreaMenu($event)"
+        (dragover)="onTreeAreaDragOver($event)"
+        (dragleave)="onTreeAreaDragLeave()"
+        (drop)="onTreeAreaDrop($event)"
+      ></div>
+    </div>
+    }
+  }
+</div>
+
+@if (menu(); as m) {
+  <div
+    class="ctx-backdrop"
+    appOverlayGuard
+    (click)="closeMenus()"
+    (contextmenu)="$event.preventDefault(); closeMenus()"
+  ></div>
+  <div class="ctx-menu" [appMenuFit]="m">
+    <button type="button" (click)="startCreate('file')">New file</button>
+    <button type="button" (click)="startCreate('directory')">New folder</button>
+    @if (m.entry || vault.clipboard().length > 0) {
+      <div class="ctx-sep"></div>
+    }
+    @if (m.entry) {
+      @if (m.entry.type === 'file') {
+        <button type="button" (click)="onOpenInNewTab()">Open in new tab</button>
+      }
+      <button type="button" (click)="onCopy()">Copy</button>
+    }
+    @if (vault.clipboard(); as clip) {
+      @if (clip.length > 0) {
+        <button type="button" (click)="onPaste()">{{ pasteLabel(clip) }}</button>
+      }
+    }
+    @if (m.entry) {
+      <button type="button" (click)="onDuplicate()">Duplicate</button>
+      @if (m.entry.type === 'file' && editor.isMarkdown(m.entry.relativePath)) {
+        <button type="button" (click)="onExportPdf()">Export as PDF…</button>
+      }
+    }
+    @if (m.entry) {
+      <div class="ctx-sep"></div>
+      <button type="button" (click)="onRevealEntry()">Reveal in File Explorer</button>
+      <button type="button" (click)="onOpenInTerminal()">Open in Terminal</button>
+      <button type="button" (click)="startRename()">Rename…</button>
+      @if (m.privacy; as action) {
+        <button type="button" data-action="private" (click)="onTogglePrivate()">
+          {{ (action === 'mark' ? 'files.private.mark' : 'files.private.unmark') | t }}
+        </button>
+      }
+      <div class="ctx-sep"></div>
+      <button type="button" class="danger" (click)="onDelete()">Delete</button>
+    }
+    @if (m.pluginItems.length > 0) {
+      <div class="ctx-sep"></div>
+      @for (item of m.pluginItems; track item.label) {
+        <button type="button" [disabled]="item.disabled" [title]="item.title ?? ''" (click)="runPluginItem(item)">
+          {{ item.label }}
+        </button>
+      }
+    }
+  </div>
+}
+
+@if (vaultMenu(); as vm) {
+  <div
+    class="ctx-backdrop"
+    appOverlayGuard
+    (click)="closeMenus()"
+    (contextmenu)="$event.preventDefault(); closeMenus()"
+  ></div>
+  <div class="ctx-menu" [appMenuFit]="vm">
+    @if (vm.vault.exists) {
+      <button type="button" (click)="startVaultCreate('file')">New file</button>
+      <button type="button" (click)="startVaultCreate('directory')">New folder</button>
+      <div class="ctx-sep"></div>
+    }
+    @if (vm.vault.notes) {
+      <button type="button" (click)="onRevealVault(vm.vault.id)">{{ 'files.main.reveal' | t }}</button>
+      <button type="button" (click)="onRefreshFromMenu()">{{ 'files.main.refresh' | t }}</button>
+      <div class="ctx-sep"></div>
+      <button type="button" data-action="change-notes" (click)="onChooseNotes()">{{ 'files.notes.change' | t }}</button>
+    } @else if (sourceOf(vm.vault.id); as source) {
+      <button type="button" (click)="onRevealVault(vm.vault.id)">{{ 'files.main.reveal' | t }}</button>
+      <button type="button" (click)="onRefreshFromMenu()">{{ 'files.main.refresh' | t }}</button>
+      <div class="ctx-sep"></div>
+      <button type="button" (click)="onWorkspaceSettings()">{{ 'workspace.manage' | t }}</button>
+      @if (source.kind !== 'main') {
+        <button type="button" class="danger" (click)="onRemoveSource(vm.vault.id)">{{ 'workspace.remove_source' | t }}</button>
+      }
+    } @else {
+    @if (!vm.vault.active) {
+      <button type="button" (click)="onSetActiveVault(vm.vault.id)">{{ 'files.vault.set_active' | t }}</button>
+    } @else {
+      <div class="vault-menu-item active">
+        <span class="mark">✓</span>
+        <span>{{ 'files.vault.active' | t }}</span>
+      </div>
+    }
+    <button type="button" (click)="startVaultRename()">{{ 'files.vault.rename' | t }}</button>
+    <button type="button" (click)="onAddVault()">{{ 'files.vault.add' | t }}</button>
+    <button type="button" (click)="onRevealVault(vm.vault.id)">{{ 'files.main.reveal' | t }}</button>
+    <button type="button" (click)="onRefreshFromMenu()">{{ 'files.main.refresh' | t }}</button>
+    <div class="ctx-sep"></div>
+    <button type="button" class="danger" (click)="onRemoveVault(vm.vault)">{{ 'files.vault.remove' | t }}</button>
+    }
+    @if (vm.pluginItems.length > 0) {
+      <div class="ctx-sep"></div>
+      @for (item of vm.pluginItems; track item.label) {
+        <button type="button" [disabled]="item.disabled" [title]="item.title ?? ''" (click)="runPluginItem(item)">
+          {{ item.label }}
+        </button>
+      }
+    }
+  </div>
+}
+
+<ng-template #tree let-nodes="nodes" let-project="project">
+  @if (project ? headlessVault() : null; as main) {
+    @if (!main.exists) {
+      <div class="main-missing" data-main="missing">
+        <span>{{ 'workspace.missing' | t }}</span> ·
+        <span class="ws-link" role="button" tabindex="-1" (click)="onLocate(main.id, $event)" (keydown.enter)="onLocate(main.id, $event)">{{ 'workspace.locate' | t }}</span>
+      </div>
+    } @else if (vault.unreadVaults().has(main.id)) {
+      <div class="main-missing" data-main="unread">{{ 'files.unreadable' | t }}</div>
+    }
+    @if (creatingAtTop()) {
+      <ng-container *ngTemplateOutlet="createRow; context: { $implicit: notesVault() === null ? -1 : 0 }" />
+    }
+  }
+  @for (node of rowsOf(nodes); track keyOf(node)) {
+    @if (node.kind === 'vault' && renamingVault()?.vaultId === node.vault.id) {
+      <div class="node vault-row editing">
+        <app-icon name="folder" />
+        <input
+          #vaultRenameInput
+          class="create-input"
+          type="text"
+          [value]="renamingVaultName()"
+          aria-label="Rename vault"
+          (keydown.enter)="commitVaultRename(vaultRenameInput.value)"
+          (keydown.escape)="cancelVaultRename()"
+          (blur)="commitVaultRename(vaultRenameInput.value)"
+        />
+      </div>
+    } @else if (node.kind === 'vault') {
+      <button
+        type="button"
+        class="node vault-row"
+        [class.inner]="node.inner === true"
+        [class.missing]="!node.vault.exists"
+        [class.selected]="selected() === node.vault.id"
+        [class.drop-target]="dropHover() === node.vault.id"
+        [attr.tabindex]="selected() === node.vault.id ? 0 : -1"
+        (click)="toggleVaultSection(node.vault.id)"
+        (contextmenu)="openVaultMenu($event, node.vault)"
+        (dragover)="onVaultRowDragOver($event, node.vault)"
+        (dragleave)="onVaultRowDragLeave($event, node.vault)"
+        (drop)="onVaultRowDrop($event, node.vault)"
+        [title]="vaultTitle(node.vault)"
+      >
+        <app-icon
+          class="twist" chevron
+          name="chevron-right"
+          [style.transform]="collapsedVaults().has(node.vault.id) ? 'none' : 'rotate(90deg)'"
+        />
+        <ng-container *ngTemplateOutlet="folderName; context: { name: node.vault.notes ? ('files.notes' | t) : node.vault.name, private: privacy.isPrivate(node.vault.id, '') }" />
+        @if (project ? sourceOf(node.vault.id) : null; as source) {
+          @if (source.clone?.state === 'cloning') {
+            <span class="src-meta clone" data-clone="cloning"><span class="clone-spin" aria-hidden="true"></span>{{ 'workspace.clone.progress' | t: { percent: source.clone?.percent ?? 0 } }}</span>
+            <span class="ws-link" role="button" tabindex="-1" (click)="onCancelClone(source.name, $event)">{{ 'workspace.clone.cancel' | t }}</span>
+          } @else if (source.clone?.state === 'failed') {
+            <span class="clone-failed" data-clone="failed" [title]="source.clone?.error ?? ''">{{ 'workspace.clone.failed' | t }}</span>
+            <span class="ws-link" role="button" tabindex="-1" (click)="onClone(source.name, $event)">{{ 'workspace.clone.retry' | t }}</span>
+            <span class="ws-link" role="button" tabindex="-1" (click)="onRemoveSource(node.vault.id)">{{ 'workspace.remove_source' | t }}</span>
+          } @else if (!node.vault.exists && source.url !== undefined) {
+            <span class="ws-link locate" role="button" tabindex="-1" data-action="clone" (click)="onClone(source.name, $event)">{{ 'workspace.clone.one' | t }}</span>
+          } @else if (!node.vault.exists) {
+            <span class="ws-link locate" role="button" tabindex="-1" [title]="'workspace.missing' | t" (click)="onLocate(node.vault.id, $event)">{{ 'workspace.locate' | t }}</span>
+          } @else if (source.kind === 'reference') {
+            <span class="read-tag" [title]="'files.read_only_title' | t">{{ 'workspace.kind.reference' | t }}</span>
+          } @else if (rootItems.of(node.vault.id); as item) {
+            <ng-container *ngTemplateOutlet="rootItem; context: { $implicit: item }" />
+          } @else if (source.kind === 'repository') {
+            <span class="src-meta" [title]="'workspace.kind.repository' | t"><app-icon name="git-branch" />{{ source.branch ?? '' }}</span>
+          }
+        } @else if (node.vault.exists && node.vault.kind !== 'reference' && rootItems.of(node.vault.id); as item) {
+          <ng-container *ngTemplateOutlet="rootItem; context: { $implicit: item }" />
+        }
+        @if (node.vault.exists && vault.unreadVaults().has(node.vault.id)) {
+          <span class="read-tag" data-vault="unread">{{ 'files.unreadable' | t }}</span>
+        }
+      </button>
+      @if (sourceOf(node.vault.id); as source) {
+        @if (source.unborn && node.vault.exists && !collapsedVaults().has(node.vault.id)) {
+          @if (firstCommitError()?.name === source.name) {
+            <app-state class="no-commit" data-empty="no-commit" kind="failed" [text]="firstCommitError()?.detail ?? ''" [actionLabel]="'workspace.first_commit' | t" (action)="onFirstCommit(source.name)" />
+          } @else {
+            <app-state class="no-commit" data-empty="no-commit" kind="empty" [text]="'workspace.no_commit' | t" [actionLabel]="'workspace.first_commit' | t" (action)="onFirstCommit(source.name)" />
+          }
+        }
+      }
+    } @if (node.kind === 'entry') {
+      @if (isRenaming(node.vaultId, node.entry)) {
+        <div class="node editing" [style.padding-left.px]="16 + node.depth * 12">
+          <input
+            #renameInput
+            class="create-input"
+            type="text"
+            [value]="node.entry.name"
+            [attr.aria-label]="'Rename ' + node.entry.relativePath"
+            (keydown.enter)="commitRename(renameInput.value)"
+            (keydown.escape)="cancelRename()"
+            (blur)="commitRename(renameInput.value)"
+          />
+        </div>
+      } @else if (node.entry.type === 'directory') {
+        <button
+          type="button"
+          class="node folder"
+          draggable="true"
+          [class.selected]="selection().has(keyOf(node))"
+          [class.drop-target]="dropHover() === keyOf(node)"
+          [attr.tabindex]="selected() === keyOf(node) ? 0 : -1"
+          [style.padding-left.px]="16 + node.depth * 12"
+          (click)="onFolderClick(node.vaultId, node.entry, $event)"
+          (contextmenu)="openTreeMenu($event, node.vaultId, node.entry)"
+          (dragstart)="onFolderDragStart($event, node.vaultId, node.entry)"
+          (dragover)="onRowDragOver($event, node.vaultId, node.entry)"
+          (dragleave)="onRowDragLeave($event, node.vaultId, node.entry)"
+          (drop)="onRowDrop($event, node.vaultId, node.entry)"
+          (dragend)="onDragEnd()"
+          [attr.data-status]="decorationOf(node.vaultId, node.entry.relativePath)?.tone ?? null"
+          [title]="titleOf(node.vaultId, node.entry)"
+        >
+          <app-icon
+            class="twist" chevron
+            name="chevron-right"
+            [style.transform]="isCollapsed(keyOf(node)) ? 'none' : 'rotate(90deg)'"
+          />
+          <ng-container *ngTemplateOutlet="folderName; context: { name: node.entry.name, private: privacy.isPrivate(node.vaultId, node.entry.relativePath) }" />
+          @if (node.entry.unreadable) {
+            <span class="read-tag">{{ 'files.unreadable' | t }}</span>
+          } @else {
+            <span class="count">{{ node.entry.children?.length ?? 0 }}</span>
+          }
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="node file"
+          draggable="true"
+          [class.active]="editor.activePath() === keyOf(node)"
+          [class.selected]="selection().has(keyOf(node))"
+          [class.drop-target]="dropHover() === keyOf(node)"
+          [attr.tabindex]="selected() === keyOf(node) ? 0 : -1"
+          [style.padding-left.px]="20 + node.depth * 12"
+          (click)="onFileClick(node.vaultId, node.entry, $event)"
+          (contextmenu)="openTreeMenu($event, node.vaultId, node.entry)"
+          (dragstart)="onFileDragStart($event, node.vaultId, node.entry)"
+          (dragover)="onRowDragOver($event, node.vaultId, node.entry)"
+          (dragleave)="onRowDragLeave($event, node.vaultId, node.entry)"
+          (drop)="onRowDrop($event, node.vaultId, node.entry)"
+          (dragend)="onDragEnd()"
+          [attr.data-status]="decorationOf(node.vaultId, node.entry.relativePath)?.tone ?? null"
+          [title]="titleOf(node.vaultId, node.entry)"
+        >
+          <span class="twist-slot" aria-hidden="true"></span>
+          <span class="node-name">{{ node.entry.name }}</span>
+          @if (decorationOf(node.vaultId, node.entry.relativePath)?.badge; as badge) {
+            <span class="status-badge" aria-hidden="true">{{ badge }}</span>
+          }
+        </button>
+      }
+    }
+    @if (createDepth(node); as depth) {
+      <ng-container *ngTemplateOutlet="createRow; context: { $implicit: depth - 1 }" />
+    }
+  }
+</ng-template>
+
+<ng-template #rootItem let-item>
+  <span class="src-meta root-item" role="button" tabindex="-1" aria-haspopup="menu" [title]="item.title" [attr.aria-label]="item.text + '. ' + item.title" (click)="onRootItem(item, $event)">
+    <app-icon [name]="item.icon" />
+    <span class="root-item-text">{{ item.text }}</span>
+    @if (item.detail) {
+      <span class="root-item-detail">{{ item.detail }}</span>
+    }
+  </span>
+</ng-template>
+
+<ng-template #folderName let-name="name" let-isPrivate="private">
+  @if (isPrivate) {
+    <span class="named">
+      <span class="named-text">{{ name }}</span>
+      <span class="private-mark" role="img" [title]="'files.private.label' | t" [attr.aria-label]="'files.private.label' | t">
+        <app-icon name="lock" />
+      </span>
+    </span>
+  } @else {
+    <span class="node-name">{{ name }}</span>
+  }
+</ng-template>
+
+<ng-template #createRow let-depth>
+      @let pending = creating()!;
+      <div class="node editing" [style.padding-left.px]="16 + depth * 12">
+        <input
+          #createInput
+          class="create-input"
+          type="text"
+          [attr.aria-label]="
+            (pending.kind === 'directory' ? 'New folder' : 'New file') +
+            (pending.dir ? ' in ' + pending.dir : '')
+          "
+          (keydown.enter)="commitCreate(createInput.value)"
+          (keydown.escape)="cancelCreate()"
+          (blur)="commitCreate(createInput.value)"
+        />
+        @if (pending.kind === 'file') {
+          <span class="create-ext">.md</span>
+        }
+      </div>
+</ng-template>

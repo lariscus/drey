@@ -1,0 +1,15 @@
+above: Find panel of Tags: shows the list | Vault toolset: lists tasks for models | Assistant: lists and completes tasks
+Drey / Plugins / Tasks
+  In the window [entry]
+    createTasksFindMode: draws the list and holds its choices
+    taskToggleExtension: tick a line, pick dates and priorities
+    startReminders: one notification a day about due tasks
+  --
+  In the main process
+    TaskQueryProvider: answers task queries of other readers
+    TaskIndex [store]: task lines of all notes, in memory
+  --
+  changeTask > capabilities/changing-a-task.md: changes one task in tab or file
+  --
+  scanTasks, resolveTaskLine [contract]: what a task is and how it reads
+below: Shell: open tabs, editor, notifications | Save and change hooks: tell Tasks what changed | Vault layer: reads and rewrites the notes

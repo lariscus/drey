@@ -1,0 +1,16 @@
+{
+  "drawio.loading": "Loading diagram…",
+  "drawio.no_file": "This tab does not point at a diagram file.",
+  "drawio.no_editor": "The diagram editor is not part of this build. Run \"npm run fetch:drawio\" and rebuild.",
+  "drawio.no_diagram": "This picture holds no draw.io diagram, so it cannot be edited here.",
+  "drawio.gone": "Diagram not found: {path}",
+  "drawio.unreadable": "{path} cannot be read right now. Another program may be using it.",
+  "drawio.retry": "Retry",
+  "drawio.save_failed": "Could not save the diagram, Drey keeps trying: {reason}",
+  "drawio.save_failed_closed": "Could not save {name}. Drey keeps trying; open it again to see your changes.",
+  "drawio.web_pictures": "Pictures from web addresses are not loaded here. After a change, the saved picture is without them; the diagram keeps their address.",
+  "drawio.settings.label": "Diagrams",
+  "drawio.settings.hint": "Format of new diagrams",
+  "drawio.settings.format": "Format of new diagrams",
+  "drawio.rail.new": "New diagram"
+}

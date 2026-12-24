@@ -1,0 +1,217 @@
+:host {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  min-width: 0;
+  /* The free space around the segments stays the window's drag region (Electron ignores
+     pointer-events for app-region); only the segment group is no-drag. */
+  -webkit-app-region: drag;
+  pointer-events: none;
+}
+
+/* Variant F of board `titlebar.html`: the views as one segmented control. */
+.vs-seg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-control);
+  background: var(--surface-content);
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+
+.ctx-backdrop,
+.ctx-menu,
+.name-pop {
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+
+.vs-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-4);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  font-weight: 400;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.vs-seg:hover {
+  color: var(--text-primary);
+}
+
+.vs-seg:active {
+  color: var(--text-heading);
+}
+
+.vs-seg.on {
+  background: var(--active-bg);
+  color: var(--text-primary);
+}
+
+.vs-menu-btn {
+  padding: 0 var(--space-2);
+}
+
+.vs-name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Orange means needs you, and nothing else: the status bar's dot (8 px, --needs-you). */
+.vs-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--needs-you, var(--status-modified));
+}
+
+.ctx-menu button app-icon {
+  flex: none;
+  color: var(--text-4);
+}
+
+/* Board 7h's menu: 280 wide, rows 32 px at 14 px, no descriptions, no key hints. */
+.ctx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.ctx-menu {
+  position: fixed;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  min-width: 168px;
+  padding: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.ctx-menu {
+  width: 294px;
+}
+
+.vs-item-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctx-menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--menu-row-h, 28px);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  border-radius: var(--radius-control);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.ctx-menu button:hover:not(:disabled),
+.ctx-menu button:focus-visible {
+  background: var(--hover-bg-strong);
+  color: var(--text-primary);
+}
+
+.ctx-menu button:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.ctx-menu button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ctx-menu button.danger {
+  color: var(--danger);
+}
+
+.ctx-menu button.danger:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.ctx-menu button.danger:active:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.check {
+  flex: none;
+  display: inline-flex;
+  width: 14px;
+  color: var(--accent-fg);
+}
+
+.ctx-sep {
+  height: 0;
+  margin: var(--space-1) 0;
+  border-top: 1px solid var(--divider-faint);
+}
+
+.name-pop {
+  position: fixed;
+  top: calc(var(--bar-h) + 2px);
+  left: 50%;
+  z-index: 41;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.name-input {
+  width: 220px;
+  height: 26px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+}
+
+.name-input.rejected {
+  border-color: var(--danger);
+}
+
+.name-error {
+  padding: 0 2px;
+  font-size: var(--fs-text);
+  color: var(--text-4);
+}
+
+/* The bar is user-select: none; the inline name field still selects its text. */
+.name-pop input {
+  user-select: text;
+}

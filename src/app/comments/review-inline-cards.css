@@ -1,0 +1,11 @@
+/* The cards in the text under one passage (req-832, board H): one under the other, room above and below. */
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+}
+
+:host(.empty) {
+  display: none;
+}

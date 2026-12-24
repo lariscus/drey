@@ -1,0 +1,52 @@
+import { isIPv6 } from 'node:net';
+import { nodeDispatcher, type Dispatcher } from '../../../shared/llm';
+
+/**
+ * A request that connects to the address its name was checked with, not to what a second lookup answers. It stays
+ * Node's `fetch`: only the origin its dispatcher connects to is replaced, and the name goes along as the `Host` header
+ * and as the TLS name, so the server and its certificate are judged as before.
+ *
+ * Node's `fetch` does not know the system's proxy. With a proxy from the environment (`NODE_USE_ENV_PROXY`) the proxy
+ * looks the name up itself: the address is then checked beforehand, but the connection is not bound to it.
+ */
+const PROXY_DISPATCHER = 'EnvHttpProxyAgent';
+
+function boundTo(address: string): Dispatcher {
+  return {
+    dispatch: (options, handler) => {
+      const node = nodeDispatcher();
+      if (node.constructor.name === PROXY_DISPATCHER) {
+        return node.dispatch(options, handler);
+      }
+      const { origin, headers } = options as { origin: string | URL; headers?: Record<string, string> };
+      const url = new URL(origin);
+      const port = url.port === '' ? '' : `:${url.port}`;
+      const bound = {
+        ...options,
+        origin: `${url.protocol}//${isIPv6(address) ? `[${address}]` : address}${port}`,
+        headers: { ...headers, host: url.host },
+        servername: url.hostname,
+      };
+      return node.dispatch(bound, handler);
+    },
+  };
+}
+
+/** `fetchFn` over the checked `addresses`, one after the other until one answers, IPv4 first; none: a literal address. */
+export async function fetchBound(fetchFn: typeof fetch, url: URL, init: RequestInit, addresses: readonly string[]): Promise<Response> {
+  if (addresses.length === 0) {
+    return fetchFn(url, init);
+  }
+  let failure: unknown;
+  for (const address of [...addresses].sort((a, b) => Number(isIPv6(a)) - Number(isIPv6(b)))) {
+    try {
+      return await fetchFn(url, { ...init, dispatcher: boundTo(address) } as RequestInit);
+    } catch (error) {
+      failure = error;
+      if (init.signal?.aborted === true) {
+        break;
+      }
+    }
+  }
+  throw failure;
+}

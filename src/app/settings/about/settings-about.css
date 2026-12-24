@@ -1,0 +1,79 @@
+/* Local rules on top of settings-ui.css. */
+
+.app-mark {
+  width: 96px;
+  height: 96px;
+  border-radius: var(--radius-card);
+  object-fit: cover;
+}
+
+/* The dependency list scrolls inside its own frame. */
+.deps {
+  max-height: 300px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.deps > .dep {
+  padding: 0;
+}
+
+.dep summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 10px;
+  cursor: pointer;
+  font-size: var(--fs-text);
+}
+
+.dep summary:hover {
+  background: var(--hover-bg);
+}
+
+.dep summary:active {
+  background: var(--press-bg);
+}
+
+.dep summary:focus-visible {
+  outline-offset: -2px;
+}
+
+.dep summary::-webkit-details-marker {
+  display: none;
+}
+
+.dep-name {
+  color: var(--text-2);
+}
+
+.dep-version {
+  color: var(--set-hint);
+}
+
+.dep-license {
+  margin-left: auto;
+  color: var(--set-hint);
+  white-space: nowrap;
+}
+
+.dep-repo {
+  display: block;
+  padding: 0 10px 6px;
+  font-size: var(--fs-text);
+  color: var(--text-3);
+  word-break: break-all;
+}
+
+.dep .field-hint {
+  padding: 0 10px var(--space-2);
+}
+
+.dep-text {
+  max-height: 220px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  color: var(--text-3);
+}

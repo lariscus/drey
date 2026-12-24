@@ -1,0 +1,7 @@
+{
+  "name": "@drey/companion",
+  "version": "0.0.0",
+  "description": "Pia's companion core (ADR-0118): the memory store and the consent gate behind small interfaces, the pure catch-up, and the boundary modules attach to. Host-neutral: no Drey, Electron, plugin or engine imports.",
+  "private": true,
+  "license": "GPL-3.0-only"
+}

@@ -1,0 +1,316 @@
+/*
+ * The Settings surface as board settings-cards.html draws it (req-491): the
+ * nav on the chrome surface -- the search, the Core pages, the Plugins group,
+ * About last -- and the page on the content surface, the body of an editor
+ * tab as wide as its pane (ADR-0010, milestone 197).
+ */
+.panel {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-main);
+  overflow: hidden;
+}
+
+/* --- search, at the top of the nav ------------------------------------------ */
+
+.searchbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  height: 32px;
+  margin-bottom: 10px;
+  padding: 0 2px 0 10px;
+  box-sizing: border-box;
+  background: var(--surface-content);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+}
+
+.searchbar:focus-within {
+  border-color: var(--accent);
+}
+
+.search-icon {
+  flex: none;
+  display: inline-flex;
+  color: var(--text-4);
+}
+
+.search {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-text);
+  outline: none;
+}
+
+.search::-webkit-search-cancel-button {
+  display: none;
+}
+
+.found {
+  color: var(--text-4);
+  font-size: var(--fs-text);
+  white-space: nowrap;
+}
+
+.clear {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--text-4);
+  cursor: pointer;
+}
+
+.clear:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.clear:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+/* --- section tree ---------------------------------------------------------- */
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.categories {
+  width: 257px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 10px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  background: var(--surface-chrome);
+}
+
+/* A group head of the nav (req-491): Core, Plugins -- 13 / 600 in the quieter ink. */
+.group-head {
+  flex-shrink: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  margin-top: 10px;
+  padding: 0 10px;
+  font-size: var(--fs-text);
+  font-weight: 600;
+  color: var(--ink-dim);
+}
+
+.searchbar + .group-head {
+  margin-top: 0;
+}
+
+/* About sits at the nav's foot. */
+.group-head.end {
+  height: 12px;
+  margin-top: auto;
+}
+
+.category,
+.section-entry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-text);
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* A page's sections sit under its label (board settings-cards.html). */
+.section-entry {
+  padding-left: 30px;
+}
+
+.category:hover,
+.section-entry:hover {
+  background: var(--hover-bg);
+}
+
+.category:active, .section-entry:active {
+  background: var(--press-bg);
+}
+
+.category.active,
+.section-entry.active {
+  background: var(--fill);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.category.dim {
+  color: var(--text-5);
+}
+
+.chev {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  display: flex;
+  color: var(--text-4);
+}
+
+.category .label,
+.section-entry .section-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count {
+  color: var(--text-4);
+  font-size: var(--fs-text);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.category:focus-visible,
+.section-entry:focus-visible,
+.clear:focus-visible,
+.result:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* --- the page and the search results --------------------------------------- */
+
+.right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.detail {
+  flex: 1;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: 22px 40px 40px;
+}
+
+.loading {
+  color: var(--text-4);
+}
+
+.results-title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-title);
+  line-height: 34px;
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  max-width: var(--set-page-w);
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-3) 0;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.result:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.result:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.result:hover .result-label {
+  text-decoration: underline;
+}
+
+.result-title {
+  font-size: var(--fs-text);
+}
+
+.result-where {
+  color: var(--text-4);
+}
+
+.result-label {
+  color: var(--text-primary);
+}
+
+.result-desc {
+  font-size: var(--fs-text);
+  line-height: 21px;
+  color: var(--text-4);
+}
+
+.no-match {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  color: var(--text-4);
+}
+
+.no-match p {
+  margin: 0;
+}
+
+/* A failed save is the one thing that still needs words (ADR-0010). */
+.save-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-shrink: 0;
+  padding: 10px var(--space-5);
+  border-top: 1px solid var(--border);
+  color: var(--status-deleted);
+  font-size: var(--fs-text);
+}
+
+.save-error span {
+  flex: 1;
+}

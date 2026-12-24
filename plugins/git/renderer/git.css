@@ -1,0 +1,890 @@
+/*
+ * Git plugin styles (ADR-0044: plugin CSS is global -- every rule is
+ * scoped under the plugin's own `git-` classes). The panel's measures are
+ * board 9d `DeskSourceControl` (req-162); the dialogs keep their look.
+ */
+
+/* ---- body: fills the (flush) PanelFrame edge to edge and scrolls as a
+        whole. The panel is often short (it shares a dock with many
+        others), and a pinned commit field would leave the change lists
+        no room at all. ---- */
+
+.git-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 var(--space-1);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.git-head[hidden],
+.git-busy[hidden],
+.git-banner[hidden],
+.git-compose[hidden] {
+  display: none;
+}
+
+/* ---- the branch line: repository (several only), branch, distance ---- */
+
+.git-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 30px;
+  padding: 0 var(--space-3) 0 6px;
+  min-width: 0;
+  font-size: var(--fs-text);
+  color: var(--text-4);
+}
+
+.git-line-btn {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.git-line-btn svg {
+  flex: none;
+}
+
+.git-line-btn:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.git-line-btn:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.git-line-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.git-line-btn:disabled {
+  cursor: default;
+}
+
+.git-line-btn .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.git-head .sync {
+  flex: none;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---- the busy line: what runs, and Cancel where the run can stop ---- */
+
+.git-busy {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 var(--space-3);
+  font-size: var(--fs-text);
+  color: var(--text-4);
+}
+
+.git-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-text);
+  cursor: pointer;
+}
+
+.git-link:hover {
+  text-decoration: underline;
+}
+
+.git-link:active {
+  color: var(--text-heading);
+  text-decoration: underline;
+}
+
+/* ---- banners: merge, managed, amend ---- */
+
+.git-banner {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0 var(--space-2) var(--space-2);
+  padding: var(--space-2) 6px var(--space-2) 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.git-banner > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.git-banner .text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.git-banner .text .title {
+  font-size: var(--fs-text);
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.git-banner .text .sub {
+  font-size: var(--fs-text);
+  line-height: 18px;
+  color: var(--text-4);
+}
+
+.git-banner.git-merge {
+  border-color: color-mix(in srgb, var(--status-conflict) 45%, transparent);
+  background: color-mix(in srgb, var(--status-conflict) 12%, transparent);
+  color: var(--status-conflict);
+}
+
+.git-banner.git-amend {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+/* A plugin-managed vault (SDK 1.32): neutral, informational. */
+.git-banner.git-managed {
+  background: var(--active-bg);
+  color: var(--text-4);
+}
+
+/* ---- the commit field: the Find field, one line that grows ---- */
+
+.git-compose {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--field-h);
+  box-sizing: border-box;
+  margin: 0 var(--space-2) var(--space-2);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  background: var(--bg-search);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+}
+
+.git-compose:focus-within {
+  border-color: var(--accent);
+}
+
+.git-compose.multi {
+  align-items: flex-start;
+}
+
+.git-compose.multi .icon-btn {
+  margin-top: 3px;
+}
+
+.git-message {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 5px 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow-y: auto;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-text);
+  line-height: 20px;
+}
+
+/* ---- groups: Merge conflicts · Staged changes · Changes · History ---- */
+
+.git-list {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The dialogs (branch picker) keep their small empty line. */
+.git-empty {
+  flex: none;
+  margin: 6px;
+  font-size: var(--fs-text);
+  color: var(--text-6);
+}
+
+.git-panel .git-empty {
+  margin: 0;
+  padding: var(--space-3);
+  font-size: var(--fs-text);
+  line-height: 20px;
+  color: var(--text-4);
+}
+
+.git-group {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin-top: var(--space-1);
+  padding: 0 var(--space-3) 0 0;
+  font-size: var(--fs-text);
+  color: var(--text-4);
+}
+
+.git-group:first-child {
+  margin-top: 0;
+}
+
+.git-group:hover,
+.git-group:focus-within {
+  background: var(--hover-bg);
+}
+
+.git-group:active {
+  background: var(--press-bg);
+}
+
+.git-group .fold {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 0 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--text-4);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.git-group .fold:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.git-group .fold:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.git-group .fold svg {
+  flex: none;
+}
+
+.git-group .fold:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.git-group .title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-text);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.git-group .actions {
+  flex: none;
+  display: none;
+  gap: 2px;
+}
+
+.git-group:hover .actions,
+.git-group:focus-within .actions {
+  display: flex;
+}
+
+.git-group .count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- file rows: name in its status colour, folder, letter ---- */
+
+.git-change {
+  flex: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--row-h);
+  padding: 0 var(--space-3) 0 26px;
+  font-size: var(--fs-text);
+  cursor: pointer;
+  outline: none;
+}
+
+.git-change:hover,
+.git-change:focus-visible,
+.git-change:focus-within {
+  background: var(--hover-bg);
+}
+
+.git-change:active {
+  background: var(--press-bg);
+}
+
+.git-change[data-status='modified'] {
+  --git-status: var(--status-modified);
+}
+
+.git-change[data-status='added'] {
+  --git-status: var(--status-added);
+}
+
+.git-change[data-status='untracked'] {
+  --git-status: var(--status-untracked);
+}
+
+.git-change[data-status='deleted'] {
+  --git-status: var(--status-deleted);
+}
+
+.git-change[data-status='conflict'] {
+  --git-status: var(--status-conflict);
+}
+
+.git-change .name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--git-status);
+}
+
+.git-change[data-status='deleted'] .name {
+  text-decoration: line-through;
+}
+
+.git-change .dir {
+  flex: 1 1000 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-text);
+  color: var(--text-4);
+}
+
+.git-change .actions {
+  flex: none;
+  display: none;
+  gap: 2px;
+}
+
+.git-change:hover .actions,
+.git-change:focus-within .actions {
+  display: flex;
+}
+
+.git-change .badge {
+  flex: none;
+  width: 12px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+  color: var(--git-status);
+}
+
+/* ---- history rows: subject, then author · time · hash ---- */
+
+.git-log-row {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px var(--space-3) 6px 26px;
+  border-bottom: 1px solid var(--hover-bg);
+}
+
+.git-log-row .subject,
+.git-log-row .meta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.git-log-row .subject {
+  font-size: var(--fs-text);
+  line-height: 20px;
+  color: var(--text-primary);
+}
+
+.git-log-row .meta {
+  font-size: var(--fs-text);
+  line-height: 18px;
+  color: var(--text-4);
+}
+
+.git-log-row .unpushed {
+  color: var(--accent);
+}
+
+/* ---- a repository found by the scan: read-only, one link to register ---- */
+
+.git-found {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-text);
+  color: var(--text-4);
+}
+
+/* ---- the dropdown menu (More Git actions, the repository switch) ---- */
+
+.git-menu {
+  animation: motion-menu-in var(--dur-menu) var(--ease-out);
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow, none);
+}
+
+.git-menu-item {
+  height: 28px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-text);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.git-menu-item:hover:not(:disabled),
+.git-menu-item:focus-visible {
+  background: var(--hover-bg-strong);
+  outline: none;
+}
+
+.git-menu-item:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.git-menu-item:disabled {
+  color: var(--text-4);
+  cursor: default;
+}
+
+.git-menu-item .ck {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  display: flex;
+}
+
+.git-menu-item .hint {
+  margin-left: auto;
+  padding-left: var(--space-3);
+  font-size: var(--fs-text);
+  color: var(--text-4);
+}
+
+.git-menu-sep {
+  flex: none;
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--border);
+}
+
+/* ---- the history list inside the "Git history" dialog ---- */
+
+.git-commit {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: var(--space-1) 6px;
+  border-radius: var(--radius-control);
+}
+
+.git-commit:hover {
+  background: var(--hover-bg);
+}
+
+.git-commit:active {
+  background: var(--press-bg);
+}
+
+.git-commit .subject {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-text);
+  color: var(--text-2);
+}
+
+.git-commit .meta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-text);
+  color: var(--text-6);
+}
+
+.git-commit .meta .unpushed {
+  color: var(--accent-text, var(--accent));
+}
+
+/* ---- overlays (api.ui.showModal content) ---- */
+
+.plugin-modal.git-dialog {
+  width: 420px;
+}
+
+.git-dialog-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-title);
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.git-dialog-text {
+  margin: 0 0 var(--space-4);
+  font-size: var(--fs-text);
+  line-height: 1.45;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+
+.git-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.git-btn {
+  padding: 7px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--fs-text);
+  cursor: pointer;
+}
+
+.git-btn:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.git-btn:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.git-btn.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.git-btn.danger {
+  border-color: var(--status-conflict);
+  color: var(--status-conflict);
+}
+
+.plugin-modal.git-branches {
+  width: 440px;
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.git-branch-filter {
+  height: 30px;
+  padding: 0 var(--space-2);
+  background: var(--bg-editor);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  outline: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-text);
+}
+
+.git-branch-filter:focus {
+  border-color: var(--accent);
+}
+
+.git-branch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+/* The menu under a branch in Files: its list takes the room the menu has. */
+.git-branch-menu {
+  width: 380px;
+  max-width: calc(100vw - 2 * var(--space-2));
+  gap: var(--space-2);
+  overflow: hidden;
+}
+
+.git-branch-menu .git-branch-filter {
+  flex: none;
+}
+
+.git-branch-menu .git-branch-list {
+  min-height: 0;
+}
+
+.git-branch {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--fs-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.git-branch:hover,
+.git-branch.on {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+/* A row that cannot be used now; its tooltip says why. */
+.git-branch[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* *Open the ticket's folder*, under the ticket it belongs to. */
+.git-branch.of-ticket {
+  padding-left: calc(var(--space-2) * 3);
+}
+
+.git-branch:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.git-branch .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.git-branch .hint {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-text);
+  color: var(--text-6);
+}
+
+/* ---- stashes, the Git history dialog (ADR-0065) ---- */
+
+.git-stash-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.git-stash {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+}
+
+.git-stash:hover {
+  background: var(--hover-bg);
+}
+
+.git-stash:active {
+  background: var(--press-bg);
+}
+
+.git-stash .text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.git-stash .subject,
+.git-stash .meta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.git-stash .subject {
+  font-size: var(--fs-text);
+  color: var(--text-2);
+}
+
+.git-stash .meta {
+  font-size: var(--fs-text);
+  color: var(--text-6);
+}
+
+.plugin-modal.git-dialog.wide {
+  width: 700px;
+  max-width: calc(100vw - 48px);
+}
+
+.git-dialog-sub {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-text);
+  color: var(--text-6);
+}
+
+.git-history-body {
+  display: flex;
+  gap: var(--space-3);
+  height: 352px;
+}
+
+.git-history-list {
+  flex: none;
+  width: 236px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow-y: auto;
+  padding-right: var(--space-2);
+  border-right: 1px solid var(--border);
+}
+
+.git-history-list .git-commit {
+  cursor: pointer;
+}
+
+.git-history-list .git-commit:hover,
+.git-history-list .git-commit.on {
+  background: var(--active-bg);
+}
+
+.git-history-list .git-commit:active {
+  background: var(--press-bg);
+}
+
+.git-history-detail {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.git-history-detail .head .subject {
+  font-size: var(--fs-text);
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.git-history-detail .head .meta {
+  font-size: var(--fs-text);
+  color: var(--text-6);
+}
+
+.git-diff {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg-editor);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-card);
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+  line-height: 1.6;
+}
+
+.git-diff div {
+  padding: 0 10px;
+  white-space: pre;
+  color: var(--text-3);
+}
+
+.git-diff .hunk {
+  color: var(--text-6);
+  background: var(--hover-bg);
+}
+
+.git-diff .add {
+  background: color-mix(in srgb, var(--status-added) 18%, transparent);
+  color: var(--text-primary);
+}
+
+.git-diff .del {
+  background: color-mix(in srgb, var(--status-deleted) 18%, transparent);
+  color: var(--text-primary);
+}

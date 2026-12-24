@@ -1,0 +1,115 @@
+:host {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-width: 0;
+  height: var(--bar-h);
+  gap: 2px;
+  padding: 0 var(--space-2) 0 6px;
+  background: var(--surface-bar);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+/* No logo. On macOS the traffic lights sit inset over the bar's start. */
+.lead {
+  flex: none;
+  width: 0;
+}
+
+.lead.mac {
+  width: 60px;
+}
+
+/* The dock toggles, left to right, before the window controls. */
+.toggles {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  margin-right: 10px;
+  -webkit-app-region: no-drag;
+}
+
+.dock-toggle {
+  width: var(--chrome-btn);
+  height: var(--chrome-btn);
+  color: var(--text-4);
+  -webkit-app-region: no-drag;
+}
+
+.dock-toggle.on {
+  color: var(--text-primary);
+}
+
+/* Back / forward through the session's document history, right of the menu button. */
+.hist-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  -webkit-app-region: no-drag;
+}
+
+.hist-nav .icon-btn {
+  width: var(--chrome-btn);
+  height: var(--chrome-btn);
+}
+
+.hist-nav .icon-btn:disabled {
+  opacity: 1;
+}
+
+.controls {
+  display: flex;
+  gap: 2px;
+  flex: none;
+  -webkit-app-region: no-drag;
+}
+
+.ctl {
+  width: 40px;
+  height: var(--chrome-btn);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-4);
+  cursor: pointer;
+}
+
+.ctl:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.ctl:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.ctl.close:hover {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.ctl.close:active {
+  background: var(--accent-press);
+  color: var(--accent-contrast);
+}
+
+/* The window frame carries hairlines (req-493, owner 2026-11-23): one
+   1 px line across the window under the title bar, as above the status bar. */
+:host::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  border-top: 1px solid var(--divider-faint);
+  pointer-events: none;
+}

@@ -1,0 +1,29 @@
+// i18n: catalog
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { I18nPipe } from '../i18n';
+import { SettingsDefaultPrompts } from './default-prompts/settings-default-prompts';
+import { SettingsLlm } from './llm/settings-llm';
+import { SettingsPane } from './settings-pane/settings-pane';
+import { SettingsTools } from './tools/settings-tools';
+
+/**
+ * Settings → Assistant (req-491): the former LLM and Assistant tools pages on
+ * one page -- the model connection, then the tools, the web and the MCP
+ * servers, then the default prompts (req-847). Each part keeps its own component; this one only frames them.
+ */
+@Component({
+  selector: 'app-settings-assistant',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [I18nPipe, SettingsDefaultPrompts, SettingsLlm, SettingsPane, SettingsTools],
+  template: `
+    <app-settings-pane
+      [title]="'settings.assistant.title' | t"
+      [description]="'settings.assistant.description' | t"
+    >
+      <app-settings-llm />
+      <app-settings-tools />
+      <app-settings-default-prompts />
+    </app-settings-pane>
+  `,
+})
+export class SettingsAssistant {}

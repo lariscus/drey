@@ -1,0 +1,30 @@
+@if (pending(); as req) {
+  <div class="backdrop" appOverlayGuard (click)="onCancel()"></div>
+  <div class="dialog" role="dialog" appModalFocus aria-modal="true" aria-labelledby="confirm-title">
+    <header>
+      <h2 id="confirm-title">
+        {{ req.title }}
+        @if (req.tag) {
+          <span class="private-tag">{{ req.tag }}</span>
+        }
+      </h2>
+      @if (req.summary) {
+        <p class="summary">{{ req.summary }}</p>
+      }
+    </header>
+
+    <div class="preview">
+      <app-diff-view
+        [before]="req.before"
+        [after]="req.after"
+        [mode]="req.previewStyle === 'localized' ? 'inline' : 'split'"
+      />
+    </div>
+
+    <footer>
+      <div class="spacer"></div>
+      <button type="button" class="ghost" (click)="onCancel()">Cancel</button>
+      <button type="button" class="primary" (click)="onConfirm()">Apply</button>
+    </footer>
+  </div>
+}

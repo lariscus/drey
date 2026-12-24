@@ -1,0 +1,53 @@
+<!-- i18n: catalog -->
+<button
+  #trigger
+  type="button"
+  class="icon-btn mode-switch"
+  [class.on]="menu() !== null"
+  [disabled]="disabled()"
+  aria-haspopup="menu"
+  [attr.aria-expanded]="menu() !== null"
+  [attr.data-mode]="mode()"
+  [attr.title]="'editor.mode.switch' | t: { mode: (current().labelKey | t) }"
+  [attr.aria-label]="'editor.mode.switch' | t: { mode: (current().labelKey | t) }"
+  (click)="toggle()"
+  (keydown)="onTriggerKey($event)"
+>
+  <app-icon [name]="current().icon" />
+</button>
+
+@if (menu(); as m) {
+  <div
+    class="ctx-backdrop"
+    appOverlayGuard
+    (click)="close()"
+    (contextmenu)="$event.preventDefault(); close()"
+  ></div>
+  <div
+    #menuEl
+    class="ctx-menu mode-menu"
+    role="menu"
+    [attr.aria-label]="'editor.mode.menu' | t"
+    [style.left.px]="m.x"
+    [style.top.px]="m.y"
+    (keydown)="onMenuKey($event)"
+  >
+    @for (row of rows(); track row.mode) {
+      <button
+        type="button"
+        role="menuitemradio"
+        [attr.data-mode]="row.mode"
+        [attr.aria-checked]="row.mode === mode()"
+        (click)="pick(row.mode)"
+      >
+        <span class="tick" aria-hidden="true">
+          @if (row.mode === mode()) {
+            <app-icon name="check" />
+          }
+        </span>
+        <app-icon class="lead" [name]="row.icon" />
+        {{ row.labelKey | t }}
+      </button>
+    }
+  </div>
+}

@@ -1,0 +1,4 @@
+{
+  "extends": "@drey/plugin-tools/tsconfig.main.json",
+  "include": [".", "../shared"]
+}

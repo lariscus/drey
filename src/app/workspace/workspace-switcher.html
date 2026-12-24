@@ -1,0 +1,22 @@
+@if (ws.active(); as active) {
+  <button
+    #button
+    type="button"
+    class="project"
+    data-project-switcher
+    [class.on]="menu() !== null"
+    aria-haspopup="menu"
+    [attr.aria-expanded]="menu() !== null"
+    [attr.aria-label]="'workspace.switcher' | t: { name: active.name }"
+    [title]="active.mainFolder"
+    (click)="toggle()"
+  >
+    <app-workspace-tile [workspace]="active" [small]="true" [filled]="true" />
+    <span class="project-name">{{ active.name }}</span>
+    <app-icon name="chevron-down" />
+  </button>
+}
+@if (menu(); as place) {
+  <!-- An empty title: the hint of the bar around the button is none of the menu's. -->
+  <app-workspace-menu title="" [place]="place" (closed)="closed($event.byKey)" />
+}

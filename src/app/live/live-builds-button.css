@@ -1,0 +1,165 @@
+:host {
+  display: contents;
+}
+
+/* The rail's button (rail.css .rb): 32 px, the one fill for hover and open. */
+.rb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-7);
+  cursor: pointer;
+}
+
+.rb:hover,
+.rb.on {
+  background: var(--fill);
+  color: var(--text-2);
+}
+
+.rb:active {
+  background: var(--press-bg);
+  color: var(--text-2);
+}
+
+/* Orange means needs you, and nothing else (the rail's dot). */
+.dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--needs-you, var(--status-modified));
+  box-shadow: 0 0 0 2px var(--surface-chrome);
+}
+
+.rb:hover .dot,
+.rb.on .dot {
+  box-shadow: 0 0 0 2px var(--fill);
+}
+
+.ctx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+/* The one menu surface (ui.md, "Shared edges"). */
+.ctx-menu {
+  position: fixed;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  padding: var(--space-1);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.live-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--menu-row-h);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  text-align: left;
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.live-row:hover,
+.live-row:focus-visible {
+  background: var(--hover-bg-strong);
+}
+
+.live-row:active {
+  background: var(--press-bg);
+}
+
+.live-row app-icon {
+  flex: none;
+  color: var(--text-4);
+}
+
+/* A row of two lines: the action, and what the switch changes under it. */
+.live-row.two {
+  align-items: flex-start;
+  padding: var(--space-1) var(--space-2);
+}
+
+.live-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.live-line {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--fs-text);
+  color: var(--text-2);
+}
+
+.live-quiet {
+  color: var(--text-faint);
+}
+
+.live-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.ctx-sep {
+  height: 0;
+  margin: var(--space-1) 0;
+  border-top: 1px solid var(--divider-faint);
+}
+
+.live-reject {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+.live-reject-label {
+  font-size: var(--fs-text);
+  color: var(--text-2);
+}
+
+.live-reject textarea {
+  resize: vertical;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+}
+
+.live-reject-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

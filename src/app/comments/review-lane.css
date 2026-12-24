@@ -1,0 +1,45 @@
+/* The cards in the lane beside the text (req-831; boards A, C, D, G, I). The room is
+   the surface's own (`review-lane.ts` of the Markdown surface): this is what stands in it, in the lane's coordinates
+   — from the top of the document, as far down as the text goes. A card is the page mixed 5 % toward the ink,
+   without a border; the active card carries the muted accent's ring — the mark of the column he writes in
+   (req-796). A card reads in the chrome's 14 px, as the panel's do; the text beside it keeps the text size. */
+:host {
+  display: block;
+}
+
+.cards {
+  position: relative;
+  width: 100%;
+  min-height: 100%;
+}
+
+/* A card (`review-card.css`) stands at its line, as wide as the lane's room: 256 px in a column that just fits the
+   lane, up to 640 in a wide one (`LANE_SHARE`, review-lane.ts of the surface). */
+.card {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  /* Owner's draft A: the rows give way to the open card, and it is seen (about 200 ms, ease-out). */
+  transition: top var(--dur-dialog) var(--ease-out);
+}
+
+/* A pushed card: a hairline from the passage's line to the card's head (board A). */
+.con {
+  position: absolute;
+  left: -8.5px;
+  width: 8.5px;
+  border-left: 1px solid var(--lane-connector);
+  border-bottom: 1px solid var(--lane-connector);
+  border-bottom-left-radius: var(--radius-control);
+  pointer-events: none;
+  transition:
+    top var(--dur-dialog) var(--ease-out),
+    height var(--dur-dialog) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .con {
+    transition: none;
+  }
+}

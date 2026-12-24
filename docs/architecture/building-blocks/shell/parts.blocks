@@ -1,0 +1,18 @@
+above: Owner: writes, arranges, decides | Plugins: add panels, tabs, commands, settings pages
+Drey / Shell
+  ViewService [entry]: title bar, rail, status bar, saved layouts
+  KeybindingService [entry]: keys, palette, menu rows
+  SettingsService: pages of settings that save themselves
+  --
+  DockService: side and bottom panels
+  PaneService, PagerService: a band of panes and tabs
+  CommentsService: comments and suggestions beside the text
+  --
+  Editor: one Markdown editor with three modes
+  OpenDocsStore [store]: buffers, saving, conflicts, changes on disk
+  PickerService etc.: terminal, pickers, tag fields, toasts
+  --
+  SessionService: brings back tabs and unsaved text
+  VaultService, WorkspaceService [store]: the window's copy of vaults and workspaces
+  OpenDocsBridgeService etc. [guard]: confirmations, open buffers, exit
+below: Plugin host: loads plugins and takes their registrations | Conversation core: the chat panel | Vault layer: files, saves and history, over the bridge

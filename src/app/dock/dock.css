@@ -1,0 +1,237 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: none;
+  background: var(--bg-dock);
+  position: relative;
+}
+
+/* The dock's edge (req-418): the bottom dock meets the editor above it with the same line as
+   stacked panels. (The line above the status bar belongs to the status bar, for every layout.) */
+:host(.bottom)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 0;
+  border-top: 1px solid var(--divider-faint);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* The bottom dock is a horizontal band under the editor: it fills the
+   centre column's width and takes its height from `bottomH`. Panels still
+   stack vertically inside it. */
+:host(.bottom) {
+  width: 100%;
+}
+
+/* A panel maximized over the centre column (SDK 1.101, req-601b): the dock takes the column and
+   draws no line at its top -- nothing sits above it. */
+:host(.bottom.maximized) {
+  flex: 1;
+  min-height: 0;
+}
+
+:host(.bottom.maximized)::before {
+  display: none;
+}
+
+/* The dock the drag would drop into: a soft dark wash over the whole
+   column, no accent ring -- low-profile, matches the panel headers. */
+:host(.drop-target) {
+  position: relative;
+}
+
+:host(.drop-target)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* An emptied dock while a panel is mid-drag: keep a visible target area. */
+:host(.drag-active) {
+  outline: 1px dashed var(--border);
+  outline-offset: -4px;
+}
+
+:host(.drag-active.bottom) {
+  min-height: 100px;
+}
+
+.drop-hint {
+  flex: none;
+  padding: var(--space-4) var(--space-3);
+  text-align: center;
+  font-size: var(--fs-text);
+  letter-spacing: 0.08em;
+  color: var(--text-5);
+}
+
+app-panel-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The bottom dock's panels lie side by side (req-744): a row under the strip, each panel at least
+   `--bottom-panel-min` wide -- the row shows fewer panels rather than squeeze them (DockService). */
+.row {
+  display: flex;
+  flex-direction: row;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.row > app-panel-frame {
+  min-width: var(--bottom-panel-min, 260px);
+}
+
+.row > app-panel-frame.folded {
+  min-width: 0;
+}
+
+/* Between two side-by-side panels the same 1px hairline as between stacked ones, upright. */
+.row > app-panel-frame:not(.closed) ~ app-panel-frame:not(.closed) {
+  margin-top: 0;
+  margin-left: var(--space-2);
+}
+
+.row > app-panel-frame:not(.closed) ~ app-panel-frame:not(.closed)::before {
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  right: auto;
+  width: 1px;
+  height: auto;
+}
+
+.row > .split {
+  align-self: stretch;
+  width: 7px;
+  height: auto;
+  margin: 0 -3px 0 -4px;
+  cursor: col-resize;
+}
+
+.row > .drop-line {
+  width: 2px;
+  height: auto;
+  align-self: stretch;
+}
+
+/* A closed panel shows only as its strip icon. It stays mounted, so it
+   keeps its state (draft text, scroll, the assistant thread) until it is
+   opened again. */
+app-panel-frame.closed {
+  display: none;
+}
+
+/* The divider (req-405): between two stacked panels a 1px hairline. Decoration only. */
+app-panel-frame:not(.closed) ~ app-panel-frame:not(.closed),
+.editor-band ~ app-panel-frame:not(.closed) {
+  position: relative;
+  margin-top: var(--space-2);
+}
+
+app-panel-frame:not(.closed) ~ app-panel-frame:not(.closed)::before,
+.editor-band ~ app-panel-frame:not(.closed)::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px solid var(--divider-faint);
+  pointer-events: none;
+}
+
+/* 2px accent bar at the live drop position during a panel drag -- kept
+   above the drop-target wash. */
+.drop-line {
+  flex: none;
+  height: 2px;
+  position: relative;
+  z-index: 6;
+  background: var(--accent);
+}
+
+/* 7px row-resize strip, pulled over the 1px divider with negative margin. */
+.split { /* guard: a splitter, it drags */
+  flex: none;
+  height: 7px;
+  margin: -4px 0 -3px;
+  position: relative;
+  z-index: 6;
+  cursor: row-resize;
+  background: transparent;
+}
+
+.split:hover { /* guard: a splitter, it drags */
+  background: var(--resize-hover);
+}
+
+/* --- The dock's editor band --------------------------------
+   One pane living in the dock, above the widget stack: a header (title =
+   the pane's active tab name) over that pane's own PaneLeaf. Same chrome
+   as the widget panel headers (panel-frame.css), minus the chevron and the
+   menu -- a document, not a panel.
+   With no widget below, the band flexes to fill the dock; the stored px
+   height applies again once a widget arrives. */
+.editor-band {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.editor-band.resizes {
+  flex: 0 0 auto;
+}
+
+.editor-band .head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  height: var(--panel-head-h);
+  padding: 0 6px 0 var(--space-2);
+  color: var(--text-primary);
+  cursor: grab;
+  user-select: none;
+  outline: none;
+}
+
+.editor-band .head:hover,
+.editor-band .head:focus-visible {
+  background: var(--active-bg);
+}
+
+.editor-band .head:active {
+  background: var(--press-bg);
+}
+
+.editor-band .title {
+  flex: none;
+  max-width: calc(100% - 24px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-sans);
+  font-size: var(--fs-title);
+  font-weight: 600;
+}
+
+.editor-band .band-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}

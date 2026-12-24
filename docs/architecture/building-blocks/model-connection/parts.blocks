@@ -1,0 +1,19 @@
+above: Plugin host: model calls of plugins | Conversation core: titles | Shell: settings, budgets
+Drey / Model connection
+  LlmClient [contract]: the one form of a model call
+  LlmRouter: picks the provider from Settings per call
+  LlmTaskRegistry: makes a running generation cancellable
+  --
+  OpenAiCompatProvider: local servers and OpenRouter
+  AnthropicMessagesProvider: Anthropic API and Z.ai
+  ClaudeCodeCliProvider: runs Claude Code without tools
+  --
+  runToolLoop: runs a model's tool calls, round by round
+  Dialect adapters: translate messages, tools and streams
+  --
+  AssistantToolbox, McpClientManager [guard]: web and tool servers, asked first
+  runWebSearch, web fetch: search, and fetch with address guard
+  --
+  sealConfigSecrets [store]: keys encrypted in the settings file
+  BudgetService, BudgetLedger [store]: monthly spend per API key
+below: Model providers: local server, hosted API, CLI | External tool servers and the web

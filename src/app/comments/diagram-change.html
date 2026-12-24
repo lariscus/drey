@@ -1,0 +1,56 @@
+<!-- i18n: catalog -->
+@if (change(); as c) {
+  <!-- The tab's path, as the note's meta bar shows it. -->
+  <div class="meta">{{ path() }}</div>
+  <!-- The row (board J): who and when; Before, Keep, Restore. -->
+  <div class="drow">
+    <span class="who">{{ who() }}</span>
+    @if (when() !== '') {
+      <span class="when">· {{ when() }}</span>
+    }
+    <span class="sp"></span>
+    <button
+      type="button"
+      class="btn quiet before"
+      [class.on]="beforeOn()"
+      [attr.aria-pressed]="beforeOn()"
+      (click)="toggleBefore()"
+    >
+      {{ 'comments.diagram.before' | t }}
+    </button>
+    <button type="button" class="icon-btn" [title]="'comments.diagram.keep' | t" [attr.aria-label]="'comments.diagram.keep' | t" (click)="keep()">
+      <app-icon name="check" />
+    </button>
+    <button
+      type="button"
+      class="icon-btn"
+      [title]="(c.restorable ? 'comments.diagram.restore' : 'comments.diagram.compare') | t"
+      [attr.aria-label]="(c.restorable ? 'comments.diagram.restore' : 'comments.diagram.compare') | t"
+      (click)="restore()"
+    >
+      <app-icon name="x" />
+    </button>
+  </div>
+  <div class="view">
+    @if (beforeOn()) {
+      <app-diagram-preview class="whole" [path]="path()" [content]="previous()" />
+    } @else if (diff(); as d) {
+      <!-- What changed, in colour; nothing labelled (the owner's word of 2026-12-11). -->
+      <svg class="sketch" [attr.viewBox]="d.viewBox" preserveAspectRatio="xMidYMid meet" role="img" [attr.aria-label]="who()">
+        @for (e of d.edges; track $index) {
+          <line [attr.x1]="e.x1" [attr.y1]="e.y1" [attr.x2]="e.x2" [attr.y2]="e.y2" class="edge" [class]="'edge ' + e.state" />
+        }
+        @for (b of d.boxes; track $index) {
+          <g [class]="'part ' + b.state">
+            <rect [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" rx="6" class="box" />
+            <text [attr.x]="b.x + b.w / 2" [attr.y]="b.y + b.h / 2" class="label">{{ b.label }}</text>
+          </g>
+        }
+      </svg>
+    } @else {
+      <!-- PlantUML: its source, the lines the change added or changed in the success colour, the removed in the danger colour. -->
+      <pre class="source">@for (row of lines(); track $index) {<span [class]="'ln ' + row.type">{{ row.text }}</span>
+}</pre>
+    }
+  </div>
+}

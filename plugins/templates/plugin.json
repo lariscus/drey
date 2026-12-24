@@ -1,0 +1,11 @@
+{
+  "id": "templates",
+  "name": "Templates",
+  "version": "1.0.0",
+  "requires": { "sdk": "1.208" },
+  "description": "Inserts a template at the cursor, from the / menu or by its key.",
+  "author": "Drey",
+  "main": "main/index.js",
+  "renderer": "renderer/index.js",
+  "css": ["renderer/templates.css"]
+}

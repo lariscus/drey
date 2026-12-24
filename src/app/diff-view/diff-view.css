@@ -1,0 +1,114 @@
+:host {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+  line-height: 1.5;
+}
+
+.same {
+  margin: 0;
+  padding: var(--space-2);
+  font-family: var(--font-sans);
+  color: var(--text-6);
+}
+
+.diff .row {
+  display: flex;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.diff .sign {
+  flex: none;
+  width: 1ch;
+  color: var(--text-6);
+  user-select: none;
+}
+
+.diff .row.add {
+  background: var(--diff-add-bg);
+}
+
+.diff .row.add .sign {
+  color: var(--success);
+}
+
+.diff .row.del {
+  background: var(--diff-del-bg);
+}
+
+.diff .row.del .sign {
+  color: var(--danger);
+}
+
+.diff .row.gap {
+  color: var(--text-6);
+  padding: 2px var(--space-2);
+  font-style: italic;
+}
+
+/* Side-by-side diff. Every row is a 2-column grid with identical column
+   tracks, so the two halves are always the exact same size. */
+.split-diff {
+  display: flex;
+  flex-direction: column;
+}
+
+.split-head,
+.split-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 1px;
+}
+
+.split-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-main);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  letter-spacing: 0.04em;
+  color: var(--text-6);
+}
+
+.split-head span {
+  padding: 2px var(--space-2) 6px;
+}
+
+.split-row .cell {
+  display: flex;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text-2);
+}
+
+.split-row .ln {
+  flex: none;
+  width: 3ch;
+  text-align: right;
+  color: var(--text-7);
+  user-select: none;
+}
+
+.split-row .cell.add {
+  background: var(--diff-add-bg);
+}
+
+.split-row .cell.del {
+  background: var(--diff-del-bg);
+}
+
+.split-row .cell.empty {
+  background: color-mix(in srgb, var(--text-primary) 2%, transparent);
+}
+
+.split-gap {
+  color: var(--text-6);
+  padding: 2px var(--space-2);
+  font-style: italic;
+}

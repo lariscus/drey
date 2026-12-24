@@ -1,0 +1,108 @@
+/* Above the settings overlay and the other dialogs: a call waits on it. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 70;
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  z-index: 71;
+  width: min(var(--dialog-w-content), calc(100vw - 48px));
+  height: fit-content;
+  max-height: calc(100vh - 96px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-main);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  box-shadow: var(--dialog-shadow);
+}
+
+header {
+  padding: var(--space-4) 20px var(--space-3);
+}
+
+.summary {
+  margin: 6px 0 0;
+  font-size: var(--fs-text);
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+}
+
+.args {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0 20px;
+  padding: 10px var(--space-3);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-family: var(--font-mono);
+  font-size: var(--fs-text);
+  line-height: 1.5;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+}
+
+.note {
+  font-size: var(--fs-text);
+  color: var(--text-6);
+}
+
+.spacer {
+  flex: 1;
+}
+
+footer button { /* guard: the .ghost and .primary rules carry the states */
+  font-family: inherit;
+  font-size: var(--fs-text);
+  padding: 7px 14px;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.ghost {
+  background: transparent;
+  border-color: var(--border-strong);
+  color: var(--text-3);
+}
+
+.ghost:hover {
+  background: var(--hover-bg);
+}
+
+.ghost:active {
+  background: var(--press-bg);
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.primary:active:not(:disabled) {
+  background: var(--accent-press);
+}

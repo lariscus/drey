@@ -1,0 +1,10 @@
+{
+  "outline.title": "Outline",
+  "outline.tree": "Headings",
+  "outline.collapse_all": "Collapse all levels",
+  "outline.expand_all": "Expand all levels",
+  "outline.collapse": "Collapse",
+  "outline.expand": "Expand",
+  "outline.empty.no_note": "Open a note to see its outline.",
+  "outline.empty.no_headings": "No headings in this document."
+}

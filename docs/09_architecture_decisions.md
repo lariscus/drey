@@ -1,0 +1,86 @@
+# 9. Architecture Decisions
+
+The architecture decision records (ADRs) of Drey, one file for each decision, under
+[09_architecture_decisions/](09_architecture_decisions/). An ADR says what was
+decided, which options were compared and why this one was chosen. It is written
+before the decision and closed with it: a later change is a new ADR that replaces
+the old one. A missing number belongs to a record that was removed.
+
+| #                                                                                 | Title                                                                                               | Status                         |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------ |
+| [0001](09_architecture_decisions/0001-electron-process-split-contextbridge.md)    | The window has no Node access and reaches the system only through one typed bridge | Accepted                       |
+| [0003](09_architecture_decisions/0003-multi-document-editor-tab-model.md)         | One service holds all open documents, and one editor view shows the active tab | Superseded by [ADR-0037](09_architecture_decisions/0037-split-view-editor-panes.md) |
+| [0005](09_architecture_decisions/0005-tag-first-classification.md)                | The owner's tag assigns the topic, and a model is asked only for entries without one | Superseded by [ADR-0017](09_architecture_decisions/0017-tags-as-labels-and-section-index.md) |
+| [0006](09_architecture_decisions/0006-master-document-tag-mechanism.md)           | Each tag has one master document that describes its topic | Superseded by [ADR-0017](09_architecture_decisions/0017-tags-as-labels-and-section-index.md) |
+| [0007](09_architecture_decisions/0007-on-save-tag-pipeline.md)                    | Saving a note collects its tags and copies tagged entries to their topics | Superseded by [ADR-0017](09_architecture_decisions/0017-tags-as-labels-and-section-index.md) |
+| [0009](09_architecture_decisions/0009-live-preview-decorations.md)                | Notes are formatted inside the editor, as decorations over the Markdown source | Accepted                       |
+| [0010](09_architecture_decisions/0010-app-settings-storage.md)                    | App settings are stored in the user data folder, not in the vault | Accepted                       |
+| [0014](09_architecture_decisions/0014-no-chat-timeout-cancellable-tasks.md)       | A request to a model has no time limit, and the owner can stop it | Accepted                       |
+| [0016](09_architecture_decisions/0016-feature-module-convention.md)               | A feature folder of the core is entered only through its index file | Accepted                       |
+| [0017](09_architecture_decisions/0017-tags-as-labels-and-section-index.md)        | Tags are free words in the note text, found through an index of sections | Accepted                       |
+| [0018](09_architecture_decisions/0018-manual-refresh-no-file-watcher.md)          | Drey reads outside changes on a refresh and does not watch the folder by default | Accepted                       |
+| [0021](09_architecture_decisions/0021-mcp-vault-server.md)                        | Drey offers its note tools to other programs over MCP and asks before they change a note | Accepted                       |
+| [0023](09_architecture_decisions/0023-windows-packaging-electron-builder.md)      | The Windows installer and the portable program are built with electron-builder | Accepted                       |
+| [0033](09_architecture_decisions/0033-tasks-panel-and-index.md)                   | A task is a line in a note, and the task list is built from the notes | Accepted |
+| [0034](09_architecture_decisions/0034-internal-widget-model.md)                   | Panels are described in one registry inside Drey, and there is no plugin runtime | Superseded by [ADR-0044](09_architecture_decisions/0044-runtime-plugin-system.md) |
+| [0037](09_architecture_decisions/0037-split-view-editor-panes.md)                  | Documents stand side by side in panes, one document in each, and Drey still has one current document | Accepted |
+| 0040 | `copilot-web` provider (Playwright driving the Copilot website) — prototyped on a branch, never merged; the number stays reserved, see `specs/decisions.md`. Never shipped; the provider type left the code in req-477 (2026-11-27) | Not adopted |
+| [0042](09_architecture_decisions/0042-in-editor-web-browser-tab.md)                | A browser tab shows its page in a separate web view of the main process | Accepted |
+| [0043](09_architecture_decisions/0043-session-history.md)                          | Open tabs and unsaved text come back after a restart | Accepted |
+| [0044](09_architecture_decisions/0044-runtime-plugin-system.md)                    | Features are plugins that Drey loads at run time and runs as trusted code | Accepted |
+| [0045](09_architecture_decisions/0045-optional-vault-file-watcher.md)              | A file watcher that is off by default reports changes by other programs | Accepted |
+| [0046](09_architecture_decisions/0046-wikilinks.md)                                | Notes link to each other by name, with wiki links that are resolved when used | Accepted |
+| [0047](09_architecture_decisions/0047-llm-provider-abstraction.md)                 | Every model connection implements one interface, and a router picks it for each call | Accepted |
+| [0048](09_architecture_decisions/0048-chats-as-vault-notes.md)                     | The chats of the Assistant are Markdown notes in the vault | Accepted |
+| [0049](09_architecture_decisions/0049-live-edit-mode.md)                           | In live edit mode the model changes the open note at once, without a dialog | Superseded by [ADR-0113](09_architecture_decisions/0113-comments-and-suggestions-as-mrsf-sidecars.md) |
+| [0051](09_architecture_decisions/0051-multi-vault-registry.md)                     | Several vaults are open side by side, each known by a fixed id | Accepted |
+| [0054](09_architecture_decisions/0054-opening-files-from-the-os.md)                | A file outside the vaults opens in place, and the main process decides which files the window reaches | Accepted |
+| [0055](09_architecture_decisions/0055-semantic-vault-retrieval.md)                 | The Assistant finds note sections by meaning, with an embedding model inside Drey | Superseded by [ADR-0072](09_architecture_decisions/0072-vault-context-by-text-search.md) |
+| [0059](09_architecture_decisions/0059-link-integrity-on-rename.md) | A rename or move in Drey rewrites the links it would break | Accepted |
+| [0060](09_architecture_decisions/0060-save-conflicts-and-local-note-history.md) | A save conflict is asked, and a replaced note is kept as a local version | Accepted |
+| [0061](09_architecture_decisions/0061-window-first-startup.md) | The window is created while plugins still activate, and requests that need them wait | Accepted |
+| [0063](09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md) | The Assistant reaches outside tools through an MCP client, and the owner switches on each source | Accepted |
+| [0064](09_architecture_decisions/0064-drawio-diagrams.md) | draw.io ships with Drey as a plugin, and a diagram file is a picture that carries the diagram | Accepted |
+| [0065](09_architecture_decisions/0065-git-vaults-source-control-plugin.md) | A vault can be a Git repository, and a plugin works with it through the installed git | Accepted |
+| [0066](09_architecture_decisions/0066-office-documents-open-in-their-own-program.md) | Office documents are not shown in Drey, they open in their own program | Accepted |
+| [0069](09_architecture_decisions/0069-agentic-vault-exploration.md) | A model with tools may explore the chosen vaults beyond the sections found for it | Superseded by [ADR-0071](09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md), [ADR-0143](09_architecture_decisions/0143-the-model-searches-the-vault-itself.md) |
+| [0070](09_architecture_decisions/0070-extended-markdown-dialect.md) | Notes are read in one extended Markdown dialect, in the editor and in the PDF | Accepted |
+| [0071](09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md) | The tool loop, the vault tools and the Assistant's prompt are each built once | Accepted |
+| [0072](09_architecture_decisions/0072-vault-context-by-text-search.md) | Notes for a question are found by text search, not by an embedding model | Superseded by [0143](09_architecture_decisions/0143-the-model-searches-the-vault-itself.md) |
+| [0074](09_architecture_decisions/0074-github-releases-auto-update.md) | Drey updates itself from GitHub Releases and asks before it downloads or installs | Accepted |
+| [0080](09_architecture_decisions/0080-fleet-worktrees-home-and-cleanup.md) | A ticket's worktree lies in one visible folder of the tickets folder and is removed through Git | Accepted |
+| [0082](09_architecture_decisions/0082-per-vault-files-seam-and-plugin-managed-repositories.md) | A plugin can veto or take over file operations, and can mark a vault it manages | Accepted |
+| [0086](09_architecture_decisions/0086-tickets-remote-access.md) | A paired phone can work the ticket board through a server that is off until the owner switches it on | Accepted |
+| [0089](09_architecture_decisions/0089-views-saved-layouts-with-their-own-tabs.md) | A view is a named, saved layout with its own tabs | Accepted |
+| [0091](09_architecture_decisions/0091-i18n-catalog-for-the-new-surfaces.md) | Texts on screen come from catalogs, read through one ICU runtime | Accepted |
+| [0092](09_architecture_decisions/0092-drey-service-the-shipped-background-process.md) | Drey has one visible background process that outlives Drey only when the owner says so | Accepted |
+| [0094](09_architecture_decisions/0094-vault-mcp-served-by-drey-service.md) | The note tools of Crew's agents run in Drey Service, so an agent has them while Drey is closed | Accepted |
+| [0104](09_architecture_decisions/0104-documents-belong-to-the-project.md) | Documents that steer the work belong to the project, in a folder of a vault | Accepted |
+| [0110](09_architecture_decisions/0110-the-chat-transcript-is-a-base-component.md) | The chat transcript is a component of the core that knows only generic entries | Accepted |
+| [0111](09_architecture_decisions/0111-one-chat-per-person-and-topic.md) | Pia's chats are kept in one folder per person and topic, with a ticket or "general" as the topic | Accepted |
+| [0113](09_architecture_decisions/0113-comments-and-suggestions-as-mrsf-sidecars.md) | Comments and suggested changes are kept in a file beside the note | Accepted |
+| [0116](09_architecture_decisions/0116-the-workspace.md) | Drey opens one workspace: a main folder and further folders, defined in a file | Accepted |
+| [0118](09_architecture_decisions/0118-pia-lives-in-drey-a-thin-companion-core.md) | Pia lives in Drey's main process, on a thin companion core that modules attach to | Accepted |
+| [0122](09_architecture_decisions/0122-terminal-plugin-node-pty-pty-host-and-shell-trust-boundary.md) | Shells run through node-pty in a process of their own, and the window names only a profile and a folder | Accepted |
+| [0124](09_architecture_decisions/0124-pia-s-changes-are-tracked-changes.md) | A model's changes to a note are tracked changes that wait until the owner accepts them | Accepted |
+| [0126](09_architecture_decisions/0126-the-simple-flow.md) | A ticket is one session with one profile, planned as a graph and accepted on one card | Accepted |
+| [0130](09_architecture_decisions/0130-the-gate-of-pias-access.md) | The owner marks folders, and Drey's core judges every path a model wants against these marks | Accepted |
+| [0131](09_architecture_decisions/0131-default-prompts-with-a-personal-and-a-workspace-layer.md) | A shipped prompt takes the owner's additions from a personal and a workspace file | Accepted |
+| [0133](09_architecture_decisions/0133-one-conversation-core-in-the-base.md) | Drey's core owns every conversation, and plugins plug into it | Accepted |
+| [0134](09_architecture_decisions/0134-one-board-component-for-every-board.md) | One board component draws every board | Accepted |
+| [0137](09_architecture_decisions/0137-a-command-a-plugin-runs-is-a-terminal-session.md) | A command a plugin runs is a terminal session | Accepted |
+| [0138](09_architecture_decisions/0138-private-is-a-connection-flag.md) | Whether a model may read Private folders is a switch the owner sets on the connection | Accepted |
+| [0140](09_architecture_decisions/0140-live-builds-slots-trial-accept.md) | A new build of Drey is tried beside the current one on live data, and the owner accepts or rejects it | Accepted |
+| [0141](09_architecture_decisions/0141-one-read-point.md) | One set of rules judges every reader, and a conversation that read Private stays with trusted readers | Accepted |
+| [0143](09_architecture_decisions/0143-the-model-searches-the-vault-itself.md) | The model searches the notes itself, and Drey selects none beforehand | Accepted |
+| [0145](09_architecture_decisions/0145-drey-service-is-dreys-a-plugin-adds-its-part.md) | Drey Service is Drey's, a plugin adds its part | Accepted |
+| [0147](09_architecture_decisions/0147-pia-is-core-crew-is-a-capability-of-hers.md) | Pia and the workspace memory are core, and a plugin adds a capability to her | Rejected |
+| [0148](09_architecture_decisions/0148-a-question-that-waits-is-checked-by-code.md) | A question that waits for the owner has one form, and code checks it | Proposed |
+| [0149](09_architecture_decisions/0149-a-notes-folder-stands-beside-the-open-project.md) | One notes folder stands beside whichever project is open, and its strictest marks count | Proposed |
+
+Decisions not yet written up (relevant spec already fixes them, but the
+ADR is deferred to the milestone that actually implements them, per
+`CLAUDE.md`'s "fill in incrementally" guidance):
+
+- Storage format: plain Markdown + YAML frontmatter, no database
+  (relevant from milestone 2, vault/file access)

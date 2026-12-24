@@ -1,0 +1,231 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {
+    "packageManager": "npm",
+    "analytics": false
+  },
+  "newProjectRoot": "projects",
+  "projects": {
+    "drey": {
+      "projectType": "application",
+      "schematics": {},
+      "root": "",
+      "sourceRoot": "src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/main.ts",
+            "tsConfig": "tsconfig.app.json",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "public"
+              },
+              {
+                "glob": "**/*",
+                "input": "src/assets",
+                "output": "assets"
+              },
+              {
+                "glob": "katex.min.css",
+                "input": "node_modules/katex/dist",
+                "output": "katex"
+              },
+              {
+                "glob": "*.woff2",
+                "input": "node_modules/katex/dist/fonts",
+                "output": "katex/fonts"
+              },
+              {
+                "glob": "mermaid.min.js",
+                "input": "node_modules/mermaid/dist",
+                "output": "mermaid"
+              }
+            ],
+            "styles": [
+              "src/styles.css",
+              "src/app/settings/settings-ui.css",
+              "src/app/transcript/transcript.css",
+              "src/app/transcript/transcript-chat.css",
+              "libs/cards/src/question-card.css",
+              "libs/cards/src/decision-card.css",
+              "libs/cards/src/plan-card.css",
+              "libs/board-surface/src/board-surface.css",
+              {
+                "input": "src/app/pickers/pickers.css",
+                "bundleName": "pickers",
+                "inject": false
+              },
+              {
+                "input": "node_modules/@xterm/xterm/css/xterm.css",
+                "bundleName": "xterm",
+                "inject": false
+              }
+            ],
+            "allowedCommonJsDependencies": [
+              "cytoscape-cose-bilkent",
+              "cytoscape-fcose",
+              "@braintree/sanitize-url",
+              "dayjs",
+              "dayjs/plugin/isoWeek.js",
+              "dayjs/plugin/customParseFormat.js",
+              "dayjs/plugin/advancedFormat.js",
+              "dayjs/plugin/duration.js",
+              "fastdom",
+              "fastdom/extensions/fastdom-promised.js"
+            ]
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "3MB",
+                  "maximumError": "4MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "6kB",
+                  "maximumError": "10kB"
+                }
+              ],
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              }
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "drey:build:production"
+            },
+            "development": {
+              "buildTarget": "drey:build:development"
+            }
+          },
+          "defaultConfiguration": "development"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "runnerConfig": "vitest.app.config.mts",
+            "setupFiles": [
+              "test-support/plugin-catalogs.ts"
+            ],
+            "include": [
+              "src/**/*.spec.ts",
+              "plugins/**/*.spec.ts"
+            ]
+          }
+        }
+      }
+    },
+    "service-window": {
+      "projectType": "application",
+      "root": "apps/service-window",
+      "sourceRoot": "apps/service-window/src",
+      "prefix": "sw",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "apps/service-window/src/main.ts",
+            "tsConfig": "apps/service-window/tsconfig.app.json",
+            "outputPath": "dist/service-window",
+            "assets": [
+              {
+                "glob": "icon.png",
+                "input": "public"
+              }
+            ],
+            "styles": [
+              "apps/service-window/src/styles.css"
+            ]
+          },
+          "configurations": {
+            "production": {
+              "outputHashing": "none",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              }
+            },
+            "development": {
+              "optimization": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "runnerConfig": "vitest.app.config.mts",
+            "include": [
+              "apps/service-window/src/**/*.spec.ts"
+            ]
+          }
+        }
+      }
+    },
+    "cards": {
+      "projectType": "application",
+      "root": "libs/cards",
+      "sourceRoot": "libs/cards/src",
+      "prefix": "qc",
+      "architect": {
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "runnerConfig": "vitest.app.config.mts",
+            "buildTarget": "drey:build:development",
+            "tsConfig": "libs/cards/tsconfig.spec.json",
+            "include": [
+              "**/*.spec.ts"
+            ]
+          }
+        }
+      }
+    },
+    "markdown-surface": {
+      "projectType": "application",
+      "root": "libs/markdown-surface",
+      "sourceRoot": "libs/markdown-surface/src",
+      "prefix": "ms",
+      "architect": {
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "runnerConfig": "vitest.app.config.mts",
+            "buildTarget": "drey:build:development",
+            "tsConfig": "libs/markdown-surface/tsconfig.spec.json",
+            "include": [
+              "**/*.spec.ts"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

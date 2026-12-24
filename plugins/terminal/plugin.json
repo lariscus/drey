@@ -1,0 +1,12 @@
+{
+  "id": "terminal",
+  "name": "Terminal",
+  "version": "0.1.0",
+  "requires": { "sdk": "1.208" },
+  "description": "A terminal in the bottom panel. Its programs run with your own rights.",
+  "author": "Drey",
+  "main": "main/index.js",
+  "renderer": "renderer/index.js",
+  "css": ["renderer/terminal.css"],
+  "defaultEnabled": false
+}

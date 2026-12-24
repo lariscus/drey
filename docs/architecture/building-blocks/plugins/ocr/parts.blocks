@@ -1,0 +1,10 @@
+above: Owner: asks for the text of a picture
+Drey / Plugins / OCR
+  In the window [entry]
+    Menu entry: finds the clicked picture and its place
+    Progress and result: shows the run, hands over the text
+  --
+  In the main process
+    runOcr: asks the model to read the picture
+    ocrRefusal [guard]: may this connection get this picture?
+below: Shell: menu, dialogs, tabs | Model connection: reaches the model | Read point: judges the file | Vault layer: finds the file

@@ -1,0 +1,11 @@
+{
+  "id": "tags",
+  "name": "Tags",
+  "version": "2.0.0",
+  "requires": { "sdk": "1.208" },
+  "description": "Completes and colors #tags, renames and merges them, and finds and replaces text in the Find panel.",
+  "author": "Drey",
+  "main": "main/index.js",
+  "renderer": "renderer/index.js",
+  "css": ["renderer/tags.css"]
+}

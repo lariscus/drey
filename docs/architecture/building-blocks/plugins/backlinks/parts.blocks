@@ -1,0 +1,12 @@
+above: Shell: shows the panel in a dock
+Drey / Plugins / Backlinks
+  In the window [entry]
+    Backlinks panel: lists the links to the open note
+  --
+  In the main process
+    collectBacklinks: works out which links lead here
+    --
+    BacklinkIndex [store]: links of all notes, only in memory
+    --
+    extractLinkTargets: finds the wiki links of one note
+below: Link rules: where a written target leads | Save and change hooks: tell Backlinks what changed | Vault layer: reads the notes
