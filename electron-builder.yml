@@ -36,7 +36,7 @@ asarUnpack:
   - '**/node_modules/dictionary-en/**'
   # Spawned by an EXTERNAL `node` (an MCP client) -- cannot live in the asar.
   - 'dist-electron/electron/mcp/stdio-bridge.js'
-  # The reader of code (docs/architecture/code-facts.md): a program of its own that may read
+  # The reader of code (docs/architecture/building-blocks/code-reader/README.md): a program of its own that may read
   # only its own folder, and reads it by plain paths.
   - 'dist-electron/code-facts/**'
   # The first native module (ADR-0122): node-pty's .node files, conpty.dll and
