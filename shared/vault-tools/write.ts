@@ -86,6 +86,7 @@ export async function vaultEdit(
   }
   const result = applyTextEdits(draftOf(ctx, vault.id, path) ?? file.text, edits);
   if (!result.ok) {
+    await ctx.scope.noteRead(vault.id, path); // the refusal quotes the file's nearest line
     return fail(result.error);
   }
   // req-829: the reason a suggestion carries beside it.

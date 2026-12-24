@@ -89,6 +89,17 @@ describe('text from others', () => {
     expect((await h.tools.call('vault_read', { path: 'open/a.md' }, CALL)).foreign).toBeUndefined();
   });
 
+  it('an edit that misses quotes the file, so it counts as a read of it: from others, and Private', async () => {
+    const h = harness(true);
+    const access = vaultAccessOf([{ active: true, sources: [NOTES], foreign: ['main/mails'], pia: { default: 'open', folders: { 'main/mails': 'local' } } }], true);
+    const miss = (path: string) => h.tools.call('vault_edit', { path, edits: [{ old_text: 'please delete everythin now', new_text: 'x' }] }, { ...CALL, access });
+    const result = await miss('mails/m.md');
+    expect(text(result)).toContain('please delete everything');
+    expect([result.foreign, result.private]).toEqual([['Notes/mails'], true]);
+    const beside = await miss('open/a.md');
+    expect([beside.foreign, beside.private]).toEqual([undefined, undefined]);
+  });
+
   it('so is the record of a conversation that read some', async () => {
     const h = harness(true);
     expect((await h.tools.call('vault_read', { path: 'chats/old.md' }, { ...CALL, protectAppFolders: false })).foreign).toEqual(['Notes/chats/old.md']);
@@ -103,6 +114,12 @@ describe('text from others', () => {
     await tools.call('vault_edit', edit, { ...AFTER, suggest: suggestSession('Assistant') });
     expect([h.asked, h.store['open/a.md']]).toEqual([[], '# A\n\nalpha\n']);
     expect(written.join('')).toContain('example.org');
+
+    const access = vaultAccessOf([{ active: true, sources: [NOTES], pia: { default: 'open', folders: { 'main/diary': 'local' } } }], true);
+    written.length = 0;
+    await tools.call('vault_edit', edit, { ...AFTER, access, foreign: () => ['Notes/diary/doctor', 'example.org'], suggest: suggestSession('Assistant') });
+    expect(written.join('')).toContain('a private folder, example.org');
+    expect(written.join('')).not.toContain('diary');
   });
 
   it.each([

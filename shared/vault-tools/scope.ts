@@ -2,6 +2,7 @@
 import { DEFAULT_CHATS_DIR, isChatNotePath, isDraftPath } from '../structural-folders';
 import { deniedPath, resolvedRefusal } from '../read-deny';
 import { foreignFolderOf, foreignLabel, recordsForeign, withForeignSources } from './foreign';
+import { sourcesForFile } from './source-names';
 import { neverReadBy, neverReadRefusal } from './never-read';
 import { decideAccess, fromPrivate, gateFolder, hasPrivateRule, linkIntoPrivate, mayReadVault, moveAsks, namesVault, rightOf, writeAsks, type AccessDecision, type VaultAccess } from './access';
 import { accessRefusal, climbRefusal, gatedPlace, placeUnreadable, protectedRefusal, readOnlyRefusal } from './access-refusals';
@@ -273,7 +274,7 @@ export class ToolScope {
    * really leads (a place that cannot be told counts), or a conversation's own record while a rule is *Private* — binds the call's conversation
    * ({@link readPrivate}).
    */
-  private async noteRead(vaultId: string, path: string): Promise<void> {
+  async noteRead(vaultId: string, path: string): Promise<void> {
     await this.noteForeign(vaultId, path);
     if (this.privateLetThrough || vaultId === NO_VAULT || !hasPrivateRule(this.options.access)) {
       return;
@@ -322,6 +323,11 @@ export class ToolScope {
    */
   get foreignSources(): readonly string[] {
     return this.options.foreign?.() ?? [];
+  }
+
+  /** {@link foreignSources} as a file may name them: no name of a *Private* folder. */
+  get sourcesForFile(): readonly string[] {
+    return sourcesForFile(this.foreignSources, this.options.access, this.vaults());
   }
 
   private isPrivatePlace(vaultId: string, path: string): boolean {

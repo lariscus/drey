@@ -51,7 +51,7 @@ async function confirmChange(
   return approved ? null : fail('Error: the user declined this change — nothing was written. Do not try again unless they ask.');
 }
 
-/** The reason of a suggestion made after text from others was read: the owner decides by it, so it names the sources. */
+/** The reason of a suggestion made after text from others was read: the owner decides by it, so it names the sources, but no *Private* folder: it is written beside the note. */
 function whyAfter(why: string | undefined, foreign: readonly string[]): string | undefined {
   return foreign.length === 0 || (why ?? '').trim() === '' ? why : `${why!.trim()}\n\n(Read before this: text from others, ${foreign.join(', ')}.)`;
 }
@@ -192,7 +192,7 @@ export async function commit(
     file = now;
   }
   if (route.kind === 'suggest') {
-    return suggestChange(ctx, vault, { path, before, after, why: whyAfter(why, foreign) });
+    return suggestChange(ctx, vault, { path, before, after, why: whyAfter(why, ctx.scope.sourcesForFile) });
   }
   const done = await apply(ctx, vault, path, file, after, rule === 'live');
   if (typeof done !== 'string') {
