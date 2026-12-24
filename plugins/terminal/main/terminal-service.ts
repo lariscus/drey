@@ -1,4 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import type { ResolvedProfile } from './profiles/resolved-profile';
+import { readyLaunch } from './ready-signal';
+import { TypedCommands } from './typed-commands';
 import type { SessionRegistry } from './session-registry';
 import { HostRequestError, HostStoppedError } from './pty-host-client';
 import { resolveStartFolder, StartFolderError, type StartFolderFs, nodeStartFolderFs } from './start-folder';
@@ -17,6 +20,7 @@ import type {
   WritePayload,
 } from '../shared/protocol';
 import { TerminalProtocolError } from '../shared/protocol';
+import { commandTextRefusal, type CheckTypedPayload, type CheckTypedResult, type TypeFailure } from '../shared/typed-command';
 
 /** What the service needs of the PTY host — `PtyHostClient` is it. */
 export interface TerminalHost {
@@ -74,6 +78,8 @@ export interface TerminalServiceDeps {
  * window that started it; the PTY host does the rest.
  */
 export class TerminalService {
+  private readonly typedCommands = new TypedCommands((sessionId, command) => this.deps.host.write(sessionId, command));
+
   constructor(private readonly deps: TerminalServiceDeps) {}
 
   async profiles(): Promise<readonly TerminalProfile[]> {
@@ -84,6 +90,30 @@ export class TerminalService {
   async refresh(): Promise<readonly TerminalProfile[]> {
     const fresh = this.deps.refreshProfiles !== undefined ? await this.deps.refreshProfiles() : await this.deps.profiles();
     return fresh.map((entry) => entry.profile);
+  }
+
+  /** Whether a new terminal of the default profile could take this command in this folder. Starts nothing. */
+  async checkTyped({ command, cwd }: CheckTypedPayload): Promise<CheckTypedResult> {
+    const text = commandTextRefusal(command);
+    if (text !== null) {
+      return { refused: text };
+    }
+    try {
+      await resolveStartFolder(cwd, await this.deps.roots(), this.deps.fs ?? nodeStartFolderFs);
+    } catch (error) {
+      return { refused: spawnFailureReason(error) ?? 'folder_missing' };
+    }
+    const chosen = (await this.deps.profiles()).find(({ profile }) => profile.isDefault);
+    if (chosen === undefined) {
+      return { refused: 'shell' };
+    }
+    return readyLaunch(chosen, {}, '') === null ? { refused: 'unready_shell' } : { profileId: chosen.profile.id, profileName: chosen.profile.name };
+  }
+
+  /** Null once the command of this new terminal stands at its prompt, else why it does not. */
+  async typed({ sessionId }: SessionPayload, ownerId: number): Promise<TypeFailure | null> {
+    this.live(sessionId, ownerId);
+    return this.typedCommands.outcome(sessionId);
   }
 
   /**
@@ -109,11 +139,20 @@ export class TerminalService {
     if (resolved === undefined) {
       throw new UnknownProfileError(payload.profileId);
     }
+    const { typed } = payload;
+    if (typed !== undefined && commandTextRefusal(typed) !== null) {
+      throw new TerminalProtocolError('terminal.spawn: this text cannot be typed');
+    }
+    const environment = { ...this.deps.environment(), ...(resolved.env ?? {}) };
+    const launch = typed === undefined ? { args: resolved.args, env: environment, signal: '' } : readyLaunch(resolved, environment, randomUUID());
+    if (launch === null) {
+      throw new TerminalProtocolError('terminal.spawn: this shell cannot say when it is ready');
+    }
     // An own profile's home or fixed folder comes from the device config (trusted like the profile);
-    // otherwise the pane's folder must lie inside a vault or the home folder.
+    // otherwise, and always for a command to type, the pane's folder must lie inside a vault or the home folder.
     const fsApi = this.deps.fs ?? nodeStartFolderFs;
     const cwd =
-      resolved.cwd !== undefined
+      resolved.cwd !== undefined && typed === undefined
         ? await resolveStartFolder(resolved.cwd, [resolved.cwd], fsApi)
         : await resolveStartFolder(payload.cwd, await this.deps.roots(), fsApi);
     if (this.deps.registry.pageOf(ownerId) !== page) {
@@ -121,13 +160,16 @@ export class TerminalService {
     }
     const sessionId = this.deps.newSessionId();
     this.deps.registry.add(sessionId, ownerId, resolved.profile.id);
+    if (typed !== undefined) {
+      this.typedCommands.expect(sessionId, typed, launch.signal);
+    }
     try {
       const started = await this.deps.host.spawn({
         sessionId,
         file: resolved.file,
-        args: resolved.args,
+        args: launch.args,
         cwd,
-        env: { ...this.deps.environment(), ...(resolved.env ?? {}) },
+        env: launch.env,
         cols: payload.cols,
         rows: payload.rows,
       });
@@ -136,12 +178,14 @@ export class TerminalService {
       return { sessionId, title: started.title, pid: started.pid, ...(conptyBuild !== undefined ? { conptyBuild } : {}) };
     } catch (error) {
       this.deps.registry.remove(sessionId);
+      this.typedCommands.ended(sessionId);
       throw error;
     }
   }
 
   write(payload: WritePayload, ownerId: number): void {
     if (this.live(payload.sessionId, ownerId)) {
+      this.typedCommands.input(payload.sessionId, payload.data);
       this.deps.host.write(payload.sessionId, payload.data);
     }
   }
@@ -174,6 +218,7 @@ export class TerminalService {
   }
 
   hostData(sessionId: string, chunk: string): void {
+    this.typedCommands.output(sessionId, chunk);
     if (this.deps.runs?.data(sessionId, chunk) === true || this.deps.kept?.data(sessionId, chunk) === true) {
       return;
     }
@@ -185,6 +230,7 @@ export class TerminalService {
   }
 
   hostExit(sessionId: string, exitCode: number, signal?: number): void {
+    this.typedCommands.ended(sessionId);
     this.deps.runs?.exit(sessionId, exitCode);
     const owner = this.deps.registry.ownerOf(sessionId);
     const unseen = this.deps.kept?.exit(sessionId, exitCode) === true;

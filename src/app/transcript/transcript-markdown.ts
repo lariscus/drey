@@ -10,6 +10,7 @@ import type { HighlightedSpan } from '../../../shared/plugin-api/renderer';
 import type { I18n } from '../../../shared/i18n';
 import { parseReplyInline, splitRow } from '../../../shared/markdown/reply-inline';
 import { spanColorClass, splitBracketedSpans } from '../../../shared/markdown/color-span';
+import { visibleText } from '../../../shared/visible-text';
 import { el } from './transcript-dom';
 import { copyButton } from './transcript-note';
 import { belongsTo, listNode, parseListItem, type ListItem } from './transcript-list';
@@ -76,8 +77,12 @@ function plainInlineInto(deps: TranscriptMarkdownDeps, parent: HTMLElement, text
 const diffClass = (line: string): string =>
   line.startsWith('@@') ? 'tx-diff-hunk' : line.startsWith('+') ? 'tx-diff-add' : line.startsWith('-') ? 'tx-diff-del' : '';
 
-/** A fenced block: the language and a copy button over the code, coloured once the grammar has loaded. */
-function codeBlock(deps: TranscriptMarkdownDeps, code: string, lang: string): HTMLElement {
+/**
+ * A fenced block: the language and a copy button over the code, coloured once the grammar has loaded. A character that
+ * cannot be seen is written out, and Copy takes what stands there: nobody pastes what he was not shown.
+ */
+function codeBlock(deps: TranscriptMarkdownDeps, source: string, lang: string): HTMLElement {
+  const code = visibleText(source);
   const block = el('div', 'tx-codeblock');
   const head = el('div', 'tx-codeblock-head');
   head.append(el('span', 'tx-codeblock-lang', lang === '' ? 'text' : lang));

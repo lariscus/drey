@@ -17,6 +17,17 @@ const deps: TranscriptDeps = {
 const md = (text: string): HTMLElement => renderTranscriptMarkdown(deps, text);
 
 describe('renderTranscriptMarkdown', () => {
+  it('writes out what cannot be seen in a code block, and Copy takes what it shows', () => {
+    const writeText = vi.fn((_text: string) => Promise.resolve());
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const block = md('```sh\necho a\u202eb\u200b\n\techo c\n```');
+    const shown = 'echo a\\u202eb\\u200b\n\techo c';
+    expect(block.querySelector('.tx-pre')!.textContent).toBe(shown);
+    block.querySelector<HTMLButtonElement>('.tx-codeblock-head button')!.click();
+    vi.unstubAllGlobals();
+    expect(writeText).toHaveBeenCalledWith(shown);
+  });
+
   it('colours a bracketed span, in a paragraph and a table cell (req-432)', () => {
     const node = md('Run [failed **twice**]{.red}, [kept]{.pink}.\n\n| Phase | Outcome |\n|---|---|\n| build | [failed]{.red} |');
     const red = node.querySelector('p .md-color-red') as HTMLElement;

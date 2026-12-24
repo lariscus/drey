@@ -14,7 +14,7 @@ This page opens the block *Terminal* of [Drey](../../../README.md#5-building-blo
 - finding the shells of the computer and the owner's own profiles,
 - deciding whether a shell may start, in which folder, and which window may use it,
 - running the shells in a process of their own and keeping their output in bounds,
-- running a command for another plugin,
+- running a command for another plugin, or putting one at a prompt for the owner to run,
 - ending what it started: at closing, at quit, after a crash and at the next start.
 
 **It is not responsible for**
@@ -37,6 +37,7 @@ A **profile** is a shell that can be started: a program with arguments, perhaps 
 | Panel, settings page, commands such as `terminal.new` | Owner | Open, split and set up terminals |
 | `CommandRuns`, the command runner | Crew, through the core | Run a checked command in a visible session |
 | Hidden command `terminal.takeRun` | Crew | Move a running command into the panel |
+| Hidden commands `terminal.typeCommand`, `terminal.canTypeCommand` | Any plugin | Put a command at the prompt of a new terminal without running it, and ask first whether that is possible |
 
 **Uses**
 
@@ -59,11 +60,13 @@ It owns the tabs and their splits (`TerminalTabs`), the header, the menus and th
 
 ### `PaneSession`: one pane, one shell
 
-It connects one terminal view (`createXtermTerminal`, a part of the core) to one session: it sends keys and size, writes output and confirms it. It shows the end of a shell, or one sentence on why it did not start, with a button to try again. If the saved folder is refused, it tries the usual start folder once. While the panel can be seen, it asks every 1.5 seconds whether a program runs. ([A shell from start to end](capabilities/a-shell.md))
+It connects one terminal view (`createXtermTerminal`, a part of the core) to one session: it sends keys and size, writes output and confirms it. It shows the end of a shell, or one sentence on why it did not start, with a button to try again. If the saved folder is refused, it tries the usual start folder once, but never for a prepared command. While the panel can be seen, it asks every 1.5 seconds whether a program runs. ([A shell from start to end](capabilities/a-shell.md))
 
 ### `TerminalService`: what may start
 
 Every request of a window for a shell passes it; only taking over a run goes to `CommandRuns`, which checks the window itself. It turns a profile id into a program, checks the start folder after links are followed (`resolveStartFolder`), removes Drey's own variables (`shellEnvironment`) and notes which window owns the session (`SessionRegistry`). It refuses a call for another window's session and ignores a late one for an ended session. A new message between window and shell needs its check here.
+
+A start can carry a command another plugin prepared. The service refuses more than one line and characters that cannot be seen, and starts only a shell that says when it is ready (`readyLaunch`): cmd and PowerShell mark their first prompt, and the line editors of bash, zsh and fish announce themselves. At that signal `TypedCommands` types the command, once and without Enter. If the owner typed first, or no signal comes within 30 seconds, it stays out and he is told.
 
 ### `ProfileCatalog`: the shells of this computer
 

@@ -17,6 +17,7 @@ import {
   type TerminalEventMap,
   type TerminalEventName,
 } from '../shared/protocol';
+import { parseCheckTyped } from '../shared/typed-command';
 import { nodeDetectionHost } from './profiles/detection-host';
 import { ProfileCatalog, readProfileSettings } from './profiles/profile-catalog';
 import { PtyHostClient } from './pty-host-client';
@@ -207,6 +208,8 @@ const plugin: MainPluginModule = {
       }
       return answer;
     });
+    ctx.ipc.handle('checkTyped', (payload) => service.checkTyped(parseCheckTyped(payload)));
+    ctx.ipc.handle('typed', (payload, windowId) => service.typed(parseSession(payload, 'typed'), windowId));
     ctx.ipc.handle('write', (payload, windowId) => service.write(parseWrite(payload), windowId));
     ctx.ipc.handle('resize', (payload, windowId) => service.resize(parseResize(payload), windowId));
     ctx.ipc.handle('ack', (payload, windowId) => service.ack(parseAck(payload), windowId));
