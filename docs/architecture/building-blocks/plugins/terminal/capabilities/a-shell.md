@@ -114,9 +114,9 @@ A command of another plugin has no pane that could confirm, and neither has a te
 
 What a program prints is not trusted. A log file or a server at the other end of ssh can print anything, also a sequence that asks the terminal to do something.
 
-**A paste** goes through one place, whichever way it was made (`TerminalClipboard` in the core), and that place asks the plugin (`mayPaste`). Many shells mark a paste as one block and wait for your Enter. Such a shell gets the text whole. In others, such as cmd, each line break is an Enter. There you see the lines and confirm them, and a text with characters that cannot be seen is refused. A control character is refused everywhere, because it could end the mark of the block early.
+**A paste** goes through one place, whichever way it was made (`TerminalClipboard` in the core), and that place asks the plugin (`mayPaste`). Many shells mark a paste as one block and wait for your Enter. Such a shell gets the text whole. In others, such as cmd, each line break is an Enter. There you see the lines and confirm them, and a text with characters that cannot be seen is refused. A control character is refused everywhere, because it could end the mark of the block early. The limit: a program says itself that it takes blocks, and so can anything that is printed. After that the lines are not shown, and in a shell that does not know the mark they run.
 
-**The clipboard.** A program may ask the terminal to write to the clipboard. `ClipboardAsk` shows the text and asks once per shell; the settings can allow or forbid it for all. Old output that is drawn again after a switch of the workspace writes nothing. A program that asks what is on the clipboard gets no answer.
+**The clipboard.** A program may ask the terminal to write to the clipboard. `ClipboardAsk` shows the text and asks once per shell; the settings can allow or forbid it for all. Old output that is drawn again after a switch of the workspace writes nothing, and neither does what an ended shell still prints. The system takes nothing from a window in the background; then the card offers the text to copy. A program that asks what is on the clipboard gets no answer.
 
 **A link** a program made can carry any text. So its real target shows at the pointer, with the host first. Only `http` and `https` open, with Ctrl and a click.
 

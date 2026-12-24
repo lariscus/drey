@@ -78,7 +78,7 @@ export class PaneSession {
     this.overlay.hidden = true;
     this.top = document.createElement('div');
     this.top.className = 'term-top';
-    this.clipboard = new ClipboardAsk(api, this.top, pane.profileName);
+    this.clipboard = new ClipboardAsk(api, this.top, pane.profileName, () => this.focus());
     this.element.append(this.screen, this.overlay, this.top);
   }
 
@@ -96,8 +96,7 @@ export class PaneSession {
           this.focus();
           return allowed;
         },
-        // What is drawn again was written long ago: it must not reach the clipboard a second time.
-        onClipboardWrite: (text) => !this.replaying && this.clipboard.allows(text),
+        onClipboardWrite: (text) => this.clipboard.allows(text),
       });
     } catch (error) {
       // The terminal itself could not be built (its chunk did not load): the pane says so, Restart tries again.
@@ -289,6 +288,12 @@ export class PaneSession {
       terminal.setConpty(result.conptyBuild);
     }
     this.sessionId = result.sessionId;
+    // Once all that stood before is drawn: what an ended shell or old output wrote must not reach the clipboard.
+    terminal.write('', () => {
+      if (this.sessionId === result.sessionId) {
+        this.clipboard.start();
+      }
+    });
     this.unroute = this.router.register(result.sessionId, {
       data: ({ chunk }) => terminal.write(chunk, () => this.ack(result.sessionId, chunk.length)),
       exit: ({ exitCode }) => this.exited(exitCode),
@@ -370,7 +375,7 @@ export class PaneSession {
     this.unroute?.();
     this.unroute = null;
     this.sessionId = null;
-    this.clipboard.reset();
+    this.clipboard.stop();
   }
 
   /** The exited bar (*Exited (code)* and *Restart*), or none for `null`. */

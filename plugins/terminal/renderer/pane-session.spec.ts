@@ -18,6 +18,7 @@ function fakeTerminal(): TerminalHandle {
     onResize: () => off,
     onFocus: () => off,
     onSearchResults: () => off,
+    write: off,
     fit: () => ({ cols: 80, rows: 24 }),
     setConpty: () => undefined,
     dispose: () => undefined,

@@ -28,7 +28,7 @@ function fakeApi(): DreyPluginApi {
       revealWidget: off,
       terminal: {
         create: () =>
-          Promise.resolve({ onData: () => off, onTitleChange: () => off, onResize: () => off, onFocus: () => off, onSearchResults: () => off, fit: () => ({ cols: 80, rows: 24 }), focus: off, setDimmed: off, dispose: off, write: (text: string) => void written.push(text), size: null }),
+          Promise.resolve({ onData: () => off, onTitleChange: () => off, onResize: () => off, onFocus: () => off, onSearchResults: () => off, fit: () => ({ cols: 80, rows: 24 }), focus: off, setDimmed: off, dispose: off, write: (text: string) => void (text !== '' && written.push(text)), size: null }),
       },
     },
     backend: {

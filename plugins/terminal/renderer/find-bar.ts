@@ -5,15 +5,6 @@ import type { MessageKey } from '../../../shared/i18n';
 /** A longer selection is no word to look for. */
 const LONGEST_TERM = 200;
 
-function isPattern(term: string): boolean {
-  try {
-    new RegExp(term);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * The find bar of one pane, with the keys of the editor's: Enter and F3 go to the next hit, with Shift to the previous
  * one, Escape closes. It lies over the top right corner of the output, which never moves for it; the terminal scrolls
@@ -100,13 +91,16 @@ export class FindBar {
     }
   }
 
-  private countText({ count, index, more }: TerminalSearchResults): string {
+  private countText({ count, index, more, problem }: TerminalSearchResults): string {
     const t = this.api.i18n.t.bind(this.api.i18n);
     if (this.field.value === '') {
       return '';
     }
+    if (problem !== undefined) {
+      return t(`terminal.find.${problem}`);
+    }
     if (count === 0) {
-      return t(this.regex.ariaPressed === 'true' && !isPattern(this.field.value) ? 'terminal.find.invalid' : 'terminal.find.none');
+      return t('terminal.find.none');
     }
     const total = more ? t('terminal.find.or_more', { count }) : t('terminal.find.total', { count });
     return index === null ? total : t('terminal.find.count', { index: index + 1, total });

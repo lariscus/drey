@@ -60,6 +60,11 @@ describe('a paste', () => {
     ['\u000fgit', false, 'hidden'],
     ['a\nb\u202ec', false, 'hidden'],
     ['a\nb\u0003', false, 'hidden'],
+    ['safe\fmore', false, 'hidden'],
+    ['a\vb\n', false, 'hidden'],
+    ['a\u0085b\nc', false, 'hidden'],
+    ['a\u2028b', false, 'hidden'],
+    ['a\u2029b\nc', false, 'hidden'],
   ])('%j, marked as one block %s: %s', (text, bracketed, kind) => {
     expect(judgePaste(text, bracketed).kind).toBe(kind);
   });

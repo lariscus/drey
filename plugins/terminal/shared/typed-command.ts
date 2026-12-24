@@ -20,9 +20,10 @@ export const MAX_COMMAND_LENGTH = 2000;
 const MAX_FOLDER_LENGTH = 4096;
 
 const LINE_BREAK = /[\n\r\v\f\u0085\u2028\u2029]/;
-const LINE_BREAKS = new RegExp(`\\r\\n|${LINE_BREAK.source}`);
+/** What a pasted line break is: the terminal sends each as Enter. The others above only look like one. */
+const ENTERS = /\r\n|\r|\n/;
 /** Everything that has no shape of its own: controls (a tab completes), marks of direction, fillers, every space but the plain one. */
-const HIDDEN = /[\p{C}\p{Default_Ignorable_Code_Point}\u2800]|[^\P{Zs} ]/u;
+const HIDDEN = /[\p{C}\p{Default_Ignorable_Code_Point}\u2028\u2029\u2800]|[^\P{Zs} ]/u;
 
 export function commandTextRefusal(command: string): CommandTextRefusal | null {
   if (LINE_BREAK.test(command)) {
@@ -42,6 +43,7 @@ export type PasteVerdict = { readonly kind: 'plain' } | { readonly kind: 'hidden
 
 /** A control character acts by itself, and an Escape can end the mark around a paste early. */
 const CONTROL = /[^\P{Cc}\t\n\r]/u;
+const CONTROL_OR_SEPARATOR = /[\u2028\u2029]|[^\P{Cc}\t\n\r]/u;
 
 /**
  * A program that marks a paste as one block (`bracketed`) gets it whole. Elsewhere every line break is an Enter, one at
@@ -49,10 +51,10 @@ const CONTROL = /[^\P{Cc}\t\n\r]/u;
  * refused as for a prepared command. Only a tab passes, for indented text is ordinary; the question names it.
  */
 export function judgePaste(text: string, bracketed: boolean): PasteVerdict {
-  if (bracketed || !LINE_BREAK.test(text)) {
-    return { kind: CONTROL.test(text) ? 'hidden' : 'plain' };
+  if (bracketed || !ENTERS.test(text)) {
+    return { kind: (bracketed ? CONTROL : CONTROL_OR_SEPARATOR).test(text) ? 'hidden' : 'plain' };
   }
-  const lines = text.split(LINE_BREAKS);
+  const lines = text.split(ENTERS);
   if (lines.at(-1) === '') {
     lines.pop();
   }

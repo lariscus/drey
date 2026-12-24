@@ -60,44 +60,69 @@ describe('a paste whose lines would run', () => {
 });
 
 describe('a program that writes to the clipboard', () => {
-  it('is asked about once per shell, with its text', async () => {
+  let place: HTMLElement;
+  let ask: ClipboardAsk;
+  const answered = vi.fn();
+  const card = (): Promise<string> => vi.waitFor(() => (expect(place.querySelectorAll('.term-ask')).toHaveLength(1), place.querySelector('pre')!.textContent!));
+
+  beforeEach(() => {
+    place = document.createElement('div');
+    answered.mockClear();
+    ask = new ClipboardAsk(api, place, 'PowerShell', answered);
+    ask.start();
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+  });
+
+  it('is asked about once per shell, with the newest text', async () => {
     for (const [press, result] of [['terminal.clipboard.allow', true], ['terminal.clipboard.refuse', false]] as const) {
-      const place = document.createElement('div');
-      const ask = new ClipboardAsk(api, place, 'PowerShell');
-      const first = ask.allows('one\u001b[2J');
-      const second = ask.allows('two');
-      await vi.waitFor(() => expect(place.querySelectorAll('.term-ask')).toHaveLength(1));
-      expect(place.querySelector('pre')!.textContent).toBe('one\\u001b[2J');
+      const first = ask.allows('one');
+      expect(await card()).toBe('one');
+      const second = ask.allows('two\u001b[2J');
+      expect(await first).toBe(false);
+      expect(await card()).toBe('two\\u001b[2J');
       buttons(place)[press]!.click();
-      expect([await first, await second, await ask.allows('three')]).toEqual([result, result, result]);
-      ask.reset();
+      expect([await second, await ask.allows('three')]).toEqual([result, result]);
+      expect(answered).toHaveBeenCalled();
+      ask.start();
       const next = ask.allows('four');
-      await vi.waitFor(() => expect(place.querySelectorAll('.term-ask')).toHaveLength(1));
-      ask.reset();
-      expect(await next).toBe(false);
+      await card();
+      ask.stop();
+      expect([await next, await ask.allows('five')]).toEqual([false, false]);
       expect(place.childElementCount).toBe(0);
+      ask.start();
     }
   });
 
-  it('follows the setting without a question', async () => {
-    const place = document.createElement('div');
-    const ask = new ClipboardAsk(api, place, 'PowerShell');
-    settings = { programClipboard: 'allow' };
-    expect(await ask.allows('x')).toBe(true);
+  it('shows only the beginning of a long text', async () => {
+    void ask.allows('x'.repeat(500_000));
+    expect((await card()).length).toBeLessThan(5_000);
+    expect(place.textContent).toContain('terminal.clipboard.rest');
+  });
+
+  it('follows the setting, and is offered the text when Drey was in the background', async () => {
     settings = { programClipboard: 'never' };
     expect(await ask.allows('x')).toBe(false);
+    settings = { programClipboard: 'allow' };
+    expect(await ask.allows('x')).toBe(true);
     expect(place.childElementCount).toBe(0);
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    const missed = ask.allows('x');
+    await card();
+    buttons(place)['terminal.clipboard.copy']!.click();
+    expect(await missed).toBe(true);
   });
 });
 
 describe('a pane', () => {
   let options: TerminalOptions;
-  let drawn: () => void;
+  /** What the terminal still has to draw. */
+  let drawing: (() => void)[];
+  const drawn = (): void => drawing.splice(0).forEach((done) => done());
   let type: (data: string) => void;
   let invoked: [string, unknown][];
   const terminal = {
     onData: (listener: typeof type) => ((type = listener), off), onTitleChange: () => off, onResize: () => off, onFocus: () => off, onSearchResults: () => off,
-    fit: () => ({ cols: 80, rows: 24 }), focus: off, dispose: off, write: (_text: string, done: () => void) => void (drawn = done),
+    fit: () => ({ cols: 80, rows: 24 }), focus: off, dispose: off, clear: off, write: (_text: string, done?: () => void) => void drawing.push(done ?? off),
   };
   const paneApi = (answers: Record<string, unknown>): DreyPluginApi =>
     ({
@@ -109,7 +134,8 @@ describe('a pane', () => {
   const events = { changed: off, focused: off, chord: () => false, visible: () => false, startFolder: async () => 'C:/v' };
 
   beforeEach(() => {
-    invoked = [];
+    [invoked, drawing] = [[], []];
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
     vi.stubGlobal('ResizeObserver', class {
       observe = off;
       disconnect = off;
@@ -123,6 +149,26 @@ describe('a pane', () => {
     expect(await options.onClipboardWrite!('old')).toBe(false);
     drawn();
     expect(await options.onClipboardWrite!('new')).toBe(true);
+    session.dispose();
+  });
+
+  it('keeps an answer for one shell: what an ended one still prints asks and writes nothing', async () => {
+    const router = new SessionRouter();
+    const session = new PaneSession(paneApi({ spawn: { sessionId: 's1' } }), { ...pane }, router, events);
+    await session.start();
+    drawn();
+    const first = options.onClipboardWrite!('one') as Promise<boolean>;
+    await vi.waitFor(() => expect(session.element.querySelector('.term-ask')).not.toBeNull());
+    buttons(session.element)['terminal.clipboard.allow']!.click();
+    expect(await first).toBe(true);
+    router.exit({ sessionId: 's1', exitCode: 0 });
+    expect(await options.onClipboardWrite!('bye')).toBe(false);
+    expect(session.element.querySelector('.term-ask')).toBeNull();
+    await session.restart();
+    expect(await options.onClipboardWrite!('late, from the first shell')).toBe(false);
+    drawn();
+    void options.onClipboardWrite!('two');
+    await vi.waitFor(() => expect(session.element.querySelector('.term-ask pre')?.textContent).toBe('two'));
     session.dispose();
   });
 

@@ -1,5 +1,5 @@
 import { leaf, neighbourPane, paneIds, removePane, splitPane, type FocusDirection, type PaneNode, type SplitDirection } from './pane-tree';
-import type { SavedPane } from './session-state';
+import type { SavedLeaf, SavedPane } from './session-state';
 
 /**
  * The Terminal panel's sessions (req-601b): tabs, each a tree
@@ -85,7 +85,7 @@ export class TerminalTabs {
    * A tab rebuilt from a saved layout (restore, req-601c): new panes in the
    * same tree, the first one focused. Returns the panes, first to last.
    */
-  restoreTab(saved: SavedPane, spec: (leaf: { profileId: string; cwd: string }) => PaneSpec): PaneState[] {
+  restoreTab(saved: SavedPane, spec: (leaf: SavedLeaf) => PaneSpec): PaneState[] {
     const panes: PaneState[] = [];
     const build = (node: SavedPane): PaneNode => {
       if (node.kind === 'leaf') {
