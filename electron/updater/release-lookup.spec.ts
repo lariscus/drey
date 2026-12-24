@@ -23,7 +23,8 @@ function github(releases: readonly Release[], asked: string[]) {
   const answers = new Map<string, string>([
     [`${base}.atom`, `<?xml version="1.0"?><feed>${releases.map(entry).join('')}</feed>`],
     [`${base}/latest`, JSON.stringify({ tag_name: `v${releases.find((r) => r.latest)?.version}` })],
-    ...releases.filter((r) => r.empty !== true).map((r): [string, string] => [`${base}/download/v${r.version}/latest.yml`, manifest(r)]),
+    // electron-updater asks for the file of the system the spec runs on.
+    ...releases.filter((r) => r.empty !== true).flatMap((r) => ['latest.yml', 'latest-linux.yml'].map((file): [string, string] => [`${base}/download/v${r.version}/${file}`, manifest(r)])),
   ]);
   return {
     request: ({ path = '' }: { path?: string }): Promise<string> => {
