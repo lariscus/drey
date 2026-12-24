@@ -17,6 +17,8 @@ export interface BaseContextSources {
   /** The base providers' names for the owner (`chat.context.document`, `chat.context.selection`). */
   labels?: { readonly document: string; readonly selection: string };
   focusDocument(): string | null;
+  /** Whether the tab of that key holds changes that are not saved yet. */
+  edited?(key: string): boolean;
   selection(): { readonly path: string | null; readonly text: string; readonly vaultId?: string; readonly unsaved?: true } | null;
 }
 
@@ -122,7 +124,7 @@ export class ConversationContextService {
 
   private documentBlock(draft: ContextDraft): readonly ContextBlock[] {
     const path = draft.document ?? this.sources?.focusDocument() ?? null;
-    return path === null || path === '' ? [] : [documentBlock(path)];
+    return path === null || path === '' ? [] : [documentBlock(path, this.sources?.edited?.(path) === true)];
   }
 
   private selectionBlock(): readonly ContextBlock[] {

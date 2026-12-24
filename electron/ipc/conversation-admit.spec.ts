@@ -76,6 +76,16 @@ describe('conversation:admit judges a target’s selections in main (M6, M1)', (
     expect((await admit([{ path: 'open/a.md', unsaved: 'yes' }])).selections).toEqual([{ path: 'open/a.md', reason: 'outside' }]);
   });
 
+  it('the name of the open document is judged like its text; a note no file holds yet and a picture may be named', async () => {
+    const admit = admitHandler();
+    const document = (path: string, vaultId: string) => admit([{ path, vaultId, named: true }]).then((one) => one.selections?.[0]?.reason);
+    expect(await document('private/p.md', 'v2')).toBe('closed');
+    expect(await document('private/new.md', 'v2')).toBe('closed');
+    expect(await document('open/b.md', 'v2')).toBeUndefined();
+    expect(await document('open/new.md', 'v2')).toBeUndefined();
+    expect(await document('keys/id_rsa', 'v1')).toBe('secret');
+  });
+
   it('malformed selections are dropped, an unknown vault is refused', async () => {
     const admit = admitHandler();
     expect((await admit('private/p.md')).selections).toBeUndefined();

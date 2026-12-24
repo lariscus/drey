@@ -4,7 +4,7 @@
  * A file that is open in the editor is read as its tab shows it, unsaved
  * changes included.
  */
-import { isBinaryDocument } from '../external-document';
+import { isReadAsText } from '../external-document';
 import { splitSections } from '../heading-sections';
 import { isLinkedFileRefusal } from '../../packages/workspace/src/deny/linked-file';
 import { currentText } from './current-text';
@@ -15,9 +15,6 @@ export const READ_DEFAULT_LINES = 400;
 export const READ_MAX_LINES = 1000;
 /** A range stops early at this size — below the tool loop's own cap, so the continuation line survives. */
 export const READ_MAX_CHARS = 12_000;
-
-/** Files that are not text beside the documents of other programs: reading them as text would hand the model noise. */
-const NOT_TEXT = /\.(png|jpe?g|gif|webp|bmp|ico|avif|heic|pdf|zip|7z|gz|mp3|mp4|m4a|wav|mov|woff2?|ttf)$/i;
 
 function positiveInt(raw: unknown): number | null {
   return typeof raw === 'number' && Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : null;
@@ -69,7 +66,7 @@ export async function vaultRead(
   if (refused !== null) {
     return refuse(refused);
   }
-  if (NOT_TEXT.test(path) || isBinaryDocument(path)) {
+  if (!isReadAsText(path)) {
     return fail(`Error: ${path} is not a text file and cannot be read as one.`);
   }
   const current = await currentText(deps, target.id, path).catch((error: unknown) => {

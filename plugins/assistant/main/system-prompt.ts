@@ -40,6 +40,8 @@ export type PromptMode = 'ask' | 'answer';
  */
 export interface PromptDocument {
   path: string;
+  /** The message only names it: the model reads it with `vault_read`. */
+  named?: boolean;
 }
 
 export interface PromptVault {
@@ -117,7 +119,7 @@ function role(input: SystemPromptInput): string {
   if (document === undefined) {
     return ASK_SYSTEM;
   }
-  return askToolsSystem(document.path);
+  return askToolsSystem(document.path, document.named === true);
 }
 
 /**
@@ -202,7 +204,7 @@ function environment(input: SystemPromptInput): string {
 
 function vaultLines(input: SystemPromptInput, vault: NonNullable<PromptTools['vault']>): string[] {
   const lines = [
-    '- vault_list, vault_search, vault_read — look through the vault: list what exists, search for exact words (also inside one file), read a file or part of one. Search first, then read what you found before you answer.',
+    '- vault_list, vault_search, vault_read — look through the vault: list what exists, search for exact words (also inside one file), read a file or part of one. Search first, then read what you found before you answer. A file the message only names is not in the message: read it before you say anything about it.',
   ];
   if (vault.write === 'off') {
     lines.push(

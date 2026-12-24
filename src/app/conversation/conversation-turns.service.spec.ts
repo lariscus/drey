@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ConversationTurnsService, liveDocOf, withLiveNote, withLiveText, type ConversationTurnsBackend } from './conversation-turns.service';
 import type { ConversationTarget, ConversationThread, TurnAttachment, TurnRequest, TurnResult } from '../../../shared/plugin-api/renderer';
 import type { TurnSelectionFile, TurnSinkEvent } from '../../../shared/ipc-api';
-import { selectionBlock } from '../../../shared/conversation';
+import { documentBlock, selectionBlock } from '../../../shared/conversation';
 
 const turn = (turnId: string, text = 'Hi'): TurnRequest => ({ turnId, conversation: { id: null }, text });
 const empty: ConversationThread = { id: 's', title: 'Chat', messages: [] };
@@ -189,7 +189,7 @@ describe("a tab's text as the editor holds it (milestone 857's second later chan
         live,
       ),
     ).toEqual([
-      { kind: 'scratch', path: 'notes/dirty.md', text: 'unsaved' },
+      { kind: 'scratch', path: 'notes/dirty.md', text: 'unsaved', edited: true },
       { kind: 'file', path: 'notes/clean.md' },
       { kind: 'scratch', path: 'Untitled 1', snapshot: '.drafts/u.md', text: 'draft', unsaved: true },
       { kind: 'scratch', path: 'Untitled 2', snapshot: '.drafts/v.md' },
@@ -218,8 +218,8 @@ describe("a tab's text as the editor holds it (milestone 857's second later chan
   it("review of 95f3e3f18: the note's text is the editor's tab of its vault, bound here; a plugin's text is dropped", () => {
     const asked: string[] = [];
     const byVault = (path: string, vaultId?: string) => (asked.push(`${vaultId ?? '-'}:${path}`), vaultId === 'v2' && path === 'notes/a.md' ? { buffer: 'v2 live', dirty: true, unsaved: false } : null);
-    expect(withLiveNote({ path: 'notes/a.md', vaultId: 'v2', text: 'forged' }, byVault)).toEqual({ path: 'notes/a.md', vaultId: 'v2', text: 'v2 live' });
-    expect(withLiveNote({ path: 'notes/a.md', vaultId: 'v1', text: 'forged' }, byVault)).toEqual({ path: 'notes/a.md', vaultId: 'v1' });
+    expect(withLiveNote({ path: 'notes/a.md', vaultId: 'v2', text: 'forged' }, byVault)).toEqual({ path: 'notes/a.md', vaultId: 'v2', text: 'v2 live', edited: true });
+    expect(withLiveNote({ path: 'notes/a.md', vaultId: 'v1', text: 'forged', edited: true }, byVault)).toEqual({ path: 'notes/a.md', vaultId: 'v1' });
     expect(asked).toEqual(['v2:notes/a.md', 'v1:notes/a.md']);
   });
 
@@ -244,7 +244,7 @@ describe("a tab's text as the editor holds it (milestone 857's second later chan
     service.useBackend(fake.backend);
     service.useLiveDocuments(live);
     service.start('assistant', { ...turn('t9'), attachments: [{ kind: 'file', path: 'notes/dirty.md' }] }, {}, { targets: [] });
-    expect(fake.started[0]?.turn.attachments).toEqual([{ kind: 'scratch', path: 'notes/dirty.md', text: 'unsaved' }]);
+    expect(fake.started[0]?.turn.attachments).toEqual([{ kind: 'scratch', path: 'notes/dirty.md', text: 'unsaved', edited: true }]);
     const target: ConversationTarget = { ...pia([]), send: async () => empty };
     const warn = console.warn;
     console.warn = () => undefined;
@@ -291,5 +291,44 @@ describe("a tab's text as the editor holds it (milestone 857's second later chan
     const blocks = [selectionBlock('one', 'Untitled 1', null, true), selectionBlock('two', 'open/a.md', 'v1', true)];
     await service.start('tickets.mc', { ...turn('t14'), blocks }, {}, { targets: [target] }).result;
     expect(asked).toEqual([[{ path: 'Untitled 1', unsaved: true }, { path: 'open/a.md', vaultId: 'v1' }]]);
+  });
+
+  it('the name of the open document rides a target only when main admits that file, by its key', async () => {
+    const service = new ConversationTurnsService();
+    const fake = fakeBackend();
+    const asked: TurnSelectionFile[][] = [];
+    const admit = fake.backend.conversationAdmit;
+    fake.backend.conversationAdmit = (attachments, selections = []) => (asked.push([...selections]), admit(attachments, selections));
+    service.useBackend(fake.backend);
+    const seen: string[] = [];
+    const target: ConversationTarget = { ...pia([]), send: async (_text, options) => (seen.push(options?.context ?? ''), empty) };
+    const ask = (key: string) => service.start('tickets.mc', { ...turn(key), blocks: [documentBlock(key)] }, {}, { targets: [target] }).result;
+    expect((await ask('v2::private/health.md')).refused).toEqual([{ path: 'private/health.md', reason: 'closed' }]);
+    await ask('v2::open/a.md');
+    await ask('external://C:/x.md');
+    await ask('untitled.md');
+    expect(seen.map((text) => text.split(' — ')[0])).toEqual(['', 'OPEN DOCUMENT v2:open/a.md', 'OPEN DOCUMENT C:/x.md', 'OPEN DOCUMENT untitled.md']);
+    expect(asked).toEqual([
+      [{ path: 'private/health.md', vaultId: 'v2', named: true }],
+      [{ path: 'open/a.md', vaultId: 'v2', named: true }],
+      [{ path: 'C:/x.md', named: true }],
+      [{ path: 'untitled.md', named: true, unsaved: true }],
+    ]);
+  });
+
+  it("a plugin's block about a file rides only where a reader without the flag may read that file", async () => {
+    const service = new ConversationTurnsService();
+    const fake = fakeBackend();
+    const readers: (string | undefined)[] = [];
+    const admit = fake.backend.conversationAdmit;
+    fake.backend.conversationAdmit = (attachments, selections, targetId) => (attachments.length > 0 && readers.push(targetId), admit(attachments, selections));
+    service.useBackend(fake.backend);
+    const seen: string[] = [];
+    const target: ConversationTarget = { ...pia([]), send: async (_text, options) => (seen.push(options?.context ?? ''), empty) };
+    const chats = (path: string) => ({ source: 'assistant.document-chats', text: `CHATS ${path}`, subject: { path } });
+    const result = await service.start('tickets.mc', { ...turn('t20'), blocks: [chats('chats/a.md'), chats('../closed.md')] }, {}, { targets: [target] }).result;
+    expect(seen).toEqual(['CHATS chats/a.md']);
+    expect(result.refused).toBeUndefined();
+    expect(readers).toEqual([undefined, undefined]);
   });
 });

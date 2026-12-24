@@ -20,6 +20,8 @@ export interface TurnNote {
   readonly external?: true;
   /** The text he sees: the editor's, bound by the base; main's own read once admitted. */
   readonly text?: string;
+  /** SDK 1.230: `text` holds changes not saved yet, so the file on disk is older. Set by the base from the editor. */
+  readonly edited?: true;
 }
 
 const ABSOLUTE = /^([a-zA-Z]:[\\/]|[\\/])/;
@@ -53,5 +55,6 @@ export function parseTurnNote(value: unknown): TurnNote | null {
     ...(typeof vaultId === 'string' ? { vaultId } : {}),
     ...(external ? { external: true as const } : {}),
     ...(typeof text === 'string' ? { text } : {}),
+    ...(item['edited'] === true ? { edited: true as const } : {}),
   };
 }

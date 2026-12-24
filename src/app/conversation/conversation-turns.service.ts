@@ -20,14 +20,13 @@ import {
   type AdmittedAttachments,
   type RefusedAttachment,
   type TurnSelectionFile,
-  BASE_SELECTION_CONTEXT,
-  type ContextBlock,
   type TurnNote,
   responderOfTarget,
   runTargetTurn,
   runWholeTurn,
   type AdaptedTarget,
 } from '../../../shared/conversation';
+import { admittedBlocks, judgedFileOf } from './judged-blocks';
 import { bindingTarget } from './private-target';
 
 /** The main process's half of a turn, as the preload offers it. */
@@ -102,12 +101,12 @@ export function withLiveText(attachments: readonly TurnAttachment[], live: LiveD
   return attachments.map((one): TurnAttachment => {
     if (one.kind === 'file') {
       const doc = live(one.path);
-      return doc?.dirty === true && !doc.unsaved ? { kind: 'scratch', path: one.path, text: doc.buffer } : { kind: 'file', path: one.path };
+      return doc?.dirty === true && !doc.unsaved ? { kind: 'scratch', path: one.path, text: doc.buffer, edited: true } : { kind: 'file', path: one.path };
     }
     if (one.kind === 'scratch') {
       const doc = live(one.path);
-      const { text: _dropped, unsaved: _claimed, ...named } = one;
-      return doc === null ? named : { ...named, text: doc.buffer, ...(doc.unsaved ? { unsaved: true as const } : {}) };
+      const { text: _dropped, unsaved: _claimed, edited: _said, ...named } = one;
+      return doc === null ? named : { ...named, text: doc.buffer, ...(doc.unsaved ? { unsaved: true as const } : editedOf(doc)) };
     }
     return one;
   });
@@ -119,10 +118,13 @@ export function withLiveText(attachments: readonly TurnAttachment[], live: LiveD
  * an unsaved tab rides its tab's text, or none.
  */
 export function withLiveNote(note: TurnNote, live: LiveDocuments): TurnNote {
-  const { text: _dropped, ...named } = note;
+  const { text: _dropped, edited: _said, ...named } = note;
   const doc = live(note.path, note.vaultId);
-  return doc === null ? named : { ...named, text: doc.buffer };
+  return doc === null ? named : { ...named, text: doc.buffer, ...editedOf(doc) };
 }
+
+/** Whether a tab's text is newer than its file: the base says it, never the window's caller. */
+const editedOf = (doc: LiveDocument): { readonly edited?: true } => (doc.dirty && !doc.unsaved ? { edited: true } : {});
 
 /**
  * The renderer's side of the responders (ADR-0133, req-878): who answers (the names plugins register, then
@@ -231,13 +233,13 @@ export class ConversationTurnsService {
 
   /**
    * req-944: a target's turn carries only the attachments main admitted, with the text main read; none when it cannot
-   * say. Milestone 937: a selection of a file rides only when main admits it as that file (the
-   * target's model is its own: hosted rights); one main could not judge stays behind too.
+   * say. Milestone 937: a selection of a file, and the name of the open document, ride only when main admits them as
+   * that file (the target's model is its own: hosted rights); one main could not judge stays behind too.
    */
   private async runOnTarget(target: AdaptedTarget, turn: TurnRequest, signal: AbortSignal): Promise<TurnResult> {
     const attachments = turn.attachments ?? [];
-    const selections = (turn.blocks ?? []).flatMap(selectionFileOf);
-    if (attachments.length === 0 && selections.length === 0) {
+    const selections = (turn.blocks ?? []).flatMap((block) => judgedFileOf(block) ?? []);
+    if (attachments.length === 0 && (turn.blocks ?? []).every((block) => typeof block.subject?.path !== 'string')) {
       return runTargetTurn(target, turn, signal);
     }
     const unchecked = (path: string): RefusedAttachment => ({ path, reason: 'unchecked' });
@@ -247,11 +249,10 @@ export class ConversationTurnsService {
     } catch (error) {
       console.warn('the attachments of a turn could not be admitted; it goes without them:', error);
     }
+    const blocks = turn.blocks === undefined ? undefined : await admittedBlocks(turn.blocks, admitted.selections ?? [], (one) => this.backend().conversationAdmit(one));
     if (signal.aborted) {
       return { text: '', cancelled: true };
     }
-    const held = new Set((admitted.selections ?? []).map((one) => one.path));
-    const blocks = turn.blocks?.filter((block) => !held.has(selectionFileOf(block)[0]?.path ?? ''));
     const result = await runTargetTurn(bindingTarget(target, admitted), { ...turn, ...(blocks === undefined ? {} : { blocks }), ...(turn.attachments === undefined ? {} : { attachments: admitted.admitted }) }, signal);
     const refused = [...admitted.refused, ...(admitted.selections ?? [])];
     return refused.length === 0 ? result : { ...result, refused };
@@ -289,14 +290,4 @@ export class ConversationTurnsService {
       sink?.step?.(event.step);
     }
   }
-}
-
-/** The file a selection block was made in (milestone 937); none for a selection of no file. */
-function selectionFileOf(block: ContextBlock): TurnSelectionFile[] {
-  const path = block.subject?.path;
-  if (block.source !== BASE_SELECTION_CONTEXT || typeof path !== 'string' || path === '') {
-    return [];
-  }
-  const vaultId = block.subject?.vaultId;
-  return [{ path, ...(typeof vaultId === 'string' ? { vaultId } : block.subject?.unsaved === true ? { unsaved: true as const } : {}) }];
 }

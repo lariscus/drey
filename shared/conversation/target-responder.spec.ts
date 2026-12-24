@@ -74,6 +74,29 @@ describe('the conversation target adapter (req-878)', () => {
     expect(t.sent.map((one) => one.options)).toEqual([{ conversation: { id: null }, context: 'ONE\n\nATTACHED FILE a.md — read-only reference.\nInhalt' }, { conversation: { id: null }, vaults: [] }]);
   });
 
+  it('names the long files its model reads itself; a short one rides, and what no tool finds as he sees it keeps its text (SDK 1.230)', async () => {
+    const long = '.'.repeat(6000);
+    const attachments = [
+      { kind: 'file' as const, path: 'a.md', vaultId: 'v1', text: `TEXT-A${long}\n` },
+      { kind: 'file' as const, path: 's.md', vaultId: 'v1', text: 'TEXT-S' },
+      { kind: 'file' as const, path: 'b.md', vaultId: 'v1', text: `TEXT-B${long}`, edited: true as const },
+      { kind: 'file' as const, path: 'c.md', vaultId: 'v9', text: `TEXT-C${long}` },
+      { kind: 'scratch' as const, path: 'untitled.md', text: 'TEXT-D' },
+    ];
+    const turn = { turnId: 't', conversation: { id: null }, text: 'q', vaults: ['v1'], attachments };
+    const contextOf = async (reads?: boolean): Promise<string> => {
+      const one = target(reads === undefined ? {} : { readsFiles: () => reads });
+      await runTargetTurn(one.value, turn, new AbortController().signal);
+      return one.sent[0]?.options?.context ?? '';
+    };
+    const named = await contextOf(true);
+    expect(named).toContain('ATTACHED FILE v1:a.md [named only: Markdown note, 1 line, 6007 characters]. Read what you need of it with vault_read.');
+    expect(named).not.toContain('TEXT-A');
+    expect(named).toMatch(/TEXT-S[\s\S]*TEXT-B[\s\S]*TEXT-C[\s\S]*TEXT-D/);
+    expect(await contextOf(false)).toContain('TEXT-A');
+    expect(await contextOf()).toContain('TEXT-A');
+  });
+
   it('hands the signal only to a target that stops', async () => {
     const plain = target();
     await runTargetTurn(plain.value, { turnId: 'x', conversation: { id: null }, text: 'Hi' }, new AbortController().signal);

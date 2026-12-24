@@ -75,13 +75,13 @@ sequenceDiagram
 
 **2. The vaults.** A turn may search all vaults of the workspace in front, and the notes folder beside it. It keeps these vaults to its end, also when another project is opened meanwhile. The tools for templates, and Blender's tools for notes, know the active vault only. If the list of vaults cannot be read, the turn opens none, or it ends with that reason.
 
-**3. The check.** `AttachmentGate` follows each link to the real place of a file and judges it there. It leaves out what is gone (the open note goes along even then, with the text of its tab), what lies outside the vault or in a closed folder, files that hold a key or a password, and files that have a second name on the disk (a hard link), because then nobody can say where they lie. What was left out is named with its reason, and the turn goes on without it. An attached text is cut after 100,000 characters, and the model is told. The open note is not cut, because a change made from half a note would lose the other half. The Assistant takes four pictures at most.
+**3. The check.** `AttachmentGate` follows each link to the real place of a file and judges it there. It leaves out what is gone (the open note goes along even then, with the text of its tab), what lies outside the vault or in a closed folder, files that hold a key or a password, and files that have a second name on the disk (a hard link), because then nobody can say where they lie. What was left out is named with its reason, and the turn goes on without it. A text that goes along in full is cut after 100,000 characters, and the model is told. The open note is not cut, because a change made from half a note would lose the other half. The Assistant takes four pictures at most.
 
 **4. The partner answers.** Words, thinking and steps appear while they come. The end says in which chat the turn was written.
 
 ### On a conversation target
 
-Pia and Blender receive the message in the window. `ConversationTurnsService` asks the main process for the same check and then hands over one text: your words, and the admitted files as a block. It knows no pictures, so an image is only a path. For Pia, this block is cut after 12,000 characters. The block then says so, names the line at which she can read on, and lists the files that did not go along at all (`boundedContext`).
+Pia and Blender receive the message in the window. `ConversationTurnsService` asks the main process for the same check and then hands over one text: your words, and the admitted files as a block. The name of the open document is checked too, and so are the names of the chats on it, because a name can already say something private. If the partner says that its model reads files itself (`readsFiles`), a long attached file is only named, with its size, and a short one goes along as text (`ridesAlong`). A file with unsaved changes always keeps its text, because the partner's tools may read the file on the disk. It knows no pictures, so an image is only a path. For Pia, this block is cut after 12,000 characters. The block then says so, names the line at which she can read on, and lists the files that did not go along at all (`boundedContext`).
 
 If the check cannot be made at all, the message goes out without its files, and says so.
 
@@ -140,6 +140,7 @@ A turn from the phone is marked by the main process, never by a window. `scopedT
 |---|---|---|
 | **The main process reads the files. A text that a plugin sends along is dropped.** | A closed file would go out under another name. | `attachment-gate.spec.ts`, `conversation-turns.service.spec.ts` |
 | **A path is judged where it really lies.** | A link in an open folder could lead into a closed one. | `attachment-gate-linked.spec.ts`, `attachment-gate-places.spec.ts` |
+| **A name is checked like a text.** The open document reaches a partner in the window only after the check. | The title of a private note says something too. | `conversation-turns.service.spec.ts`, `conversation-admit.spec.ts` |
 | **What is left out is named.** | You would think the model had read it. | `conversation-turns.spec.ts`; for the 12,000 characters of Pia `turn-context.spec.ts` |
 | **Words that were not taken come back**, into the input or the draft of their chat. | They would be gone. | `composer-queue.spec.ts`, `queued-message.spec.ts` |
 | **A message goes only into the chat it was written in.** | You would tell Pia what was meant for another ticket. | `composer-queue.spec.ts`, `target-send-chat.spec.ts` |

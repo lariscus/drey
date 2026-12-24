@@ -1486,6 +1486,14 @@ export interface ConversationTarget {
    */
   send(text: string, options?: { readonly conversation?: ConversationRef; readonly context?: string; readonly vaults?: readonly string[]; readonly signal?: AbortSignal; readonly readPrivate?: true }): Promise<ConversationThread>;
   /**
+   * SDK 1.230: whether the model of the next turn reads files itself, with a `vault_read` over the vaults `send` is
+   * given. The base then names a long attached text file (its path, as that tool takes it, and its size) in
+   * `options.context` and leaves its text out. A text up to 6,000 characters rides along, up to 10,000 for all of them
+   * in their order; a file with changes that are not saved yet, and a tab that was never saved, always keep theirs.
+   * Asked at every send. Absent or false: every text rides, as for a model without tools.
+   */
+  readsFiles?(): boolean;
+  /**
    * SDK 1.160 (req-878, ADR-0133): `send` honours `options.signal` — the owner's Stop aborts it, and the target ends
    * the answer as soon as it can and resolves with the thread. The composer offers Stop only for such a target.
    */

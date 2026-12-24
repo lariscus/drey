@@ -102,7 +102,7 @@ sequenceDiagram
 
 **9. The answer is written**, with the tool calls and their results, the model, the time and the usage. From here on the turn stands.
 
-**10. The rest follows.** What the turn was made of is recorded, and the text of your note as the model saw it, so that the next turn can say what you changed. What you typed while the answer was being written counts as your change too. A new chat gets a better title from a small extra call, while you are already reading.
+**10. The rest follows.** What the turn was made of is recorded, and, if the model saw your note, its text, so that the next turn can say what you changed. What you typed while the answer was being written counts as your change too. A new chat gets a better title from a small extra call, while you are already reading.
 
 ### When something fails
 
