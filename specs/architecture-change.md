@@ -144,9 +144,11 @@ exported names with their public members and the files that use them, the decisi
 `comparePage` gives a page as one list of blocks in which each block and word stays, comes or goes. Where a block
 does not say what changes on it, its old and its new lines follow as blocks of kind `code`: words that are struck out, the
 number of an item, how a table is aligned, a code block that becomes live HTML, the title of a link. Lines no block is
-made of, such as the frontmatter, a link definition or a ruler, stand there as `code` too when they change. `unseen` is
-true when two texts differ only in spaces, empty lines or line ends. Two very long texts are given as gone and new, not
-word by word. A page that could not be compared is named in `pagesNotCompared`.
+made of, such as the frontmatter, a link definition or a ruler, stand there as `code` too when they change. Such blocks
+have `asWritten`: they show lines of the file, and are no part of the page as it reads. Words the page strikes out
+itself have the look `struck`. `unseen` is true when two texts differ only in spaces, empty lines or line ends. Two very
+long texts are given as gone and new, not word by word. A page that could not be compared is named in
+`pagesNotCompared`.
 
 ## Weaving it in
 
