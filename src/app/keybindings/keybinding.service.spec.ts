@@ -57,6 +57,22 @@ describe('KeybindingService', () => {
     return event;
   }
 
+  it('lets F6 and Shift+F6 out of a terminal, and keeps the other chords for the program', () => {
+    const terminal = document.createElement('div');
+    terminal.setAttribute('data-drey-terminal', '');
+    const input = terminal.appendChild(document.createElement('textarea'));
+    document.body.append(terminal);
+    const ran: string[] = [];
+    for (const [id, keybinding] of [['pane.focusNext', 'F6'], ['pane.focusPrev', 'Shift+F6'], ['t.save', 'Mod+S']] as const) {
+      service.register({ id, label: id, keybinding, run: () => void ran.push(id) });
+    }
+    for (const init of [{ key: 'F6' }, { key: 'F6', shiftKey: true }, { key: 's', ctrlKey: true }]) {
+      input.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }));
+    }
+    expect(ran).toEqual(['pane.focusNext', 'pane.focusPrev']);
+    terminal.remove();
+  });
+
   it('renders what a chord opened before the next key is read', () => {
     const app = TestBed.inject(ApplicationRef);
     const steps: string[] = [];

@@ -10,7 +10,7 @@ import { createRepoSession, type RepoSession } from './repo-session.js';
 const change = (path: string): GitChange => ({ path, kind: 'modified' });
 const repo = (over: object = {}): VaultGitState =>
   ({
-    vaultId: 'v', state: 'ok', root: '/repo', prefix: '', stagedOutside: 0, conflictsOutside: [], operation: null, fetchedAt: null, stashCount: 0,
+    vaultId: 'v', state: 'ok', root: '/repo', prefix: '', stagedOutside: 0, conflictsOutside: [], operation: null, fetchedAt: null, stashCount: 0, hasRemote: true,
     managedBy: null, subPath: '', discovered: false,
     status: { branch: 'main', head: 'abc', upstream: null, ahead: 0, behind: 0, staged: [change('a.md')], unstaged: [], conflicts: [] },
     ...over,
