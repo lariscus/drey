@@ -1,9 +1,9 @@
 // i18n: catalog
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import { resolveTagStyle, tagChipColors } from '../../../shared/tag-style.js';
-import type { ApplyResult, NoteOp, NotePatch, NoteRef } from '../shared/file-changes.js';
+import type { ApplyResult, NoteOp, NotePatch, NoteRef } from '../../../shared/note-changes/file-changes';
 import { normalizeTagName, renameTagInContent } from '../shared/rename.js';
-import { applyConfirmed, notesOf, previewInTabs, skippedNotice, unsavedTabs, withoutNotes } from './open-tab-changes.js';
+import { applyConfirmed, notesOf, previewInTabs, skippedNotice, unsavedTabs, withoutNotes } from '../../../shared/note-changes/open-tab-changes';
 import { mountPrefixCards } from './prefix-settings.js';
 import { el } from './el';
 

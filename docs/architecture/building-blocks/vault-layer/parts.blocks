@@ -9,7 +9,8 @@ Drey / Vault layer
   DailyNoteManager: creates a day's note from a template
   --
   VaultChangeAnnouncer: tells window and plugins what changed
-  NoteSweeper: reads all notes once for all plugins
+  NoteSweeper: reads all notes once for all indexes
+  SectionIndex [store] > ../../capabilities/search/the-section-index.md: all sections, for the search
   --
   VaultManager: the registry: which folders are vaults, which is active
   WorkspaceManager: groups folders and keeps their access lists

@@ -15,8 +15,7 @@ Every row was read against the code on 2026-12-24. Ids like `req-505` are the ol
 - function-and-architecture: a split view, what the software does on one side and the architecture of exactly that on the other (owner, 2026-12-24). Concept and three designs first; nothing is built before he has chosen.
 - req-1004: a file a worker's own program writes in a note folder keeps no version; a snapshot before such a run would settle it.
 - req-601e: `path:line` in the terminal opens a tab in Drey, and the hosts of `~/.ssh/config` are offered as profiles ([details](../docs/design/open/terminal-find-and-links.md)).
-- req-505: search ignores accents (word forms only if that is not enough).
 - req-818: open documents and attachments travel as names Pia reads with `vault_read`, not as pushed text.
-- search-in-core: the core owns the Find panel and its mode registry, so search, tasks and tags integrate more closely and no list depends on the Tags plugin (owner, 2026-12-22). The panel itself is reworked with it, simpler and more complete (owner, 2026-12-24): match options and scope in view, two lines around a hit, hits while typing. Drafts first; this reopens the row in `decisions.md` against toggles in view.
+- quit-while-writing: when a drive hangs during *Replace all* or *Save all*, Quit says what it waits for and offers to quit anyway.
 - req-732: redo the manual's screenshots after the polish pass.
 - req-608: conversation compaction, deterministic first, summary in a sidecar ([details](../docs/design/open/chat-compaction.md)).

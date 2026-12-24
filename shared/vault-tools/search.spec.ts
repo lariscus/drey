@@ -58,7 +58,27 @@ describe('vault_search with tags', () => {
   });
 
   it('says the plugin is off where its provider is missing', async () => {
-    expect(await search(tools(() => null), { tags: ['t'] })).toContain('Tags plugin is switched off');
+    expect(await search(tools(() => null), { tags: ['t'] })).toContain('searching by tag is not available');
+  });
+});
+
+describe('a regular expression of a model', () => {
+  it('runs where the host can stop it, with and without tags, and says when it was stopped', async () => {
+    const seen: string[] = [];
+    const matchLines: VaultToolDeps['matchLines'] = async (text, regex) => {
+      seen.push(text);
+      if (regex.source === '(a+)+$') {
+        throw new Error('too slow');
+      }
+      return [0];
+    };
+    const deps = { getSearchProvider: () => provider, getTaskProvider: () => null, getConfig: () => ({ mcp: { yolo: false } }), matchLines };
+    const vault = { listVaults: () => [{ id: 'notes', name: 'Notes', path: '/n', exists: true, active: true }], getActiveVaultId: () => 'notes', listMarkdownFiles: async () => ['a.md'], readFile: async () => ({ content: 'first\nsecond', modifiedMs: 1 }), ...NO_LINKS };
+    const set = new VaultTools({ ...deps, vault } as unknown as VaultToolDeps);
+    expect(await search(set, { query: 'f.+', regex: true })).toContain('1: first');
+    expect(await search(set, { query: 'f.+', regex: true, tags: ['t'] })).toContain('3 sections match');
+    expect(seen).toEqual(['first\nsecond', 'Upper\nRed Fox jumps', 'lower\na fox, a red one', '\nx']);
+    expect(await search(set, { query: '(a+)+$', regex: true })).toContain('too slow');
   });
 });
 

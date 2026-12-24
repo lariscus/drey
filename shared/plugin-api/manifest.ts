@@ -16,10 +16,10 @@
 export const PLUGIN_ID_PATTERN = /^[a-z][a-z0-9-]{1,63}$/;
 
 /**
- * SDK 1.181 (review of D-312): ids the base uses itself — `conversation`, its built-in conversation host, whose turns
- * name no calling plugin. No manifest takes one.
+ * SDK 1.181 (review of D-312): ids the base uses itself: `conversation`, its built-in conversation host, whose turns
+ * name no calling plugin, and `search`, its Search (SDK 1.226). No manifest takes one.
  */
-export const RESERVED_PLUGIN_IDS: readonly string[] = ['conversation'];
+export const RESERVED_PLUGIN_IDS: readonly string[] = ['conversation', 'search'];
 
 /** An SDK version a manifest names: major and minor, such as `1.208`. */
 const SDK_VERSION_PATTERN = /^([1-9]\d*)\.(\d+)$/;

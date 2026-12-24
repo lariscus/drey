@@ -33,8 +33,8 @@ const api = {
   },
   i18n: {
     locale: 'en',
-    t: (key: string, params?: Record<string, string>) => (key === 'tasks.find.due.today' ? 'Today' : `${key}${params ? `:${Object.values(params).join(',')}` : ''}`),
-    lookup: (key: string) => ({ 'tasks.find.priority.high': 'High', 'tasks.find.priority.highest': 'Highest', 'tasks.find.priority.low': 'Low' })[key] ?? key,
+    t: (key: string, params?: Record<string, string>) => (key === 'tasks.panel.due.today' ? 'Today' : `${key}${params ? `:${Object.values(params).join(',')}` : ''}`),
+    lookup: (key: string) => ({ 'tasks.panel.priority.high': 'High', 'tasks.panel.priority.highest': 'Highest', 'tasks.panel.priority.low': 'Low' })[key] ?? key,
   },
 } as unknown as DreyPluginApi;
 

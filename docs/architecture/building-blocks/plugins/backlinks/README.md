@@ -55,7 +55,7 @@ This function answers one question: which links lead to this note now? It takes 
 
 ### `BacklinkIndex`: the links of all notes
 
-`BacklinkIndex` holds for each note its links as they are written, one index per vault of the open workspace. It does not hold where they lead. It reads templates too, unlike Tags and Tasks, but no drafts, no files that are no notes and nothing that [git ignores](../../../capabilities/search.md#what-git-ignores). It is filled and kept current with the same shared code as their indexes ([The section index](../tags/capabilities/section-index.md)).
+`BacklinkIndex` holds for each note its links as they are written, one index per vault of the open workspace. It does not hold where they lead. It reads templates too, unlike Search and Tasks, but no drafts, no files that are no notes and nothing that [git ignores](../../../capabilities/search.md#what-git-ignores). It is filled and kept current with the same shared code as their indexes ([The section index](../../../capabilities/search/the-section-index.md)).
 
 ### `extractLinkTargets`: the links of one note
 
@@ -108,7 +108,7 @@ The panel numbers its questions and drops the answer to an older one. Right afte
 | Keep the panel id `backlinks`. | The layout of the core names it. | *nothing* |
 | Ask the read point before a model gets rows of this index ([INV-SYS-05](../../../README.md#inv-sys-05-the-core-decides-what-may-reach-a-model-connection)). | The rows quote lines of all notes, also of Private folders. No model gets them today. | *nothing* |
 
-A model that should ask for backlinks needs a provider like the ones of Tags and Tasks, with a gate around it, not the channel of the panel.
+A model that should ask for backlinks needs a provider like the ones of Search and Tasks, with a gate around it, not the channel of the panel.
 
 ## Architecture decisions
 

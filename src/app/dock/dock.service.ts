@@ -1895,6 +1895,10 @@ export class DockService {
       (side) => Array.isArray(saved.foldedSides) && saved.foldedSides.includes(side),
     );
 
+    // A panel younger than the stored layout arrives as its descriptor says, as in `absorbRegistry`: a view he arranged
+    // does not open one more panel by itself.
+    const unheard = (id: WidgetId): boolean => saved.open !== undefined && !placed.has(id);
+
     return {
       dock: lists,
       flexes: Object.fromEntries(
@@ -1904,7 +1908,7 @@ export class DockService {
         this.registry.allWidgetIds().map((id) => [
           id,
           !legacyOff.has(id) &&
-            (typeof saved.open?.[id] === 'boolean' ? saved.open[id] : base.open[id]),
+            (typeof saved.open?.[id] === 'boolean' ? saved.open[id] : unheard(id) ? this.registry.descriptor(id)?.defaultOpen === true : base.open[id]),
         ]),
       ) as Record<WidgetId, boolean>,
       collapsed: Object.fromEntries(

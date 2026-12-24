@@ -96,6 +96,7 @@ describe('Drey without Crew', () => {
       documentRoutes: quiet({ clearPlugin }),
       getMainWindow: () => null,
       limits: undefined,
+      baseParts: undefined,
       log: () => undefined,
     }) as unknown as PluginHostDeps);
     try {

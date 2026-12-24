@@ -4,9 +4,14 @@ import { filesIn, textOf } from './files';
 
 /** The base's own conversation host registers the Assistant's panel (req-945 B2), read here like a plugin that is always on. */
 export const BASE_HOST = 'conversation';
+/** Search, the panel `find`: the base's too. */
+export const BASE_SEARCH = 'search';
+
+/** Where the base's own panels are registered. */
+const BASE_PARTS: Readonly<Record<string, string>> = { [BASE_HOST]: 'src/app/conversation', [BASE_SEARCH]: 'src/app/search' };
 
 const sourcesOf = (plugin: string): { readonly file: string; readonly lines: readonly string[] }[] =>
-  filesIn([plugin === BASE_HOST ? 'src/app/conversation' : `plugins/${plugin}/renderer`], /\.ts$/).map((file) => ({ file, lines: textOf(file).split('\n') }));
+  filesIn([BASE_PARTS[plugin] ?? `plugins/${plugin}/renderer`], /\.ts$/).map((file) => ({ file, lines: textOf(file).split('\n') }));
 
 type Source = ReturnType<typeof sourcesOf>[number];
 

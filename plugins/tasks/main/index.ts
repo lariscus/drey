@@ -1,6 +1,6 @@
 import type { OpenTabChange } from '../../../shared/change-in-tab';
 import type { MainPluginContext, MainPluginModule } from '../../../shared/plugin-api';
-import { shownVaultRounds, unreadNames } from '../../../shared/shown-indexes';
+import { rereadNote, shownVaultRounds, unreadNames } from '../../../shared/shown-indexes';
 import { shownVaultQueue } from '../../../shared/shown-vault';
 import { unindexedVaults, unreadPlacesOf } from '../../../shared/swept-note-index';
 import { TaskIndex } from './task-index';
@@ -112,21 +112,11 @@ const plugin: MainPluginModule = {
       if (event.kind === 'write' && event.path !== undefined && vaultId !== undefined) {
         // A raw vault write (a task changed in a closed note, an MCP write)
         // bypasses note:save -- re-read just that file.
-        inOrder(vaultId, () => {
-          return ctx.vault
-            .read(event.path as string, { vaultId })
-            .then((content) => {
-              index.reindexFile(vaultId, event.path as string, content);
-              // The renderer's vault:changed pull can outrun this async
-              // re-read and render a stale row — the push after the
-              // mutation lets it re-pull the settled state.
-              announce();
-            })
-            .catch(() => {
-              index.removeFile(vaultId, event.path as string);
-              announce();
-            });
-        });
+        const { path } = event;
+        // The renderer's vault:changed pull can outrun this async
+        // re-read and render a stale row: the push after the
+        // mutation lets it re-pull the settled state.
+        inOrder(vaultId, () => rereadNote(ctx.vault, index, { vaultId, path }).then(announce));
         return;
       }
       // A round scoped to one vault (a rename, a folder delete, a copy)

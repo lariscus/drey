@@ -184,10 +184,12 @@ test.describe('Assistant plugin — replay', () => {
   test('replay takes the question back into the composer at once (req-374)', async ({ page }) => {
     await openNote(page);
     await openAssistant(page);
-    // The right dock shares its height with Find: hide it so the thread has room (else Jump to latest covers the question).
-    const find = page.locator('app-dock[side="right"] app-dock-strip button[data-widget="find"]');
-    if ((await find.getAttribute('aria-pressed')) === 'true') {
-      await find.click();
+    // The right dock shares its height with Search and Tasks: hide them so the thread has room (else Jump to latest covers the question).
+    for (const id of ['find', 'tasks']) {
+      const icon = page.locator(`app-dock[side="right"] app-dock-strip button[data-widget="${id}"]`);
+      if ((await icon.getAttribute('aria-pressed')) === 'true') {
+        await icon.click();
+      }
     }
     const panel = page.locator('.assistant-panel');
     await page.locator('.chat-switch').click();

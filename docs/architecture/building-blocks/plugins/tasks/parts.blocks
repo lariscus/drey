@@ -1,7 +1,7 @@
-above: Find panel of Tags: shows the list | Vault toolset: lists tasks for models | Assistant: lists and completes tasks
+above: Shell: shows the panel in a dock | Vault toolset: lists tasks for models | Assistant: lists and completes tasks
 Drey / Plugins / Tasks
   In the window [entry]
-    createTasksFindMode: draws the list and holds its choices
+    TasksPanel: filter, scope and list
     taskToggleExtension: tick a line, pick dates and priorities
     startReminders: one notification a day about due tasks
   --

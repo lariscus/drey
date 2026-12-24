@@ -44,6 +44,7 @@ import type {
 import type {
   SectionSearchPage,
   SectionSearchPageRequest,
+  HitMark,
   TagSearchHit,
   TagSearchQuery,
 } from './search-types';
@@ -94,6 +95,8 @@ export interface OpenDocumentInfo {
    * changed file). Absent = false. A conversation's note and selection chips do not follow it.
    */
   readonly readOnly?: boolean;
+  /** SDK 1.226: the file is not UTF-8 text, so nothing may change it (`setBuffer` answers false). Absent = false. */
+  readonly otherEncoding?: boolean;
 }
 
 /** Which open tab a bare path means (SDK 1.195). */
@@ -295,13 +298,59 @@ export interface PluginWidgetContrib {
   mount(el: HTMLElement): () => void;
 }
 
-/** What a Find panel asks its modes (SDK 1.54): the shared field's content and the scope. */
+/** Where a panel looks (SDK 1.226): the open note, the folder in front with Notes, or the whole workspace. */
+export type FindScope = 'file' | 'vault' | 'all';
+
+/** What the head of a panel that finds things holds (`ui.createFindHeader`): the field's content and the scope. */
 export interface FindQuery {
   readonly tags: readonly string[];
   readonly text: string;
-  /** Where to look: the open note, the active vault or every vault. */
-  readonly scope: 'file' | 'vault' | 'all';
+  readonly scope: FindScope;
 }
+
+/** What changed a query (SDK 1.226); `submit` is Enter, with the query as it was. */
+export type FindChange = 'text' | 'tags' | 'scope' | 'clear' | 'submit';
+
+/** Options of `ui.createFindHeader` (SDK 1.226). */
+export interface FindHeaderOptions {
+  /** The glyph at the left end of the field, a name of `ui.icon`: `search`, `filter`. */
+  readonly icon: string;
+  /** Accessible label of the field. */
+  readonly label: string;
+  readonly query: FindQuery;
+  /** Every change the owner makes, at once. The panel keeps the query and answers with `show`. */
+  onChange(query: FindQuery, cause: FindChange): void;
+}
+
+/** The head of a panel that finds things (SDK 1.226). */
+export interface FindHeaderHandle {
+  /** The field with Clear, and under it the row *Note, Folder, Workspace*. Put it at the top of the panel. */
+  readonly element: HTMLElement;
+  /** The right end of that row, empty: the panel's own switches (`icon-btn`) go here. */
+  readonly actions: HTMLElement;
+  /**
+   * Draws a query without firing `onChange`. `withNotes`: *Folder* covers the notes folder too, and its tooltip says so.
+   * `failed`: the field is outlined, because its text cannot be used.
+   */
+  show(query: FindQuery, state?: { readonly withNotes?: boolean; readonly failed?: boolean }): void;
+  /** Focuses the field with its text selected. */
+  focus(): void;
+  /**
+   * Gives the list under the head its keys. It becomes one Tab stop: rows are the buttons marked `data-find-row` (a fold
+   * head also carries `aria-expanded` and stands in a `.find-group`), and further controls of a row are marked
+   * `data-find-part` and share a `[data-find-line]` with it. Up and Down go from row to row, Left and Right fold and reach
+   * the parts, Escape returns to the field. The list may be redrawn at any time.
+   */
+  attachList(list: HTMLElement): void;
+  /** Reads `text` out politely, one second after the last call. */
+  announce(text: string): void;
+  dispose(): void;
+}
+
+/** One row of a panel's `⋯` menu (`ui.openPanelMenu`, SDK 1.226). */
+export type PanelMenuRow =
+  | FindMenuEntry
+  | { readonly kind: 'item'; readonly label: string; readonly title?: string; readonly disabled?: boolean; run(): void };
 
 /** One menu row a find mode contributes (SDK 1.54). */
 export type FindMenuEntry =
@@ -310,10 +359,8 @@ export type FindMenuEntry =
   | { readonly kind: 'separator' };
 
 /**
- * A mode of the Find panel (SDK 1.54): a list the panel shows for the shared
- * field's query. The host keeps a registry and attaches no meaning; the plugin
- * that hosts the panel reads it. The mode keeps its own data, writes and
- * pickers and only mounts its list.
+ * @deprecated since SDK 1.226: Search is a panel without modes, so no mode is drawn. A list of your own is a dock panel
+ * (`ui.registerWidget`) with `ui.createFindHeader` at its top.
  */
 export interface FindModeContrib {
   readonly id: string;
@@ -332,6 +379,7 @@ export interface FindModeContrib {
   mount(listHost: HTMLElement, query: FindQuery): FindModeHandle;
 }
 
+/** @deprecated since SDK 1.226, with `FindModeContrib`. */
 export interface FindModeHandle {
   /** The query changed (the mode re-renders). */
   update(query: FindQuery): void;
@@ -2782,22 +2830,27 @@ export interface DreyPluginApi {
 
   readonly ui: {
     registerWidget(widget: PluginWidgetContrib): Unsubscribe;
-    /**
-     * Offer a mode to a Find panel (SDK 1.54). A base registry: the host
-     * attaches no meaning, the plugin that draws the panel reads
-     * `findModes()` / `onFindModesChange`. The registration goes with the
-     * plugin when it is disabled.
-     */
+    /** @deprecated since SDK 1.226: accepted and noted in the log, but nothing draws a mode. */
     registerFindMode(mode: FindModeContrib): Unsubscribe;
-    /** The registered find modes, by `order` (SDK 1.54). */
+    /** @deprecated since SDK 1.226: always empty. */
     findModes(): readonly FindModeContrib[];
+    /**
+     * The head of a panel that finds things (SDK 1.226): the field for text and `#tags`, and the row *Note, Folder,
+     * Workspace* with room for the panel's own switches. Search and Tasks both draw it, each with its own query.
+     */
+    createFindHeader(options: FindHeaderOptions): FindHeaderHandle;
+    /**
+     * Opens a panel's `⋯` menu under its header (SDK 1.226): rows with a check mark, plain rows, labels and separators.
+     * It closes on Escape, a press outside or a pick; the returned function closes it earlier.
+     */
+    openPanelMenu(anchor: HTMLElement, rows: readonly PanelMenuRow[], onClose?: () => void): () => void;
     /**
      * Re-reads every dock panel's `status` now (SDK 1.54). The shell does it
      * on document and vault events only; a panel whose status changes
      * otherwise (an async search result) calls this after the change.
      */
     refreshStatus(): void;
-    /** Fires when a find mode is registered or removed (SDK 1.54). */
+    /** @deprecated since SDK 1.226: never fires. */
     onFindModesChange(listener: () => void): Unsubscribe;
     registerSettingsPage(page: PluginSettingsPageContrib): Unsubscribe;
     /**
@@ -2833,7 +2886,7 @@ export interface DreyPluginApi {
      * apply). Backdrop click closes it; the returned function closes it
      * programmatically (picker Enter/Esc). Idempotent. `keepOpen` (SDK
      * 1.202): a backdrop click leaves it, for a dialog that is the only
-     * place to follow and stop a run. `onClose` (SDK 1.206) is called once
+     * place to follow and stop a run; it is asked at each press. `onClose` (SDK 1.206) is called once
      * when the dialog is gone, however it went: a backdrop click, the
      * returned function (the plugin's own Cancel and Escape call it) or the
      * plugin's deactivation. End there what must not outlive the dialog.

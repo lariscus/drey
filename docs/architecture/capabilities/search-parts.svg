@@ -14,22 +14,25 @@
 <text x="22" y="123" font-size="17" font-weight="700">Drey</text>
 <rect x="22" y="134" width="932" height="202" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
 <text x="36" y="157" font-size="15" font-weight="700">Window</text>
-<rect x="36" y="168" width="173.6" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
-<text x="122.8" y="195" font-size="15" text-anchor="middle" font-weight="600">Find in note</text>
-<text x="122.8" y="213" font-size="13" text-anchor="middle" fill="#52606D">looks in the text of</text>
-<text x="122.8" y="231" font-size="13" text-anchor="middle" fill="#52606D">one open tab</text>
-<rect x="221.6" y="168" width="173.6" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
-<text x="308.4" y="195" font-size="15" text-anchor="middle" font-weight="600">Go to file</text>
-<text x="308.4" y="213" font-size="13" text-anchor="middle" fill="#52606D">looks for names and</text>
-<text x="308.4" y="231" font-size="13" text-anchor="middle" fill="#52606D">paths</text>
-<rect x="407.2" y="168" width="173.6" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
-<text x="494" y="195" font-size="15" text-anchor="middle" font-weight="600">Link completion</text>
-<text x="494" y="213" font-size="13" text-anchor="middle" fill="#52606D">offers note names</text>
-<text x="494" y="231" font-size="13" text-anchor="middle" fill="#52606D">while a link is typed</text>
-<rect x="592.8" y="168" width="347.2" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
-<text x="766.4" y="195" font-size="15" text-anchor="middle" font-weight="600">Find panel</text>
-<text x="766.4" y="213" font-size="13" text-anchor="middle" fill="#52606D">finds sections and tasks in many notes, replaces</text>
-<text x="766.4" y="231" font-size="13" text-anchor="middle" fill="#52606D">text</text>
+<rect x="36" y="168" width="171.2" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="121.6" y="195" font-size="15" text-anchor="middle" font-weight="600">Find in note</text>
+<text x="121.6" y="213" font-size="13" text-anchor="middle" fill="#52606D">looks in the text of</text>
+<text x="121.6" y="231" font-size="13" text-anchor="middle" fill="#52606D">one open tab</text>
+<rect x="219.2" y="168" width="171.2" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="304.8" y="195" font-size="15" text-anchor="middle" font-weight="600">Go to file</text>
+<text x="304.8" y="213" font-size="13" text-anchor="middle" fill="#52606D">looks for names and</text>
+<text x="304.8" y="231" font-size="13" text-anchor="middle" fill="#52606D">paths</text>
+<rect x="402.4" y="168" width="171.2" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="488" y="195" font-size="15" text-anchor="middle" font-weight="600">Link completion</text>
+<text x="488" y="213" font-size="13" text-anchor="middle" fill="#52606D">offers note names</text>
+<text x="488" y="231" font-size="13" text-anchor="middle" fill="#52606D">while a link is typed</text>
+<rect x="585.6" y="168" width="171.2" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="671.2" y="195" font-size="15" text-anchor="middle" font-weight="600">Search panel</text>
+<text x="671.2" y="213" font-size="13" text-anchor="middle" fill="#52606D">finds sections in many</text>
+<text x="671.2" y="231" font-size="13" text-anchor="middle" fill="#52606D">notes, replaces text</text>
+<rect x="768.8" y="168" width="171.2" height="80" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<text x="854.4" y="204" font-size="15" text-anchor="middle" font-weight="600">Panels of plugins</text>
+<text x="854.4" y="222" font-size="13" text-anchor="middle" fill="#52606D">tasks, backlinks</text>
 <rect x="36" y="260" width="535.2" height="62" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
 <text x="303.6" y="287" font-size="15" text-anchor="middle" font-weight="600">File tree</text>
 <text x="303.6" y="305" font-size="13" text-anchor="middle" fill="#52606D">names and paths of all files, no text</text>
@@ -39,10 +42,10 @@
 <rect x="22" y="348" width="932" height="232" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
 <text x="36" y="371" font-size="15" font-weight="700">Main process</text>
 <rect x="36" y="382" width="535.2" height="184" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
-<text x="50" y="405" font-size="15" font-weight="700">Indexes of the plugins</text>
+<text x="50" y="405" font-size="15" font-weight="700">Indexes</text>
 <rect x="50" y="416" width="161.1" height="62" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
 <text x="130.5" y="443" font-size="15" text-anchor="middle" font-weight="600">Section index</text>
-<text x="130.5" y="461" font-size="13" text-anchor="middle" fill="#52606D">Tags</text>
+<text x="130.5" y="461" font-size="13" text-anchor="middle" fill="#52606D">the core</text>
 <rect x="223.1" y="416" width="161.1" height="62" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
 <text x="303.6" y="443" font-size="15" text-anchor="middle" font-weight="600">Task index</text>
 <text x="303.6" y="461" font-size="13" text-anchor="middle" fill="#52606D">Tasks</text>

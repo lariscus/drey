@@ -33,6 +33,7 @@ import { VaultWatcher } from './vault-watcher';
 import { createConsoleLog } from './console-log';
 import { logLine } from './logger';
 import { i18n } from '../shared/i18n';
+import { createSearchPart, PatternRunner } from './search';
 import { DreyService } from './service';
 import { BudgetLedger, BudgetService } from './budget';
 import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, TurnProject } from './conversation';
@@ -188,11 +189,14 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   const documentRoutes = new DocumentRoutes();
   const closedToTools: ClosedToTools = (vaultId, file, absolute) => documentRoutes.closedToTools(vaultId, file, absolute);
   const toolVault = new LinkGuardedVault(vaultManager, closedToTools);
+  // The regular expressions of the Search panel and of the models: on a thread that can be stopped (ADR-0154).
+  const patterns = new PatternRunner(path.join(__dirname, 'search', 'pattern-worker.js'), () => i18n.t('search.pattern_slow'));
   const vaultTools = new VaultTools({
     vault: toolVault,
+    matchLines: patterns.matchLines,
     closedToTools,
-    // The section-search seam (ADR-0044): reads whichever provider a
-    // plugin registered (the Tags plugin).
+    // The section-search seam (ADR-0044): the index of Search, a part
+    // of the base (ADR-0154).
     getSearchProvider: () => pluginHost?.getSectionSearchProvider() ?? null,
     // The task-index seam (SDK 1.11): reads the tasks plugin's provider.
     getTaskProvider: () => pluginHost?.getTaskQueryProvider() ?? null,
@@ -348,6 +352,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   });
   const host: PluginHost = new PluginHost({
     dreyService,
+    baseParts: [{ manifest: { id: 'search', name: 'Search', version: '1.0.0', apiVersion: 1 }, module: createSearchPart(patterns) }],
     // `__dirname` is `dist-electron/electron`, so the built-ins the plugin
     // build script emits live one level up.
     builtinRoot: path.join(__dirname, '..', 'plugins'),

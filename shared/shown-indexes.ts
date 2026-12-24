@@ -5,6 +5,7 @@ interface VaultIndexLike {
   readonly state: IndexState;
   readonly unread: readonly string[];
   readonly ignoresSome: boolean;
+  markUnread(path: string): void;
   isIgnored(path: string): boolean;
   requestRebuild(options?: { force?: boolean }): Promise<void>;
   ready(): Promise<boolean>;
@@ -76,6 +77,11 @@ export class ShownIndexes<I extends VaultIndexLike> {
     return this.get(vaultId)?.unread ?? [];
   }
 
+  /** The note changed and could not be read: it counts as unread until it is. */
+  markUnread(vaultId: string, path: string): void {
+    this.get(vaultId)?.markUnread(path);
+  }
+
   /** Whether git ignores something in one of the vaults. */
   ignoresSome(vaultIds: readonly string[]): boolean {
     return vaultIds.some((id) => this.get(id)?.ignoresSome === true);
@@ -85,6 +91,33 @@ export class ShownIndexes<I extends VaultIndexLike> {
   ignoredAmong<N extends { readonly vaultId: string; readonly path: string }>(notes: readonly N[]): N[] {
     return notes.filter(({ vaultId, path }) => this.get(vaultId)?.isIgnored(path) === true);
   }
+}
+
+/** What the disk answers where there is no such file any more, or a folder of that name. */
+const NO_FILE = new Set(['ENOENT', 'ENOTDIR', 'EISDIR']);
+
+/** Reads a changed note again. One that is gone is dropped; one that is there and cannot be read (locked) is not lost, but named as unread. */
+export async function rereadNote(
+  vault: { read(path: string, opts: { vaultId: string }): Promise<string> },
+  index: {
+    reindexFile(vaultId: string, path: string, content: string): void;
+    removeFile(vaultId: string, path: string): void;
+    markUnread(vaultId: string, path: string): void;
+  },
+  { vaultId, path }: { readonly vaultId: string; readonly path: string },
+): Promise<void> {
+  let content: string;
+  try {
+    content = await vault.read(path, { vaultId });
+  } catch (error) {
+    if (NO_FILE.has((error as { code?: string } | null)?.code ?? '')) {
+      index.removeFile(vaultId, path);
+    } else {
+      index.markUnread(vaultId, path);
+    }
+    return;
+  }
+  index.reindexFile(vaultId, path, content);
 }
 
 /** What the rounds over all vaults need of {@link ShownIndexes}. */

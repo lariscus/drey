@@ -160,7 +160,7 @@ Drey Service has no window and no `VaultManager`, but it keeps versions with the
 
 **Another kind of file with a history:** `holds` in `note-history-store.ts` and `canShow` in `history.service.ts`. Both must say yes, or you keep versions that nobody can open.
 
-**Another writer in the list:** pass an `origin` and give it words in `historyOriginLabel`. A plugin gets *Before a change by …* with its id by itself, except Tags: its writes are the replace in Find and a tag renamed or merged, and read *Before a replace across notes*.
+**Another writer in the list:** pass an `origin` and give it words in `historyOriginLabel`. A plugin gets *Before a change by …* with its id by itself, except Tags: a tag renamed or merged reads *Before a replace across notes*, as a replacement in the Search panel does.
 
 ## Architecture decisions
 

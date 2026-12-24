@@ -59,6 +59,26 @@ describe('the query seams hold one provider', () => {
     expect(h.getSectionSearchProvider()).toBe(second);
   });
 
+  it('has the tags and their automatic colors while no plugin says how tags look', () => {
+    const { host: h } = host();
+    h.search.registerSectionSearch({ vocabulary: () => [{ tag: 'home', count: 1 }] } as unknown as SectionSearchProvider, 'search');
+    expect(h.search.tagStyles()).toEqual({ prefixes: [] });
+    const styles = { prefixes: [], roles: [] };
+    const release = h.search.registerTagStyles(() => styles, 'tags');
+    expect(h.search.tagStyles()).toBe(styles);
+    release();
+    expect(h.search.tagStyles()).toEqual({ prefixes: [] });
+  });
+
+  it('starts a part of the base before the plugins, and lists it as none', async () => {
+    const started = vi.fn();
+    const deps = { userRoot: 'unused', builtinRoot: 'unused', extraRoot: null, ownsUserData: false, appConfig: { get: () => ({ plugins: { disabled: [], enabled: [] } }) }, vaultManager: {}, getMainWindow: () => null, log: () => undefined, baseParts: [{ manifest: { id: 'search', name: 'Search', version: '1.0.0', apiVersion: 1 }, module: { activate: (ctx: { pluginId: string }) => started(ctx.pluginId) } }] };
+    const h = new PluginHost(deps as unknown as PluginHostDeps);
+    await h.discoverAndActivate();
+    expect(started).toHaveBeenCalledWith('search');
+    expect(h.listForRenderer()).toEqual([]);
+  });
+
   it('refuses and logs a second task query', () => {
     const { host: h, log } = host();
     const first = { id: 1 } as unknown as TaskQueryProvider;

@@ -150,7 +150,7 @@ With `{"tags": ["todo"], "query": "fenders"}` the section index answers, because
 3. It drops each section that lies outside the named folder or that the caller may not read.
 4. It compares the words once more, by its own rules, so that quotation marks and upper case count as in a search without tags.
 
-A hit is then a section with an excerpt and the line where the section **begins**. Unsaved text is not found, because the index knows only what was saved. If Tags is switched off, the tool says so and suggests a search by words.
+A hit is then a section with an excerpt and the line where the section **begins**. Unsaved text is not found, because the index knows only what was saved. Drey Service has no such index; there the tool says so and suggests a search by words.
 
 ### What the answer says when something is missing
 
@@ -185,16 +185,17 @@ A hit is then a section with an excerpt and the line where the section **begins*
 | Text searched in each note, without tags | The first 512 × 1,024 characters |
 | Tasks in `tasks_list` | 150 |
 
-### How it differs from the Find panel
+### How it differs from the Search panel
 
-The same words can give different hits here and in the Find panel. This is worth knowing when somebody says "but I can find it".
+The same words can give different hits here and in the Search panel. This is worth knowing when somebody says "but I can find it".
 
-| | Find panel | `vault_search` with words |
+| | Search panel | `vault_search` with words |
 |---|---|---|
 | Source | Index, and unsaved tabs | Files, and unsaved tabs in the main process |
 | Quotation marks | Ordinary characters | Keep a phrase together |
 | Whole word | Can be chosen | Not offered |
-| Regular expression | On the whole section | Line by line |
+| Accents | Make no difference, except in a regular expression | Make a difference |
+| Regular expression | On each line, then on the whole section | Line by line, on the same thread; the five seconds count for each note |
 | File name | Counts for the part before the first heading | Does not count |
 | Templates and prompts | Left out | Searched |
 | What git ignores | Left out | Left out, unless the file is named in `path` |

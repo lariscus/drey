@@ -8,7 +8,7 @@
   "assistant.context_chip.unregistered": "note context · the selected folders are no longer there",
   "assistant.context_chip.failed": "note context failed · {message}",
   "assistant.context_chip.hint_empty": "No note section contains the words of the question. A model that can call tools searches the workspace further by itself.",
-  "assistant.context_chip.hint_unavailable": "Note context was switched on, but the section index was not available. Enable the Tags plugin under Settings → Panels and plugins.",
+  "assistant.context_chip.hint_unavailable": "Note context was switched on, but the section index was not available.",
   "assistant.context_chip.hint_disabled": "Note context was switched on, but searching the notes was switched off at the time.",
   "assistant.context_chip.hint_unregistered": "The selected folders are no longer in the workspace.",
   "assistant.context_chip.cite": "{place} (line {line}), click to open",

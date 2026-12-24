@@ -1,5 +1,6 @@
-import type { DreyPluginApi, PluginDescriptorForRenderer, PluginRendererModule } from '../../../shared/plugin-api/renderer';
+import type { DreyPluginApi, PluginRendererModule } from '../../../shared/plugin-api/renderer';
 import { activateConversationHost, type ConversationHostParts, type DraftDisk } from '../conversation';
+import { basePartDescriptor } from './base-part';
 import type { PanelWiringService } from './panel-wiring.service';
 
 /** The host's id as the plugin host keeps it (its panel keeps the id `assistant`, which every stored layout names). */
@@ -10,20 +11,7 @@ export const CONVERSATION_HOST_ID = 'conversation';
  * gets a `DreyPluginApi` and its contributions are taken away the same way. Not a plugin: it is not listed in
  * Settings, has no main side and no stylesheet of its own (its rules are the base's `conversation-host.css`).
  */
-export const CONVERSATION_HOST_DESCRIPTOR: PluginDescriptorForRenderer = {
-  id: CONVERSATION_HOST_ID,
-  name: 'Conversation',
-  version: '1.0.0',
-  status: 'active',
-  manifest: {
-    id: CONVERSATION_HOST_ID,
-    name: 'Conversation',
-    version: '1.0.0',
-    apiVersion: 1,
-    renderer: 'builtin',
-  },
-  builtin: true,
-};
+export const CONVERSATION_HOST_DESCRIPTOR = basePartDescriptor(CONVERSATION_HOST_ID, 'Conversation');
 
 /**
  * The host as a renderer module: `activate` starts it, `deactivate` takes it away. `wiring` adds the panel's own calls to

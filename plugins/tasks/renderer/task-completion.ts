@@ -54,7 +54,7 @@ function dueOptions(marked: boolean): Completion[] {
     applyMark(view, from, to, { kind: 'due', value });
   };
   options.push(
-    { label: `📅 ${taskText('tasks.find.due.today')}`, detail: today, apply: replaceWith(today) },
+    { label: `📅 ${taskText('tasks.panel.due.today')}`, detail: today, apply: replaceWith(today) },
     { label: `📅 ${taskText('tasks.complete.tomorrow')}`, detail: tomorrow, apply: replaceWith(tomorrow) },
     { label: `📅 ${taskText('tasks.complete.in_a_week')}`, detail: week, apply: replaceWith(week) },
     {

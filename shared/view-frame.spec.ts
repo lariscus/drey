@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BASE_HOST, dockPanels, shippedSwitchedOn } from '../test-support/look/dock-panels';
+import { BASE_HOST, BASE_SEARCH, dockPanels, shippedSwitchedOn } from '../test-support/look/dock-panels';
 import { VIEW_FRAME } from './view-frame';
 
 /** The owner's window (req-740): his usual size, not full screen. */
@@ -26,7 +26,7 @@ describe('the frame of Notes and the views on it (req-740)', () => {
     expect(VIEW_FRAME.leftW).toBe(320);
     expect(VIEW_FRAME.rightW).toBe(360);
     expect(VIEW_FRAME.left).toEqual(['calendar', 'files', 'git']);
-    expect(VIEW_FRAME.right).toEqual(['find', 'outline', 'backlinks', 'assistant']);
+    expect(VIEW_FRAME.right).toEqual(['find', 'tasks', 'outline', 'backlinks', 'assistant']);
   });
 
   it('names every panel of its strips in one strip only', () => {
@@ -36,7 +36,7 @@ describe('the frame of Notes and the views on it (req-740)', () => {
 
   it('reads the plugins as it claims to: Source control, Find and the Assistant are among the panels it finds', () => {
     expect(dockPanels('git')).toEqual([['git', 'left', true]]);
-    expect(dockPanels('tags')).toEqual([['find', 'left', true]]);
+    expect(dockPanels(BASE_SEARCH)).toEqual([['find', 'left', true]]);
     expect(dockPanels(BASE_HOST)).toEqual([['assistant', 'right', true]]);
     expect(dockPanels('assistant')).toEqual([]); // one host, one panel
     // A plugin that ships switched off is not the frame's to name; its panels follow the one rule for a panel not on the frame.

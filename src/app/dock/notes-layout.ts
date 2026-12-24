@@ -4,7 +4,7 @@ import { VIEW_FRAME } from '../../../shared/view-frame';
 /**
  * What the Notes view (and so every new user view) opens with, and what *View -> Reset layout* returns
  * it to (req-425, owner's answer to board `default-layouts`; on the frame since req-740): daily work with
- * notes. Left 320 px: Calendar with Files under it, both open; right 360 px: Find open, Outline folded to
+ * notes. Left 320 px: Calendar with Files under it, both open; right 360 px: Search with Tasks under it, both open, Outline folded to
  * its header; Source control, the Assistant and the panels of other plugins wait as icons
  * in the strips. The two strips and the two widths are the frame's (`shared/view-frame.ts`), which a plugin's view
  * may share, so a panel keeps its place and its width when the owner switches. Only the shipped
@@ -16,7 +16,7 @@ export const NOTES_LAYOUT: ViewPresetLayout = {
   left: VIEW_FRAME.left,
   right: VIEW_FRAME.right,
   bottom: [],
-  open: ['calendar', 'files', 'find', 'outline'],
+  open: ['calendar', 'files', 'find', 'tasks', 'outline'],
   collapsed: ['outline'],
   leftW: VIEW_FRAME.leftW,
   rightW: VIEW_FRAME.rightW,
