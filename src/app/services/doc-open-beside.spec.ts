@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { DreyApi, NoteSaveRequest } from '../../../shared/ipc-api';
 import { PagerService, PaneService } from '../panes';
+import { PANEL_DOC_KIND, panelTabKey } from '../../../shared/panel-tab-key';
 import { docKey } from './open-doc';
 import { FileOpenerRegistry } from './file-opener-registry.service';
 import { EditorService } from './editor.service';
@@ -114,6 +115,16 @@ describe('open beside: the explicit request for a second column', () => {
     await beside('b.md');
     await editor.closeTab(key('x.md'));
     expect(pager.count()).toBe(2);
+  });
+
+  it("closing a panel's tab in one column leaves the pair he asked for", async () => {
+    await open('a.md');
+    await beside('b.md');
+    editor.addPluginDoc(PANEL_DOC_KIND, panelTabKey('orders'), 'Orders', { split: 'right' });
+    expect(shown()).toContain(panelTabKey('orders'));
+    await editor.closeTab(panelTabKey('orders'), { silent: true });
+    expect(panes.beside()).toBe(2);
+    expect(shown()).toEqual([key('a.md'), key('b.md')]);
   });
 
   it('one document left ends it, however it left: the next one opened normally stands alone', async () => {
