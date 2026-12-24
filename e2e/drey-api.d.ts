@@ -40,6 +40,7 @@ interface DreyApiForE2E {
     daily: { dir: string };
     spellcheck: E2eSpellcheckConfig;
   }>;
+  changeConfig(change: { fields: { keybindings?: { capture: string | null } } }): Promise<unknown>;
   saveVaultAsset(
     bytes: Uint8Array,
     ext: string,
