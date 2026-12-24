@@ -80,7 +80,7 @@ A dock is the area left, right or below the document area that holds panels. `Do
 
 ### `PaneService` and `PagerService`: the document area
 
-The open documents of a view stand side by side in one order, called the **band**. Each document has its own **pane**, the place with its tab. The window shows as many panes as fit at a readable width, and the one in front stands in the middle, except at the ends of the band. A dock can also hold one editor pane with tabs of its own. `PaneService` decides where a new tab enters and where the caret goes, `PagerService` which panes are visible. `PaneLeaf` draws one pane with the viewer of its content: `Editor`, `ImageTab`, `PdfTab` or a tab kind of a plugin. [Pictures and PDF](../../capabilities/pictures-and-pdf.md) explains the two viewers.
+The open documents of a view stand side by side in one order, called the **band**. Each document has its own **pane**, the place with its tab. The window shows as many panes as fit at a readable width, and the one in front stands in the middle, except at the ends of the band. The owner can divide the document area into **areas** beside each other, each with a band of its own. A dock can also hold one editor pane with tabs of its own. `PaneService` decides where a new tab enters and where the caret goes, `PagerService` which areas and panes are visible. `PaneLeaf` draws one pane with the viewer of its content: `Editor`, `ImageTab`, `PdfTab` or a tab kind of a plugin. [Pictures and PDF](../../capabilities/pictures-and-pdf.md) explains the two viewers.
 
 ### `CommentsService`: comments and suggestions
 
@@ -203,7 +203,7 @@ A workspace switch reloads the window, so that each service starts again on the 
 
 **One list of documents, and panes only place them.** Views, plugins and commands need one answer to "what is open", and the pane layout could change without changing them. The price is that a document stands in one pane of a view only, so one view cannot show two places of the same file side by side. ([ADR-0037](../../../09_architecture_decisions/0037-split-view-editor-panes.md), [ADR-0089](../../../09_architecture_decisions/0089-views-saved-layouts-with-their-own-tabs.md))
 
-**The document area is one band, not a tree of splits.** The owner wanted one form at every window width, and keeping a tree beside the band made each change twice as hard. The owner sets how wide each column is. The price is that panes cannot be stacked. ([ADR-0037](../../../09_architecture_decisions/0037-split-view-editor-panes.md), [ADR-0156](../../../09_architecture_decisions/0156-the-owner-divides-the-document-area.md), proposed)
+**The document area is a row of areas with one band each, not a tree of splits.** Drey itself makes no area: it only shows more or fewer columns of a band. The owner sets how wide each column is and divides the area where he wants a second tab row. The price is that panes cannot be stacked. ([ADR-0037](../../../09_architecture_decisions/0037-split-view-editor-panes.md), [ADR-0156](../../../09_architecture_decisions/0156-the-owner-divides-the-document-area.md), proposed)
 
 **A view's saved layout changes on *Save view* alone.** Resizing or opening a tab changes the working layout, which the owner can keep or revert. The price is a second stored layout per view and a mark that shows the difference. ([ADR-0089](../../../09_architecture_decisions/0089-views-saved-layouts-with-their-own-tabs.md))
 

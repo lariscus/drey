@@ -1,3 +1,4 @@
+import { inAperture } from './pager/pager-window';
 import { TestBed } from '@angular/core/testing';
 import { PaneService } from './pane.service';
 
@@ -5,6 +6,10 @@ import { PaneService } from './pane.service';
 const docs = (panes: PaneService): (string | null)[] => panes.band().map((id) => panes.pane(id)?.active ?? null);
 const activeDoc = (panes: PaneService): string | null => panes.middlePath();
 const caretDoc = (panes: PaneService): string | null => panes.focusedPane()?.active ?? null;
+
+/** An aperture of `count` columns over the one area. */
+const aperture = (panes: PaneService, count: number): void =>
+  panes.useAperture((id) => inAperture(panes.band().indexOf(id), panes.band().length, panes.activeIndex(), count));
 
 describe('PaneService: the band (req-763)', () => {
   let panes: PaneService;
@@ -34,7 +39,7 @@ describe('PaneService: the band (req-763)', () => {
 
     it('with the caret in a side column a new document enters right after the one he came from', () => {
       openAll('a', 'b', 'c');
-      panes.useApertureCount(() => 3);
+      aperture(panes, 3);
       panes.setActive(panes.band()[1]);
       panes.focus(panes.band()[2]);
       panes.open('x');
@@ -44,7 +49,7 @@ describe('PaneService: the band (req-763)', () => {
 
     it('a document open already and out of view is pulled to the middle with the caret, not opened twice', () => {
       openAll('a', 'b', 'c');
-      panes.useApertureCount(() => 1);
+      aperture(panes, 1);
       panes.open('a');
       expect(docs(panes)).toEqual(['a', 'b', 'c']);
       expect([activeDoc(panes), caretDoc(panes)]).toEqual(['a', 'a']);
@@ -52,7 +57,7 @@ describe('PaneService: the band (req-763)', () => {
 
     it('a document open already and in view takes the caret; nothing moves (D-217)', () => {
       openAll('a', 'b', 'c');
-      panes.useApertureCount(() => 3);
+      aperture(panes, 3);
       panes.open('a');
       expect(docs(panes)).toEqual(['a', 'b', 'c']);
       expect([activeDoc(panes), caretDoc(panes)]).toEqual(['c', 'a']);
@@ -67,7 +72,7 @@ describe('PaneService: the band (req-763)', () => {
   describe('the caret apart from the active document', () => {
     it('a focus into a column in view moves the caret only', () => {
       openAll('a', 'b', 'c');
-      panes.useApertureCount(() => 3);
+      aperture(panes, 3);
       panes.setActive(panes.band()[1]);
       panes.focus(panes.band()[2]);
       expect([activeDoc(panes), caretDoc(panes)]).toEqual(['b', 'c']);
@@ -76,7 +81,7 @@ describe('PaneService: the band (req-763)', () => {
 
     it('a focus sent to an entry out of view pulls it to the middle', () => {
       openAll('a', 'b', 'c', 'd');
-      panes.useApertureCount(() => 1);
+      aperture(panes, 1);
       panes.focus(panes.band()[0]);
       expect([activeDoc(panes), caretDoc(panes)]).toEqual(['a', 'a']);
     });
@@ -114,7 +119,7 @@ describe('PaneService: the band (req-763)', () => {
 
     it('closing another document leaves the active one; a caret there goes to the active one', () => {
       openAll('a', 'b', 'c');
-      panes.useApertureCount(() => 3);
+      aperture(panes, 3);
       panes.setActive(panes.band()[1]);
       panes.focus(panes.band()[2]);
       panes.closeEverywhere('c');
@@ -293,7 +298,7 @@ describe('PaneService: the band (req-763)', () => {
   describe('snapshot / restore (ADR-0043)', () => {
     it('stores the band as one and round-trips it with the active entry, the caret, a dock and the wish', () => {
       openAll('a', 'b', 'c', 'd');
-      panes.useApertureCount(() => 3);
+      aperture(panes, 3);
       panes.detachToDock(panes.band()[3], 'bottom');
       panes.setActive(panes.band()[1]);
       panes.focus(panes.band()[0]);

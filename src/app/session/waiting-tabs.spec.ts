@@ -40,6 +40,21 @@ describe('the places of tabs that wait for their folder', () => {
   });
 });
 
+describe('the areas of tabs that wait for their folder', () => {
+  const area = (id: string, panes: readonly string[], order: number, width = 1 / 2) => ({ id, panes, order, width, ...(order === 0 ? {} : { from: 'a1' }) });
+  const areasOf = (layout: PaneLayoutSnapshot): string[] => layout.areas!.map(({ panes }) => panes.map((id) => layout.panes[id]!.tabs[0]).join(''));
+  const before = { notes: { ...band(['a', 'b', 'c', 'd'], 'c'), areas: [area('a1', ['p1', 'p2'], 0), area('a2', ['p3', 'p4'], 1)] } };
+
+  it('a tab stays in its area, and an area that lost all its tabs is there again', () => {
+    const some = withWaiting({ notes: { ...band(['b', 'd'], 'd', 7), areas: [area('a1', ['p7'], 0), area('a2', ['p8'], 1)] } }, before, new Set(['a', 'c']));
+    expect(areasOf(some['notes']!)).toEqual(['ab', 'cd']);
+    const gone = withWaiting({ notes: band(['a', 'b'], 'a', 7) }, before, new Set(['c', 'd']))['notes']!;
+    expect(areasOf(gone)).toEqual(['ab', 'cd']);
+    expect(gone.areas!.map(({ width }) => width)).toEqual([1 / 2, 1 / 2]);
+    expect(areasOf(withWaiting({ notes: band([]) }, before, new Set(['a', 'b', 'c', 'd']))['notes']!)).toEqual(['ab', 'cd']);
+  });
+});
+
 describe('whether a tab waits', () => {
   const tab = (vaultId: string | null, backupId?: string): SessionTab => ({ vaultId, path: 'a.md', kind: 'text', onDisk: true, ...(backupId === undefined ? {} : { backupId }) });
   const [here, away] = [{ id: 'v', exists: true }, { id: 'w', exists: false }];

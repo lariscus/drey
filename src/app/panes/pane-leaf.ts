@@ -98,7 +98,7 @@ export class PaneLeaf {
   });
 
   /** A band entry draws no tab strip of its own (req-763): the bar over the band names it. A docked pane keeps its strip. */
-  protected readonly ringColumn = computed(() => this.panes.band().includes(this.paneId()));
+  protected readonly ringColumn = computed(() => this.panes.areaOf(this.paneId()) !== null);
 
   protected readonly focused = computed(() => this.panes.focusedId() === this.paneId());
 

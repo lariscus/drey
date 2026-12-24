@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { divideBlock, drawnAreas, movedAreaSeam, withWidths } from './pane-areas';
+import { slotOfSnapshot, snapshotOfSlot, type PaneLayoutSnapshot } from './pane-snapshot';
+import { closeTabIn, divideAt, openTab, slotAddTab } from './slot-edits';
+import { currentArea, emptySlot, slotBand, slotTabs, type ViewSlot } from './view-slot';
+
+const all = (): boolean => true;
+const minter = (from = 100): (() => string) => {
+  let n = from;
+  return () => `p${n++}`;
+};
+
+/** One area with a pane for each of `tabs`; the pane of `a` is found by {@link paneOf}. */
+function row(...tabs: string[]): ViewSlot {
+  const mint = minter(1);
+  return tabs.reduce((slot, tab) => slotAddTab(slot, tab, mint), emptySlot('p0', 280));
+}
+const paneOf = (slot: ViewSlot, tab: string): string => Object.values(slot.panes).find((pane) => pane.tabs.includes(tab))!.id;
+const divide = (slot: ViewSlot, tab: string): ViewSlot => divideAt(slot, paneOf(slot, tab), 1 / 2);
+const close = (slot: ViewSlot, tab: string): ViewSlot => closeTabIn(slot, paneOf(slot, tab), tab);
+const shown = (slot: ViewSlot): string[] => slot.areas.map(({ band }) => band.flatMap((id) => slot.panes[id].tabs).join(''));
+const caret = (slot: ViewSlot): string | null => slot.panes[slot.focusedId].active;
+const total = (slot: ViewSlot): number => slot.areas.reduce((sum, { width }) => sum + width, 0);
+
+/** ab | d | c: c was divided from the first area, then d from it too. */
+const three = (): ViewSlot => divide(divide(row('a', 'b', 'c', 'd'), 'c'), 'd');
+
+describe('dividing and closing (ADR-0156)', () => {
+  it('the document goes to a new area right of its own, with the caret; one tab alone is not divided', () => {
+    const slot = divide(row('a', 'b', 'c'), 'b');
+    expect(shown(slot)).toEqual(['ac', 'b']);
+    expect(caret(slot)).toBe('b');
+    expect(divide(slot, 'b')).toBe(slot);
+    expect(divideBlock(slot.areas, slot.areas[1], 2000)).toBe('one-tab');
+    expect(divideBlock(slot.areas, slot.areas[0], 1261)).toBe('no-room');
+    expect(divideBlock(slot.areas, slot.areas[0], 1262)).toBeNull();
+  });
+
+  it('a new file opens in the area used last, one that is open is shown where it stands', () => {
+    const mint = minter();
+    const slot = openTab(divide(row('a', 'b'), 'b'), 'x', all, mint);
+    expect(shown(slot)).toEqual(['a', 'bx']);
+    const back = openTab(slot, 'a', all, mint);
+    expect(caret(back)).toBe('a');
+    expect(shown(openTab(back, 'y', all, mint))).toEqual(['ay', 'bx']);
+  });
+
+  it('an area goes with its last document, its room and the caret to the one it came from; the last area stays, empty', () => {
+    let slot = three();
+    expect(shown(slot)).toEqual(['ab', 'd', 'c']);
+    slot = close(slot, 'd');
+    expect(shown(slot)).toEqual(['ab', 'c']);
+    expect(currentArea(slot)).toBe(slot.areas[0]);
+    slot = close(close(slot, 'a'), 'b');
+    expect(shown(slot)).toEqual(['c']);
+    expect(slot.areas[0].from).toBeNull();
+    expect(total(slot)).toBeCloseTo(1);
+    slot = close(slot, 'c');
+    expect(shown(slot)).toEqual(['']);
+    expect(shown(openTab(slot, 'z', all, minter()))).toEqual(['z']);
+  });
+});
+
+describe('a window too narrow for all', () => {
+  const drawn = (slot: ViewSlot, width: number): string[] =>
+    drawnAreas(slot.areas, slot.used, width).map(({ band }) => band.flatMap((id) => slot.panes[id].tabs).join(''));
+
+  it('the area divided off last joins the one it came from, and the used document stays in view', () => {
+    const slot = three();
+    expect(drawn(slot, 1262)).toEqual(['ab', 'd', 'c']);
+    expect(drawn(slot, 1261)).toEqual(['abd', 'c']);
+    expect(drawn(slot, 800)).toEqual(['abdc']);
+    expect(drawn(slot, 0)).toEqual(['ab', 'd', 'c']);
+    expect(drawnAreas(slot.areas, slot.used, 800)[0].active).toBe(paneOf(slot, 'd'));
+  });
+
+  it('a line moves only its two neighbours, holds 420 px, and the widths go to the same areas only', () => {
+    const { areas, used } = three();
+    const moved = withWidths(areas, movedAreaSeam(drawnAreas(areas, used, 2002), 0, 5000));
+    const px = drawnAreas(moved, used, 2002).map(({ widthPx }) => Math.round(widthPx));
+    expect(px[1]).toBe(420);
+    expect(px[2]).toBe(Math.round(drawnAreas(areas, used, 2002)[2].widthPx));
+    expect(withWidths(areas, { a1: 1 })).toBe(areas);
+  });
+});
+
+describe('the stored areas', () => {
+  const stored = (slot: ViewSlot): PaneLayoutSnapshot => JSON.parse(JSON.stringify(snapshotOfSlot(slot))) as PaneLayoutSnapshot;
+  const read = (snap: unknown): ViewSlot => slotOfSnapshot(snap as PaneLayoutSnapshot, all, minter())!;
+
+  it('come back as they were; the one row beside them holds every document', () => {
+    const slot = three();
+    const back = read(stored(slot));
+    expect(back.areas).toEqual(slot.areas);
+    expect(caret(back)).toBe('d');
+    const { areas: _unknown, ...older } = stored(slot);
+    expect(shown(read(older))).toEqual(['abdc']);
+    expect(stored(row('a', 'b')).areas).toBeUndefined();
+  });
+
+  it('a document that no area names goes to the first one, one named twice stands once', () => {
+    const snap = stored(three());
+    const [first, second, third] = snap.areas!;
+    const lost = read({ ...snap, areas: [first, { ...third, panes: [...third.panes, first.panes[0], 'p77'] }] });
+    expect(shown(lost)).toEqual(['abd', 'c']);
+    expect(total(lost)).toBeCloseTo(1);
+    expect(shown(read({ ...snap, areas: [second, third] }))).toEqual(['abd', 'c']);
+  });
+
+  it('a damaged list costs places, never a document', () => {
+    const snap = stored(three());
+    const [first, second] = snap.areas!;
+    for (const areas of [null, 'x', [], [null], [{}], [{ ...first, width: 0 }], [first, first], [{ ...first, order: 'x' }, second], [{ ...first, from: 'a9' }, { ...second, from: second.id }]]) {
+      const slot = read({ ...snap, areas });
+      expect(slotTabs(slot).sort()).toEqual(['a', 'b', 'c', 'd']);
+      expect(new Set(slotBand(slot)).size).toBe(4);
+      expect(total(slot)).toBeCloseTo(1);
+      expect(drawnAreas(slot.areas, slot.used, 500)).toHaveLength(1);
+    }
+  });
+
+  it('an area whose documents are all refused is gone', () => {
+    const snap = stored(three());
+    const slot = slotOfSnapshot(snap, (key) => key !== 'd', minter())!;
+    expect(shown(slot)).toEqual(['ab', 'c']);
+    expect(total(slot)).toBeCloseTo(1);
+  });
+});

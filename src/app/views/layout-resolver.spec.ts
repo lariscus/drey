@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import type { LogEntry } from '../../../shared/ipc-api';
 import { DockService, WidgetRegistryService } from '../dock';
-import { leafIds } from '../panes';
 import { PaneService } from '../panes';
 import { LogService } from '../services/log.service';
 import { LayoutResolver } from './layout-resolver';
@@ -61,7 +60,7 @@ describe('the resolver (req-743): one description of a view, compiled into the d
   });
 
   /** What each centre leaf of the active view shows. */
-  const columns = (): (readonly string[] | undefined)[] => leafIds(panes.root()).map((id) => panes.pane(id)?.tabs);
+  const columns = (): (readonly string[] | undefined)[] => panes.band().map((id) => panes.pane(id)?.tabs);
 
   it('lays a view without a description out as the frame does, in both services, and opens nothing in it', () => {
     resolver.show('mine', null);
@@ -211,10 +210,10 @@ describe('the resolver (req-743): one description of a view, compiled into the d
       layout: { left: ['files'], openTabs: [{ kind: 'k', path: 'a://1' }] },
     };
     resolver.show('acme.work', source);
-    const tree = panes.root();
+    const tree = panes.band();
     void resolver.openDocuments('acme.work', source);
     expect(opened).toEqual(['a://1']);
-    expect(panes.root()).toEqual(tree);
+    expect(panes.band()).toEqual(tree);
 
     resolver.show('notes', null);
     resolver.show('acme.work', source);

@@ -1,0 +1,91 @@
+import { firstArea, type PaneArea } from './pane-areas';
+import { readColumnShares, type ColumnShares } from './pager/column-shares';
+
+/**
+ * The areas as a session stores them (ADR-0156), beside its one row of all documents, and the way back. A layout with
+ * one area stores none. An entry that cannot be read costs a place, never a document. Pure.
+ */
+export interface AreaSnapshot {
+  readonly id: string;
+  readonly panes: readonly string[];
+  readonly active?: string;
+  readonly width: number;
+  readonly from?: string;
+  readonly order: number;
+  readonly columns?: number;
+  readonly beside?: number;
+  readonly shares?: ColumnShares;
+}
+
+export function snapshotOfAreas(areas: readonly PaneArea[]): readonly AreaSnapshot[] | undefined {
+  if (areas.length === 1) {
+    return undefined;
+  }
+  return areas.map(({ id, band, active, wanted, beside, shares, width, from, order }) => ({
+    id,
+    panes: band,
+    active,
+    width,
+    order,
+    ...(from === null ? {} : { from }),
+    ...(wanted === null ? {} : { columns: wanted }),
+    ...(beside === null ? {} : { beside }),
+    ...(Object.keys(shares).length === 0 ? {} : { shares }),
+  }));
+}
+
+/**
+ * The stored areas over the documents of `band`. A document no area names stands in the first area; an area left without
+ * a document is gone, and its room goes to the others. `null`: none stored.
+ */
+export function readAreas(raw: unknown, band: readonly string[]): readonly PaneArea[] | null {
+  const stored = (Array.isArray(raw) ? raw : []).filter(isArea).filter((area, at, all) => all.findIndex(({ id }) => id === area.id) === at);
+  const placed = new Set<string>();
+  const bands = stored.map(({ panes }) => panes.filter((id) => band.includes(id) && !placed.has(id) && placed.add(id)));
+  if (placed.size === 0) {
+    return null;
+  }
+  const first = bands.findIndex((panes) => panes.length > 0);
+  const added = band.filter((id) => !placed.has(id));
+  // The first area keeps its own order; an added document stands behind the last one that precedes it in the row.
+  bands[first] = added.reduce((panes, id) => {
+    const before = panes.filter((other) => band.indexOf(other) < band.indexOf(id)).at(-1);
+    const at = before === undefined ? 0 : panes.indexOf(before) + 1;
+    return [...panes.slice(0, at), id, ...panes.slice(at)];
+  }, bands[first]);
+  return inOneTree(stored.flatMap((area, at) => (bands[at].length === 0 ? [] : [areaOf(area, bands[at])])));
+}
+
+function areaOf(stored: AreaSnapshot, band: readonly string[]): PaneArea {
+  return {
+    ...firstArea(band, stored.active !== undefined && band.includes(stored.active) ? stored.active : band[0]),
+    id: stored.id,
+    wanted: wishOf(stored.columns),
+    beside: band.length > 1 ? wishOf(stored.beside) : null,
+    shares: readColumnShares(stored.shares),
+    width: stored.width,
+    from: stored.from ?? null,
+    order: stored.order,
+  };
+}
+
+/** One area is the first, every other comes from an older one; the widths make 1. */
+function inOneTree(areas: readonly PaneArea[]): PaneArea[] {
+  const byAge = [...areas].sort((a, b) => a.order - b.order);
+  const sum = areas.reduce((all, { width }) => all + width, 0);
+  return areas.map((area) => {
+    const order = byAge.indexOf(area);
+    const from = order === 0 ? null : (byAge.slice(0, order).find(({ id }) => id === area.from)?.id ?? byAge[0].id);
+    return { ...area, order, from, width: Math.abs(sum - 1) < 1e-6 ? area.width : area.width / sum };
+  });
+}
+
+function isArea(raw: unknown): raw is AreaSnapshot {
+  const area = raw as Partial<AreaSnapshot> | null;
+  const isPart = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value) && value > 0;
+  return typeof area === 'object' && area !== null && typeof area.id === 'string' && Array.isArray(area.panes) && isPart(area.width) && Number.isFinite(area.order);
+}
+
+export function wishOf(raw: unknown): number | null {
+  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 ? raw : null;
+}

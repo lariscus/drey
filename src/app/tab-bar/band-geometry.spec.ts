@@ -1,11 +1,11 @@
 import { ARROW_SLOT, WheelNotches, heldLeft, layoutBandBar, tabLeft, tabWidth } from './band-geometry';
 
 describe('band-geometry (req-766)', () => {
-  it('makes every tab a fifth of the bar, between 96 and 176 px, on the 4 px grid', () => {
-    expect(tabWidth(634)).toBe(124); // 1360 x 860, the board's small window
-    expect(tabWidth(880)).toBe(176);
-    expect(tabWidth(3000)).toBe(176);
-    expect(tabWidth(300)).toBe(96);
+  it('makes every tab 176 px while all fit, less so that all fit, and 142 px at least', () => {
+    expect(tabWidth(972, 5)).toBe(176);
+    expect(tabWidth(972, 6)).toBe(160);
+    expect(tabWidth(972, 7)).toBe(142);
+    expect(tabWidth(300, 1)).toBe(176);
   });
 
   it('near an end keeps the block centred on the first or last documents of the band, the active tab off the middle (req-775)', () => {
@@ -47,9 +47,9 @@ describe('band-geometry (req-766)', () => {
     }
     const one = layoutBandBar({ barPx: 634, controlsPx: 68, tabs: 1, active: 0, count: 1, scroll: 0 });
     expect(one.firstLeft).toBe(ARROW_SLOT);
-    // one tab more than fits (six are 1066): the block around the active entry in the middle, as before
-    const six = layoutBandBar({ barPx: 1200, controlsPx: 200, tabs: 6, active: 3, count: 1, scroll: 0 });
-    expect(tabLeft(six, 3) + six.tabPx / 2).toBeCloseTo(600, 0);
+    // more than fit (seven are 1006 at their least): the block around the active entry in the middle, as before
+    const seven = layoutBandBar({ barPx: 1200, controlsPx: 200, tabs: 7, active: 3, count: 1, scroll: 0 });
+    expect(tabLeft(seven, 3) + seven.tabPx / 2).toBeCloseTo(600, 0);
   });
 
   it('holds the wheel to what is cut, and does nothing when every tab is in the bar', () => {
@@ -85,9 +85,9 @@ describe('band-geometry (req-766)', () => {
         }
       }
     }
-    // the strip one notch to the right: the active entry's tab still stands at its place, the right neighbour's ran
+    // the strip two notches to the right: the active entry's tab still stands at its place, the right neighbour's ran
     // past the right edge and is held a tab's width from the track's end -- the open card, when he works there
-    const l = layoutBandBar({ barPx: 1200, controlsPx: 200, tabs: 12, active: 8, count: 3, scroll: -1 });
+    const l = layoutBandBar({ barPx: 1200, controlsPx: 200, tabs: 12, active: 8, count: 3, scroll: -2 });
     expect(heldLeft(l, 8)).toBe(tabLeft(l, 8));
     expect(heldLeft(l, 7)).toBe(tabLeft(l, 7));
     expect(tabLeft(l, 9) + l.tabPx).toBeGreaterThan(l.trackLeft + l.trackPx);

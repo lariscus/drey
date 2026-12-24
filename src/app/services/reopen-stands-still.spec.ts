@@ -86,11 +86,11 @@ describe('Opening a document that is open already (D-217)', () => {
     it(`${name}: in view, it takes the caret and nothing moves`, async () => {
       besideTheMiddle(fragment);
       const band = [...panes.band()];
-      const slots = [...pager.slots()];
+      const slots = [...pager.current().slots()];
       const active = panes.activeId();
       await reopen();
       expect(panes.band()).toEqual(band);
-      expect(pager.slots()).toEqual(slots);
+      expect(pager.current().slots()).toEqual(slots);
       expect(panes.activeId()).toBe(active);
       expect(panes.focusedId()).toBe(paneOf(fragment));
     });

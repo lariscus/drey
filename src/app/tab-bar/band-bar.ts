@@ -9,6 +9,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
   untracked,
   viewChild,
@@ -16,7 +17,7 @@ import {
 import { I18nPipe, I18nService } from '../i18n';
 import { Icon } from '../icons/icon';
 import { KeybindingService } from '../keybindings';
-import { PagerService } from '../panes';
+import { PagerService, type AreaPager } from '../panes';
 // eslint-disable-next-line drey/module-barrel -- through the barrel this import closes a runtime ring (check-cycles)
 import { PaneDropService } from '../panes/pane-drop.service';
 import { PaneService } from '../panes';
@@ -34,7 +35,7 @@ const DRAG_EDGE_PX = 24;
 const DRAG_STEP_MS = 350;
 
 /**
- * The document area's tab bar drawn as the band (req-766, boards *band-dark* /
+ * The tab bar of one area, drawn as the band (req-766, boards *band-dark* /
  * *band-light*): the block of the tabs in view stands in the middle of the bar around the active entry (near an
  * end, the slot it holds there: the band stops at its ends, req-775), and the band lies under it. The **open card**
  * is the tab of the column he works in -- the active entry's only while he works in no column (one column, the
@@ -49,7 +50,9 @@ const DRAG_STEP_MS = 350;
  * a click on the open card pulls nothing -- and a drag moves it along the band. Where the strip was scrolled it
  * stays until the next pull, a click on the open card, or a new aperture.
  *
- * All state is `PaneService`'s and `PagerService`'s; the bar holds the wheel's scroll and its measurements.
+ * While areas share a row because the window is narrow, a mark on the first tab of each joined one says where it begins.
+ *
+ * All state is `PaneService`'s and `AreaPager`'s; the bar holds the wheel's scroll and its measurements.
  */
 @Component({
   selector: 'app-band-bar',
@@ -59,7 +62,7 @@ const DRAG_STEP_MS = 350;
   styleUrls: ['./tab.css', './band-bar.css'],
   host: {
     // The drop hit-test of `TabDragService` reads a place on the band under this attribute.
-    'data-tabstrip-band': '',
+    '[attr.data-tabstrip-band]': 'pager().id',
     '(wheel)': 'onWheel($event)',
     '[class.file-drop-target]': 'fileDropActive()',
     '(dragover)': 'onFileDragOver($event)',
@@ -68,7 +71,10 @@ const DRAG_STEP_MS = 350;
   },
 })
 export class BandBar {
-  protected readonly pager = inject(PagerService);
+  private readonly window = inject(PagerService);
+  /** The area it belongs to; absent: the current one. */
+  readonly area = input<AreaPager>();
+  protected readonly pager = computed(() => this.area() ?? this.window.current());
   protected readonly panes = inject(PaneService);
   protected readonly editor = inject(EditorService);
   protected readonly tabDrag = inject(TabDragService);
@@ -96,12 +102,13 @@ export class BandBar {
   /** The band's documents in order, each with its state. The band's lone empty pane draws no tab. */
   protected readonly tabs = computed<readonly BandTab[]>(() =>
     bandTabs({
-      band: this.panes.band(),
+      band: this.pager().band(),
       pathOf: (paneId) => this.panes.pane(paneId)?.active ?? null,
       docFor: (path) => this.editor.docFor(path) ?? undefined,
-      shown: this.pager.slots(),
-      active: this.panes.activeIndex(),
-      frame: this.pager.frameKey(),
+      shown: this.pager().slots(),
+      active: this.pager().activeIndex(),
+      frame: this.pager().frameKey(),
+      joinedAt: this.pager().joinedAt(),
     }),
   );
 
@@ -111,8 +118,8 @@ export class BandBar {
       barPx: this.barPx(),
       controlsPx: this.controlsPx(),
       tabs: this.tabs().length,
-      active: this.panes.activeIndex(),
-      count: this.pager.count(),
+      active: this.pager().activeIndex(),
+      count: this.pager().count(),
       scroll: this.scroll(),
     }),
   );
@@ -141,15 +148,15 @@ export class BandBar {
 
   /** The slider's thumb as a share of the track. */
   protected readonly sliderRatio = computed(() => {
-    const max = this.pager.maxColumns();
-    return max <= 1 ? '100%' : ((this.pager.count() - 1) / (max - 1)) * 100 + '%';
+    const max = this.pager().maxColumns();
+    return max <= 1 ? '100%' : ((this.pager().count() - 1) / (max - 1)) * 100 + '%';
   });
 
   constructor() {
     // The strip lies back in the middle at every pull and whenever the aperture is laid anew (§ 10.2).
     effect(() => {
-      this.panes.activeId();
-      this.pager.count();
+      this.pager().activeId();
+      this.pager().count();
       this.barPx();
       untracked(() => {
         this.scroll.set(0);
@@ -249,23 +256,23 @@ export class BandBar {
   /** The drop line before the tab at band index `index`, or after the last (`index` past the end). */
   protected dropAt(index: number): boolean {
     const t = this.tabDrag.dropTarget();
-    return !!t && t.kind === 'band' && t.index === index;
+    return !!t && t.kind === 'band' && t.paneId === this.pager().id && t.index === index;
   }
 
   protected readonly dropAtEnd = computed(() => {
     const t = this.tabDrag.dropTarget();
     const last = this.tabs().at(-1);
-    return !!t && t.kind === 'band' && last !== undefined && t.index > last.index;
+    return !!t && t.kind === 'band' && t.paneId === this.pager().id && last !== undefined && t.index > last.index;
   });
 
-  /** The + (req-626): New note in the document area -- the caret into the middle first, since a new tab lands there. */
+  /** The + (req-626): New note in this area -- the caret into its middle first, since a new tab lands there. */
   protected newNote(): void {
-    this.panes.focus(this.panes.activeId());
+    this.panes.focus(this.pager().activeId());
     this.keys.run('note.new');
   }
 
   protected onSlide(event: Event): void {
-    this.pager.setColumns(Number((event.target as HTMLInputElement).value));
+    this.pager().setColumns(Number((event.target as HTMLInputElement).value));
   }
 
   /** A file is dragged over the bar (D-305): it opens here as a tab, so the bar shows the wash a pane shows. */
@@ -293,7 +300,7 @@ export class BandBar {
     }
     event.preventDefault();
     event.stopPropagation();
-    void this.paneDrop.openOnBand(event.dataTransfer);
+    void this.paneDrop.openOnBand(event.dataTransfer, this.pager().activeId());
   }
 
   protected openMenu(event: MouseEvent, tab: BandTab): void {

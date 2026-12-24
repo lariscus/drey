@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { DockService, FRAME_REVISION, reframeSavedLayouts, type DockLayout } from '../dock';
-import { PaneService, readColumnShares, type PaneLayoutSnapshot } from '../panes';
+import { PaneService, readColumnShares, type AreaSnapshot, type PaneLayoutSnapshot } from '../panes';
 import { vaultIdOfKey } from '../services/open-doc';
 import { WorkspaceService } from '../workspace';
 
@@ -136,11 +136,11 @@ function withoutForeignTabs(raw: string, own: ReadonlySet<string>): string {
 }
 
 /**
- * What makes two layouts "the same view": docks, split tree, the widths of the columns and which tabs
+ * What makes two layouts "the same view": docks, split tree, the areas, the widths and which tabs
  * sit in which pane. Which tab is active or focused is not layout.
  */
 function fingerprint(layout: SavedLayout): string {
-  const { root, panes, dock, shares } = layout.panes ?? { panes: {} };
+  const { root, panes, dock, shares, areas } = layout.panes ?? { panes: {} };
   // A baseline saved before panels could fold has no `collapsed`: same as none folded.
   const { collapsed, flexes, open, foldedSides, ...dockRest } = layout.dock;
   return JSON.stringify({
@@ -155,8 +155,14 @@ function fingerprint(layout: SavedLayout): string {
     root,
     tabs: Object.fromEntries(Object.entries(panes).map(([id, pane]) => [id, pane.tabs])),
     docked: dock ?? null,
-    shares: readColumnShares(shares),
+    // With areas the widths of the row's columns are those of the area used last, which is not layout.
+    ...(areas === undefined ? { shares: readColumnShares(shares) } : { areas: areas.map(areaPrint) }),
   });
+}
+
+/** An area as layout: its documents and widths, not its active document or how many columns it shows. */
+function areaPrint({ id, panes, width, from, order, shares }: AreaSnapshot): unknown {
+  return { id, panes, width: Math.round(width * 1000), from, order, shares: readColumnShares(shares) };
 }
 
 function sortedEntries<T>(record: Readonly<Record<string, T>> | undefined): [string, T][] {

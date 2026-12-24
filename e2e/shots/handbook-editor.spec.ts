@@ -1,4 +1,4 @@
-/** Handbook: the window, the menus above a note, the palettes and two columns. */
+/** Handbook: the window, the menus above a note, the palettes, two columns and two areas. */
 import type { Page } from '@playwright/test';
 import { openMenu } from '../fixtures/menu';
 import { setEditorMode } from '../fixtures/editor-mode';
@@ -7,6 +7,15 @@ import { around, expect, makeWorkspaces, openNote, settle, shoot, test } from '.
 /** Folds a folder of the Files tree that stands open. */
 async function fold(page: Page, name: string): Promise<void> {
   await page.locator('app-dock[side="left"] .node.folder', { hasText: name }).first().click();
+}
+
+/** Opens a note as a tab of its own: an Enter alone replaces an unchanged one. */
+async function openBeside(page: Page, name: string): Promise<void> {
+  await page.keyboard.press('Control+P');
+  await page.keyboard.type(name);
+  await expect(page.locator('app-palette .item').first()).toContainText(name);
+  await page.keyboard.press('Control+Enter');
+  await expect(page.locator('app-band-bar .tab', { hasText: name }).last()).toBeVisible();
 }
 
 test('handbook: window, menus, editor, palettes, columns', async ({ page }) => {
@@ -67,10 +76,7 @@ test('handbook: window, menus, editor, palettes, columns', async ({ page }) => {
   await page.keyboard.press('Control+Alt+B');
   await page.keyboard.press('Control+B');
   await settle(page, { width: 1650, height: 860 });
-  await page.keyboard.press('Control+P');
-  await page.keyboard.type('Route plan');
-  await expect(palette.locator('.item').first()).toContainText('Route plan');
-  await page.keyboard.press('Control+Enter');
+  await openBeside(page, 'Route plan');
   await expect(page.locator('app-editor .cm-content', { hasText: 'each under an hour' })).toBeVisible();
   await page.locator('app-editor .cm-line', { hasText: 'each under an hour' }).click();
   await expect(page.locator('app-editor').filter({ visible: true })).toHaveCount(2);
@@ -86,4 +92,20 @@ test('handbook: window, menus, editor, palettes, columns', async ({ page }) => {
   await expect(slash).toBeVisible();
   const column = await around(page, 12, slash, page.locator('.cm-completionInfo').first(), fresh.locator('.cm-line').first());
   await shoot(page, 'slash-menu', column);
+
+  // Two areas, each with a tab row of its own.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Backspace');
+  await page.locator('app-band-bar .tab', { hasText: 'untitled' }).locator('.close').last().click();
+  await settle(page, { width: 1650, height: 860 });
+  await openBeside(page, 'Opening day');
+  await page.locator('app-band-bar .tab', { hasText: 'Route plan' }).last().click();
+  await page.keyboard.press('Alt+Shift+Equal');
+  await expect(page.locator('app-pane-pager')).toHaveCount(2);
+  const [left, right] = [page.locator('app-pane-pager').first(), page.locator('app-pane-pager').nth(1)];
+  await left.locator('.tab', { hasText: 'Spring launch' }).last().click();
+  await openBeside(page, 'Flyer text');
+  await right.locator('.tab', { hasText: 'Route plan' }).last().click();
+  await right.locator('.cm-line', { hasText: 'each under an hour' }).click();
+  await shoot(page, 'areas');
 });

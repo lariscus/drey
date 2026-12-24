@@ -42,6 +42,11 @@ export interface Command {
    */
   hidden?: boolean;
   /**
+   * Why the command cannot run now, in words for the owner; `null` or absent -- it can. The palette greys its row and
+   * shows the reason; its chord and a call by id then do nothing.
+   */
+  blocked?: () => string | null;
+  /**
    * `payload` carries optional context from the invoker (SDK 1.9: a tag
    * pill click runs `search.open` with `{ tag }`); keyboard invocations
    * pass none.
