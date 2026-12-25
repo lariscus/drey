@@ -6,7 +6,8 @@ import { test, expect } from './fixtures/drey';
  * Markdown view, with one list beside both, and keeps the threads in its main side.
  */
 
-test.use({ launchArgs: ['--force-device-scale-factor=1'] });
+// The sample plugin is off in the other specs.
+test.use({ launchArgs: ['--force-device-scale-factor=1'], appConfig: { plugins: { disabled: [] } } });
 
 const plan = (page: Page): Locator => page.locator('.comment-page');
 const cards = (page: Page): Locator => plan(page).locator('app-review-card');
@@ -15,8 +16,8 @@ async function openPlan(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1680, height: 900 });
   await page.keyboard.press('Control+Shift+P');
   await page.locator('.palette input').fill('>plan with comments');
-  await page.waitForTimeout(300);
-  await page.keyboard.press('Enter');
+  // The command is there once the plugin runs.
+  await page.locator('.palette .item', { hasText: 'open the plan with comments' }).click();
   await expect(plan(page).locator('.cr')).toBeVisible({ timeout: 20_000 });
 }
 
