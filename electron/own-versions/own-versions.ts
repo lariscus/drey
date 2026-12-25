@@ -32,6 +32,8 @@ export interface OwnVersionsDeps {
   readonly folder: () => string;
   /** The installed plugins as they lie on the disk. */
   readonly manifests: () => Promise<readonly PluginManifest[]>;
+  /** The names of all plugins by id, also of those Drey ships. */
+  readonly pluginNames: () => Promise<ReadonlyMap<string, string>>;
   /** Puts the way back into the Start menu. */
   readonly shortcut: () => void;
   readonly now: () => Date;
@@ -89,12 +91,12 @@ export class OwnVersions {
 
   /** What the owner changed since the version that worked was left; null when that cannot be said. */
   async changed(): Promise<ChangedSettings | null> {
-    const [{ worked }, manifests] = [await this.state(), await this.deps.manifests()];
+    const [{ worked }, names] = [await this.state(), await this.deps.pluginNames()];
     const copy = this.deps.home.settingsOf(worked);
     if ((await this.deps.settings.list(copy)) === null) {
       return null;
     }
-    const nameOfPlugin = (id: string): string => manifests.find((manifest) => manifest.id === id)?.name ?? id;
+    const nameOfPlugin = (id: string): string => names.get(id) ?? id;
     return changedSince({ copy, places: this.deps.places, cipher: this.deps.cipher, nameOfPlugin });
   }
 

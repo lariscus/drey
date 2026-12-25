@@ -134,6 +134,7 @@ export class VersionBench {
       drey: this.drey, program: path.join(this.root, 'app', 'drey.exe'), log: path.join(this.root, 'drey.log'),
       folder: () => this.folder,
       manifests: () => Promise.resolve(fs.existsSync(path.join(plugins, 'crew', 'plugin.json')) ? [this.manifest(this.pluginVersion())] : []),
+      pluginNames: () => Promise.resolve(new Map([['crew', 'Crew']])),
       shortcut: () => (this.shortcuts += 1),
       now: () => this.now(),
     });

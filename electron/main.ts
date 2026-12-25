@@ -147,7 +147,9 @@ async function followOwnVersions({ appConfig }: AppServices, { versions }: NonNu
   const problem = await versions.takeProblem();
   await shown;
   if (problem !== null) {
-    await new PluginDialogs(() => mainWindow.current).ask({ kind: 'warning', message: i18n.t('own_versions.problem.title'), detail: problem, buttons: ['OK'], cancel: 0 });
+    const box = { type: 'warning' as const, title: 'Drey', message: i18n.t('own_versions.problem.title'), detail: problem, buttons: ['OK'], noLink: true };
+    const owner = mainWindow.current;
+    await (owner === null ? dialog.showMessageBox(box) : dialog.showMessageBox(owner, box));
   }
 }
 

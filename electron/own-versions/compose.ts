@@ -32,6 +32,7 @@ export interface OwnVersionParts {
 
 export interface OwnVersionWiring extends Pick<OwnVersionSourceDeps, 'folder' | 'work'> {
   readonly manifests: () => Promise<readonly PluginManifest[]>;
+  readonly pluginNames: () => Promise<ReadonlyMap<string, string>>;
 }
 
 /** Own versions go over the installed Drey of Windows: not over a development run, the portable one, or another system. */
@@ -65,7 +66,7 @@ export function settleOwnVersions(): Promise<Settled> {
   }).settle();
 }
 
-export function ownVersionsOf({ folder, work, manifests }: OwnVersionWiring): OwnVersionParts {
+export function ownVersionsOf({ folder, work, manifests, pluginNames }: OwnVersionWiring): OwnVersionParts {
   const { home, packages, settings, serviceHome } = rooms();
   const versions = new OwnVersions({
     home,
@@ -79,6 +80,7 @@ export function ownVersionsOf({ folder, work, manifests }: OwnVersionWiring): Ow
     log: logFileLocation() ?? home.log,
     folder,
     manifests,
+    pluginNames,
     shortcut: () => layShortcut(home),
     now: () => new Date(),
   });

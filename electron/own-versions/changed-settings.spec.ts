@@ -40,7 +40,7 @@ describe('the settings changed since a copy', () => {
 
   it('of a plugin and of Drey Service carry the name of theirs', async () => {
     const was = { 'data/plugins/terminal/config.json': { confirmClose: true }, 'engine/config.json': { 'service.idleMinutes': 5 } };
-    expect(await changed(was, { 'data/plugins/terminal/config.json': { confirmClose: false }, 'engine/config.json': { 'service.idleMinutes': 9 } })).toEqual({ settings: ['Drey Service: Idle minutes', 'Terminal: Confirm close'], keys: [] });
+    expect(await changed(was, { 'data/plugins/assistant/config.json': { promptsSeeded: ['v'] }, 'data/plugins/terminal/config.json': { confirmClose: false }, 'engine/config.json': { 'service.idleMinutes': 9 } })).toEqual({ settings: ['Drey Service: Idle minutes', 'Terminal: Confirm close'], keys: [] });
   });
 
   it('name a changed key by itself, not one that was only sealed again, and never a value', async () => {

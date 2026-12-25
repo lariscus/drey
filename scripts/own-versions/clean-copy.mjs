@@ -65,12 +65,15 @@ export function makeCleanCopy(repoRoot, commit) {
   }
 }
 
-/** Gives the copy its version. Git does not see it, so that the build does not call itself changed by hand. */
+/** Written anew by each build, the second with other line ends. Git does not look at them, so that the build does not call itself changed by hand. */
+const WRITTEN_BY_BUILD = ['package.json', 'src/assets/licenses.json'];
+
+/** Gives the copy its version. */
 export function setVersion(copy, version) {
   const file = path.join(copy, 'package.json');
   const text = readFileSync(file, 'utf8');
   writeFileSync(file, text.replace(/"version": "[^"]+"/, `"version": "${version}"`));
-  git(copy, 'update-index', '--assume-unchanged', 'package.json');
+  git(copy, 'update-index', '--assume-unchanged', ...WRITTEN_BY_BUILD);
 }
 
 export function removeCopy(copy) {

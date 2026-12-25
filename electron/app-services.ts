@@ -486,6 +486,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     : ownVersionsOf({
         folder: () => appConfig.get().updates.ownFolder,
         manifests: () => host.installedManifests(),
+        pluginNames: () => host.pluginNames(),
         work: async (next) => ({
           agents: (await dreyService.workAtQuit(QUIT_WAITS_MS)).count,
           agentsStay: await dreyService.update.wouldStay(next),

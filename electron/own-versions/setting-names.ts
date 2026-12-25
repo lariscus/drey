@@ -59,9 +59,12 @@ export function nameOfSetting(place: string): string | null {
   return inWords(place);
 }
 
+/** What plugins note among their settings; nobody set it: the vaults that got the example prompts. */
+const NOTED = [/^promptsSeeded(\.|$)/];
+
 /** The name of a setting of a plugin or of Drey Service, of which only the key is known: `confirmClose` is "Confirm close". */
-export function nameOfForeignSetting(owner: string, place: string): string {
-  return `${owner}: ${inWords(place)}`;
+export function nameOfForeignSetting(owner: string, place: string): string | null {
+  return NOTED.some((noted) => noted.test(place)) ? null : `${owner}: ${inWords(place)}`;
 }
 
 function inWords(place: string): string {

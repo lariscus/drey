@@ -503,6 +503,11 @@ export class PluginHost {
     return installed(await this.pluginsOnDisk(() => undefined));
   }
 
+  /** The name of every plugin there is, those Drey ships included, by its id. */
+  async pluginNames(): Promise<ReadonlyMap<string, string>> {
+    return new Map((await this.pluginsOnDisk(() => undefined)).map(({ manifest: { id, name } }) => [id, name]));
+  }
+
   /** The names of the installed plugins that run on this Drey and would not run on one with another SDK. */
   async pluginsStoppedBy(sdk: HostVersions['sdk']): Promise<string[]> {
     const now = hostVersions(app.getVersion());
