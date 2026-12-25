@@ -85,6 +85,20 @@ describe('Voice', () => {
     expect(texts()).toEqual(['Eins ist da.', 'Neu ist das.']);
   });
 
+  it('is one reading from the first words to the end, also while the next sentence is still written', async () => {
+    const { voice: made, asked } = await voice();
+    const seen: boolean[] = [];
+    made.subscribe(() => seen.push(made.reading));
+    made.hear(PANEL, answer('Eins ist da. Zw'));
+    await asked[0]!.end({ kind: 'said' });
+    expect([made.speaking, made.reading]).toEqual([false, true]);
+    made.press();
+    expect([made.reading, made.on]).toEqual([false, true]);
+    made.hear(PANEL, answer('Eins ist da. Zwei ist da. D'));
+    expect(asked).toHaveLength(1);
+    expect(seen).toEqual([true, true, false]);
+  });
+
   it('reads the conversation that answers, whatever another one shows', async () => {
     const { voice: made, asked, texts } = await voice();
     made.hear(PANEL, answer('Eins ist da. Z'));

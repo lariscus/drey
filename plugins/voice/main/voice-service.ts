@@ -89,7 +89,7 @@ export class VoiceService {
     const choice = await this.store.get();
     const model = choice.model === null ? 'no_model' : await readModel(choice.model);
     const voices = typeof model === 'string' ? [] : model.voices;
-    const voice = choice.voice !== null && voices.includes(choice.voice) ? choice.voice : (voices[0] ?? null);
+    const voice = choice.voice !== null && voices.includes(choice.voice) ? choice.voice : (voices.find((name) => /anna/i.test(name)) ?? voices[0] ?? null);
     const fault = (await this.programFault(choice, typeof model === 'string')) ?? (typeof model === 'string' ? model : null);
     const setup: VoiceSetup = { program: choice.program, model: choice.model, voices, voice, speed: choice.speed, fault };
     if (fault !== null || choice.program === null || choice.model === null || voice === null) {

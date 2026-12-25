@@ -28,6 +28,8 @@ export class Voice {
   private current: object | null = null;
   /** How many pieces of its answer were handed on. */
   private said = 0;
+  /** What `reading` was when it was last told. */
+  private told = false;
 
   constructor(private readonly deps: VoiceDeps) {
     this.speaker = deps.speaker({ changed: () => this.changed(), failed: (words) => this.failed(words) });
@@ -39,6 +41,11 @@ export class Voice {
 
   get speaking(): boolean {
     return this.speaker.speaking;
+  }
+
+  /** From the first words of an answer that is read to its last sound, also while the next sentence is still written. */
+  get reading(): boolean {
+    return this.speaking || (this.isOn && this.found?.fault == null && this.said !== Infinity && this.onScreen()?.state === 'writing');
   }
 
   /** null until the main side answered. */
@@ -57,15 +64,15 @@ export class Voice {
     this.changed();
   }
 
-  /** The one button: stops while it speaks, else switches reading on or off. */
+  /** The one button: stops while it reads, else switches reading on or off. */
   press(): void {
-    if (this.speaking) {
+    if (this.reading) {
       this.stop();
       return;
     }
     this.isOn = !this.isOn;
     this.deps.keep(this.isOn);
-    const answer = this.current === null ? null : (this.screens.get(this.current) ?? null);
+    const answer = this.onScreen();
     if (this.isOn && answer !== null) {
       // An answer that is written now is read from its start; one that stands there was not asked for.
       this.said = answer.state === 'writing' ? 0 : Infinity;
@@ -89,6 +96,7 @@ export class Voice {
     } else if (answer !== null && this.isOn && screen === this.current) {
       this.read(answer);
     }
+    this.follow();
   }
 
   /** The conversation is closed. */
@@ -98,12 +106,14 @@ export class Voice {
       this.current = null;
       this.speaker.stop();
     }
+    this.follow();
   }
 
   /** Silent at once; the rest of this answer is not read. */
   stop(): void {
     this.said = Infinity;
     this.speaker.stop();
+    this.follow();
   }
 
   tryIt(): void {
@@ -115,6 +125,10 @@ export class Voice {
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  private onScreen(): ScreenAnswer | null {
+    return this.current === null ? null : (this.screens.get(this.current) ?? null);
   }
 
   private read(answer: ScreenAnswer): void {
@@ -133,7 +147,15 @@ export class Voice {
     void this.look().catch(() => undefined);
   }
 
+  /** Tells when reading began or ended without a sound that says so: a word more of an answer is no news. */
+  private follow(): void {
+    if (this.reading !== this.told) {
+      this.changed();
+    }
+  }
+
   private changed(): void {
+    this.told = this.reading;
     [...this.listeners].forEach((listener) => listener());
   }
 }

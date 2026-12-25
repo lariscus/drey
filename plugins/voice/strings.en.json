@@ -1,6 +1,7 @@
 {
   "voice.command": "Read answers aloud, or stop reading",
   "voice.button.read": "Read answers aloud",
+  "voice.button.off": "Answers are read aloud. Click to switch it off.",
   "voice.button.stop": "Stop reading",
   "voice.button.missing": "Read answers aloud: {reason} Click to open the settings.",
   "voice.failed": "The speech program ended without a sound. The rest of this answer is not read aloud.",

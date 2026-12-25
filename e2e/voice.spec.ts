@@ -117,13 +117,17 @@ test('an answer is read sentence by sentence, a new message stops it, and the pl
   });
 
   await test.step('sentences in order, while the answer is written', async () => {
+    await expect(button).toHaveAttribute('data-voice', 'off');
     await expect(button).toHaveAttribute('title', 'Read answers aloud');
+    const place = await button.boundingBox();
     await button.click();
+    await expect(button).toHaveAttribute('data-voice', 'on');
     await expect(button).toHaveAttribute('aria-pressed', 'true');
     await ask(page, 'Lies vor');
     write('Der erste Satz ist da. Der zweite');
     await expect.poll(texts).toEqual(['Der erste Satz ist da.']);
     await expect(button).toHaveAttribute('title', 'Stop reading');
+    expect(await button.boundingBox()).toEqual(place);
     write(' Satz ist auch da.\n\n```\nnpm test\n```\n\nUnd hang bleibt offen. Danach');
     await expect.poll(texts).toEqual(['Der erste Satz ist da.', 'Der zweite Satz ist auch da.', 'Hier steht Code.', 'Und hang bleibt offen.']);
     expect((await heard(page)).voiceStarts).toBeGreaterThanOrEqual(3);
@@ -133,7 +137,7 @@ test('an answer is read sentence by sentence, a new message stops it, and the pl
     const { voiceStops } = await heard(page);
     await page.keyboard.type('Und jetzt?');
     await page.keyboard.press('Enter');
-    await expect(button).toHaveAttribute('title', 'Read answers aloud');
+    await expect(button).toHaveAttribute('data-voice', 'on');
     expect((await heard(page)).voiceStops).toBeGreaterThan(voiceStops);
     write(' kommt noch etwas.');
     const first = answer;
@@ -142,6 +146,17 @@ test('an answer is read sentence by sentence, a new message stops it, and the pl
     write('Die neue Antwort. U');
     await expect.poll(() => texts().at(-1)).toBe('Die neue Antwort.');
     expect(texts()).toHaveLength(5);
+  });
+
+  await test.step('the button silences the answer that is written, and once more puts reading off and on', async () => {
+    await button.click();
+    await expect(button).toHaveAttribute('data-voice', 'on');
+    await button.click();
+    await expect(button).toHaveAttribute('data-voice', 'off');
+    await button.click();
+    await expect(button).toHaveAttribute('data-voice', 'reading');
+    await expect.poll(texts).toHaveLength(6);
+    expect(texts().at(-1)).toBe('Die neue Antwort.');
   });
 
   await test.step('switched off, it leaves no button, no command and no sound', async () => {

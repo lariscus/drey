@@ -1,7 +1,10 @@
 // i18n: catalog
-/** The one button of the voice, in the composer's tool row: read aloud, stop, or what is missing. */
+/** The one button of the voice, in the composer's tool row: a loudspeaker crossed out or on, stop, or what is missing. */
 import type { ConversationStrip, DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import type { Voice } from './voice.js';
+
+const ICONS = { missing: 'volume-x', off: 'volume-x', on: 'volume-2', reading: 'square' } as const;
+const TITLES = { off: 'voice.button.read', on: 'voice.button.off', reading: 'voice.button.stop' } as const;
 
 export const SETTINGS_PAGE = 'voice';
 
@@ -17,17 +20,18 @@ export function voiceButton(api: Pick<DreyPluginApi, 'i18n' | 'ui' | 'commands'>
     let drawn = '';
     const draw = (): void => {
       const fault = voice.setup?.fault ?? null;
-      const look = fault !== null ? 'missing' : voice.speaking ? 'speaking' : voice.on ? 'on' : 'off';
-      const title = fault !== null ? api.i18n.t('voice.button.missing', { reason: api.i18n.t(`voice.fault.${fault}`) }) : api.i18n.t(look === 'speaking' ? 'voice.button.stop' : 'voice.button.read');
+      const look = fault !== null ? 'missing' : voice.reading ? 'reading' : voice.on ? 'on' : 'off';
+      const title = look === 'missing' ? api.i18n.t('voice.button.missing', { reason: api.i18n.t(`voice.fault.${fault!}`) }) : api.i18n.t(TITLES[look]);
       if (`${look}|${title}` === drawn) {
         return;
       }
       drawn = `${look}|${title}`;
       button.dataset['voice'] = look;
       button.title = title;
-      button.setAttribute('aria-label', title);
+      // Pressed says on and off, so its name stays; a stop is another act.
+      button.setAttribute('aria-label', look === 'on' ? api.i18n.t('voice.button.read') : title);
       button.setAttribute('aria-pressed', String(fault === null && voice.on));
-      button.replaceChildren(api.ui.icon(look === 'speaking' ? 'square' : 'volume-2'));
+      button.replaceChildren(api.ui.icon(ICONS[look]));
     };
     button.addEventListener('click', () => (voice.setup?.fault != null ? openVoiceSettings(api) : voice.press()));
     host.append(button);

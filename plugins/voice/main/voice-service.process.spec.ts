@@ -50,6 +50,13 @@ describe('the speech program', () => {
     expect(description.replace(/^#.*$/m, '')).not.toMatch(/hf:|gone/);
   });
 
+  it('starts with Anna where the folder holds her, else with the first voice', async () => {
+    await writeFile(path.join(model, 'adam.safetensors'), '');
+    expect((await service.choose({ model })).voice).toBe('anna');
+    await rm(path.join(model, 'anna.safetensors'));
+    expect((await service.choose({ model })).voice).toBe('adam');
+  });
+
   it('remembers the choice for the next start', async () => {
     await service.choose({ program: process.execPath });
     await service.choose({ model });
