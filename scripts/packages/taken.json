@@ -365,6 +365,7 @@
   {"to":"shared/node/git-env.ts","names":["gitEnv"],"runtime":true,"test":false},
   {"to":"shared/node/process-tree.ts","names":["WAITED_KILL","killTree"],"runtime":true,"test":false},
   {"to":"shared/node/process-tree.ts","names":["killTree"],"runtime":true,"test":false},
+  {"to":"shared/node/program-search.ts","names":["findOnPath","pathOnlySearch","userEnvironment"],"runtime":true,"test":false},
   {"to":"shared/note-changed.ts","names":["NoteChangedError"],"runtime":true,"test":false},
   {"to":"shared/note-changed.ts","names":["NoteChangedError"],"runtime":true,"test":true},
   {"to":"shared/note-search.ts","names":["findLines"],"runtime":true,"test":false},
