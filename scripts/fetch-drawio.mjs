@@ -32,7 +32,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cacheHolds, cachedWebappPaths, drawioCacheDir, installFromCache, webappIsMissing, webappPaths } from './fetch-drawio-lib.mjs';
+import { cacheHolds, cachedWebappPaths, drawioCacheDir, fetchPatiently, installFromCache, webappIsMissing, webappPaths } from './fetch-drawio-lib.mjs';
 import { zipEntries } from './zip-entries.mjs';
 
 
@@ -94,10 +94,7 @@ if (cacheHolds(cacheDir, VERSION)) {
 }
 
 console.log(`Downloading draw.io ${VERSION} …`);
-const response = await fetch(URL);
-if (!response.ok) {
-  throw new Error(`download failed: ${response.status} ${response.statusText} (${URL})`);
-}
+const response = await fetchPatiently(URL);
 const archive = Buffer.from(await response.arrayBuffer());
 const digest = createHash('sha256').update(archive).digest('hex');
 if (digest !== SHA256) {
@@ -121,10 +118,7 @@ for (const entry of zipEntries(archive)) {
   kept++;
   bytes += entry.data.length;
 }
-const license = await fetch(LICENSE_URL);
-if (!license.ok) {
-  throw new Error(`licence download failed: ${license.status} (${LICENSE_URL})`);
-}
+const license = await fetchPatiently(LICENSE_URL);
 writeFileSync(path.join(target, 'LICENSE'), await license.text());
 writeFileSync(path.join(target, '.version'), `${VERSION}\n`);
 rmSync(cached.dir, { recursive: true, force: true });

@@ -136,3 +136,21 @@ export function installFromCache(cacheDir, version, target) {
   cpSync(dir, target, { recursive: true, filter: (file) => file !== stamp });
   cpSync(stamp, path.join(target, WEBAPP_STAMP));
 }
+
+/** Waits before the second, third and fourth try. */
+const PAUSES_MS = [2_000, 10_000, 30_000];
+
+/** A server that is briefly away (5xx, 429, no connection) is asked again; any other refusal is final. */
+export async function fetchPatiently(url, { get = fetch, pause = (ms) => new Promise((done) => setTimeout(done, ms)) } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    const answer = await get(url).catch((error) => error);
+    if (!(answer instanceof Error) && answer.ok) {
+      return answer;
+    }
+    const passing = answer instanceof Error || answer.status >= 500 || answer.status === 429;
+    if (!passing || attempt === PAUSES_MS.length) {
+      throw new Error(`download failed: ${answer instanceof Error ? (answer.cause?.message ?? answer.message) : answer.status} (${url})`);
+    }
+    await pause(PAUSES_MS[attempt]);
+  }
+}

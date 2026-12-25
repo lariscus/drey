@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cacheHolds, cachedWebappPaths, drawioCacheDir, ensureWebapp, installFromCache, pinnedWebappVersion, webappCopyNeeded, webappIsMissing, webappPaths } from './fetch-drawio-lib.mjs';
+import { cacheHolds, cachedWebappPaths, drawioCacheDir, ensureWebapp, fetchPatiently, installFromCache, pinnedWebappVersion, webappCopyNeeded, webappIsMissing, webappPaths } from './fetch-drawio-lib.mjs';
 
 /**
  * The draw.io web app of a checkout (D-192): a checkout that never fetched it, one that holds the pinned version, and
@@ -182,5 +182,32 @@ describe('whether the build copies the web app into the plugin output', () => {
   it('copies when the source has no stamp or an empty one (nothing says what it holds)', () => {
     expect(need({ built: '12.34.56' })).toBe(true);
     expect(need({ source: '', built: '' })).toBe(true);
+  });
+});
+
+describe('fetchPatiently', () => {
+  const server = (...answers) => {
+    const waited = [];
+    const get = async () => {
+      const status = answers.shift();
+      if (status === 0) {
+        throw new TypeError('fetch failed');
+      }
+      return { ok: status === 200, status };
+    };
+    return { waited, over: { get, pause: async (ms) => void waited.push(ms) } };
+  };
+
+  it('asks a server again that was briefly away', async () => {
+    const { waited, over } = server(503, 0, 200);
+    expect((await fetchPatiently('x:', over)).status).toBe(200);
+    expect(waited).toHaveLength(2);
+  });
+
+  it('gives up after four tries, and at once on a refusal', async () => {
+    await expect(fetchPatiently('x:', server(503, 503, 503, 503, 200).over)).rejects.toThrow('503');
+    const refused = server(404, 200);
+    await expect(fetchPatiently('x:', refused.over)).rejects.toThrow('404');
+    expect(refused.waited).toEqual([]);
   });
 });
