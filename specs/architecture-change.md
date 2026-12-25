@@ -20,6 +20,9 @@ others. A file of its own is named `<something>.change.md`; Drey offers to show 
 
 - verdict: changes
 - why: A save gives up when another program holds the note. You have to notice it and press Ctrl+S again.
+- asks: behaviour; false: "A save that finds the note locked fails with an error." in
+  docs/architecture/capabilities/saving.md
+- asks: component; missing: "A queue decides when a locked save is tried again."
 - new: SaveRetryQueue in src/app/services; decides: when a locked save is tried again; not: whether the file may be replaced
 - edge: EditorService -> SaveRetryQueue: later
 - change: NoteManager.saveNote: answers "locked", where it was an error
@@ -54,6 +57,7 @@ lines, set in by two spaces. The list ends at the first page line or at the next
 |---|---|---|
 | `verdict` | `fits`, or `changes` | once |
 | `why` | The reason, for somebody who does not know the code | once |
+| `asks` | Which sentence about the architecture becomes false or is missing: see below | with `changes` at least once, with `fits` never |
 | `new` | `Name in folder; decides: ...; not: ...` for a component, `Component.member: ...` for a member, `note:save: ...` for a channel | any |
 | `edge` | `A -> B: member`: A begins to use this member of B. The member can be left out | any |
 | `change` | `Component: ...` or `Component.member: ...`: what becomes different | any |
@@ -69,6 +73,31 @@ lines, set in by two spaces. The list ends at the first page line or at the next
 - A component that **moves** stands under `gone` and under `new` with the same name.
 - A **channel** such as `note:save` and a **command** such as `terminal.openAt` stand under `new`, `change` and `gone` by
   their id. A command whose first part is also an exported name is read as a member of that component.
+
+### What asks
+
+A person is asked because the picture he has of the project becomes wrong. An `asks` line says where, in one sentence he
+can judge without the code:
+
+```
+- asks: behaviour; false: "Only the active vault is watched." in docs/architecture/building-blocks/vault.md
+- asks: interface; missing: "The engine offers agents a tool that reads one skill."
+```
+
+The first word says what kind of change it is:
+
+| Word | Means |
+|---|---|
+| `interface` | An interface between components comes, goes or becomes different |
+| `behaviour` | A component does something else for those who use it, seen from the outside |
+| `component` | A component comes or goes |
+| `block` | A large functional block comes or goes |
+
+- `false` quotes a sentence that stands on the page now and is not true afterwards. The words are the ones of the page.
+  Spaces, line breaks and the signs of Markdown do not matter: `**active**` and `active` are the same.
+- `missing` is one whole sentence that is true afterwards and that no page says yet. It has at least five words and a
+  point, question mark or exclamation mark at its end.
+- The path is written as in a page line, without quotation marks around it.
 
 ## The page texts
 
@@ -126,6 +155,9 @@ member for sure, the calls nobody could place, the decisions, and what the readi
 `changeFactsOf` of `packages/code-facts` makes them from the facts of a commit. That reader also knows which channels
 there are; the check does not ask for them yet.
 
+- `asks` is looked up on the pages. A `false` sentence that the page does not say is a contradiction, and so is a `missing`
+  one that a page says already. Whoever checks names all architecture pages of the project. Without that list, or when
+  one of them could not be read, a `missing` sentence is `unchecked`.
 - Two more weights: `contradicts` when code, decisions or pages say otherwise, and `not_found`.
 - **A name that is not among the facts is "not found among the exported names".** The check never says that it does not
   exist.

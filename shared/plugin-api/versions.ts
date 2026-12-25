@@ -104,8 +104,9 @@
  * 1.231 (ADR-0159): `api.ui.createChangeReport`: the report of a planned architecture change, which the owner confirms or sends back, over what `checkChange` of `shared/architecture-change/` answers.
  * 1.233 (ADR-0159): `api.ui.createChangedPage`: one page of a planned change on its own, and `ChangeReportCallbacks.onShowPlace` for a report whose pages its caller shows beside it, with `onShowLine`, `onOpenFile`, `onShowFunction` and the fields `inPicture`, `otherUsers` and `alsoServes`.
  * 1.234: a strip hears the answer on screen (`ConversationScreen.answer`, `ScreenAnswer`): its words while they are written, never the thinking, the steps or the user's words. `conversations.registerStrip` takes a `place`: `composer` is the tool row beside the microphone.
+ * 1.235 (ADR-0159): `CheckedChange.asks`: the report of a planned architecture change names, under *Why*, the sentences of the pages that become false and those that are missing.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 234 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 235 } as const;
 
 /**
  * Lifecycle status, reported to the renderer (`PluginDescriptorForRenderer`)

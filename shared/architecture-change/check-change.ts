@@ -1,3 +1,4 @@
+import { askFindings } from './check-asks';
 import { CodeCheck } from './check-code';
 import type { CheckedChange, Standing } from './checked-change';
 import type { CodeReading } from './code-facts';
@@ -7,17 +8,19 @@ import type { PlannedChange } from './planned-change';
 import { isUnread, weavePages, type ReadPage } from './weave';
 
 /** The facts do not hold what it would take to say more. */
-const OPEN: readonly FindingKind[] = ['not_checked', 'not_all_read', 'edge_known', 'decision_not_accepted'];
+const OPEN: readonly FindingKind[] = ['not_checked', 'not_all_read', 'edge_known', 'decision_not_accepted', 'sentence_not_looked_up'];
 const NO_FACTS = { names: [], decisions: [], leftOut: [] };
 
 /**
  * Compares a planned change with the facts of the code and with the pages as they read now. It changes neither.
- * Without facts every line is `unchecked`, never right.
+ * Without facts every line about the code is `unchecked`, never right. `allPages` names every architecture page of the
+ * project: without them nobody can say that a sentence is missing.
  */
-export function checkChange(change: PlannedChange, code: CodeReading, pageOf: ReadPage): CheckedChange {
+export function checkChange(change: PlannedChange, code: CodeReading, pageOf: ReadPage, allPages: readonly string[] | null = null): CheckedChange {
   const codeUnread = 'unread' in code ? code.unread : null;
   const check = new CodeCheck(change, 'unread' in code ? NO_FACTS : code);
   const found = codeUnread === null ? check.findings(pageOf) : [];
+  const asked = askFindings(change.asks, pageOf, allPages);
   const pages = pagesOf(change, pageOf);
   const byLine = new Map<number, Finding[]>();
   for (const finding of found) {
@@ -27,6 +30,8 @@ export function checkChange(change: PlannedChange, code: CodeReading, pageOf: Re
   const checked = <T extends { readonly line: number }>(items: readonly T[]): readonly (T & { readonly standing: Standing })[] => items.map((item) => ({ ...item, standing: standing(item.line) }));
   return {
     change,
+    // What the pages say does not hang on the facts of the code.
+    asks: change.asks.map((one) => ({ ...one, standing: standingOf(asked.filter(({ line }) => line === one.line)) })),
     newComponents: checked(change.newComponents),
     newMembers: checked(change.newMembers),
     edges: checked(change.edges),
@@ -40,7 +45,7 @@ export function checkChange(change: PlannedChange, code: CodeReading, pageOf: Re
     pagesNotCompared: pages.notCompared,
     codeUnread,
     leftOut: 'unread' in code ? [] : code.leftOut,
-    findings: [...change.findings, ...found, ...pages.findings].sort((a, b) => a.line - b.line),
+    findings: [...change.findings, ...asked, ...found, ...pages.findings].sort((a, b) => a.line - b.line),
   };
 }
 

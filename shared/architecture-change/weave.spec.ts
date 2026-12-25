@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseChange, weaveChange, type Finding, type PageReading } from './index';
 
-const CHAPTER = '### Architecture change\n- verdict: changes\n- why: x\n\n';
+const CHAPTER = '### Architecture change\n- verdict: changes\n- why: x\n- asks: behaviour; missing: "Something is new about the parts here."\n\n';
 const PAGE = ['---', 'title: x', '---', '# T', '', 'intro', '', '## A', '', 'a', '', '### A1', '', 'a1', '', '### A2', '', 'a2', '', '## B', '', '```md', '## A', '```', '', 'b', ''].join('\n');
 
 function weave(pages: string, now: PageReading = PAGE, confirmed: PageReading = now): string | null | readonly Finding['kind'][] {

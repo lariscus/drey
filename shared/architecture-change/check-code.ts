@@ -1,7 +1,7 @@
 import type { Affected, UnsureCall } from './checked-change';
 import type { CodeFacts, ExportedName, KnownDecision } from './code-facts';
 import { findingOf, type Finding, type FindingKind, type FindingNames } from './findings';
-import { isId, memberOf, movedIn, ownerOf, type PlannedChange, type PlannedComponent, type PlannedDecision, type PlannedEdge, type PlannedItem } from './planned-change';
+import { isId, isUnknownId, memberOf, movedIn, ownerOf, type PlannedChange, type PlannedComponent, type PlannedDecision, type PlannedEdge, type PlannedItem } from './planned-change';
 import { codeNamesIn, FILE_END, membersIn, WORD } from './text-names';
 import type { ReadPage } from './weave';
 
@@ -181,10 +181,8 @@ export class CodeCheck {
     return leftOut.length === 0 ? [] : found('not_all_read', line, { name, other: `${leftOut.slice(0, SHOWN).join(', ')}${more}` });
   }
 
-  /** The id of a channel or a command. One such as `terminal.open` looks like a member, but nobody exports a `terminal`. */
   private isUnknownId({ target }: PlannedItem): boolean {
-    const owner = ownerOf(target);
-    return isId(target) || (memberOf(target) !== null && /^\p{Ll}/u.test(owner) && !this.byName.has(owner) && !this.comes.has(owner));
+    return isUnknownId(target, (owner) => this.byName.has(owner) || this.comes.has(owner));
   }
 
   /** Whether what changes or goes was found. */

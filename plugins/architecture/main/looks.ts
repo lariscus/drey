@@ -121,8 +121,8 @@ export class Looks {
       if (change === null) {
         throw new Error('This text is no planned change.');
       }
-      const pageOf = await new Pages(root).forChange(change.pages.map(({ page }) => page));
-      const checked = checkChange(change, code === null ? { unread: 'not read' } : changeFactsOf(code.facts, code.unread), pageOf);
+      const { pageOf, all } = await new Pages(root).forChange(change);
+      const checked = checkChange(change, code === null ? { unread: 'not read' } : changeFactsOf(code.facts, code.unread), pageOf, all);
       const { affected, others } = code === null ? { affected: [], others: 0 } : usersOfChange(code.map, checked);
       this.last = { key, checked: { ...checked, affected, otherUsers: others } };
     }

@@ -1,6 +1,7 @@
 import { findingOf, type Finding } from './findings';
 import type { LineRange } from './markdown-page';
-import type { PlannedComponent, PlannedDecision, PlannedEdge, PlannedItem } from './planned-change';
+import { isPagePath } from './page-path';
+import { ASKING, type PlannedAsk, type PlannedComponent, type PlannedDecision, type PlannedEdge, type PlannedItem } from './planned-change';
 
 /** One `- key: value` of the chapter, wrapped lines joined. */
 export interface Entry {
@@ -17,6 +18,19 @@ const ITEM = new RegExp(`^(${NAME}(?:\\.${NAME})?|[\\w-]+(?:[.:][\\w-]+)+)(?:\\s
 /** At the end; the look back keeps a long run from being tried from each of its places. */
 const SLASHES = /(?<!\/)\/+$/;
 const DECISION = /^(?:(ADR-\d+)\s+(fits|replaced)|(new))\s*(?::\s*(.*))?$/s;
+
+const ASK = /^(\w+)\s*;\s*(?:false\s*:\s*"(.+)"\s+in\s+(.+)|missing\s*:\s*"(.+)")$/s;
+
+/** `behaviour; false: "A sentence." in docs/a.md`, or `interface; missing: "A sentence."` */
+export function askOf({ value, line }: Entry): PlannedAsk | null {
+  const [, kind, quoted, page = '', missing] = ASK.exec(value) ?? [];
+  const about = ASKING.find((known) => known === kind?.toLowerCase());
+  const sentence = (quoted ?? missing ?? '').trim();
+  if (about === undefined || sentence === '' || (quoted !== undefined && !isPagePath(page))) {
+    return null;
+  }
+  return { about, says: quoted === undefined ? 'missing' : 'false', sentence, page, line };
+}
 
 /** `Name in folder; decides: ...; not: ...` */
 export function componentOf({ value, line }: Entry): PlannedComponent | null {
@@ -53,18 +67,20 @@ export function decisionOf({ value, line }: Entry): PlannedDecision | null {
 }
 
 const ROW = /^([-*+])\s+(\*\*)?([\p{L}][\p{L}\p{N}_-]*)(?:\s*:\s*\*\*|\*\*\s*:|\s*:)\s*(.*)$/u;
-const TEXT_KEYS = new Set(['why', 'verdict']);
+/** Their value is no name of the code: backticks in it stay. */
+const TEXT_KEYS = new Set(['why', 'verdict', 'asks']);
 
 /** What a line of each key looks like, for the finding that it could not be read. */
 export const FORMS: Readonly<Record<string, string>> = {
   verdict: '- verdict: changes',
+  asks: `- asks: <${ASKING.join('|')}>; false: "<sentence>" in <page>, or - asks: <${ASKING.join('|')}>; missing: "<sentence>"`,
   new: '- new: Name in folder; decides: ...; not: ..., or - new: Component.member: ..., or - new: note:save: ...',
   edge: '- edge: Component -> Component: member',
   change: '- change: Component: ..., or - change: Component.member in path: ...',
   gone: '- gone: Component, or - gone: Component.member in path: ...',
   decision: '- decision: ADR-0001 fits: ..., or - decision: ADR-0001 replaced: ..., or - decision: new: ...',
 };
-const ANY_FORM = '- key: value, with one of the keys verdict, why, new, edge, change, gone, decision';
+const ANY_FORM = '- key: value, with one of the keys verdict, why, asks, new, edge, change, gone, decision';
 
 /** Gathers the rows of a list line by line; the parts of a wrapped value are joined at the end. */
 class RowReader {

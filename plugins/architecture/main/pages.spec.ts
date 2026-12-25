@@ -11,7 +11,7 @@ const HOME = 'docs/architecture';
 const row = (name: string): string => `| \`${name}\` | something |`;
 const table = (...names: string[]): string => ['| Component | Decides |', '|---|---|', ...names.map(row)].join('\n');
 const CHANGE = (page: string, text: string): string =>
-  ['# Waits', '', '### Architecture change', '', '- verdict: changes', '- why: Because.', '- change: Saver: waits', '', `<!-- page: ${page} -->`, '', '````markdown', text, '````', '', '<!-- end of pages -->', ''].join('\n');
+  ['# Waits', '', '### Architecture change', '', '- verdict: changes', '- why: Because.', '- asks: behaviour; missing: "Something is new about the parts here."', '- change: Saver: waits', '', `<!-- page: ${page} -->`, '', '````markdown', text, '````', '', '<!-- end of pages -->', ''].join('\n');
 
 let folder = '';
 let root = '';
@@ -61,6 +61,15 @@ describe('the page of a component', () => {
     expect((await place({ change })).notCompared?.path).toBe(`${HOME}/README.md`);
     // Another page that names it can still be read.
     expect((await place({ ...about('Saver'), change, page: pages[1]!.path })).page?.title).toBe('Saving');
+  });
+
+  it('is looked through for the sentences a change says are missing', async () => {
+    const asks = async (sentence: string): Promise<unknown> => {
+      const text = CHANGE(`${HOME}/README.md`, '# The whole\n\n`Saver` waits.').replace('Something is new about the parts here.', sentence);
+      return (await looks.look(root, { kind: 'change', text }))!.change!.checked.asks?.map(({ standing }) => standing);
+    };
+    expect(await asks('Saver and Reader are parts of it.')).toEqual(['contradicts']);
+    expect(await asks('Saver and Reader wait for it.')).toEqual(['agrees']);
   });
 
   it('is never read through a link that leads out of the project', async () => {

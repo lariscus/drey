@@ -1,7 +1,7 @@
 import type { ChangedPage } from './changed-page';
 import type { CodeSpot } from './code-facts';
 import type { Finding } from './findings';
-import type { PlannedChange, PlannedComponent, PlannedDecision, PlannedEdge, PlannedItem } from './planned-change';
+import type { PlannedAsk, PlannedChange, PlannedComponent, PlannedDecision, PlannedEdge, PlannedItem } from './planned-change';
 
 /**
  * What the code says to a line: it `agrees`, as everything the line needs was looked up and fits, it `contradicts`, a name
@@ -30,6 +30,8 @@ export interface UnsureCall extends CodeSpot {
 /** A planned change after it was compared with the code and the pages. */
 export interface CheckedChange {
   readonly change: PlannedChange;
+  /** SDK 1.235. */
+  readonly asks?: readonly Checked<PlannedAsk>[];
   readonly newComponents: readonly Checked<PlannedComponent>[];
   readonly newMembers: readonly Checked<PlannedItem>[];
   readonly edges: readonly Checked<PlannedEdge>[];

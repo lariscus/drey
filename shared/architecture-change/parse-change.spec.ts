@@ -6,7 +6,13 @@ import { changesOn, comparePage, parseChange, sentenceOf, weaveChange } from './
 
 const textOf = (file: string): string => readFileSync(join(__dirname, file), 'utf8').replaceAll('\r\n', '\n');
 const fixture = (name: string): string => textOf(`fixtures/${name}.md`);
-const chapter = (...rows: readonly string[]): string => ['### Architecture change', ...rows, ...(rows[0]?.includes('changes') ? ['<!-- end of pages -->'] : [])].join('\n');
+const ASKS = '- asks: behaviour; missing: "Something is new about the parts here."';
+/** With the line every change needs, before its first page line. */
+function chapter(...rows: readonly string[]): string {
+  const page = rows.findIndex((row) => row.startsWith('<!--'));
+  const at = page < 0 ? rows.length : page;
+  return ['### Architecture change', ...(rows[0]?.includes('changes') ? [...rows.slice(0, at), ASKS, ...rows.slice(at), '<!-- end of pages -->'] : rows)].join('\n');
+}
 const kinds = (text: string): readonly string[] => parseChange(text).findings.map(({ kind, weight }) => `${weight} ${kind}`);
 
 /** Takes a text in as the chapter `## Plan`: headings of the second level outside of code blocks go down by one. */
@@ -75,6 +81,27 @@ describe('parseChange', () => {
     expect(examples.map(({ verdict, findings }) => [verdict, findings])).toEqual([['changes', []], ['fits', []]]);
   });
 
+  it('needs to know which sentence about the architecture becomes false or is missing', () => {
+    const asks = (...lines: readonly string[]): ReturnType<typeof parseChange> => parseChange(['### Architecture change', '- verdict: changes', '- why: x', ...lines, '- change: A: x', '<!-- end of pages -->'].join('\n'));
+    const says = (...lines: readonly string[]): readonly string[] => asks(...lines).findings.map(({ kind, weight }) => `${weight} ${kind}`);
+    expect(asks('- asks: behaviour; false: "Only the `active` vault', '  is watched." in docs/a b.md', '- asks: Interface; missing: "A part offers a "tool" to agents."')).toMatchObject({
+      findings: [],
+      asks: [
+        { about: 'behaviour', says: 'false', sentence: 'Only the `active` vault is watched.', page: 'docs/a b.md', line: 4 },
+        { about: 'interface', says: 'missing', sentence: 'A part offers a "tool" to agents.', page: '', line: 6 },
+      ],
+    });
+    expect(says()).toEqual(['refused changes_without_asks']);
+    expect(kinds(chapter('- verdict: fits', '- why: x', ASKS))).toEqual(['refused fits_and_asks']);
+    for (const wrong of ['- asks: speed; missing: "One two three four five."', '- asks: block; false: "One two three four five."', '- asks: block; false: "One two." in ../a.md', '- asks: block; missing: ""', '- asks: block']) {
+      expect(says(wrong)).toEqual(['refused unreadable']);
+    }
+    for (const short of ['Four words are few.', 'It has no point at its end', 'This is one sentence. This is another one.']) {
+      expect(says(`- asks: block; missing: "${short}"`)).toEqual(['refused no_sentence']);
+    }
+    expect(says('- asks: block; missing: "A program of others, e.g. Blender, can ask."')).toEqual([]);
+  });
+
   it('refuses an unknown key by its name', () => {
     const { findings } = parseChange(chapter('- verdict: changes', '- why: x', '- change: A: x', '- move: A to b'));
     expect(findings.map(sentenceOf)).toEqual(['The key "move" is not known.']);
@@ -83,7 +110,7 @@ describe('parseChange', () => {
   it('reads what only the form is wrong of, and says so', () => {
     const change = parseChange(chapter('* **Verdict:** changes.', '- why: x', 'goes on', '- change: `A.b`: x', '', 'More words.').replace('<!-- end', '<!-- End'));
     expect(change).toMatchObject({ verdict: 'changes', why: 'x goes on', changed: [{ target: 'A.b', text: 'x' }] });
-    expect(change.findings.map(({ kind, weight, line }) => [kind, weight, line])).toEqual([['loose_form', 'noted', 2], ['loose_form', 'noted', 5], ['unread_text', 'noted', 7], ['loose_form', 'noted', 8]]);
+    expect(change.findings.map(({ kind, weight, line }) => [kind, weight, line])).toEqual([['loose_form', 'noted', 2], ['loose_form', 'noted', 5], ['unread_text', 'noted', 7], ['loose_form', 'noted', 9]]);
   });
 
   it('reads names, channels, files and text with a semicolon', () => {
@@ -124,14 +151,14 @@ describe('parseChange', () => {
 
   it('leaves what stands after the last line to the text around it, and says so', () => {
     const change = parseChange(`${chapter('- verdict: changes', '- why: x', '- change: A: x')}\n\n- gone: B\n`);
-    expect(change).toMatchObject({ gone: [], findings: [{ kind: 'after_end', line: 7 }] });
+    expect(change).toMatchObject({ gone: [], findings: [{ kind: 'after_end', line: 8 }] });
     expect(kinds(`${pageText('<!-- page: a.md -->', '## A')}\n<!-- page: b.md; gone -->`)).toContain('refused stray_page');
   });
 
   it('names signs in a page text that cannot be seen, but not those of an emoji', () => {
     const { findings } = parseChange(pageText('<!-- page: a.md -->', '## A\n\nx\u200by \u{e0041}\u202e'));
     expect(findings.map(sentenceOf)).toEqual(['The text for "## A" holds signs that cannot be seen: U+200B in line 3 of the text, U+E0041 in line 3 of the text, U+202E in line 3 of the text']);
-    expect(findings).toMatchObject([{ weight: 'noted', line: 8 }]);
+    expect(findings).toMatchObject([{ weight: 'noted', line: 9 }]);
     expect(kinds(pageText('<!-- page: a.md -->', '## A\n\n\u{1f469}\u{1f3fd}\u200d\u{1f4bb} \u2764\ufe0f\u200d\u{1f525}\tx'))).toEqual([]);
   });
 

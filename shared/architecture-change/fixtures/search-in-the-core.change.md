@@ -4,6 +4,7 @@
 
 - verdict: changes
 - why: Search belongs to the plugin Tags today. Who switches Tags off has no search and no list of tasks.
+- asks: block; missing: "Search is a part of the core, but it is started by PluginHost and PluginHostService, before the first plugin."
 - gone: TagIndex: SectionIndex takes its place
 - new: SectionIndex in electron/search; decides: which sections of the notes are found; not: what is done with a hit
 - gone: SearchSession

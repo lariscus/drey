@@ -18,7 +18,7 @@ const PICTURE: FunctionPicture = {
 const name = (own: string, file: string, members: readonly string[]): ExportedName => ({ name: own, file, members, users: [] });
 const NAMES = [name('Editor', 'app/Editor.ts', ['save']), name('Saver', 'app/Saver.ts', ['ask', 'send']), name('Notes', 'main/Notes.ts', ['save']), name('Files', 'main/Files.ts', ['write']), name('Clock', 'main/Clock.ts', ['now'])];
 const checked = (...rows: readonly string[]): CheckedChange =>
-  checkChange(parseChange(['# A change', '', '### Architecture change', '', '- verdict: changes', '- why: Because.', ...rows, '', '<!-- end of pages -->', ''].join('\n')), { names: NAMES, decisions: [], leftOut: [] }, () => null);
+  checkChange(parseChange(['# A change', '', '### Architecture change', '', '- verdict: changes', '- why: Because.', '- asks: behaviour; missing: "Something is new about the parts here."', ...rows, '', '<!-- end of pages -->', ''].join('\n')), { names: NAMES, decisions: [], leftOut: [] }, () => null);
 
 describe('a planned change on the picture of a function', () => {
   it('puts a new component into a free row beside its partner, with its lines, and marks what changes', () => {

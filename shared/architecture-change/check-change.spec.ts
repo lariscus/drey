@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkChange, comparePage, parseChange, sentenceOf, weaveChange, type CheckedChange, type CodeFacts, type CodeReading } from './index';
+import { checkChange, comparePage, parseChange, sentenceOf, weaveChange, type CheckedChange, type CodeFacts, type CodeReading, type ReadPage } from './index';
 
 const FACTS: CodeFacts = {
   names: [
@@ -13,8 +13,10 @@ const FACTS: CodeFacts = {
 };
 const PAGE = '# Saving\n\n## Parts\n\n`Saver` writes.\n';
 
+const ASKS = '- asks: behaviour; false: "Saver writes." in a.md';
+
 function check(rows: string, code: CodeReading = FACTS): CheckedChange {
-  return checkChange(parseChange(`### Architecture change\n- verdict: changes\n- why: x\n${rows}\n\n<!-- end of pages -->\n`), code, () => PAGE);
+  return checkChange(parseChange(`### Architecture change\n- verdict: changes\n- why: x\n${ASKS}\n${rows}\n\n<!-- end of pages -->\n`), code, () => PAGE, ['a.md']);
 }
 const said = (checked: CheckedChange): readonly string[] => checked.findings.map((finding) => `${finding.weight}: ${sentenceOf(finding)}`);
 
@@ -24,6 +26,27 @@ describe('checkChange', () => {
     expect(checked.findings).toEqual([]);
     expect([...checked.newComponents, ...checked.edges, ...checked.changed, ...checked.decisions].map(({ standing }) => standing)).toEqual(['agrees', 'agrees', 'agrees', 'agrees']);
     expect(checked.affected).toEqual([{ file: 'src/main.ts', names: [], uses: 'Saver' }]);
+  });
+
+  it('looks the sentences up that ask the owner, however the page writes them', () => {
+    const page = '# Saving\n\nOnly the **active** vault\nis [watched](a.md) by `Saver`.\n\n- One of these words is here.\n\n<!-- Nobody reads this hidden sentence. -->\n\n```text\nThis one is only an example.\n```\n';
+    const ask = (says: string, all: readonly string[] | null = ['a.md', 'b.md'], pageOf: ReadPage = (path) => (path === 'a.md' ? page : '# B\n')): readonly string[] => {
+      const checked = checkChange(parseChange(`### Architecture change\n- verdict: changes\n- why: x\n- asks: behaviour; ${says}\n- change: Saver: x\n<!-- end of pages -->`), FACTS, pageOf, all);
+      return [checked.asks?.[0]?.standing ?? '', ...checked.findings.filter(({ line }) => line === 4).map(({ kind }) => kind)];
+    };
+    for (const same of ['Only the active vault is watched by Saver.', 'Only the *active*   vault is watched by `Saver`.']) {
+      expect(ask(`false: "${same}" in a.md`)).toEqual(['agrees']);
+      expect(ask(`missing: "${same}"`)).toEqual(['contradicts', 'sentence_there']);
+    }
+    for (const other of ['Only the active vaults are watched.', 'ne of these word', 'Nobody reads this hidden sentence.', 'This one is only an example.', 'watched by Saver. One of these']) {
+      expect(ask(`false: "${other}" in a.md`)).toEqual(['contradicts', 'sentence_not_there']);
+    }
+    expect(ask('false: "Only the active vault is watched by Saver." in b.md')).toEqual(['contradicts', 'sentence_not_there']);
+    expect(ask('false: "x" in a.md', null, () => null)).toEqual(['contradicts', 'no_page']);
+    expect(ask('missing: "Every folder is watched by it."')).toEqual(['agrees']);
+    // Nobody named the pages, or one could not be read: then it is not said that no page has the sentence.
+    expect(ask('missing: "Every folder is watched by it."', null)).toEqual(['unchecked', 'sentence_not_looked_up']);
+    expect(ask('missing: "Every folder is watched by it."', ['a.md'], () => ({ unread: 'too large' }))).toEqual(['unchecked', 'sentence_not_looked_up']);
   });
 
   it('says of a name it does not know only that it was not found', () => {
@@ -108,7 +131,7 @@ describe('checkChange', () => {
   it('finds everything weaving stops at', () => {
     const text = (path: string, name: string): string => `<!-- page: ${path} -->\n\n\`\`\`markdown\n${name}\n\nx\n\`\`\`\n`;
     for (const pages of [text('docs/a.md', '# Saving') + text('docs/A.md', '## Parts'), text('a.md', '## Other') + text('b.md', '## Parts'), text('a.md', '## Parts\n\n[x]: y') + text('a.md', '## Parts')]) {
-      const change = parseChange(`### Architecture change\n- verdict: changes\n- why: x\n${pages}\n<!-- end of pages -->`);
+      const change = parseChange(`### Architecture change\n- verdict: changes\n- why: x\n${ASKS}\n${pages}\n<!-- end of pages -->`);
       const woven = weaveChange(change, () => PAGE, () => PAGE);
       expect(woven.woven ? [] : woven.findings).not.toEqual([]);
       expect(checkChange(change, FACTS, () => PAGE).findings).toEqual(expect.arrayContaining([...(woven.woven ? [] : woven.findings)]));

@@ -50,6 +50,7 @@ const CHANGE = `# Prices are kept for a while
 
 - verdict: changes
 - why: The same price is asked for again and again.
+- asks: component; missing: "A PriceMemory keeps the prices for a while."
 - new: PriceMemory in src/prices; decides: how long a price is kept; not: what something costs
 - edge: Basket -> PriceMemory: recall
 - change: Basket.add: asks the memory first
@@ -72,6 +73,7 @@ const UNCOVERED = `# The bell rings twice
 
 - verdict: changes
 - why: Nobody hears it.
+- asks: behaviour; missing: "The bell rings twice for every sale."
 - change: Bell.ring: rings twice
 
 <!-- end of pages -->

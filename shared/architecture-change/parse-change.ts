@@ -1,11 +1,12 @@
 import { findingOf, type Finding, type FindingKind } from './findings';
 import { MOST_TEXT, readMarkdownPage, withoutEnd, type MarkdownPage, type PageHeading } from './markdown-page';
-import { componentOf, decisionOf, edgeOf, entriesIn, FORMS, itemOf, memberItemOf, type Entry } from './parse-items';
+import { askOf, componentOf, decisionOf, edgeOf, entriesIn, FORMS, itemOf, memberItemOf, type Entry } from './parse-items';
 import { endMark, firstMark, PageTexts, strayMarks } from './parse-pages';
+import { isWholeSentence } from './page-sentences';
 import type { PlannedChange, PlannedItem } from './planned-change';
 
 const CHAPTER = 'Architecture change';
-const KEYS = ['verdict', 'why', 'new', 'edge', 'change', 'gone', 'decision'];
+const KEYS = ['verdict', 'why', 'asks', 'new', 'edge', 'change', 'gone', 'decision'];
 /** These stand there once. */
 const SINGLE = ['verdict', 'why'];
 
@@ -93,6 +94,7 @@ function changeFrom(entries: readonly Entry[], before: readonly Finding[]): Plan
     title: '',
     verdict: one('verdict', ['fits', 'changes']),
     why: of('why')[0]?.value ?? '',
+    asks: each(of('asks'), askOf),
     newComponents: each(of('new').filter((entry) => !isMember(entry)), componentOf),
     newMembers: each(of('new').filter(isMember), memberItemOf),
     edges: each(of('edge'), edgeOf),
@@ -103,11 +105,12 @@ function changeFrom(entries: readonly Entry[], before: readonly Finding[]): Plan
   };
   const silent = ({ text }: PlannedItem): boolean => text === '';
   [...change.changed, ...change.newMembers].filter(silent).forEach(({ target, line }) => findings.push(findingOf('says_nothing', line, { name: target })));
+  change.asks.filter(({ says, sentence }) => says === 'missing' && !isWholeSentence(sentence)).forEach(({ sentence, line }) => findings.push(findingOf('no_sentence', line, { name: sentence })));
   return { ...change, findings };
 }
 
 /** Whether verdict, reason and lines go together. */
-function verdictFindings({ verdict, why, findings, ...change }: PlannedChange, line: number): readonly Finding[] {
+function verdictFindings({ verdict, why, asks, findings, ...change }: PlannedChange, line: number): readonly Finding[] {
   const { newComponents, newMembers, edges, changed, gone, pages } = change;
   // A decision that is replaced or still to be written changes the architecture, also without a line about the code.
   const decided = change.decisions.filter(({ stance }) => stance !== 'fits');
@@ -121,6 +124,12 @@ function verdictFindings({ verdict, why, findings, ...change }: PlannedChange, l
   }
   if (verdict === 'fits' && items) {
     found.push('fits_with_items');
+  }
+  if (verdict === 'fits' && asks.length > 0) {
+    found.push('fits_and_asks');
+  }
+  if (verdict === 'changes' && asks.length === 0 && !findings.some(({ kind, names }) => kind === 'unreadable' && names.name?.startsWith('asks:') === true)) {
+    found.push('changes_without_asks');
   }
   // A line that could not be read was meant to say something.
   if (verdict === 'changes' && !items && !findings.some(({ weight }) => weight === 'refused')) {

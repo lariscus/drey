@@ -7,6 +7,8 @@ export interface PlannedChange {
   /** Null when the chapter gives none. */
   readonly verdict: 'fits' | 'changes' | null;
   readonly why: string;
+  /** What of the owner's picture of the project becomes wrong or is missing: the reason to ask him. */
+  readonly asks: readonly PlannedAsk[];
   readonly newComponents: readonly PlannedComponent[];
   /** New members of components, channels and commands. */
   readonly newMembers: readonly PlannedItem[];
@@ -17,6 +19,19 @@ export interface PlannedChange {
   readonly pages: readonly PageStep[];
   /** Where the text does not keep the form. With a refused one the change must not be used. */
   readonly findings: readonly Finding[];
+}
+
+/** What kind of change it is that asks: an interface, what a component does for others, a component, a large block. */
+export const ASKING = ['interface', 'behaviour', 'component', 'block'] as const;
+
+export interface PlannedAsk {
+  readonly about: (typeof ASKING)[number];
+  /** `false`: the sentence stands on `page` and is not true afterwards. `missing`: it stands nowhere yet and is true then. */
+  readonly says: 'false' | 'missing';
+  readonly sentence: string;
+  /** Empty for a missing one. */
+  readonly page: string;
+  readonly line: number;
 }
 
 /** What a line is about, and what is said of it. `line` counts from 1 in the text the change was read from. */
@@ -79,6 +94,10 @@ export const ownerOf = (target: string): string => target.split('.')[0] ?? targe
 export const memberOf = (target: string): string | null => target.split('.')[1] ?? null;
 /** An id that cannot be a component or a member of one. */
 export const isId = (target: string): boolean => !/^[\p{L}_$][\p{L}\p{N}_$]*(?:\.[\p{L}_$][\p{L}\p{N}_$]*)?$/u.test(target);
+
+/** The id of a channel or a command. One such as `terminal.open` looks like a member, but nobody exports a `terminal`. */
+export const isUnknownId = (target: string, isName: (owner: string) => boolean): boolean =>
+  isId(target) || (memberOf(target) !== null && /^\p{Ll}/u.test(target) && !isName(ownerOf(target)));
 
 /** Components the plan takes from one folder and puts in another: they stand among what goes and what comes. */
 export function movedIn({ gone, newComponents }: PlannedChange): ReadonlySet<string> {
