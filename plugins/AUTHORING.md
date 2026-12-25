@@ -140,7 +140,7 @@ Everything on screen is English and comes from a catalog ([ADR-0091](../docs/09_
 const line = api.i18n.lookup('note-tools.count.words', { n: 12 });
 ```
 
-- A key starts with your plugin id. A key of another owner, or a message that is not valid ICU, makes the whole plugin fail to load; Settings says which key it was.
+- A key starts with your plugin id, followed by segments of small letters, digits and underscores, joined by dots: `note-tools.count.no_words`, not `note-tools.count.noWords`. A key of another owner, or a message that is not valid ICU, makes the whole plugin fail to load; Settings says which key it was.
 - Keys that start otherwise need their area in the manifest: `"textAreas": ["drawer.menu"]` covers `drawer.menu` and every key under it. An area has one owner. Drey refuses a plugin whose id or area meets the area of a plugin that Drey ships or that was installed before, and an area that holds a key of the core. The areas of Crew are reserved for it ([`reserved-text-areas.ts`](../electron/plugin-host/reserved-text-areas.ts)). Installing such a package fails with a sentence that names the area. Prefer your id: a later Drey may use any other area itself.
 - `lookup` takes any key; `t` takes a `MessageKey` and is checked by the compiler; a small `shared/message-keys.d.ts` adds the keys of your plugin to that type (copy the one of `plugins/tasks/`). A missing key never throws: the key itself is shown, and the console names it once.
 - Fill every placeholder. For numbers, dates, durations and money use the helpers of `I18n` (`formatNumber`, `formatDate`, `formatDuration`, `formatCurrency` and others) and put the result in as a parameter.

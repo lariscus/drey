@@ -1,5 +1,5 @@
 /** The consumer's side: the one line that names its Drey, and the places where types, specs and e2e look for it. */
-import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, rmSync, rmdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, rmdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Refusal, filesOfPackage, writeFiles } from './kit.mjs';
 
@@ -28,19 +28,31 @@ export function writePin(project, pin) {
 const MARK = '.kit';
 
 /**
- * Links the kit: `.drey` is the kit's folder, and its packages are unpacked into `node_modules/@drey`. They are no
- * links, because Node looks for what a package needs from where the package really lies. Returns their manifests.
+ * Links the kit: `.drey-kit` is the kit's folder, and its packages are unpacked into `node_modules/@drey`. They are no
+ * links, because Node looks for what a package needs from where the package really lies.
  */
 export function linkKit(project, folder, pin) {
   const archives = path.join(folder, 'packages');
   const packages = readdirSync(archives).map((archive) => filesOfPackage(path.join(archives, archive)));
   unpackPackages(project, packages, pin);
-  const link = path.join(project, '.drey');
+  const link = path.join(project, '.drey-kit');
   const there = lstatSync(link, { throwIfNoEntry: false });
   if (there?.isSymbolicLink()) removeLink(link);
   else if (there) throw new Refusal(`${link} is in the way: it is not the link use:drey makes. Move it away.`);
   symlinkSync(folder, link, 'junction');
-  return packages.map(manifestOf);
+}
+
+/**
+ * Removes a `.drey` that links into the kits folder: `.drey` is where a workspace keeps its files, and they would be
+ * written into the shared kit through it. A real folder, or a link elsewhere, is the project's. Says whether it did.
+ */
+export function removeLinkAsDrey(project, kits) {
+  const link = path.join(project, '.drey');
+  if (!lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) return false;
+  const inside = path.relative(path.resolve(kits), path.resolve(project, readlinkSync(link)));
+  if (inside === '' || inside.startsWith('..') || path.isAbsolute(inside)) return false;
+  removeLink(link);
+  return true;
 }
 
 const manifestOf = (files) => JSON.parse(files.get('package.json')().toString('utf8'));
@@ -74,12 +86,13 @@ const installedVersion = (project, name) => {
   }
 };
 
-/** What the project still has to install itself, each as `name@range`. */
-export function stillNeeded(project, packages, electron) {
-  const needs = new Map();
-  for (const { dependencies = {}, peerDependencies = {}, peerDependenciesMeta = {} } of packages) {
-    for (const [name, range] of Object.entries({ ...dependencies, ...peerDependencies })) if (!name.startsWith('@drey/') && !peerDependenciesMeta[name]?.optional) needs.set(name, range);
-  }
-  const missing = [...needs].filter(([name]) => installedVersion(project, name) === null).map(([name, range]) => `${name}@${range}`);
+/**
+ * What the project still has to install itself, each as `name@version`: what `needs` lists (the `devDependencies` of the
+ * kit's example, at the versions the kit was made with), and Electron in exactly the version this Drey runs in.
+ */
+export function stillNeeded(project, needs, electron) {
+  const missing = Object.entries(needs)
+    .filter(([name]) => name !== 'electron' && installedVersion(project, name) === null)
+    .map(([name, version]) => `${name}@${version}`);
   return installedVersion(project, 'electron') === electron ? missing : [...missing, `electron@${electron}`];
 }

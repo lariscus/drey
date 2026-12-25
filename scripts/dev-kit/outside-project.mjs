@@ -27,7 +27,7 @@ export function makeProject(repoRoot, kitFolder) {
       return spawnSync(process.execPath, [file, ...args], { cwd: project, env, encoding: 'utf8', ...options });
     },
     remove() {
-      for (const link of [path.join(project, '.drey'), installed]) if (existsSync(link)) unlinkSync(link); // before anything walks through them
+      for (const link of [path.join(project, '.drey-kit'), installed]) if (existsSync(link)) unlinkSync(link); // before anything walks through them
       rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     },
   };

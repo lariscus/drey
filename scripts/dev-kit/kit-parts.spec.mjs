@@ -1,10 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildInfo, runtimeManifest } from './app-build.mjs';
-import { linksInside } from './kit-docs.mjs';
+import { exampleManifest } from './example-manifest.mjs';
+import { WHERE_PATHS_LEAD, guidePages, linksInside, replaceSections } from './kit-docs.mjs';
 import { storedFormats } from './manifest.mjs';
 import { closureOf, isLoaded, packagesNamedIn } from './runtime-modules.mjs';
 import { isCopied, removeCopy } from './source-copy.mjs';
@@ -81,5 +82,57 @@ describe('what a kit says', () => {
     const text = '[a](authoring/ui.md#x) [b](../docs/agents/ui.md) [`c`](../shared/plugin-api/) [d](#here) [e](https://example.org)';
     expect(linksInside(text, 'AUTHORING.md', files)).toBe('[a](authoring/ui.md#x) b `c` [d](#here) [e](https://example.org)');
     expect(linksInside('[a](../AUTHORING.md) [b](../../electron/x.ts)', 'authoring/ui.md', files)).toBe('[a](../AUTHORING.md) b');
+  });
+});
+
+describe("the example's list of what to install", () => {
+  const sample = path.join(repoRoot, 'scripts/dev-kit/sample');
+  const own = JSON.parse(readFileSync(path.join(sample, 'package.json'), 'utf8'));
+  /** The package behind each program the example's scripts call. */
+  const PROGRAMS = { tsc: 'typescript', eslint: 'eslint', vitest: 'vitest', playwright: '@playwright/test' };
+
+  it('names every tool its scripts call, every package its files import and what its settings need', () => {
+    const needed = new Set();
+    for (const script of Object.values(own.scripts)) for (const part of script.split('&&')) if (PROGRAMS[part.trim().split(' ')[0]]) needed.add(PROGRAMS[part.trim().split(' ')[0]]);
+    for (const entry of readdirSync(sample, { withFileTypes: true, recursive: true }).filter((one) => one.isFile())) {
+      const text = readFileSync(path.join(entry.parentPath, entry.name), 'utf8');
+      for (const [, name] of text.matchAll(/(?:from|import)\s+'((?:@[\w-]+\/)?[\w-]+)[^']*'/g)) if (!name.startsWith('@drey/') && !name.startsWith('node')) needed.add(name);
+      if (text.includes('@vitest-environment jsdom')) needed.add('jsdom');
+      if (text.includes('"types": ["node"]')) needed.add('@types/node');
+    }
+    expect([...needed].filter((name) => !(name in own.devDependencies))).toEqual([]);
+    for (const name of ['typescript-eslint', 'esbuild', 'electron']) expect(own.devDependencies).toHaveProperty([name]);
+  });
+
+  it('gets what the packages cannot work without, every entry at the version the kit is made with', () => {
+    const packages = [{ dependencies: { '@drey/kernel': '1', yaml: '^2' }, peerDependencies: { eslint: '9', katex: '1' }, peerDependenciesMeta: { katex: { optional: true } } }];
+    const made = exampleManifest({ name: 'x', devDependencies: { vitest: '*' } }, packages, (name) => `${name.length}.0.0`);
+    expect(made).toEqual({ name: 'x', devDependencies: { eslint: '6.0.0', vitest: '6.0.0', yaml: '4.0.0' } });
+  });
+});
+
+describe("the kit's guide", () => {
+  const pages = guidePages(repoRoot);
+
+  it("speaks of a repository of one's own: its folder, its commands, its tutorial", () => {
+    const guide = pages.get('AUTHORING.md');
+    for (const command of ['npm run build:plugins', 'npm run test:plugin', 'npm run dev', 'DREY_BUILD_SAMPLE_PLUGINS']) expect([...pages.values()].join('\n')).not.toContain(command);
+    expect(guide).toContain('`npm run build` (`@drey/plugin-tools/build-plugin.mjs`) writes `dist/<id>/`');
+    expect(guide).toContain('## Manifest');
+    for (const command of ['npm run use:drey -- <kit> --take', 'npm run try', 'tar -a -c -f weblinks.zip', 'Panels and plugins → Install…']) expect(pages.get('TUTORIAL.md')).toContain(command);
+    for (const [name, text] of pages) if (name !== 'TUTORIAL.md') expect(text).toContain(WHERE_PATHS_LEAD);
+  });
+
+  it('shows in its tutorial the example as it is', () => {
+    for (const [, block] of pages.get('TUTORIAL.md').matchAll(/```(?:json|ts)\n([\s\S]*?)```/g)) {
+      const lines = block.split('\n').filter((line) => line.trim() !== '' && !line.startsWith('const plugin') && !line.startsWith('}') && !line.startsWith('export') && !line.startsWith('  activate'));
+      const sources = ['plugin.json', 'main/index.ts', 'renderer/index.ts'].map((file) => readFileSync(path.join(repoRoot, 'scripts/dev-kit/sample/plugin', file), 'utf8').replaceAll('\r\n', '\n')).join('\n');
+      expect(lines.filter((line) => !sources.includes(line))).toEqual([]);
+    }
+  });
+
+  it('stops when a section it replaces is gone', () => {
+    expect(replaceSections('# T\n\n## A\n\nold\n\n## B\n\nkept\n', '## A\n\nnew\n')).toBe('# T\n\n## A\n\nnew\n\n## B\n\nkept\n');
+    expect(() => replaceSections('# T\n', '## Gone\n')).toThrow('no section "## Gone"');
   });
 });

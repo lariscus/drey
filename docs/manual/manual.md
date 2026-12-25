@@ -1183,6 +1183,50 @@ Drey reads the code when you open the view and the commit is a new one. For a
 large project this takes about ten seconds and a gigabyte of memory; the button
 at the top right stops it. The project itself is not changed.
 
+#### Say what your parts and components are
+
+The view needs nothing from you for this. A check that compares what was built
+with what was planned does, such as the command `architecture-check`, which is
+built from Drey's source code with `npm run build:architecture-check`. It asks
+your project for two things, both below `docs/architecture/`:
+
+- **The parts of the code**, in `parts-of-code.yaml`: each part with its folders.
+  An interface that one part defines and another uses is then an agreement
+  between parts. Without the file each top folder is one part, and `plugins/`,
+  `packages/`, `libs/`, `apps/`, `services/` and `modules/` count one part per
+  folder inside.
+- **The names of the components**, on a page with a section *Building block
+  view*: write each name in backticks, or draw it in a Mermaid diagram of that
+  section. A new class that is named there is a component. Any other new class
+  is a helper.
+
+For a plugin with the folders `plugin/renderer`, `plugin/main` and
+`plugin/shared`, `docs/architecture/parts-of-code.yaml` reads:
+
+```yaml
+parts:
+  window side: [plugin/renderer]
+  main side: [plugin/main]
+  links: [plugin/shared]
+```
+
+and `docs/architecture/README.md`:
+
+```markdown
+# Web links: architecture
+
+## Building block view
+
+| Block | Decides |
+|---|---|
+| `LinkPanel` | how the web links of the open note are shown |
+| `LinkIndex` | which links the notes hold |
+```
+
+With these two files the check stops for a new class `LinkIndex`, and for a new
+interface in `plugin/shared` that the window side uses, until a confirmed change
+names it. A new class that no page names is only listed.
+
 ---
 
 ## 13. Diagrams
