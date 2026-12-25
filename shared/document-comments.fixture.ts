@@ -42,15 +42,18 @@ export interface DocumentHarness {
   readonly registry: CommentDocumentRegistry;
   /** What the plugin was asked to keep, in order. */
   readonly asked: unknown[][];
+  /** What Drey's log says for the user. */
+  readonly log: string[];
   /** The questions the user got. */
   readonly questions: { readonly tool: string; readonly reason?: string }[];
   documents: CommentDocument[];
 }
 
-export function documentHarness(documents: CommentDocument[], options: { readonly agrees?: () => boolean } = {}): DocumentHarness {
+export function documentHarness(documents: CommentDocument[], options: { readonly agrees?: () => boolean; readonly limitMs?: number } = {}): DocumentHarness {
   const asked: unknown[][] = [];
+  const log: string[] = [];
   const questions: DocumentHarness['questions'] = [];
-  const registry = new CommentDocumentRegistry();
+  const registry = new CommentDocumentRegistry((message) => log.push(message), options.limitMs);
   const deps: VaultToolDeps = {
     vault: {
       listVaults: () => [{ id: 'notes', name: 'Notes', path: 'C:\\work\\notes', exists: true, active: true } as VaultStatus],
@@ -72,14 +75,14 @@ export function documentHarness(documents: CommentDocument[], options: { readonl
     announceRefresh: () => undefined,
     documents: registry,
   };
-  const harness: DocumentHarness = { tools: new VaultTools(deps), registry, asked, questions, documents };
+  const harness: DocumentHarness = { tools: new VaultTools(deps), registry, asked, log, questions, documents };
   const keep = (...call: unknown[]) => (asked.push(call), Promise.resolve({ kept: true as const, thread: 'new' }));
   const source: CommentDocumentSource = {
     list: async () => harness.documents,
     read: async (id) => harness.documents.find((one) => one.id === id) ?? null,
-    add: (...call) => keep('add', ...call),
-    reply: (...call) => keep('reply', ...call),
-    resolve: (...call) => keep('resolve', ...call),
+    add: (id, comment) => keep('add', id, comment),
+    reply: (id, to, message) => keep('reply', id, to, message),
+    resolve: (id, of, resolved, by) => keep('resolve', id, of, resolved, by),
   };
   registry.register('plans', source);
   return harness;

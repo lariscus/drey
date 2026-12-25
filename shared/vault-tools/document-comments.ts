@@ -3,9 +3,9 @@
  * sent. The folder it belongs to is judged by the read point of every other tool; one that is closed answers like one
  * that does not exist. A program closes only what it began itself: the user closes his own.
  */
-import type { CommentDocuments, CommentKept, DocumentMessage, DocumentText, DocumentThread, OpenedDocument } from '../comment-documents';
+import { placeOfPassage, type CommentDocuments, type DocumentMessage, type DocumentText, type DocumentThread, type OpenedDocument, type Written } from '../comment-documents';
 import { relativeInside } from '../../packages/workspace/src/pia-places';
-import { lineAt, lineStarts, reanchor, sameAuthor } from '../review';
+import { lineAt, lineStarts, sameAuthor } from '../review';
 import { askedToComment, findQuote, oneLine, type CommentCall } from './comments';
 import { fail, ok, plural, refuse, type McpToolResult } from './types';
 
@@ -32,7 +32,9 @@ function placesOf(call: CommentCall, folder: string | null): Place[] {
   });
 }
 
-async function isOpen(call: CommentCall, places: readonly Place[]): Promise<boolean> {
+/** Whether the read point lets the caller into the folder a document belongs to. */
+async function mayRead(call: CommentCall, folder: string | null): Promise<boolean> {
+  const places = placesOf(call, folder);
   for (const { vault, probe } of places) {
     if ((await call.scope.readRefusal(vault, probe, false)) !== null) {
       return false;
@@ -42,8 +44,8 @@ async function isOpen(call: CommentCall, places: readonly Place[]): Promise<bool
 }
 
 /** Something of the document reaches the caller: a *Private* folder binds its conversation, as with a note. */
-async function noteRead(call: CommentCall, places: readonly Place[]): Promise<void> {
-  for (const { vault, probe } of places) {
+async function noteRead(call: CommentCall, { document }: OpenedDocument): Promise<void> {
+  for (const { vault, probe } of placesOf(call, document.folder)) {
     await call.scope.noteRead(vault, probe);
   }
 }
@@ -51,11 +53,11 @@ async function noteRead(call: CommentCall, places: readonly Place[]): Promise<vo
 /** `vault_comments` without a path: the registered documents with an open comment the caller may see. */
 export async function listDocuments(call: CommentCall, documents: CommentDocuments): Promise<McpToolResult> {
   const lines: string[] = [];
-  for (const info of await documents.list()) {
-    const places = placesOf(call, info.folder);
-    const opened = (await isOpen(call, places)) ? await openDocument(call, documents, info.name) : null;
-    const open = opened === null ? 0 : opened.document.threads.filter((thread) => !thread.resolved).length;
-    if (opened !== null && open > 0) {
+  for (const opened of await documents.openAll((folder) => mayRead(call, folder), call.signal)) {
+    const open = opened.document.threads.filter((thread) => !thread.resolved).length;
+    if (open > 0) {
+      // Only what is named in the answer was read by the conversation.
+      await noteRead(call, opened);
       lines.push(`${opened.name}: ${oneLine(opened.document.title)} (${plural(open, 'open thread')})`);
     }
   }
@@ -63,17 +65,12 @@ export async function listDocuments(call: CommentCall, documents: CommentDocumen
   return ok(lines.length === 0 ? `No document besides the notes has open comments. ${notes}` : `Documents with open comments:\n\n${lines.join('\n')}\n\nPass one of these names as \`path\`. ${notes}`);
 }
 
-/** The document `name` when the caller may read it, judged by the folder it names itself. */
+/** The document `name` when the caller may read it. */
 async function openDocument(call: CommentCall, documents: CommentDocuments, name: string): Promise<OpenedDocument | null> {
-  const opened = await documents.open(name);
-  if (opened === null) {
-    return null;
+  const opened = await documents.open(name, (folder) => mayRead(call, folder), call.signal);
+  if (opened !== null) {
+    await noteRead(call, opened);
   }
-  const places = placesOf(call, opened.document.folder);
-  if (!(await isOpen(call, places))) {
-    return null;
-  }
-  await noteRead(call, places);
   return opened;
 }
 
@@ -92,7 +89,7 @@ function placeOf(thread: DocumentThread, texts: readonly DocumentText[]): string
   if (text !== undefined && thread.quote === '') {
     return under;
   }
-  const at = text === undefined ? undefined : reanchor(text.text, { selected_text: thread.quote }).from;
+  const at = text === undefined ? undefined : placeOfPassage(text.text, thread).from;
   return at === undefined ? `detached, it was ${under}` : `${under}, line ${lineAt(lineStarts(text!.text), at)}`;
 }
 
@@ -209,11 +206,17 @@ export class DocumentComments {
     return (await openDocument(this.call, this.documents, name)) ?? refuse(unknown(name));
   }
 
-  private async kept(answer: Promise<CommentKept>, said: (thread: string) => string): Promise<McpToolResult> {
-    const kept = await answer;
-    return kept.kept ? ok(said(kept.thread)) : fail(`Error: ${oneLine(kept.reason, 400)}`);
+  /** What a plugin says of its own accord may quote what the user has not sent: a program gets a sentence of Drey's. */
+  private async kept(answer: Promise<Written>, said: (thread: string) => string): Promise<McpToolResult> {
+    const written = await answer;
+    return written.kept ? ok(said(written.thread)) : fail(NOT_KEPT[written.why]);
   }
 }
+
+const NOT_KEPT: Readonly<Record<'refused' | 'unknown', string>> = {
+  refused: 'Error: the document did not take this. It may have changed or be closed: read it again with vault_comments.',
+  unknown: 'Error: the document gave no valid answer, so this may or may not have been kept. Look with vault_comments before you try again.',
+};
 
 type Write = (opened: OpenedDocument) => Promise<McpToolResult>;
 

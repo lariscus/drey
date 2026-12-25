@@ -31,6 +31,8 @@ export interface DocumentThread {
   readonly heading: string;
   /** The passage, as it stood; '' = the whole part. */
   readonly quote: string;
+  /** Which one it is, counted from 1, where the same words stand in that part more than once; absent: they stood once. */
+  readonly occurrence?: number;
   readonly resolved: boolean;
   /** The first message, then the answers. */
   readonly messages: readonly DocumentMessage[];
@@ -78,16 +80,20 @@ export interface ProgramComment extends ProgramMessage {
   readonly quote: string;
 }
 
-/** Whether the plugin kept it; `reason` is one sentence the program reads. */
+/** Whether the plugin kept it; `reason` is for the log, a program is only told that the document did not take it. */
 export type CommentKept = { readonly kept: true; readonly thread: string } | { readonly kept: false; readonly reason: string };
 
-/** A plugin's documents that take comments, and where their comments are kept. */
+/**
+ * A plugin's documents that take comments, and where their comments are kept. Each call has ten seconds; `signal` ends
+ * when they are over or the caller gave up. An error, a late answer or one of another form goes into Drey's log, and no
+ * word of it to a program.
+ */
 export interface CommentDocumentSource {
-  /** The documents that take comments now. */
-  list(): Promise<readonly CommentDocumentInfo[]>;
-  read(id: string): Promise<CommentDocument | null>;
-  add(id: string, comment: ProgramComment): Promise<CommentKept>;
-  reply(id: string, thread: string, message: ProgramMessage): Promise<CommentKept>;
+  /** The documents that take comments now. Only these are read, and only after their folder was judged. */
+  list(signal: AbortSignal): Promise<readonly CommentDocumentInfo[]>;
+  read(id: string, signal: AbortSignal): Promise<CommentDocument | null>;
+  add(id: string, comment: ProgramComment, signal: AbortSignal): Promise<CommentKept>;
+  reply(id: string, thread: string, message: ProgramMessage, signal: AbortSignal): Promise<CommentKept>;
   /** Asked only for a thread the same program began. */
-  resolve(id: string, thread: string, resolved: boolean, by: Pick<ProgramMessage, 'author' | 'by'>): Promise<CommentKept>;
+  resolve(id: string, thread: string, resolved: boolean, by: Pick<ProgramMessage, 'author' | 'by'>, signal: AbortSignal): Promise<CommentKept>;
 }

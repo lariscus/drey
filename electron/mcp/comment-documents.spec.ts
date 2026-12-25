@@ -41,7 +41,7 @@ it('lets a program read, answer and comment while the plugin runs, and nothing a
   const kept: unknown[] = [];
   const keep = async (id: string, ...said: unknown[]) => (kept.push([id, ...said]), { kept: true as const, thread: 'n1' });
   const report = plan('r1', 'C:/work/notes/projects', [thread('t1'), thread('draft', { sent: false, text: 'not yet' })]);
-  const source: CommentDocumentSource = { list: async () => [report], read: async () => report, add: keep, reply: keep, resolve: keep };
+  const source: CommentDocumentSource = { list: async () => [report], read: async () => report, add: (id, said) => keep(id, said), reply: (id, to, said) => keep(id, to, said), resolve: (id, ...said) => keep(id, ...said) };
   const host = hostOver(registry, (ctx) => void ctx.comments.registerDocuments(source));
   await host.discoverAndActivate();
 
