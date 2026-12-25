@@ -65,6 +65,14 @@ function drey(over: Partial<DreyServiceDeps> & { readonly up?: Partial<ServiceLo
 }
 
 describe('a start', () => {
+  it('is left out once the installer is next', async () => {
+    const { service, spawns } = drey({ installedIn: 'C:/Programs/drey' });
+    const { link } = service.register(fakePart('notes'));
+    expect(await service.update.makeReady({ ask: async () => 0, t: (key) => key })).toBe('gone');
+    expect(await link.start()).toBe('nothing');
+    expect(spawns).toEqual([]);
+  });
+
   it('without a part starts no service, and the page is told that there is nothing to start it for', async () => {
     const { service, spawns } = drey();
     await service.startAll();

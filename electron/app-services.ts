@@ -47,8 +47,8 @@ import { atomicWriteFile } from './safe-file';
 /** What building the services needs from the window-and-lifecycle half. */
 export interface AppServicesDeps {
   readonly getMainWindow: () => BrowserWindow | null;
-  /** Quits through the exit prompt and runs the step once the window is closed. */
-  readonly quitThen: (step: () => void) => void;
+  /** Quits through the exit prompt, makes Drey Service ready for an update, and runs the step once the window is closed. */
+  readonly quitToInstall: (step: () => void) => void;
   /** Confirms an MCP / plugin vault write with the user (ADR-0021). */
   readonly mcpWriteBridge: McpWriteBridge;
   /** Asks the user about one external tool call (ADR-0063). */
@@ -360,6 +360,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     newer: () => i18n.t('settings.service.newer'),
     nothing: () => i18n.t('settings.service.start_nothing'),
     packaged: app.isPackaged,
+    installedIn: app.isPackaged && process.platform === 'win32' ? path.dirname(process.execPath) : null,
     log: consoleLog,
   });
   let sectionIndex: SectionIndex | null = null;
@@ -473,7 +474,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   // Windows NSIS build; main.ts decides when the startup check runs.
   const updateService = new UpdateService({
     getMainWindow: deps.getMainWindow,
-    quitThen: deps.quitThen,
+    quitThen: deps.quitToInstall,
     appConfig,
     pluginsStoppedBy: (sdk) => host.pluginsStoppedBy(sdk),
   });

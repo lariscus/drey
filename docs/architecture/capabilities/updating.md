@@ -8,7 +8,7 @@ Some seconds after a start a box says that a new version is there. You are in th
 
 **The releases on GitHub are the only source.** The library `electron-updater` finds, downloads and checks the file. Drey decides everything around it: when to look, what to ask, when to install.
 
-**Installing is a normal close.** Drey asks about unsaved documents as it always does, and only when the window is really gone does the installer run.
+**Installing is a normal close.** Drey asks about unsaved documents as it always does, and only when the window is really gone does the installer run. Before that, Drey Service hands over its work and leaves, because the installer ends every program that runs from Drey's folder.
 
 ## What your installation can do
 
@@ -44,6 +44,7 @@ flowchart LR
     US --> D["system dialogs"]
     US --> AC["AppConfigStore<br/>switch, choice, skipped version"]
     US --> MW["main window<br/>close, then install"]
+    MW --> UH["UpdateHandover<br/>Drey Service hands over"]
 ```
 
 | Component | Decides | Does not decide |
@@ -52,6 +53,7 @@ flowchart LR
 | `ReleaseLookup` | which release is offered: the newest one the choice allows | whether the user is asked |
 | `electron-updater` | how releases are read, the download and its check | anything unasked: automatic download and install at quit are switched off |
 | `UpdateService` in the window | what the status bar and Settings show | |
+| `UpdateHandover` | how Drey Service is made ready for the installer, and whether you are asked | when the installer runs |
 | `PluginHost` | which installed plugins would stop with another SDK | |
 | `AppConfigStore` | keeps the switch for the look at start, the choice of versions and the skipped version | |
 
@@ -63,6 +65,7 @@ sequenceDiagram
     participant U as UpdateService
     participant G as GitHub
     participant W as Window
+    participant S as Drey Service
     U->>G: is there a newer release?
     G-->>U: version
     U->>Y: Download, Skip this version, Remind me later
@@ -73,6 +76,8 @@ sequenceDiagram
     Y->>U: Install
     U->>W: close
     W->>Y: unsaved documents?
+    W->>S: hand over and leave
+    S-->>W: the process is gone
     W-->>U: closed
     U->>U: at quit, run the installer
     U-->>Y: Drey starts again
@@ -88,6 +93,8 @@ sequenceDiagram
 
 **Cancel at the question about unsaved documents** and Drey stays open.
 
+**The service leaves last.** It is asked after your documents and the plugins, so nothing is handed over for an update you cancel there. Then `UpdateHandover` keeps Drey from starting it again. On Linux nothing ends the running service: it stays, and the new Drey asks it to hand over.
+
 **The installer is visible.** It is the same one that installed Drey, so Windows may warn that the publisher is unknown: the programs are not signed.
 
 ## When it goes wrong
@@ -98,7 +105,8 @@ sequenceDiagram
 | A check that you started | a box with the reason and a hint to the releases page |
 | The download | the Updates section in Settings, under *About*, shows the error |
 | This installation cannot update itself | a box that says so, when you ask |
-| The installer cannot be started at quit | nothing. A line in the log |
+| Drey Service refuses to hand over, or has not left after 20 seconds | a box with the reason: *Wait*, *Install anyway*, which cuts its work off, or *Cancel*. *Wait* asks again, and the box comes back after 20 seconds |
+| The installer cannot be started at quit, or you cancel it | nothing. A line in the log. The work that was handed over goes on at the next start of Drey |
 
 A check that you start and that finds nothing new shows a short line in the status bar, no box. A check is not started while one runs or a download is under way. The state of the flow is held in memory: what Drey knows about a found version is gone after a restart, and the next check finds it again.
 
@@ -116,7 +124,9 @@ Old states are not deleted by themselves. Whoever deletes one deletes its tag to
 
 An update replaces the program. Your notes are in your folders, and everything Drey keeps about you is in its user data folder: settings, versions of notes, the session with unsaved text, installed plugins. Both are apart from the program. A newer Drey reads what an older one wrote ([When a stored format changes](../concepts/stored-formats.md)).
 
-Drey Service may still run the old version. The new Drey asks it to hand over, and [How the service leaves](../building-blocks/drey-service/leaving-and-handing-over.md) tells how that goes. Running agents of Crew go on in the new service, in the same conversation.
+On Windows Drey Service has handed over its work before the installer runs, and [How the service leaves](../building-blocks/drey-service/leaving-and-handing-over.md) tells how that goes. The new Drey starts it again, and running agents of Crew go on there, in the same conversation. In between they pause: as long as the installer is open and Drey starts.
+
+A service that runs from another folder, such as a development checkout, is not touched. The new Drey treats it as at any start.
 
 ## What is sent
 
@@ -132,6 +142,7 @@ Crew's part of Drey Service is another matter: it reads how much of its allowanc
 |---|---|---|
 | Nothing is downloaded or installed unasked | It is your computer and your connection | `update-service.spec.ts` |
 | Installing goes through the ordinary close | No unsaved text may be lost to an update | `update-service.spec.ts` |
+| The installer runs only after the service of this installation has left, or on your word | Its work would be cut off | `update-handover.spec.ts`, `main-window.spec.ts` |
 | Stable is never offered a pre-release, and nobody an older version | Data of a newer Drey may be unreadable for an older one | `release-lookup.spec.ts` |
 | A failed look at start stays quiet | It must not disturb a start without network | `update-service.spec.ts` |
 | A new request that leaves the computer unasked needs a decision of the owner | Nothing leaves unasked | *nothing* |
@@ -139,6 +150,7 @@ Crew's part of Drey Service is another matter: it reads how much of its allowanc
 ## Where a change goes
 
 - The flow and its questions: `UpdateService` in `electron/updater`.
+- What happens to Drey Service before an update: `UpdateHandover` in `electron/service`, the one place.
 - Which release is offered: `ReleaseLookup` in `electron/updater`.
 - Comparing versions and the releases address: `shared/updates.ts`.
 - What is built and published: `electron-builder.yml`, `.github/workflows/ci.yml`.

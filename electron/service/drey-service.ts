@@ -20,6 +20,7 @@ import { ServiceHome, serviceHomeOf } from './service-home';
 import { ProcessLaunch, type ServiceLaunch } from './service-launch';
 import { ServicePreferences } from './service-prefs';
 import { ServiceLooks, ServiceRevival } from './service-revival';
+import { UpdateHandover } from './update-handover';
 import { ServiceStart, UP_WAIT_MS, type PreparedSettings } from './service-start';
 import { LeftOnParts, type PluginsNow } from './left-on-parts';
 import { endUnneededAutostart } from './unneeded-autostart';
@@ -43,6 +44,8 @@ export interface DreyServiceDeps {
   readonly nothing: () => string;
   /** An installed Drey refuses a stand-in. */
   readonly packaged: boolean;
+  /** The folder whose programs the installer of an update ends; null or absent where there is none. */
+  readonly installedIn?: string | null;
   readonly log: Log;
   readonly home?: string;
   readonly launch?: ServiceLaunch;
@@ -59,6 +62,7 @@ export interface DreyServiceDeps {
 export class DreyService {
   readonly control: ServiceControl;
   readonly preferences: ServicePreferences;
+  readonly update: UpdateHandover;
   private readonly home: ServiceHome;
   private readonly build: ServiceBuild;
   private readonly parts: ConnectedParts;
@@ -92,6 +96,7 @@ export class DreyService {
       }, log });
     this.control = new ServiceControl({ home: this.home, work: () => this.parts.work(), stays: () => this.parts.stays(), hasParts: () => this.parts.all().length > 0, unconnected: () => this.parts.unconnected(), start: () => this.startAll(), nothing: deps.nothing, stopping: () => this.revival.rest() });
     this.leftOn = new LeftOnParts({ home: this.home, has: (id) => this.parts.all().some(({ part }) => part.id === id), counted: () => this.presence.held, inTurn: (step) => this.inTurn(step), closed: () => this.closed, log });
+    this.update = new UpdateHandover({ home: this.home, installedIn: serviceOff(this.env) ? null : (deps.installedIn ?? null), inTurn: (step) => this.inTurn(step), start: () => this.startAll(), log });
     const looks = new ServiceLooks(this.home, (service) => this.parts.answer(service));
     this.revival = new ServiceRevival({
       look: () => looks.look(),
@@ -279,7 +284,7 @@ export class DreyService {
     const standIns = this.parts.all().flatMap(({ part }) => (part.standIn === undefined ? [] : [{ part, view: part.standIn }]));
     const stood = await Promise.all(standIns.map(async ({ part, view }): Promise<[string, StartOutcome]> => [part.id, await this.asks.ask(part, 'connect', () => part.connect(view)).then(() => 'ready' as const, errorOf)]));
     await this.settleHome();
-    const real = serviceOff(this.env) ? new Map<string, StartOutcome>() : await this.starter.run(this.parts.ofService());
+    const real = serviceOff(this.env) || this.update.holdsStart() ? new Map<string, StartOutcome>() : await this.starter.run(this.parts.ofService());
     if ([...real.values()].includes('ready')) {
       const service = await this.home.live();
       if (service !== null) {

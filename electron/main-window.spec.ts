@@ -91,7 +91,7 @@ type FakeWindow = BrowserWindow & {
   webContents: { send: ReturnType<typeof vi.fn>; emit: (event: string, arg?: unknown) => void };
 };
 
-function harness(quitGuards?: () => Promise<boolean>) {
+function harness(quitGuards?: () => Promise<boolean>, serviceGuard?: () => Promise<boolean>) {
   // The tests drive WHEN the dialog is answered.
   let answer: ((decision: 'save' | 'discard' | 'cancel') => void) | null = null;
   const exitBridge = {
@@ -104,7 +104,7 @@ function harness(quitGuards?: () => Promise<boolean>) {
     onRendererGone: vi.fn(),
   };
   const onCreated = vi.fn();
-  const host = new MainWindowHost({ exitBridge: exitBridge as never, onCreated, ...(quitGuards === undefined ? {} : { quitGuards }) });
+  const host = new MainWindowHost({ exitBridge: exitBridge as never, onCreated, ...(quitGuards === undefined ? {} : { quitGuards }), ...(serviceGuard === undefined ? {} : { serviceGuard }) });
   const window = host.create() as unknown as FakeWindow;
   return { host, window, exitBridge, onCreated, answer: (d: 'save' | 'discard' | 'cancel') => answer?.(d) };
 }
@@ -312,6 +312,40 @@ describe('MainWindowHost - the window and the save-before-exit prompt', () => {
     expect(window.destroyed).toBe(true);
     expect(step).not.toHaveBeenCalled();
     expect(electron.quit).not.toHaveBeenCalled();
+  });
+
+  it('quitThen with a guard of its own asks it last, instead of the one for Drey Service; its no keeps the window', async () => {
+    const order: string[] = [];
+    const service = vi.fn(async () => true);
+    let may = false;
+    const own = async (): Promise<boolean> => (order.push('own'), may);
+    const { host, window, answer } = harness(async () => (order.push('plugins'), true), service);
+    const step = vi.fn();
+    host.quitThen(step, own);
+    answer('discard');
+    await settled();
+    expect([window.destroyed, step.mock.calls.length]).toEqual([false, 0]);
+
+    may = true;
+    host.quitThen(step, own);
+    answer('discard');
+    await settled();
+    expect(order).toEqual(['plugins', 'own', 'plugins', 'own']);
+    expect([window.destroyed, step.mock.calls.length, service.mock.calls.length]).toEqual([true, 1, 0]);
+  });
+
+  it('an install asked for while the question about Drey Service is up still makes it ready', async () => {
+    let service: (may: boolean) => void = () => undefined;
+    const { host, window, answer } = harness(undefined, () => new Promise((resolve) => (service = resolve)));
+    window.close();
+    answer('discard');
+    await settled();
+    const own = vi.fn(async () => true);
+    host.quitThen(() => expect(own).toHaveBeenCalledOnce(), own);
+    service(true);
+    await settled();
+    expect(window.destroyed).toBe(true);
+    expect(own).toHaveBeenCalledOnce();
   });
 
   it('quitThen without a window runs its step and quits at once', () => {
