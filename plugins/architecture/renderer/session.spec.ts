@@ -84,8 +84,10 @@ describe('a change', () => {
     expect([session.row?.id, session.change?.file]).toEqual(['open', 'a.change.md']);
     await session.show({ kind: 'component', id: 'a.ts::A' });
     expect(looked.at(-1)).toBe('a change');
+    expect(session.canGoBack).toBe(true);
     await session.back();
     expect([session.row?.id, session.change?.text]).toEqual(['open', 'a change']);
+    expect(session.canGoBack, 'out of the change leads its own button').toBe(false);
     await session.closeChange();
     expect([session.row?.id, session.change, looked.at(-1)]).toEqual(['save', null, null]);
   });
