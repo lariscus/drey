@@ -1,5 +1,6 @@
 import type ts from 'typescript';
 import type { ChannelNames } from './channel-names';
+import type { ChannelSides } from './channel-sides';
 import type { CodeSymbols } from './code-symbols';
 import type { ChannelEnd, ChannelFacts, ChannelRole, CodePlace, UnknownChannelEnd } from './facts';
 import { FileImports } from './file-imports';
@@ -45,6 +46,7 @@ export class ChannelReader {
     private readonly typescript: typeof ts,
     private readonly symbols: CodeSymbols,
     private readonly places: MemberNames,
+    private readonly sides: ChannelSides,
   ) {}
 
   read(source: ts.SourceFile): void {
@@ -60,6 +62,7 @@ export class ChannelReader {
       }
       if (t.isCallExpression(node)) {
         this.call(node, imports, namesElectron);
+        this.sides.read(node, imports);
       } else if (t.isIdentifier(node) && namesElectron) {
         this.handedOn(node, imports);
       } else if (t.isPropertyAccessExpression(node) && PAGE_IPC.test(plain(node)) && !t.isPropertyAccessExpression(node.parent)) {
@@ -77,7 +80,7 @@ export class ChannelReader {
     const put = (call: ts.CallExpression, does: ChannelRole, isWanted: (name: string) => boolean, isOpenWanted: boolean): void => {
       const [written] = call.arguments;
       const found = written === undefined ? { names: [], open: [call] } : names.of(written);
-      named.push(...found.names.filter(({ name }) => isWanted(name)).map(({ name, at }) => [name, { ...this.places.placeOf(at), does }] as [string, ChannelEnd]));
+      named.push(...found.names.filter(({ name }) => isWanted(name)).map(({ name, at }) => [name, this.endAt(at, call, does)] as [string, ChannelEnd]));
       unknown.push(...(isOpenWanted ? found.open : []).map((node) => ({ ...this.places.placeOf(node), does, written: textOf(node) })));
     };
     this.ends.forEach(({ call, does }) => put(call, does, () => true, true));
@@ -85,6 +88,12 @@ export class ChannelReader {
     const [heard, asked] = [usedAs('hears'), usedAs('asks')];
     this.likely.forEach(({ call, does, isPage, isOpen }) => put(call, does, (name) => isPage || (does === 'tells' ? heard : asked).has(name), isPage || isOpen));
     return { kinds: ['electron-ipc'], named: byName(named), unknown: once(unknown) };
+  }
+
+  private endAt(at: ts.Node, call: ts.CallExpression, does: ChannelRole): ChannelEnd {
+    const served = does === 'asks' || does === 'hears' ? this.sides.servedBy(at) : null;
+    const answered = does === 'answers' && call.arguments[0] === at ? this.sides.answeredBy(call.arguments[1]) : [];
+    return { ...this.places.placeOf(at), does, ...(served === null ? {} : { servedBy: served }), ...(answered.length === 0 ? {} : { answeredBy: answered }) };
   }
 
   private call(call: ts.CallExpression, imports: FileImports, namesElectron: boolean): void {

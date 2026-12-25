@@ -25,6 +25,30 @@ describe('the channels between processes', () => {
     expect(unknown(facts)).toEqual([]);
   });
 
+  it('name who stands behind them: the window through the type of its bridge, and what a handler hands the question to', () => {
+    const facts = factsWith({
+      'app/names.ts': NAMES,
+      'app/preload.ts': "import { contextBridge, ipcRenderer } from 'electron';\nimport { CH } from './names';\nconst api = {\n  notes: { save: () => ipcRenderer.invoke(CH.save) },\n  load: () => ipcRenderer.invoke(CH.load),\n  onSaved(f: () => void) { ipcRenderer.on(CH.saved, () => f()); },\n};\ncontextBridge.exposeInMainWorld('tiny', api);\n",
+      'app/api.ts': "export interface Notes { save(): Promise<void> }\nexport interface Api { readonly notes: Notes; onSaved(f: () => void): void }\ndeclare global { interface Window { tiny?: Api } }\n",
+      // The page that tests use has a wider type; the product's own window does not.
+      'e2e/window.d.ts': 'interface Window { tiny?: { odd(): void } }\n',
+      'app/editor.ts': 'export class Editor { save(): void { void window.tiny?.notes.save(); } }\n',
+      'app/store.ts': 'export class Store { save(): void {} load(): number { return 1; } }\n',
+      'app/ipc.ts': "import { ipcMain } from 'electron';\nimport { CH } from './names';\nimport { Store } from './store';\nexport function register(store: Store): void {\n  ipcMain.handle(CH.save, async (_event, name: unknown) => { if (name === '') { return null; } return await store.save(); });\n  ipcMain.handle(CH.load, () => (store ? store.load() : [store.load()]));\n}\n",
+    });
+    const sides = Object.fromEntries(Object.entries(facts.channels.named).map(([name, ends]) => [name, ends.map(({ does, servedBy, answeredBy }) => ({ does, servedBy, answeredBy }))]));
+    expect(sides).toEqual({
+      'note:save': [
+        { does: 'answers', servedBy: undefined, answeredBy: [{ key: 'app/store.ts::Store', member: 'save' }] },
+        { does: 'asks', servedBy: { key: 'app/api.ts::Notes', member: 'save' }, answeredBy: undefined },
+      ],
+      // One of its answers is put together there, and a member `Window` does not know: nothing is claimed.
+      'note:load': [{ does: 'answers', servedBy: undefined, answeredBy: undefined }, { does: 'asks', servedBy: undefined, answeredBy: undefined }],
+      'note:saved': [{ does: 'hears', servedBy: { key: 'app/api.ts::Api', member: 'onSaved' }, answeredBy: undefined }],
+    });
+    expect(facts.calls['app/api.ts::Notes']).toEqual({ save: [{ file: 'app/editor.ts', line: 1, name: 'Editor', member: 'save', how: 'call' }] });
+  });
+
   it('stay unknown when the name is no constant or the messaging is handed on', () => {
     const facts = factsWith({
       'app/open.ts': "import { ipcMain } from 'electron';\nimport { register } from 'left';\nexport function listen(id: string, win: any): void {\n  ipcMain.on(`topic:${id}`, () => 1);\n  win.webContents.send(id);\n  register(ipcMain);\n  ipcMain.removeHandler(id);\n}\n",

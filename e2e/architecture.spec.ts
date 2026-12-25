@@ -67,7 +67,7 @@ test('a change of another plugin wakes it: planned things are dashed, and closin
   test.setTimeout(120_000);
   commitAll(vaultDir);
   await page.waitForFunction(() => 'showChange' in window);
-  expect(await show(page, { text: '# No plan\n' })).toBe('The text does not keep the form of a planned change.');
+  expect(await show(page, { text: '# No plan\n' })).toBe('The text does not keep the form of a planned change.\nLine 1: There is no chapter "### Architecture change".');
   expect(await show(page, { text: CHANGE, root: path.dirname(vaultDir) })).toBe('The project of this change is not open.');
   await expect(icon(page)).toHaveCount(0);
 
@@ -80,6 +80,33 @@ test('a change of another plugin wakes it: planned things are dashed, and closin
 
   await page.getByRole('button', { name: 'Close the change' }).click();
   await expect(icon(page)).toHaveCount(0);
+});
+
+test.describe('with files of changes', () => {
+  test.use({ seedVault: { ...REPOSITORY, 'prices.change.md': CHANGE, 'draft.change.md': CHANGE.replace('- verdict: changes\n', '') } });
+
+  test('the file of a change is opened from its menu in Files and from its own menu, and says why when it cannot be', async ({ page, vaultDir }) => {
+    test.setTimeout(120_000);
+    commitAll(vaultDir);
+    const row = (name: string) => page.locator('app-files-panel .node.file', { hasText: name });
+
+    await row('draft.change').click({ button: 'right' });
+    await page.getByText('Show in Architecture').click();
+    await expect(page.getByText('The line "- verdict: fits" or "- verdict: changes" is missing.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(icon(page)).toHaveCount(0);
+
+    await row('prices.change').click({ button: 'right' });
+    await page.getByText('Show in Architecture').click();
+    await expect(box(page, 'PriceMemory')).toHaveClass(/is-planned/, { timeout: 60_000 });
+    await page.getByRole('button', { name: 'Close the change' }).click();
+    await expect(icon(page)).toHaveCount(0);
+
+    await row('prices.change').click();
+    await page.locator('app-editor .chrome .more').click();
+    await page.getByText('Show in Architecture').click();
+    await expect(box(page, 'PriceMemory')).toBeVisible({ timeout: 60_000 });
+  });
 });
 
 function commitAll(folder: string): void {

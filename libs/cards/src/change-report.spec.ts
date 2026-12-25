@@ -70,8 +70,8 @@ describe('the report of a planned change', () => {
   });
 
   it.each([
-    ['a decision that would change', FITS('- decision: ADR-0060 replaced: the lock goes'), '.is-agrees', 'would change'],
-    ['a decision to be written', FITS('- decision: new: a server opens'), '.is-agrees', 'Still to be written'],
+    ['a decision that would change', FITS('- decision: ADR-0060 replaced: the lock goes'), '.is-refused', 'would change'],
+    ['a decision to be written', FITS('- decision: new: a server opens'), '.is-refused', 'Still to be written'],
     ['a line that says something goes', FITS('- gone: Saver'), '.is-refused', 'something changes'],
     ['a page', FITS('', '<!-- page: docs/a.md -->', '', '<!-- end of pages -->'), '.is-refused', 'something changes'],
     ['a decision nobody knows', FITS('- decision: ADR-0999 fits: x'), '.cr-state:not(.is-agrees)', 'ADR-0999'],

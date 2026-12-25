@@ -1086,8 +1086,12 @@ the method that is called; *+3 more* means that there are further ones.
   picture* puts a component in the middle, the arrow at the top left goes back.
 - **"12 more"** below a folder are components there was no room for. A click
   lists them.
-- **A planned change** can be shown by another part of Drey. What is not built
-  yet is dashed, what changes has a coloured frame, what goes is struck through.
+- **A planned change** is a Markdown file whose name ends in `.change.md`.
+  Right-click it in *Files* → *Show in Architecture*, or take the same row in
+  the `⋯` menu above its text. This works with the setting off as well. What is
+  not built yet is dashed, what changes has a coloured frame, what goes is
+  struck through. If the file does not keep the form of a planned change, Drey
+  says which line is wrong.
 - **At the top right** stands the commit the picture was read from. Only what is
   committed is in it. The button beside it reads the code again.
 

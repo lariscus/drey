@@ -52,6 +52,15 @@ A channel connects two places by a name only, so no import shows it. `ChannelRea
 
 The name has to be a constant. If a function gets it as a parameter, the calls of that function are looked at. In every other case the place is listed as unknown, with what stands where the name should be. Nothing is guessed.
 
+The two places are seldom the components one wants to know about. In the window, a preload script puts an object on `window`, and only that object calls Electron. In the main process, a function registers the answers and hands each question on. `ChannelSides` finds who stands behind both, for example for `note:save`:
+
+| Side | What the code says | What the facts hold |
+|---|---|---|
+| Window | `exposeInMainWorld('dreyApi', { saveNote: … })`, and the interface `Window` gives `dreyApi` a type | `servedBy`: `NotesIpc.saveNote`. Whoever calls that member asks in this channel |
+| Main process | the handler returns `noteManager.saveNote(request)` and no other answer, but for a fixed one such as `null` | `answeredBy`: `NoteManager.saveNote` |
+
+Both come from the compiler and never from equal names. A window that reaches its object by a cast, or a handler that puts its answer together itself, leaves the field out. The end then stays where the channel is written.
+
 ## What the facts do not know
 
 A missing entry must not look like the answer "nobody". Everything the reader notices and cannot settle therefore stands in the facts:

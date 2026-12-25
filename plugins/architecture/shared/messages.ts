@@ -55,6 +55,14 @@ export interface Doubts {
 }
 
 /** Whether a change that came from outside can be shown: its project, or why not. */
-export type Taken = { readonly project: Project } | { readonly refused: 'no_text' | 'form' | 'other_project' };
+export type Taken =
+  | { readonly project: Project }
+  | { readonly refused: 'no_text' | 'form' | 'other_project' | 'no_repository'; readonly faults?: readonly Fault[] };
+
+/** Where a text does not keep the form of a planned change, and how. */
+export interface Fault {
+  readonly line: number;
+  readonly says: string;
+}
 
 export type ReadingResult = { readonly read: true } | { readonly read: false; readonly why: Unread };

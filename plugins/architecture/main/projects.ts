@@ -25,6 +25,14 @@ export class Projects {
     return typeof root === 'string' ? (await this.list()).find((one) => same(one.root) === same(root)) : undefined;
   }
 
+  /** The project a file of a folder in Files belongs to. Of a folder without a repository it is the only one there is, if so. */
+  async ofFolder(vaultId: unknown): Promise<Project | undefined> {
+    const folder = (await this.folders()).find(({ id }) => id === vaultId);
+    const root = folder === undefined ? null : await askGit(folder.path, 'rev-parse', '--show-toplevel');
+    const all = await this.list();
+    return root === null || root === '' ? (all.length === 1 ? all[0] : undefined) : all.find((one) => same(one.root) === same(root));
+  }
+
   /** The folder a request names; it fails for any other than a repository of the open workspace. */
   async rootOf(root: unknown): Promise<string> {
     const project = await this.find(root);

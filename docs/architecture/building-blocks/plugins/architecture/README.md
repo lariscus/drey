@@ -28,6 +28,7 @@ This page opens the block *Architecture* of [Drey](../../../README.md#5-building
 |---|---|---|
 | View `architecture` | Owner | See the picture of a component |
 | Command `architecture.showChange` | Any plugin that has a planned change | Show the picture around it. The payload is in the [guide for authors](../../../../../plugins/authoring/main.md#showing-a-planned-change) |
+| Row *Show in Architecture* on `*.change.md` | Owner | Open a planned change from its file: in the menu of Files and in the `⋯` menu above the text |
 | Settings page | Owner | Switch the view on |
 
 **Uses**
@@ -46,7 +47,7 @@ This page opens the block *Architecture* of [Drey](../../../README.md#5-building
 
 ### `Waking`: asleep or awake
 
-The plugin is loaded with Drey but sleeps: no view, no icon and no question to its main process part. It is awake while its setting is on, and while a change is shown that another plugin handed over. When the owner closes such a change and the setting is off, it takes its view away again, stops a reading and lets go of the facts in memory.
+The plugin is loaded with Drey but sleeps: no view, no icon and no question to its main process part. It is awake while its setting is on, and while a change is shown that came out of a file or from another plugin. A text that does not keep the form wakes nothing: `faultsOf` names the lines that are wrong. When the owner closes such a change and the setting is off, it takes its view away again, stops a reading and lets go of the facts in memory.
 
 ### `Session`, `Canvas` and `Details`: the view
 
@@ -62,7 +63,7 @@ The plugin is loaded with Drey but sleeps: no view, no icon and no question to i
 
 ### `Projects`, `Readings` and `Looks`: the main process part
 
-`Projects` lists the git repositories among the folders of the open workspace. No request can name any other folder. `Readings` has the commit read that is checked out, one at a time, and keeps the facts. `Looks` answers for a component or a change; without facts it says `unread` of every component of a change.
+`Projects` lists the git repositories among the folders of the open workspace. No request can name any other folder. The file of a change belongs to the repository it lies in. `Readings` has the commit read that is checked out, one at a time, and keeps the facts. `Looks` answers for a component or a change; without facts it says `unread` of every component of a change.
 
 ## Runtime view
 
@@ -107,9 +108,9 @@ An earlier picture stands while a reading runs. A commit whose reading failed or
 
 ## Architecture decisions
 
-**The picture is computed anew from facts, never kept or drawn by hand.** It cannot disagree with the commit it names. The price is that it knows only what a compiler sees: a call through a bridge between two processes is a channel at both ends and not one arrow. ([ADR-0159](../../../../09_architecture_decisions/0159-a-planned-change-of-the-architecture-is-text-that-code-checks.md), `⚠ proposed`)
+**The picture is computed anew from facts, never kept or drawn by hand.** It cannot disagree with the commit it names. The price is that it knows only what a compiler sees. A channel goes as one arrow from who asks to who answers where the types of the code connect the two, and ends at the function that registers the answer where they do not. ([ADR-0159](../../../../09_architecture_decisions/0159-a-planned-change-of-the-architecture-is-text-that-code-checks.md), `⚠ proposed`)
 
-**Another plugin hands a change over by a command, as text.** The two then need not know each other, and either can be off. The price is a contract that nothing checks at build time.
+**A change comes as text, out of a file or from another plugin by a command.** The two then need not know each other, and either can be off. The price is a contract that nothing checks at build time.
 
 ## Risks and technical debt
 

@@ -1,7 +1,7 @@
 /** The facts of one source tree, as they are kept by commit. Plain data: it crosses a process and lies in a file. */
 
 /** Counts up with every change that makes kept facts unreadable or wrong. */
-export const FACTS_FORMAT = 3;
+export const FACTS_FORMAT = 4;
 
 /** What the program says of kept facts that do not read: they are to be made anew. */
 export const KEPT_FACTS_DAMAGED = 'the kept facts cannot be read';
@@ -45,8 +45,22 @@ export interface MemberUse extends CodePlace {
 /** What one side of a channel does: the main process answers and tells, a window asks and hears. */
 export type ChannelRole = 'answers' | 'asks' | 'tells' | 'hears';
 
+/** A member of an exported name, as `calls` has it. */
+export interface MemberRef {
+  /** `<file>::<name>` */
+  readonly key: string;
+  readonly member: string;
+}
+
 export interface ChannelEnd extends CodePlace {
   readonly does: ChannelRole;
+  /**
+   * The end lies in an object a preload script puts on `window`, and this is the member of its type the window calls:
+   * who takes part in the channel are the places that use it. Absent = the code does not say how a window gets here.
+   */
+  readonly servedBy?: MemberRef;
+  /** What answers only hands the question on, to these members. Absent = it does something of its own. */
+  readonly answeredBy?: readonly MemberRef[];
 }
 
 /** A place that takes part in a channel whose name the code alone does not tell. */

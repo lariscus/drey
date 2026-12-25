@@ -6,7 +6,7 @@ export class Requests {
   constructor(private readonly api: Pick<DreyPluginApi, 'backend'>) {}
 
   readonly projects = (): Promise<readonly Project[]> => this.ask('projects');
-  readonly take = (text: unknown, root: unknown): Promise<Taken> => this.ask('take', { text, root });
+  readonly take = (given: { readonly text?: unknown; readonly root?: unknown; readonly vaultId?: unknown }): Promise<Taken> => this.ask('take', given);
   readonly state = (root: string): Promise<ProjectState> => this.ask('state', { root });
   readonly read = (root: string): Promise<ReadingResult> => this.ask('read', { root });
   readonly stop = (): Promise<void> => this.ask('stop');

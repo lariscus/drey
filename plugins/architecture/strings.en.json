@@ -55,7 +55,6 @@
   "architecture.way.more": "+{n, number} more",
   "architecture.way.with": "{what}, +{n, number}",
   "architecture.way.said": "{from} to {to}: {names}",
-  "architecture.bar.project_reading": "Stop the reading first",
   "architecture.bar.change": "Planned change: {title}",
   "architecture.bar.change_untitled": "Planned change",
   "architecture.bar.close_change": "Close the change",
@@ -82,5 +81,9 @@
   "architecture.take.no_text": "There is no planned change to show.",
   "architecture.take.form": "The text does not keep the form of a planned change.",
   "architecture.take.other_project": "The project of this change is not open.",
-  "architecture.take.failed": "The change could not be shown."
+  "architecture.take.no_repository": "The folder of this file has no Git repository, and the workspace has several. Put the file into the project it is about.",
+  "architecture.take.fault": "Line {line, number}: {says}",
+  "architecture.take.faults_more": "And {n, plural, one {# more} other {# more}}",
+  "architecture.take.failed": "The change could not be shown.",
+  "architecture.file.show": "Show in Architecture"
 }
