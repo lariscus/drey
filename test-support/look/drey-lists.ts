@@ -79,11 +79,11 @@ addLook({
     'src/app/calendar/calendar.css': ['.weekday'],
     // The status bar, throughout: its own text, the word count, the plugin items.
     'src/app/status-bar/status-bar.css': [':host', '.slot'],
-    // The card of a view the Assistant proposes (req-746): *Proposed view* beside its name, and
-    // the small plan of the regions -- their sizes and panel names, secondary to the name and the sentence.
     // The Architecture picture: the file or the state of a component, and what kind of call an arrow is, below the name.
     'plugins/architecture/renderer/architecture.css': ['.architecture code', '.architecture-path'],
     'plugins/architecture/renderer/picture.css': ['.architecture-sub', '.architecture-how'],
+    // The card of a view the Assistant proposes (req-746): *Proposed view* beside its name, and
+    // the small plan of the regions -- their sizes and panel names, secondary to the name and the sentence.
     'plugins/assistant/renderer/assistant.css': ['.view-card-who', '.view-card-plan'],
     'apps/service-window/src/app/log/log-panel.css': ['.time'],
     // A lane's count in its head and on its folded strip (req-891): the board of the canvas (*Work board – lanes*)
