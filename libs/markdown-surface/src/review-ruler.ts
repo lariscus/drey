@@ -7,6 +7,7 @@
  * some open change is tracked.
  */
 import { EditorView, ViewPlugin, ViewUpdate } from '@codemirror/view';
+import { STRIP_PX } from './review-lane';
 import type { ReviewMark } from './review-marks';
 
 /** The role of a tick: what the change does, or a comment. */
@@ -50,10 +51,12 @@ export function reviewRuler(config: ReviewRulerConfig) {
         this.strip.setAttribute('aria-hidden', 'true');
         this.strip.addEventListener('mousedown', (event) => this.onClick(event));
         view.dom.append(this.strip);
+        this.makeRoom();
         this.schedule();
       }
 
       update(update: ViewUpdate): void {
+        this.makeRoom();
         if (update.docChanged || update.geometryChanged || update.viewportChanged || update.transactions.length > 0) {
           this.schedule();
         }
@@ -72,8 +75,20 @@ export function reviewRuler(config: ReviewRulerConfig) {
         });
       }
 
+      /** With the marks themselves, not once they are measured: a frame later the text would wrap a second time. */
+      private makeRoom(): void {
+        const room = this.tracked(this.view).length > 0 ? `${STRIP_PX}px` : '';
+        if (this.view.scrollDOM.style.marginRight !== room) {
+          this.view.scrollDOM.style.marginRight = room;
+        }
+      }
+
+      private tracked(view: EditorView): readonly ReviewMark[] {
+        return config.marks(view).filter((m) => m.tracked === true && m.settled !== true);
+      }
+
       private measure(view: EditorView): Measured | null {
-        const marks = config.marks(view).filter((m) => m.tracked === true && m.settled !== true);
+        const marks = this.tracked(view);
         if (marks.length === 0) {
           return null;
         }
@@ -97,7 +112,6 @@ export function reviewRuler(config: ReviewRulerConfig) {
         this.shown = key;
         // Inline, not a class on the editor: CodeMirror owns that element's class attribute.
         this.strip.style.display = measured === null ? 'none' : 'block';
-        this.view.scrollDOM.style.marginRight = measured === null ? '' : '10px';
         this.strip.textContent = '';
         if (measured === null) {
           return;
@@ -149,7 +163,7 @@ export const reviewRulerTheme = EditorView.baseTheme({
     top: '0',
     right: '0',
     bottom: '0',
-    width: '10px',
+    width: `${STRIP_PX}px`,
     display: 'none',
     background: 'var(--bg-editor, transparent)',
     borderLeft: '1px solid var(--border, transparent)',

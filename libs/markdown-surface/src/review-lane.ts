@@ -32,7 +32,7 @@ const LANE_EDGE_PX = LANE_PX - LANE_MARGIN_PX - LANE_CARD_PX;
 /** The lane's width, margin and cards: the least, its share of the column, the most. */
 export const LANE_BASIS = `clamp(${LANE_PX - LANE_EDGE_PX}px, ${LANE_SHARE}, ${LANE_MARGIN_PX + LANE_CARD_MAX_PX}px)`;
 /** The marker strip's width (`review-ruler.ts`): the room the lane keeps for it, strip or no strip. */
-const STRIP_PX = 10;
+export const STRIP_PX = 10;
 /** A comment's tick stands 5 px under the top of its line: 14 px tall, centred in the 24 px line. */
 const DOT_OFFSET_PX = 5;
 
@@ -306,7 +306,7 @@ export const reviewLaneTheme = EditorView.baseTheme({
     display: 'none',
   },
   // The room of the marker strip, there or not: the lane keeps its width.
-  '.cm-editor[data-review-lane] .cm-scroller': { marginRight: `${STRIP_PX}px` },
+  '&[data-review-lane] .cm-scroller': { marginRight: `${STRIP_PX}px` },
   // The lane's basis for the host's column rule (`src/styles.css`): the column docks the lane at its right edge.
   '&[data-review-lane]': { '--lane-w': LANE_BASIS },
   '.cm-review-lane-margin': {
