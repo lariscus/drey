@@ -41,6 +41,7 @@ export const E2E_BLOCKS = {
   'csp.spec.ts': ['base'],
   'daily-dir.spec.ts': ['base'],
   'divider-hairline.spec.ts': ['base'],
+  'document-comments.spec.ts': ['base', 'plugin:sample'],
   'dock-bottom-row.spec.ts': ['base', 'plugin:outline'],
   'dock-bottom-toggle.spec.ts': ['base'],
   'dock-fold.spec.ts': ['base'],

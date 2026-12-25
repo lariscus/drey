@@ -19,7 +19,9 @@ export class CommentPage {
   private readonly ticks = document.createElement('div');
   private readonly places = new Set<CommentPlace>();
   private readonly atTop = new CardSlots();
-  private readonly lane: ReturnType<typeof mountReviewLane>;
+  private readonly cards = document.createElement('div');
+  /** Only while the cards stand beside the text: a card is drawn once. */
+  private lane: ReturnType<typeof mountReviewLane> | null = null;
   private readonly watch: EffectRef;
   private readonly observer: ResizeObserver | null;
   private frame: number | null = null;
@@ -39,17 +41,15 @@ export class CommentPage {
     this.ticks.className = 'comment-page-ticks';
     this.body.append(this.top);
     this.element.append(this.body, this.aside);
-    const cards = document.createElement('div');
-    cards.className = 'comment-page-cards';
-    this.aside.append(this.ticks, cards);
-    this.lane = mountReviewLane(injector, cards, null, () => LIST_KEY);
+    this.cards.className = 'comment-page-cards';
+    this.aside.append(this.ticks, this.cards);
     // A tick is a click on the card; so is a mark of the report. A Markdown view tells of its own.
     this.element.addEventListener('mousedown', (event) => this.onDown(event));
     this.element.addEventListener('scroll', this.onScroll, true);
     this.observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(this.onScroll);
     this.observer?.observe(this.element);
     this.observer?.observe(this.body);
-    this.observer?.observe(cards);
+    this.observer?.observe(this.cards);
     list.bring = (id) => this.placeOf(id)?.reveal(id);
     this.watch = effect(
       () => {
@@ -97,7 +97,7 @@ export class CommentPage {
     this.observer?.disconnect();
     this.places.forEach((place) => place.show([], null, null));
     this.atTop.keep(new Set());
-    this.lane.dispose();
+    this.lane?.dispose();
     this.element.remove();
   }
 
@@ -106,6 +106,7 @@ export class CommentPage {
     const items = this.list.listed();
     const isBeside = this.element.clientWidth >= LANE_FROM_PX;
     this.element.classList.toggle('has-lane', isBeside && items.length > 0);
+    this.stand(isBeside && items.length > 0);
     const spots = this.spotsOf(items, isBeside ? null : this.mountCard);
     this.list.setLost(new Set([...spots].filter(([, spot]) => spot.isLost).map(([id]) => id)));
     const from = this.aside.getBoundingClientRect().top;
@@ -113,10 +114,19 @@ export class CommentPage {
     const now = JSON.stringify(tops);
     if (now !== this.layout) {
       this.layout = now;
-      this.lane.setLayout({ items: tops });
+      this.lane?.setLayout({ items: tops });
       this.ticks.replaceChildren(...tops.map(({ id, top }) => tickOf(id, top)));
     }
     this.makeRoom();
+  }
+
+  private stand(isBeside: boolean): void {
+    if (isBeside === (this.lane !== null)) {
+      return;
+    }
+    this.lane?.dispose();
+    this.lane = isBeside ? mountReviewLane(this.injector, this.cards, null, () => LIST_KEY) : null;
+    this.layout = '';
   }
 
   private spotsOf(items: readonly Listed[], mount: MountCard | null): ReadonlyMap<string, Spot> {

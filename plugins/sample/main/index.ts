@@ -1,5 +1,7 @@
 import type { MainPluginContext, MainPluginModule } from '../../../shared/plugin-api';
 
+import { keepPlanComments } from './plan-comments';
+
 let saveCount = 0;
 
 /**
@@ -25,6 +27,8 @@ const plugin: MainPluginModule = {
       saveCount++;
       ctx.log(`note saved (#${saveCount}): ${event.path} (${event.content.length} chars)`);
     });
+
+    keepPlanComments(ctx);
 
     const activations = ((await ctx.config.get<number>('activations')) ?? 0) + 1;
     await ctx.config.set('activations', activations);
