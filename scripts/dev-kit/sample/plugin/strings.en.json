@@ -1,5 +1,8 @@
 {
   "weblinks.title": "Web links",
   "weblinks.no_note": "No note is open",
-  "weblinks.none": "No web links in this note"
+  "weblinks.none": "No web links in this note",
+  "weblinks.copy": "Copy address",
+  "weblinks.copy_all": "Copy all addresses",
+  "weblinks.copied": "{n, plural, one {# address copied} other {# addresses copied}}"
 }

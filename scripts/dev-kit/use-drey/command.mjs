@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { Refusal, openKit } from './kit.mjs';
 import { folderOf, kitsFolder, storeKit } from './kit-store.mjs';
-import { linkKit, readPin, removeLinkAsDrey, stillNeeded, writePin } from './project.mjs';
+import { copyDocs, linkKit, readPin, removeLinkAsDrey, stillNeeded, writePin } from './project.mjs';
 
 export const USAGE = `use:drey                 links the Drey that drey-version.json names, when this machine has it
 use:drey <kit>           takes that Drey from a kit (a folder or the .tgz)
@@ -18,6 +18,7 @@ export function useDrey({ project, args, kits = kitsFolder(), platform = `${proc
   const kit = from === undefined ? storedKit(wanted, kits) : givenKit(path.resolve(project, from), wanted, args.includes('--take'));
   if (kit.manifest.platform !== platform) throw new Refusal(`This kit is for ${kit.manifest.platform}, and this machine is ${platform}.`);
   const needs = needsOf(kit);
+  copyDocs(project, kit.files);
   linkKit(project, storeKit(kit, kits), kit.pin);
   const removed = removeLinkAsDrey(project, kits);
   if (kit.pin !== wanted) writePin(project, kit.pin);
@@ -52,7 +53,7 @@ function givenKit(from, wanted, take) {
 const nameOf = (pin) => pin.replace(/\+sha256\.(.{12}).*/, ' ($1)');
 
 function report({ manifest, pin }, wanted, needed) {
-  const lines = [`Drey ${nameOf(pin)}, SDK ${manifest.sdk}, is linked${pin === wanted ? '' : ' and written into drey-version.json'}.`];
+  const lines = [`Drey ${nameOf(pin)}, SDK ${manifest.sdk}, is linked${pin === wanted ? '' : ' and written into drey-version.json'}.`, 'The guide for plugin authors is in .drey-docs/.'];
   if (manifest.uncommitted) lines.push('It was built from uncommitted changes: do not commit this drey-version.json.');
   if (needed.length > 0) lines.push(`Still to install here: npm install --save-dev ${needed.map((name) => `"${name}"`).join(' ')}`, 'and use:drey once more: npm removes packages it did not install itself.');
   return lines;

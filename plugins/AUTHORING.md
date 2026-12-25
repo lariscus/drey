@@ -15,6 +15,7 @@ Look up one thing and read only that section. If you have never written a plugin
 | add a panel, a view, a rail or status item, a command, a dialog, a menu, a board, a transcript, a terminal | [authoring/ui.md](authoring/ui.md) |
 | add a settings page or card | [authoring/settings.md](authoring/settings.md) |
 | read or change documents, add a tab kind or a file opener, extend the editor, claim files, use links and comments, take notes about an element of a web page | [authoring/documents.md](authoring/documents.md) |
+| know which folders and notes your plugin sees, *Private* ones included | [authoring/main.md](authoring/main.md#which-notes-a-plugin-sees) |
 | work in the main process: vault files, an index, search, tasks, quitting, commands in the terminal | [authoring/main.md](authoring/main.md) |
 | let work go on after Drey has closed, in Drey's background service | [authoring/main.md](authoring/main.md#work-that-outlives-the-window) |
 | call a model, offer it tools, respect *Private* folders | [authoring/models.md](authoring/models.md) |
@@ -111,7 +112,7 @@ A plugin that fails is taken out and shown as failed in Settings; the app and th
 
 1. Prefix every class with your plugin id. Your stylesheet applies to the whole window.
 2. Take colours, sizes, spacing and radii from the tokens in `src/styles.css`: `--text-*`, `--bg-*`, `--fs-*`, `--space-*`, `--radius-*`, `--accent*`, `--font-*`. Themes, type size and accent then follow the user's settings. A literal colour or font size does not.
-3. Use the app's classes for controls: `.icon-btn` for an icon button (`aria-pressed` tints it, `.glyph` for a short text), `.seg` for a segmented switch. Labels are sentence case. An icon-only button needs a `title` and an `aria-label`.
+3. Use the app's classes for controls: `.btn` for a button with a text, `.icon-btn` for an icon button, `.seg` for a segmented switch. A bare `<button>` looks like the browser's. [Buttons, rows and the empty state](authoring/ui.md#buttons-rows-and-the-empty-state) shows them.
 4. Never `window.alert()` or `confirm()`: after them the keyboard focus is broken on Windows. See [Dialogs and menus](authoring/ui.md#dialogs-and-menus).
 
 The rules for the look itself are in [docs/agents/ui.md](../docs/agents/ui.md).
@@ -140,7 +141,7 @@ Everything on screen is English and comes from a catalog ([ADR-0091](../docs/09_
 const line = api.i18n.lookup('note-tools.count.words', { n: 12 });
 ```
 
-- A key starts with your plugin id, followed by segments of small letters, digits and underscores, joined by dots: `note-tools.count.no_words`, not `note-tools.count.noWords`. A key of another owner, or a message that is not valid ICU, makes the whole plugin fail to load; Settings says which key it was.
+- A key starts with your plugin id, followed by segments of small letters, digits and underscores, joined by dots: `note-tools.count.no_words`, not `note-tools.count.noWords` or `note-tools.count.no-words`. A key of another owner, or a message that is not valid ICU, makes the whole plugin fail to load; Settings says which key it was.
 - Keys that start otherwise need their area in the manifest: `"textAreas": ["drawer.menu"]` covers `drawer.menu` and every key under it. An area has one owner. Drey refuses a plugin whose id or area meets the area of a plugin that Drey ships or that was installed before, and an area that holds a key of the core. The areas of Crew are reserved for it ([`reserved-text-areas.ts`](../electron/plugin-host/reserved-text-areas.ts)). Installing such a package fails with a sentence that names the area. Prefer your id: a later Drey may use any other area itself.
 - `lookup` takes any key; `t` takes a `MessageKey` and is checked by the compiler; a small `shared/message-keys.d.ts` adds the keys of your plugin to that type (copy the one of `plugins/tasks/`). A missing key never throws: the key itself is shown, and the console names it once.
 - Fill every placeholder. For numbers, dates, durations and money use the helpers of `I18n` (`formatNumber`, `formatDate`, `formatDuration`, `formatCurrency` and others) and put the result in as a parameter.

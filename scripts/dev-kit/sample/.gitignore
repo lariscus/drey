@@ -1,4 +1,5 @@
 node_modules/
 .drey-kit
+.drey-docs/
 dist/
 test-results/

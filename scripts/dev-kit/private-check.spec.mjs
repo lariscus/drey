@@ -28,6 +28,11 @@ describe('what must not leave with a kit', () => {
     (name) => expect(problemsOf(name, Buffer.alloc(0), [])).toEqual([`${name} does not belong into a kit`]),
   );
 
+  it("lets the example's word to agents in, and no other", () => {
+    expect(problemsOf('example/AGENTS.md', Buffer.alloc(0), [])).toEqual([]);
+    expect(problemsOf('example/plugin/AGENTS.md', Buffer.alloc(0), [])).toHaveLength(1);
+  });
+
   it.each(['kit-readme.md', 'other.txt'])('refuses %s at the top: only what is meant for it goes in', (name) => expect(problemsOf(name, Buffer.alloc(0), [])).toHaveLength(1));
 
   it('looks into the packages', () => {

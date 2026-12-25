@@ -8,6 +8,7 @@ Part of the [plugin guide](../AUTHORING.md). The types are in [`shared/plugin-ap
 - [Rail item](#rail-item) and [status bar item](#status-bar-item)
 - [Commands and menu rows](#commands-and-menu-rows)
 - [Dialogs and menus](#dialogs-and-menus)
+- [Buttons, rows and the empty state](#buttons-rows-and-the-empty-state)
 - [Small parts: icons, states, messages, fields](#small-parts)
 - [Text with formatting](#text-with-formatting)
 - [Marks in the Files panel and the Outline](#marks-in-the-files-panel-and-the-outline)
@@ -156,6 +157,61 @@ To own documents, so that only you write, move or delete them, claim them with [
 **Menus and popovers you draw yourself.** The page of a browser tab is painted above the whole window, so your menu may lie behind it. Call `ui.holdOverlay(menu, close)` once the menu is shown: browser pages step back until the element leaves the page or is hidden, however that happens. `close` is called when the dock or tab around the menu is put away; close the menu there, or it comes back with the dock and nothing holds the pages. The host's own dialogs and `showModal` do this themselves. A plugin that shows a native view itself listens to `env.onNativeSurfaceVisibility`.
 
 A menu opens where it was triggered and works with the keyboard.
+
+## Buttons, rows and the empty state
+
+Drey has classes for controls, no functions that make them: create the element and give it the class. A `<button>` without one keeps the browser's grey look and does not fit the panel.
+
+```ts
+const save = document.createElement('button');
+save.type = 'button';
+save.className = 'btn';
+save.textContent = api.i18n.t('note-tools.save');
+
+const copy = document.createElement('button');
+copy.type = 'button';
+copy.className = 'icon-btn';
+copy.title = api.i18n.t('note-tools.copy');
+copy.setAttribute('aria-label', copy.title);
+copy.append(api.ui.icon('copy'));
+```
+
+| For | Use |
+|---|---|
+| a button with a text | `btn`; `btn primary` for the one main action of the surface, `btn quiet` for one that should stand back |
+| a button with an icon, the usual form in a panel | `icon-btn` with `api.ui.icon(name)`, a `title` and an `aria-label`. `aria-pressed="true"` tints it, `icon-btn glyph` holds a short text such as `Aa` |
+| a switch between a few forms | a `div` with `seg` around some `icon-btn` |
+| nothing to show, loading, failed | `api.ui.state({ kind: 'empty', text })`, also `'loading'`, and `'failed'` with a *Retry* as its `action` |
+| a line that reports a result | `status-ok` or `status-error` on its element |
+
+Labels are sentence case. A disabled button stays in its place, and its `title` says why.
+
+**A row** of a list is a `<button>` over the whole width, so that the keyboard reaches it, with a class of your own. Buttons for a row stand beside it, not inside it:
+
+```css
+.note-tools-row {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-2);
+}
+.note-tools-open {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-primary);
+  font-size: var(--fs-text);
+  text-align: left;
+  cursor: pointer;
+}
+.note-tools-open:hover {
+  background: var(--hover-bg);
+}
+```
+
+Show a note by its title or its file name without `.md`, and its folder in `--text-secondary`. For a list with a search field see [A list with a filter](#a-list-with-a-filter).
 
 ## Small parts
 

@@ -22,6 +22,7 @@ const STEPS = [
   ['the lint rules run', 'eslint/bin/eslint.js', () => ['plugin']],
   ['the unit specs run with the fake hosts', 'vitest/vitest.mjs', () => ['run', '--reporter=dot']],
   ['the plugin builds', 'node_modules/@drey/plugin-tools/build-plugin.mjs', () => ['plugin']],
+  ['the plugin is packed for the installer', 'node_modules/@drey/plugin-tools/package-plugin.mjs', () => ['plugin']],
 ];
 
 function report(name, run) {
