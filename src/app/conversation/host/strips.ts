@@ -1,7 +1,7 @@
 /**
  * The plugins' strips above the conversation on screen (SDK 1.174, `conversations.registerStrip`): the Assistant's door
  * to the open document's chats. Each gets an element of its own; the panel takes them away while the chat list is open.
- * Those of the place `composer` (SDK 1.232) stand in the composer's tool row and stay.
+ * Those of the place `composer` (SDK 1.234) stand in the composer's tool row and stay.
  */
 import type { ConversationScreen, ConversationStrip, ConversationStripPlace } from '../../../../shared/plugin-api/renderer';
 import type { ConversationHostParts } from '../conversation-parts.service';

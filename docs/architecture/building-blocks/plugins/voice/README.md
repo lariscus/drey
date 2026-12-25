@@ -46,7 +46,7 @@ This page opens the block *Voice* of [Drey](../../../README.md#5-building-block-
 
 ### `voiceButton` and the settings page
 
-The button is a strip of the composer. It hands on each change of the answer on screen and shows one of four states: off, on, reading, or grey while something is missing. Reading lasts from the first words of an answer to its last sound, so the button does not change between two sentences. Then its tip names the reason and a press opens the settings.
+The button is a strip of the composer. It hands on each change of the answer on screen and shows one of four states: off, on, reading, or grey while something is missing; then its tip names the reason and a press opens the settings. Reading lasts from the first words of an answer to its last sound, so the button does not change between two sentences.
 
 ### `Voice`: what is read
 

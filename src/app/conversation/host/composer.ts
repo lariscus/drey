@@ -30,7 +30,7 @@ export interface ComposerConversation {
   sent?(): void;
   /** He goes on from the answer on screen: he pressed Stop, or sends a message (told before it goes out). */
   left?(): void;
-  /** The plugins' strips of the place `composer` (SDK 1.232), for the tool row. */
+  /** The plugins' strips of the place `composer` (SDK 1.234), for the tool row. */
   readonly strips?: HTMLElement;
 }
 

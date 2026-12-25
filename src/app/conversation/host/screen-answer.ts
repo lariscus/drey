@@ -1,5 +1,5 @@
 /**
- * The answer on screen as a strip hears it (SDK 1.232, `ConversationScreen.answer`): only the words of what was said
+ * The answer on screen as a strip hears it (SDK 1.234, `ConversationScreen.answer`): only the words of what was said
  * since the chat was opened. It tells an answer that is written now from what stood there before, over the change of a
  * message's id when it lands, and counts the answers, so that a plugin needs no knowledge of targets, turns or ids.
  */

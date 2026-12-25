@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ConversationMessage } from '../../../../shared/plugin-api/renderer';
 import { ScreenAnswers } from './screen-answer';
 
-/** SDK 1.232: what a strip hears of the answer on screen; the rest of the thread never reaches it. */
+/** SDK 1.234: what a strip hears of the answer on screen; the rest of the thread never reaches it. */
 const said = (id: string, text: string, more: Partial<ConversationMessage> = {}): ConversationMessage => ({ id, role: 'agent', text, ...more });
 const asked = (id: string, text: string): ConversationMessage => ({ id, role: 'user', text });
 const OLD = [asked('u1', 'Hallo'), said('a1', 'Guten Tag.')];
