@@ -77,10 +77,14 @@ describe('New workspace…: code repositories (req-644b)', () => {
     const workspaces = manager();
     const remote = bare('nutty-express');
     const main = path.join(tmp, 'Game');
+    // The clone runs on after the answer; it ends with this word, and only then may its folder go.
+    const cloned = new Promise<void>((resolve) => workspaces.onChange((appeared) => { if (appeared) resolve(); }));
     const result = await workspaces.create({ name: 'Game', mainFolder: main, clones: [{ url: remote, folder: 'game-code' }], folders: [], readOnlyFolders: [] });
     expect(result).toMatchObject({ ok: true });
     const source = workspaces.state().workspaces[0].sources.find((s) => s.kind === 'repository');
     expect(source).toMatchObject({ name: 'game-code', url: remote, path: path.join(main, 'game-code') });
+    await cloned;
+    expect(fs.existsSync(path.join(main, 'game-code', '.git'))).toBe(true);
   });
 
   it('Add remote… checks the URL, adds origin, writes the URL; a bad URL changes nothing', async () => {
