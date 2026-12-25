@@ -37,6 +37,7 @@
     "check:packages": "node scripts/check-packages.mjs",
     "build:dev-kit": "node scripts/build-dev-kit.mjs",
     "check:dev-kit": "node scripts/check-dev-kit.mjs",
+    "build:architecture-check": "node scripts/bundle-architecture-check.mjs",
     "fetch:drawio": "node scripts/fetch-drawio.mjs",
     "licenses:generate": "node scripts/generate-licenses.mjs",
     "stamp:build": "node scripts/stamp-build.mjs",

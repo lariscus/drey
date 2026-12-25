@@ -12,6 +12,7 @@
     "packages/**/*.spec.ts",
     "packages/companion/src/**/*.ts",
     "packages/code-facts/src/**/*.ts",
+    "packages/architecture-check/src/**/*.ts",
     "plugins/*/shared/message-keys.d.ts"
   ]
 }

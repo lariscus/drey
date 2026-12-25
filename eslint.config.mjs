@@ -125,7 +125,7 @@ const NO_I18N_RUNTIME = {
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'dist-electron/**', 'dist-plugins/**', 'dist-packages/**', 'dist-dev-kit/**', 'scripts/packages/sample/**', 'scripts/dev-kit/sample/**', '.angular/**', '.check-cache/**', '.tools/**', 'node_modules/**', 'plugins/*/vendor/**'],
+    ignores: ['dist/**', 'dist-electron/**', 'dist-plugins/**', 'dist-packages/**', 'dist-dev-kit/**', 'dist-tools/**', 'scripts/packages/sample/**', 'scripts/dev-kit/sample/**', '.angular/**', '.check-cache/**', '.tools/**', 'node_modules/**', 'plugins/*/vendor/**'],
   },
   {
     // Only a few rules are enabled, so don't flag inline disables that
@@ -158,6 +158,7 @@ export default tseslint.config(
           'packages/web-tools/tsconfig.json',
           'packages/companion/tsconfig.json',
           'packages/code-facts/tsconfig.json',
+          'packages/architecture-check/tsconfig.json',
         ],
         tsconfigRootDir: import.meta.dirname,
       },

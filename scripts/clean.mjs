@@ -16,6 +16,7 @@ const TARGETS = [
   { dir: 'dist', tolerateFailure: false },
   { dir: 'dist-electron', tolerateFailure: false },
   { dir: 'dist-packages', tolerateFailure: false },
+  { dir: 'dist-tools', tolerateFailure: false },
   { dir: 'release', tolerateFailure: true },
 ];
 

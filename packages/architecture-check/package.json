@@ -1,0 +1,7 @@
+{
+  "name": "@drey/architecture-check",
+  "version": "0.0.0",
+  "description": "Compares a branch with its base and says whether the code is as the architecture says and as a change was confirmed. Host-free: a command that starts nothing but git and the reader of code.",
+  "private": true,
+  "license": "GPL-3.0-only"
+}
