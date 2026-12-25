@@ -31,7 +31,7 @@ function mount(api: DreyPluginApi, host: HTMLElement): () => void {
   const draw = (): void => {
     const note = api.documents.active();
     const links = note === null ? [] : webLinks(note.buffer);
-    const nothing = api.i18n.t(note === null ? 'weblinks.noNote' : 'weblinks.none');
+    const nothing = api.i18n.t(note === null ? 'weblinks.no_note' : 'weblinks.none');
     list.replaceChildren(...(links.length === 0 ? [line('weblinks-empty', nothing)] : links.map((link) => row(api, link))));
   };
   draw();
