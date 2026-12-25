@@ -63,6 +63,8 @@ const RULES = {
 
   no_component: notFound((name) => `${name} was not found among the exported names.`),
   no_member: notFound((name, other) => `${name} was not found among the public members of ${other}.`),
+  member_hidden: noted((name, other) => `${name} is private in ${other}: no other component can call it.`),
+  hidden_used: contradicts((name, other) => `${name} is private in ${other}, and no line says that this changes.`),
   not_checked: noted((name) => `${name} was not checked: the facts of the code hold no channels and no commands.`),
   not_all_read: noted((name, other) => `${name} could not be checked in full, as some of the code was not read: ${other}`),
   edge_known: noted((name, other) => `The file of ${name} has to do with ${other} already. Whether ${name} uses it in this way was not checked.`),

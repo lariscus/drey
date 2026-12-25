@@ -46,7 +46,7 @@ export class CodeCheck {
     for (const one of facts.names) {
       addTo(this.byName, one.name, one);
       addTo(this.namesOfFile, one.file, one.name);
-      [one.name, ...one.members].forEach((name) => this.known.add(name));
+      [one.name, ...one.members, ...(one.hidden ?? [])].forEach((name) => this.known.add(name));
     }
     this.comes = new Set(change.newComponents.map(({ name }) => name));
     this.newMembers = new Set(change.newMembers.map(({ target }) => target));
@@ -117,7 +117,7 @@ export class CodeCheck {
       return this.comes.has(owner) ? [] : found('no_component', line, { name: nameWithFile(item) });
     }
     const having = there.filter(({ members }) => members.includes(memberOf(target) ?? ''));
-    return having.length > 0 ? found('already_there', line, { name: target, other: filesOf(having) }) : this.goesToo(item);
+    return having.length > 0 ? found('already_there', line, { name: target, other: filesOf(having) }) : [...this.hiddenIn(there, memberOf(target) ?? '', line), ...this.goesToo(item)];
   }
 
   private edge({ from, to, member, line }: PlannedEdge): readonly Finding[] {
@@ -134,7 +134,9 @@ export class CodeCheck {
     }
     const target = this.byName.get(to) ?? [];
     if (member !== '' && !target.some(({ members }) => members.includes(member))) {
-      return found('no_member', line, { name: member, other: to });
+      const hidden = this.hiddenIn(target, member, line);
+      const isSpokenOf = this.change.changed.some((item) => item.target === `${to}.${member}`);
+      return hidden.length > 0 && !isSpokenOf ? found('hidden_used', line, { name: member, other: to }) : this.noMember(target, member, line);
     }
     if (this.comes.has(from)) {
       return [];
@@ -185,9 +187,20 @@ export class CodeCheck {
     }
     const name = memberOf(target);
     if (name !== null && !there.some(({ members }) => members.includes(name))) {
-      return found('no_member', line, { name, other: owner });
+      return this.noMember(there, name, line);
     }
     return there.length > 1 ? found('name_twice', line, { name: owner, other: filesOf(there) }) : [];
+  }
+
+  /** The code has the member, but nobody outside can name it. */
+  private hiddenIn(there: readonly ExportedName[], name: string, line: number): readonly Finding[] {
+    const having = there.find(({ hidden = [] }) => hidden.includes(name));
+    return having === undefined ? [] : found('member_hidden', line, { name, other: having.name });
+  }
+
+  private noMember(there: readonly ExportedName[], name: string, line: number): readonly Finding[] {
+    const hidden = this.hiddenIn(there, name, line);
+    return hidden.length > 0 ? hidden : found('no_member', line, { name, other: there[0]?.name ?? '' });
   }
 
   /** Files that only start or pass on export no name a plan could use; they stand among the affected ones. */

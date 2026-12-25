@@ -133,12 +133,12 @@ export class CodeMap {
     const uses = Object.entries(this.facts.calls).flatMap(([to, members]) => Object.entries(members).flatMap(([member, places]) => places.map((place) => ({ to, member, place }))));
     for (const { to, member, place } of uses) {
       if (place.through !== undefined) {
-        const key = spot(place, member, place.through);
+        const key = spot(place, place.handedAs ?? member, place.through);
         behind.set(key, (behind.get(key) ?? new Set()).add(to));
       }
     }
     for (const { to, member, place } of uses) {
-      const own = behind.get(spot(place, member, place.through ?? to))?.size ?? 0;
+      const own = behind.get(spot(place, place.handedAs ?? member, place.through ?? to))?.size ?? 0;
       const isWanted = place.through === undefined ? own !== 1 : own === 1;
       if (isWanted) {
         const how: How = place.how === 'named' ? 'hands_on' : member === '()' ? 'calls' : member === 'constructor()' ? 'creates' : 'member';

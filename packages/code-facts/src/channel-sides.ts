@@ -2,6 +2,7 @@ import type ts from 'typescript';
 import type { CodeSymbols } from './code-symbols';
 import type { MemberRef } from './facts';
 import type { FileImports } from './file-imports';
+import type { HandsOn } from './hands-on';
 import type { MemberNames } from './member-names';
 
 const EXPOSES = 'electron.contextBridge.exposeInMainWorld';
@@ -14,13 +15,18 @@ export class ChannelSides {
   /** The objects put on `window`, each with the name it has there. */
   private readonly exposed = new Map<ts.Node, string>();
   private window: ts.Type | null | undefined;
+  private readonly names: MemberNames;
+  private readonly handsOn: HandsOn;
 
   constructor(
     private readonly typescript: typeof ts,
     private readonly checker: ts.TypeChecker,
     private readonly symbols: CodeSymbols,
-    private readonly names: MemberNames,
-  ) {}
+    { names, handsOn }: { readonly names: MemberNames; readonly handsOn: HandsOn },
+  ) {
+    this.names = names;
+    this.handsOn = handsOn;
+  }
 
   /** Remembers `contextBridge.exposeInMainWorld('api', api)`. */
   read(call: ts.CallExpression, imports: FileImports): void {
@@ -57,16 +63,9 @@ export class ChannelSides {
     return declared === undefined ? null : this.refOf(declared);
   }
 
-  /** The members a handler hands the question to: every answer it gives is theirs, but for a fixed one such as `null`. */
+  /** The members a handler has its answers from: every answer it gives is theirs, but for a fixed one such as `null`. */
   answeredBy(handler: ts.Expression | undefined): readonly MemberRef[] {
-    const t = this.typescript;
-    if (handler === undefined) {
-      return [];
-    }
-    const node = this.symbols.bare(handler);
-    const isWritten = t.isArrowFunction(node) || t.isFunctionExpression(node);
-    const called = isWritten ? this.answersOf(node.body).flatMap((one) => this.calledIn(one)) : [t.isPropertyAccessExpression(node) ? node.name : node];
-    const found = called.map((name) => this.symbols.declarationsOf(name).flatMap((one) => this.refOf(one) ?? []));
+    const found = (handler === undefined ? [] : this.handsOn.answersOf(handler)).map((name) => this.symbols.declarationsOf(name).flatMap((one) => this.refOf(one) ?? []));
     const refs = found.some((one) => one.length === 0) ? [] : found.flat();
     return [...new Map(refs.map((one) => [`${one.key}|${one.member}`, one])).values()];
   }
@@ -90,38 +89,6 @@ export class ChannelSides {
   private windowType(at: ts.Node): ts.Type | null {
     const symbol = this.checker.getSymbolsInScope(at, this.typescript.SymbolFlags.Interface).find(({ name }) => name === 'Window');
     return symbol === undefined ? null : this.checker.getDeclaredTypeOfSymbol(symbol);
-  }
-
-  private answersOf(body: ts.ConciseBody): readonly ts.Expression[] {
-    const t = this.typescript;
-    if (!t.isBlock(body)) {
-      return [body];
-    }
-    const found: ts.Expression[] = [];
-    const visit = (node: ts.Node): void => {
-      if (t.isReturnStatement(node) && node.expression !== undefined) {
-        found.push(node.expression);
-      } else if (!t.isFunctionLike(node)) {
-        t.forEachChild(node, visit);
-      }
-    };
-    visit(body);
-    const [only] = body.statements;
-    return found.length === 0 && body.statements.length === 1 && only !== undefined && t.isExpressionStatement(only) ? [only.expression] : found;
-  }
-
-  /** The name of what an answer comes from, or what else stands there; nothing for a fixed answer. */
-  private calledIn(answer: ts.Expression): readonly ts.Node[] {
-    const t = this.typescript;
-    const node = this.symbols.bare(answer);
-    if (t.isAwaitExpression(node) || t.isVoidExpression(node)) {
-      return this.calledIn(node.expression);
-    }
-    if (t.isConditionalExpression(node)) {
-      return [...this.calledIn(node.whenTrue), ...this.calledIn(node.whenFalse)];
-    }
-    const isFixed = t.isLiteralExpression(node) || [t.SyntaxKind.NullKeyword, t.SyntaxKind.TrueKeyword, t.SyntaxKind.FalseKeyword].includes(node.kind) || node.getText() === 'undefined';
-    return isFixed ? [] : [t.isCallExpression(node) ? (this.symbols.calledName(node) ?? node) : node];
   }
 
   private refOf(declaration: ts.Node): MemberRef | null {

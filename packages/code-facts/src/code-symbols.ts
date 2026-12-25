@@ -37,6 +37,25 @@ export class CodeSymbols {
     return t.isIdentifier(callee) || callee.kind === t.SyntaxKind.SuperKeyword ? callee : null;
   }
 
+  /** What a name in the same file is declared as, without looking behind it. */
+  symbolOf(name: ts.Node): ts.Declaration | undefined {
+    return this.checker.getSymbolAtLocation(name)?.declarations?.[0];
+  }
+
+  /** What a call of a function names: the function, or the variable or member that holds it; null = it has no name. */
+  holderOf(node: ts.Node): ts.Node | null {
+    const t = this.typescript;
+    if (t.isFunctionDeclaration(node) || t.isMethodDeclaration(node)) {
+      return node;
+    }
+    if (t.isConstructorDeclaration(node)) {
+      return node.parent;
+    }
+    const holder = node.parent;
+    const isHeld = (t.isArrowFunction(node) || t.isFunctionExpression(node)) && (t.isVariableDeclaration(holder) || t.isPropertyDeclaration(holder) || t.isPropertyAssignment(holder));
+    return isHeld ? holder : null;
+  }
+
   /** An expression without the brackets and type words around it. */
   bare(node: ts.Expression): ts.Expression {
     const t = this.typescript;
@@ -70,10 +89,14 @@ export class CodeSymbols {
       return true;
     }
     if (t.isPropertySignature(node)) {
-      return node.type !== undefined && t.isFunctionTypeNode(node.type);
+      return this.isFunctionType(node.type);
     }
     const value = t.isVariableDeclaration(node) || t.isPropertyDeclaration(node) || t.isPropertyAssignment(node) ? node.initializer : undefined;
     return value !== undefined && (t.isArrowFunction(this.bare(value)) || t.isFunctionExpression(this.bare(value)));
+  }
+
+  isFunctionType(type: ts.TypeNode | undefined): boolean {
+    return type !== undefined && this.typescript.isFunctionTypeNode(type);
   }
 
   /**

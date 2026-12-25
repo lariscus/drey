@@ -34,7 +34,7 @@ describe('the channels between processes', () => {
       'e2e/window.d.ts': 'interface Window { tiny?: { odd(): void } }\n',
       'app/editor.ts': 'export class Editor { save(): void { void window.tiny?.notes.save(); } }\n',
       'app/store.ts': 'export class Store { save(): void {} load(): number { return 1; } }\n',
-      'app/ipc.ts': "import { ipcMain } from 'electron';\nimport { CH } from './names';\nimport { Store } from './store';\nexport function register(store: Store): void {\n  ipcMain.handle(CH.save, async (_event, name: unknown) => { if (name === '') { return null; } return await store.save(); });\n  ipcMain.handle(CH.load, () => (store ? store.load() : [store.load()]));\n}\n",
+      'app/ipc.ts': "import { ipcMain } from 'electron';\nimport { CH } from './names';\nimport { Store } from './store';\nexport function register(store: Store): void {\n  ipcMain.handle(CH.save, async (_event, name: unknown) => { if (name === '') { return null; } const saved = await store.save(); return name !== 'x' && saved; });\n  ipcMain.handle(CH.load, () => (store ? store.load() : [store.load()]));\n}\n",
     });
     const sides = Object.fromEntries(Object.entries(facts.channels.named).map(([name, ends]) => [name, ends.map(({ does, servedBy, answeredBy }) => ({ does, servedBy, answeredBy }))]));
     expect(sides).toEqual({

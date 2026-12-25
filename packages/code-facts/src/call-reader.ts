@@ -16,6 +16,8 @@ export const ANY_MEMBER = '*';
 /** Collects every call of the tree's own code by the declaration it means, and those that mean nobody knows what. */
 export class CallReader {
   readonly uses = new Map<ts.Node, Use[]>();
+  /** By the parameter: the uses of a function under the name it was handed in as. */
+  readonly held = new Map<ts.Node, Use[]>();
   /** By the name that is called: calls of something whose type is not known. */
   readonly unsure = new Map<string, ts.Node[]>();
 
@@ -57,6 +59,7 @@ export class CallReader {
     }
     const found = this.symbols.declarationsOf(at);
     found.filter((one) => this.isKept(one)).forEach((one) => this.add(one, { at, call }));
+    found.filter((one) => t.isParameter(one)).forEach((one) => push(this.held, one, { at, call }));
     const isMember = !t.isIdentifier(at) || t.isPropertyAccessExpression(at.parent);
     if (found.length === 0 && isMember && at.kind !== t.SyntaxKind.SuperKeyword && !this.isFromOutside(call.expression, imports, file)) {
       push(this.unsure, (at as ts.Identifier | ts.StringLiteral).text, at);
@@ -88,7 +91,9 @@ export class CallReader {
     if (this.isNoUse(node)) {
       return;
     }
-    this.symbols.declarationsOf(at).filter((one) => this.isKept(one) && this.symbols.isFunction(one)).forEach((one) => this.add(one, { at, call: null }));
+    const found = this.symbols.declarationsOf(at);
+    found.filter((one) => this.isKept(one) && this.symbols.isFunction(one)).forEach((one) => this.add(one, { at, call: null }));
+    found.filter((one) => this.typescript.isParameter(one) && this.symbols.isFunctionType(one.type)).forEach((one) => push(this.held, one, { at, call: null }));
   }
 
   /** What `called` counts, what is set, and a name in its own declaration. */

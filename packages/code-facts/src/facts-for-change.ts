@@ -22,7 +22,8 @@ export function changeFactsOf(facts: TreeFacts, unread: readonly string[]): Code
 function exportedName(facts: TreeFacts, key: string): ExportedName {
   const { file, name } = splitKey(key);
   const members = Object.keys(own(facts.declarations, key)?.members ?? {});
-  return { name, file, members: members.filter((member) => MEMBER.test(member) && member !== WHAT_IT_EXTENDS), users: own(facts.users, key) ?? [] };
+  const hidden = Object.entries(own(facts.places, key)?.members ?? {}).flatMap(([member, place]) => (place.hidden === true && MEMBER.test(member) ? [member] : []));
+  return { name, file, members: members.filter((member) => MEMBER.test(member) && member !== WHAT_IT_EXTENDS), hidden, users: own(facts.users, key) ?? [] };
 }
 
 /** A decision is named by the number its file begins with; a file without one cannot be named by a plan. */

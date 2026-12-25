@@ -38,9 +38,13 @@ The files come from git and not from the folder, so what is not committed plays 
 
 ### `treeFacts`: the facts of one commit
 
-`DeclarationReader` finds the exported names and their public members. `UsageReader` finds which name uses which other name. Private names stay out, so they cannot be asked for.
+`DeclarationReader` finds the exported names and their public members. `UsageReader` finds which name uses which other name. Private members are not among those a component offers. They stand apart, under `places`, with the line of every member: a plan that names one is told that it is private, and a call that stands in one is found there (`inside`).
 
 `CallReader` finds who calls which member. Much code speaks to an interface and never names the class behind it. `StandIns` finds that class: it says so itself (`implements`), or an object of it is handed over where the interface is asked for. Such a call counts for the interface and for the class, and carries the name of the interface (`through`). It then means that the class can be the one called, not that it is.
+
+A function can be handed over by itself too, as in `new GuardedNoteWriter({ replace: atomicWriteFile })`. The writer calls `replace` and never names the other. `HandedOver` finds what was put there. The call then counts for `atomicWriteFile` and carries the name it has at the caller (`handedAs`). A small function in between is looked through as far as it calls something each time it runs. What it calls only under a condition is left out.
+
+`Listeners` finds who calls back. A plugin hands a function to `save.onNoteSaved`; a list in `PluginHost` keeps it; `emitNoteSaved` goes through that list and calls what is in it. The facts hold such a member with every place that handed something over (`listening`).
 
 ### `ChannelReader`: the channels between processes
 
@@ -57,9 +61,9 @@ The two places are seldom the components one wants to know about. In the window,
 | Side | What the code says | What the facts hold |
 |---|---|---|
 | Window | `exposeInMainWorld('dreyApi', { saveNote: … })`, and the interface `Window` gives `dreyApi` a type | `servedBy`: `NotesIpc.saveNote`. Whoever calls that member asks in this channel |
-| Main process | the handler returns `noteManager.saveNote(request)` and no other answer, but for a fixed one such as `null` | `answeredBy`: `NoteManager.saveNote` |
+| Main process | every answer the handler gives comes from `noteManager.saveNote(request)`, but for a fixed one such as `null` | `answeredBy`: `NoteManager.saveNote` |
 
-Both come from the compiler and never from equal names. A window that reaches its object by a cast, or a handler that puts its answer together itself, leaves the field out. The end then stays where the channel is written.
+Both come from the compiler and never from equal names. A window that reaches its object by a cast, or a handler with an answer of its own, leaves the field out. The end then stays where the channel is written.
 
 ## What the facts do not know
 
@@ -91,4 +95,4 @@ TypeScript is a tool of the checkout and no dependency of the app. `scripts/bund
 ## Risks and technical debt
 
 - The rule for channels goes by names. An object that is called `webContents` and is none would count as one.
-- A class handed over by a path the compiler cannot type, such as a list of an installed package, is not found behind its interface. Nothing in the facts points that out.
+- A class handed over by a path the compiler cannot type, such as a list of an installed package, is not found behind its interface. Nothing in the facts points that out. The same holds for a function that is kept in a field first and called from there.

@@ -15,6 +15,8 @@ export interface ExportedName {
   readonly file: string;
   /** Its public members. */
   readonly members: readonly string[];
+  /** Those that are private or protected. */
+  readonly hidden?: readonly string[];
   /** The other files that use the name. */
   readonly users: readonly string[];
 }

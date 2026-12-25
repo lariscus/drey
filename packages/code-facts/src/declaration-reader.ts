@@ -1,5 +1,5 @@
 import type ts from 'typescript';
-import type { Declaration, DeclarationKind } from './facts';
+import type { Declaration, DeclarationKind, DeclarationPlace, MemberPlace } from './facts';
 
 type Member = readonly [name: string, shape: string];
 
@@ -10,6 +10,7 @@ export class DeclarationReader {
   readonly keyOf = new Map<ts.Node, string>();
   /** `<file>::<name>` of what could not be read. */
   readonly failed = new Set<string>();
+  readonly places: Record<string, DeclarationPlace> = {};
   private readonly printer: ts.Printer;
 
   constructor(private readonly typescript: typeof ts) {
@@ -120,6 +121,21 @@ export class DeclarationReader {
     const before = this.found[key]?.members ?? {}; // an interface or a function written in several pieces
     this.found[key] = { kind, members: { ...before, ...Object.fromEntries(members) } };
     this.keyOf.set(node, key);
+    const [line, last] = [this.lineOf(node, node.getStart()), this.lineOf(node, node.end)];
+    this.places[key] ??= { line, lines: last - line + 1, ...(this.typescript.isClassLike(node) ? { members: this.membersOf(node) } : {}) };
+  }
+
+  private membersOf(node: ts.ClassLikeDeclaration): Record<string, MemberPlace> {
+    const t = this.typescript;
+    const members = node.members.flatMap((member): (readonly [string, MemberPlace])[] => {
+      const name = t.isConstructorDeclaration(member) ? 'constructor()' : member.name?.getText();
+      return name === undefined ? [] : [[name, { line: this.lineOf(member, member.name?.getStart() ?? member.getStart()), ...(this.isHidden(member) ? { hidden: true } : {}) }]];
+    });
+    return Object.fromEntries(members);
+  }
+
+  private lineOf(node: ts.Node, at: number): number {
+    return node.getSourceFile().getLineAndCharacterOfPosition(at).line + 1;
   }
 
   private classMembers(node: ts.ClassLikeDeclaration, source: ts.SourceFile): Member[] {

@@ -3,7 +3,7 @@ import type { MemberUse, TreeFacts } from './facts';
 import { factsWith } from './tiny-tree.fake';
 
 const STORE = 'packages/core/src/notes/store.ts';
-const shown = ({ file, line, name, member, how, through }: MemberUse): string => `${file}:${line} ${name}.${member} ${how}${through === undefined ? '' : ` through ${through}`}`;
+const shown = ({ file, line, name, member, inside, how, through, handedAs }: MemberUse): string => `${file}:${line} ${name}.${member ?? `(${inside ?? ''})`} ${how}${through === undefined ? '' : ` through ${through}`}${handedAs === undefined ? '' : ` as ${handedAs}`}`;
 const callsOf = (facts: TreeFacts, key: string, member: string): string[] => (facts.calls[key]?.[member] ?? []).map(shown);
 
 describe('who calls which member', () => {
@@ -12,14 +12,14 @@ describe('who calls which member', () => {
       'app/reader.ts': "import type { Store } from '@core/notes/store';\nexport class Reader {\n  constructor(private readonly store: Store) {}\n  title(): string { return this.store.read('a'); }\n  private secret(): string { return this.store.read('b'); }\n}\n",
       'app/direct.ts': "import { FileStore as Files } from '@core/notes/store';\nimport { upper } from '../packages/core/src/words/text';\nconst { read } = new Files();\nexport const all = ['a'].map(upper);\nexport const load = (): string => read('a');\n",
     });
-    expect(callsOf(facts, `${STORE}::Store`, 'read')).toEqual(['app/reader.ts:4 Reader.title call', 'app/reader.ts:5 Reader.null call']);
+    expect(callsOf(facts, `${STORE}::Store`, 'read')).toEqual(['app/reader.ts:4 Reader.title call', 'app/reader.ts:5 Reader.(secret) call']);
     expect(callsOf(facts, `${STORE}::FileStore`, 'read')).toEqual([
       'app/direct.ts:5 load.() call',
       `app/reader.ts:4 Reader.title call through ${STORE}::Store`,
-      `app/reader.ts:5 Reader.null call through ${STORE}::Store`,
+      `app/reader.ts:5 Reader.(secret) call through ${STORE}::Store`,
     ]);
-    expect(callsOf(facts, `${STORE}::FileStore`, 'constructor()')).toEqual(['app/direct.ts:3 null.null call', 'app/main.ts:3 list.null call']);
-    expect(callsOf(facts, 'packages/core/src/words/text.ts::upper', '()')).toEqual(['app/direct.ts:4 all.null named']);
+    expect(callsOf(facts, `${STORE}::FileStore`, 'constructor()')).toEqual(['app/direct.ts:3 null.() call', 'app/main.ts:3 list.() call']);
+    expect(callsOf(facts, 'packages/core/src/words/text.ts::upper', '()')).toEqual(['app/direct.ts:4 all.() named']);
   });
 
   it('finds the class behind an interface it does not name, where an object of it is handed over', () => {
@@ -30,6 +30,28 @@ describe('who calls which member', () => {
     });
     expect(callsOf(facts, 'app/lines.ts::Lines', 'add')).toEqual(['app/log.ts:2 log.() call through app/log.ts::Sink']);
     expect(facts.calls['app/lines.ts::Other']).toBeUndefined();
+  });
+
+  it('finds who calls a function that was handed in, under the name it has there', () => {
+    const facts = factsWith({
+      'app/files.ts': 'export function writeFile(text: string): void {}\nexport class Bus { saved(): void {} other(): void {} }\n',
+      'app/writer.ts': "export interface Ports { readonly replace: (text: string) => void; done(): void }\nexport class Writer {\n  constructor(private readonly ports: Ports, private readonly close: () => void) {}\n  write(): void { this.ports.replace('a'); this.ports.done(); this.end(); }\n  private end(): void { this.close(); }\n}\n",
+      'app/start.ts': "import { Bus, writeFile } from './files';\nimport { Writer } from './writer';\nexport function start(bus: Bus, wanted: boolean): Writer {\n  return new Writer({ replace: writeFile, done: () => { bus.saved(); if (wanted) { bus.other(); } } }, () => bus.saved());\n}\n",
+    });
+    expect(callsOf(facts, 'app/files.ts::writeFile', '()')).toEqual(['app/start.ts:4 start.() named', 'app/writer.ts:4 Writer.write call through app/writer.ts::Ports as replace']);
+    expect(callsOf(facts, 'app/files.ts::Bus', 'saved').slice(-2)).toEqual(['app/writer.ts:4 Writer.write call through app/writer.ts::Ports as done', 'app/writer.ts:5 Writer.(end) call through app/writer.ts::Writer as close']);
+    // It is only called when something else holds: calling `done` does not say so.
+    expect(callsOf(facts, 'app/files.ts::Bus', 'other')).toEqual(['app/start.ts:4 start.() call']);
+  });
+
+  it('knows who calls back what others have handed over, and where hidden members stand', () => {
+    const facts = factsWith({
+      'app/host.ts': "export interface Kit { readonly save: { onSaved(hook: () => void): void } }\nexport class Host {\n  private readonly hooks: (() => void)[] = [];\n  private readonly unused: (() => void)[] = [];\n  readonly kit: Kit = { save: { onSaved: (hook) => { this.hooks.push(hook); this.unused.push(hook); } } };\n  saved(): void { for (const hook of [...this.hooks]) { hook(); } }\n  count(): number { return this.unused.length; }\n}\n",
+      'app/plugin.ts': "import type { Kit } from './host';\nexport function start(kit: Kit): void {\n  kit.save.onSaved(() => undefined);\n}\n",
+    });
+    expect(facts.listening).toEqual([{ by: 'save.onSaved', key: 'app/host.ts::Host', member: 'saved', places: [{ file: 'app/plugin.ts', line: 3, name: 'start', member: '()' }] }]);
+    expect(facts.places['app/host.ts::Host']).toMatchObject({ line: 2, lines: 7, members: { hooks: { line: 3, hidden: true }, saved: { line: 6 } } });
+    expect(Object.keys(facts.declarations['app/host.ts::Host']!.members)).toEqual(['kit', 'saved', 'count']);
   });
 
   it('finds the member of a class that Angular injects', () => {

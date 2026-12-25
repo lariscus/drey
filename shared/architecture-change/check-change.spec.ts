@@ -63,6 +63,15 @@ describe('checkChange', () => {
     expect(check('- change: note:save: x').changed[0]?.standing).toBe('unchecked');
   });
 
+  it('says that a member is private, where it would else not be found', () => {
+    const facts = { ...FACTS, names: [{ name: 'Saver', file: 'src/save/saver.ts', members: ['save'], hidden: ['lock'], users: [] }] };
+    const checked = check('- change: Saver.lock: x', facts);
+    expect(said(checked)).toEqual(['noted: lock is private in Saver: no other component can call it.']);
+    expect(checked.changed[0]?.standing).toBe('agrees');
+    const uses = check('- new: Queue in src/save\n- edge: Queue -> Saver: lock', facts);
+    expect([said(uses), uses.edges[0]?.standing]).toEqual([['contradicts: lock is private in Saver, and no line says that this changes.'], 'contradicts']);
+  });
+
   it.each<[string, string, Partial<CodeFacts>, string, string]>([
     ['a member of a component its file uses already', '- edge: Editor -> Saver: save', {}, 'edge_known', 'unchecked'],
     ['a decision that was replaced', '- decision: ADR-0060 fits: x\n- change: Editor: x', { decisions: [{ id: 'ADR-0060', path: 'x.md', status: 'Superseded by ADR-0070' }] }, 'decision_ended', 'contradicts'],

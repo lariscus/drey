@@ -121,7 +121,8 @@ refused without reading it.
 ## Checking it
 
 `checkChange` compares a change with the facts of the code and with the pages. It reads no file: `CodeFacts` holds the
-exported names with their public members and the files that use them, the decisions, and what the reading left out.
+exported names with their public members, the names of the private ones, and the files that use them, the decisions, and
+what the reading left out.
 `changeFactsOf` of `packages/code-facts` makes them from the facts of a commit. That reader also knows who calls a member
 and which channels there are; the check does not ask for either yet.
 
@@ -134,6 +135,7 @@ and which channels there are; the check does not ask for either yet.
 - `unchecked` is a line the facts cannot settle: every line without facts, a channel or a command, a new component, a new
   use or a removal while something was left out of the reading, a member of a component that the file uses already, and a
   decision that is not accepted yet. A finding says which.
+- A private member is named as private. A new use of one is a contradiction, unless a line under `change` speaks of it.
 - A component is new only in its folder. One with the same name in another folder is noted.
 - A line that counts on something the change takes away is a contradiction, and so is a decision that does not hold any more.
 - `affected` lists the files that use what changes and that the change does not speak of. `usersUnknown` names what this

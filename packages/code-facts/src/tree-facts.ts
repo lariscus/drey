@@ -7,8 +7,11 @@ import { CodeSymbols } from './code-symbols';
 import { compilerOptions } from './compiler-options';
 import { DeclarationReader } from './declaration-reader';
 import { documentFacts, packageFacts } from './document-facts';
-import { FACTS_FORMAT, type ChannelFacts, type ReadingGaps, type TreeFacts } from './facts';
+import { FACTS_FORMAT, type ReadingGaps, type TreeFacts } from './facts';
+import { HandedOver } from './handed-over';
+import { HandsOn } from './hands-on';
 import type { LibraryFiles } from './library-files';
+import { Listeners } from './listeners';
 import { classesWithTemplate, MemberCalls } from './member-calls';
 import { MemberNames } from './member-names';
 import { StandIns } from './stand-ins';
@@ -28,22 +31,27 @@ interface ReadFile {
 }
 
 /** Who calls which member, and the channels: asked of a program whose declarations are known. */
-function callFacts(typescript: typeof ts, checker: ts.TypeChecker, sources: readonly ReadFile[], { declarations, host }: { readonly declarations: DeclarationReader; readonly host: TreeHost }): { readonly calls: TreeFacts['calls']; readonly channels: ChannelFacts; readonly gaps: Pick<ReadingGaps, 'calls' | 'templates'> } {
+function callFacts(typescript: typeof ts, checker: ts.TypeChecker, sources: readonly ReadFile[], { declarations, host }: { readonly declarations: DeclarationReader; readonly host: TreeHost }): Pick<TreeFacts, 'calls' | 'listening' | 'channels'> & { readonly gaps: Pick<ReadingGaps, 'calls' | 'templates'> } {
   const files = new Map(sources.map(({ path, source }) => [source, path]));
   const symbols = new CodeSymbols(typescript, checker, files);
   const names = new MemberNames(typescript, declarations.keyOf, files);
   const reader = new CallReader(typescript, symbols, (module, from) => host.fileOf(module, from) !== null || host.isLost(module, from));
   const standIns = new StandIns(typescript, checker, symbols);
-  const channels = new ChannelReader(typescript, symbols, names, new ChannelSides(typescript, checker, symbols, names));
+  const handsOn = new HandsOn(typescript, symbols);
+  const handed = new HandedOver(typescript, checker, symbols, handsOn);
+  const channels = new ChannelReader(typescript, symbols, names, new ChannelSides(typescript, checker, symbols, { names, handsOn }));
   for (const { path, source } of sources) {
     reader.read(source, path);
     standIns.read(source);
+    handed.read(source);
     channels.read(source);
   }
-  const calls = new MemberCalls(typescript, names, reader, standIns.behind);
+  const code = { uses: reader.uses, behind: standIns.behind };
+  const calls = new MemberCalls(typescript, names, reader, { behind: standIns.behind, handed: handed.usesOf(code, reader.held) });
   return {
     calls: calls.usesOf(),
-    channels: channels.factsOf(new ChannelNames(typescript, checker, symbols, { uses: reader.uses, behind: standIns.behind })),
+    channels: channels.factsOf(new ChannelNames(typescript, checker, symbols, code)),
+    listening: new Listeners(typescript, symbols, names, handed).factsOf(code),
     gaps: { calls: calls.unsureOf(declarations.found), templates: classesWithTemplate(typescript, declarations.keyOf) },
   };
 }
@@ -69,7 +77,7 @@ export function treeFacts(typescript: typeof ts, tree: SourceTree, library: Libr
   const checker = program.getTypeChecker();
   const usage = new UsageReader(typescript, checker, declarations.keyOf, host);
   sources.forEach(({ path, source }) => usage.read(source, path));
-  const { calls, channels, gaps } = callFacts(typescript, checker, sources, { declarations, host });
+  const { calls, listening, channels, gaps } = callFacts(typescript, checker, sources, { declarations, host });
   const broken = sources.filter(({ source }) => program.getSyntacticDiagnostics(source).length > 0).map(({ path }) => path);
   return {
     format: FACTS_FORMAT,
@@ -79,6 +87,8 @@ export function treeFacts(typescript: typeof ts, tree: SourceTree, library: Libr
     users: usage.usersOf(),
     edges: usage.edgesOf(),
     calls,
+    places: declarations.places,
+    listening,
     channels,
     abilities: [...usage.abilities].sort(),
     packages: packageFacts(tree.texts),
