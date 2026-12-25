@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron';
 import { IPC_CHANNELS, type UpdateStatus } from '../../shared/ipc-api';
+import type { OwnVersionsView } from '../../shared/own-versions';
 import type { UpdateService } from '../updater/update-service';
 
 /**
@@ -29,6 +30,10 @@ export function registerUpdateHandlers(deps: UpdateHandlerDeps): void {
   ipcMain.handle(IPC_CHANNELS.updateOpenReleases, (): void => {
     deps.updateService.openReleasesPage();
   });
+
+  ipcMain.handle(IPC_CHANNELS.updateGetOwnVersions, async (): Promise<OwnVersionsView | null> => (await deps.updateService.own?.view()) ?? null);
+  ipcMain.handle(IPC_CHANNELS.updateAcceptOwnVersion, async (): Promise<OwnVersionsView | null> => (await deps.updateService.own?.accept()) ?? null);
+  ipcMain.handle(IPC_CHANNELS.updateGoBack, (): Promise<void> => deps.updateService.goBack());
 
   // Status push, same shape as the other main -> renderer events.
   deps.updateService.onStatus((status) => {

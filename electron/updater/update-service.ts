@@ -1,4 +1,4 @@
-import { app, dialog, shell, type BrowserWindow } from 'electron';
+import { app, shell, type BrowserWindow } from 'electron';
 import { NsisUpdater } from 'electron-updater';
 import type { UpdateChannel } from '../../shared/config/schema';
 import { i18n } from '../../shared/i18n';
@@ -8,7 +8,12 @@ import type { AppConfigStore } from '../app-config';
 import { logLine } from '../logger';
 import { linuxUpdaterClass, runsFromAppImage } from './linux-install';
 import { withoutStagingId } from './no-staging-id';
-import { ReleaseLookup, type FoundRelease, type ReleaseSource, type SdkVersion } from './release-lookup';
+import type { OwnVersionSource } from '../own-versions';
+import { ReleaseLookup, type FoundRelease, type SdkVersion } from './release-lookup';
+import { UpdateDialogs } from './update-dialogs';
+import type { UpdaterHandle } from './updater-handle';
+
+export type { UpdaterHandle } from './updater-handle';
 
 /**
  * The in-app update system's main-process half (milestone 82, ADR-0074):
@@ -29,21 +34,6 @@ import { ReleaseLookup, type FoundRelease, type ReleaseSource, type SdkVersion }
  * report `unsupported` (releases-page fallback on a manual check).
  */
 
-/**
- * The slice of `NsisUpdater` the service drives — a structural seam so
- * specs can hand in a fake without electron-updater's machinery.
- */
-export interface UpdaterHandle extends ReleaseSource {
-  autoDownload: boolean;
-  autoInstallOnAppQuit: boolean;
-  logger: { info: (m: string) => void; warn: (m: string) => void; error: (m: string) => void } | null;
-  on(event: 'download-progress', listener: (progress: { percent: number }) => void): unknown;
-  on(event: 'update-downloaded', listener: (info: { version: string }) => void): unknown;
-  on(event: 'error', listener: (err: Error) => void): unknown;
-  downloadUpdate(): Promise<unknown>;
-  quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void;
-}
-
 export interface UpdateServiceDeps {
   readonly getMainWindow: () => BrowserWindow | null;
   /** Quits through the exit prompt, told the stamp of the service in the release; the step runs once the window is closed, never after a cancel. */
@@ -56,12 +46,11 @@ export interface UpdateServiceDeps {
    * packaged, non-portable Windows build. Specs inject a fake.
    */
   readonly createUpdater?: () => UpdaterHandle | null;
+  /** The owner's own versions; null where Drey cannot install one. */
+  readonly own?: OwnVersionSource | null;
   /** Notify-only mode (a .deb install); the default reads the platform. */
   readonly notifyOnly?: () => boolean;
 }
-
-/** How the ask dialogs' answers map to the flow. */
-type DownloadChoice = 'download' | 'skip' | 'later';
 
 function defaultCreateUpdater(): UpdaterHandle | null {
   if (!app.isPackaged) {
@@ -94,11 +83,13 @@ export class UpdateService {
   private nextService: string | null = null;
   private progressPercent: number | null = null;
   private errorMessage: string | null = null;
-  /** Set when the window really closed and the installer should run at quit. */
-  private installOnQuit = false;
+  /** What runs once the window really closed: an installer, or the way back. */
+  private atQuit: (() => void | Promise<void>) | null = null;
+  private readonly dialogs: UpdateDialogs;
   private readonly listeners = new Set<(status: UpdateStatus) => void>();
 
   constructor(private readonly deps: UpdateServiceDeps) {
+    this.dialogs = new UpdateDialogs(deps.getMainWindow);
     this.updater = (deps.createUpdater ?? defaultCreateUpdater)();
     this.notifyOnly = (deps.notifyOnly ?? defaultNotifyOnly)();
     this.channel = this.chosenChannel();
@@ -119,20 +110,24 @@ export class UpdateService {
       this.progressPercent = Math.max(0, Math.min(100, Math.round(progress.percent)));
       this.setPhase('downloading');
     });
-    this.updater.on('update-downloaded', (info) => {
-      if (!this.mayOffer(info.version)) {
-        this.forget(); // Stable was chosen while a development state came in
-        return;
-      }
-      this.availableVersion = info.version;
-      this.progressPercent = null;
-      this.setPhase('downloaded');
-      void this.askInstall();
-    });
+    this.updater.on('update-downloaded', (info) => this.arrived(info.version, false));
+    deps.own?.on('update-downloaded', (info: { version: string }) => this.arrived(info.version, true));
     this.updater.on('error', (err) => {
       logLine(`[update] ${err.message}`);
     });
     deps.appConfig.onChange(() => this.followChoice());
+  }
+
+  /** A version is on this computer. One of the other source came too late: the choice changed meanwhile. */
+  private arrived(version: string, own: boolean): void {
+    if (own !== (this.channel === 'own') || !this.mayOffer(version)) {
+      this.forget();
+      return;
+    }
+    this.availableVersion = version;
+    this.progressPercent = null;
+    this.setPhase('downloaded');
+    void this.askInstall();
   }
 
   /** The current status snapshot. */
@@ -143,6 +138,7 @@ export class UpdateService {
       availableVersion: this.availableVersion,
       channel: this.channel,
       updatesItself: this.updater !== null && !this.notifyOnly,
+      ownVersions: this.updater !== null && this.deps.own != null,
       stopsPlugins: this.stopsPlugins,
       progressPercent: this.progressPercent,
       error: this.errorMessage,
@@ -161,13 +157,13 @@ export class UpdateService {
    * and never complains — a failed startup check stays in the log.
    */
   async runStartupCheck(): Promise<void> {
-    if (!this.updater || !this.deps.appConfig.get().updates.checkOnStartup) {
+    if (this.source === null || !this.deps.appConfig.get().updates.checkOnStartup) {
       return;
     }
     const skipped = this.deps.appConfig.get().updates.skippedVersion;
     await this.check(
       /* reportErrors */ false,
-      (version) => !isVersionSkipped(version, skipped),
+      async (version) => !isVersionSkipped(version, skipped) && !(this.channel === 'own' && (await this.deps.own?.wasLeft())),
     );
   }
 
@@ -188,7 +184,7 @@ export class UpdateService {
    * mid-flow.
    */
   async download(): Promise<UpdateStatus> {
-    if (this.updater === null || this.availableVersion === null || this.isBusy()) {
+    if (this.source === null || this.availableVersion === null || this.isBusy()) {
       return this.status();
     }
     if (this.notifyOnly) {
@@ -198,7 +194,7 @@ export class UpdateService {
     this.progressPercent = 0;
     this.setPhase('downloading');
     try {
-      await this.updater.downloadUpdate();
+      await this.source.downloadUpdate();
     } catch (err) {
       this.fail(err);
     }
@@ -212,12 +208,40 @@ export class UpdateService {
    * (`finishQuit`, wired to `will-quit` in `main.ts`).
    */
   install(): void {
-    if (this.updater === null || this.phase !== 'downloaded') {
+    if (this.channel === 'own') {
+      void this.askInstall();
+    } else {
+      this.close();
+    }
+  }
+
+  private close(): void {
+    const source = this.source;
+    if (source === null || this.phase !== 'downloaded') {
       return;
     }
     this.deps.quitThen(() => {
-      this.installOnQuit = true;
+      // Not silent: Drey's NSIS installer is the assisted one
+      // (oneClick: false); the relaunch after install is the installer's
+      // own default (electron-updater's autoRunAppAfterInstall).
+      this.atQuit = () => source.quitAndInstall(false, true);
     }, this.nextService);
+  }
+
+  /** Asks, and goes back to the last own version that worked. */
+  async goBack(): Promise<void> {
+    const own = this.deps.own ?? null;
+    if (own === null) {
+      return;
+    }
+    const question = await own.backQuestion();
+    if ('refused' in question) {
+      await this.dialogs.info(question.refused, '');
+    } else if (await this.dialogs.askGoBack(question)) {
+      this.deps.quitThen(() => {
+        this.atQuit = () => own.goBack();
+      }, null);
+    }
   }
 
   /**
@@ -225,16 +249,11 @@ export class UpdateService {
    * downloaded installer, which installs and relaunches Drey. One-shot —
    * the quit electron-updater itself triggers must not re-enter it.
    */
-  finishQuit(): void {
-    if (!this.installOnQuit || this.updater === null) {
-      return;
-    }
-    this.installOnQuit = false;
+  async finishQuit(): Promise<void> {
+    const step = this.atQuit;
+    this.atQuit = null;
     try {
-      // Not silent: Drey's NSIS installer is the assisted one
-      // (oneClick: false); the relaunch after install is the installer's
-      // own default (electron-updater's autoRunAppAfterInstall).
-      this.updater.quitAndInstall(false, true);
+      await step?.();
     } catch (err) {
       logLine(`[update] install at quit failed: ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -247,11 +266,32 @@ export class UpdateService {
 
   /** What the owner chose. A package manager's installation is only told about stable versions. */
   private chosenChannel(): UpdateChannel {
-    return this.updater === null || this.notifyOnly ? 'stable' : this.deps.appConfig.get().updates.channel;
+    const { channel } = this.deps.appConfig.get().updates;
+    return this.updater === null || this.notifyOnly || (channel === 'own' && this.deps.own == null) ? 'stable' : channel;
+  }
+
+  /** The owner's own versions; null where Drey cannot install one. */
+  get own(): OwnVersionSource | null {
+    return this.updater === null ? null : (this.deps.own ?? null);
+  }
+
+  /** Where versions come from: GitHub, or the folder of the owner's own. */
+  private get source(): UpdaterHandle | null {
+    return this.channel === 'own' ? (this.deps.own ?? null) : this.updater;
+  }
+
+  private newest(): Promise<FoundRelease | null> {
+    const own = this.channel === 'own' ? (this.deps.own ?? null) : null;
+    return own === null ? this.lookup!.newest(this.channel === 'development' ? 'development' : 'stable') : own.checkForUpdates().then((found) => (found === null ? null : foundIn(found.updateInfo)));
+  }
+
+  private skip(version: string): void {
+    const updates = this.deps.appConfig.get().updates;
+    this.deps.appConfig.patch({ updates: { ...updates, skippedVersion: version } });
   }
 
   private mayOffer(version: string): boolean {
-    return this.channel === 'development' || !isPrerelease(version);
+    return this.channel !== 'stable' || !isPrerelease(version);
   }
 
   /** The choice in Settings changed: what was found stays only if it may still be offered. A running step looks when it ends. */
@@ -260,8 +300,11 @@ export class UpdateService {
     if (channel === this.channel) {
       return;
     }
+    const otherSource = (channel === 'own') !== (this.channel === 'own');
     this.channel = channel;
-    if (this.isBusy() || (this.availableVersion !== null && this.mayOffer(this.availableVersion))) {
+    if (otherSource && !this.isBusy()) {
+      this.forget();
+    } else if (this.isBusy() || (this.availableVersion !== null && this.mayOffer(this.availableVersion))) {
       this.setPhase(this.phase);
     } else {
       this.forget();
@@ -288,10 +331,10 @@ export class UpdateService {
     });
   }
 
-  private async check(reportErrors: boolean, shouldAsk?: (version: string) => boolean): Promise<void> {
+  private async check(reportErrors: boolean, shouldAsk?: (version: string) => Promise<boolean>): Promise<void> {
     if (this.lookup === null) {
       if (reportErrors) {
-        await this.showUnsupported();
+        await this.dialogs.unsupported();
       }
       return;
     }
@@ -300,8 +343,13 @@ export class UpdateService {
     }
     this.errorMessage = null;
     this.setPhase('checking');
+    const channel = this.channel;
     try {
-      const found = await this.lookup.newest(this.channel);
+      const found = await this.newest();
+      if ((channel === 'own') !== (this.channel === 'own')) {
+        this.forget(); // the other source was chosen during the look
+        return;
+      }
       if (found === null) {
         // The positive result is status only — no dialog (req-45): the
         // renderer shows it as green inline text (status bar / Updates
@@ -321,22 +369,28 @@ export class UpdateService {
       this.nextService = found.service;
       this.availableVersion = version;
       this.setPhase('available');
-      if (shouldAsk !== undefined && !shouldAsk(version)) {
+      if (shouldAsk !== undefined && !(await shouldAsk(version))) {
         return; // the startup check for a skipped version: status only
       }
-      const choice = await this.askDownload(version);
+      if (this.channel === 'own') {
+        const { error } = await this.download(); // a copy on this computer; the one question comes after it
+        if (error !== null && reportErrors) {
+          await this.dialogs.error(i18n.t('own_versions.problem.failed'), error);
+        }
+        return;
+      }
+      const choice = await this.dialogs.askDownload(version, this.notifyOnly, this.pluginsLine());
       if (choice === 'download') {
         await this.download();
       } else if (choice === 'skip') {
-        const updates = this.deps.appConfig.get().updates;
-        this.deps.appConfig.patch({
-          updates: { ...updates, skippedVersion: version },
-        });
+        this.skip(version);
       }
     } catch (err) {
       this.fail(err);
-      if (reportErrors) {
-        await this.showError(
+      if (reportErrors && this.channel === 'own') {
+        await this.dialogs.error(i18n.t('own_versions.problem.failed'), String(this.errorMessage));
+      } else if (reportErrors) {
+        await this.dialogs.error(
           'The update check failed',
           `${err instanceof Error ? err.message : String(err)}\n\nCheck your internet connection ` +
             '(a corporate proxy can block github.com) — or open the releases page in your browser.',
@@ -345,96 +399,30 @@ export class UpdateService {
     }
   }
 
-  private async askDownload(version: string): Promise<DownloadChoice> {
-    const { response } = await this.messageBox({
-      type: 'info',
-      title: 'Drey',
-      message: 'A Drey update is available',
-      detail:
-        `Drey ${version} is available; this installation runs ${app.getVersion()}.\n\n` +
-        (this.notifyOnly
-          ? 'This installation is managed by your package manager. Download the new package from the Drey releases on GitHub.'
-          : 'The download comes from the Drey releases on GitHub.') +
-        (this.stopsPlugins.length > 0 ? `\n\n${this.pluginsLine()}` : ''),
-      buttons: [
-        this.notifyOnly ? 'Open releases page' : 'Download update',
-        'Skip this version',
-        'Remind me later',
-      ],
-      defaultId: 0,
-      cancelId: 2,
-      noLink: true,
-    });
-    return response === 0 ? 'download' : response === 1 ? 'skip' : 'later';
+  private pluginsLine(): string | null {
+    const names = this.stopsPlugins;
+    return names.length === 0 ? null : i18n.t('settings.updates.stops_plugins', { count: names.length, names: names.join(', ') });
   }
 
-  private pluginsLine(): string {
-    return i18n.t('settings.updates.stops_plugins', { count: this.stopsPlugins.length, names: this.stopsPlugins.join(', ') });
-  }
-
+  /** The notice of an own version is asked anew each time: what runs may have changed since. */
   private async askInstall(): Promise<void> {
     const version = this.availableVersion;
     if (version === null) {
       return;
     }
-    const { response } = await this.messageBox({
-      type: 'info',
-      title: 'Drey',
-      message: 'Update downloaded',
-      detail:
-        `Drey ${version} is downloaded and ready to install.\n\n` +
-        'Installing closes Drey — the usual exit prompt asks about unsaved tabs first — ' +
-        'and the installer relaunches it when done.',
-      buttons: ['Install and restart', 'Later'],
-      defaultId: 0,
-      cancelId: 1,
-      noLink: true,
-    });
-    if (response === 0) {
-      this.install();
+    if (this.channel !== 'own' || this.deps.own == null) {
+      if (await this.dialogs.askInstall(version)) {
+        this.close();
+      }
+      return;
     }
-  }
-
-  private async showUnsupported(): Promise<void> {
-    await this.showInfo(
-      'This installation cannot update itself',
-      'Updates install over the Windows setup (NSIS) build or a Linux AppImage. This is a development run, ' +
-        'macOS, or the portable build. Download the new version from the ' +
-        'releases page instead.',
-    );
-  }
-
-  private showInfo(message: string, detail: string): Promise<void> {
-    return this.messageBox({
-      type: 'info',
-      title: 'Drey',
-      message,
-      detail,
-      buttons: ['OK'],
-      noLink: true,
-    }).then(() => undefined);
-  }
-
-  private showError(message: string, detail: string): Promise<void> {
-    return this.messageBox({
-      type: 'error',
-      title: 'Drey',
-      message,
-      detail,
-      buttons: ['OK'],
-      noLink: true,
-    }).then(() => undefined);
-  }
-
-  /** `dialog.showMessageBox`, attached to the main window when there is one. */
-  private messageBox(options: Electron.MessageBoxOptions): Promise<Electron.MessageBoxReturnValue> {
-    const owner = this.dialogOwner();
-    return owner !== null ? dialog.showMessageBox(owner, options) : dialog.showMessageBox(options);
-  }
-
-  private dialogOwner(): BrowserWindow | null {
-    const window = this.deps.getMainWindow();
-    return window !== null && !window.isDestroyed() ? window : null;
+    const notice = await this.deps.own.notice();
+    const choice = notice === null ? 'later' : await this.dialogs.askOwnInstall(notice);
+    if (choice === 'install' && this.phase === 'downloaded') {
+      this.close();
+    } else if (choice === 'skip') {
+      this.skip(version);
+    }
   }
 
   /** A flow is already running (checking or downloading); a new one must not start. */
@@ -459,4 +447,9 @@ export class UpdateService {
       }
     }
   }
+}
+
+function foundIn({ version, vendor }: { version: string; vendor: unknown }): FoundRelease {
+  const { service = null } = vendor as { service?: string | null };
+  return { version, sdk: null, service };
 }
