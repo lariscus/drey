@@ -235,7 +235,7 @@ export class DocumentCommentList implements CardComments {
       // Awaited inside: a plugin may throw before it returns a promise.
       kept = await ask();
     } catch (error) {
-      console.warn(FAILED, error);
+      console.warn('comment list: a callback of the plugin failed', error);
     } finally {
       this.underway.delete(id);
     }
@@ -246,14 +246,12 @@ export class DocumentCommentList implements CardComments {
   }
 }
 
-const FAILED = 'comment list: a callback of the plugin failed';
-
 /** A callback that is only told or asked something must not stop the card. */
 function safely<T>(call: () => T): T | undefined {
   try {
     return call();
   } catch (error) {
-    console.warn(FAILED, error);
+    console.warn('comment list: a callback of the plugin failed', error);
     return undefined;
   }
 }

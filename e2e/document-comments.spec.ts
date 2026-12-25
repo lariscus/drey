@@ -55,18 +55,22 @@ test('comments on a report and on drawn text stand beside them, survive a redraw
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(cards(page).locator('.unsent')).toHaveCount(0);
 
-  // Half typed words outlive the narrow page, where the cards stand in the text.
+  // Half typed words, and the caret in them, outlive the narrow page, where the cards stand in the text.
   const card = cards(page).filter({ hasText: 'The menu still calls it.' });
   await card.click();
   await card.getByRole('button', { name: 'Reply' }).first().click();
   await expect(card.locator('textarea')).toBeFocused();
   await page.keyboard.type('Half a sen');
+  await page.keyboard.press('ArrowLeft');
   await page.setViewportSize({ width: 1180, height: 900 });
   await expect(plan(page)).not.toHaveClass(/has-lane/);
   await expect(card.locator('textarea')).toHaveValue('Half a sen');
+  await expect(card.locator('textarea')).toBeFocused();
+  await page.keyboard.type('X');
   await expect(plan(page).locator('.cr [data-comment-slot]')).toHaveCount(2);
   await expect(plan(page).locator('.cm-review-inline app-review-card')).toHaveCount(1);
   await page.setViewportSize({ width: 1680, height: 900 });
   await expect(plan(page)).toHaveClass(/has-lane/);
-  await expect(card.locator('textarea')).toHaveValue('Half a sen');
+  await expect(card.locator('textarea')).toHaveValue('Half a seXn');
+  await expect(card.locator('textarea')).toBeFocused();
 });
