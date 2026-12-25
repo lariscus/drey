@@ -2,6 +2,7 @@ import { shell } from 'electron';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { externalDocumentExtension } from '../shared/external-document';
+import { openFile } from '../shared/node/open-file';
 
 /**
  * Hands a document to the program the OS associates with it (ADR-0066).
@@ -16,7 +17,7 @@ export async function openDocumentInDefaultProgram(absolutePath: string): Promis
   if (!fs.existsSync(absolutePath)) {
     throw new Error(`File not found: ${absolutePath}`);
   }
-  const failure = await shell.openPath(absolutePath);
+  const failure = await openFile(absolutePath, (file) => shell.openPath(file));
   if (failure !== '') {
     throw new Error(`Could not open the file: ${failure}`);
   }
