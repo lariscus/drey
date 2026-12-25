@@ -85,7 +85,8 @@ export type CommentKept = { readonly kept: true; readonly thread: string } | { r
 
 /**
  * A plugin's documents that take comments, and where their comments are kept. Each call has ten seconds; `signal` ends
- * when they are over or the caller gave up. An error, a late answer or one of another form goes into Drey's log, and no
+ * when they are over or the caller gave up: from then on keep nothing any more, and settle. Until you do, no program can
+ * write to that document again, or only after the plugin was loaded anew. An error, a late answer or one of another form goes into Drey's log, and no
  * word of it to a program.
  */
 export interface CommentDocumentSource {

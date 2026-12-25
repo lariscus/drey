@@ -3,8 +3,11 @@ import { PluginGuard } from './guard';
 import type { CommentDocument, CommentDocumentInfo, CommentDocumentSource, ProgramComment, ProgramMessage } from './types';
 import { visibleDocument } from './visible';
 
-/** How a write ended. `refused`: the plugin did not take it. `unknown`: it failed or gave no answer in time, so it may have kept it. */
-export type Written = { readonly kept: true; readonly thread: string } | { readonly kept: false; readonly why: 'refused' | 'unknown' };
+/**
+ * How a write ended. `refused`: the plugin did not take it. `unknown`: it failed or gave no answer in time, so it may
+ * have kept it. `busy`: it was not asked, for it still keeps an earlier one whose time is over.
+ */
+export type Written = { readonly kept: true; readonly thread: string } | { readonly kept: false; readonly why: 'refused' | 'unknown' | 'busy' };
 
 /** A registered document as the comment tools hold it: without what the user has not sent, and with the three things a program may do. */
 export interface OpenedDocument {
@@ -30,6 +33,14 @@ export interface CommentDocuments {
 interface Registered {
   readonly plugin: string;
   readonly source: CommentDocumentSource;
+  /** The writes, with their document, that ended for the caller and not yet for the plugin. A document is free again when they settle, or with the next registration. */
+  readonly late: Map<Promise<void>, string>;
+}
+
+interface Write {
+  readonly id: string;
+  readonly what: string;
+  readonly ask: (own: AbortSignal) => unknown;
 }
 
 const NAME = /^([a-z0-9][a-z0-9._-]*):\/\/(.+)$/iu;
@@ -39,7 +50,7 @@ export const isDocumentName = (path: unknown): path is string => typeof path ===
 
 /** Which documents of plugins take comments (ADR-0163): one source per plugin, asked anew at every call and always through the guard. */
 export class CommentDocumentRegistry implements CommentDocuments {
-  private readonly sources = new Map<string, CommentDocumentSource>();
+  private readonly sources = new Map<string, Registered>();
   private readonly guard: PluginGuard;
 
   constructor(log: (message: string) => void = () => undefined, limitMs?: number) {
@@ -48,17 +59,17 @@ export class CommentDocumentRegistry implements CommentDocuments {
 
   /** The source of `plugin`; a second one takes the place of the first. */
   register(plugin: string, source: CommentDocumentSource): () => void {
-    this.sources.set(plugin, source);
+    const own: Registered = { plugin, source, late: new Map() };
+    this.sources.set(plugin, own);
     return () => {
-      if (this.sources.get(plugin) === source) {
+      if (this.sources.get(plugin) === own) {
         this.sources.delete(plugin);
       }
     };
   }
 
   async openAll(mayRead: FolderJudge, signal?: AbortSignal): Promise<readonly OpenedDocument[]> {
-    const lists = [...this.sources].map(async ([plugin, source]) => {
-      const from = { plugin, source };
+    const lists = [...this.sources.values()].map(async (from) => {
       const infos = await this.infos(from, signal);
       return Promise.all(infos.map((info) => this.read(from, info, mayRead, signal)));
     });
@@ -67,11 +78,10 @@ export class CommentDocumentRegistry implements CommentDocuments {
 
   async open(name: string, mayRead: FolderJudge, signal?: AbortSignal): Promise<OpenedDocument | null> {
     const [, plugin = '', id = ''] = NAME.exec(name.trim()) ?? [];
-    const source = this.sources.get(plugin);
-    if (source === undefined) {
+    const from = this.sources.get(plugin);
+    if (from === undefined) {
       return null;
     }
-    const from = { plugin, source };
     const info = (await this.infos(from, signal)).find((one) => one.id === id);
     return info === undefined ? null : this.read(from, info, mayRead, signal);
   }
@@ -83,15 +93,16 @@ export class CommentDocumentRegistry implements CommentDocuments {
   }
 
   /** The folder is judged before the plugin is asked, so a closed document takes no longer than an unknown one, and again as the document names it. */
-  private async read({ plugin, source }: Registered, { id, folder }: CommentDocumentInfo, mayRead: FolderJudge, signal?: AbortSignal): Promise<OpenedDocument | null> {
+  private async read(from: Registered, { id, folder }: CommentDocumentInfo, mayRead: FolderJudge, signal?: AbortSignal): Promise<OpenedDocument | null> {
     if (!(await mayRead(folder))) {
       return null;
     }
+    const { plugin, source } = from;
     const read = (await this.guard.ask(plugin, { what: `read ${id}`, ask: (own) => source.read(id, own), check: checkedDocument }, signal))?.answer ?? null;
     if (read === null || (read.folder !== folder && !(await mayRead(read.folder)))) {
       return null;
     }
-    const write = (what: string, ask: (own: AbortSignal) => unknown): Promise<Written> => this.write(plugin, `${what} ${id}`, ask, signal);
+    const write = (what: string, ask: (own: AbortSignal) => unknown): Promise<Written> => this.write(from, { id, what: `${what} ${id}`, ask }, signal);
     return {
       name: `${plugin}://${id}`,
       document: visibleDocument(read),
@@ -101,8 +112,16 @@ export class CommentDocumentRegistry implements CommentDocuments {
     };
   }
 
-  private async write(plugin: string, what: string, ask: (own: AbortSignal) => unknown, signal?: AbortSignal): Promise<Written> {
-    const asked = await this.guard.ask(plugin, { what, ask, check: checkedKept }, signal);
+  private async write({ plugin, late }: Registered, { id, what, ask }: Write, signal?: AbortSignal): Promise<Written> {
+    if ([...late.values()].includes(id)) {
+      // Whoever looks now does not find the earlier one yet, and would write it twice.
+      return { kept: false, why: 'busy' };
+    }
+    const onLate = (settled: Promise<void>): void => {
+      late.set(settled, id);
+      void settled.then(() => late.delete(settled));
+    };
+    const asked = await this.guard.ask(plugin, { what, ask, check: checkedKept, onLate }, signal);
     if (asked === null) {
       return { kept: false, why: 'unknown' };
     }

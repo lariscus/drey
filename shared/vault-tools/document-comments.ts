@@ -213,9 +213,10 @@ export class DocumentComments {
   }
 }
 
-const NOT_KEPT: Readonly<Record<'refused' | 'unknown', string>> = {
+const NOT_KEPT: Readonly<Record<'refused' | 'unknown' | 'busy', string>> = {
   refused: 'Error: the document did not take this. It may have changed or be closed: read it again with vault_comments.',
   unknown: 'Error: the document gave no valid answer, so this may or may not have been kept. Look with vault_comments before you try again.',
+  busy: 'Error: an earlier comment on this document is still being kept, so this one was not sent. Look with vault_comments later. If this stays, the plugin has to be loaded again.',
 };
 
 type Write = (opened: OpenedDocument) => Promise<McpToolResult>;

@@ -212,8 +212,9 @@ describe('the comments of a document of a plugin', () => {
       type(id, 'First. And more');
       waiting.pop()!(id === 'a' ? true : 'new');
       await settle();
-      expect(card(id)!.querySelector('textarea')!.value).toBe('First. And more');
+      expect(card(id)!.querySelector('textarea')!.value).toBe('And more');
     }
+    expect(kept.onDrafts).toHaveBeenLastCalledWith({ begun: { part: 'goal', heading: 'Goal', quote: 'Then it asks.', text: 'And more' }, replies: { a: 'And more' } });
     // Sent at one passage, begun at another meanwhile: the words went with the first.
     [...card('draft')!.querySelectorAll<HTMLElement>('button')][1]!.click();
     handle.start({ part: 'goal', heading: 'Goal' });

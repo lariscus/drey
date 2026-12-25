@@ -39,6 +39,8 @@ export class DocumentCommentList implements CardComments {
   /** The threads whose passage is nowhere on the page. */
   private readonly lost = signal<ReadonlySet<string>>(new Set());
   private readonly words = new Map<string, string>();
+  /** Counts up when the words of an open field were changed here, for the card to draw them. */
+  private readonly rewritten = signal(0);
   private readonly underway = new Set<string>();
   /** Brings the passage of a thread on screen; the page puts it in. */
   bring: (id: string) => void = () => undefined;
@@ -93,6 +95,7 @@ export class DocumentCommentList implements CardComments {
 
   revision(): number {
     this.placed();
+    this.rewritten();
     return 0;
   }
 
@@ -119,10 +122,15 @@ export class DocumentCommentList implements CardComments {
   async reply(id: string, text: string): Promise<void> {
     const words = this.typed(id);
     const kept = await this.keep(id, () => this.spec.onReply(id, text));
-    // What he typed meanwhile is not sent yet: it stays, and the field with it.
-    if (kept && this.typed(id) === words) {
-      this.type(id, '');
+    if (!kept) {
+      return;
+    }
+    const rest = unsentOf(this.typed(id), words);
+    this.type(id, rest);
+    if (rest === '') {
       this.replyFor.update((open) => (open === id ? null : open));
+    } else {
+      this.rewritten.update((n) => n + 1);
     }
   }
 
@@ -151,22 +159,18 @@ export class DocumentCommentList implements CardComments {
     const words = this.typed(DRAFT);
     let thread: string | null = null;
     const kept = await this.keep(DRAFT, async () => (thread = await this.spec.onAdd(target, text.trim())) !== null);
-    if (!kept || this.typed(DRAFT) !== words) {
+    if (!kept) {
       return;
     }
-    if (this.target() === target) {
+    const rest = unsentOf(this.typed(DRAFT), words);
+    if (rest === '' && this.target() === target) {
       this.dropDraft();
       this.activeId.set(thread);
     } else {
-      this.emptyDraft();
+      // He went on typing, or began at another passage: the field stays, and is drawn with what is left.
+      this.target.update((at) => (at === null ? null : { ...at }));
+      this.type(DRAFT, rest);
     }
-  }
-
-  /** The words are kept, and he has begun at another passage meanwhile: the field there is empty now. */
-  private emptyDraft(): void {
-    this.words.delete(DRAFT);
-    this.target.update((at) => (at === null ? null : { ...at }));
-    this.told();
   }
 
   dropDraft(): void {
@@ -244,6 +248,11 @@ export class DocumentCommentList implements CardComments {
     }
     return kept;
   }
+}
+
+/** What of the field is not kept yet: he typed on after `kept`. Words changed in themselves stay whole. */
+function unsentOf(now: string, kept: string): string {
+  return now.startsWith(kept) ? now.slice(kept.length).trimStart() : now;
 }
 
 /** A callback that is only told or asked something must not stop the card. */

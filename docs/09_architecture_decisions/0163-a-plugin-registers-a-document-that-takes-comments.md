@@ -79,6 +79,8 @@ draws the cards and is the only way in for programs.
    a time limit, and it ends when the caller gives up. The reason goes into the log for
    the user; a program reads a sentence of the core, for the plugin's words may quote
    what is not sent. One plugin that fails does not keep the others from answering.
+   While a comment is still being kept after its time, the document takes no other from
+   a program, so none is written twice; this ends when the plugin is done or loaded again.
 
 **In the window**
 

@@ -55,6 +55,39 @@ describe('a plugin that fails while it keeps a comment', () => {
   });
 });
 
+describe('a comment whose time is over while the plugin still keeps it', () => {
+  const twoDocuments = (keep: () => unknown): DocumentHarness => {
+    const documents = [plan('x', OPEN, [thread('t1')]), plan('y', OPEN, [thread('t1')])];
+    return beside({ list: async () => documents, read: async (id: string) => documents.find((one) => one.id === id), reply: keep });
+  };
+  const reply = async (harness: DocumentHarness, id: string, options = CLAUDE): Promise<string> =>
+    textOf(await harness.tools.call('vault_comment_reply', { path: `bad://${id}`, thread: 't1', text: 'x' }, options));
+
+  it('is not sent again before that one is settled, and holds up no other document', async () => {
+    const waiting: (() => void)[] = [];
+    let isSlow = true;
+    const harness = twoDocuments(() => (isSlow ? new Promise((done) => waiting.push(() => done({ kept: true, thread: 't1' }))) : { kept: true, thread: 't1' }));
+    expect(await reply(harness, 'x')).toMatch(/may or may not have been kept/u);
+    isSlow = false;
+    expect(await reply(harness, 'x')).toMatch(/still being kept/u);
+    expect(await reply(harness, 'y')).toContain('Replied in thread');
+    expect(waiting).toHaveLength(1);
+    waiting[0]!();
+    await Promise.resolve();
+    expect(await reply(harness, 'x')).toContain('Replied in thread');
+  });
+
+  it('holds the document too when the caller gave up, and until the plugin is loaded again', async () => {
+    const caller = new AbortController();
+    const harness = twoDocuments(() => (caller.abort(), never()));
+    await expect(reply(harness, 'x', { ...CLAUDE, signal: caller.signal })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(await reply(harness, 'x')).toMatch(/still being kept.*loaded again/u);
+    const document = plan('x', OPEN, [thread('t1')]);
+    harness.registry.register('bad', { list: async () => [document], read: async () => document, reply: async () => ({ kept: true, thread: 't1' }) } as unknown as CommentDocumentSource);
+    expect(await reply(harness, 'x')).toContain('Replied in thread');
+  });
+});
+
 describe('a plugin that fails while it is read', () => {
   const failures: readonly (readonly [string, Partial<Record<keyof CommentDocumentSource, unknown>>])[] = [
     ['never lists', { list: never }],

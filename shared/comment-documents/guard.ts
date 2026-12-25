@@ -18,6 +18,8 @@ export interface PluginQuestion<T> {
   readonly ask: (signal: AbortSignal) => unknown;
   /** Copies the answer into its checked form; throws when it has another one. */
   readonly check: (answer: unknown) => T;
+  /** The question ended before the plugin did: `settled` ends when the plugin does, if ever. */
+  readonly onLate?: (settled: Promise<void>) => void;
 }
 
 export class PluginGuard {
@@ -27,8 +29,10 @@ export class PluginGuard {
   ) {}
 
   /** Rejects only when the caller gave up (`signal`), as every cancelled tool call does. */
-  async ask<T>(plugin: string, { what, ask, check }: PluginQuestion<T>, signal?: AbortSignal): Promise<Asked<T>> {
+  async ask<T>(plugin: string, { what, ask, check, onLate }: PluginQuestion<T>, signal?: AbortSignal): Promise<Asked<T>> {
     const own = new AbortController();
+    let settled: Promise<void> | null = null;
+    let isSettled = false;
     let end = (): void => undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ended = new Promise<never>((_resolve, reject) => {
@@ -42,9 +46,15 @@ export class PluginGuard {
         throw cancelledError();
       }
       // In a promise of its own: a plugin may throw before it returns one.
-      const answer = await Promise.race([new Promise((resolve) => resolve(ask(own.signal))), ended]);
+      const asked = new Promise((resolve) => resolve(ask(own.signal)));
+      const settle = (): void => void (isSettled = true);
+      settled = asked.then(settle, settle);
+      const answer = await Promise.race([asked, ended]);
       return { answer: check(answer) };
     } catch (error) {
+      if (settled !== null && !isSettled) {
+        onLate?.(settled);
+      }
       own.abort();
       if (signal?.aborted === true) {
         throw cancelledError();
