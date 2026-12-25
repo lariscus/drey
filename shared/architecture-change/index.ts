@@ -4,6 +4,7 @@ export { checkChange } from './check-change';
 export type { Affected, Checked, CheckedChange, Standing } from './checked-change';
 export type { CodeFacts, CodeReading, ExportedName, KnownDecision } from './code-facts';
 export { comparePage } from './compare-pages';
+export { namedComponents } from './component-names';
 export { isRefused, sentenceOf, type Finding, type FindingKind, type FindingNames, type FindingWeight } from './findings';
 export { withNamedSigns } from './hidden-signs';
 export { parseChange } from './parse-change';

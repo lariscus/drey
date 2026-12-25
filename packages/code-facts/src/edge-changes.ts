@@ -10,6 +10,7 @@ interface Border {
   runtime: boolean;
   /** A use at run time, else one in types. */
   at: string;
+  readonly uses: string[];
 }
 
 function bordersOf(facts: TreeFacts, name: Name, part: Name): Map<string, Border> {
@@ -20,7 +21,8 @@ function bordersOf(facts: TreeFacts, name: Name, part: Name): Map<string, Border
     if (from === to) {
       continue;
     }
-    const border = found.get(`${from} > ${to}`) ?? { part: part(source), from, to, runtime: false, at: '' };
+    const border = found.get(`${from} > ${to}`) ?? { part: part(source), from, to, runtime: false, at: '', uses: [] };
+    border.uses.push(`${source} > ${target}`);
     if (border.at === '' || (!border.runtime && use.runtime > 0)) {
       border.at = `${source} > ${target}${use.names.length === 0 ? '' : ` [${use.names.slice(0, 3).join(', ')}]`}`;
     }

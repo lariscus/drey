@@ -27,7 +27,7 @@ describe('what changed between two trees', () => {
   it('tells an edge at run time from one in types, and says who used the target before', () => {
     const runs = `${TINY[STORE]}export const make = (): unknown => new List(new FileStore());\n`;
     expect(changeWith({ [STORE]: `import { List } from '../../../view/src/list/list';\n${runs}` }).partEdges).toEqual([
-      { part: 'packages/core', from: 'packages/core', to: 'packages/view', runtime: true, at: `${STORE} > ${LIST} [List]`, others: 1 },
+      { part: 'packages/core', from: 'packages/core', to: 'packages/view', runtime: true, at: `${STORE} > ${LIST} [List]`, uses: [`${STORE} > ${LIST}`], others: 1 },
     ]);
     const typed = changeWith({ [STORE]: `import type { List } from '../../../view/src/list/list';\n${TINY[STORE]}export type Made = List;\n` });
     expect(typed.partEdges).toMatchObject([{ from: 'packages/core', to: 'packages/view', runtime: false }]);
@@ -42,6 +42,7 @@ describe('what changed between two trees', () => {
     const change = changeWith({ [STORE]: `import { upper } from '../words/text';\n${TINY[STORE]?.replace('return name;', 'return upper(name);')}` });
     expect(change.partEdges).toEqual([]);
     expect(change.regionEdges).toMatchObject([{ part: 'packages/core', from: 'packages/core/notes', to: 'packages/core/words', runtime: true, others: 0 }]);
+    expect(change.regionEdges[0]?.uses).toEqual([`${STORE} > packages/core/src/words/text.ts`]);
   });
 
   it('says of an interface what is gone, what changed and who uses it', () => {
