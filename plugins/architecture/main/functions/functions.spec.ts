@@ -6,7 +6,7 @@ import { CodeMap } from '../../shared/code-map';
 import { readGroup, readPicture, readSystem } from '../../shared/functions/choice';
 import type { FunctionPicture } from '../../shared/functions/function-picture';
 import type { ReadCode } from '../readings';
-import { readChoices, type Choices } from './choice-files';
+import { readable, readChoices, type Choices } from './choice-files';
 import { FunctionPictures } from './function-list';
 
 /** What the code says to a written picture: which steps it proves, and how it says that one is not there. */
@@ -86,6 +86,12 @@ describe('the steps of a function', () => {
     expect((await pictures.list(gone, code)).wrong[0]).toContain('Git did not give all files');
     expect((await pictures.list(gone, code)).isUnknown).toBe(true);
     expect(asked).toBe(2);
+  });
+
+  it('lead to no place in a page that is too long to be read, and the list names it', async () => {
+    const choices = { ...choicesOf(written({ way: [inside('Notes', 'wipe')] })), ...readable(new Map([['docs/save.md', `# Save\n${'x'.repeat(400_000)}`], ['docs/other.md', '# Other\n']])) };
+    expect(choices.pages).toEqual(new Map([['docs/save.md', ''], ['docs/other.md', '# Other\n']]));
+    expect((await new FunctionPictures(() => Promise.resolve(choices)).list('r', code)).wrong).toEqual(['docs/save.md is too long to be read, so no step leads to its place there']);
   });
 
   it('can create a component or meet its constructor at a channel, and the picture can go to the window', async () => {

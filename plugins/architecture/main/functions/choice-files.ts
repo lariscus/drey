@@ -30,6 +30,8 @@ export interface Choices {
   readonly isUnknown?: true;
   /** Every file of the commit. */
   readonly files: ReadonlySet<string>;
+  /** Pages that are too long to be read. */
+  readonly tooLong?: readonly string[];
   /** The text of each page a picture names. */
   readonly pages: ReadonlyMap<string, string>;
 }
@@ -80,6 +82,12 @@ export async function readChoices(root: string, commit: string): Promise<Choices
     strays: own.filter((file) => file.endsWith(PICTURE_FILE) && file !== system && !named.has(file)),
     unread: Math.max(0, own.length - MOST),
     files: all,
-    pages: new Map([...pageTexts].map(([file, text]) => [file, text === null || text.length > MOST_TEXT ? '' : text])),
+    ...readable(pageTexts),
   };
+}
+
+/** The pages that can be shown, and those that are too long for it. */
+export function readable(texts: ReadonlyMap<string, string | null>): Pick<Choices, 'pages' | 'tooLong'> {
+  const tooLong = [...texts].flatMap(([file, text]) => (text !== null && text.length > MOST_TEXT ? [file] : []));
+  return { tooLong, pages: new Map([...texts].map(([file, text]) => [file, text === null || tooLong.includes(file) ? '' : text])) };
 }

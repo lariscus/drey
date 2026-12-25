@@ -67,10 +67,10 @@ function drawAll(choices: Choices, code: ReadCode): Drawn {
     }
     return groupOf(group, pictures);
   });
-  const { system, strays, unread, isUnknown } = choices;
+  const { system, strays, unread, tooLong = [], isUnknown } = choices;
   const whole = system?.choice.value;
   const systemWrong = system === null ? [] : [...system.choice.faults, ...(system.choice.value === null ? [] : wrongIn(system.choice.value, choices.files))].map((fault) => `${system.file}: ${fault}`);
-  const wrong = [...(isUnknown === true ? ['Git did not give all files of this commit, so there can be more functions than are listed here'] : []), ...systemWrong, ...strays.map((file) => `${file} is named by no .pictures.json in its folder`), ...(unread === 0 ? [] : [`${unread} more files were not read`])];
+  const wrong = [...(isUnknown === true ? ['Git did not give all files of this commit, so there can be more functions than are listed here'] : []), ...systemWrong, ...strays.map((file) => `${file} is named by no .pictures.json in its folder`), ...tooLong.map((file) => `${file} is too long to be read, so no step leads to its place there`), ...(unread === 0 ? [] : [`${unread} more files were not read`])];
   return { list: { system: system?.choice.value?.name ?? null, groups, wrong, ...(isUnknown === true ? { isUnknown } : {}) }, pictures, system: whole == null ? null : new SystemDrawer(code.facts, whole, choices.files).draw([...pictures.values()]) };
 }
 

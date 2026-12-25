@@ -132,7 +132,8 @@ A file whose form is wrong gives no picture. So does one with a list of more tha
 2,000 letters. Its name stays in the list, with every fault: a field that is missing, a
 field nobody knows, a component that stands in two lanes or in the place of another, a step that names a component in no
 lane. A file that a group names and that is not there is said there too, and so is a file no group names, a component
-under `blocks` that no picture of the group shows, and a sentence whose connection does not exist.
+under `blocks` that no picture of the group shows, and a sentence whose connection does not exist. A page
+of more than 400,000 letters is named there as too long, and no step leads to its place in it.
 
 In a picture, a component is
 
