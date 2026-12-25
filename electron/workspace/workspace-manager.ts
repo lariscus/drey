@@ -43,6 +43,7 @@ import type {
 } from '../../shared/ipc/workspace';
 import { DEFAULT_TEMPLATES_CONFIG } from '../../shared/app-config';
 import { DEFAULT_DAILY_DIR } from '../../shared/daily';
+import { openFile } from '../../shared/node/open-file';
 import type { DailyNotesHome } from '../daily-note';
 import { cloneFolderOf, workspaceFolderName } from '../../shared/workspace-location';
 import { refocusRenderer } from '../focus';
@@ -786,7 +787,7 @@ export class WorkspaceManager {
   }
 
   async openDefinition(id: string): Promise<void> {
-    const error = await shell.openPath(this.viewOf(id).definitionFile);
+    const error = await openFile(this.viewOf(id).definitionFile, (file) => shell.openPath(file));
     if (error !== '') {
       throw new Error(error);
     }

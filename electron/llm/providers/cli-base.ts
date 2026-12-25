@@ -37,6 +37,7 @@ import { LlmConnectionTest } from '../../../shared/ipc-api';
 import { LlmClient, LlmChatOptions } from '../llm-client';
 import { LlmError } from '../llm-errors';
 import { killTree } from '../../../shared/node/process-tree';
+import { userEnvironment } from '../../../shared/node/program-search';
 import { CLI_SPAWN, missingCli, runningClis } from './cli-process';
 import { CliReply, type CliLineHandler } from './cli-reply';
 
@@ -127,6 +128,8 @@ export abstract class CliProviderBase implements LlmClient {
 
       const child = spawn(this.exe, shellArgs(args), {
         cwd,
+        // Its own shells find programs as the user's do; the shell that finds the CLI looks in the emptied folder.
+        env: userEnvironment(),
         stdio: ['pipe', 'pipe', 'pipe'],
         ...CLI_SPAWN,
       });
@@ -219,6 +222,7 @@ export abstract class CliProviderBase implements LlmClient {
   /** `exe <args>` with the same spawn settings as chat, first stdout line(s) back. */
   private probe(args: string[]): Promise<string> {
     return new Promise<string>((resolve, reject) => {
+      // In Drey's own environment, with which the shell looks for the CLI on PATH only: Drey's folder may be a vault.
       const child = spawn(this.exe, args, {
         stdio: ['ignore', 'pipe', 'pipe'],
         ...CLI_SPAWN,

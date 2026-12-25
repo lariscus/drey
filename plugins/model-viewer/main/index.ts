@@ -3,6 +3,8 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { shell } from 'electron';
 import type { MainPluginContext, MainPluginModule } from '../../../shared/plugin-api';
+import { openFile } from '../../../shared/node/open-file';
+import { userEnvironment } from '../../../shared/node/program-search';
 import { extensionOf, normalizeExtension } from '../shared/formats';
 import { blendThumbnail } from './blend-reader';
 import { isOwnKind, mayOpenInDefault } from './openable';
@@ -11,7 +13,7 @@ import { ProgramStore } from './program-store';
 /**
  * The 3D models plugin's main side (req-637): what the sandboxed renderer
  * cannot do itself — a file's size and date, handing a file to Windows'
- * default program (`shell.openPath`, ADR-0066) or to the program the user
+ * default program (`openFile`, ADR-0066) or to the program the user
  * chose for its extension (kept on this side, `ProgramStore`),
  * showing it in File Explorer, the program picker, and the thumbnail of a
  * .blend. Every method takes a vault path and resolves it through
@@ -111,7 +113,7 @@ function registerPrograms(ctx: MainPluginContext, programs: ProgramStore): void 
     const file = absolute(ctx, request);
     const program = await checkedProgram(ctx, await programs.programFor(request.path));
     // The program is its own application: it outlives Drey and gets no console of ours.
-    const child = spawn(program, [file], { detached: true, stdio: 'ignore', windowsHide: false, cwd: path.dirname(file) });
+    const child = spawn(program, [file], { detached: true, stdio: 'ignore', windowsHide: false, cwd: path.dirname(file), env: userEnvironment() });
     await new Promise<void>((resolve, reject) => {
       child.once('spawn', () => resolve());
       child.once('error', (error) => reject(error));
@@ -140,7 +142,7 @@ const plugin: MainPluginModule = {
       if (!(await mayDefaultOpen(ctx, programs, extensionOf(request.path), windowId))) {
         return false;
       }
-      const failure = await shell.openPath(file);
+      const failure = await openFile(file, (path) => shell.openPath(path));
       if (failure !== '') {
         throw new Error(failure);
       }

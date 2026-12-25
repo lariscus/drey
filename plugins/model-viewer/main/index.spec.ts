@@ -10,6 +10,7 @@ const spawned = vi.hoisted(() => [] as { program: string; args: readonly string[
 vi.mock('electron', () => ({
   shell: { openPath: (file: string) => (electron.opened.push(file), Promise.resolve('')), showItemInFolder: () => undefined },
 }));
+vi.mock('../../../shared/node/open-file', () => ({ openFile: (file: string, openPath: (file: string) => Promise<string>) => openPath(file) }));
 vi.mock('node:child_process', () => ({
   spawn: (program: string, args: readonly string[]) => {
     spawned.push({ program, args });

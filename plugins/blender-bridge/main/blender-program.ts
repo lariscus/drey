@@ -7,6 +7,7 @@
 import { spawn } from 'node:child_process';
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { userEnvironment } from '../../../shared/node/program-search';
 
 function versionOf(folder: string): number[] {
   return (/(\d+(?:\.\d+)*)/.exec(folder)?.[1] ?? '0').split('.').map(Number);
@@ -40,7 +41,7 @@ export async function findBlender(configured: string | null): Promise<string | n
 /** Starts Blender with a file; resolves once the process is running. */
 export function openInBlender(program: string, file: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn(program, [file], { detached: true, stdio: 'ignore', cwd: path.dirname(file) });
+    const child = spawn(program, [file], { detached: true, stdio: 'ignore', cwd: path.dirname(file), env: userEnvironment() });
     child.once('spawn', () => {
       child.unref();
       resolve();
