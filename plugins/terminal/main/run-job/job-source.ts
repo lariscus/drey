@@ -184,10 +184,11 @@ public static class DreyJob {
   }
 
   // The shell: a child of the process named, and born before that one said so, or its number has a new owner already.
+  // Give or take a second: Node reads its own clock, which the one Windows stamps a process with may run ahead of.
   static bool Assign(int pid, int parentPid, long answered) {
     IntPtr parent = OpenProcess(PARENT, false, parentPid), process = OpenProcess(HOLD, false, pid);
     bool sure = parent != IntPtr.Zero && process != IntPtr.Zero && Runs(parent) && ParentOf(process) == parentPid
-      && Born(process) >= Born(parent) && Born(process) <= 116444736000000000 + (answered + 1) * 10000;
+      && Born(process) >= Born(parent) && Born(process) <= 116444736000000000 + (answered + 1000) * 10000;
     if (parent != IntPtr.Zero) CloseHandle(parent);
     if (sure) { shell = pid; Keep(pid, process, false); } else if (process != IntPtr.Zero) CloseHandle(process);
     return sure;
