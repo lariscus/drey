@@ -112,6 +112,12 @@ extraResources:
     to: icon.ico
   - from: build/icon.png
     to: icon.png
+  # The helper that brings a version of the owner's own in and back (ADR-0165);
+  # Drey copies it to the home of Drey Service, which no installer touches.
+  - from: build/own-versions-helper.ps1
+    to: own-versions-helper.ps1
+  - from: build/own-versions-box.ps1
+    to: own-versions-box.ps1
 
 # Explorer "Open with" / default-program registration (ADR-0054). NSIS only:
 # a per-user install writes HKCU/Software/Classes entries, the uninstaller
