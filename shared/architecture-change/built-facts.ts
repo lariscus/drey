@@ -42,6 +42,8 @@ export class PlannedFacts {
 
   private has(fact: ArchitectureFact): boolean {
     switch (fact.fact) {
+      case 'interface-between-parts':
+      case 'new-interface':
       case 'named-component':
       case 'new-component':
         return this.comes(fact);
@@ -50,8 +52,6 @@ export class PlannedFacts {
         return this.goes(fact);
       case 'guard-shape':
         return this.comes(fact) || this.goes(fact) || this.changes(fact) || this.isBesideNew(fact);
-      case 'new-interface':
-        return this.comes(fact);
       case 'broken-shared-interface':
       case 'broken-interface':
       case 'grown-interface':

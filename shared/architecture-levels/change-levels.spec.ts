@@ -57,9 +57,11 @@ describe('the level of a fact', () => {
     expect(levels({ gone: [gone('mayRead', [], 'function')] }, { 'app/a.ts': { ...APP, guard: true } })).toContainEqual(['guard-shape', 'stop']);
   });
 
-  it('lists a new interface that other parts use', () => {
-    const own = (name: string, parts: readonly string[]) => ({ file: 'app/a.ts', name, kind: 'interface' as const, parts });
-    expect(factsOf({ added: [own('Store', ['b']), own('Inner', [])] })).toMatchObject([{ fact: 'new-interface', name: 'Store', level: 'list', count: 1 }]);
+  it('asks for a new interface or type that another part uses, and lists a function', () => {
+    const own = (name: string, kind: 'interface' | 'type' | 'function', parts: readonly string[] = ['b']) => ({ file: 'app/a.ts', name, kind, parts });
+    const added = [own('Store', 'interface'), own('Row', 'type'), own('open', 'function'), own('Inner', 'interface', [])];
+    expect(factsOf({ added }).map(({ fact, name, level, count }) => `${level} ${fact} ${name} ${count}`)).toEqual(['stop interface-between-parts Store 1', 'stop interface-between-parts Row 1', 'list new-interface open 1']);
+    expect(levels({ added: [own('Access', 'interface')] }, { 'app/a.ts': { ...APP, guard: true } })).toContainEqual(['interface-between-parts', 'stop']);
   });
 
   it('asks for the first reach into the network of a folder, and lists the next', () => {

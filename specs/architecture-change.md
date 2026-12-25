@@ -215,7 +215,9 @@ asks him, `list` is told, `silent` is neither. A new class is a component when t
 architecture page or a picture beside the pages names it (`namedComponents`): one of them is a stop. Any other new class
 is a helper inside a component and is listed, but four new classes in one part are a large block and a stop. A component
 that goes is a stop when the pages name it or three other parts used it, so the pages before the change count as well.
-An interface that only takes on more is listed, and so is a new one that other parts use. The interface of code that
+A new interface or type is a stop as soon as another part uses it, at run time or in types: two parts agree on it from
+then on. What does not stop: a new function that another part calls is listed, a new interface that stays inside its
+part is not told at all, and an interface that only takes on more is listed. The interface of code that
 decides who may do what is a stop with every change, also an optional addition: one more way to ask can be one more way in.
 
 **What a line speaks of.** In doubt a fact is not planned.

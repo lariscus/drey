@@ -13,7 +13,7 @@ const HELPER_USED_BY = 8;
 /** The level of every kind of fact without a rule of the owner. */
 export const DEFAULT_LEVELS: Readonly<Record<ArchitectureFactId, ChangeLevel>> = {
   'new-part': 'stop', 'part-gone': 'stop', 'part-edge': 'stop', 'part-edge-types': 'list', 'region-edge': 'list', 'helper-edge': 'silent', 'new-region': 'list',
-  'broken-shared-interface': 'stop', 'broken-interface': 'list', 'grown-interface': 'list', 'new-interface': 'list',
+  'broken-shared-interface': 'stop', 'broken-interface': 'list', 'grown-interface': 'list', 'interface-between-parts': 'stop', 'new-interface': 'list',
   'named-component': 'stop', 'component-cluster': 'stop', 'new-component': 'list', 'shared-component-gone': 'stop', 'component-gone': 'list',
   'new-network': 'stop', 'new-program': 'stop', 'watches-folders': 'stop', 'ability-again': 'list', 'first-write': 'list',
   'format-gone': 'stop', 'format-place': 'stop', 'format-key': 'list', 'new-package': 'stop', 'new-dev-package': 'list', 'package-gone': 'list',
@@ -128,8 +128,9 @@ function addedFacts(one: NewDeclaration, place: FilePlace, named: ReadonlySet<st
   if (isGuardName(one, place)) {
     return [inFile('guard-shape', place, name, file)];
   }
-  if (place.guard !== true && (kind === 'interface' || kind === 'type' || kind === 'function') && parts.length > 0) {
-    return [{ ...inFile('new-interface', place, name, file), count: parts.length }];
+  // A function that others call is no interface two parts agree on.
+  if ((kind === 'interface' || kind === 'type' || kind === 'function') && parts.length > 0) {
+    return [{ ...inFile(kind === 'function' ? 'new-interface' : 'interface-between-parts', place, name, file), count: parts.length }];
   }
   return !isComponent(one, place) ? [] : [inFile(named.has(name) ? 'named-component' : 'new-component', place, name, file)];
 }
