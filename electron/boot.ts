@@ -9,6 +9,9 @@
  * memory.
  */
 /* eslint-disable @typescript-eslint/no-require-imports */
+import { searchProgramsOnPathOnly } from '../shared/node/program-search';
+
+searchProgramsOnPathOnly();
 if (process.argv.includes('--drey-service-window')) {
   require('./service-window/service-window-main');
 } else {

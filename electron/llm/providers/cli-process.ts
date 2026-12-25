@@ -2,8 +2,7 @@
  * What the CLI backends need of the operating system: how a program is spawned, and whether it is there.
  */
 import type { ChildProcess } from 'node:child_process';
-import { statSync } from 'node:fs';
-import * as path from 'node:path';
+import { findOnPath } from '../../../shared/node/program-search';
 import { killTree, WAITED_KILL, type KillSeam } from '../../../shared/node/process-tree';
 
 const isWindows = process.platform === 'win32';
@@ -19,18 +18,7 @@ export const CLI_SPAWN = { windowsHide: true, shell: isWindows, detached: !isWin
  * its shell answers a missing program with an exit code and a sentence in the language of the system, never with ENOENT.
  */
 export function isOnPath(exe: string, env: NodeJS.ProcessEnv = process.env): boolean {
-  const value = (name: string): string => Object.entries(env).find(([key]) => key.toUpperCase() === name)?.[1] ?? '';
-  const endings = (value('PATHEXT') || '.COM;.EXE;.BAT;.CMD').split(';').filter((ending) => ending !== '');
-  const folders = value('PATH').split(';').map((folder) => folder.trim().replace(/^"|"$/g, '')).filter((folder) => folder !== '');
-  return folders.some((folder) => endings.some((ending) => isFile(path.join(folder, exe + ending))));
-}
-
-function isFile(file: string): boolean {
-  try {
-    return statSync(file).isFile();
-  } catch {
-    return false;
-  }
+  return findOnPath(exe, env) !== null;
 }
 
 /** The one sentence for a CLI that is not installed, or null when it is there and failed for another reason. */

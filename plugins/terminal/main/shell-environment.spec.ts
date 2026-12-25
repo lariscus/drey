@@ -19,6 +19,11 @@ describe('shellEnvironment', () => {
     });
     expect(env).toEqual({ Path: 'C:\\Windows', USERPROFILE: 'C:\\Users\\me' });
   });
+
+  it('finds programs in the current folder as without Drey, unless the owner has switched that off', () => {
+    expect(shellEnvironment({ NoDefaultCurrentDirectoryInExePath: 'drey' })).toEqual({});
+    expect(shellEnvironment({ NODEFAULTCURRENTDIRECTORYINEXEPATH: '1' })).toEqual({ NODEFAULTCURRENTDIRECTORYINEXEPATH: '1' });
+  });
 });
 
 describe('builtinProfiles', () => {

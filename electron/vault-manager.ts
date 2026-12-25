@@ -39,6 +39,7 @@ import { keepVersionOf } from './keep-version';
 import { i18n } from '../shared/i18n';
 import { refocusRenderer } from './focus';
 import { openDocumentInDefaultProgram } from './open-document';
+import { userEnvironment } from '../shared/node/program-search';
 import {
   atomicWriteFile,
   atomicWriteFileSync,
@@ -650,15 +651,17 @@ export class VaultManager {
       }
       return;
     }
+    const commandPrompt = process.env['ComSpec'] ?? 'C:\\Windows\\System32\\cmd.exe';
     const candidates: Array<{ cmd: string; args: string[]; cwd?: string; label: string }> =
       process.platform === 'win32'
         ? [
             { cmd: 'wt.exe', args: ['-d', dir], label: 'Windows Terminal' },
             {
-              cmd: process.env['ComSpec'] ?? 'cmd.exe',
+              cmd: commandPrompt,
               // The empty-string arg is `start`'s window-title placeholder,
               // keeping `cmd` from being read as the title.
-              args: ['/c', 'start', '', 'cmd'],
+              // By its full path: `start` would look for a bare name in the opened folder first.
+              args: ['/c', 'start', '', commandPrompt],
               cwd: dir,
               label: 'cmd',
             },
@@ -1652,7 +1655,7 @@ export class VaultManager {
 function launchTerminal(cmd: string, args: string[], cwd?: string): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     try {
-      const child = spawn(cmd, args, { detached: true, stdio: 'ignore', cwd });
+      const child = spawn(cmd, args, { detached: true, stdio: 'ignore', cwd, env: userEnvironment() });
       child.once('error', () => resolve(false));
       child.once('spawn', () => resolve(true));
       child.unref();

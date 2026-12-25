@@ -1,3 +1,5 @@
+import { userEnvironment } from '../../../shared/node/program-search';
+
 /**
  * Variables Drey's own process carries that must not reach a shell
  * (ADR-0122): Electron's Node switch would turn any Electron
@@ -14,7 +16,7 @@ const REMOVED_PREFIX = 'DREY_';
  */
 export function shellEnvironment(source: NodeJS.ProcessEnv): Record<string, string> {
   const result: Record<string, string> = {};
-  for (const [name, value] of Object.entries(source)) {
+  for (const [name, value] of Object.entries(userEnvironment(source))) {
     if (value === undefined) {
       continue;
     }
