@@ -714,19 +714,27 @@ export class EditorService {
    */
   setViewMode(mode: EditorViewMode, key?: string): void {
     const doc = key !== undefined ? this.docFor(key) : this.activeDoc();
-    if (!doc || doc.kind !== 'text' || doc.help !== undefined) {
-      return;
-    }
-    // Live Preview is Markdown-only; a code tab stays in source (its menu
-    // item is hidden anyway).
-    if (mode === 'live' && !isMarkdownPath(doc.path)) {
-      return;
-    }
-    this.store.patch(doc.key, { viewMode: mode });
     // A PlantUML file's View / Source (req-654c) is not the Markdown default.
-    if (isMarkdownPath(doc.path)) {
+    if (doc !== null && this.showIn(doc, mode) && isMarkdownPath(doc.path)) {
       this.prefs.setDefaultMode(mode);
     }
+  }
+
+  /** Puts a tab that comes back at the start into the mode it had; the default for future opens stays as it is. */
+  restoreViewMode(mode: EditorViewMode, key: string): void {
+    const doc = this.docFor(key);
+    if (doc !== null) {
+      this.showIn(doc, mode);
+    }
+  }
+
+  /** False when the tab has no such mode: Live Preview is Markdown-only, and a help tab is only viewed. */
+  private showIn(doc: OpenDoc, mode: EditorViewMode): boolean {
+    if (doc.kind !== 'text' || doc.help !== undefined || (mode === 'live' && !isMarkdownPath(doc.path))) {
+      return false;
+    }
+    this.store.patch(doc.key, { viewMode: mode });
+    return true;
   }
 
   /**

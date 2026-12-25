@@ -3,6 +3,7 @@ import type { DreyApi } from '../../../shared/ipc-api';
 import { DocKindRegistry } from '../plugin-host';
 import { EditorService } from '../services/editor.service';
 import { PaneService } from '../panes';
+import { EditorPrefsService } from '../editor/editor-prefs.service';
 import { VaultService } from '../vault';
 import { SessionService } from './session.service';
 import type { SessionSnapshot } from './session-snapshot';
@@ -261,6 +262,22 @@ describe('SessionService', () => {
     localStorage.setItem('drey.session', JSON.stringify(stored));
     expect(await session.restore()).toBe(true);
     expect(editor.docFor('external:///store/t-1/ticket.md')).toMatchObject({ external: true, routed: true, name: 'T-0001 · Alpha', viewMode: 'view' });
+  });
+
+  it('brings every note back in the mode it was shown in, and leaves the mode of new notes alone', async () => {
+    const [ticket, note] = ['tickets/T-0001.md', 'notes/a.md'].map((file) => `${VAULT_ID}::${file}`);
+    await editor.openFile('tickets/T-0001.md', VAULT_ID, { viewMode: 'view', keepFocused: true });
+    await editor.openFile('notes/a.md', VAULT_ID, { keepFocused: true });
+    editor.setViewMode('source', note);
+    editor.setViewMode('live', note);
+    await session.restore(); // nothing stored -- just arms persistence
+    await session.flushNow();
+    for (const key of [ticket, note]) await editor.closeTab(key, { silent: true });
+    TestBed.inject(EditorPrefsService).setDefaultMode('source');
+
+    expect(await session.restore()).toBe(true);
+    expect([ticket, note].map((key) => editor.docFor(key)?.viewMode)).toEqual(['view', 'live']);
+    expect(TestBed.inject(EditorPrefsService).defaultMode()).toBe('source');
   });
 
   it('unsaved text of a routed tab comes back with it, or beside it when no route claims the file at this start', async () => {
