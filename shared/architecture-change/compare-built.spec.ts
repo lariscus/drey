@@ -75,22 +75,42 @@ describe('what was built, beside the plan', () => {
     expect(said(compare(['- new: Clock in src/save; decides: x'], { leftOut: ['src/save/big.x', 'src/app/a.x > b'] }))).toEqual(['not_proven', 'not_proven new Clock: These files were not read: src/save/big.x.']);
   });
 
-  it('speaks of a guard with all its new file holds, and of a block by one component of it', () => {
+  it('speaks of a guard with all its new file holds', () => {
     const GUARD = 'src/access/guard.x';
     const places = { ...placesOf(SAVER, QUEUE), [GUARD]: { part: 'src/access', region: 'src/access', guard: true as const } };
     const guard = { names: [name('Guard', GUARD), name('openGuard', GUARD)], places, change: { files: [GUARD], added: [added('Guard', GUARD), { ...added('openGuard', GUARD), kind: 'function' as const }] } };
     expect(said(compare(['- new: Guard in src/access; decides: x'], guard))).toEqual(['agrees', 'as_confirmed new Guard']);
     expect(said(compare(['- new: Guard in src/access; decides: x'], { ...guard, before: [name('mayRead', GUARD)] }))).toContain('not_planned guard-shape openGuard');
-    const four = ['Queue', 'Clock', 'Row', 'Desk'].map((own) => added(own, QUEUE));
-    const block = { names: four.map((one) => name(one.name, QUEUE)), change: { files: [QUEUE], added: four } };
-    expect([compare(['- new: Queue in src/save; decides: x'], block).verdict, said(compare(null, block))[1]]).toEqual(['agrees', 'not_planned component-cluster Queue, Clock, Row, Desk']);
+  });
+
+  it('takes a planned component out of a large block, and no other one', () => {
+    const block = (...all: readonly string[]) => ({ names: all.map((own) => name(own, QUEUE)), change: { files: [QUEUE], added: all.map((own) => added(own, QUEUE)) } });
+    const line = ['- new: Queue in src/save; decides: x'];
+    const clusters = (built: BuiltChange): readonly string[] => said(built).filter((one) => one.includes('component-cluster'));
+    expect(clusters(compare(null, block('Queue', 'Clock', 'Row', 'Desk')))).toEqual(['not_planned component-cluster Queue, Clock, Row, Desk']);
+    expect(compare(line, block('Queue', 'Clock', 'Row', 'Desk')).verdict).toBe('agrees');
+    const more = compare(line, block('Queue', 'Clock', 'Row', 'Desk', 'Shelf'));
+    expect([more.verdict, clusters(more)]).toEqual(['differs', ['not_planned component-cluster Clock, Row, Desk, Shelf']]);
+  });
+
+  it('takes a line about a whole component for what grows, never for a member that others lose', () => {
+    const names = [name('Saver', SAVER, { members: ['save', 'open'] })];
+    const changed = (own: string, compatible: boolean) => ({ name: own, before: 'a', after: 'b', compatible });
+    const built = (lines: readonly string[], over: Partial<TreeChange['shapes'][number]>) => said(compare(lines, { names, change: { files: [SAVER], shapes: [shape('Saver', SAVER, over)] } })).filter((one) => !one.startsWith('as_confirmed'));
+    const whole = '- change: Saver: saves faster';
+    expect(built([whole], { added: ['open'], changed: [changed('save', true)] })).toEqual(['agrees']);
+    expect(built([whole], { removed: ['close'], changed: [changed('save', false)] })).toEqual(['differs', 'not_planned broken-shared-interface Saver: close, save']);
+    expect(built([whole, '- change: Saver.save: waits'], { removed: ['close'], changed: [changed('save', false)] })).toEqual(['differs', 'not_planned broken-shared-interface Saver: close']);
+    expect(built([whole, '- gone: Saver.close'], { removed: ['close'] })).toEqual(['agrees']);
+    // A constructor has no name a line could give.
+    expect(built([whole], { changed: [changed('constructor()', false)] })).toEqual(['agrees']);
   });
 
   it('holds what nobody planned, each on its level', () => {
     const more = { ...CHANGE, added: [...CHANGE.added, added('Clock', SAVER), added('Helper', SAVER)], abilities: [{ file: 'src/app/other.x', ability: 'listen' as const, first: true }], shapes: [shape('Saver', SAVER, { removed: ['close'], changed: [{ name: 'save', before: 'a', after: 'b', compatible: false }] })] };
     const own = { change: more, names: NAMES, named: ['Queue', 'Clock'], places: placesOf(SAVER, QUEUE, EDITOR, 'src/app/other.x') };
     expect(said(compare(PLAN, own)).filter((one) => !one.startsWith('as_confirmed'))).toEqual(['differs',
-      'not_planned broken-shared-interface Saver: close, save', 'not_planned named-component Clock', 'not_planned new-network src/app: listen: src/app/other.x', 'not_planned new-component Helper']);
+      'not_planned broken-shared-interface Saver: close', 'not_planned named-component Clock', 'not_planned new-network src/app: listen: src/app/other.x', 'not_planned new-component Helper']);
     const elsewhere = { ...CHANGE, partEdges: [{ ...edge(EDITOR, QUEUE), uses: ['src/app/other.x > src/save/other.x'] }] };
     expect(said(compare(PLAN, { change: elsewhere, names: NAMES })).filter((one) => one.startsWith('not_planned part-edge'))).toHaveLength(1);
     const list = { where: '**', level: 'list', since: '2026-12-25', because: '' } as const;

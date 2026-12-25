@@ -21,7 +21,8 @@ export interface WeighedBy {
  * Compares what was built with the plan that was confirmed. `plan` is null when there is none, `compared` and `head` are
  * what the reader of code says of the change and of its last commit. Page texts are not compared.
  *
- * A plan that cannot be read, or that says it fits, speaks of nothing: then every stop is not planned. A plan of a change that agrees was built: an empty change proves none of its lines.
+ * A plan that cannot be read, or that says it fits, speaks of nothing: then every stop is not planned. A plan of a change
+ * that agrees was built: an empty change proves none of its lines.
  */
 export function compareBuilt(plan: PlannedChange | null, compared: ComparedTrees, head: CodeFacts, { base, rules, named }: WeighedBy): BuiltChange {
   const usable = plan !== null && plan.verdict === 'changes' && !isRefused(plan.findings) ? plan : null;
@@ -29,8 +30,9 @@ export function compareBuilt(plan: PlannedChange | null, compared: ComparedTrees
   const planned = usable === null || names === null ? null : new PlannedFacts(usable, compared, names);
   const lines = usable === null || names === null ? [] : new BuiltPlan(usable, compared, names).items();
   const facts = architectureFacts(compared, named)
+    .flatMap((fact) => (planned === null ? fact : (planned.unplanned(fact) ?? [])))
     .map((fact) => ({ fact, level: levelOf(fact, rules) }))
-    .filter(({ fact, level }) => planned?.has(fact) !== true && level !== 'silent')
+    .filter(({ level }) => level !== 'silent')
     .map(({ fact, level }) => notPlanned(fact, level));
   const items = [...lines, ...facts.filter(({ level }) => level === 'stop'), ...facts.filter(({ level }) => level !== 'stop')];
   const unread = unreadIn(compared);

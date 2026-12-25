@@ -1,10 +1,10 @@
-import type { ComparedTrees } from '../../packages/code-facts/src';
-import type { ArchitectureFact } from '../architecture-levels';
+import type { ComparedTrees, NewDeclaration } from '../../packages/code-facts/src';
+import { architectureFacts, membersText, type ArchitectureFact } from '../architecture-levels';
 import type { BuiltNames } from './built-names';
 import { membersOf, numberIn } from './built-plan';
-import { hasEnded, isIn, memberOf, ownerOf, type PlannedChange, type PlannedComponent, type PlannedItem } from './planned-change';
+import { hasEnded, isId, isIn, memberOf, ownerOf, type PlannedChange, type PlannedComponent, type PlannedItem } from './planned-change';
 
-/** Says of a fact of the code whether a line of the plan speaks of it. In doubt none does. */
+/** Says of a fact of the code how much of it no line of the plan speaks of. In doubt that is all of it. */
 export class PlannedFacts {
   /** What the plan has in backticks or in quotation marks, its page texts included. */
   private readonly named: ReadonlySet<string>;
@@ -28,13 +28,23 @@ export class PlannedFacts {
     this.records = new Set(compared.change.decisions.filter(({ what }) => what === 'new').slice(0, decisions.filter(({ stance }) => stance !== 'fits').length).map(({ file }) => file));
   }
 
-  has(fact: ArchitectureFact): boolean {
+  /** What is left of a fact without what the plan says; null when a line speaks of all of it. */
+  unplanned(fact: ArchitectureFact): ArchitectureFact | null {
+    if (fact.fact === 'component-cluster') {
+      return this.restOfCluster(fact);
+    }
+    if (this.has(fact)) {
+      return null;
+    }
+    const open = this.openMembers(fact);
+    return open.length === 0 ? fact : { ...fact, detail: membersText(fact.name, open) };
+  }
+
+  private has(fact: ArchitectureFact): boolean {
     switch (fact.fact) {
       case 'named-component':
       case 'new-component':
         return this.comes(fact);
-      case 'component-cluster':
-        return this.plan.newComponents.some((one) => this.placesOf(one).some((file) => this.liesIn(file, fact) && this.names.isAdded({ name: one.name, file })));
       case 'component-gone':
       case 'shared-component-gone':
         return this.goes(fact);
@@ -84,8 +94,15 @@ export class PlannedFacts {
   }
 
   /** Two of one name: the line speaks of the one in its folder, and of the other only when none is there. */
-  private comes({ name, file = '' }: ArchitectureFact): boolean {
+  private comes({ name, file = '' }: Pick<ArchitectureFact, 'name' | 'file'>): boolean {
     return this.names.isAdded({ name, file }) && this.plan.newComponents.some((one) => one.name === name && this.placesOf(one).includes(file));
+  }
+
+  /** A planned class only takes itself out of the count: the others are a large block of their own or none. */
+  private restOfCluster({ part }: ArchitectureFact): ArchitectureFact | null {
+    const { change, places } = this.compared;
+    const added = change.added.filter((one: NewDeclaration) => !this.comes(one));
+    return architectureFacts({ change: { ...change, added }, places }).find((one) => one.fact === 'component-cluster' && one.part === part) ?? null;
   }
 
   private goes({ name, file = '' }: ArchitectureFact): boolean {
@@ -98,15 +115,23 @@ export class PlannedFacts {
     return isNewFile && !this.names.hadFile(file) && this.plan.newComponents.some((one) => this.placesOf(one).includes(file) && this.names.isAdded({ name: one.name, file }));
   }
 
-  /** One line for the whole component, or one for each member that others notice. */
-  private changes({ fact, name, file = '' }: ArchitectureFact): boolean {
-    const own = [...this.plan.changed, ...this.plan.newMembers, ...this.plan.gone].filter((one) => ownerOf(one.target) === name && this.fileOf(one).includes(file));
-    if (own.some(({ target }) => memberOf(target) === null)) {
-      return true;
-    }
+  private changes(fact: ArchitectureFact): boolean {
+    return this.names.shapeOf({ name: fact.name, file: fact.file ?? '' }) !== undefined && this.openMembers(fact).length === 0;
+  }
+
+  /**
+   * The members of a changed interface that no line speaks of. A line for the whole component speaks of what grows and of
+   * what still fits its users. One that is gone or does not fit them any more has to be named, if a plan can name it.
+   */
+  private openMembers({ fact, name, file = '' }: ArchitectureFact): readonly string[] {
     const shape = this.names.shapeOf({ name, file });
-    const members = shape === undefined ? [] : fact.startsWith('broken') ? [...shape.removed, ...shape.changed.filter(({ compatible }) => !compatible).map((one) => one.name)] : membersOf(shape);
-    return members.length > 0 && members.every((member) => own.some(({ target }) => memberOf(target) === member));
+    if (shape === undefined) {
+      return [];
+    }
+    const own = [...this.plan.changed, ...this.plan.newMembers, ...this.plan.gone].filter((one) => ownerOf(one.target) === name && this.fileOf(one).includes(file)).map(({ target }) => memberOf(target));
+    const broken = [...shape.removed, ...shape.changed.filter(({ compatible }) => !compatible).map((one) => one.name)];
+    const members = fact.startsWith('broken') ? broken : membersOf(shape);
+    return members.filter((member) => !own.includes(member) && !(own.includes(null) && (!broken.includes(member) || isId(member))));
   }
 
   private connects({ uses, detail }: ArchitectureFact): boolean {

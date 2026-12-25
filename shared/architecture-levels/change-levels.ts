@@ -98,7 +98,7 @@ function shapeFacts(shape: ShapeChange, place: FilePlace): ArchitectureFact[] {
 }
 
 /** A function or an alias has no member with a name of its own. */
-const membersText = (name: string, members: readonly string[]): string => members.map((member) => (member === '()' || member === '=' ? name : member)).slice(0, 4).join(', ');
+export const membersText = (name: string, members: readonly string[]): string => members.map((member) => (member === '()' || member === '=' ? name : member)).slice(0, 4).join(', ');
 
 const isGuardName = ({ kind }: NewDeclaration, place: FilePlace): boolean => place.guard === true && (kind === 'class' || kind === 'function' || kind === 'enum');
 /** An error is a kind of message, no component. */
