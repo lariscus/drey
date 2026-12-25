@@ -4,6 +4,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import type { McpClientServer } from '../../shared/app-config';
 import { McpClientManager } from './mcp-client-manager';
+import { stdioStart } from './stdio-start';
 
 export { AssistantToolbox } from './assistant-toolbox';
 export type { ApproveToolCall } from './assistant-toolbox';
@@ -21,9 +22,8 @@ function createTransport(server: McpClientServer): Transport {
     throw new Error('No command configured.');
   }
   return new StdioClientTransport({
-    command: transport.command,
+    ...stdioStart(transport, getDefaultEnvironment()),
     args: transport.args,
-    env: { ...getDefaultEnvironment(), ...transport.env },
     stderr: 'ignore',
   });
 }
