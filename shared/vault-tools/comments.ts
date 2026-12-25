@@ -60,8 +60,17 @@ async function locateForChange(call: CommentCall, args: Record<string, unknown>)
  * only once the owner approved; so is every one after text from others was read (ADR-0152). Null: it may be written.
  */
 async function askedRefusal(call: CommentCall, found: Located, tool: string, args: Record<string, unknown>): Promise<McpToolResult | null> {
-  const foreign = call.scope.foreignSources;
   const privateRead = await call.scope.writeAsks(found.vault.id, reviewSidecarPathFor(found.path));
+  return askedToComment(call, { tool, args: { ...args, vault: found.vault.name }, privateRead });
+}
+
+/** The question itself, for a comment of any store: null when none is needed or the owner agreed. */
+export async function askedToComment(
+  call: CommentCall,
+  action: { readonly tool: string; readonly args: Record<string, unknown>; readonly privateRead: boolean },
+): Promise<McpToolResult | null> {
+  const foreign = call.scope.foreignSources;
+  const { tool, args, privateRead } = action;
   if (!privateRead && foreign.length === 0) {
     return null;
   }
@@ -69,7 +78,7 @@ async function askedRefusal(call: CommentCall, found: Located, tool: string, arg
     return refuse(nobodyToAsk(foreign));
   }
   const why = { ...(privateRead ? { reason: 'private-read' as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) };
-  const approved = await raceSignal(call.deps.approve({ tool, args: { ...args, vault: found.vault.name }, ...why }), call.signal);
+  const approved = await raceSignal(call.deps.approve({ tool, args, ...why }), call.signal);
   return approved ? null : fail('Error: the user declined this comment change — nothing was written. Do not try again unless they ask.');
 }
 
@@ -115,7 +124,7 @@ async function locateNote(call: CommentCall, args: Record<string, unknown>): Pro
   return { vault, path, sidecar: read.sidecar };
 }
 
-function oneLine(text: string, max = 160): string {
+export function oneLine(text: string, max = 160): string {
   const flat = text.replace(/\s+/g, ' ').trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
@@ -226,7 +235,7 @@ export function vaultCommentReply(call: CommentCall, args: Record<string, unknow
 }
 
 /** Where `quote` stands in `note`: its one occurrence, else why not (whitespace runs match any whitespace). */
-function findQuote(note: string, quote: string): { from: number; to: number } | string {
+export function findQuote(note: string, quote: string): { from: number; to: number } | string {
   const pattern = new RegExp(quote.trim().split(/\s+/u).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'gu');
   const hits = [...note.matchAll(pattern)];
   if (hits.length === 0) {

@@ -21,6 +21,7 @@ import { PluginDialogs } from './plugin-dialogs';
 import { settleExchanges } from './plugin-exchange';
 import type { ServiceOpenTarget } from '../../shared/service-open';
 import { refuseTaken } from '../../shared/taken-id';
+import type { CommentDocumentRegistry } from '../../shared/comment-documents';
 import { mainSettingsOf } from '../../shared/config/plugin-settings';
 import {
   PLUGIN_IPC_CHANNELS,
@@ -148,6 +149,8 @@ export interface PluginHostDeps {
   readonly managedVaults: ManagedVaults;
   /** Documents a plugin writes through its own engine (SDK 1.44, E14-4c): the editor save is routed, other writes refused. */
   readonly documentRoutes: DocumentRoutes;
+  /** The documents of plugins that take comments (ADR-0163), as the vault tools read them. */
+  readonly commentDocuments: Pick<CommentDocumentRegistry, 'register'>;
   /**
    * Registers an existing folder as a vault AND runs the same round the
    * `vaultAdd` IPC handler runs — watcher sync + one full refresh — for
@@ -1062,6 +1065,10 @@ export class PluginHost {
           const tools = this.deps.conversationTools;
           return tools === undefined ? () => undefined : track(registerToolGroup({ tools, mcp: this.deps.mcpTools }, id, provider));
         },
+      },
+      // SDK 1.236 (ADR-0163): the plugin's documents that take comments; they go with the plugin.
+      comments: {
+        registerDocuments: (source) => track(this.deps.commentDocuments.register(id, source)),
       },
       companion: {
         registerLayers: (provider) => plugin.guards.track(this.companion.registerLayers(provider, id)),

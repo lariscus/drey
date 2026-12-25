@@ -26,6 +26,7 @@ import type {
   ToolCallEvent,
   ToolSpec,
 } from '../llm';
+import type { CommentDocumentSource } from '../comment-documents';
 import type { MainAppSettings } from './app-settings';
 import type { OpenTabChange, OpenTabOutcome } from '../change-in-tab';
 import type { CompanionLayersProvider } from './companion';
@@ -1149,6 +1150,16 @@ export interface MainPluginContext {
    */
   readonly tools: {
     register(provider: ConversationToolProvider): Unsubscribe;
+  };
+
+  /**
+   * SDK 1.236 (ADR-0163): documents of the plugin that take comments like a note. The four comment tools of Drey's MCP
+   * server and of the Assistant then find them as `<plugin id>://<id>`. The plugin keeps the comments and decides what
+   * sending means; what the user has not sent no tool sees, and no tool can confirm, accept or send back. A later
+   * registration of the plugin replaces its earlier one.
+   */
+  readonly comments: {
+    registerDocuments(source: CommentDocumentSource): Unsubscribe;
   };
 
   /**

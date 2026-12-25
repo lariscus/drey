@@ -9,7 +9,8 @@
  *
  *  - `vault_list`, `vault_search`, `vault_read`, `vault_comments` — read;
  *  - `vault_comment_add`, `vault_comment_reply`, `vault_comment_resolve` — a note's comments
- *    (its review sidecar, ADR-0113), offered beside the reading tools: they
+ *    (its review sidecar, ADR-0113) and those of a document a plugin
+ *    registered (ADR-0163), offered beside the reading tools: they
  *    never change the note, so neither the write rule nor a grant gates them; a folder that is closed to
  *    the caller or Read only takes none;
  *  - `vault_edit`, `vault_write`, `vault_move`, `vault_delete` — change;
@@ -37,8 +38,9 @@ import {
   VAULT_WRITE,
   WRITE_TOOLS,
 } from './defs';
-import { COMMENT_WRITE_TOOLS, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE, VAULT_COMMENTS } from './comment-defs';
-import { vaultCommentAdd, vaultCommentReply, vaultCommentResolve, vaultComments, type CommentCall } from './comments';
+import { COMMENT_WRITE_TOOLS, forDocuments, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE, VAULT_COMMENTS } from './comment-defs';
+import { commentTool } from './comment-store';
+import type { CommentCall } from './comments';
 import { vaultList } from './list';
 import { vaultRead } from './read';
 import { travelTest } from './move-travel';
@@ -112,7 +114,9 @@ export class VaultTools {
       ...COMMENT_WRITE_TOOLS,
       ...writing,
       ...(include.tasks ? [TASKS_LIST] : []),
-    ].filter((tool) => !excluded.has(tool.name));
+    ]
+      .filter((tool) => !excluded.has(tool.name))
+      .map((tool) => (this.deps.documents === undefined ? tool : forDocuments(tool)));
   }
 
   /**
@@ -259,18 +263,10 @@ export class VaultTools {
         return await vaultMove(write, args);
       case 'vault_delete':
         return await vaultDelete(write, args);
-      case 'vault_comments':
-        return await vaultComments(comments, args);
-      case 'vault_comment_add':
-        return await vaultCommentAdd(comments, args);
-      case 'vault_comment_reply':
-        return await vaultCommentReply(comments, args);
-      case 'vault_comment_resolve':
-        return await vaultCommentResolve(comments, args);
       case 'tasks_list':
         return await this.tasksList(scope, args, options);
       default:
-        return fail(`Error: there is no tool "${name}".`);
+        return (await commentTool(name, comments, args)) ?? fail(`Error: there is no tool "${name}".`);
     }
   }
 }
