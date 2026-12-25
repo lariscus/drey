@@ -905,6 +905,8 @@
   "cards.change.part.affected": "Affected",
   "cards.change.part.decisions": "Decisions",
   "cards.change.part.not_affected": "Not affected",
+  "cards.change.ask.false": "No longer true: “{sentence}”",
+  "cards.change.ask.missing": "True from then on: “{sentence}”",
   "cards.change.by.plan": "Written in the plan",
   "cards.change.by.check": "Looked up, not from the plan",
   "cards.change.by.nobody": "Not known",
