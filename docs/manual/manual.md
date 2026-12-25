@@ -805,13 +805,18 @@ Drey brings no voice and downloads none. You fetch two things yourself:
   description (in the folder or beside it) and at least one voice, a
   `.safetensors` file. Every voice in that folder can be chosen.
 
-Choose both in Settings → *Voice*, pick a voice and press *Speak a sentence*. If
+Choose both in Settings → *Voice*, pick a voice (Anna is preselected if the
+folder holds her) and press *Speak a sentence*. If
 something is missing or does not fit, the page says what. *Speed* makes the voice
 faster than the model speaks, without raising it.
 
-- The loudspeaker in the message field switches reading on and off. While
-  something is spoken, the same button stops it. The command *Read answers
+- The loudspeaker in the message field switches reading on and off; crossed out,
+  it is off. Switched on in the middle of an answer, it reads that one from its
+  start. While an answer is read, the loudspeaker shows a small square: a click
+  silences this answer, the next one is read again. The command *Read answers
   aloud, or stop reading* does the same; you can give it a key.
+- A grey loudspeaker says that something is missing. Point at it to see what; a
+  click opens the settings.
 - A new message, *Stop*, another chat or closing the chat ends the voice at once.
 - Code is announced, not read. Of a table you hear the columns and the number
   of rows, of an address only the site.

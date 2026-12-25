@@ -46,7 +46,7 @@ This page opens the block *Voice* of [Drey](../../../README.md#5-building-block-
 
 ### `voiceButton` and the settings page
 
-The button is a strip of the composer. It hands on each change of the answer on screen and shows one of four states: off, on, speaking, or grey while something is missing. Then its tip names the reason and a press opens the settings.
+The button is a strip of the composer. It hands on each change of the answer on screen and shows one of four states: off, on, reading, or grey while something is missing. Reading lasts from the first words of an answer to its last sound, so the button does not change between two sentences. Then its tip names the reason and a press opens the settings.
 
 ### `Voice`: what is read
 
@@ -76,7 +76,7 @@ The model puts about a second of silence around each sentence and speaks slowly,
 
 ### `readModel` and `ChoiceStore`
 
-`readModel` looks into the model folder, lists its voices and makes a copy of the model's description in which every file is the one in that folder. `ChoiceStore` keeps what the owner chose, in a file of the main process.
+`readModel` looks into the model folder, lists its voices (one named Anna speaks as long as the owner chose none) and makes a copy of the model's description in which every file is the one in that folder. `ChoiceStore` keeps what the owner chose, in a file of the main process.
 
 ## Runtime view
 

@@ -3,7 +3,7 @@
 import type { ConversationStrip, DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import type { Voice } from './voice.js';
 
-const ICONS = { missing: 'volume-x', off: 'volume-x', on: 'volume-2', reading: 'square' } as const;
+const ICONS = { missing: 'volume-x', off: 'volume-x', on: 'volume-2', reading: 'volume-stop' } as const;
 const TITLES = { off: 'voice.button.read', on: 'voice.button.off', reading: 'voice.button.stop' } as const;
 
 export const SETTINGS_PAGE = 'voice';
