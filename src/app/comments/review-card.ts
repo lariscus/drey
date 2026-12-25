@@ -9,6 +9,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { isSuggestion, placesOf } from '../../../shared/review';
@@ -16,13 +17,13 @@ import type { MessageKey } from '../../../shared/i18n';
 import { I18nPipe, I18nService } from '../i18n';
 import { Icon, type IconName } from '../icons/icon';
 import { ConfirmDialogService } from '../services/confirm-dialog.service';
-import { CommentsService } from './comments.service';
-import type { PlacedThread, ReviewDoc } from './review-doc';
+import { CARD_COMMENTS, type CardThreads } from './card-comments';
+import type { PlacedThread } from './review-doc';
 import { linkSegments, type TextSegment } from './comment-format';
 import { SuggestionsService } from './suggestions.service';
 import { OverlayGuardDirective } from '../services/overlay-guard.directive';
 
-/** The mark id of the passage a new comment is being written on (`CommentsService`). */
+/** The mark id of the passage a new comment is being written on. */
 export const DRAFT = 'draft';
 
 /** One place of a change as a card lists it (board C, *The places, open*). */
@@ -50,8 +51,11 @@ export function draftEntry(top: number): LaneEntry {
   return { id: DRAFT, top, thread: null, change: false, resolved: false, detached: false, places: [] };
 }
 
-/** A thread's entry: `top` where its line stands, `undefined` for a detached one. `text` is the note as the view holds it. */
-export function threadEntry(review: ReviewDoc, thread: PlacedThread, text: string, top: number | undefined): LaneEntry {
+/**
+ * A thread's entry: `top` where its line stands, `undefined` without one. `text` is the note as the view holds it.
+ * A detached thread of a note has no line; one of a plugin's document may still stand at its heading.
+ */
+export function threadEntry(review: CardThreads, thread: PlacedThread, text: string, top: number | undefined): LaneEntry {
   const change = isSuggestion(thread.root);
   return {
     id: thread.root.id,
@@ -59,7 +63,7 @@ export function threadEntry(review: ReviewDoc, thread: PlacedThread, text: strin
     thread,
     change,
     resolved: thread.root.resolved,
-    detached: top === undefined,
+    detached: top === undefined || thread.place.status === 'detached',
     places: change
       ? placesOf(thread.root).map(
           (place, index): PlaceRow => ({
@@ -131,7 +135,7 @@ export class ReviewCard {
   /** In the lane: the author stands on a line of its own (`LaneCardMeasure`). */
   readonly long = input(false);
 
-  protected readonly comments = inject(CommentsService);
+  protected readonly comments = inject(CARD_COMMENTS);
   private readonly suggestions = inject(SuggestionsService);
   private readonly i18n = inject(I18nService);
   private readonly confirm = inject(ConfirmDialogService);
@@ -197,6 +201,30 @@ export class ReviewCard {
     const key = this.key();
     this.comments.revision();
     return key !== null && this.comments.loadedFor(key)?.writable === true;
+  }
+
+  /** The words begun in this card's field before it was drawn. */
+  protected begun(): string {
+    return untracked(() => this.comments.typed?.(this.entry().id) ?? '');
+  }
+
+  protected onType(field: HTMLTextAreaElement): void {
+    this.comments.type?.(this.entry().id, field.value);
+  }
+
+  /** What the document's owner says of the thread, under its replies. */
+  protected notes(): readonly { readonly icon: IconName | null; readonly text: string }[] {
+    this.comments.revision();
+    return (this.comments.notesOf?.(this.entry().id) ?? []).map(({ icon, text }) => ({ icon: (icon ?? null) as IconName | null, text }));
+  }
+
+  protected mayRemove(): boolean {
+    this.comments.revision();
+    return this.comments.mayRemove?.(this.entry().id) ?? true;
+  }
+
+  protected detachedTitle(): MessageKey {
+    return this.entry().change ? 'comments.detached.change' : this.comments.onDocument === true ? 'comments.detached.document' : 'comments.detached.title';
   }
 
   /** What a settled card says under its text (board D): accepted, rejected, superseded, resolved. */
@@ -307,8 +335,11 @@ export class ReviewCard {
       return;
     }
     const entry = this.entry();
-    field.value = '';
-    this.comments.replyFor.set(null);
+    // Where the words are kept outside the card, they and the field stay until the reply is.
+    if (this.comments.type === undefined) {
+      field.value = '';
+      this.comments.replyFor.set(null);
+    }
     // req-849: either way the reply is only written; the note bar's Send to Pia sends it.
     void (entry.change ? this.suggestions.reply(entry.id, text, this.key()) : this.comments.reply(entry.id, text, this.key()));
   }
@@ -391,7 +422,7 @@ export class ReviewCard {
     this.menuOpen.set(false);
     const ok = await this.confirm.confirm({
       title: this.i18n.t('comments.delete.title'),
-      message: this.i18n.t('comments.delete.message', { replies: thread.replies.length }),
+      message: this.i18n.t(this.comments.onDocument === true ? 'comments.delete.document' : 'comments.delete.message', { replies: thread.replies.length }),
       confirmLabel: this.i18n.t('comments.delete.confirm'),
       danger: true,
     });

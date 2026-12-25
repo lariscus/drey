@@ -2,7 +2,7 @@
 @let e = entry();
 @if (e.thread === null) {
   <!-- The composer (board G): the field and its two buttons, at the passage being commented. -->
-  <textarea #draftField class="field first" rows="2" [attr.aria-label]="'comments.add' | t" (keydown)="onDraftKey($event, draftField)"></textarea>
+  <textarea #draftField class="field first" rows="2" [attr.aria-label]="'comments.add' | t" [value]="begun()" (input)="onType(draftField)" (keydown)="onDraftKey($event, draftField)"></textarea>
   <div class="row-end">
     <button type="button" class="btn quiet" (click)="comments.dropDraft()">{{ 'comments.cancel' | t }}</button>
     <button type="button" class="btn" (click)="comments.submitDraft(draftField.value)">{{ 'comments.add' | t }}</button>
@@ -18,7 +18,7 @@
       <i class="unsent" [title]="'comments.unsent' | t" [attr.aria-label]="'comments.unsent' | t"></i>
     }
     @if (e.detached) {
-      <span class="tag" [title]="(e.change ? 'comments.detached.change' : 'comments.detached.title') | t">{{ 'comments.detached' | t }}</span>
+      <span class="tag" [title]="detachedTitle() | t">{{ 'comments.detached' | t }}</span>
     }
     @if (rowChange(); as words) {
       <!-- In the lane a change's row is what it changes: the old words struck, the new beside them. -->
@@ -41,7 +41,7 @@
       <i class="unsent" [title]="'comments.unsent' | t" [attr.aria-label]="'comments.unsent' | t"></i>
     }
     @if (e.detached) {
-      <span class="tag" [title]="(e.change ? 'comments.detached.change' : 'comments.detached.title') | t">{{ 'comments.detached' | t }}</span>
+      <span class="tag" [title]="detachedTitle() | t">{{ 'comments.detached' | t }}</span>
     }
     <span class="acts">
       @if (e.change) {
@@ -97,6 +97,7 @@
           </button>
         }
       }
+      @if (mayRemove()) {
       <span class="menu-anchor" [class.open]="menuOpen()">
         <button type="button" class="icon-btn" [title]="'comments.more' | t" [attr.aria-label]="'comments.more' | t" (click)="toggleMenu($event)">
           <app-icon name="more-horizontal" />
@@ -107,6 +108,7 @@
           </div>
         }
       </span>
+      }
       @if (foldable()) {
         <!-- The open card folds back to its row: the row's chevron, turned down, at the same place. -->
         <button type="button" class="icon-btn" [title]="'comments.fold' | t" [attr.aria-label]="'comments.fold' | t" (mousedown)="$event.preventDefault()" (click)="foldBack($event)">
@@ -152,9 +154,18 @@
     </div>
   }
 
+  @for (note of notes(); track $index) {
+    <div class="nt">
+      @if (note.icon; as name) {
+        <app-icon [name]="name" />
+      }
+      <span>{{ note.text }}</span>
+    </div>
+  }
+
   @if (!settled && comments.replyFor() === e.id) {
     <!-- *Reply* (board C, D): a field in the card; it only writes — the bar's Send to Pia sends (req-849). -->
-    <textarea #replyField class="field" rows="1" [attr.aria-label]="'comments.reply' | t" (click)="$event.stopPropagation()" (keydown)="onReplyKey($event, replyField)"></textarea>
+    <textarea #replyField class="field" rows="1" [attr.aria-label]="'comments.reply' | t" [value]="begun()" (input)="onType(replyField)" (click)="$event.stopPropagation()" (keydown)="onReplyKey($event, replyField)"></textarea>
     <div class="row-end">
       <button type="button" class="btn quiet" (click)="closeReply()">{{ 'comments.cancel' | t }}</button>
       <button type="button" class="btn" (click)="send(replyField)">{{ 'comments.reply' | t }}</button>

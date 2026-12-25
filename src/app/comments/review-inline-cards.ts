@@ -11,7 +11,7 @@ import {
   input,
 } from '@angular/core';
 import type { EditorView } from '@codemirror/view';
-import { CommentsService } from './comments.service';
+import { CARD_COMMENTS } from './card-comments';
 import { DRAFT, ReviewCard, draftEntry, threadEntry, type LaneEntry } from './review-card';
 
 /**
@@ -33,14 +33,14 @@ import { DRAFT, ReviewCard, draftEntry, threadEntry, type LaneEntry } from './re
   styleUrl: './review-inline-cards.css',
 })
 export class ReviewInlineCards {
-  /** The surface the cards stand in. */
-  readonly view = input.required<EditorView>();
+  /** The surface the cards stand in; `null` in a page that is no editor. */
+  readonly view = input<EditorView | null>(null);
   /** The note the surface shows — it can change under the cards. */
   readonly keyOf = input.required<() => string | null>();
   /** The thread whose card this is; `null`: the top of the note, the detached ones. */
   readonly id = input.required<string | null>();
 
-  protected readonly comments = inject(CommentsService);
+  protected readonly comments = inject(CARD_COMMENTS);
 
   protected readonly key = computed(() => this.keyOf()() ?? null);
 
@@ -57,7 +57,7 @@ export class ReviewInlineCards {
     if (review === null) {
       return [];
     }
-    const text = this.view().state.doc.toString();
+    const text = this.view()?.state.doc.toString() ?? '';
     if (id !== null) {
       const thread = review.threads().find((t) => t.root.id === id);
       return thread === undefined ? [] : [threadEntry(review, thread, text, 0)];
@@ -79,10 +79,10 @@ export class ReviewInlineCards {
 }
 
 /** Draws the card of thread `id` (`null`: the top of the note) into the surface's widget `dom`; returns its dispose. */
-export function mountReviewInlineCard(injector: Injector, dom: HTMLElement, id: string | null, view: EditorView, keyOf: () => string | null): () => void {
+export function mountReviewInlineCard(injector: Injector, dom: HTMLElement, id: string | null, view: EditorView | null, keyOf: () => string | null): () => void {
   const host = document.createElement('app-review-inline-cards');
   dom.append(host);
-  const ref: ComponentRef<ReviewInlineCards> = createComponent(ReviewInlineCards, { environmentInjector: injector.get(EnvironmentInjector), hostElement: host });
+  const ref: ComponentRef<ReviewInlineCards> = createComponent(ReviewInlineCards, { environmentInjector: injector.get(EnvironmentInjector), elementInjector: injector, hostElement: host });
   ref.setInput('view', view);
   ref.setInput('keyOf', keyOf);
   ref.setInput('id', id);
