@@ -1622,9 +1622,9 @@ Below the list are the settings of *Architecture*, *Diagrams*, *Git* and *Tasks*
   out: it never goes back to an older one.
 - If a plugin you installed would not run with the new version, the update message
   names it before you download.
-- On Windows, what runs in Drey Service, such as agents, pauses during the installation and goes
-  on after it. If that is not possible at the moment, Drey says why and you choose:
-  *Wait*, *Install anyway* or *Cancel*.
+- On Windows, what runs in Drey Service, such as agents, goes on during the installation when the
+  new version does not change the service. Otherwise it pauses and goes on after it. If that is not
+  possible at the moment, Drey says why and you choose: *Wait*, *Install anyway* or *Cancel*.
 - **Skip this version** in the update message keeps it quiet until the next one.
 - The **portable** Windows file and the Linux **.deb** package do not update
   themselves; Drey opens the download page instead, and *Versions* is greyed. The installer version and

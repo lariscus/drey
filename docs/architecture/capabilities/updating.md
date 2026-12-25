@@ -8,7 +8,7 @@ Some seconds after a start a box says that a new version is there. You are in th
 
 **The releases on GitHub are the only source.** The library `electron-updater` finds, downloads and checks the file. Drey decides everything around it: when to look, what to ask, when to install.
 
-**Installing is a normal close.** Drey asks about unsaved documents as it always does, and only when the window is really gone does the installer run. Before that, Drey Service hands over its work and leaves, because the installer ends every program that runs from Drey's folder.
+**Installing is a normal close.** Drey asks about unsaved documents as it always does, and only when the window is really gone does the installer run. Before that, Drey Service is made ready: if the new Drey has the same service it goes on, otherwise it hands over its work and leaves.
 
 ## What your installation can do
 
@@ -44,7 +44,7 @@ flowchart LR
     US --> D["system dialogs"]
     US --> AC["AppConfigStore<br/>switch, choice, skipped version"]
     US --> MW["main window<br/>close, then install"]
-    MW --> UH["UpdateHandover<br/>Drey Service hands over"]
+    MW --> UH["UpdateHandover<br/>Drey Service goes on<br/>or hands over"]
 ```
 
 | Component | Decides | Does not decide |
@@ -76,8 +76,12 @@ sequenceDiagram
     Y->>U: Install
     U->>W: close
     W->>Y: unsaved documents?
-    W->>S: hand over and leave
-    S-->>W: the process is gone
+    alt the release has the same service
+        W->>S: an update comes, go on
+    else
+        W->>S: hand over and leave
+        S-->>W: the process is gone
+    end
     W-->>U: closed
     U->>U: at quit, run the installer
     U-->>Y: Drey starts again
@@ -93,7 +97,7 @@ sequenceDiagram
 
 **Cancel at the question about unsaved documents** and Drey stays open.
 
-**The service leaves last.** It is asked after your documents and the plugins, so nothing is handed over for an update you cancel there. Then `UpdateHandover` keeps Drey from starting it again. On Linux nothing ends the running service: it stays, and the new Drey asks it to hand over.
+**The service comes last.** It is asked after your documents and the plugins, so nothing is handed over for an update you cancel there. Then `UpdateHandover` keeps Drey from starting one. On Linux nothing ends the running service: it stays, and the new Drey asks it to hand over.
 
 **The installer is visible.** It is the same one that installed Drey, so Windows may warn that the publisher is unknown: the programs are not signed.
 
@@ -124,9 +128,11 @@ Old states are not deleted by themselves. Whoever deletes one deletes its tag to
 
 An update replaces the program. Your notes are in your folders, and everything Drey keeps about you is in its user data folder: settings, versions of notes, the session with unsaved text, installed plugins. Both are apart from the program. A newer Drey reads what an older one wrote ([When a stored format changes](../concepts/stored-formats.md)).
 
-On Windows Drey Service has handed over its work before the installer runs, and [How the service leaves](../building-blocks/drey-service/leaving-and-handing-over.md) tells how that goes. The new Drey starts it again, and running agents of Crew go on there, in the same conversation. In between they pause: as long as the installer is open and Drey starts.
+On Windows Drey Service runs from a folder of its own, which the installer does not touch. The data of a release says which service it has. If it is the one that runs, with the same parts, the service goes on and running agents of Crew notice nothing. The new Drey connects to it.
 
-A service that runs from another folder, such as a development checkout, is not touched. The new Drey treats it as at any start.
+If the new Drey has another service, the running one hands over its work before the installer runs. The new Drey starts it again, and the agents go on there, in the same conversation. In between they pause: as long as the installer is open and Drey starts. [How the service leaves](../building-blocks/drey-service/leaving-and-handing-over.md#you-install-an-update) tells both ways.
+
+The service of a development checkout is not touched. The new Drey treats it as at any start.
 
 ## What is sent
 
@@ -142,7 +148,7 @@ Crew's part of Drey Service is another matter: it reads how much of its allowanc
 |---|---|---|
 | Nothing is downloaded or installed unasked | It is your computer and your connection | `update-service.spec.ts` |
 | Installing goes through the ordinary close | No unsaved text may be lost to an update | `update-service.spec.ts` |
-| The installer runs only after the service of this installation has left, or on your word | Its work would be cut off | `update-handover.spec.ts`, `main-window.spec.ts` |
+| The installer runs only after a service that has to go has left, or on your word | Its work would be cut off | `update-handover.spec.ts`, `main-window.spec.ts` |
 | Stable is never offered a pre-release, and nobody an older version | Data of a newer Drey may be unreadable for an older one | `release-lookup.spec.ts` |
 | A failed look at start stays quiet | It must not disturb a start without network | `update-service.spec.ts` |
 | A new request that leaves the computer unasked needs a decision of the owner | Nothing leaves unasked | *nothing* |
@@ -154,10 +160,11 @@ Crew's part of Drey Service is another matter: it reads how much of its allowanc
 - Which release is offered: `ReleaseLookup` in `electron/updater`.
 - Comparing versions and the releases address: `shared/updates.ts`.
 - What is built and published: `electron-builder.yml`, `.github/workflows/ci.yml`.
-- The version of a development state: `scripts/development-version.mjs`. The SDK in a release's data: `scripts/release-info.mjs`.
+- The version of a development state: `scripts/development-version.mjs`. The SDK and the service's stamp in a release's data: `scripts/release-info.mjs`.
 
 ## Architecture decisions
 
 - [ADR-0074](../../09_architecture_decisions/0074-github-releases-auto-update.md): updates from GitHub Releases, asked before download and install.
 - [ADR-0157](../../09_architecture_decisions/0157-development-states-are-pre-releases.md) (proposed): the owner may choose development states, which are pre-releases.
+- [ADR-0164](../../09_architecture_decisions/0164-drey-service-runs-from-a-folder-of-its-own.md) (proposed): an update leaves a service alone that it does not change.
 - [ADR-0023](../../09_architecture_decisions/0023-windows-packaging-electron-builder.md): how the programs are packaged.

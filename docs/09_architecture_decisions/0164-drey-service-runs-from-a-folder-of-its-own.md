@@ -1,0 +1,117 @@
+# 0164. Drey Service runs from a folder of its own
+
+| **Status** | Proposed |
+|---|---|
+| **Date** | 2026-12-25 |
+| **Decided by** | Owner; the layout of the folder and the rules for removing it were worked out while building |
+| **Supersedes** | none |
+| **Superseded by** | none |
+
+## Context
+
+Drey Service is shipped with Drey and runs on Drey's own program file
+([ADR-0092](0092-drey-service-the-shipped-background-process.md)). A plugin puts its
+part into it, and the part of Crew starts coding agents, which are child processes of
+the service ([ADR-0145](0145-drey-service-is-dreys-a-plugin-adds-its-part.md)).
+
+On Windows the installer ends every program that runs from Drey's folder and then
+replaces the folder. So the service has to hand over its work and leave before each
+update, and each agent pauses until the new Drey has started a new service. The owner
+wants an update to leave running agents alone when nothing changes in the service.
+
+Whether something changed is told by the *build stamp*, a hash over the files of the
+service and of its parts. It covered every file the service reached by an import, and
+the minor version of the plugin SDK. From 0.9.0 on it changed with 40 of 243 commits,
+most of which changed nothing the service does.
+
+## Decision drivers
+
+**Must**
+
+- Nothing the service runs is interrupted by an update that does not change it.
+- The service never loads a file of a version it was not started with.
+- Nothing of another place is loaded as a part, and nobody gains rights by it.
+- When it cannot be done, the service still runs.
+
+**Weighed**
+
+- No path into Drey's folder is left over.
+- One Node to test the service with.
+- Little room on the disk.
+- Little new code.
+
+## Options considered
+
+5 meets the driver fully, 1 hardly.
+
+| Driver \ Option | A | **A copy** of Electron's program, the service and its parts in the service's home | B | **Hard links** there to the files in Drey's folder | C | **A Node of its own** for the service, installed beside Drey | D | **Drey's folder**, and a handover before each update |
+|---|:-:|---|:-:|---|:-:|---|:-:|---|
+| No path left over | **★ 5** | Runs with Drey's folder gone, a test holds it | 2 | Link and original are one file: what is overwritten in place changes for the running service | 4 | The same, if the code lies there too | 1 | All of it lies there |
+| One Node | **★ 5** | Electron's, as before | **★ 5** | The same | 1 | Two versions to test and to keep up to date | **★ 5** | The same |
+| Little room | 2 | About 260 MB and the plugins with a part | **★ 5** | Nothing until the original goes | 3 | About 90 MB and the plugins | **★ 5** | Nothing |
+| Little new code | 3 | Copying, removing, waiting | 3 | The same | 2 | The same, and an installation of its own | **★ 5** | It is there |
+| **Total** | 15 | | 15 | | 10 | | **★ 16** | |
+
+The total does not decide here. D fails the first *must*: every update interrupts the
+work. B fails the second: a file overwritten in place changes under the running service.
+
+## Decision
+
+An installed Drey on Windows copies what the service needs into `runtime` in the
+service's home, and starts it from there.
+
+**What lies there**
+
+1. `electron-<version>/` holds Electron's program as `drey-service.exe` and the two
+   files it does not start without. The folder is named by Electron's version, because
+   the firewall of Windows knows a program by its path. The program has another name
+   than Drey's, because the installer may end programs by that name.
+2. `service/<hash>/` holds the service as one file, bundled when Drey is built.
+3. `parts/<id>/<hash>/` holds the whole plugin a part came with. A part finds the files
+   beside it as before.
+4. `users/<pid>.json` names the versions a process runs from.
+
+**How it is kept**
+
+5. Drey writes a version under another name, checks it and renames it. A version is not
+   changed afterwards. One that is no longer whole is replaced.
+6. The running service removes a version when no process is noted as its user, the start
+   with Windows does not name it and it is older than an hour.
+7. Copied is only a plugin from Drey's plugin folders, without links and without a file
+   from outside. The service takes a copied part only from `runtime/parts`, and only when no
+   link leads there. It loads the copy only while the plugin it came from is there.
+8. If something cannot be copied or the copied program does not run, the service starts from Drey's folder as
+   before, and the log says so.
+
+**At an update**
+
+9. The build stamp of the shell covers the one bundled file, so only what the service uses
+   counts. Of the plugin SDK only the major version is in it, because only that is
+   checked.
+10. The data of a release carries the stamp of its service. If the running service has the
+    same one, Drey announces the update (`POST /update`) and leaves it alone. Otherwise, also
+    when the release does not say, the service hands over as before.
+11. An announced update lets the service go on without a Drey for at most 30 minutes. It
+    starts no icon and no window meanwhile, because they need the whole of Drey.
+12. The installer announces the update itself, so a setup started by hand is covered. A
+    service that runs from Drey's folder is asked to hand over.
+13. The uninstaller ends the service of the Drey it removes and deletes `runtime`. The rest of
+    the home stays. An update does neither.
+
+On Linux nothing ends the running service at an update. It runs from Drey's files there, as
+before, and so does the service of a checkout.
+
+## Consequences
+
+- An update that does not change the service or a part leaves the agents alone. Measured from
+  0.9.0 on, 6 of 243 commits changed the new stamp, where 40 changed the old one.
+- A new version of a plugin with a part is a change, and the service hands over.
+- A service can run for a long time on an older Electron, because Electron is not in the
+  stamp. It changes with the next handover.
+- The home needs about 260 MB more, and the size of each plugin with a part. After a new
+  Electron it is twice that until the old version is removed.
+- A file that a part uses must lie in its plugin. A part that uses one from outside makes
+  the service start from Drey's folder.
+- A service that starts something which has to outlive it notes that process as a user, and
+  its version stays.
+- The first start after an update of Electron copies the program and takes some seconds longer.

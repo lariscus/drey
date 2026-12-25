@@ -82,7 +82,7 @@ sequenceDiagram
 
 **1. Drey does not wait for this.** The window is there, and `ServiceConnection` tells the plugin's panels that the part is connecting. The start itself waits until all plugins are active, so that one start serves every part. A call that needs the service waits in `ServiceConnection` until the start has succeeded or failed.
 
-**2. Is the service too old?** Drey computes a stamp over the files of the service and of every part, with the folders of texts that the part names (`ServiceBuild`). If the running service is of an older build, it is asked to hand over. If it is busy, Drey uses it as it is. A service is not replaced because it is newer, or two versions of Drey would take turns in throwing out each other's service.
+**2. Is the service too old?** Drey computes a stamp over the file of the service and the files of every part, with the folders of texts that the part names (`ServiceBuild`). The service is one file that holds what it uses and nothing else (`scripts/bundle-service.mjs`), so a change elsewhere in Drey does not count. If the running service is of an older build, it is asked to hand over. If it is busy, Drey uses it as it is. A service is not replaced because it is newer, or two versions of Drey would take turns in throwing out each other's service.
 
 The age alone does not decide when a part is missing. If the service runs without a part that this Drey has, or that part did not start in it, the service is asked to hand over. Otherwise the plugin would have nobody to talk to. There is one exception: work never goes to an older program. A newer service that is needed stays, and the plugin and the settings page say that a newer Drey runs it.
 
@@ -97,7 +97,7 @@ If the second Drey comes back later, it finds a service without its part and has
 
 **3. The settings are written before the start.** A part begins its work while the service starts, and nobody can call it yet. So the plugin gets the chance to write the settings of its part into the file `config.json` first (`prepare`). What the part names as a secret is left out. It is sent only when the service answers.
 
-**4. The service is started as a program of its own.** If it breaks down before it can write a log, `service-start.log` says why. Drey stops waiting as soon as the program is gone and nobody else is starting one, at the latest after two minutes.
+**4. The service is started as a program of its own.** An installed Drey on Windows first copies what it needs into the service's own folder ([below](#the-folder-the-service-runs-from)). If that fails, the service runs from Drey's folder and the log says so. If it breaks down before it can write a log, `service-start.log` says why. Drey stops waiting as soon as the program is gone and nobody else is starting one, at the latest after two minutes.
 
 **5. A part has only its own failure.** If one cannot get ready or cannot connect, its plugin learns why, and another part goes on. If no part has anything to start the service for, Drey starts none. Drey also waits for no part without a limit (`PartAsks`, `PLUGIN_PART_LIMITS_MS`): one that hangs has failed for itself, and at a quit it counts as having no work. It has 30 seconds to get ready and 60 to connect. If it connects later than that, it counts from then on, as long as the same service runs. A part whose plugin ends during the start is not connected any more.
 
@@ -179,6 +179,7 @@ All of this is in the folder `.drey-engine` in your user folder.
 | `service.starting.mark` | Linux only: the start of the computer and the ticks from it to the start of that process | Written and removed with `service.starting`. It tells the process even after the clock was set, which a creation time does not. `service.lock` holds the same as `mark` |
 | `config.json` | the settings that Drey sent, the service's own preferences, what a part keeps there, the password. No secret of a part | What Drey sends is written anew at each connection, the rest when it changes |
 | `config.json.unreadable-…` | a copy of a `config.json` that could not be read | Made once for each such content. Nobody removes it |
+| `runtime/` | what the service runs from, Windows only ([below](#the-folder-the-service-runs-from)) | Copied by Drey before a start, removed by the service when nobody uses it. The uninstaller removes it |
 | `parts/<id>/` | the data of a part. Crew is older than the parts and has its files directly in the folder | The part decides |
 | `start-service.vbs` | starts the service when you sign in to Windows, without a window | Written when *Start with Windows* is switched on |
 | `service-start.log` | what the program prints while it starts, and later only what goes past its log, such as the error of a crash. For a start that broke down before there was a log it is the only trace | Written anew at each start |
@@ -186,6 +187,27 @@ All of this is in the folder `.drey-engine` in your user folder.
 | `service.log` | the same lines, all together | When it grows over 1 MB, only the last half stays |
 
 **The password** is made once and kept over restarts. It protects the service against web pages and other users of the computer, not against a program that may read your files.
+
+### The folder the service runs from
+
+The installer of an update ends each program that runs from Drey's folder. So on Windows an installed Drey copies the service into `runtime`:
+
+| In `runtime/` | What | Its name changes when |
+|---|---|---|
+| `electron-<version>/` | Electron's program as `drey-service.exe`, and the two files it does not start without. About 260 MB | Drey takes a new Electron |
+| `service/<hash>/` | the service, one file | the service changes |
+| `parts/<id>/<hash>/` | the whole plugin that brought the part | the plugin changes |
+| `users/<pid>.json` | the versions a process runs from | |
+
+**A version is whole or it is not there.** `ServiceRuntime` writes it under another name, checks it and renames it. At each start it checks it again, by the content or, for Electron's program, by the sizes, and replaces one that is damaged. It also runs the copied program for a moment, because a rule of the computer may forbid it.
+
+**It is copied and not linked.** A link is the same file as the one in Drey's folder, and the service would read what the installer writes there.
+
+**Nothing of another place comes in.** Only a plugin in a plugin folder of Drey is copied, and none that contains a link or uses a file from outside. The folder has the rights of the home it lies in.
+
+**It is cleaned by the service.** Every hour `RuntimeCleaning` removes a version that no running process has noted as its own, that the start with Windows does not name, and that is older than an hour. A process that is to live longer than the service notes itself with `RuntimeUsers`.
+
+The icon and the window are Drey's program and need all of it, so they still run from Drey's folder.
 
 ## Rules for changes
 
@@ -197,6 +219,8 @@ All of this is in the folder `.drey-engine` in your user folder.
 | **The work of a part is never ended without a yes, and no part while another Drey is connected.** | Agents would be cut off, perhaps those of the other Drey. | `left-on-parts.spec.ts` |
 | **Only a crash starts the service again.** | You press Stop, and it is back. | `electron/service/service-revival.spec.ts` |
 | **A `config.json` that cannot be read is not written over.** | You would lose your settings and what the parts keep there. | `file-config-unreadable.spec.ts` |
+| **The service and its parts use nothing in Drey's folder.** | It is gone during an update. | `service-runtime.process.spec.ts` |
+| **A version in `runtime` goes only when nobody uses it.** | The service would miss a file it reads late. | `runtime-cleaning.spec.ts` |
 | **No secret in `config.json`.** | It is a text file that is easily copied somewhere. | `config-secrets.spec.ts` |
 
 ## Where a change goes
@@ -209,3 +233,4 @@ All of this is in the folder `.drey-engine` in your user folder.
 
 - [Drey Service as a shipped background program](../../../09_architecture_decisions/0092-drey-service-the-shipped-background-process.md)
 - [Drey Service is Drey's, a plugin adds its part](../../../09_architecture_decisions/0145-drey-service-is-dreys-a-plugin-adds-its-part.md)
+- [Drey Service runs from a folder of its own](../../../09_architecture_decisions/0164-drey-service-runs-from-a-folder-of-its-own.md) (proposed)

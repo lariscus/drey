@@ -33,7 +33,8 @@ flowchart LR
 | `ServiceIdleWatch` | how long nothing has needed the service | |
 | `ServiceHost` | the order in which the parts end | |
 | `serviceQuitGuard`, in Drey | whether you are asked before Drey closes | whether the service leaves |
-| `UpdateHandover`, in Drey | whether an update may be installed now | whether the parts can hand over |
+| `UpdateHandover`, in Drey | whether an update may be installed now, and whether the service goes on through it | whether the parts can hand over |
+| `UpdateWait` | how long the service goes on without a Drey during an update | |
 
 ## When it leaves
 
@@ -56,7 +57,24 @@ If Drey crashes, nobody asks. The service leaves after ten seconds and has its p
 
 ## You install an update
 
-The installer on Windows ends every program that runs from Drey's folder, the service included. So Drey asks the service to hand over before it closes, waits until the process is gone, and starts none after that (`UpdateHandover`). This takes the place of the question above: the work goes on after the update. If the service refuses or takes longer than 20 seconds, Drey asks you. If you stay in Drey after the service has left, Drey starts it again. [Updating Drey](../../capabilities/updating.md) shows the whole flow.
+The installer on Windows ends every program that runs from Drey's folder. `UpdateHandover` makes the service ready for that, and it has two ways:
+
+```mermaid
+flowchart TD
+    U["You install an update"] --> F{"Does the service run<br/>from its own folder?"}
+    F -->|no| H["It hands over and leaves.<br/>The new Drey starts it again"]
+    F -->|yes| S{"Has the release<br/>the same service?"}
+    S -->|"no, or it does not say"| H
+    S -->|yes| W["It hears of the update and goes on"]
+```
+
+**It goes on.** The data of the release carries the stamp of its service. If the running one has the same, and its parts are those of this Drey, nothing it does is interrupted. Drey tells it that an update comes (`POST /update`), and you are not asked. From then on the service does not leave for want of a Drey, and it starts no icon, because a program that starts in Drey's folder would be in the installer's way (`UpdateWait`). This ends when a Drey connects, or after 30 minutes. Then the usual rules hold again.
+
+**It hands over.** Drey asks the service to hand over before it closes, waits until the process is gone, and starts none after that. This takes the place of the question above: the work goes on after the update. If the service refuses or takes longer than 20 seconds, Drey asks you. If you stay in Drey after the service has left, Drey starts it again.
+
+**A setup you start by hand** says the same to the service (`build/announce-update.ps1`). It does not know which service it brings. So one in its own folder always waits, and the new Drey has it hand over if it is another. One in Drey's folder is asked to hand over for up to a minute; if it still refuses, the installer ends it.
+
+[Updating Drey](../../capabilities/updating.md) shows the whole flow.
 
 ## The order of the end
 
@@ -112,6 +130,7 @@ sequenceDiagram
 |---|---|---|
 | **The service leaves only when no part has a reason to stay.** | Work would be cut off in the night. | `service-stay.spec.ts`, `sleep.spec.ts` |
 | **Nothing writes `service.lock` after it was removed.** | Drey would take the end for a crash and start the service again. | `lock-writer.spec.ts` |
+| **Through an announced update the service stays without a Drey, and not for ever.** | Agents would be cut off, or a service nobody needs would stay. | `service-host.spec.ts` |
 | **No part is told to hand over before all have agreed.** | One would be stopped for a handover that another one refuses. | `service-parts.spec.ts` |
 
 ## Where a change goes
@@ -124,3 +143,4 @@ sequenceDiagram
 
 - [Drey Service as a shipped background program](../../../09_architecture_decisions/0092-drey-service-the-shipped-background-process.md)
 - [Drey Service is Drey's, a plugin adds its part](../../../09_architecture_decisions/0145-drey-service-is-dreys-a-plugin-adds-its-part.md)
+- [Drey Service runs from a folder of its own](../../../09_architecture_decisions/0164-drey-service-runs-from-a-folder-of-its-own.md) (proposed)
