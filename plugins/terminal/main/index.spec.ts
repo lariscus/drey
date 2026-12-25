@@ -50,12 +50,13 @@ afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 async function terminal(confirmClose: boolean, answer: number, workspaces?: () => readonly object[]) {
   let runner!: CommandRunner;
   let guard!: () => Promise<boolean>;
+  let ends!: () => Promise<string | null>;
   let quit!: () => void;
   const handlers = new Map<string, (payload: unknown, windowId: number) => unknown>();
   const ask = vi.fn(async (_question: { detail?: string }) => answer);
   const ctx = {
     pluginId: 'terminal',
-    app: { userRoot: root, onMainWindowCreated: () => undefined, onWillQuit: (run: () => void) => (quit = run), registerQuitGuard: (run: () => Promise<boolean>) => (guard = run), ask },
+    app: { userRoot: root, onMainWindowCreated: () => undefined, onWillQuit: (run: () => void) => (quit = run), registerQuitGuard: (run: () => Promise<boolean>, says: () => Promise<string | null>) => ([guard, ends] = [run, says]), ask },
     ipc: { handle: (name: string, run: (payload: unknown, windowId: number) => unknown) => void handlers.set(name, run), emitTo: () => undefined },
     terminal: { registerCommandRunner: (one: CommandRunner) => (runner = one) },
     config: { get: async (key: string) => (key.toLowerCase().includes('close') ? confirmClose : undefined) },
@@ -68,7 +69,7 @@ async function terminal(confirmClose: boolean, answer: number, workspaces?: () =
   if (workspaces === undefined) {
     fakes.toHost?.({ type: 'exit', sessionId: runId, exitCode: 0 });
   }
-  return { guard, quit: () => quit(), ask, runId, call: async (name: string, payload: unknown) => handlers.get(name)!(payload, 7) };
+  return { guard, ends, quit: () => quit(), ask, runId, call: async (name: string, payload: unknown) => handlers.get(name)!(payload, 7) };
 }
 
 /** The page tells what it shows, goes, and the next one asks what is kept. */
@@ -87,6 +88,12 @@ describe('the terminals of a project that was removed', () => {
 });
 
 describe('quitting while something an ended command left still runs', () => {
+  it('says before an installation that it ends, and asks nothing', async () => {
+    const { ends, ask } = await terminal(true, 0);
+    expect(await ends()).toBe('terminal.quit.left {"programs":"MyApp"}');
+    expect(ask).not.toHaveBeenCalled();
+  });
+
   it('names it in the question, and ends it on Quit', async () => {
     const { guard, quit, ask } = await terminal(true, 0);
     expect(await guard()).toBe(true);

@@ -261,6 +261,14 @@ const plugin: MainPluginModule = {
           return answer === 0;
         },
       }),
+      async () => {
+        const [count] = await Promise.all([programs.count(registry.all()), leftovers.look()]);
+        const left = leftovers.programs();
+        return [
+          ...(count > 0 ? [ctx.i18n.t('terminal.quit.ends', { n: count })] : []),
+          ...(left.length > 0 ? [ctx.i18n.t('terminal.quit.left', { programs: left.join(', ') })] : []),
+        ].join('\n');
+      },
     );
     ctx.app.onWillQuit(() => {
       // A run's tree first (a window a build opened is no console process), then every shell with the host.

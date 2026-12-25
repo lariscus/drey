@@ -107,8 +107,9 @@
  * 1.235 (ADR-0159): `CheckedChange.asks`: the report of a planned architecture change names, under *Why*, the sentences of the pages that become false and those that are missing.
  * 1.236 (ADR-0163): `ctx.comments.registerDocuments`: documents of a plugin take comments like a note, and the four comment tools of the MCP server and the Assistant find them (`CommentDocumentSource`; each call gets a signal and has ten seconds, and `occurrence` tells equal passages apart). In the window `api.ui.createCommentList` shows such comments with a note's cards; `createMarkdownView`, `createChangeReport` and `createChangedPage` take part with `comments`, and `ChangeReportHandle.texts` has the words they quote.
  * 1.237 (ADR-0159): `PlannedEdge.fromFile` and `toFile`: a planned connection can say which file is meant where several export the name. The report shows them.
+ * 1.238 (ADR-0165): `ctx.app.registerQuitGuard` takes a second function that says what of the plugin's would end with Drey, for the notice before an installation.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 237 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 238 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;
