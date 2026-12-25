@@ -1,0 +1,51 @@
+// i18n: catalog
+import type { DreyPluginApi, PluginRendererModule } from '../../../shared/plugin-api/renderer';
+import type { SoundChunk, SpeakResult, VoiceSetup } from '../shared/voice.js';
+import { SAMPLE_RATE } from '../shared/voice.js';
+import { registerVoiceSettings } from './settings-page.js';
+import { SoundQueue } from './sound-queue.js';
+import { Speaker } from './speaker.js';
+import { Voice } from './voice.js';
+import { openVoiceSettings, voiceButton } from './voice-button.js';
+
+/** Reads answers aloud: the window's side plays the sound; the speech program belongs to the main side. */
+
+let voice: Voice | null = null;
+
+const plugin: PluginRendererModule = {
+  activate(api: DreyPluginApi) {
+    const here = new Voice({
+      speaker: (on) => {
+        const speaker = new Speaker({
+          queue: new SoundQueue(() => new AudioContext({ sampleRate: SAMPLE_RATE })),
+          speak: (request) => api.backend.invoke('speak', request) as Promise<SpeakResult>,
+          halt: () => void api.backend.invoke('stop').catch(() => undefined),
+          ...on,
+        });
+        api.backend.on('sound', (chunk) => speaker.sound(chunk as SoundChunk));
+        return speaker;
+      },
+      setup: () => api.backend.invoke('setup') as Promise<VoiceSetup>,
+      keep: (on) => void api.settings.set('readAnswers', on),
+      tell: (words) => api.ui.toast({ text: words === '' ? api.i18n.t('voice.failed') : api.i18n.t('voice.failed_why', { words }), kind: 'error' }),
+    });
+    voice = here;
+    api.conversations.registerStrip(voiceButton(api, here), 'composer');
+    registerVoiceSettings(api, here);
+    api.commands.register({
+      id: 'voice.readAnswers',
+      label: api.i18n.t('voice.command'),
+      run: () => (here.setup?.fault != null ? openVoiceSettings(api) : here.press()),
+    });
+    void api.settings
+      .get<boolean>('readAnswers')
+      .then((on) => here.start(on === true))
+      .catch((error: unknown) => console.warn('the voice cannot be set up:', error));
+  },
+  deactivate() {
+    voice?.stop();
+    voice = null;
+  },
+};
+
+export default plugin;

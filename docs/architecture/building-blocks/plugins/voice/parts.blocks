@@ -1,0 +1,20 @@
+above: Conversation core: the answer on screen, the composer | Shell: settings page, command
+Drey / Plugins / Voice
+  In the window [entry]
+    voiceButton: read aloud, stop, what is missing
+    Settings page: program, model, voice, speed, sample
+    --
+    Voice: what is read, and how far
+    spokenPieces: Markdown as sentences
+    --
+    Speaker: one sentence after the other
+    SoundQueue: plays without gaps, silent at once
+  --
+  In the main process
+    VoiceService: what is missing, one sentence at a time
+    --
+    SpeechProgram [guard]: one run per sentence, no network
+    TrimSilence, Faster: no silence, said faster
+    readModel: voices and files of the folder
+    ChoiceStore [store]: program, model, voice, speed
+below: Speech program: Pocket TTS, fetched by the owner | Model folder: model and voices

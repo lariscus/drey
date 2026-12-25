@@ -27,6 +27,7 @@ addLook({
     'plugins/tasks': 1,
     'plugins/templates': 1,
     'plugins/terminal': 1,
+    'plugins/voice': 1,
   },
   sheets: {
     'src/styles.css': { sizes: ['14px;', '14px;', '12px;'], pastels: true },

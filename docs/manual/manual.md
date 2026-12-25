@@ -133,7 +133,7 @@ Your notes work without any of these. Switch on what you want in Settings:
 - **The MCP server**, which lets another program read your notes. See
   [Tools and MCP](#11-tools-and-mcp).
 - **Web search and web fetch** for the Assistant.
-- **Terminal** and **Blender**, under *Panels and plugins*.
+- **Terminal**, **Blender** and **Voice**, under *Panels and plugins*.
 - **The architecture of a project**, also there. See
   [The architecture of a project](#architecture).
 
@@ -791,6 +791,40 @@ off the list.
 
 A long chat does not fit into the model's memory forever: when it gets too long,
 the oldest messages are no longer sent. They stay in the note.
+
+### Having answers read aloud {#voice}
+
+The **Voice** plugin reads an answer aloud while it is written. It is off at
+first: switch it on in Settings → *Panels and plugins* and restart Drey.
+
+Drey brings no voice and downloads none. You fetch two things yourself:
+
+- the program **Pocket TTS** by Kyutai, as a build that runs on its own
+  (`pocket-tts`; on Windows an `.exe`),
+- a **model folder** for your language: the model, its tokenizer, its `.yaml`
+  description (in the folder or beside it) and at least one voice, a
+  `.safetensors` file. Every voice in that folder can be chosen.
+
+Choose both in Settings → *Voice*, pick a voice (Anna is preselected if the
+folder holds her) and press *Speak a sentence*. If
+something is missing or does not fit, the page says what. *Speed* makes the voice
+faster than the model speaks, without raising it.
+
+- The loudspeaker in the message field switches reading on and off; crossed out,
+  it is off. Switched on in the middle of an answer, it reads that one from its
+  start. While an answer is read, the loudspeaker shows a small square: a click
+  silences this answer, the next one is read again. The command *Read answers
+  aloud, or stop reading* does the same; you can give it a key.
+- A grey loudspeaker says that something is missing. Point at it to see what; a
+  click opens the settings.
+- A new message, *Stop*, another chat or closing the chat ends the voice at once.
+- Code is announced, not read. Of a table you hear the columns and the number
+  of rows, of an address only the site.
+- In a German answer, common English words such as *Merge* or *Release* are put so
+  that a German voice says them right.
+
+The program runs only while it speaks. Nothing that is spoken leaves your
+computer, and the program gets no access to the network.
 
 ### What the Assistant can read
 
@@ -1463,7 +1497,7 @@ setting on any page. `Esc` closes the settings.
 | Spelling | dictionaries and your own words |
 | [Workspace](#settings-workspace) | workspaces, notes folder, links, history |
 | [Panels and plugins](#settings-panels-plugins) | what is switched on, and the settings of small plugins |
-| Tags, 3D models, Blender, Terminal | pages of plugins that are switched on |
+| Tags, 3D models, Blender, Terminal, Voice | pages of plugins that are switched on |
 | [About](#settings-about) | version, updates, licenses |
 
 ### Appearance {#settings-appearance}

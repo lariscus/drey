@@ -33,8 +33,12 @@ describe('ConversationPartsService', () => {
     service.registerParts(() => guest);
     const off = service.registerStrip(() => () => undefined);
     expect([service.partsOf(target({ guestParts: true })) === guest, service.strips().length]).toEqual([true, 1]);
+    const besideSend = service.registerStrip(() => () => undefined, 'composer');
+    expect([service.strips().length, service.strips('composer').length]).toEqual([1, 1]);
+    besideSend();
+    heard.mockClear();
     off();
-    expect([service.strips().length, heard.mock.calls.length, warn.mock.calls.length]).toEqual([0, 4, 1]);
+    expect([service.strips().length, heard.mock.calls.length, warn.mock.calls.length]).toEqual([0, 1, 1]);
     warn.mockRestore();
   });
 });

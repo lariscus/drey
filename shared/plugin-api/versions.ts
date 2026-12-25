@@ -103,8 +103,9 @@
  * 1.230: `ConversationTarget.readsFiles`: the target's model reads files itself, so a long attached file rides as its name and size instead of its text; a short one keeps it. `FileAttachment.edited`, `ScratchAttachment.edited` and `TurnNote.edited`, set by the base: the text is a tab's with changes not saved yet. The block of the open document and one that names a file by its `subject` are judged like a selection before a target gets them.
  * 1.231 (ADR-0159): `api.ui.createChangeReport`: the report of a planned architecture change, which the owner confirms or sends back, over what `checkChange` of `shared/architecture-change/` answers.
  * 1.233 (ADR-0159): `api.ui.createChangedPage`: one page of a planned change on its own, and `ChangeReportCallbacks.onShowPlace` for a report whose pages its caller shows beside it, with `onShowLine`, `onOpenFile`, `onShowFunction` and the fields `inPicture`, `otherUsers` and `alsoServes`.
+ * 1.234: a strip hears the answer on screen (`ConversationScreen.answer`, `ScreenAnswer`): its words while they are written, never the thinking, the steps or the user's words. `conversations.registerStrip` takes a `place`: `composer` is the tool row beside the microphone.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 233 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 234 } as const;
 
 /**
  * Lifecycle status, reported to the renderer (`PluginDescriptorForRenderer`)

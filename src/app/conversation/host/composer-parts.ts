@@ -27,7 +27,7 @@ export interface ComposerFrame {
   readonly dictation: Dictation;
 }
 
-export function composerFrame(api: ConversationPanelApi, parts: { readonly chips: ComposerChipsHandle; readonly model: HTMLElement }, focus: () => void): ComposerFrame {
+export function composerFrame(api: ConversationPanelApi, parts: { readonly chips: ComposerChipsHandle; readonly model: HTMLElement; readonly strips?: HTMLElement | undefined }, focus: () => void): ComposerFrame {
   const host = el('div', 'composer-input');
   const send = el('button', 'send') as HTMLButtonElement;
   send.type = 'button';
@@ -40,7 +40,7 @@ export function composerFrame(api: ConversationPanelApi, parts: { readonly chips
   const row = el('div', 'composer-row');
   row.append(host);
   const meta = el('div', 'composer-meta');
-  meta.append(plus, parts.chips.tools, el('span', 'meta-spacer'), parts.model, dictation.button, send);
+  meta.append(plus, parts.chips.tools, el('span', 'meta-spacer'), parts.model, ...(parts.strips === undefined ? [] : [parts.strips]), dictation.button, send);
   const box = el('div', 'composer-box');
   box.append(parts.chips.row, row, dictation.line, meta);
   const composer = el('footer', 'assistant-composer');

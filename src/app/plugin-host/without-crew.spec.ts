@@ -25,6 +25,7 @@ import tagsManifest from '../../../plugins/tags/plugin.json';
 import tasksManifest from '../../../plugins/tasks/plugin.json';
 import templatesManifest from '../../../plugins/templates/plugin.json';
 import terminalManifest from '../../../plugins/terminal/plugin.json';
+import voiceManifest from '../../../plugins/voice/plugin.json';
 
 /** Every other shipped plugin: its real manifest and its real renderer code. */
 const SHIPPED: Readonly<Record<string, readonly [manifest: object, load: () => Promise<unknown>]>> = {
@@ -43,6 +44,7 @@ const SHIPPED: Readonly<Record<string, readonly [manifest: object, load: () => P
   'tasks': [tasksManifest, () => import('../../../plugins/tasks/renderer/index')],
   'templates': [templatesManifest, () => import('../../../plugins/templates/renderer/index')],
   'terminal': [terminalManifest, () => import('../../../plugins/terminal/renderer/index')],
+  'voice': [voiceManifest, () => import('../../../plugins/voice/renderer/index')],
 };
 /* eslint-enable @typescript-eslint/no-restricted-imports */
 

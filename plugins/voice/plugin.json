@@ -1,0 +1,12 @@
+{
+  "id": "voice",
+  "name": "Voice",
+  "version": "1.0.0",
+  "requires": { "sdk": "1.234" },
+  "description": "Reads answers aloud while they are written, with a speech program on this computer. You bring the program and its voices.",
+  "author": "Drey",
+  "main": "main/index.js",
+  "renderer": "renderer/index.js",
+  "css": ["renderer/voice.css"],
+  "defaultEnabled": false
+}

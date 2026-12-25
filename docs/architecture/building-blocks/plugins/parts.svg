@@ -72,6 +72,10 @@
 <rect x="744" y="168" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="842" y="195" font-size="15" text-anchor="middle" font-weight="600">Assistant <tspan fill="#2F6FAB">&#9656;</tspan></text>
 </a>
+<a href="voice/README.md">
+<rect x="744" y="224" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="842" y="251" font-size="15" text-anchor="middle" font-weight="600">Voice <tspan fill="#2F6FAB">&#9656;</tspan></text>
+</a>
 <rect x="22" y="462" width="932" height="62" rx="6" fill="#D5DDE5" stroke="#7B8794" stroke-width="1.4"/>
 <text x="488" y="489" font-size="15" text-anchor="middle" font-weight="600">Plugin SDK</text>
 <text x="488" y="507" font-size="13" text-anchor="middle" fill="#52606D">the only way from a plugin to the core</text>

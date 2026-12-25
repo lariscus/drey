@@ -1726,8 +1726,15 @@ input.assistant-picker-input {
 
 /* req-944: the base's tool buttons (the Vault button, the plugins' chips) sit in the tool row as its own items. */
 .assistant-composer .composer-tools,
-.assistant-composer .composer-plugin-chips {
+.assistant-composer .composer-plugin-chips,
+.assistant-composer .composer-strips,
+.assistant-composer .composer-strip {
   display: contents;
+}
+
+/* The composer stands on the fill a pressed icon has elsewhere; one step stronger, so that on is seen here too. */
+.assistant-composer .composer-strip .icon-btn[aria-pressed='true'] {
+  background: var(--hover-bg-strong);
 }
 
 .assistant-composer .composer-tools[hidden] {
