@@ -35,6 +35,7 @@ const RULES = {
   too_large: refused(() => 'The text is too long to be a planned change.'),
   no_chapter: refused(() => 'There is no chapter "### Architecture change".'),
   two_chapters: refused(() => 'The chapter "### Architecture change" stands there twice.'),
+  inner_heading: refused((name) => `The chapter has no headings of its own: ${name}. Take the heading out and leave its lines in the list, or write "<!-- end of pages -->" above it if it belongs to the text around`),
   no_verdict: refused(() => 'The line "- verdict: fits" or "- verdict: changes" is missing.'),
   no_why: refused(() => 'The line "- why: ..." is missing.'),
   unknown_key: refused((name) => `The key "${name}" is not known.`),

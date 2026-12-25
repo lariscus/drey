@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fencedLineFlags, maskFences } from '../markdown/fences';
-import { changesOn, comparePage, parseChange, sentenceOf, weaveChange } from './index';
+import { changesOn, chapterOf, comparePage, parseChange, sentenceOf, weaveChange } from './index';
 
 const textOf = (file: string): string => readFileSync(join(__dirname, file), 'utf8').replaceAll('\r\n', '\n');
 const fixture = (name: string): string => textOf(`fixtures/${name}.md`);
@@ -65,6 +65,27 @@ describe('parseChange', () => {
     expect(kinds(pageText(`<!-- page: a.md; was: ## ${run(' ')}x`, '## A'))).toContain('refused unreadable_page');
     weaveChange(parseChange(pageText(`<!-- page: a.md; was: ## ${'#'.repeat(1900)}x -->`, '## A')), () => `# ${run('#')}x`, () => `# ${run('#')}x`);
     expect(performance.now() - started).toBeLessThan(10_000);
+  });
+
+  it('gives exactly the text it reads as the chapter, and none out of two', () => {
+    const rows = '- verdict: fits\n- why: x';
+    const inHost = (heading: string, after: string): string => `# T\r\n\r\n${heading}\n${rows}\n\n${after}`;
+    for (const heading of ['### Architecture change', '### Architecture change ###', '  ### architecture change', 'Architecture change\n---']) {
+      const to = 4 + heading.split('\n').length;
+      expect(chapterOf(inHost(heading, '## Log\n\nx\n'))).toEqual({ from: 2, to: to + 1, text: `${heading}\n${rows}` });
+      expect(chapterOf(inHost(heading, '<!-- end of pages -->\n\n#### Log\n'))).toEqual({ from: 2, to: to + 2, text: `${heading}\n${rows}\n\n<!-- end of pages -->` });
+    }
+    const text = fixture('news-while-closed.change');
+    const chapter = chapterOf(`${text}\nMore words.\n`);
+    expect({ ...parseChange('text' in chapter ? `# ${parseChange(text).title}\n\n${chapter.text}` : ''), pages: [] }).toEqual({ ...parseChange(text), pages: [] });
+    expect(chapterOf(inHost('### Architecture change', '### Architecture change\n'))).toMatchObject({ kind: 'two_chapters', line: 7 });
+  });
+
+  it('refuses a heading inside the chapter and says what to do', () => {
+    const { findings } = parseChange(chapter('- verdict: fits', '- why: x', '', '#### What changes', '', '- new: Foo in src'));
+    expect(findings.map(({ kind, line }) => [kind, line])).toEqual([['fits_with_items', 1], ['inner_heading', 5]]);
+    expect(findings.map(sentenceOf).at(-1)).toContain('Take the heading out and leave its lines in the list');
+    expect(kinds(chapter('- verdict: fits', '- why: x', '<!-- end of pages -->', '#### Log', '- x'))).toEqual(['noted after_end']);
   });
 
   it('needs only a reason for what fits', () => {
