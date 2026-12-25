@@ -57,6 +57,19 @@ function stubLines(view: EditorView): void {
   });
 }
 
+it('takes the room of the marker strip in the same step as the marks, so the text is not wrapped twice', () => {
+  const { view } = make();
+  const margin = (): string => view.scrollDOM.style.marginRight;
+  view.dispatch({ effects: setReviewMarks.of([{ id: 'c', from: 0, to: 3, kind: 'suggestion', proposed: 'x', tracked: true }]) });
+  expect(margin()).toBe('10px');
+  view.dispatch({ effects: setReviewMarks.of([]) });
+  expect(margin()).toBe('');
+  // A lane without a strip keeps the same room.
+  view.dispatch({ effects: [setReviewMarks.of([{ id: 'c', from: 0, to: 3, kind: 'comment' }]), room.reconfigure(reviewLaneRoom.of(true))] });
+  expect(view.dom.getAttribute('data-review-lane')).toBe('on');
+  expect(getComputedStyle(view.scrollDOM).marginRight).toBe('10px');
+});
+
 afterEach(() => {
   view?.destroy();
   view = null;

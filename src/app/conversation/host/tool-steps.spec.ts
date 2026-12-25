@@ -53,6 +53,7 @@ describe('the tool row of a question card (req-810)', () => {
 describe('stepMeta', () => {
   it('reads the open thread count of a comment read', () => {
     expect(stepMeta(t, 'vault_comments', 'Comments on a.md — 2 threads:\n\n[thread c1] …')).toBe('2 open');
+    expect(stepMeta(t, 'vault_comments', 'Comments on plans://one, Plan one: 3 threads:\n\n[thread c1] …')).toBe('3 open');
     expect(stepMeta(t, 'vault_comments', 'a.md has no open comments.')).toBe('0 open');
     expect(stepMeta(t, 'vault_read', '1: x')).toBeNull();
   });

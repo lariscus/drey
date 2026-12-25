@@ -1,4 +1,5 @@
 import type { DreyPluginApi, PluginRendererModule } from '../../../shared/plugin-api/renderer';
+import { registerPlanPage } from './plan-page';
 
 /**
  * The sample plugin's renderer entry (ADR-0044). Plain DOM, no framework:
@@ -203,6 +204,8 @@ const plugin: PluginRendererModule = {
         return () => window.clearInterval(timer);
       },
     });
+
+    registerPlanPage(api);
 
     // Plugin views (SDK 1.124): each gets a tab in the title bar and a
     // switcher in the rail's lower group, pressed together while it is open.

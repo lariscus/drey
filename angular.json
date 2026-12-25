@@ -54,6 +54,7 @@
               "libs/cards/src/decision-card.css",
               "libs/cards/src/plan-card.css",
               "libs/cards/src/change-report.css",
+              "src/app/comments/documents/comment-page.css",
               "libs/cards/src/change-report-page.css",
               "libs/board-surface/src/board-surface.css",
               {

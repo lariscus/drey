@@ -18,6 +18,8 @@
  * A registration under an id that is taken is refused and logged; the
  * earlier one stays, and the returned function does nothing.
  */
+import type { DocumentText } from '../comment-documents';
+import type { CommentListHandle, CommentListSpec, CommentsHere } from './comment-lists';
 import type { ChatMessage, LlmCapabilities, LlmDebugEntry, ManifestView } from '../llm';
 import type { AppSettings } from './app-settings';
 import type { BudgetChange, BudgetsView, SpendReport } from '../budget';
@@ -2323,6 +2325,11 @@ export interface MarkdownViewOptions {
    * component a note tab draws — and hand it over as `MarkdownViewHandle.toolbar`. Default false.
    */
   readonly toolbar?: boolean;
+  /**
+   * SDK 1.236 (ADR-0163): the view draws this part of a document that takes comments: the passages are marked, and
+   * *Comment* on a selection is in the context menu and on Ctrl+Alt+M. A quote is the raw Markdown. Not with `compact`.
+   */
+  readonly comments?: CommentsHere;
 }
 
 /** One formatting-strip action of the host's editor (SDK 1.57): what `MarkdownViewHandle.format` applies to the selection. */
@@ -3027,6 +3034,12 @@ export interface DreyPluginApi {
      */
     createMarkdownView(opts: MarkdownViewOptions): MarkdownViewHandle;
     /**
+     * The comments of a document of your own beside what you draw (SDK 1.236, ADR-0163), with the cards a note has.
+     * You keep the threads and decide what sending means; the list shows them and asks you to keep what the user does.
+     * What programs see of them is `ctx.comments.registerDocuments` of the main side.
+     */
+    createCommentList(spec: CommentListSpec): CommentListHandle;
+    /**
      * The editor's syntax colouring for code outside any editor (SDK 1.31):
      * the grammar for `lang` (a language name, alias or file extension, as
      * in a fence's info string) is loaded on demand and parsed like fenced
@@ -3128,13 +3141,13 @@ export interface DreyPluginApi {
      * says otherwise. All words are drawn as text. The card decides nothing: a callback gets the `key` that was on
      * screen, and after it the card waits for `update` with the `outcome`.
      */
-    createChangeReport(view: ChangeReportView, callbacks?: ChangeReportCallbacks): ChangeReportHandle;
+    createChangeReport(view: ChangeReportView, callbacks?: ChangeReportCallbacks, comments?: Pick<CommentsHere, 'list' | 'part'>): ChangeReportHandle;
     /**
      * One page of the architecture on its own (SDK 1.233), drawn as in the report: with its changes marked or as it
      * reads afterwards, or without a change as it is. `view.page` is what `comparePage` answers. For a caller that shows
      * the pages beside the report (`ChangeReportCallbacks.onShowPlace`).
      */
-    createChangedPage(view: ChangedPageView): ChangedPageHandle;
+    createChangedPage(view: ChangedPageView, comments?: Pick<CommentsHere, 'list' | 'part'>): ChangedPageHandle;
     /**
      * The terminal seam (SDK 1.101, req-601b): xterm.js owned by the base,
      * loaded lazily on the first `create`, themed from the tokens and with
@@ -3410,6 +3423,11 @@ export interface ChangeReportHandle {
   readonly element: HTMLElement;
   /** Draws another view. While `view.key` stays, so do the open pages and the words begun for sending back. */
   update(view: ChangeReportView): void;
+  /**
+   * SDK 1.236: the words of the report by its parts, as a comment quotes them; hand them to programs as the texts of
+   * the document. With `comments` each key begins with its `part` and a slash.
+   */
+  texts(): readonly DocumentText[];
   /** Moves the focus to the first control. */
   focus(): void;
   dispose(): void;

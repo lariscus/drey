@@ -10,14 +10,18 @@
 import { changesOn } from '../../../shared/architecture-change';
 import type { ChangedPageView, ChangeReportCallbacks, ChangeReportView } from '../../../shared/cards';
 import { changeReportOf, isLoud, type ChangeReport, type ReportState } from '../../../shared/cards/change-report-model';
+import type { DocumentText } from '../../../shared/comment-documents';
 import type { MessageKey } from '../../../shared/i18n';
 import type { ChangedPageHandle, ChangeReportHandle } from '../../../shared/plugin-api/renderer';
 import { ChangeReportActions } from './change-report-actions';
+import { partKey, putButton, type CommentedPart } from './change-report-comments';
 import { button, el, findingsList, focusIn, sign, words, type ChangeReportDeps } from './change-report-dom';
 import { ChangeReportPage } from './change-report-page';
-import { drawParts } from './change-report-rows';
+import { drawParts, PARTS } from './change-report-rows';
+import { drawnText } from './drawn-text';
 
 export type { ChangeReportDeps } from './change-report-dom';
+export type { CommentedPart, CommentPort } from './change-report-comments';
 
 const STATES = {
   refused: { icon: 'triangle-alert', key: 'cards.change.state.refused' },
@@ -62,6 +66,7 @@ class ChangeReportCard implements ChangeReportHandle {
       this.drawPages(report, view.key === this.key);
       this.drawTop(report);
       refocus?.(this.top);
+      this.deps.comments?.drawn(this.commented());
       this.shown = now;
       this.key = view.key;
     }
@@ -73,6 +78,29 @@ class ChangeReportCard implements ChangeReportHandle {
       this.element.append(this.actions.element);
     }
     this.actions.draw(view, report);
+  }
+
+  texts(): readonly DocumentText[] {
+    const rows = this.rows().map(({ part, heading, body }) => ({ part, heading, text: drawnText(body).text }));
+    return [...rows, ...this.pages.map((page) => ({ part: page.commented().part, heading: page.commented().heading, text: page.words() }))];
+  }
+
+  private commented(): readonly CommentedPart[] {
+    // The state of a page is asked for when it matters: he opens and closes it.
+    const pages = this.pages.map((page): CommentedPart => {
+      const { part, heading, body } = page.commented();
+      return { part, heading, body, get head() { return page.commented().head; }, get isOpen() { return page.isOpen; } };
+    });
+    return [...this.rows(), ...pages];
+  }
+
+  private rows(): readonly CommentedPart[] {
+    const { t, comments } = this.deps;
+    return [...this.top.querySelectorAll<HTMLElement>('[data-part]')].flatMap((row) => {
+      const id = row.dataset['part'] as keyof typeof PARTS;
+      const body = row.querySelector<HTMLElement>('dd') ?? row;
+      return [{ part: partKey(comments, id), heading: t(PARTS[id]), head: row.querySelector<HTMLElement>('dt') ?? row, body, isOpen: true }];
+    });
   }
 
   focus(): void {
@@ -89,7 +117,13 @@ class ChangeReportCard implements ChangeReportHandle {
     if (report.fits) {
       const title = el('strong', '', t('cards.change.fits'));
       title.id = this.id;
-      this.top.replaceChildren(el('div', 'cr-fits', sign(icon('pencil', 16), 'cr-by', t('cards.change.by.plan')), el('div', '', title, ' ', words(report.why))), ...findingsList(this.deps, report.findings));
+      const why = el('div', '', title, ' ', words(report.why));
+      const row = el('div', 'cr-fits', sign(icon('pencil', 16), 'cr-by', t('cards.change.by.plan')), why);
+      if (this.deps.comments !== undefined) {
+        row.dataset['part'] = 'why';
+        putButton(this.deps, row, { part: partKey(this.deps.comments, 'why'), heading: t(PARTS.why), passage: why });
+      }
+      this.top.replaceChildren(row, ...findingsList(this.deps, report.findings));
       return;
     }
     const title = el('h2', 'cr-title', report.title === '' ? t('cards.change.title') : words(report.title));
@@ -155,6 +189,7 @@ export function createChangedPage({ page, isPlanned, isFinal = false }: ChangedP
   const drawn = new ChangeReportPage(deps, { path: page.path, title: page.title, fate: 'changed', page, places, findings: [] }, isPlanned ? 'alone' : 'plain');
   drawn.like({ isOpen: true, isFinal });
   const element = el('div', 'cr', drawn.element);
+  deps.comments?.drawn([drawn.commented()]);
   return {
     element,
     get isFinal() {

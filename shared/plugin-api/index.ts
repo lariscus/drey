@@ -126,6 +126,20 @@ export type {
 } from '../llm';
 export type { BudgetChange, BudgetsView, BudgetView, SpendReport } from '../budget';
 
+// SDK 1.236 (ADR-0163): documents of a plugin that take comments.
+export type {
+  CommentDocument,
+  CommentDocumentInfo,
+  CommentDocumentSource,
+  CommentKept,
+  CommentWriter,
+  DocumentMessage,
+  DocumentText,
+  DocumentThread,
+  ProgramComment,
+  ProgramMessage,
+} from '../comment-documents';
+
 export type {
   DocumentRoute,
   DocumentRouteSaveResult,

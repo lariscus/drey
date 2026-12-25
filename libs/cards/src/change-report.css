@@ -180,6 +180,55 @@
   background: var(--press-bg);
 }
 
+/* Where the report takes comments: one button at the right end of the first line of each part and each changed passage. */
+.cr .cr-commentable {
+  position: relative;
+  padding-right: 28px;
+}
+
+.cr-comment {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-4);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cr-row > .cr-comment {
+  top: 2px;
+}
+
+.cr-comment:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.cr-comment:active {
+  background: var(--press-bg);
+}
+
+/* A passage with a comment; the strong one is that of the card in use. */
+.cr mark {
+  border-radius: var(--radius-chip);
+  background: var(--comment-highlight);
+  color: inherit;
+}
+
+.cr mark.is-active {
+  background: var(--accent-peach);
+  color: var(--on-pastel);
+}
+
 /* Above a picture: what does not fit is red there too, and a name that is wrong is underlined as a misspelled word is. */
 .cr.is-beside .cr-state {
   align-self: center;

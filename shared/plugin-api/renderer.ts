@@ -267,6 +267,10 @@ export type { ChangeReportHandle } from './plugin-api';
 export type { ChangedPageView } from '../cards';
 export type { ChangedPageHandle } from './plugin-api';
 
+// SDK 1.236 (ADR-0163): comments beside what a plugin draws (`api.ui.createCommentList`).
+export type { CommentDrafts, CommentLine, CommentListHandle, CommentListSpec, CommentsHere, CommentTarget, ListedThread } from './comment-lists';
+export type { CommentWriter, DocumentMessage, DocumentText, DocumentThread } from '../comment-documents';
+
 // SDK 1.156 (req-896): the one plan card's view and handle (`api.ui.createPlanCard`).
 export type { PlanCardPart, PlanCardView, PlanPartFact, PlanPartState } from '../cards';
 export type { PlanCardCallbacks, PlanCardHandle } from './plugin-api';

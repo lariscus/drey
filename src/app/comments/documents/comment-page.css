@@ -1,0 +1,45 @@
+/* The page of a plugin's document with its comments (ADR-0163): the content, and beside it the lane a note's comments
+   stand in: the same width, the same margin with the ticks. Without a comment there is no lane. */
+.comment-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.comment-page.has-lane {
+  grid-template-columns: minmax(0, 1fr) 288px;
+}
+
+.comment-page-body {
+  min-width: 0;
+}
+
+.comment-page-lane {
+  position: relative;
+  display: none;
+}
+
+.comment-page.has-lane > .comment-page-lane {
+  display: block;
+}
+
+.comment-page-cards {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 24px;
+}
+
+/* A tick at the line of each commented passage, in the colour of its hairline. */
+.comment-page-ticks i {
+  position: absolute;
+  left: 6px;
+  width: 3px;
+  height: 14px;
+  border-radius: var(--radius-chip);
+  background: var(--comment-line);
+}
+
+/* A card in the text of a report is no table text and no heading. */
+[data-comment-slot] {
+  font-weight: normal;
+}

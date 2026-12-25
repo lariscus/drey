@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import { app, type BrowserWindow } from 'electron';
 import * as path from 'node:path';
+import { CommentDocumentRegistry } from '../shared/comment-documents';
 import { companionSignature, sameAuthor } from '../shared/review';
 import { IPC_CHANNELS, type VaultRegistration } from '../shared/ipc-api';
 import { AppConfigStore } from './app-config';
@@ -193,6 +194,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   // D-274: the tools reach the vault through the link guard -- nothing of theirs lands outside it. The owner's
   // own saves, renames and deletes go to the vault manager directly.
   const documentRoutes = new DocumentRoutes();
+  const commentDocuments = new CommentDocumentRegistry((message) => console.warn(message));
   const closedToTools: ClosedToTools = (vaultId, file, absolute) => documentRoutes.closedToTools(vaultId, file, absolute);
   const toolVault = new LinkGuardedVault(vaultManager, closedToTools);
   // The regular expressions of the Search panel and of the models: on a thread that can be stopped (ADR-0154).
@@ -201,6 +203,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     vault: toolVault,
     matchLines: patterns.matchLines,
     closedToTools,
+    documents: commentDocuments,
     // The section-search seam (ADR-0044): the index of Search, a part
     // of the base (ADR-0154).
     getSearchProvider: () => pluginHost?.getSectionSearchProvider() ?? null,
@@ -378,6 +381,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     vaultTools,
     managedVaults,
     documentRoutes,
+    commentDocuments,
     registerVaultAt,
     assistantToolbox,
     repoTools,

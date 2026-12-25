@@ -19,7 +19,7 @@ import {
 } from '@angular/core';
 import type { EditorView } from '@codemirror/view';
 import type { ReviewLaneLayout } from '@markdown-surface/review-lane';
-import { CommentsService } from './comments.service';
+import { CARD_COMMENTS } from './card-comments';
 import { placeLane, type LaneAnchor, type LaneItem } from './lane-placement';
 import { DRAFT, ReviewCard, draftEntry, threadEntry, type LaneEntry } from './review-card';
 
@@ -127,14 +127,14 @@ export function needsOwnLine(author: number, others: readonly number[], gap: num
   styleUrl: './review-lane.css',
 })
 export class ReviewLane {
-  /** The surface whose lane this is. */
-  readonly view = input.required<EditorView>();
+  /** The surface whose lane this is; `null` beside a page that is no editor. */
+  readonly view = input<EditorView | null>(null);
   /** The note the surface shows — it can change under the lane. */
   readonly keyOf = input.required<() => string | null>();
   /** Where each thread's first line stands, from the top of the lane. */
   readonly layout = signal<ReviewLaneLayout>({ items: [] });
 
-  protected readonly comments = inject(CommentsService);
+  protected readonly comments = inject(CARD_COMMENTS);
 
   protected readonly key = computed(() => this.keyOf()() ?? null);
   /** The note's model — the same object, changed in place: every version bump counts, as `CommentsService.current` does. */
@@ -164,7 +164,7 @@ export class ReviewLane {
     if (review === null) {
       return out;
     }
-    const text = this.view().state.doc.toString();
+    const text = this.view()?.state.doc.toString() ?? '';
     for (const thread of review.threads()) {
       if (thread.root.resolved && !showResolved) {
         continue;
@@ -288,14 +288,14 @@ export class ReviewLane {
 export function mountReviewLane(
   injector: Injector,
   cards: HTMLElement,
-  view: EditorView,
+  view: EditorView | null,
   keyOf: () => string | null,
 ): { setLayout(layout: ReviewLaneLayout): void; dispose(): void } {
   // A host of its own each time: destroying the component takes its host element with it, and the lane's room
   // must stay for the next mount (Hidden, then shown again).
   const host = document.createElement('app-review-lane');
   cards.append(host);
-  const ref: ComponentRef<ReviewLane> = createComponent(ReviewLane, { environmentInjector: injector.get(EnvironmentInjector), hostElement: host });
+  const ref: ComponentRef<ReviewLane> = createComponent(ReviewLane, { environmentInjector: injector.get(EnvironmentInjector), elementInjector: injector, hostElement: host });
   ref.setInput('view', view);
   ref.setInput('keyOf', keyOf);
   const appRef = injector.get(ApplicationRef);

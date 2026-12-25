@@ -33,6 +33,7 @@
     "../shared/plugin-api/plugin-api.ts",
     "../shared/plugin-api/renderer.ts",
     "../shared/plugin-api/transcript.ts",
+    "../shared/plugin-api/comment-lists.ts",
     "../shared/plugin-api/board.ts",
     "../shared/plugin-api/files-root.ts",
     "../shared/plugin-api/terminal.ts",

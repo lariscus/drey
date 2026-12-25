@@ -90,3 +90,32 @@ export const VAULT_COMMENT_ADD: McpToolDef = {
 
 /** The comment tools that change a note's comments (never the note). */
 export const COMMENT_WRITE_TOOLS: readonly McpToolDef[] = [VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE];
+
+const DOCUMENT_PATH = {
+  type: 'string',
+  description: 'Vault-relative path of the note, or the name of another document that takes comments, as vault_comments without a path lists it (it holds "://").',
+};
+
+/** What a tool says besides on a host whose plugins register documents of their own (ADR-0163). */
+const DOCUMENT_WORDS: Readonly<Record<string, string>> = {
+  [VAULT_COMMENTS.name]:
+    ' Other documents take comments too: without a `path` you get the names of those with open comments, and such a name ' +
+    'works as `path` in all four comment tools. You see what the user has sent, and with `content` also the text.',
+  [VAULT_COMMENT_ADD.name]: ' For another document than a note, copy the passage from what vault_comments shows with `content`.',
+  [VAULT_COMMENT_RESOLVE.name]: ' On another document than a note you resolve only a thread you began.',
+};
+
+/** `tool` for a host with registered documents; a tool that is not about comments stays as it is. */
+export function forDocuments(tool: McpToolDef): McpToolDef {
+  const isRead = tool.name === VAULT_COMMENTS.name;
+  if (!isRead && !COMMENT_WRITE_TOOLS.some(({ name }) => name === tool.name)) {
+    return tool;
+  }
+  const { required = [], properties } = tool.inputSchema;
+  const content = { type: 'boolean', description: 'Also return the text of a document that is not a note. Default false.' };
+  return {
+    ...tool,
+    description: `${tool.description}${DOCUMENT_WORDS[tool.name] ?? ''}`,
+    inputSchema: { type: 'object', properties: { ...properties, path: DOCUMENT_PATH, ...(isRead ? { content } : {}) }, required: isRead ? [] : required },
+  };
+}

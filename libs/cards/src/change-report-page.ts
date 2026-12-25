@@ -3,7 +3,9 @@
 import { changesOn, placeOnPage } from '../../../shared/architecture-change';
 import type { ReportPage } from '../../../shared/cards/change-report-model';
 import { drawBlocks, type DrawnPage } from './change-report-blocks';
+import { partKey, putPageButtons, type CommentedPart } from './change-report-comments';
 import { button, el, findingsList, words, type ChangeReportDeps } from './change-report-dom';
+import { drawnText } from './drawn-text';
 
 const FATES = { changed: null, new: 'cards.change.page.is_new', gone: 'cards.change.page.is_gone' } as const;
 
@@ -70,12 +72,30 @@ export class ChangeReportPage {
     if (isOpen && this.drawn === null && this.page.page !== null) {
       this.drawn = drawBlocks(this.deps, this.page.page);
       this.text.append(...this.drawn.nodes);
+      putPageButtons(this.deps, this.page.page, this.drawn.byBlock, this.commented());
     }
     this.drawTools();
+    this.deps.comments?.moved();
     if (!isOpen) {
       // The line it closes into may have stayed on screen only because the page was long.
       this.element.scrollIntoView?.({ block: 'nearest' });
     }
+  }
+
+  /** The page as something to comment on. */
+  commented(): CommentedPart {
+    const { deps, page, text, element, isOpen } = this;
+    const part = this.look === 'listed' ? partKey(deps.comments, `page:${page.path}`) : (deps.comments?.part ?? '');
+    return { part, heading: words(page.title), head: isOpen && this.look !== 'listed' ? element : this.head, body: text, isOpen };
+  }
+
+  /** Its words, also while it is closed; a drawing has none. */
+  words(): string {
+    if (this.drawn !== null || this.page.page === null) {
+      return drawnText(this.text).text;
+    }
+    const { t, icon } = this.deps;
+    return drawnText(el('div', '', ...drawBlocks({ t, icon }, this.page.page).nodes)).text;
   }
 
   /** Where the page speaks of the first of these names; null when it does not. */
@@ -154,6 +174,7 @@ export class ChangeReportPage {
     const before = held?.getBoundingClientRect().top ?? 0;
     this.isFinal = isFinal;
     this.text.classList.toggle('is-final', isFinal);
+    this.deps.comments?.moved();
     [...this.tools.querySelectorAll('.cr-seg-part')].forEach((node, at) => node.setAttribute('aria-pressed', String((at === 1) === isFinal)));
     const scroller = held === undefined ? null : scrollerOf(this.element);
     if (scroller !== null) {

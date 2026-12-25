@@ -84,12 +84,12 @@ The Assistant brings profiles for the views of a concept. Crew adds more.
 
 | Tool | What it does | Limit |
 |---|---|---|
-| `vault_comments` | reads the threads of a note | only if the model may read the note |
+| `vault_comments` | reads the threads of a note or of a [plugin's document](../comments.md#documents-that-are-no-notes); without a path it lists such documents | only if the model may read the note, or the folder the document belongs to |
 | `vault_comment_add` | opens a thread at a quoted passage | the quotation must occur exactly once |
 | `vault_comment_reply` | replies in a thread | |
 | `vault_comment_resolve` | resolves or reopens a thread | see below |
 
-These tools do not change the note, so they also work if the Assistant may not change files. A model may resolve any thread that consists of comments, even one of yours. Its instructions tell it to do this only when the matter is done. An open change waits for you: a model can take back its own, never another. It cannot reopen what you have accepted or rejected.
+These tools do not change the note, so they also work if the Assistant may not change files. In a note a model may resolve any thread that consists of comments, even one of yours; in a plugin's document only one it began. Its instructions tell it to do this only when the matter is done. An open change waits for you: a model can take back its own, never another. It cannot reopen what you have accepted or rejected.
 
 If a conversation has read something private, you are asked before a comment is written outside private folders. If you say no, the words stay in the chat.
 

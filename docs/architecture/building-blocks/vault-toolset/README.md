@@ -42,6 +42,7 @@ This page opens the block *Vault toolset* of [Drey](../../README.md#5-building-b
 | [Read point](../read-point/README.md) | Refuse or allow each path, and say whether a change must be asked. |
 | Open tabs of the window | Read unsaved text, and apply a change in the tab that holds the file. |
 | Search and task providers of plugins | Tag search and the task list. |
+| `CommentDocumentRegistry` | The documents of plugins that take comments. |
 | Host callbacks | Ask the owner, rename with links, announce changed files. |
 
 ## Building block view
@@ -68,7 +69,7 @@ These three functions decide the limits: how many files a list names before it s
 
 ### `changeComments` and `suggestChange`: comments and suggestions
 
-This part owns what lies beside a note in its comment file. Four tools read, add, answer and resolve comment threads. They need no confirmation, except after a read of Private content, for a comment outside Private folders, and after a read of text from others. An agent cannot comment in a folder that is Read only for its workspace. A suggestion is a change that waits there until the owner accepts or rejects it. `suggestChange` requires a reason for each suggestion, and it refuses to overwrite or settle a suggestion of someone else. `changeComments` sends each change of a comment as an operation, which the host applies to the comment file as it stands, under the save lock of the note. [Comments](../../capabilities/comments.md) explains both for the owner.
+This part owns what lies beside a note in its comment file. Four tools read, add, answer and resolve comment threads. `commentTool` picks the `CommentStore` a call is about: the notes with their comment files, or `DocumentComments`, the documents that plugins registered. There it judges the folder of the document through the read point, and leaves out what the owner has not sent ([ADR-0163](../../../09_architecture_decisions/0163-a-plugin-registers-a-document-that-takes-comments.md)). They need no confirmation, except after a read of Private content, for a comment outside Private folders, and after a read of text from others. An agent cannot comment on a note in a folder that is Read only for its workspace. A suggestion is a change that waits there until the owner accepts or rejects it. `suggestChange` requires a reason for each suggestion, and it refuses to overwrite or settle a suggestion of someone else. `changeComments` sends each change of a comment as an operation, which the host applies to the comment file as it stands, under the save lock of the note. [Comments](../../capabilities/comments.md) explains both for the owner.
 
 ### `ToolVault`: the port to the files
 

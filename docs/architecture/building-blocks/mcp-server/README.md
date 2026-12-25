@@ -57,7 +57,7 @@ The owner can ask for a key. Each program has its own, under a name the owner ga
 
 ### `McpCaller`: who is calling
 
-The name of the key goes with the call (`runAsCaller`), so a question to the owner and a comment in a note name the program. It never comes from what the program says about itself. A program that sends no key has no name. If its key is removed while a question is open, a yes no longer counts (`askForCaller`). `noteMcpKeyUse` keeps the day a key was last used, with one write of the settings per key and day at most.
+The name of the key goes with the call (`runAsCaller`), so a question to the owner and a comment, in a note or on a [plugin's document](../../capabilities/comments.md#documents-that-are-no-notes), name the program. It never comes from what the program says about itself. A program that sends no key has no name. If its key is removed while a question is open, a yes no longer counts (`askForCaller`). `noteMcpKeyUse` keeps the day a key was last used, with one write of the settings per key and day at most.
 
 ### `stdio-bridge.ts`: the way for clients that start a process
 
@@ -143,7 +143,7 @@ The server keeps no sessions and no log of calls.
 
 - No key is asked for at first. Then any program of any user on this computer that reaches the port can read open folders and ask to write.
 - A key does not keep out a program that runs under the owner's account or as administrator: it can read a key in a client's configuration. A program that takes the port while Drey does not listen on it is sent the keys by the clients.
-- Comment tools write to comment files without a question, also when changes are asked. Only after text from others are they asked.
+- Comment tools write to comment files, and hand comments to a plugin's document, without a question, also when changes are asked. Only after text from others are they asked.
 - What a program reads outside Drey, for example on the web, is unknown here, so no change is asked for it. A tool that a plugin registered is not asked either.
 - Plugin tools are not judged by the read point and not confirmed by the server ([chapter 11](../../README.md#11-risks-and-technical-debt), row 5).
 - A port that is already in use is only written to the console. The owner sees no message.

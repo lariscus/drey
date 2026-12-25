@@ -4,6 +4,7 @@
  */
 import type { LineMatcher } from '../note-search';
 import type { AppConfig } from '../app-config';
+import type { CommentDocuments } from '../comment-documents';
 import { isFolderRuleError } from './access-refusals';
 import type { OpenTabChange, OpenTabOutcome } from '../change-in-tab';
 import type { RenameLinksRequest, RenameLinksResult, VaultFileEntry, VaultStatus } from '../ipc-api';
@@ -199,6 +200,8 @@ export interface VaultToolDeps {
   announceRefresh: (vaultId: string, moved: { readonly from: string; readonly to: string }) => void;
   /** A comment tool changed a note's review sidecar: an open Comments panel reads it again (ADR-0113). */
   announceReview?: (vaultId: string, notePath: string) => void;
+  /** The documents of plugins that take comments (ADR-0163). Absent: the comment tools know notes alone, and say so. */
+  documents?: CommentDocuments;
   /** Absent (no window, a spec): every tool works on the files on disk. */
   openDocs?: OpenDocs;
 }
