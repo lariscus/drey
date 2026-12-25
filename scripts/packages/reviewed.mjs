@@ -66,6 +66,7 @@ export const REVIEWED = {
   'shared/markdown/section-diff.ts': '',
   'shared/node/git-env.ts': '',
   'shared/node/process-tree.ts': '',
+  'shared/node/program-search.ts': "where Windows looks for a program; Crew's agents need the user's environment",
   'shared/plugin-api/service-part.ts': 'the contract of a part, free of the rest of the SDK',
   'shared/architecture-levels/rules-file/index.ts': 'the YAML of the rules; window code must not get `yaml` through the barrel',
   'shared/service-window/contract.ts': 'the words Drey and its service window agree on',
