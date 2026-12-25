@@ -278,3 +278,14 @@ describe('the way back from the Start menu', () => {
     expect(boxes().at(-1)).toBe('Drey|cut off|Close');
   }, 60_000);
 });
+
+describe('the box of the helper', () => {
+  it('can be seen though the helper is started hidden, and closes by itself when Drey is up', () => {
+    if (!onWindows) return;
+    copyFileSync(path.join(build, 'own-versions-box.ps1'), path.join(versions, 'own-versions-box.ps1'));
+    writeFileSync(path.join(versions, 'up.json'), '{}');
+    const script = '. ./own-versions-box.ps1; $said = Show-Box "Drey" "A box of a test" "It closes by itself." @("Wait") "up.json"; "$said $([DreyBox]::Seen)"';
+    const { stdout, stderr } = spawnSync(POWERSHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { cwd: versions, encoding: 'utf8', windowsHide: true });
+    expect(stdout.trim(), stderr).toBe('-1 True');
+  });
+});

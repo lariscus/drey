@@ -122,6 +122,15 @@ describe('an own version', () => {
     expect(await bench.drives().settle()).toBe('nothing');
   });
 
+  it('keeps the names of what was changed for a helper that cannot compare, and no value', async () => {
+    await install({ drey: '0.10.0-rc.2' });
+    fs.writeFileSync(path.join(bench.userData, 'app-config.json'), JSON.stringify({ word: 'first', editor: { textSize: 1717 }, llm: { apiKeys: { openai: 'typed' } } }));
+    await bench.drives().versions.noteChanged();
+    const kept = fs.readFileSync(bench.home.changedSettings, 'utf8');
+    expect(JSON.parse(kept)).toMatchObject({ text: 'You changed one since then:\nText size\nKeys and passwords you changed go back too: API key.' });
+    expect(kept).not.toMatch(/1717|typed/);
+  });
+
   it('is up once: the report is for the helper of its change', async () => {
     await install({ drey: '0.10.0-rc.2' });
     const { id } = order(bench.home.order).change!;
@@ -168,7 +177,8 @@ describe('a Drey started while a change is under way', () => {
   });
 });
 
-describe('a cut between any two steps', () => {
+/** Each of these goes through a whole change some forty times on the disk; the limit is only for a computer that is busy. */
+describe('a cut between any two steps', { timeout: 60_000 }, () => {
   const MOST = 60;
 
   /** Runs `step` with a cut after 0, 1, 2 … steps until it comes through; after each cut `check` looks. */

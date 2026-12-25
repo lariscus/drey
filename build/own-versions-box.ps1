@@ -40,12 +40,17 @@ public static class DreyBox {
     [DllImport("kernel32.dll")] static extern bool DeactivateActCtx(uint flags, IntPtr cookie);
     [DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr window, uint message, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window, int how);
 
     const uint TIMER = 4, CREATED = 0, CLICK = 0x466, SETICON = 0x80;
-    const int CANCEL = 2;
+    const int CANCEL = 2, SHOW = 5;
 
     // The icon of the title bar.
     public static IntPtr Small = IntPtr.Zero;
+
+    // Whether the last box could be seen.
+    public static bool Seen = false;
 
     // The place of the pressed button; -1 when `closeWhen` came to be, or the box was closed.
     public static int Show(string title, string heading, string text, string[] buttons, string closeWhen, string themed) {
@@ -58,6 +63,12 @@ public static class DreyBox {
             if (message == CREATED) {
                 if (Small != IntPtr.Zero) SendMessageW(window, SETICON, IntPtr.Zero, Small);
                 SetForegroundWindow(window);
+            }
+            // The helper is started hidden, and Windows then keeps the first window of a program hidden as well.
+            if (message == TIMER && !(Seen = IsWindowVisible(window))) {
+                ShowWindow(window, SHOW);
+                SetForegroundWindow(window);
+                return 0;
             }
             if (message == TIMER && closeWhen != "" && File.Exists(closeWhen)) SendMessageW(window, CLICK, (IntPtr)CANCEL, IntPtr.Zero);
             return 0;
@@ -99,7 +110,7 @@ function Show-Box([string]$Title, [string]$Heading, [string]$Text, [string[]]$Bu
         # Yes, No and Cancel stand for the buttons in their order.
         $kind = @('OK', 'OKCancel', 'YesNoCancel')[$Buttons.Count - 1]
         $names = for ($i = 0; $i -lt $Buttons.Count; $i++) { "$(@(@('OK'), @('OK', 'Cancel'), @('Yes', 'No', 'Cancel'))[$Buttons.Count - 1][$i]) = $($Buttons[$i])" }
-        $said = [System.Windows.Forms.MessageBox]::Show("$Heading`n`n$Text`n`n$($names -join "`n")", $Title, $kind)
+        $said = [System.Windows.Forms.MessageBox]::Show("$Heading`n`n$Text`n`n$($names -join "`n")", $Title, $kind, 'Information', 'Button1', 'DefaultDesktopOnly') # which Windows shows itself, so it is seen too
         return @{ OK = 0; Yes = 0; No = 1; Cancel = $Buttons.Count - 1 }["$said"]
     }
 }
