@@ -105,7 +105,7 @@ describe.runIf(windows)('the service in its own folder', () => {
     await vi.waitFor(async () => expect((lock = await readServiceLock(at('home')))).not.toBeNull(), { timeout: 40_000, interval: 200 });
     expect([said, lock!.components]).toEqual([[], { late: expect.objectContaining({ state: 'running' }) }]);
     const { entry, stamped } = part();
-    const own = await buildStamp([{ entry: at('Programs', 'drey', 'resources', 'app', 'service-entry.js') }, { entry, folders: stamped }]);
+    const own = await buildStamp([{ entry: at('Programs', 'drey', 'resources', 'app', 'service-entry.js') }, { entry, folders: stamped, ofPlugin: true }]);
     expect(parseStamp(lock!.build!).hash).toBe(parseStamp(own).hash);
     expect((await callService(lock!, '/update')).ok).toBe(true);
 
@@ -128,7 +128,7 @@ describe.runIf(windows)('the service in its own folder', () => {
     }
   });
 
-  it('is copied once; what is damaged is copied anew, and a changed plugin is another version', async () => {
+  it('is copied once; what is damaged is copied anew, a changed plugin is another version, changed settings are none', async () => {
     const one = install();
     const first = await one.prepare([part()]);
     writeFileSync(path.join(path.dirname(first.entry), 'service-entry.js'), 'broken');
@@ -140,6 +140,9 @@ describe.runIf(windows)('the service in its own folder', () => {
     writeFileSync(at('data', 'plugins', 'late', 'texts', 'late.txt'), 'other text');
     const next = await one.prepare([part()]);
     expect([next.entry, next.parts[0]!.entry === first.parts[0]!.entry]).toEqual([first.entry, false]);
+    // Drey keeps the plugin's settings in the same folder: they are no version, and no copy of them is made.
+    writeFileSync(at('data', 'plugins', 'late', 'config.json'), '{"a":1}');
+    expect(await one.prepare([part()])).toEqual(next);
   });
 
   it('takes nothing of another place: a link in the plugin, a file outside it, a folder that leads away', async () => {

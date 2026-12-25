@@ -63,6 +63,15 @@ describe('the versions in the runtime folder', () => {
     expect(existsSync(old)).toBe(true);
   });
 
+  it('nothing goes, and the service goes on, while it cannot note itself', async () => {
+    const old = version('service', 'a');
+    writeFileSync(at('users'), 'in the way');
+    const said: string[] = [];
+    await new RuntimeCleaning({ home, log: (line) => said.push(line), now: () => Date.now() + LATER }).keep([version('service', 'b')]);
+    expect(existsSync(old)).toBe(true);
+    expect(said).toEqual([expect.stringContaining('could not be noted')]);
+  });
+
   it('a strange folder and what a link leads to are left alone', async () => {
     const strange = version('notes');
     const elsewhere = path.join(home, 'elsewhere');

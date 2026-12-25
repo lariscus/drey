@@ -68,7 +68,7 @@ service's home, and starts it from there.
    than Drey's, because the installer may end programs by that name.
 2. `service/<hash>/` holds the service as one file, bundled when Drey is built.
 3. `parts/<id>/<hash>/` holds the whole plugin a part came with. A part finds the files
-   beside it as before.
+   beside it as before. The settings that Drey keeps in the plugin's folder are not copied.
 4. `users/<pid>.json` names the versions a process runs from.
 
 **How it is kept**
@@ -76,7 +76,8 @@ service's home, and starts it from there.
 5. Drey writes a version under another name, checks it and renames it. A version is not
    changed afterwards. One that is no longer whole is replaced.
 6. The running service removes a version when no process is noted as its user, the start
-   with Windows does not name it and it is older than an hour.
+   with Windows does not name it and it is older than an hour. If it cannot note itself as a
+   user, it removes nothing.
 7. Copied is only a plugin from Drey's plugin folders, without links and without a file
    from outside. The service takes a copied part only from `runtime/parts`, and only when no
    link leads there. It loads the copy only while the plugin it came from is there.
@@ -87,15 +88,19 @@ service's home, and starts it from there.
 
 9. The build stamp of the shell covers the one bundled file, so only what the service uses
    counts. Of the plugin SDK only the major version is in it, because only that is
-   checked.
+   checked. Of a plugin's part everything in the folder of its entry counts, and the
+   folders the plugin names. The plugin's window side does not, because it runs in Drey.
 10. The data of a release carries the stamp of its service. If the running service has the
     same one, Drey announces the update (`POST /update`) and leaves it alone. Otherwise, also
     when the release does not say, the service hands over as before.
-11. An announced update lets the service go on without a Drey for at most 30 minutes. It
-    starts no icon and no window meanwhile, because they need the whole of Drey.
+11. An announced update lets the service go on without a Drey while the installer runs, for
+    at most 30 minutes. The installer names its process, so the wait ends soon after a setup
+    that was cancelled. The service starts no icon and no window meanwhile, because they
+    need the whole of Drey.
 12. The installer announces the update itself, so a setup started by hand is covered. A
     service that runs from Drey's folder is asked to hand over.
-13. The uninstaller ends the service of the Drey it removes and deletes `runtime`. The rest of
+13. The uninstaller asks the service of the Drey it removes to leave, ends it when it has not
+    left in time, and deletes `runtime`. The rest of
     the home stays. An update does neither.
 
 On Linux nothing ends the running service at an update. It runs from Drey's files there, as
@@ -105,7 +110,9 @@ before, and so does the service of a checkout.
 
 - An update that does not change the service or a part leaves the agents alone. Measured from
   0.9.0 on, 6 of 243 commits changed the new stamp, where 40 changed the old one.
-- A new version of a plugin with a part is a change, and the service hands over.
+- A new version of a plugin with a part is a change when something in the folder of the part's
+  entry or in a folder it names is different, and the service hands over. A file the part uses
+  elsewhere in its plugin has to be named, or the running service keeps the old one.
 - A service can run for a long time on an older Electron, because Electron is not in the
   stamp. It changes with the next handover.
 - The home needs about 260 MB more, and the size of each plugin with a part. After a new

@@ -101,7 +101,7 @@ describe('the shell of Drey Service', () => {
     const old = new DreyPresence();
     old.be((await readServiceLock(home))!);
     await vi.waitFor(() => expect(host!.status().dreyClients).toBe(1));
-    expect(await post('/update')).toBe(200);
+    expect(await post('/update', { installer: process.pid })).toBe(200);
     old.leave();
     await vi.waitFor(() => expect(host!.status().dreyClients).toBe(0));
     now += 20 * 60_000;

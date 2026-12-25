@@ -87,7 +87,7 @@ export async function runServiceProgram(opts: CliOptions, program: ServiceProgra
   }
   const copies = copiedPartsFolder(opts.home);
   const { loaded, failed } = loadParts(opts.parts, { folders: [...pluginFoldersOf(program.build, opts.plugins, { home: homedir() }), ...(copies === null ? [] : [copies])] });
-  const code = [{ entry: program.entry }, ...program.parts.map((part) => stampedCodeOf(part, program.entry)), ...loaded.map(({ part, entry }) => stampedCodeOf(part, entry)), ...failed.filter(({ entry }) => entry !== '').map(({ entry }) => ({ entry }))];
+  const code = [{ entry: program.entry }, ...program.parts.map((part) => stampedCodeOf(part, program.entry)), ...loaded.map(({ part, entry }) => ({ ...stampedCodeOf(part, entry), ofPlugin: true as const })), ...failed.filter(({ entry }) => entry !== '').map(({ entry }) => ({ entry, ofPlugin: true as const }))];
   const build = await buildStamp(code).catch(() => 'unknown');
   if (opts.command === 'version') {
     out(`Drey Service ${versionIn(opts.drey === null ? program.versionFile : path.join(opts.drey, 'package.json'))} (build ${build})`);

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promises as fsp } from 'node:fs';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
-import { requireClosure } from '../../packages/drey-service/src/build-stamp';
+import { isPluginSettings, requireClosure } from '../../packages/drey-service/src/build-stamp';
 import type { LaunchTarget } from '../../packages/drey-service/src/launch';
 import type { NamedPart } from '../../packages/drey-service/src/load-parts';
 import { liesBelow, realPathOf } from '../../packages/drey-service/src/real-path';
@@ -100,7 +100,7 @@ export class ServiceRuntime {
         if (strange !== undefined) {
           throw new Error(`the part "${id}" uses ${strange}, which is not in its plugin`);
         }
-        const folder = await this.copy(root, path.join(into, id), plugin, await plainFilesBelow(plugin));
+        const folder = await this.copy(root, path.join(into, id), plugin, (await plainFilesBelow(plugin)).filter((file) => !isPluginSettings(file)));
         return { id, entry: path.join(folder, path.relative(plugin, realPathOf(entry))), from: entry };
       }),
     );

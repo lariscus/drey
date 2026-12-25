@@ -26,11 +26,21 @@ export class RuntimeCleaning {
     this.users = deps.users ?? new RuntimeUsers(deps.home);
   }
 
-  /** Notes this process as the user of what it runs from, then cleans now and every hour. */
+  /** Notes this process as the user of what it runs from, then cleans: now and every hour. Never rejects, since the service must not end over it. */
   async keep(files: readonly string[]): Promise<void> {
-    await this.users.enter(process.pid, files);
+    setInterval(() => void this.round(files), YOUNG_MS).unref();
+    await this.round(files);
+  }
+
+  /** Without the note nothing is removed: nobody could tell that this process needs its versions. */
+  private async round(files: readonly string[]): Promise<void> {
+    try {
+      await this.users.enter(process.pid, files);
+    } catch (error) {
+      this.deps.log(`old versions stay in the runtime folder, this process could not be noted as a user: ${String(error)}`);
+      return;
+    }
     await this.clean();
-    setInterval(() => void this.clean(), YOUNG_MS).unref();
   }
 
   async clean(): Promise<void> {

@@ -59,7 +59,11 @@ export interface PluginServicePart {
   readonly id: string;
   /** The absolute path of the file that exports `servicePart`; it lies in the plugin's folder. */
   readonly entry: string;
-  /** The folders whose files count as the part's build beside its code, as the part itself names them. */
+  /**
+   * The folders whose files count as the part's build, as the part itself names them. What lies in the folder of `entry`
+   * counts without being named; any other file the part reads or starts has to be in one of these, or a changed one does
+   * not bring a new service.
+   */
   readonly stamped?: readonly string[];
   /** The settings that never lie in the file; the part names the same ones. */
   readonly secrets?: readonly SecretSetting[];

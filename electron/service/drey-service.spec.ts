@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildStamp } from '../../packages/drey-service/src/build-stamp';
@@ -190,9 +190,10 @@ describe('a start', () => {
 
 describe('a running service', () => {
   const builtHere = async (): Promise<{ part: DreyServicePart; stamp: string }> => {
-    const [entry, own] = [path.join(place.home, 'service-entry.js'), path.join(place.home, 'part.js')];
+    const [entry, own] = [path.join(place.home, 'service-entry.js'), path.join(place.home, 'plugin', 'part.js')];
+    mkdirSync(path.dirname(own));
     [entry, own].forEach((file) => writeFileSync(file, `// ${file}`));
-    return { part: fakePart('notes', { entry: own }), stamp: (await buildStamp([{ entry }, { entry: own, folders: [] }]))! };
+    return { part: fakePart('notes', { entry: own }), stamp: (await buildStamp([{ entry }, { entry: own, ofPlugin: true }]))! };
   };
 
   it('of this build is used as it is; what it was found with is told first', async () => {

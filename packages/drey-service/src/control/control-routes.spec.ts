@@ -145,7 +145,7 @@ describe('the lifecycle routes', () => {
         asked.push(r.handover ? `handover:${r.reason ?? 'none'}` : 'shutdown');
         return { ok: true };
       },
-      updateComes: () => void asked.push('update'),
+      updateComes: (installer) => void asked.push(`update:${installer ?? 'none'}`),
       restart: async () => {
         asked.push('restart');
         return restart;
@@ -172,6 +172,14 @@ describe('the lifecycle routes', () => {
     await new LifecycleRoutes(host).handle(fakeRequest('POST', '/shutdown', { handover: true, reason: 'crew-home' }).ctx);
     await new LifecycleRoutes(host).handle(fakeRequest('POST', '/shutdown', { handover: true, reason: 'a whim' }).ctx);
     expect(host.asked).toEqual(['shutdown', 'handover:none', 'handover:crew-home', 'handover:none']);
+  });
+
+  it('POST /update names the installer, or none when there is no process number', async () => {
+    const host = lifecycle({ ok: true });
+    for (const body of [{ installer: 7 }, {}, { installer: '7' }, { installer: -1 }]) {
+      await new LifecycleRoutes(host).handle(fakeRequest('POST', '/update', body).ctx);
+    }
+    expect(host.asked).toEqual(['update:7', 'update:none', 'update:none', 'update:none']);
   });
 });
 

@@ -119,6 +119,25 @@ describe('buildStamp', () => {
     expect(parseStamp(await buildStamp(code)).hash).not.toBe(before);
   });
 
+  it("counts whatever ships beside a plugin's entry, but neither its window side nor its settings", async () => {
+    const plugin = path.join(dir, 'plugin');
+    const files = ['plugin.json', 'part.js', 'check.js', 'page/index.html', 'renderer/index.js', 'config.json'];
+    for (const file of files) {
+      await fsp.mkdir(path.dirname(path.join(plugin, file)), { recursive: true });
+      await fsp.writeFile(path.join(plugin, file), file === 'plugin.json' ? '{"renderer":"renderer/index.js"}' : '1');
+    }
+    const hash = async (): Promise<string | null> => parseStamp(await buildStamp([{ entry: path.join(plugin, 'part.js'), ofPlugin: true }])).hash;
+    let before = await hash();
+    const counted: string[] = [];
+    for (const file of files.slice(1)) {
+      await fsp.writeFile(path.join(plugin, file), '2');
+      const after = await hash();
+      counted.push(...(after === before ? [] : [file]));
+      before = after;
+    }
+    expect(counted).toEqual(['part.js', 'check.js', 'page/index.html']);
+  });
+
   it('is the same wherever the files lie, whichever way the paths are written', async () => {
     // `aaa` sorts before the entry's folder by its name, and after it by the relative one (`../../../aaa`).
     const lay = async (root: string): Promise<{ entry: string; folder: string }> => {

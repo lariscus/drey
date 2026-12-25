@@ -8,8 +8,8 @@ export interface ServiceLifecycle {
   shutdown(request: { readonly handover: boolean; readonly reason?: HandoverReason | null }): Promise<ShutdownReply>;
   /** Hands the live runs over to a fresh service of the same build and leaves (refused while a run gates). */
   restart(): Promise<ShutdownReply>;
-  /** An update of Drey is about to be installed: the service goes on without a Drey until one comes back. */
-  updateComes(): void;
+  /** An update of Drey is about to be installed: the service goes on without a Drey until one comes back. `installer`: its process, when it is the one that says so. */
+  updateComes(installer: number | null): void;
   log(message: string): void;
 }
 
@@ -38,7 +38,8 @@ export class LifecycleRoutes implements RouteGroup {
       return true;
     }
     if (ctx.pathname === '/update') {
-      this.host.updateComes();
+      const { installer } = (await ctx.body().catch(() => ({}))) as { installer?: unknown };
+      this.host.updateComes(typeof installer === 'number' && Number.isInteger(installer) && installer > 0 ? installer : null);
       ctx.respond(200, { ok: true });
       return true;
     }

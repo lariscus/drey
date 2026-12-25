@@ -68,7 +68,7 @@ flowchart TD
     S -->|yes| W["It hears of the update and goes on"]
 ```
 
-**It goes on.** The data of the release carries the stamp of its service. If the running one has the same, and its parts are those of this Drey, nothing it does is interrupted. Drey tells it that an update comes (`POST /update`), and you are not asked. From then on the service does not leave for want of a Drey, and it starts no icon, because a program that starts in Drey's folder would be in the installer's way (`UpdateWait`). This ends when a Drey connects, or after 30 minutes. Then the usual rules hold again.
+**It goes on.** The data of the release carries the stamp of its service. If the running one has the same, and its parts are those of this Drey, nothing it does is interrupted. Drey tells it that an update comes (`POST /update`), and you are not asked. From then on the service does not leave for want of a Drey, and it starts no icon, because a program that starts in Drey's folder would be in the installer's way (`UpdateWait`). The installer names its process when it starts. The wait goes on while that runs, for 30 minutes at most. It ends when the installer is gone and a Drey is there, or two minutes later without one. If no installer names itself, it ends as soon as a Drey connects, or after five minutes. Then the usual rules hold again.
 
 **It hands over.** Drey asks the service to hand over before it closes, waits until the process is gone, and starts none after that. This takes the place of the question above: the work goes on after the update. If the service refuses or takes longer than 20 seconds, Drey asks you. If you stay in Drey after the service has left, Drey starts it again.
 

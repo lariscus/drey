@@ -28,7 +28,7 @@ export class ServiceBuild {
 
   /** The stamp a service of this Drey would have with these parts; null when a file cannot be read. */
   stamp(parts: readonly DreyServicePart[]): Promise<string | null> {
-    const code = inOrder(parts).flatMap(({ entry, stamped }) => (entry === null ? [] : [{ entry, folders: stamped ?? [] }]));
+    const code = inOrder(parts).flatMap(({ entry, stamped }) => (entry === null ? [] : [{ entry, folders: stamped ?? [], ofPlugin: true as const }]));
     return buildStamp([{ entry: this.entry }, ...code]).catch(() => null);
   }
 

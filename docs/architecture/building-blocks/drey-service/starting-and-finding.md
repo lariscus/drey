@@ -82,7 +82,7 @@ sequenceDiagram
 
 **1. Drey does not wait for this.** The window is there, and `ServiceConnection` tells the plugin's panels that the part is connecting. The start itself waits until all plugins are active, so that one start serves every part. A call that needs the service waits in `ServiceConnection` until the start has succeeded or failed.
 
-**2. Is the service too old?** Drey computes a stamp over the file of the service and the files of every part, with the folders of texts that the part names (`ServiceBuild`). The service is one file that holds what it uses and nothing else (`scripts/bundle-service.mjs`), so a change elsewhere in Drey does not count. If the running service is of an older build, it is asked to hand over. If it is busy, Drey uses it as it is. A service is not replaced because it is newer, or two versions of Drey would take turns in throwing out each other's service.
+**2. Is the service too old?** Drey computes a stamp over the file of the service and the files of every part, with whatever lies beside a plugin's part and the folders that the part names (`ServiceBuild`). The window side of a plugin and its settings do not count. The service is one file that holds what it uses and nothing else (`scripts/bundle-service.mjs`), so a change elsewhere in Drey does not count. If the running service is of an older build, it is asked to hand over. If it is busy, Drey uses it as it is. A service is not replaced because it is newer, or two versions of Drey would take turns in throwing out each other's service.
 
 The age alone does not decide when a part is missing. If the service runs without a part that this Drey has, or that part did not start in it, the service is asked to hand over. Otherwise the plugin would have nobody to talk to. There is one exception: work never goes to an older program. A newer service that is needed stays, and the plugin and the settings page say that a newer Drey runs it.
 
@@ -196,7 +196,7 @@ The installer of an update ends each program that runs from Drey's folder. So on
 |---|---|---|
 | `electron-<version>/` | Electron's program as `drey-service.exe`, and the two files it does not start without. About 260 MB | Drey takes a new Electron |
 | `service/<hash>/` | the service, one file | the service changes |
-| `parts/<id>/<hash>/` | the whole plugin that brought the part | the plugin changes |
+| `parts/<id>/<hash>/` | the whole plugin that brought the part, without its settings | the plugin changes |
 | `users/<pid>.json` | the versions a process runs from | |
 
 **A version is whole or it is not there.** `ServiceRuntime` writes it under another name, checks it and renames it. At each start it checks it again, by the content or, for Electron's program, by the sizes, and replaces one that is damaged. It also runs the copied program for a moment, because a rule of the computer may forbid it.
@@ -205,7 +205,7 @@ The installer of an update ends each program that runs from Drey's folder. So on
 
 **Nothing of another place comes in.** Only a plugin in a plugin folder of Drey is copied, and none that contains a link or uses a file from outside. The folder has the rights of the home it lies in.
 
-**It is cleaned by the service.** Every hour `RuntimeCleaning` removes a version that no running process has noted as its own, that the start with Windows does not name, and that is older than an hour. A process that is to live longer than the service notes itself with `RuntimeUsers`.
+**It is cleaned by the service.** Every hour `RuntimeCleaning` removes a version that no running process has noted as its own, that the start with Windows does not name, and that is older than an hour. A service that cannot note itself removes nothing and says so in its log. A process that is to live longer than the service notes itself with `RuntimeUsers`.
 
 The icon and the window are Drey's program and need all of it, so they still run from Drey's folder.
 
@@ -215,7 +215,7 @@ The icon and the window are Drey's program and need all of it, so they still run
 |---|---|---|
 | **`service.lock` comes last at the start and goes last at the end.** | Drey would find half a service, or take an orderly end for a crash. | `service-host.spec.ts` |
 | **Only one service starts.** | Two would do the same work twice. | `boot-claim.spec.ts` |
-| **Drey never ends a service by force.** It asks. | No part could write down what is to go on. | *nothing* |
+| **Drey never ends a service by force.** It asks. Only the uninstaller ends one that does not leave. | No part could write down what is to go on. | *nothing* |
 | **The work of a part is never ended without a yes, and no part while another Drey is connected.** | Agents would be cut off, perhaps those of the other Drey. | `left-on-parts.spec.ts` |
 | **Only a crash starts the service again.** | You press Stop, and it is back. | `electron/service/service-revival.spec.ts` |
 | **A `config.json` that cannot be read is not written over.** | You would lose your settings and what the parts keep there. | `file-config-unreadable.spec.ts` |

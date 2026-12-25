@@ -20,7 +20,7 @@ const http = require('node:http');
 const server = http.createServer((req, res) => {
   console.log(req.method + ' ' + req.url + ' ' + req.headers.authorization);
   if (process.argv[1] === 'deaf') return;
-  if (req.url === '/update') return void res.end('{"ok":true}');
+  if (req.url === '/update') return void req.on('data', (chunk) => console.log(String(chunk))).on('end', () => res.end('{"ok":true}'));
   res.end('{"ok":true}', () => process.exit(0));
 });
 server.listen(0, '127.0.0.1', () => console.log(server.address().port));
@@ -63,12 +63,12 @@ describe('the uninstaller and a running Drey Service', () => {
   }
 
   const uninstallStep = (installDir, waitSeconds) => step('stop-drey-service.ps1', installDir, waitSeconds);
-  const installStep = (installDir, waitSeconds) => step('announce-update.ps1', installDir, waitSeconds);
+  const installStep = (installDir, ...options) => step('announce-update.ps1', installDir, 10, ...options);
 
   /** Async: the fake's output is read while the script runs. */
-  function step(name, installDir, waitSeconds = 10) {
+  function step(name, installDir, waitSeconds = 10, ...options) {
     const script = path.join(build, name);
-    const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-InstallDir', installDir, '-ServiceHome', home, '-WaitSeconds', String(waitSeconds)];
+    const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-InstallDir', installDir, '-ServiceHome', home, '-WaitSeconds', String(waitSeconds), ...options];
     const run = spawn('powershell.exe', args, { stdio: 'ignore' });
     return new Promise((resolve) => run.once('exit', resolve));
   }
@@ -77,7 +77,7 @@ describe('the uninstaller and a running Drey Service', () => {
 
   it('is what the installer script runs before it deletes, and only when not updating', async () => {
     const script = await readFile(path.join(build, 'installer.nsh'), 'utf8');
-    expect(script).toMatch(/!ifdef BUILD_UNINSTALLER\s+\$\{ifNot\} \$\{isUpdated\}\s+!insertmacro dreyStopService\s+\$\{endIf\}\s+!else\s+!insertmacro dreyAnnounceUpdate\s+!endif/);
+    expect(script).toMatch(/!ifdef BUILD_UNINSTALLER\s+\$\{ifNot\} \$\{isUpdated\}\s+!insertmacro dreyStopService\s+\$\{endIf\}\s+!else\s+!insertmacro dreyAnnounceUpdate ""\s+!endif/);
   });
 
   it('asks a service of this install to end, with its token, and waits until it is gone', async () => {
@@ -96,12 +96,23 @@ describe('the uninstaller and a running Drey Service', () => {
     expect(service.exitCode).toBeNull();
   });
 
-  it('gives up on a service that does not answer, and ends nothing', async () => {
+  it('ends one that does not answer, in either folder, and only when it is of this install', async () => {
     if (!onWindows) return;
-    await startService('deaf');
-    expect(await uninstallStep(ownFolder(), 2)).toBe(1);
-    expect(said).toContain('/shutdown');
-    expect(service.exitCode).toBeNull();
+    for (const [start, theirs, ours] of [
+      [() => startService('deaf'), `${ownFolder()}-other`, ownFolder()],
+      [async () => startService('deaf', await copiedProgram(), '--app', 'C:\\Program Files\\Drey\\drey.exe'), 'C:\\Program Files\\Drey dev', 'C:\\Program Files\\Drey'],
+    ]) {
+      said = '';
+      await start();
+      const gone = new Promise((resolve) => service.once('exit', resolve));
+      expect(await uninstallStep(theirs, 1)).toBe(0);
+      expect(said).not.toContain('/shutdown');
+      expect(service.exitCode).toBeNull();
+      expect(await uninstallStep(ours, 1)).toBe(0);
+      expect(said).toContain('/shutdown');
+      await gone;
+    }
+    expect(existsSync(path.join(home, 'runtime'))).toBe(false);
   });
 
   it('has nothing to do without a service', async () => {
@@ -138,6 +149,7 @@ describe('the uninstaller and a running Drey Service', () => {
     await startService('polite', await copiedProgram());
     expect(await installStep(ownFolder())).toBe(0);
     expect(said).toContain('POST /update Bearer fake-token');
+    expect(said).toContain(`{"installer":${process.pid}}`);
     expect(said).not.toContain('/shutdown');
     expect(service.exitCode).toBeNull();
     const gone = new Promise((resolve) => service.once('exit', resolve));
@@ -147,6 +159,7 @@ describe('the uninstaller and a running Drey Service', () => {
     said = '';
     await startService('polite');
     expect(await installStep(`${ownFolder()}-other`)).toBe(0);
+    expect(await installStep(ownFolder(), '-OwnFolderOnly')).toBe(0);
     expect(service.exitCode).toBeNull();
     expect(await installStep(ownFolder())).toBe(0);
     expect(said).toContain('POST /shutdown Bearer fake-token');

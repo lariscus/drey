@@ -3,8 +3,9 @@
 #
 # Only a service of the Drey being removed is asked: one that runs from its folder, or from the copy in the service's home
 # with this Drey's program as its own (--app). Another Drey of this user shares the same home. It is asked over its own
-# stop call (POST /shutdown on the loopback control port, with the token of its lock) and waited for. Nothing is ever
-# ended from here: a service that does not answer is left to the installer's own check.
+# stop call (POST /shutdown on the loopback control port, with the token of its lock) and waited for. One that has not
+# left in time is ended, this one process and only while it is still the one that was asked: from its own folder the
+# installer's check for programs of the install folder would not find it.
 #
 # Of the home only "runtime" goes, copies of Drey's own files, and only when no program runs from it any more.
 #
@@ -34,17 +35,36 @@ function Stop-OwnService {
 
     # WMI, not Get-Process: the installer's 32-bit PowerShell cannot read the path of a 64-bit process otherwise.
     $process = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $servicePid"
-    $ofThisDrey = [string]$process.CommandLine -match ('--app"?\s+"?' + [regex]::Escape($root))
-    if (-not (Test-Below $process.ExecutablePath $root) -and -not ((Test-Below $process.ExecutablePath $inRuntime) -and $ofThisDrey)) { return }
+    if (-not (Test-OwnService $process)) { return }
 
-    Invoke-WebRequest -UseBasicParsing -Method Post -Uri "http://127.0.0.1:$([int]$lock.port)/shutdown" `
-        -Headers @{ Authorization = "Bearer $($lock.token)" } -ContentType 'application/json' -Body '{}' -TimeoutSec 5 | Out-Null
+    try {
+        Invoke-WebRequest -UseBasicParsing -Method Post -Uri "http://127.0.0.1:$([int]$lock.port)/shutdown" `
+            -Headers @{ Authorization = "Bearer $($lock.token)" } -ContentType 'application/json' -Body '{}' -TimeoutSec 5 | Out-Null
+    }
+    catch { } # it may leave all the same, and is ended below if not
+    if (Wait-Gone $servicePid $WaitSeconds) { return }
 
-    $deadline = (Get-Date).AddSeconds($WaitSeconds)
-    while (Get-Process -Id $servicePid -ErrorAction SilentlyContinue) {
-        if ((Get-Date) -gt $deadline) { throw 'the service did not leave in time' }
+    # Looked at once more: the number may be another program's by now.
+    $now = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $servicePid"
+    if ((Test-OwnService $now) -and $now.CreationDate -eq $process.CreationDate) {
+        Stop-Process -Id $servicePid -Force
+        if (-not (Wait-Gone $servicePid 5)) { throw 'the service did not end' }
+    }
+}
+
+function Test-OwnService($Process) {
+    if (-not $Process) { return $false }
+    $ofThisDrey = [string]$Process.CommandLine -match ('--app"?\s+"?' + [regex]::Escape($root))
+    return (Test-Below $Process.ExecutablePath $root) -or ((Test-Below $Process.ExecutablePath $inRuntime) -and $ofThisDrey)
+}
+
+function Wait-Gone([int]$Id, [int]$Seconds) {
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    while (Get-Process -Id $Id -ErrorAction SilentlyContinue) {
+        if ((Get-Date) -gt $deadline) { return $false }
         Start-Sleep -Milliseconds 250
     }
+    return $true
 }
 
 # Not Remove-Item, and not Delete with its own recursion: a link is removed here, never what it leads to.
