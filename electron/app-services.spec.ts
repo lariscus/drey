@@ -35,7 +35,7 @@ import { WorkspaceManager } from './workspace';
 function deps(): AppServicesDeps {
   return {
     getMainWindow: () => null,
-    quitThen: () => undefined,
+    quitToInstall: () => undefined,
     mcpWriteBridge: { requestConfirmation: vi.fn(async () => false) } as never,
     toolApprovalBridge: { request: vi.fn(async () => false) } as never,
     openDocsBridge: {} as never,

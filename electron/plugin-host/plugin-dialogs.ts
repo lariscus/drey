@@ -16,8 +16,8 @@ export class PluginDialogs {
     return picked.canceled ? [] : picked.filePaths;
   }
 
-  /** The place of the pressed button; closing the dialog counts as `cancel`, which Enter presses too unless another is `preferred`. */
-  async ask(options: AskOptions & { readonly preferred?: number }): Promise<number> {
+  /** The place of the pressed button; closing the dialog counts as `cancel`, which Enter presses too unless another is `preferred`. `over` closes it as `cancel`. */
+  async ask(options: AskOptions & { readonly preferred?: number }, over?: AbortSignal): Promise<number> {
     const window = this.windowOf(options.windowId);
     const asked = {
       type: options.kind ?? ('question' as const),
@@ -27,6 +27,7 @@ export class PluginDialogs {
       defaultId: options.preferred ?? options.cancel,
       cancelId: options.cancel,
       noLink: true,
+      ...(over === undefined ? {} : { signal: over }),
     };
     const { response } = window === null ? await dialog.showMessageBox(asked) : await dialog.showMessageBox(window, asked);
     return response;

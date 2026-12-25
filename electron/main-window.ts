@@ -18,6 +18,8 @@ export interface MainWindowHostDeps {
   readonly onCreated: (window: BrowserWindow) => void;
   /** The plugins' quit guards (SDK 1.53): false cancels the close. */
   readonly quitGuards?: () => Promise<boolean>;
+  /** What becomes of Drey Service, asked last; false cancels the close. */
+  readonly serviceGuard?: () => Promise<boolean>;
 }
 
 /**
@@ -33,6 +35,8 @@ export interface MainWindowHostDeps {
  *   opens, so a later close always prompts).
  * - `afterClose` -- what `quitThen` still has to do once the window is
  *   closed. A cancel forgets it together with the quit.
+ * - `ownGuard` -- what `quitThen` asks instead of `serviceGuard`; forgotten
+ *   with the step.
  * - `asking` -- the page or a plugin is being asked; another close waits.
  */
 export class MainWindowHost {
@@ -40,6 +44,7 @@ export class MainWindowHost {
   private exitApproved = false;
   private quitIntent = false;
   private afterClose: (() => void) | null = null;
+  private ownGuard: (() => Promise<boolean>) | null = null;
   private asking = false;
 
   constructor(private readonly deps: MainWindowHostDeps) {}
@@ -89,14 +94,23 @@ export class MainWindowHost {
    * Quits through the same prompt and runs `step` once the window is closed
    * (start Drey again, run an installer). When the person or a plugin keeps
    * Drey open, `step` is forgotten: the next close is only a close.
+   * `guard` takes the place of the question about Drey Service.
    */
-  quitThen(step: () => void): void {
+  quitThen(step: () => void, guard: (() => Promise<boolean>) | null = null): void {
     if (!this.window || this.window.isDestroyed()) {
-      step();
-      app.quit();
+      const quit = (): void => {
+        step();
+        app.quit();
+      };
+      if (guard === null) {
+        quit();
+      } else {
+        void passes(guard).then((may) => (may ? quit() : undefined));
+      }
       return;
     }
     this.afterClose = step;
+    this.ownGuard = guard;
     this.quitIntent = true;
     this.window.close();
   }
@@ -108,7 +122,14 @@ export class MainWindowHost {
     }
     // Then the plugins (SDK 1.53): the tickets plugin asks about live runs
     // that would end with Drey when the background service is off (req-164).
-    return (this.deps.quitGuards?.() ?? Promise.resolve(true)).catch(() => true);
+    if (!(await passes(this.deps.quitGuards))) {
+      return false;
+    }
+    if (this.ownGuard === null && !(await passes(this.deps.serviceGuard))) {
+      return false;
+    }
+    // Looked at again: an install may have been asked for while the other questions were up.
+    return this.ownGuard === null || passes(this.ownGuard);
   }
 
   /**
@@ -265,6 +286,7 @@ export class MainWindowHost {
         if (!mayClose) {
           this.quitIntent = false;
           this.afterClose = null;
+          this.ownGuard = null;
           return;
         }
         this.exitApproved = true;
@@ -284,6 +306,7 @@ export class MainWindowHost {
       this.deps.exitBridge.onRendererGone();
       const step = this.afterClose;
       this.afterClose = null;
+      this.ownGuard = null;
       step?.();
     });
 
@@ -314,6 +337,11 @@ export class MainWindowHost {
 
     return window;
   }
+}
+
+/** A guard that fails keeps nobody in. */
+function passes(guard: (() => Promise<boolean>) | undefined): Promise<boolean> {
+  return (guard?.() ?? Promise.resolve(true)).catch(() => true);
 }
 
 /** A page load that failed or was superseded; the window shows Chromium's own error. */

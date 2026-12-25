@@ -142,6 +142,18 @@ function askBeforeServiceEnds({ dreyService }: AppServices): Promise<boolean> {
   })();
 }
 
+/** Before an update is installed Drey Service is made ready for it. One that is not this installation's stays, as at any quit. */
+async function askBeforeInstall(): Promise<boolean> {
+  if (services === null) {
+    return true;
+  }
+  const end = await services.dreyService.update.makeReady({
+    ask: (options, over) => new PluginDialogs(() => mainWindow.current).ask(options, over),
+    t: (key, params) => i18n.t(key, params),
+  });
+  return end === 'other' ? askBeforeServiceEnds(services) : end !== 'cancelled';
+}
+
 /**
  * The main<->renderer bridge for the save-before-exit prompt (bug-5). The
  * renderer owns the dirty-document registry, so a close just asks it.
@@ -159,7 +171,8 @@ const mainWindow: MainWindowHost = new MainWindowHost({
     window.once('closed', () => quickCapture?.dispose());
     services?.pluginHost.notifyMainWindowCreated(window);
   },
-  quitGuards: async () => services === null || ((await services.pluginHost.runQuitGuards()) && (await askBeforeServiceEnds(services))),
+  quitGuards: async () => services === null || services.pluginHost.runQuitGuards(),
+  serviceGuard: async () => services === null || askBeforeServiceEnds(services),
 });
 
 /**
@@ -315,7 +328,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
 
     const built = buildAppServices({
       getMainWindow: () => mainWindow.current,
-      quitThen: (step) => mainWindow.quitThen(step),
+      quitToInstall: (step) => mainWindow.quitThen(step, askBeforeInstall),
       mcpWriteBridge,
       toolApprovalBridge,
       openDocsBridge,
