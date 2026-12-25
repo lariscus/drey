@@ -125,11 +125,11 @@ const TEXT_MARK = '\uE000';
 
 /**
  * The entry block of a quick capture: `text` exactly as it was typed, blank edges aside. A block without
- * `{{content}}` gets the text below it, so nothing typed can go missing.
+ * `{{content}}` gets the text below it, so nothing typed can go missing. `tags` are bare names for `{{tags}}`.
  */
-export function composeCapture(text: string, pattern: string, now: Date): string {
+export function composeCapture(text: string, pattern: string, now: Date, tags: readonly string[] = []): string {
   const withText = pattern.includes('{{content}}') ? pattern : `${pattern}\n{{content}}`;
-  const block = composeEntry({ ...EMPTY_ENTRY_DRAFT, text: TEXT_MARK }, withText, now);
+  const block = composeEntry({ ...EMPTY_ENTRY_DRAFT, text: TEXT_MARK, tags }, withText, now);
   const typed = text.replace(/\r\n/g, '\n').replace(/^(?:[ \t]*\n)+/, '').replace(/\s+$/, '');
   return block.replaceAll(TEXT_MARK, () => typed);
 }

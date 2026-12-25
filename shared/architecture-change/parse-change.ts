@@ -109,7 +109,9 @@ function changeFrom(entries: readonly Entry[], before: readonly Finding[]): Plan
 /** Whether verdict, reason and lines go together. */
 function verdictFindings({ verdict, why, findings, ...change }: PlannedChange, line: number): readonly Finding[] {
   const { newComponents, newMembers, edges, changed, gone, pages } = change;
-  const items = [newComponents, newMembers, edges, changed, gone, pages].some((list) => list.length > 0);
+  // A decision that is replaced or still to be written changes the architecture, also without a line about the code.
+  const decided = change.decisions.filter(({ stance }) => stance !== 'fits');
+  const items = [newComponents, newMembers, edges, changed, gone, pages, decided].some((list) => list.length > 0);
   const found: FindingKind[] = [];
   if (verdict === null && !findings.some(({ kind, names }) => kind === 'unknown_value' && names.name === 'verdict')) {
     found.push('no_verdict');

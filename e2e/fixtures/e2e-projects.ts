@@ -17,6 +17,7 @@ export interface SerialSpec {
 }
 
 export const SERIAL_SPECS: readonly SerialSpec[] = [
+  { file: 'browser-pointing.spec.ts', why: 'it gives its window the keyboard focus of the machine, which only one window can have' },
   { file: 'menu-and-dock.spec.ts', why: 'Edit → Copy is checked on the system clipboard, which is machine-wide' },
   { file: 'terminal-find.spec.ts', why: 'it puts a clipboard of its own in the place of the one of the page, which is machine-wide' },
   { file: 'table-cell-edit.spec.ts', why: 'Ctrl+C in a table cell is checked on the system clipboard, which is machine-wide' },

@@ -1,0 +1,81 @@
+{
+  "name": "Get an old version back",
+  "page": "versions.md",
+  "sentence": "You choose a version, and its text is in the tab. The file changes only when you save.",
+  "way": [
+    { "does": "You choose History…, and the dialog opens for the note in front of you.", "block": "HistoryService", "method": "show" },
+    { "does": "The list of its versions is fetched.", "from": "HistoryService", "in": "show", "to": "NoteHistoryStore", "name": "history:list" },
+    { "does": "The text of the newest one is fetched, and of any other one when you click it.", "from": "HistoryService", "in": "select", "to": "NoteHistoryStore", "name": "history:read" },
+    { "does": "You see that version beside the text in the tab.", "from": "HistoryDialog", "in": "canRestore", "to": "HistoryService", "name": "current" },
+    { "does": "You press Restore this version.", "block": "HistoryService", "method": "restore" },
+    { "does": "First the saved text and the unsaved text of the tab are sent to be kept as versions.", "from": "HistoryService", "in": "restore", "to": "NoteHistoryStore", "name": "history:capture" },
+    { "does": "The old text goes into the tab as one edit. One undo takes it back.", "from": "HistoryService", "in": "restore", "to": "EditorService", "name": "updateBuffer" },
+    { "does": "The dialog closes. The file has not changed yet.", "block": "HistoryService", "method": "close" },
+    { "does": "You save, and only now the old text is in the file.", "from": "GuardedNoteWriter", "in": "replace", "to": "atomicWriteFile", "name": "replace" }
+  ],
+  "sideWays": [
+    {
+      "name": "Before all this: how a save keeps a version",
+      "steps": [
+        { "does": "The save has locked the note.", "from": "GuardedNoteWriter", "in": "write", "to": "NoteLocks", "name": "forFile" },
+        { "does": "It hands over the text it is about to replace.", "from": "GuardedNoteWriter", "in": "keepVersion", "to": "NoteHistoryStore", "name": "capture" },
+        { "does": "The history of this vault is locked too, because Drey Service writes it as well.", "from": "NoteHistoryStore", "in": "locked", "to": "NoteLocks", "name": "forName" },
+        { "does": "The old text is written into a file of its own, unless there is a version from the last five minutes or the text is the same.", "from": "NoteHistoryStore", "in": "captureNow", "to": "atomicWriteFile", "name": "replace" },
+        { "does": "Versions that are too old or too many go.", "from": "NoteHistoryStore", "in": "captureNow", "to": "prune", "name": "prune" },
+        { "does": "Only then the note itself is replaced.", "from": "GuardedNoteWriter", "in": "replace", "to": "atomicWriteFile", "name": "replace" }
+      ]
+    },
+    {
+      "name": "Only for a file outside your vaults",
+      "steps": [
+        { "does": "Its save locks the file in the same way.", "from": "saveGuarded", "in": "saveGuarded", "to": "NoteLocks", "name": "forFile" },
+        { "does": "The text it is about to replace is kept as a version too.", "from": "saveGuarded", "in": "saveHeld", "to": "NoteHistoryStore", "name": "capture" }
+      ]
+    },
+    {
+      "name": "Only when a clean tab follows another program",
+      "steps": [
+        { "does": "The tab is the last place with the old text, so it has it kept.", "from": "DocDiskSyncService", "in": "captureHistory", "to": "NoteHistoryStore", "name": "history:capture" }
+      ]
+    },
+    {
+      "name": "Only when you delete a note with unsaved text",
+      "steps": [
+        { "does": "The text that only the tab holds is handed over before the tab closes.", "from": "EditorService", "in": "closeTabsUnder", "to": "DocDiskSyncService", "name": "captureHistory" },
+        { "does": "It is kept as a version.", "from": "DocDiskSyncService", "in": "captureHistory", "to": "NoteHistoryStore", "name": "history:capture" }
+      ]
+    },
+    {
+      "name": "Only when the file is not UTF-8",
+      "steps": [
+        { "does": "The tab takes no text, so Restore is switched off.", "from": "HistoryDialog", "in": "canRestore", "to": "HistoryService", "name": "locked" }
+      ]
+    }
+  ],
+  "lanes": [
+    {
+      "title": "Window",
+      "folder": "src/app",
+      "column": 0,
+      "blocks": ["HistoryDialog", "HistoryService", "EditorService", "DocDiskSyncService"]
+    },
+    {
+      "title": "Package",
+      "folder": "packages/workspace",
+      "column": 1,
+      "blocks": ["prune", "NoteHistoryStore", "GuardedNoteWriter"]
+    },
+    {
+      "title": "Package, locks",
+      "folder": "packages/workspace",
+      "column": 2,
+      "blocks": [null, "NoteLocks"]
+    },
+    {
+      "title": "Main process",
+      "folder": "electron",
+      "column": 2,
+      "blocks": [null, null, "atomicWriteFile", "saveGuarded"]
+    }
+  ]
+}

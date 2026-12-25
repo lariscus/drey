@@ -79,6 +79,12 @@ describe('DayEntryWriter', () => {
     expect(vaults.read(vaults.a, 'daily/2026/09/2026-09-06.md')).toMatch(/## 00:00\nearly\n$/);
   });
 
+  it('puts an entry written on a topic page under its topic, whoever else writes', async () => {
+    const entries = writer();
+    await Promise.all([entries.add({ text: 'gravel', clipping: null, topic: 'garden' }, NOW), entries.add({ text: 'note', clipping: null }, NOW)]);
+    expect(vaults.read(vaults.a, NOTE)).toMatch(/## 14:32\ngravel\n#garden\n\n## 14:32\nnote\n$/);
+  });
+
   it('gives the entry to the tab that holds unsaved text, also when he types meanwhile, and leaves the file alone', async () => {
     vaults.put(vaults.a, NOTE, 'saved');
     tabs.open = { content: 'saved and typed', dirty: true };

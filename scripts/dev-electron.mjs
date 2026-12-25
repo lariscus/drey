@@ -43,6 +43,7 @@ const STEPS = {
   electron: [
     [tsc, '-p', path.join('electron', 'tsconfig.json')],
     [path.join('scripts', 'bundle-preload.mjs')],
+    [path.join('scripts', 'bundle-code-facts.mjs')],
   ],
   plugins: [[path.join('scripts', 'build-plugins.mjs')]],
 };

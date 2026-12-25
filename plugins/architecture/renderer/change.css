@@ -1,0 +1,212 @@
+/* A planned change in the Architecture view: its report over the picture, its page beside it, and its marks in the picture of a function. */
+.architecture-report {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  max-height: 50%;
+  padding: 6px var(--space-3) 0 var(--space-4); /* guard: the approved picture */
+  overflow-y: auto;
+  border-bottom: 1px solid var(--divider-faint);
+}
+
+.architecture-report > .icon-btn {
+  position: sticky;
+  top: 0;
+  flex: none;
+}
+
+.architecture-report-card {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0 var(--space-2); /* guard: level with the buttons at its sides */
+}
+
+/* The parts begin under the button that folds the report. */
+.architecture-report .cr-rows,
+.architecture-report .cr-findings,
+.architecture-report .cr-unread {
+  margin-left: calc(-28px - var(--space-2)); /* guard: the width of that button */
+}
+
+.architecture-report.is-folded {
+  height: 40px;
+  overflow: hidden;
+}
+
+.architecture-report.is-folded > .icon-btn:first-child svg {
+  transform: rotate(-90deg);
+}
+
+.architecture.has-change .architecture-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.architecture.has-change .architecture-columns > .architecture-panel {
+  width: 42.5%;
+}
+
+.architecture.has-change.is-narrow .architecture-columns > .architecture-panel {
+  width: 100%;
+  height: 45%;
+}
+
+.architecture.has-change :is(.function-panel, .architecture-details) {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.architecture-beside-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) 20px; /* guard: the approved picture */
+}
+
+.architecture-page-tools {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.architecture-page-tools > [inert] {
+  opacity: 0.5;
+}
+
+.architecture-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.architecture-page-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 28px;
+  padding: 0 20px; /* guard: the approved picture */
+}
+
+.architecture-page-head .btn {
+  max-width: 100%;
+  padding-left: 0;
+}
+
+.architecture-page-title {
+  overflow: hidden;
+  color: var(--text-heading);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.architecture-page-lost {
+  margin: var(--space-4) 0;
+  padding: 0;
+  color: var(--text-2);
+  list-style: none;
+}
+
+.architecture-page-lost > li {
+  overflow-wrap: anywhere;
+}
+
+.architecture-page-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 20px var(--space-4); /* guard: the approved picture */
+  overflow-y: auto;
+  user-select: text;
+}
+
+.architecture-why {
+  flex: none;
+  margin: 0;
+  padding: var(--space-1) 20px var(--space-2); /* guard: the approved picture */
+  color: var(--text-4);
+}
+
+/* The marks: each is told by its word and its line, and only then by its colour. */
+.function-box.is-changes,
+.function-label.is-changes {
+  border: 2px solid var(--warning);
+}
+
+.function-box.is-changes {
+  padding-left: var(--space-2);
+}
+
+.function-box-file.is-mark,
+.function-label.is-changes .function-label-how {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.function-box.is-goes,
+.function-label.is-goes {
+  border: 2px dotted var(--danger);
+}
+
+.function-box.is-goes strong,
+.function-label.is-goes .function-label-name {
+  text-decoration: line-through;
+}
+
+.function-box.is-goes .is-mark,
+.function-label.is-goes .function-label-how,
+.function-box-file.is-wrong {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.function-box-file.is-wrong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.function-box .is-wrong svg {
+  margin: 0;
+  color: inherit;
+}
+
+.function-label.is-new {
+  border: 1px dashed var(--text-3);
+}
+
+.function-line.is-new {
+  stroke-dasharray: 6 5;
+}
+
+.function-line.is-goes {
+  stroke: var(--danger);
+  stroke-dasharray: 2 4;
+}
+
+.function-line.is-arrow {
+  stroke-dasharray: none;
+}
+
+.function-box.is-new {
+  border: 2px dashed var(--text-3);
+  background: repeating-linear-gradient(135deg, var(--border-strong) 0 1px, transparent 1px 7px), var(--surface-content);
+}
+
+/* No line of the hatching runs through a word. */
+.function-box.is-new > * {
+  align-self: flex-start;
+  max-width: 100%;
+  padding-inline: 2px; /* guard: only the words are free of the hatching */
+  border-radius: var(--radius-chip);
+  background: var(--surface-content);
+}
+
+.function-box.is-new .is-mark {
+  color: var(--text-4);
+  font-weight: 400;
+}

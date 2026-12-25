@@ -52,10 +52,22 @@ describe('parseChange', () => {
     expect(weaveChange(parseChange(text), () => '## A\n\nold\n', () => '## A\n\nold\n')).toMatchObject({ result: [{ text: `${page}\n` }] });
   });
 
+  it('goes through long runs of one sign in no time', () => {
+    const run = (sign: string): string => sign.repeat(200_000);
+    const started = performance.now();
+    parseChange(chapter('- verdict: changes', '- why: x', `- change: Saver in ${run('/')}x: y`, `- new: Saver in ${run('/')}x; decides: y`));
+    expect(kinds(pageText(`<!-- page: a.md; was: ## ${run(' ')}x`, '## A'))).toContain('refused unreadable_page');
+    weaveChange(parseChange(pageText(`<!-- page: a.md; was: ## ${'#'.repeat(1900)}x -->`, '## A')), () => `# ${run('#')}x`, () => `# ${run('#')}x`);
+    expect(performance.now() - started).toBeLessThan(10_000);
+  });
+
   it('needs only a reason for what fits', () => {
     expect(parseChange(fixture('crowded-header.change'))).toMatchObject({ verdict: 'fits', findings: [] });
     expect(kinds(chapter('- verdict: fits'))).toEqual(['refused no_why']);
     expect(kinds(chapter('- verdict: fits', '- why: x', '- gone: A'))).toEqual(['refused fits_with_items']);
+    expect(kinds(chapter('- verdict: fits', '- why: x', '- decision: ADR-0001 replaced: x'))).toEqual(['refused fits_with_items']);
+    expect(kinds(chapter('- verdict: changes', '- why: x', '- decision: new: x'))).not.toContain('refused changes_without_items');
+    expect(kinds(chapter('- verdict: fits', '- why: x', '- decision: ADR-0001 fits: x'))).toEqual([]);
   });
 
   it('reads the examples of its description', () => {

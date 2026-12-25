@@ -13,6 +13,9 @@
 # What `npm run typecheck` keeps between two runs of this checkout
 /.check-cache/
 
+# Where CI keeps the Electron and electron-builder downloads
+/.cache/
+
 # electron-builder output (installer + portable)
 /release
 

@@ -1,0 +1,28 @@
+above: Shell: gives the view its whole space
+Drey / Plugins / Architecture
+  In the window [entry] (stacked)
+    Waking: is there a view
+    Session: what is shown
+    Side: functions and search
+    FunctionView: one function
+    SystemView: the whole project
+    ComponentView: one component
+    Report: a change in words
+    PagePanel: its page
+  In the main process (stacked)
+    Projects: repositories
+    Readings: keeps the facts
+    Looks: answers the view
+    Pages: reads the pages
+    FunctionPictures: written ways
+    Connections: proves the steps
+    SystemDrawer: counts the parts
+  --
+  Shared rules
+    CodeMap: who uses whom
+    pictureOf: which are shown
+    pictureWith: a change on it
+    usersOfChange: who is affected
+    insideOf: which members
+    Lines: ways and labels
+below: Code reader: facts of one commit | git: commits, read only

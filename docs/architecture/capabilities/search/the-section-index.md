@@ -43,7 +43,7 @@ flowchart TB
 | `SweptNoteIndex` | which notes a round must read, and which text wins | what is in an entry |
 | `NoteSweeper` | when a round runs, and that each note is read only once for all three indexes | who wants which note |
 | `VaultManager.searchableStats` (core) | which notes a round can see at all: none that git ignores | |
-| `sectionRecordsFor` | what an entry looks like | |
+| `sectionRecordsFor` | what an entry looks like, and that a `#word` in the frontmatter is no tag | |
 
 A **round** (in the code: a *sweep*) goes over all notes of one vault, looks at the size and time of each, and opens those that somebody wants.
 

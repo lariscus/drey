@@ -10,6 +10,10 @@ export interface SearchableSection {
   matchHeading?: string;
   /** `heading` is the file's name: the part before the first heading. */
   namedByFile?: boolean;
+  /** 1 to 6, 0 for the part before the first heading. */
+  level?: number;
+  /** Only on a note's first section: the frontmatter the note opens with, and how many lines it takes. */
+  frontmatter?: { readonly yaml: string; readonly lines: number };
   line: number;
   tags: readonly string[];
   text: string;

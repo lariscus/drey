@@ -1,0 +1,111 @@
+/* The open tasks of a topic; global like the page's own styles (`topic-page.css`). */
+.topic-page app-topic-task-list {
+  display: block;
+  margin-bottom: var(--space-5);
+}
+
+.topic-page .topic-tasks-title {
+  font-size: var(--fs-title);
+  line-height: 28px;
+}
+
+.topic-tasks-title span {
+  margin-left: var(--space-1);
+  color: var(--text-4);
+  font-weight: 400;
+}
+
+.topic-page app-topic-task-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topic-page app-topic-task-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+}
+
+.topic-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: calc((var(--fs-body) * 1.6 - var(--space-4)) / 2);
+  padding: 0;
+  border: 1.5px solid var(--field-border);
+  border-radius: var(--radius-chip);
+  background: none;
+  color: transparent;
+  cursor: pointer;
+}
+
+.topic-box app-icon {
+  display: flex;
+}
+
+.topic-box:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.topic-box:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.topic-box[aria-checked='true'] {
+  border-color: var(--success);
+  background: var(--success);
+  color: var(--surface-content);
+}
+
+.topic-task-text {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.topic-task-text:hover {
+  color: var(--text-primary);
+}
+
+.topic-task-text:active {
+  background: var(--press-bg);
+}
+
+.done .topic-task-text {
+  color: var(--text-4);
+  text-decoration: line-through;
+}
+
+.topic-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-4);
+  font-size: var(--fs-text);
+  line-height: calc(var(--fs-body) * 1.6);
+  height: calc(var(--fs-body) * 1.6);
+  white-space: nowrap;
+}
+
+.topic-page li:not(.done) .topic-badge.late {
+  color: var(--danger);
+}
+
+.topic-page li:not(.done) .topic-badge.today {
+  color: var(--accent);
+}

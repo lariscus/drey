@@ -1,5 +1,6 @@
 import { composeCapture, withEntryAtEnd } from '../../shared/entry-compose';
 import { i18n } from '../../shared/i18n';
+import { composeTopicEntry } from '../../shared/topic-entry';
 import { formatDate } from '../../shared/timestamp';
 import type { DailyNoteManager, DailyNotePlace } from '../daily-note';
 import type { OpenDocsBridge } from '../ipc';
@@ -15,6 +16,8 @@ const ORIGIN = 'quick-capture';
 export interface SlipEntry {
   readonly text: string;
   readonly clipping: Uint8Array | null;
+  /** The topic the entry is written under: a bare tag name. */
+  readonly topic?: string;
 }
 
 export interface DayEntryDeps {
@@ -43,20 +46,21 @@ export class DayEntryWriter {
 
   constructor(private readonly deps: DayEntryDeps) {}
 
-  /** `now` is the moment of saving: it names the day and the time. */
-  add(entry: SlipEntry, now: Date = new Date()): Promise<void> {
+  /** `now` is the moment of saving: it names the day and the time. Answers the note that has the entry. */
+  add(entry: SlipEntry, now: Date = new Date()): Promise<DailyNotePlace> {
     const run = this.last.then(() => this.write(entry, now));
     this.last = run.catch(() => undefined);
     return run;
   }
 
-  private async write({ text, clipping }: SlipEntry, now: Date): Promise<void> {
+  private async write({ text, clipping, topic }: SlipEntry, now: Date): Promise<DailyNotePlace> {
     const { days, vault } = this.deps;
     const place = days.reachablePlaceOf(formatDate(now));
     const pattern = await days.entryPattern();
     const picture = clipping === null ? null : await vault.saveAsset(clipping, 'png', place.path, place.vaultId);
     const parts = [text.trimEnd(), ...(picture === null ? [] : [`![](${picture})`])];
-    const block = composeCapture(parts.filter((part) => part !== '').join('\n\n'), pattern, now);
+    const whole = parts.filter((part) => part !== '').join('\n\n');
+    const block = topic === undefined ? composeCapture(whole, pattern, now) : composeTopicEntry(whole, topic, pattern, now);
     try {
       await this.put(place, block, now);
     } catch (error) {
@@ -68,6 +72,7 @@ export class DayEntryWriter {
     if (picture !== null) {
       this.deps.announce({ vaultId: place.vaultId, changedPaths: [], deletedPaths: [], otherPaths: [besideNote(place.path, picture)] });
     }
+    return place;
   }
 
   private async put(place: DailyNotePlace, block: string, now: Date): Promise<void> {

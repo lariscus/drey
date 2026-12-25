@@ -19,7 +19,7 @@ const NO_TEXT = {
 
 /** @param {string} root the repository root */
 export function vendoredLicenses(root) {
-  return [drawio(root), conpty(root), three(root), fflate(root), gemoji(root), lucide(root)];
+  return [drawio(root), conpty(root), three(root), fflate(root), gemoji(root), lucide(root), typescript(root)];
 }
 
 /**
@@ -151,4 +151,11 @@ function gemoji(root) {
 /** The icon path data copied into the app and the plugins (`src/app/icons/icon.ts`). */
 function lucide(root) {
   return entry('Lucide (icon path data)', 'vendored', 'ISC AND MIT', 'https://github.com/lucide-icons/lucide', null, textOf(root, 'scripts/licences/lucide.LICENSE.txt'));
+}
+
+/** The compiler beside the reader of code (`scripts/bundle-code-facts.mjs`); for the checkout itself it is only a tool. */
+function typescript(root) {
+  const { version, license } = jsonOf(root, 'node_modules/typescript/package.json');
+  const texts = ['LICENSE.txt', 'ThirdPartyNoticeText.txt'].map((file) => textOf(root, `node_modules/typescript/${file}`).trim());
+  return entry('TypeScript (reads code for the architecture facts)', version, license, 'https://github.com/microsoft/TypeScript', 'Microsoft Corporation', `${texts.join('\n\n')}\n`);
 }

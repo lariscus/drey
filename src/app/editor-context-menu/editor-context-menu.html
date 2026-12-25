@@ -87,6 +87,17 @@
         }
       }
 
+      <!-- On a topic. -->
+      @if (tag(); as topic) {
+        <div class="ctx-sep"></div>
+        <button type="button" role="menuitem" data-op="openTopic" (click)="runForTag('topic.open')">
+          <span class="ck"><app-icon name="hash" /></span><span class="lbl">{{ 'topic.menu.open' | t: { topic } }}</span>
+        </button>
+        <button type="button" role="menuitem" data-op="searchTopic" (click)="runForTag('search.open')">
+          <span class="ck"><app-icon name="search" /></span><span class="lbl">{{ 'topic.search' | t: { topic } }}</span>
+        </button>
+      }
+
       <!-- What plugins offer on the clicked element: an image's Recognize text, Edit diagram. -->
       @if (groups().element.length > 0) {
         @if (!onImage()) {

@@ -31,6 +31,11 @@ describe('renameTagInContent', () => {
     expect(patch?.occurrences).toBe(2);
   });
 
+  it('leaves the frontmatter as it is: no tag stands there', () => {
+    const patch = renameTagInContent('---\ntags: #old\n---\nabout #old\n', 'old', 'new', false);
+    expect(patch).toMatchObject({ after: '---\ntags: #old\n---\nabout #new\n', occurrences: 1 });
+  });
+
   it('is case-insensitive on the source and writes the normalized target', () => {
     const patch = renameTagInContent('Heute #Old gelesen.', 'old', 'new', false);
     expect(patch?.after).toBe('Heute #new gelesen.');

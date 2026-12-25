@@ -11,6 +11,7 @@
     "test-support/look/*.ts",
     "packages/**/*.spec.ts",
     "packages/companion/src/**/*.ts",
+    "packages/code-facts/src/**/*.ts",
     "plugins/*/shared/message-keys.d.ts"
   ]
 }

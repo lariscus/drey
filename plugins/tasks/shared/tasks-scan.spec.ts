@@ -148,6 +148,10 @@ describe('scanTasks', () => {
   });
 
   describe('section tags', () => {
+    it('are not read from the frontmatter', () => {
+      expect(scanTasks('a.md', '---\ntags: #garden\n---\n- [ ] water\n')[0]!.tags).toEqual([]);
+    });
+
     it('attaches the containing section’s inline tags to a task', () => {
       const doc =
         '## Projekt Alpha #project #kunde\n\n- [ ] draft the brief\n- [x] send invoice #buchhaltung\n';

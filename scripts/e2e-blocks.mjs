@@ -17,6 +17,7 @@
 /** @type {Readonly<Record<string, readonly string[]>>} */
 export const E2E_BLOCKS = {
   'answer-diagram.spec.ts': ['base'],
+  'architecture.spec.ts': ['plugin:architecture'],
   'areas.spec.ts': ['base'],
   'assistant-selection-chip.spec.ts': ['plugin:assistant', 'base'],
   'assistant-steady.spec.ts': ['plugin:assistant', 'base'],
@@ -106,6 +107,7 @@ export const E2E_BLOCKS = {
   'terminal-find.spec.ts': ['plugin:terminal'],
   'terminal-type-command.spec.ts': ['plugin:terminal'],
   'terminal.spec.ts': ['plugin:terminal'],
+  'topic-page.spec.ts': ['base', 'plugin:tasks'],
   'undo.spec.ts': ['base'],
   'voice.spec.ts': ['plugin:voice', 'plugin:assistant', 'base'],
   'window-zoom.spec.ts': ['base'],

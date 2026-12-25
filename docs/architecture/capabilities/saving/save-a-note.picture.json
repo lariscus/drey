@@ -1,0 +1,82 @@
+{
+  "name": "Save a note",
+  "page": "from-keystroke-to-file.md",
+  "sentence": "You press Ctrl+S, and the text is in the file. If it cannot get there, the tab stays dirty and you read why.",
+  "way": [
+    { "does": "You type. The new text is in the tab, and the file still has the old one.", "block": "EditorService", "method": "updateBuffer" },
+    { "does": "You press Ctrl+S. When the saves before it are done, the tab is handed over to be saved.", "from": "EditorService", "in": "saveNow", "to": "DocSaveService", "name": "saveToVault" },
+    { "does": "The window sends the text to the main process, and with it the time the file had when the tab read it.", "from": "DocSaveService", "in": "saveToVault", "to": "NoteManager", "name": "note:save" },
+    { "does": "The updated: field is set to now if the note has one. Then the write is asked for.", "from": "NoteManager", "in": "saveNote", "to": "VaultManager", "name": "writeGuarded" },
+    { "does": "The path becomes a file of the vault, and the write goes to the one class that may replace a note.", "from": "VaultManager", "in": "writeGuarded", "to": "GuardedNoteWriter", "name": "write" },
+    { "does": "The note is locked. Until this save is done, nobody else writes it, not even Drey Service for your phone.", "from": "GuardedNoteWriter", "in": "write", "to": "NoteLocks", "name": "forFile" },
+    { "does": "The file is read, and its time is compared with the one the tab knew. It is the same, so nobody has written in between.", "block": "GuardedNoteWriter", "method": "writeHeld" },
+    { "does": "The old text is kept as a version, unless the note got one in the last five minutes.", "from": "GuardedNoteWriter", "in": "keepVersion", "to": "NoteHistoryStore", "name": "capture" },
+    { "does": "The new text takes the place of the old file in one go. After that the lock is free again.", "from": "GuardedNoteWriter", "in": "replace", "to": "atomicWriteFile", "name": "replace" },
+    { "does": "The note is on disk. Now the plugins are to hear of it.", "from": "NoteManager", "in": "saveNote", "to": "PluginHost", "name": "emitNoteSaved" },
+    { "does": "Each plugin that listens is called, one after another. One of them may still change the note.", "from": "PluginHost", "in": "emitNoteSaved", "to": "Plugins", "name": "save.onNoteSaved" },
+    { "does": "The tab takes the text and the time as they are on disk. It is clean, unless you typed on.", "block": "DocSaveService", "method": "adoptWritten" }
+  ],
+  "sideWays": [
+    {
+      "name": "Only after a conflict",
+      "steps": [
+        { "does": "The file has another time than the tab knew. Nothing is written, and what is on disk goes back to the window.", "block": "GuardedNoteWriter", "method": "writeHeld" },
+        { "does": "If the text is different too, you see both texts and choose.", "from": "DocSaveService", "in": "ask", "to": "ConflictService", "name": "ask" },
+        { "does": "What you chose is sent again, now meant for the file you have just seen.", "from": "DocSaveService", "in": "saveToVault", "to": "NoteManager", "name": "note:save" },
+        { "does": "This time the replaced text is always kept as a version.", "from": "GuardedNoteWriter", "in": "keepVersion", "to": "NoteHistoryStore", "name": "capture" }
+      ]
+    },
+    {
+      "name": "Only when a plugin saves the file itself, such as a ticket",
+      "steps": [
+        { "does": "The plugin gets the text and answers for the check. Nothing after this step of the main way happens in the main process.", "block": "NoteManager", "method": "saveNote" }
+      ]
+    },
+    {
+      "name": "Only when the note saves itself",
+      "steps": [
+        { "does": "The on-save steps of the plugins are left out. The host is only told that the note was written.", "from": "NoteManager", "in": "saveNote", "to": "PluginHost", "name": "noteWritten" },
+        { "does": "The plugins that keep an index read the note again.", "from": "PluginHost", "in": "emitVaultChange", "to": "Plugins", "name": "vault.onChanged" }
+      ]
+    },
+    {
+      "name": "Only when the tab has no file yet",
+      "steps": [
+        { "does": "You are asked for a place.", "from": "EditorService", "in": "saveAs", "to": "VaultManager", "name": "vault:pick-save-path" },
+        { "does": "The text is written there.", "from": "EditorService", "in": "saveAs", "to": "DocSaveService", "name": "writeCopy" }
+      ]
+    },
+    {
+      "name": "Only when the file lies outside your vaults",
+      "steps": [
+        { "does": "It takes a way of its own with the same check. That way is not in this picture.", "from": "EditorService", "in": "saveNow", "to": "DocSaveService", "name": "saveExternal" }
+      ]
+    }
+  ],
+  "lanes": [
+    {
+      "title": "Window",
+      "folder": "src/app",
+      "column": 0,
+      "blocks": ["EditorService", "DocSaveService", "ConflictService"]
+    },
+    {
+      "title": "Main process",
+      "folder": "electron",
+      "column": 1,
+      "blocks": ["PluginHost", "NoteManager", "VaultManager", "atomicWriteFile"]
+    },
+    {
+      "title": "Plugins",
+      "folder": "plugins",
+      "column": 2,
+      "blocks": ["Plugins"]
+    },
+    {
+      "title": "Package",
+      "folder": "packages/workspace",
+      "column": 2,
+      "blocks": [null, "NoteLocks", "GuardedNoteWriter", "NoteHistoryStore"]
+    }
+  ]
+}

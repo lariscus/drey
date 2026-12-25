@@ -14,7 +14,7 @@ import {
 import { registerPrivilegedSchemes, registerProtocolHandlers } from './app-protocols';
 import { buildAppServices, syncMcpHttpTransport, type AppServices } from './app-services';
 import { CaptureHotkey } from './capture-hotkey';
-import { QuickCapture, slipTags } from './quick-capture';
+import { DayEntryWriter, QuickCapture, slipTags } from './quick-capture';
 import { pinChromiumLanguage } from './chromium-language';
 import { GlobalShortcuts } from './global-shortcuts';
 import type { DailyNoteManager } from './daily-note';
@@ -378,12 +378,15 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
     registerProtocolHandlers(vaultManager, pluginHost);
     // The quick-capture key: it opens a slip over whatever program is in front and leaves the main window where it
     // is. Its chord is the user's (`keybindings.capture`); registered below once the startup round is through.
-    const capture = new QuickCapture({
+    const dayEntries = new DayEntryWriter({
       days: dailyNotes,
       vault: vaultManager,
       notes: built.noteManager,
       tabs: openDocsBridge,
       announce: (changes) => vaultAnnouncer.announceExternal(changes),
+    });
+    const capture = new QuickCapture({
+      entries: dayEntries,
       config: () => appConfig.get(),
       openNote: () => void openTodayDailyNote(dailyNotes),
       tags: slipTags(pluginHost),
@@ -410,6 +413,8 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       vaultManager,
       workspaces: built.workspaces,
       dailyNotes,
+      topicPages: built.topicPages,
+      dayEntries,
       noteManager: built.noteManager,
       appConfig,
       llm,

@@ -36,6 +36,9 @@ asarUnpack:
   - '**/node_modules/dictionary-en/**'
   # Spawned by an EXTERNAL `node` (an MCP client) -- cannot live in the asar.
   - 'dist-electron/electron/mcp/stdio-bridge.js'
+  # The reader of code (docs/architecture/building-blocks/code-reader/README.md): a program of its own that may read
+  # only its own folder, and reads it by plain paths.
+  - 'dist-electron/code-facts/**'
   # The first native module (ADR-0122): node-pty's .node files, conpty.dll and
   # OpenConsole.exe cannot load from inside an asar, and it starts a worker
   # thread and forks a helper from its own folder. The terminal plugin's PTY
@@ -50,6 +53,8 @@ npmRebuild: false
 files:
   - 'dist-electron/**/*.js'
   - 'dist-electron/**/*.json'
+  # The reader of code has its own file set, the last entry of this list.
+  - '!dist-electron/code-facts/**'
   # Plugin renderer stylesheets (the .js/.json globs above already carry
   # the plugin mains, manifests and renderer modules).
   - 'dist-electron/plugins/**/*.css'
@@ -90,6 +95,12 @@ files:
   - '!**/node_modules/node-pty/prebuilds/*/winpty*'
   - '!**/node_modules/node-pty/lib/**/*.test.js'
   - '!**/node_modules/node-pty/lib/**/*.map'
+  # The reader of code: electron-builder leaves every `.d.ts` out of the main file set, and the
+  # reader needs those of the language. It stays last: an entry with `from` ends the list above,
+  # and an exclusion after it no longer holds for the files before it.
+  - from: 'dist-electron/code-facts'
+    to: 'dist-electron/code-facts'
+    filter: ['**/*']
 
 # The BrowserWindow / taskbar icon at runtime (win.icon below covers the
 # exe + installer). Copied to resources/ ; main.ts reads it from

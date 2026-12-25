@@ -16,7 +16,7 @@ Spring checklist for #sailing.
 Sizes are in [[Harbour list#Berths|the berth list]].
 ```
 
-There are several ways back to it. You can type `fenders` into the Search panel, or click on `#todo` with `Ctrl` held down. You can type `trip` to open the file by its name. You can look at your open tasks, or at the notes that link to *Harbour list*. Or you ask the Assistant, and it searches for you. This page explains what happens in each case, and which part of Drey does the work.
+There are several ways back to it. You can type `fenders` into the Search panel, or for `#todo`. You can type `trip` to open the file by its name. You can look at your open tasks, or at the notes that link to *Harbour list*. Or you ask the Assistant, and it searches for you. This page explains what happens in each case, and which part of Drey does the work.
 
 Search has to meet these goals:
 
@@ -29,7 +29,8 @@ Search has to meet these goals:
 
 | Search | Who asks, and how | Looks at | A hit is |
 |---|---|---|---|
-| **Search panel** | Owner, `Ctrl+Shift+F`, or `Ctrl` and a click on a tag | Text and tags of all notes, or of one | A section |
+| **Search panel** | Owner, `Ctrl+Shift+F` | Text and tags of all notes, or of one | A section |
+| **[Page of a topic](topic-page.md)** | Owner, by a click on a tag | Tags of all notes | A section, whole and by date |
 | **Tasks panel** | Owner | Task lines | A task |
 | **Find in note** | Owner, `Ctrl+F` | The text of the open document | A place in the text |
 | **Go to file** | Owner, `Ctrl+P` | Names and paths of all files | A file |

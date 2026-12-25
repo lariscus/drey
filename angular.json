@@ -53,6 +53,8 @@
               "libs/cards/src/question-card.css",
               "libs/cards/src/decision-card.css",
               "libs/cards/src/plan-card.css",
+              "libs/cards/src/change-report.css",
+              "libs/cards/src/change-report-page.css",
               "libs/board-surface/src/board-surface.css",
               {
                 "input": "src/app/pickers/pickers.css",

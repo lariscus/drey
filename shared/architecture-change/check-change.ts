@@ -35,6 +35,7 @@ export function checkChange(change: PlannedChange, code: CodeReading, pageOf: Re
     decisions: change.decisions.map((one) => ({ ...one, standing: standing(one.line, one.stance !== 'new'), path: check.decision(one.id)?.path ?? null })),
     affected: check.affected(),
     usersUnknown: check.usersUnknown(),
+    unsure: check.unsure(),
     pages: pages.pages,
     pagesNotCompared: pages.notCompared,
     codeUnread,

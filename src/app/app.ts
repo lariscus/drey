@@ -52,6 +52,7 @@ import { NewWorkspaceDialog, NoDocument, WorkspaceService } from './workspace';
 import { LiveBuildsButton } from './live/live-builds-button';
 import { WindowChromeService } from './titlebar';
 import { StatusBar } from './status-bar/status-bar';
+import { TopicTabService } from './topic-page';
 import { SettingsTabService } from './settings/settings-tab.service';
 import { EditorContextMenu } from './editor-context-menu/editor-context-menu';
 import { EditorContextMenuService } from './editor-context-menu/editor-context-menu.service';
@@ -125,6 +126,8 @@ export class App {
   private readonly settingsTab = inject(SettingsTabService);
   /** Registers the `panel` doc kind before the session restores a panel standing as a tab (req-853). */
   private readonly panelTabs = inject(PanelTabService);
+  /** The same for the topic pages, and their command. */
+  private readonly topicTabs = inject(TopicTabService);
   protected readonly dock = inject(DockService);
   protected readonly zen = inject(ZenService);
   protected readonly views = inject(ViewService);

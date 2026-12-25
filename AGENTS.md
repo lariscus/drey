@@ -78,7 +78,7 @@ None is broken without an ADR. Detail: `docs/agents/architecture.md`.
 | `shared/` | pure logic of both sides, IPC contract, plugin SDK |
 | `libs/`, `apps/` | framework-free editor, cards, board; the window of Drey Service and the quick note |
 | `plugins/<id>/` | one feature each |
-| `packages/` | host-free packages: workspace, web tools, companion, Drey Service |
+| `packages/` | host-free packages: workspace, web tools, companion, Drey Service, the reader of code |
 | `e2e/`, `test-support/` | Playwright specs of the built app; helpers and guards the unit specs share |
 | `scripts/` | build, test and check tools behind `npm run` |
 | `docs/`, `specs/` | architecture, decisions, manual; file formats |
@@ -119,7 +119,8 @@ function and meaning; as few optical axes and indentations as possible; no textu
 
 The commit message says what changed and why; there is no changelog and no status line. In the same change:
 
-- `specs/frontmatter-schema.md` or `specs/architecture-change.md` when a file format changes;
+- `specs/frontmatter-schema.md`, `specs/architecture-change.md` or `specs/architecture-pictures.md` when a file format
+  changes;
 - `docs/manual/manual.md` only when behaviour the user sees changes;
 - the page `node scripts/arch-docs.mjs pages <path>` names, when the change makes a sentence of it false;
 - architecture docs only through the `architecture-documentation` skill and its triggers; ADRs

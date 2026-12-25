@@ -94,7 +94,7 @@ export const nameOf = ({ level, text }: Pick<PageHeading, 'level' | 'text'>): st
 /** `## Heading ##` is `## Heading`. */
 function withoutClosing(step: string): string {
   const text = step.trim();
-  const open = text.replace(/#+$/, '');
+  const open = text.replace(/(?<!#)#+$/, '');
   return open !== text && /\s$/.test(open) ? open.trimEnd() : text;
 }
 

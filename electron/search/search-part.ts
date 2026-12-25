@@ -104,9 +104,10 @@ function answerPanel(ctx: MainPluginContext, index: SectionIndex, sections: Sect
  * Search's main half, a part of the base: the section index over the open workspace, the provider every reader of notes
  * asks, and Replace in the files. The plugin host activates it like a plugin, before the first one, so it reads and
  * writes through the same guards (Private folders, ignored files, conflicts, versions). `patterns` runs the regular
- * expressions; without it they run in this process, which only a unit spec wants.
+ * expressions; without it they run in this process, which only a unit spec wants. `publish` hands the index to the
+ * composition root, for the other base parts that read it (the topic page).
  */
-export function createSearchPart(patterns: PatternRunner | null): MainPluginModule {
+export function createSearchPart(patterns: PatternRunner | null, publish: (index: SectionIndex) => void = () => undefined): MainPluginModule {
   return {
     activate(ctx) {
       const { appConfig, vault, search } = ctx;
@@ -114,6 +115,7 @@ export function createSearchPart(patterns: PatternRunner | null): MainPluginModu
         (request) => vault.sweepNotes(request),
         () => [appConfig.get().templates.dir, appConfig.get().templates.promptsDir],
       );
+      publish(index);
       const sections = new SectionSearch(index, patterns);
       const announce = (): void => search.notifyChanged();
       const coverage = new Coverage(vault, index, announce);

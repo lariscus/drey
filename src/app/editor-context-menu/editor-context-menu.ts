@@ -14,6 +14,7 @@ import { TABLE_OPS, applyTableEdit, tableAt, tableOpAllowed, type TableOp } from
 import { dispatchEdit } from '@markdown-surface/toolbar-dispatch';
 import { hasCellRect, tableClip, writeClip } from '@markdown-surface/live-preview/table-cell-select';
 import type { ContextMenuItem } from '../../../shared/plugin-api/renderer';
+import { tagAt } from '../editor/tags';
 import { EditorPrefsService } from '../editor/editor-prefs.service';
 import { EditorContextMenuService } from './editor-context-menu.service';
 import { contextMenuGroups } from './context-menu-groups';
@@ -151,6 +152,23 @@ export class EditorContextMenu {
     const pos = this.clickPos();
     return view === null || pos === null || this.tableFrom() !== null ? null : linkAt(view.state, pos);
   });
+
+  /** The topic under the click: its page, and the way to the search. */
+  protected readonly tag = computed<string | null>(() => {
+    const view = this.view();
+    const pos = this.clickPos();
+    const target = this.svc.menuTarget();
+    if (view === null || pos === null || target?.surface !== 'editor' || (target.docPath !== null && !this.editor.isMarkdown(target.docPath))) {
+      return null;
+    }
+    return tagAt(view.state, pos);
+  });
+
+  protected runForTag(command: 'topic.open' | 'search.open'): void {
+    const tag = this.tag();
+    this.close();
+    this.keys.run(command, { tag });
+  }
 
   protected readonly canOpenLink = computed(() => this.view()?.state.facet(linkOpener) != null);
   protected readonly canEditLink = computed(() => this.editView() !== null);

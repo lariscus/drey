@@ -164,7 +164,7 @@ describe('TrayController', () => {
 
     calls.views.mockResolvedValueOnce({ notes: { ...view, waiting: 1 } });
     await tray.refresh();
-    expect([trays[0]!.image, trays[0]!.tooltip]).toEqual(['tray:needs-you', 'Drey Service · needs you']);
+    expect([trays[0]!.image, trays[0]!.tooltip]).toEqual(['tray:waiting', 'Drey Service · needs you']);
 
     calls.status.mockResolvedValueOnce({ components: { sync: { state: 'failed' } } });
     await tray.refresh();

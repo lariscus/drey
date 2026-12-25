@@ -7,6 +7,8 @@ import type { PagePlace, PageStep } from './planned-change';
 /** Every comment that begins with the word: one that is written wrongly must not pass for an ordinary comment. */
 const BEGINS = /^\s*<!--\s*pages?\b/i;
 const PAGE = /^<!--\s*page:\s*(.+?\.md)\s*(?:;\s*(?:(new|gone)|(was|intro|after|before|gone):\s*(#{1,6} .+?)))?\s*-->\s*$/i;
+/** No page line is longer; a longer one would keep the patterns busy for minutes. */
+const MOST_LINE = 2000;
 /** The same without a slip of form. */
 const EXACT = /^<!-- page: .+?\.md(?:; (?:new|gone|(?:was|intro|after|before|gone): #{1,6} .+?))? -->$/;
 const PLACES: Readonly<Record<string, PagePlace>> = { was: 'section', intro: 'intro', after: 'after', before: 'before', gone: 'gone' };
@@ -77,9 +79,9 @@ export class PageTexts {
   }
 
   private mark(text: string, line: number): void {
-    const [, page, whole, place, address = ''] = PAGE.exec(text) ?? [];
+    const [, page, whole, place, address = ''] = (text.length > MOST_LINE ? null : PAGE.exec(text)) ?? [];
     if (page === undefined || !isPagePath(page)) {
-      this.findings.push(findingOf('unreadable_page', line, { name: text }));
+      this.findings.push(findingOf('unreadable_page', line, { name: text.slice(0, MOST_LINE) }));
       this.outside = true;
       return;
     }

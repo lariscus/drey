@@ -40,6 +40,7 @@
  * never marks a task done; the box / `#task/done` decides.
  */
 
+import { frontmatterEnd, frontmatterLineCount } from '../../../shared/frontmatter-end.js';
 import { fencedLineFlags } from '../../../shared/markdown/fences.js';
 import { extractInlineTags, splitSections, tagSetMatches } from './support.js';
 
@@ -268,17 +269,22 @@ function stripTaskMarkers(text: string): string {
 /**
  * The heading-sections of `content` as `[startLine, endLine, tags]`, so a
  * task line can be mapped to the inline tags of the section it sits in.
- * Reuses `splitSections` -- the exact unit the tag search reports on.
+ * Reuses `splitSections` -- the exact unit the tag search reports on. The frontmatter carries no tag (ADR-0017).
  */
 function sectionTagRanges(
   content: string,
 ): { start: number; end: number; tags: readonly string[] }[] {
-  const sections = splitSections(content);
+  const sections = splitSections(blankFrontmatter(content));
   return sections.map((s, i) => ({
     start: s.line,
     end: i + 1 < sections.length ? sections[i + 1].line - 1 : Number.MAX_SAFE_INTEGER,
     tags: extractInlineTags(`${s.heading}\n${s.text}`),
   }));
+}
+
+/** `content` with empty lines for its frontmatter: every other line keeps its number. */
+function blankFrontmatter(content: string): string {
+  return '\n'.repeat(frontmatterLineCount(content)) + content.slice(frontmatterEnd(content));
 }
 
 /** Every task line in `content`, in document order. */

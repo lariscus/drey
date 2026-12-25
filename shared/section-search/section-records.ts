@@ -11,15 +11,18 @@
  * search uses it on the live buffer of an open tab, so an unsaved edit is
  * searched exactly as it will be once saved.
  */
-import { extractInlineTags } from '../tag-grammar.js';
+import { frontmatterBlock, frontmatterLineCount } from '../frontmatter-end.js';
 import { NOTE_FILE } from '../wikilinks.js';
 import { splitSections } from '../heading-sections.js';
 import { foldedHayOf } from './match.js';
+import { sectionTagReader } from './section-tags.js';
 import type { SearchableSection } from './types.js';
 
 export function sectionRecordsFor(path: string, content: string): SearchableSection[] {
   const base = path.slice(path.lastIndexOf('/') + 1);
   const out: SearchableSection[] = [];
+  const tagsOf = sectionTagReader(content);
+  const yaml = frontmatterBlock(content)?.yaml;
   for (const section of splitSections(content)) {
     const heading = section.heading || base;
     const record: SearchableSection = {
@@ -27,8 +30,10 @@ export function sectionRecordsFor(path: string, content: string): SearchableSect
       heading,
       matchHeading: section.heading || base.replace(NOTE_FILE, ''),
       ...(section.heading === '' ? { namedByFile: true } : {}),
+      level: section.level,
+      ...(out.length === 0 && yaml !== undefined ? { frontmatter: { yaml, lines: frontmatterLineCount(content) } } : {}),
       line: section.line,
-      tags: extractInlineTags(`${section.heading}\n${section.text}`),
+      tags: tagsOf(section),
       text: section.text,
       textLine: section.textLine,
       textColumn: section.textColumn,

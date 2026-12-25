@@ -1,0 +1,73 @@
+<!-- i18n: catalog -->
+<div class="topic-bar">
+  <span class="topic-counts">{{ counts() }}</span>
+  @if (session().outdated()) {
+    <button type="button" class="icon-btn topic-news" [title]="'topic.outdated' | t" [attr.aria-label]="'topic.outdated' | t" (click)="refresh()">
+      <app-icon name="refresh-cw" />
+    </button>
+  }
+  <button type="button" class="icon-btn" [title]="'topic.search' | t: { topic: session().topic }" [attr.aria-label]="'topic.search' | t: { topic: session().topic }" (click)="search()">
+    <app-icon name="search" />
+  </button>
+  <button #more type="button" class="icon-btn" aria-haspopup="menu" [attr.aria-expanded]="menuAt() !== null" [title]="'topic.menu' | t" [attr.aria-label]="'topic.menu' | t" (click)="toggleMenu()">
+    <app-icon name="more-horizontal" />
+  </button>
+</div>
+
+<div #scroller class="topic-scroll" (scroll)="scrolled()">
+  <div class="topic-column">
+    <h1 #title tabindex="-1"><span class="topic-pill" [style.color]="pill().fg" [style.background]="pill().bg">#{{ session().topic }}</span></h1>
+    @if (session().failed(); as reason) {
+      <app-state kind="failed" [text]="'topic.failed' | t: { reason }" [actionLabel]="'topic.retry' | t" (action)="refresh()" />
+    }
+    @if (unread().length > 0) {
+      <p class="topic-unread">{{ 'search.unread' | t: { places: unread().join(', ') } }}</p>
+    }
+    @if (page(); as shown) {
+      @if (session().tasks().length > 0) {
+        <app-topic-task-list [session]="session()" />
+      }
+      @if (shown.byMonth) {
+        @for (month of session().months.shown(); track month.month) {
+          <h2 class="topic-month">
+            <button type="button" [attr.aria-expanded]="month.open" (click)="session().months.toggle(month.month)">
+              <app-icon [name]="month.open ? 'chevron-down' : 'chevron-right'" /><b>{{ monthName(month.month) }}</b><span>{{ month.count }}</span>
+            </button>
+          </h2>
+          @if (month.open) {
+            @for (entry of month.entries; track entry.id + entry.text) {
+              <app-topic-entry [entry]="entry" [level]="3" [whole]="isWhole(entry)" (wholeChange)="session().toggleWhole(entry.id, $event)" />
+            }
+            @if (month.count > month.entries.length) {
+              <button type="button" class="topic-more topic-rest" (click)="session().months.more(month.month)">
+                <app-icon name="chevron-down" /><span>{{ 'topic.more' | t: { count: month.count - month.entries.length } }}</span>
+              </button>
+            }
+          }
+        }
+      } @else {
+        @for (entry of shown.entries; track entry.id + entry.text) {
+          <app-topic-entry [entry]="entry" [whole]="isWhole(entry)" (wholeChange)="session().toggleWhole(entry.id, $event)" />
+        } @empty {
+          <app-state kind="empty" [text]="'topic.empty' | t" />
+        }
+      }
+    } @else if (isSlow() && session().failed() === null) {
+      <app-state kind="loading" />
+    }
+  </div>
+</div>
+
+<div class="topic-write">
+  <app-topic-composer class="topic-column" [session]="session()" [pill]="pill()" />
+</div>
+
+@if (menuAt(); as at) {
+  <div class="topic-menu-back" appOverlayGuard (click)="closeMenu()" (contextmenu)="$event.preventDefault(); closeMenu()"></div>
+  <nav class="topic-menu" role="menu" [attr.aria-label]="'topic.menu' | t" [style.left.px]="at.x" [style.top.px]="at.y">
+    <button type="button" role="menuitem" (click)="refresh()"><span></span>{{ 'topic.menu.refresh' | t }}</button>
+    <button type="button" role="menuitemcheckbox" [attr.aria-checked]="session().allWhole()" (click)="toggleAllWhole()">
+      <span>@if (session().allWhole()) {<app-icon name="check" />}</span>{{ 'topic.menu.whole' | t }}
+    </button>
+  </nav>
+}

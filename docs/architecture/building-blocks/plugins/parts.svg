@@ -62,6 +62,10 @@
 <rect x="508" y="336" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="606" y="363" font-size="15" text-anchor="middle" font-weight="600">Blender <tspan fill="#2F6FAB">&#9656;</tspan></text>
 </a>
+<a href="architecture/README.md">
+<rect x="508" y="392" width="196" height="44" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="606" y="419" font-size="15" text-anchor="middle" font-weight="600">Architecture <tspan fill="#2F6FAB">&#9656;</tspan></text>
+</a>
 <rect x="730" y="134" width="224" height="316" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
 <text x="744" y="157" font-size="15" font-weight="700">Answers in chats</text>
 <a href="assistant/README.md">

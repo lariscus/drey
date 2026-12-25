@@ -266,6 +266,11 @@ const dreyApi: DreyApi = {
     ipcRenderer.on(IPC_CHANNELS.searchChanged, wrapped);
     return () => ipcRenderer.removeListener(IPC_CHANNELS.searchChanged, wrapped);
   },
+  topicPage: (topic) => ipcRenderer.invoke(IPC_CHANNELS.topicPage, topic),
+  topicState: (topic) => ipcRenderer.invoke(IPC_CHANNELS.topicState, topic),
+  topicMonth: (request) => ipcRenderer.invoke(IPC_CHANNELS.topicMonth, request),
+  topicWrite: (topic, text) => ipcRenderer.invoke(IPC_CHANNELS.topicWrite, topic, text),
+  topicSetDone: (task, done) => ipcRenderer.invoke(IPC_CHANNELS.topicSetDone, task, done),
   getConfig: (): Promise<AppConfig> => ipcRenderer.invoke(IPC_CHANNELS.configGet),
   changeConfig: (change: ConfigChange): Promise<AppConfig> =>
     ipcRenderer.invoke(IPC_CHANNELS.configChange, change),

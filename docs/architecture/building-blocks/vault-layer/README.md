@@ -123,7 +123,7 @@ Comments and suggestions of a note lie in a second file beside it. `CommentFiles
 
 ### `SectionIndex`: all sections, for the search
 
-`SectionIndex` keeps each heading with its text and tags in memory, for each vault of the open workspace. `SectionSearch` answers from it, and `ReplaceBackend` changes notes through the guarded writer. Together with `PatternRunner`, which runs regular expressions on a thread, they are the main half of Search (`electron/search/`). The [Plugin host](../plugin-host/README.md#parts-of-the-core-that-start-like-a-plugin) starts it. ([The section index](../../capabilities/search/the-section-index.md))
+`SectionIndex` keeps each heading with its text and tags in memory, for each vault of the open workspace. `SectionSearch` answers from it, `TopicPages` puts the [page of a topic](../../capabilities/topic-page.md) together from it, and `ReplaceBackend` changes notes through the guarded writer. Together with `PatternRunner`, which runs regular expressions on a thread, they are the main half of Search (`electron/search/`). The [Plugin host](../plugin-host/README.md#parts-of-the-core-that-start-like-a-plugin) starts it. ([The section index](../../capabilities/search/the-section-index.md))
 
 ### `NoteSweeper`: one pass over all notes
 

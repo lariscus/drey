@@ -1,3 +1,4 @@
+import { frontmatterEnd } from '../../../shared/frontmatter-end.js';
 import { TAG_NAME_SOURCE, extractTagOccurrences } from '../../../shared/tag-grammar.js';
 
 /**
@@ -68,8 +69,9 @@ export function renameTagInContent(
   if (from === '' || to === '' || from === to) {
     return null;
   }
+  const bodyFrom = frontmatterEnd(content); // No tag stands in the frontmatter (ADR-0017).
   const matches = extractTagOccurrences(content).filter(
-    (occ) => occ.tag === from || (includeDescendants && occ.tag.startsWith(`${from}/`)),
+    (occ) => occ.index >= bodyFrom && (occ.tag === from || (includeDescendants && occ.tag.startsWith(`${from}/`))),
   );
   if (matches.length === 0) {
     return null;

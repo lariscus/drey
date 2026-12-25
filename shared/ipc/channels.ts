@@ -129,6 +129,12 @@ export const IPC_CHANNELS = {
   // push fired whenever the provider or its index changed.
   searchVocabulary: 'search:vocabulary',
   searchChanged: 'search:changed',
+  // The topic page: its notes, what is written on it, its tasks.
+  topicPage: 'topic:page',
+  topicState: 'topic:state',
+  topicMonth: 'topic:month',
+  topicWrite: 'topic:write',
+  topicSetDone: 'topic:set-done',
   configGet: 'config:get',
   configChange: 'config:change',
   // Push: the stored settings changed, whoever changed them.

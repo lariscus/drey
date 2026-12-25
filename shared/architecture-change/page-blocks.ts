@@ -13,13 +13,16 @@ export interface SourceBlock extends PageBlock {
   readonly signs: string;
 }
 
-const EMPTY = { level: 0, head: false, mark: '', fate: 'same', cells: [], source: '', was: null } as const;
-const LOOKS: Readonly<Record<string, 'strong' | 'em'>> = { strong_open: 'strong', em_open: 'em' };
+const EMPTY = { level: 0, head: false, mark: '', fate: 'same', cells: [], source: '', was: null, asWritten: false } as const;
+const LOOKS: Readonly<Record<string, 'strong' | 'em' | 'struck'>> = { strong_open: 'strong', em_open: 'em', s_open: 'struck' };
+const LOOKS_END: ReadonlySet<string> = new Set(['strong_close', 'em_close', 's_close']);
 
 /** The words of one line of text with their look. A picture stands as its description, with its address as the link. */
 function runsOf(inline: MarkdownToken | undefined): readonly Run[] {
   const runs: Run[] = [];
-  const looks: ('strong' | 'em')[] = [];
+  const looks: ('strong' | 'em' | 'struck')[] = [];
+  /** Struck words say the opposite of what they say, so that look comes before every other. */
+  const lookOf = (own: Run['look']): Run['look'] => (looks.includes('struck') ? 'struck' : own === 'code' ? own : (looks.at(-1) ?? 'plain'));
   let href: string | null = null;
   const add = (text: string, look: Run['look'], to = href): void => {
     if (text !== '' || to !== null) {
@@ -31,16 +34,16 @@ function runsOf(inline: MarkdownToken | undefined): readonly Run[] {
     const opened = LOOKS[type];
     if (opened !== undefined) {
       looks.push(opened);
-    } else if (type === 'strong_close' || type === 'em_close') {
+    } else if (LOOKS_END.has(type)) {
       looks.pop();
     } else if (type === 'link_open' || type === 'link_close') {
       href = type === 'link_open' ? String(token.attrGet('href') ?? '') : null;
     } else if (type === 'image') {
       add(content, 'plain', String(token.attrGet('src') ?? ''));
     } else if (type === 'softbreak' || type === 'hardbreak') {
-      add(' ', looks.at(-1) ?? 'plain');
+      add(' ', lookOf('plain'));
     } else if (content !== '') {
-      add(content, type === 'code_inline' ? 'code' : (looks.at(-1) ?? 'plain'));
+      add(content, lookOf(type === 'code_inline' ? 'code' : 'plain'));
     }
   }
   return runs;
@@ -106,7 +109,7 @@ class BlockReader {
 
   private hide(from: number, to: number): void {
     const lines = this.sourceOf(from, to);
-    this.blocks.push({ at: from, block: { ...EMPTY, kind: 'code', source: lines, lines, isHidden: true, isFull: true, signs: '' } });
+    this.blocks.push({ at: from, block: { ...EMPTY, kind: 'code', source: lines, lines, asWritten: true, isHidden: true, isFull: true, signs: '' } });
   }
 
   private sourceOf(from: number, to: number): string {

@@ -73,6 +73,8 @@ const NO_GAPS: NoteListingGaps = { unread: [], ignoresSome: false, isIgnored: ()
 export class SweptNoteIndex<R> {
   private byPath = new Map<string, R>();
   private stamps = new Map<string, NoteStamp>();
+  /** When a note was reindexed whose stamp is not known yet. */
+  private readonly reindexedAt = new Map<string, number>();
   private listed: string[] = [];
   /** Paths reindexed or removed while a round runs: its reads of them are stale. */
   private touchedInRound: Set<string> | null = null;
@@ -261,6 +263,7 @@ export class SweptNoteIndex<R> {
     this.byPath.set(path, record);
     // The stamp of this text is not known: the next round reads it once.
     this.stamps.delete(path);
+    this.reindexedAt.set(path, Date.now());
     if (!this.listed.includes(path)) {
       this.listed = [...this.listed, path];
     }
@@ -273,6 +276,7 @@ export class SweptNoteIndex<R> {
     this.settle(path);
     this.byPath.delete(path);
     this.stamps.delete(path);
+    this.reindexedAt.delete(path);
     this.listed = this.listed.filter((p) => p !== path);
   }
 
@@ -292,6 +296,11 @@ export class SweptNoteIndex<R> {
     if (this.gaps.unread.includes(path)) {
       this.gaps = { ...this.gaps, unread: this.gaps.unread.filter((place) => place !== path) };
     }
+  }
+
+  /** When the note was last changed, as far as the index knows; null for a note it does not hold. */
+  modifiedMs(path: string): number | null {
+    return this.stamps.get(path)?.mtimeMs ?? this.reindexedAt.get(path) ?? null;
   }
 
   /** The records per note, in path order. */

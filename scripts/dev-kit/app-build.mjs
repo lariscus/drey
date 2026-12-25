@@ -12,6 +12,7 @@ const STEPS = [
   [NG, 'build'],
   ['node_modules/typescript/bin/tsc', '-p', 'electron/tsconfig.json'],
   ['scripts/bundle-preload.mjs'],
+  ['scripts/bundle-code-facts.mjs'],
   ['scripts/build-plugins.mjs'],
   [NG, 'build', 'service-window', '--configuration', 'production'],
 ];

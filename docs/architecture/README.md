@@ -187,7 +187,7 @@ Two decisions give Drey its shape. The first is the platform: a **desktop applic
 
 ## 5. Building block view
 
-Drey consists of the **core** and the **plugins**. The core has eight blocks. Two of them are entries: the Shell for the owner and the MCP server for other programs. The core is not one process: the Shell and parts of the plugin host and the conversation core run in the window, everything else in the main process. The plugins delivered with Drey are one block inside the system. Crew is delivered on its own and meets the same interface from outside. Beside the core stands Drey Service, a process of its own in which parts of plugins go on without the window. `DreyService` in the main process starts and finds it, and `ServiceHost` runs the parts in it ([Drey Service](building-blocks/drey-service/README.md)).
+Drey consists of the **core** and the **plugins**. The core has eight blocks. Two of them are entries: the Shell for the owner and the MCP server for other programs. The core is not one process: the Shell and parts of the plugin host and the conversation core run in the window, everything else in the main process. The plugins delivered with Drey are one block inside the system. Crew is delivered on its own and meets the same interface from outside. Beside the core stands Drey Service, a process of its own in which parts of plugins go on without the window. `DreyService` in the main process starts and finds it, and `ServiceHost` runs the parts in it ([Drey Service](building-blocks/drey-service/README.md)). Also beside the core lies the code reader: it says what the code of a commit offers and who uses it, in a process of its own, and nothing in Drey starts it yet ([Code reader](building-blocks/code-reader/README.md)).
 
 ![Drey: the plugins stand on the core. The core has the Shell and the MCP server as its entries, below them the plugin host, the vault toolset, the conversation core and the model connection, and at the bottom the read point and the vault layer](parts.svg)
 
@@ -262,7 +262,7 @@ Each paragraph says what a block is responsible for and what stays outside. The 
 
 **[Plugins](building-blocks/plugins/README.md).** Every feature of Drey that is neither core nor Crew. The owner can switch each of them off; Terminal, Blender and Voice are off until the owner switches them on.
 
-- **What they are.** Views over notes (tags, tasks, backlinks, outline, templates), tabs for files (diagrams, browser, 3D models), tools (Git, terminal, OCR, Blender, Blender for the crew), the Assistant, which answers in chats, and Voice, which reads answers aloud.
+- **What they are.** Views over notes (tags, tasks, backlinks, outline, templates), tabs for files (diagrams, browser, 3D models), tools (Git, terminal, OCR, architecture of a project, Blender, Blender for the crew), the Assistant, which answers in chats, and Voice, which reads answers aloud.
 - **What they offer.** Panels, kinds of tabs, commands, reactions to a save, settings pages and answers in a chat, all registered through the SDK. They may also offer tools for a model or for the MCP server.
 - **What the core gives them.** A context of their own with access to notes, models, settings and the channel between their two parts. Notes written through it pass the guarded writer. A plugin that throws while it starts is set aside, and the rest keeps running.
 - **What they must do.** They import nothing from the code of the window or the main process, and no other plugin. Shared code, `libs/` and `packages/` are allowed (INV-SYS-04). They call `judgeRead` for note text they put into a prompt themselves (INV-SYS-05). They look after their own data and processes.
@@ -287,6 +287,7 @@ This map leads from what the owner can do to the page that explains it and to th
 | Read text from a picture | [OCR](building-blocks/plugins/ocr/README.md) | Plugins, Model connection |
 | **Finding** | | |
 | Search text and tags, jump to a note | [Search](capabilities/search.md) | Shell, Vault layer, Vault toolset |
+| Read everything on one topic, and write on | [The page of a topic](capabilities/topic-page.md) | Shell, Vault layer |
 | Replace in many notes, rename a tag | [Changing many notes at once](capabilities/search/changing-many-notes.md) | Shell, Vault layer, Plugins (Tags) |
 | See and tick tasks, be reminded | [Tasks](building-blocks/plugins/tasks/README.md) | Plugins |
 | See the headings of a note | [Outline](building-blocks/plugins/outline/README.md) | Plugins |
@@ -435,7 +436,7 @@ Drey runs on one computer, for one user. There is no server part. The picture sh
 
 **Installation and update.** Drey ships as a Windows installer and a portable executable, and as an AppImage and a deb package for Linux ([ADR-0023](../09_architecture_decisions/0023-windows-packaging-electron-builder.md)). The plugins delivered with Drey ship inside it. **Target:** Crew is delivered on its own, outside Drey's installer. **Today:** the installer still carries Crew, its tickets engine, a command-line program its board runs on, Drey Service's window page and the phone page its gateway serves (`electron-builder.yml`; chapter 11, row 11). Further plugins install as packages into the user data folder. The update check runs at start; download, install and restart always ask.
 
-**Packages for a plugin in another repository.** A plugin that lives outside this repository builds against four npm archives made from Drey's own sources: `@drey/plugin-sdk`, `@drey/kernel` (the rules and formats both sides must apply alike), `@drey/companion` and `@drey/ui`. Without them such a plugin would copy the rules of the read point or of the guarded writer, and the copies would drift apart while both write the same files. Each source file belongs to exactly one package and stays a module of its own, so a registry or an error class exists once in a process that loads the packages; for the same reason there is one module format, ES modules. A plugin that bundles them carries its own copy, so state that Drey and a plugin share goes through the SDK or a file, never through a module of the kernel. The archives open only what Crew imports ([reviewed.mjs](../../scripts/packages/reviewed.mjs)) and are built on demand (`npm run build:packages`). No release carries them yet, and Crew does not use them: inside this repository it imports by path.
+**Packages for a plugin in another repository.** A plugin that lives outside this repository builds against four npm archives made from Drey's own sources: `@drey/plugin-sdk`, `@drey/kernel` (the rules and formats both sides must apply alike), `@drey/companion` and `@drey/ui`. Without them such a plugin would copy the rules of the read point or of the guarded writer, and the copies would drift apart while both write the same files. Each source file belongs to exactly one package and stays a module of its own, so a registry or an error class exists once in a process that loads the packages; for the same reason there is one module format, ES modules. A plugin that bundles them carries its own copy, so state that Drey and a plugin share goes through the SDK or a file, never through a module of the kernel. The archives open only what Crew imports or is to take over ([reviewed.mjs](../../scripts/packages/reviewed.mjs)) and are built on demand (`npm run build:packages`). No release carries them yet, and Crew does not use them: inside this repository it imports by path.
 
 **Where data lives.** The notes and sidecar files are in the vault folders; a workspace's definition is in its main folder under `.drey/`. Everything that is not the owner's content is in the user data folder: the settings (secrets sealed with the operating-system user's key), the vault registry, local note versions, the session and the copies of unsaved buffers, installed plugins and per-plugin configuration. Local versions never enter a vault.
 
@@ -714,6 +715,7 @@ Rows 1 to 8 are ordered by severity; rows 9 to 14 are medium.
     - [A model searches](capabilities/search/a-model-searches.md)
   - [Spelling and dictation](capabilities/spelling-and-dictation.md)
   - [Text from others](capabilities/text-from-others.md)
+  - [The page of a topic](capabilities/topic-page.md)
   - [Updating Drey](capabilities/updating.md)
 - Concepts that every part follows
   - [Window management](concepts/window-management.md)
@@ -738,7 +740,9 @@ Rows 1 to 8 are ordered by severity; rows 9 to 14 are medium.
 - [Drey Service](building-blocks/drey-service/README.md)
   - [How Drey and the service find each other](building-blocks/drey-service/starting-and-finding.md)
   - [How the service leaves](building-blocks/drey-service/leaving-and-handing-over.md)
+- [Code reader](building-blocks/code-reader/README.md)
 - [Plugins](building-blocks/plugins/README.md)
+  - [Architecture](building-blocks/plugins/architecture/README.md)
   - [Assistant](building-blocks/plugins/assistant/README.md)
     - [A turn](building-blocks/plugins/assistant/capabilities/a-turn.md)
     - [The prompt](building-blocks/plugins/assistant/capabilities/the-prompt.md)

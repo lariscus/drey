@@ -19,6 +19,7 @@ const OWNERS = [
   { prefix: 'packages/workspace/src/', pkg: '@drey/kernel', as: 'workspace/' },
   { prefix: 'packages/drey-service/src/', pkg: '@drey/kernel', as: 'drey-service/' },
   { prefix: 'packages/web-tools/src/', pkg: '@drey/kernel', as: 'web-tools/' },
+  { prefix: 'packages/code-facts/src/', pkg: '@drey/kernel', as: 'code-facts/' },
   { prefix: 'packages/companion/src/', pkg: '@drey/companion', as: '' },
   { prefix: 'libs/markdown-surface/src/', pkg: '@drey/ui', as: 'markdown-surface/' },
   { prefix: 'libs/cards/src/', pkg: '@drey/ui', as: 'cards/' },

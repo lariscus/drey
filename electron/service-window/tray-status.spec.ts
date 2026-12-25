@@ -37,7 +37,7 @@ describe('trayVerdictOf', () => {
   });
 
   it('something waits for the owner: needs you (amber), after every problem and only while the service answers', () => {
-    expect(trayVerdictOf(facts({ waiting: 2 }))).toEqual({ status: 'needs-you', problem: null });
+    expect(trayVerdictOf(facts({ waiting: 2 }))).toEqual({ status: 'waiting', problem: null });
     expect(trayVerdictOf(facts({ waiting: 2, components: [row('Sync', 'failed')] })).status).toBe('problem');
     expect(trayVerdictOf(facts({ waiting: 2, status: { components: { notes: { state: 'failed' } }, notStarted: ['notes'] } })).status).toBe('problem');
     expect(trayVerdictOf(facts({ waiting: 2, locked: false, status: null })).status).toBe('stopped');
@@ -52,7 +52,7 @@ describe('trayVerdictOf', () => {
 describe('trayTooltip', () => {
   it('names the state in words, and what is wrong on a second line', () => {
     expect(trayTooltip({ status: 'running', problem: null }, t)).toBe('Drey Service · running');
-    expect(trayTooltip({ status: 'needs-you', problem: null }, t)).toBe('Drey Service · needs you');
+    expect(trayTooltip({ status: 'waiting', problem: null }, t)).toBe('Drey Service · needs you');
     expect(trayTooltip({ status: 'stopped', problem: null }, t)).toBe('Drey Service · stopped');
     expect(trayTooltip({ status: 'problem', problem: { kind: 'failed', component: 'Sync' } }, t)).toBe('Drey Service · problem\nSync failed');
     expect(trayTooltip({ status: 'problem', problem: { kind: 'part', part: 'notes' } }, t)).toBe('Drey Service · problem\nThe part “notes” did not start');

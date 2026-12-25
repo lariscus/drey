@@ -11,6 +11,7 @@ addLook({
     'libs/board-surface': 1,
     'libs/cards': 2,
     'libs/markdown-surface': 0,
+    'plugins/architecture': 5,
     'plugins/assistant': 1,
     'plugins/authoring': 0,
     'plugins/backlinks': 1,
@@ -36,12 +37,13 @@ addLook({
   readingSizes: ['src/styles.css'],
   smallest: { 'src/app/transcript': 12 },
   controls: ['src', 'plugins', 'apps/quick-capture', 'libs/cards', 'libs/board-surface'],
-  openTokens: ['--pc-bg', '--qc-bg', '--readable-pad', '--tx-size', '--tx-accent'],
+  openTokens: ['--cr-bg', '--cr-depth', '--pc-bg', '--qc-bg', '--readable-pad', '--tx-size', '--tx-accent'],
   hostTokens: [],
   framePanels: [...VIEW_FRAME.left, ...VIEW_FRAME.right],
   fewest: { keyReads: 900, templates: 70 },
   content: [
     /^src\/app\/transcript\//, // the chat transcript, in the Assistant panel and in a tab
+    /^src\/app\/topic-page\//, // the page of a topic: the texts of the notes, read like a note
     /^libs\/markdown-surface\//, // the editor's own themes
     /^libs\/cards\//, // the one question and plan card, in the content size of the chat and the ticket page (req-895)
   ],
@@ -50,6 +52,7 @@ addLook({
     'apps/service-window/src/app/log/log-panel.css': ['.title'],
     'apps/service-window/src/app/sessions/session-detail.css': ['.title'],
     'src/app/conversation/host/conversation-host.css': ['.assistant-head-speaker'],
+    'plugins/architecture/renderer/function-panel.css': ['.function-title h2'], // what was clicked in the picture
     'plugins/git/renderer/git.css': ['.git-dialog-title'],
     'plugins/terminal/renderer/terminal.css': ['.term-head .term-title'],
     'src/app/calendar/calendar.css': ['.head.in-frame .month'], // the month stands in for the panel title (headerReplacesTitle)
@@ -78,6 +81,12 @@ addLook({
     'src/app/calendar/calendar.css': ['.weekday'],
     // The status bar, throughout: its own text, the word count, the plugin items.
     'src/app/status-bar/status-bar.css': [':host', '.slot'],
+    // The Architecture picture: the file or the state of a component, and what kind of call an arrow is, below the name.
+    'plugins/architecture/renderer/architecture.css': ['.architecture code', '.architecture-path'],
+    'plugins/architecture/renderer/picture.css': ['.architecture-sub', '.architecture-how'],
+    // The picture of a function, drawn like its approved board: the file in a box, the label of a line, the number of a step, and below a step where the code does it.
+    'plugins/architecture/renderer/function-picture.css': ['.function-box-file', '.function-label', '.function-number', '.function-member-line', '.function-shape'],
+    'plugins/architecture/renderer/function-panel.css': ['.function-small', '.function-panel .function-type', '.function-row', '.function-step-text > div'],
     // The card of a view the Assistant proposes (req-746): *Proposed view* beside its name, and
     // the small plan of the regions -- their sizes and panel names, secondary to the name and the sentence.
     'plugins/assistant/renderer/assistant.css': ['.view-card-who', '.view-card-plan'],
@@ -147,6 +156,10 @@ addLook({
     ],
     'src/app/workspace/new-workspace-dialog.css': ['.hint.error small'], // the git error's raw text
     'src/app/conversation/host/conversation-host.css': ['.target-card-diff'],
+    'plugins/architecture/renderer/architecture.css': ['.architecture code', '.architecture-path'], // names of methods and channels, the path of a source file
+    'plugins/architecture/renderer/picture.css': ['.architecture-sub.is-file'], // the name of a source file
+    'plugins/architecture/renderer/function-picture.css': ['.function-box-file.is-code', '.function-label-name', '.function-member-line', '.function-shape'], // the place of a component or a member, the name of a method or a channel, the fields of a type
+    'plugins/architecture/renderer/function-panel.css': ['.function-title .is-code', '.function-panel .function-type', '.function-field-type', '.function-place'], // names, types and places of the code
     'plugins/assistant/renderer/assistant.css': [
       '.assistant-thread .tool-chip-body', // the context list of a tool chip -- borderline, req-631
     ],
@@ -221,6 +234,7 @@ addLook({
     'electron/service-window',
     'electron/quick-capture',
     'apps/quick-capture/src',
+    'plugins/architecture/renderer',
     'plugins/git/renderer',
     'plugins/outline/renderer',
     'plugins/browser/main',
