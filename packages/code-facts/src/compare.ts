@@ -65,7 +65,9 @@ function unreadOf(before: TreeFacts, after: TreeFacts, paths: readonly string[],
   const isTaken = takenTests(after);
   const { fresh, known } = importGaps(before, after);
   const files = [...paths.filter((file) => isUnreadCode(file) || isTaken(file) || (isProductFile(file) && !changed.has(file))), ...after.gaps.files.filter((file) => changed.has(file))];
-  return { imports: fresh, known: known.filter(({ file }) => changed.has(file)), files: [...new Set(files)].sort(), names: [...new Set([...after.gaps.names, ...shapes])].sort() };
+  // Whoever uses a loader hands it what it loads: a gap of a file that did not change counts for those as well.
+  const isNear = ({ file, computed }: ImportGap): boolean => changed.has(file) || (computed === true && [...changed].some((user) => own(after.edges, `${user}>${file}`) !== undefined));
+  return { imports: fresh, known: known.filter(isNear), files: [...new Set(files)].sort(), names: [...new Set([...after.gaps.names, ...shapes])].sort() };
 }
 
 /**
@@ -101,6 +103,7 @@ export function compareTrees(before: TreeFacts, after: TreeFacts, { renames, pat
     cycles: Math.max(0, after.documents.cycles - before.documents.cycles),
     ruleFiles: [...new Set([...Object.keys(before.documents.ruleFiles), ...Object.keys(after.documents.ruleFiles)])].filter((file) => own(before.documents.ruleFiles, file) !== own(after.documents.ruleFiles, file)).sort(),
     partsFile: before.documents.parts !== after.documents.parts,
+    levelsFile: null,
     files: changedFiles(before, after),
     unread: unreadOf(before, after, paths, failed),
   };

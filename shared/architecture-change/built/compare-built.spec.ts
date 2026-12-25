@@ -7,7 +7,7 @@ import { compareBuilt, type BuiltChange } from '.';
 /** Facts written by hand: nothing here knows the language of the code. */
 const NOTHING: TreeChange = {
   newParts: [], goneParts: [], newRegions: [], partEdges: [], regionEdges: [], shapes: [], added: [], gone: [], abilities: [],
-  packages: [], packagesGone: [], formats: [], decisions: [], invariants: false, cycles: 0, ruleFiles: [], partsFile: false, files: [], unread: { imports: [], files: [], names: [] },
+  packages: [], packagesGone: [], formats: [], decisions: [], invariants: false, cycles: 0, ruleFiles: [], partsFile: false, levelsFile: null, files: [], unread: { imports: [], known: [], files: [], names: [] },
 };
 const [SAVER, QUEUE, EDITOR] = ['src/save/saver.x', 'src/save/queue.x', 'src/app/editor.x'];
 const name = (own: string, file: string, over: Partial<ExportedName> = {}): ExportedName => ({ name: own, file, members: [], users: [], ...over });
@@ -132,7 +132,7 @@ describe('what was built, beside the plan', () => {
     const lines = ['- change: Saver.save: waits', '- edge: Editor -> Queue: later', '- change: note:save: waits'];
     expect(said(compare(lines, { names, change: { files: [SAVER] } }))).toEqual(['not_proven', `not_proven change Saver.save: ${SAVER} changed, but not what Saver.save offers to others.`,
       `not_proven edge Editor -> Queue: No use of Queue was found in ${EDITOR}.`, 'not_proven change note:save: The id of a channel or a command is not among the exported names.']);
-    const unread = { files: ['src/save/new.x'], imports: [{ file: SAVER, name: './lost', to: '' }], names: ['src/old.x::Old'] };
+    const unread = { files: ['src/save/new.x'], imports: [{ file: SAVER, name: './lost', to: '' }], known: [], names: ['src/old.x::Old'] };
     const built = compare(['- new: Queue in src/save; decides: x'], { change: { files: [SAVER], unread } });
     expect(compare(null, { change: { files: [SAVER], unread } }).verdict).toBe('not_proven');
     expect([...said(built), ...built.unread]).toEqual(['not_proven', 'not_proven new Queue: These files were not read: src/save/new.x.', 'src/save/new.x', `${SAVER} > ./lost`]);

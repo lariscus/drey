@@ -105,8 +105,8 @@ export interface TreeChange {
   readonly ruleFiles: readonly string[];
   /** `docs/architecture/parts-of-code.yaml` reads differently. */
   readonly partsFile: boolean;
-  /** The file with the owner's rules over the levels, when it reads differently; whoever knows where it lies fills it in. */
-  readonly levelsFile?: string;
+  /** The file with the owner's rules over the levels, when it reads differently; else null. `compareTrees` does not know where it lies: whoever does fills it in. */
+  readonly levelsFile: string | null;
   /** Product files that are new, gone or changed. */
   readonly files: readonly string[];
   readonly unread: Unread;
@@ -117,10 +117,10 @@ export interface Unread {
   /** Connections that lead to no file read and that the same file did not have before. */
   readonly imports: readonly ImportGap[];
   /**
-   * Those of changed files that the same file had before, with the same text. They are told and decide nothing: that such
+   * Those the same file had before, with the same text: of files that changed, and computed ones a changed file uses. They are told and decide nothing: that such
    * an import leads somewhere is no news. What changed behind it, such as the value a name is made of, nobody sees.
    */
-  readonly known?: readonly ImportGap[];
+  readonly known: readonly ImportGap[];
   /** Changed files with code that were not read, or not whole. */
   readonly files: readonly string[];
   /** Exported names whose shape could not be read or compared. */

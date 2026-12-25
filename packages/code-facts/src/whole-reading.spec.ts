@@ -69,6 +69,27 @@ describe('a reading that says nothing changed has read all of it', () => {
     expect(change(`${had}export class {{{\n`).files).toEqual([file]);
   });
 
+  it('reads what a constant names, a program that is started, and names a loader that is handed on', () => {
+    const to = 'tools/net.mjs';
+    const change = (text: string) => changeWith({ [FROM]: text, 'packages/core/src/words/name.ts': "export const NAME = 'node:child_process';\n", [to]: '1;\n' });
+    for (const text of ["const n = 'child_process';\nvoid import(n);\n", "import { NAME } from './name';\nvoid import(NAME);\n", "module.require(`child_process`);\n", "createRequire(import.meta.url)('child_process');\n"]) {
+      expect(change(text)).toMatchObject({ abilities: [{ file: FROM }], unread: { imports: [] } });
+    }
+    for (const [text, name] of [["const r = require;\nr('fs');\n", 'require'], ["export const r = createRequire(import.meta.url);\n", 'createRequire'], ["const r = module.require;\nr('fs');\n", 'module.require']] as const) {
+      expect(change(text).unread.imports).toEqual([{ file: FROM, name, to: '', computed: true }]);
+    }
+    expect(change("if (typeof require === 'function' && require.main === module) {}\n").unread.imports).toEqual([]);
+    for (const text of ["new Worker('./tools/net.mjs');\n", "fork('tools/net.mjs');\n", "new URL('../../../../tools/net.mjs', import.meta.url);\n"]) {
+      expect(change(text).unread.imports).toMatchObject([{ file: FROM, to }]);
+    }
+  });
+
+  it('tells a changed file of the loader it uses', () => {
+    const loader = { 'app/load.ts': 'export const load = (name: string): unknown => import(name);\n' };
+    const { change } = compareTrees(factsWith(loader), factsWith({ ...loader, 'app/use.ts': "import { load } from './load';\nvoid load('child_process');\n" }), { renames: [], paths: ['app/use.ts'] });
+    expect(change.unread).toMatchObject({ imports: [], known: [{ file: 'app/load.ts', name: 'name' }] });
+  });
+
   it('follows settings that name themselves once', () => {
     const read = vi.fn(ts.parseConfigFileTextToJson);
     const itself = JSON.stringify({ extends: Array(5).fill('./tsconfig.json'), compilerOptions: { baseUrl: '.' } });

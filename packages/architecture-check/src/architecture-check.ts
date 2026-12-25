@@ -60,7 +60,7 @@ export class ArchitectureCheck {
     const pages = await pagesIn(repository, span);
     const { compared: all, before, after } = await this.compared(repository.folder, span);
     const { compared, beside } = besideProduct(all, after.facts);
-    const weighed = followed.changed === null ? compared : { ...compared, change: { ...compared.change, levelsFile: followed.changed } };
+    const weighed = { ...compared, change: { ...compared.change, levelsFile: followed.changed } };
     const built = compareBuilt(planned, weighed, changeFactsOf(after.facts, [...after.listing.unread, ...beside]), {
       base: changeFactsOf(before.facts, before.listing.unread),
       rules: followed.rules,
@@ -76,7 +76,7 @@ export class ArchitectureCheck {
       beside,
       notes: [
         ...(pages.length === 0 ? [`There are no architecture pages in ${PAGES}, so no single class counts as a component.`] : []),
-        ...(compared.change.unread.known ?? []).map(({ file, name }) => `${file} still imports what nobody read: ${name}. What changed behind it was not seen.`),
+        ...compared.change.unread.known.map(({ file, name }) => `${file} still imports what nobody read: ${name}. What changed behind it was not seen.`),
         ...followed.notes,
       ],
       lineOf: ({ name, place }) => lineIn(after.facts, name, place),

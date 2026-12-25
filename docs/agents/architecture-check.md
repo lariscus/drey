@@ -36,9 +36,20 @@ The first line of the text is the verdict. In the JSON, `items` are those of `co
 - **The rules are read from the base, never from the branch.** So a branch cannot loosen its own check. What it does to the rules file counts after the merge, and is a change of level `stop`: also when it deletes the file or puts a link in its place. The confirmed change needs a line that names the file in backticks, such as ``- decision: new: `change-rules.yaml` lets new files pass``. A rules file the branch leaves unreadable is never proven, because it would fail to count for everybody after it. The names of the parts come from the base in the same way.
 - **The names of components come from the pages in `docs/architecture/`, before the change, after it and in the base today.** Taking a name off a page does not make its component a helper. Without pages no single class counts as a component, and a note says so.
 - **A changed product file that nobody read gives 2,** also one that was read only in part. So does a new import that leads to nothing that was read: to a test, a script, an installed or built file, or one whose name is known only at run time. Unread code beside the product is named and decides nothing: folders at the top such as `scripts/`, `tools/` or `.github/`, the settings of a tool, and `.d.ts` files. As soon as product code imports something from such a folder, also through an alias or a package of the repository, its files count as product code. While a new or old import leads nobody knows where, all of these files do.
-- **An import nobody could follow that the same file had before, with the same text, is noted** and decides nothing. What changed behind it is not seen, for example another value in the variable that holds the name.
+- **An import nobody could follow that the same file had before, with the same text, is noted** and decides nothing. The note also comes when a changed file uses the file with such an import.
 - **Without TypeScript and JavaScript on both sides** the answer is 2.
 - Other files, such as templates, styles and settings, are not looked at and not named.
+
+## What it does not see
+
+The check is for people who work together and want to notice when a change goes past the architecture. It is no protection against an attacker who may commit: code that hides on purpose what it loads can always escape a reading of the source. Known limits:
+
+- **What a computed import loads.** A name held in a constant is read. Another value behind an import that was computed before is not, wherever it comes from.
+- **What a worker or a second process runs** when its path is not written as a constant.
+- **What stands behind a `.d.ts`.** The types are read in place of the JavaScript beside them. A change of that JavaScript, or of the `.d.ts`, is named where it is unread and decides nothing.
+- **What tests and their helpers do.** They count only when product code imports them, and then with the folder they lie in. What a helper imports from another folder is not looked at.
+
+## Cut-off clones, time and memory
 
 In a clone whose history is cut off, nobody can tell where a branch began. The command then gives 2 and asks for `git fetch --unshallow`. A branch without a commit of its own gives 2 as well: then base and branch were probably swapped. Only when the base itself is the commit the branch began at, a cut-off clone is enough.
 
