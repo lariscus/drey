@@ -19,6 +19,9 @@ export interface CodeSpot {
   readonly name: string | null;
 }
 
+/** An exported name that calls something; null = the file has several, and nothing says for which the call is made. */
+export type CodeCaller = Pick<CodeSpot, 'file' | 'name'>;
+
 export interface ExportedName {
   readonly name: string;
   readonly file: string;
@@ -30,6 +33,8 @@ export interface ExportedName {
   readonly users: readonly string[];
   /** By member: those of them that use it for sure. `()` = they call the function itself. */
   readonly memberUsers?: Readonly<Record<string, readonly string[]>>;
+  /** By member, as `memberUsers`: the components that use it. */
+  readonly callers?: Readonly<Record<string, readonly CodeCaller[]>>;
   /** It can have more members than are listed: it takes some over, or its type is not written out. */
   readonly isOpen?: true;
   readonly isFunction?: true;

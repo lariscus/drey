@@ -28,7 +28,7 @@ export class FactWords {
     };
   }
 
-  /** A region is named by its part and a folder. */
+  /** A region is named by its part and a folder. A part of that very name comes first. */
   private calledNow(place: string): string {
     const { called = {} } = this.compared;
     const part = Object.keys(called).filter((one) => place === one || place.startsWith(`${one}/`)).sort((a, b) => b.length - a.length)[0];

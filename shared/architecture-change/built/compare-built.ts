@@ -1,5 +1,5 @@
 import type { ComparedTrees } from '../../../packages/code-facts/src';
-import { architectureFacts, levelOf, type ArchitectureRule } from '../../architecture-levels';
+import { architectureFacts, levelOf, underRules, type ArchitectureRule } from '../../architecture-levels';
 import type { BuiltChange, BuiltItem } from './built-change';
 import { PlannedFacts } from './built-facts';
 import { BuiltNames } from './built-names';
@@ -34,7 +34,7 @@ export function compareBuilt(plan: PlannedChange | null, compared: ComparedTrees
   const planned = usable === null || names === null ? null : new PlannedFacts(usable, compared, names);
   const lines = usable === null || names === null ? [] : new BuiltPlan(usable, compared, names).items();
   const words = new FactWords(compared, head, usable === null ? null : new PlanSentences(usable, planText));
-  const facts = architectureFacts(compared, named)
+  const facts = architectureFacts(underRules(compared, rules), named)
     .flatMap((fact) => (planned === null ? fact : (planned.unplanned(fact) ?? [])))
     .map((fact) => ({ fact, level: levelOf(fact, rules) }))
     .filter(({ level }) => level !== 'silent')

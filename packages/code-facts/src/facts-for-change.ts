@@ -1,11 +1,12 @@
-import type { CodeFacts, ExportedName, KnownDecision } from '../../../shared/architecture-change';
-import { own, splitKey, type Declaration, type TreeFacts } from './facts';
+import type { CodeCaller, CodeFacts, ExportedName, KnownDecision } from '../../../shared/architecture-change';
+import { own, splitKey, type Declaration, type DeclarationKind, type MemberUse, type TreeFacts } from './facts';
 import { PartMap } from './part-map';
 
 /** The call of a function itself. */
 const CALLED = '()';
 /** Stands among the members of a declaration and is none. */
 const WHAT_IT_EXTENDS = 'extends';
+const CAN_CALL: ReadonlySet<DeclarationKind> = new Set(['class', 'function', 'const']);
 /** A member a plan can name; `constructor()`, the `()` of a function and an index signature are none. */
 const MEMBER = /^[\p{L}_$][\p{L}\p{N}_$]*$/u;
 
@@ -31,18 +32,32 @@ function exportedName(facts: TreeFacts, key: string, parts: PartMap): ExportedNa
   const part = parts.nameOf(file);
   const hidden = Object.entries(own(facts.places, key)?.members ?? {}).flatMap(([member, place]) => (place.hidden === true && MEMBER.test(member) ? [member] : []));
   // Who may mean another class is no certain user of this one.
-  const using = Object.entries(own(facts.calls, key) ?? {}).map(([member, uses]) => [member.replace(/^\?/, ''), [...new Set(uses.filter((use) => use.oneOf === undefined && use.file !== file).map((use) => use.file))].sort()] as const);
+  const using = Object.entries(own(facts.calls, key) ?? {})
+    .map(([member, uses]) => [member.replace(/^\?/, ''), callersIn(facts, uses.filter((use) => use.oneOf === undefined && use.file !== file))] as const)
+    .filter(([member, callers]) => (MEMBER.test(member) || member === CALLED) && callers.length > 0);
   return {
     name,
     file,
     members: members.filter((member) => MEMBER.test(member) && member !== WHAT_IT_EXTENDS),
     hidden,
     users: own(facts.users, key) ?? [],
-    memberUsers: Object.fromEntries(using.filter(([member, files]) => (MEMBER.test(member) || member === CALLED) && files.length > 0)),
+    memberUsers: Object.fromEntries(using.map(([member, callers]) => [member, [...new Set(callers.map((one) => one.file))].sort()])),
+    ...(using.length === 0 ? {} : { callers: Object.fromEntries(using) }),
     ...(isOpen(declared) ? { isOpen: true } : {}),
     ...(declared?.kind === 'function' ? { isFunction: true } : {}),
     ...(part === null ? {} : { part }),
   };
+}
+
+/** Who stands at these places. What a file keeps to itself works for the one component it offers; of several nobody can tell. */
+function callersIn(facts: TreeFacts, uses: readonly MemberUse[]): readonly CodeCaller[] {
+  const callers = uses.map(({ file, name }) => ({ file, name: name ?? onlyOne(facts, file) }));
+  return [...new Map(callers.map((one) => [`${one.file}::${one.name ?? ''}`, one])).values()];
+}
+
+function onlyOne({ declarations }: TreeFacts, file: string): string | null {
+  const own = Object.entries(declarations).filter(([key, { kind }]) => splitKey(key).file === file && CAN_CALL.has(kind));
+  return own.length === 1 ? splitKey(own[0]![0]).name : null;
 }
 
 /** Whether it can have members that are not among those it declares. */

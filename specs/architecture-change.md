@@ -222,8 +222,8 @@ decision that `fits`, and so does every fact of the code that no line speaks of:
 
 `label` is what to call an item on a screen, where that is not its `name`: a component that several files export has the
 name of its part, and a part has the name it got with the change, both from `docs/architecture/parts-of-code.yaml`.
-`mentioned` stands at what is not planned, when a sentence of the change or of the whole plan (`planText`) names it: then
-the plan does mention it, only no line of its list does. A connection is mentioned where one sentence names both ends.
+`mentioned` stands at what is not planned: a sentence of the change or of the whole plan (`planText`) that contains its
+name, for a connection the names of both ends. Nobody read what the sentence says of it: it may say that it is not to come.
 
 The verdict is `differs` when something is missing, or when something not planned has the level `stop`. It is `not_proven`
 when nothing differs but a line could not be proven, a file of the change was not read, a file has a new import that leads to nothing that was read, or the plan is refused or has no
@@ -238,14 +238,22 @@ is a helper inside a component and is listed, but four new classes in one part a
 that goes is a stop when the pages name it or three other parts used it, so the pages before the change count as well.
 A new interface or type with something that can be called is a stop as soon as another part uses it, at run time or in
 types: two parts agree on it from then on. One that only holds values is the form of what goes in or comes out, and is
-listed (`new-data`). What does not stop: a new function that another part calls is listed, a new interface that stays inside its
+listed (`new-data`). Values are texts, numbers and the like, dates, lists, maps and sets of them, and forms made of them.
+What nobody can tell is none: `any`, `unknown`, a type out of a package that was not read, a type parameter, a condition,
+a name that also stands for a value. A form that gets something that can be called becomes such an interface with that
+change, and is a stop. A line speaks of it as of any other changed interface. What does not stop: a new function that another part calls is listed, a new interface that stays inside its
 part is not told at all, and an interface that only takes on more is listed. The interface of code that
 decides who may do what is a stop with every change, also an optional addition: one more way to ask can be one more way in.
 
 **The file of the parts.** A change is measured by the parts named before it. A new file that no part named lies in the
-part the change gives it. A changed file of the parts is a stop when it takes something away: two files that lay in
-different parts now share one, or a guard, a format or an SDK is no longer named. Other names, finer parts and new files
-follow the code and are no fact.
+part the change gives it, if that part is new as well; else where its folder puts it. A changed file of the parts is no
+fact when it only follows the code: with other names, finer parts and new parts for new files. It is a stop when
+
+- it is gone, empty or cannot be read;
+- two files that lay in different parts now share one, also a new file that joins a part from outside its folders;
+- a part has the name another one had, or a file, a guard, a format or an SDK is no longer named;
+- a rule over the levels fits the old name of a part or a region and not the new one, or the other way round
+  (`underRules`): the rule would say something else from then on.
 
 **What a line speaks of.** In doubt a fact is not planned.
 
@@ -256,7 +264,9 @@ follow the code and are no fact.
 - `new` takes its component out of the count of a large block. The block is planned when fewer than four new classes
   remain that no line speaks of; else it stays and names those. In the new file of a guard, `new` speaks of what else the
   file offers as well.
-- `edge` speaks of a new connection between two parts when one of its uses runs between the files of both ends.
+- `edge` speaks of a new connection between two parts when one of its uses runs between the files of both ends. It is as
+  confirmed only when the component it names makes the call. One that another component of the same file makes is not
+  proven, and neither is the call of a helper in a file that offers several components.
 - A fact that names only a file, such as a first use of the network, needs a line about a component in that file.
 - A package, a key of a file format or a changed file with rules has to stand in the plan in backticks or quotation marks.
 - Each `decision: new` speaks of one new record, and each `replaced` of the one that takes its place. `replaced` is as

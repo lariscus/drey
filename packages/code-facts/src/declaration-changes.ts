@@ -78,12 +78,13 @@ export class DeclarationDiff {
       const differs = old !== undefined && now !== undefined && old !== now && old !== 'const' && now !== 'const';
       return differs ? [{ name, before: old.slice(0, 160), after: now.slice(0, 160), compatible: onlyGrew(old, now) }] : [];
     });
-    if (added.length + removed.length + changed.length === 0) {
+    const isOpened = before.isData === true && after.isData !== true; // also by a type that has no name of its own here
+    if (added.length + removed.length + changed.length === 0 && !isOpened) {
       return null;
     }
     const { file, name } = splitKey(key);
     const users = [...(this.oldUsers.get(from) ?? []), ...(this.after.users[key] ?? [])];
-    return { file, name, kind: after.kind, added, removed, changed, parts: this.others(file, users, (user) => this.map.part(user)), regions: this.others(file, users, (user) => this.map.region(user)) };
+    return { file, name, kind: after.kind, added, removed, changed, parts: this.others(file, users, (user) => this.map.part(user)), regions: this.others(file, users, (user) => this.map.region(user)), ...(isOpened ? { opened: true } : {}) };
   }
 
   private others(file: string, users: readonly string[], name: (file: string) => string): string[] {

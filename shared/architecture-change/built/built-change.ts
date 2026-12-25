@@ -28,7 +28,7 @@ export interface BuiltItem {
   readonly standing: BuiltStanding;
   /** What the code shows, in one sentence; empty when the standing says it all. */
   readonly seen: string;
-  /** Of what is not planned: a sentence of the plan that names it, though no line of its list does. */
+  /** Of what is not planned: a sentence of the plan that contains its name, though no line of its list speaks of it. What the sentence says of it nobody read: it may say that it is not to come. */
   readonly mentioned?: string;
   /** The line of the plan, from 1; 0 = none. */
   readonly line: number;

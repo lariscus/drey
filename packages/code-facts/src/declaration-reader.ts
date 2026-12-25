@@ -127,9 +127,9 @@ export class DeclarationReader {
   }
 
   private add(node: ts.Node, key: string, kind: DeclarationKind, members: readonly Member[]): void {
-    const before = this.found[key]?.members ?? {}; // an interface or a function written in several pieces
-    const isData = (this.typescript.isInterfaceDeclaration(node) || this.typescript.isTypeAliasDeclaration(node)) && this.types.isData(node);
-    this.found[key] = { kind, members: { ...before, ...Object.fromEntries(members) }, ...(isData ? { isData } : {}) };
+    const before = this.found[key]; // an interface or a function written in several pieces, or a value and a type of one name
+    const isData = (before === undefined || before.isData === true) && (this.typescript.isInterfaceDeclaration(node) || this.typescript.isTypeAliasDeclaration(node)) && this.types.isData(node);
+    this.found[key] = { kind, members: { ...before?.members, ...Object.fromEntries(members) }, ...(isData ? { isData } : {}) };
     this.keyOf.set(node, key);
     const [line, last] = [this.lineOf(node, node.getStart()), this.lineOf(node, node.end)];
     const says = firstSentence(this.typescript, node);

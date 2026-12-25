@@ -87,6 +87,18 @@ function shapeFacts(shape: ShapeChange, place: FilePlace): ArchitectureFact[] {
   if (place.guard === true) {
     return isGuardShape(shape, place) ? [inFile('guard-shape', place, shape.name, shape.file)] : [];
   }
+  const own = memberFacts(shape, place);
+  if (shape.opened !== true || shape.parts.length === 0) {
+    return own;
+  }
+  // It was the form of what goes in or comes out, and is an interface two parts agree on from now on.
+  const members = membersText(shape.name, membersOf(shape));
+  return [{ ...inFile('interface-between-parts', place, shape.name, shape.file), ...(members === '' ? {} : { detail: members }), count: shape.parts.length }, ...own.filter((one) => one.fact !== 'grown-interface')];
+}
+
+const membersOf = ({ added, removed, changed }: ShapeChange): readonly string[] => [...added, ...removed, ...changed.map(({ name }) => name)];
+
+function memberFacts(shape: ShapeChange, place: FilePlace): ArchitectureFact[] {
   const broken = [...shape.removed, ...shape.changed.filter((member) => !member.compatible).map((member) => member.name)];
   if (broken.length === 0) {
     const grown = [...shape.added, ...shape.changed.map((member) => member.name)];

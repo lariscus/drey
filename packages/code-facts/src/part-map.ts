@@ -70,9 +70,21 @@ export class PartMap {
     }
   }
 
-  /** This map, with the places another one gives to files it does not name itself and that are not among the `known` ones. */
-  with(later: PartMap, known: ReadonlySet<string>): PartMap {
-    return new PartMap(this.text, (file) => (known.has(file) ? undefined : later.named(file)));
+  /**
+   * This map, with the new parts another one names: they hold files that this one does not name and that are not among the
+   * `known` ones. A name that a part has or had is none of a new part: whoever takes it over would hide behind that part.
+   */
+  with(later: PartMap, known: readonly string[]): PartMap {
+    const [taken, isKnown] = [new Set([...this.names(known), ...known.map((file) => later.part(file))]), new Set(known)];
+    return new PartMap(this.text, (file) => {
+      const named = isKnown.has(file) ? undefined : later.named(file);
+      return named === undefined || taken.has(named[1]) ? undefined : named;
+    });
+  }
+
+  /** The parts it names, and those these files lie in. */
+  private names(files: readonly string[]): readonly string[] {
+    return [...Object.keys(this.file.parts), ...files.map((file) => this.part(file))];
   }
 
   part(file: string): string {
@@ -84,16 +96,20 @@ export class PartMap {
     return this.named(file)?.[1] ?? null;
   }
 
-  /** Whether it draws every border the other one drew between these files, and still names every guard, format and SDK. */
+  /**
+   * Whether it draws every border the other one drew between these files, gives no part the name another one had, and still
+   * names every file, guard, format and SDK that had a name. One that is gone or cannot be read follows nothing.
+   */
   follows(other: PartMap, files: readonly string[]): boolean {
     const before = new Map<string, string>();
+    const old = new Set(other.names(files));
     const isDrawn = files.every((file) => {
       const [had, has] = [other.part(file), this.part(file)];
       const same = before.get(has) ?? had;
       before.set(has, same);
-      return same === had;
+      return same === had && (has === had || !old.has(has)) && (other.nameOf(file) === null || this.nameOf(file) !== null);
     });
-    return isDrawn && (['guards', 'formats', 'sdk'] as const).every((key) => {
+    return this.text !== null && isDrawn && (['guards', 'formats', 'sdk'] as const).every((key) => {
       const [had, has] = [other.file[key], this.file[key]];
       return had === null ? has === null : has !== null && had.every((one) => has.includes(one));
     });

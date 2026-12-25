@@ -42,7 +42,6 @@ export class PlannedFacts {
 
   private has(fact: ArchitectureFact): boolean {
     switch (fact.fact) {
-      case 'interface-between-parts':
       case 'new-interface':
       case 'named-component':
       case 'new-component':
@@ -52,6 +51,7 @@ export class PlannedFacts {
         return this.goes(fact);
       case 'guard-shape':
         return this.comes(fact) || this.goes(fact) || this.changes(fact) || this.isBesideNew(fact);
+      case 'interface-between-parts':
       case 'broken-shared-interface':
       case 'broken-interface':
       case 'grown-interface':
@@ -116,7 +116,9 @@ export class PlannedFacts {
   }
 
   private changes(fact: ArchitectureFact): boolean {
-    return this.names.shapeOf({ name: fact.name, file: fact.file ?? '' }) !== undefined && this.openMembers(fact).length === 0;
+    const shape = this.names.shapeOf({ name: fact.name, file: fact.file ?? '' });
+    // Without a member that is another one, what it is made of changed: that needs a line about the whole of it.
+    return shape !== undefined && this.openMembers(fact).length === 0 && (membersOf(shape).length > 0 || this.linesOn(fact).some(({ target }) => memberOf(target) === null));
   }
 
   /**
@@ -128,10 +130,14 @@ export class PlannedFacts {
     if (shape === undefined) {
       return [];
     }
-    const own = [...this.plan.changed, ...this.plan.newMembers, ...this.plan.gone].filter((one) => ownerOf(one.target) === name && this.fileOf(one).includes(file)).map(({ target }) => memberOf(target));
+    const own = this.linesOn({ name, file }).map(({ target }) => memberOf(target));
     const broken = [...shape.removed, ...shape.changed.filter(({ compatible }) => !compatible).map((one) => one.name)];
     const members = fact.startsWith('broken') ? broken : membersOf(shape);
     return members.filter((member) => !own.includes(member) && !(own.includes(null) && (!broken.includes(member) || isId(member))));
+  }
+
+  private linesOn({ name, file = '' }: Pick<ArchitectureFact, 'name' | 'file'>): readonly PlannedItem[] {
+    return [...this.plan.changed, ...this.plan.newMembers, ...this.plan.gone].filter((one) => ownerOf(one.target) === name && this.fileOf(one).includes(file));
   }
 
   private connects({ uses, detail }: ArchitectureFact): boolean {

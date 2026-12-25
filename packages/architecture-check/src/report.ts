@@ -67,7 +67,7 @@ function headline({ verdict, planned, items, unread }: CheckAnswer): string {
 function lineOf(item: BuiltItem, { lineOf: lineAt }: CheckAnswer): string {
   const line = lineAt(item);
   const where = item.place === '' || item.place === item.name ? '' : ` in ${item.place}${line === null ? '' : `:${line}`}`;
-  const said = [item.seen, ...(item.mentioned === undefined ? [] : [`The plan names it: "${item.mentioned}"`])].filter((text) => text !== '').join('. ');
+  const said = [item.seen, ...(item.mentioned === undefined ? [] : [`A sentence of the plan contains the name: "${item.mentioned}"`])].filter((text) => text !== '').join('. ');
   return `${item.kind.replaceAll('-', ' ')} ${item.label ?? item.name}${where}${said === '' ? '' : `: ${said}`}${item.line === 0 ? '' : ` (line ${item.line} of the confirmed change)`}`;
 }
 

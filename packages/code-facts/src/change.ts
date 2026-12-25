@@ -37,6 +37,8 @@ export interface ShapeChange {
   /** The other parts and regions that use it or did. */
   readonly parts: readonly string[];
   readonly regions: readonly string[];
+  /** It only held values, and now something in it may be called. */
+  readonly opened?: true;
 }
 
 export interface NewDeclaration {
@@ -45,7 +47,7 @@ export interface NewDeclaration {
   readonly kind: DeclarationKind;
   /** The other parts that use it; absent = not looked up. */
   readonly parts?: readonly string[];
-  /** An interface or a type that only holds values: nothing in it can be called. */
+  /** An interface or a type that only holds values: nothing in it can be called. What is not known for certain counts as something that can. */
   readonly isData?: true;
 }
 
@@ -107,7 +109,7 @@ export interface TreeChange {
   readonly ruleFiles: readonly string[];
   /** `docs/architecture/parts-of-code.yaml` reads differently. */
   readonly partsFile: boolean;
-  /** It does, but only follows the code: names are other ones, and parts are new or finer. No border between files that stay is gone, and every guard, format and SDK it named is still named. */
+  /** It does, but only follows the code: names are other ones, and parts are new or finer. No border between files is gone, no part has the name of another one, and every guard, format and SDK it named is still named. */
   readonly partsFollow?: true;
   /** The file with the owner's rules over the levels, when it reads differently; else null. `compareTrees` does not know where it lies: whoever does fills it in. */
   readonly levelsFile: string | null;
@@ -146,6 +148,8 @@ export interface ComparedTrees {
   readonly change: TreeChange;
   /** Every code file the change names. */
   readonly places: Readonly<Record<string, FilePlace>>;
-  /** By the name of a part here: what the project calls it after the change, where that is another name. */
+  /** By the name of a part here: what the project calls it after the change, where that is another name. Also a part that keeps its name and could be taken for a region of one of those. */
   readonly called?: Readonly<Record<string, string>>;
+  /** With `partsFollow`: the names of parts and regions, before the change and after it, where they differ. */
+  readonly renamed?: readonly (readonly [before: string, after: string])[];
 }

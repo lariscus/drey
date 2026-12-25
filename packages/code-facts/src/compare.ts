@@ -76,14 +76,15 @@ function unreadOf(before: TreeFacts, after: TreeFacts, paths: readonly string[],
  */
 export function compareTrees(before: TreeFacts, after: TreeFacts, { renames, paths }: GitChange): ComparedTrees {
   const now = new Map(renames);
+  const [oldFiles, files] = [Object.keys(before.files), Object.keys(after.files)];
   const nowAt = (file: string): string => now.get(file) ?? file;
-  const stayed = Object.keys(before.files).map(nowAt).filter((file) => own(after.files, file) !== undefined);
+  const stayed = oldFiles.map(nowAt).filter((file) => own(after.files, file) !== undefined);
   const [old, later] = [new PartMap(before.documents.parts), PartMap.orNone(after.documents.parts)];
-  const map = old.with(later, new Set(stayed));
+  const map = old.with(later, stayed);
   const partsFile = before.documents.parts !== after.documents.parts;
+  const partsFollow = partsFile && later.follows(map, files);
   const part = (file: string): string => map.part(file);
   const region = (file: string): string => map.region(file);
-  const [oldFiles, files] = [Object.keys(before.files), Object.keys(after.files)];
   const oldParts = new Set(oldFiles.map(part));
   const partEdges = newEdges(before, after, { before: (file) => part(nowAt(file)), after: part, part });
   const crossed = new Set(partEdges.map((edge) => `${edge.from} > ${edge.to}`));
@@ -106,20 +107,35 @@ export function compareTrees(before: TreeFacts, after: TreeFacts, { renames, pat
     cycles: Math.max(0, after.documents.cycles - before.documents.cycles),
     ruleFiles: [...new Set([...Object.keys(before.documents.ruleFiles), ...Object.keys(after.documents.ruleFiles)])].filter((file) => own(before.documents.ruleFiles, file) !== own(after.documents.ruleFiles, file)).sort(),
     partsFile,
-    ...(partsFile && later.follows(old, stayed) ? { partsFollow: true as const } : {}),
+    ...(partsFollow ? { partsFollow: true as const } : {}),
     levelsFile: null,
     files: changedFiles(before, after),
     unread: unreadOf(before, after, paths, failed),
   };
-  const called = newNames(map, later, files);
-  return { change, places: placesOf(change, map), ...(Object.keys(called).length === 0 ? {} : { called }) };
+  const [called, renamed] = [newNames(map, later, files, oldParts), partsFollow ? otherNames(old, later, files) : []];
+  return { change, places: placesOf(change, map), ...(Object.keys(called).length === 0 ? {} : { called }), ...(renamed.length === 0 ? {} : { renamed }) };
 }
 
-/** What the project calls a part after the change, where all of its files have one other name for it now. */
-function newNames(map: PartMap, later: PartMap, files: readonly string[]): Record<string, string> {
-  const names = new Map<string, Set<string>>();
-  files.forEach((file) => names.set(map.part(file), (names.get(map.part(file)) ?? new Set()).add(later.nameOf(file) ?? '')));
-  return Object.fromEntries([...names].flatMap(([part, [name = '', ...others]]) => (name === '' || name === part || others.length > 0 ? [] : [[part, name]])));
+/**
+ * What the project calls a part after the change, where all of its files, and no others, have one other name for it now. A
+ * part that keeps its name and seems to lie in one of those stands among them, for a region is named in the same way.
+ */
+function newNames(map: PartMap, later: PartMap, files: readonly string[], oldParts: ReadonlySet<string>): Record<string, string> {
+  const [names, holders] = [new Map<string, Set<string>>([...oldParts].map((part) => [part, new Set()])), new Map<string, Set<string>>()];
+  for (const file of files) {
+    const [part, name] = [map.part(file), later.nameOf(file) ?? ''];
+    names.set(part, (names.get(part) ?? new Set()).add(name));
+    holders.set(name, (holders.get(name) ?? new Set()).add(part));
+  }
+  const renamed = new Map([...names].flatMap(([part, [name = '', ...others]]) => (name === '' || name === part || others.length > 0 || holders.get(name)!.size > 1 ? [] : [[part, name] as const])));
+  const seemsInside = [...names.keys()].filter((part) => !renamed.has(part) && [...renamed.keys()].some((one) => part.startsWith(`${one}/`)));
+  return Object.fromEntries([...renamed, ...seemsInside.map((part) => [part, part] as const)]);
+}
+
+/** Every name of a part or a region that is another one now, for whoever kept the old one. */
+function otherNames(old: PartMap, later: PartMap, files: readonly string[]): readonly (readonly [string, string])[] {
+  const pairs = files.flatMap((file) => [[old.part(file), later.part(file)] as const, [old.region(file), later.region(file)] as const]).filter(([had, has]) => had !== has);
+  return [...new Map(pairs.map((pair) => [pair.join('\n'), pair])).values()];
 }
 
 function placesOf(change: TreeChange, map: PartMap): Record<string, FilePlace> {

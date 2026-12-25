@@ -118,6 +118,10 @@ export class BuiltPlan {
   /** One that is handed over while the program runs, or only called through an interface, leaves no use in the code. */
   private whyNot(user: ExportedName, used: ExportedName, member: string): string {
     const [a, b] = [this.names.called(user), this.names.called(used)];
+    const others = this.otherCallers(user, used, member);
+    if (others !== null) {
+      return `${user.file} uses ${b}, but ${others.length === 0 ? `nothing says that ${a} does it` : `in ${others.join(', ')} and not in ${a}`}.`;
+    }
     // The member can be a part of what a function takes: who calls it is known, what it is given is not.
     if (used.isFunction === true && member !== '' && member !== used.name && this.uses(user, used, used.name)) {
       return `${a} calls ${b}${this.usedBefore(user, used, used.name) ? ', as it did before the change' : ''}. Whether it hands over ${member} was not checked.`;
@@ -126,16 +130,28 @@ export class BuiltPlan {
   }
 
   private usedBefore(user: ExportedName, used: ExportedName, member: string): boolean {
-    return this.names.asBefore(user).some((a) => this.names.asBefore(used).some((b) => this.uses(a, b, member, (name) => this.names.before(name))));
+    return this.names.asBefore(user).some((a) => this.names.asBefore(used).some((b) => this.uses(a, b, member, true)));
+  }
+
+  /** Whether the user itself does it. Before the change (`was`), a call nobody can tell the caller of counts as one of it. */
+  private uses(user: ExportedName, used: ExportedName, member: string, was = false): boolean {
+    if (member === '') {
+      return used.users.includes(user.file) && (was || this.otherCallers(user, used, member) === null);
+    }
+    return this.callsIn(user.file, used, member, was).some((caller) => caller === undefined || caller === user.name || (was && caller === null));
+  }
+
+  /** Who calls it in the file of the user, when that is not the user: none = nobody can tell. null = the user does it, or nobody there does. */
+  private otherCallers(user: ExportedName, used: ExportedName, member: string): readonly string[] | null {
+    const callers = member === '' ? Object.keys(used.callers ?? {}).flatMap((one) => callersIn(user.file, used, one)) : this.callsIn(user.file, used, member, false);
+    return callers.length === 0 || callers.some((caller) => caller === undefined || caller === user.name) ? null : callers.includes(null) ? [] : callers.filter((caller) => typeof caller === 'string');
   }
 
   /** What stands beside the component in its file belongs to it too: a type and the functions that work with it. */
-  private uses(user: ExportedName, used: ExportedName, member: string, all = (name: string): readonly ExportedName[] => this.names.now(name)): boolean {
-    if (member === '') {
-      return used.users.includes(user.file);
-    }
-    const beside = member === used.name ? used : used.members.includes(member) ? undefined : all(member).find(({ file }) => file === used.file);
-    return callersOf(used, member).includes(user.file) || (beside !== undefined && (beside.isFunction === true ? callersOf(beside, '()') : beside.users).includes(user.file));
+  private callsIn(file: string, used: ExportedName, member: string, was: boolean): readonly Caller[] {
+    const all = was ? this.names.before(member) : this.names.now(member);
+    const beside = member === used.name ? used : used.members.includes(member) ? undefined : all.find((one) => one.file === used.file);
+    return [...callersIn(file, used, member), ...(beside?.isFunction === true ? callersIn(file, beside, '()') : [])];
   }
 
   private change(one: PlannedItem): Answer {
@@ -217,7 +233,15 @@ export class BuiltPlan {
 const isName = (one: ExportedName | Answer): one is ExportedName => 'members' in one;
 export const membersOf = ({ added, removed, changed }: ShapeChange): readonly string[] => [...added, ...removed, ...changed.map(({ name }) => name)];
 
-const callersOf = ({ memberUsers = {} }: ExportedName, member: string): readonly string[] => (Object.hasOwn(memberUsers, member) ? memberUsers[member]! : []);
+/** The exported name that calls; null = one of several in its file, undefined = the facts only know the file. */
+type Caller = string | null | undefined;
+
+function callersIn(file: string, { memberUsers = {}, callers }: ExportedName, member: string): readonly Caller[] {
+  if (callers === undefined) {
+    return Object.hasOwn(memberUsers, member) && memberUsers[member]!.includes(file) ? [undefined] : [];
+  }
+  return Object.hasOwn(callers, member) ? [...new Set(callers[member]!.filter((one) => one.file === file).map(({ name }) => name))] : [];
+}
 
 type About = Pick<BuiltItem, 'name' | 'label' | 'place' | 'planned' | 'line'>;
 const item = (kind: BuiltKind, { label, ...about }: About, [standing, seen = '']: Answer): BuiltItem => ({ kind, level: 'stop', ...about, ...(label === undefined || label === about.name ? {} : { label }), standing, seen });

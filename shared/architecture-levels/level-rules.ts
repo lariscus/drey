@@ -1,3 +1,4 @@
+import type { ComparedTrees } from '../../packages/code-facts/src';
 import type { ArchitectureFact, ArchitectureRule, ChangeLevel } from './architecture-fact';
 import { isFixed } from './change-levels';
 
@@ -7,6 +8,16 @@ export const LEVELS: readonly ChangeLevel[] = ['silent', 'list', 'stop'];
 /** Why a rule cannot be; null = it can. */
 export function ruleRefused(rule: Pick<ArchitectureRule, 'fact' | 'level'>): string | null {
   return isFixed(rule.fact) && rule.level !== 'stop' ? `${rule.fact} can never be less than a stop` : null;
+}
+
+/**
+ * A changed file of the parts that takes a part away from a rule, or puts another one under it, does not only follow the
+ * code: the rule would say something else from the next change on.
+ */
+export function underRules(compared: ComparedTrees, rules: readonly ArchitectureRule[]): ComparedTrees {
+  const { renamed = [], change: { partsFollow: _follow, ...change } } = compared;
+  const isKept = renamed.every(([had, has]) => rules.every(({ where }) => matches(where, had) === matches(where, has)));
+  return isKept ? compared : { ...compared, change };
 }
 
 /** `*` stands for one name, `**` for any depth. */
