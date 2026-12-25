@@ -1,4 +1,5 @@
 import type { DreyPluginApi, PluginSettingsPageContrib, PluginRendererModule } from '../../../shared/plugin-api/renderer';
+import { offerChangeFiles } from './change-files';
 import { Requests } from './requests';
 import { SHOW_KEY, Waking } from './waking';
 
@@ -46,6 +47,7 @@ const plugin: PluginRendererModule = {
         });
       },
     });
+    offerChangeFiles(api, (payload) => waking.show(payload));
     void waking.start();
   },
 };

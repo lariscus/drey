@@ -134,7 +134,7 @@ if (api.commands.has('architecture.showChange')) { // false: leave the action ou
 
 - `text` is the planned change in the form of [`specs/architecture-change.md`](../../specs/architecture-change.md), at most 400,000 characters. It is read as data: nothing in it is run, and it names no folder that is read.
 - `root` is the absolute path of the repository, which has to be a folder of the open workspace. Left out, it is the workspace's first repository.
-- `answer` is called once: with null when the picture's view is open, else with a sentence that says why not. It does not wait for the code to be read.
+- `answer` is called once: with null when the picture's view is open, else with a text that says why not, with the lines that do not keep the form. It does not wait for the code to be read.
 - Nothing comes back about the picture, and confirming a change stays yours.
 
 ## Work that outlives the window

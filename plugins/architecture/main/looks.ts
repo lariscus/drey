@@ -1,6 +1,6 @@
-import { isRefused, parseChange, type PlannedChange } from '../../../shared/architecture-change';
+import { isRefused, parseChange, sentenceOf, type PlannedChange } from '../../../shared/architecture-change';
 import { pictureOf } from '../shared/choose';
-import type { Doubts, FoundComponent, Look, Wanted } from '../shared/messages';
+import type { Doubts, Fault, FoundComponent, Look, Wanted } from '../shared/messages';
 import { subjectOf, subjectOfChange } from '../shared/subject';
 import type { ReadCode, Readings } from './readings';
 
@@ -15,6 +15,12 @@ export function changeOf(text: unknown): PlannedChange | null {
   }
   const change = parseChange(text);
   return isRefused(change.findings) ? null : change;
+}
+
+/** Where a text does not keep the form; none = `changeOf` reads it. */
+export function faultsOf(text: string): readonly Fault[] {
+  const { findings } = parseChange(text.slice(0, MOST_TEXT + 1));
+  return findings.filter(({ weight }) => weight === 'refused').map((one) => ({ line: one.line, says: sentenceOf(one) }));
 }
 
 /** Answers what the view asks about the facts that are there. */

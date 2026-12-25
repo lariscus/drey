@@ -2,7 +2,7 @@ import path from 'node:path';
 import { CodeFactsProgram, codeFactsIn } from '../../../packages/code-facts/src';
 import type { MainPluginContext, MainPluginModule } from '../../../shared/plugin-api';
 import type { Taken, Wanted } from '../shared/messages';
-import { changeOf, Looks } from './looks';
+import { faultsOf, Looks } from './looks';
 import { Projects } from './projects';
 import { Readings } from './readings';
 
@@ -25,14 +25,19 @@ function wantedOf(value: unknown): Wanted {
   return kind === 'change' ? { kind, text: textOf(text) } : { kind: 'component', id: textOf(id) };
 }
 
-/** A change that another plugin hands over. Its content is data: it chooses no folder and no program. */
+/** A change out of a file or from another plugin. Its content is data: it chooses no folder and no program. */
 async function take(projects: Projects, payload: unknown): Promise<Taken> {
-  const { text, root } = record(payload);
+  const { text, root, vaultId } = record(payload);
   if (typeof text !== 'string' || text.trim() === '') {
     return { refused: 'no_text' };
   }
-  if (changeOf(text) === null) {
-    return { refused: 'form' };
+  const faults = faultsOf(text);
+  if (faults.length > 0) {
+    return { refused: 'form', faults };
+  }
+  if (vaultId !== undefined) {
+    const own = await projects.ofFolder(vaultId);
+    return own === undefined ? { refused: 'no_repository' } : { project: own };
   }
   const project = root === undefined ? (await projects.list())[0] : await projects.find(root);
   return project === undefined ? { refused: 'other_project' } : { project };

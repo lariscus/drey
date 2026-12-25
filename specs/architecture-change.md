@@ -9,7 +9,7 @@ For whoever writes such a change, a person or an agent, and for whoever reads on
 [ADR-0159](../docs/09_architecture_decisions/0159-a-planned-change-of-the-architecture-is-text-that-code-checks.md).
 
 The format is Markdown text and says nothing about where the text lies. It can be a file of its own or one chapter among
-others.
+others. A file of its own is named `<something>.change.md`; Drey offers to show such a file as a picture.
 
 ## An example
 
