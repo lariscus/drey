@@ -28,10 +28,13 @@ export interface ExportedName {
   readonly hidden?: readonly string[];
   /** The other files that use the name. */
   readonly users: readonly string[];
-  /** By member: those of them that use it for sure. */
+  /** By member: those of them that use it for sure. `()` = they call the function itself. */
   readonly memberUsers?: Readonly<Record<string, readonly string[]>>;
   /** It can have more members than are listed: it takes some over, or its type is not written out. */
   readonly isOpen?: true;
+  readonly isFunction?: true;
+  /** What the project calls the part its file belongs to (`docs/architecture/parts-of-code.yaml`); absent = it names none. */
+  readonly part?: string;
 }
 
 export interface KnownDecision {

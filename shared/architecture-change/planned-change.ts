@@ -54,7 +54,11 @@ export interface PlannedComponent {
 
 export interface PlannedEdge {
   readonly from: string;
+  /** The file or folder of `from`, where the name alone could mean several. SDK 1.237. */
+  readonly fromFile?: string;
   readonly to: string;
+  /** The same of `to`. SDK 1.237. */
+  readonly toFile?: string;
   /** The member of `to` that is used; empty when the plan names none. */
   readonly member: string;
   readonly line: number;

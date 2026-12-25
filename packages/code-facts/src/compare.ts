@@ -72,12 +72,15 @@ function unreadOf(before: TreeFacts, after: TreeFacts, paths: readonly string[],
 
 /**
  * What changed between two trees. The parts are named as the tree **before** the change names them, so a change cannot
- * redraw the borders it is measured by.
+ * redraw the borders it is measured by. Only a new file that nothing named before lies in the part the change gives it.
  */
 export function compareTrees(before: TreeFacts, after: TreeFacts, { renames, paths }: GitChange): ComparedTrees {
-  const map = new PartMap(before.documents.parts);
   const now = new Map(renames);
   const nowAt = (file: string): string => now.get(file) ?? file;
+  const stayed = Object.keys(before.files).map(nowAt).filter((file) => own(after.files, file) !== undefined);
+  const [old, later] = [new PartMap(before.documents.parts), PartMap.orNone(after.documents.parts)];
+  const map = old.with(later, new Set(stayed));
+  const partsFile = before.documents.parts !== after.documents.parts;
   const part = (file: string): string => map.part(file);
   const region = (file: string): string => map.region(file);
   const [oldFiles, files] = [Object.keys(before.files), Object.keys(after.files)];
@@ -102,12 +105,21 @@ export function compareTrees(before: TreeFacts, after: TreeFacts, { renames, pat
     invariants: before.documents.invariants !== after.documents.invariants,
     cycles: Math.max(0, after.documents.cycles - before.documents.cycles),
     ruleFiles: [...new Set([...Object.keys(before.documents.ruleFiles), ...Object.keys(after.documents.ruleFiles)])].filter((file) => own(before.documents.ruleFiles, file) !== own(after.documents.ruleFiles, file)).sort(),
-    partsFile: before.documents.parts !== after.documents.parts,
+    partsFile,
+    ...(partsFile && later.follows(old, stayed) ? { partsFollow: true as const } : {}),
     levelsFile: null,
     files: changedFiles(before, after),
     unread: unreadOf(before, after, paths, failed),
   };
-  return { change, places: placesOf(change, map) };
+  const called = newNames(map, later, files);
+  return { change, places: placesOf(change, map), ...(Object.keys(called).length === 0 ? {} : { called }) };
+}
+
+/** What the project calls a part after the change, where all of its files have one other name for it now. */
+function newNames(map: PartMap, later: PartMap, files: readonly string[]): Record<string, string> {
+  const names = new Map<string, Set<string>>();
+  files.forEach((file) => names.set(map.part(file), (names.get(map.part(file)) ?? new Set()).add(later.nameOf(file) ?? '')));
+  return Object.fromEntries([...names].flatMap(([part, [name = '', ...others]]) => (name === '' || name === part || others.length > 0 ? [] : [[part, name]])));
 }
 
 function placesOf(change: TreeChange, map: PartMap): Record<string, FilePlace> {

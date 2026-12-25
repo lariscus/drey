@@ -155,6 +155,40 @@ describe('what changed between two trees', () => {
     expect(places['packages/core/src/words/text.ts']).toEqual({ part: 'packages/core', region: 'packages/core/words', guard: true });
   });
 
+  it('tells a file of the parts that only follows the code from one that takes a border away', () => {
+    const file = 'docs/architecture/parts-of-code.yaml';
+    const parts = 'parts:\n  notes: packages/core/src/notes\n  words: packages/core/src/words\nguards:\n  - packages/core/src/access\n';
+    const follows = (text: string): boolean => compareTrees(factsWith({ [file]: parts }), factsWith({ [file]: text }), NO_GIT).change.partsFollow === true;
+    expect(follows(parts.replace('  notes:', '  the notes:'))).toBe(true);
+    expect(follows(parts.replace('packages/core/src/words', 'packages/core/src/words/text.ts').replace('  words:', '  view: packages/view\n  words:'))).toBe(true);
+    expect(follows(`${parts}  - packages/core/src/notes\n`)).toBe(true);
+    expect(follows(parts.replace('  notes: packages/core/src/notes\n  words: packages/core/src/words', '  notes: [packages/core/src/notes, packages/core/src/words]'))).toBe(false);
+    expect(follows(parts.replace('packages/core/src/access', 'packages/core/src/words'))).toBe(false);
+    expect(follows('parts: [no, names]\n')).toBe(false);
+  });
+
+  it('puts a new file no part named before into the part the change gives it, and knows what a part is called now', () => {
+    const file = 'docs/architecture/parts-of-code.yaml';
+    const added = { 'packages/core/src/log/log.ts': 'export const log = 1;\n' };
+    const { change, called } = compareTrees(factsWith({ [file]: 'parts:\n  notes: packages/core/src/notes\n' }), factsWith({ [file]: 'parts:\n  stored notes: packages/core/src/notes\n  shown log: packages/core/src/log\n', ...added }), NO_GIT);
+    expect([change.newParts, called]).toEqual([['shown log'], { notes: 'stored notes' }]);
+  });
+
+  it('knows a type that only holds values from one whose members can be called', () => {
+    const code = `export interface Row { readonly id: string; readonly at?: Date | undefined; readonly rows: readonly Row[]; readonly by: Record<string, { readonly n: number }> }
+export type Answer = 'yes' | { readonly why: string };
+export type Channels = { today: { payload: undefined; result: Row } };
+export interface Store { read(id: string): Row }
+export interface Hooks { readonly row: Row; readonly on: { readonly done: () => void } }
+export type Run = (row: Row) => void;
+export type Many = readonly Store[];
+export type Any = Partial<Hooks>;
+`;
+    const { declarations } = factsWith({ 'app/types.ts': code });
+    const data = Object.entries(declarations).filter(([key, { isData }]) => key.startsWith('app/types.ts') && isData === true).map(([key]) => key.split('::')[1]);
+    expect(data.sort()).toEqual(['Answer', 'Channels', 'Row']);
+  });
+
   it('knows a guard by its name where the project names none', () => {
     const { places } = compareTrees(factsWith(), factsWith({ [ACCESS]: 'export function mayRead(name: string, who: string): boolean { return name !== who; }\n' }), NO_GIT);
     expect(places[ACCESS]).toMatchObject({ guard: true });

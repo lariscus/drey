@@ -50,15 +50,53 @@ export class PartMap {
   private readonly folders: readonly (readonly [folder: string, part: string])[];
   private readonly file: PartsFile;
 
-  constructor(text: string | null) {
+  constructor(
+    private readonly text: string | null,
+    /** Where a file lies that this one does not name. */
+    private readonly unnamed: (file: string) => readonly [folder: string, part: string] | undefined = () => undefined,
+  ) {
     this.file = text === null ? { parts: {}, guards: null, formats: null, sdk: null } : parsePartsFile(text);
     this.folders = Object.entries(this.file.parts)
       .flatMap(([part, folders]) => folders.map((folder) => [folder, part] as const))
       .sort(([a], [b]) => b.length - a.length);
   }
 
+  /** The map a project's own file draws; the one without a file where that cannot be read. */
+  static orNone(text: string | null): PartMap {
+    try {
+      return new PartMap(text);
+    } catch {
+      return new PartMap(null);
+    }
+  }
+
+  /** This map, with the places another one gives to files it does not name itself and that are not among the `known` ones. */
+  with(later: PartMap, known: ReadonlySet<string>): PartMap {
+    return new PartMap(this.text, (file) => (known.has(file) ? undefined : later.named(file)));
+  }
+
   part(file: string): string {
     return this.place(file).part;
+  }
+
+  /** The name the project's own file gives the part; null when it names none. */
+  nameOf(file: string): string | null {
+    return this.named(file)?.[1] ?? null;
+  }
+
+  /** Whether it draws every border the other one drew between these files, and still names every guard, format and SDK. */
+  follows(other: PartMap, files: readonly string[]): boolean {
+    const before = new Map<string, string>();
+    const isDrawn = files.every((file) => {
+      const [had, has] = [other.part(file), this.part(file)];
+      const same = before.get(has) ?? had;
+      before.set(has, same);
+      return same === had;
+    });
+    return isDrawn && (['guards', 'formats', 'sdk'] as const).every((key) => {
+      const [had, has] = [other.file[key], this.file[key]];
+      return had === null ? has === null : has !== null && had.every((one) => has.includes(one));
+    });
   }
 
   /** The part and the first folder below it; two folders in a plugin, whose first says only main or renderer. */
@@ -82,8 +120,12 @@ export class PartMap {
     return this.file.sdk === null ? SDK_BY_NAME.test(file) : this.file.sdk.some((sdk) => under(sdk, file));
   }
 
+  private named(file: string): readonly [folder: string, part: string] | undefined {
+    return this.folders.find(([folder]) => under(folder, file));
+  }
+
   private place(file: string): { readonly part: string; readonly folder: string } {
-    const named = this.folders.find(([folder]) => under(folder, file));
+    const named = this.named(file) ?? this.unnamed(file);
     if (named !== undefined) {
       return { part: named[1], folder: named[0] };
     }

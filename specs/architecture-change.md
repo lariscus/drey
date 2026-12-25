@@ -62,7 +62,7 @@ of its own: one below it, such as `####`, is refused, because its lines would no
 | `why` | The reason, for somebody who does not know the code | once |
 | `asks` | Which sentence about the architecture becomes false or is missing: see below | with `changes` at least once, with `fits` never |
 | `new` | `Name in folder; decides: ...; not: ...` for a component, `Component.member: ...` for a member, `note:save: ...` for a channel | any |
-| `edge` | `A -> B: member`: A begins to use this member of B. The member can be left out | any |
+| `edge` | `A -> B: member`: A begins to use this member of B. The member can be left out. `A in path -> B in path: member` where several files export a name | any |
 | `change` | `Component: ...` or `Component.member: ...`: what becomes different | any |
 | `gone` | `Component` or `Component.member`, with a reason after a colon if one helps | any |
 | `decision` | `ADR-0060 fits: ...`, `ADR-0060 replaced: ...`, or `new: ...` for one that is still to be written | any |
@@ -72,7 +72,9 @@ of its own: one below it, such as `####`, is refused, because its lines would no
 - A **component** is a name the code exports, written as in the code: a class such as `NoteManager`, and just as well a
   function, a constant or a type, such as `trayVerdictOf`.
 - `Name in path: ...` says which file or folder is meant where several export the name, such as
-  `plugin in plugins/terminal/main/index.ts`. It works for `change`, `gone` and a new member.
+  `plugin in plugins/terminal/main/index.ts`. It works for `change`, `gone`, a new member and both ends of an `edge`:
+  `- edge: plugin in plugin/main/index.ts -> pickDaily: pickDaily`. The member of an `edge` can also be a name that stands
+  beside the component in its file, such as a function that works with a type, or the function itself.
 - A component that **moves** stands under `gone` and under `new` with the same name.
 - A **channel** such as `note:save` and a **command** such as `terminal.openAt` stand under `new`, `change` and `gone` by
   their id. A command whose first part is also an exported name is read as a member of that component.
@@ -174,6 +176,11 @@ there are; the check does not ask for them yet.
 - `unchecked` is a line the facts cannot settle: every line without facts, a channel or a command, a new component, a new
   use or a removal while something was left out of the reading, a member of a component that the file uses already, and a
   decision that is not accepted yet. A finding says which.
+- An end of an `edge` that several files export, where neither the line nor another line of the change gives a path, is
+  noted: the finding names the files and the line that would say which. An `edge` that cannot be read is refused, and
+  where the code tells what is meant, also by the name of a part, the refusal shows the line that can be read.
+- A member that is not found is not called missing where the change can bring it: the function or type is not written out
+  in full, or a line says that the component changes. Such a line is `unchecked`.
 - A private member is named as private. A new use of one is a contradiction, unless a line under `change` speaks of it.
 - A component is new only in its folder. One with the same name in another folder is noted.
 - A line that counts on something the change takes away is a contradiction, and so is a decision that does not hold any more.
@@ -184,7 +191,8 @@ there are; the check does not ask for them yet.
 - A component or a member that goes while a file with exported names still uses it is a contradiction. A line under `change`, `gone` or
   `new` about a component of that file settles it; an `edge` line does not. A file that exports nothing, which only starts
   or passes on, is listed as affected.
-- A name in the new text of a page that is neither in the code nor on the page today is noted. `Saver.flush` is one too when
+- A name in the new text of a page that is neither in the code nor on the page today is noted. One that the lines of the
+  change speak of, or that stands on the page in one line with a new component, is new with it and not noted. `Saver.flush` is one too when
   `Saver` has no `flush`, whoever else has; it is not said of a class that takes members over from another one. The card
   then says how many names were not found, not that nothing contradicts the code.
 - For the pages the check asks the same code as the weaving. What would stop the weaving at that moment stands among the
@@ -212,6 +220,11 @@ decision that `fits`, and so does every fact of the code that no line speaks of:
 | `missing` | A line says it and the code speaks against it |
 | `not_proven` | The facts cannot say it; `seen` gives the reason |
 
+`label` is what to call an item on a screen, where that is not its `name`: a component that several files export has the
+name of its part, and a part has the name it got with the change, both from `docs/architecture/parts-of-code.yaml`.
+`mentioned` stands at what is not planned, when a sentence of the change or of the whole plan (`planText`) names it: then
+the plan does mention it, only no line of its list does. A connection is mentioned where one sentence names both ends.
+
 The verdict is `differs` when something is missing, or when something not planned has the level `stop`. It is `not_proven`
 when nothing differs but a line could not be proven, a file of the change was not read, a file has a new import that leads to nothing that was read, or the plan is refused or has no
 line about code or decisions. Else it is `agrees`. Without a plan, and with one that `fits` or is refused, no line speaks of anything.
@@ -223,10 +236,16 @@ asks him, `list` is told, `silent` is neither. A new class is a component when t
 architecture page or a picture beside the pages names it (`namedComponents`): one of them is a stop. Any other new class
 is a helper inside a component and is listed, but four new classes in one part are a large block and a stop. A component
 that goes is a stop when the pages name it or three other parts used it, so the pages before the change count as well.
-A new interface or type is a stop as soon as another part uses it, at run time or in types: two parts agree on it from
-then on. What does not stop: a new function that another part calls is listed, a new interface that stays inside its
+A new interface or type with something that can be called is a stop as soon as another part uses it, at run time or in
+types: two parts agree on it from then on. One that only holds values is the form of what goes in or comes out, and is
+listed (`new-data`). What does not stop: a new function that another part calls is listed, a new interface that stays inside its
 part is not told at all, and an interface that only takes on more is listed. The interface of code that
 decides who may do what is a stop with every change, also an optional addition: one more way to ask can be one more way in.
+
+**The file of the parts.** A change is measured by the parts named before it. A new file that no part named lies in the
+part the change gives it. A changed file of the parts is a stop when it takes something away: two files that lay in
+different parts now share one, or a guard, a format or an SDK is no longer named. Other names, finer parts and new files
+follow the code and are no fact.
 
 **What a line speaks of.** In doubt a fact is not planned.
 
@@ -243,11 +262,13 @@ decides who may do what is a stop with every change, also an optional addition: 
 - Each `decision: new` speaks of one new record, and each `replaced` of the one that takes its place. `replaced` is as
   confirmed when the status of the old one says that it has ended.
 
-**What cannot be proven.** A channel or a command is not among the exported names. A change inside a component leaves its
+**What cannot be proven.** That a function is called is known, what it is handed over is not: an `edge` to a part of what a
+function takes says so. A channel or a command is not among the exported names. A change inside a component leaves its
 file changed and its interface as it was. A component that is handed over while the program runs leaves no use in the code.
 Where several files export a name and no line gives a path, nobody knows which is meant; another component of the same
 name is never taken for the one that is planned. A file that was not changed at
-all is no such case: a `change` of its component is missing. Whether the pages read as planned is not compared.
+all is no such case: a `change` of its component is missing. Whether the pages read as planned is not compared, and
+neither is a value, such as 30 days instead of 90. `NOT_COMPARED` names what nobody compares; it is for a review to read.
 
 ## Weaving it in
 

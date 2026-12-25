@@ -36,7 +36,7 @@ export type ReportSays =
   | { readonly kind: 'ask'; readonly sentence: string; readonly page: string }
   | { readonly kind: 'note'; readonly note: ReportNote; readonly names: readonly string[]; readonly n: number }
   | { readonly kind: 'component'; readonly name: string; readonly folder: string; readonly decides: string; readonly doesNotDecide: string }
-  | { readonly kind: 'edge'; readonly from: string; readonly to: string; readonly member: string }
+  | { readonly kind: 'edge'; readonly from: string; readonly fromFile: string; readonly to: string; readonly toFile: string; readonly member: string }
   | { readonly kind: 'item'; readonly name: string; readonly file: string; readonly text: string; readonly movesTo: string | null }
   | { readonly kind: 'affected'; readonly names: readonly string[]; readonly file: string; readonly uses: string; readonly may: boolean }
   | { readonly kind: 'decision'; readonly id: string; readonly stance: PlannedDecision['stance']; readonly text: string; readonly path: string | null }
@@ -221,7 +221,7 @@ function partsOf(checked: CheckedChange, findings: Findings, view: ChangeReportV
     plan('new', [
       ...checked.newComponents.map((one) => line(one, { kind: 'component', name: one.name, folder: one.folder, decides: one.decides, doesNotDecide: one.doesNotDecide })),
       ...checked.newMembers.map(item),
-      ...checked.edges.map((one) => line(one, { kind: 'edge', from: one.from, to: one.to, member: one.member })),
+      ...checked.edges.map((one) => line(one, { kind: 'edge', from: one.from, fromFile: one.fromFile ?? '', to: one.to, toFile: one.toFile ?? '', member: one.member })),
     ]),
     plan('changed', checked.changed.map(item)),
     plan('gone', gone, none('nothing')),

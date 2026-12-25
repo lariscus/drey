@@ -1,6 +1,6 @@
 import type { ComparedTrees, ShapeChange } from '../../../packages/code-facts/src';
 import type { CodeFacts, ExportedName } from '../code-facts';
-import { isIn, ownerOf, type PlannedChange, type PlannedItem } from '../planned-change';
+import { isIn, memberOf, ownerOf, type PlannedChange, type PlannedEdge, type PlannedItem } from '../planned-change';
 
 /** What a name of the plan means in the code after building. */
 export interface Meant {
@@ -42,7 +42,12 @@ export class BuiltNames {
   /** What a line is about. Without a path of its own it is the one another line of the plan gives a place. */
   meantBy({ target, file }: Pick<PlannedItem, 'target' | 'file'>): Meant {
     const name = ownerOf(target);
-    const place = file === '' ? this.placeOf(name) : file;
+    const places = file === '' ? this.placesOf(name) : [file];
+    if (places.length > 1) {
+      const names = places.flatMap((one) => this.meantBy({ target, file: one }).names);
+      return { place: '', names: [...new Set(names)] };
+    }
+    const [place = ''] = places;
     const [before, all] = [this.before(name), this.now(name)];
     const went = this.compared.change.gone.filter((one) => one.name === name);
     if (place === '') {
@@ -54,6 +59,26 @@ export class BuiltNames {
     }
     // Files are renamed while building. One that stood at its place before is another component.
     return { place, names: all.filter((one) => !this.wasAt(one)) };
+  }
+
+  /** The ends of a connection. Where the lines of the plan speak of several with the name of the user, it is the one that uses the other end. */
+  endsOf({ from, to, fromFile = '', toFile = '' }: PlannedEdge): { readonly user: Meant; readonly used: Meant } {
+    const [user, used] = [this.meantBy({ target: from, file: fromFile }), this.meantBy({ target: to, file: toFile })];
+    const using = this.placesOf(from).length > 1 ? user.names.filter(({ file }) => used.names.some(({ users }) => users.includes(file))) : [];
+    return { user: using.length === 1 ? { ...user, names: using } : user, used };
+  }
+
+  /** What to call a component: as the project calls its part, where several files export the name. */
+  called({ name, file, part }: ExportedName): string {
+    const others = [...this.before(name), ...this.now(name)].filter((one) => one.file !== file);
+    return others.length === 0 ? name : part === undefined || others.some((one) => one.part === part) ? `${name} in ${file}` : part;
+  }
+
+  /** The same for what a line is about; as the line has it when nothing tells what is meant. */
+  calledIn({ target, names }: { readonly target: string; readonly names: readonly ExportedName[] }): string {
+    const member = memberOf(target);
+    const own = names.length === 1 ? this.called(names[0]!) : null;
+    return own === null || own === ownerOf(target) ? target : member === null ? own : `${own}: ${member}`;
   }
 
   shapeOf({ name, file }: Pick<ExportedName, 'name' | 'file'>): ShapeChange | undefined {
@@ -89,8 +114,11 @@ export class BuiltNames {
     return [...new Set(files)].filter((file) => places.some((one) => isIn(file.split('::')[0]!, one)));
   }
 
-  private placeOf(name: string): string {
+  /** Where the lines of the plan say that it stands. */
+  private placesOf(name: string): readonly string[] {
     const { newComponents, newMembers, changed, gone } = this.plan;
-    return newComponents.find((one) => one.name === name)?.folder ?? [...changed, ...newMembers, ...gone].find((one) => ownerOf(one.target) === name && one.file !== '')?.file ?? '';
+    const comes = newComponents.find((one) => one.name === name)?.folder;
+    const given = [...changed, ...newMembers, ...gone].filter((one) => ownerOf(one.target) === name && one.file !== '').map(({ file }) => file);
+    return comes === undefined ? [...new Set(given)] : [comes];
   }
 }

@@ -137,8 +137,8 @@ export class PlannedFacts {
   private connects({ uses, detail }: ArchitectureFact): boolean {
     const crossing = new Set(uses ?? [detail.replace(/ \[.*$/, '')]);
     return this.plan.edges.some((edge) => {
-      const [from, to] = [edge.from, edge.to].map((name) => this.fileOf({ target: name, file: '' })) as [readonly string[], readonly string[]];
-      return from.some((a) => to.some((b) => crossing.has(`${a} > ${b}`)));
+      const { user, used } = this.names.endsOf(edge);
+      return user.names.length === 1 && used.names.length === 1 && crossing.has(`${user.names[0]!.file} > ${used.names[0]!.file}`);
     });
   }
 

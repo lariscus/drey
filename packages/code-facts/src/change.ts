@@ -45,6 +45,8 @@ export interface NewDeclaration {
   readonly kind: DeclarationKind;
   /** The other parts that use it; absent = not looked up. */
   readonly parts?: readonly string[];
+  /** An interface or a type that only holds values: nothing in it can be called. */
+  readonly isData?: true;
 }
 
 export interface GoneDeclaration extends NewDeclaration {
@@ -105,6 +107,8 @@ export interface TreeChange {
   readonly ruleFiles: readonly string[];
   /** `docs/architecture/parts-of-code.yaml` reads differently. */
   readonly partsFile: boolean;
+  /** It does, but only follows the code: names are other ones, and parts are new or finer. No border between files that stay is gone, and every guard, format and SDK it named is still named. */
+  readonly partsFollow?: true;
   /** The file with the owner's rules over the levels, when it reads differently; else null. `compareTrees` does not know where it lies: whoever does fills it in. */
   readonly levelsFile: string | null;
   /** Product files that are new, gone or changed. */
@@ -142,4 +146,6 @@ export interface ComparedTrees {
   readonly change: TreeChange;
   /** Every code file the change names. */
   readonly places: Readonly<Record<string, FilePlace>>;
+  /** By the name of a part here: what the project calls it after the change, where that is another name. */
+  readonly called?: Readonly<Record<string, string>>;
 }

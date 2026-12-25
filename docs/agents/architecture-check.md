@@ -33,7 +33,7 @@ The first line of the text is the verdict. In the JSON, `items` are those of `co
 ## What it goes by
 
 - **The confirmed change is the file named by `--plan`,** read from the disk. Without it nothing is confirmed, and every change on level `stop` gives 1. The command cannot know who confirmed the file: whoever sets up the check makes sure of that, for example with a required approval for its folder.
-- **The rules are read from the base, never from the branch.** So a branch cannot loosen its own check. What it does to the rules file counts after the merge, and is a change of level `stop`: also when it deletes the file or puts a link in its place. The confirmed change needs a line that names the file in backticks, such as ``- decision: new: `change-rules.yaml` lets new files pass``. A rules file the branch leaves unreadable is never proven, because it would fail to count for everybody after it. The names of the parts come from the base in the same way.
+- **The rules are read from the base, never from the branch.** So a branch cannot loosen its own check. What it does to the rules file counts after the merge, and is a change of level `stop`: also when it deletes the file or puts a link in its place. The confirmed change needs a line that names the file in backticks, such as ``- decision: new: `change-rules.yaml` lets new files pass``. A rules file the branch leaves unreadable is never proven, because it would fail to count for everybody after it. The borders of the parts come from the base in the same way; the answer calls a part as the branch names it.
 - **The names of components come from the pages in `docs/architecture/`, before the change, after it and in the base today.** Taking a name off a page does not make its component a helper. Without pages no single class counts as a component, and a note says so.
 - **A changed product file that nobody read gives 2,** also one that was read only in part. So does a new import that leads to nothing that was read: to a test, a script, an installed or built file, or one whose name is known only at run time. Unread code beside the product is named and decides nothing: folders at the top such as `scripts/`, `tools/` or `.github/`, the settings of a tool, and `.d.ts` files. As soon as product code imports something from such a folder, also through an alias or a package of the repository, its files count as product code. While a new or old import leads nobody knows where, all of these files do.
 - **An import nobody could follow that the same file had before, with the same text, is noted** and decides nothing. The note also comes when a changed file uses the file with such an import.
@@ -41,6 +41,8 @@ The first line of the text is the verdict. In the JSON, `items` are those of `co
 - Other files, such as templates, styles and settings, are not looked at and not named.
 
 ## What it does not see
+
+What stays to a person or a model who reads the change stands in the notes of every answer to a confirmed change: what a component does inside, values such as a number of days, channels and commands, and whether the pages say what the code does.
 
 The check is for people who work together and want to notice when a change goes past the architecture. It is no protection against an attacker who may commit: code that hides on purpose what it loads can always escape a reading of the source. Known limits:
 

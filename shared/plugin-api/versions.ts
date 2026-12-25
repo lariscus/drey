@@ -106,8 +106,9 @@
  * 1.234: a strip hears the answer on screen (`ConversationScreen.answer`, `ScreenAnswer`): its words while they are written, never the thinking, the steps or the user's words. `conversations.registerStrip` takes a `place`: `composer` is the tool row beside the microphone.
  * 1.235 (ADR-0159): `CheckedChange.asks`: the report of a planned architecture change names, under *Why*, the sentences of the pages that become false and those that are missing.
  * 1.236 (ADR-0163): `ctx.comments.registerDocuments`: documents of a plugin take comments like a note, and the four comment tools of the MCP server and the Assistant find them (`CommentDocumentSource`; each call gets a signal and has ten seconds, and `occurrence` tells equal passages apart). In the window `api.ui.createCommentList` shows such comments with a note's cards; `createMarkdownView`, `createChangeReport` and `createChangedPage` take part with `comments`, and `ChangeReportHandle.texts` has the words they quote.
+ * 1.237 (ADR-0159): `PlannedEdge.fromFile` and `toFile`: a planned connection can say which file is meant where several export the name. The report shows them.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 236 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 237 } as const;
 
 /**
  * Lifecycle status, reported to the renderer (`PluginDescriptorForRenderer`)

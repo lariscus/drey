@@ -4,7 +4,7 @@ export type ChangeLevel = 'stop' | 'list' | 'silent';
 /** Every kind of fact about a change of the code; a rule names one of them. */
 export const ARCHITECTURE_FACTS = [
   'new-part', 'part-gone', 'part-edge', 'part-edge-types', 'region-edge', 'helper-edge', 'new-region',
-  'broken-shared-interface', 'broken-interface', 'grown-interface', 'interface-between-parts', 'new-interface',
+  'broken-shared-interface', 'broken-interface', 'grown-interface', 'interface-between-parts', 'new-interface', 'new-data',
   'named-component', 'component-cluster', 'new-component', 'shared-component-gone', 'component-gone',
   'new-network', 'new-program', 'watches-folders', 'ability-again', 'first-write',
   'format-gone', 'format-place', 'format-key', 'new-package', 'new-dev-package', 'package-gone',

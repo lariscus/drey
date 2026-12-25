@@ -46,7 +46,7 @@ export class DeclarationDiff {
       const before = from === null ? undefined : this.old.get(from);
       if (from === null || before === undefined) {
         const { file, name } = splitKey(key);
-        added.push({ file, name, kind: declaration.kind, parts: this.others(file, this.after.users[key] ?? [], (user) => this.map.part(user)) });
+        added.push({ file, name, kind: declaration.kind, parts: this.others(file, this.after.users[key] ?? [], (user) => this.map.part(user)), ...(declaration.isData === true ? { isData: true } : {}) });
         continue;
       }
       taken.add(from);

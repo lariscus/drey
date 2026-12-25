@@ -9,6 +9,9 @@ export const WORD = /[\p{L}_$][\p{L}\p{N}_$]*/gu;
 /** `Owner.member` in backticks. */
 export const membersIn = (text: string): readonly string[] => [...new Set([...text.matchAll(/`([\p{L}_$][\p{L}\p{N}_$]*\.[\p{L}_$][\p{L}\p{N}_$]*)(?:\([^`\n]*)?`/gu)].map(([, name = '']) => name))];
 
+/** The words a component is called by in a sentence: `ShownLog` is the shown log. */
+export const spelledOut = (name: string): string => name.replace(/(\p{Ll}|\p{N})(\p{Lu})/gu, '$1 $2').toLowerCase();
+
 /** The names of the code a text has in backticks: of `SaveQueue.later(tab)` both. */
 export function codeNamesIn(text: string): ReadonlySet<string> {
   const quoted = [...text.matchAll(/`([^`\n]+)`/g)].map(([, code = '']) => code.replace(/\(.*$/, ''));

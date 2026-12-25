@@ -12,7 +12,8 @@ export interface Entry {
 
 const NAME = '[\\p{L}_$][\\p{L}\\p{N}_$]*';
 const COMPONENT = new RegExp(`^(${NAME})\\s+in\\s+([^\\s;]+)\\s*(?:;\\s*(.*))?$`, 'su');
-const EDGE = new RegExp(`^(${NAME})\\s*->\\s*(${NAME})(?:\\s*:\\s*(${NAME}))?$`, 'u');
+const PLACE = '(?:\\s+in\\s+([^\\s:;>]+))?';
+const EDGE = new RegExp(`^(${NAME})${PLACE}\\s*->\\s*(${NAME})${PLACE}(?:\\s*:\\s*(${NAME}))?$`, 'u');
 /** A component, a member of one, or the id of a channel or a command, which has colons or dots of its own. */
 const ITEM = new RegExp(`^(${NAME}(?:\\.${NAME})?|[\\w-]+(?:[.:][\\w-]+)+)(?:\\s+in\\s+([^\\s:;]+))?(?:\\s*:(?:\\s+(.*))?)?$`, 'su');
 /** At the end; the look back keeps a long run from being tried from each of its places. */
@@ -42,10 +43,13 @@ export function componentOf({ value, line }: Entry): PlannedComponent | null {
   return { name, folder: folder.replace(SLASHES, ''), decides: (parts[1] ?? '').replace(/;\s*$/, '').trim(), doesNotDecide: (parts[2] ?? '').trim(), line };
 }
 
-/** `From -> To: member` */
+/** `From -> To: member`, or `From in path -> To in path: member` */
 export function edgeOf({ value, line }: Entry): PlannedEdge | null {
-  const [, from, to, member = ''] = EDGE.exec(value) ?? [];
-  return from === undefined || to === undefined ? null : { from, to, member, line };
+  const [, from, fromFile, to, toFile, member = ''] = EDGE.exec(value) ?? [];
+  if (from === undefined || to === undefined) {
+    return null;
+  }
+  return { from, ...(fromFile === undefined ? {} : { fromFile: fromFile.replace(SLASHES, '') }), to, ...(toFile === undefined ? {} : { toFile: toFile.replace(SLASHES, '') }), member, line };
 }
 
 /** `Component.member: what is said of it`, or `Component.member in file: ...` */
@@ -75,7 +79,7 @@ export const FORMS: Readonly<Record<string, string>> = {
   verdict: '- verdict: changes',
   asks: `- asks: <${ASKING.join('|')}>; false: "<sentence>" in <page>, or - asks: <${ASKING.join('|')}>; missing: "<sentence>"`,
   new: '- new: Name in folder; decides: ...; not: ..., or - new: Component.member: ..., or - new: note:save: ...',
-  edge: '- edge: Component -> Component: member',
+  edge: '- edge: Component -> Component: member, or - edge: Component in path -> Component in path: member',
   change: '- change: Component: ..., or - change: Component.member in path: ...',
   gone: '- gone: Component, or - gone: Component.member in path: ...',
   decision: '- decision: ADR-0001 fits: ..., or - decision: ADR-0001 replaced: ..., or - decision: new: ...',
