@@ -15,7 +15,6 @@ function whenOf(at: string): string {
 }
 
 export interface BarActions {
-  closeChange(): void;
   /** The component whose inside is shown. */
   inside(): string | null;
   /** Opens the page that owns the picture. */
@@ -28,7 +27,6 @@ export interface BarActions {
 export class Bar {
   readonly element: HTMLElement;
   private readonly trail = el('div', 'architecture-trail');
-  private readonly close: HTMLButtonElement;
   private readonly status = el('span', 'architecture-status');
   private readonly refresh: HTMLButtonElement;
   private readonly stop: HTMLButtonElement;
@@ -42,19 +40,17 @@ export class Bar {
   ) {
     const { t } = api.i18n;
     const { icon } = api.ui;
-    this.close = iconButton(icon('x'), t('architecture.bar.close_change'), () => actions.closeChange());
     this.refresh = iconButton(icon('refresh-cw'), t('architecture.bar.refresh'), () => void session.refresh());
     this.stop = iconButton(icon('square'), t('architecture.bar.stop'), () => session.stop());
     this.page = button('btn', () => this.openPage(), icon('chevron-right', 16), t('architecture.bar.document'));
     this.status.setAttribute('role', 'status');
-    this.element = el('div', 'architecture-bar', this.trail, this.close, el('span', 'architecture-space'), this.status, el('span', 'architecture-swap', this.refresh, this.stop), this.page);
+    this.element = el('div', 'architecture-bar', this.trail, el('span', 'architecture-space'), this.status, el('span', 'architecture-swap', this.refresh, this.stop), this.page);
   }
 
   draw(): void {
     const { t } = this.api.i18n;
-    const { reading, state, wanted } = this.session;
+    const { reading, state } = this.session;
     this.drawTrail();
-    this.close.hidden = wanted?.kind !== 'change';
     this.refresh.hidden = reading !== null;
     this.stop.hidden = reading === null;
     setClosed(this.refresh, t('architecture.bar.refresh'), state?.hasCode === true ? null : t('architecture.bar.refresh_none'));

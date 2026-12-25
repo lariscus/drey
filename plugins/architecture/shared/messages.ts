@@ -1,3 +1,4 @@
+import type { ChangedPage, CheckedChange } from '../../../shared/architecture-change';
 import type { FunctionPicture } from './functions/function-picture';
 import type { SystemPicture } from './functions/system-picture';
 import type { Picture } from './picture';
@@ -37,11 +38,58 @@ export interface ProjectState {
   readonly took: number | null;
 }
 
-/** What the picture is to be about: the whole project, a function by the file of its choice, a component by its id, or the text of a planned change. */
+/** What the picture is to be about: the whole project, a function by the file of its choice, a component by its id, or the function a planned change touches most, else the components it names. */
 export type Wanted = { readonly kind: 'system' } | { readonly kind: 'function'; readonly id: string } | { readonly kind: 'component'; readonly id: string } | { readonly kind: 'change'; readonly text: string };
 
+/** A planned change that is shown with a picture. */
+export interface ChangeOn {
+  /** The change after it was compared with the code and the pages. */
+  readonly checked: CheckedChange;
+  /** The components of the picture it does not touch; null = the code was not read. Empty for a picture that does not show the change. */
+  readonly notAffected: readonly string[] | null;
+  /** So many components of the code the picture has; null for one that does not show the change. */
+  readonly inPicture: number | null;
+  /** So many files besides those in `checked` have to do with the components that change. */
+  readonly otherUsers: number;
+  /** The other functions whose interfaces it changes. */
+  readonly alsoServes: readonly { readonly id: string; readonly name: string }[];
+  /** What it names and the picture does not show. */
+  readonly elsewhere: readonly string[];
+  /** Where those stand who use what changes, `<file>::<name>` to line. */
+  readonly lines: Readonly<Record<string, number>>;
+}
+
+/** Every picture says which change is shown with it. */
+interface WithChange {
+  readonly change: ChangeOn | null;
+}
+
+/** What is looked for in the pages. */
+export interface Sought {
+  /** The names a place is found by, the closest first; none = the first place that changes. */
+  readonly names: readonly string[];
+  /** The components among them: a page has to name one. */
+  readonly about: readonly string[];
+}
+
+export interface PlaceRequest extends Sought {
+  readonly root: string;
+  /** The text of the change on screen. */
+  readonly change: string;
+  /** The page the reader chose among those that name it. */
+  readonly page: string | null;
+}
+
+export interface Place {
+  /** The project has pages at all. */
+  readonly hasPages: boolean;
+  /** Those that speak of it: first the ones that change, then the one that says most. */
+  readonly pages: readonly { readonly path: string; readonly title: string }[];
+  readonly page: ChangedPage | null;
+}
+
 /** Some components with what lies next to them. */
-export interface ComponentLook {
+export interface ComponentLook extends WithChange {
   readonly kind: 'components';
   readonly picture: Picture;
   /** The name of the component or of the change. */
@@ -49,13 +97,13 @@ export interface ComponentLook {
 }
 
 /** What a function does, with the components that take part in it. */
-export interface FunctionLook {
+export interface FunctionLook extends WithChange {
   readonly kind: 'function';
   readonly picture: FunctionPicture;
 }
 
 /** The whole project with its large parts. */
-export interface SystemLook {
+export interface SystemLook extends WithChange {
   readonly kind: 'system';
   readonly picture: SystemPicture;
 }

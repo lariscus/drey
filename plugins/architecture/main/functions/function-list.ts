@@ -30,6 +30,10 @@ export class FunctionPictures {
     return (await this.drawn(root, code)).pictures.get(id) ?? null;
   }
 
+  async all(root: string, code: ReadCode): Promise<readonly FunctionPicture[]> {
+    return [...(await this.drawn(root, code)).pictures.values()];
+  }
+
   async system(root: string, code: ReadCode): Promise<SystemPicture | null> {
     return (await this.drawn(root, code)).system;
   }

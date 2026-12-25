@@ -1,14 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 924" width="976" height="924" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 998" width="976" height="998" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
 <title>Drey / Plugins / Architecture: building blocks</title>
 <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
-<rect width="976" height="924" fill="#FFFFFF"/>
+<rect width="976" height="998" fill="#FFFFFF"/>
 <rect x="8" y="8" width="960" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
 <text x="488" y="35" font-size="15" text-anchor="middle" font-weight="600">Shell</text>
 <text x="488" y="53" font-size="13" text-anchor="middle" fill="#52606D">gives the view its whole space</text>
 <path d="M488 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
-<rect x="8" y="100" width="960" height="724" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<rect x="8" y="100" width="960" height="798" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
 <text x="22" y="123" font-size="17" font-weight="700">Drey / Plugins / Architecture</text>
-<rect x="22" y="134" width="460" height="554" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<rect x="22" y="134" width="460" height="628" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
 <text x="36" y="157" font-size="15" font-weight="700">In the window</text>
 <rect x="36" y="168" width="432" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="252" y="195" font-size="15" text-anchor="middle" font-weight="600">Waking</text>
@@ -26,12 +26,15 @@
 <text x="252" y="491" font-size="15" text-anchor="middle" font-weight="600">SystemView</text>
 <text x="252" y="509" font-size="13" text-anchor="middle" fill="#52606D">the whole project</text>
 <rect x="36" y="538" width="432" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="252" y="565" font-size="15" text-anchor="middle" font-weight="600">Canvas</text>
+<text x="252" y="565" font-size="15" text-anchor="middle" font-weight="600">ComponentView</text>
 <text x="252" y="583" font-size="13" text-anchor="middle" fill="#52606D">one component</text>
 <rect x="36" y="612" width="432" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="252" y="639" font-size="15" text-anchor="middle" font-weight="600">Details</text>
-<text x="252" y="657" font-size="13" text-anchor="middle" fill="#52606D">what was clicked</text>
-<rect x="494" y="134" width="460" height="554" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
+<text x="252" y="639" font-size="15" text-anchor="middle" font-weight="600">Report</text>
+<text x="252" y="657" font-size="13" text-anchor="middle" fill="#52606D">a change in words</text>
+<rect x="36" y="686" width="432" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="252" y="713" font-size="15" text-anchor="middle" font-weight="600">PagePanel</text>
+<text x="252" y="731" font-size="13" text-anchor="middle" fill="#52606D">its page</text>
+<rect x="494" y="134" width="460" height="628" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
 <text x="508" y="157" font-size="15" font-weight="700">In the main process</text>
 <rect x="508" y="168" width="432" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="724" y="195" font-size="15" text-anchor="middle" font-weight="600">Projects</text>
@@ -43,34 +46,43 @@
 <text x="724" y="343" font-size="15" text-anchor="middle" font-weight="600">Looks</text>
 <text x="724" y="361" font-size="13" text-anchor="middle" fill="#52606D">answers the view</text>
 <rect x="508" y="390" width="432" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="724" y="417" font-size="15" text-anchor="middle" font-weight="600">FunctionPictures</text>
-<text x="724" y="435" font-size="13" text-anchor="middle" fill="#52606D">written ways</text>
+<text x="724" y="417" font-size="15" text-anchor="middle" font-weight="600">Pages</text>
+<text x="724" y="435" font-size="13" text-anchor="middle" fill="#52606D">reads the pages</text>
 <rect x="508" y="464" width="432" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="724" y="491" font-size="15" text-anchor="middle" font-weight="600">Connections</text>
-<text x="724" y="509" font-size="13" text-anchor="middle" fill="#52606D">proves the steps</text>
+<text x="724" y="491" font-size="15" text-anchor="middle" font-weight="600">FunctionPictures</text>
+<text x="724" y="509" font-size="13" text-anchor="middle" fill="#52606D">written ways</text>
 <rect x="508" y="538" width="432" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="724" y="565" font-size="15" text-anchor="middle" font-weight="600">SystemDrawer</text>
-<text x="724" y="583" font-size="13" text-anchor="middle" fill="#52606D">counts the parts</text>
-<rect x="22" y="700" width="932" height="110" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
-<text x="36" y="723" font-size="15" font-weight="700">Shared rules</text>
-<rect x="36" y="734" width="217" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="144.5" y="761" font-size="15" text-anchor="middle" font-weight="600">CodeMap</text>
-<text x="144.5" y="779" font-size="13" text-anchor="middle" fill="#52606D">who uses whom</text>
-<rect x="265" y="734" width="217" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="373.5" y="761" font-size="15" text-anchor="middle" font-weight="600">pictureOf</text>
-<text x="373.5" y="779" font-size="13" text-anchor="middle" fill="#52606D">which are shown</text>
-<rect x="494" y="734" width="217" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="602.5" y="761" font-size="15" text-anchor="middle" font-weight="600">insideOf</text>
-<text x="602.5" y="779" font-size="13" text-anchor="middle" fill="#52606D">which members</text>
-<rect x="723" y="734" width="217" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="831.5" y="761" font-size="15" text-anchor="middle" font-weight="600">Lines</text>
-<text x="831.5" y="779" font-size="13" text-anchor="middle" fill="#52606D">ways and labels</text>
-<rect x="8" y="854" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
-<text x="245" y="881" font-size="15" text-anchor="middle" font-weight="600">Code reader</text>
-<text x="245" y="899" font-size="13" text-anchor="middle" fill="#52606D">facts of one commit</text>
-<path d="M245 827V850" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
-<rect x="494" y="854" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
-<text x="731" y="881" font-size="15" text-anchor="middle" font-weight="600">git</text>
-<text x="731" y="899" font-size="13" text-anchor="middle" fill="#52606D">commits, read only</text>
-<path d="M731 827V850" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="724" y="565" font-size="15" text-anchor="middle" font-weight="600">Connections</text>
+<text x="724" y="583" font-size="13" text-anchor="middle" fill="#52606D">proves the steps</text>
+<rect x="508" y="612" width="432" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="724" y="639" font-size="15" text-anchor="middle" font-weight="600">SystemDrawer</text>
+<text x="724" y="657" font-size="13" text-anchor="middle" fill="#52606D">counts the parts</text>
+<rect x="22" y="774" width="932" height="110" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
+<text x="36" y="797" font-size="15" font-weight="700">Shared rules</text>
+<rect x="36" y="808" width="140.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="106.3" y="835" font-size="15" text-anchor="middle" font-weight="600">CodeMap</text>
+<text x="106.3" y="853" font-size="13" text-anchor="middle" fill="#52606D">who uses whom</text>
+<rect x="188.7" y="808" width="140.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="259" y="835" font-size="15" text-anchor="middle" font-weight="600">pictureOf</text>
+<text x="259" y="853" font-size="13" text-anchor="middle" fill="#52606D">which are shown</text>
+<rect x="341.3" y="808" width="140.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="411.7" y="835" font-size="15" text-anchor="middle" font-weight="600">pictureWith</text>
+<text x="411.7" y="853" font-size="13" text-anchor="middle" fill="#52606D">a change on it</text>
+<rect x="494" y="808" width="140.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="564.3" y="835" font-size="15" text-anchor="middle" font-weight="600">usersOfChange</text>
+<text x="564.3" y="853" font-size="13" text-anchor="middle" fill="#52606D">who is affected</text>
+<rect x="646.7" y="808" width="140.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="717" y="835" font-size="15" text-anchor="middle" font-weight="600">insideOf</text>
+<text x="717" y="853" font-size="13" text-anchor="middle" fill="#52606D">which members</text>
+<rect x="799.3" y="808" width="140.7" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="869.7" y="835" font-size="15" text-anchor="middle" font-weight="600">Lines</text>
+<text x="869.7" y="853" font-size="13" text-anchor="middle" fill="#52606D">ways and labels</text>
+<rect x="8" y="928" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="245" y="955" font-size="15" text-anchor="middle" font-weight="600">Code reader</text>
+<text x="245" y="973" font-size="13" text-anchor="middle" fill="#52606D">facts of one commit</text>
+<path d="M245 901V924" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="494" y="928" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="731" y="955" font-size="15" text-anchor="middle" font-weight="600">git</text>
+<text x="731" y="973" font-size="13" text-anchor="middle" fill="#52606D">commits, read only</text>
+<path d="M731 901V924" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
 </svg>

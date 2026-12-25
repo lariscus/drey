@@ -263,6 +263,9 @@ export type { DecisionCardHandle } from './plugin-api';
 // SDK 1.231 (ADR-0159): the report of a planned architecture change (`api.ui.createChangeReport`).
 export type { ChangeReportAction, ChangeReportCallbacks, ChangeReportOutcome, ChangeReportReply, ChangeReportView } from '../cards';
 export type { ChangeReportHandle } from './plugin-api';
+// SDK 1.233: one page of such a change on its own (`api.ui.createChangedPage`).
+export type { ChangedPageView } from '../cards';
+export type { ChangedPageHandle } from './plugin-api';
 
 // SDK 1.156 (req-896): the one plan card's view and handle (`api.ui.createPlanCard`).
 export type { PlanCardPart, PlanCardView, PlanPartFact, PlanPartState } from '../cards';

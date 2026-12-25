@@ -9,6 +9,19 @@ export interface Reading {
   readonly took: number | null;
 }
 
+/** A planned change that is shown. */
+export interface ShownChange {
+  readonly text: string;
+  /** The file it stands in, from the top of the project; null = it came from another plugin. */
+  readonly file: string | null;
+}
+
+/** What is on screen: a picture, and the change that is shown with it. */
+interface Shown {
+  readonly wanted: Wanted;
+  readonly change: ShownChange | null;
+}
+
 /** What the view shows and what runs for it; draws nothing. `onChange` is called after each step. */
 export class Session {
   projects: readonly Project[] | null = null;
@@ -21,8 +34,10 @@ export class Session {
   /** The functions of the project; null until code was read. */
   functions: Functions | null = null;
   wanted: Wanted | null = null;
+  /** It stays while the reader goes from picture to picture, until he closes it. */
+  change: ShownChange | null = null;
   hasFailed = false;
-  private readonly earlier: Wanted[] = [];
+  private readonly earlier: Shown[] = [];
   /** A commit whose reading failed or was stopped is read again only when the reader asks for it. */
   private tried: string | null = null;
   private step = 0;
@@ -37,8 +52,10 @@ export class Session {
     private readonly onChange: () => void,
   ) {}
 
+  /** Out of a change leads its own button. */
   get canGoBack(): boolean {
-    return this.earlier.length > 0;
+    const before = this.earlier.at(-1);
+    return before !== undefined && (this.change === null || before.change !== null);
   }
 
   private get rows(): readonly FunctionRow[] {
@@ -100,12 +117,16 @@ export class Session {
   }
 
   /** Shows a change of a project; what was on screen stays behind it. */
-  async showChange(project: Project, text: string): Promise<void> {
+  async showChange(project: Project, text: string, file: string | null = null): Promise<void> {
     const isOther = project.root !== this.project?.root;
     if (isOther) {
       await this.turnTo(project);
     }
-    await this.show({ kind: 'change', text });
+    if (this.wanted !== null) {
+      this.earlier.push({ wanted: this.wanted, change: this.change });
+    }
+    [this.wanted, this.change] = [{ kind: 'change', text }, { text, file }];
+    await this.guarded(() => this.draw());
     if (isOther) {
       // Not waited for: the change is on screen, and reading the code can take its time.
       void this.guarded(() => this.load());
@@ -116,20 +137,21 @@ export class Session {
     // From one function to the next, or to the whole project, is not a way somebody goes back.
     const isTurn = [this.wanted, wanted].every((one) => one?.kind === 'function' || one?.kind === 'system');
     if (this.wanted !== null && !isTurn && JSON.stringify(this.wanted) !== JSON.stringify(wanted)) {
-      this.earlier.push(this.wanted);
+      this.earlier.push({ wanted: this.wanted, change: this.change });
     }
     this.wanted = wanted;
     await this.guarded(() => this.draw());
   }
 
   async back(): Promise<void> {
-    this.wanted = this.earlier.pop() ?? null;
+    const before = this.earlier.pop();
+    [this.wanted, this.change] = [before?.wanted ?? null, before?.change ?? null];
     await this.guarded(() => this.draw());
   }
 
-  /** Leaves the change on screen and every earlier one: what was shown before the first of them comes back. */
+  /** Leaves the change on screen and every earlier one: what was shown before the first of them comes back, or the function it was drawn on. */
   async closeChange(): Promise<void> {
-    const at = this.earlier.findIndex(({ kind }) => kind === 'change');
+    const at = this.earlier.findIndex(({ change }) => change !== null);
     this.earlier.length = at === -1 ? this.earlier.length : at;
     await this.back();
   }
@@ -150,7 +172,7 @@ export class Session {
     }
     this.project = project;
     [this.state, this.look, this.wanted, this.unread, this.tried] = [null, null, null, null, null];
-    [this.functions, this.listed, this.last] = [null, null, null];
+    [this.functions, this.listed, this.last, this.change] = [null, null, null, null];
     this.earlier.length = 0;
     this.onChange();
   }
@@ -204,8 +226,13 @@ export class Session {
     }
     const { wanted } = this;
     this.last = wanted?.kind === 'function' ? wanted.id : this.last;
-    const look = project === null || wanted === null ? null : await this.requests.look(project.root, wanted);
+    const look = project === null || wanted === null ? null : await this.requests.look(project.root, wanted, this.change?.text ?? null);
     if (step === this.step) {
+      if (wanted?.kind === 'change' && look?.kind === 'function') {
+        // The function the change was drawn on is a function like any other from now on.
+        this.wanted = { kind: 'function', id: look.picture.id };
+        this.last = look.picture.id;
+      }
       [this.look, this.hasFailed] = [look, false];
       this.onChange();
     }

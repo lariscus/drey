@@ -31,7 +31,7 @@ async function shown(functions: Functions): Promise<HTMLElement> {
     projects: async () => [{ root: 'C:/p', name: 'p', folders: [{ vaultId: 'v', path: 'src' }] }],
     state: async () => ({ head: 'c1', hasCode: true, files: 2, took: 1, read: { commit: 'c1', at: '2026-01-01T10:00:00Z', gaps: [], edited: ['src/Notes.ts'] } }),
     functions: async () => functions,
-    look: async () => ({ kind: 'function', picture: PICTURE }),
+    look: async () => ({ kind: 'function', picture: PICTURE, change: null }),
   };
   const view = new ArchitectureView(api, requests as unknown as Requests, () => undefined);
   document.body.replaceChildren(view.element);

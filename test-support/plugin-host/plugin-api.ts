@@ -1,6 +1,6 @@
 /** An `api` for the specs of a plugin's window side; needs a DOM (`// @vitest-environment jsdom`). */
 import { createBoard, createBoardMemories, type BoardMemories } from '../../libs/board-surface/src/index';
-import { createChangeReport } from '../../libs/cards/src/change-report';
+import { createChangedPage, createChangeReport } from '../../libs/cards/src/change-report';
 import { createDecisionCard } from '../../libs/cards/src/decision-card';
 import { i18n } from '../../shared/i18n';
 import type { DreyPluginApi } from '../../shared/plugin-api/renderer';
@@ -56,6 +56,7 @@ export function fakePluginApi(given: HostParts<DreyPluginApi> = {}, { storage = 
       settings: createSettingsUi(),
       state: (spec) => createStateElement(spec, fakeIcon),
       createChangeReport: (view, callbacks) => createChangeReport(view, { t: (key, params) => i18n.t(key, params), icon: fakeIcon }, callbacks),
+      createChangedPage: (view) => createChangedPage(view, { t: (key, params) => i18n.t(key, params), icon: fakeIcon }),
       createDecisionCard: (view, callbacks, begun) => createDecisionCard(view, { t: (key, params) => i18n.t(key, params), icon: fakeIcon }, callbacks, begun),
       createBoard: (options) => createBoard({ t: (key, params) => i18n.t(key, params), icon: fakeIcon, storage, memory: boards.of(options.id) }, options),
     },

@@ -44,7 +44,11 @@ export interface Connection {
   readonly sentence: string;
   /** The line of the page that speaks of it; 0 = none does. */
   readonly docLine: number;
+  readonly mark?: Mark;
 }
+
+/** What a planned change does to a component or a connection of the picture. */
+export type Mark = 'new' | 'changes' | 'goes';
 
 /** All connections from one component to another: one line in the picture. */
 export interface Pair {
@@ -100,8 +104,9 @@ export interface Neighbour {
 /**
  * `code`: it is there. `elsewhere`: it is there, but not in the folder of its lane. `several`: more than one has this
  * name. `missing`: no exported name of the code is this one. `plugins`: it stands for everybody who listens here.
+ * `planned`: a change brings it.
  */
-export type BlockStanding = 'code' | 'elsewhere' | 'several' | 'missing' | 'plugins';
+export type BlockStanding = 'planned' | 'code' | 'elsewhere' | 'several' | 'missing' | 'plugins';
 
 export interface Block {
   readonly name: string;
@@ -121,6 +126,9 @@ export interface Block {
   readonly docLine: number;
   /** Of `plugins`: who listens, to what, and where. */
   readonly listeners: readonly { readonly name: string; readonly to: string; readonly at: Place }[];
+  readonly mark?: Mark;
+  /** What the change says of it does not fit the code. */
+  readonly isWrong?: boolean;
 }
 
 /**

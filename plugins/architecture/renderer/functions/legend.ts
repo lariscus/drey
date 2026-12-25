@@ -4,8 +4,8 @@ import type { Acts } from './shown';
 
 export const legendLine = (name: string, text: string): HTMLElement => el('div', '', el('dt', '', name), ' ', el('dd', '', text));
 
-/** What the picture means and what it leaves out. */
-export function drawLegend({ api }: Acts, shown: Shown): HTMLElement {
+/** What the picture means and what it leaves out. `elsewhere`: what a change names and this picture does not show. */
+export function drawLegend({ api }: Acts, shown: Shown, elsewhere: readonly string[]): HTMLElement {
   const { t } = api.i18n;
   const { leftOut, way, pairs, sideWays } = shown.picture;
   if (shown.inside !== null) {
@@ -21,6 +21,7 @@ export function drawLegend({ api }: Acts, shown: Shown): HTMLElement {
     line(t('architecture.legend.handed'), t('architecture.legend.handed_text')),
     leftOut.length === 0 ? null : line(t('architecture.legend.left_out'), t('architecture.legend.left_out_text', { names: leftOut.slice(0, 2).join(', ') })),
     way.length === 0 ? null : line(t('architecture.legend.order'), t('architecture.legend.order_text')),
+    elsewhere.length === 0 ? null : line(t('architecture.legend.elsewhere'), elsewhere.join(', ')),
     line(t('architecture.legend.shown'), t(`architecture.legend.${key}`)),
   );
 }

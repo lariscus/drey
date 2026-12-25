@@ -1118,9 +1118,7 @@ that there are further ones.
   lists them.
 - **A planned change** is a Markdown file whose name ends in `.change.md`.
   Right-click it in *Files* → *Show in Architecture*, or take the same row in
-  the `⋯` menu above its text. This works with the setting off as well. What is
-  not built yet is dashed, what changes has a coloured frame, what goes is
-  struck through. If the file does not keep the form of a planned change, Drey
+  the `⋯` menu above its text. This works with the setting off as well. If the file does not keep the form of a planned change, Drey
   says which line is wrong.
 - **At the top right** stands the commit the picture was read from. Only what is
   committed is in it. If files in your folder differ from that commit, it says
@@ -1128,6 +1126,22 @@ that there are further ones.
   can be wrong there. The button beside it reads the code again.
 - **"Not read in full"** at the top means that something may be missing in this
   picture. All files with such a gap are listed below the functions at the left.
+
+**A planned change** is drawn into the picture of the function it touches. What
+is not built yet is hatched and dashed, what changes has a coloured frame, what
+goes is struck through. If no function has these components, you see them with
+their neighbours instead.
+
+- **The report** above the picture says why, what is new, changed and gone, who
+  else is affected and which decisions it rests on. What does not fit the code
+  stands on top in red; *line 12* opens that line of the plan. The arrow beside
+  the title folds the report, the cross at the right closes the change.
+- **Click a name** in the report or in the picture: at the right opens the page of
+  `docs/architecture` that the change alters, at the place that speaks of it. If
+  several pages do, their title opens a list.
+- ***Changes*** marks the words that change, ***Final*** shows the page as it will
+  read, and the two arrows go from one change to the next.
+- ***Details*** beside *Page* shows the steps, or what you clicked.
 
 Drey reads the code when you open the view and the commit is a new one. For a
 large project this takes about ten seconds and a gigabyte of memory; the button

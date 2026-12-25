@@ -23,24 +23,30 @@ import type { ChangeReportView } from './change-report-view';
 export interface ReportFinding {
   readonly weight: FindingWeight;
   readonly text: string;
+  /** Of the plan, from 1. */
+  readonly line: number;
 }
 
 /** A sentence of the card itself. */
-export type ReportNote = 'nothing' | 'nobody' | 'no_decisions' | 'not_checked' | 'affected_intro' | 'users_unknown' | 'left_out';
+export type ReportNote = 'nothing' | 'nobody' | 'no_decisions' | 'not_checked' | 'affected_intro' | 'users_unknown' | 'left_out' | 'other_users';
 
 export type ReportSays =
   | { readonly kind: 'text'; readonly text: string }
-  | { readonly kind: 'note'; readonly note: ReportNote; readonly names: readonly string[] }
+  | { readonly kind: 'note'; readonly note: ReportNote; readonly names: readonly string[]; readonly n: number }
   | { readonly kind: 'component'; readonly name: string; readonly folder: string; readonly decides: string; readonly doesNotDecide: string }
   | { readonly kind: 'edge'; readonly from: string; readonly to: string; readonly member: string }
   | { readonly kind: 'item'; readonly name: string; readonly file: string; readonly text: string; readonly movesTo: string | null }
   | { readonly kind: 'affected'; readonly names: readonly string[]; readonly file: string; readonly uses: string }
-  | { readonly kind: 'decision'; readonly id: string; readonly stance: PlannedDecision['stance']; readonly text: string }
-  | { readonly kind: 'names'; readonly names: readonly string[] };
+  | { readonly kind: 'decision'; readonly id: string; readonly stance: PlannedDecision['stance']; readonly text: string; readonly path: string | null }
+  /** `of`: so many there are in the picture; null = nobody said. */
+  | { readonly kind: 'names'; readonly names: readonly string[]; readonly of: number | null }
+  | { readonly kind: 'functions'; readonly functions: NonNullable<ChangeReportView['alsoServes']> };
 
 export interface ReportEntry {
   readonly says: ReportSays;
   readonly findings: readonly ReportFinding[];
+  /** The names in it that do not fit. */
+  readonly wrong: readonly string[];
   /** The rest was looked up, this was not. */
   readonly isUnchecked: boolean;
 }
@@ -69,6 +75,8 @@ export interface ReportPage {
 export interface ReportState {
   readonly kind: 'refused' | 'contradicts' | 'not_found' | 'unread' | 'partly' | 'agrees';
   readonly n: number;
+  /** Every line was looked up: only that some of the code was not read keeps it from `agrees`. */
+  readonly isOnlyLeftOut?: boolean;
 }
 
 export interface ChangeReport {
@@ -85,12 +93,14 @@ export interface ChangeReport {
   readonly pages: readonly ReportPage[];
 }
 
-export function changeReportOf({ change: checked, notAffected }: ChangeReportView): ChangeReport {
+/** `isOnTop`: all findings stand on top, in the order of the plan, and none at its entry. */
+export function changeReportOf(view: ChangeReportView, isOnTop = false): ChangeReport {
+  const { change: checked } = view;
   const { change } = checked;
-  const byPlace = new Findings(checked);
+  const byPlace = new Findings(checked, isOnTop);
   const fits = fitsAsItSays(checked);
   // Only what is drawn may take a finding.
-  const parts = fits ? [] : partsOf(checked, byPlace, notAffected);
+  const parts = fits ? [] : partsOf(checked, byPlace, view);
   const pages = fits ? [] : pagesOf(checked, byPlace);
   return {
     title: change.title,
@@ -109,24 +119,36 @@ export function changeReportOf({ change: checked, notAffected }: ChangeReportVie
 const fitsAsItSays = ({ change, findings, decisions }: CheckedChange): boolean =>
   change.verdict === 'fits' && findings.every(({ weight }) => weight === 'noted') && decisions.every(({ stance }) => stance === 'fits');
 
-const shown = (finding: Finding): ReportFinding => ({ weight: finding.weight, text: sentenceOf(finding) });
+const shown = (finding: Finding): ReportFinding => ({ weight: finding.weight, text: sentenceOf(finding), line: finding.line });
 
 /** Hands out each finding once, to the line it is about. */
 class Findings {
   private readonly open: Set<Finding>;
 
-  constructor({ findings }: CheckedChange) {
-    this.open = new Set(findings);
+  constructor(
+    { findings }: CheckedChange,
+    readonly isOnTop: boolean,
+  ) {
+    // Of a whole report the row of who is affected says once what was not read.
+    this.open = new Set(isOnTop ? findings.filter(({ kind }) => kind !== 'not_all_read') : findings);
+  }
+
+  /** What does not fit in this line. */
+  wrongAt(line: number): readonly string[] {
+    return [...this.open].filter((one) => one.line === line && isLoud(one)).map(({ names }) => names.name ?? '');
   }
 
   at(isAt: (finding: Finding) => boolean): readonly ReportFinding[] {
-    const taken = [...this.open].filter(isAt);
+    const taken = this.isOnTop ? [] : [...this.open].filter(isAt);
     taken.forEach((finding) => this.open.delete(finding));
     return taken.map(shown);
   }
 
-  /** The heavy ones first. */
+  /** The heavy ones first; those that stand on top in the order of the plan. */
   rest(): readonly ReportFinding[] {
+    if (this.isOnTop) {
+      return [...this.open].map(shown);
+    }
     const order: readonly FindingWeight[] = ['refused', 'contradicts', 'not_found', 'noted'];
     return [...this.open].map(shown).sort((a, b) => order.indexOf(a.weight) - order.indexOf(b.weight));
   }
@@ -142,7 +164,16 @@ function stateOf(checked: CheckedChange): ReportState {
     return { kind: 'unread', n: 0 };
   }
   const notFound = count('not_found');
-  return notFound > 0 ? { kind: 'not_found', n: notFound } : { kind: isAllChecked(checked) ? 'agrees' : 'partly', n: 0 };
+  if (notFound > 0) {
+    return { kind: 'not_found', n: notFound };
+  }
+  return isAllChecked(checked) ? { kind: 'agrees', n: 0 } : { kind: 'partly', n: 0, isOnlyLeftOut: isAllLooked(checked) };
+}
+
+/** Whether only code that was not read is missing. */
+function isAllLooked(checked: CheckedChange): boolean {
+  const known = <T extends { readonly line: number }>(items: readonly Checked<T>[]): readonly Checked<T>[] => items.map((one) => (isOnlyUnread(checked, one.line, true) ? { ...one, standing: 'agrees' } : one));
+  return isAllChecked({ ...checked, leftOut: [], newComponents: known(checked.newComponents), edges: known(checked.edges), gone: known(checked.gone) });
 }
 
 function isAllChecked({ newComponents, newMembers, edges, changed, gone, decisions, leftOut, usersUnknown, pagesNotCompared }: CheckedChange): boolean {
@@ -150,17 +181,23 @@ function isAllChecked({ newComponents, newMembers, edges, changed, gone, decisio
   return leftOut.length + usersUnknown.length + pagesNotCompared.length === 0 && lines.every(({ standing }) => standing !== 'unchecked');
 }
 
-const entry = (says: ReportSays): ReportEntry => ({ says, findings: [], isUnchecked: false });
-const note = (name: ReportNote, names: readonly string[] = []): ReportEntry => entry({ kind: 'note', note: name, names });
+const entry = (says: ReportSays): ReportEntry => ({ says, findings: [], wrong: [], isUnchecked: false });
+const note = (name: ReportNote, names: readonly string[] = [], n = names.length): ReportEntry => entry({ kind: 'note', note: name, names, n });
 
-function partsOf(checked: CheckedChange, findings: Findings, notAffected: readonly string[] | undefined): readonly ReportPart[] {
+/** All that keeps this line from being checked is code that was not read. */
+const isOnlyUnread = ({ findings }: CheckedChange, line: number, isOnTop: boolean): boolean => isOnTop && findings.some((one) => one.line === line && one.kind === 'not_all_read') && !findings.some((one) => one.line === line && one.kind !== 'not_all_read');
+
+function partsOf(checked: CheckedChange, findings: Findings, view: ChangeReportView): readonly ReportPart[] {
   const { change, codeUnread } = checked;
+  const { notAffected, inPicture } = view;
   const moved = movedIn(change);
   // Of a text that could not be read in full nobody can say what it leaves out.
   const none = (name: ReportNote): readonly ReportEntry[] => (isRefused(change.findings) ? [] : [note(name)]);
   const line = <T extends Checked<{ readonly line: number }>>(one: T, says: ReportSays): ReportEntry => {
+    const wrong = findings.wrongAt(one.line);
     const own = findings.at((finding) => finding.line === one.line);
-    return { says, findings: own, isUnchecked: codeUnread === null && one.standing === 'unchecked' && own.length === 0 };
+    const isSaidOnce = isOnlyUnread(checked, one.line, findings.isOnTop);
+    return { says, findings: own, wrong, isUnchecked: codeUnread === null && one.standing === 'unchecked' && own.length === 0 && !isSaidOnce };
   };
   const item = (one: Checked<PlannedItem>): ReportEntry => line(one, { kind: 'item', name: one.target, file: one.file, text: one.text, movesTo: null });
   const plan = (id: ReportPartId, entries: readonly ReportEntry[], empty: readonly ReportEntry[] = []): ReportPart => ({ id, by: 'plan', entries: entries.length > 0 ? entries : empty });
@@ -177,20 +214,21 @@ function partsOf(checked: CheckedChange, findings: Findings, notAffected: readon
     ]),
     plan('changed', checked.changed.map(item)),
     plan('gone', gone, none('nothing')),
-    affectedOf(checked),
-    plan('decisions', checked.decisions.map((one) => line({ ...one, standing: one.stance === 'new' ? 'agrees' : one.standing }, { kind: 'decision', id: one.id, stance: one.stance, text: one.text })), none('no_decisions')),
-    { id: 'not_affected', by: notAffected === undefined ? 'nobody' : 'check', entries: notAffected === undefined ? [note('not_checked')] : notAffected.length === 0 ? [] : [entry({ kind: 'names', names: notAffected })] },
+    affectedOf(checked, view),
+    plan('decisions', checked.decisions.map((one) => line({ ...one, standing: one.stance === 'new' ? 'agrees' : one.standing }, { kind: 'decision', id: one.id, stance: one.stance, text: one.text, path: one.path })), none('no_decisions')),
+    { id: 'not_affected', by: notAffected === undefined ? 'nobody' : 'check', entries: notAffected === undefined ? [note('not_checked')] : notAffected.length === 0 && inPicture === undefined ? [] : [entry({ kind: 'names', names: notAffected, of: inPicture ?? null })] },
   ];
 }
 
 /** Who uses what changes. "Nobody" is said only when that was looked up for all of it. */
-function affectedOf({ change, affected, codeUnread, usersUnknown, leftOut }: CheckedChange): ReportPart {
+function affectedOf({ change, affected, codeUnread, usersUnknown, leftOut }: CheckedChange, { alsoServes = [], otherUsers = 0 }: ChangeReportView): ReportPart {
   if (codeUnread !== null || isRefused(change.findings)) {
     return { id: 'affected', by: 'nobody', entries: [note('not_checked')] };
   }
-  const gaps = [...(usersUnknown.length > 0 ? [note('users_unknown', usersUnknown)] : []), ...(leftOut.length > 0 ? [note('left_out', leftOut)] : [])];
+  const gaps = [...(otherUsers > 0 ? [note('other_users', [], otherUsers)] : []), ...(usersUnknown.length > 0 ? [note('users_unknown', usersUnknown)] : []), ...(leftOut.length > 0 ? [note('left_out', leftOut)] : [])];
   const found = affected.map(({ names, file, uses }) => entry({ kind: 'affected', names, file, uses }));
-  const entries = found.length > 0 ? [note('affected_intro'), ...found, ...gaps] : gaps.length > 0 ? gaps : [note('nobody')];
+  const serves = alsoServes.length === 0 ? [] : [entry({ kind: 'functions', functions: alsoServes })];
+  const entries = [...(found.length > 0 ? [note('affected_intro'), ...found] : gaps.length > 0 ? [] : [note('nobody')]), ...serves, ...gaps];
   return { id: 'affected', by: found.length === 0 && gaps.length > 0 ? 'nobody' : 'check', entries };
 }
 
@@ -213,7 +251,7 @@ function pagesOf({ change, pages, pagesNotCompared }: CheckedChange, findings: F
 }
 
 /** Whether the text of a finding stands out or only says something worth knowing. */
-export const isLoud = ({ weight }: ReportFinding): boolean => weight !== 'noted';
+export const isLoud = ({ weight }: Pick<ReportFinding, 'weight'>): boolean => weight !== 'noted';
 
 /** What *Confirm* does with this report: nothing, when the text cannot be taken for what it says. */
 export const confirmsHow = ({ state }: ChangeReport): 'confirm' | 'anyway' | 'never' => (state.kind === 'refused' ? 'never' : state.kind === 'contradicts' ? 'anyway' : 'confirm');

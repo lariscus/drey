@@ -25,22 +25,23 @@ export interface Shown {
 const MOST_LINES = 12;
 
 /** How a picture is shown at first. */
-export const atFirst = (picture: FunctionPicture, before: Shown | null): Shown => ({
+export const atFirst = (picture: FunctionPicture, numbers: boolean): Shown => ({
   picture,
   chosen: null,
   inside: null,
   sideWay: null,
-  numbers: before?.numbers ?? true,
+  numbers,
   sides: picture.pairs.filter(({ onWay }) => onWay).length <= MOST_LINES,
   all: false,
   calls: false,
 });
 
-/** The pairs that are drawn: the main way, what was added to it, and always what is picked. */
-export function drawnPairs({ picture: { pairs, way, sideWays }, chosen, all, sides, sideWay }: Shown): readonly Pair[] {
+/** The pairs that are drawn: the main way, what was added to it, and always what is picked and what a change marks. */
+export function drawnPairs({ picture: { pairs, connections, way, sideWays }, chosen, all, sides, sideWay }: Shown): readonly Pair[] {
   const open = new Set(sideWay === null ? [] : sideWays[sideWay]?.steps.map(({ connection }) => connection));
-  const isPicked = ({ connections }: Pair): boolean => connections.some((id) => open.has(id) || (chosen?.kind === 'connection' && chosen.id === id));
-  return pairs.filter((pair) => all || way.length === 0 || pair.onMainWay || (sides && pair.onWay) || isPicked(pair));
+  const isPicked = (pair: Pair): boolean => pair.connections.some((id) => open.has(id) || (chosen?.kind === 'connection' && chosen.id === id));
+  const marked = new Set(connections.flatMap(({ id, mark }) => (mark === undefined ? [] : [id])));
+  return pairs.filter((pair) => all || way.length === 0 || pair.onMainWay || (sides && pair.onWay) || isPicked(pair) || pair.connections.some((id) => marked.has(id)));
 }
 
 /** So many numbers fit on a label. */
@@ -82,12 +83,12 @@ export const pairId = ({ from, to }: Pair): string => `${from}>${to}`;
 /** The connection that names the line of a pair. */
 export const firstOf = ({ connections: [first] }: Pair, { connections }: FunctionPicture): Connection => connections.find(({ id }) => id === first)!;
 
-/** Under the name of a line stands how it is reached, unless by one plain call. */
-export const hasSecondLine = ({ connections }: Pair, first: Connection): boolean => first.reach !== 'direct' || connections.length > 1;
+/** Under the name of a line stands what a change does to it, else how it is reached, unless by one plain call. What is new is dashed and says no more. */
+export const hasSecondLine = ({ connections }: Pair, first: Connection): boolean => (first.mark !== undefined ? first.mark !== 'new' : first.reach !== 'direct' || connections.length > 1);
 
 /** The lines to draw, for `layOut`. */
 export const routesOf = (shown: Shown): readonly Route[] =>
   drawnPairs(shown).map((pair) => {
     const first = firstOf(pair, shown.picture);
-    return { id: pairId(pair), from: pair.from, to: pair.to, text: shortLabel(first), second: hasSecondLine(pair, first), strong: pair.onMainWay, numbered: pair.onMainWay, tone: toneOf(shown, pair) };
+    return { id: pairId(pair), from: pair.from, to: pair.to, text: shortLabel(first), second: hasSecondLine(pair, first), strong: pair.onMainWay, numbered: pair.onMainWay, tone: toneOf(shown, pair), ...(first.mark === undefined ? {} : { mark: first.mark }) };
   });

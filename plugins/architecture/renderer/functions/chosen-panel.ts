@@ -38,6 +38,9 @@ function blockOf(acts: Acts, shown: Shown, block: Block): readonly HTMLElement[]
   if (standing === 'plugins') {
     return [titleOf(title, ''), el('p', '', t('architecture.block.plugins')), ...listenersOf(acts, block.listeners)];
   }
+  if (standing === 'planned') {
+    return [titleOf(title, t('architecture.picture.planned')), el('p', '', t('architecture.block.planned_long')), ...said, ...bothSides(acts, shown, block)];
+  }
   if (at === null) {
     return [titleOf(title, ''), el('p', '', t(`architecture.block.${standing === 'several' ? 'several' : 'missing'}_long`)), ...said, documentButton(acts, shown.picture.page, block.docLine)];
   }
@@ -50,12 +53,20 @@ function blockOf(acts: Acts, shown: Shown, block: Block): readonly HTMLElement[]
     ...said,
     insideButton(acts, shown, name),
     ...membersOf(acts, block),
-    heading(t('architecture.block.uses')),
-    ...neighbours(acts, shown.picture.connections.filter(({ from }) => from === name), 'to', block.outside.uses),
-    heading(t('architecture.block.used_by')),
-    ...neighbours(acts, shown.picture.connections.filter(({ to }) => to === name), 'from', block.outside.usedBy),
+    ...bothSides(acts, shown, block),
     ownPicture(acts, `${at.file}::${name}`),
     documentButton(acts, shown.picture.page, block.docLine),
+  ];
+}
+
+/** Whom it uses, and who uses it. */
+function bothSides(acts: Acts, { picture: { connections } }: Shown, { name, outside }: Block): readonly HTMLElement[] {
+  const { t } = acts.api.i18n;
+  return [
+    heading(t('architecture.block.uses')),
+    ...neighbours(acts, connections.filter(({ from }) => from === name), 'to', outside.uses),
+    heading(t('architecture.block.used_by')),
+    ...neighbours(acts, connections.filter(({ to }) => to === name), 'from', outside.usedBy),
   ];
 }
 
@@ -107,10 +118,12 @@ function neighbours(acts: Acts, connections: readonly Connection[], side: 'from'
 function connectionOf(acts: Acts, { picture }: Shown, connection: Connection): readonly HTMLElement[] {
   const { t } = acts.api.i18n;
   const { from, to, label, member, reach, via, calls, target, sentence } = connection;
-  const others = picture.connections.filter((other) => other.from === from && other.to === to && other !== connection);
   const callers = calls.map(({ member: caller, at, oneOf }) =>
     el('div', 'function-row', code(caller === '' ? t('architecture.connection.top') : `${caller}()`), oneOf === 1 ? null : el('span', 'function-small', t('architecture.connection.one_of', { n: oneOf })), placeLink(acts, at)),
   );
+  if (connection.mark === 'new') {
+    return [titleOf(el('h2', 'is-code', label), t('architecture.picture.planned')), el('p', '', t('architecture.connection.planned', { from, to })), ...othersOf(acts, picture.connections, connection)];
+  }
   const isOther = reach === 'registered';
   return [
     titleOf(el('h2', 'is-code', label), reachText(acts.api, connection)),
@@ -122,9 +135,15 @@ function connectionOf(acts: Acts, { picture }: Shown, connection: Connection): r
     ...(isOther ? listenersOf(acts, picture.blocks.flatMap(({ name, listeners }) => (name === to ? listeners.filter((one) => one.to === label) : []))) : []),
     ...(isOther || target === null ? [] : [el('div', 'function-row', code(member === to ? to : `${member}()`), placeLink(acts, target))]),
     ...(isOther ? [] : shapesOf(acts, connection)),
-    ...(others.length === 0 ? [] : [heading(t('architecture.connection.others', { from, to })), ...others.map((other) => connectionLink(acts, other))]),
+    ...othersOf(acts, picture.connections, connection),
     documentButton(acts, picture.page, connection.docLine),
   ];
+}
+
+function othersOf(acts: Acts, all: readonly Connection[], connection: Connection): readonly HTMLElement[] {
+  const { from, to } = connection;
+  const others = all.filter((other) => other.from === from && other.to === to && other !== connection);
+  return others.length === 0 ? [] : [heading(acts.api.i18n.t('architecture.connection.others', { from, to })), ...others.map((other) => connectionLink(acts, other))];
 }
 
 const listenersOf = (acts: Acts, listeners: Block['listeners']): readonly HTMLElement[] =>

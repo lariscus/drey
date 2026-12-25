@@ -11,6 +11,6 @@ Read [`ui.md`](ui.md) first.
 - **Questions:** one question card (`api.ui.createQuestionCard`), recommended answer first, nothing preselected, *Your own answer* always; one Send under the last card of an answer (Enter sends, Shift+Enter breaks). A question of a plugin's conversation may have its own *Send answer*; a permission keeps *Allow once / Always allow / Deny*.
 
 - **A question that waits outside a chat** is the card of `api.ui.createDecisionCard`: a page with what it is about, what happens without an answer and a reason for each option, checked by `askFaultsOf` before it is shown ([ADR-0148](../09_architecture_decisions/0148-a-question-that-waits-is-checked-by-code.md)). Here a pick and his words go together.
-- **A planned change of the architecture** is the report of `api.ui.createChangeReport`: findings at the entry they are about, what nobody checked says *Not checked*, an action that cannot be used stays greyed with its reason.
+- **A planned change of the architecture** is the report of `api.ui.createChangeReport`: findings at the entry they are about, what nobody checked says *Not checked*, an action that cannot be used stays greyed with its reason. Where the pages stand beside it, one page is `api.ui.createChangedPage`.
 
 Specs: `shared/transcript-css.spec.ts`, `src/app/transcript/transcript.spec.ts`, `plugins/assistant/renderer/*.spec.ts`.

@@ -75,13 +75,14 @@ export function sign(icon: Element, className: string, name: string): HTMLElemen
   return node;
 }
 
-export function findingsList({ t, icon }: ChangeReportDeps, findings: readonly ReportFinding[]): readonly HTMLElement[] {
+/** `lineOf` adds the line of the plan a finding is about. */
+export function findingsList({ t, icon }: ChangeReportDeps, findings: readonly ReportFinding[], lineOf?: (line: number) => HTMLElement): readonly HTMLElement[] {
   if (findings.length === 0) {
     return [];
   }
   const rows = findings.map((finding) => {
     const loud = isLoud(finding);
-    return el('li', loud ? 'cr-finding is-loud' : 'cr-finding', sign(icon(loud ? 'triangle-alert' : 'info', 16), 'cr-sign', t(WEIGHTS[finding.weight])), el('span', '', words(finding.text)));
+    return el('li', loud ? 'cr-finding is-loud' : 'cr-finding', sign(icon(loud ? (lineOf === undefined ? 'triangle-alert' : 'circle-alert') : 'info', 16), 'cr-sign', t(WEIGHTS[finding.weight])), el('span', '', words(finding.text), ...(lineOf === undefined ? [] : [' ', lineOf(finding.line)])));
   });
   return [el('ul', 'cr-findings', ...rows)];
 }

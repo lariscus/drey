@@ -1,5 +1,5 @@
 import type { Rect } from '../../shared/functions/curves';
-import type { Connection } from '../../shared/functions/function-picture';
+import type { Connection, Mark } from '../../shared/functions/function-picture';
 import type { Layout } from '../../shared/functions/lanes';
 import type { DrawnLine } from '../../shared/functions/lines';
 import { shortLabel } from '../../shared/functions/shown';
@@ -29,8 +29,8 @@ function linesOf({ lines, width, height }: Layout): SVGElement {
   // The strong ones lie on top, the lit one above all.
   const layer = ({ route }: DrawnLine): number => TONES.indexOf(route.tone ?? 'way');
   for (const { route, path, arrow } of [...lines].reverse().sort((a, b) => layer(a) - layer(b))) {
-    const name = `function-line is-${route.tone ?? 'way'}`;
-    root.append(svg('path', { class: name, d: path }), svg('path', { class: name, d: arrow }));
+    const name = `function-line is-${route.tone ?? 'way'}${route.mark === undefined ? '' : ` is-${route.mark}`}`;
+    root.append(svg('path', { class: name, d: path }), svg('path', { class: `${name} is-arrow`, d: arrow }));
   }
   return root;
 }
@@ -44,11 +44,15 @@ export interface LabelLook {
   readonly marks: string | null;
   readonly isWeak: boolean;
   readonly isPressed: boolean;
+  readonly mark?: Mark | undefined;
 }
 
-export function labelNode({ key, name, second, tip, marks, isWeak, isPressed }: LabelLook, onClick: () => void): HTMLElement {
+export function labelNode({ key, name, second, tip, marks, isWeak, isPressed, mark }: LabelLook, onClick: () => void): HTMLElement {
   const node = button('function-label', onClick, marks === null ? null : el('span', 'function-number', marks), el('span', 'function-label-name', name), second === null ? null : el('span', 'function-label-how', second));
   node.classList.toggle('is-weak', isWeak);
+  if (mark !== undefined) {
+    node.classList.add(`is-${mark}`);
+  }
   node.title = tip;
   node.setAttribute('aria-label', tip);
   node.setAttribute('aria-pressed', String(isPressed));
@@ -61,6 +65,6 @@ export function wordsOf({ api }: Acts, first: Connection, count: number): Pick<L
   const { t } = api.i18n;
   const how = reachText(api, first);
   const n = count - 1;
-  const second = first.reach === 'direct' ? (n === 0 ? null : t('architecture.reach.only_more', { n })) : n === 0 ? how : t('architecture.reach.more', { how, n });
+  const second = first.mark !== undefined ? (first.mark === 'new' ? null : t(`architecture.picture.${first.mark}`)) : first.reach === 'direct' ? (n === 0 ? null : t('architecture.reach.only_more', { n })) : n === 0 ? how : t('architecture.reach.more', { how, n });
   return { name: shortLabel(first), second, tip: t('architecture.reach.said', { from: first.from, to: first.to, label: first.label, how }) };
 }

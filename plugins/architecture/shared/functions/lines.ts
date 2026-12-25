@@ -16,6 +16,8 @@ export interface Route {
   readonly numbered?: boolean;
   /** How it looks now, where that is not told by `strong`; it moves nothing. */
   readonly tone?: 'lit' | 'way' | 'weak';
+  /** What a planned change does to it; it moves nothing. */
+  readonly mark?: 'new' | 'changes' | 'goes';
 }
 
 export interface DrawnLine {

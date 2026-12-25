@@ -17,7 +17,8 @@ const REPOSITORY = {
   'src/shop/basket.ts': "import { PriceList } from '../prices/price-list';\nexport class Basket {\n  constructor(private readonly prices: PriceList) {}\n  add(name: string): number {\n    return this.prices.priceOf(name);\n  }\n}\n",
   'src/prices/price-list.ts': 'export class PriceList {\n  priceOf(name: string): number {\n    return name.length;\n  }\n}\n',
   'src/shop/till.ts': "import { Basket } from './basket';\nexport class Till {\n  constructor(private readonly basket: Basket) {}\n  scan(name: string): number {\n    return this.basket.add(name);\n  }\n}\n",
-  'docs/selling.md': '# Selling\n',
+  'src/shop/bell.ts': 'export class Bell {\n  ring(): void {}\n}\n',
+  'docs/selling.md': '# Selling\n\nA `Till` scans, and a `Basket` adds up.\n',
   'docs/shop.pictures.json': JSON.stringify({ group: 'Selling', pictures: ['sell'] }),
   'docs/system.picture.json': JSON.stringify({
     name: 'The shop',
@@ -53,11 +54,32 @@ const CHANGE = `# Prices are kept for a while
 - edge: Basket -> PriceMemory: recall
 - change: Basket.add: asks the memory first
 
+<!-- page: docs/selling.md -->
+
+\`\`\`\`markdown
+# Selling
+
+A \`Till\` scans, and a \`Basket\` adds up. A \`PriceMemory\` keeps the prices.
+\`\`\`\`
+
+<!-- end of pages -->
+`;
+
+/** What it touches is in no picture of a function. */
+const UNCOVERED = `# The bell rings twice
+
+### Architecture change
+
+- verdict: changes
+- why: Nobody hears it.
+- change: Bell.ring: rings twice
+
 <!-- end of pages -->
 `;
 
 const icon = (page: Page) => page.locator('app-rail [data-rail-item="architecture:view:architecture"]');
 const box = (page: Page, name: string) => page.locator('.architecture-box', { has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) });
+const functionBox = (page: Page, name: string) => page.locator('.function-box', { hasText: name });
 const show = (page: Page, payload: object) =>
   page.evaluate((given) => (window as unknown as { showChange(payload: object): Promise<string | null> }).showChange(given), payload);
 
@@ -106,7 +128,7 @@ test('sleeps until its setting is ticked, and then draws what the project does, 
   expect(execFileSync('git', ['status', '--porcelain', 'src'], { cwd: vaultDir, encoding: 'utf8' })).toBe('');
 });
 
-test('a change of another plugin wakes it: planned things are dashed, and closing the change lets it sleep again', async ({ page, vaultDir }) => {
+test('a change of another plugin wakes it: it stands on the picture of its function, or of its components where no function has them, and closing the change lets it sleep again', async ({ page, vaultDir }) => {
   test.setTimeout(120_000);
   commitAll(vaultDir);
   await page.waitForFunction(() => 'showChange' in window);
@@ -115,11 +137,17 @@ test('a change of another plugin wakes it: planned things are dashed, and closin
   await expect(icon(page)).toHaveCount(0);
 
   expect(await show(page, { text: CHANGE })).toBeNull();
-  await expect(box(page, 'Till')).toBeVisible({ timeout: 60_000 });
-  await expect(box(page, 'PriceMemory')).toHaveClass(/is-planned/);
-  await expect(box(page, 'PriceMemory')).toContainText('not built yet');
-  await expect(box(page, 'Basket')).toHaveClass(/is-changes/);
-  await expect(page.locator('.architecture-label', { hasText: 'recall' })).toHaveClass(/is-planned/);
+  await expect(functionBox(page, 'Till')).toBeVisible({ timeout: 60_000 });
+  await expect(functionBox(page, 'PriceMemory')).toHaveClass(/is-new/);
+  await expect(functionBox(page, 'PriceMemory')).toContainText('not built yet');
+  await expect(functionBox(page, 'Basket')).toHaveClass(/is-changes/);
+  await expect(page.locator('.function-label', { hasText: 'recall' })).toHaveClass(/is-new/);
+  await expect(page.locator('.architecture-report')).toContainText('Till uses add');
+  await expect(page.locator('.cr-text')).toContainText('A PriceMemory keeps the prices.');
+
+  expect(await show(page, { text: UNCOVERED })).toBeNull();
+  await expect(box(page, 'Bell')).toHaveClass(/is-changes/);
+  await expect(page.locator('.architecture-report')).toContainText('The bell rings twice');
 
   await page.getByRole('button', { name: 'Close the change' }).click();
   await expect(icon(page)).toHaveCount(0);
@@ -141,14 +169,14 @@ test.describe('with files of changes', () => {
 
     await row('prices.change').click({ button: 'right' });
     await page.getByText('Show in Architecture').click();
-    await expect(box(page, 'PriceMemory')).toHaveClass(/is-planned/, { timeout: 60_000 });
+    await expect(functionBox(page, 'PriceMemory')).toHaveClass(/is-new/, { timeout: 60_000 });
     await page.getByRole('button', { name: 'Close the change' }).click();
     await expect(icon(page)).toHaveCount(0);
 
     await row('prices.change').click();
     await page.locator('app-editor .chrome .more').click();
     await page.getByText('Show in Architecture').click();
-    await expect(box(page, 'PriceMemory')).toBeVisible({ timeout: 60_000 });
+    await expect(functionBox(page, 'PriceMemory')).toBeVisible({ timeout: 60_000 });
   });
 });
 

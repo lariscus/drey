@@ -15,7 +15,7 @@ export function drawFunction(acts: Acts, shown: Shown, room: number): HTMLElemen
   for (const { route, label } of layout.lines) {
     const pair = pairs.get(route.id)!;
     const first = firstOf(pair, picture);
-    const look = { ...wordsOf(acts, first, pair.connections.length), key: `line|${route.id}`, marks: marksOnLine(shown, pair), isWeak: route.tone === 'weak', isPressed: route.tone === 'lit' };
+    const look = { ...wordsOf(acts, first, pair.connections.length), key: `line|${route.id}`, marks: marksOnLine(shown, pair), isWeak: route.tone === 'weak', isPressed: route.tone === 'lit', mark: first.mark };
     root.append(stand(labelNode(look, () => acts.show({ chosen: { kind: 'connection', id: first.id } })), label));
   }
   return root;
@@ -26,15 +26,29 @@ function boxOf(acts: Acts, shown: Shown, block: Block): HTMLElement {
   const { name, standing } = block;
   const step = chosenStep(shown);
   const marks = marksOnBox(shown, name);
-  const { text, tip, isCode } = underName(acts, block);
+  const { text, tip, isCode } = block.mark === undefined && block.isWrong !== true ? underName(acts, block) : underMark(acts, block);
   const node = button('function-box', () => acts.show({ chosen: { kind: 'block', name } }), marks === null ? null : el('span', 'function-number', marks), el('strong', '', name), text);
   node.classList.toggle('is-group', standing === 'plugins');
   node.classList.toggle('is-missing', !isCode && standing !== 'plugins');
+  if (block.mark !== undefined) {
+    node.classList.add(`is-${block.mark}`);
+  }
   node.classList.toggle('is-lit', step?.from === name || step?.to === name);
   node.title = block.at !== null && acts.isEdited(block.at.file) ? `${tip}\n${t('architecture.edited.file')}` : tip;
   node.dataset['architectureKey'] = `block|${name}`;
   node.setAttribute('aria-pressed', String(shown.chosen?.kind === 'block' && shown.chosen.name === name));
   return node;
+}
+
+/** With a change the small line says what it does to the component, and in red that it does not fit; the place is in the tooltip. */
+function underMark(acts: Acts, block: Block): ReturnType<typeof underName> {
+  const { t } = acts.api.i18n;
+  const { mark = 'changes', isWrong, at } = block;
+  const tip = at === null ? t('architecture.block.planned_long') : `${at.file}:${at.line}`;
+  if (isWrong === true) {
+    return { text: el('span', 'function-box-file is-wrong', acts.api.ui.icon('circle-alert', 14), t('architecture.block.wrong')), tip: `${t('architecture.block.wrong_long')}\n${tip}`, isCode: true };
+  }
+  return { text: el('span', 'function-box-file is-mark', t(mark === 'new' ? 'architecture.picture.planned' : `architecture.picture.${mark}`)), tip, isCode: true };
 }
 
 /** The small line in a box: where the component stands, or why there is no such place. */

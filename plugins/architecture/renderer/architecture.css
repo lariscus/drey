@@ -101,7 +101,14 @@
 .architecture-work {
   display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
+}
+
+.architecture-columns {
+  display: flex;
+  flex: 1;
+  min-height: 0;
 }
 
 .architecture-main {
@@ -124,7 +131,7 @@
   width: 320px;
 }
 
-.architecture.is-narrow .architecture-work {
+.architecture.is-narrow .architecture-columns {
   flex-direction: column;
 }
 

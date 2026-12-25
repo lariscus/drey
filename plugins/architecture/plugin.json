@@ -2,10 +2,10 @@
   "id": "architecture",
   "name": "Architecture",
   "version": "1.0.0",
-  "requires": { "sdk": "1.226" },
+  "requires": { "sdk": "1.233" },
   "description": "Shows what a project does step by step and how its components work together, checked against its code. Sleeps until you switch it on.",
   "author": "Drey",
   "main": "main/index.js",
   "renderer": "renderer/index.js",
-  "css": ["renderer/architecture.css", "renderer/side.css", "renderer/picture.css", "renderer/function-picture.css", "renderer/function-panel.css"]
+  "css": ["renderer/architecture.css", "renderer/side.css", "renderer/picture.css", "renderer/function-picture.css", "renderer/function-panel.css", "renderer/change.css"]
 }

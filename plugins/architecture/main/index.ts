@@ -1,13 +1,16 @@
 import path from 'node:path';
 import { CodeFactsProgram, codeFactsIn } from '../../../packages/code-facts/src';
 import type { MainPluginContext, MainPluginModule } from '../../../shared/plugin-api';
-import type { Taken, Wanted } from '../shared/messages';
+import type { PlaceRequest, Taken, Wanted } from '../shared/messages';
 import { faultsOf, Looks } from './looks';
 import { Projects } from './projects';
 import { Readings } from './readings';
 
 /** The reader of code lies beside the plugins; in an installed Drey outside of the archive, where a program can read it. */
 const READER = path.resolve(__dirname, '..', '..', '..', 'code-facts').replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked');
+
+/** So many names are looked for at once. */
+const MOST_NAMES = 12;
 
 let readings: Readings | null = null;
 
@@ -29,6 +32,11 @@ function wantedOf(value: unknown): Wanted {
     return { kind };
   }
   return kind === 'function' ? { kind, id: textOf(id) } : { kind: 'component', id: textOf(id) };
+}
+
+function soughtOf({ names, about, change, page }: Readonly<Record<string, unknown>>): Omit<PlaceRequest, 'root'> {
+  const texts = (value: unknown): readonly string[] => (Array.isArray(value) ? value.slice(0, MOST_NAMES).map(textOf) : []);
+  return { names: texts(names), about: texts(about), change: textOf(change), page: page == null ? null : textOf(page) };
 }
 
 /** A change out of a file or from another plugin. Its content is data: it chooses no folder and no program. */
@@ -69,7 +77,8 @@ const plugin: MainPluginModule = {
     });
     handle('state', (root) => kept.state(root));
     handle('read', (root) => kept.read(root));
-    handle('look', (root, { wanted }) => looks.look(root, wantedOf(wanted)));
+    handle('look', (root, { wanted, change }) => looks.look(root, wantedOf(wanted), change == null ? null : textOf(change)));
+    handle('place', (root, given) => looks.place({ root, ...soughtOf(given) }));
     handle('functions', (root) => looks.list(root));
     handle('search', (root, { letters }) => looks.search(root, textOf(letters)));
     handle('doubts', (root, { id }) => looks.doubts(root, textOf(id)));

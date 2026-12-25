@@ -21,4 +21,4 @@ export interface Acts extends PanelActs {
 
 export const fileName = (file: string): string => file.slice(file.lastIndexOf('/') + 1);
 
-export const reachText = ({ i18n }: DreyPluginApi, { reach }: Connection): string => i18n.t(`architecture.reach.${reach}`);
+export const reachText = ({ i18n }: DreyPluginApi, { reach, mark }: Connection): string => i18n.t(mark === 'new' ? 'architecture.way.planned' : `architecture.reach.${reach}`);

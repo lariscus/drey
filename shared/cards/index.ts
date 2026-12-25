@@ -61,4 +61,4 @@ export {
   type DecisionCardView,
 } from './decision-card-model';
 // Types only: `change-report-model.ts` reads Markdown, which nobody should get through this barrel.
-export type { ChangeReportAction, ChangeReportCallbacks, ChangeReportOutcome, ChangeReportReply, ChangeReportView } from './change-report-view';
+export type { ChangedPageView, ChangeReportAction, ChangeReportCallbacks, ChangeReportOutcome, ChangeReportReply, ChangeReportView } from './change-report-view';
