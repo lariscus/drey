@@ -38,6 +38,11 @@ describe('what changed between two trees', () => {
     expect(change.partEdges).toMatchObject([{ from: 'packages/view', to: 'packages/core', runtime: true }]);
   });
 
+  it('follows an import of the folder a file lies in, or of the one above', () => {
+    const files = { 'packages/core/src/words/index.ts': "export { upper } from './text';\n", 'packages/core/src/words/deep/loud.ts': "import { upper } from '..';\nexport const loud = (text: string): string => upper(text);\n", 'packages/core/src/words/near.ts': "import { upper } from '.';\nexport const near = upper('');\n" };
+    expect(changeWith(files).unread.imports).toEqual([]);
+  });
+
   it('finds a new edge between two folders of one part', () => {
     const change = changeWith({ [STORE]: `import { upper } from '../words/text';\n${TINY[STORE]?.replace('return name;', 'return upper(name);')}` });
     expect(change.partEdges).toEqual([]);
