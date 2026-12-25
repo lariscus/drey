@@ -38,9 +38,11 @@ export interface Component {
   /** `<file>::<name>`, the path of a file, or `?<name>` for one that is not in the code. */
   readonly id: string;
   readonly name: string;
+  /** What it is called on screen: its name, or its part where several files export that name. */
+  readonly label: string;
   /** Null where the code does not say it. */
   readonly file: string | null;
-  /** The folder it is shown in; empty when it is not known. */
+  /** The part of the project it is shown in, as the project calls it, else its folder; empty when it is not known. */
   readonly folder: string;
   readonly standing: Standing;
   readonly mark: Mark | null;

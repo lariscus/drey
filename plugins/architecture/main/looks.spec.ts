@@ -1,9 +1,13 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { TreeFacts } from '../../../packages/code-facts/src';
 import { factsWith } from '../../../packages/code-facts/src/tiny-tree.fake';
 import { CodeMap } from '../shared/code-map';
 import { layOut, type Rect } from '../shared/layout';
 import type { Component, Picture } from '../shared/picture';
+import { FunctionPictures } from './functions/function-list';
 import { Looks } from './looks';
 
 /** Which components a picture shows, what it counts instead, and what it says about code nobody read. */
@@ -60,6 +64,41 @@ describe('the picture of a component', () => {
   it('is none when the facts do not have it', async () => {
     await expect(looksOver(many).look('r', { kind: 'component', id: 'a.ts::Gone' })).resolves.toBeNull();
     await expect(looksOver(null).look('r', { kind: 'component', id: STORE })).resolves.toBeNull();
+  });
+});
+
+describe('a project whose sides are called the same in the code', () => {
+  const sides = factsWith({
+    'docs/architecture/parts-of-code.yaml': 'parts:\n  window side: plugin/renderer\n  main side: plugin/main\n  picking rules: plugin/shared\n',
+    'plugin/main/index.ts': "import { pickDaily } from '../shared/pick';\nconst plugin = { activate: (): number => pickDaily() };\nexport default plugin;\n",
+    'plugin/renderer/index.ts': "import { pickDaily } from '../shared/pick';\nconst plugin = { activate: (): number => pickDaily() };\nexport default plugin;\n",
+    'plugin/shared/pick.ts': 'export function pickDaily(): number { return 3; }\n',
+  });
+
+  it('calls them and their groups as the project calls its parts', async () => {
+    const { middle, left } = await pictureOf(sides, { id: 'plugin/shared/pick.ts::pickDaily' });
+    expect(middle.map(({ label, folder }) => [label, folder])).toEqual([['pickDaily', 'picking rules']]);
+    expect(left.map(({ name, label, folder }) => [name, label, folder]).sort()).toEqual([['plugin', 'main side', 'main side'], ['plugin', 'window side', 'window side']]);
+    await expect(looksOver(sides).search('r', 'main s')).resolves.toEqual([{ id: 'plugin/main/index.ts::plugin', name: 'main side', file: 'plugin/main/index.ts' }]);
+  });
+
+  it('takes the one of two that a planned connection names by its file', async () => {
+    const { middle } = await pictureOf(sides, change('- new: Log in plugin/shared; decides: when; not: what', '- edge: plugin in plugin/main/index.ts -> Log: add'));
+    expect(middle.map(({ label }) => label).sort()).toEqual(['Log', 'main side']);
+  });
+
+  it('knows the pages of the architecture, whether or not a function has a picture', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'looks-'));
+    try {
+      await mkdir(path.join(root, 'docs/architecture/parts'), { recursive: true });
+      await writeFile(path.join(root, 'docs/architecture/README.md'), '# Revisit: architecture\n');
+      await writeFile(path.join(root, 'docs/architecture/parts/a.md'), '# A\n');
+      const none = { system: null, groups: [], strays: [], unread: 0, files: new Set<string>(), pages: new Map<string, string>() };
+      const looks = new Looks({ code: () => Promise.resolve({ commit: 'c', at: '', facts: sides, map: new CodeMap(sides), unread: [] }) }, new FunctionPictures(() => Promise.resolve(none)));
+      expect((await looks.list(root))?.pages).toEqual([{ path: 'docs/architecture/README.md', title: 'Revisit: architecture' }, { path: 'docs/architecture/parts/a.md', title: 'A' }]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });
 

@@ -26,7 +26,7 @@ export function subjectOf(map: CodeMap, id: string): Subject {
 
 export function inCode(map: CodeMap, id: string, mark: Mark | null): Component {
   const { name, file } = map.get(id);
-  return { id, name, file, folder: folderOf(file), standing: 'code', mark, decides: '', doesNotDecide: '' };
+  return { id, name, label: map.labelOf(id), file, folder: map.placeOf(file), standing: 'code', mark, decides: '', doesNotDecide: '' };
 }
 
 /** What a change names, in the order in which it matters. Without a map nobody read the code, and each component says so. */
@@ -51,18 +51,25 @@ class ChangeSubject {
       // Once it is built it stands there as what it is.
       const [built] = this.map?.named(name, folder) ?? [];
       const id = built ?? nowhere(name);
-      const place = { id, name, file: built === undefined ? null : this.map!.get(built).file, folder: folderOf(`${folder}/`), standing: this.standingOf(built) };
+      const own = built === undefined ? null : this.map!.get(built).file;
+      const place = { id, name, label: name, file: own, folder: own === null ? this.placeOf(folder) : this.map!.placeOf(own), standing: this.standingOf(built) };
       this.news.set(name, id);
       this.components.set(id, { ...place, mark: 'new', decides, doesNotDecide });
     }
     gone.forEach((item) => this.item(item, 'goes'));
     changed.forEach((item) => this.item(item, 'changes'));
     newMembers.forEach((item) => this.item(item, 'new'));
-    const planned = edges.flatMap(({ from, to, member }) => this.idsOf(from).flatMap((start) => this.idsOf(to).map((end) => ({ from: start, to: end, member }))));
+    const planned = edges.flatMap(({ from, fromFile, to, toFile, member }) => this.idsOf(from, fromFile).flatMap((start) => this.idsOf(to, toFile).map((end) => ({ from: start, to: end, member }))));
     // Whoever begins to use something changes; what it uses stays as it is.
-    edges.forEach(({ from }) => this.idsOf(from).forEach((id) => this.put(id, from, 'changes')));
-    edges.forEach(({ to }) => this.idsOf(to).filter((id) => id.startsWith('?')).forEach((id) => this.put(id, to, null)));
+    edges.forEach(({ from, fromFile }) => this.idsOf(from, fromFile).forEach((id) => this.put(id, from, 'changes')));
+    edges.forEach(({ to, toFile }) => this.idsOf(to, toFile).filter((id) => id.startsWith('?')).forEach((id) => this.put(id, to, null)));
     return { components: [...this.components.values()], marked: this.marked, planned };
+  }
+
+  /** A plan can name the file a new component gets. */
+  private placeOf(folder: string): string {
+    const file = /\.\w+$/.test(folder) ? folder : `${folder}/`;
+    return this.map?.placeOf(file) ?? folderOf(file);
   }
 
   /** Without the code nobody knows whether it is built. */
@@ -103,7 +110,7 @@ class ChangeSubject {
     if (had !== undefined) {
       this.components.set(id, had.mark === null ? { ...had, mark } : had);
     } else if (id.startsWith('?')) {
-      this.components.set(id, { id, name, file: null, folder: '', standing: this.map === null ? 'unread' : 'not_found', mark, decides: '', doesNotDecide: '' });
+      this.components.set(id, { id, name, label: name, file: null, folder: '', standing: this.map === null ? 'unread' : 'not_found', mark, decides: '', doesNotDecide: '' });
     } else {
       this.components.set(id, inCode(this.map!, id, mark));
     }

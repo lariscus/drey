@@ -21,7 +21,7 @@ const PICTURE: FunctionPicture = {
   way: [step({ does: 'It is sent.' }), step({ does: 'It is locked.', name: 'lock', proof: 'open', why: 'no_call', other: 'lock', connection: null, at: null })],
   sideWays: [],
 };
-const LISTED: Functions = { system: 'Tiny', wrong: [], groups: [{ file: 'g', name: 'Saving', wrong: [], rows: [{ id: 'save', name: 'Save', sentence: 'It is saved.', open: 1, partly: 0, wrong: [] }] }] };
+const LISTED: Functions = { system: 'Tiny', wrong: [], pages: [], groups: [{ file: 'g', name: 'Saving', wrong: [], rows: [{ id: 'save', name: 'Save', sentence: 'It is saved.', open: 1, partly: 0, wrong: [] }] }] };
 
 const open = vi.fn(async () => undefined);
 
@@ -69,8 +69,11 @@ describe('the picture of a function', () => {
   });
 
   it('is replaced by a plain sentence in a project nobody described, which leads to the search', async () => {
-    const root = await shown({ system: null, groups: [], wrong: [] });
-    expect(root.querySelector('.architecture-stage')!.textContent).toContain('No function of this project is described yet');
+    const root = await shown({ system: null, groups: [], wrong: [], pages: [{ path: 'docs/architecture/README.md', title: 'Revisit: architecture' }] });
+    const side = root.querySelector('.architecture-side')!.textContent;
+    expect(side).toContain('Revisit: architecture');
+    expect(side).toContain('No function has a picture yet.');
+    expect(root.querySelector('.architecture-stage')!.textContent).toContain('No function of this project has a picture yet');
     root.querySelector<HTMLElement>('.architecture-stage button')!.click();
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Find a component');
   });

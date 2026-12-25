@@ -17,7 +17,7 @@ function markOf(change: CheckedChange, block: Block): Mark | null {
   if (isWhole && !movedIn(change.change).has(block.name)) {
     return 'goes';
   }
-  const isTouched = isWhole || [...changed, ...gone, ...change.newMembers].some((item) => isAt(item, block)) || edges.some((edge) => fits(edge) && edge.from === block.name);
+  const isTouched = isWhole || [...changed, ...gone, ...change.newMembers].some((item) => isAt(item, block)) || edges.some((edge) => fits(edge) && isAt({ target: edge.from, file: edge.fromFile ?? '' }, block));
   return isTouched ? 'changes' : null;
 }
 
@@ -59,7 +59,7 @@ export function pictureWith(picture: FunctionPicture, change: CheckedChange): Ov
   const blocks = [...known, ...placed].map((block) => ({ ...block, row: block.row - top }));
   const names = new Set(blocks.map(({ name }) => name));
   const goes = new Set(known.filter(({ mark }) => mark === 'goes').map(({ name }) => name));
-  const planned = change.edges.filter((edge) => fits(edge) && names.has(edge.from) && names.has(edge.to)).map(plannedConnection);
+  const planned = change.edges.filter((edge) => fits(edge) && blocks.some((block) => isAt({ target: edge.from, file: edge.fromFile ?? '' }, block)) && blocks.some((block) => isAt({ target: edge.to, file: edge.toFile ?? '' }, block))).map(plannedConnection);
   const marked = picture.connections.map((one): Connection => {
     const mark = connectionMark(change, one, goes);
     return mark === null ? one : { ...one, mark };

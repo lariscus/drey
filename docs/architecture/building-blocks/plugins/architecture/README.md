@@ -58,7 +58,7 @@ The plugin is loaded with Drey but sleeps: no view, no icon and no question to i
 
 ### `Session`, `Side` and `ComponentView`: the view
 
-`Session` holds what is shown, the change that lies on it, the way back and the reading that runs; it draws nothing. A change stays while the owner goes from picture to picture, until he closes it. `Side` lists the functions of the project and holds the search for any other component under them. A project without picture files gets a sentence that says so, and the search. `ComponentView` shows one component, or a change that no function has: `Canvas` draws the picture and marks what is clicked without moving anything; `Details` lists all ways of the component or arrow that was clicked, and what could not be traced.
+`Session` holds what is shown, the change that lies on it, the way back and the reading that runs; it draws nothing. A change stays while the owner goes from picture to picture, until he closes it. `Side` lists the functions of the project and holds the search for any other component under them. A project without picture files gets a sentence that says so, its architecture pages, and the search. `ComponentView` shows one component, or a change that no function has: `Canvas` draws the picture and marks what is clicked without moving anything; `Details` lists all ways of the component or arrow that was clicked, and what could not be traced.
 
 ### `FunctionView`: one function
 
@@ -90,9 +90,9 @@ A page belongs to a component when it has the name in code signs. A heading coun
 
 ### `CodeMap`, `pictureOf`, `layOut` and `Lines`: the picture
 
-`CodeMap` turns the facts into connections between components. A call to an interface counts for the class behind it when exactly one stands there; the way then names the interface.
+`CodeMap` turns the facts into connections between components. A call to an interface counts for the class behind it when exactly one stands there; the way then names the interface. It also says what a component is called on screen: by its part in `docs/architecture/parts-of-code.yaml`, where several files export its name.
 
-`pictureOf` puts what the picture is about into the middle, who uses it at the left and what it uses at the right. It shows 20 components at most and 9 at a side: first those a change touches, then classes before functions, and rare neighbours before those everybody uses. All others are counted by folder, and a click lists them. A connection between two neighbours is not drawn.
+`pictureOf` puts what the picture is about into the middle, who uses it at the left and what it uses at the right. It shows 20 components at most and 9 at a side: first those a change touches, then classes before functions, and rare neighbours before those everybody uses. All others are counted by the part of the project they lie in, or by folder where it names none, and a click lists them. A connection between two neighbours is not drawn.
 
 `layOut` places three columns and lets lines run only in the free room between them, so no line passes behind a component. A label stands beside its neighbour, in a row of its own. It computes places from the length of the names and measures nothing.
 

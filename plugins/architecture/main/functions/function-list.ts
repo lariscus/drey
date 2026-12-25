@@ -9,8 +9,11 @@ import { pageOf, readChoices, type Choices, type ChosenGroup } from './choice-fi
 import { drawFunction } from './draw-function';
 import { SystemDrawer } from './draw-system';
 
+/** The pages are not looked for here. */
+type Listed = Omit<Functions, 'pages'>;
+
 interface Drawn {
-  readonly list: Functions;
+  readonly list: Listed;
   readonly pictures: ReadonlyMap<string, FunctionPicture>;
   /** Null when nobody wrote which parts the project has. */
   readonly system: SystemPicture | null;
@@ -22,7 +25,7 @@ export class FunctionPictures {
 
   constructor(private readonly choicesOf: (root: string, commit: string) => Promise<Choices> = readChoices) {}
 
-  async list(root: string, code: ReadCode): Promise<Functions> {
+  async list(root: string, code: ReadCode): Promise<Listed> {
     return (await this.drawn(root, code)).list;
   }
 

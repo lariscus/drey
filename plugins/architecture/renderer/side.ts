@@ -1,8 +1,17 @@
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import type { FunctionGroup, FunctionRow, Functions } from '../shared/messages';
-import { button, el, iconButton } from './dom';
+import { button, el, iconButton, named, setClosed } from './dom';
 import type { Find } from './find';
 import type { Session } from './session';
+
+/** So many pages are listed: they lead to the others. */
+const MOST_PAGES = 8;
+
+export interface PageActions {
+  readonly open: (file: string) => void;
+  /** Why it cannot be opened; null = it can. */
+  readonly closed: (file: string) => string | null;
+}
 
 type Listed = 'remarks' | 'gaps';
 
@@ -25,6 +34,7 @@ export class Side {
     private readonly find: Find,
     private readonly onFold: () => void,
     private readonly onChoose: (id: string) => void,
+    private readonly pages: PageActions,
   ) {
     const { t } = api.i18n;
     const { icon } = api.ui;
@@ -68,8 +78,21 @@ export class Side {
     const { groups } = functions;
     const isMany = groups.length > 1;
     const listed = groups.flatMap((group) => [...(isMany ? [el('div', 'architecture-group', group.name)] : []), ...group.rows.map((row) => this.rowOf(row))]);
-    const hint = el('p', 'architecture-side-hint', t(listed.length === 0 ? 'architecture.side.none' : 'architecture.side.rest'));
-    return [...listed, ...this.remarksOf(functions, groups), hint, ...this.gaps()];
+    const hint = (text: string): HTMLElement => el('p', 'architecture-side-hint', text);
+    if (listed.length > 0) {
+      return [...listed, ...this.remarksOf(functions, groups), hint(t('architecture.side.rest')), ...this.gaps()];
+    }
+    const pages = functions.pages.slice(0, MOST_PAGES).map((page) => this.pageRow(page));
+    const missing = pages.length === 0 ? [hint(t('architecture.side.no_pages'))] : [...pages, hint(t('architecture.side.no_pictures'))];
+    return [...missing, ...this.remarksOf(functions, groups), hint(t('architecture.side.any')), ...this.gaps()];
+  }
+
+  /** A page of the architecture, opened as a document. */
+  private pageRow({ path, title }: Functions['pages'][number]): HTMLElement {
+    const node = button('architecture-function', () => this.pages.open(path), named('span', '', title));
+    setClosed(node, path, this.pages.closed(path));
+    node.dataset['architectureKey'] = `page|${path}`;
+    return node;
   }
 
   private rowOf(row: FunctionRow): HTMLElement {

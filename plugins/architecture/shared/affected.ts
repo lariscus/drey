@@ -18,13 +18,13 @@ export function usersOfChange(map: CodeMap, { changed, gone, edges, affected }: 
   const named = (items: readonly PlannedItem[]): readonly string[] => items.flatMap((item) => idsOf(map, item));
   const filesOf = (ids: readonly string[]): readonly string[] => ids.map((id) => map.get(id).file);
   const settled = new Set(filesOf(named([...changed, ...gone])));
-  // An edge has a name and no file: where the plan says elsewhere which one of several it means, that one is meant here too.
-  const startsOf = (name: string): readonly string[] => {
-    const files = filesOf(map.named(name));
+  // An edge can name no file: where the plan says elsewhere which one of several it means, that one is meant here too.
+  const startsOf = (name: string, file = ''): readonly string[] => {
+    const files = filesOf(map.named(name, file));
     const own = files.filter((file) => settled.has(file));
     return own.length > 0 ? own : files;
   };
-  const spokenOf = new Set([...settled, ...edges.flatMap(({ from }) => startsOf(from))]);
+  const spokenOf = new Set([...settled, ...edges.flatMap(({ from, fromFile }) => startsOf(from, fromFile))]);
   const found = [...changed.flatMap((item) => usersOf(map, item, spokenOf)), ...gone.flatMap((item) => usersOf(map, item, settled))];
   const own = [...new Map(found.map((one) => [`${one.uses}\n${one.file}\n${one.names.join()}`, one])).values()];
   const files = new Set(own.map(({ file }) => file));
