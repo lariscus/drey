@@ -53,9 +53,9 @@ export class StandIns {
     if (declared === undefined || !this.typescript.isClassLike(declared) || this.symbols.fileOf(declared) === null) {
       return;
     }
-    const wanted = this.checker.getContextualType(node);
+    const wanted = this.symbols.wantedType(node);
     if (wanted !== undefined) {
-      this.pair(this.checker.getNonNullableType(wanted), given);
+      this.pair(wanted, given);
     }
   }
 

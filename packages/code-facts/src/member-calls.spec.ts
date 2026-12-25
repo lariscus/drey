@@ -51,6 +51,15 @@ describe('who calls which member', () => {
     expect(callsOf(facts, 'app/files.ts::Bus', 'other')).toEqual(['app/start.ts:4 start.() call']);
   });
 
+  it('finds a private member that its own class handed over, apart from what others can call', () => {
+    const facts = factsWith({
+      'app/keeper.ts': 'export interface Keeper { leave(): void }\nexport class Rooms {\n  private keeper: Keeper | null = null;\n  keep(keeper: Keeper): void { this.keeper = keeper; }\n  close(): void { this.keeper?.leave(); }\n}\n',
+      'app/session.ts': "import { inject } from '@angular/core';\nimport { Rooms } from './keeper';\nexport class Session {\n  private readonly rooms = inject(Rooms);\n  constructor() { this.rooms.keep({ leave: () => this.leave() }); }\n  private leave(): void {}\n}\n",
+    });
+    expect(facts.hiddenCalls['app/session.ts::Session']!['leave']!.map(shown)).toEqual(['app/keeper.ts:5 Rooms.close call through app/keeper.ts::Keeper as leave']);
+    expect(facts.calls['app/session.ts::Session']).toBeUndefined();
+  });
+
   it('knows who calls back what others have handed over, and where hidden members stand', () => {
     const facts = factsWith({
       'app/host.ts': "export interface Kit { readonly save: { onSaved(hook: () => void): void } }\nexport class Host {\n  private readonly hooks: (() => void)[] = [];\n  private readonly unused: (() => void)[] = [];\n  readonly kit: Kit = { save: { onSaved: (hook) => { this.hooks.push(hook); this.unused.push(hook); } } };\n  saved(): void { for (const hook of [...this.hooks]) { hook(); } }\n  count(): number { return this.unused.length; }\n}\n",

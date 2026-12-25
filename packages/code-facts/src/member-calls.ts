@@ -1,10 +1,11 @@
 import type ts from 'typescript';
 import { ANY_MEMBER, type CallReader, type Use } from './call-reader';
-import { type CodePlace, type Declaration, type MemberUse } from './facts';
+import type { CodePlace, Declaration, MemberUse, TreeFacts } from './facts';
 import type { HandedOver } from './handed-over';
 import type { MemberNames } from './member-names';
 
-type Uses = Record<string, Record<string, readonly MemberUse[]>>;
+/** By component and member: its uses, each once. */
+type Found = Map<string, Map<string, Map<string, MemberUse>>>;
 
 /** Puts what `CallReader` and `StandIns` found into the words of the facts. */
 export class MemberCalls {
@@ -16,8 +17,9 @@ export class MemberCalls {
   ) {}
 
   /** The uses of every public member of an exported name, also those that speak to an interface it stands behind. */
-  usesOf(): Uses {
-    const found = new Map<string, Map<string, Map<string, MemberUse>>>();
+  usesOf(): Pick<TreeFacts, 'calls' | 'hiddenCalls'> {
+    const found: Found = new Map();
+    const hidden: Found = new Map();
     for (const [declaration, uses] of this.reader.uses) {
       this.put(found, declaration, uses);
       const through = this.ownerName(declaration);
@@ -26,8 +28,13 @@ export class MemberCalls {
     }
     for (const { name, means, oneOf, uses } of this.hinted.handed) {
       const [through, handedAs] = [this.holderName(name), this.typescript.getNameOfDeclaration(name)?.getText()];
-      means.forEach((member) => this.put(found, member, uses, { through, ...(handedAs === undefined ? {} : { handedAs }), ...manyOf(oneOf) }));
+      const by = { through, ...(handedAs === undefined ? {} : { handedAs }), ...manyOf(oneOf) };
+      means.forEach((member) => this.put(this.names.of(member)?.member === null ? hidden : found, member, uses, by));
     }
+    return { calls: this.sorted(found), hiddenCalls: this.sorted(hidden) };
+  }
+
+  private sorted(found: Found): TreeFacts['calls'] {
     return Object.fromEntries([...found].sort(byKey).map(([key, members]) => [key, Object.fromEntries([...members].map(([member, uses]) => [member, [...uses.values()].sort(byPlace)]))]));
   }
 
@@ -38,18 +45,19 @@ export class MemberCalls {
     return Object.fromEntries(places.map(([name, nodes]) => [name, nodes.map((node) => this.names.placeOf(node)).sort(byPlace)]));
   }
 
-  private put(found: Map<string, Map<string, Map<string, MemberUse>>>, declaration: ts.Node, uses: readonly Use[], by: Pick<MemberUse, 'through' | 'handedAs' | 'oneOf'> = {}): void {
+  private put(found: Found, declaration: ts.Node, uses: readonly Use[], by: Pick<MemberUse, 'through' | 'handedAs' | 'oneOf'> = {}): void {
     const target = this.names.of(declaration);
-    if (target === null || target.member === null) {
+    const member = target?.member ?? (by.handedAs === undefined ? undefined : this.typescript.getNameOfDeclaration(declaration as ts.Declaration)?.getText());
+    if (target === null || member === undefined) {
       return;
     }
     const members = found.get(target.key) ?? new Map<string, Map<string, MemberUse>>();
-    const places = members.get(target.member) ?? new Map<string, MemberUse>();
+    const places = members.get(member) ?? new Map<string, MemberUse>();
     for (const { at, call } of uses) {
       const use: MemberUse = { ...this.names.placeOf(at), how: call === null ? 'named' : 'call', ...by };
       places.set([use.file, use.line, use.name, use.member, use.how, by.through, by.handedAs].join('\n'), use);
     }
-    found.set(target.key, members.set(target.member, places));
+    found.set(target.key, members.set(member, places));
   }
 
   /** The same for a parameter: the function or the class that has it. */

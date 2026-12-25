@@ -99,6 +99,20 @@ export class CodeSymbols {
     return type !== undefined && this.typescript.isFunctionTypeNode(type);
   }
 
+  /** The type that is asked of an expression where it stands. For what an injected object is given, its class says it. */
+  wantedType(node: ts.Expression): ts.Type | undefined {
+    const t = this.typescript;
+    const wanted = this.checker.getContextualType(node);
+    if (wanted !== undefined && (wanted.flags & t.TypeFlags.Any) === 0) {
+      return this.checker.getNonNullableType(wanted);
+    }
+    const call = node.parent;
+    const name = t.isCallExpression(call) && call.expression !== node ? this.calledName(call) : null;
+    const [called] = name === null ? [] : this.injectedMember(name);
+    const type = called !== undefined && t.isMethodDeclaration(called) ? called.parameters[(call as ts.CallExpression).arguments.indexOf(node)]?.type : undefined;
+    return type === undefined ? undefined : this.checker.getNonNullableType(this.checker.getTypeFromTypeNode(type));
+  }
+
   /**
    * `this.store.save` where `store = inject(Store)`: Angular's `inject` gives an object of the class it is handed. Its
    * package is not in the tree, so the compiler cannot tell.

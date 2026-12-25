@@ -31,7 +31,6 @@ export class HandedOver {
 
   constructor(
     private readonly typescript: typeof ts,
-    private readonly checker: ts.TypeChecker,
     private readonly symbols: CodeSymbols,
     private readonly handsOn: HandsOn,
   ) {}
@@ -79,11 +78,10 @@ export class HandedOver {
   private filled(literal: ts.ObjectLiteralExpression): void {
     const t = this.typescript;
     const giving = literal.properties.filter((one) => this.isGiven(one));
-    const wanted = giving.length === 0 ? undefined : this.checker.getContextualType(literal);
-    if (wanted === undefined) {
+    const type = giving.length === 0 ? undefined : this.symbols.wantedType(literal);
+    if (type === undefined) {
       return;
     }
-    const type = this.checker.getNonNullableType(wanted);
     for (const property of giving) {
       const members = type.getProperty(property.name!.getText())?.declarations ?? [];
       const value = t.isPropertyAssignment(property) ? property.initializer : t.isShorthandPropertyAssignment(property) ? property.name : property;

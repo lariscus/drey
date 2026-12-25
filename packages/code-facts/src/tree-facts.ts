@@ -31,14 +31,14 @@ interface ReadFile {
 }
 
 /** Who calls which member, and the channels: asked of a program whose declarations are known. */
-function callFacts(typescript: typeof ts, checker: ts.TypeChecker, sources: readonly ReadFile[], { declarations, host }: { readonly declarations: DeclarationReader; readonly host: TreeHost }): Pick<TreeFacts, 'calls' | 'listening' | 'channels'> & { readonly gaps: Pick<ReadingGaps, 'calls' | 'templates'> } {
+function callFacts(typescript: typeof ts, checker: ts.TypeChecker, sources: readonly ReadFile[], { declarations, host }: { readonly declarations: DeclarationReader; readonly host: TreeHost }): Pick<TreeFacts, 'calls' | 'hiddenCalls' | 'listening' | 'channels'> & { readonly gaps: Pick<ReadingGaps, 'calls' | 'templates'> } {
   const files = new Map(sources.map(({ path, source }) => [source, path]));
   const symbols = new CodeSymbols(typescript, checker, files);
   const names = new MemberNames(typescript, declarations.keyOf, files);
   const reader = new CallReader(typescript, symbols, (module, from) => host.fileOf(module, from) !== null || host.isLost(module, from));
   const standIns = new StandIns(typescript, checker, symbols);
   const handsOn = new HandsOn(typescript, symbols);
-  const handed = new HandedOver(typescript, checker, symbols, handsOn);
+  const handed = new HandedOver(typescript, symbols, handsOn);
   const channels = new ChannelReader(typescript, symbols, names, new ChannelSides(typescript, checker, symbols, { names, handsOn }));
   for (const { path, source } of sources) {
     reader.read(source, path);
@@ -49,7 +49,7 @@ function callFacts(typescript: typeof ts, checker: ts.TypeChecker, sources: read
   const code = { uses: reader.uses, behind: standIns.behind };
   const calls = new MemberCalls(typescript, names, reader, { behind: standIns.behind, handed: handed.usesOf(code, reader.held) });
   return {
-    calls: calls.usesOf(),
+    ...calls.usesOf(),
     channels: channels.factsOf(new ChannelNames(typescript, checker, symbols, code)),
     listening: new Listeners(typescript, symbols, names, handed).factsOf(code),
     gaps: { calls: calls.unsureOf(declarations.found), templates: classesWithTemplate(typescript, declarations.keyOf) },
@@ -77,7 +77,7 @@ export function treeFacts(typescript: typeof ts, tree: SourceTree, library: Libr
   const checker = program.getTypeChecker();
   const usage = new UsageReader(typescript, checker, declarations.keyOf, host);
   sources.forEach(({ path, source }) => usage.read(source, path));
-  const { calls, listening, channels, gaps } = callFacts(typescript, checker, sources, { declarations, host });
+  const { calls, hiddenCalls, listening, channels, gaps } = callFacts(typescript, checker, sources, { declarations, host });
   const broken = sources.filter(({ source }) => program.getSyntacticDiagnostics(source).length > 0).map(({ path }) => path);
   return {
     format: FACTS_FORMAT,
@@ -87,6 +87,7 @@ export function treeFacts(typescript: typeof ts, tree: SourceTree, library: Libr
     users: usage.usersOf(),
     edges: usage.edgesOf(),
     calls,
+    hiddenCalls,
     places: declarations.places,
     listening,
     channels,

@@ -183,6 +183,11 @@ export interface TreeFacts {
    * Reading or setting a value is no call. `constructor()` is here also for a class that has none written.
    */
   readonly calls: Readonly<Record<string, Readonly<Record<string, readonly MemberUse[]>>>>;
+  /**
+   * The same for hidden members, but only the calls that reach one because its class handed it over, as in
+   * `keep({ leave: () => this.leave() })`. Nobody else can name it.
+   */
+  readonly hiddenCalls: TreeFacts['calls'];
   /** By the key of `declarations`. */
   readonly places: Readonly<Record<string, DeclarationPlace>>;
   /** Who calls back, and whom. */
