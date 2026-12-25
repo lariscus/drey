@@ -1,7 +1,7 @@
 // i18n: catalog
 /** Settings → Voice: where the program and the model lie, which voice speaks, and how it sounds. */
 import type { DreyPluginApi, SettingsCardHandle } from '../../../shared/plugin-api/renderer';
-import type { VoiceSetup } from '../shared/voice.js';
+import { NORMAL_SPEED, SPEEDS, type VoiceSetup } from '../shared/voice.js';
 import type { Voice } from './voice.js';
 import { SETTINGS_PAGE } from './voice-button.js';
 
@@ -29,6 +29,11 @@ export function registerVoiceSettings(api: DreyPluginApi, voice: Voice): void {
       disabled: (setup?.voices.length ?? 0) === 0,
       onChange: (name) => void ask('choose-voice', name),
     });
+    card.row({ label: t('voice.settings.speed'), key: 'voice.speed' }).select({
+      value: String(setup?.speed ?? NORMAL_SPEED),
+      options: SPEEDS.map((speed) => ({ value: String(speed), label: t(speed === NORMAL_SPEED ? 'voice.settings.speed.normal' : 'voice.settings.speed.times', { speed }) })),
+      onChange: (speed) => void ask('choose-speed', Number(speed)),
+    });
     const fault = setup?.fault ?? null;
     const row = card.row({ label: t('voice.settings.try'), key: 'voice.try' });
     row.button({ label: t(voice.speaking ? 'voice.settings.try.stop' : 'voice.settings.try.start'), disabled: setup === null || fault !== null, onClick: () => (voice.speaking ? voice.stop() : voice.tryIt()) });
@@ -46,7 +51,7 @@ export function registerVoiceSettings(api: DreyPluginApi, voice: Voice): void {
     label: t('voice.settings.label'),
     hint: t('voice.settings.hint'),
     description: t('voice.settings.description'),
-    entries: [...PLACES, 'voice', 'try'].map((key) => ({ key: `voice.${key}`, label: api.i18n.lookup(`voice.settings.${key}`) })),
+    entries: [...PLACES, 'voice', 'speed', 'try'].map((key) => ({ key: `voice.${key}`, label: api.i18n.lookup(`voice.settings.${key}`) })),
     mount: (body) => {
       const holder = document.createElement('div');
       const show = (): void => holder.replaceChildren(draw());

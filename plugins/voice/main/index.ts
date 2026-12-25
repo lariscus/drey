@@ -34,6 +34,7 @@ const plugin: MainPluginModule = {
       return model === undefined ? voice.setup() : voice.choose({ model });
     });
     ctx.ipc.handle('choose-voice', (payload) => (typeof payload === 'string' ? voice.choose({ voice: payload }) : voice.setup()));
+    ctx.ipc.handle('choose-speed', (payload) => (typeof payload === 'number' ? voice.choose({ speed: payload }) : voice.setup()));
     ctx.ipc.handle('speak', async (payload, windowId): Promise<SpeakResult> => {
       const request = speakRequest(payload);
       if (request === null) {

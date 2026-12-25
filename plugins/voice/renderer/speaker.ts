@@ -3,7 +3,7 @@
  * while the last is still heard. `stop` ends all of it at once.
  */
 import type { SpokenPiece } from '../shared/spoken.js';
-import type { SoundChunk, SpeakRequest, SpeakResult } from '../shared/voice.js';
+import { KEPT_SILENCE_MS, type SoundChunk, type SpeakRequest, type SpeakResult } from '../shared/voice.js';
 import type { SoundQueue } from './sound-queue.js';
 
 export interface SpeakerDeps {
@@ -87,7 +87,7 @@ export class Speaker {
       return;
     }
     if (result.kind === 'said') {
-      this.deps.queue.pause(piece.pause);
+      this.deps.queue.pause(Math.max(0, piece.pause - KEPT_SILENCE_MS));
     } else if (result.kind === 'failed') {
       this.waiting = [];
       this.deps.failed(result.words);

@@ -778,7 +778,8 @@ Drey brings no voice and downloads none. You fetch two things yourself:
   `.safetensors` file. Every voice in that folder can be chosen.
 
 Choose both in Settings → *Voice*, pick a voice and press *Speak a sentence*. If
-something is missing or does not fit, the page says what.
+something is missing or does not fit, the page says what. *Speed* makes the voice
+faster than the model speaks, without raising it.
 
 - The loudspeaker in the message field switches reading on and off. While
   something is spoken, the same button stops it. The command *Read answers
@@ -786,6 +787,8 @@ something is missing or does not fit, the page says what.
 - A new message, *Stop*, another chat or closing the chat ends the voice at once.
 - Code is announced, not read. Of a table you hear the columns and the number
   of rows, of an address only the site.
+- In a German answer, common English words such as *Merge* or *Release* are put so
+  that a German voice says them right.
 
 The program runs only while it speaks. Nothing that is spoken leaves your
 computer, and the program gets no access to the network.

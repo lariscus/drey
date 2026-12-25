@@ -3,16 +3,17 @@
  * answer; a piece it gave once stays where it is, so the caller only takes the ones that are new.
  */
 import { inlineWords } from './inline-words';
+import { forGermanVoice } from './respell';
 import { sentencesOf } from './sentences';
 import { languageOf, wordsIn, type SpokenWords } from './spoken-words';
 
 export interface SpokenPiece {
   readonly text: string;
-  /** Silence after it, ms. */
+  /** The silence that is heard after it, ms. */
   readonly pause: number;
 }
 
-const PAUSE = { sentence: 80, item: 250, paragraph: 350, heading: 500 } as const;
+const PAUSE = { sentence: 150, item: 220, paragraph: 300, heading: 350 } as const;
 
 const FENCE = /^\s*(?:>\s*)*(`{3,}|~{3,})/;
 const HEADING = /^\s{0,3}#{1,6}\s+/;
@@ -113,7 +114,13 @@ class SpokenAnswer {
 /** `done`: the answer is complete, so its last words count without anything behind them. */
 export function spokenPieces(markdown: string, done: boolean): readonly SpokenPiece[] {
   const text = markdown.replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?(?:-->|$)/g, '');
-  const answer = new SpokenAnswer(wordsIn(languageOf(text)));
+  const language = languageOf(text);
+  const pieces = piecesOf(text, done, wordsIn(language));
+  return language === 'de' ? pieces.map((piece) => ({ ...piece, text: forGermanVoice(piece.text) })) : pieces;
+}
+
+function piecesOf(text: string, done: boolean, words: SpokenWords): readonly SpokenPiece[] {
+  const answer = new SpokenAnswer(words);
   const lines = text.split('\n');
   const last = lines.pop()!;
   lines.forEach((line) => answer.line(line));

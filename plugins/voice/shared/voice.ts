@@ -18,6 +18,8 @@ export interface VoiceSetup {
   /** The voices found beside the model, and the one that speaks. */
   readonly voices: readonly string[];
   readonly voice: string | null;
+  /** One of {@link SPEEDS}. */
+  readonly speed: number;
   /** null = ready to speak. */
   readonly fault: VoiceFault | null;
 }
@@ -37,5 +39,10 @@ export interface SoundChunk {
 }
 
 export const SAMPLE_RATE = 24_000;
+/** How many times faster than the model speaks. */
+export const SPEEDS: readonly number[] = [1, 1.15, 1.3, 1.45];
+export const NORMAL_SPEED = 1.15;
+/** The silence that stays around the words of a sentence, ms: it is part of the pause that is heard. */
+export const KEPT_SILENCE_MS = 60;
 /** More than any sentence; what is longer is no sentence. */
 export const MAX_SPOKEN = 4_000;

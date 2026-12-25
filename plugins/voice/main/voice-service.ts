@@ -1,9 +1,11 @@
 /** The voice of the main side: what was chosen, whether it can speak, and the sentence it says. One sentence at a time. */
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
-import type { SpeakResult, VoiceFault, VoiceSetup } from '../shared/voice';
+import { SPEEDS, type SpeakResult, type VoiceFault, type VoiceSetup } from '../shared/voice';
 import type { Choice, ChoiceStore } from './choice-store';
+import { Faster } from './faster';
 import { readModel, voiceFile, type VoiceModel } from './model-folder';
+import { TrimSilence } from './sound-shape';
 import type { SpeechFiles, SpeechProgram } from './speech-program';
 
 interface Ready {
@@ -28,9 +30,10 @@ export class VoiceService {
     return (await this.look()).setup;
   }
 
-  async choose(change: { readonly program?: string; readonly model?: string; readonly voice?: string }): Promise<VoiceSetup> {
+  async choose(change: { readonly program?: string; readonly model?: string; readonly voice?: string; readonly speed?: number }): Promise<VoiceSetup> {
     this.stop();
-    if (change.voice !== undefined && !(await this.setup()).voices.includes(change.voice)) {
+    const known = (change.voice === undefined || (await this.setup()).voices.includes(change.voice)) && (change.speed === undefined || SPEEDS.includes(change.speed));
+    if (!known) {
       return this.setup();
     }
     await this.store.set(change.program === undefined ? change : { ...change, checked: null });
@@ -49,7 +52,11 @@ export class VoiceService {
     if (files === null) {
       return { kind: 'fault', fault: setup.fault ?? 'no_program' };
     }
-    const result = await this.program.speak(files, text, onSound, saying.signal);
+    const shape = briskSound(setup.speed, onSound);
+    const result = await this.program.speak(files, text, shape.take, saying.signal);
+    if (result.kind === 'said') {
+      shape.end();
+    }
     if (result.kind === 'failed') {
       await this.store.set({ checked: null }).catch(() => undefined);
       this.ready = null;
@@ -84,7 +91,7 @@ export class VoiceService {
     const voices = typeof model === 'string' ? [] : model.voices;
     const voice = choice.voice !== null && voices.includes(choice.voice) ? choice.voice : (voices[0] ?? null);
     const fault = (await this.programFault(choice, typeof model === 'string')) ?? (typeof model === 'string' ? model : null);
-    const setup: VoiceSetup = { program: choice.program, model: choice.model, voices, voice, fault };
+    const setup: VoiceSetup = { program: choice.program, model: choice.model, voices, voice, speed: choice.speed, fault };
     if (fault !== null || choice.program === null || choice.model === null || voice === null) {
       return { setup, files: null };
     }
@@ -107,4 +114,22 @@ export class VoiceService {
     }
     return null;
   }
+}
+
+/** The program's sound without the silence around the words, and as fast as the user wants it. */
+function briskSound(speed: number, onSound: (samples: Buffer) => void): { take(samples: Buffer): void; end(): void } {
+  const trim = new TrimSilence();
+  const faster = new Faster(speed);
+  const give = (samples: Int16Array): void => {
+    if (samples.length > 0) {
+      onSound(Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength));
+    }
+  };
+  return {
+    take: (samples) => give(faster.take(trim.take(new Int16Array(new Uint8Array(samples).buffer)))),
+    end: () => {
+      give(faster.take(trim.end()));
+      give(faster.end());
+    },
+  };
 }

@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 702" width="976" height="702" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 720" width="976" height="720" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
 <title>Drey / Plugins / Voice: building blocks</title>
 <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
-<rect width="976" height="702" fill="#FFFFFF"/>
+<rect width="976" height="720" fill="#FFFFFF"/>
 <rect x="8" y="8" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
 <text x="245" y="35" font-size="15" text-anchor="middle" font-weight="600">Conversation core</text>
 <text x="245" y="53" font-size="13" text-anchor="middle" fill="#52606D">the answer on screen, the composer</text>
@@ -10,7 +10,7 @@
 <text x="731" y="35" font-size="15" text-anchor="middle" font-weight="600">Shell</text>
 <text x="731" y="53" font-size="13" text-anchor="middle" fill="#52606D">settings page, command</text>
 <path d="M731 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
-<rect x="8" y="100" width="960" height="502" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<rect x="8" y="100" width="960" height="520" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
 <text x="22" y="123" font-size="17" font-weight="700">Drey / Plugins / Voice</text>
 <rect x="22" y="134" width="932" height="258" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
 <text x="36" y="157" font-size="15" font-weight="700">In the window</text>
@@ -19,7 +19,7 @@
 <text x="259" y="213" font-size="13" text-anchor="middle" fill="#52606D">read aloud, stop, what is missing</text>
 <rect x="494" y="168" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="717" y="195" font-size="15" text-anchor="middle" font-weight="600">Settings page</text>
-<text x="717" y="213" font-size="13" text-anchor="middle" fill="#52606D">program, model, voice, sample</text>
+<text x="717" y="213" font-size="13" text-anchor="middle" fill="#52606D">program, model, voice, speed, sample</text>
 <rect x="36" y="242" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="259" y="269" font-size="15" text-anchor="middle" font-weight="600">Voice</text>
 <text x="259" y="287" font-size="13" text-anchor="middle" fill="#52606D">what is read, and how far</text>
@@ -32,26 +32,31 @@
 <rect x="494" y="316" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="717" y="343" font-size="15" text-anchor="middle" font-weight="600">SoundQueue</text>
 <text x="717" y="361" font-size="13" text-anchor="middle" fill="#52606D">plays without gaps, silent at once</text>
-<rect x="22" y="404" width="932" height="184" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
+<rect x="22" y="404" width="932" height="202" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
 <text x="36" y="427" font-size="15" font-weight="700">In the main process</text>
 <rect x="36" y="438" width="904" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="488" y="465" font-size="15" text-anchor="middle" font-weight="600">VoiceService</text>
 <text x="488" y="483" font-size="13" text-anchor="middle" fill="#52606D">what is missing, one sentence at a time</text>
-<rect x="36" y="512" width="293.3" height="62" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
-<text x="182.7" y="539" font-size="15" text-anchor="middle" font-weight="600">SpeechProgram</text>
-<text x="182.7" y="557" font-size="13" text-anchor="middle" fill="#52606D">one run per sentence, no network</text>
-<rect x="341.3" y="512" width="293.3" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="488" y="539" font-size="15" text-anchor="middle" font-weight="600">readModel</text>
-<text x="488" y="557" font-size="13" text-anchor="middle" fill="#52606D">voices and files of the folder</text>
-<rect x="646.7" y="512" width="293.3" height="62" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
-<text x="793.3" y="539" font-size="15" text-anchor="middle" font-weight="600">ChoiceStore</text>
-<text x="793.3" y="557" font-size="13" text-anchor="middle" fill="#52606D">program, model, voice chosen by dialog</text>
-<rect x="8" y="632" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
-<text x="245" y="659" font-size="15" text-anchor="middle" font-weight="600">Speech program</text>
-<text x="245" y="677" font-size="13" text-anchor="middle" fill="#52606D">Pocket TTS, fetched by the owner</text>
-<path d="M245 605V628" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
-<rect x="494" y="632" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
-<text x="731" y="659" font-size="15" text-anchor="middle" font-weight="600">Model folder</text>
-<text x="731" y="677" font-size="13" text-anchor="middle" fill="#52606D">model and voices</text>
-<path d="M731 605V628" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="36" y="512" width="217" height="80" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="144.5" y="539" font-size="15" text-anchor="middle" font-weight="600">SpeechProgram</text>
+<text x="144.5" y="557" font-size="13" text-anchor="middle" fill="#52606D">one run per sentence, no</text>
+<text x="144.5" y="575" font-size="13" text-anchor="middle" fill="#52606D">network</text>
+<rect x="265" y="512" width="217" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="373.5" y="548" font-size="15" text-anchor="middle" font-weight="600">TrimSilence, Faster</text>
+<text x="373.5" y="566" font-size="13" text-anchor="middle" fill="#52606D">no silence, said faster</text>
+<rect x="494" y="512" width="217" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="602.5" y="539" font-size="15" text-anchor="middle" font-weight="600">readModel</text>
+<text x="602.5" y="557" font-size="13" text-anchor="middle" fill="#52606D">voices and files of the</text>
+<text x="602.5" y="575" font-size="13" text-anchor="middle" fill="#52606D">folder</text>
+<rect x="723" y="512" width="217" height="80" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="831.5" y="548" font-size="15" text-anchor="middle" font-weight="600">ChoiceStore</text>
+<text x="831.5" y="566" font-size="13" text-anchor="middle" fill="#52606D">program, model, voice, speed</text>
+<rect x="8" y="650" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="245" y="677" font-size="15" text-anchor="middle" font-weight="600">Speech program</text>
+<text x="245" y="695" font-size="13" text-anchor="middle" fill="#52606D">Pocket TTS, fetched by the owner</text>
+<path d="M245 623V646" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="494" y="650" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="731" y="677" font-size="15" text-anchor="middle" font-weight="600">Model folder</text>
+<text x="731" y="695" font-size="13" text-anchor="middle" fill="#52606D">model and voices</text>
+<path d="M731 623V646" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
 </svg>

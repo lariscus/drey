@@ -36,8 +36,8 @@ describe('what is spoken of an answer', () => {
   it('says words, and no signs, code, addresses or table cells', () => {
     expect(said(GERMAN)).toEqual([
       'Stand der Dinge.',
-      'Der Build ist grün, z. B. läuft npm run typecheck jetzt in 12.5 Sekunden durch.',
-      'Am 3. Mai kam der Merge Request dazu!',
+      'Der Bild ist grün, z. B. läuft npm rann typecheck jetzt in 12.5 Sekunden durch.',
+      'Am 3. Mai kam der Mörtsch Request dazu!',
       'Ist das gut?',
       'Datei panel Punkt ts geändert.',
       'Commit eine Kennung im Branch, siehe die Doku.',
@@ -57,11 +57,20 @@ describe('what is spoken of an answer', () => {
   it.each([
     ['[[projekte/plan|Der Plan]] und [[notizen/idee]]', 'Der Plan und idee.'],
     ['Das ist snake_case und __fett__, und/oder 3/4.', 'Das ist snake case und fett, und/oder 3/4.'],
-    ['Siehe C:\\Users\\name\\bericht.docx und ./scripts/run.mjs', 'Siehe bericht Punkt docx und run Punkt mjs.'],
+    ['Siehe C:\\Users\\name\\bericht.docx und ./scripts/run.mjs', 'Siehe bericht Punkt docx und rann Punkt mjs.'],
     ['Ein <b>Wort</b><br/> mit ![Bild](a.png) dabei', 'Ein Wort mit dabei.'],
     ['Eine Zeile,\ndie umbricht. Fertig', 'Eine Zeile, die umbricht.|Fertig.'],
   ])('reads %s', (markdown, words) => {
     expect(said(markdown).join('|')).toBe(words);
+  });
+
+  it('puts English words of a German sentence for a German voice, whole words with their German endings', () => {
+    expect(said('Ich habe die Builds gemergt, der gemergte Merge-Request ist im Release. Update und Bugs, deployt.')).toEqual([
+      'Ich habe die Bilds gemörtscht, der gemörtschte Mörtsch-Request ist im Riliehs.',
+      'Abdäit und Baggs, dieploit.',
+    ]);
+    expect(said('Die Runde im Gebuild ist rund, die Merge2 und der Debugger sind es nicht.')).toEqual(['Die Runde im Gebuild ist rund, die Merge2 und der Debugger sind es nicht.']);
+    expect(said('The build is merged and the release is out.')).toEqual(['The build is merged and the release is out.']);
   });
 
   it('says nothing for signs alone', () => {

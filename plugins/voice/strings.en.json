@@ -26,6 +26,9 @@
   "voice.settings.model.choose": "Choose the model folder",
   "voice.settings.choose": "Choose…",
   "voice.settings.voice": "Voice",
+  "voice.settings.speed": "Speed",
+  "voice.settings.speed.times": "{speed}×",
+  "voice.settings.speed.normal": "{speed}× (normal)",
   "voice.settings.try": "Try it",
   "voice.settings.try.start": "Speak a sentence",
   "voice.settings.try.stop": "Stop"

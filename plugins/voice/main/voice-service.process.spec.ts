@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { writeFakeModel } from '../../../test-support/fake-speech';
+import { NORMAL_SPEED } from '../shared/voice';
 import { ChoiceStore } from './choice-store';
 import { SpeechProgram } from './speech-program';
 import { VoiceService } from './voice-service';
@@ -37,7 +38,7 @@ describe('the speech program', () => {
     expect(await service.speak('Grüße.', (samples) => sound.push(samples))).toEqual({ kind: 'said' });
     vi.unstubAllEnvs();
     expect(sound.every((samples) => samples.length % 2 === 0)).toBe(true);
-    expect(Buffer.concat(sound)).toHaveLength(6 * 2400);
+    expect(Buffer.concat(sound)).toHaveLength(2 * Math.round(7200 / NORMAL_SPEED)); // a tone without silence, said faster
     const [call] = await calls();
     expect(call!.text).toBe('Grüße.');
     expect(call!.args.join(' ')).toContain('juergen.safetensors');

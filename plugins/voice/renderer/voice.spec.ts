@@ -4,7 +4,7 @@ import type { SpeakRequest, SpeakResult, VoiceSetup } from '../shared/voice';
 import { Speaker } from './speaker';
 import { Voice } from './voice';
 
-const READY: VoiceSetup = { program: 'p', model: 'm', voices: ['anna'], voice: 'anna', fault: null };
+const READY: VoiceSetup = { program: 'p', model: 'm', voices: ['anna'], voice: 'anna', speed: 1, fault: null };
 
 /** A voice whose sentences end only when the spec says so. */
 async function voice(setup: VoiceSetup = READY, on = true) {

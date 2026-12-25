@@ -4,16 +4,18 @@
  */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { NORMAL_SPEED, SPEEDS } from '../shared/voice';
 
 export interface Choice {
   readonly program: string | null;
   readonly model: string | null;
   readonly voice: string | null;
+  readonly speed: number;
   /** The program that showed it is a speech program, so it is not started only to ask. */
   readonly checked: string | null;
 }
 
-const NONE: Choice = { program: null, model: null, voice: null, checked: null };
+const NONE: Choice = { program: null, model: null, voice: null, speed: NORMAL_SPEED, checked: null };
 
 export class ChoiceStore {
   readonly folder: string;
@@ -53,7 +55,7 @@ export class ChoiceStore {
     try {
       const raw = JSON.parse(await readFile(path.join(this.folder, 'choice.json'), 'utf8')) as Record<string, unknown>;
       const words = (key: string): string | null => (typeof raw[key] === 'string' ? raw[key] : null);
-      return { program: words('program'), model: words('model'), voice: words('voice'), checked: words('checked') };
+      return { program: words('program'), model: words('model'), voice: words('voice'), speed: SPEEDS.find((speed) => speed === raw['speed']) ?? NORMAL_SPEED, checked: words('checked') };
     } catch {
       return NONE;
     }
