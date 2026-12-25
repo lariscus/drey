@@ -94,6 +94,8 @@
 
 .tx {
   margin: 0;
+  /* The conversation has a class of this name for the whole app. */
+  padding: 0;
   font-size: var(--fs-text);
   line-height: 20px;
   color: var(--text-2);
