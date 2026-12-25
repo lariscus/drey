@@ -60,7 +60,7 @@ async function take(projects: Projects, payload: unknown): Promise<Taken> {
 const plugin: MainPluginModule = {
   /** Only takes requests: nothing is read and nothing started before the view asks. */
   activate(ctx: MainPluginContext) {
-    const projects = new Projects(() => ctx.vault.listVaults());
+    const projects = new Projects(() => ctx.vault.listVaults(), (line) => ctx.log(line));
     const kept = new Readings(new CodeFactsProgram(codeFactsIn(READER)), path.join(ctx.app.userRoot, ctx.pluginId, 'data'), (line) => ctx.log(line));
     readings = kept;
     const looks = new Looks(kept);

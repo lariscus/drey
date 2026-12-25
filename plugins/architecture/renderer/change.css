@@ -105,6 +105,17 @@
   white-space: nowrap;
 }
 
+.architecture-page-lost {
+  margin: var(--space-4) 0;
+  padding: 0;
+  color: var(--text-2);
+  list-style: none;
+}
+
+.architecture-page-lost > li {
+  overflow-wrap: anywhere;
+}
+
 .architecture-page-body {
   flex: 1;
   min-height: 0;

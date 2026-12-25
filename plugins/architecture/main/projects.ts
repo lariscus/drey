@@ -17,11 +17,22 @@ const real = (folder: string): string => {
 
 /** The repositories of the open workspace: the only places this plugin reads. */
 export class Projects {
-  constructor(private readonly folders: () => Promise<readonly VaultStatus[]>) {}
+  constructor(
+    private readonly folders: () => Promise<readonly VaultStatus[]>,
+    private readonly log: (line: string) => void = () => undefined,
+  ) {}
 
   async list(): Promise<readonly Project[]> {
     const sources = (await this.folders()).filter(({ kind, exists }) => exists && kind !== 'reference').sort((a, b) => Number(a.notes === true) - Number(b.notes === true));
-    const found = await Promise.all(sources.map(async ({ id, name, path: folder }) => ({ id, name, folder, root: await askGit(folder, 'rev-parse', '--show-toplevel') })));
+    const asked = await Promise.allSettled(sources.map(async ({ id, name, path: folder }) => ({ id, name, folder, root: await askGit(folder, 'rev-parse', '--show-toplevel') })));
+    const found = asked.flatMap((one) => (one.status === 'fulfilled' ? [one.value] : []));
+    // One folder git gives no answer for does not take the others away. Without any other, "no repository" would be a guess.
+    if (found.length < asked.length) {
+      this.log(`architecture: git gave no answer for ${asked.length - found.length} of ${asked.length} folders`);
+      if (!found.some(({ root }) => root !== null && root !== '')) {
+        throw new Error('Git gave no answer.');
+      }
+    }
     const byRoot = new Map<string, Project>();
     for (const { id, name, folder, root } of found) {
       if (root !== null && root !== '') {
