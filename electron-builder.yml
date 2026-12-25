@@ -53,12 +53,8 @@ npmRebuild: false
 files:
   - 'dist-electron/**/*.js'
   - 'dist-electron/**/*.json'
-  # The reader of code has its own file set: electron-builder leaves every `.d.ts` out of the
-  # main one, and the reader needs those of the language.
+  # The reader of code has its own file set, the last entry of this list.
   - '!dist-electron/code-facts/**'
-  - from: 'dist-electron/code-facts'
-    to: 'dist-electron/code-facts'
-    filter: ['**/*']
   # Plugin renderer stylesheets (the .js/.json globs above already carry
   # the plugin mains, manifests and renderer modules).
   - 'dist-electron/plugins/**/*.css'
@@ -99,6 +95,12 @@ files:
   - '!**/node_modules/node-pty/prebuilds/*/winpty*'
   - '!**/node_modules/node-pty/lib/**/*.test.js'
   - '!**/node_modules/node-pty/lib/**/*.map'
+  # The reader of code: electron-builder leaves every `.d.ts` out of the main file set, and the
+  # reader needs those of the language. It stays last: an entry with `from` ends the list above,
+  # and an exclusion after it no longer holds for the files before it.
+  - from: 'dist-electron/code-facts'
+    to: 'dist-electron/code-facts'
+    filter: ['**/*']
 
 # The BrowserWindow / taskbar icon at runtime (win.icon below covers the
 # exe + installer). Copied to resources/ ; main.ts reads it from
