@@ -52,4 +52,4 @@ export interface CardComments {
 }
 
 /** The comments the cards below an injector show; without a provider of its own, those of the notes. */
-export const CARD_COMMENTS = new InjectionToken<CardComments>('the comments the cards show', { providedIn: 'root', factory: () => inject(CommentsService) });
+export const CARD_COMMENTS = new InjectionToken<CardComments>('CARD_COMMENTS', { providedIn: 'root', factory: () => inject(CommentsService) });

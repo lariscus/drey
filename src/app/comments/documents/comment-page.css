@@ -35,9 +35,8 @@
   left: 6px;
   width: 3px;
   height: 14px;
-  border-radius: 2px;
+  border-radius: var(--radius-chip);
   background: var(--comment-line);
-  cursor: pointer;
 }
 
 /* A card in the text of a report is no table text and no heading. */

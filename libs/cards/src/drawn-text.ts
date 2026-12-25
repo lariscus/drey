@@ -23,7 +23,7 @@ export function drawnText(root: HTMLElement): DrawnText {
       continue;
     }
     const ownBlock = parent.closest(BLOCK);
-    const ownCell = parent.closest('td, th');
+    const ownCell = parent.closest('td') ?? parent.closest('th');
     if (text !== '' && ownBlock !== block) {
       text += '\n';
     } else if (text !== '' && ownCell !== cell) {

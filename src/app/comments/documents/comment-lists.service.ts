@@ -102,7 +102,8 @@ export class CommentLists {
   private madeOf(handle: CommentListHandle): Made {
     const made = this.made.get(handle);
     if (made === undefined) {
-      throw new Error('the comment list is disposed, or not one of createCommentList');
+      // Disposed, or not made here: an error of the plugin's code.
+      throw new Error('comment-list.unknown');
     }
     return made;
   }

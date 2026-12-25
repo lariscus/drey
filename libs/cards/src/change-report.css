@@ -219,10 +219,9 @@
 
 /* A passage with a comment; the strong one is that of the card in use. */
 .cr mark {
-  border-radius: 2px;
+  border-radius: var(--radius-chip);
   background: var(--comment-highlight);
   color: inherit;
-  cursor: pointer;
 }
 
 .cr mark.is-active {
