@@ -1,0 +1,80 @@
+{
+  "name": "Notes that save themselves",
+  "page": "from-keystroke-to-file.md",
+  "sentence": "A chat note or a draft is saved a moment after the last keystroke, without a question.",
+  "way": [
+    { "does": "You type in a chat note or a draft. The new text is in the tab.", "block": "EditorService", "method": "updateBuffer" },
+    { "does": "Drey asks whether this file saves itself.", "from": "EditorService", "in": "scheduleAutoSave", "to": "VaultService", "name": "isAutoSave" },
+    { "does": "Where the file lies decides it: only chat notes and drafts do.", "from": "VaultService", "in": "isAutoSave", "to": "isAutoSavePath", "name": "isAutoSavePath" },
+    { "does": "Less than a second after your last keystroke the save starts.", "block": "EditorService", "method": "autoSave" },
+    { "does": "The tab is handed over to be saved.", "from": "EditorService", "in": "saveNow", "to": "DocSaveService", "name": "saveToVault" },
+    { "does": "The window sends the text to the main process, and says that this save runs no on-save steps.", "from": "DocSaveService", "in": "saveToVault", "to": "NoteManager", "name": "note:save" },
+    { "does": "The write is asked for.", "from": "NoteManager", "in": "saveNote", "to": "VaultManager", "name": "writeGuarded" },
+    { "does": "The file is checked and replaced, as in every save. No version is kept of these files.", "from": "VaultManager", "in": "writeGuarded", "to": "GuardedNoteWriter", "name": "write" },
+    { "does": "The host is only told that the note was written.", "from": "NoteManager", "in": "saveNote", "to": "PluginHost", "name": "noteWritten" },
+    { "does": "The plugins that keep an index read the note again.", "from": "PluginHost", "in": "emitVaultChange", "to": "Plugins", "name": "vault.onChanged" },
+    { "does": "The tab takes the text as it is on disk, and it is clean.", "block": "DocSaveService", "method": "adoptWritten" }
+  ],
+  "sideWays": [
+    {
+      "name": "Only when the chat has written in the meantime",
+      "steps": [
+        { "does": "The file has another time. Nothing is written, and what is on disk goes back to the window.", "from": "VaultManager", "in": "writeGuarded", "to": "GuardedNoteWriter", "name": "write" },
+        { "does": "Nobody is asked: your lines and those of the chat are joined.", "from": "DocSaveService", "in": "saveToVault", "to": "mergeTyped", "name": "mergeTyped" },
+        { "does": "The joined text is sent again.", "from": "DocSaveService", "in": "saveToVault", "to": "NoteManager", "name": "note:save" }
+      ]
+    },
+    {
+      "name": "Only when you typed on during the save",
+      "steps": [
+        { "does": "The newer text gets a save of its own, again after a pause.", "block": "EditorService", "method": "scheduleAutoSave" }
+      ]
+    },
+    {
+      "name": "Only when the save fails",
+      "steps": [
+        { "does": "Nothing tries again by itself. The next save comes with your next keystroke.", "block": "EditorService", "method": "autoSave" }
+      ]
+    },
+    {
+      "name": "Only when you close Drey with an untitled tab",
+      "steps": [
+        { "does": "The tab becomes a draft without a question.", "from": "EditorService", "in": "saveAll", "to": "DocSaveService", "name": "saveDraft" },
+        { "does": "The text goes into the hidden folder .drafts, and from then on it saves itself.", "from": "DocSaveService", "in": "saveDraft", "to": "NoteManager", "name": "draft:save" }
+      ]
+    }
+  ],
+  "lanes": [
+    {
+      "title": "Window",
+      "folder": "src/app",
+      "column": 0,
+      "blocks": ["VaultService", "EditorService", "DocSaveService", "mergeTyped"]
+    },
+    {
+      "title": "Shared",
+      "folder": "shared",
+      "column": 1,
+      "blocks": ["isAutoSavePath"]
+    },
+    {
+      "title": "Main process",
+      "folder": "electron",
+      "column": 1,
+      "blocks": [null, "PluginHost", "NoteManager", "VaultManager"]
+    },
+    {
+      "title": "Plugins",
+      "folder": "plugins",
+      "column": 2,
+      "blocks": [null, "Plugins"]
+    },
+    {
+      "title": "Package",
+      "folder": "packages/workspace",
+      "column": 2,
+      "blocks": [null, null, null, "GuardedNoteWriter"]
+    }
+  ],
+  "labels": ["isAutoSave", "noteWritten", "vault.onChanged"]
+}

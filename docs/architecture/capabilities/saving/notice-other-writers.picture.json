@@ -1,0 +1,89 @@
+{
+  "name": "Notice other writers",
+  "page": "other-writers.md",
+  "sentence": "Another program changes a file, and your tab follows or is marked. A tool of Drey asks for the open tab first.",
+  "way": [
+    { "does": "Another program changes a note. Drey hears of it only if you switched on the watching in the settings.", "block": "FolderWatch", "method": "onEvent" },
+    { "does": "Was it Drey itself? Then nothing more happens.", "from": "FolderWatch", "in": "onEvent", "to": "OwnWriteLedger", "name": "isOwnEvent" },
+    { "does": "When it has been quiet for a moment, all changes of the folder go out together.", "from": "FolderWatch", "in": "flush", "to": "VaultChangeAnnouncer", "name": "announceExternal" },
+    { "does": "The plugins are to hear of it before the window does.", "from": "VaultChangeAnnouncer", "in": "announceExternal", "to": "PluginHost", "name": "emitVaultChange" },
+    { "does": "Those that keep an index read the notes again.", "from": "PluginHost", "in": "emitVaultChange", "to": "Plugins", "name": "vault.onChanged" },
+    { "does": "Now the window is told which files changed.", "from": "VaultChangeAnnouncer", "in": "push", "to": "DocDiskSyncService", "name": "vault:changed" },
+    { "does": "If one of them is open in a tab, its file is read.", "from": "DocDiskSyncService", "in": "readDisk", "to": "VaultManager", "name": "vault:read-file" },
+    { "does": "The tab has no unsaved text, so it will follow. The text it showed is kept as a version first.", "block": "DocDiskSyncService", "method": "captureHistory" },
+    { "does": "The tab shows the new text.", "block": "DocDiskSyncService", "method": "follow" }
+  ],
+  "sideWays": [
+    {
+      "name": "Only when the tab has unsaved text",
+      "steps": [
+        { "does": "Your text stays, and the tab is marked Changed on disk. Nothing is replaced.", "block": "DocDiskSyncService", "method": "follow" }
+      ]
+    },
+    {
+      "name": "Only when the file is gone",
+      "steps": [
+        { "does": "The tab keeps its text as an unsaved file. An edit and a save create the file again.", "block": "DocDiskSyncService", "method": "follow" }
+      ]
+    },
+    {
+      "name": "Only when the report says that a file was moved",
+      "steps": [
+        { "does": "The tab goes along to the new place, with its unsaved text.", "from": "VaultChangeAnnouncer", "in": "push", "to": "DocDiskSyncService", "name": "vault:changed" }
+      ]
+    },
+    {
+      "name": "Only for a file outside your vaults",
+      "steps": [
+        { "does": "The window is told by a message of its own, and the tab follows in the same way.", "from": "VaultChangeAnnouncer", "in": "announceOutsideVaults", "to": "DocDiskSyncService", "name": "external:changed" }
+      ]
+    },
+    {
+      "name": "When a tool of Drey changes a note",
+      "steps": [
+        { "does": "The tool asks for the open tab before it goes to the file.", "from": "OpenDocsBridge", "in": "ask", "to": "OpenDocsBridgeService", "name": "open-docs:request" },
+        { "does": "The window looks whether the note is open, and with which text.", "from": "OpenDocsBridgeService", "in": "vaultDoc", "to": "EditorService", "name": "docFor" },
+        { "does": "If the tab still holds the text the tool knew, the change is made there and saved.", "from": "OpenDocsBridgeService", "in": "saveChange", "to": "EditorService", "name": "applyRewrite" },
+        { "does": "The tool hears whether its change is in the note.", "from": "OpenDocsBridgeService", "in": "answer", "to": "OpenDocsBridge", "name": "open-docs:reply" }
+      ]
+    },
+    {
+      "name": "When Drey itself writes",
+      "steps": [
+        { "does": "The write is noted down, so that it is not taken for a foreign one.", "from": "VaultManager", "in": "writeGuarded", "to": "OwnWriteLedger", "name": "recordWrite" }
+      ]
+    },
+    {
+      "name": "When Drey renames a folder",
+      "steps": [
+        { "does": "The watching lets go of the folder for that time, because Windows would refuse the rename.", "from": "VaultManager", "in": "moveOnDisk", "to": "VaultWatcher", "name": "releaseWhile" }
+      ]
+    }
+  ],
+  "lanes": [
+    {
+      "title": "Plugins",
+      "folder": "plugins",
+      "column": 0,
+      "blocks": ["Plugins"]
+    },
+    {
+      "title": "Window",
+      "folder": "src/app",
+      "column": 0,
+      "blocks": [null, "DocDiskSyncService", "EditorService", "OpenDocsBridgeService"]
+    },
+    {
+      "title": "Main process",
+      "folder": "electron",
+      "column": 1,
+      "blocks": ["PluginHost", "VaultChangeAnnouncer", "VaultManager", "OpenDocsBridge"]
+    },
+    {
+      "title": "Watching",
+      "folder": "electron",
+      "column": 2,
+      "blocks": ["VaultWatcher", "FolderWatch", "OwnWriteLedger"]
+    }
+  ]
+}

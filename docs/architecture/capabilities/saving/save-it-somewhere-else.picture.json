@@ -1,0 +1,67 @@
+{
+  "name": "Save it somewhere else",
+  "page": "from-keystroke-to-file.md",
+  "sentence": "You choose a place, and the text of the tab is written there. A note that lies there already is kept as a version.",
+  "way": [
+    { "does": "You choose Save as…, and Windows asks you for a place in the vault.", "from": "EditorService", "in": "saveAs", "to": "VaultManager", "name": "vault:pick-save-path" },
+    { "does": "The text of the tab and the place are handed over.", "from": "EditorService", "in": "saveAs", "to": "DocSaveService", "name": "writeCopy" },
+    { "does": "Drey looks whether a note lies there already. If that note is open in a tab, the tab is asked instead.", "from": "DocSaveService", "in": "readTarget", "to": "VaultManager", "name": "vault:read-file-if-present" },
+    { "does": "The write begins. It is repeated if somebody else writes to that place at the same time.", "from": "DocSaveService", "in": "writeCopy", "to": "writeSettled", "name": "writeSettled" },
+    { "does": "The window sends the text to the main process.", "from": "DocSaveService", "in": "writeCopy", "to": "NoteManager", "name": "note:save" },
+    { "does": "The updated: field is set to now if the text has one. Then the write is asked for.", "from": "NoteManager", "in": "saveNote", "to": "VaultManager", "name": "writeGuarded" },
+    { "does": "The path becomes a file of the vault, and the write goes to the one class that may replace a note.", "from": "VaultManager", "in": "writeGuarded", "to": "GuardedNoteWriter", "name": "write" },
+    { "does": "The place is locked, so nobody else writes there now.", "from": "GuardedNoteWriter", "in": "write", "to": "NoteLocks", "name": "forFile" },
+    { "does": "What lies there is read and compared with what the window saw.", "block": "GuardedNoteWriter", "method": "writeHeld" },
+    { "does": "The text is written to its place in one go.", "from": "GuardedNoteWriter", "in": "replace", "to": "atomicWriteFile", "name": "replace" },
+    { "does": "The old tab closes and the new file opens. The file you came from is as it was.", "block": "EditorService", "method": "saveAs" }
+  ],
+  "sideWays": [
+    {
+      "name": "Only when a note lies there already",
+      "steps": [
+        { "does": "Its text is kept as a version, whatever the five minutes say. This is before the new text is written.", "from": "GuardedNoteWriter", "in": "keepVersion", "to": "NoteHistoryStore", "name": "capture" }
+      ]
+    },
+    {
+      "name": "Only when that note is not as the window saw it",
+      "steps": [
+        { "does": "Nothing is written, and what is on disk goes back to the window.", "block": "GuardedNoteWriter", "method": "writeHeld" },
+        { "does": "You see both texts and choose.", "from": "DocSaveService", "in": "ask", "to": "ConflictService", "name": "ask" },
+        { "does": "What you chose is sent again.", "from": "DocSaveService", "in": "writeCopy", "to": "NoteManager", "name": "note:save" }
+      ]
+    },
+    {
+      "name": "Only when you choose the file the tab already has",
+      "steps": [
+        { "does": "It becomes an ordinary save.", "from": "EditorService", "in": "saveNow", "to": "DocSaveService", "name": "saveToVault" }
+      ]
+    },
+    {
+      "name": "Only when the text was a draft",
+      "steps": [
+        { "does": "The draft is deleted from the hidden folder .drafts, because the text has its place now.", "block": "EditorService", "method": "saveAs" }
+      ]
+    }
+  ],
+  "lanes": [
+    {
+      "title": "Window",
+      "folder": "src/app",
+      "column": 0,
+      "blocks": ["EditorService", "DocSaveService", "writeSettled", "ConflictService"]
+    },
+    {
+      "title": "Main process",
+      "folder": "electron",
+      "column": 1,
+      "blocks": [null, "NoteManager", "VaultManager", "atomicWriteFile"]
+    },
+    {
+      "title": "Package",
+      "folder": "packages/workspace",
+      "column": 2,
+      "blocks": [null, "NoteLocks", "GuardedNoteWriter", "NoteHistoryStore"]
+    }
+  ],
+  "labels": ["writeCopy"]
+}

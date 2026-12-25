@@ -1,0 +1,88 @@
+{
+  "name": "Settle a conflict",
+  "page": "conflicts.md",
+  "sentence": "The file changed under your tab. You see both texts, and what you choose is written.",
+  "way": [
+    { "does": "You press Ctrl+S, and the save begins. It is repeated until an answer of yours fits the file.", "from": "DocSaveService", "in": "saveGuarded", "to": "writeSettled", "name": "writeSettled" },
+    { "does": "The window sends the text, and with it the time the file had when the tab read it.", "from": "DocSaveService", "in": "saveToVault", "to": "NoteManager", "name": "note:save" },
+    { "does": "The write is asked for.", "from": "NoteManager", "in": "saveNote", "to": "VaultManager", "name": "writeGuarded" },
+    { "does": "It goes to the one class that may replace a note.", "from": "VaultManager", "in": "writeGuarded", "to": "GuardedNoteWriter", "name": "write" },
+    { "does": "The file has another time: somebody has written in between. Nothing is written, and what is on disk goes back to the window.", "block": "GuardedNoteWriter", "method": "writeHeld" },
+    { "does": "The text is different too, so you have to decide.", "from": "DocSaveService", "in": "ask", "to": "ConflictService", "name": "ask" },
+    { "does": "The merge view opens. The two texts are cut into blocks, and one side of each is preselected.", "from": "ConflictDialog", "in": "constructor", "to": "buildMerge", "name": "buildMerge" },
+    { "does": "You choose block by block and confirm. Your choices make one text.", "from": "ConflictDialog", "in": "apply", "to": "mergeResult", "name": "mergeResult" },
+    { "does": "The view closes, and your answer goes back to the save that waits for it.", "from": "ConflictDialog", "in": "apply", "to": "ConflictService", "name": "answer" },
+    { "does": "The result is sent like any other save, now meant for the file you have just seen.", "from": "DocSaveService", "in": "saveToVault", "to": "NoteManager", "name": "note:save" },
+    { "does": "It is written. The tab takes the text as it is on disk, and it is clean.", "block": "DocSaveService", "method": "adoptWritten" }
+  ],
+  "sideWays": [
+    {
+      "name": "Only when your result is a mix of both texts",
+      "steps": [
+        { "does": "Before it is sent, your own text is kept as a version, and the result goes into the tab.", "from": "DocSaveService", "in": "takeAnswer", "to": "DocDiskSyncService", "name": "captureHistory" }
+      ]
+    },
+    {
+      "name": "Only when you choose exactly the text on disk",
+      "steps": [
+        { "does": "Nothing is written. The tab is to take the text from the file.", "from": "DocSaveService", "in": "saveGuarded", "to": "DocDiskSyncService", "name": "adoptDisk" },
+        { "does": "The file is read.", "from": "DocDiskSyncService", "in": "readDisk", "to": "VaultManager", "name": "vault:read-file" },
+        { "does": "Your own text is kept as a version, and the tab shows the other one.", "block": "DocDiskSyncService", "method": "captureHistory" }
+      ]
+    },
+    {
+      "name": "Only when you cancel",
+      "steps": [
+        { "does": "No text is chosen.", "from": "ConflictDialog", "in": "cancel", "to": "ConflictService", "name": "answer" },
+        { "does": "Nothing is written. Your text stays in the tab, which now has the button Changed on disk.", "block": "DocSaveService", "method": "saveGuarded" }
+      ]
+    },
+    {
+      "name": "Only when the file changes once more while you decide",
+      "steps": [
+        { "does": "Your answer no longer fits. Nothing is written, and you are asked again with the newest text.", "block": "writeSettled", "method": "writeSettled" }
+      ]
+    },
+    {
+      "name": "Only when the time is different but the text is not",
+      "steps": [
+        { "does": "The save is repeated with the new time, and you are not asked.", "block": "writeSettled", "method": "writeSettled" }
+      ]
+    },
+    {
+      "name": "Only when you press Changed on disk, without a save",
+      "steps": [
+        { "does": "The file is read.", "from": "DocDiskSyncService", "in": "readDisk", "to": "VaultManager", "name": "vault:read-file" },
+        { "does": "You see both texts and choose.", "from": "DocDiskSyncService", "in": "resolveDiskChange", "to": "ConflictService", "name": "ask" },
+        { "does": "The text that will be lost is kept as a version. Your answer goes into the tab, and into the file when you save.", "block": "DocDiskSyncService", "method": "resolveDiskChange" }
+      ]
+    }
+  ],
+  "lanes": [
+    {
+      "title": "Merge view",
+      "folder": "src/app/conflict",
+      "column": 0,
+      "blocks": ["ConflictService", "ConflictDialog", "buildMerge", "mergeResult"]
+    },
+    {
+      "title": "Window",
+      "folder": "src/app/services",
+      "column": 1,
+      "blocks": ["DocSaveService", "writeSettled", "DocDiskSyncService"]
+    },
+    {
+      "title": "Main process",
+      "folder": "electron",
+      "column": 2,
+      "blocks": ["NoteManager", "VaultManager"]
+    },
+    {
+      "title": "Package",
+      "folder": "packages/workspace",
+      "column": 2,
+      "blocks": [null, null, "GuardedNoteWriter"]
+    }
+  ],
+  "labels": ["captureHistory"]
+}

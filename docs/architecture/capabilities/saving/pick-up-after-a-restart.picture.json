@@ -1,0 +1,90 @@
+{
+  "name": "Pick up after a restart",
+  "page": "restart.md",
+  "sentence": "Your tabs are back, with the text you had not saved. Drey does not close before that text is safe.",
+  "way": [
+    { "does": "You type and do not save. The text is only in the tab.", "block": "EditorService", "method": "updateBuffer" },
+    { "does": "About a second after you stop, and at the latest every three seconds, the text is copied aside. The note does not change.", "from": "SessionService", "in": "flushBackups", "to": "SessionBackupStore", "name": "session:write-backup" },
+    { "does": "Drey ends, and you start it again. Which workspace is open decides which list of tabs counts.", "from": "SessionService", "in": "key", "to": "WorkspaceService", "name": "storageKey" },
+    { "does": "That list is read.", "from": "SessionService", "in": "readStored", "to": "readStoredSession", "name": "readStoredSession" },
+    { "does": "Everything the tabs need is read for all of them at once.", "from": "SessionService", "in": "readParked", "to": "readTabs", "name": "readTabs" },
+    { "does": "For each tab the text that was copied aside is fetched, and then its file.", "from": "readTabs", "in": "readTab", "to": "SessionBackupStore", "name": "session:read-backup" },
+    { "does": "One tab after another opens, with the text of its file.", "from": "SessionService", "in": "restoreText", "to": "EditorService", "name": "openFile" },
+    { "does": "The file is compared with the one you had typed over. It is the same.", "from": "SessionService", "in": "takeKept", "to": "keptOver", "name": "keptOver" },
+    { "does": "Your own text is put back over it. The tab is unsaved, as it was.", "from": "SessionService", "in": "takeKept", "to": "EditorService", "name": "restoreBuffer" },
+    { "does": "All tabs are back. Only from now on changes are stored again.", "block": "SessionService", "method": "restore" }
+  ],
+  "sideWays": [
+    {
+      "name": "When you close Drey with unsaved text",
+      "steps": [
+        { "does": "You close the window. The closing is held back.", "from": "MainWindowHost", "in": "mayClose", "to": "ExitBridge", "name": "requestDecision" },
+        { "does": "The window is asked whether it may close.", "from": "ExitBridge", "in": "requestDecision", "to": "ExitConfirmService", "name": "exit:confirm-request" },
+        { "does": "If a file with a place of its own is unsaved, you are asked: Save all, Exit without saving or Cancel.", "block": "ExitConfirmService", "method": "decide" },
+        { "does": "You choose Save all, and every tab is saved. Untitled tabs become drafts.", "from": "ExitConfirmService", "in": "saveAll", "to": "EditorService", "name": "saveAll" },
+        { "does": "What is still unsaved must be stored before the window goes.", "from": "ExitConfirmService", "in": "leave", "to": "SessionService", "name": "flushNow" },
+        { "does": "The list of tabs is written, and then the texts.", "from": "SessionService", "in": "flushBackups", "to": "SessionBackupStore", "name": "session:write-backup" },
+        { "does": "Only now the window says yes. If the texts could not be stored, it says no.", "from": "ExitConfirmService", "in": "leave", "to": "ExitBridge", "name": "exit:decision" },
+        { "does": "The plugins may still say no. Then the window closes.", "block": "MainWindowHost", "method": "mayClose" }
+      ]
+    },
+    {
+      "name": "When you switch the workspace with unsaved text",
+      "steps": [
+        { "does": "You are asked: Save, Don’t save or Cancel.", "block": "WorkspaceService", "method": "askUnsaved" },
+        { "does": "You choose Save, and every tab is saved.", "from": "WorkspaceService", "in": "askUnsaved", "to": "EditorService", "name": "saveAll" },
+        { "does": "The session of this workspace is stored for good, and nothing more can be typed.", "from": "WorkspaceService", "in": "keepTabs", "to": "SessionService", "name": "leave" },
+        { "does": "What is still unsaved is copied aside. Then the window starts anew with the other workspace.", "from": "SessionService", "in": "flushBackups", "to": "SessionBackupStore", "name": "session:write-backup" }
+      ]
+    },
+    {
+      "name": "When Windows signs out",
+      "steps": [
+        { "does": "Nobody is asked. The window is told to store everything at once.", "from": "watchSessionEnd", "in": "watchSessionEnd", "to": "ExitConfirmService", "name": "session:store-now" },
+        { "does": "It stores the list of tabs and the texts without waiting.", "from": "ExitConfirmService", "in": "storeNow", "to": "SessionService", "name": "flushNow" },
+        { "does": "In the last moment, what has arrived is put on disk.", "from": "watchSessionEnd", "in": "watchSessionEnd", "to": "SessionBackupStore", "name": "finishWrites" }
+      ]
+    },
+    {
+      "name": "Only when the file has changed while Drey was closed",
+      "steps": [
+        { "does": "The file has another text than the one you had typed over.", "from": "SessionService", "in": "takeKept", "to": "keptOver", "name": "keptOver" },
+        { "does": "Your text comes back all the same, and the tab is marked Changed on disk. Saving it asks you.", "from": "SessionService", "in": "takeKept", "to": "EditorService", "name": "restoreBuffer" }
+      ]
+    },
+    {
+      "name": "Only when the file is gone or cannot be read",
+      "steps": [
+        { "does": "Your text opens in an unsaved tab, and a message tells you.", "from": "SessionService", "in": "restoreText", "to": "EditorService", "name": "restoreDraft" }
+      ]
+    },
+    {
+      "name": "Only when the list of tabs is damaged",
+      "steps": [
+        { "does": "Drey looks which texts were copied aside.", "from": "SessionService", "in": "unnamedTexts", "to": "SessionBackupStore", "name": "session:list-backups" },
+        { "does": "Every tab that can still be read comes back, and every text without a tab in an untitled one.", "from": "SessionService", "in": "readStored", "to": "readStoredSession", "name": "readStoredSession" }
+      ]
+    }
+  ],
+  "lanes": [
+    {
+      "title": "Tabs and workspaces",
+      "folder": "src/app",
+      "column": 0,
+      "blocks": ["EditorService", "WorkspaceService", "readStoredSession", "keptOver"]
+    },
+    {
+      "title": "Store and leave",
+      "folder": "src/app",
+      "column": 1,
+      "blocks": ["SessionService", "ExitConfirmService", "readTabs"]
+    },
+    {
+      "title": "Main process",
+      "folder": "electron",
+      "column": 2,
+      "blocks": ["SessionBackupStore", "ExitBridge", "MainWindowHost", "watchSessionEnd"]
+    }
+  ],
+  "labels": ["openFile", "flushNow"]
+}

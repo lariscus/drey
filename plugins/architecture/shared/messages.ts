@@ -40,6 +40,35 @@ export interface Look {
   readonly title: string;
 }
 
+/** One function of a project that somebody wrote a picture for. */
+export interface FunctionRow {
+  /** The file of the choice. */
+  readonly id: string;
+  readonly name: string;
+  readonly sentence: string;
+  /** So many of its steps were not found in the code, and so many only in part. */
+  readonly open: number;
+  readonly partly: number;
+  /** Why there is no picture; empty = there is one. */
+  readonly wrong: readonly string[];
+}
+
+export interface FunctionGroup {
+  readonly file: string;
+  readonly name: string;
+  readonly rows: readonly FunctionRow[];
+  /** What stands in the file and fits nothing. */
+  readonly wrong: readonly string[];
+}
+
+/** Everything a project says of its functions in the commit that was read. */
+export interface Functions {
+  /** The name of the whole; null when nobody wrote one. */
+  readonly system: string | null;
+  readonly groups: readonly FunctionGroup[];
+  readonly wrong: readonly string[];
+}
+
 export interface FoundComponent {
   readonly id: string;
   readonly name: string;
