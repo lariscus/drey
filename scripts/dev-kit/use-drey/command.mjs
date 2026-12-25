@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { Refusal, openKit } from './kit.mjs';
 import { folderOf, kitsFolder, storeKit } from './kit-store.mjs';
-import { linkKit, readPin, stillNeeded, writePin } from './project.mjs';
+import { linkKit, readPin, removeLinkAsDrey, stillNeeded, writePin } from './project.mjs';
 
 export const USAGE = `use:drey                 links the Drey that drey-version.json names, when this machine has it
 use:drey <kit>           takes that Drey from a kit (a folder or the .tgz)
@@ -17,9 +17,19 @@ export function useDrey({ project, args, kits = kitsFolder(), platform = `${proc
   const wanted = readPin(project);
   const kit = from === undefined ? storedKit(wanted, kits) : givenKit(path.resolve(project, from), wanted, args.includes('--take'));
   if (kit.manifest.platform !== platform) throw new Refusal(`This kit is for ${kit.manifest.platform}, and this machine is ${platform}.`);
-  const packages = linkKit(project, storeKit(kit, kits), kit.pin);
+  const needs = needsOf(kit);
+  linkKit(project, storeKit(kit, kits), kit.pin);
+  const removed = removeLinkAsDrey(project, kits);
   if (kit.pin !== wanted) writePin(project, kit.pin);
-  return report(kit, wanted, stillNeeded(project, packages, kit.manifest.electron));
+  const lines = report(kit, wanted, stillNeeded(project, needs, kit.manifest.electron));
+  return removed ? [...lines, 'The link .drey to a kit is removed. In .gitignore, name .drey-kit instead of .drey: .drey is where a workspace keeps its files.'] : lines;
+}
+
+/** The kit's one list of what a plugin's project installs from npm. */
+function needsOf({ files }) {
+  const example = files.get('example/package.json');
+  if (example === undefined) throw new Refusal('The kit holds no example/package.json. Get it again.');
+  return JSON.parse(example().toString('utf8')).devDependencies;
 }
 
 function storedKit(wanted, kits) {

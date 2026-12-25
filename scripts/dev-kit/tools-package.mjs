@@ -14,7 +14,7 @@ export const writeUseDrey = (repoRoot, kit) => bundle(repoRoot, 'use-drey/use-dr
 /** Writes the package into `folder` and returns its manifest. */
 export async function writeToolsPackage(repoRoot, folder, root) {
   mkdirSync(folder, { recursive: true });
-  for (const file of ['build-plugin.mjs', 'eslint.mjs']) await bundle(repoRoot, `plugin-tools/${file}`, path.join(folder, file));
+  for (const file of ['build-plugin.mjs', 'eslint.mjs', 'try.mjs']) await bundle(repoRoot, `plugin-tools/${file}`, path.join(folder, file));
   for (const file of ['tsconfig.main.json', 'tsconfig.renderer.json']) cpSync(path.join(repoRoot, 'scripts/dev-kit/plugin-tools', file), path.join(folder, file));
   const known = { ...root.dependencies, ...root.devDependencies };
   const manifest = {
@@ -26,7 +26,7 @@ export async function writeToolsPackage(repoRoot, folder, root) {
     repository: root.repository,
     type: 'module',
     engines: root.engines,
-    exports: { './build-plugin': './build-plugin.mjs', './eslint': './eslint.mjs', './tsconfig.main.json': './tsconfig.main.json', './tsconfig.renderer.json': './tsconfig.renderer.json' },
+    exports: { './build-plugin': './build-plugin.mjs', './eslint': './eslint.mjs', './try': './try.mjs', './tsconfig.main.json': './tsconfig.main.json', './tsconfig.renderer.json': './tsconfig.renderer.json' },
     peerDependencies: Object.fromEntries(NEEDS.map((name) => [name, rangeOf(known, name)])),
     peerDependenciesMeta: Object.fromEntries(NEEDS.filter((name) => !AT_BUILD.has(name)).map((name) => [name, { optional: true }])),
   };

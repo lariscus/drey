@@ -14,6 +14,7 @@ import { gzipSync } from 'node:zlib';
 import { packFolders } from './build-packages.mjs';
 import { buildApp } from './dev-kit/app-build.mjs';
 import { writeE2ePackage } from './dev-kit/e2e-package.mjs';
+import { exampleManifest, installedIn } from './dev-kit/example-manifest.mjs';
 import { writeDocs } from './dev-kit/kit-docs.mjs';
 import { commitOf, filesBelow, storedFormats, writeManifest } from './dev-kit/manifest.mjs';
 import { privateProblems } from './dev-kit/private-check.mjs';
@@ -31,12 +32,12 @@ const readJson = (file) => JSON.parse(readFileSync(path.join(repoRoot, file), 'u
 async function addPackages(work, kit, root) {
   const folder = path.join(work, 'packages');
   const { manifests } = writePackages(repoRoot, folder);
-  writeE2ePackage(repoRoot, path.join(folder, 'e2e'), root);
-  await writeToolsPackage(repoRoot, path.join(folder, 'plugin-tools'), root);
+  const e2e = writeE2ePackage(repoRoot, path.join(folder, 'e2e'), root);
+  const tools = await writeToolsPackage(repoRoot, path.join(folder, 'plugin-tools'), root);
   for (const dir of ['e2e', 'plugin-tools']) cpSync(path.join(repoRoot, 'LICENSE'), path.join(folder, dir, 'LICENSE'));
   mkdirSync(path.join(kit, 'packages'), { recursive: true });
   for (const archive of packFolders(folder, [...PACKAGES.map(({ dir }) => dir), 'e2e', 'plugin-tools'])) cpSync(path.join(folder, archive), path.join(kit, 'packages', archive));
-  return manifests.find(({ name }) => name === '@drey/plugin-sdk').version.replace(/\.0$/, '');
+  return [...manifests, e2e, tools];
 }
 
 function addApp(work, kit, about) {
@@ -50,12 +51,14 @@ function addApp(work, kit, about) {
   }
 }
 
-async function addTexts(kit) {
+async function addTexts(kit, packages) {
   await writeUseDrey(repoRoot, kit);
   writeDocs(repoRoot, path.join(kit, 'docs'));
   writeFileSync(path.join(kit, 'README.md'), readFileSync(path.join(repoRoot, 'scripts/dev-kit/kit-readme.md'), 'utf8').replaceAll('\r\n', '\n'));
   cpSync(path.join(repoRoot, 'LICENSE'), path.join(kit, 'LICENSE'));
   cpSync(path.join(repoRoot, 'scripts/dev-kit/sample'), path.join(kit, 'example'), { recursive: true });
+  const example = exampleManifest(readJson('scripts/dev-kit/sample/package.json'), packages, installedIn(repoRoot));
+  writeFileSync(path.join(kit, 'example', 'package.json'), `${JSON.stringify(example, null, 2)}\n`);
 }
 
 /** The folders of this machine that could have got into a file: the checkouts, where they lie, the work folder, the home. */
@@ -75,9 +78,10 @@ export async function buildDevKit(out) {
   const about = commitOf(repoRoot);
   for (const old of [kit, `${kit}.tgz`]) rmSync(old, { recursive: true, force: true });
   try {
-    const sdk = await addPackages(work, kit, root);
+    const packages = await addPackages(work, kit, root);
+    const sdk = packages.find(({ name }) => name === '@drey/plugin-sdk').version.replace(/\.0$/, '');
     addApp(work, kit, about);
-    await addTexts(kit);
+    await addTexts(kit, packages);
     const problems = privateProblems(kit, filesBelow(kit), machineFolders(work));
     if (problems.length > 0) throw new Error(`this kit must not leave the machine:\n  ${problems.slice(0, 20).join('\n  ')}`);
     const { commit, uncommitted } = about;

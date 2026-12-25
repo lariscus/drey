@@ -9,7 +9,7 @@ One fixed Drey for a plugin that lives in a repository of its own: the types and
 | `packages/` | npm packages, see below |
 | `app/` | a built Drey that runs unpacked, without Crew and without the draw.io editor |
 | `docs/` | the guide for plugin authors: start with `TUTORIAL.md`, look things up in `AUTHORING.md` |
-| `example/` | a small plugin with a type check, lint, unit specs and one Playwright spec. Copy it to begin |
+| `example/` | a small plugin (the web links of the open note) with a type check, lint, unit specs and one Playwright spec. Copy it to begin, as `docs/TUTORIAL.md` shows |
 
 | Package | For |
 |---|---|
@@ -29,9 +29,9 @@ Where the guide names a file in `shared/plugin-api/`, that is `@drey/plugin-sdk`
 You need Node 24. In your repository:
 
 1. Copy `use-drey.mjs` to `tools/` and add the script `"use:drey": "node tools/use-drey.mjs"`.
-2. Add `node_modules/` and `.drey` to `.gitignore`.
+2. Add `node_modules/` and `.drey-kit` to `.gitignore` (the example's has both).
 3. `npm run use:drey -- <kit> --take`, where the kit is this folder or the `.tgz`.
-4. Install what the command names, with exactly that version of Electron, and run `npm run use:drey` once more.
+4. Install what the command names, and run `npm run use:drey` once more. The command names every package of the example's `package.json` that is missing, at the version the kit was made with; in a copy of the example `npm install` fetches the same.
 
 The third step writes `drey-version.json`. Commit it: this one line is the Drey your project is made for.
 
@@ -39,15 +39,16 @@ The third step writes `drey-version.json`. Commit it: this one line is the Drey 
 { "drey": "0.8.1+sha256.<checksum of kit.json>" }
 ```
 
-The kit goes to `~/.drey-kits/`, where all projects of the machine share it (`DREY_KITS_DIR` puts it elsewhere). `.drey` in your project links to it, and the packages are unpacked into `node_modules/@drey/`. Folders in `~/.drey-kits/` that no project uses can be deleted.
+The kit goes to `~/.drey-kits/`, where all projects of the machine share it (`DREY_KITS_DIR` puts it elsewhere). `.drey-kit` in your project links to it, and the packages are unpacked into `node_modules/@drey/`. Folders in `~/.drey-kits/` that no project uses can be deleted.
 
 - **On another machine**, or in CI: `npm ci`, then `npm run use:drey -- <kit>`. Any other kit than the one in `drey-version.json` is refused, and so is a damaged one.
 - **After every `npm install`** run `npm run use:drey`: npm removes packages it did not install itself.
 - **A new version:** `npm run use:drey -- <new kit> --take`, copy the new `use-drey.mjs`, then run your type check and your specs. If the plugin needs something the older Drey lacks, raise `requires.sdk` in `plugin.json`.
 - **Change Drey and the plugin together:** run `npm run build:dev-kit` in your checkout of Drey, then `npm run use:drey -- <checkout>/dist-dev-kit/drey-dev-kit-<version>-<platform> --take`. Do not commit the line of a kit built from uncommitted changes; the command says when it is one.
 
-## Build and test
+## Build, look, test
 
+- `npm run try` in the example, `node node_modules/@drey/plugin-tools/try.mjs dist` elsewhere, starts the kit's Drey with the built plugin and with a home, settings and vault of this start only; they are deleted when the window is closed. The notes of `try/` are copied into the vault.
 - `node node_modules/@drey/plugin-tools/build-plugin.mjs <plugin folder>` writes `dist/<id>/`, the folder Drey loads and the content of the zip a user installs. The main side is bundled with every package it uses. The window side may bundle its own files and what `@drey/*` gives it, nothing else.
 - A Playwright spec takes `test` and `expect` from `@drey/e2e`. Every test gets a Drey of its own with a temporary home, vault and settings; `extraPluginDir` names the folder that holds your built plugin's folder. The other options are described in `DreyFixtures`.
 - Extend the fixture for things of your own: `test.extend<Mine>({ ... })`, with `launchEnv` for environment variables.
