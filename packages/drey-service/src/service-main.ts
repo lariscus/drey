@@ -7,6 +7,8 @@
  *   <entry> --part <id>=<file>                          also run the part this file exports (once for each part)
  *   <entry> --plugins <dir>                             Drey's plugins folder, for a Drey with a data folder of its own
  *   <entry> --drey <dir>                                Drey's app folder, for a service outside it
+ *   <entry> --app <file>                                Drey's program, for a service that runs from a copy of it
+ *   <entry> --part-from <id>=<file>                     the plugin's file a copied part was made from
  *   <entry> --version                                   the version and build stamp
  *   <entry> --status                                    the components, from service.lock + /status
  *   <entry> --stop                                      ask a running service to leave
@@ -24,6 +26,7 @@ import { buildStamp, type StampedCode } from './build-stamp';
 import { liveHomeOf } from './live-home';
 import { loadParts } from './load-parts';
 import { pluginFoldersOf } from './plugin-folders';
+import { copiedPartsFolder } from './runtime/runtime-folders';
 import { parseServiceArgs, type CliOptions } from './service-args';
 import { runService } from './service-boot';
 import { autostartCommand, statusCommand, stopCommand } from './service-commands';
@@ -82,11 +85,12 @@ export async function runServiceProgram(opts: CliOptions, program: ServiceProgra
   if (opts.command === 'autostart') {
     return autostartCommand(opts, program.entry, out);
   }
-  const { loaded, failed } = loadParts(opts.parts, { folders: pluginFoldersOf(program.build, opts.plugins, { home: homedir() }) });
+  const copies = copiedPartsFolder(opts.home);
+  const { loaded, failed } = loadParts(opts.parts, { folders: [...pluginFoldersOf(program.build, opts.plugins, { home: homedir() }), ...(copies === null ? [] : [copies])] });
   const code = [{ entry: program.entry }, ...program.parts.map((part) => stampedCodeOf(part, program.entry)), ...loaded.map(({ part, entry }) => stampedCodeOf(part, entry)), ...failed.filter(({ entry }) => entry !== '').map(({ entry }) => ({ entry }))];
   const build = await buildStamp(code).catch(() => 'unknown');
   if (opts.command === 'version') {
-    out(`Drey Service ${versionIn(program.versionFile)} (build ${build})`);
+    out(`Drey Service ${versionIn(opts.drey === null ? program.versionFile : path.join(opts.drey, 'package.json'))} (build ${build})`);
     return 0;
   }
   const drey = opts.drey ?? program.drey;

@@ -10,12 +10,14 @@ export type AutostartOwner = 'ours' | 'other' | 'gone' | 'none';
 
 interface LaunchedFiles {
   readonly entry: string;
+  /** Drey's program, of a service that runs from a copy. */
+  readonly app: string | null;
   readonly plugins: string | null;
   readonly parts: readonly string[];
 }
 
-/** Reads the launcher in the home. A Drey is told by its own service entry and by its plugins folder. */
-export async function autostartOwner(target: Pick<LaunchTarget, 'entry' | 'home' | 'plugins'>): Promise<AutostartOwner> {
+/** Reads the launcher in the home. A Drey is told by its own service entry, or by its program when the service runs from a copy, and by its plugins folder. */
+export async function autostartOwner(target: Pick<LaunchTarget, 'entry' | 'home' | 'plugins' | 'app'>): Promise<AutostartOwner> {
   let script: string;
   try {
     script = await fsp.readFile(path.join(target.home, AUTOSTART_LAUNCHER), 'utf16le');
@@ -29,7 +31,8 @@ export async function autostartOwner(target: Pick<LaunchTarget, 'entry' | 'home'
   if (launched === null) {
     return 'other';
   }
-  if (samePath(launched.entry, target.entry) && samePath(launched.plugins, target.plugins ?? null)) {
+  const own = launched.app === null ? samePath(launched.entry, target.entry) : samePath(launched.app, target.app ?? null);
+  if (own && samePath(launched.plugins, target.plugins ?? null)) {
     return 'ours';
   }
   return (await isGone(launched)) ? 'gone' : 'other';
@@ -43,12 +46,13 @@ function launchedFiles(script: string): LaunchedFiles | null {
     return null;
   }
   const valuesOf = (flag: string): string[] => args.flatMap((arg, at) => (arg === flag && args[at + 1] !== undefined ? [args[at + 1]!] : []));
-  return { entry, plugins: valuesOf('--plugins')[0] ?? null, parts: valuesOf('--part').map((part) => part.slice(part.indexOf('=') + 1)) };
+  const sources = valuesOf('--part-from');
+  return { entry, app: valuesOf('--app')[0] ?? null, plugins: valuesOf('--plugins')[0] ?? null, parts: (sources.length > 0 ? sources : valuesOf('--part')).map((part) => part.slice(part.indexOf('=') + 1)) };
 }
 
-/** Without its entry, or without a single one of its parts, the service cannot run. */
-async function isGone({ entry, parts }: LaunchedFiles): Promise<boolean> {
-  return (await isMissing(entry)) || (parts.length > 0 && (await Promise.all(parts.map(isMissing))).every(Boolean));
+/** Without its entry, without its Drey, or without a single one of its parts, the service cannot run. */
+async function isGone({ entry, app, parts }: LaunchedFiles): Promise<boolean> {
+  return (await isMissing(entry)) || (app !== null && (await isMissing(app))) || (parts.length > 0 && (await Promise.all(parts.map(isMissing))).every(Boolean));
 }
 
 /** A drive that is not there at the moment says nothing about its files, nor does a file that may not be looked at. */

@@ -39,6 +39,8 @@ export interface LaunchTarget {
   readonly plugins?: string | null;
   /** The binary to run; the current process's (Electron's) by default. */
   readonly execPath?: string;
+  /** Drey's own program when `execPath` is a copy of it (`--app`): the icon and the window need the whole of Electron. */
+  readonly app?: string | null;
 }
 
 /** The service's command for a spawn from Drey (and from the e2e fixtures through Drey). */
@@ -46,7 +48,7 @@ export function serviceLaunchCommand(target: LaunchTarget): LaunchCommand {
   const exec = target.execPath ?? process.execPath;
   return {
     command: exec,
-    args: [target.entry, '--home', target.home, ...(target.vaultPath === null ? [] : ['--vault', target.vaultPath]), ...(target.drey == null ? [] : ['--drey', target.drey]), ...(target.plugins == null ? [] : ['--plugins', target.plugins]), ...(target.parts ?? []).flatMap(({ id, entry }) => ['--part', `${id}=${entry}`])],
+    args: [target.entry, '--home', target.home, ...(target.vaultPath === null ? [] : ['--vault', target.vaultPath]), ...(target.drey == null ? [] : ['--drey', target.drey]), ...(target.app == null ? [] : ['--app', target.app]), ...(target.plugins == null ? [] : ['--plugins', target.plugins]), ...(target.parts ?? []).flatMap(({ id, entry, from }) => ['--part', `${id}=${entry}`, ...(from === undefined ? [] : ['--part-from', `${id}=${from}`])])],
     env: { ELECTRON_RUN_AS_NODE: '1' },
   };
 }
@@ -55,6 +57,8 @@ export function serviceLaunchCommand(target: LaunchTarget): LaunchCommand {
 export function spawnService(cmd: LaunchCommand, home: string): number | null {
   const output = openSync(path.join(home, 'service-start.log'), 'w');
   const child = spawn(cmd.command, [...cmd.args], {
+    // Drey may have been started in its own folder, and Windows keeps the folder a process stands in from being replaced.
+    cwd: home,
     env: { ...process.env, ...cmd.env },
     detached: true,
     stdio: ['ignore', output, output],

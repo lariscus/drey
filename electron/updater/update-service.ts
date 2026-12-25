@@ -46,8 +46,8 @@ export interface UpdaterHandle extends ReleaseSource {
 
 export interface UpdateServiceDeps {
   readonly getMainWindow: () => BrowserWindow | null;
-  /** Quits through the exit prompt; the step runs once the window is closed, never after a cancel. */
-  readonly quitThen: (step: () => void) => void;
+  /** Quits through the exit prompt, told the stamp of the service in the release; the step runs once the window is closed, never after a cancel. */
+  readonly quitThen: (step: () => void, nextService: string | null) => void;
   readonly appConfig: AppConfigStore;
   /** The installed plugins that run now and would not run on a Drey with this SDK, by name. */
   readonly pluginsStoppedBy: (sdk: SdkVersion) => Promise<readonly string[]>;
@@ -90,6 +90,8 @@ export class UpdateService {
   private phase: UpdatePhase = 'idle';
   private availableVersion: string | null = null;
   private stopsPlugins: readonly string[] = [];
+  /** What the release says of its Drey Service. */
+  private nextService: string | null = null;
   private progressPercent: number | null = null;
   private errorMessage: string | null = null;
   /** Set when the window really closed and the installer should run at quit. */
@@ -215,7 +217,7 @@ export class UpdateService {
     }
     this.deps.quitThen(() => {
       this.installOnQuit = true;
-    });
+    }, this.nextService);
   }
 
   /**
@@ -316,6 +318,7 @@ export class UpdateService {
         return;
       }
       this.stopsPlugins = stopsPlugins;
+      this.nextService = found.service;
       this.availableVersion = version;
       this.setPhase('available');
       if (shouldAsk !== undefined && !shouldAsk(version)) {

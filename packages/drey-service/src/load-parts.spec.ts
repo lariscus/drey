@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { serviceLaunchCommand } from './launch';
 import { loadParts } from './load-parts';
 import { pluginFoldersOf } from './plugin-folders';
+import { copiedPartsFolder } from './runtime/runtime-folders';
 import { parseServiceArgs } from './service-args';
 import { fakePart } from './service-part.fake';
 
@@ -60,6 +61,31 @@ describe('the parts of plugins', () => {
       expect(loadParts([{ id: 'one', entry }], rules).failed[0]?.reason).toContain('does not lie in a plugin folder');
     }
     expect(loads).toEqual([]);
+  });
+
+  it('a copy comes from the folder for copies in the home and nowhere else, and not once its plugin is gone', () => {
+    const home = path.join(root, 'home');
+    const copy = path.join(home, 'runtime', 'parts', 'one', 'ab12', 'one.js');
+    mkdirSync(path.dirname(copy), { recursive: true });
+    const beside = path.join(home, 'runtime', 'one.js');
+    [copy, beside].forEach((file) => writeFileSync(file, ''));
+    const outside = path.join(root, 'elsewhere');
+    mkdirSync(outside);
+    writeFileSync(path.join(outside, 'one.js'), '');
+    symlinkSync(outside, path.join(home, 'runtime', 'parts', 'linked'), 'junction');
+    const rules = { folders: [copiedPartsFolder(home)!], load: () => ({ servicePart: fakePart('one', []) }) };
+    const reason = (entry: string, from = inside('one.js')): string | undefined => loadParts([{ id: 'one', entry, from }], rules).failed[0]?.reason;
+    expect(reason(copy)).toBeUndefined();
+    expect(reason(beside)).toContain('does not lie in a plugin folder');
+    expect(reason(path.join(home, 'runtime', 'parts', 'linked', 'one.js'))).toContain('does not lie in a plugin folder');
+    expect(reason(copy, inside('removed.js'))).toContain('its plugin is gone');
+  });
+
+  it('a folder for copies that is a link to another place is none', () => {
+    const home = path.join(root, 'linked home');
+    mkdirSync(path.join(home, 'runtime'), { recursive: true });
+    symlinkSync(plugins, path.join(home, 'runtime', 'parts'), 'junction');
+    expect(copiedPartsFolder(home)).toBeNull();
   });
 
   it('one that says it owns the service home is loaded: whether another has it, the start decides', () => {

@@ -30,6 +30,7 @@ export class WindowProcesses {
   private failures = 0;
   private gaveUp = false;
   private stopped = false;
+  private paused = false;
 
   constructor(private readonly opts: WindowProcessesOptions) {}
 
@@ -49,16 +50,25 @@ export class WindowProcesses {
       this.failures = 0;
       return;
     }
-    if (this.stopped || this.gaveUp || this.tray !== null || this.now() < this.nextAttemptAt) {
+    if (this.stopped || this.paused || this.gaveUp || this.tray !== null || this.now() < this.nextAttemptAt) {
       return;
     }
     this.startTray();
   }
 
+  /** An update replaces the program the windows run from: none runs meanwhile. After it a tray process starts at the next look. */
+  pause(paused: boolean): void {
+    this.paused = paused;
+    if (paused) {
+      this.endAll();
+    }
+    [this.gaveUp, this.failures, this.nextAttemptAt] = [false, 0, 0];
+  }
+
   /** Opens the window: in the tray process when one runs (it takes the arguments over), else in a process of its own. */
   open(): { readonly ok: true } | { readonly ok: false; readonly error: string } {
-    if (this.stopped) {
-      return { ok: false, error: 'the service is stopping' };
+    if (this.stopped || this.paused) {
+      return { ok: false, error: this.stopped ? 'the service is stopping' : 'Drey is being updated' };
     }
     try {
       this.track(this.opts.spawn('open'), null);
@@ -71,6 +81,10 @@ export class WindowProcesses {
   /** The service ends: every window process goes with it. */
   stopAll(): void {
     this.stopped = true;
+    this.endAll();
+  }
+
+  private endAll(): void {
     for (const child of [...this.children]) {
       child.kill();
     }
@@ -85,7 +99,8 @@ export class WindowProcesses {
       this.trayEnded(null, error instanceof Error ? error.message : String(error));
       return;
     }
-    this.track(this.tray, (code) => this.trayEnded(code, null));
+    const { tray } = this;
+    this.track(tray, (code) => (this.tray === tray ? this.trayEnded(code, null) : undefined));
   }
 
   private track(child: WindowChild, onExit: ((code: number | null) => void) | null): void {

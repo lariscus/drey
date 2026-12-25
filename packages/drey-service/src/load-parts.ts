@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import type { ServicePart } from '../../../shared/plugin-api/service-part';
 import { textOf } from './part-calls';
@@ -14,6 +15,8 @@ export interface NamedPart {
   readonly id: string;
   /** The file; empty for an argument that is not `<id>=<file>`. */
   readonly entry: string;
+  /** For a copy: the file it was made from, in the plugin (`--part-from`). */
+  readonly from?: string;
 }
 
 /** A part with the file it was loaded from, which the build stamp follows. */
@@ -36,9 +39,13 @@ export interface PartRules {
 }
 
 /** Loads the service entry of a plugin: a CommonJS file that exports `servicePart`. */
-function loadPart({ id, entry }: NamedPart, rules: PartRules): ServicePart {
+function loadPart({ id, entry, from }: NamedPart, rules: PartRules): ServicePart {
   if (entry === '') {
     throw new Error('--part takes <id>=<file>');
+  }
+  // The copy outlives its plugin: a start with Windows must not run what the owner removed.
+  if (from !== undefined && !existsSync(from)) {
+    throw new Error(`its plugin is gone: ${from}`);
   }
   const file = realPathOf(entry);
   if (!rules.folders.some((folder) => liesBelow(file, realPathOf(folder)))) {

@@ -32,7 +32,7 @@ public static class DreyJob {
   static readonly object Gate = new object();
   // What the command started and is ended with it, and what is let be. Every process is held open while it runs.
   static readonly Dictionary<int, IntPtr> Ours = new Dictionary<int, IntPtr>(), Spared = new Dictionary<int, IntPtr>();
-  static readonly Regex Service = new Regex("drey-service.src.service-entry[.]js.* --home ", RegexOptions.IgnoreCase);
+  static readonly Regex Service = new Regex("(drey-service.src|runtime.service.[0-9a-f]+).service-entry[.]js.* --home ", RegexOptions.IgnoreCase);
   static readonly Regex Browser = new Regex("^(chrome|chromium|msedge|firefox|brave|opera|vivaldi)$", RegexOptions.IgnoreCase);
   // A browser that a test tool starts for itself has a profile of its own or no window; a part of one follows its parent.
   static readonly Regex NoSurfing = new Regex(@"[ ""]--?(user-data-dir|headless|profile|marionette|remote-debugging-port|remote-debugging-pipe|type|contentproc)([= ""]|$)", RegexOptions.IgnoreCase);

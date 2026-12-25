@@ -88,9 +88,12 @@ class FakeUpdater {
 /** The app's quit as the main window runs it: the test decides whether the person lets it happen. */
 class FakeQuit {
   asked = 0;
+  /** What was said of the service in the release. */
+  nextService: string | null = null;
   private step: (() => void) | null = null;
 
-  then = (step: () => void): void => {
+  then = (step: () => void, nextService: string | null): void => {
+    this.nextService = nextService;
     this.asked += 1;
     this.step = step;
   };
@@ -207,6 +210,14 @@ describe('UpdateService', () => {
     // One-shot: electron-updater's own quit must not re-enter it.
     service.finishQuit();
     expect(updater.quitAndInstall).toHaveBeenCalledTimes(1);
+  });
+
+  it('says before the install which Drey Service the release has', async () => {
+    const { service, updater, quit } = makeService();
+    updater.checkForUpdates.mockResolvedValue({ updateInfo: { version: '0.7.0', vendor: { service: '0123456789abcdef' } } });
+    await service.checkManually();
+    updater.emit('update-downloaded', { version: '0.7.0' });
+    await vi.waitFor(() => expect(quit.nextService).toBe('0123456789abcdef'));
   });
 
   it('persists the skipped version on "Skip this version"', async () => {

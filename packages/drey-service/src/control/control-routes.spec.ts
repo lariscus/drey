@@ -145,6 +145,7 @@ describe('the lifecycle routes', () => {
         asked.push(r.handover ? `handover:${r.reason ?? 'none'}` : 'shutdown');
         return { ok: true };
       },
+      updateComes: () => void asked.push('update'),
       restart: async () => {
         asked.push('restart');
         return restart;

@@ -26,6 +26,8 @@ function rig(ask: Ask, over: Partial<UpdateHandoverDeps> = {}) {
   const update = new UpdateHandover({
     home: new ServiceHome(place.home, () => undefined),
     installedIn: 'C:/Programs/drey',
+    ownFolder: 'C:/home/runtime',
+    isSame: async (_service, next) => next === 'same',
     inTurn: (step) => step(),
     start,
     log: () => undefined,
@@ -36,9 +38,10 @@ function rig(ask: Ask, over: Partial<UpdateHandoverDeps> = {}) {
     ...over,
   });
   const asked = vi.fn(ask);
-  return { update, process, start, asked, ready: () => update.makeReady({ ask: asked, t: (key) => key }) };
+  return { update, process, start, asked, ready: (next: string | null = null) => update.makeReady({ ask: asked, t: (key) => key }, next) };
 }
 
+const inItsOwnFolder = async (_pid: number, folder: string): Promise<boolean> => folder === 'C:/home/runtime';
 const never: Ask = () => Promise.reject(new Error('nobody is asked'));
 
 describe('Drey Service before an update', () => {
@@ -67,6 +70,22 @@ describe('Drey Service before an update', () => {
     expect(await ready()).toBe('other');
     expect(service.calls).toEqual([]);
     expect(update.holdsStart()).toBe(false);
+  });
+
+  it('one in its own folder, the same in the new Drey, hears of the update and goes on; nobody is asked', async () => {
+    service = await FakeService.start(place.home);
+    const { update, start, ready } = rig(never, { runsFrom: inItsOwnFolder });
+    expect(await ready('same')).toBe('stays');
+    expect(service.routes()).toEqual(['/update']);
+    expect(update.holdsStart()).toBe(true);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it.each([['another in the new Drey', 'other', undefined], ['of a release that does not say', null, undefined], ['that does not know the call', 'same', { status: 404 }]] as const)('one in its own folder, %s, hands over', async (_name, next, reply) => {
+    const { process, ready } = rig(never, { runsFrom: inItsOwnFolder });
+    service = await FakeService.start(place.home, {}, (route) => (route === '/update' ? reply : ((process.runs = false), undefined)));
+    expect(await ready(next)).toBe('gone');
+    expect(service.routes().at(-1)).toBe('/shutdown');
   });
 
   it('a refusal is shown with its reason; Wait asks the service again until it can', async () => {

@@ -8,6 +8,8 @@ export interface ServiceLifecycle {
   shutdown(request: { readonly handover: boolean; readonly reason?: HandoverReason | null }): Promise<ShutdownReply>;
   /** Hands the live runs over to a fresh service of the same build and leaves (refused while a run gates). */
   restart(): Promise<ShutdownReply>;
+  /** An update of Drey is about to be installed: the service goes on without a Drey until one comes back. */
+  updateComes(): void;
   log(message: string): void;
 }
 
@@ -15,7 +17,8 @@ export interface ServiceLifecycle {
  * `POST /shutdown` (the owner's quit: live runs stopped first; `{handover:
  * true}` from a newer build) and `POST /restart` (req-165: the atomic
  * restart: the parts hand their sessions over, the service starts its
- * successor and leaves; 409 while a part refuses).
+ * successor and leaves; 409 while a part refuses). `POST /update`: a service that runs from its own folder stays while
+ * Drey is replaced.
  */
 export class LifecycleRoutes implements RouteGroup {
   constructor(private readonly host: ServiceLifecycle) {}
@@ -32,6 +35,11 @@ export class LifecycleRoutes implements RouteGroup {
       this.host.log('restart requested');
       const reply = await this.host.restart();
       ctx.respond(reply.ok ? 200 : 409, reply);
+      return true;
+    }
+    if (ctx.pathname === '/update') {
+      this.host.updateComes();
+      ctx.respond(200, { ok: true });
       return true;
     }
     return false;

@@ -13,6 +13,8 @@ export interface CliOptions {
   readonly drey: string | null;
   /** The service entries of plugins this service runs beside its own parts (`--part <id>=<file>`, once for each). */
   readonly parts: readonly NamedPart[];
+  /** Drey's own program, for the icon and the window, when the service runs from a copy of it. */
+  readonly app: string | null;
   /** The plugins folder of a Drey that keeps its data in another place than the usual one. */
   readonly plugins: string | null;
 }
@@ -25,6 +27,8 @@ interface Draft {
   idleMs: number | null;
   drey: string | null;
   parts: string[];
+  partSources: string[];
+  app: string | null;
   plugins: string | null;
 }
 
@@ -53,14 +57,26 @@ const VALUED: Readonly<Record<string, Apply>> = {
       d.parts.push(entry);
     }
   },
+  '--part-from': (d, value) => {
+    const entry = value();
+    if (entry !== null) {
+      d.partSources.push(entry);
+    }
+  },
+  '--app': (d, value) => (d.app = value()),
   '--idle-ms': (d, value) => {
     const n = Number(value());
     d.idleMs = Number.isFinite(n) && n > 0 ? n : null;
   },
 };
 
+function withSource(part: NamedPart, sources: readonly NamedPart[]): NamedPart {
+  const from = sources.find(({ id }) => id === part.id)?.entry;
+  return from === undefined || from === '' ? part : { ...part, from };
+}
+
 export function parseServiceArgs(argv: readonly string[], home = path.join(homedir(), '.drey-engine')): CliOptions {
-  const draft: Draft = { command: 'run', vault: null, home, autostart: null, idleMs: null, drey: null, parts: [], plugins: null };
+  const draft: Draft = { command: 'run', vault: null, home, autostart: null, idleMs: null, drey: null, parts: [], partSources: [], app: null, plugins: null };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     const name = arg.includes('=') ? arg.slice(0, arg.indexOf('=')) : arg;
@@ -74,7 +90,8 @@ export function parseServiceArgs(argv: readonly string[], home = path.join(homed
     autostart: draft.autostart,
     idleMs: draft.idleMs,
     drey: draft.drey === null ? null : path.resolve(draft.drey),
-    parts: draft.parts.map(namedPartOf),
+    parts: draft.parts.map(namedPartOf).map((part) => withSource(part, draft.partSources.map(namedPartOf))),
+    app: draft.app === null ? null : path.resolve(draft.app),
     plugins: draft.plugins === null ? null : path.resolve(draft.plugins),
   };
 }

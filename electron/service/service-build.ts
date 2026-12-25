@@ -1,4 +1,4 @@
-import { buildStamp, isOlderBuild, isStaleService } from '../../packages/drey-service/src/build-stamp';
+import { buildStamp, isOlderBuild, isStaleService, parseStamp } from '../../packages/drey-service/src/build-stamp';
 import type { ServiceLock } from '../../packages/drey-service/src/service-lock';
 import type { HandoverReason } from '../../shared/plugin-api';
 import { missingIn, type DreyServicePart } from './service-types';
@@ -30,6 +30,12 @@ export class ServiceBuild {
   stamp(parts: readonly DreyServicePart[]): Promise<string | null> {
     const code = inOrder(parts).flatMap(({ entry, stamped }) => (entry === null ? [] : [{ entry, folders: stamped ?? [] }]));
     return buildStamp([{ entry: this.entry }, ...code]).catch(() => null);
+  }
+
+  /** Whether a Drey whose service is the code `next` would go on with this service: it is of this Drey's build, and `next` is the same code. */
+  async isUnchangedBy(service: ServiceLock, next: string | null, parts: readonly DreyServicePart[]): Promise<boolean> {
+    const [shell, own] = await Promise.all([this.stamp([]), this.stamp(parts)]);
+    return next !== null && shell !== null && own !== null && typeof service.build === 'string' && parseStamp(shell).hash === next && parseStamp(service.build).hash === parseStamp(own).hash;
   }
 
   /** Whether the service is of a newer build than this Drey's with these parts. */

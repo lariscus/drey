@@ -143,14 +143,14 @@ function askBeforeServiceEnds({ dreyService }: AppServices): Promise<boolean> {
 }
 
 /** Before an update is installed Drey Service is made ready for it. One that is not this installation's stays, as at any quit. */
-async function askBeforeInstall(): Promise<boolean> {
+async function askBeforeInstall(nextService: string | null): Promise<boolean> {
   if (services === null) {
     return true;
   }
   const end = await services.dreyService.update.makeReady({
     ask: (options, over) => new PluginDialogs(() => mainWindow.current).ask(options, over),
     t: (key, params) => i18n.t(key, params),
-  });
+  }, nextService);
   return end === 'other' ? askBeforeServiceEnds(services) : end !== 'cancelled';
 }
 
@@ -328,7 +328,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
 
     const built = buildAppServices({
       getMainWindow: () => mainWindow.current,
-      quitToInstall: (step) => mainWindow.quitThen(step, askBeforeInstall),
+      quitToInstall: (step, nextService) => mainWindow.quitThen(step, () => askBeforeInstall(nextService)),
       mcpWriteBridge,
       toolApprovalBridge,
       openDocsBridge,

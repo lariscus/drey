@@ -88,7 +88,7 @@ export async function autostartCommand(opts: CliOptions, entry: string, out: (li
       running: async (lock) => (await call(lock, '/settings', { method: 'POST', body: settings })).ok,
       stopped: async () => {
         await new FileConfigStore(path.join(opts.home, 'config.json'), []).setMany(prefEntriesOf(settings));
-        await setAutostart(on, { entry, home: opts.home, drey: opts.drey, plugins: opts.plugins, parts: opts.parts, vaultPath: null });
+        await setAutostart(on, { entry, home: opts.home, drey: opts.drey, plugins: opts.plugins, app: opts.app, parts: opts.parts, vaultPath: null });
         return true;
       },
     });
