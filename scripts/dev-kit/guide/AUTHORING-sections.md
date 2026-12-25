@@ -1,0 +1,60 @@
+## Folder and build
+
+```
+plugin/
+  plugin.json       manifest
+  strings.en.json   your texts (optional)
+  main/index.ts     main side, Node (optional)
+  renderer/index.ts window side, plain DOM (optional), with its .css files
+  shared/           types and pure code both sides use (optional)
+  prompts/          prompt files for the main side (optional)
+  vendor/           files to ship as they are (optional)
+```
+
+`npm run build` (`@drey/plugin-tools/build-plugin.mjs`) writes `dist/<id>/`, and that folder is what Drey loads:
+
+- `main/index.ts` becomes one CommonJS file with everything it imports, `renderer/index.ts` one ES module.
+- Every `.css` file under `renderer/` is copied to the same place. A file named in the manifest's `css` that is not there
+  fails the build.
+- `prompts/` is copied. The content of `vendor/` lands at the plugin's root, so `vendor/webapp/` is `plugin://<id>/webapp/`.
+
+`npm run try` builds and starts the kit's Drey with the plugin. A running Drey keeps the code it started with.
+
+## Renderer rules
+
+**Plain DOM.** The host gives you an element, you fill it and return a function that cleans up. No Angular, no Node.
+
+**What you may import at runtime:** your own folder and the `@drey/*` packages. The build bundles them into your one file
+and refuses any other package, with the importing file named. Take CodeMirror from `api.editor.cm` and import only its
+types: a second copy of a CodeMirror module breaks the editor silently.
+
+**Styles.**
+
+1. Prefix every class with your plugin id. Your stylesheet applies to the whole window.
+2. Take colours, sizes, spacing and radii from Drey's tokens: `--text-*`, `--bg-*`, `--fs-*`, `--space-*`, `--radius-*`,
+   `--accent*`, `--font-*`. Themes, type size and accent then follow the user's settings. A literal colour or font size does
+   not.
+3. Use the app's classes for controls: `.icon-btn` for an icon button (`aria-pressed` tints it, `.glyph` for a short
+   text), `.seg` for a segmented switch. Labels are sentence case. An icon-only button needs a `title` and an `aria-label`.
+4. Never `window.alert()` or `confirm()`: after them the keyboard focus is broken on Windows. See
+   [Dialogs and menus](authoring/ui.md#dialogs-and-menus).
+
+**Content security policy.** Your module runs inside the main window's page, so its policy applies to you:
+
+- no inline `<script>`, no `eval` or `new Function`, no string passed to `setTimeout`;
+- no `fetch`, `XMLHttpRequest` or `WebSocket` to the network. Do network work in the main side;
+- scripts, styles, fonts, pictures and framed pages may come from your own folder (`plugin://<id>/`);
+- inline styles are fine.
+
+The e2e fixture fails a test on any violation in the console.
+
+## Testing
+
+- A spec sits beside its file and runs with `npm test` (Vitest, `plugin/**/*.spec.ts`). One that needs a DOM opens with
+  `// @vitest-environment jsdom`.
+- Keep logic in functions without `api` or `ctx`; the wiring around them is then thin enough for a fake. The fake hosts are
+  `fakeMainContext` (`@drey/kernel/testing`) and `fakePluginApi` (`@drey/ui/testing`): you give the members your plugin
+  uses, and a member you forgot is named in the error.
+- `npm run e2e` runs the Playwright specs of `e2e/` against the kit's Drey, each test with a home, vault and settings of its
+  own (`test` and `expect` from `@drey/e2e`, `extraPluginDir` names the folder with your built plugin).
+- Give an element that a test looks for a `data-*` attribute, not a styling class.

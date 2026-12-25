@@ -15,7 +15,7 @@ export function vaultDirOf(testInfo: { readonly outputDir: string }): string {
 }
 
 /** Where `use:drey` links the app of the kit it took. */
-const KIT_APP = path.resolve('.drey', 'app');
+const KIT_APP = path.resolve('.drey-kit', 'app');
 
 export interface DreyFixtures {
   /**

@@ -19,6 +19,8 @@ function kitFolder(name, { drey = '0.8.1', text = 'app', platform = PLATFORM } =
   mkdirSync(path.join(folder, 'app'));
   writeFileSync(path.join(folder, 'app', 'main.js'), text);
   writeFileSync(path.join(folder, 'packages', 'drey-kernel.tgz'), gzipSync(tarOf(Object.entries(files).map(([file, data]) => ({ name: `package/${file}`, data: Buffer.from(data) })))));
+  mkdirSync(path.join(folder, 'example'));
+  writeFileSync(path.join(folder, 'example', 'package.json'), JSON.stringify({ devDependencies: { electron: '43.0.0', vitest: '4.0.8', yaml: '2.0.0' } }));
   writeManifest(folder, { drey, sdk: '1.211', platform, electron: '43.0.0' });
   return folder;
 }
@@ -38,7 +40,7 @@ beforeEach(() => {
   mkdirSync(project);
 });
 afterEach(() => {
-  const link = path.join(project, '.drey');
+  const link = path.join(project, '.drey-kit');
   if (existsSync(link)) unlinkSync(link);
   rmSync(root, { recursive: true, force: true });
 });
@@ -48,7 +50,7 @@ describe('use:drey', () => {
     const folder = kitFolder('kit');
     expect(use(archiveOf(folder), '--take').join('\n')).toMatch(/^Drey 0\.8\.1 \(\w{12}\), SDK 1\.211, is linked and written into drey-version\.json\./);
     const pin = pinned();
-    expect(readFileSync(path.join(project, '.drey', 'app', 'main.js'), 'utf8')).toBe('app');
+    expect(readFileSync(path.join(project, '.drey-kit', 'app', 'main.js'), 'utf8')).toBe('app');
     expect(readFileSync(path.join(project, 'node_modules/@drey/kernel/dist/index.js'), 'utf8')).toBe('// app');
     expect(use(folder)[0]).toMatch(/is linked\.$/);
     rmSync(folder, { recursive: true });
@@ -56,14 +58,34 @@ describe('use:drey', () => {
     expect(pinned()).toBe(pin);
   });
 
-  it('names what the project has to install itself, and the Electron this Drey runs in', () => {
+  it("names what the kit's example lists and the project lacks, at the kit's versions, and the Electron this Drey runs in", () => {
     const lines = use(kitFolder('kit'), '--take').join('\n');
-    expect(lines).toContain('npm install --save-dev "yaml@^2" "electron@43.0.0"');
-    for (const [name, version] of [['yaml', '2.0.0'], ['electron', '43.0.0']]) {
+    expect(lines).toContain('npm install --save-dev "vitest@4.0.8" "yaml@2.0.0" "electron@43.0.0"');
+    for (const [name, version] of [['yaml', '2.0.0'], ['vitest', '4.0.8'], ['electron', '43.0.0']]) {
       mkdirSync(path.join(project, 'node_modules', name), { recursive: true });
       writeFileSync(path.join(project, 'node_modules', name, 'package.json'), JSON.stringify({ version }));
     }
     expect(use()).toHaveLength(1);
+  });
+
+  it('removes a .drey that links into the kits folder, and leaves a real folder or a link elsewhere alone', () => {
+    const kit = kitFolder('kit');
+    use(kit, '--take');
+    const stored = realpathSync(path.join(project, '.drey-kit'));
+    const old = path.join(project, '.drey');
+    symlinkSync(stored, old, 'junction');
+    expect(use().join('\n')).toContain('The link .drey to a kit is removed.');
+    expect(existsSync(old)).toBe(false);
+    expect(existsSync(path.join(stored, 'kit.json'))).toBe(true);
+    mkdirSync(old);
+    writeFileSync(path.join(old, 'workspace.md'), 'mine');
+    expect(use().join('\n')).not.toContain('is removed');
+    expect(readFileSync(path.join(old, 'workspace.md'), 'utf8')).toBe('mine');
+    rmSync(old, { recursive: true });
+    symlinkSync(kit, old, 'junction');
+    use();
+    expect(existsSync(old)).toBe(true);
+    unlinkSync(old);
   });
 
   it('refuses another Drey than the project names, and changes nothing', () => {
@@ -71,9 +93,9 @@ describe('use:drey', () => {
     const pin = pinned();
     expect(() => use(kitFolder('two', { drey: '0.9.0', text: 'new' }))).toThrow(/^The kit is Drey 0\.9\.0 \(\w+\), and drey-version\.json names 0\.8\.1 \(\w+\)\. To change to the kit's: use:drey <kit> --take\.$/);
     expect(pinned()).toBe(pin);
-    expect(readFileSync(path.join(project, '.drey', 'app', 'main.js'), 'utf8')).toBe('app');
+    expect(readFileSync(path.join(project, '.drey-kit', 'app', 'main.js'), 'utf8')).toBe('app');
     use(path.join(root, 'two'), '--take');
-    expect(readFileSync(path.join(project, '.drey', 'app', 'main.js'), 'utf8')).toBe('new');
+    expect(readFileSync(path.join(project, '.drey-kit', 'app', 'main.js'), 'utf8')).toBe('new');
   });
 
   it('refuses a damaged kit and says what is wrong with it', () => {
@@ -106,10 +128,10 @@ describe('use:drey', () => {
   it('repairs a stored kit that was changed when it gets the kit again, and refuses it until then', () => {
     const kit = kitFolder('kit');
     use(kit, '--take');
-    appendFileSync(path.join(project, '.drey', 'app', 'main.js'), '!');
+    appendFileSync(path.join(project, '.drey-kit', 'app', 'main.js'), '!');
     expect(() => use()).toThrow('app/main.js is not the file it was built with');
     use(kit);
-    expect(readFileSync(path.join(project, '.drey', 'app', 'main.js'), 'utf8')).toBe('app');
+    expect(readFileSync(path.join(project, '.drey-kit', 'app', 'main.js'), 'utf8')).toBe('app');
   });
 
   it('says what to do when the project names no Drey, a broken one, or one this machine lacks', () => {
@@ -130,7 +152,7 @@ describe('use:drey', () => {
     expect(existsSync(path.join(other, '@drey', 'kernel'))).toBe(false);
     useDrey({ project: path.join(root, 'other'), args: [kit, '--take'], kits: path.join(root, 'kits'), platform: PLATFORM });
     expect(use(kit, '--take')[0]).toContain('is linked');
-    unlinkSync(path.join(root, 'other', '.drey'));
+    unlinkSync(path.join(root, 'other', '.drey-kit'));
     unlinkSync(path.join(project, 'node_modules'));
   });
 });

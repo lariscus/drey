@@ -6,9 +6,21 @@
   "scripts": {
     "use:drey": "node tools/use-drey.mjs",
     "build": "node node_modules/@drey/plugin-tools/build-plugin.mjs plugin",
+    "try": "npm run build && node node_modules/@drey/plugin-tools/try.mjs dist",
     "typecheck": "tsc -p plugin/main && tsc -p plugin && tsc -p e2e",
     "lint": "eslint plugin",
     "test": "vitest run",
     "e2e": "npm run build && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "*",
+    "@types/node": "*",
+    "electron": "*",
+    "esbuild": "*",
+    "eslint": "*",
+    "jsdom": "*",
+    "typescript": "*",
+    "typescript-eslint": "*",
+    "vitest": "*"
   }
 }
