@@ -56,10 +56,11 @@ export class ArchitectureCheck {
     const repository = await Repository.open(repo);
     const span = await repository.span(base, head);
     const followed = await rulesOf(repository, span, rules);
-    const pages = [...(await repository.texts(span.fork, PAGES, isPage)), ...(await repository.texts(span.head, PAGES, isPage))].map(([file, text]) => ({ path: file, text }));
+    const pages = await pagesIn(repository, span);
     const { compared: all, before, after } = await this.compared(repository.folder, span);
     const { compared, beside } = besideProduct(all, after.facts);
-    const built = compareBuilt(planned, compared, changeFactsOf(after.facts, [...after.listing.unread, ...beside]), {
+    const weighed = followed.changed === null ? compared : { ...compared, change: { ...compared.change, levelsFile: followed.changed } };
+    const built = compareBuilt(planned, weighed, changeFactsOf(after.facts, [...after.listing.unread, ...beside]), {
       base: changeFactsOf(before.facts, before.listing.unread),
       rules: followed.rules,
       named: namedComponents(pages),
@@ -73,8 +74,8 @@ export class ArchitectureCheck {
       planned: planned?.verdict ?? null,
       beside,
       notes: [
-        ...(span.fork === span.head ? [`${head} has no commit that ${base} does not have.`] : []),
         ...(pages.length === 0 ? [`There are no architecture pages in ${PAGES}, so no single class counts as a component.`] : []),
+        ...(compared.change.unread.known ?? []).map(({ file, name }) => `${file} still imports what nobody read: ${name}. What changed behind it was not seen.`),
         ...followed.notes,
       ],
       lineOf: ({ name, place }) => lineIn(after.facts, name, place),
@@ -106,6 +107,15 @@ export class ArchitectureCheck {
   }
 
   private readonly start = (): { readonly signal: AbortSignal; readonly onSpawn: () => void } => ({ signal: this.signal, onSpawn: () => undefined });
+}
+
+/** The pages before the change and after it, and those of the base today: a branch can be older than what they name. */
+async function pagesIn(repository: Repository, { fork, target, head }: Span): Promise<readonly { readonly path: string; readonly text: string }[]> {
+  const pages: { readonly path: string; readonly text: string }[] = [];
+  for (const commit of new Set([fork, target, head])) {
+    pages.push(...[...(await repository.texts(commit, PAGES, isPage))].map(([file, text]) => ({ path: file, text })));
+  }
+  return pages;
 }
 
 /** A text that is no confirmed change speaks of nothing, and nobody would see why everything is refused. */

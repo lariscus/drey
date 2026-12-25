@@ -7,6 +7,9 @@ import path from 'node:path';
 import { runCodeFacts } from '../../code-facts/src/run-code-facts';
 import { runCheck } from './run-check';
 
+// Windows looks for a program in the current folder first, and that one can be the repository that is checked.
+process.env['NoDefaultCurrentDirectoryInExePath'] = '1';
+
 const args = process.argv.slice(2);
 
 if (args[0] === 'read' || args[0] === 'compare') {

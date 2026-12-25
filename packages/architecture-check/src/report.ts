@@ -71,7 +71,9 @@ function lineOf(item: BuiltItem, { lineOf: lineAt }: CheckAnswer): string {
 
 /**
  * The names come from the branch that is checked, and build servers take orders from the log they are given: a line with
- * `##vso[` or `##[` in it, or one that begins with `::`. A line break in a name makes no line of its own either.
+ * `##vso[` or `##[` in it, or one that begins with `::`. A line break in a name makes no line of its own either, and
+ * a sign that steers a terminal is written out.
  */
 const forScreen = (line: string): string => withNamedSigns(line).replace(/#(?=#)/g, '# ');
-const forLog = (answer: object): string => `${JSON.stringify(answer, null, 2).replace(/#(?=#)/g, '\\u0023')}\n`;
+const escaped = (sign: string): string => sign.split('').map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`).join('');
+const forLog = (answer: object): string => `${JSON.stringify(answer, null, 2).replace(/#(?=#)|(?!\n)[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/gu, escaped)}\n`;

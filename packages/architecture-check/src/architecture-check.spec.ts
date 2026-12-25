@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -28,7 +28,8 @@ function branch(name: string, files: Readonly<Record<string, string>>, from = 'm
 }
 /** The command as a build server starts it: its exit code and what it wrote. */
 function check(...args: string[]): { readonly code: number | null; readonly text: string } {
-  const { status, stdout } = spawnSync(process.execPath, [path.join(program, 'architecture-check.js'), ...args], { cwd: repo, encoding: 'utf8' });
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^NoDefaultCurrentDirectoryInExePath$/i.test(name)));
+  const { status, stdout } = spawnSync(process.execPath, [path.join(program, 'architecture-check.js'), ...args], { cwd: repo, encoding: 'utf8', env });
   return { code: status, text: stdout };
 }
 const against = (head: string, ...more: string[]): ReturnType<typeof check> => check('--base', 'main', '--head', head, ...more);
@@ -87,24 +88,51 @@ describe('architecture-check', () => {
     expect(check('--base', 'nowhere')).toMatchObject({ code: 2, text: expect.stringMatching(/^Not proven: This clone has no commit nowhere\./) as string });
     git('switch', '-q', '--orphan', 'go');
     commit({ 'main.go': 'package main' });
+    commit({ 'more.go': 'package main' });
     git('switch', '-q', 'main');
-    expect(check('--base', 'go', '--head', 'go')).toMatchObject({ code: 2, text: 'Not proven: There is no TypeScript and no JavaScript.\n' });
+    expect(check('--base', 'go~1', '--head', 'go')).toMatchObject({ code: 2, text: 'Not proven: There is no TypeScript and no JavaScript.\n' });
+
+    expect(check('--base', 'loader', '--head', 'loader~1')).toMatchObject({ code: 2, text: expect.stringContaining('the right way round') as string });
+    git('tag', 'python', 'main');
+    git('branch', 'python', 'loader');
+    expect(against('python')).toMatchObject({ code: 2, text: expect.stringContaining('python means several things') as string });
+    git('tag', '-d', 'python');
+    git('branch', '-qD', 'python');
 
     const wrong = path.join(dir, 'wrong.change.md');
     writeFileSync(wrong, '# Nothing here\n');
-    for (const args of [[], ['--base', 'main', '--loud'], ['--base', 'main', '--plan', ''], ['--base', 'main', '--plan', wrong], ['--base', 'main', '--repo', dir], ['--base', 'main', '--rules', 'no.yaml']]) {
+    for (const args of [[], ['--base', 'main', '--loud'], ['--base', 'main', '--plan', ''], ['--base', 'main', '--plan', wrong], ['--base', 'main', '--repo', dir], ['--base', 'main', '--head', 'loader', '--rules', 'no.yaml']]) {
       const { code, text } = check(...args, '--json');
       expect([args, code, (JSON.parse(text) as { verdict: string }).verdict]).toEqual([args, 3, 'could_not_run']);
     }
+  });
+
+  it('knows a component by the pages of today, also in a branch that is older than they are', () => {
+    commit({ 'docs/architecture/late.md': '# Building block view\n\n`Late` waits.\n' });
+    expect(against(branch('old', { 'src/late/late.ts': 'export class Late {}\n' }, 'main~1'))).toMatchObject({ code: 1, text: expect.stringContaining('named component Late') as string });
+  });
+
+  it('runs no git that lies in the repository', () => {
+    copyFileSync(process.execPath, path.join(repo, 'git.exe')); // any program that is not git
+    expect(against('old').code).toBe(1);
+    rmSync(path.join(repo, 'git.exe'));
   });
 
   it('weighs a branch by the rules of its base, whatever the branch makes of them', () => {
     const own = against(branch('loose', { 'src/part/one.ts': LOADER, [RULES]: rule('named-component') }));
     expect(own).toMatchObject({ code: 1, text: expect.stringContaining(`The branch changes ${RULES}.`) as string });
     expect(own.text).toContain('named component Loader');
-    expect(against(branch('broken', { [RULES]: rule('new-moon') }))).toMatchObject({ code: 2, text: expect.stringContaining('unknown fact new-moon') as string });
+    expect(own.text).toContain(`fixed rule change-rules.yaml in ${RULES}`);
+    const confirmed = planned('- new: Loader in src/part; decides: when a note is read', '- decision: new: `change-rules.yaml` says what is asked');
+    expect(against('loose', '--plan', confirmed).text).not.toContain('fixed rule');
+    expect(against(branch('broken', { [RULES]: rule('new-moon') }))).toMatchObject({ code: 1, text: expect.stringContaining('unknown fact new-moon') as string });
     commit({ [RULES]: rule('named-component') });
     expect(against('loose').text).not.toContain('named component Loader');
+    git('switch', '-qc', 'without', 'main');
+    git('rm', '-q', RULES);
+    git('commit', '-qm', 'x');
+    git('switch', '-q', 'main');
+    expect(against('without')).toMatchObject({ code: 1, text: expect.stringContaining(`fixed rule change-rules.yaml in ${RULES}`) as string });
   });
 
   it('gives no 0 for a product file nobody read, and names a build script that decides nothing', () => {

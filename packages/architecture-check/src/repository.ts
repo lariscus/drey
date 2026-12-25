@@ -15,7 +15,7 @@ export interface Span {
 interface Answer {
   readonly code: number;
   readonly output: Buffer;
-  /** The first line git complained with. */
+  /** What git complained with, on one line. */
   readonly said: string;
 }
 
@@ -50,6 +50,9 @@ export class Repository {
     if (this.isShallow && fork !== target && fork !== head) {
       throw new CheckStopped('not_proven', `The history of this clone is cut off, so nobody can tell where the branch began. ${ALL_COMMITS}`);
     }
+    if (fork === head) {
+      throw new CheckStopped('not_proven', `${tip} has no commit that ${base} does not have. Are the two the right way round?`);
+    }
     if (fork === undefined) {
       throw new CheckStopped('not_proven', `${base} and ${tip} have no commit in common.`);
     }
@@ -61,14 +64,10 @@ export class Repository {
 
   /** The files of a commit at a place and below it, by their paths. Links are left out: they lead anywhere. */
   async texts(commit: string, place: string, isWanted: (file: string) => boolean = () => true): Promise<ReadonlyMap<string, string>> {
-    const listed = await askGit(this.folder, ['--literal-pathspecs', 'ls-tree', '-r', '-z', commit, '--', place]);
-    const files = listed.output.toString('utf8').split('\0').flatMap((line) => {
+    const files = (await this.entries(commit, place)).flatMap((line) => {
       const [, id, name] = /^100\d+ blob ([0-9a-f]+)\t(.+)$/s.exec(line) ?? [];
       return id !== undefined && name !== undefined && !name.includes('\n') && isWanted(name) ? [`${id} ${name}\n`] : [];
     });
-    if (listed.code !== 0) {
-      throw new CheckStopped('not_proven', `Git did not list ${place}: ${listed.said}`);
-    }
     if (files.length === 0) {
       return new Map();
     }
@@ -80,8 +79,20 @@ export class Repository {
     }
   }
 
+  /** What a commit has at a place and below it, one `<mode> <type> <id>\t<path>` each. Whether a file can be executed is left out. */
+  async entries(commit: string, place: string): Promise<readonly string[]> {
+    const { code, output, said } = await askGit(this.folder, ['--literal-pathspecs', 'ls-tree', '-r', '-z', commit, '--', place]);
+    if (code !== 0) {
+      throw new CheckStopped('not_proven', `Git did not list ${place}: ${said}`);
+    }
+    return output.toString('utf8').split('\0').filter((line) => line !== '').map((line) => line.replace(/^100\d+/, '100644'));
+  }
+
   private async commitOf(name: string): Promise<string> {
-    const { code, output } = await askGit(this.folder, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${name}^{commit}`]);
+    const { code, output, said } = await askGit(this.folder, ['-c', 'core.warnAmbiguousRefs=true', 'rev-parse', '--verify', '--end-of-options', `${name}^{commit}`]);
+    if (/is ambiguous/.test(said)) {
+      throw new CheckStopped('not_proven', `${name} means several things here, such as a tag and a branch. Name the one in full: refs/heads/<name>, refs/remotes/origin/<name> or refs/tags/<name>.`);
+    }
     const [commit] = linesOf(output);
     if (code !== 0 || commit === undefined) {
       throw new CheckStopped('not_proven', `This clone has no commit ${name}. ${this.isShallow ? ALL_COMMITS : 'Fetch it first; a branch of the server is called origin/<name>.'}`);
@@ -99,7 +110,7 @@ function askGit(folder: string, args: readonly string[], input = ''): Promise<An
       if (error !== null && typeof error.code !== 'number') {
         reject(new CheckStopped('could_not_run', error.code === 'ENOENT' ? 'Git was not found.' : 'Git gave no answer.'));
       } else {
-        resolve({ code: typeof error?.code === 'number' ? error.code : 0, output, said: linesOf(complaint)[0] ?? '' });
+        resolve({ code: typeof error?.code === 'number' ? error.code : 0, output, said: linesOf(complaint).join(' ') });
       }
     });
     git.stdin?.on('error', () => undefined); // it ended before it had read everything; its answer says why
