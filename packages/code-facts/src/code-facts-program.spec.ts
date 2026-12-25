@@ -53,7 +53,7 @@ describe('the program that reads code', () => {
     expect(await program.spanOf(repo, 't/T-2', 'main')).toBeNull();
     const [before, after] = [await readTo('before.json', base), await readTo('after.json', tip)];
     const { change } = await program.compare(repo, { commit: base, file: before }, { commit: tip, file: after }, start);
-    expect(change.added).toEqual([{ file: 'packages/a/src/two words.ts', name: 'Two', kind: 'class' }]);
+    expect(change.added).toEqual([{ file: 'packages/a/src/two words.ts', name: 'Two', kind: 'class', parts: [] }]);
     expect([change.newParts, change.goneParts, change.files]).toEqual([[], [], ['packages/a/src/two words.ts']]);
     expect(change.unread.files).toEqual(['main.py']);
     expect((JSON.parse(readFileSync(after, 'utf8')) as TreeFacts).cost.mb).toBeGreaterThan(0);

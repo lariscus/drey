@@ -43,6 +43,8 @@ export interface NewDeclaration {
   readonly file: string;
   readonly name: string;
   readonly kind: DeclarationKind;
+  /** The other parts that use it; absent = not looked up. */
+  readonly parts?: readonly string[];
 }
 
 export interface GoneDeclaration extends NewDeclaration {

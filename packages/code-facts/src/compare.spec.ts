@@ -33,6 +33,13 @@ describe('what changed between two trees', () => {
     expect(typed.partEdges).toMatchObject([{ from: 'packages/core', to: 'packages/view', runtime: false }]);
   });
 
+  it('takes a field or a method that is reached through a value for a use in types', () => {
+    const row = 'export interface Row { readonly id: string }\nexport class Rows { static first(): Row { return { id: "a" }; } all(): string { return ""; } }\n';
+    const uses = (line: string): unknown => changeWith({ 'packages/view/src/list/row.ts': row, 'packages/core/src/notes/use.ts': `${line}\n` }).partEdges.map(({ runtime }) => runtime);
+    expect(uses("import type { Row, Rows } from '../../../view/src/list/row';\nexport const f = ({ id }: Row, row: Row, rows: Rows): string => id + row.id + rows.all();")).toEqual([false]);
+    expect(uses("import { Rows } from '../../../view/src/list/row';\nexport const f = (): string => Rows.first().id;")).toEqual([true]);
+  });
+
   it('counts the first use at run time of a part that was known in types only', () => {
     const change = changeWith({ [LIST]: `import { FileStore } from '@core/notes/store';\n${TINY[LIST]}export const store = new FileStore();\n` });
     expect(change.partEdges).toMatchObject([{ from: 'packages/view', to: 'packages/core', runtime: true }]);
@@ -66,7 +73,7 @@ describe('what changed between two trees', () => {
     const moved = changeWith({ [STORE]: `${store}\n`, 'packages/core/src/notes/file-store.ts': `import type { Store } from './store';\n${file}\n`, 'app/main.ts': TINY['app/main.ts']!.replace('notes/store', 'notes/file-store') });
     expect([moved.added, moved.gone]).toEqual([[], []]);
     const change = changeWith({ [LIST]: 'export class Table {}\n', 'app/main.ts': 'export const list = 1;\n' });
-    expect(change.added).toEqual([{ file: LIST, name: 'Table', kind: 'class' }]);
+    expect(change.added).toEqual([{ file: LIST, name: 'Table', kind: 'class', parts: [] }]);
     expect(change.gone).toEqual([{ file: LIST, name: 'List', kind: 'class', parts: ['app'] }]);
   });
 
