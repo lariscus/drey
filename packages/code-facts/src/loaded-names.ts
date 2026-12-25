@@ -106,13 +106,17 @@ export class LoadedNames {
     if (t.isParenthesizedExpression(value) || t.isAsExpression(value) || t.isSatisfiesExpression(value)) {
       return this.constant(value.expression, steps);
     }
-    if (!t.isIdentifier(value) || steps === MOST_STEPS) {
-      return null;
-    }
-    const near = this.checker.getSymbolAtLocation(value);
+    const behind = t.isIdentifier(value) && steps < MOST_STEPS ? this.valueOf(value) : undefined;
+    return behind === undefined ? null : this.constant(behind, steps + 1);
+  }
+
+  /** What a `const` was given, also one of another file. */
+  private valueOf(name: ts.Identifier): ts.Expression | undefined {
+    const t = this.typescript;
+    const near = this.checker.getSymbolAtLocation(name);
     const symbol = near !== undefined && (near.flags & t.SymbolFlags.Alias) !== 0 ? this.checker.getAliasedSymbol(near) : near;
     const declared = symbol?.valueDeclaration;
     const isConstant = declared !== undefined && t.isVariableDeclaration(declared) && (t.getCombinedNodeFlags(declared) & t.NodeFlags.Const) !== 0;
-    return isConstant && declared.initializer !== undefined ? this.constant(declared.initializer, steps + 1) : null;
+    return isConstant ? declared.initializer : undefined;
   }
 }

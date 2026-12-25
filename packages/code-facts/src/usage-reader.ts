@@ -74,9 +74,6 @@ export class UsageReader {
 
   private node(node: ts.Node, here: Here): void {
     const t = this.typescript;
-    if (t.isIdentifier(node) && !this.isDeclared(node) && !this.isInType(node)) {
-      this.loads(this.loaded.ofName(node, here.source), here);
-    }
     if (t.isCallExpression(node) || t.isNewExpression(node)) {
       this.can(calledAbilities(node.expression.getText(here.source).replace(/\s+/g, ''), here.source.text), here);
       this.loads(this.loaded.ofCall(node, here.source), here);
@@ -169,6 +166,7 @@ export class UsageReader {
 
   private use(node: ts.Identifier, here: Here): void {
     const kind = this.isInType(node) ? 'types' : 'runtime';
+    this.loads(kind === 'types' ? null : this.loaded.ofName(node, here.source), here);
     const imported = kind === 'types' ? null : here.imports.nameOf(node);
     if (imported !== null) {
       this.can(importedAbilities(imported), here);
