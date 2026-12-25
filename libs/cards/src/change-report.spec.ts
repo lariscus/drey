@@ -53,6 +53,18 @@ describe('the report of a planned change', () => {
     expect(open(viewOf(chapter(['- change: Saver: x']))).part('affected')).toContain('Editor uses Saver');
   });
 
+  it('names the calls nobody could place, and says of a caller that may mean another class only that', () => {
+    const change = checkChange(parseChange(chapter(['- change: Editor.open: x'])), { ...FACTS, unsure: { open: [1, 2, 3, 4].map((line) => ({ file: 'src/a.ts', line, name: null })) } }, () => PAGE);
+    expect(open({ key: 'p1', change }).part('affected')).toBe('4 calls of this name could not be traced and may mean what changes: src/a.ts:1, src/a.ts:2, src/a.ts:3, …');
+    const may = { ...change, unsure: [], affected: [{ file: 'src/b.ts', names: ['Desk'], uses: 'open', may: true as const }] };
+    expect(open({ key: 'p2', change: may }).part('affected')).toContain('Desk may use open');
+  });
+
+  it('says how many names of the page texts nobody found, and is not green then', () => {
+    const { all } = open(viewOf(chapter(['- change: Saver.save: x'], '# Saving\n\n`SaveQueue` and `Saver.flushAll()`.')));
+    expect([all('.cr-state.is-partly')[0]?.textContent, all('.cr-state.is-agrees').length]).toEqual(['2 names in the new page text were not found in the code', 0]);
+  });
+
   it('puts a finding at the entry it is about, and one without a place on top', () => {
     const { all } = open(viewOf(chapter(['- change: Saver.open: x', '- new: Saver in src/save; decides: x', 'and more words', '', 'Stray words.'], '## Not there\n\nx')));
     const own = (selector: string): string[] => all(`${selector} .cr-finding`).map((one) => `${one.querySelector('[aria-label]')!.getAttribute('aria-label')}: ${one.textContent}`);

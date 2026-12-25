@@ -47,6 +47,19 @@ describe('checkChange', () => {
     expect(check('- change: Saver.save: x\n- gone: Saver\n- change: Editor: x').changed[0]?.standing).toBe('contradicts');
   });
 
+  it('contradicts a member that goes while somebody the plan does not name calls it', () => {
+    const [saver, ...others] = FACTS.names;
+    const facts = { ...FACTS, names: [{ ...saver!, memberUsers: { save: ['src/app/editor.ts', 'src/main.ts'] } }, ...others] };
+    expect(said(check('- gone: Saver.save', facts))[0]).toContain('contradicts: Saver.save goes, but these files use it, and no line says what becomes of them: src/app/editor.ts.');
+    expect(check('- gone: Saver.save\n- change: Editor: x', facts).findings).toEqual([]);
+  });
+
+  it('does not take a member of another component for one of the named one in a page text', () => {
+    const text = (words: string, facts = FACTS): readonly string[] => check(`- change: Saver.save: x\n\n<!-- page: a.md; was: ## Parts -->\n\n\`\`\`\`markdown\n## Parts\n\n${words}\n\`\`\`\``, facts).findings.map(({ kind, names }) => `${kind} ${names.name}`);
+    expect(text('`Saver.open()` and `Saver.save`, in `Saver.ts`.')).toEqual(['text_names_unknown Saver.open']);
+    expect(text('`Saver.open()`', { ...FACTS, names: FACTS.names.map((one) => ({ ...one, isOpen: true as const })) })).toEqual([]);
+  });
+
   it('takes a component that goes and comes for a moved one', () => {
     expect(check('- gone: Saver\n- new: Saver in src/app').findings).toEqual([]);
   });
@@ -106,7 +119,7 @@ describe('checkChange', () => {
     const pages = (heading: string): string => `\n<!-- page: a.md -->\n\n\`\`\`markdown\n${heading}\n\n\`Saver\` writes, \`QueueOfSaves\` waits.\n\`\`\``;
     const checked = check(pages('## Parts'));
     expect(checked.pages.map(({ title, blocks }) => [title, blocks.map(({ fate }) => fate)])).toEqual([['Saving', ['same', 'same', 'same']]]);
-    expect(said(checked)).toEqual(['noted: These names of the new text were not found among the exported names, and the page does not have them today: QueueOfSaves']);
+    expect(said(checked)).toEqual(['noted: These names of the new text were not found in the code, and the page does not have them today: QueueOfSaves']);
     expect(check(pages('## Other'))).toMatchObject({ pages: [], pagesNotCompared: ['a.md'], findings: [{}, { kind: 'no_section' }] });
   });
 });

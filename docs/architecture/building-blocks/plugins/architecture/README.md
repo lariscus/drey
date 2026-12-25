@@ -70,7 +70,7 @@ From a component that is picked one goes into it. `insideOf` chooses its members
 
 ### `Report` and `PagePanel`: the change in words
 
-`Report` stands above the picture and takes at most half of the height. What does not fit the code stands on top, each point with the line of the plan. A name leads to its box and to its place on the page; a line of who is affected opens the code. `PagePanel` shows the page the change alters, at the place that speaks of what was clicked, and `Beside` lets the owner choose between it and the details. If no page names what was clicked, the page stays as it is and a line says so.
+`Report` stands above the picture and takes at most half of the height. What does not fit the code stands on top, each point with the line of the plan. A name leads to its box and to its place on the page; a line of who is affected opens the code. `PagePanel` shows the page the change alters, at the place that speaks of what was clicked, and `Beside` lets the owner choose between it and the details. If no page names what was clicked, the page stays as it is and a line says so. A page whose new text could not be put into it is not shown at all: the reason stands in its place, because its text of today would pass for the planned one.
 
 A page belongs to a component when it has the name in code signs. A heading counts more than the row of a table, and that more than a mention (`pagesNaming`). A page the change alters comes before all others.
 
@@ -86,7 +86,7 @@ A page belongs to a component when it has the name in code signs. A heading coun
 
 `Looks` puts a change on the function whose picture has most of what the change names. `pictureWith` marks there what changes or goes and gives each new component a free place beside those it is connected with. What the change names and the picture does not have is listed below it. If no function has any of it, the components of the change are drawn as `pictureOf` chooses them. The picture of the whole project and that of a neighbour keep the report, but mark nothing.
 
-`usersOfChange` names who calls exactly the member or channel that changes. Other files that use its component are only counted, because a call can be there that nobody could trace.
+`usersOfChange` names who calls exactly the member or channel that changes. Who speaks to an interface that several classes answer for *may use* it, and is named with these words. Other files that use its component are only counted, because a call can be there that nobody could trace. The calls the reader could not place at all, but that have the name of what changes, are named with their line. A component is called *not affected* only when none of this holds for it.
 
 ### `CodeMap`, `pictureOf`, `layOut` and `Lines`: the picture
 
@@ -100,7 +100,7 @@ A page belongs to a component when it has the name in code signs. A heading coun
 
 ### `Projects`, `Readings`, `Looks` and `Pages`: the main process part
 
-`Projects` lists the git repositories among the folders of the open workspace. No request can name any other folder. The file of a change belongs to the repository it lies in. `Readings` has the commit read that is checked out, one at a time, and keeps the facts. `Looks` answers for a component or a change; without facts it says `unread` of every component of a change. Beside the commit `Readings` names the files that differ from it in the working folder, because a line number can be wrong there. `Pages` reads the files below `docs/architecture` as they lie in the folder, so a page that is not committed is seen too.
+`Projects` lists the git repositories among the folders of the open workspace. No request can name any other folder. The file of a change belongs to the repository it lies in. `Readings` has the commit read that is checked out, one at a time, and keeps the facts. `Looks` answers for a component or a change; without facts it says `unread` of every component of a change. Beside the commit `Readings` names the files that differ from it in the working folder, because a line number can be wrong there. When git gives no answer, that is not taken for an empty one: the window says that it is not known, and the next look asks again. `Pages` reads the files below `docs/architecture` as they lie in the folder, so a page that is not committed is seen too.
 
 ## Runtime view
 

@@ -238,7 +238,7 @@ host.append(report.element);
 report.update({ key: planId, change, outcome: { kind: 'confirmed', by: 'Kim', at: new Date().toISOString() } });
 ```
 
-- Without facts of the code the report says *Not checked*, never that all is well. `notAffected` is the caller's: leave it out when nobody has checked it.
+- Without facts of the code the report says *Not checked*, never that all is well. `notAffected` is the caller's: leave it out when nobody has checked it. An entry of `change.affected` with `may: true` is drawn as *may use* (SDK 1.233), and calls in `change.unsure` are named instead of *Nobody*.
 - An action without a callback is greyed with its reason; `closed` gives a reason of your own. No callback at all makes a report to read.
 - Every callback gets the `key` of the report that was on screen when the user pressed; `onConfirm` then gets `true` when something contradicts and the user confirms anyway. A callback that answers `false` or fails is shown as failed. After a success *Confirm* and *Send back* rest until your next `update`; what was decided comes back in its `outcome`.
 - A verdict `fits` is drawn as one line only when nothing speaks against it: no decision that changes or is new, and no finding heavier than a note. Everything else is the whole report.

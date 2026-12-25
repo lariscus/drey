@@ -1134,11 +1134,13 @@ their neighbours instead.
 
 - **The report** above the picture says why, what is new, changed and gone, who
   else is affected and which decisions it rests on. What does not fit the code
-  stands on top in red; *line 12* opens that line of the plan. The arrow beside
+  stands on top in red; *line 12* opens that line of the plan. *May use* means that
+  the code does not say which of several is called there. The arrow beside
   the title folds the report, the cross at the right closes the change.
 - **Click a name** in the report or in the picture: at the right opens the page of
   `docs/architecture` that the change alters, at the place that speaks of it. If
-  several pages do, their title opens a list.
+  several pages do, their title opens a list. If the new text does not fit into the
+  page, you read the reason instead.
 - ***Changes*** marks the words that change, ***Final*** shows the page as it will
   read, and the two arrows go from one change to the next.
 - ***Details*** beside *Page* shows the steps, or what you clicked.

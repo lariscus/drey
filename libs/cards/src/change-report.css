@@ -73,6 +73,7 @@
   color: var(--success);
 }
 
+.cr-state.is-partly,
 .cr-state.is-refused,
 .cr-state.is-contradicts,
 .cr-state.is-not_found {

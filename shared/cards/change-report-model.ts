@@ -28,7 +28,7 @@ export interface ReportFinding {
 }
 
 /** A sentence of the card itself. */
-export type ReportNote = 'nothing' | 'nobody' | 'no_decisions' | 'not_checked' | 'affected_intro' | 'users_unknown' | 'left_out' | 'other_users';
+export type ReportNote = 'nothing' | 'nobody' | 'no_decisions' | 'not_checked' | 'affected_intro' | 'users_unknown' | 'left_out' | 'other_users' | 'unsure';
 
 export type ReportSays =
   | { readonly kind: 'text'; readonly text: string }
@@ -36,7 +36,7 @@ export type ReportSays =
   | { readonly kind: 'component'; readonly name: string; readonly folder: string; readonly decides: string; readonly doesNotDecide: string }
   | { readonly kind: 'edge'; readonly from: string; readonly to: string; readonly member: string }
   | { readonly kind: 'item'; readonly name: string; readonly file: string; readonly text: string; readonly movesTo: string | null }
-  | { readonly kind: 'affected'; readonly names: readonly string[]; readonly file: string; readonly uses: string }
+  | { readonly kind: 'affected'; readonly names: readonly string[]; readonly file: string; readonly uses: string; readonly may: boolean }
   | { readonly kind: 'decision'; readonly id: string; readonly stance: PlannedDecision['stance']; readonly text: string; readonly path: string | null }
   /** `of`: so many there are in the picture; null = nobody said. */
   | { readonly kind: 'names'; readonly names: readonly string[]; readonly of: number | null }
@@ -77,6 +77,8 @@ export interface ReportState {
   readonly n: number;
   /** Every line was looked up: only that some of the code was not read keeps it from `agrees`. */
   readonly isOnlyLeftOut?: boolean;
+  /** The page texts of the plan have `n` names that nobody found. */
+  readonly isNames?: boolean;
 }
 
 export interface ChangeReport {
@@ -167,6 +169,10 @@ function stateOf(checked: CheckedChange): ReportState {
   if (notFound > 0) {
     return { kind: 'not_found', n: notFound };
   }
+  const unknown = checked.findings.filter(({ kind }) => kind === 'text_names_unknown').flatMap(({ names }) => (names.name ?? '').split(', '));
+  if (unknown.length > 0) {
+    return { kind: 'partly', n: new Set(unknown).size, isNames: true };
+  }
   return isAllChecked(checked) ? { kind: 'agrees', n: 0 } : { kind: 'partly', n: 0, isOnlyLeftOut: isAllLooked(checked) };
 }
 
@@ -221,12 +227,13 @@ function partsOf(checked: CheckedChange, findings: Findings, view: ChangeReportV
 }
 
 /** Who uses what changes. "Nobody" is said only when that was looked up for all of it. */
-function affectedOf({ change, affected, codeUnread, usersUnknown, leftOut }: CheckedChange, { alsoServes = [], otherUsers = 0 }: ChangeReportView): ReportPart {
+function affectedOf({ change, affected, codeUnread, usersUnknown, leftOut, unsure = [] }: CheckedChange, { alsoServes = [], otherUsers = 0 }: ChangeReportView): ReportPart {
   if (codeUnread !== null || isRefused(change.findings)) {
     return { id: 'affected', by: 'nobody', entries: [note('not_checked')] };
   }
-  const gaps = [...(otherUsers > 0 ? [note('other_users', [], otherUsers)] : []), ...(usersUnknown.length > 0 ? [note('users_unknown', usersUnknown)] : []), ...(leftOut.length > 0 ? [note('left_out', leftOut)] : [])];
-  const found = affected.map(({ names, file, uses }) => entry({ kind: 'affected', names, file, uses }));
+  const places = unsure.map(({ file, line }) => `${file}:${line}`);
+  const gaps = [...(places.length > 0 ? [note('unsure', places)] : []), ...(otherUsers > 0 ? [note('other_users', [], otherUsers)] : []), ...(usersUnknown.length > 0 ? [note('users_unknown', usersUnknown)] : []), ...(leftOut.length > 0 ? [note('left_out', leftOut)] : [])];
+  const found = affected.map(({ names, file, uses, may }) => entry({ kind: 'affected', names, file, uses, may: may === true }));
   const serves = alsoServes.length === 0 ? [] : [entry({ kind: 'functions', functions: alsoServes })];
   const entries = [...(found.length > 0 ? [note('affected_intro'), ...found] : gaps.length > 0 ? [] : [note('nobody')]), ...serves, ...gaps];
   return { id: 'affected', by: found.length === 0 && gaps.length > 0 ? 'nobody' : 'check', entries };

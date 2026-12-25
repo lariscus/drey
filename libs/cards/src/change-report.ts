@@ -122,7 +122,7 @@ class ChangeReportCard implements ChangeReportHandle {
       return el('span', 'cr-state is-wrong', icon('circle-alert', 16), el('span', '', t('cards.change.state.wrong', { n })));
     }
     const kind = isBeside && state.isOnlyLeftOut === true ? 'agrees' : state.kind;
-    const { icon: name, key } = STATES[kind];
+    const { icon: name, key } = state.isNames === true ? { icon: 'circle-alert', key: 'cards.change.state.names' as const } : STATES[kind];
     const node = el('span', `cr-state is-${kind}`, icon(name, 16), el('span', '', t(key, { n: state.n })));
     node.title = t('cards.change.state.hint');
     return node;

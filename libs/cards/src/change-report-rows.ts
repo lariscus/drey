@@ -32,6 +32,7 @@ const NOTES = {
   users_unknown: 'cards.change.note.users_unknown',
   left_out: 'cards.change.note.left_out',
   other_users: 'cards.change.note.other_users',
+  unsure: 'cards.change.note.unsure',
 } as const satisfies Record<ReportNote, MessageKey>;
 
 const STANCES = {
@@ -48,6 +49,8 @@ const BY = {
 
 /** So many affected files or names stand there at once; the rest opens below them. */
 const SHOWN = 8;
+/** So many calls that could not be placed are named; the tooltip has all. */
+const SHOWN_PLACES = 3;
 
 export function drawParts(deps: RowsDeps, parts: readonly ReportPart[]): HTMLElement {
   // Two columns where there is room: what the plan does, and what it meets.
@@ -121,7 +124,8 @@ const isAt = (own: string, wrong: readonly string[]): boolean => wrong.some((one
 /** Above a picture the files nobody read are counted: the picture has their list. */
 function drawNote({ t, beside }: RowsDeps, { note, names, n }: Extract<ReportSays, { kind: 'note' }>): HTMLElement {
   const all = words(names.join(', '));
-  const node = el('span', 'cr-quiet', beside !== null && note === 'left_out' ? t('cards.change.note.left_out_count', { n }) : t(NOTES[note], { names: all, n }));
+  const some = note === 'unsure' && names.length > SHOWN_PLACES ? `${words(names.slice(0, SHOWN_PLACES).join(', '))}, …` : all;
+  const node = el('span', 'cr-quiet', beside !== null && note === 'left_out' ? t('cards.change.note.left_out_count', { n }) : t(NOTES[note], { names: some, n }));
   node.title = all;
   return node;
 }
@@ -165,8 +169,9 @@ function drawItem(deps: RowsDeps, { name: own, file, text, movesTo }: Extract<Re
   ];
 }
 
-function drawAffected(deps: RowsDeps, { names, file, uses }: Extract<ReportSays, { kind: 'affected' }>): readonly Child[] {
+function drawAffected(deps: RowsDeps, { names, file, uses, may }: Extract<ReportSays, { kind: 'affected' }>): readonly Child[] {
   const { t, beside } = deps;
+  const how = may ? 'cards.change.may_use' : 'cards.change.uses';
   const open = beside?.onOpenFile;
   if (open !== undefined) {
     const nodes = (names.length === 0 ? [file.slice(file.lastIndexOf('/') + 1)] : names).flatMap((one, at) => {
@@ -174,10 +179,10 @@ function drawAffected(deps: RowsDeps, { names, file, uses }: Extract<ReportSays,
       node.title = words(file);
       return [at === 0 ? '' : ', ', node];
     });
-    return sentence(t, 'cards.change.uses', { name: el('span', '', ...nodes), what: words(uses) });
+    return sentence(t, how, { name: el('span', '', ...nodes), what: words(uses) });
   }
   const who = names.length === 0 ? el('strong', '', words(file)) : el('span', '', ...names.flatMap((one, at) => [at === 0 ? '' : ', ', name(deps, one, [])]));
-  return [...sentence(t, 'cards.change.uses', { name: who, what: words(uses) }), ...(names.length === 0 ? [] : [' ', el('span', 'cr-place', words(file))])];
+  return [...sentence(t, how, { name: who, what: words(uses) }), ...(names.length === 0 ? [] : [' ', el('span', 'cr-place', words(file))])];
 }
 
 /** A name of the code. Where a changed page speaks of it, it leads there. */

@@ -78,7 +78,7 @@ const RULES = {
   no_decision: contradicts((name) => `There is no decision ${name}.`),
   decision_ended: contradicts((name, other) => `${name} does not hold any more. Its status is "${other}".`),
   decision_not_accepted: noted((name, other) => `The status of ${name} is "${other}".`),
-  text_names_unknown: noted((name) => `These names of the new text were not found among the exported names, and the page does not have them today: ${name}`),
+  text_names_unknown: noted((name) => `These names of the new text were not found in the code, and the page does not have them today: ${name}`),
   text_names_gone: noted((name) => `The new text still names ${name}, which goes.`),
   text_without_new: noted((name) => `No page text names the new component ${name}.`),
 

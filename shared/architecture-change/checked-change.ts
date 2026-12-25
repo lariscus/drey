@@ -1,4 +1,5 @@
 import type { ChangedPage } from './changed-page';
+import type { CodeSpot } from './code-facts';
 import type { Finding } from './findings';
 import type { PlannedChange, PlannedComponent, PlannedDecision, PlannedEdge, PlannedItem } from './planned-change';
 
@@ -17,6 +18,13 @@ export interface Affected {
   readonly names: readonly string[];
   /** The component it uses. Whether it uses the member that changes is not known. */
   readonly uses: string;
+  /** Several can be the one it calls, and what changes is among them. */
+  readonly may?: true;
+}
+
+/** A call nobody could place, of something with the name of a member that changes: it can mean that one. */
+export interface UnsureCall extends CodeSpot {
+  readonly member: string;
 }
 
 /** A planned change after it was compared with the code and the pages. */
@@ -31,6 +39,8 @@ export interface CheckedChange {
   readonly affected: readonly Affected[];
   /** Targets whose users are not known. While one stands here, `affected` is not all there is. */
   readonly usersUnknown: readonly string[];
+  /** Calls that can mean what changes. While one stands here, `affected` is not all there is. */
+  readonly unsure?: readonly UnsureCall[];
   /** Each page of the change that could be compared, with its new text woven in. */
   readonly pages: readonly ChangedPage[];
   /** The pages that could not be: the findings say why. */

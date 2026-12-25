@@ -119,6 +119,8 @@ out: `ipc` with the parts at both sides of the channels (`window`, `main`); `sdk
 interface and `serves`, by the name of a part with plugins the part that serves it; `quiet` with connections that are
 only listed and not drawn, `"Window > Shared logic"`.
 
+A name in `folders` has at most one star, a folder at most four, and all parts together have at most 200 folders.
+
 The numbers are never written: how many files and lines a part has, and how many files import something from another
 part, is counted in the code. A folder that belongs to no part is named below the picture.
 
@@ -126,7 +128,8 @@ part, is counted in the code. A folder that belongs to no part is named below th
 
 Each reading of the code checks every file again. **Nothing that is wrong is left out silently.**
 
-A file whose form is wrong gives no picture. Its name stays in the list, with every fault: a field that is missing, a
+A file whose form is wrong gives no picture. So does one with a list of more than 200 entries or a text of more than
+2,000 letters. Its name stays in the list, with every fault: a field that is missing, a
 field nobody knows, a component that stands in two lanes or in the place of another, a step that names a component in no
 lane. A file that a group names and that is not there is said there too, and so is a file no group names, a component
 under `blocks` that no picture of the group shows, and a sentence whose connection does not exist.
