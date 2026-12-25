@@ -236,6 +236,11 @@ export class CommentsService implements OnDestroy {
     };
   }
 
+  /** The view shows no note but a plugin's document, whose own list marks it (ADR-0163). */
+  leave(view: EditorView): void {
+    this.views.delete(view);
+  }
+
   private keyOf(view: EditorView): string | undefined {
     return this.views.get(view)?.() ?? undefined;
   }

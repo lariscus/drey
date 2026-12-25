@@ -3,12 +3,15 @@
 import type { I18n, MessageKey } from '../../../shared/i18n';
 import { isLoud, type ReportFinding } from '../../../shared/cards/change-report-model';
 import { withNamedSigns } from '../../../shared/architecture-change';
+import type { CommentPort } from './change-report-comments';
 
 export interface ChangeReportDeps {
   readonly t: I18n['t'];
   readonly icon: (name: string, size?: number) => Element;
   /** Draws a diagram, or shows `asText` where it cannot be drawn. Without it a diagram stands as its text. */
   readonly diagram?: (source: string, asText: () => HTMLElement) => HTMLElement;
+  /** The report takes comments. */
+  readonly comments?: CommentPort;
 }
 
 export type Child = Node | string;

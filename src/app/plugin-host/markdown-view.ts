@@ -1,7 +1,12 @@
 import { ApplicationRef, ComponentRef, EnvironmentInjector, Injector, createComponent } from '@angular/core';
+import type { EditorView } from '@codemirror/view';
 import { textColourAt, type TextColour } from '@markdown-surface/text-colour';
 import type { ToolbarAction } from '@markdown-surface/toolbar-commands';
-import type { MarkdownFormatAction, MarkdownViewHandle, MarkdownViewOptions } from '../../../shared/plugin-api/renderer';
+import type { CommentsHere, MarkdownFormatAction, MarkdownViewHandle, MarkdownViewOptions } from '../../../shared/plugin-api/renderer';
+// eslint-disable-next-line drey/module-barrel -- through the barrel this import closes a runtime ring (check-cycles)
+import { CommentsService } from '../comments/comments.service';
+// eslint-disable-next-line drey/module-barrel -- through the barrel this import closes a runtime ring (check-cycles)
+import { CommentLists } from '../comments/documents';
 import { MarkdownToolbar } from '../editor/markdown-toolbar';
 import { MarkdownSurface } from '../editor/markdown-surface/markdown-surface';
 
@@ -80,6 +85,12 @@ export function mountMarkdownView(injector: Injector, opts: MarkdownViewOptions)
     toolbarRef.changeDetectorRef.detectChanges();
   }
 
+  const comments = opts.comments === undefined || surface.view === undefined ? null : tieComments(injector, surface.view, element, opts.comments, (room) => ref.setInput('reviewRoom', room));
+  if (comments !== null) {
+    const moved = surface.docChanged.subscribe(() => comments.moved());
+    subscriptions.push(moved);
+  }
+
   let disposed = false;
   return {
     element,
@@ -112,6 +123,7 @@ export function mountMarkdownView(injector: Injector, opts: MarkdownViewOptions)
         return;
       }
       disposed = true;
+      comments?.dispose();
       for (const sub of subscriptions) {
         sub.unsubscribe();
       }
@@ -124,4 +136,10 @@ export function mountMarkdownView(injector: Injector, opts: MarkdownViewOptions)
       element.remove();
     },
   };
+}
+
+/** The view takes the comments of a plugin's list (SDK 1.236); a note's never show in it. */
+function tieComments(injector: Injector, view: EditorView, element: HTMLElement, here: CommentsHere, room: (room: 'inline' | 'none') => void): ReturnType<CommentLists['tieView']> {
+  injector.get(CommentsService).leave(view);
+  return injector.get(CommentLists).tieView(view, element, here, (on) => room(on ? 'inline' : 'none'));
 }

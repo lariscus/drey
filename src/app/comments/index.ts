@@ -12,5 +12,6 @@ export type { ReviewDoc, PlacedThread, ThreadPlace } from './review-doc';
 export { registerCommentsEditor } from './comments-editor';
 export { commentAge, linkSegments, type CommentAge, type TextSegment } from './comment-format';
 export { mountReviewLane, type LaneEntry, type PlaceRow } from './review-lane';
+export { CommentLists } from './documents';
 export { ReviewMenu } from './review-menu';
 export { DiagramChange } from './diagram-change';

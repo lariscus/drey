@@ -4,6 +4,7 @@ import { ownerOf } from '../../../shared/architecture-change';
 import type { ChangeReportCallbacks } from '../../../shared/cards';
 import type { ReportEntry, ReportNote, ReportPart, ReportPartId, ReportSays } from '../../../shared/cards/change-report-model';
 import type { MessageKey } from '../../../shared/i18n';
+import { partKey, putButton } from './change-report-comments';
 import { button, el, findingsList, sentence, sign, words, type ChangeReportDeps, type Child } from './change-report-dom';
 
 export interface RowsDeps extends ChangeReportDeps {
@@ -13,7 +14,7 @@ export interface RowsDeps extends ChangeReportDeps {
   readonly beside: Pick<ChangeReportCallbacks, 'onOpenFile' | 'onShowFunction'> | null;
 }
 
-const PARTS = {
+export const PARTS = {
   why: 'cards.change.part.why',
   new: 'cards.change.part.new',
   changed: 'cards.change.part.changed',
@@ -65,8 +66,10 @@ function drawPart(deps: RowsDeps, { id, by, entries }: ReportPart): HTMLElement 
   // Only the long part folds: what is said after it stays in sight.
   const last = entries.map(({ says }) => says.kind).lastIndexOf('affected') + 1;
   const body = id === 'affected' ? [...folded(deps, rows.slice(0, last)), ...rows.slice(last)] : rows;
-  const row = el('div', 'cr-row', el('dt', '', t(PARTS[id]), sign(icon(BY[by].icon, 16), 'cr-by', t(BY[by].key))), el('dd', '', ...body));
+  const words = el('dd', '', ...body);
+  const row = el('div', 'cr-row', el('dt', '', t(PARTS[id]), sign(icon(BY[by].icon, 16), 'cr-by', t(BY[by].key))), words);
   row.dataset['part'] = id;
+  putButton(deps, row, { part: partKey(deps.comments, id), heading: t(PARTS[id]), passage: words });
   return row;
 }
 

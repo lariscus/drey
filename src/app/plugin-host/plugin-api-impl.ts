@@ -58,6 +58,7 @@ import { createTranscript, diagramBlock, DiagramFrame } from '../transcript';
 import { ComposerChipsService, CardRenderersService, ComposerRegistryService, ConversationChatsService, ConversationContextService, ConversationPartsService, ConversationTurnsService, liveDocOf, ModelConversations, TurnVaultsService } from '../conversation';
 import { createBoard, createBoardMemories } from '@board-surface/index';
 import { mountMarkdownView } from './markdown-view';
+import { withComments } from './report-comments';
 import { StatusItemsService } from './status-items.service';
 import { SectionStatesService } from './section-states.service';
 import { MetaBarItemsService } from './meta-bar-items.service';
@@ -70,6 +71,8 @@ import { ConversationTargetsService } from './conversation-targets.service';
 import { CONVERSATION_HOST_DESCRIPTOR } from './builtin-conversation-host';
 // eslint-disable-next-line drey/module-barrel -- through the barrel this import closes a runtime ring (check-cycles)
 import { CommentRevisers } from '../comments/comment-revisers.service';
+// eslint-disable-next-line drey/module-barrel -- through the barrel this import closes a runtime ring (check-cycles)
+import { CommentLists } from '../comments/documents';
 // eslint-disable-next-line drey/module-barrel -- through the barrel this import closes a runtime ring (check-cycles)
 import { ReviewRegistry } from '../comments/review-registry.service';
 // eslint-disable-next-line drey/module-barrel -- through the barrel this import closes a runtime ring (check-cycles)
@@ -657,8 +660,13 @@ export class PluginApiFactory {
         createDecisionCard: (view, callbacks, begun) => createDecisionCard(view, { t: (key, params) => this.i18n.facade.t(key, params), icon: (name, size) => createIconElement(name, size) }, callbacks, begun),
         // req-896: the one plan card, its words from the catalog and its icons the host's.
         createPlanCard: (view, callbacks) => createPlanCard(view, { t: (key, params) => this.i18n.facade.t(key, params), icon: (name) => createIconElement(name) }, callbacks),
-        createChangeReport: (view, callbacks) => createChangeReport(view, this.changeReportDeps(), callbacks),
-        createChangedPage: (view) => createChangedPage(view, this.changeReportDeps()),
+        createCommentList: (spec) => {
+          const handle = this.appInjector.get(CommentLists).create(spec);
+          track(() => handle.dispose());
+          return handle;
+        },
+        createChangeReport: (view, callbacks, comments) => withComments(this.appInjector, comments, this.changeReportDeps(), (deps) => createChangeReport(view, deps, callbacks)),
+        createChangedPage: (view, comments) => withComments(this.appInjector, comments, this.changeReportDeps(), (deps) => createChangedPage(view, deps)),
         terminal: this.terminals,
         setPanelMaximized: (widgetId, maximized) => this.dock.setMaximized(widgetId, maximized),
         panelMaximized: (widgetId) => this.dock.isMaximized(widgetId),

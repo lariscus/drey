@@ -6,6 +6,7 @@ import { KeybindingService } from '../keybindings';
 import { EditorContextMenuRegistry, EditorExtensionRegistry } from '../plugin-host';
 import { EditTargetService } from '../services/edit-target.service';
 import { CommentsService } from './comments.service';
+import { CommentLists } from './documents';
 import { mountReviewInlineCard } from './review-inline-cards';
 import { mountReviewLane } from './review-lane';
 
@@ -26,6 +27,7 @@ import { mountReviewLane } from './review-lane';
 export function registerCommentsEditor(): void {
   const registry = inject(EditorExtensionRegistry);
   const comments = inject(CommentsService);
+  const lists = inject(CommentLists);
   const i18n = inject(I18nService);
   const editTarget = inject(EditTargetService);
   const injector = inject(Injector);
@@ -34,9 +36,10 @@ export function registerCommentsEditor(): void {
     // The surface's cards in the lane, once the lane stood.
     let cards: ReturnType<typeof mountReviewLane> | null = null;
     return reviewMarks({
-      onActivate: (id) => comments.activate(id),
+      // A plugin's document has no key; its page hears the click itself.
+      onActivate: (id) => (keyOf() === null ? undefined : comments.activate(id)),
       onMapped: (view, _marks, changes) => comments.onMapped(view, changes),
-      attach: (view) => comments.attach(view, keyOf),
+      attach: (view) => (lists.viewPlace(view) === null ? comments.attach(view, keyOf) : () => undefined),
       lane: {
         onHover: (id) => comments.hover(keyOf(), id),
         onLayout: (layout) => cards?.setLayout(layout),
@@ -54,13 +57,15 @@ export function registerCommentsEditor(): void {
       // D-278: no `onHover` where the cards stand in the text — marking a change moves the lines, and what the
       // pointer rests on with them; there a click marks.
       inline: {
-        mountCard: (dom, id, view) => mountReviewInlineCard(injector, dom, id, view, keyOf),
+        mountCard: (dom, id, view) => lists.viewPlace(view)?.mountCard(dom, id) ?? mountReviewInlineCard(injector, dom, id, view, keyOf),
       },
     });
   });
   // D-179: the field to type into opens at the passage — in the lane, or in the text under it (req-832, board G, H).
   const addComment = (view: EditorView): void => {
-    comments.commentOnSelection(view);
+    if (!lists.start(view.dom)) {
+      comments.commentOnSelection(view);
+    }
   };
   inject(KeybindingService).register({
     id: 'comments.add',
@@ -68,7 +73,7 @@ export function registerCommentsEditor(): void {
     keybinding: 'Mod+Alt+M',
     run: () => {
       const view = editTarget.view;
-      if (view !== null) {
+      if (!lists.start() && view !== null) {
         addComment(view);
       }
     },
@@ -77,7 +82,7 @@ export function registerCommentsEditor(): void {
     (target) => {
       const host = target.surface === 'editor' ? target.target.closest('.cm-editor') : null;
       const view = host === null ? null : EditorView.findFromDOM(host as HTMLElement);
-      if (view === null || !comments.canCommentAt(view)) {
+      if (view === null || !(comments.canCommentAt(view) || lists.canStart(view))) {
         return [];
       }
       return [{ label: i18n.t('comments.menu.add'), icon: 'message-square', commandId: 'comments.add', group: 'selection', run: () => addComment(view) }];
