@@ -164,7 +164,8 @@ export class UsageReader {
     const symbol = this.symbolOf(node);
     const key = this.keyIn(symbol);
     if (key !== undefined) {
-      this.count(key, here, kind);
+      // A member is reached through a value somebody else made: nothing of its file runs because of it.
+      this.count(key, here, this.isMember(symbol) ? 'types' : kind);
       return;
     }
     const from = symbol?.declarations?.map((declaration) => this.importedFrom(declaration)).find((found) => found !== null);
@@ -199,6 +200,12 @@ export class UsageReader {
   private keyIn(symbol: ts.Symbol | undefined): string | undefined {
     const end = symbol !== undefined && (symbol.flags & this.typescript.SymbolFlags.Alias) !== 0 ? this.checker.getAliasedSymbol(symbol) : symbol;
     return end?.declarations?.map((declaration) => this.keyOf.get(declaration)).find((found) => found !== undefined);
+  }
+
+  private isMember(symbol: ts.Symbol | undefined): boolean {
+    const t = this.typescript;
+    const declared = symbol?.declarations?.find((declaration) => this.keyOf.has(declaration));
+    return declared !== undefined && (t.isClassElement(declared) || t.isTypeElement(declared));
   }
 
   private symbolOf(node: ts.Identifier): ts.Symbol | undefined {

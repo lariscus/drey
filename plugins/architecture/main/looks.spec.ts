@@ -27,7 +27,7 @@ const withBoth = factsWith({
 
 const looksOver = (facts: TreeFacts | null): Looks =>
   new Looks({ code: () => Promise.resolve(facts === null ? null : { commit: 'c', at: '', facts, map: new CodeMap(facts), unread: [] }) });
-const change = (...lines: string[]): string => ['# A change', '', '### Architecture change', '', '- verdict: changes', '- why: Because.', ...lines, '', '<!-- end of pages -->', ''].join('\n');
+const change = (...lines: string[]): string => ['# A change', '', '### Architecture change', '', '- verdict: changes', '- why: Because.', '- asks: behaviour; missing: "Something is new about the parts here."', ...lines, '', '<!-- end of pages -->', ''].join('\n');
 const names = (list: readonly Component[]): string[] => list.map(({ name }) => name);
 
 async function pictureOf(facts: TreeFacts | null, wanted: string | { readonly id: string }): Promise<Picture> {

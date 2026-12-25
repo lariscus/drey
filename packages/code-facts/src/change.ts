@@ -12,6 +12,8 @@ export interface EdgeChange {
   readonly runtime: boolean;
   /** One use: `<file> > <file> [<names>]`. */
   readonly at: string;
+  /** Every import that crosses it, `<file> > <file>`; absent = not kept. */
+  readonly uses?: readonly string[];
   /** How many others already used the target before. */
   readonly others: number;
 }
@@ -41,6 +43,8 @@ export interface NewDeclaration {
   readonly file: string;
   readonly name: string;
   readonly kind: DeclarationKind;
+  /** The other parts that use it; absent = not looked up. */
+  readonly parts?: readonly string[];
 }
 
 export interface GoneDeclaration extends NewDeclaration {

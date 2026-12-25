@@ -16,7 +16,7 @@ const facts = factsWith({
 });
 
 const compare = (code: typeof facts, ...lines: string[]): CheckedChange => {
-  const text = ['# A change', '', '### Architecture change', '', '- verdict: changes', '- why: Because.', ...lines, '', '<!-- end of pages -->', ''].join('\n');
+  const text = ['# A change', '', '### Architecture change', '', '- verdict: changes', '- why: Because.', '- asks: behaviour; missing: "Something is new about the parts here."', ...lines, '', '<!-- end of pages -->', ''].join('\n');
   return checkChange(parseChange(text), changeFactsOf(code, []), () => null);
 };
 const usersOf = (...lines: string[]): Users => usersOfChange(new CodeMap(facts), compare(facts, ...lines));

@@ -20,6 +20,9 @@ others. A file of its own is named `<something>.change.md`; Drey offers to show 
 
 - verdict: changes
 - why: A save gives up when another program holds the note. You have to notice it and press Ctrl+S again.
+- asks: behaviour; false: "A save that finds the note locked fails with an error." in
+  docs/architecture/capabilities/saving.md
+- asks: component; missing: "A queue decides when a locked save is tried again."
 - new: SaveRetryQueue in src/app/services; decides: when a locked save is tried again; not: whether the file may be replaced
 - edge: EditorService -> SaveRetryQueue: later
 - change: NoteManager.saveNote: answers "locked", where it was an error
@@ -54,6 +57,7 @@ lines, set in by two spaces. The list ends at the first page line or at the next
 |---|---|---|
 | `verdict` | `fits`, or `changes` | once |
 | `why` | The reason, for somebody who does not know the code | once |
+| `asks` | Which sentence about the architecture becomes false or is missing: see below | with `changes` at least once, with `fits` never |
 | `new` | `Name in folder; decides: ...; not: ...` for a component, `Component.member: ...` for a member, `note:save: ...` for a channel | any |
 | `edge` | `A -> B: member`: A begins to use this member of B. The member can be left out | any |
 | `change` | `Component: ...` or `Component.member: ...`: what becomes different | any |
@@ -69,6 +73,32 @@ lines, set in by two spaces. The list ends at the first page line or at the next
 - A component that **moves** stands under `gone` and under `new` with the same name.
 - A **channel** such as `note:save` and a **command** such as `terminal.openAt` stand under `new`, `change` and `gone` by
   their id. A command whose first part is also an exported name is read as a member of that component.
+
+### What asks
+
+A person is asked because the picture he has of the project becomes wrong. An `asks` line says where, in one sentence he
+can judge without the code:
+
+```
+- asks: behaviour; false: "Only the active vault is watched." in docs/architecture/building-blocks/vault.md
+- asks: interface; missing: "The engine offers agents a tool that reads one skill."
+```
+
+The first word says what kind of change it is:
+
+| Word | Means |
+|---|---|
+| `interface` | An interface between components comes, goes or becomes different |
+| `behaviour` | A component does something else for those who use it, seen from the outside |
+| `component` | A component comes or goes |
+| `block` | A large functional block comes or goes |
+
+- `false` quotes a sentence that stands on the page now and is not true afterwards, as a whole and with at least three
+  words: a piece of a sentence can mean the opposite. The words are the ones of the page. Spaces, line breaks, the point
+  at the end and the signs of Markdown do not matter: `**active**` and `active` are the same.
+- `missing` is one whole sentence that is true afterwards and that no page says yet. It has at least five words and a
+  point, question mark or exclamation mark at its end.
+- The path is written as in a page line, without quotation marks around it.
 
 ## The page texts
 
@@ -126,6 +156,9 @@ member for sure, the calls nobody could place, the decisions, and what the readi
 `changeFactsOf` of `packages/code-facts` makes them from the facts of a commit. That reader also knows which channels
 there are; the check does not ask for them yet.
 
+- `asks` is looked up on the pages. A `false` sentence that the page does not say is a contradiction, and so is a `missing`
+  one that a page says already. Whoever checks names all architecture pages of the project. Without that list, or when
+  one of them could not be read, a `missing` sentence is `unchecked`.
 - Two more weights: `contradicts` when code, decisions or pages say otherwise, and `not_found`.
 - **A name that is not among the facts is "not found among the exported names".** The check never says that it does not
   exist.
@@ -159,6 +192,54 @@ have `asWritten`: they show lines of the file, and are no part of the page as it
 itself have the look `struck`. `unseen` is true when two texts differ only in spaces, empty lines or line ends. Two very
 long texts are given as gone and new, not word by word. A page that could not be compared is named in
 `pagesNotCompared`.
+
+## Comparing it with what was built
+
+`compareBuilt` holds a confirmed change against the code after building. It gets what the reader of code says of the change
+(`compareTrees`) and of the commits before and after it (`changeFactsOf`), all as data. Every line gets one item, except `asks` and a
+decision that `fits`, and so does every fact of the code that no line speaks of:
+
+| Standing | Means |
+|---|---|
+| `as_confirmed` | A line says it and the change proves it. That the code looks right is no proof: it may have done so before |
+| `not_planned` | The code has it and no line speaks of it |
+| `missing` | A line says it and the code speaks against it |
+| `not_proven` | The facts cannot say it; `seen` gives the reason |
+
+The verdict is `differs` when something is missing, or when something not planned has the level `stop`. It is `not_proven`
+when nothing differs but a line could not be proven, a file of the change was not read, or the plan is refused or has no
+line about code or decisions. Else it is `agrees`. Without a plan, and with one that `fits` or is refused, no line speaks of anything.
+
+**Levels.** `shared/architecture-levels` gives each fact one of three levels, and rules of the owner can move them. `stop`
+asks him, `list` is told, `silent` is neither. A new class is a component when the section *Building block view* of an
+architecture page or a picture beside the pages names it (`namedComponents`): one of them is a stop. Any other new class
+is a helper inside a component and is listed, but four new classes in one part are a large block and a stop. A component
+that goes is a stop when the pages name it or three other parts used it, so the pages before the change count as well.
+A new interface or type is a stop as soon as another part uses it, at run time or in types: two parts agree on it from
+then on. What does not stop: a new function that another part calls is listed, a new interface that stays inside its
+part is not told at all, and an interface that only takes on more is listed. The interface of code that
+decides who may do what is a stop with every change, also an optional addition: one more way to ask can be one more way in.
+
+**What a line speaks of.** In doubt a fact is not planned.
+
+- `new` speaks of a component of that name in that folder. One that stands elsewhere is missing, and `seen` says where it is.
+- A line about a whole component speaks of what its interface takes on and of what still fits its users. A member that is
+  gone or no longer fits its users needs a line with its name; else the fact stays and names it. A constructor and the
+  call of a function have no name a line could give: there the line about the whole component is enough.
+- `new` takes its component out of the count of a large block. The block is planned when fewer than four new classes
+  remain that no line speaks of; else it stays and names those. In the new file of a guard, `new` speaks of what else the
+  file offers as well.
+- `edge` speaks of a new connection between two parts when one of its uses runs between the files of both ends.
+- A fact that names only a file, such as a first use of the network, needs a line about a component in that file.
+- A package or a key of a file format has to stand in the plan in backticks or quotation marks.
+- Each `decision: new` speaks of one new record, and each `replaced` of the one that takes its place. `replaced` is as
+  confirmed when the status of the old one says that it has ended.
+
+**What cannot be proven.** A channel or a command is not among the exported names. A change inside a component leaves its
+file changed and its interface as it was. A component that is handed over while the program runs leaves no use in the code.
+Where several files export a name and no line gives a path, nobody knows which is meant; another component of the same
+name is never taken for the one that is planned. A file that was not changed at
+all is no such case: a `change` of its component is missing. Whether the pages read as planned is not compared.
 
 ## Weaving it in
 

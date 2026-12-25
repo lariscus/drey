@@ -1,6 +1,6 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
-import type { PageReading, ReadPage } from '../../../shared/architecture-change';
+import type { PageReading, PlannedChange, ReadPage } from '../../../shared/architecture-change';
 
 const PAGES = 'docs/architecture';
 /** Beyond these a project has something else in this folder than pages somebody reads. */
@@ -31,10 +31,12 @@ export class Pages {
     return read.flatMap(({ path: file, text }) => (typeof text === 'string' ? [{ path: file, text }] : []));
   }
 
-  /** The pages a change names, read before the check asks for them. */
-  async forChange(files: readonly string[]): Promise<ReadPage> {
-    const read = new Map(await Promise.all([...new Set(files)].map(async (file) => [file, await this.read(file)] as const)));
-    return (file) => read.get(file) ?? null;
+  /** What the check of a change asks for, read before it does: the pages it names, and all there are; null = too many to say that. */
+  async forChange({ pages, asks }: PlannedChange): Promise<{ readonly pageOf: ReadPage; readonly all: readonly string[] | null }> {
+    const all = await this.listed();
+    const named = [...pages.map(({ page }) => page), ...asks.map(({ page }) => page).filter((page) => page !== '')];
+    const read = new Map(await Promise.all([...new Set([...named, ...all])].map(async (file) => [file, await this.read(file)] as const)));
+    return { pageOf: (file) => read.get(file) ?? null, all: all.length < MOST.pages ? all : null };
   }
 
   private async read(file: string): Promise<PageReading> {

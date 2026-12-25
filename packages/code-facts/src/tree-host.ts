@@ -91,7 +91,7 @@ export class TreeHost {
       getNewLine: () => '\n',
       fileExists: (name) => (this.treeFile(name) === null ? library.isFile(name) : this.texts.has(this.treeFile(name)!)),
       readFile: (name) => this.text(name),
-      directoryExists: (name) => this.folders.has(name),
+      directoryExists: (name) => this.folders.has(name.replace(/\/$/, '')),
       getDirectories: () => [],
       realpath: (name) => name,
       resolveModuleNameLiterals: (literals, from) => literals.map(({ text }) => ({ resolvedModule: this.moduleOf(text, from) })),

@@ -27,10 +27,17 @@ describe('what changed between two trees', () => {
   it('tells an edge at run time from one in types, and says who used the target before', () => {
     const runs = `${TINY[STORE]}export const make = (): unknown => new List(new FileStore());\n`;
     expect(changeWith({ [STORE]: `import { List } from '../../../view/src/list/list';\n${runs}` }).partEdges).toEqual([
-      { part: 'packages/core', from: 'packages/core', to: 'packages/view', runtime: true, at: `${STORE} > ${LIST} [List]`, others: 1 },
+      { part: 'packages/core', from: 'packages/core', to: 'packages/view', runtime: true, at: `${STORE} > ${LIST} [List]`, uses: [`${STORE} > ${LIST}`], others: 1 },
     ]);
     const typed = changeWith({ [STORE]: `import type { List } from '../../../view/src/list/list';\n${TINY[STORE]}export type Made = List;\n` });
     expect(typed.partEdges).toMatchObject([{ from: 'packages/core', to: 'packages/view', runtime: false }]);
+  });
+
+  it('takes a field or a method that is reached through a value for a use in types', () => {
+    const row = 'export interface Row { readonly id: string }\nexport class Rows { static first(): Row { return { id: "a" }; } all(): string { return ""; } }\n';
+    const uses = (line: string): unknown => changeWith({ 'packages/view/src/list/row.ts': row, 'packages/core/src/notes/use.ts': `${line}\n` }).partEdges.map(({ runtime }) => runtime);
+    expect(uses("import type { Row, Rows } from '../../../view/src/list/row';\nexport const f = ({ id }: Row, row: Row, rows: Rows): string => id + row.id + rows.all();")).toEqual([false]);
+    expect(uses("import { Rows } from '../../../view/src/list/row';\nexport const f = (): string => Rows.first().id;")).toEqual([true]);
   });
 
   it('counts the first use at run time of a part that was known in types only', () => {
@@ -38,10 +45,16 @@ describe('what changed between two trees', () => {
     expect(change.partEdges).toMatchObject([{ from: 'packages/view', to: 'packages/core', runtime: true }]);
   });
 
+  it('follows an import of the folder a file lies in, or of the one above', () => {
+    const files = { 'packages/core/src/words/index.ts': "export { upper } from './text';\n", 'packages/core/src/words/deep/loud.ts': "import { upper } from '..';\nexport const loud = (text: string): string => upper(text);\n", 'packages/core/src/words/near.ts': "import { upper } from '.';\nexport const near = upper('');\n" };
+    expect(changeWith(files).unread.imports).toEqual([]);
+  });
+
   it('finds a new edge between two folders of one part', () => {
     const change = changeWith({ [STORE]: `import { upper } from '../words/text';\n${TINY[STORE]?.replace('return name;', 'return upper(name);')}` });
     expect(change.partEdges).toEqual([]);
     expect(change.regionEdges).toMatchObject([{ part: 'packages/core', from: 'packages/core/notes', to: 'packages/core/words', runtime: true, others: 0 }]);
+    expect(change.regionEdges[0]?.uses).toEqual([`${STORE} > packages/core/src/words/text.ts`]);
   });
 
   it('says of an interface what is gone, what changed and who uses it', () => {
@@ -60,7 +73,7 @@ describe('what changed between two trees', () => {
     const moved = changeWith({ [STORE]: `${store}\n`, 'packages/core/src/notes/file-store.ts': `import type { Store } from './store';\n${file}\n`, 'app/main.ts': TINY['app/main.ts']!.replace('notes/store', 'notes/file-store') });
     expect([moved.added, moved.gone]).toEqual([[], []]);
     const change = changeWith({ [LIST]: 'export class Table {}\n', 'app/main.ts': 'export const list = 1;\n' });
-    expect(change.added).toEqual([{ file: LIST, name: 'Table', kind: 'class' }]);
+    expect(change.added).toEqual([{ file: LIST, name: 'Table', kind: 'class', parts: [] }]);
     expect(change.gone).toEqual([{ file: LIST, name: 'List', kind: 'class', parts: ['app'] }]);
   });
 

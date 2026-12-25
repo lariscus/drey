@@ -5,6 +5,8 @@
 - verdict: changes
 - why: A part of Drey Service has something for you, but no Drey is open. Today you only find it when you look into the
   service window.
+- asks: behaviour; false: "Icon and window hold nothing." in docs/architecture/building-blocks/drey-service/README.md
+- asks: interface; missing: "A part can also give news (`ServiceNotice`), so that you hear of it while Drey is closed."
 - new: PartNotices in electron/service-window; decides: which news of the parts are shown, each piece once; not: what is
   news, which the part says
 - new: SystemNotices in electron/service-window; decides: how a notification of the operating system looks; not: when

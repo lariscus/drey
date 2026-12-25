@@ -1,7 +1,7 @@
 /** The facts of one source tree, as they are kept by commit. Plain data: it crosses a process and lies in a file. */
 
 /** Counts up with every change that makes kept facts unreadable or wrong. */
-export const FACTS_FORMAT = 8;
+export const FACTS_FORMAT = 9;
 
 /** What the program says of kept facts that do not read: they are to be made anew. */
 export const KEPT_FACTS_DAMAGED = 'the kept facts cannot be read';
@@ -14,7 +14,10 @@ export interface Declaration {
   readonly members: Readonly<Record<string, string>>;
 }
 
-/** The references from one file into another: at run time, in types only, and a few of the names. */
+/**
+ * The references from one file into another: at run time, in types only, and a few of the names. A field or a method that
+ * is reached through a value counts as one in types: the file needs nothing of the other one to run.
+ */
 export interface Edge {
   readonly runtime: number;
   readonly types: number;

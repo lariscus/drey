@@ -229,7 +229,7 @@ board.update([
 **A change of the architecture.** `ui.createChangeReport` draws a planned change ([format](../../specs/architecture-change.md)) for somebody who confirms it: why, what is new, changed and gone, who else is affected, the decisions, and each changed page with its changes marked or as it reads afterwards. Findings stand at the entry they are about.
 
 ```ts
-const change = checkChange(parseChange(text), { unread: 'there is no reader for this code' }, pageOf);
+const change = checkChange(parseChange(text), { unread: 'there is no reader for this code' }, pageOf, allPages);
 const report = api.ui.createChangeReport(
   { key: planId, change },
   { onConfirm: (key, anyway) => confirm(key, anyway), onSendBack: (key, words) => sendBack(key, words) },
@@ -238,6 +238,7 @@ host.append(report.element);
 report.update({ key: planId, change, outcome: { kind: 'confirmed', by: 'Kim', at: new Date().toISOString() } });
 ```
 
+- `pageOf` answers with the text of a page, and `allPages` names every architecture page of the project. Without `allPages` nobody can say whether a sentence is missing, and `change.asks` (SDK 1.235) leaves it `unchecked`.
 - Without facts of the code the report says *Not checked*, never that all is well. `notAffected` is the caller's: leave it out when nobody has checked it. An entry of `change.affected` with `may: true` is drawn as *may use* (SDK 1.233), and calls in `change.unsure` are named instead of *Nobody*.
 - An action without a callback is greyed with its reason; `closed` gives a reason of your own. No callback at all makes a report to read.
 - Every callback gets the `key` of the report that was on screen when the user pressed; `onConfirm` then gets `true` when something contradicts and the user confirms anyway. A callback that answers `false` or fails is shown as failed. After a success *Confirm* and *Send back* rest until your next `update`; what was decided comes back in its `outcome`.

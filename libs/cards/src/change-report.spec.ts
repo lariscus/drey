@@ -18,8 +18,8 @@ const FACTS: CodeReading = {
 const ROWS = ['- decision: ADR-0060 replaced: the lock goes', '- gone: Saver.open', '- change: Saver.save: waits', '- new: Queue in src/save; decides: when; not: whether', '- edge: Saver -> Queue: later'];
 
 const chapter = (rows: readonly string[], page = ''): string =>
-  ['# Saves wait', '', '### Architecture change', '', '- verdict: changes', '- why: A save gives up.', ...rows, ...(page === '' ? [] : ['', '<!-- page: docs/a.md -->', '', '````markdown', page, '````']), '', '<!-- end of pages -->', ''].join('\n');
-const viewOf = (text: string, code: CodeReading = FACTS, pageOf: ReadPage = () => PAGE): ChangeReportView => ({ key: 'p1', change: checkChange(parseChange(text), code, pageOf) });
+  ['# Saves wait', '', '### Architecture change', '', '- verdict: changes', '- why: A save gives up.', '- asks: behaviour; false: "One class writes." in docs/a.md', ...rows, ...(page === '' ? [] : ['', '<!-- page: docs/a.md -->', '', '````markdown', page, '````']), '', '<!-- end of pages -->', ''].join('\n');
+const viewOf = (text: string, code: CodeReading = FACTS, pageOf: ReadPage = () => PAGE): ChangeReportView => ({ key: 'p1', change: checkChange(parseChange(text), code, pageOf, ['docs/a.md']) });
 
 function open(view: ChangeReportView, callbacks: ChangeReportCallbacks = {}) {
   const card = createChangeReport(view, { t: i18n.t.bind(i18n), icon: () => document.createElement('i') }, callbacks);
@@ -270,7 +270,7 @@ describe('a report whose pages stand beside it', () => {
     all('[data-part="affected"] .cr-link')[0]!.click();
     all('[data-part="affected"] .cr-name')[0]!.click();
     all('[data-part="decisions"] .cr-name')[0]!.click();
-    expect([calls.onShowLine.mock.calls, calls.onShowFunction.mock.calls, calls.onOpenFile.mock.calls]).toEqual([[[7]], [['print']], [['src/app/editor.ts', 'Editor'], ['docs/adr/0060-x.md', 'ADR-0060']]]);
+    expect([calls.onShowLine.mock.calls, calls.onShowFunction.mock.calls, calls.onOpenFile.mock.calls]).toEqual([[[8]], [['print']], [['src/app/editor.ts', 'Editor'], ['docs/adr/0060-x.md', 'ADR-0060']]]);
   });
 
   it('gives the page on its own, which goes to a name and keeps the choice between Changes and Final', () => {
@@ -295,7 +295,7 @@ describe('words a model wrote', () => {
     const { card, all } = open({ ...view, notAffected: [bad], closed: { confirm: bad }, outcome: { kind: 'confirmed', by: bad, at: bad } }, { onConfirm: vi.fn() });
     all('.cr-fold')[0]!.click();
     expect(card.element.querySelectorAll('a, img, script, iframe, object, [src], [href], [onerror]')).toHaveLength(0);
-    expect(all('[data-part="why"] dd')[0]!.textContent).toBe(bad);
+    expect(all('[data-part="why"] .cr-entry')[0]!.textContent).toBe(bad);
     expect(all('.cr-text')[0]!.textContent).toContain('https://x.example/p.png');
   });
 
