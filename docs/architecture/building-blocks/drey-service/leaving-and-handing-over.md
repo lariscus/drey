@@ -33,6 +33,7 @@ flowchart LR
 | `ServiceIdleWatch` | how long nothing has needed the service | |
 | `ServiceHost` | the order in which the parts end | |
 | `serviceQuitGuard`, in Drey | whether you are asked before Drey closes | whether the service leaves |
+| `UpdateHandover`, in Drey | whether an update may be installed now | whether the parts can hand over |
 
 ## When it leaves
 
@@ -52,6 +53,10 @@ If you choose to stop it, each part ends its work while Drey is still there (`en
 This question is the last one before the window closes: your unsaved text and the questions of the plugins come first. Drey waits five seconds at most for the answer of a part, and 60 seconds for the end of its work. A change you made to the settings of the service just before, *Keep running* included, has five seconds to reach it. After that Drey closes and writes into its log that the change was not stored.
 
 If Drey crashes, nobody asks. The service leaves after ten seconds and has its parts end their work first.
+
+## You install an update
+
+The installer on Windows ends every program that runs from Drey's folder, the service included. So Drey asks the service to hand over before it closes, waits until the process is gone, and starts none after that (`UpdateHandover`). This takes the place of the question above: the work goes on after the update. If the service refuses or takes longer than 20 seconds, Drey asks you. If you stay in Drey after the service has left, Drey starts it again. [Updating Drey](../../capabilities/updating.md) shows the whole flow.
 
 ## The order of the end
 
