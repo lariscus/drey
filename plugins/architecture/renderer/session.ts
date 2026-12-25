@@ -170,6 +170,8 @@ export class Session {
     if (this.reading !== null) {
       await this.requests.stop();
     }
+    // A picture of the other project that is still being fetched is not to land here.
+    this.step += 1;
     this.project = project;
     [this.state, this.look, this.wanted, this.unread, this.tried] = [null, null, null, null, null];
     [this.functions, this.listed, this.last, this.change] = [null, null, null, null];
@@ -246,7 +248,7 @@ export class Session {
       if (project !== this.project) {
         return;
       }
-      [this.functions, this.listed] = [functions, commit];
+      [this.functions, this.listed] = [functions, functions?.isUnknown === true ? null : commit];
     }
     const { firstFunction } = this;
     if (this.wanted === null && firstFunction !== null) {

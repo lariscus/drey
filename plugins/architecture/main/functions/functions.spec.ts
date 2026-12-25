@@ -6,7 +6,7 @@ import { CodeMap } from '../../shared/code-map';
 import { readGroup, readPicture, readSystem } from '../../shared/functions/choice';
 import type { FunctionPicture } from '../../shared/functions/function-picture';
 import type { ReadCode } from '../readings';
-import type { Choices } from './choice-files';
+import { readChoices, type Choices } from './choice-files';
 import { FunctionPictures } from './function-list';
 
 /** What the code says to a written picture: which steps it proves, and how it says that one is not there. */
@@ -62,6 +62,30 @@ describe('the steps of a function', () => {
     const picture = await drawn({ way, lanes });
     expect(proofs(picture)).toEqual(['partly other_member send app/editor.ts:4', 'partly asks_only register app/editor.ts:3', 'open no_call load', 'open no_member wipe', 'open no_component Gone']);
     expect(picture.blocks.find(({ name }) => name === 'Gone')!.standing).toBe('missing');
+  });
+
+  it('are not proven by a channel function that is only handed on, and one that several can answer is one of them', async () => {
+    const handed = factsWith({
+      'app/api.ts': 'export interface Api { save(): Promise<void> }\ndeclare global { interface Window { tiny: Api } }\n',
+      'app/preload.ts': "import { contextBridge, ipcRenderer } from 'electron';\ncontextBridge.exposeInMainWorld('tiny', { save: () => ipcRenderer.invoke('note:save') });\n",
+      'app/editor.ts': 'export class Editor {\n  hand(): object { return { later: window.tiny.save }; }\n  save(): void { void window.tiny.save(); }\n}\n',
+      'electron/notes.ts': 'export class Notes { save(): boolean { return true; } }\nexport class Quick extends Notes { save(): boolean { return false; } }\n',
+      'electron/ipc.ts': "import { ipcMain } from 'electron';\nimport type { Notes } from './notes';\nexport function register(notes: Notes): void {\n  ipcMain.handle('note:save', () => notes.save());\n}\n",
+    });
+    const lanes = [LANES[0], { ...LANES[1], blocks: ['Notes'] }];
+    const pictures = new FunctionPictures(() => Promise.resolve(choicesOf(written({ way: [call('Editor', 'hand', 'Notes', 'note:save'), call('Editor', 'save', 'Notes', 'note:save')], lanes }))));
+    const picture = await pictures.picture('r', { ...code, facts: handed, map: new CodeMap(handed) }, 'docs/save.picture.json');
+    expect(proofs(picture!)).toEqual(['partly other_member save app/editor.ts:3', 'partly one_of 2 app/editor.ts:3']);
+    expect(picture!.connections.map(({ calls }) => calls.length)).toEqual([1]);
+  });
+
+  it('are asked again when git gave no answer, and the list says so', async () => {
+    let asked = 0;
+    const pictures = new FunctionPictures((root, commit) => ((asked += 1), readChoices(root, commit)));
+    const gone = path.join(__dirname, 'no-such-folder');
+    expect((await pictures.list(gone, code)).wrong[0]).toContain('Git did not give all files');
+    expect((await pictures.list(gone, code)).isUnknown).toBe(true);
+    expect(asked).toBe(2);
   });
 
   it('can create a component or meet its constructor at a channel, and the picture can go to the window', async () => {

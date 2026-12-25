@@ -2,6 +2,9 @@ type Raw = Readonly<Record<string, unknown>>;
 
 const isRecord = (value: unknown): value is Raw => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+/** A person writes far less; a file with more would keep whoever draws it busy for long. */
+const MOST = { letters: 2000, list: 200, entries: 1000 };
+
 /** Reads the fields of a file somebody wrote, and names everything in it that is not as it should be. */
 export class Fields {
   readonly faults: string[] = [];
@@ -33,6 +36,10 @@ export class Fields {
       this.faults.push(`${at} is missing`);
       return '';
     }
+    if (value.length > MOST.letters) {
+      this.faults.push(`${at} has more than ${MOST.letters} letters`);
+      return '';
+    }
     return value.trim();
   }
 
@@ -53,7 +60,11 @@ export class Fields {
     if (value !== undefined && !Array.isArray(value)) {
       this.faults.push(`${at} is no list`);
     }
-    return (Array.isArray(value) ? (value as readonly unknown[]) : []).map((one, i) => read(one, `${at}[${i + 1}]`));
+    const all = Array.isArray(value) ? (value as readonly unknown[]) : [];
+    if (all.length > MOST.list) {
+      this.faults.push(`${at} has more than ${MOST.list} entries`);
+    }
+    return all.slice(0, MOST.list).map((one, i) => read(one, `${at}[${i + 1}]`));
   }
 
   /** An object whose names are free. */
@@ -61,6 +72,10 @@ export class Fields {
     if (value !== undefined && !isRecord(value)) {
       this.faults.push(`${at} is no object`);
     }
-    return Object.fromEntries(Object.entries(isRecord(value) ? value : {}).map(([name, one]) => [name, read(one, `${at}.${name}`)]));
+    const all = Object.entries(isRecord(value) ? value : {});
+    if (all.length > MOST.entries) {
+      this.faults.push(`${at} has more than ${MOST.entries} entries`);
+    }
+    return Object.fromEntries(all.slice(0, MOST.entries).map(([name, one]) => [name, read(one, `${at}.${name}`)]));
   }
 }

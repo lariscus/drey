@@ -31,21 +31,41 @@ export function usersOfChange(map: CodeMap, { changed, gone, edges, affected }: 
   return { affected: own, others: new Set(affected.map(({ file }) => file).filter((file) => !files.has(file))).size };
 }
 
+interface Using {
+  readonly from: string;
+  readonly uses: readonly string[];
+  readonly may: boolean;
+}
+
 const idsOf = (map: CodeMap, { target, file }: PlannedItem): readonly string[] => (isId(target) ? map.channelEnds(target) : map.named(ownerOf(target), file));
 
 function usersOf(map: CodeMap, item: PlannedItem, without: ReadonlySet<string>): readonly Affected[] {
   const member = isId(item.target) ? null : memberOf(item.target);
-  const isMeant = ({ name, how, answers = [] }: FoundWay): boolean =>
-    isId(item.target) ? name === item.target : member === null || (how === 'channel' ? answers.includes(member) : name === member);
-  const users = idsOf(map, item).flatMap((id) => [
+  // Only a channel is taken from the lines of the map: of a call through an interface it shows the interface alone.
+  const isMeant = ({ name, how, answers = [] }: FoundWay): boolean => (isId(item.target) ? name === item.target : how === 'channel' && (member === null || answers.includes(member)));
+  const users = idsOf(map, item).flatMap((id): readonly Using[] => [
     ...map.linksOf(id).flatMap(({ from, to, ways }) => {
       const names = ways.filter(isMeant);
-      return to !== id || names.length === 0 ? [] : [{ from, uses: names.map(({ name }) => name).filter((name) => name !== '').slice(0, NAMED).join(', ') }];
+      return to !== id || names.length === 0 ? [] : [{ from, uses: names.map(({ name }) => name), may: false }];
     }),
-    ...(item.target === ownerOf(item.target) && !isId(item.target) ? map.usersOf(id).map((from) => ({ from, uses: '' })) : []),
+    ...(isId(item.target) ? [] : callersOf(map, id, member)),
+    ...(item.target === ownerOf(item.target) && !isId(item.target) ? map.usersOf(id).map((from) => ({ from, uses: [], may: false })) : []),
   ]);
-  return users.flatMap(({ from, uses }) => {
+  return users.flatMap(({ from, uses, may }) => {
     const { file, name, kind } = map.get(from);
-    return without.has(file) ? [] : [{ file, names: kind === 'file' ? [] : [name], uses: uses === '' ? ownerOf(item.target) : uses }];
+    const named = uses.filter((one) => one !== '').slice(0, NAMED).join(', ');
+    return without.has(file) ? [] : [{ file, names: kind === 'file' ? [] : [name], uses: named === '' ? ownerOf(item.target) : named, ...(may ? { may } : {}) }];
   });
+}
+
+/** Each caller once; one that means it for sure at one place is a sure one. */
+function callersOf(map: CodeMap, id: string, member: string | null): readonly Using[] {
+  const found = new Map<string, { readonly uses: Set<string>; may: boolean }>();
+  for (const one of map.callsOf(id, member)) {
+    const known = found.get(one.from) ?? { uses: new Set<string>(), may: true };
+    known.uses.add(one.member);
+    known.may &&= one.may;
+    found.set(one.from, known);
+  }
+  return [...found].map(([from, { uses, may }]) => ({ from, uses: [...uses], may }));
 }

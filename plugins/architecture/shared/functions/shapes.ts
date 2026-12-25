@@ -11,8 +11,6 @@ type Known = Pick<TreeFacts, 'declarations' | 'users'>;
 
 const OPEN = '([{<';
 const CLOSE = ')]}>';
-/** A type can speak of itself. */
-const DEEPEST = 4;
 
 /** The parts of a text between a sign, where no bracket is open. */
 export function split(text: string, sign: string): readonly string[] {
@@ -56,6 +54,8 @@ function bare(type: string): string {
 /** Reads the types that are written at a member, and looks up the fields of those the project itself names. */
 export class Shapes {
   private readonly byName = new Map<string, string[]>();
+  /** Types speak of each other: each is looked up once, and one that is being looked up says nothing more. */
+  private readonly known = new Map<string, readonly Field[]>();
 
   constructor(private readonly facts: Known) {
     for (const [key, { kind }] of Object.entries(facts.declarations)) {
@@ -92,7 +92,7 @@ export class Shapes {
   /** The one interface or object type of the project that `file` can mean by a name. */
   private named(name: string, file: string): Shape | null {
     const key = this.keyOf(name, file);
-    const fields = key === null ? [] : this.fieldsOf(key, 0);
+    const fields = key === null ? [] : this.fieldsOf(key);
     return fields.length === 0 ? null : { name, fields };
   }
 
@@ -103,32 +103,38 @@ export class Shapes {
     return only !== undefined && others.length === 0 ? only : null;
   }
 
-  private fieldsOf(key: string, depth: number): readonly Field[] {
-    if (depth > DEEPEST) {
-      return [];
+  private fieldsOf(key: string): readonly Field[] {
+    const before = this.known.get(key);
+    if (before === undefined) {
+      this.known.set(key, []);
+      this.known.set(key, this.readFields(key));
     }
+    return before ?? this.known.get(key)!;
+  }
+
+  private readFields(key: string): readonly Field[] {
     const file = key.slice(0, key.lastIndexOf('::'));
     const { kind, members } = this.facts.declarations[key]!;
     const alias = Object.hasOwn(members, '=') ? members['='] : undefined;
     if (alias !== undefined) {
-      return this.unionOf(alias, file, depth);
+      return this.unionOf(alias, file);
     }
     return Object.entries(members).flatMap(([name, type]): readonly Field[] => {
       if (kind === 'interface' && name === 'extends') {
-        return split(type.trim().replace(/^extends /, ''), ',').flatMap((parent) => this.behind(parent, file, depth));
+        return split(type.trim().replace(/^extends /, ''), ',').flatMap((parent) => this.behind(parent, file));
       }
       return [{ name: type.startsWith('?') ? `${name}?` : name, type: tidy(type.replace(/^\?/, '')) }];
     });
   }
 
-  private behind(name: string, file: string, depth: number): readonly Field[] {
+  private behind(name: string, file: string): readonly Field[] {
     const key = this.keyOf(name, file);
-    return key === null ? [] : this.fieldsOf(key, depth + 1);
+    return key === null ? [] : this.fieldsOf(key);
   }
 
   /** The fields of an answer that comes in several forms: each once, with a question mark where a form is without it. */
-  private unionOf(type: string, file: string, depth: number): readonly Field[] {
-    const forms = split(type, '|').map((one) => (one.startsWith('{') ? literal(one) : this.behind(tidy(one), file, depth)));
+  private unionOf(type: string, file: string): readonly Field[] {
+    const forms = split(type, '|').map((one) => (one.startsWith('{') ? literal(one) : this.behind(tidy(one), file)));
     if (forms.length === 0 || forms.some((form) => form.length === 0)) {
       return [];
     }

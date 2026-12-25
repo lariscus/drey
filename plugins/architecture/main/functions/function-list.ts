@@ -47,7 +47,9 @@ export class FunctionPictures {
     if (this.last?.root !== root || this.last.commit !== code.commit) {
       const drawn = this.choicesOf(root, code.commit).then((choices) => drawAll(choices, code));
       this.last = { root, commit: code.commit, drawn };
-      drawn.catch(() => this.forget());
+      const drop = (): void => (this.last?.drawn === drawn ? this.forget() : undefined);
+      // What git did not say it may say the next time.
+      drawn.then(({ list }) => (list.isUnknown === true ? drop() : undefined), drop);
     }
     return this.last.drawn;
   }
@@ -65,11 +67,11 @@ function drawAll(choices: Choices, code: ReadCode): Drawn {
     }
     return groupOf(group, pictures);
   });
-  const { system, strays, unread } = choices;
+  const { system, strays, unread, isUnknown } = choices;
   const whole = system?.choice.value;
   const systemWrong = system === null ? [] : [...system.choice.faults, ...(system.choice.value === null ? [] : wrongIn(system.choice.value, choices.files))].map((fault) => `${system.file}: ${fault}`);
-  const wrong = [...systemWrong, ...strays.map((file) => `${file} is named by no .pictures.json in its folder`), ...(unread === 0 ? [] : [`${unread} more files were not read`])];
-  return { list: { system: system?.choice.value?.name ?? null, groups, wrong }, pictures, system: whole == null ? null : new SystemDrawer(code.facts, whole, choices.files).draw([...pictures.values()]) };
+  const wrong = [...(isUnknown === true ? ['Git did not give all files of this commit, so there can be more functions than are listed here'] : []), ...systemWrong, ...strays.map((file) => `${file} is named by no .pictures.json in its folder`), ...(unread === 0 ? [] : [`${unread} more files were not read`])];
+  return { list: { system: system?.choice.value?.name ?? null, groups, wrong, ...(isUnknown === true ? { isUnknown } : {}) }, pictures, system: whole == null ? null : new SystemDrawer(code.facts, whole, choices.files).draw([...pictures.values()]) };
 }
 
 function groupOf({ file, choice, pictures }: ChosenGroup, drawn: ReadonlyMap<string, FunctionPicture>): FunctionGroup {
@@ -108,7 +110,10 @@ function rowOf({ file, choice }: ChosenGroup['pictures'][number], picture: Funct
 function wrongIn({ page, parts, ipc, sdk, quiet }: SystemChoice, files: ReadonlySet<string>): readonly string[] {
   const names = new Set(parts.map(({ name }) => name));
   const all = [...files];
-  const holdsFiles = (folder: string): boolean => all.some((file) => inFolders([folder]).test(file));
+  const holdsFiles = (folder: string): boolean => {
+    const test = inFolders([folder]);
+    return all.some((file) => test.test(file));
+  };
   const named = [...(ipc === null ? [] : [ipc.window, ipc.main]), ...(sdk === null ? [] : Object.entries(sdk.serves).flat()), ...quiet.flatMap((pair) => pair.split(' > '))];
   return [
     ...[...new Set([page, ...parts.map((part) => part.page)])].filter((one) => !files.has(one)).map((one) => `there is no page ${one}`),

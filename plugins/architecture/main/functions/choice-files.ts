@@ -26,6 +26,8 @@ export interface Choices {
   readonly strays: readonly string[];
   /** Files beyond the most that are read. */
   readonly unread: number;
+  /** Git did not give all of it: what is missing here can be there. */
+  readonly isUnknown?: true;
   /** Every file of the commit. */
   readonly files: ReadonlySet<string>;
   /** The text of each page a picture names. */
@@ -43,7 +45,7 @@ async function textsOf(root: string, commit: string, files: readonly string[]): 
   const texts = new Map<string, string | null>();
   for (let at = 0; at < files.length; at += AT_ONCE) {
     const some = files.slice(at, at + AT_ONCE);
-    const read = await Promise.all(some.map((file) => askGit(root, 'cat-file', 'blob', `${commit}:${file}`)));
+    const read = await Promise.all(some.map((file) => askGit(root, 'cat-file', 'blob', `${commit}:${file}`).catch(() => null)));
     some.forEach((file, nth) => texts.set(file, read[nth] ?? null));
   }
   return texts;
@@ -51,7 +53,7 @@ async function textsOf(root: string, commit: string, files: readonly string[]): 
 
 /** Reads the choice files of a commit, wherever in the project they lie. */
 export async function readChoices(root: string, commit: string): Promise<Choices> {
-  const listed = await askGit(root, 'ls-tree', '-r', '--full-tree', '--name-only', '-z', commit);
+  const listed = await askGit(root, 'ls-tree', '-r', '--full-tree', '--name-only', '-z', commit).catch(() => null);
   const files = (listed ?? '').split('\0').filter((file) => file !== '');
   const own = files.filter((file) => file.endsWith(GROUP_FILE) || file.endsWith(PICTURE_FILE));
   const texts = await textsOf(root, commit, own.slice(0, MOST));
@@ -70,12 +72,14 @@ export async function readChoices(root: string, commit: string): Promise<Choices
   const pages = groups.flatMap(({ pictures }) => pictures.flatMap(({ file, choice }) => (choice?.value ? (pageOf({ files: all }, file, choice.value.page) ?? []) : [])));
   const pageTexts = await textsOf(root, commit, [...new Set(pages)]);
   const system = own.find((file) => SYSTEM_FILE.test(file));
+  const isUnknown = listed === null || [...texts.values(), ...pageTexts.values()].includes(null);
   return {
+    ...(isUnknown ? { isUnknown } : {}),
     system: system === undefined ? null : { file: system, choice: read(system, readSystem) },
     groups,
     strays: own.filter((file) => file.endsWith(PICTURE_FILE) && file !== system && !named.has(file)),
     unread: Math.max(0, own.length - MOST),
     files: all,
-    pages: new Map([...pageTexts].map(([file, text]) => [file, text ?? ''])),
+    pages: new Map([...pageTexts].map(([file, text]) => [file, text === null || text.length > MOST_TEXT ? '' : text])),
   };
 }

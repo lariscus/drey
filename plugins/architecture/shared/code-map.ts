@@ -88,6 +88,16 @@ export class CodeMap {
     return this.callers.get(id) ?? 0;
   }
 
+  /** Who calls or hands on a member of a component, `null` for any; also a place that speaks to an interface and may mean another class. */
+  callsOf(id: string, member: string | null): readonly { readonly from: string; readonly member: string; readonly may: boolean }[] {
+    const all = [...Object.entries(this.facts.calls[id] ?? {}), ...Object.entries(this.facts.hiddenCalls[id] ?? {})];
+    return all
+      .map(([name, uses]) => ({ name: name.endsWith('()') ? '' : name.replace(/^\?/, ''), uses }))
+      .filter(({ name }) => member === null || name === member)
+      .flatMap(({ name, uses }) => uses.map((use) => ({ from: placeId(use), member: name, may: use.oneOf !== undefined })))
+      .filter(({ from }) => from !== id);
+  }
+
   /** The files that use the name although no call from them was found. */
   usersOf(id: string): readonly string[] {
     const calling = new Set(this.linksOf(id).filter(({ to }) => to === id).map(({ from }) => this.get(from).file));

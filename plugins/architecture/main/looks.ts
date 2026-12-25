@@ -95,15 +95,23 @@ export class Looks {
 
   /** The page that speaks of something, with the words of the change on screen in it. */
   async place({ root, names, about, change, page: chosen }: PlaceRequest): Promise<Place> {
-    const planned = (await this.checked(root, change, await this.readings.code(root))).pages;
+    const { pages: planned, pagesNotCompared, findings, change: { pages: steps } } = await this.checked(root, change, await this.readings.code(root));
     const now = await new Pages(root).all();
     const hits = (page: CheckedChange['pages'][number]): number => names.filter((name) => placeOnPage(page, [name]) !== null).length;
     const own = names.length === 0 ? planned : planned.filter((page) => placeOnPage(page, about) !== null).sort((a, b) => hits(b) - hits(a));
     const rest = names.length === 0 ? [] : pagesNaming(now.filter(({ path }) => !planned.some((page) => page.path === path)), about, names);
-    const pages = [...own.map(({ path, title }) => ({ path, title })), ...rest.map((file) => ({ path: file.path, title: titleOf(file) }))];
+    // A page that is to be new is no page yet: it is named by its path.
+    const lost = pagesNotCompared.filter((path) => names.length === 0 || rest.some((page) => page.path === path));
+    const others = rest.map((file) => ({ path: file.path, title: titleOf(file) })).filter(({ path }) => !lost.includes(path));
+    const pages = [...own.map(({ path, title }) => ({ path, title })), ...lost.map((path) => ({ path, title: titleOf({ path, text: now.find((page) => page.path === path)?.text ?? '' }) })), ...others];
     const best = (pages.find(({ path }) => path === chosen) ?? pages[0])?.path;
+    if (best !== undefined && lost.includes(best)) {
+      const lines = new Set(steps.filter(({ page }) => page === best).map(({ line }) => line));
+      const why = findings.filter(({ line, weight }) => weight !== 'noted' && lines.has(line)).map(sentenceOf);
+      return { hasPages: now.length > 0, pages, page: null, notCompared: { path: best, why } };
+    }
     const text = rest.find(({ path }) => path === best)?.text;
-    return { hasPages: now.length > 0, pages, page: text === undefined ? (own.find(({ path }) => path === best) ?? null) : comparePage(best!, text, text) };
+    return { notCompared: null, hasPages: now.length > 0, pages, page: text === undefined ? (own.find(({ path }) => path === best) ?? null) : comparePage(best!, text, text) };
   }
 
   private async checked(root: string, text: string, code: ReadCode | null): Promise<Checked> {
@@ -155,8 +163,8 @@ function linesOf(code: ReadCode | null, { affected }: CheckedChange): ChangeOn['
 const drawn = ({ middle, left, right }: Picture): number => [...middle, ...left, ...right].filter(({ standing }) => standing === 'code').length;
 
 /** What the change uses and leaves as it is. Whoever uses something that changes may well be affected, so it is not among them. */
-function untouched({ right, links }: Picture, { affected }: CheckedChange): readonly string[] {
-  const files = new Set(affected.map(({ file }) => file));
+function untouched({ right, links }: Picture, { affected, unsure = [] }: CheckedChange): readonly string[] {
+  const files = new Set([...affected, ...unsure].map(({ file }) => file));
   const touched = new Set(links.filter(({ ways }) => ways.some(({ mark }) => mark !== null)).flatMap(({ from, to }) => [from, to]));
   return right.filter(({ id, file }) => !touched.has(id) && file !== null && !files.has(file)).map(({ name }) => name);
 }

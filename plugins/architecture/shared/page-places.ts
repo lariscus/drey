@@ -13,9 +13,11 @@ export function weightOf(text: string, name: string): number {
   const weights: readonly (readonly [RegExp, number])[] = [
     [new RegExp(`^#{1,6}\\s.*${code}`, 'gmu'), 20],
     [new RegExp(`^\\|\\s*${code}`, 'gmu'), 8],
-    [new RegExp(`\`(?:[^\`\\n]*[^\\p{L}\\p{N}_$\`])?${own}(?:[^\\p{L}\\p{N}_$\`][^\`\\n]*)?\``, 'gu'), 1],
   ];
-  return weights.reduce((sum, [test, weight]) => sum + (text.match(test)?.length ?? 0) * weight, 0);
+  const inCode = new RegExp(`(?<![\\p{L}\\p{N}_$])${own}(?![\\p{L}\\p{N}_$])`, 'u');
+  // Each piece of code on its own: a pattern over all of it would go through a long line again for each name in it.
+  const mentions = (text.match(/`[^`\n]+`/g) ?? []).filter((code) => inCode.test(code)).length;
+  return weights.reduce((sum, [test, weight]) => sum + (text.match(test)?.length ?? 0) * weight, mentions);
 }
 
 /**

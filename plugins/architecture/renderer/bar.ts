@@ -121,7 +121,7 @@ export class Bar {
     const { t } = this.api.i18n;
     const { reading, state, unread } = this.session;
     const read = state?.read ?? null;
-    const isBehind = read !== null && (read.commit !== state?.head || read.edited.length > 0);
+    const isBehind = read !== null && (read.commit !== state?.head || read.edited?.length !== 0);
     this.status.classList.toggle('is-warning', reading === null && (unread !== null || isBehind));
     this.status.title = '';
     if (reading !== null) {
@@ -137,9 +137,10 @@ export class Bar {
     }
   }
 
-  private drawRead({ head }: ProjectState, { gaps, at, edited, commit: whole }: ReadCommit, isBehind: boolean): void {
+  private drawRead({ head }: ProjectState, { gaps, at, edited: known, commit: whole }: ReadCommit, isBehind: boolean): void {
     const { t } = this.api.i18n;
     const commit = whole.slice(0, 7);
+    const edited = known ?? [];
     const named = (names: readonly string[]): string => {
       const some = names.slice(0, NAMED).join(', ');
       return names.length > NAMED ? t('architecture.bar.gaps_more', { names: some, n: names.length - NAMED }) : some;
@@ -147,7 +148,7 @@ export class Bar {
     const here = gapsIn(this.session.look, gaps);
     const parts = [
       whole !== head ? t('architecture.bar.read_older', { commit }) : t('architecture.bar.read', { commit, time: whenOf(at) }),
-      ...(edited.length === 0 ? [] : [t('architecture.bar.edited', { n: edited.length })]),
+      ...(known === null ? [t('architecture.bar.edited_unknown')] : edited.length === 0 ? [] : [t('architecture.bar.edited', { n: edited.length })]),
       ...(here.length === 0 ? [] : [t('architecture.bar.gaps_here', { n: here.length })]),
     ];
     this.status.replaceChildren(this.api.ui.icon(isBehind || here.length > 0 ? 'circle-alert' : 'check', 16), ` ${parts.join(' · ')}`);

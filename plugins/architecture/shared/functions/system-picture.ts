@@ -50,5 +50,5 @@ export interface SystemLink {
 /** So many files and channels are named; the count beside them says how many there are. */
 export const NAMED = { files: 12, channels: 400 };
 
-/** A folder with `*` for one name, as a test of a path. */
-export const inFolders = (folders: readonly string[]): RegExp => new RegExp(`^(?:${folders.map((folder) => folder.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]+')).join('|')})/`);
+/** A folder with `*` for one name, as a test of a path. Each star is one more thing to try at every letter: `readSystem` lets only one into a name. */
+export const inFolders = (folders: readonly string[]): RegExp => new RegExp(`^(?:${folders.map((folder) => folder.split(/\*+/).map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]+')).join('|')})/`);

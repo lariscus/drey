@@ -22,8 +22,8 @@ export interface ReadCommit {
   readonly at: string;
   /** What took part and could not be read in full. */
   readonly gaps: readonly string[];
-  /** Code and choice files that lie in the folder in another state than this commit has them. */
-  readonly edited: readonly string[];
+  /** Code and choice files that lie in the folder in another state than this commit has them; null = git did not say. */
+  readonly edited: readonly string[] | null;
 }
 
 export interface ProjectState {
@@ -81,6 +81,8 @@ export interface PlaceRequest extends Sought {
 }
 
 export interface Place {
+  /** Why the page the reader looks at could not be compared: then there is no `page`, as its text of today would pass for the planned one. */
+  readonly notCompared: { readonly path: string; readonly why: readonly string[] } | null;
   /** The project has pages at all. */
   readonly hasPages: boolean;
   /** Those that speak of it: first the ones that change, then the one that says most. */
@@ -137,6 +139,8 @@ export interface Functions {
   readonly system: string | null;
   readonly groups: readonly FunctionGroup[];
   readonly wrong: readonly string[];
+  /** Git did not give all of it: it is asked again the next time. */
+  readonly isUnknown?: true;
 }
 
 export interface FoundComponent {

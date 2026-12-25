@@ -40,9 +40,9 @@ describe('the page of a component', () => {
   });
 
   it('is none where no page names it, and that is told from a project without pages', async () => {
-    expect(await place(about('Save'))).toEqual({ hasPages: true, pages: [], page: null });
+    expect(await place(about('Save'))).toEqual({ hasPages: true, pages: [], page: null, notCompared: null });
     await rm(path.join(root, HOME), { recursive: true });
-    expect(await place(about('Saver'))).toEqual({ hasPages: false, pages: [], page: null });
+    expect(await place(about('Saver'))).toEqual({ hasPages: false, pages: [], page: null, notCompared: null });
   });
 
   it('comes from the change first, with its words', async () => {
@@ -51,6 +51,16 @@ describe('the page of a component', () => {
     expect(pages.map(({ title }) => title)).toEqual(['The whole', 'Saving']);
     expect(JSON.stringify(page)).toContain('waits');
     expect((await place({ change })).page?.path).toBe(`${HOME}/README.md`);
+  });
+
+  it('is not shown with its text of today when the new text could not be put into it', async () => {
+    const change = CHANGE(`${HOME}/README.md; was: ## Savers`, '## Savers\n\n`Saver` waits.');
+    const { page, pages, notCompared } = await place({ ...about('Saver'), change });
+    expect([page, notCompared?.path]).toEqual([null, `${HOME}/README.md`]);
+    expect(notCompared?.why[0]).toContain('has no section "## Savers"');
+    expect((await place({ change })).notCompared?.path).toBe(`${HOME}/README.md`);
+    // Another page that names it can still be read.
+    expect((await place({ ...about('Saver'), change, page: pages[1]!.path })).page?.title).toBe('Saving');
   });
 
   it('is never read through a link that leads out of the project', async () => {

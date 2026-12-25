@@ -96,6 +96,22 @@ export const PLUGINS = 'Plugins';
 const MOST_COLUMNS = 5;
 const MOST_ROWS = 20;
 
+const MOST_FOLDER = { letters: 300, stars: 4 };
+
+/** Every file of the project is held against it, so it is kept simple: one star for a name, and few of them. */
+function folderOf(fields: Fields, value: unknown, at: string): string {
+  const folder = fields.text(value, at).replace(/\/$/, '');
+  const names = folder.split('/');
+  if (folder.length > MOST_FOLDER.letters || names.filter((name) => name.includes('*')).length > MOST_FOLDER.stars) {
+    fields.faults.push(`${at} is too long, or has more than ${MOST_FOLDER.stars} stars`);
+  } else if (names.some((name) => name.split('*').length > 2)) {
+    fields.faults.push(`${at} has two stars in one name; one stands for a whole name or a part of it`);
+  } else {
+    return folder;
+  }
+  return '';
+}
+
 function readWith<T>(json: string, known: readonly string[], read: (raw: Readonly<Record<string, unknown>>, fields: Fields) => T): Read<T> {
   const fields = new Fields();
   const raw = fields.parse(json, known);
@@ -167,7 +183,16 @@ export function readPicture(json: string): Read<PictureChoice> {
   return wrong.length === 0 ? read : { value: null, faults: wrong };
 }
 
-export const readSystem = (json: string): Read<SystemChoice> =>
+/** So many folders all parts have together. */
+const MOST_FOLDERS = 200;
+
+export function readSystem(json: string): Read<SystemChoice> {
+  const read = readSystemFields(json);
+  const n = read.value?.parts.reduce((sum, { folders }) => sum + folders.length, 0) ?? 0;
+  return n > MOST_FOLDERS ? { value: null, faults: [`parts has more than ${MOST_FOLDERS} folders`] } : read;
+}
+
+const readSystemFields = (json: string): Read<SystemChoice> =>
   readWith(json, ['name', 'page', 'parts', 'ipc', 'sdk', 'quiet'], (raw, fields) => {
     const ipc = raw['ipc'] === undefined ? null : fields.record(raw['ipc'], 'ipc', ['window', 'main']);
     const sdk = raw['sdk'] === undefined ? null : fields.record(raw['sdk'], 'sdk', ['folder', 'serves']);
@@ -181,12 +206,12 @@ export const readSystem = (json: string): Read<SystemChoice> =>
           does: fields.text(does, `${at}.does`),
           column: fields.whole(column, `${at}.column`, MOST_COLUMNS - 1),
           row: fields.whole(row, `${at}.row`, MOST_ROWS - 1),
-          folders: fields.list(folders, `${at}.folders`, (folder, place) => fields.text(folder, place)),
+          folders: fields.list(folders, `${at}.folders`, (folder, place) => folderOf(fields, folder, place)),
           page: fields.text(page, `${at}.page`),
         };
       }),
       ipc: ipc === null ? null : { window: fields.text(ipc['window'], 'ipc.window'), main: fields.text(ipc['main'], 'ipc.main') },
-      sdk: sdk === null ? null : { folder: fields.text(sdk['folder'], 'sdk.folder'), serves: fields.entries(sdk['serves'], 'sdk.serves', (one, at) => fields.text(one, at)) },
+      sdk: sdk === null ? null : { folder: folderOf(fields, sdk['folder'], 'sdk.folder'), serves: fields.entries(sdk['serves'], 'sdk.serves', (one, at) => fields.text(one, at)) },
       quiet: fields.list(raw['quiet'], 'quiet', (one, at) => fields.text(one, at)),
     };
   });

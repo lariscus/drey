@@ -53,6 +53,26 @@ describe('a project that is chosen while the code of another is read', () => {
   });
 });
 
+describe('a picture that is still fetched', () => {
+  it('does not land in the project that was chosen meanwhile', async () => {
+    const { requests, end } = mainSide();
+    let answer = (): void => undefined;
+    const look = (root: string, wanted: Wanted): Promise<unknown> => (wanted.kind === 'change' ? new Promise((done) => (answer = () => done({ kind: 'function', picture: { id: 'of-a' }, change: null }))) : Promise.resolve({ kind: 'function', picture: { id: root }, change: null }));
+    // The new project is asked for its state while the picture of the old one comes in.
+    const session = new Session({ ...requests, look, state: async (root: string) => (root === B.root ? (answer(), await settled(), requests.state(root)) : requests.state(root)) } as unknown as Requests, () => undefined);
+    void session.open();
+    await settled();
+    end({ read: true });
+    await settled();
+    void session.showChange(A, 'a change');
+    await settled();
+    void session.choose(B);
+    await settled();
+    await settled();
+    expect([session.project, JSON.stringify(session.look)?.includes('of-a') === true, session.wanted]).toEqual([B, false, null]);
+  });
+});
+
 describe('the functions of a project', () => {
   it('open with the first that has a picture; another one takes its place, and a component leads back to it', async () => {
     const { requests, end } = mainSide();

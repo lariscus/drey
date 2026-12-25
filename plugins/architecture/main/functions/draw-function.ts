@@ -73,6 +73,9 @@ function lookUp(map: CodeMap, name: string, { folder }: ChosenLane): Found {
 
 /** The line of a page that speaks of a name, from 1; 0 = none does. */
 function lineOf(page: string, name: string): number {
+  if (name === '') {
+    return 0;
+  }
   const isPart = /[\p{L}\p{N}_$]/u;
   const has = (line: string): boolean => {
     for (let at = line.indexOf(name); at >= 0; at = line.indexOf(name, at + 1)) {

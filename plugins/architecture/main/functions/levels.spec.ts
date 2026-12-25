@@ -5,6 +5,9 @@ import { allCallsOf } from '../../shared/functions/all-calls';
 import { readGroup, readPicture, readSystem } from '../../shared/functions/choice';
 import type { FunctionPicture } from '../../shared/functions/function-picture';
 import { insideOf } from '../../shared/functions/inside';
+import { inFolders } from '../../shared/functions/system-picture';
+import { weightOf } from '../../shared/page-places';
+import { titleOf } from '../pages';
 import { drawFunction } from './draw-function';
 import { SystemDrawer } from './draw-system';
 
@@ -46,6 +49,19 @@ describe('a component from the inside', () => {
   });
 });
 
+describe('text from the project', () => {
+  // Each of these kept the main process busy for minutes, or for ever.
+  it('is gone through in no time, however it is written', () => {
+    const channel = factsWith({ 'app/one.ts': "import { ipcMain, ipcRenderer } from 'electron';\nexport class One { ask(): void { void ipcRenderer.invoke(''); } }\nexport class Two { constructor() { ipcMain.handle('', () => 1); } }\n" });
+    const choice = readPicture(JSON.stringify({ name: 'n', page: 'p.md', sentence: 's', way: [], lanes: [{ title: 'App', folder: 'app', column: 0, blocks: ['One', 'Two'] }] })).value!;
+    const group = readGroup(JSON.stringify({ group: 'g', pictures: ['p'] })).value!;
+    expect(drawFunction({ facts: channel, map: new CodeMap(channel) }, { id: 'p', group, choice, page: 'p.md', pageText: '# One\n' }).connections.map(({ docLine }) => docLine)).toEqual([0]);
+    expect(titleOf({ path: 'a.md', text: `# a${' '.repeat(100_000)}x ##\n` })).toMatch(/^a.*x$/);
+    expect(weightOf(`\`${'One '.repeat(100_000)}`, 'One')).toBe(0);
+    expect(weightOf('`One` and `new One()`, not `Ones`', 'One')).toBe(2);
+  });
+});
+
 describe('all calls', () => {
   it('follow the source text through the private members, and say what was there before', () => {
     const { start, rows } = allCallsOf(drawn())!;
@@ -66,5 +82,14 @@ describe('the whole project', () => {
     expect(core).toMatchObject({ files: 3, lines: 4, page: null, most: [{ name: 'packages/core/src/notes/store.ts', count: 2 }, { count: 0 }, { count: 0 }] });
     expect(links).toEqual([{ id: 'imports|App|Core', from: 'App', to: 'Core', kind: 'imports', count: 1, taking: [{ name: 'app/main.ts', at: { file: 'app/main.ts', line: 1 }, count: 1 }], isQuiet: true }]);
     expect(rest).toEqual([{ folder: 'packages/view', files: 1 }]);
+  });
+
+  it('refuses a folder that would take for ever to look for, and too many of anything', () => {
+    const systemWith = (folders: readonly string[]): readonly string[] => readSystem(JSON.stringify({ name: 'T', page: 'p', parts: [{ name: 'A', does: 'a', column: 0, row: 0, folders, page: 'p' }] })).faults;
+    expect(systemWith(['plugins/*/main', 'libs/ui-*'])).toEqual([]);
+    expect(systemWith(['*'.repeat(30)])[0]).toContain('two stars in one name');
+    expect(systemWith(['*/*/*/*/*'])[0]).toContain('more than 4 stars');
+    expect(systemWith(Array.from({ length: 201 }, (_, i) => `a${i}`))[0]).toContain('more than 200 entries');
+    expect(inFolders(['*'.repeat(30)]).test(`${'a'.repeat(60)}!`)).toBe(false);
   });
 });

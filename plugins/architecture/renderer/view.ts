@@ -64,7 +64,7 @@ export class ArchitectureView {
       this.functions.change({ inside: null, chosen: null });
       void session.show({ kind: 'function', id }).then(() => (name === null ? undefined : this.functions.change({ inside: null, chosen: { kind: 'block', name } })));
     };
-    const isEdited = (file: string): boolean => session.state?.read?.edited.includes(file) === true;
+    const isEdited = (file: string): boolean => session.state?.read?.edited?.includes(file) === true;
     this.bar = new Bar(api, session, { openPage: (file) => open({ file, line: 1 }), closed, inside: () => this.functions.shown?.inside ?? null });
     this.find = new Find(api, { search: (letters) => (session.project === null ? Promise.resolve([]) : requests.search(session.project.root, letters)), show: showComponent });
     this.side = new Side(api, session, this.find, () => this.draw(), showFunction);

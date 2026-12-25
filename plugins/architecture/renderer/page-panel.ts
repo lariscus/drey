@@ -39,12 +39,17 @@ export class PagePanel {
     if (asked !== this.asked) {
       return;
     }
+    const choose = (path: string): void => void this.show(sought, change, path);
+    if (place !== null && place.notCompared !== null) {
+      this.drawLost(place.pages, place.notCompared, choose);
+      return;
+    }
     if (place === null || place.page === null) {
       this.say(this.whyNone(place, sought));
       return;
     }
     this.say('');
-    this.draw(place, place.page, (path) => void this.show(sought, change, path));
+    this.draw(place, place.page, choose);
     const goal = JSON.stringify([sought, change, place.page.path]);
     if (goal !== this.gone && this.shown?.handle.goTo(sought.names) === false) {
       this.body.scrollTop = 0;
@@ -63,6 +68,7 @@ export class PagePanel {
   /** There is no change any more, or another one. */
   clear(): void {
     this.asked += 1;
+    this.body.replaceChildren();
     this.shown?.handle.dispose();
     [this.shown, this.gone, this.isFinal] = [null, '', false];
     this.head.replaceChildren();
@@ -74,6 +80,17 @@ export class PagePanel {
     this.why.textContent = why;
     this.why.hidden = why === '';
     this.head.hidden = this.head.childElementCount === 0;
+  }
+
+  /** Its text of today would pass for the planned one, so the reason stands in its place. */
+  private drawLost(pages: Place['pages'], { path, why }: NonNullable<Place['notCompared']>, choose: (path: string) => void): void {
+    const title = pages.find((one) => one.path === path)?.title ?? path;
+    this.shown?.handle.dispose();
+    [this.shown, this.gone, this.isFinal] = [null, '', this.shown?.handle.isFinal ?? this.isFinal];
+    this.tools.replaceChildren();
+    this.body.replaceChildren(el('ul', 'architecture-page-lost', ...why.map((one) => el('li', '', one))));
+    this.drawHead(pages, { path, title }, choose);
+    this.say(this.api.i18n.t('architecture.page.not_compared', { name: title }));
   }
 
   private draw({ pages }: Place, page: NonNullable<Place['page']>, choose: (path: string) => void): void {
@@ -92,7 +109,7 @@ export class PagePanel {
   }
 
   /** The name of the page stands there only where there is a choice; else the page begins with it. */
-  private drawHead(pages: Place['pages'], page: NonNullable<Place['page']>, choose: (path: string) => void): void {
+  private drawHead(pages: Place['pages'], page: Place['pages'][number], choose: (path: string) => void): void {
     const open = button('btn', () => {
       this.api.ui.openPanelMenu(open, pages.map((one) => ({ kind: 'check', label: one.title, checked: one.path === page.path, run: () => choose(one.path) })));
     }, el('span', 'architecture-page-title', page.title), this.api.ui.icon('chevron-down', 14));

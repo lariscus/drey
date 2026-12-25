@@ -21,8 +21,10 @@ function markOf(change: CheckedChange, block: Block): Mark | null {
   return isTouched ? 'changes' : null;
 }
 
-function connectionMark({ changed, gone }: CheckedChange, { from, to, member, label }: Connection, goes: ReadonlySet<string> = new Set()): Mark | null {
-  const isMeant = ({ target }: PlannedItem): boolean => target === label || (ownerOf(target) === to && memberOf(target) === member);
+function connectionMark({ changed, gone }: CheckedChange, { from, to, member, label, reach, target }: Connection, goes: ReadonlySet<string> = new Set()): Mark | null {
+  const isChannel = reach === 'ipc' || reach === 'ipc_tells';
+  // A function is its own only member.
+  const isMeant = (item: PlannedItem): boolean => (isChannel && item.target === label) || (isAt(item, { name: to, at: target }) && (memberOf(item.target) ?? to) === member);
   return goes.has(from) || goes.has(to) || gone.some(isMeant) ? 'goes' : changed.some(isMeant) ? 'changes' : null;
 }
 
@@ -63,10 +65,13 @@ export function pictureWith(picture: FunctionPicture, change: CheckedChange): Ov
     return mark === null ? one : { ...one, mark };
   });
   const connections = [...marked, ...planned];
-  const beside = new Set(change.affected.flatMap((one) => one.names));
+  // Who calls what changes is affected, whatever else is known of it; who may call it is not known not to be.
+  const calling = new Set(marked.filter(({ mark }) => mark !== undefined).map(({ from }) => from));
+  const using = [...change.affected, ...(change.unsure ?? []).map(({ file, name }) => ({ file, names: name === null ? [] : [name] }))];
+  const isBeside = ({ name, at }: Block): boolean => calling.has(name) || using.some(({ file, names: own }) => file === at?.file && (own.length === 0 || own.includes(name)));
   return {
     picture: { ...picture, blocks, connections, pairs: pairsWith(picture.pairs, connections, planned) },
-    notAffected: known.filter(({ name, mark, isWrong }) => mark === undefined && isWrong !== true && !beside.has(name)).map(({ name }) => name),
+    notAffected: known.filter((block) => block.mark === undefined && block.isWrong !== true && !isBeside(block)).map(({ name }) => name),
     elsewhere: [...new Set(namesOf(change))].filter((name) => !names.has(name) && !connections.some(({ label }) => label === name)),
   };
 }

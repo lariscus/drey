@@ -11,7 +11,15 @@ export interface PageFile {
   readonly text: string;
 }
 
-export const titleOf = ({ path: file, text }: PageFile): string => /^#\s+(.+?)\s*#*\s*$/m.exec(text)?.[1]?.replace(/[`*]/g, '') ?? path.posix.basename(file, '.md');
+export function titleOf({ path: file, text }: PageFile): string {
+  const heading = /^#[ \t]+\S.*$/m.exec(text)?.[0].slice(1).trim() ?? '';
+  // From the end by hand: a pattern for it tries every sign of a long line again and again.
+  let end = heading.length;
+  while (heading[end - 1] === '#') {
+    end -= 1;
+  }
+  return heading.slice(0, end).trim().replace(/[`*]/g, '') || path.posix.basename(file, '.md');
+}
 
 /** The architecture pages of a project as they lie in its folder. Reads only, and nothing a link leads out to. */
 export class Pages {

@@ -14,6 +14,17 @@ interface Side {
   readonly at: CodePlace;
 }
 
+/** A place at one side of a channel; `oneOf` as in `MemberUse`. */
+type SidePlace = CodePlace & Pick<MemberUse, 'oneOf'>;
+
+/** Who answers, by which member. */
+interface Answering {
+  readonly to: string;
+  readonly key: string;
+  readonly raw: string;
+  readonly oneOf: number;
+}
+
 /** A connection as the facts alone have it. */
 export type FoundConnection = Omit<Connection, 'sentence' | 'over' | 'back' | 'docLine'>;
 
@@ -57,11 +68,12 @@ export class Connections {
     return [...this.found.values()].map((one) => ({ ...one, calls: [...one.calls].sort((a, b) => a.oneOf - b.oneOf || a.at.line - b.at.line) }));
   }
 
-  /** Where one component hands a member of the other on without calling it. */
+  /** Where one component hands on, without calling it, a member of the other or what asks over a channel. */
   handedOn(from: string, to: string, name: string): MemberUse | undefined {
     const key = this.wanted.keys.get(to);
     const members = key === undefined ? [] : Object.entries(this.facts.calls[key] ?? {}).filter(([member]) => this.memberName(key, member) === name);
-    return members.flatMap(([, uses]) => uses).find((use) => use.how === 'named' && this.ownerOf(use) === from);
+    const uses = [...members.flatMap(([, own]) => own), ...(ownIn(this.facts.channels.named, name) ?? []).flatMap((end) => this.usersOf(end))];
+    return uses.find((use) => use.how === 'named' && this.ownerOf(use) === from);
   }
 
   /** The two sides of a channel as the picture names them; null = there is no such channel. */
@@ -98,37 +110,47 @@ export class Connections {
     for (const [channel, ends] of Object.entries(this.facts.channels.named)) {
       for (const first of ends.filter(({ does }) => does === 'asks' || does === 'tells')) {
         for (const second of ends.filter(({ does }) => does === (first.does === 'asks' ? 'answers' : 'hears'))) {
-          this.placesOf(first).forEach((place) => this.answerersOf(second).forEach(({ to, key, raw }) => this.takeChannel(channel, first.does === 'asks' ? 'ipc' : 'ipc_tells', place, { to, key, raw })));
+          this.placesOf(first).forEach((place) => this.answerersOf(second).forEach((answering) => this.takeChannel(channel, first.does === 'asks' ? 'ipc' : 'ipc_tells', place, answering)));
         }
       }
     }
   }
 
-  private takeChannel(channel: string, reach: Reach, place: CodePlace, { to, key, raw }: { readonly to: string; readonly key: string; readonly raw: string }): void {
+  private takeChannel(channel: string, reach: Reach, place: SidePlace, { to, key, raw, oneOf }: Answering): void {
     const from = this.ownerOf(place);
     if (from !== null && from !== to) {
-      this.add({ from, to, label: channel, member: plain(raw), reach, via: '', key, raw }, place);
+      this.add({ from, to, label: channel, member: plain(raw), reach, via: '', key, raw }, place, Math.max(oneOf, place.oneOf ?? 1));
     }
   }
 
   /** The components of the picture that answer or hear, each by the member that does. */
-  private answerersOf(end: ChannelEnd): readonly { readonly to: string; readonly key: string; readonly raw: string }[] {
+  private answerersOf(end: ChannelEnd): readonly Answering[] {
     if (end.answeredBy !== undefined) {
       return end.answeredBy.flatMap(({ key, member }) => {
         const to = this.nameOf.get(key);
-        return to === undefined ? [] : [{ to, key, raw: member }];
+        return to === undefined ? [] : [{ to, key, raw: member, oneOf: this.countAt(end, key, member) }];
       });
     }
     return this.placesOf(end).flatMap((place) => {
       const to = this.ownerOf(place);
-      return to === null ? [] : [{ to, key: this.wanted.keys.get(to)!, raw: place.member ?? place.inside ?? '' }];
+      return to === null ? [] : [{ to, key: this.wanted.keys.get(to)!, raw: place.member ?? place.inside ?? '', oneOf: place.oneOf ?? 1 }];
     });
   }
 
-  /** Not the script that puts an object on `window`, but whoever calls that object. */
-  private placesOf({ servedBy, ...end }: ChannelEnd): readonly CodePlace[] {
-    const users = servedBy === undefined ? [] : (ownIn(this.facts.calls[servedBy.key], servedBy.member) ?? []);
-    return users.length === 0 ? [end] : users;
+  /** So many can be meant where a channel is answered by calling this member. */
+  private countAt({ file, line }: ChannelEnd, key: string, member: string): number {
+    const [next] = (ownIn(this.facts.calls[key], member) ?? []).filter((use) => use.file === file && use.line >= line).sort((a, b) => a.line - b.line);
+    return next?.oneOf ?? 1;
+  }
+
+  private usersOf({ servedBy }: ChannelEnd): readonly MemberUse[] {
+    return servedBy === undefined ? [] : (ownIn(this.facts.calls[servedBy.key], servedBy.member) ?? []);
+  }
+
+  /** Not the script that puts an object on `window`, but whoever calls that object; to name its member asks nothing yet. */
+  private placesOf(end: ChannelEnd): readonly SidePlace[] {
+    const users = this.usersOf(end);
+    return users.length === 0 ? [end] : users.filter(({ how }) => how === 'call');
   }
 
   private takeListening(): void {
