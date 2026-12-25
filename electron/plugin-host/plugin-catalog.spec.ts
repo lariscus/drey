@@ -37,6 +37,12 @@ describe('plugin package catalogs', () => {
     await expect(read(PLUGIN, messages)).rejects.toThrow();
   });
 
+  it('says the rule and the nearest allowed key for a key in another form', async () => {
+    await expect(read(PLUGIN, { 'test-plugin.putOff': 'Put off' })).rejects.toThrow('may join words with single underscores. Allowed is test-plugin.put_off.');
+    await expect(read(PLUGIN, { 'test_plugin.2nd-Try.': 'Try' })).rejects.toThrow('Allowed is test_plugin.nd_try.');
+    await expect(read(PLUGIN, { 'test-plugin': 'Test' })).rejects.toThrow('Allowed is test-plugin.title.');
+  });
+
   it('loads the keys of a declared area: the area itself and what is under it, no neighbour with a longer name', async () => {
     const plugin = { ...PLUGIN, textAreas: ['shelf.send_back'] };
     const messages = { 'shelf.send_back': 'Send back', 'shelf.send_back.hint': 'With comments' };

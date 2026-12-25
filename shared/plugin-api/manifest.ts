@@ -121,7 +121,7 @@ function readBuild(raw: unknown, errors: string[]): PluginBuild | undefined {
   }
   const { commit, date } = (raw !== null && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   if (typeof commit !== 'string' || !COMMIT_PATTERN.test(commit) || typeof date !== 'string' || Number.isNaN(Date.parse(date))) {
-    errors.push('"build" must name a "commit" and its "date" when present');
+    errors.push('"build" must name a "commit" and its "date" when present, such as { "commit": "bdc71a31e", "date": "2026-12-23T08:52:38.000Z" }');
     return undefined;
   }
   return { commit, date };
@@ -140,29 +140,29 @@ export function validateManifest(raw: unknown): ManifestValidation {
 
   const id = raw_['id'];
   if (typeof id !== 'string' || !PLUGIN_ID_PATTERN.test(id)) {
-    errors.push(`"id" must match ${PLUGIN_ID_PATTERN.source} (got ${JSON.stringify(id)})`);
+    errors.push(`"id" must be 2 to 64 small letters, digits and hyphens and begin with a letter, such as "note-tools" (got ${JSON.stringify(id)})`);
   } else if (RESERVED_PLUGIN_IDS.includes(id)) {
-    errors.push(`"id" ${JSON.stringify(id)} is the base's own and taken by no plugin`);
+    errors.push(`"id" ${JSON.stringify(id)} is the base's own and taken by no plugin: choose another, such as "my-${id}"`);
   }
 
   const name = raw_['name'];
   if (typeof name !== 'string' || name.trim() === '') {
-    errors.push('"name" must be a non-empty string');
+    errors.push('"name" must be a non-empty string, such as "Note tools"');
   }
 
   const version = raw_['version'];
   if (typeof version !== 'string' || version.trim() === '') {
-    errors.push('"version" must be a non-empty string');
+    errors.push('"version" must be a non-empty string, such as "1.0.0"');
   }
 
   const requires = readRequirements(raw_['requires'], errors);
   const apiVersion = raw_['apiVersion'] ?? (requires === undefined ? undefined : Number(requires.sdk.split('.')[0]));
   if (typeof apiVersion !== 'number' || !Number.isInteger(apiVersion) || apiVersion < 1) {
     if (raw_['requires'] === undefined || raw_['apiVersion'] !== undefined) {
-      errors.push(`"apiVersion" must be a positive integer (got ${JSON.stringify(apiVersion)})`);
+      errors.push(`"apiVersion" must be a positive integer such as 1, or left out beside "requires": { "sdk": "1.208" } (got ${JSON.stringify(apiVersion)})`);
     }
   } else if (requires !== undefined && !requires.sdk.startsWith(`${apiVersion}.`)) {
-    errors.push(`"apiVersion" ${apiVersion} and "requires.sdk" ${JSON.stringify(requires.sdk)} name different majors`);
+    errors.push(`"apiVersion" ${apiVersion} and "requires.sdk" ${JSON.stringify(requires.sdk)} name different majors: leave "apiVersion" out`);
   }
 
   const textAreas = raw_['textAreas'];
@@ -172,32 +172,32 @@ export function validateManifest(raw: unknown): ManifestValidation {
 
   const description = raw_['description'];
   if (description !== undefined && typeof description !== 'string') {
-    errors.push('"description" must be a string when present');
+    errors.push('"description" must be a string when present, such as "Counts words."');
   }
 
   const author = raw_['author'];
   if (author !== undefined && typeof author !== 'string') {
-    errors.push('"author" must be a string when present');
+    errors.push('"author" must be a string when present, such as "Ada Lovelace"');
   }
 
   for (const entry of ['main', 'renderer'] as const) {
     const value = raw_[entry];
     if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
-      errors.push(`"${entry}" must be a non-empty string when present`);
+      errors.push(`"${entry}" must be a non-empty string when present, such as "${entry}/index.js"`);
     }
   }
 
   const css = raw_['css'];
   if (css !== undefined) {
     if (!Array.isArray(css) || css.some((c) => typeof c !== 'string' || c.trim() === '')) {
-      errors.push('"css" must be an array of non-empty strings when present');
+      errors.push('"css" must be an array of non-empty strings when present, such as ["renderer/panel.css"]');
     }
   }
 
   const build = readBuild(raw_['build'], errors);
   const defaultEnabled = raw_['defaultEnabled'];
   if (defaultEnabled !== undefined && typeof defaultEnabled !== 'boolean') {
-    errors.push('"defaultEnabled" must be a boolean when present');
+    errors.push('"defaultEnabled" must be a boolean when present: true or false');
   }
 
   if (errors.length > 0) {

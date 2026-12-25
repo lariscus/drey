@@ -4,8 +4,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Linter } from 'eslint';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { buildPlugin } from './build-plugin.mjs';
+import { readZipEntries } from '../../../electron/plugin-host/plugin-archive';
+import { PLUGIN_API_VERSION } from '../../../shared/plugin-api';
+import { buildPlugin as build } from './build-plugin.mjs';
 import { pluginRules } from './eslint.mjs';
+import { packagePlugin } from './package-plugin.mjs';
+
+const HOST = { drey: '0.9.0', plugins: [{ id: 'tags', name: 'Tags' }] };
+const MANIFEST = { id: 'words', name: 'Words', version: '1.0.0', requires: { sdk: `${PLUGIN_API_VERSION.major}.0` }, main: 'main/index.js', renderer: 'renderer/index.js', css: ['renderer/words.css'] };
+const buildPlugin = (options) => build({ ...options, host: HOST });
 
 describe('the build of a plugin in its own repository', () => {
   let project, plugin, out;
@@ -13,7 +20,7 @@ describe('the build of a plugin in its own repository', () => {
     project = mkdtempSync(path.join(tmpdir(), 'plugin-tools-'));
     [plugin, out] = [path.join(project, 'plugin'), path.join(project, 'dist', 'words')];
     put('package.json', '{ "type": "module" }');
-    put('plugin/plugin.json', JSON.stringify({ id: 'words', main: 'main/index.js', renderer: 'renderer/index.js', css: ['renderer/words.css'] }));
+    put('plugin/plugin.json', JSON.stringify(MANIFEST));
     put('plugin/strings.en.json', '{}');
     put('plugin/shared/count.ts', 'export const count = (text: string): number => text.length;');
     put('plugin/main/index.ts', "import { count } from '../shared/count';\nexport default { activate: () => count('four') };");
@@ -51,6 +58,38 @@ describe('the build of a plugin in its own repository', () => {
     put('plugin/renderer/index.ts', 'export default {};');
     rmSync(path.join(plugin, 'renderer', 'words.css'));
     await expect(buildPlugin({ plugin, out })).rejects.toThrow('renderer/words.css');
+  });
+
+  it('refuses every text Drey would refuse, each with an allowed key, and leaves no build behind', async () => {
+    put('plugin/strings.en.json', JSON.stringify({ 'words.putOff': 'Put off', 'words.put-off': 'Put off', 'other.title': 'Title', 'words.count': '{n', 'words.put_off': 'Put off' }));
+    const refusal = await buildPlugin({ plugin, out }).catch((error) => error.message);
+    expect(refusal.match(/Allowed is words\.put_off\./g)).toHaveLength(2);
+    expect(refusal).toContain('other.title, which is outside its text areas. A key begins with the id of the plugin, such as words.title');
+    expect(refusal).toContain('words.count is not a valid ICU message');
+    expect(refusal.split('\n- ')).toHaveLength(5);
+    expect(existsSync(out)).toBe(false);
+  });
+
+  it.each([
+    [{ id: 'Words' }, 'such as "note-tools" (got "Words")'],
+    [{ id: 'tags' }, '"tags" is a built-in plugin of this Drey'],
+    [{ requires: { sdk: `${PLUGIN_API_VERSION.major}.${PLUGIN_API_VERSION.minor + 1}` } }, `at most { "sdk": "${PLUGIN_API_VERSION.major}.${PLUGIN_API_VERSION.minor}"`],
+  ])('refuses the manifest with %j', async (change, said) => {
+    put('plugin/plugin.json', JSON.stringify({ ...MANIFEST, ...change }));
+    await expect(buildPlugin({ plugin })).rejects.toThrow(said);
+  });
+
+  it('packs the build into a zip the installer reads, with the execute bit of a program on every system', async () => {
+    put('plugin/vendor/tool.sh', '#!/bin/sh\n');
+    put('plugin/vendor/größe.txt', 'text');
+    const file = await packagePlugin({ plugin, host: HOST });
+    expect(path.relative(project, file).replaceAll('\\', '/')).toBe('dist/words-1.0.0.zip');
+    const entries = [...readZipEntries(readFileSync(file))];
+    expect(entries.map(({ name, executable }) => [name, executable])).toEqual([
+      ['größe.txt', false], ['main/index.js', false], ['main/index.js.map', false], ['plugin.json', false], ['renderer/index.js', false],
+      ['renderer/index.js.map', false], ['renderer/words.css', false], ['strings.en.json', false], ['tool.sh', true],
+    ]);
+    expect(entries.find(({ name }) => name === 'plugin.json').data.equals(readFileSync(path.join(out, 'plugin.json')))).toBe(true);
   });
 });
 

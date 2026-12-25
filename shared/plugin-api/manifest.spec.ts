@@ -33,7 +33,7 @@ describe('validateManifest', () => {
 
   it('refuses a build that names no commit or no date', () => {
     for (const build of [null, 'bdc71a31e', {}, { commit: 'main', date: '2026-12-23' }, { commit: 'bdc71a31e', date: 'today' }]) {
-      expect(validateManifest({ ...valid, build })).toEqual({ errors: ['"build" must name a "commit" and its "date" when present'] });
+      expect(validateManifest({ ...valid, build })).toEqual({ errors: [expect.stringContaining('"build" must name a "commit" and its "date" when present')] });
     }
   });
 
@@ -52,7 +52,7 @@ describe('validateManifest', () => {
   });
 
   it("review of D-312: refuses the id of the base's own conversation host", () => {
-    expect(validateManifest({ ...valid, id: 'conversation' })).toEqual({ errors: ['"id" "conversation" is the base\'s own and taken by no plugin'] });
+    expect(validateManifest({ ...valid, id: 'conversation' })).toEqual({ errors: [expect.stringContaining('"id" "conversation" is the base\'s own and taken by no plugin')] });
   });
 
   it('reports every problem at once, not just the first', () => {
@@ -90,8 +90,8 @@ describe('validateManifest', () => {
     const requires = { sdk: '2.13', drey: '0.9' };
     expect(validateManifest({ ...rest, requires })).toEqual({ manifest: { ...rest, apiVersion: 2, requires } });
     expect(validateManifest({ ...valid, requires: { sdk: `${apiVersion}.4` } })).toMatchObject({ manifest: { apiVersion } });
-    expect(validateManifest({ ...valid, requires })).toEqual({ errors: ['"apiVersion" 1 and "requires.sdk" "2.13" name different majors'] });
-    expect(validateManifest(rest)).toEqual({ errors: ['"apiVersion" must be a positive integer (got undefined)'] });
+    expect(validateManifest({ ...valid, requires })).toEqual({ errors: ['"apiVersion" 1 and "requires.sdk" "2.13" name different majors: leave "apiVersion" out'] });
+    expect(validateManifest(rest)).toEqual({ errors: [expect.stringMatching(/^"apiVersion" must be a positive integer such as 1.*got undefined/)] });
   });
 
   it('refuses versions it could misread', () => {
@@ -128,7 +128,7 @@ describe('defaultEnabled (SDK 1.102, req-601c)', () => {
   it('takes a boolean and refuses anything else', () => {
     const ok = validateManifest({ ...base, defaultEnabled: false });
     expect('manifest' in ok && ok.manifest.defaultEnabled).toBe(false);
-    expect(validateManifest({ ...base, defaultEnabled: 'no' })).toEqual({ errors: ['"defaultEnabled" must be a boolean when present'] });
+    expect(validateManifest({ ...base, defaultEnabled: 'no' })).toEqual({ errors: [expect.stringContaining('"defaultEnabled" must be a boolean')] });
   });
 
   it('runs a plugin off by default only when the owner switched it on, and disabled wins', () => {
