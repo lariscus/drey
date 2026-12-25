@@ -38,7 +38,7 @@ export class UpdateDialogs {
       message: 'Update downloaded',
       detail:
         `Drey ${version} is downloaded and ready to install.\n\n` +
-        'Installing closes Drey — the usual exit prompt asks about unsaved tabs first — ' +
+        'Installing closes Drey (the usual exit prompt asks about unsaved tabs first) ' +
         'and the installer relaunches it when done.',
       buttons: ['Install and restart', 'Later'],
       defaultId: 0,

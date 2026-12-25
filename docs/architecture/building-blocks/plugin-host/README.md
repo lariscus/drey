@@ -179,7 +179,7 @@ After the window has closed, `onWillQuit` of every plugin is called. Nobody wait
 So **what must be saved is saved before the window closes.** A plugin can rely on two places:
 
 - **`flush` of a tab kind**, in the window part, for tabs that save by themselves. The Shell calls it at the exit and before a workspace switch, and waits up to five seconds. If a tab could not write, the owner is asked at the exit, and a switch does not take place.
-- **`ctx.app.registerQuitGuard`**, in the main part, for everything else. The host waits for the guard without a time limit, so it can finish a write and then answer yes. A later guard can still say no, so whatever it does must also be right if Drey stays open. A guard that throws does not hold the end back.
+- **`ctx.app.registerQuitGuard`**, in the main part, for everything else. The host waits for the guard without a time limit, so it can finish a write and then answer yes. A later guard can still say no, so whatever it does must also be right if Drey stays open. A guard that throws does not hold the end back. A second function may say what of the plugin's would end with Drey, without asking: the notice before [a version of your own](../../capabilities/updating/own-versions.md) comes in names it.
 
 A crash asks nobody. What the owner would miss is therefore better written when it changes. Before a workspace switch the main part goes on running, and only the window starts anew. For that, the window part has `ui.registerLeaveGuard`; it is not asked at the exit. A switch ends nothing that runs in the main part, so a plugin whose work goes on hands it over in this guard and answers yes, as Terminal does.
 
