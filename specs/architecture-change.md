@@ -51,7 +51,9 @@ A change that needs nothing new in the architecture is two lines:
 ## The chapter
 
 The heading is `### Architecture change`. Below it stands a list of `- key: value`. A long value goes on in the next
-lines, set in by two spaces. The list ends at the first page line or at the next heading.
+lines, set in by two spaces. The list ends at the first page line. The chapter has no headings
+of its own: one below it, such as `####`, is refused, because its lines would not count. The chapter ends at its last line
+`<!-- end of pages -->`, else at the next heading of the same or a higher level.
 
 | Key | Value | How often |
 |---|---|---|
@@ -135,6 +137,9 @@ the text around the chapter: it is not read, and that is noted.
 
 ## Reading it
 
+`chapterOf` gives the lines of a text that are the chapter, and nothing around them. Whoever keeps a confirmation keeps that
+text. A text with two such chapters has none: that is refused, and neither is picked.
+
 `parseChange` always answers with what it could read, and with findings. Each finding has a line and a weight:
 
 | Weight | Means |
@@ -207,8 +212,10 @@ decision that `fits`, and so does every fact of the code that no line speaks of:
 | `not_proven` | The facts cannot say it; `seen` gives the reason |
 
 The verdict is `differs` when something is missing, or when something not planned has the level `stop`. It is `not_proven`
-when nothing differs but a line could not be proven, a file of the change was not read, or the plan is refused or has no
+when nothing differs but a line could not be proven, a file of the change was not read, a file has a new import that leads to nothing that was read, or the plan is refused or has no
 line about code or decisions. Else it is `agrees`. Without a plan, and with one that `fits` or is refused, no line speaks of anything.
+An import nobody could follow that the same file had before, with the same text, stands in `known` of `compareTrees` and
+decides nothing.
 
 **Levels.** `shared/architecture-levels` gives each fact one of three levels, and rules of the owner can move them. `stop`
 asks him, `list` is told, `silent` is neither. A new class is a component when the section *Building block view* of an
@@ -231,7 +238,7 @@ decides who may do what is a stop with every change, also an optional addition: 
   file offers as well.
 - `edge` speaks of a new connection between two parts when one of its uses runs between the files of both ends.
 - A fact that names only a file, such as a first use of the network, needs a line about a component in that file.
-- A package or a key of a file format has to stand in the plan in backticks or quotation marks.
+- A package, a key of a file format or a changed file with rules has to stand in the plan in backticks or quotation marks.
 - Each `decision: new` speaks of one new record, and each `replaced` of the one that takes its place. `replaced` is as
   confirmed when the status of the old one says that it has ended.
 

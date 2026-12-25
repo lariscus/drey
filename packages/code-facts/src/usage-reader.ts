@@ -1,6 +1,6 @@
 import type ts from 'typescript';
 import { calledAbilities, importedAbilities } from './abilities';
-import { splitKey, type Ability, type Edge } from './facts';
+import { splitKey, type Ability, type Edge, type ImportGap } from './facts';
 import { FileImports } from './file-imports';
 
 const NAMES_KEPT = 6;
@@ -14,7 +14,10 @@ interface CountedEdge {
 /** Where an import leads (`TreeHost`). */
 export interface ImportTargets {
   fileOf(name: string, from: string): string | null;
-  isLost(name: string, from: string): boolean;
+  /** Where an import leads that leads to no file read; null = it is read, or no code of the tree. */
+  gapOf(name: string, from: string): string | null;
+  /** The file of the tree it leads to and that nobody read; null = none. */
+  excludedAt(name: string, from: string): string | null;
 }
 
 /** The file that is read, and what its names stand for. */
@@ -29,10 +32,8 @@ type Kind = 'runtime' | 'types';
 /** Reads one file at a time: which files it needs, whose exported names it uses, and what its code can do beyond computing. */
 export class UsageReader {
   readonly abilities = new Set<string>();
-  /** `<file> > <import>` that leads nowhere. */
-  readonly lost = new Set<string>();
-  /** The files with an import whose name is only known at run time. */
-  readonly computed = new Set<string>();
+  /** The imports that lead to no file read, file by file, those whose name is only known at run time included. */
+  readonly lost: ImportGap[] = [];
   private readonly users = new Map<string, Set<string>>();
   private readonly edges = new Map<string, CountedEdge>();
 
@@ -129,9 +130,11 @@ export class UsageReader {
         this.connect(first.text, here, 'runtime');
         this.can(importedAbilities(first.text.replace(/^node:/, '')), here);
       } else {
-        this.computed.add(here.file);
+        this.lost.push({ file: here.file, name: first.getText(here.source).replace(/\s+/g, ' '), to: '', computed: true });
       }
     } else if (t.isNewExpression(node) && t.isStringLiteralLike(first) && this.isFileUrl(node, here)) {
+      const to = this.targets.excludedAt(first.text, here.file);
+      this.lost.push(...(to === null ? [] : [{ file: here.file, name: first.text, to }]));
       this.edgeTo(this.targets.fileOf(first.text, here.file), here, 'runtime', []);
     }
   }
@@ -142,8 +145,9 @@ export class UsageReader {
 
   /** An import by its text: a connection to the file it leads to (null = none is made here), or one that got lost. */
   private connect(name: string, here: Here, kind: Kind | null, names: readonly string[] = []): void {
-    if (this.targets.isLost(name, here.file)) {
-      this.lost.add(`${here.file} > ${name}`);
+    const to = this.targets.gapOf(name, here.file);
+    if (to !== null) {
+      this.lost.push({ file: here.file, name, to });
     } else if (kind !== null) {
       this.edgeTo(this.targets.fileOf(name, here.file), here, kind, names);
     }

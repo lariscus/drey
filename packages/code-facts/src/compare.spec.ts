@@ -103,6 +103,16 @@ describe('what changed between two trees', () => {
     expect(change.abilities).toEqual([{ file: 'packages/core/src/words/again.ts', ability: 'fetch', first: false }]);
   });
 
+  it('sees an ability move into a folder that had none, and no news in a folder with another name', () => {
+    const [text, from] = ['export const a = () => fetch("x");', 'packages/core/src/words/more.ts'];
+    const moved = (to: string, before: Readonly<Record<string, string>>): unknown => {
+      const { [from]: _gone, ...rest } = before;
+      return compareTrees(factsWith(before), factsWith({ ...rest, 'packages/core/src/words/text.ts': null, [to]: text }), { renames: [[from, to]], paths: [from, to] }).change.abilities;
+    };
+    expect(moved('packages/core/src/notes/more.ts', { [from]: text })).toEqual([{ file: 'packages/core/src/notes/more.ts', ability: 'fetch', first: true }]);
+    expect(moved('packages/core/src/letters/more.ts', { [from]: text })).toEqual([]);
+  });
+
   it('names a package that is only removed, not one that moves to another manifest', () => {
     const whole = '{ "name": "tiny", "devDependencies": { "check": "1.0.0" } }';
     expect(changeWith({ 'package.json': whole })).toMatchObject({ packages: [], packagesGone: [{ name: 'left', dev: false, in: 'package.json' }] });

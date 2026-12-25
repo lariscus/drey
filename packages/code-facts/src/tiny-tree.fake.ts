@@ -5,6 +5,7 @@ import { compareTrees, type GitChange } from './compare';
 import type { TreeFacts } from './facts';
 import { LibraryFiles } from './library-files';
 import { treeFacts } from './tree-facts';
+import { isExcludedCode, isWanted } from './tree-files';
 
 type Files = Readonly<Record<string, string>>;
 
@@ -31,7 +32,8 @@ const library = new LibraryFiles(path.resolve(ts.sys.getExecutingFilePath(), '..
 /** The facts of the tiny project with these files put in or, with null, taken out. */
 export function factsWith(changed: Readonly<Record<string, string | null>> = {}): TreeFacts {
   const files = Object.entries({ ...TINY, ...changed }).filter((entry): entry is [string, string] => entry[1] !== null);
-  return treeFacts(ts, { texts: new Map(files), ids: new Map(files) }, library);
+  const wanted = files.filter(([path]) => isWanted(path));
+  return treeFacts(ts, { texts: new Map(wanted), ids: new Map(wanted), excluded: files.map(([path]) => path).filter(isExcludedCode) }, library);
 }
 
 let before: TreeFacts | null = null;

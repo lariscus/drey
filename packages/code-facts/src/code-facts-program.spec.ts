@@ -59,10 +59,21 @@ describe('the program that reads code', () => {
     expect((JSON.parse(readFileSync(after, 'utf8')) as TreeFacts).cost.mb).toBeGreaterThan(0);
   });
 
+  it('sees a new repository inside this one whatever the settings say, and no change in a file that only became executable', async () => {
+    const id = commit({ '.gitmodules': '[submodule "v"]\n\tpath = packages/v\n\turl = ./x\n\tignore = all\n' });
+    git('update-index', '--add', '--cacheinfo', `160000,${id},packages/v`);
+    git('update-index', '--chmod=+x', 'packages/a/src/one.ts');
+    git('commit', '-qm', 'x');
+    const tip = git('rev-parse', 'HEAD');
+    const [before, after] = [await readTo('plain.json', id), await readTo('inside.json', tip)];
+    const { change } = await new CodeFactsProgram({ script, typescript, reads: [] }).compare(repo, { commit: id, file: before }, { commit: tip, file: after }, start);
+    expect(change.unread.files).toEqual(['packages/v/']);
+  });
+
   it('knows a project without code before anything starts', async () => {
     git('switch', '-q', '--orphan', 'empty');
     const id = commit({ 'main.go': 'package main' });
-    expect(await new CodeFactsProgram({ script, typescript, reads: [] }).listingOf(repo, id)).toEqual({ commit: id, files: [], hasCode: false, unread: ['main.go'] });
+    expect(await new CodeFactsProgram({ script, typescript, reads: [] }).listingOf(repo, id)).toEqual({ commit: id, files: [], hasCode: false, unread: ['main.go'], excluded: [] });
     git('switch', '-qf', 'main');
   });
 

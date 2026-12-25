@@ -172,6 +172,7 @@ function documentFacts(change: TreeChange): ArchitectureFact[] {
     ...(change.invariants ? [fact('fixed-rule', documentPlace('CLAUDE.md'), 'invariants')] : []),
     ...(change.cycles > 0 ? [fact('fixed-rule', documentPlace('scripts/cycles-baseline.json'), 'import cycles', `+${change.cycles}`)] : []),
     ...(change.partsFile ? [fact('fixed-rule', documentPlace('docs/architecture/parts-of-code.yaml'), 'parts-of-code.yaml')] : []),
+    ...(change.levelsFile === undefined ? [] : [fact('fixed-rule', documentPlace(change.levelsFile), lastOf(change.levelsFile))]),
     ...change.ruleFiles.map((file) => inFile('lint-rule', documentPlace(file), lastOf(file), file)),
   ];
 }

@@ -1,4 +1,4 @@
-import type { Ability, DeclarationKind } from './facts';
+import type { Ability, DeclarationKind, ImportGap } from './facts';
 
 /** What differs between two trees, in facts and without a judgement. Parts and regions carry names of `PartMap`. */
 
@@ -105,6 +105,8 @@ export interface TreeChange {
   readonly ruleFiles: readonly string[];
   /** `docs/architecture/parts-of-code.yaml` reads differently. */
   readonly partsFile: boolean;
+  /** The file with the owner's rules over the levels, when it reads differently; whoever knows where it lies fills it in. */
+  readonly levelsFile?: string;
   /** Product files that are new, gone or changed. */
   readonly files: readonly string[];
   readonly unread: Unread;
@@ -112,8 +114,13 @@ export interface TreeChange {
 
 /** What nobody looked at: with any of it, nothing here says that nothing changed. */
 export interface Unread {
-  /** `<file> > <import>`: connections of the tree as it is now that lead to no file read. */
-  readonly imports: readonly string[];
+  /** Connections that lead to no file read and that the same file did not have before. */
+  readonly imports: readonly ImportGap[];
+  /**
+   * Those of changed files that the same file had before, with the same text. They are told and decide nothing: that such
+   * an import leads somewhere is no news. What changed behind it, such as the value a name is made of, nobody sees.
+   */
+  readonly known?: readonly ImportGap[];
   /** Changed files with code that were not read, or not whole. */
   readonly files: readonly string[];
   /** Exported names whose shape could not be read or compared. */
