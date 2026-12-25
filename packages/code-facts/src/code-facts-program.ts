@@ -4,7 +4,6 @@ import { rename, rm } from 'node:fs/promises';
 import { constants, setPriority } from 'node:os';
 import path from 'node:path';
 import { Writable } from 'node:stream';
-import { gitEnv } from '../../../shared/node/git-env';
 import { killTree } from '../../../shared/node/process-tree';
 import { awakeTimeout } from './awake-timeout';
 import { BATCH_FORMAT, MOST_BYTES } from './batch-reader';
@@ -12,6 +11,7 @@ import type { ComparedTrees } from './change';
 import type { GitChange, Rename } from './compare';
 import type { CodeFactsFiles } from './code-facts-files';
 import { KEPT_FACTS_DAMAGED } from './facts';
+import { readOnlyGit } from './read-only-git';
 import { isProductFile, isUnreadProductCode, isWanted } from './tree-files';
 import { ReadingFailed } from './reading-failed';
 
@@ -215,9 +215,6 @@ function realOf(folder: string): string {
     return folder;
   }
 }
-
-/** Git that only reads what is there: no lock, no fetch of a missing object, no replaced one. */
-const readOnlyGit = (): NodeJS.ProcessEnv => ({ ...gitEnv(), GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1' });
 
 /** Nothing of the host's environment; Windows adds the few names every program gets. */
 const bareEnv = (): NodeJS.ProcessEnv => ({ ELECTRON_RUN_AS_NODE: '1', ...(process.env['SystemRoot'] === undefined ? {} : { SystemRoot: process.env['SystemRoot'] }) });

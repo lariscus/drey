@@ -28,7 +28,16 @@ export function isUnreadCode(path: string): boolean {
   return code && !isProductFile(path) && !TESTS.test(path) && !INSTALLED_OR_BUILT.test(path) && !isLintRuleFile(path);
 }
 
-/** The same, only where product code lies: what a reading has to name as left out. */
+/**
+ * Unread code that is no part of the product by its place or its kind: a folder without product code at the top, the
+ * settings of a tool, and types alone. Whether the product takes something from there is not known here.
+ */
+export function isBesideProduct(path: string): boolean {
+  const top = path.split('/')[0] ?? '';
+  return isUnreadCode(path) && (NOT_PRODUCT.has(top) || top.startsWith('.') || TOOL_SETTINGS.test(path) || DECLARATIONS.test(path));
+}
+
+/** Unread code where product code lies: what a reading has to name as left out. */
 export function isUnreadProductCode(path: string): boolean {
   const top = path.split('/')[0] ?? '';
   return (OTHER_CODE.test(path) || path.endsWith('/')) && isUnreadCode(path) && !top.startsWith('.') && !NOT_PRODUCT.has(top);
