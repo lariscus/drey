@@ -10,6 +10,8 @@ dev kit.
   worktree run that command first, and `ls -a .drey-docs` lists it where a search leaves ignored files out.
 - The types of everything a plugin may call are in `node_modules/@drey/plugin-sdk/`.
 - `plugin/main/` runs in Drey's main process (Node), `plugin/renderer/` in its window (plain DOM), `plugin/shared/` in both.
+- `docs/architecture/README.md` says which parts there are and what each decides, `docs/architecture/parts-of-code.yaml` names their
+  folders. A change that makes a sentence there false changes the page too.
 
 ## Commands
 

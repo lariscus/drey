@@ -1,0 +1,6 @@
+# The parts of this code, by the names of the building block view. Drey's Architecture view shows them, and Crew's report
+# names by them what an order changes in the architecture. A new part gets a line here.
+parts:
+  window side: [plugin/renderer]
+  main side: [plugin/main]
+  finding links: [plugin/shared]

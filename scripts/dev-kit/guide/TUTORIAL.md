@@ -38,6 +38,7 @@ every later `npm install`.
 ```
 package.json          the commands below and what npm installs
 AGENTS.md             what a coding agent has to know about the project
+docs/architecture/    the parts of the plugin, for a reader, for Drey's Architecture view and for Crew
 drey-version.json     the Drey of this project (commit it)
 tools/use-drey.mjs    links a kit (commit it)
 plugin/
