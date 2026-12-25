@@ -32,8 +32,6 @@ export type ReportNote = 'nothing' | 'nobody' | 'no_decisions' | 'not_checked' |
 
 export type ReportSays =
   | { readonly kind: 'text'; readonly text: string }
-  /** What of the pages is not true afterwards (`page`), or is true from then on (`page` is empty). */
-  | { readonly kind: 'ask'; readonly sentence: string; readonly page: string }
   | { readonly kind: 'note'; readonly note: ReportNote; readonly names: readonly string[]; readonly n: number }
   | { readonly kind: 'component'; readonly name: string; readonly folder: string; readonly decides: string; readonly doesNotDecide: string }
   | { readonly kind: 'edge'; readonly from: string; readonly to: string; readonly member: string }
@@ -184,8 +182,8 @@ function isAllLooked(checked: CheckedChange): boolean {
   return isAllChecked({ ...checked, leftOut: [], newComponents: known(checked.newComponents), edges: known(checked.edges), gone: known(checked.gone) });
 }
 
-function isAllChecked({ asks = [], newComponents, newMembers, edges, changed, gone, decisions, leftOut, usersUnknown, pagesNotCompared }: CheckedChange): boolean {
-  const lines = [...asks, ...newComponents, ...newMembers, ...edges, ...changed, ...gone, ...decisions.filter(({ stance }) => stance !== 'new')];
+function isAllChecked({ newComponents, newMembers, edges, changed, gone, decisions, leftOut, usersUnknown, pagesNotCompared }: CheckedChange): boolean {
+  const lines = [...newComponents, ...newMembers, ...edges, ...changed, ...gone, ...decisions.filter(({ stance }) => stance !== 'new')];
   return leftOut.length + usersUnknown.length + pagesNotCompared.length === 0 && lines.every(({ standing }) => standing !== 'unchecked');
 }
 
@@ -214,10 +212,7 @@ function partsOf(checked: CheckedChange, findings: Findings, view: ChangeReportV
     return line(one, { kind: 'item', name: one.target, file: one.file, text: one.text, movesTo: to?.folder ?? null });
   });
   return [
-    plan('why', [
-      ...(change.why === '' ? [] : [entry({ kind: 'text', text: change.why })]),
-      ...(checked.asks ?? []).map((one) => line(one, { kind: 'ask', sentence: one.sentence, page: one.page })),
-    ]),
+    plan('why', change.why === '' ? [] : [entry({ kind: 'text', text: change.why })]),
     plan('new', [
       ...checked.newComponents.map((one) => line(one, { kind: 'component', name: one.name, folder: one.folder, decides: one.decides, doesNotDecide: one.doesNotDecide })),
       ...checked.newMembers.map(item),

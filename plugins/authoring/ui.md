@@ -226,7 +226,7 @@ board.update([
 
 **A question that waits.** `ui.createDecisionCard` draws the same thing as a page of its own: what it is about, what happens without an answer, a reason for each option. Its form is `DecisionAsk`. Read what the asker wrote into a `DecisionDraft`, check it with `askFaultsOf` and give all faults back at once ([ADR-0148](../../docs/09_architecture_decisions/0148-a-question-that-waits-is-checked-by-code.md)). Show an incomplete question after two returns with `incomplete`: it can be answered too. A pick and the words of the user go together. The card has no *Send*; it gives you `onChange`, `onSend` (Enter in the field) and `pick(n)` for the number keys.
 
-**A change of the architecture.** `ui.createChangeReport` draws a planned change ([format](../../specs/architecture-change.md)) for somebody who confirms it: why, which sentences about the architecture become false or are missing, what is new, changed and gone, who else is affected, the decisions, and each changed page with its changes marked or as it reads afterwards. Findings stand at the entry they are about.
+**A change of the architecture.** `ui.createChangeReport` draws a planned change ([format](../../specs/architecture-change.md)) for somebody who confirms it: why, what is new, changed and gone, who else is affected, the decisions, and each changed page with its changes marked or as it reads afterwards. Findings stand at the entry they are about.
 
 ```ts
 const change = checkChange(parseChange(text), { unread: 'there is no reader for this code' }, pageOf, allPages);
@@ -238,7 +238,7 @@ host.append(report.element);
 report.update({ key: planId, change, outcome: { kind: 'confirmed', by: 'Kim', at: new Date().toISOString() } });
 ```
 
-- `pageOf` answers with the text of a page, and `allPages` names every architecture page of the project. Without `allPages` the report says of a sentence that is said to be missing only that this was not checked. The sentences stand under *Why* (`change.asks`, SDK 1.235).
+- `pageOf` answers with the text of a page, and `allPages` names every architecture page of the project. Without `allPages` nobody can say whether a sentence is missing, and `change.asks` (SDK 1.235) leaves it `unchecked`.
 - Without facts of the code the report says *Not checked*, never that all is well. `notAffected` is the caller's: leave it out when nobody has checked it. An entry of `change.affected` with `may: true` is drawn as *may use* (SDK 1.233), and calls in `change.unsure` are named instead of *Nobody*.
 - An action without a callback is greyed with its reason; `closed` gives a reason of your own. No callback at all makes a report to read.
 - Every callback gets the `key` of the report that was on screen when the user pressed; `onConfirm` then gets `true` when something contradicts and the user confirms anyway. A callback that answers `false` or fails is shown as failed. After a success *Confirm* and *Send back* rest until your next `update`; what was decided comes back in its `outcome`.
