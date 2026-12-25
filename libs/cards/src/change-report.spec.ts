@@ -45,20 +45,6 @@ describe('the report of a planned change', () => {
     expect(all('.cr-unread')[0]!.textContent).toBe('The code was not read: there is no reader');
   });
 
-  it('names under Why the sentences that become false and those that are missing', () => {
-    const text = chapter(['- asks: component; missing: "A queue decides when a save is tried again."', '- change: Saver.save: x']);
-    const { all, part } = open(viewOf(text));
-    expect(all('[data-part="why"] .cr-entry').map((one) => one.firstElementChild!.textContent)).toEqual([
-      'A save gives up.',
-      'No longer true: “One class writes.”',
-      'True from then on: “A queue decides when a save is tried again.”',
-    ]);
-    expect(all('[data-part="why"] [title="docs/a.md"]')).toHaveLength(1);
-    expect(part('why')).not.toContain('Not checked');
-    const twice = open(viewOf(chapter(['- asks: behaviour; false: "Two classes write." in docs/a.md', '- change: Saver.save: x'])));
-    expect(twice.all('[data-part="why"] .cr-finding')[0]!.textContent).toBe('docs/a.md does not say this as a whole sentence, word for word: Two classes write.');
-  });
-
   it('never says that nobody is affected while that is not known', () => {
     const unread = open(viewOf(chapter(['- change: Saver: x']), { ...FACTS, leftOut: ['src/huge.ts'], names: [{ name: 'Saver', file: 'a.ts', members: [], users: [] }] }));
     expect(unread.part('affected')).toBe('Not all of the code was read. Left out: src/huge.ts');

@@ -99,8 +99,6 @@ function drawSays(deps: RowsDeps, says: ReportSays, wrong: readonly string[]): r
   switch (says.kind) {
     case 'text':
       return [words(says.text)];
-    case 'ask':
-      return [drawAsk(deps, says)];
     case 'note':
       return [drawNote(deps, says)];
     case 'component':
@@ -118,12 +116,6 @@ function drawSays(deps: RowsDeps, says: ReportSays, wrong: readonly string[]): r
     case 'functions':
       return sentence(t, 'cards.change.serves', { names: el('span', '', ...says.functions.flatMap(({ id, name: own }, at) => [at === 0 ? '' : ', ', drawFunction(deps, id, own)])) });
   }
-}
-
-function drawAsk({ t }: RowsDeps, { sentence: said, page }: Extract<ReportSays, { kind: 'ask' }>): HTMLElement {
-  const node = el('span', '', t(page === '' ? 'cards.change.ask.missing' : 'cards.change.ask.false', { sentence: words(said) }));
-  node.title = words(page);
-  return node;
 }
 
 /** Whether one of the names that do not fit is this component or a member of it. */
