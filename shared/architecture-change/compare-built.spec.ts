@@ -23,12 +23,13 @@ interface Built {
   readonly named?: readonly string[];
   readonly rules?: readonly ArchitectureRule[];
   readonly places?: ComparedTrees['places'];
+  readonly leftOut?: readonly string[];
 }
 
-function compare(lines: readonly string[] | null, { change = {}, names = [], before, named = [], rules = [], places = placesOf(SAVER, QUEUE, EDITOR) }: Built): BuiltChange {
+function compare(lines: readonly string[] | null, { change = {}, names = [], before, named = [], rules = [], places = placesOf(SAVER, QUEUE, EDITOR), leftOut = [] }: Built): BuiltChange {
   const plan = lines === null ? null : parseChange(['### Architecture change', '- verdict: changes', '- why: x', '- asks: behaviour; missing: "Something is new about the parts here."', ...lines, '<!-- end of pages -->'].join('\n'));
   expect(plan?.findings ?? []).toEqual([]);
-  const head: CodeFacts = { names, decisions: [], leftOut: [] };
+  const head: CodeFacts = { names, decisions: [], leftOut };
   const isNew = (one: ExportedName): boolean => change.added?.some((other) => other.name === one.name && other.file === one.file) === true;
   const base = before ?? [...names.filter((one) => !isNew(one)).map((one) => ({ ...one, users: [], memberUsers: {} })), ...(change.gone ?? []).map((one) => name(one.name, one.file))];
   return compareBuilt(plan, { change: { ...NOTHING, ...change }, places }, head, { base: { ...head, names: base }, rules, named: new Set(named) });
@@ -56,6 +57,22 @@ describe('what was built, beside the plan', () => {
     expect(compare(['- decision: ADR-0060 fits: x', '<!-- page: docs/a.md -->', '````markdown', '# A', '', 'It waits.', '````'], {}).verdict).toBe('not_proven');
     const removed = { names: [name('Saver', SAVER)], change: { files: [SAVER], shapes: [shape('Saver', SAVER, { removed: ['save'] })] } };
     expect(said(compare(['- change: Saver.save: answers'], removed))).toEqual(['differs', 'missing change Saver.save: save is gone.']);
+  });
+
+  it('takes no other component of the same name for the planned one', () => {
+    const OTHER = 'src/app/queue.x';
+    const other = name('Queue', OTHER, { users: [EDITOR] });
+    const lines = ['- new: Queue in src/save; decides: x', '- edge: Editor -> Queue'];
+    const unbuilt = { names: [name('Editor', EDITOR), other], before: [name('Editor', EDITOR), name('Queue', OTHER)], change: { files: [EDITOR] } };
+    expect(said(compare(lines, unbuilt))).toEqual(['differs', 'missing new Queue', 'missing edge Editor -> Queue: There is no Queue in src/save.']);
+    const change = { files: [QUEUE, OTHER, EDITOR], added: [added('Queue', QUEUE)], gone: [{ ...added('Queue', OTHER), parts: [] }] };
+    const instead = { names: [name('Editor', EDITOR), name('Queue', QUEUE, { users: [EDITOR] })], before: [name('Editor', EDITOR), other], change };
+    expect(said(compare([...lines, `- gone: Queue in ${OTHER}`], instead))).toEqual(['agrees', 'as_confirmed new Queue', 'as_confirmed edge Editor -> Queue', 'as_confirmed gone Queue']);
+    expect(said(compare([`- change: Queue.later in ${OTHER}: waits`], instead))).toContain(`missing change Queue.later: There is no Queue in ${OTHER}.`);
+  });
+
+  it('calls nothing missing where a file was left out', () => {
+    expect(said(compare(['- new: Clock in src/save; decides: x'], { leftOut: ['src/save/big.x', 'src/app/a.x > b'] }))).toEqual(['not_proven', 'not_proven new Clock: These files were not read: src/save/big.x.']);
   });
 
   it('speaks of a guard with all its new file holds, and of a block by one component of it', () => {

@@ -46,7 +46,7 @@ export class BuiltNames {
     const [before, all] = [this.before(name), this.now(name)];
     const went = this.compared.change.gone.filter((one) => one.name === name);
     if (place === '') {
-      return { place, names: before.length === 1 && went.length > 0 ? [] : before.length > 1 && all.length === 1 ? [...all, ...before.filter((one) => one.file !== all[0]!.file)] : all };
+      return { place, names: before.length > 1 && all.length === 1 ? [...all, ...before.filter((one) => one.file !== all[0]!.file)] : all };
     }
     const here = all.filter((one) => isIn(one.file, place));
     if (here.length > 0 || went.some((one) => isIn(one.file, place))) {
