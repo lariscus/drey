@@ -43,6 +43,7 @@ const STEPS = {
   electron: [
     [tsc, '-p', path.join('electron', 'tsconfig.json')],
     [path.join('scripts', 'bundle-preload.mjs')],
+    [path.join('scripts', 'bundle-service.mjs')],
     [path.join('scripts', 'bundle-code-facts.mjs')],
   ],
   plugins: [[path.join('scripts', 'build-plugins.mjs')]],
@@ -80,6 +81,9 @@ function targetsFor(file) {
   const relative = path.relative(repoRoot, file).split(path.sep).join('/');
   if (relative.endsWith('.spec.ts') || relative.startsWith('electron/testing/')) {
     return [];
+  }
+  if (relative.startsWith('packages/drey-service/')) {
+    return ['electron', 'plugins'];
   }
   if (relative.startsWith('plugins/') || relative.startsWith('packages/')) {
     return ['plugins'];
