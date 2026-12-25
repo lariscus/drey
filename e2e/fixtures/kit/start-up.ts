@@ -24,35 +24,66 @@ export async function waitForStartupReady(page: Page, electronApp: ElectronAppli
   throw new Error(`the main window stayed hidden for ${timeoutMs} ms after start-up was ready`);
 }
 
+/** A rectangle of the screen, as Electron names one. */
+export interface ScreenArea {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** How much of `a` lies in `b`. */
+function sharedArea(a: ScreenArea, b: ScreenArea): number {
+  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return Math.max(0, width) * Math.max(0, height);
+}
+
+/**
+ * Where `win` goes so that `cursor` is not over it: right of, left of, below or above it, the first that keeps the
+ * window whole on its own display `area`. A screen too small for that (a CI runner's, or a pointer resting in the
+ * middle) gets the place that keeps most of it there, the rest off the edge. Never a place that lies mostly on one of
+ * the `others`: its scale factor may differ, and the CSS size of the page with it. Null: the window stays.
+ */
+export function placeOffCursor(win: ScreenArea, cursor: { readonly x: number; readonly y: number }, area: ScreenArea, others: readonly ScreenArea[] = []): { readonly x: number; readonly y: number } | null {
+  if (cursor.x < win.x || cursor.x >= win.x + win.width || cursor.y < win.y || cursor.y >= win.y + win.height) {
+    return null;
+  }
+  const places = [
+    { x: cursor.x + 48, y: win.y },
+    { x: cursor.x - 48 - win.width, y: win.y },
+    { x: win.x, y: cursor.y + 48 },
+    { x: win.x, y: cursor.y - 48 - win.height },
+  ].map((place) => ({ place, at: { ...win, ...place } }));
+  const kept = places
+    .map(({ place, at }) => ({ place, at, share: sharedArea(at, area) }))
+    .filter(({ at, share }) => share > 0 && others.every((other) => sharedArea(at, other) < share));
+  // The sort is stable: of places that keep as much, the first above.
+  return kept.sort((a, b) => b.share - a.share)[0]?.place ?? null;
+}
+
 /**
  * Moves the main window off the real mouse pointer (milestone 910). The workers' windows open and close
- * at one place on the screen all the time; each time the window under a resting OS pointer changes, Windows sends that
- * window a real mouse move, and Chromium's hover follows the real pointer instead of the test's: a hover card, a
- * clock shown only under the pointer went away mid-test (seen beside other workers only). A window the pointer is
- * not over gets no such move. The window goes right of, left of, below or above the pointer, the first that keeps it
- * whole on its own display; where none does it stays. Nothing in the suite depends on where the window stands.
+ * at one place on the screen all the time; each time the window under a resting OS pointer changes, Windows tells that
+ * window that the real mouse came or left, and Chromium's hover follows the real pointer instead of the test's: a hover
+ * card, a clock shown only under the pointer went away mid-test (seen beside other workers only). A window the pointer
+ * is not over is told nothing. Nothing in the suite depends on where the window stands.
  */
 export async function moveFromUnderTheCursor(electronApp: ElectronApplication): Promise<void> {
-  await electronApp.evaluate(({ BrowserWindow, screen }) => {
+  const now = await electronApp.evaluate(({ BrowserWindow, screen }) => {
     const win = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().startsWith('app://'));
-    if (win === undefined || win.isMaximized() || win.isFullScreen()) return;
-    const cursor = screen.getCursorScreenPoint();
-    const bounds = win.getBounds();
-    const inside = cursor.x >= bounds.x && cursor.x < bounds.x + bounds.width && cursor.y >= bounds.y && cursor.y < bounds.y + bounds.height;
-    if (!inside) return;
-    // Only within the window's own display: on another one (or across an edge) its scale factor may differ, and the
-    // CSS size of the page with it.
-    const area = screen.getDisplayMatching(bounds).workArea;
-    const fits = (x: number, y: number): boolean => x >= area.x && y >= area.y && x + bounds.width <= area.x + area.width && y + bounds.height <= area.y + area.height;
-    const places = [
-      { x: cursor.x + 48, y: bounds.y },
-      { x: cursor.x - 48 - bounds.width, y: bounds.y },
-      { x: bounds.x, y: cursor.y + 48 },
-      { x: bounds.x, y: cursor.y - 48 - bounds.height },
-    ];
-    const place = places.find((candidate) => fits(candidate.x, candidate.y));
-    if (place !== undefined) win.setPosition(place.x, place.y);
+    if (win === undefined || win.isMaximized() || win.isFullScreen()) return null;
+    const own = screen.getDisplayMatching(win.getBounds());
+    const others = screen.getAllDisplays().filter((display) => display.id !== own.id);
+    return { win: win.getBounds(), cursor: screen.getCursorScreenPoint(), area: own.workArea, others: others.map((display) => display.bounds) };
   });
+  const place = now === null ? null : placeOffCursor(now.win, now.cursor, now.area, now.others);
+  if (place === null) {
+    return;
+  }
+  await electronApp.evaluate(({ BrowserWindow }, { x, y }) => {
+    BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().startsWith('app://'))?.setPosition(x, y);
+  }, place);
 }
 
 /**
