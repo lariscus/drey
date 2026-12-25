@@ -38,7 +38,12 @@ export interface Connection {
   readonly target: Place | null;
   /** The shape of the member, `(note: Note) => Promise<Saved>`; empty where nobody knows it. */
   readonly shape: string;
+  readonly over: readonly Shape[];
+  /** Null where the code does not say what comes back. */
+  readonly back: Shape | null;
   readonly sentence: string;
+  /** The line of the page that speaks of it; 0 = none does. */
+  readonly docLine: number;
 }
 
 /** All connections from one component to another: one line in the picture. */
@@ -52,10 +57,44 @@ export interface Pair {
   readonly onMainWay: boolean;
 }
 
+export interface Field {
+  /** With a question mark where it can be missing. */
+  readonly name: string;
+  /** Empty where nobody wrote one. */
+  readonly type: string;
+}
+
+/** Something that goes over an interface: an object type of the project with its fields, or with an empty name plain values. */
+export interface Shape {
+  readonly name: string;
+  /** Empty for an answer that is no object type of the project; `name` then is the whole type. */
+  readonly fields: readonly Field[];
+}
+
+/** A member of a class that does something, a function itself, or one of the helpers it comes to. */
 export interface Member {
   readonly name: string;
+  /** False for a constructor, an accessor and a field that holds code. */
+  readonly isMethod: boolean;
+  /** Nobody else can name it. */
+  readonly isHidden: boolean;
+  /** The types as they are written; empty for a hidden one. */
   readonly shape: string;
   readonly line: number;
+  readonly lines: number;
+  /** The first sentence of the comment above it. */
+  readonly says: string;
+  /** The members of the same component it calls, each with the line of the first call. */
+  readonly calls: Readonly<Record<string, number>>;
+  readonly over: readonly Shape[];
+  readonly back: Shape | null;
+}
+
+/** A component outside of the picture. */
+export interface Neighbour {
+  readonly id: string;
+  readonly name: string;
+  readonly at: Place;
 }
 
 /**
@@ -74,8 +113,12 @@ export interface Block {
   readonly kind: 'class' | 'function' | 'other';
   readonly at: Place | null;
   readonly lines: number;
-  /** The public ones. */
+  /** In the order of the file, the hidden ones included. */
   readonly members: readonly Member[];
+  /** Who is not in the picture: whom it uses, and who uses it. */
+  readonly outside: { readonly uses: readonly Neighbour[]; readonly usedBy: readonly Neighbour[] };
+  /** The line of the page that speaks of it; 0 = none does. */
+  readonly docLine: number;
   /** Of `plugins`: who listens, to what, and where. */
   readonly listeners: readonly { readonly name: string; readonly to: string; readonly at: Place }[];
 }

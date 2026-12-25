@@ -5,6 +5,7 @@ Drey / Plugins / Architecture
     Session: what is shown
     Side: functions and search
     FunctionView: one function
+    SystemView: the whole project
     Canvas: one component
     Details: what was clicked
   In the main process (stacked)
@@ -13,9 +14,11 @@ Drey / Plugins / Architecture
     Looks: answers the view
     FunctionPictures: written ways
     Connections: proves the steps
+    SystemDrawer: counts the parts
   --
   Shared rules
     CodeMap: who uses whom
     pictureOf: which are shown
-    layOut: where they stand
+    insideOf: which members
+    Lines: ways and labels
 below: Code reader: facts of one commit | git: commits, read only

@@ -1,7 +1,10 @@
-import type { Block, Connection } from '../../shared/functions/function-picture';
+import type { Block, Connection, Neighbour } from '../../shared/functions/function-picture';
+import type { Shown } from '../../shared/functions/shown';
 import { button, el, setClosed } from '../dom';
-import { code, folded, heading, placeLink } from './panel-parts';
-import { reachText, type Acts, type Shown } from './shown';
+import { insideBlock } from './inside-canvas';
+import { drawMember } from './member-panel';
+import { code, connectionLink, documentButton, folded, foldedUnder, heading, placeLink, shapesOf, titleOf } from './panel-parts';
+import { reachText, type Acts } from './shown';
 
 const MEMBERS_AT_FIRST = 8;
 const PLACES_AT_FIRST = 6;
@@ -11,17 +14,20 @@ export function drawChosen(acts: Acts, shown: Shown): readonly HTMLElement[] | n
   const { chosen, picture } = shown;
   const block = chosen?.kind === 'block' ? picture.blocks.find(({ name }) => name === chosen.name) : undefined;
   const connection = chosen?.kind === 'connection' ? picture.connections.find(({ id }) => id === chosen.id) : undefined;
-  const drawn = block !== undefined ? blockOf(acts, shown, block) : connection !== undefined ? connectionOf(acts, shown, connection) : null;
+  const inside = insideBlock(shown);
+  const member = chosen?.kind === 'member' ? inside?.members.find(({ name }) => name === chosen.name) : undefined;
+  if (inside !== undefined && member === undefined && connection === undefined) {
+    return blockOf(acts, shown, inside);
+  }
+  const drawn = member !== undefined ? drawMember(acts, shown, inside!, member) : block !== undefined ? blockOf(acts, shown, block) : connection !== undefined ? connectionOf(acts, shown, connection) : null;
   if (drawn === null) {
     return null;
   }
-  const back = button('function-link', () => acts.show({ chosen: null }), acts.api.ui.icon('arrow-left', 16), acts.api.i18n.t('architecture.way_list.title'));
+  const back = button('function-link', () => acts.show({ chosen: null }), acts.api.ui.icon('arrow-left', 16), inside?.name ?? acts.api.i18n.t('architecture.way_list.title'));
   back.classList.add('is-back');
   back.dataset['architectureKey'] = 'back';
   return [back, ...drawn];
 }
-
-const titleOf = (name: HTMLElement, note: string): HTMLElement => el('div', 'function-title', name, el('span', 'function-quiet', note));
 
 /** Everything about one component: where it stands, what it decides, its methods, and who is on its two sides. */
 function blockOf(acts: Acts, shown: Shown, block: Block): readonly HTMLElement[] {
@@ -33,7 +39,7 @@ function blockOf(acts: Acts, shown: Shown, block: Block): readonly HTMLElement[]
     return [titleOf(title, ''), el('p', '', t('architecture.block.plugins')), ...listenersOf(acts, block.listeners)];
   }
   if (at === null) {
-    return [titleOf(title, ''), el('p', '', t(`architecture.block.${standing === 'several' ? 'several' : 'missing'}_long`)), ...said];
+    return [titleOf(title, ''), el('p', '', t(`architecture.block.${standing === 'several' ? 'several' : 'missing'}_long`)), ...said, documentButton(acts, shown.picture.page, block.docLine)];
   }
   const lane = shown.picture.lanes[block.lane]!;
   return [
@@ -42,13 +48,24 @@ function blockOf(acts: Acts, shown: Shown, block: Block): readonly HTMLElement[]
     ...(acts.isEdited(at.file) ? [el('p', 'function-partly', t('architecture.edited.file'))] : []),
     ...(standing === 'elsewhere' ? [el('p', 'function-partly', t('architecture.block.elsewhere', { folder: lane.folder }))] : []),
     ...said,
-    ownPicture(acts, `${at.file}::${name}`),
+    insideButton(acts, shown, name),
     ...membersOf(acts, block),
     heading(t('architecture.block.uses')),
-    ...neighbours(acts, shown.picture.connections.filter(({ from }) => from === name), 'to'),
+    ...neighbours(acts, shown.picture.connections.filter(({ from }) => from === name), 'to', block.outside.uses),
     heading(t('architecture.block.used_by')),
-    ...neighbours(acts, shown.picture.connections.filter(({ to }) => to === name), 'from'),
+    ...neighbours(acts, shown.picture.connections.filter(({ to }) => to === name), 'from', block.outside.usedBy),
+    ownPicture(acts, `${at.file}::${name}`),
+    documentButton(acts, shown.picture.page, block.docLine),
   ];
+}
+
+/** The way into the component; greyed where one is there already. */
+function insideButton(acts: Acts, { inside }: Shown, name: string): HTMLElement {
+  const { t } = acts.api.i18n;
+  const node = button('btn', () => acts.show({ inside: name, chosen: null }), t('architecture.inside.show'));
+  node.classList.add('function-own');
+  setClosed(node, t('architecture.inside.go', { name }), inside === name ? t('architecture.inside.there') : null);
+  return node;
 }
 
 /** The picture that *Find a component* draws: also who is not in this one. */
@@ -63,31 +80,33 @@ function membersOf(acts: Acts, { kind, members, at }: Block): readonly HTMLEleme
   if (kind !== 'class' || at === null) {
     return [];
   }
-  const rows = members.map(({ name, shape, line }) => {
-    const row = el('div', 'function-row', code(shape.includes('=>') || shape.startsWith('(') ? `${name}()` : name), placeLink(acts, { file: at.file, line }, true));
+  const methods = members.filter(({ isMethod, isHidden }) => isMethod && !isHidden);
+  const rows = methods.map(({ name, shape, line }) => {
+    const row = el('div', 'function-row', code(`${name}()`), placeLink(acts, { file: at.file, line }, true));
     row.title = shape;
     return row;
   });
-  return [heading(acts.api.i18n.t('architecture.block.methods', { n: members.length })), folded(acts, rows, MEMBERS_AT_FIRST)];
+  return [heading(acts.api.i18n.t('architecture.block.methods', { n: methods.length })), folded(acts, rows, MEMBERS_AT_FIRST)];
 }
 
-/** The connections on one side of a component, each a way to its own panel. */
-function neighbours(acts: Acts, connections: readonly Connection[], side: 'from' | 'to'): readonly HTMLElement[] {
-  if (connections.length === 0) {
-    return [el('p', 'function-quiet', acts.api.i18n.t(side === 'to' ? 'architecture.block.nothing' : 'architecture.block.nobody'))];
-  }
-  return connections.map((connection) => connectionLink(acts, connection, connection[side]));
-}
-
-function connectionLink(acts: Acts, connection: Connection, name = ''): HTMLElement {
-  const label = connection.label === name ? null : code(connection.label);
-  return button('function-link', () => acts.show({ chosen: { kind: 'connection', id: connection.id } }), name, name === '' || label === null ? null : ' ', label, ' ', el('span', 'function-small', reachText(acts.api, connection)));
+/** The connections on one side of a component, each a way to its own panel, and who is there and not in the picture. */
+function neighbours(acts: Acts, connections: readonly Connection[], side: 'from' | 'to', outside: readonly Neighbour[]): readonly HTMLElement[] {
+  const { t } = acts.api.i18n;
+  const others = outside.map(({ id, name, at }) => {
+    const go = button('function-place', () => acts.showComponent(id), name);
+    go.title = t('architecture.block.everybody_of', { name });
+    return el('div', 'function-row', go, placeLink(acts, at));
+  });
+  return [
+    ...(connections.length === 0 ? [el('p', 'function-quiet', t(side === 'to' ? 'architecture.block.nothing' : 'architecture.block.nobody'))] : connections.map((connection) => connectionLink(acts, connection, connection[side]))),
+    ...(others.length === 0 ? [] : [foldedUnder(acts, others, t('architecture.block.outside', { n: others.length }))]),
+  ];
 }
 
 /** Everything about one connection: its two sides, and what else goes between them. */
 function connectionOf(acts: Acts, { picture }: Shown, connection: Connection): readonly HTMLElement[] {
   const { t } = acts.api.i18n;
-  const { from, to, label, member, reach, via, calls, target, shape, sentence } = connection;
+  const { from, to, label, member, reach, via, calls, target, sentence } = connection;
   const others = picture.connections.filter((other) => other.from === from && other.to === to && other !== connection);
   const callers = calls.map(({ member: caller, at, oneOf }) =>
     el('div', 'function-row', code(caller === '' ? t('architecture.connection.top') : `${caller}()`), oneOf === 1 ? null : el('span', 'function-small', t('architecture.connection.one_of', { n: oneOf })), placeLink(acts, at)),
@@ -102,8 +121,9 @@ function connectionOf(acts: Acts, { picture }: Shown, connection: Connection): r
     heading(t('architecture.connection.to', { name: to })),
     ...(isOther ? listenersOf(acts, picture.blocks.flatMap(({ name, listeners }) => (name === to ? listeners.filter((one) => one.to === label) : []))) : []),
     ...(isOther || target === null ? [] : [el('div', 'function-row', code(member === to ? to : `${member}()`), placeLink(acts, target))]),
-    ...(shape === '' || isOther ? [] : [el('p', 'function-type', shape)]),
+    ...(isOther ? [] : shapesOf(acts, connection)),
     ...(others.length === 0 ? [] : [heading(t('architecture.connection.others', { from, to })), ...others.map((other) => connectionLink(acts, other))]),
+    documentButton(acts, picture.page, connection.docLine),
   ];
 }
 

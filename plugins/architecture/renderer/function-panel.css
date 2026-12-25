@@ -237,3 +237,24 @@
   flex: none;
   align-self: center;
 }
+
+.function-link.is-calls {
+  margin-top: var(--space-4);
+}
+
+.function-down {
+  color: var(--accent-fg);
+}
+
+.function-field-type {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.function-row:has(> .function-field-type) .function-code {
+  flex: none;
+  max-width: 60%;
+}

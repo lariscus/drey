@@ -1,7 +1,7 @@
 /** The facts of one source tree, as they are kept by commit. Plain data: it crosses a process and lies in a file. */
 
 /** Counts up with every change that makes kept facts unreadable or wrong. */
-export const FACTS_FORMAT = 5;
+export const FACTS_FORMAT = 6;
 
 /** What the program says of kept facts that do not read: they are to be made anew. */
 export const KEPT_FACTS_DAMAGED = 'the kept facts cannot be read';
@@ -51,11 +51,19 @@ export interface MemberUse extends CodePlace {
   readonly oneOf?: number;
 }
 
-/** Where a member of a class is written. */
+/** Where a member of a class, or a helper of a function, is written. */
 export interface MemberPlace {
   readonly line: number;
+  /** How many lines it has. */
+  readonly lines: number;
   /** Private or protected: no other component can name it. */
   readonly hidden?: true;
+  /** `method`: a function. `work`: a constructor, an accessor or a field that runs code. Absent = it only holds a value. */
+  readonly does?: 'method' | 'work';
+  /** The first sentence of the comment above it. */
+  readonly says?: string;
+  /** The members of the same class, or the helpers of the same function, it calls: each with the line of the first call. */
+  readonly calls?: Readonly<Record<string, number>>;
 }
 
 /** Where an exported name is written. */
@@ -63,8 +71,15 @@ export interface DeclarationPlace {
   readonly line: number;
   /** How many lines it has. */
   readonly lines: number;
-  /** Of a class: all its members, the hidden ones included. */
+  /** The first sentence of the comment above it. */
+  readonly says?: string;
+  /**
+   * Of a class: all its members, the hidden ones included. Of a function: the functions its file keeps to itself, as far
+   * as it comes to them.
+   */
   readonly members?: Readonly<Record<string, MemberPlace>>;
+  /** Of a function: the ones of `members` it calls itself, each with the line of the first call. */
+  readonly calls?: Readonly<Record<string, number>>;
 }
 
 /** A member that calls the functions others have handed over to be called back. */
@@ -171,6 +186,8 @@ export interface TreeFacts {
   readonly typescript: string;
   /** The product files, by the id of their content. */
   readonly files: Readonly<Record<string, string>>;
+  /** How many lines each of them has. */
+  readonly lines: Readonly<Record<string, number>>;
   /** `<file>::<name>`. */
   readonly declarations: Readonly<Record<string, Declaration>>;
   /** The files that use an exported name, its own left out. */

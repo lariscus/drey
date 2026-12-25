@@ -9,8 +9,8 @@ import { ArchitectureView } from '../view';
 
 /** The picture of a function on screen: what is not proven says so at its step, and each place in the code opens at its line. */
 
-const block = (name: string, row: number): Block => ({ name, lane: 0, row, standing: 'code', decides: '', doesNotDecide: '', kind: 'class', at: { file: `src/${name}.ts`, line: 3 }, lines: 9, members: [], listeners: [] });
-const between: Connection = { id: 'c', from: 'Editor', to: 'Notes', label: 'note:save', member: 'save', reach: 'ipc', via: '', calls: [{ member: 'send', at: { file: 'src/Editor.ts', line: 7 }, oneOf: 1 }], target: { file: 'src/Notes.ts', line: 5 }, shape: '() => void', sentence: '' };
+const block = (name: string, row: number): Block => ({ name, lane: 0, row, standing: 'code', decides: '', doesNotDecide: '', kind: 'class', at: { file: `src/${name}.ts`, line: 3 }, lines: 9, members: [], listeners: [], outside: { uses: [], usedBy: [] }, docLine: 0 });
+const between: Connection = { id: 'c', from: 'Editor', to: 'Notes', label: 'note:save', member: 'save', reach: 'ipc', via: '', calls: [{ member: 'send', at: { file: 'src/Editor.ts', line: 7 }, oneOf: 1 }], target: { file: 'src/Notes.ts', line: 5 }, shape: '() => void', over: [], back: { name: 'void', fields: [] }, sentence: '', docLine: 0 };
 const step = (more: Partial<WayStep>): WayStep => ({ does: 'x', from: 'Editor', member: 'send', to: 'Notes', name: 'note:save', proof: 'proven', why: null, other: '', connection: 'c', at: { file: 'src/Editor.ts', line: 7 }, ...more });
 const PICTURE: FunctionPicture = {
   id: 'save', name: 'Save', group: 'Saving', sentence: 'It is saved.', page: null, leftOut: [],

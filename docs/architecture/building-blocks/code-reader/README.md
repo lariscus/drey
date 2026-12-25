@@ -38,7 +38,7 @@ The files come from git and not from the folder, so what is not committed plays 
 
 ### `treeFacts`: the facts of one commit
 
-`DeclarationReader` finds the exported names and their public members. `UsageReader` finds which name uses which other name. Private members are not among those a component offers. They stand apart, under `places`, with the line of every member: a plan that names one is told that it is private, and a call that stands in one is found there (`inside`).
+`DeclarationReader` finds the exported names and their public members. `UsageReader` finds which name uses which other name. Private members are not among those a component offers. They stand apart, under `places`, with the line of every member: a plan that names one is told that it is private, and a call that stands in one is found there (`inside`). `MemberReader` adds what one wants to know of a member without opening the file: whether it is a method, the first sentence of its comment, and which other members of the same class it calls. For a function these are the helpers its file keeps to itself.
 
 `CallReader` finds who calls which member. Much code speaks to an interface and never names the class behind it. `StandIns` finds that class: it says so itself (`implements`), or an object of it is handed over where the interface is asked for. Such a call counts for the interface and for the class, and carries the name of the interface (`through`). It then means that the class can be the one called, not that it is.
 

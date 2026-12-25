@@ -1,45 +1,22 @@
-import type { Block, Connection, Pair } from '../../shared/functions/function-picture';
-import { folderOf, layOut, type Layout } from '../../shared/functions/lanes';
-import type { DrawnLine, Rect, Route } from '../../shared/functions/lines';
-import { button, el, svg } from '../dom';
-import { chosenStep, drawnPairs, fileName, marksOnBox, marksOnLine, reachText, shortLabel, toneOf, type Acts, type Shown } from './shown';
-
-const idOf = ({ from, to }: Pair): string => `${from}>${to}`;
-
-function stand(node: HTMLElement, { x, y, w, h }: Rect): HTMLElement {
-  Object.assign(node.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
-  return node;
-}
+import type { Block } from '../../shared/functions/function-picture';
+import { folderOf, layOut } from '../../shared/functions/lanes';
+import { chosenStep, drawnPairs, firstOf, marksOnBox, marksOnLine, pairId, routesOf, type Shown } from '../../shared/functions/shown';
+import { button, el } from '../dom';
+import { canvasOf, labelNode, stand, wordsOf } from './canvas-parts';
+import { fileName, type Acts } from './shown';
 
 /** Draws lanes, lines, boxes and labels. Boxes and labels are buttons. */
 export function drawFunction(acts: Acts, shown: Shown, room: number): HTMLElement {
   const { picture } = shown;
-  const byId = new Map(picture.connections.map((connection) => [connection.id, connection]));
-  const pairs = new Map(drawnPairs(shown).map((pair) => [idOf(pair), pair]));
-  const first = (pair: Pair): Connection => byId.get(pair.connections[0]!)!;
-  const routes = [...pairs].map(([id, pair]): Route => ({ id, from: pair.from, to: pair.to, text: shortLabel(first(pair)), second: hasSecondLine(pair, first(pair)), strong: pair.onMainWay, numbered: pair.onMainWay, tone: toneOf(shown, pair) }));
-  const layout = layOut(picture, room, routes);
-  const root = el('div', 'function-canvas');
-  Object.assign(root.style, { width: `${layout.width}px`, height: `${layout.height}px` });
-  picture.lanes.forEach((lane, at) => root.append(stand(el('div', 'function-lane', el('strong', '', lane.title), ' ', el('span', '', folderOf(lane))), layout.lanes[at]!)));
-  root.append(linesOf(layout));
+  const pairs = new Map(drawnPairs(shown).map((pair) => [pairId(pair), pair]));
+  const layout = layOut(picture, room, routesOf(shown));
+  const root = canvasOf(layout, picture.lanes.map((lane) => ({ title: lane.title, folder: folderOf(lane) })));
   picture.blocks.forEach((block) => root.append(stand(boxOf(acts, shown, block), layout.boxes.get(block.name)!)));
   for (const { route, label } of layout.lines) {
     const pair = pairs.get(route.id)!;
-    root.append(stand(labelOf(acts, shown, pair, first(pair)), label));
-  }
-  return root;
-}
-
-const TONES = ['weak', 'way', 'lit'] as const;
-
-function linesOf({ lines, width, height }: Layout): SVGElement {
-  const root = svg('svg', { class: 'function-lines', width: String(width), height: String(height), 'aria-hidden': 'true' });
-  // The strong ones lie on top, the lit one above all.
-  const layer = ({ route }: DrawnLine): number => TONES.indexOf(route.tone ?? 'weak');
-  for (const { route, path, arrow } of [...lines].reverse().sort((a, b) => layer(a) - layer(b))) {
-    const name = `function-line is-${route.tone ?? 'weak'}`;
-    root.append(svg('path', { class: name, d: path }), svg('path', { class: name, d: arrow }));
+    const first = firstOf(pair, picture);
+    const look = { ...wordsOf(acts, first, pair.connections.length), key: `line|${route.id}`, marks: marksOnLine(shown, pair), isWeak: route.tone === 'weak', isPressed: route.tone === 'lit' };
+    root.append(stand(labelNode(look, () => acts.show({ chosen: { kind: 'connection', id: first.id } })), label));
   }
   return root;
 }
@@ -73,29 +50,4 @@ function underName(acts: Acts, { standing, at, listeners }: Block): { readonly t
   }
   const edited = acts.isEdited(at.file) ? icon('pencil', 12) : null;
   return { text: el('span', 'function-box-file is-code', el('span', '', fileName(at.file)), `:${at.line}`, edited), tip: `${at.file}:${at.line}`, isCode: true };
-}
-
-/** What stands small under a label: how it is reached unless by a plain call, and how many more there are. */
-const hasSecondLine = ({ connections }: Pair, first: Connection): boolean => first.reach !== 'direct' || connections.length > 1;
-
-function labelOf(acts: Acts, shown: Shown, pair: Pair, first: Connection): HTMLElement {
-  const { t } = acts.api.i18n;
-  const how = reachText(acts.api, first);
-  const n = pair.connections.length - 1;
-  const second = first.reach === 'direct' ? t('architecture.reach.only_more', { n }) : n === 0 ? how : t('architecture.reach.more', { how, n });
-  const marks = marksOnLine(shown, pair);
-  const tone = toneOf(shown, pair);
-  const node = button(
-    'function-label',
-    () => acts.show({ chosen: { kind: 'connection', id: first.id } }),
-    marks === null ? null : el('span', 'function-number', marks),
-    el('span', 'function-label-name', shortLabel(first)),
-    hasSecondLine(pair, first) ? el('span', 'function-label-how', second) : null,
-  );
-  node.classList.toggle('is-weak', tone === 'weak');
-  node.title = t('architecture.reach.said', { from: pair.from, to: pair.to, label: first.label, how });
-  node.setAttribute('aria-label', node.title);
-  node.dataset['architectureKey'] = `line|${idOf(pair)}`;
-  node.setAttribute('aria-pressed', String(tone === 'lit'));
-  return node;
 }

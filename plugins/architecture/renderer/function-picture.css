@@ -157,6 +157,76 @@
   font-family: var(--font-mono);
 }
 
+.function-box.is-part,
+.function-box.is-member {
+  justify-content: flex-start;
+  padding: 10px; /* guard: the approved picture */
+  overflow: hidden;
+}
+
+.function-box.is-member {
+  padding: 7px var(--space-3); /* guard: the approved picture */
+}
+
+.function-box.is-part > * {
+  flex: none;
+}
+
+.function-part-does {
+  overflow: hidden;
+  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.function-member-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--text-4);
+}
+
+.function-member-head .function-code {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.function-member-line {
+  color: var(--text-4);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.function-member-text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-2);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.function-shapes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2) var(--space-6);
+  margin: var(--space-4) 6px 0; /* guard: the links reach out by so much */
+}
+
+.function-shapes:empty {
+  display: none;
+}
+
+.function-shape {
+  color: var(--text-4);
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+}
+
 .function-number {
   flex: none;
   box-sizing: border-box;

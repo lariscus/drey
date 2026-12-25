@@ -1,5 +1,7 @@
 import type ts from 'typescript';
-import type { Declaration, DeclarationKind, DeclarationPlace, MemberPlace } from './facts';
+import type { Declaration, DeclarationKind, DeclarationPlace } from './facts';
+import { firstSentence } from './first-sentence';
+import { MemberReader } from './member-reader';
 
 type Member = readonly [name: string, shape: string];
 
@@ -12,9 +14,11 @@ export class DeclarationReader {
   readonly failed = new Set<string>();
   readonly places: Record<string, DeclarationPlace> = {};
   private readonly printer: ts.Printer;
+  private readonly inside: MemberReader;
 
   constructor(private readonly typescript: typeof ts) {
     this.printer = typescript.createPrinter({ removeComments: true });
+    this.inside = new MemberReader(typescript, (member) => this.isHidden(member));
   }
 
   read(source: ts.SourceFile, file: string): void {
@@ -122,16 +126,8 @@ export class DeclarationReader {
     this.found[key] = { kind, members: { ...before, ...Object.fromEntries(members) } };
     this.keyOf.set(node, key);
     const [line, last] = [this.lineOf(node, node.getStart()), this.lineOf(node, node.end)];
-    this.places[key] ??= { line, lines: last - line + 1, ...(this.typescript.isClassLike(node) ? { members: this.membersOf(node) } : {}) };
-  }
-
-  private membersOf(node: ts.ClassLikeDeclaration): Record<string, MemberPlace> {
-    const t = this.typescript;
-    const members = node.members.flatMap((member): (readonly [string, MemberPlace])[] => {
-      const name = t.isConstructorDeclaration(member) ? 'constructor()' : member.name?.getText();
-      return name === undefined ? [] : [[name, { line: this.lineOf(member, member.name?.getStart() ?? member.getStart()), ...(this.isHidden(member) ? { hidden: true } : {}) }]];
-    });
-    return Object.fromEntries(members);
+    const says = firstSentence(this.typescript, node);
+    this.places[key] ??= { line, lines: last - line + 1, ...(says === '' ? {} : { says }), ...(this.typescript.isClassLike(node) ? this.inside.ofClass(node) : kind === 'function' ? this.inside.ofFunction(node) : {}) };
   }
 
   private lineOf(node: ts.Node, at: number): number {

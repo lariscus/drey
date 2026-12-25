@@ -4,6 +4,8 @@ import { button, el, iconButton } from './dom';
 import type { Find } from './find';
 import type { Session } from './session';
 
+type Listed = 'remarks' | 'gaps';
+
 /** The left side, *What it does*: the functions of the project that have a picture, and under them the search for any component. */
 export class Side {
   readonly element = el('nav', 'architecture-side');
@@ -11,7 +13,8 @@ export class Side {
   private readonly head: HTMLElement;
   private readonly unfold: HTMLButtonElement;
   private readonly upright = el('span', 'architecture-upright');
-  private hasRemarks = false;
+  /** The lists that are open. */
+  private readonly open = new Set<Listed>();
   /** The reader's own choice; null: by the width. */
   private folded: boolean | null = null;
   private isFolded = false;
@@ -21,6 +24,7 @@ export class Side {
     private readonly session: Session,
     private readonly find: Find,
     private readonly onFold: () => void,
+    private readonly onChoose: (id: string) => void,
   ) {
     const { t } = api.i18n;
     const { icon } = api.ui;
@@ -40,7 +44,7 @@ export class Side {
       node.hidden = !this.isFolded;
     }
     const { t } = this.api.i18n;
-    const { row, functions } = this.session;
+    const { markedRow: row, functions } = this.session;
     this.upright.textContent = row === null ? t('architecture.side.title') : t('architecture.side.folded', { name: row.name });
     this.list.replaceChildren(...(functions === null ? [] : this.rows(functions)));
   }
@@ -65,16 +69,16 @@ export class Side {
     const isMany = groups.length > 1;
     const listed = groups.flatMap((group) => [...(isMany ? [el('div', 'architecture-group', group.name)] : []), ...group.rows.map((row) => this.rowOf(row))]);
     const hint = el('p', 'architecture-side-hint', t(listed.length === 0 ? 'architecture.side.none' : 'architecture.side.rest'));
-    return [...listed, ...this.remarksOf(functions, groups), hint];
+    return [...listed, ...this.remarksOf(functions, groups), hint, ...this.gaps()];
   }
 
   private rowOf(row: FunctionRow): HTMLElement {
     const { t } = this.api.i18n;
-    const isOn = this.session.row === row;
+    const isOn = this.session.markedRow === row;
     const trouble = row.wrong.length > 0 ? t('architecture.side.no_picture') : row.open > 0 ? t('architecture.way_list.open_some', { n: row.open }) : null;
     const node = button(
       'architecture-function',
-      () => void this.session.show({ kind: 'function', id: row.id }),
+      () => this.onChoose(row.id),
       el('span', '', row.name),
       isOn && row.sentence !== '' ? el('span', 'architecture-sentence', row.sentence) : null,
       trouble === null ? null : el('span', 'architecture-trouble', this.api.ui.icon('circle-alert', 14), trouble),
@@ -87,20 +91,28 @@ export class Side {
   /** What stands in the files of the pictures and fits nothing: said here, as no picture can say it. */
   private remarksOf({ wrong }: Functions, groups: readonly FunctionGroup[]): readonly HTMLElement[] {
     const all = [...wrong, ...groups.flatMap((group) => group.wrong.map((one) => `${group.file}: ${one}`))];
+    return this.listOf('remarks', all, el('span', 'architecture-trouble', this.api.ui.icon('circle-alert', 14), this.api.i18n.t('architecture.side.remarks', { n: all.length })));
+  }
+
+  /** What was not read in full, wherever it lies: who uses whom may be missing there. */
+  private gaps(): readonly HTMLElement[] {
+    const all = this.session.state?.read?.gaps ?? [];
+    return this.listOf('gaps', all, el('span', 'architecture-quiet', this.api.i18n.t('architecture.bar.gaps', { n: all.length })));
+  }
+
+  /** A line that opens a list; none where there is nothing to list. */
+  private listOf(key: Listed, all: readonly string[], text: HTMLElement): readonly HTMLElement[] {
     if (all.length === 0) {
       return [];
     }
-    const { icon } = this.api.ui;
-    const toggle = button(
-      'architecture-function',
-      () => {
-        this.hasRemarks = !this.hasRemarks;
-        this.onFold();
-      },
-      el('span', 'architecture-trouble', icon('circle-alert', 14), this.api.i18n.t('architecture.side.remarks', { n: all.length }), icon(this.hasRemarks ? 'chevron-down' : 'chevron-right', 14)),
-    );
-    toggle.dataset['architectureKey'] = 'remarks';
-    toggle.setAttribute('aria-expanded', String(this.hasRemarks));
-    return [toggle, ...(this.hasRemarks ? [el('ul', 'architecture-remarks', ...all.map((one) => el('li', '', one)))] : [])];
+    const isOpen = this.open.has(key);
+    text.append(this.api.ui.icon(isOpen ? 'chevron-down' : 'chevron-right', 14));
+    const toggle = button('architecture-function', () => {
+      this.open[isOpen ? 'delete' : 'add'](key);
+      this.onFold();
+    }, text);
+    toggle.dataset['architectureKey'] = key;
+    toggle.setAttribute('aria-expanded', String(isOpen));
+    return [toggle, ...(isOpen ? [el('ul', 'architecture-remarks', ...all.map((one) => el('li', '', one)))] : [])];
   }
 }

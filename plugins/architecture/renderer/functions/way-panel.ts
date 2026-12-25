@@ -1,7 +1,9 @@
 import { letterOf, markOf, type WayStep } from '../../shared/functions/function-picture';
 import { button, el } from '../dom';
 import { code, heading, placeLink } from './panel-parts';
-import type { Acts, Shown } from './shown';
+import type { Shown } from '../../shared/functions/shown';
+import { drawCalls } from './calls-list';
+import type { Acts } from './shown';
 
 /** *The way, step by step*: the main way, and the side ways that open one at a time. */
 export function drawWay(acts: Acts, shown: Shown): readonly HTMLElement[] {
@@ -10,6 +12,7 @@ export function drawWay(acts: Acts, shown: Shown): readonly HTMLElement[] {
   return [
     ...(way.length === 0 ? [el('p', 'function-quiet', t('architecture.way_list.none'))] : [heading(t('architecture.way_list.title')), listOf(acts, shown, null, way)]),
     ...(sideWays.length === 0 ? [] : [heading(t('architecture.way_list.sides')), ...sideWays.map((_, index) => sideWayOf(acts, shown, index))]),
+    ...drawCalls(acts, shown),
   ];
 }
 

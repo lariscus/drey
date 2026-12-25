@@ -48,7 +48,7 @@
       "title": "Window",
       "folder": "src/app",
       "column": 0,
-      "blocks": ["EditorService", "DocSaveService", "writeSettled", "ConflictService"]
+      "blocks": ["writeSettled", "DocSaveService", "EditorService", "ConflictService"]
     },
     {
       "title": "Main process",

@@ -1087,10 +1087,18 @@ The numbers in the picture are those of the steps.
 - **Click a step** to see where in the picture it happens. *Side ways* below are
   what happens only sometimes.
 - **Click a component or a label** to read what it decides, its methods, who
-  calls it and where. *The way, step by step* above it leads back.
+  calls it and where, what goes over and what comes back. *The way, step by step*
+  above it leads back. *Open in the document* opens the page where it speaks of it.
+- **System**, **Building block** and **Component** above the picture change how
+  close you look. *System* shows the large parts of the whole project: a click on
+  one says which functions lead there. *Component* shows the inside of the
+  component you clicked: its methods, who calls them and whom they call.
 - **Click a line number** to open the code at that line.
-- **All connections** draws also what no step uses. **Step numbers** hides or
-  shows the numbers.
+- **Side ways** draws them in the picture, paler. If there are too many lines,
+  they are off at first. **All connections** draws also what no step uses, and
+  **Step numbers** hides or shows the numbers.
+- **All calls, as they stand in the code**, below the steps, lists every call
+  from the first step on, in the order of the source text.
 - **Document** opens the page that describes the function.
 - **"Not found in the code"** at a step means: the text says so, but the code
   does not, or not any more.
@@ -1118,6 +1126,8 @@ that there are further ones.
   committed is in it. If files in your folder differ from that commit, it says
   how many, and a pencil marks them in the picture of a function: a line number
   can be wrong there. The button beside it reads the code again.
+- **"Not read in full"** at the top means that something may be missing in this
+  picture. All files with such a gap are listed below the functions at the left.
 
 Drey reads the code when you open the view and the commit is a new one. For a
 large project this takes about ten seconds and a gigabyte of memory; the button

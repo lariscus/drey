@@ -1,13 +1,17 @@
 import type { TreeFacts } from '../../../../packages/code-facts/src/facts';
 import type { CodeMap } from '../../shared/code-map';
 import { PLUGINS, type ChosenLane, type GroupChoice, type PictureChoice } from '../../shared/functions/choice';
-import { stepsOf, type Block, type BlockStanding, type Connection, type FunctionPicture, type Pair, type Place, type SideWay, type WayStep } from '../../shared/functions/function-picture';
-import { Connections, memberOf, nameIn, ownIn, plain } from './connections';
+import { stepsOf, type Block, type Connection, type FunctionPicture, type Pair, type Place, type SideWay, type WayStep } from '../../shared/functions/function-picture';
+import { Shapes } from '../../shared/functions/shapes';
+import { Blocks, fileIn, type Found } from './blocks';
+import { Connections, memberOf, nameIn, ownIn, plain, type FoundConnection } from './connections';
 import { proveStep } from './prove-steps';
 
 export interface ReadFacts {
   readonly facts: TreeFacts;
   readonly map: CodeMap;
+  /** Made once for all pictures of a commit. */
+  readonly shapes?: Shapes;
 }
 
 export interface ChosenPicture {
@@ -15,17 +19,12 @@ export interface ChosenPicture {
   readonly group: GroupChoice;
   readonly choice: PictureChoice;
   readonly page: string | null;
+  /** The text of the page; empty where there is none. */
+  readonly pageText?: string;
 }
-
-interface Found {
-  readonly key: string | null;
-  readonly standing: BlockStanding;
-}
-
-const fileIn = (key: string): string => key.slice(0, key.lastIndexOf('::'));
 
 /** Draws the picture of a function: looks up every chosen name in the facts, and finds all connections between them. */
-export function drawFunction({ facts, map }: ReadFacts, { id, group, choice, page }: ChosenPicture): FunctionPicture {
+export function drawFunction({ facts, map, shapes = new Shapes(facts) }: ReadFacts, { id, group, choice, page, pageText = '' }: ChosenPicture): FunctionPicture {
   const { name, sentence, lanes } = choice;
   const looked = new Map(lanes.flatMap((lane) => lane.blocks.flatMap((block) => (block === null ? [] : [[block, lookUp(map, block, lane)] as const]))));
   const keys = new Map([...looked].flatMap(([block, { key }]) => (key === null ? [] : [[block, key] as const])));
@@ -33,8 +32,10 @@ export function drawFunction({ facts, map }: ReadFacts, { id, group, choice, pag
   const finder = new Connections(facts, { keys, listeners: pluginLane === undefined ? null : { name: PLUGINS, folder: pluginLane.folder } });
   // That one creates the other says little about a function: it is drawn only where a person speaks of it.
   const written = new Set([...choice.labels, ...[...choice.way, ...choice.sideWays.flatMap(({ steps }) => steps)].map((step) => step.name)]);
-  const connections = finder.find().filter(({ label }) => label !== 'constructor' || written.has(label)).map((one) => ({ ...one, sentence: ownIn(group.sentences, one.label) ?? '' }));
-  const blocks = lanes.flatMap((lane, at) => lane.blocks.flatMap((block, row) => (block === null ? [] : [{ ...blockOf(facts, block, looked.get(block)!), ...textOf(group, block), name: block, lane: at, row }])));
+  const connections = finder.find().filter(({ label }) => label !== 'constructor' || written.has(label)).map((one) => withTexts(one, { shapes, group, pageText }));
+  const reader = new Blocks(facts, map, shapes);
+  const inside = new Set(keys.values());
+  const blocks = lanes.flatMap((lane, at) => lane.blocks.flatMap((block, row) => (block === null ? [] : [{ ...reader.blockOf(block, looked.get(block)!, inside), ...textOf(group, block), name: block, lane: at, row, docLine: lineOf(pageText, block) }])));
   const withListeners = blocks.map((block) => (block.standing === 'plugins' && pluginLane !== undefined ? { ...block, listeners: listenersOf(facts, pluginLane, new Set(connections.filter(({ reach }) => reach === 'registered').map(({ from, label }) => `${keys.get(from)}|${label}`))) } : block));
   const code = { blocks, connections, lookUp: finder, memberAt: (block: string, member: string) => memberAt(facts, keys.get(block), member) };
   const way = choice.way.map((step) => proveStep(step, code));
@@ -70,21 +71,23 @@ function lookUp(map: CodeMap, name: string, { folder }: ChosenLane): Found {
   return { key, standing: here.length > 0 ? 'code' : 'elsewhere' };
 }
 
-function blockOf(facts: TreeFacts, name: string, { key, standing }: Found): Pick<Block, 'standing' | 'kind' | 'at' | 'lines' | 'members' | 'listeners'> {
-  const place = key === null ? undefined : facts.places[key];
-  if (key === null || place === undefined) {
-    return { standing, kind: 'other', at: null, lines: 0, members: [], listeners: [] };
-  }
-  const { kind, members } = facts.declarations[key]!;
-  const shown = Object.entries(members).filter(([member]) => /^\??[\p{L}_$][\p{L}\p{N}_$]*$/u.test(member));
-  return {
-    standing,
-    kind: kind === 'class' || kind === 'function' ? kind : 'other',
-    at: { file: fileIn(key), line: place.line },
-    lines: place.lines,
-    members: shown.map(([member, shape]) => ({ name: plain(member), shape, line: place.members?.[plain(member)]?.line ?? place.line })),
-    listeners: [],
+/** The line of a page that speaks of a name, from 1; 0 = none does. */
+function lineOf(page: string, name: string): number {
+  const isPart = /[\p{L}\p{N}_$]/u;
+  const has = (line: string): boolean => {
+    for (let at = line.indexOf(name); at >= 0; at = line.indexOf(name, at + 1)) {
+      if (!isPart.test(line[at - 1] ?? '') && !isPart.test(line[at + name.length] ?? '')) {
+        return true;
+      }
+    }
+    return false;
   };
+  return page.split('\n').findIndex(has) + 1;
+}
+
+function withTexts(one: FoundConnection, { shapes, group, pageText }: { readonly shapes: Shapes; readonly group: GroupChoice; readonly pageText: string }): Connection {
+  const own = one.reach === 'registered' ? { over: [], back: null } : shapes.of(one.shape, one.target?.file ?? '');
+  return { ...one, ...own, sentence: ownIn(group.sentences, one.label) ?? '', docLine: lineOf(pageText, one.label) };
 }
 
 const textOf = ({ blocks }: GroupChoice, name: string): Pick<Block, 'decides' | 'doesNotDecide'> => (Object.hasOwn(blocks, name) ? blocks[name]! : { decides: '', doesNotDecide: '' });

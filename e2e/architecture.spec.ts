@@ -19,6 +19,14 @@ const REPOSITORY = {
   'src/shop/till.ts': "import { Basket } from './basket';\nexport class Till {\n  constructor(private readonly basket: Basket) {}\n  scan(name: string): number {\n    return this.basket.add(name);\n  }\n}\n",
   'docs/selling.md': '# Selling\n',
   'docs/shop.pictures.json': JSON.stringify({ group: 'Selling', pictures: ['sell'] }),
+  'docs/system.picture.json': JSON.stringify({
+    name: 'The shop',
+    page: 'docs/selling.md',
+    parts: [
+      { name: 'Counter', does: 'sells', column: 0, row: 0, folders: ['src/shop'], page: 'docs/selling.md' },
+      { name: 'Price book', does: 'knows prices', column: 1, row: 0, folders: ['src/prices'], page: 'docs/selling.md' },
+    ],
+  }),
   'docs/sell.picture.json': JSON.stringify({
     name: 'Sell something',
     page: 'selling.md',
@@ -72,6 +80,18 @@ test('sleeps until its setting is ticked, and then draws what the project does, 
   const steps = page.locator('.function-step');
   await expect(steps).toHaveCount(3, { timeout: 60_000 });
   await expect(steps.nth(2)).toContainText('Not found in the code. There is no keep.');
+
+  await page.locator('.function-box', { hasText: 'Basket' }).click();
+  await page.getByRole('button', { name: 'Component', exact: true }).click();
+  await expect(page.locator('.function-box.is-member')).toContainText('add()');
+  await page.getByRole('button', { name: 'System', exact: true }).click();
+  await expect(page.locator('.function-box.is-part')).toHaveCount(2);
+  await expect(page.locator('.function-label')).toHaveText('1 file');
+  await page.locator('.function-box', { hasText: 'Price book' }).click();
+  await page.getByRole('button', { name: 'Sell something' }).last().click();
+  await expect(page.locator('.function-title h2')).toHaveText('PriceList');
+  await page.locator('.function-link.is-back').click();
+
   await steps.nth(1).getByRole('button', { name: ':5' }).click();
   await expect(page.locator('app-editor .cm-revealedLine')).toHaveText('return this.prices.priceOf(name);');
 

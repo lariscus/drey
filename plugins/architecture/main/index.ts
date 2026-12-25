@@ -25,6 +25,9 @@ function wantedOf(value: unknown): Wanted {
   if (kind === 'change') {
     return { kind, text: textOf(text) };
   }
+  if (kind === 'system') {
+    return { kind };
+  }
   return kind === 'function' ? { kind, id: textOf(id) } : { kind: 'component', id: textOf(id) };
 }
 

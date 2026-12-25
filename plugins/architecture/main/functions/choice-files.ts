@@ -28,6 +28,25 @@ export interface Choices {
   readonly unread: number;
   /** Every file of the commit. */
   readonly files: ReadonlySet<string>;
+  /** The text of each page a picture names. */
+  readonly pages: ReadonlyMap<string, string>;
+}
+
+/** The page of a picture from the root of the project; null when the commit has none there. */
+export function pageOf({ files }: Pick<Choices, 'files'>, file: string, page: string): string | null {
+  const found = path.posix.join(path.posix.dirname(file), page);
+  return files.has(found) ? found : null;
+}
+
+/** The texts of some files of a commit; null for one git has no answer for. */
+async function textsOf(root: string, commit: string, files: readonly string[]): Promise<ReadonlyMap<string, string | null>> {
+  const texts = new Map<string, string | null>();
+  for (let at = 0; at < files.length; at += AT_ONCE) {
+    const some = files.slice(at, at + AT_ONCE);
+    const read = await Promise.all(some.map((file) => askGit(root, 'cat-file', 'blob', `${commit}:${file}`)));
+    some.forEach((file, nth) => texts.set(file, read[nth] ?? null));
+  }
+  return texts;
 }
 
 /** Reads the choice files of a commit, wherever in the project they lie. */
@@ -35,12 +54,7 @@ export async function readChoices(root: string, commit: string): Promise<Choices
   const listed = await askGit(root, 'ls-tree', '-r', '--full-tree', '--name-only', '-z', commit);
   const files = (listed ?? '').split('\0').filter((file) => file !== '');
   const own = files.filter((file) => file.endsWith(GROUP_FILE) || file.endsWith(PICTURE_FILE));
-  const texts = new Map<string, string | null>();
-  for (let at = 0; at < Math.min(own.length, MOST); at += AT_ONCE) {
-    const some = own.slice(at, Math.min(at + AT_ONCE, MOST));
-    const read = await Promise.all(some.map((file) => askGit(root, 'cat-file', 'blob', `${commit}:${file}`)));
-    some.forEach((file, nth) => texts.set(file, read[nth] ?? null));
-  }
+  const texts = await textsOf(root, commit, own.slice(0, MOST));
   const read = <T>(file: string, as: (json: string) => Read<T>): Read<T> => {
     const text = texts.get(file) ?? null;
     return text === null || text.length > MOST_TEXT ? { value: null, faults: ['The file cannot be read, or it is too long'] } : as(text);
@@ -52,12 +66,16 @@ export async function readChoices(root: string, commit: string): Promise<Choices
     return { file, choice, pictures: pictures.map((one) => ({ file: one, choice: own.includes(one) ? read(one, readPicture) : null })) };
   });
   const named = new Set(groups.flatMap(({ pictures }) => pictures.map(({ file }) => file)));
+  const all = new Set(files);
+  const pages = groups.flatMap(({ pictures }) => pictures.flatMap(({ file, choice }) => (choice?.value ? (pageOf({ files: all }, file, choice.value.page) ?? []) : [])));
+  const pageTexts = await textsOf(root, commit, [...new Set(pages)]);
   const system = own.find((file) => SYSTEM_FILE.test(file));
   return {
     system: system === undefined ? null : { file: system, choice: read(system, readSystem) },
     groups,
     strays: own.filter((file) => file.endsWith(PICTURE_FILE) && file !== system && !named.has(file)),
     unread: Math.max(0, own.length - MOST),
-    files: new Set(files),
+    files: all,
+    pages: new Map([...pageTexts].map(([file, text]) => [file, text ?? ''])),
   };
 }

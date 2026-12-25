@@ -42,9 +42,13 @@ export class Looks {
     this.functions.forget();
   }
 
-  /** The picture of a component or of a change; null for a component or a function when there are no facts, or when they do not have it. */
+  /** The picture of what is wanted; null for all but a change when there are no facts, or when they do not have it. */
   async look(root: string, wanted: Wanted): Promise<Look | null> {
     const code = await this.readings.code(root);
+    if (wanted.kind === 'system') {
+      const picture = code === null ? null : await this.functions.system(root, code);
+      return picture === null ? null : { kind: 'system', picture };
+    }
     if (wanted.kind === 'function') {
       const picture = code === null ? null : await this.functions.picture(root, code, wanted.id);
       return picture === null ? null : { kind: 'function', picture };
@@ -52,7 +56,7 @@ export class Looks {
     return this.components(code?.map ?? null, wanted);
   }
 
-  private components(map: CodeMap | null, wanted: Exclude<Wanted, { readonly kind: 'function' }>): ComponentLook | null {
+  private components(map: CodeMap | null, wanted: Extract<Wanted, { readonly kind: 'component' | 'change' }>): ComponentLook | null {
     if (wanted.kind === 'component') {
       const isThere = map !== null && map.has(wanted.id);
       return isThere ? { kind: 'components', picture: pictureOf(map, subjectOf(map, wanted.id)), title: map.get(wanted.id).name } : null;

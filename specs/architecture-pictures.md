@@ -119,6 +119,9 @@ out: `ipc` with the parts at both sides of the channels (`window`, `main`); `sdk
 interface and `serves`, by the name of a part with plugins the part that serves it; `quiet` with connections that are
 only listed and not drawn, `"Window > Shared logic"`.
 
+The numbers are never written: how many files and lines a part has, and how many files import something from another
+part, is counted in the code. A folder that belongs to no part is named below the picture.
+
 ## What is checked
 
 Each reading of the code checks every file again. **Nothing that is wrong is left out silently.**
@@ -152,4 +155,5 @@ be corrected, or the call goes a way the reader does not see. A name that only l
    to fourteen components can be read; with more, make two functions of it.
 3. Write the way so that somebody understands it who reads only the sentences. What happens only sometimes is a side way.
 4. Place the lanes so that the way runs from left to right and back, and the most used component stands in the middle row.
+   At most twelve lines, side ways included, are drawn at once. With more, the picture begins with the main way.
 5. Commit, read the code again, and open the picture. Correct every step that is not proven.

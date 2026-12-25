@@ -77,13 +77,13 @@
       "title": "Store and leave",
       "folder": "src/app",
       "column": 1,
-      "blocks": ["SessionService", "ExitConfirmService", "readTabs"]
+      "blocks": ["ExitConfirmService", "SessionService", "readTabs"]
     },
     {
       "title": "Main process",
       "folder": "electron",
       "column": 2,
-      "blocks": ["SessionBackupStore", "ExitBridge", "MainWindowHost", "watchSessionEnd"]
+      "blocks": ["ExitBridge", "SessionBackupStore", "watchSessionEnd", "MainWindowHost"]
     }
   ],
   "labels": ["openFile", "flushNow"]

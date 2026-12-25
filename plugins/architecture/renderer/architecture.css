@@ -62,7 +62,8 @@
   flex: none;
 }
 
-.architecture-trail strong {
+.architecture-trail strong,
+.architecture-trail > .is-here {
   overflow: hidden;
   color: var(--text-heading);
   text-overflow: ellipsis;

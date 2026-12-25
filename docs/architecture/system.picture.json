@@ -19,6 +19,7 @@
     "Drey Service > Shared logic",
     "Plugins, main side > Package workspace",
     "Plugins, window side > Plugins, main side",
-    "Plugins, window side > Window"
+    "Plugins, window side > Window",
+    "Plugins, window side > Package workspace"
   ]
 }

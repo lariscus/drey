@@ -83,7 +83,8 @@
   font-weight: 400;
 }
 
-.architecture-trouble svg {
+.architecture-trouble svg,
+.architecture-function .architecture-quiet svg {
   vertical-align: -2px;
 }
 

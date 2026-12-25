@@ -12,6 +12,7 @@ import { OpenCode } from './open-code';
 import type { Requests } from './requests';
 import { Session } from './session';
 import { Side } from './side';
+import { SystemView } from './system/system-view';
 import { Tools } from './tools';
 
 /** Below this width the panel stands under the picture. */
@@ -30,6 +31,7 @@ export class ArchitectureView {
   private readonly tools: Tools;
   private readonly find: Find;
   private readonly functions: FunctionView;
+  private readonly system: SystemView;
   private readonly details: Details;
   private readonly code: OpenCode;
   private readonly stage = el('div', 'architecture-stage');
@@ -55,10 +57,17 @@ export class ArchitectureView {
       this.find.clear();
       void session.show({ kind: 'component', id });
     };
-    this.bar = new Bar(api, session, { closeChange: () => void session.closeChange().then(onChangeClosed), openPage: (file) => open({ file, line: 1 }), closed });
+    this.bar = new Bar(api, session, { closeChange: () => void session.closeChange().then(onChangeClosed), openPage: (file) => open({ file, line: 1 }), closed, inside: () => this.functions.shown?.inside ?? null });
     this.find = new Find(api, { search: (letters) => (session.project === null ? Promise.resolve([]) : requests.search(session.project.root, letters)), show: showComponent });
-    this.side = new Side(api, session, this.find, () => this.draw());
-    this.functions = new FunctionView(api, this.stage, this.wayPanel, { open, closed, showComponent, isEdited: (file) => session.state?.read?.edited.includes(file) === true, onChange: () => this.draw() });
+    this.side = new Side(api, session, this.find, () => this.draw(), (id) => {
+      // Whoever picks a function wants its picture and its way, not what he looked at in it before.
+      this.functions.change({ inside: null, chosen: null });
+      void session.show({ kind: 'function', id });
+    });
+    const isEdited = (file: string): boolean => session.state?.read?.edited.includes(file) === true;
+    this.functions = new FunctionView(api, this.stage, this.wayPanel, { open, closed, showComponent, isEdited, onChange: () => this.draw() });
+    const showFunction = (id: string, name: string): void => void session.show({ kind: 'function', id }).then(() => this.functions.change({ inside: null, chosen: { kind: 'block', name } }));
+    this.system = new SystemView(this.stage, this.wayPanel, { api, open, closed, isEdited, showFunction }, () => this.draw());
     this.tools = new Tools(api, session, this.functions);
     this.details = new Details(api, this.detailsPanel, {
       show: showComponent,
@@ -98,12 +107,14 @@ export class ArchitectureView {
     const look = isFirst ? null : session.look;
     if (look?.kind === 'function') {
       this.functions.turnTo(look.picture);
+    } else if (look?.kind === 'system') {
+      this.system.turnTo(look.picture);
     }
     this.bar.draw();
     this.find.setReady(session.state?.read != null);
     this.side.draw(this.width > 0 && this.width < TIGHT);
     this.tools.draw();
-    this.wayPanel.hidden = look?.kind !== 'function';
+    this.wayPanel.hidden = look?.kind !== 'function' && look?.kind !== 'system';
     this.detailsPanel.hidden = look?.kind !== 'components';
     if (look?.kind === 'components') {
       this.drawComponents(look);
@@ -112,7 +123,7 @@ export class ArchitectureView {
       if (look === null) {
         this.stage.replaceChildren(emptyStage(this.api, session, () => this.side.startSearch()));
       } else {
-        this.functions.draw();
+        (look.kind === 'system' ? this.system : this.functions).draw();
       }
     }
     if (held !== undefined) {

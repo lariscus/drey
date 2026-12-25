@@ -36,7 +36,7 @@ const written = (more: object): string => JSON.stringify({ name: 'Save', page: '
 function choicesOf(picture: string, group: object = {}): Choices {
   const file = 'docs/save.picture.json';
   const choice = readGroup(JSON.stringify({ group: 'Saving', pictures: ['save'], ...group }));
-  return { system: null, groups: [{ file: 'docs/saving.pictures.json', choice, pictures: [{ file, choice: readPicture(picture) }] }], strays: [], unread: 0, files: new Set(['docs/save.md']) };
+  return { system: null, groups: [{ file: 'docs/saving.pictures.json', choice, pictures: [{ file, choice: readPicture(picture) }] }], strays: [], unread: 0, files: new Set(['docs/save.md']), pages: new Map([['docs/save.md', '# Save\n\nThe `Notes` keep it, over `note:save`.\n']]) };
 }
 
 async function drawn(more: object): Promise<FunctionPicture> {

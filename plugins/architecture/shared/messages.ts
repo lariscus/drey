@@ -1,4 +1,5 @@
 import type { FunctionPicture } from './functions/function-picture';
+import type { SystemPicture } from './functions/system-picture';
 import type { Picture } from './picture';
 
 /** What the two sides of the plugin say to each other. */
@@ -36,8 +37,8 @@ export interface ProjectState {
   readonly took: number | null;
 }
 
-/** What the picture is to be about: a function by the file of its choice, a component by its id, or the text of a planned change. */
-export type Wanted = { readonly kind: 'function'; readonly id: string } | { readonly kind: 'component'; readonly id: string } | { readonly kind: 'change'; readonly text: string };
+/** What the picture is to be about: the whole project, a function by the file of its choice, a component by its id, or the text of a planned change. */
+export type Wanted = { readonly kind: 'system' } | { readonly kind: 'function'; readonly id: string } | { readonly kind: 'component'; readonly id: string } | { readonly kind: 'change'; readonly text: string };
 
 /** Some components with what lies next to them. */
 export interface ComponentLook {
@@ -53,7 +54,13 @@ export interface FunctionLook {
   readonly picture: FunctionPicture;
 }
 
-export type Look = ComponentLook | FunctionLook;
+/** The whole project with its large parts. */
+export interface SystemLook {
+  readonly kind: 'system';
+  readonly picture: SystemPicture;
+}
+
+export type Look = ComponentLook | FunctionLook | SystemLook;
 
 /** One function of a project that somebody wrote a picture for. */
 export interface FunctionRow {

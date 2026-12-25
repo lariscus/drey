@@ -1,14 +1,19 @@
 import path from 'node:path';
 import type { SystemChoice } from '../../shared/functions/choice';
 import { stepsOf, type FunctionPicture } from '../../shared/functions/function-picture';
+import { Shapes } from '../../shared/functions/shapes';
+import { inFolders, type SystemPicture } from '../../shared/functions/system-picture';
 import type { FunctionGroup, FunctionRow, Functions } from '../../shared/messages';
 import type { ReadCode } from '../readings';
-import { readChoices, type Choices, type ChosenGroup } from './choice-files';
+import { pageOf, readChoices, type Choices, type ChosenGroup } from './choice-files';
 import { drawFunction } from './draw-function';
+import { SystemDrawer } from './draw-system';
 
 interface Drawn {
   readonly list: Functions;
   readonly pictures: ReadonlyMap<string, FunctionPicture>;
+  /** Null when nobody wrote which parts the project has. */
+  readonly system: SystemPicture | null;
 }
 
 /** The functions of a project that somebody wrote a picture for, each looked up in the facts of the same commit. */
@@ -23,6 +28,10 @@ export class FunctionPictures {
 
   async picture(root: string, code: ReadCode, id: string): Promise<FunctionPicture | null> {
     return (await this.drawn(root, code)).pictures.get(id) ?? null;
+  }
+
+  async system(root: string, code: ReadCode): Promise<SystemPicture | null> {
+    return (await this.drawn(root, code)).system;
   }
 
   forget(): void {
@@ -42,23 +51,21 @@ export class FunctionPictures {
 
 function drawAll(choices: Choices, code: ReadCode): Drawn {
   const pictures = new Map<string, FunctionPicture>();
+  const read = { facts: code.facts, map: code.map, shapes: new Shapes(code.facts) };
   const groups = choices.groups.map((group) => {
     for (const { file, choice } of group.pictures) {
       if (group.choice.value !== null && choice?.value) {
-        pictures.set(file, drawFunction(code, { id: file, group: group.choice.value, choice: choice.value, page: pageOf(choices, file, choice.value.page) }));
+        const page = pageOf(choices, file, choice.value.page);
+        pictures.set(file, drawFunction(read, { id: file, group: group.choice.value, choice: choice.value, page, pageText: choices.pages.get(page ?? '') ?? '' }));
       }
     }
     return groupOf(group, pictures);
   });
   const { system, strays, unread } = choices;
+  const whole = system?.choice.value;
   const systemWrong = system === null ? [] : [...system.choice.faults, ...(system.choice.value === null ? [] : wrongIn(system.choice.value, choices.files))].map((fault) => `${system.file}: ${fault}`);
   const wrong = [...systemWrong, ...strays.map((file) => `${file} is named by no .pictures.json in its folder`), ...(unread === 0 ? [] : [`${unread} more files were not read`])];
-  return { list: { system: system?.choice.value?.name ?? null, groups, wrong }, pictures };
-}
-
-function pageOf({ files }: Choices, file: string, page: string): string | null {
-  const found = path.posix.join(path.posix.dirname(file), page);
-  return files.has(found) ? found : null;
+  return { list: { system: system?.choice.value?.name ?? null, groups, wrong }, pictures, system: whole == null ? null : new SystemDrawer(code.facts, whole, choices.files).draw([...pictures.values()]) };
 }
 
 function groupOf({ file, choice, pictures }: ChosenGroup, drawn: ReadonlyMap<string, FunctionPicture>): FunctionGroup {
@@ -97,10 +104,7 @@ function rowOf({ file, choice }: ChosenGroup['pictures'][number], picture: Funct
 function wrongIn({ page, parts, ipc, sdk, quiet }: SystemChoice, files: ReadonlySet<string>): readonly string[] {
   const names = new Set(parts.map(({ name }) => name));
   const all = [...files];
-  const holdsFiles = (folder: string): boolean => {
-    const pattern = new RegExp(`^${folder.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]+')}/`);
-    return all.some((file) => pattern.test(file));
-  };
+  const holdsFiles = (folder: string): boolean => all.some((file) => inFolders([folder]).test(file));
   const named = [...(ipc === null ? [] : [ipc.window, ipc.main]), ...(sdk === null ? [] : Object.entries(sdk.serves).flat()), ...quiet.flatMap((pair) => pair.split(' > '))];
   return [
     ...[...new Set([page, ...parts.map((part) => part.page)])].filter((one) => !files.has(one)).map((one) => `there is no page ${one}`),

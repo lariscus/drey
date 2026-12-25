@@ -1,5 +1,6 @@
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import type { ProjectState, ReadCommit } from '../shared/messages';
+import { gapsIn } from '../shared/not-read';
 import { button, el, iconButton, setClosed } from './dom';
 import type { Session } from './session';
 
@@ -15,6 +16,8 @@ function whenOf(at: string): string {
 
 export interface BarActions {
   closeChange(): void;
+  /** The component whose inside is shown. */
+  inside(): string | null;
   /** Opens the page that owns the picture. */
   openPage(file: string): void;
   /** Why a page cannot be opened; null = it can. */
@@ -71,7 +74,7 @@ export class Bar {
     const title = look?.kind === 'components' ? look.title : '';
     const steps =
       wanted?.kind === 'function'
-        ? [look?.kind === 'function' ? look.picture.group : '', row?.name ?? '']
+        ? [look?.kind === 'function' ? look.picture.group : '', row?.name ?? '', this.actions.inside() ?? '']
         : wanted?.kind === 'change'
           ? [t('architecture.bar.change'), title]
           : wanted?.kind === 'component'
@@ -87,14 +90,16 @@ export class Bar {
       node.title = step;
       return [icon('chevron-right', 16), node];
     });
+    first.classList.toggle('is-here', rest.length === 0);
     this.trail.replaceChildren(first, ...nodes);
   }
 
   private drawPage(): void {
     const { t } = this.api.i18n;
     const { look } = this.session;
-    this.page.hidden = look?.kind !== 'function';
-    if (look?.kind === 'function') {
+    const hasPage = look?.kind === 'function' || look?.kind === 'system';
+    this.page.hidden = !hasPage;
+    if (hasPage) {
       const { page } = look.picture;
       setClosed(this.page, t('architecture.bar.document_tip', { page: page ?? '' }), page === null ? t('architecture.bar.document_none') : this.actions.closed(page));
     }
@@ -102,7 +107,7 @@ export class Bar {
 
   private openPage(): void {
     const { look } = this.session;
-    if (look?.kind === 'function' && look.picture.page !== null) {
+    if ((look?.kind === 'function' || look?.kind === 'system') && look.picture.page !== null) {
       this.actions.openPage(look.picture.page);
     }
   }
@@ -143,16 +148,19 @@ export class Bar {
       const some = names.slice(0, NAMED).join(', ');
       return names.length > NAMED ? t('architecture.bar.gaps_more', { names: some, n: names.length - NAMED }) : some;
     };
+    const here = gapsIn(this.session.look, gaps);
     const parts = [
       whole !== head ? t('architecture.bar.read_older', { commit }) : t('architecture.bar.read', { commit, time: whenOf(at) }),
       ...(edited.length === 0 ? [] : [t('architecture.bar.edited', { n: edited.length })]),
-      ...(gaps.length === 0 ? [] : [t('architecture.bar.gaps', { n: gaps.length })]),
+      ...(here.length === 0 ? [] : [t('architecture.bar.gaps_here', { n: here.length })]),
     ];
-    this.status.replaceChildren(this.api.ui.icon(isBehind ? 'circle-alert' : 'check', 16), ` ${parts.join(' · ')}`);
+    this.status.replaceChildren(this.api.ui.icon(isBehind || here.length > 0 ? 'circle-alert' : 'check', 16), ` ${parts.join(' · ')}`);
+    this.status.classList.toggle('is-warning', isBehind || here.length > 0);
     this.status.title = [
       t('architecture.bar.read_hint'),
       ...(edited.length === 0 ? [] : [t('architecture.bar.edited_hint', { names: named(edited) })]),
-      ...(gaps.length === 0 ? [] : [t('architecture.bar.gaps_hint', { names: named(gaps) })]),
+      ...(here.length === 0 ? [] : [t('architecture.bar.gaps_here_hint', { names: named(here) })]),
+      ...(gaps.length === 0 ? [] : [`${t('architecture.bar.gaps', { n: gaps.length })}. ${t('architecture.bar.gaps_hint', { names: named(gaps) })}`]),
     ].join('\n');
   }
 

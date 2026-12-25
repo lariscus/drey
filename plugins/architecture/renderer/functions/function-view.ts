@@ -1,9 +1,11 @@
 import type { DreyPluginApi } from '../../../../shared/plugin-api/renderer';
 import type { FunctionPicture } from '../../shared/functions/function-picture';
 import { drawChosen } from './chosen-panel';
+import { atFirst, type Shown } from '../../shared/functions/shown';
 import { drawFunction } from './function-canvas';
+import { drawInside, insideBlock } from './inside-canvas';
 import { drawLegend } from './legend';
-import type { Acts, Shown } from './shown';
+import type { Acts } from './shown';
 import { drawWay } from './way-panel';
 
 /** The room at both sides of the picture inside the stage. */
@@ -38,7 +40,7 @@ export class FunctionView {
       return;
     }
     const isSame = before?.picture.id === picture.id;
-    this.shown = isSame ? { ...before!, picture } : { picture, chosen: null, sideWay: null, numbers: before?.numbers ?? true, all: before?.all ?? false };
+    this.shown = isSame ? { ...before!, picture } : atFirst(picture, before);
     if (!isSame) {
       [this.listTop, this.hasList] = [0, false];
       this.stage.scrollTop = 0;
@@ -53,6 +55,23 @@ export class FunctionView {
     }
   }
 
+  /** Goes into the component that is picked. */
+  goInside(): void {
+    const { shown } = this;
+    if (shown?.chosen?.kind === 'block') {
+      this.change({ inside: shown.chosen.name, chosen: null });
+    }
+  }
+
+  /** Back to the picture of the function, with the component picked that was open. */
+  goOut(): void {
+    const { shown } = this;
+    if (shown !== null && shown.inside !== null) {
+      this.shown = { ...shown, inside: null, chosen: { kind: 'block', name: shown.inside } };
+    }
+    this.given.onChange();
+  }
+
   draw(): void {
     const { shown, stage } = this;
     if (shown === null) {
@@ -60,7 +79,10 @@ export class FunctionView {
     }
     this.drawPanel(shown);
     const { scrollLeft, scrollTop } = stage;
-    stage.replaceChildren(drawFunction(this.acts, shown, stage.clientWidth - PADDING), drawLegend(this.acts, shown));
+    const room = stage.clientWidth - PADDING;
+    const block = insideBlock(shown);
+    const drawn = block === undefined ? [drawFunction(this.acts, shown, room)] : drawInside(this.acts, shown, block, room);
+    stage.replaceChildren(...drawn, drawLegend(this.acts, shown));
     stage.scrollTop = scrollTop;
     stage.scrollLeft = scrollLeft;
     if (shown.chosen?.kind === 'step') {

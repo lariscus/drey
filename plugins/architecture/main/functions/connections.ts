@@ -14,7 +14,10 @@ interface Side {
   readonly at: CodePlace;
 }
 
-type Draft = Omit<Connection, 'calls' | 'sentence'> & { readonly calls: Caller[] };
+/** A connection as the facts alone have it. */
+export type FoundConnection = Omit<Connection, 'sentence' | 'over' | 'back' | 'docLine'>;
+
+type Draft = Omit<FoundConnection, 'calls'> & { readonly calls: Caller[] };
 
 /** The member a place stands in; a function is a member of its own name, and code outside of every member has none. */
 export const memberOf = ({ name, member, inside }: CodePlace): string => (member === '()' ? (name ?? '') : plain(member ?? inside ?? ''));
@@ -47,7 +50,7 @@ export class Connections {
     [...wanted.keys].filter(([, key]) => count.get(fileIn(key)) === 1).forEach(([name, key]) => this.aloneIn.set(fileIn(key), name));
   }
 
-  find(): readonly Omit<Connection, 'sentence'>[] {
+  find(): readonly FoundConnection[] {
     this.takeCalls();
     this.takeChannels();
     this.takeListening();

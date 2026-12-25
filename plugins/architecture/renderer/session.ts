@@ -51,6 +51,16 @@ export class Session {
     return wanted?.kind === 'function' ? (this.rows.find(({ id }) => id === wanted.id) ?? null) : null;
   }
 
+  /** The function the list marks: the shown one, or beside the whole project the one that was shown before. */
+  get markedRow(): FunctionRow | null {
+    return this.wanted?.kind === 'system' ? (this.rows.find(({ id }) => id === this.last) ?? null) : this.row;
+  }
+
+  /** Somebody wrote which parts the project has. */
+  get hasSystem(): boolean {
+    return this.functions?.system != null;
+  }
+
   /** The function to show when none was chosen: the last one, else the first with a picture. */
   get firstFunction(): FunctionRow | null {
     const withPicture = this.rows.filter(({ wrong }) => wrong.length === 0);
@@ -103,8 +113,8 @@ export class Session {
   }
 
   async show(wanted: Wanted): Promise<void> {
-    // From one function to the next is not a way somebody goes back.
-    const isTurn = this.wanted?.kind === 'function' && wanted.kind === 'function';
+    // From one function to the next, or to the whole project, is not a way somebody goes back.
+    const isTurn = [this.wanted, wanted].every((one) => one?.kind === 'function' || one?.kind === 'system');
     if (this.wanted !== null && !isTurn && JSON.stringify(this.wanted) !== JSON.stringify(wanted)) {
       this.earlier.push(this.wanted);
     }

@@ -84,7 +84,7 @@ addLook({
     'plugins/architecture/renderer/architecture.css': ['.architecture code', '.architecture-path'],
     'plugins/architecture/renderer/picture.css': ['.architecture-sub', '.architecture-how'],
     // The picture of a function, drawn like its approved board: the file in a box, the label of a line, the number of a step, and below a step where the code does it.
-    'plugins/architecture/renderer/function-picture.css': ['.function-box-file', '.function-label', '.function-number'],
+    'plugins/architecture/renderer/function-picture.css': ['.function-box-file', '.function-label', '.function-number', '.function-member-line', '.function-shape'],
     'plugins/architecture/renderer/function-panel.css': ['.function-small', '.function-panel .function-type', '.function-row', '.function-step-text > div'],
     // The card of a view the Assistant proposes (req-746): *Proposed view* beside its name, and
     // the small plan of the regions -- their sizes and panel names, secondary to the name and the sentence.
@@ -157,8 +157,8 @@ addLook({
     'src/app/conversation/host/conversation-host.css': ['.target-card-diff'],
     'plugins/architecture/renderer/architecture.css': ['.architecture code', '.architecture-path'], // names of methods and channels, the path of a source file
     'plugins/architecture/renderer/picture.css': ['.architecture-sub.is-file'], // the name of a source file
-    'plugins/architecture/renderer/function-picture.css': ['.function-box-file.is-code', '.function-label-name'], // the place of a component, the name of a method or a channel
-    'plugins/architecture/renderer/function-panel.css': ['.function-title .is-code', '.function-panel .function-type', '.function-place'], // names, shapes and places of the code
+    'plugins/architecture/renderer/function-picture.css': ['.function-box-file.is-code', '.function-label-name', '.function-member-line', '.function-shape'], // the place of a component or a member, the name of a method or a channel, the fields of a type
+    'plugins/architecture/renderer/function-panel.css': ['.function-title .is-code', '.function-panel .function-type', '.function-field-type', '.function-place'], // names, types and places of the code
     'plugins/assistant/renderer/assistant.css': [
       '.assistant-thread .tool-chip-body', // the context list of a tool chip -- borderline, req-631
     ],

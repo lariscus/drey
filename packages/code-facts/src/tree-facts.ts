@@ -56,6 +56,9 @@ function callFacts(typescript: typeof ts, checker: ts.TypeChecker, sources: read
   };
 }
 
+/** The end of the last line begins no new one. */
+const linesIn = (source: ts.SourceFile): number => source.getLineStarts().length - (/\n$/.test(source.text) || source.text === '' ? 1 : 0);
+
 /** Reads the facts of a tree. Nothing of the tree is run. */
 export function treeFacts(typescript: typeof ts, tree: SourceTree, library: LibraryFiles): TreeFacts {
   const started = performance.now();
@@ -83,6 +86,7 @@ export function treeFacts(typescript: typeof ts, tree: SourceTree, library: Libr
     format: FACTS_FORMAT,
     typescript: typescript.version,
     files: Object.fromEntries(product.map((path) => [path, tree.ids.get(path) ?? ''])),
+    lines: Object.fromEntries(sources.map(({ path, source }) => [path, linesIn(source)])),
     declarations: declarations.found,
     users: usage.usersOf(),
     edges: usage.edgesOf(),
