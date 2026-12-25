@@ -1,4 +1,4 @@
-import type { MemberUse, TreeFacts } from '../../../packages/code-facts/src/facts';
+import type { ChannelEnd, MemberRef, MemberUse, TreeFacts } from '../../../packages/code-facts/src/facts';
 import type { How, Way } from './picture';
 
 /** A component of the code, or a file whose code belongs to none. */
@@ -12,6 +12,10 @@ export interface Known {
 /** A way with how often it is gone. */
 export interface FoundWay extends Omit<Way, 'mark'> {
   readonly times: number;
+  /** Of a channel: the members that answer in it. */
+  readonly answers?: readonly string[];
+  /** A call that is one half of a channel, which is there as a way of its own. */
+  readonly isHalf?: boolean;
 }
 
 export interface FoundLink {
@@ -24,6 +28,7 @@ type Place = Pick<MemberUse, 'file' | 'line' | 'name'>;
 
 const placeId = ({ file, name }: Place): string => (name === null ? file : `${file}::${name}`);
 const spot = ({ file, line }: Place, member: string, through: string): string => `${file}:${line}|${member}|${through}`;
+const call = (file: string, line: number, to: string, member: string): string => `${file}:${line}|${to}|${member}`;
 const nameIn = (id: string): string => id.slice(id.lastIndexOf('::') + 2);
 
 /** The facts of a commit, by component: who reaches whom, and how. */
@@ -94,7 +99,17 @@ export class CodeMap {
 
   channelEnds(channel: string): readonly string[] {
     const ends = Object.hasOwn(this.facts.channels.named, channel) ? this.facts.channels.named[channel]! : [];
-    return [...new Set(ends.map(placeId))];
+    return [...new Set(ends.flatMap((end) => [...this.behind(end)]))];
+  }
+
+  /**
+   * Who takes part in a channel: not the script that puts an object on `window` but who calls that object, and not the
+   * function that registers an answer but who gives it. Where the code does not say so, the place of the end itself.
+   */
+  private behind({ servedBy, answeredBy = [], ...end }: ChannelEnd): ReadonlySet<string> {
+    const users = servedBy === undefined ? [] : (this.facts.calls[servedBy.key]?.[servedBy.member] ?? []);
+    const found = [...users.map(placeId), ...answeredBy.map(({ key }) => key)];
+    return new Set(found.length === 0 ? [placeId(end)] : found);
   }
 
   private add(from: string, to: string, way: Omit<FoundWay, 'times'>): void {
@@ -114,6 +129,7 @@ export class CodeMap {
    */
   private takeCalls(): void {
     const behind = new Map<string, Set<string>>();
+    const halves = this.halvesOfChannels();
     const uses = Object.entries(this.facts.calls).flatMap(([to, members]) => Object.entries(members).flatMap(([member, places]) => places.map((place) => ({ to, member, place }))));
     for (const { to, member, place } of uses) {
       if (place.through !== undefined) {
@@ -126,16 +142,31 @@ export class CodeMap {
       const isWanted = place.through === undefined ? own !== 1 : own === 1;
       if (isWanted) {
         const how: How = place.how === 'named' ? 'hands_on' : member === '()' ? 'calls' : member === 'constructor()' ? 'creates' : 'member';
-        this.add(placeId(place), to, { name: member.endsWith('()') ? '' : member.replace(/^\?/, ''), how, via: place.through?.includes('::') === true ? nameIn(place.through) : null });
+        const isHalf = halves.has(call(place.file, place.line, to, member));
+        this.add(placeId(place), to, { name: member.endsWith('()') ? '' : member.replace(/^\?/, ''), how, via: place.through?.includes('::') === true ? nameIn(place.through) : null, isHalf });
       }
     }
+  }
+
+  /** The calls a channel is made of: of the object on `window`, and of who answers by the function that registers it. */
+  private halvesOfChannels(): ReadonlySet<string> {
+    const usesOf = ({ key, member }: MemberRef): readonly MemberUse[] => this.facts.calls[key]?.[member] ?? [];
+    const halves = Object.values(this.facts.channels.named).flat().flatMap(({ file, line, servedBy, answeredBy = [] }) => [
+      ...(servedBy === undefined ? [] : usesOf(servedBy).map((use) => call(use.file, use.line, servedBy.key, servedBy.member))),
+      ...answeredBy.flatMap((to) => {
+        const [next] = usesOf(to).filter((use) => use.file === file && use.line >= line).sort((a, b) => a.line - b.line);
+        return next === undefined ? [] : [call(file, next.line, to.key, to.member)];
+      }),
+    ]);
+    return new Set(halves);
   }
 
   private takeChannels(): void {
     for (const [name, ends] of Object.entries(this.facts.channels.named)) {
       for (const from of ends.filter(({ does }) => does === 'asks' || does === 'tells')) {
         for (const to of ends.filter(({ does }) => does === (from.does === 'asks' ? 'answers' : 'hears'))) {
-          this.add(placeId(from), placeId(to), { name, how: 'channel', via: null });
+          const answers = (to.answeredBy ?? []).map(({ member }) => member);
+          this.behind(from).forEach((asks) => this.behind(to).forEach((answer) => this.add(asks, answer, { name, how: 'channel', via: null, answers })));
         }
       }
     }

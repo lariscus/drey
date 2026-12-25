@@ -34,8 +34,8 @@ export function isUnreadProductCode(path: string): boolean {
   return (OTHER_CODE.test(path) || path.endsWith('/')) && isUnreadCode(path) && !top.startsWith('.') && !NOT_PRODUCT.has(top);
 }
 
-/** Declarations of modules the product's own code imports. */
-export const isAmbientFile = (path: string): boolean => /\.d\.ts$/.test(path) && !/(^|\/)(node_modules|dist)\//.test(path);
+/** Declarations of modules the product's own code imports; those of the tests say what only the tests see. */
+export const isAmbientFile = (path: string): boolean => /\.d\.ts$/.test(path) && !isTestFile(path) && !/(^|\/)(node_modules|dist)\//.test(path);
 export const isPackageFile = (path: string): boolean => /(^|\/)package\.json$/.test(path) && !/(^|\/)(node_modules|dist|fixtures|sample)\//.test(path);
 /** The settings that name import paths, in any folder. */
 export const isSettingsFile = (path: string): boolean => /(^|\/)[tj]sconfig[\w.-]*\.json$/.test(path) && !INSTALLED_OR_BUILT.test(path);

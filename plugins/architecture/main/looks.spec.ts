@@ -62,6 +62,23 @@ describe('the picture of a component', () => {
   });
 });
 
+describe('a channel between the window and the main process', () => {
+  const facts = factsWith({
+    'app/preload.ts': "import { contextBridge, ipcRenderer } from 'electron';\ncontextBridge.exposeInMainWorld('tiny', { save: () => ipcRenderer.invoke('note:save') });\n",
+    'app/api.ts': 'export interface Api { save(): Promise<void> }\ndeclare global { interface Window { tiny: Api } }\n',
+    'app/editor.ts': 'export class Editor { save(): void { void window.tiny.save(); } }\n',
+    'electron/ipc.ts': "import { ipcMain } from 'electron';\nimport { FileStore } from '../packages/core/src/notes/store';\nexport function register(store: FileStore): void {\n  ipcMain.handle('note:save', () => store.read('a'));\n}\n",
+  });
+
+  it('goes from who asks to who answers, and changes with the member that answers', async () => {
+    const { middle, left, right, links, rest } = await pictureOf(facts, change('- change: FileStore.read: other'));
+    expect([names(left), names(middle), names(right)]).toEqual([['Editor', 'list'], ['FileStore'], []]);
+    expect(links.find(({ from }) => from === 'app/editor.ts::Editor')!.ways).toEqual([{ name: 'note:save', how: 'channel', via: null, mark: 'changes' }]);
+    // The function that registers the answer is counted: its call is the channel itself.
+    expect(rest.flatMap((one) => one.names.map(({ name }) => name))).toEqual(['register']);
+  });
+});
+
 describe('the picture of a change', () => {
   const text = change('- new: Memory in packages/core/src/notes; decides: how long; not: what', '- edge: FileStore -> Memory: recall', '- change: FileStore.read: asks the memory first', '- change: Nowhere: other');
 

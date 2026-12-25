@@ -107,7 +107,7 @@ An earlier picture stands while a reading runs. A commit whose reading failed or
 
 ## Architecture decisions
 
-**The picture is computed anew from facts, never kept or drawn by hand.** It cannot disagree with the commit it names. The price is that it knows only what a compiler sees: a call through a bridge between two processes is a channel at both ends and not one arrow. ([ADR-0159](../../../../09_architecture_decisions/0159-a-planned-change-of-the-architecture-is-text-that-code-checks.md), `⚠ proposed`)
+**The picture is computed anew from facts, never kept or drawn by hand.** It cannot disagree with the commit it names. The price is that it knows only what a compiler sees. A channel goes as one arrow from who asks to who answers where the types of the code connect the two, and ends at the function that registers the answer where they do not. ([ADR-0159](../../../../09_architecture_decisions/0159-a-planned-change-of-the-architecture-is-text-that-code-checks.md), `⚠ proposed`)
 
 **Another plugin hands a change over by a command, as text.** The two then need not know each other, and either can be off. The price is a contract that nothing checks at build time.
 

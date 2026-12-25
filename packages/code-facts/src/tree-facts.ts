@@ -2,6 +2,7 @@ import type ts from 'typescript';
 import { CallReader } from './call-reader';
 import { ChannelNames } from './channel-names';
 import { ChannelReader } from './channel-reader';
+import { ChannelSides } from './channel-sides';
 import { CodeSymbols } from './code-symbols';
 import { compilerOptions } from './compiler-options';
 import { DeclarationReader } from './declaration-reader';
@@ -33,7 +34,7 @@ function callFacts(typescript: typeof ts, checker: ts.TypeChecker, sources: read
   const names = new MemberNames(typescript, declarations.keyOf, files);
   const reader = new CallReader(typescript, symbols, (module, from) => host.fileOf(module, from) !== null || host.isLost(module, from));
   const standIns = new StandIns(typescript, checker, symbols);
-  const channels = new ChannelReader(typescript, symbols, names);
+  const channels = new ChannelReader(typescript, symbols, names, new ChannelSides(typescript, checker, symbols, names));
   for (const { path, source } of sources) {
     reader.read(source, path);
     standIns.read(source);

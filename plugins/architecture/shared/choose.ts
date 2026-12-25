@@ -92,7 +92,8 @@ function withPlanned(link: Link | undefined, { from, to, member }: Subject['plan
 }
 
 function markedLink({ from, to, ways }: FoundLink, { marked }: Subject): Link {
-  const markOf = ({ name, how }: FoundLink['ways'][number]): Mark | null => marked.find((one) => one.name === name && (how === 'channel' ? one.owner === '' : one.owner === to))?.mark ?? null;
+  const markOf = ({ name, how, answers = [] }: FoundLink['ways'][number]): Mark | null =>
+    marked.find((one) => (how === 'channel' ? (one.owner === '' ? one.name === name : one.owner === to && answers.includes(one.name)) : one.owner === to && one.name === name))?.mark ?? null;
   const own = ways.map((way) => ({ way, mark: markOf(way) }));
   own.sort((a, b) => Number(b.mark !== null) - Number(a.mark !== null) || HOWS.indexOf(a.way.how) - HOWS.indexOf(b.way.how) || b.way.times - a.way.times || a.way.name.localeCompare(b.way.name));
   return { from, to, planned: false, ways: own.map(({ way: { name, how, via }, mark }) => ({ name, how, via, mark })) };
@@ -134,13 +135,16 @@ function neighbour(map: CodeMap, id: string, links: readonly FoundLink[], subjec
   return { id, name, side: times(ins) >= times(outs) ? 'left' : 'right', links, partners, touched, score: weight + rare + partners.size * 3 + Math.min(4, times(links)) };
 }
 
+/** All it does here is one half of a channel, and the picture shows the channel. */
+const isOnlyHalf = ({ links }: Neighbour): boolean => links.every(({ ways }) => ways.every(({ isHalf }) => isHalf === true));
+
 /** What a change touches first, then for each component of the middle in turn its best one at each side. */
 function choose(all: readonly Neighbour[], middle: readonly Component[], most: number): readonly Neighbour[] {
   const drawn = new Set<Neighbour>();
   const hasRoom = ({ side }: Neighbour): boolean => drawn.size < most && [...drawn].filter((one) => one.side === side).length < MOST_AT_SIDE;
   const take = (one: Neighbour | undefined): boolean => one !== undefined && hasRoom(one) && drawn.add(one).size > 0;
-  all.filter(({ touched }) => touched).forEach(take);
-  const others = all.filter(({ name }) => !ONLY_HANDS_ON.test(name));
+  all.filter((one) => one.touched && !isOnlyHalf(one)).forEach(take);
+  const others = all.filter((one) => !ONLY_HANDS_ON.test(one.name) && !isOnlyHalf(one));
   const turns = (['left', 'right'] as const).flatMap((side) => middle.map(({ id }) => ({ id, side })));
   let isMoving = true;
   while (isMoving) {
