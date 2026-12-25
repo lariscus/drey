@@ -89,6 +89,10 @@ export interface PageStep {
   readonly line: number;
 }
 
+export const isIn = (file: string, place: string): boolean => file === place || file.startsWith(`${place}/`);
+/** The status of a decision that does not count any more. */
+export const hasEnded = (status: string): boolean => /^(?:superseded|deprecated|rejected|withdrawn|replaced)\b/i.test(status);
+
 /** The component of `Component.member`, or the name itself. */
 export const ownerOf = (target: string): string => target.split('.')[0] ?? target;
 export const memberOf = (target: string): string | null => target.split('.')[1] ?? null;

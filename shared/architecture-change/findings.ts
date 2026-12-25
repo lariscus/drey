@@ -46,6 +46,7 @@ const RULES = {
   fits_and_asks: refused(() => 'The verdict is "fits", but a line "- asks: ..." says that the owner has to be asked.'),
   changes_without_asks: refused(() => 'The verdict is "changes", but no line "- asks: ..." says which sentence about the architecture becomes false or is missing.'),
   no_sentence: refused((name) => `This has to be one whole sentence with at least five words and a point at its end: ${name}`),
+  quotes_too_little: refused((name) => `This has to be a whole sentence of the page, with at least three words: ${name}`),
   unreadable_page: refused((name) => `This page line cannot be read: ${name}. It has to look like this: <!-- page: docs/architecture/a.md -->, before the --> perhaps "; new", "; gone", or "; was: ", "; intro: ", "; after: ", "; before: ", "; gone: " and a heading with its # signs`),
   no_end: refused(() => 'The last line "<!-- end of pages -->" is missing: the text may have been cut off.'),
   stray_page: refused((name) => `This page line does not stand in the chapter: ${name}`),
@@ -85,7 +86,7 @@ const RULES = {
   text_names_gone: noted((name) => `The new text still names ${name}, which goes.`),
   text_without_new: noted((name) => `No page text names the new component ${name}.`),
 
-  sentence_not_there: contradicts((name, other) => `${other} does not say this word for word: ${name}`),
+  sentence_not_there: contradicts((name, other) => `${other} does not say this as a whole sentence, word for word: ${name}`),
   sentence_there: contradicts((name, other) => `This is said to be missing, but ${other} says it already: ${name}`),
   sentence_not_looked_up: noted((name, other) => `Whether a page says this already was not checked${other === '' ? '' : `, as these could not be read: ${other}`}: ${name}`),
 

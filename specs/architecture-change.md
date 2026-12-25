@@ -93,8 +93,9 @@ The first word says what kind of change it is:
 | `component` | A component comes or goes |
 | `block` | A large functional block comes or goes |
 
-- `false` quotes a sentence that stands on the page now and is not true afterwards. The words are the ones of the page.
-  Spaces, line breaks and the signs of Markdown do not matter: `**active**` and `active` are the same.
+- `false` quotes a sentence that stands on the page now and is not true afterwards, as a whole and with at least three
+  words: a piece of a sentence can mean the opposite. The words are the ones of the page. Spaces, line breaks, the point
+  at the end and the signs of Markdown do not matter: `**active**` and `active` are the same.
 - `missing` is one whole sentence that is true afterwards and that no page says yet. It has at least five words and a
   point, question mark or exclamation mark at its end.
 - The path is written as in a page line, without quotation marks around it.
@@ -194,40 +195,46 @@ long texts are given as gone and new, not word by word. A page that could not be
 
 ## Comparing it with what was built
 
-`compareBuilt` holds a confirmed change against the code after building. It gets what the reader of code says of the two
-commits (`compareTrees`) and of the last one (`changeFactsOf`), all as data. Every line gets one item, except `asks` and a
+`compareBuilt` holds a confirmed change against the code after building. It gets what the reader of code says of the change
+(`compareTrees`) and of the commits before and after it (`changeFactsOf`), all as data. Every line gets one item, except `asks` and a
 decision that `fits`, and so does every fact of the code that no line speaks of:
 
 | Standing | Means |
 |---|---|
-| `as_confirmed` | A line says it and the code has it |
+| `as_confirmed` | A line says it and the change proves it. That the code looks right is no proof: it may have done so before |
 | `not_planned` | The code has it and no line speaks of it |
-| `missing` | A line says it and the code does not have it |
+| `missing` | A line says it and the code speaks against it |
 | `not_proven` | The facts cannot say it; `seen` gives the reason |
 
 The verdict is `differs` when something is missing, or when something not planned has the level `stop`. It is `not_proven`
-when nothing differs but a line could not be proven, a file of the change was not read, or the plan is refused. Else it is
+when nothing differs but a line could not be proven, a file of the change was not read, or the plan is refused or has no
+line about code or decisions. Else it is
 `agrees`. Without a plan, and with one that `fits` or is refused, no line speaks of anything.
 
 **Levels.** `shared/architecture-levels` gives each fact one of three levels, and rules of the owner can move them. `stop`
 asks him, `list` is told, `silent` is neither. A new class is a component when the section *Building block view* of an
 architecture page or a picture beside the pages names it (`namedComponents`): one of them is a stop. Any other new class
-is a helper inside a component and is listed. An interface that only takes on more is listed; one that decides who may
-do what is a stop with every change.
+is a helper inside a component and is listed, but four new classes in one part are a large block and a stop. A component
+that goes is a stop when the pages name it or three other parts used it, so the pages before the change count as well.
+An interface that only takes on more is listed, and so is a new one that other parts use. The interface of code that
+decides who may do what is a stop with every change, also an optional addition: one more way to ask can be one more way in.
 
 **What a line speaks of.** In doubt a fact is not planned.
 
 - `new` speaks of a component of that name in that folder. One that stands elsewhere is missing, and `seen` says where it is.
 - `change`, `gone` and `new` about a component speak of all it offers. About members, they speak of its interface only
   when they name each member that no longer fits its users.
+- `new` about a component speaks as well of a large block in its part, and of what else the file made for a guard offers.
 - `edge` speaks of a new connection between two parts when one of its uses runs between the files of both ends.
 - A fact that names only a file, such as a first use of the network, needs a line about a component in that file.
 - A package or a key of a file format has to stand in the plan in backticks or quotation marks.
-- Each `decision: new` speaks of one new record, and each `replaced` of the one that takes its place.
+- Each `decision: new` speaks of one new record, and each `replaced` of the one that takes its place. `replaced` is as
+  confirmed when the status of the old one says that it has ended.
 
 **What cannot be proven.** A channel or a command is not among the exported names. A change inside a component leaves its
 file changed and its interface as it was. A component that is handed over while the program runs leaves no use in the code.
-Where several files export a name and the line gives no path, nobody knows which is meant. A file that was not changed at
+Where several files export a name and no line gives a path, nobody knows which is meant; another component of the same
+name is never taken for the one that is planned. A file that was not changed at
 all is no such case: a `change` of its component is missing. Whether the pages read as planned is not compared.
 
 ## Weaving it in

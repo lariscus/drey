@@ -1,7 +1,7 @@
 import type { Affected, UnsureCall } from './checked-change';
 import type { CodeFacts, ExportedName, KnownDecision } from './code-facts';
 import { findingOf, type Finding, type FindingKind, type FindingNames } from './findings';
-import { isId, isUnknownId, memberOf, movedIn, ownerOf, type PlannedChange, type PlannedComponent, type PlannedDecision, type PlannedEdge, type PlannedItem } from './planned-change';
+import { hasEnded, isId, isIn, isUnknownId, memberOf, movedIn, ownerOf, type PlannedChange, type PlannedComponent, type PlannedDecision, type PlannedEdge, type PlannedItem } from './planned-change';
 import { codeNamesIn, FILE_END, membersIn, WORD } from './text-names';
 import type { ReadPage } from './weave';
 
@@ -9,7 +9,6 @@ import type { ReadPage } from './weave';
 const ANY = '*';
 /** So many of the things that were not read are named with a line. */
 const SHOWN = 3;
-const isIn = (file: string, place: string): boolean => file === place || file.startsWith(`${place}/`);
 const numberOf = (id: string): number => Number(/\d+$/.exec(id)?.[0] ?? Number.NaN);
 const found = (kind: FindingKind, line: number, names: FindingNames): readonly Finding[] => [findingOf(kind, line, names)];
 
@@ -246,7 +245,7 @@ export class CodeCheck {
       return found('no_decision', line, { name: id });
     }
     const names = { name: id, other: decision.status };
-    if (/^(?:superseded|deprecated|rejected|withdrawn|replaced)\b/i.test(decision.status)) {
+    if (hasEnded(decision.status)) {
       return found('decision_ended', line, names);
     }
     return /^accepted\b/i.test(decision.status) ? [] : found('decision_not_accepted', line, names);

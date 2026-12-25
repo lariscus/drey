@@ -96,6 +96,7 @@ describe('parseChange', () => {
     for (const wrong of ['- asks: speed; missing: "One two three four five."', '- asks: block; false: "One two three four five."', '- asks: block; false: "One two." in ../a.md', '- asks: block; missing: ""', '- asks: block']) {
       expect(says(wrong)).toEqual(['refused unreadable']);
     }
+    expect(says('- asks: block; false: "a vault" in docs/a.md')).toEqual(['refused quotes_too_little']);
     for (const short of ['Four words are few.', 'It has no point at its end', 'This is one sentence. This is another one.']) {
       expect(says(`- asks: block; missing: "${short}"`)).toEqual(['refused no_sentence']);
     }

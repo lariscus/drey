@@ -56,7 +56,7 @@ describe('the report of a planned change', () => {
     expect(all('[data-part="why"] [title="docs/a.md"]')).toHaveLength(1);
     expect(part('why')).not.toContain('Not checked');
     const twice = open(viewOf(chapter(['- asks: behaviour; false: "Two classes write." in docs/a.md', '- change: Saver.save: x'])));
-    expect(twice.all('[data-part="why"] .cr-finding')[0]!.textContent).toBe('docs/a.md does not say this word for word: Two classes write.');
+    expect(twice.all('[data-part="why"] .cr-finding')[0]!.textContent).toBe('docs/a.md does not say this as a whole sentence, word for word: Two classes write.');
   });
 
   it('never says that nobody is affected while that is not known', () => {

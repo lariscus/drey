@@ -1,7 +1,8 @@
 import type { ComparedTrees } from '../../packages/code-facts/src';
 import type { ArchitectureFact } from '../architecture-levels';
-import { isIn, membersOf, numberIn, type BuiltPlan } from './built-plan';
-import { memberOf, ownerOf, type PlannedChange, type PlannedItem } from './planned-change';
+import type { BuiltNames } from './built-names';
+import { membersOf, numberIn } from './built-plan';
+import { hasEnded, isIn, memberOf, ownerOf, type PlannedChange, type PlannedComponent, type PlannedItem } from './planned-change';
 
 /** Says of a fact of the code whether a line of the plan speaks of it. In doubt none does. */
 export class PlannedFacts {
@@ -17,13 +18,13 @@ export class PlannedFacts {
   constructor(
     private readonly plan: PlannedChange,
     private readonly compared: ComparedTrees,
-    private readonly lines: BuiltPlan,
+    private readonly names: BuiltNames,
   ) {
     const { why, asks, newComponents, newMembers, changed, gone, decisions, pages } = plan;
     const items = [...newMembers, ...changed, ...gone];
     this.said = quoted([why, ...asks.map(({ sentence }) => sentence), ...newComponents.map(({ decides }) => decides), ...items.map(({ text }) => text), ...decisions.map(({ text }) => text)]);
     this.named = new Set([...this.said, ...quoted(pages.map(({ text }) => text))]);
-    this.files = new Set([...newComponents.flatMap((one) => lines.placesOf(one)), ...items.flatMap((one) => this.fileOf(one))]);
+    this.files = new Set([...newComponents.flatMap((one) => this.placesOf(one)), ...items.flatMap((one) => this.fileOf(one))]);
     this.records = new Set(compared.change.decisions.filter(({ what }) => what === 'new').slice(0, decisions.filter(({ stance }) => stance !== 'fits').length).map(({ file }) => file));
   }
 
@@ -32,9 +33,15 @@ export class PlannedFacts {
       case 'named-component':
       case 'new-component':
         return this.comes(fact);
+      case 'component-cluster':
+        return this.plan.newComponents.some((one) => this.placesOf(one).some((file) => this.liesIn(file, fact) && this.names.isAdded({ name: one.name, file })));
       case 'component-gone':
-        return this.plan.gone.some(({ target, file }) => target === fact.name && (file === '' || isIn(fact.file ?? '', file)));
+      case 'shared-component-gone':
+        return this.goes(fact);
       case 'guard-shape':
+        return this.comes(fact) || this.goes(fact) || this.changes(fact) || this.isBesideNew(fact);
+      case 'new-interface':
+        return this.comes(fact);
       case 'broken-shared-interface':
       case 'broken-interface':
       case 'grown-interface':
@@ -46,7 +53,7 @@ export class PlannedFacts {
         return this.connects(fact);
       case 'new-part':
       case 'new-region':
-        return this.plan.newComponents.some((one) => this.lines.placesOf(one).some((file) => this.liesIn(file, fact)));
+        return this.plan.newComponents.some((one) => this.placesOf(one).some((file) => this.liesIn(file, fact)));
       case 'part-gone':
         return this.plan.gone.some(({ target }) => this.compared.change.gone.some(({ name, file }) => name === target && this.liesIn(file, fact)));
       default:
@@ -78,7 +85,17 @@ export class PlannedFacts {
 
   /** Two of one name: the line speaks of the one in its folder, and of the other only when none is there. */
   private comes({ name, file = '' }: ArchitectureFact): boolean {
-    return this.plan.newComponents.some((one) => one.name === name && this.lines.placesOf(one).includes(file)) && this.compared.change.added.some((one) => one.name === name && one.file === file);
+    return this.names.isAdded({ name, file }) && this.plan.newComponents.some((one) => one.name === name && this.placesOf(one).includes(file));
+  }
+
+  private goes({ name, file = '' }: ArchitectureFact): boolean {
+    return this.compared.change.gone.some((one) => one.name === name && one.file === file) && this.plan.gone.some(({ target, file: place }) => target === name && (place === '' ? this.names.before(name).length === 1 : isIn(file, place)));
+  }
+
+  /** A function or an error that comes with a planned component, in the file the change made for it. */
+  private isBesideNew({ name, file = '' }: ArchitectureFact): boolean {
+    const isNewFile = !this.compared.change.shapes.some((one) => one.file === file) && this.names.isAdded({ name, file });
+    return isNewFile && !this.names.hadFile(file) && this.plan.newComponents.some((one) => this.placesOf(one).includes(file) && this.names.isAdded({ name: one.name, file }));
   }
 
   /** One line for the whole component, or one for each member that others notice. */
@@ -87,7 +104,7 @@ export class PlannedFacts {
     if (own.some(({ target }) => memberOf(target) === null)) {
       return true;
     }
-    const shape = this.lines.shapeOf({ name, file });
+    const shape = this.names.shapeOf({ name, file });
     const members = shape === undefined ? [] : fact.startsWith('broken') ? [...shape.removed, ...shape.changed.filter(({ compatible }) => !compatible).map((one) => one.name)] : membersOf(shape);
     return members.length > 0 && members.every((member) => own.some(({ target }) => memberOf(target) === member));
   }
@@ -95,25 +112,30 @@ export class PlannedFacts {
   private connects({ uses, detail }: ArchitectureFact): boolean {
     const crossing = new Set(uses ?? [detail.replace(/ \[.*$/, '')]);
     return this.plan.edges.some((edge) => {
-      const [from, to] = this.lines.endsOf(edge);
+      const [from, to] = [edge.from, edge.to].map((name) => this.fileOf({ target: name, file: '' })) as [readonly string[], readonly string[]];
       return from.some((a) => to.some((b) => crossing.has(`${a} > ${b}`)));
     });
   }
 
   private decides({ name, fact, file = '' }: ArchitectureFact): boolean {
-    return this.records.has(file) || this.plan.decisions.some(({ id, stance }) => numberIn(id) === numberIn(name) && (stance === 'replaced' || fact === 'decision-text'));
+    const status = this.compared.change.decisions.find((one) => one.file === file)?.after ?? '';
+    return this.records.has(file) || this.plan.decisions.some(({ id, stance }) => numberIn(id) === numberIn(name) && (fact === 'decision-text' || (stance === 'replaced' && hasEnded(status))));
   }
 
   /** The file of the component a line is about; none when several files have the name and nothing tells which is meant. */
-  private fileOf(one: PlannedItem): readonly string[] {
-    const there = this.lines.meantBy(one);
-    const meant = there.length > 1 ? there.filter((own) => this.lines.shapeOf(own) !== undefined) : there;
-    return meant.length === 1 ? meant.map(({ file }) => file) : [];
+  private fileOf(one: Pick<PlannedItem, 'target' | 'file'>): readonly string[] {
+    const { names } = this.names.meantBy(one);
+    return names.length === 1 ? [names[0]!.file] : [];
   }
 
-  private liesIn(file: string, { fact, name }: ArchitectureFact): boolean {
+  /** Where a planned new component stands: in its folder or, when none is there, wherever the change put it. */
+  private placesOf({ name, folder }: PlannedComponent): readonly string[] {
+    return this.names.meantBy({ target: name, file: folder }).names.map(({ file }) => file);
+  }
+
+  private liesIn(file: string, { fact, part, region }: ArchitectureFact): boolean {
     const place = Object.hasOwn(this.compared.places, file) ? this.compared.places[file] : undefined;
-    return place !== undefined && (fact === 'new-region' ? place.region : place.part) === name;
+    return place !== undefined && (fact === 'new-region' ? place.region === region : place.part === part);
   }
 }
 

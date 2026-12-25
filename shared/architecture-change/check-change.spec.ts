@@ -13,7 +13,7 @@ const FACTS: CodeFacts = {
 };
 const PAGE = '# Saving\n\n## Parts\n\n`Saver` writes.\n';
 
-const ASKS = '- asks: behaviour; false: "Saver writes." in a.md';
+const ASKS = '- asks: behaviour; missing: "Something is new about the parts here."';
 
 function check(rows: string, code: CodeReading = FACTS): CheckedChange {
   return checkChange(parseChange(`### Architecture change\n- verdict: changes\n- why: x\n${ASKS}\n${rows}\n\n<!-- end of pages -->\n`), code, () => PAGE, ['a.md']);
@@ -42,11 +42,19 @@ describe('checkChange', () => {
       expect(ask(`false: "${other}" in a.md`)).toEqual(['contradicts', 'sentence_not_there']);
     }
     expect(ask('false: "Only the active vault is watched by Saver." in b.md')).toEqual(['contradicts', 'sentence_not_there']);
-    expect(ask('false: "x" in a.md', null, () => null)).toEqual(['contradicts', 'no_page']);
+    expect(ask('false: "Saver writes to disk." in a.md', null, () => null)).toEqual(['contradicts', 'no_page']);
     expect(ask('missing: "Every folder is watched by it."')).toEqual(['agrees']);
     // Nobody named the pages, or one could not be read: then it is not said that no page has the sentence.
     expect(ask('missing: "Every folder is watched by it."', null)).toEqual(['unchecked', 'sentence_not_looked_up']);
     expect(ask('missing: "Every folder is watched by it."', ['a.md'], () => ({ unread: 'too large' }))).toEqual(['unchecked', 'sentence_not_looked_up']);
+  });
+
+  it('takes only a whole sentence of the page, and one whose names are quoted without their signs', () => {
+    const says = (page: string, quote: string): string | undefined => checkChange(parseChange(`### Architecture change\n- verdict: changes\n- why: x\n- asks: behaviour; false: "${quote}" in a.md\n- change: Saver: x\n<!-- end of pages -->`), FACTS, () => page, ['a.md']).asks?.[0]?.standing;
+    expect(says('It is not true that the vault is watched.', 'the vault is watched.')).toBe('contradicts');
+    expect(says('See e.g. the active vault here.', 'the active vault here.')).toBe('contradicts');
+    const same = [['Only the <b>active</b>.', 'Only the active.'], ['It writes `<name>.md` files.', 'It writes <name>.md files.'], ['One. Then `__init__` is read. Two.', 'Then __init__ is read.'], ['- The vault is watched', 'The vault is watched.'], ['It says “no” to all.', 'It says "no" to all.']];
+    expect(same.map(([page, quote]) => says(page!, quote!))).toEqual(same.map(() => 'agrees'));
   });
 
   it('says of a name it does not know only that it was not found', () => {

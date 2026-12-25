@@ -2,7 +2,7 @@ import { findingOf, type Finding, type FindingKind } from './findings';
 import { MOST_TEXT, readMarkdownPage, withoutEnd, type MarkdownPage, type PageHeading } from './markdown-page';
 import { askOf, componentOf, decisionOf, edgeOf, entriesIn, FORMS, itemOf, memberItemOf, type Entry } from './parse-items';
 import { endMark, firstMark, PageTexts, strayMarks } from './parse-pages';
-import { isWholeSentence } from './page-sentences';
+import { isQuotable, isWholeSentence } from './page-sentences';
 import type { PlannedChange, PlannedItem } from './planned-change';
 
 const CHAPTER = 'Architecture change';
@@ -106,6 +106,7 @@ function changeFrom(entries: readonly Entry[], before: readonly Finding[]): Plan
   const silent = ({ text }: PlannedItem): boolean => text === '';
   [...change.changed, ...change.newMembers].filter(silent).forEach(({ target, line }) => findings.push(findingOf('says_nothing', line, { name: target })));
   change.asks.filter(({ says, sentence }) => says === 'missing' && !isWholeSentence(sentence)).forEach(({ sentence, line }) => findings.push(findingOf('no_sentence', line, { name: sentence })));
+  change.asks.filter(({ says, sentence }) => says === 'false' && !isQuotable(sentence)).forEach(({ sentence, line }) => findings.push(findingOf('quotes_too_little', line, { name: sentence })));
   return { ...change, findings };
 }
 
