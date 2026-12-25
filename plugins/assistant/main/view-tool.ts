@@ -46,7 +46,7 @@ export function proposeViewSpec(facts: ViewProposalFacts, files: readonly string
   return {
     name: PROPOSE_VIEW_TOOL_NAME,
     description:
-      'Propose a new view: a named layout of panels and documents. The user sees it on a card and keeps it as a view or discards it; it never changes a view that exists. ' +
+      'Propose a new view: a named layout of panels and documents. The owner sees it on a card and keeps it as a view or discards it; it never changes a view that exists. ' +
       `Panels: ${panels}. ` +
       `A side dock is ${side} px wide; the bottom dock ${bottom} px high, each of its panels at least ${facts.bottom.panelMin} px wide. ` +
       `Documents: at most ${facts.columns} columns beside docks of 320 and 360 px; a column's width is in twelfths of the area. ` +
@@ -147,7 +147,7 @@ export function viewResultText(verdict: ViewProposalVerdict): string {
   if (!verdict.ok) {
     return `Error: ${verdict.sentence} No card was shown.`;
   }
-  return `The card shows the view "${verdict.label}": ${planLine(verdict.plan)}. The user keeps it as a view or discards it there; tell them in one sentence what you proposed, without repeating the plan.`;
+  return `The card shows the view "${verdict.label}": ${planLine(verdict.plan)}. The owner keeps it as a view or discards it there; tell him in one sentence what you proposed, without repeating the plan.`;
 }
 
 /** What the turn keeps of an accepted proposal (`ChatTurnMeta.view`): enough for the card, and for *Keep* to ask the host again. */

@@ -25,10 +25,8 @@ export const CONCEPT_ARCHITECT_REPOSITORY =
   'answer says in one line what you wrote and where.';
 
 export const CONCEPT_ARCHITECT_LEAD =
-  'In this conversation you are the architect, not the assistant for the notes: the attached note is a concept, ' +
-  'which says what is to be built and why before anyone builds it, and you work it out with the owner. Explain as ' +
-  'far as the matter needs; there is no limit of length or tone beyond the rule for writing below. What the ' +
-  'concept leaves open is a finding, not something to fill in silently.';
+  'You are the architect, and you work the attached note out with the owner. It is a concept: it says what is to be ' +
+  'built and why, before anyone builds it. What it leaves open is a finding, not something to fill in silently.';
 
 /** The layer's text: the lead, the profile, the writing rule, where the agreed goes (req-845), then the start of a concept; `canBuild`: this call offers `build`. */
 export function conceptArchitect(canBuild = false): string {

@@ -442,7 +442,7 @@ describe('assistant plugin chat engine — persistence (bug-10b)', () => {
     const h = chatHarness();
     const scoped = { ...ASK, vaultIds: ['v1'] };
     await h.engine.ask(scoped);
-    expect(h.calls[0].messages[0].content).toContain('A new file, a move and a deletion are confirmed by the user in a dialog.');
+    expect(h.calls[0].messages[0].content).toContain('A new file, a move and a deletion are confirmed by the owner in a dialog.');
     h.config.tools.vault.write = 'auto';
     await h.engine.ask(scoped);
     expect(h.calls[1].messages[0].content).toContain('A new file or a move happens at once');
@@ -551,7 +551,7 @@ describe('assistant plugin chat engine — sessions vs replay', () => {
       vaultToolsAuthor: 'Architecture review',
     });
     const system = call.messages[0].content ?? '';
-    expect(system).toContain('You review a Markdown document.');
+    expect(system).toContain('You are the reviewer of one Markdown document');
     expect(system).toContain('vault_comment_add');
     expect(system).toContain('vault_edit never writes into the document');
     // req-829: the composer's comments-only rule does not ride a pass — its findings are suggestions.
@@ -700,7 +700,7 @@ describe('assistant plugin chat engine — edit proposals', () => {
     const h = chatHarness(() => ({ text: '````document\n# Anders\n````' }));
     const { outcome } = await h.engine.ask({ ...ASK, note: null, question: 'Was steht in b.md?' });
     const system = h.calls[0].messages[0];
-    expect(system.content).toContain('no document to edit');
+    expect(system.content).toContain('no document is attached to change');
     // No edit target exists: the reply stays a plain answer, verbatim.
     expect(outcome).toEqual({ kind: 'answer', text: '````document\n# Anders\n````' });
   });
@@ -1271,7 +1271,7 @@ describe('assistant plugin — task evaluation fixes (57d)', () => {
     const system = String(h.calls[0]?.messages[0]?.content);
     expect(system).toMatch(/Today is \d{4}-\d{2}-\d{2} \(\w+day\)\./);
     expect(system).toContain('never from task lines seen elsewhere');
-    expect(system).toContain('ONLY when the user explicitly asks you to modify');
+    expect(system).toContain('ONLY when the owner explicitly asks you to modify');
   });
 
   it('buildDateNote names the local date and weekday', () => {

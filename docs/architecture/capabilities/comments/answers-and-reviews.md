@@ -74,7 +74,7 @@ In an ordinary question about the note, the Assistant is told how many threads w
 
 ## Review
 
-On a concept note you choose the profiles. `createReviewRunner` starts a new chat for each, so a reviewer does not know what you discussed or what the author wanted to hear. It gets the note, the profile and the rules for reviewers, and with Crew's Pia also who she is and what she remembers. The findings are signed with the name of the profile. A comment is meant for what only you can decide, or where two reviewers disagree.
+On a concept note you choose the profiles. `createReviewRunner` starts a new chat for each, so a reviewer does not know what you discussed or what the author wanted to hear. It gets the note, the profile and the rules for reviewers, and with Crew also what you wrote on your own page there about texts for you. Who Pia is and what she remembers stays out: the reviewer is somebody else. The findings are signed with the name of the profile. A comment is meant for what only you can decide, or where two reviewers disagree.
 
 A review never writes directly, whatever the write rule says. It cannot answer in the threads of others or resolve them, and it cannot replace their proposals. If one profile fails, the following ones do not run, and the bar of the note says which one it was. **Stop** also ends the rest.
 

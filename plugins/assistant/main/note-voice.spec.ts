@@ -1,23 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { NOTE_DECISION_RULE, NOTE_DECISION_RULE_NAMED, NOTE_PLAIN_WRITING_RULE, NOTE_REVIEW_COMMENT_RULE, NOTE_REVIEW_RULE, NOTE_VOICE_HEAD, noteVoice } from './note-voice';
+import { NOTE_DECISION_RULE, NOTE_PLAIN_WRITING_RULE, NOTE_REVIEW_COMMENT_RULE, NOTE_REVIEW_RULE, noteVoice } from './note-voice';
 import { ASK_SYSTEM, REVIEW_SYSTEM, askToolsSystem } from './ask-prompts';
-import { OWNER_BRIEFING, OWNER_RULE_ONLY, PLAIN_WRITING, PLAIN_WRITING_NAME } from '../../../shared/owner-briefing';
+import { OWNER_BRIEFING, PLAIN_WRITING, PLAIN_WRITING_NAME } from '../../../shared/owner-briefing';
 import { conceptArchitect } from '../shared/concept-architect';
 import { plainWritingFindings } from '../../../packages/companion/src/evals/plain-writing';
 import { REVIEW_RULES } from '../shared/review-rules';
 
-describe('Pia’s note voice', () => {
-  it('req-664: settles that she does the writing on a note turn, whatever her identity says about the board', () => {
-    expect(NOTE_VOICE_HEAD).toContain('Here you do the writing the owner asks for');
-    // req-840: the patch for a stale copy of her identity is gone; the copy follows the shipped default.
-    expect(NOTE_VOICE_HEAD).not.toContain('does not apply here');
-  });
-
-  it('opens the layer with the head, with and without the comment tools', () => {
-    expect(noteVoice('suggest').startsWith(NOTE_VOICE_HEAD)).toBe(true);
-    expect(noteVoice('off').startsWith(NOTE_VOICE_HEAD)).toBe(true);
-  });
-
+describe('the rules for notes', () => {
   it('req-835: the composer review is the review pass rules; without writing, the same rules as comments', () => {
     for (const rule of REVIEW_RULES) {
       expect(NOTE_REVIEW_RULE).toContain(rule);
@@ -50,13 +39,6 @@ describe('Pia’s note voice', () => {
     // On a concept the architect's layer carries the rule; the voice only names it.
     expect(noteVoice('off', true)).not.toContain(PLAIN_WRITING.text);
     expect(conceptArchitect()).toContain(PLAIN_WRITING.text);
-    // A review pass (no review rule in the voice, the hand-over's REVIEW_RULES carry both): the decision line names the
-    // owner rule and carries neither (D-287).
-    expect(noteVoice('off', false, true)).not.toContain(PLAIN_WRITING.text);
-    expect(noteVoice('off', false, true)).not.toContain(OWNER_RULE_ONLY);
-    expect(noteVoice('off', false, true)).toContain(NOTE_DECISION_RULE_NAMED);
-    // Named by its place, not its heading: an owner layer that rewrites the rule keeps the reference true.
-    expect(NOTE_DECISION_RULE_NAMED).toContain('by the rule for texts addressed to the owner that the review hand-over gives');
     // A concept turn with a review rule: the architect's layer carries the briefing, the review rule keeps the rest.
     for (const review of ['suggest', 'comment'] as const) {
       expect(noteVoice(review, true)).not.toContain(OWNER_BRIEFING);

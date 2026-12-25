@@ -1,7 +1,8 @@
 /**
  * A note turn's prompt (req-581; ADR-0071, ADR-0118): the one context
  * assembler's caller. The assistant's fixed parts (`system-prompt.ts`) are layers like any other;
- * the companion's layers stand before them (its identity first, then what it knows), and the
+ * the companion's layers stand before them (its identity first, then what it knows); on a concept and a review the
+ * role is the first of the assistant's parts and the owner's own instructions follow it. The
  * assembler (`shared/llm` `assemble`) alone builds the message that goes out and says what it
  * built. A second prompt builder there is none.
  *
@@ -19,6 +20,8 @@ export interface NotePromptInput {
   readonly prompt: SystemPromptInput;
   /** The companion's layers in prompt order — the provider's, or the seed identity where none is offered. */
   readonly companion: readonly ContextLayer[];
+  /** What the owner wrote for whoever writes for him, on a turn whose role is not the companion's: it follows that role. */
+  readonly instructions?: readonly ContextLayer[];
   /** The conversation so far, as the chat note replays it. */
   readonly history: readonly HistoryTurn[];
   /** The owner's message: his words, the note, the files, the vault context. */
@@ -53,5 +56,7 @@ export function historyTurnsOf(messages: readonly ChatMessage[]): HistoryTurn[] 
 export function buildNotePrompt(input: NotePromptInput): Assembly {
   // 'message', not the engine's 'owner': on a note turn 'owner' is the companion's layer of the owner's instructions.
   const turn: ContextLayer[] = [{ id: 'message', group: 'turn', text: input.userBody }];
-  return assemble({ system: [...input.companion, ...systemLayers(input.prompt)], history: input.history, turn }, budgetOf(input.budget));
+  const [role, ...rest] = systemLayers(input.prompt).filter((layer) => layer.text.trim() !== '');
+  const own = [...(role === undefined ? [] : [role]), ...(input.instructions ?? []), ...rest];
+  return assemble({ system: [...input.companion, ...own], history: input.history, turn }, budgetOf(input.budget));
 }

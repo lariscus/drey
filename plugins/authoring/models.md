@@ -146,6 +146,7 @@ if (refused !== null) {
 The companion is the character the Assistant speaks with; the `tickets` plugin provides it ([ADR-0118](../../docs/09_architecture_decisions/0118-pia-lives-in-drey-a-thin-companion-core.md)). A plugin that runs a chat asks `ctx.companion.layersProvider()` at every turn and handles null. The provider (`CompanionLayersProvider` in [`companion.ts`](../../shared/plugin-api/companion.ts)) gives layers for the prompt, tools and files that are read-only:
 
 - A layer that names a `tool` goes into the prompt only when the call offers this tool.
+- The layer `owner` holds what the owner wrote for whoever writes for him. It says nothing about the companion: a turn with another role (the architect of a concept, a reviewer) takes this layer alone.
 - `propose` puts a line for the memory in front of the user. It never writes the memory.
 - Pass the turn's model and a `readPrivate` in the `CompanionTurnView`; the journal is judged for that model.
 

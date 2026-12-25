@@ -75,7 +75,7 @@ describe('a turn names what is too long to ride along', () => {
     expect(h.last()).toContain('DOCUMENT (open/plan.md): [named only: Markdown note, 404 lines, 6819 characters, with changes that are not saved yet]');
     expect(h.last()).toContain('FILE (open/ref.md): [named only: Markdown note, 401 lines, 6810 characters]');
     expect(h.sent()).not.toMatch(/NOTE-TEXT|FILE-TEXT/);
-    expect(String(h.calls[0]?.[0]?.content)).toContain('The user message names it without its text');
+    expect(String(h.calls[0]?.[0]?.content)).toContain('The message names it without its text');
   });
 
   it('keeps the text of what vault_read cannot reach by name', async () => {
@@ -88,7 +88,7 @@ describe('a turn names what is too long to ride along', () => {
     for (const text of ['NEW-TEXT', 'TAB-TEXT', 'DRAFT-TEXT']) {
       expect(h.last()).toContain(text);
     }
-    expect(String(h.calls[0]?.[0]?.content)).toContain('Its current text is in the user message.');
+    expect(String(h.calls[0]?.[0]?.content)).toContain('Its current text is in the message.');
     await h.ask({ note: { path: 'C:/elsewhere/x.md', body: 'OUTSIDE-TEXT' } });
     expect(h.last()).toContain('OUTSIDE-TEXT');
     // A turn that reaches no vault has no tool for the file.
@@ -104,7 +104,7 @@ describe('a turn names what is too long to ride along', () => {
     expect(h.last()).toContain('DOCUMENT (open/plan.md):\n# Plan\n\nBRIEF');
     expect(h.last()).toContain('FILE (open/short.md):\nSHORT-TEXT');
     expect(h.last()).toContain('FILE (open/ref.md): [named only');
-    expect(String(h.calls[0]?.[0]?.content)).toContain('Its current text is in the user message.');
+    expect(String(h.calls[0]?.[0]?.content)).toContain('Its current text is in the message.');
   });
 
   it('names the rest once the short ones fill the room, the note counted first', async () => {

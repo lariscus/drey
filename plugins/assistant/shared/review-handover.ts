@@ -15,7 +15,6 @@
  */
 import { REVIEW_RULES } from './review-rules.js';
 import { CONCEPT_SKILLS, type ConceptSkill } from './concept-skills.js';
-import { SENIOR_ARCHITECT_PROFILE } from '../../../shared/senior-architect';
 
 /** One review profile as the Assistant hands it on (`ReviewProfile`, SDK 1.127). */
 export interface ReviewProfileSpec {
@@ -25,17 +24,13 @@ export interface ReviewProfileSpec {
 }
 
 /**
- * req-843: the architecture view's profile is the senior architect: his profile, then what the view
- * delivers. Its id stays `assistant.architecture`, so a picker's choice and the base's registry keep it; the label is
- * *Architect review*, the name the concept gives him.
+ * req-843: the architecture view's label. Its id stays `assistant.architecture`, so a picker's choice and the base's registry keep it.
  */
 export const ARCHITECT_REVIEW_LABEL = 'Architect review';
 
 function profileOf(skill: ConceptSkill): ReviewProfileSpec {
-  if (skill.id === 'architecture') {
-    return { id: `assistant.${skill.id}`, label: ARCHITECT_REVIEW_LABEL, instructions: `${SENIOR_ARCHITECT_PROFILE}\n\n${skill.delivers}` };
-  }
-  return { id: `assistant.${skill.id}`, label: `${skill.title} review`, instructions: `${skill.text}\n\n${skill.delivers}` };
+  const label = skill.id === 'architecture' ? ARCHITECT_REVIEW_LABEL : `${skill.title} review`;
+  return { id: `assistant.${skill.id}`, label, instructions: `${skill.text}\n\n${skill.delivers}` };
 }
 
 /** The Assistant's own review profiles: one per view of the concept skills, ending in what the view delivers (req-829). */
@@ -49,18 +44,16 @@ export const BUILT_IN_REVIEW_PROFILES: readonly ReviewProfileSpec[] = CONCEPT_SK
  * paragraph are `REVIEW_RULES`, which the composer's review reads too.
  */
 export const REVIEW_HANDOVER_LEAD = [
-  'You review this document from one point of view, on your own: you have not seen any conversation about it, ' +
-    'and nobody will answer questions during the review. You are the reviewer the owner relies on, as he relies ' +
-    'on his architects: deliver the text you would write, not an opinion and not a question.',
+  'How you leave your findings: deliver the text you would write, not an opinion and not a question.',
   ...REVIEW_RULES,
 ].join('\n\n');
 
-/** The `REVIEW HAND-OVER` block of a pass's user message: the lead, the profile and its instructions. */
+/** The `REVIEW HAND-OVER` block of a pass's message: whose eyes the reviewer has, first, then the rules of a review. */
 export function reviewHandOver(path: string, profile: ReviewProfileSpec): string {
   return [
     `Document: ${path}`,
     `Point of view: ${profile.label}`,
+    `Who you are in this review, and what to look for:\n${profile.instructions.trim()}`,
     REVIEW_HANDOVER_LEAD,
-    `What to look for:\n${profile.instructions.trim()}`,
   ].join('\n\n');
 }

@@ -12,9 +12,9 @@ describe('the architect on a concept (req-844)', () => {
     expect(at.every((value, index) => index === 0 || value > at[index - 1]!)).toBe(true);
   });
 
-  it('replaces the four views: none of their paragraphs rides, and it names no tool and no display name', () => {
+  it('replaces the views of a review: none of the other three rides, and it names no tool and no display name', () => {
     const text = conceptArchitect();
-    for (const skill of CONCEPT_SKILLS) {
+    for (const skill of CONCEPT_SKILLS.slice(1)) {
       expect(text).not.toContain(skill.text);
     }
     expect(text).not.toMatch(/vault_|repo_|web_|crew_request|tasks_list|journal_/);

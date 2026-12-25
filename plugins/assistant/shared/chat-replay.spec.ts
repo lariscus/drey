@@ -161,7 +161,7 @@ describe('chat-replay — full-history builder (bug-10b)', () => {
     );
     expect(messages[1].content).toBe('[Applied change to daily/a.md]\n# fixed doc');
     expect(messages[3].content).toBe(
-      '[A proposed change to daily/b.md was discarded by the user]',
+      '[A proposed change to daily/b.md was discarded by the owner]',
     );
   });
 

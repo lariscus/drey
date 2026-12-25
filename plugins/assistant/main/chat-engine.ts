@@ -300,22 +300,21 @@ export interface ChatAskResult {
 
 /** The answer of a turn whose tools ran but whose model never said anything. */
 const NO_ANSWER_AFTER_TOOLS =
-  'The model used tools but gave no answer. What it did is listed below — ask again, or rephrase the question.';
+  'The model used tools but gave no answer. What it did is listed below: ask again, or rephrase the question.';
 
 /** req-581: what the companion brings to a turn. */
 interface CompanionRide {
   /** Its layers, in prompt order; one that names a tool rides only a call that offers it (ADR-0071). */
   readonly layers: readonly CompanionLayer[];
+  /** The owner's own instructions, on a turn whose role is not the companion's. */
+  readonly instructions?: readonly CompanionLayer[];
   readonly tools: readonly ToolSpec[];
   /** Answers one of {@link tools}; null = the turn offers none. */
   readonly call: ((name: string, argsJson: string) => Promise<string>) | null;
 }
 
-/**
- * req-844: a concept turn is the architect's. The companion's layers (identity, memory, voice)
- * and its journal tool stay out; his own layer is the system prompt's (`concept-architect`).
- */
-const ARCHITECT_RIDE: CompanionRide = { layers: [], tools: [], call: null };
+/** The companion's layer that holds what the owner wrote for every role that writes for him, and nothing about the companion. */
+const OWNER_LAYER = 'owner';
 
 /** No plugin brings a companion: Drey's own assistant answers, with nothing beside its identity. */
 const SEED_RIDE: CompanionRide = { layers: [{ id: 'identity', group: 'identity', text: SEED_IDENTITY }], tools: [], call: null };
@@ -784,7 +783,9 @@ export class ChatEngine {
     let naming: Naming = CARRIED;
     // req-581: what the companion brings to this turn: its layers, or the seed identity where
     // no provider offers her. Read once per turn, so a retry sends what the first call sent.
-    const companion = promptMode === 'ask' && action !== 'review' && note !== null && isConceptNote(note.body) ? ARCHITECT_RIDE : await this.companionOf(notePrivate);
+    // A review pass is the reviewer's and a concept the architect's: whoever answers in the chats stays out of both.
+    const ownRole = action === 'review' || (promptMode === 'ask' && note !== null && isConceptNote(note.body));
+    const companion = ownRole ? await this.instructionsRide() : await this.companionOf(notePrivate);
     // req-581: what the assembler built for the call whose answer stands — the turn manifest's layer half.
     let built: { readonly assembly: AssemblyManifest; readonly offered: readonly string[] } | undefined;
     // req-581: the companion's tools (the journal's `journal_read`) ride a call that takes tools.
@@ -974,6 +975,7 @@ export class ChatEngine {
         prompt,
         // A layer that names a tool rides only a call that offers that tool (ADR-0071).
         companion: companion.layers.filter((layer) => layer.tool === undefined || offered.some((tool) => tool.name === layer.tool)),
+        ...(companion.instructions === undefined ? {} : { instructions: companion.instructions }),
         history: historyTurnsOf(replay),
         // req-654a: the block names vault_comments, so it rides only a call that offers it (ADR-0071).
         // req-675, req-699: not on a reply — its thread rides the message already (prompt review F-3).
@@ -1317,6 +1319,19 @@ ${openCommentsBlock(noteFile.path, openComments)}`
   /** The catalog's sentence of a refused turn. */
   private sentence(key: AskRefusalKey): string {
     return this.ports.sentence?.(key) ?? key;
+  }
+
+  /**
+   * req-844: what a concept turn (the architect's) and a review pass (the reviewer's) take of the companion: the owner's
+   * own instructions, which hold for every role that writes for him. Its identity, memory, voice and tools stay out.
+   */
+  private async instructionsRide(): Promise<CompanionRide> {
+    // Only this layer is taken, so nothing else that was read binds the conversation.
+    const layers = await this.ports.companion?.()?.layers({}).catch((error: unknown) => {
+      this.ports.log?.(`the owner's instructions not read: ${error instanceof Error ? error.message : String(error)}`, 'warn');
+      return null;
+    });
+    return { layers: [], instructions: (layers ?? []).filter((layer) => layer.id === OWNER_LAYER), tools: [], call: null };
   }
 
   /**

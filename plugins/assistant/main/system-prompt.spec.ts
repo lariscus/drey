@@ -5,7 +5,7 @@ import { ASK_ANSWER_SYSTEM, ASK_SYSTEM, REVIEW_SYSTEM, askToolsSystem } from './
 import { CONCEPT_BUILD, CONCEPT_SKILLS, CONCEPT_START, CONCEPT_START_TITLE } from '../shared/concept-skills';
 import { conceptArchitect } from '../shared/concept-architect';
 import { SENIOR_ARCHITECT_PROFILE } from '../../../shared/senior-architect';
-import { NOTE_DIAGRAM_RULE, NOTE_REVIEW_COMMENT_RULE, NOTE_REVIEW_RULE, NOTE_VOICE_HEAD } from './note-voice';
+import { NOTE_DIAGRAM_RULE, NOTE_REVIEW_COMMENT_RULE, NOTE_REVIEW_RULE } from './note-voice';
 import {
   LINKS_RULE,
   REPO_LINE,
@@ -35,36 +35,35 @@ const joined = (input: SystemPromptInput): string =>
 const prompt = (over: Partial<SystemPromptInput>): string => joined({ ...BASE, ...over });
 
 describe('systemLayers — the assistant’s parts of a note turn’s system message', () => {
-  it('names its parts for the turn manifest: role, note voice, the architect, environment, tools, tool rules, links — a blank one is there to be left out', () => {
+  it('names its parts for the turn manifest: the architect, role, note voice, environment, tools, tool rules, links — a blank one is there to be left out', () => {
     expect(systemLayers(BASE).map((layer) => [layer.id, layer.group])).toEqual([
+      ['concept-architect', 'identity'],
       ['role', 'identity'],
       ['note-voice', 'identity'],
-      ['concept-architect', 'identity'],
       ['environment', 'standing'],
       ['tools', 'standing'],
       ['tool-rules', 'identity'],
       ['links', 'identity'],
     ]);
     expect(systemLayers({ ...BASE, tools: { tasks: true } }).map((layer) => [layer.id, layer.text.trim() !== ''])).toEqual([
+      ['concept-architect', false],
       ['role', true],
       ['note-voice', true],
-      ['concept-architect', false],
       ['environment', true],
       ['tools', true],
       ['tool-rules', true],
       ['links', true],
     ]);
   });
-  it('req-844: a concept loads the architect after the note voice, in place of the four views, and nothing else does', () => {
+  it('req-844: a concept opens with the architect, in place of the other three views, and nothing else does', () => {
     const text = prompt({ concept: true });
 
     expect(text).toContain(conceptArchitect());
     expect(text).not.toContain(CONCEPT_BUILD);
     expect(prompt({ concept: true, tools: { build: true } })).toContain(CONCEPT_BUILD);
-    expect(text.indexOf('## The architect')).toBeGreaterThan(text.indexOf(NOTE_VOICE_HEAD));
-    expect(text.indexOf('## The architect')).toBeLessThan(text.indexOf('Today is 2026-10-13'));
+    expect(text.startsWith('## The architect')).toBe(true);
     expect(text).toContain(SENIOR_ARCHITECT_PROFILE);
-    for (const skill of CONCEPT_SKILLS) {
+    for (const skill of CONCEPT_SKILLS.slice(1)) {
       expect(text).not.toContain(skill.text);
     }
     expect(text).not.toContain('## Concept skills');
@@ -119,7 +118,7 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
     });
 
     expect(text).toContain('- tasks_list');
-    expect(text).toContain('- web_fetch — what reaches outside the vault. Use it when');
+    expect(text).toContain('- web_fetch: what reaches outside the vault. Use it when');
     expect(text).not.toContain('web_search');
     expect(text).not.toContain('mcp__');
     expect(text).not.toContain('vault_search');
@@ -134,13 +133,13 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
         .find((entry) => entry.includes('what reaches outside the vault')) ?? '';
 
     expect(line({ webSearch: true, webFetch: true, servers: true })).toMatch(
-      /^- web_search, web_fetch and tools named mcp__<server>__<tool> — .*read a page with web_fetch before you rely on it\. Use them when/,
+      /^- web_search, web_fetch and tools named mcp__<server>__<tool>: .*read a page with web_fetch before you rely on it\. Use them when/,
     );
     const searchOnly = line({ webSearch: true, webFetch: false, servers: false });
-    expect(searchOnly).toMatch(/^- web_search — .*returns short excerpts only.* Use it when/);
+    expect(searchOnly).toMatch(/^- web_search: .*returns short excerpts only.* Use it when/);
     expect(searchOnly).not.toContain('web_fetch');
     const serversOnly = line({ webSearch: false, webFetch: false, servers: true });
-    expect(serversOnly).toMatch(/^- tools named mcp__<server>__<tool> — what reaches outside the vault\. Use them when/);
+    expect(serversOnly).toMatch(/^- tools named mcp__<server>__<tool>: what reaches outside the vault\. Use them when/);
     expect(serversOnly).not.toMatch(/web_search|web_fetch/);
   });
 
@@ -150,7 +149,7 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
   it('names the reading tools', () => {
     const text = prompt({ tools: READ_ONLY, scopeVaultIds: ['test'] });
 
-    expect(text).toContain('- vault_list, vault_search, vault_read —');
+    expect(text).toContain('- vault_list, vault_search, vault_read:');
   });
 
   it('says that nothing can be changed while writing is off', () => {
@@ -170,13 +169,13 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
       scopeVaultIds: ['test'],
     });
 
-    expect(confirm).toContain('- vault_edit, vault_write, vault_move, vault_delete —');
-    expect(confirm).toContain('A change to an existing note is not written: it arrives as a change with your why that the user accepts or rejects — one vault_edit call is one change. A new file, a move and a deletion are confirmed by the user in a dialog.');
+    expect(confirm).toContain('- vault_edit, vault_write, vault_move, vault_delete:');
+    expect(confirm).toContain('A change to an existing note is not written: it arrives as a change with your why that the owner accepts or rejects, and one vault_edit call is one change. A new file, a move and a deletion are confirmed by the owner in a dialog.');
     expect(confirm).toContain(
       'A template_write or template_delete applies immediately without confirmation',
     );
     expect(auto).toContain('A new file or a move happens at once');
-    expect(auto).toContain('A deletion is always confirmed by the user.');
+    expect(auto).toContain('A deletion is always confirmed by the owner.');
   });
 
   it('keeps the open document out of the changing tools while the fence protocol is in use', () => {
@@ -239,7 +238,7 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
 
       expect(text.startsWith(askToolsSystem('notes/plan.md'))).toBe(true);
       expect(text).toContain('call vault_edit with the document\'s path');
-      expect(text).toContain('each call waits as one change, with your why, that the user accepts or rejects as a whole');
+      expect(text).toContain('each call waits as one change, with your why, that the owner accepts or rejects as a whole');
       expect(text).not.toContain('````document');
       expect(text).toContain(TOOL_RULES);
     });
@@ -248,7 +247,7 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
       const text = prompt({ document: DOCUMENT });
 
       expect(text).not.toContain('at most one per section');
-      expect(text).toContain('Make every change the user asked for; a later edit builds on your earlier ones.');
+      expect(text).toContain('Make every change the owner asked for; a later edit builds on your earlier ones.');
       expect(text).not.toContain('applied to the document at once');
     });
 
@@ -256,7 +255,7 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
       const text = prompt({ document: DOCUMENT });
 
       expect(text).toContain(
-        '- vault_read, vault_edit, vault_write — they reach only the document of this conversation (`notes/plan.md`)',
+        '- vault_read, vault_edit, vault_write: they reach only the document of this conversation (`notes/plan.md`)',
       );
       expect(text).not.toContain('vault_search');
     });
@@ -287,11 +286,10 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
 });
 
 describe('req-582 — Pia on notes: her note fragment and the comment tools', () => {
-  it('speaks as no one of its own: the role says what the conversation is about, the note voice ties "the user" to the owner', () => {
+  it('speaks as no one of its own: the role says what the conversation is about, and the rules for notes ride it', () => {
     for (const mode of ['ask', 'answer'] as const) {
       expect(prompt({ mode })).not.toMatch(/\bYou are\b|\bAssistant\b/);
     }
-    expect(prompt({})).toContain(NOTE_VOICE_HEAD);
     expect(prompt({})).toContain(NOTE_DIAGRAM_RULE);
   });
 
@@ -316,7 +314,7 @@ describe('req-675 — the owner\'s action sets the rules (review M-4, prompt rev
     const reply = prompt({ action: 'reply', document: { path: 'a.md' } });
     expect(reply).not.toContain(NOTE_REVIEW_RULE);
     expect(reply).not.toContain('vault_comment_add');
-    expect(reply).toContain('- vault_comments, vault_comment_reply, vault_comment_resolve — the comment threads on a note');
+    expect(reply).toContain('- vault_comments, vault_comment_reply, vault_comment_resolve: the comment threads on a note');
     expect(reply).toContain(NOTE_DIAGRAM_RULE);
   });
 
@@ -361,15 +359,15 @@ describe('req-611 — the repository tools', () => {
   });
 
   it('req-684: names the build tool only when it is attached', () => {
-    expect(prompt({ tools: { crew: true, build: true } })).toContain('- build — when the user asks to build or implement something');
-    expect(prompt({ tools: { crew: true } })).not.toContain('- build —');
+    expect(prompt({ tools: { crew: true, build: true } })).toContain('- build: when the owner asks to build or implement something');
+    expect(prompt({ tools: { crew: true } })).not.toContain('- build:');
     expect(prompt({ tools: { build: true } })).toContain('You can call these tools');
   });
 
   it('req-746: names propose_view only when it is attached, and says she changes no view that exists', () => {
     const text = prompt({ tools: { views: true } });
     expect(text).toContain('You can call these tools');
-    expect(text).toContain('- propose_view — when the user asks for a view');
+    expect(text).toContain('- propose_view: when the owner asks for a view');
     expect(text).toContain('It never changes a view that exists');
     expect(prompt({ tools: {} })).not.toContain('propose_view');
   });
@@ -390,11 +388,10 @@ describe('plain writing in the document chat (req-973)', () => {
     expect(count(prompt({ document: { path: 'a.md' }, action: 'review' }))).toBe(0);
   });
 
-  it('D-287: a review pass carries the owner rule once, in its hand-over; the system prompt names it', () => {
+  it('D-287: a review pass carries the owner rule once, in its hand-over; the system prompt does not', () => {
     const owner = (text: string): number => text.split(OWNER_RULE_ONLY).length - 1;
     const system = prompt({ document: { path: 'a.md' }, action: 'review', tools: { review: true } });
     expect(owner(system)).toBe(0);
-    expect(system).toContain('write it by the rule for texts addressed to the owner that the review hand-over gives');
     expect(owner(`${system}\n\n${REVIEW_HANDOVER_LEAD}`)).toBe(1);
   });
 });

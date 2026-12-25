@@ -17,7 +17,8 @@ import type { ToolSpec } from '../llm';
 
 /** One layer of the companion's always block, as the context assembler takes it. */
 export interface CompanionLayer {
-  /** A stable name (`persona`, `owner`, `focus`, `memory`, `journal`, `topics` …): the turn manifest's key. */
+  /** A stable name (`persona`, `owner`, `focus`, `memory`, `journal`, `topics` …): the turn manifest's key. `owner` is what the
+   * owner wrote for whoever writes for him: it says nothing about the companion, because it also reaches a role that is not hers. */
   readonly id: string;
   /** Where it sits in the prompt: who the companion is, or what she knows. */
   readonly group: 'identity' | 'standing';

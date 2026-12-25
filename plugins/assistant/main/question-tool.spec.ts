@@ -37,7 +37,7 @@ describe('the question tool (req-810)', () => {
 
   it('answers with what happens next, and says when the last card of the answer is reached', () => {
     expect(questionResultText(1)).toBe(
-      'The question is on a card under your answer; the user answers there and the answers come with the next message. Ask your other open questions the same way, one call each, then end the turn.',
+      'The question is on a card under your answer; the owner answers there and the answers come with the next message. Ask your other open questions the same way, one call each, then end the turn.',
     );
     expect(questionResultText(5)).toContain('That is the last card of this answer (5). ');
   });
