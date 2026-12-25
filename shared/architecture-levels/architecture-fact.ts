@@ -4,7 +4,8 @@ export type ChangeLevel = 'stop' | 'list' | 'silent';
 /** Every kind of fact about a change of the code; a rule names one of them. */
 export const ARCHITECTURE_FACTS = [
   'new-part', 'part-gone', 'part-edge', 'part-edge-types', 'region-edge', 'helper-edge', 'new-region',
-  'broken-shared-interface', 'broken-interface', 'grown-interface', 'named-component', 'new-component', 'component-gone',
+  'broken-shared-interface', 'broken-interface', 'grown-interface', 'new-interface',
+  'named-component', 'component-cluster', 'new-component', 'shared-component-gone', 'component-gone',
   'new-network', 'new-program', 'watches-folders', 'ability-again', 'first-write',
   'format-gone', 'format-place', 'format-key', 'new-package', 'new-dev-package', 'package-gone',
   'guard-shape', 'guard-inside', 'new-decision', 'decision-only', 'decision-text', 'fixed-rule', 'lint-rule',
@@ -21,7 +22,7 @@ export interface ArchitectureFact {
   /** Where to look, or what exactly differs; '' = the name says it. */
   readonly detail: string;
   readonly level: ChangeLevel;
-  /** Other parts that use an interface; absent = not a counted fact. */
+  /** Other parts that use an interface, or the components of a cluster; absent = not a counted fact. */
   readonly count?: number;
   /** The file it was seen in; absent = it is about more than one. */
   readonly file?: string;

@@ -39,10 +39,27 @@ describe('the level of a fact', () => {
     expect(levels({ shapes: [shape] }, { 'app/a.ts': { ...APP, sdk: true } })).toEqual([['grown-interface', 'list']]);
   });
 
-  it('asks for a single new component the pages name, and lists a class they do not name, however many come', () => {
-    const added = ['Queue', 'Helper', 'Second', 'Third', 'Fourth', 'QueueError'].map((name) => ({ file: 'app/a.ts', name, kind: 'class' as const }));
+  it('asks for a single new component the pages name, and lists a class they do not name', () => {
+    const added = ['Queue', 'Helper', 'Second', 'QueueError'].map((name) => ({ file: 'app/a.ts', name, kind: 'class' as const }));
     const facts = architectureFacts(comparedWith({ added: [...added, { file: 'app/a.ts', name: 'openQueue', kind: 'function' }] }), new Set(['Queue', 'QueueError', 'openQueue']));
-    expect(facts.map(({ fact, name, level }) => `${level} ${fact} ${name}`)).toEqual(['stop named-component Queue', 'list new-component Helper', 'list new-component Second', 'list new-component Third', 'list new-component Fourth']);
+    expect(facts.map(({ fact, name, level }) => `${level} ${fact} ${name}`)).toEqual(['stop named-component Queue', 'list new-component Helper', 'list new-component Second']);
+  });
+
+  it('asks for four new classes of one part at once, whatever the pages name', () => {
+    const added = ['A', 'B', 'C', 'D'].map((name) => ({ file: 'app/a.ts', name, kind: 'class' as const }));
+    expect(factsOf({ added })[0]).toMatchObject({ fact: 'component-cluster', level: 'stop', count: 4, name: 'A, B, C, D' });
+  });
+
+  it('asks when a component goes that the pages name, that several parts use, or that is a guard', () => {
+    const gone = (name: string, parts: readonly string[], kind: 'class' | 'function' = 'class') => ({ file: 'app/a.ts', name, kind, parts });
+    const facts = architectureFacts(comparedWith({ gone: [gone('Queue', []), gone('Helper', ['a']), gone('open', ['a', 'b', 'c'], 'function'), gone('trim', [], 'function')] }), new Set(['Queue']));
+    expect(facts.map(({ fact, name, level }) => `${level} ${fact} ${name}`)).toEqual(['stop shared-component-gone Queue', 'list component-gone Helper', 'stop shared-component-gone open']);
+    expect(levels({ gone: [gone('mayRead', [], 'function')] }, { 'app/a.ts': { ...APP, guard: true } })).toContainEqual(['guard-shape', 'stop']);
+  });
+
+  it('lists a new interface that other parts use', () => {
+    const own = (name: string, parts: readonly string[]) => ({ file: 'app/a.ts', name, kind: 'interface' as const, parts });
+    expect(factsOf({ added: [own('Store', ['b']), own('Inner', [])] })).toMatchObject([{ fact: 'new-interface', name: 'Store', level: 'list', count: 1 }]);
   });
 
   it('asks for the first reach into the network of a folder, and lists the next', () => {

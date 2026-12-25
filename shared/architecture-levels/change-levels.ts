@@ -1,17 +1,20 @@
-import type { ComparedTrees, EdgeChange, FilePlace, NewAbility, NewDeclaration, ShapeChange, TreeChange } from '../../packages/code-facts/src';
+import type { ComparedTrees, EdgeChange, FilePlace, GoneDeclaration, NewAbility, NewDeclaration, ShapeChange, TreeChange } from '../../packages/code-facts/src';
 import type { ArchitectureFact, ArchitectureFactId, ChangeLevel } from './architecture-fact';
 
 /** An interface is shared from so many other parts on that use it. */
 const SHARED_BY_PARTS = 3;
 /** Inside one part a break is worth a line from so many regions on. */
 const LISTED_FROM_REGIONS = 3;
+/** So many new classes of one part at once are a large block, whatever the pages say of them. */
+const CLUSTER = 4;
 /** An edge to a region that so many others already use is no news. */
 const HELPER_USED_BY = 8;
 
 /** The level of every kind of fact without a rule of the owner. */
 export const DEFAULT_LEVELS: Readonly<Record<ArchitectureFactId, ChangeLevel>> = {
   'new-part': 'stop', 'part-gone': 'stop', 'part-edge': 'stop', 'part-edge-types': 'list', 'region-edge': 'list', 'helper-edge': 'silent', 'new-region': 'list',
-  'broken-shared-interface': 'stop', 'broken-interface': 'list', 'grown-interface': 'list', 'named-component': 'stop', 'new-component': 'list', 'component-gone': 'list',
+  'broken-shared-interface': 'stop', 'broken-interface': 'list', 'grown-interface': 'list', 'new-interface': 'list',
+  'named-component': 'stop', 'component-cluster': 'stop', 'new-component': 'list', 'shared-component-gone': 'stop', 'component-gone': 'list',
   'new-network': 'stop', 'new-program': 'stop', 'watches-folders': 'stop', 'ability-again': 'list', 'first-write': 'list',
   'format-gone': 'stop', 'format-place': 'stop', 'format-key': 'list', 'new-package': 'stop', 'new-dev-package': 'list', 'package-gone': 'list',
   'guard-shape': 'stop', 'guard-inside': 'list', 'new-decision': 'stop', 'decision-only': 'list', 'decision-text': 'list', 'fixed-rule': 'stop', 'lint-rule': 'list',
@@ -37,7 +40,8 @@ const documentPlace = (file: string): Place => ({ part: file.includes('/') ? fil
 
 /**
  * The facts of a change, each with its default level. Silent ones are among them: a rule can raise them. `named` holds
- * the components the architecture pages name (`namedComponents`); a new class counts as a component only if it is there.
+ * the components the architecture pages name (`namedComponents`), before the change or after it. Alone, a new class
+ * counts as a component only if it is there; so does one that goes, unless several parts used it.
  */
 export function architectureFacts({ change, places }: ComparedTrees, named: ReadonlySet<string> = new Set()): ArchitectureFact[] {
   const at = (file: string): FilePlace => (Object.hasOwn(places, file) ? places[file] : undefined) ?? documentPlace(file);
@@ -49,8 +53,9 @@ export function architectureFacts({ change, places }: ComparedTrees, named: Read
     ...change.regionEdges.filter((edge) => edge.runtime).map((edge) => edgeFact(edge, edge.others >= HELPER_USED_BY ? 'helper-edge' : 'region-edge')),
     ...change.newRegions.filter(({ part }) => !change.newParts.includes(part)).map((region) => fact('new-region', region, region.region)),
     ...change.shapes.flatMap((shape) => shapeFacts(shape, at(shape.file))),
+    ...clusterFacts(change.added, at),
     ...change.added.flatMap((one) => addedFacts(one, at(one.file), named)),
-    ...change.gone.filter((gone) => gone.kind === 'class' || gone.parts.length > 0).map((gone) => inFile('component-gone', at(gone.file), gone.name, gone.file)),
+    ...change.gone.flatMap((gone) => goneFacts(gone, at(gone.file), named)),
     ...guardsInside(change.files, change.shapes, at),
     ...change.abilities.flatMap((ability) => abilityFacts(ability, at(ability.file))),
     ...documentFacts(change),
@@ -89,19 +94,44 @@ function shapeFacts(shape: ShapeChange, place: FilePlace): ArchitectureFact[] {
   if (shape.parts.length === 0 && shape.regions.length < LISTED_FROM_REGIONS) {
     return [];
   }
-  const shared = shape.parts.length >= (place.sdk === true ? 1 : SHARED_BY_PARTS);
-  return [{ ...inFile(shared ? 'broken-shared-interface' : 'broken-interface', place, shape.name, shape.file), detail: membersText(shape.name, broken), count: shape.parts.length }];
+  return [{ ...inFile(isShared(shape.parts, place) ? 'broken-shared-interface' : 'broken-interface', place, shape.name, shape.file), detail: membersText(shape.name, broken), count: shape.parts.length }];
 }
 
 /** A function or an alias has no member with a name of its own. */
 const membersText = (name: string, members: readonly string[]): string => members.map((member) => (member === '()' || member === '=' ? name : member)).slice(0, 4).join(', ');
 
-function addedFacts({ file, name, kind }: NewDeclaration, place: FilePlace, named: ReadonlySet<string>): ArchitectureFact[] {
-  if (place.guard === true) {
-    return kind === 'class' || kind === 'function' || kind === 'enum' ? [inFile('guard-shape', place, name, file)] : [];
+const isGuardName = ({ kind }: NewDeclaration, place: FilePlace): boolean => place.guard === true && (kind === 'class' || kind === 'function' || kind === 'enum');
+/** An error is a kind of message, no component. */
+const isComponent = ({ kind, name }: NewDeclaration, place: FilePlace): boolean => place.guard !== true && kind === 'class' && !name.endsWith('Error');
+/** From so many other parts on an interface is shared; one that code of others builds on already is with one. */
+const isShared = (parts: readonly string[], place: FilePlace): boolean => parts.length >= (place.sdk === true ? 1 : SHARED_BY_PARTS);
+
+function clusterFacts(added: readonly NewDeclaration[], at: (file: string) => FilePlace): ArchitectureFact[] {
+  const byPart = new Map<string, string[]>();
+  added.filter((one) => isComponent(one, at(one.file))).forEach(({ file, name }) => byPart.set(at(file).part, [...(byPart.get(at(file).part) ?? []), name]));
+  return [...byPart].filter(([, names]) => names.length >= CLUSTER).map(([part, names]) => ({ ...fact('component-cluster', { part, region: part }, names.join(', ')), count: names.length }));
+}
+
+function goneFacts(gone: GoneDeclaration, place: FilePlace, named: ReadonlySet<string>): ArchitectureFact[] {
+  const { file, name, kind, parts } = gone;
+  if (isGuardName(gone, place)) {
+    return [inFile('guard-shape', place, name, file)];
   }
-  // An error is a kind of message, no component.
-  return kind !== 'class' || name.endsWith('Error') ? [] : [inFile(named.has(name) ? 'named-component' : 'new-component', place, name, file)];
+  if (isShared(parts, place) || (kind === 'class' && named.has(name))) {
+    return [{ ...inFile('shared-component-gone', place, name, file), count: parts.length }];
+  }
+  return kind === 'class' || parts.length > 0 ? [inFile('component-gone', place, name, file)] : [];
+}
+
+function addedFacts(one: NewDeclaration, place: FilePlace, named: ReadonlySet<string>): ArchitectureFact[] {
+  const { file, name, kind, parts = [] } = one;
+  if (isGuardName(one, place)) {
+    return [inFile('guard-shape', place, name, file)];
+  }
+  if (place.guard !== true && (kind === 'interface' || kind === 'type' || kind === 'function') && parts.length > 0) {
+    return [{ ...inFile('new-interface', place, name, file), count: parts.length }];
+  }
+  return !isComponent(one, place) ? [] : [inFile(named.has(name) ? 'named-component' : 'new-component', place, name, file)];
 }
 
 function guardsInside(files: readonly string[], shapes: readonly ShapeChange[], at: (file: string) => FilePlace): ArchitectureFact[] {
