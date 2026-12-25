@@ -1,7 +1,7 @@
 import { EditorView } from '@codemirror/view';
 import { reviewMarksField, setActiveReviewMark, setReviewMarks, setReviewMarkup, type ReviewMark } from '@markdown-surface/review-marks';
 import type { CommentTarget } from '../../../../shared/plugin-api/renderer';
-import { reanchor } from '../../../../shared/review';
+import { occurrenceAt, placeOfPassage } from '../../../../shared/comment-documents';
 import type { Listed } from './comment-list';
 import { CardSlots, type CommentPlace, type MountCard, type Spot } from './comment-place';
 
@@ -29,7 +29,7 @@ export class ViewPlace implements CommentPlace {
 
   show(items: readonly Listed[], marked: string | null, mount: MountCard | null): ReadonlyMap<string, Spot> {
     const text = this.view.state.doc.toString();
-    const found = new Map(items.map((item) => [item.id, item.quote === '' ? null : reanchor(text, { selected_text: item.quote })] as const));
+    const found = new Map(items.map((item) => [item.id, item.quote === '' ? null : placeOfPassage(text, item)] as const));
     const marks = items.flatMap(({ id, settled }): ReviewMark[] => {
       const at = found.get(id);
       return at?.from === undefined || at.to === undefined ? [] : [{ id, from: at.from, to: at.to, kind: 'comment', settled }];
@@ -54,8 +54,10 @@ export class ViewPlace implements CommentPlace {
 
   selected(): CommentTarget | null {
     const { main } = this.view.state.selection;
-    const quote = this.view.state.sliceDoc(main.from, main.to).trim();
-    return quote === '' ? null : { ...this.here, quote };
+    const words = this.view.state.sliceDoc(main.from, main.to);
+    const quote = words.trim();
+    const from = main.from + words.length - words.trimStart().length;
+    return quote === '' ? null : { ...this.here, quote, ...occurrenceAt(this.view.state.doc.toString(), quote, from) };
   }
 
   reveal(id: string): void {

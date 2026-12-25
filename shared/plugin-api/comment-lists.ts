@@ -15,6 +15,8 @@ export interface CommentTarget {
   readonly heading: string;
   /** The passage as it stands in that part; '' = the whole part. */
   readonly quote: string;
+  /** Which one it is, counted from 1, where the same words stand there more than once: keep it with the thread. */
+  readonly occurrence?: number;
 }
 
 /** A line under a thread, in the plugin's words: whether the passage changed, that nobody answered. */

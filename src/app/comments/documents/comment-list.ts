@@ -53,7 +53,8 @@ export class DocumentCommentList implements CardComments {
     Object.entries(replies).forEach(([id, text]) => this.words.set(id, text));
     if (begun !== null) {
       this.words.set(DRAFT, begun.text);
-      this.target.set({ part: begun.part, heading: begun.heading, quote: begun.quote });
+      const { text: _text, ...target } = begun;
+      this.target.set(target);
     }
   }
 
@@ -62,7 +63,7 @@ export class DocumentCommentList implements CardComments {
     const at = this.target();
     const threads = this.threads()
       .filter((one) => !one.resolved || this.showResolved())
-      .map(({ id, part, heading, quote, resolved }): Listed => ({ id, part, heading, quote, settled: resolved }));
+      .map(({ id, part, heading, quote, occurrence, resolved }): Listed => ({ id, part, heading, quote, ...(occurrence === undefined ? {} : { occurrence }), settled: resolved }));
     return at === null ? threads : [...threads, { ...at, id: DRAFT, settled: false }];
   });
 
@@ -116,8 +117,10 @@ export class DocumentCommentList implements CardComments {
   }
 
   async reply(id: string, text: string): Promise<void> {
+    const words = this.typed(id);
     const kept = await this.keep(id, () => this.spec.onReply(id, text));
-    if (kept) {
+    // What he typed meanwhile is not sent yet: it stays, and the field with it.
+    if (kept && this.typed(id) === words) {
       this.type(id, '');
       this.replyFor.update((open) => (open === id ? null : open));
     }
@@ -145,12 +148,25 @@ export class DocumentCommentList implements CardComments {
     if (target === null || text.trim() === '') {
       return;
     }
+    const words = this.typed(DRAFT);
     let thread: string | null = null;
     const kept = await this.keep(DRAFT, async () => (thread = await this.spec.onAdd(target, text.trim())) !== null);
-    if (kept) {
+    if (!kept || this.typed(DRAFT) !== words) {
+      return;
+    }
+    if (this.target() === target) {
       this.dropDraft();
       this.activeId.set(thread);
+    } else {
+      this.emptyDraft();
     }
+  }
+
+  /** The words are kept, and he has begun at another passage meanwhile: the field there is empty now. */
+  private emptyDraft(): void {
+    this.words.delete(DRAFT);
+    this.target.update((at) => (at === null ? null : { ...at }));
+    this.told();
   }
 
   dropDraft(): void {
@@ -173,6 +189,11 @@ export class DocumentCommentList implements CardComments {
     return false;
   }
 
+  /** Whether the card of `id` has a field open. */
+  isTyping(id: string): boolean {
+    return id === DRAFT ? this.target() !== null : this.replyFor() === id;
+  }
+
   typed(id: string): string {
     return this.words.get(id) ?? '';
   }
@@ -192,14 +213,15 @@ export class DocumentCommentList implements CardComments {
 
   mayRemove(id: string): boolean {
     const thread = this.threads().find((one) => one.id === id);
-    return this.spec.onRemove !== undefined && thread !== undefined && (this.spec.mayRemove?.(thread) ?? true);
+    const { onRemove, mayRemove } = this.spec;
+    return onRemove !== undefined && thread !== undefined && (mayRemove === undefined || safely(() => mayRemove(thread)) === true);
   }
 
   private told(): void {
     const at = this.target();
     const replies = Object.fromEntries([...this.words].filter(([id]) => id !== DRAFT));
     const drafts: CommentDrafts = { begun: at === null ? null : { ...at, text: this.typed(DRAFT) }, replies };
-    this.spec.onDrafts?.(drafts);
+    safely(() => this.spec.onDrafts?.(drafts));
   }
 
   /** Asks the plugin once at a time for each card; what it does not keep is said, and nothing typed is lost. */
@@ -208,12 +230,31 @@ export class DocumentCommentList implements CardComments {
       return false;
     }
     this.underway.add(id);
-    const kept = await ask().catch(() => false);
-    this.underway.delete(id);
+    let kept = false;
+    try {
+      // Awaited inside: a plugin may throw before it returns a promise.
+      kept = await ask();
+    } catch (error) {
+      console.warn(FAILED, error);
+    } finally {
+      this.underway.delete(id);
+    }
     if (!kept) {
       this.failed();
     }
     return kept;
+  }
+}
+
+const FAILED = 'comment list: a callback of the plugin failed';
+
+/** A callback that is only told or asked something must not stop the card. */
+function safely<T>(call: () => T): T | undefined {
+  try {
+    return call();
+  } catch (error) {
+    console.warn(FAILED, error);
+    return undefined;
   }
 }
 

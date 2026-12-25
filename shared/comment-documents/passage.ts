@@ -1,5 +1,5 @@
 /** Which one of equal passages a comment is on (ADR-0163): counted, for what is drawn and what a plugin hands over need not have the same offsets. */
-import { reanchor, type ResolvedAnchor } from '../review';
+import { reanchor } from '../review';
 import type { DocumentThread } from './types';
 
 function placesOf(text: string, quote: string): readonly number[] {
@@ -21,7 +21,7 @@ export function occurrenceAt(text: string, quote: string, from: number): Pick<Do
  * Where a comment on `quote` stands in `text` now. One of several equal passages that is no longer there is gone, not
  * found again at another one.
  */
-export function placeOfPassage(text: string, { quote, occurrence }: Pick<DocumentThread, 'quote' | 'occurrence'>): ResolvedAnchor {
+export function placeOfPassage(text: string, { quote, occurrence }: Pick<DocumentThread, 'quote' | 'occurrence'>): ReturnType<typeof reanchor> {
   if (occurrence === undefined) {
     return reanchor(text, { selected_text: quote });
   }

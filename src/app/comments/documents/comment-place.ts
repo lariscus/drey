@@ -24,7 +24,7 @@ export interface CommentPlace {
   reveal(id: string): void;
 }
 
-/** The cards that stand in the text. A card keeps its element, and the caret in it, while the text around it is drawn anew. */
+/** The cards that stand in the text. A card keeps its element while the text around it is drawn anew. */
 export class CardSlots {
   private readonly slots = new Map<string, { readonly host: HTMLElement; readonly dispose: () => void }>();
 
@@ -43,9 +43,7 @@ export class CardSlots {
     if (host.isConnected && stands(host)) {
       return;
     }
-    const giveBack = caretIn(host);
     into(host);
-    giveBack();
   }
 
   keep(ids: ReadonlySet<string>): void {
@@ -57,17 +55,4 @@ export class CardSlots {
       }
     }
   }
-}
-
-/** Moving an element takes the focus from the field in it. */
-function caretIn(host: HTMLElement): () => void {
-  const field = document.activeElement;
-  if (!(field instanceof HTMLTextAreaElement) || !host.contains(field)) {
-    return () => undefined;
-  }
-  const { selectionStart, selectionEnd } = field;
-  return () => {
-    field.focus({ preventScroll: true });
-    field.setSelectionRange(selectionStart, selectionEnd);
-  };
 }

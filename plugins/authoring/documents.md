@@ -158,6 +158,9 @@ ctx.comments.registerDocuments({
 ```
 
 - `folder` decides who may read the document. With `null`, or a folder of no open workspace, no program gets it.
+- `list` comes first: a document that is not in it is not read, and `read` is asked only once the folder was judged.
+- Every call has ten seconds. The last argument is a signal that ends then, or when the caller gives up. An error, a late answer or one in another form closes that call alone.
+- A program never reads your `reason` or the text of an error, only that the document did not take the comment. Both stand in Drey's log.
 - Hand over all threads. Drey leaves out the messages of the owner without `sent: true`.
 - What a program writes comes with `by: 'program'`, set by Drey. Keep it, and do not count it as the owner's.
 - `texts` are the words a program may quote. Hand over what you draw: the raw Markdown of a view, `ChangeReportHandle.texts()` of a report.
@@ -173,7 +176,8 @@ host.append(list.page(content));
 ```
 
 - `part` is the key of a text. It must be the same in every version, or the comment loses its place. A report adds its own parts: `change/why`, `change/new`, `change/page:docs/a.md`.
-- `onAdd` answers with the id of the new thread, `onReply` and `onResolve` with `true`. `null`, `false` or a rejection keeps the words in the field and tells the user.
+- A target can carry `occurrence`: which one it is where the same words stand in the part more than once. Keep it with the thread and hand it back, or the mark goes to the first one.
+- `onAdd` answers with the id of the new thread, `onReply` and `onResolve` with `true`. `null`, `false` or a rejection keeps the words in the field and tells the user. Words typed while you keep the ones before stay as well.
 - Call `update` with all threads after each change. The open card and the words begun stay, also when you draw the page anew with the same list. Store `onDrafts` if they shall outlive the window.
 - A thread's `lines` stand under it, for example that the passage changed. A thread whose passage is gone stands at its part as *Detached*.
 - `start()` opens the field for the whole document, `reveal(thread)` brings a passage on screen.

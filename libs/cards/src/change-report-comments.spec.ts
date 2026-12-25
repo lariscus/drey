@@ -97,7 +97,7 @@ describe('the drawn words', () => {
     const range = document.createRange();
     range.setStart(node.querySelector('b')!.firstChild!, 0);
     range.setEnd(node.querySelector('p')!.lastChild!, 7);
-    expect(wordsIn(drawnText(node), range)).toBe('class writes');
-    expect(wordsIn(drawnText(root('<p>Other</p>')), range)).toBe('');
+    expect(wordsIn(drawnText(node), range)).toEqual({ quote: 'class writes', from: drawnText(node).text.indexOf('class writes') });
+    expect(wordsIn(drawnText(root('<p>Other</p>')), range).quote).toBe('');
   });
 });

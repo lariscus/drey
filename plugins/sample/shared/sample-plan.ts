@@ -49,7 +49,7 @@ export const STEPS = [
 export interface PlanCalls {
   'plan.change': null;
   'plan.threads': { readonly texts: readonly { part: string; heading: string; text: string }[] };
-  'plan.add': { readonly part: string; readonly heading: string; readonly quote: string; readonly text: string };
+  'plan.add': { readonly part: string; readonly heading: string; readonly quote: string; readonly occurrence?: number; readonly text: string };
   'plan.reply': { readonly thread: string; readonly text: string };
   'plan.resolve': { readonly thread: string; readonly resolved: boolean };
   'plan.remove': { readonly thread: string };

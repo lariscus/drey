@@ -27,9 +27,9 @@ export function keepPlanComments(ctx: MainPluginContext): void {
     change(threads.map((one) => (one.id === id ? how(one) : one)));
     return { kept: true, thread: id };
   };
-  const begin = ({ part, heading, quote }: Pick<DocumentThread, 'part' | 'heading' | 'quote'>, first: DocumentMessage): CommentKept => {
+  const begin = ({ part, heading, quote, occurrence }: Pick<DocumentThread, 'part' | 'heading' | 'quote' | 'occurrence'>, first: DocumentMessage): CommentKept => {
     const id = `c${(count += 1)}`;
-    change([...threads, { id, part, heading, quote, resolved: false, messages: [first] }]);
+    change([...threads, { id, part, heading, quote, ...(occurrence === undefined ? {} : { occurrence }), resolved: false, messages: [first] }]);
     return { kept: true, thread: id };
   };
   const answer = (id: string, said: DocumentMessage): CommentKept => alter(id, (one) => ({ ...one, messages: [...one.messages, said] }));

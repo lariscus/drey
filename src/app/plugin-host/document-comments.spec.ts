@@ -9,6 +9,7 @@ import type { CommentListHandle, CommentListSpec, ListedThread, MarkdownViewHand
 import { CommentLists, registerCommentsEditor } from '../comments';
 import { KeybindingService } from '../keybindings';
 import { EditTargetService } from '../services/edit-target.service';
+import { ToastService } from '../states';
 import { mountMarkdownView } from './markdown-view';
 import { EditorContextMenuRegistry } from './menu-contributions.service';
 import { withComments } from './report-comments';
@@ -178,6 +179,108 @@ describe('the comments of a document of a plugin', () => {
     expect(card('a')!.querySelector('textarea')!.value).toBe('an answer');
   });
 
+  const TWICE = '# Goal\n\nAsk him twice.\n\nThen ask him again.\n';
+
+  it('keeps apart passages of the same words, from the selection to the mark', async () => {
+    handle = lists.create({ threads: [thread('second', { quote: 'him', occurrence: 2 }), thread('gone', { quote: 'him', occurrence: 3 })], ...kept });
+    page = handle.page(draw(TWICE).element);
+    document.body.append(page);
+    await settle();
+    const marks = (): readonly number[] => cm().state.field(reviewMarksField).marks.map(({ from }) => from);
+    expect(marks()).toEqual([TWICE.lastIndexOf('him')]);
+    expect(card('gone')!.querySelector('.tag')).not.toBeNull();
+    for (const [at, occurrence] of [[TWICE.indexOf('him'), 1], [TWICE.lastIndexOf('him'), 2]] as const) {
+      cm().dispatch({ selection: { anchor: at - 1, head: at + 3 } });
+      TestBed.inject(CommentLists).start(cm().contentDOM);
+      expect(kept.onDrafts).toHaveBeenLastCalledWith({ begun: { part: 'goal', heading: 'Goal', quote: 'him', occurrence, text: '' }, replies: {} });
+      await settle();
+      expect(marks()).toContain(at);
+    }
+  });
+
+  it('keeps what he types while the plugin keeps an answer or a comment', async () => {
+    await open([thread('a')], { drafts: { begun: { part: 'goal', heading: 'Goal', quote: 'Then it asks.', text: '' }, replies: {} } });
+    const waiting: ((answer: unknown) => void)[] = [];
+    const later = (): Promise<unknown> => new Promise((done) => waiting.push(done));
+    kept.onReply.mockImplementation(later);
+    kept.onAdd.mockImplementation(later);
+    press(card('a')!, 'Reply');
+    await settle();
+    for (const [id, row] of [['a', '.row-end button'], ['draft', 'button']] as const) {
+      type(id, 'First.');
+      [...card(id)!.querySelectorAll<HTMLElement>(row)][1]!.click();
+      type(id, 'First. And more');
+      waiting.pop()!(id === 'a' ? true : 'new');
+      await settle();
+      expect(card(id)!.querySelector('textarea')!.value).toBe('First. And more');
+    }
+    // Sent at one passage, begun at another meanwhile: the words went with the first.
+    [...card('draft')!.querySelectorAll<HTMLElement>('button')][1]!.click();
+    handle.start({ part: 'goal', heading: 'Goal' });
+    waiting.pop()!('newer');
+    await settle();
+    expect(card('draft')!.querySelector('textarea')!.value).toBe('');
+  });
+
+  it('says so and goes on when a callback throws at once', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const throws = (): never => { throw new Error('no'); };
+    await open([thread('a')], { onReply: throws, onDrafts: throws, mayRemove: throws });
+    const told = vi.spyOn(TestBed.inject(ToastService), 'show');
+    press(card('a')!, 'Reply');
+    await settle();
+    type('a', 'an answer');
+    for (const times of [1, 2]) {
+      [...card('a')!.querySelectorAll<HTMLElement>('.row-end button')][1]!.click();
+      await settle();
+      expect(told).toHaveBeenCalledTimes(times);
+      expect(card('a')!.querySelector('textarea')!.value).toBe('an answer');
+    }
+  });
+
+  it.each([500, 1200])('draws no card any more once the list is disposed, %i px wide', async (wide) => {
+    width = wide;
+    await open([thread('a')]);
+    handle.dispose();
+    expect(page.querySelector('app-review-card')).toBeNull();
+    // The page still stands in the plugin's own, and the views leave after the list.
+    document.body.append(page);
+    handle.page(views[0]!.element);
+    views.splice(0).forEach((view) => view.dispose());
+    await settle();
+    expect(page.querySelector('app-review-card')).toBeNull();
+  });
+
+  it.each([500, 1200])('gives the caret back when the page is drawn anew, %i px wide', async (wide) => {
+    width = wide;
+    await open([thread('a'), thread('gone', { quote: 'words that never stood in this text' })]);
+    for (const id of ['a', 'gone']) {
+      card(id)!.click();
+      await settle();
+      press(card(id)!, 'Reply');
+      await settle();
+      const field = type(id, 'half a sen');
+      field.focus();
+      field.setSelectionRange(4, 6);
+      const before = views.splice(0);
+      handle.page(draw().element);
+      before.forEach((view) => view.dispose());
+      page.remove();
+      document.body.append(page);
+      expect(document.activeElement).toBe(document.body);
+      await settle();
+      const now = card(id)!.querySelector('textarea')!;
+      expect(document.activeElement).toBe(now);
+      expect([now.selectionStart, now.selectionEnd]).toEqual([4, 6]);
+    }
+    // He went somewhere else himself: the focus is not taken from there.
+    document.dispatchEvent(new Event('pointerdown'));
+    (document.activeElement as HTMLElement).blur();
+    page.dispatchEvent(new Event('scroll'));
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('marks a report, and a press at a part comments on its words', async () => {
     const words = ['### Architecture change', '', '- verdict: changes', '- why: A save gives up.', '- change: Saver.save: waits', ''].join('\n');
     const view = { key: 'p', change: checkChange(parseChange(words), { unread: 'x' }, () => null, []) };
@@ -202,6 +305,24 @@ describe('the comments of a document of a plugin', () => {
     type('draft', 'Why?');
     card('draft')!.querySelectorAll<HTMLElement>('button')[1]!.click();
     expect(kept.onAdd).toHaveBeenCalledWith({ part: 'plan/why', heading: 'cards.change.part.why', quote: 'A save gives up.' }, 'Why?');
+    report.dispose();
+  });
+
+  it('comments on the one of equal words in a report that was selected', async () => {
+    const words = ['### Architecture change', '', '- verdict: changes', '- why: A save waits, then a save asks.', '- change: Saver.save: waits', ''].join('\n');
+    const view = { key: 'p', change: checkChange(parseChange(words), { unread: 'x' }, () => null, []) };
+    handle = lists.create({ threads: [thread('w', { part: 'plan/why', heading: 'Why', quote: 'save', occurrence: 2 })], ...kept });
+    const deps = { t: (key: string) => key, icon: () => document.createElement('i') } as Parameters<typeof createChangeReport>[1];
+    const report = withComments(TestBed.inject(Injector), { list: handle, part: 'plan' }, deps, (own) => createChangeReport(view, own));
+    page = handle.page(report.element);
+    document.body.append(page);
+    await settle();
+    const mark = page.querySelector('mark')!;
+    expect([mark.textContent, mark.previousSibling?.textContent]).toEqual(['save', 'A save waits, then a ']);
+    getSelection()!.selectAllChildren(mark);
+    page.querySelector<HTMLElement>('[data-part="why"] .cr-comment')!.click();
+    expect(kept.onDrafts).toHaveBeenLastCalledWith({ begun: { part: 'plan/why', heading: 'cards.change.part.why', quote: 'save', occurrence: 2, text: '' }, replies: {} });
+    getSelection()!.removeAllRanges();
     report.dispose();
   });
 });

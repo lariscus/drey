@@ -66,7 +66,7 @@ draws the cards and is the only way in for programs.
    and keep a comment, an answer or a resolve. There is no call to send, confirm or
    accept, so no tool can ask for it.
 2. A document names the folder it belongs to. The read point judges that folder as it
-   judges a note. A document without a folder, or with one outside the open vaults,
+   judges a note, before the plugin is asked for the document. A document without a folder, or with one outside the open vaults,
    is closed to every program. A closed document and an unknown one get the same
    answer.
 3. The core takes out what the user has not sent before a tool sees the document. A
@@ -75,13 +75,17 @@ draws the cards and is the only way in for programs.
    and the name of its key, whatever the program says of itself.
 5. The four comment tools take the document as `<plugin>://<id>` in place of a path. A
    program resolves only threads it began.
+6. Whatever a plugin gives or throws passes one guard. It is checked and copied, it has
+   a time limit, and it ends when the caller gives up. The reason goes into the log for
+   the user; a program reads a sentence of the core, for the plugin's words may quote
+   what is not sent. One plugin that fails does not keep the others from answering.
 
 **In the window**
 
-6. `api.ui.createCommentList` shows the threads with the cards of a note, one list for a
+7. `api.ui.createCommentList` shows the threads with the cards of a note, one list for a
    page. A Markdown view, the report of a planned change and one of its pages take part
    with the option `comments`; without it they are drawn as before.
-7. The list keeps the open card and the words begun while the plugin draws its page
+8. The list keeps the open card and the words begun while the plugin draws its page
    anew, and hands the words to the plugin, which may keep them longer.
 
 A note is the first kind of store behind the same tools. Its file and its rules stay as
@@ -98,6 +102,10 @@ A note is the first kind of store behind the same tools. Its file and its rules 
   cannot know better.
 - A quotation has to stand in the texts the plugin hands over. If they differ from what
   it draws, a program's comment is shown at its heading, as detached.
+- Where the same words stand in a part more than once, a thread says which one it is on.
+  If that one is gone, the comment is detached and does not move to another. A program
+  has to quote enough to name one place, as in a note.
+- A program learns that a comment was not taken, but not why.
 - A document in a folder that is *Read only* takes comments: they are not written into
   that folder.
 - Suggested changes stay with notes. A document of a plugin takes comments only.

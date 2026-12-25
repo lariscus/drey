@@ -37,8 +37,8 @@ export function drawnText(root: HTMLElement): DrawnText {
   return { text, pieces };
 }
 
-/** The words of `range` that lie in the drawn text; '' for none. */
-export function wordsIn({ text, pieces }: DrawnText, range: Range): string {
+/** The words of `range` that lie in the drawn text, and where they begin in it; `quote` '' for none. */
+export function wordsIn({ text, pieces }: DrawnText, range: Range): { readonly quote: string; readonly from: number } {
   let from = -1;
   let to = -1;
   for (const { node, from: at } of pieces) {
@@ -52,7 +52,8 @@ export function wordsIn({ text, pieces }: DrawnText, range: Range): string {
       to = at + end;
     }
   }
-  return from < 0 ? '' : text.slice(from, to).trim();
+  const words = from < 0 ? '' : text.slice(from, to);
+  return { quote: words.trim(), from: from + words.length - words.trimStart().length };
 }
 
 /** Puts `<mark>`s around the words between two places of the text; the pieces are read anew before the next call. */

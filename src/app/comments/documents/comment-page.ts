@@ -1,8 +1,9 @@
-import { type EffectRef, type Injector, effect } from '@angular/core';
+import { type EffectRef, type Injector, afterNextRender, effect } from '@angular/core';
 import { mountReviewInlineCard } from '../review-inline-cards';
 import { mountReviewLane } from '../review-lane';
 import { LIST_KEY, type DocumentCommentList, type Listed } from './comment-list';
 import { CardSlots, type CommentPlace, type MountCard, type Spot } from './comment-place';
+import { HeldCaret } from './held-caret';
 
 /** Narrower, the cards stand in the text: the lane takes 288 px, and what is read keeps 560. */
 const LANE_FROM_PX = 848;
@@ -26,6 +27,8 @@ export class CommentPage {
   private readonly observer: ResizeObserver | null;
   private frame: number | null = null;
   private layout = '';
+  private readonly caret: HeldCaret;
+  private isDisposed = false;
   private readonly mountCard: MountCard = (host, id) => mountReviewInlineCard(this.injector, host, id, null, () => LIST_KEY);
   private readonly onScroll = (): void => this.schedule();
 
@@ -50,6 +53,7 @@ export class CommentPage {
     this.observer?.observe(this.element);
     this.observer?.observe(this.body);
     this.observer?.observe(this.cards);
+    this.caret = new HeldCaret(this.element, (id) => list.isTyping(id));
     list.bring = (id) => this.placeOf(id)?.reveal(id);
     this.watch = effect(
       () => {
@@ -82,7 +86,11 @@ export class CommentPage {
     return node === null ? null : ([...this.places].find(({ element }) => element.contains(node)) ?? null);
   }
 
+  /** What is drawn may leave after the page itself: then nothing is placed any more. */
   schedule(): void {
+    if (this.isDisposed) {
+      return;
+    }
     this.frame ??= requestAnimationFrame(() => {
       this.frame = null;
       this.arrange();
@@ -90,6 +98,8 @@ export class CommentPage {
   }
 
   dispose(): void {
+    this.isDisposed = true;
+    this.caret.dispose();
     if (this.frame !== null) {
       cancelAnimationFrame(this.frame);
     }
@@ -118,6 +128,11 @@ export class CommentPage {
       this.ticks.replaceChildren(...tops.map(({ id, top }) => tickOf(id, top)));
     }
     this.makeRoom();
+    this.caret.giveBack();
+    if (this.caret.isLost()) {
+      // A card in the lane is drawn with the next change detection.
+      afterNextRender(() => this.caret.giveBack(), { injector: this.injector });
+    }
   }
 
   private stand(isBeside: boolean): void {

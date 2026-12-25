@@ -1,12 +1,14 @@
 import type { CommentedPart, CommentPort } from '@cards/change-report';
 import { drawnText, markWords, unmark, wordsIn } from '@cards/drawn-text';
 import type { CommentTarget } from '../../../../shared/plugin-api/renderer';
-import { reanchor } from '../../../../shared/review';
+import { occurrenceAt, placeOfPassage } from '../../../../shared/comment-documents';
 import type { Listed } from './comment-list';
 import { CardSlots, type CommentPlace, type MountCard, type Spot } from './comment-place';
 
 /** What is one passage of the report: its card stands below the whole of it. */
 const PASSAGE = '.cr-entry, .cr-table, .cr-item, .cr-heading, .cr-written, p, pre, blockquote';
+
+type Words = Pick<CommentTarget, 'quote' | 'occurrence'>;
 
 /** The report of a planned change, or one of its pages: quotes are the words as they are drawn. */
 export class ReportPlace implements CommentPlace, CommentPort {
@@ -34,8 +36,10 @@ export class ReportPlace implements CommentPlace, CommentPort {
   start(part: string, passage: HTMLElement): void {
     const at = this.parts.find((one) => one.part === part);
     if (at !== undefined) {
-      const quote = this.selectedIn(passage) || drawnText(passage).text.trim();
-      this.begin({ part, heading: at.heading, quote });
+      const whole = document.createRange();
+      whole.selectNodeContents(passage);
+      const words = this.selectedIn(at, passage) ?? this.wordsOf(at, whole) ?? { quote: drawnText(passage).text.trim() };
+      this.begin({ part, heading: at.heading, ...words });
     }
   }
 
@@ -59,10 +63,10 @@ export class ReportPlace implements CommentPlace, CommentPort {
   }
 
   selected(): CommentTarget | null {
-    for (const { part, heading, body } of this.parts) {
-      const quote = this.selectedIn(body);
-      if (quote !== '') {
-        return { part, heading, quote };
+    for (const at of this.parts) {
+      const words = this.selectedIn(at, at.body);
+      if (words !== null) {
+        return { part: at.part, heading: at.heading, ...words };
       }
     }
     return null;
@@ -72,18 +76,43 @@ export class ReportPlace implements CommentPlace, CommentPort {
     this.marks.get(id)?.[0]?.scrollIntoView?.({ block: 'center' });
   }
 
-  private selectedIn(passage: HTMLElement): string {
+  /** What is selected of `passage`; null: nothing. */
+  private selectedIn(at: CommentedPart, passage: HTMLElement): Words | null {
     const selection = getSelection();
-    return selection === null || selection.isCollapsed || selection.rangeCount === 0 ? '' : wordsIn(drawnText(passage), selection.getRangeAt(0));
+    if (selection === null || selection.isCollapsed || selection.rangeCount === 0) {
+      return null;
+    }
+    const range = selection.getRangeAt(0).cloneRange();
+    if (!range.intersectsNode(passage)) {
+      return null;
+    }
+    // Only what lies in the passage: the selection may begin before it or go on after it.
+    const whole = document.createRange();
+    whole.selectNodeContents(passage);
+    if (range.compareBoundaryPoints(Range.START_TO_START, whole) < 0) {
+      range.setStart(whole.startContainer, whole.startOffset);
+    }
+    if (range.compareBoundaryPoints(Range.END_TO_END, whole) > 0) {
+      range.setEnd(whole.endContainer, whole.endOffset);
+    }
+    return this.wordsOf(at, range);
   }
 
-  private mark({ id, part, quote, settled }: Listed): readonly HTMLElement[] {
+  /** The words of `range` as the part has them, which is what they are found in again. */
+  private wordsOf({ body }: CommentedPart, range: Range): Words | null {
+    const drawn = drawnText(body);
+    const { quote, from } = wordsIn(drawn, range);
+    return quote === '' ? null : { quote, ...occurrenceAt(drawn.text, quote, from) };
+  }
+
+  private mark(item: Listed): readonly HTMLElement[] {
+    const { id, part, quote, settled } = item;
     const at = this.parts.find((one) => one.part === part);
     if (at === undefined || !at.isOpen || quote === '' || settled) {
       return [];
     }
     const words = drawnText(at.body);
-    const { from, to } = reanchor(words.text, { selected_text: quote });
+    const { from, to } = placeOfPassage(words.text, item);
     return from === undefined || to === undefined ? [] : markWords(words, from, to, id, '');
   }
 
