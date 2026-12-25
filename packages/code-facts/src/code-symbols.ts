@@ -124,13 +124,21 @@ export class CodeSymbols {
   private injectedMember(name: ts.Node): readonly ts.Declaration[] {
     const t = this.typescript;
     const isMember = t.isPropertyAccessExpression(name.parent) && name.parent.name === name;
-    const value = isMember ? this.firstValueOf(this.bare((name.parent as ts.PropertyAccessExpression).expression)) : undefined;
+    const type = isMember ? this.injectedType((name.parent as ts.PropertyAccessExpression).expression) : undefined;
+    return type?.getProperty((name as ts.Identifier).text)?.declarations ?? [];
+  }
+
+  /** The class of `inject(Store)`, and of a name that was given this where it is declared. */
+  injectedType(node: ts.Expression): ts.Type | undefined {
+    const t = this.typescript;
+    const bare = this.bare(node);
+    const value = t.isCallExpression(bare) ? bare : this.firstValueOf(bare);
     if (value === undefined || !t.isCallExpression(value) || !t.isIdentifier(value.expression) || value.expression.text !== 'inject') {
-      return [];
+      return undefined;
     }
     const [wanted] = value.arguments;
     const given = wanted !== undefined && t.isIdentifier(wanted) ? this.declarationsOf(wanted).find((one) => t.isClassLike(one)) : undefined;
-    return given === undefined ? [] : (this.checker.getTypeAtLocation(given).getProperty((name as ts.Identifier).text)?.declarations ?? []);
+    return given === undefined ? undefined : this.checker.getTypeAtLocation(given);
   }
 
   /** What a variable or a property was given where it is declared. */

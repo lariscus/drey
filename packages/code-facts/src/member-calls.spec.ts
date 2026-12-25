@@ -70,6 +70,38 @@ describe('who calls which member', () => {
     expect(uses.map((use) => use.oneOf)).toEqual([oneOf]);
   });
 
+  it.each([
+    ['held under the type', 'const all = { save: other };\nconst port: Port = all;\ngo(port);', 2],
+    ['returned under the type', 'function make(): Port { const all = { save: other }; return all; }\ngo(make());', 2],
+    ['the answer of an arrow function', 'const all = { save: other };\nconst make = (): Port => all;\ngo(make());', 2],
+    ['one of two', 'const [all, more] = [{ save: other }, { save: other }];\nexport const start = (x: boolean): void => go(x ? all : more);', 2],
+    ['behind ??', 'const all = { save: other };\nexport const start = (x?: Port): void => go(x ?? all);', 2],
+    ['set later', 'const all = { save: other };\nlet port: Port;\nport = all;\ngo(port);', 2],
+    ['with satisfies', 'const all = { save: other };\ngo(all satisfies Port);', 2],
+    ['in a list', 'const all = [{ save: other }];\nconst ports: readonly Port[] = all;\nports.forEach(go);', 2],
+    ['in a map', 'const all = new Map([["a", new Net()]]);\nconst ports: ReadonlyMap<string, Port> = all;', 2],
+    ['the answer of a function that is used as another one', 'const make = () => new Net();\nconst later: () => Port = make;\ngo(later());', 2],
+    ['what a function is given that is used as another one', 'const run: (net: Net) => void = go;\nrun(new Net());', 2],
+    ['inside another object', 'const all = { port: new Net() };\nconst deep: { readonly port: Port } = all;\ngo(deep.port);', 2],
+    ['by way of another interface', 'interface More { save(): void }\nconst more: More = { save: other };\ngo(more);', 2],
+    ['through a function for every kind of port', 'const any = <T extends Port>(one: T): void => go(one);\nany(new Net());', 2],
+    ['of a class that does not say so', 'const net = new Net();\nconst port: Port = net;\ngo(port);', 2],
+    ['through any', 'export const start = (x: any): void => go(x);', 2],
+    ['through a cast', 'go({ save: 1 } as unknown as Port);', 2],
+    ['through a check that takes its word', 'const isPort = (x: unknown): x is Port => x !== null;\nexport const start = (x: unknown): void => { if (isPort(x)) { go(x); } };', 2],
+    ['from somebody unknown who calls', 'made.on((port: Port) => go(port));', 2],
+    ['from any more than one place', 'export const start = (x: any): void => { go(x); go(x.y); };', 2],
+    ['only the one', 'const again: Port = disk;\ngo(again);', undefined],
+    ['the class Angular injects', 'const same: Port = inject(Disk);\ngo(same);', undefined],
+    ['the class Angular injects, in a field', 'export class View { private readonly held = inject(Disk); show(): void { go(this.held); } }', undefined],
+  ])('counts what is used as the type, wherever that is: %s', (_, code, oneOf) => {
+    const facts = factsWith({
+      'app/one.ts': 'export interface Port { save(): void }\nexport class Disk { save(): void {} }\nexport class Net { save(): void {} }\nexport function go(one: Port): void { one.save(); }\nexport function other(): void {}\n',
+      'app/two.ts': `import { inject } from '@angular/core';\nimport { made } from 'left';\nimport { Disk, go, Net, other, type Port } from './one';\nconst disk = new Disk();\ngo(disk);\n${code}\n`,
+    });
+    expect(facts.calls['app/one.ts::Disk']!['save']!.map((use) => use.oneOf)).toEqual([oneOf]);
+  });
+
   it('knows that `super` means the base class and no other', () => {
     const facts = factsWith({ 'app/one.ts': 'export class Disk { save(): void {} }\nexport class Fast extends Disk { save(): void { super.save(); } }\n' });
     expect(facts.calls['app/one.ts::Disk']!['save']!.map(({ name, oneOf }) => [name, oneOf])).toEqual([['Fast', undefined]]);

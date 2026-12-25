@@ -28,7 +28,7 @@
 <text x="173.3" y="318" font-size="15" text-anchor="middle" font-weight="600">DeclarationReader, UsageReader</text>
 <text x="173.3" y="336" font-size="13" text-anchor="middle" fill="#52606D">exported names, who uses whom</text>
 <rect x="336.7" y="282" width="302.7" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="488" y="309" font-size="15" text-anchor="middle" font-weight="600">CallReader, StandIns</text>
+<text x="488" y="309" font-size="15" text-anchor="middle" font-weight="600">CallReader, StandIns, TypePairs</text>
 <text x="488" y="327" font-size="13" text-anchor="middle" fill="#52606D">who calls which member, also through an</text>
 <text x="488" y="345" font-size="13" text-anchor="middle" fill="#52606D">interface</text>
 <rect x="651.3" y="282" width="302.7" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
