@@ -5,8 +5,10 @@
 import * as path from 'node:path';
 import { startServiceProgram } from './service-main';
 
-/** The source tree, or the compiled `dist-electron`. */
-const build = path.resolve(__dirname, '..', '..', '..');
+/** In Drey the file lies at `packages/drey-service/src/`; its copy in the runtime folder lies alone. */
+const inDrey = path.basename(path.dirname(__dirname)) === 'drey-service';
+/** The source tree, or the compiled `dist-electron`; a copy has only its own folder. */
+const build = inDrey ? path.resolve(__dirname, '..', '..', '..') : __dirname;
 
 /** Drey's folder: the source tree, or the parent of `dist-electron`. */
 function dreyFolder(root: string): string {

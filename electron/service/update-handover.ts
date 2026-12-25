@@ -7,6 +7,7 @@ import { probeExec, type ExecFn } from '../../packages/drey-service/src/process-
 import type { ServiceLock } from '../../packages/drey-service/src/service-lock';
 import type { AskOptions } from '../../shared/plugin-api';
 import type { MessageKey } from '../../shared/i18n';
+import { callService } from './service-calls';
 import type { ServiceHome } from './service-home';
 import { messageOf, type Log } from './service-types';
 
@@ -19,10 +20,17 @@ const LOOK_MS = 150;
 const [WAIT, ANYWAY, CANCEL] = [0, 1, 2];
 
 /**
- * What came of it: `gone`, no service runs from this installation; `other`, the one that runs is not this
+ * What came of it: `gone`, no service runs from this installation; `stays`, it runs from its own folder, the update does
+ * not change it, and it goes on; `other`, the one that runs is not this
  * installation's and was left alone; `anyway`, the owner installs over a running one; `cancelled`, he does not install.
  */
-export type UpdateReadiness = 'gone' | 'other' | 'anyway' | 'cancelled';
+export type UpdateReadiness = 'gone' | 'stays' | 'other' | 'anyway' | 'cancelled';
+
+interface ComingUpdate {
+  /** The folder whose programs the installer ends. */
+  readonly folder: string;
+  readonly next: string | null;
+}
 
 export interface UpdateQuestions {
   /** `over` closes the question: the service has left meanwhile. */
@@ -34,6 +42,10 @@ export interface UpdateHandoverDeps {
   readonly home: ServiceHome;
   /** The folder whose programs the installer ends; null where it ends none (Linux, a development run). */
   readonly installedIn: string | null;
+  /** The service's own folder, which no installer touches. */
+  readonly ownFolder: string;
+  /** Whether the Drey that comes would go on with this service; `next`: the stamp of its service. */
+  readonly isSame: (service: ServiceLock, next: string | null) => Promise<boolean>;
   /** Runs it between two starts of the service. */
   readonly inTurn: <T>(step: () => Promise<T>) => Promise<T>;
   /** Starts the service again after all. */
@@ -57,9 +69,10 @@ export async function runsFromFolder(pid: number, folder: string, exec: ExecFn =
 }
 
 /**
- * Makes Drey Service ready for an update, the one place that decides how. It runs from Drey's own program, and the
- * installer ends every program of that folder within seconds: so it hands its work over and leaves first. The new Drey
- * starts it again, and the work goes on there.
+ * Makes Drey Service ready for an update, the one place that decides how. One that runs from its own folder and is the
+ * same in the new Drey hears of the update and goes on: nothing it runs is interrupted. Any other hands its work over and
+ * leaves first, because the installer ends every program of Drey's folder within seconds, or because the new Drey would
+ * replace it anyway. The new Drey starts it again, and the work goes on there.
  */
 export class UpdateHandover {
   private holding = false;
@@ -78,7 +91,8 @@ export class UpdateHandover {
     return this.holding;
   }
 
-  async makeReady(questions: UpdateQuestions): Promise<UpdateReadiness> {
+  /** `next`: the stamp of the service in the release that is installed; null when the release does not say. */
+  async makeReady(questions: UpdateQuestions, next: string | null = null): Promise<UpdateReadiness> {
     const folder = this.deps.installedIn;
     if (folder === null) {
       return 'other';
@@ -86,7 +100,7 @@ export class UpdateHandover {
     [this.holding, this.missed, this.met, this.refusal] = [true, false, false, null];
     const refused = new Promise<void>((resolve) => (this.onRefused = resolve));
     const stop = new AbortController();
-    const work = this.deps.inTurn(() => this.untilGone(folder, stop.signal));
+    const work = this.deps.inTurn(() => this.untilGone({ folder, next }, stop.signal));
     const end = await this.decided(work, refused, questions);
     stop.abort();
     this.deps.log(`Drey Service before the update: ${end}`);
@@ -130,10 +144,10 @@ export class UpdateHandover {
     };
   }
 
-  /** Ends when no service of this installation is there or starts, or on `stop`. */
-  private async untilGone(folder: string, stop: AbortSignal): Promise<UpdateReadiness> {
+  /** Ends when no service that has to go is there or starts, or on `stop`. */
+  private async untilGone(update: ComingUpdate, stop: AbortSignal): Promise<UpdateReadiness> {
     while (!stop.aborted) {
-      const end = await this.look(folder, stop).catch((error: unknown) => this.refused(messageOf(error), stop));
+      const end = await this.look(update, stop).catch((error: unknown) => this.refused(messageOf(error), stop));
       if (end !== null) {
         return end;
       }
@@ -143,14 +157,20 @@ export class UpdateHandover {
   }
 
   /** Null: look again. */
-  private async look(folder: string, stop: AbortSignal): Promise<UpdateReadiness | null> {
+  private async look({ folder, next }: ComingUpdate, stop: AbortSignal): Promise<UpdateReadiness | null> {
     const boots = await bootUnderway(this.deps.home.folder); // before the look: the claim ends after the lock is there
     const service = await this.deps.home.lock();
     if (service === null || !this.alive(service.pid)) {
       return boots ? null : 'gone';
     }
-    if ((await (this.deps.runsFrom ?? runsFromFolder)(service.pid, folder)) === false) {
-      return 'other';
+    const runsFrom = this.deps.runsFrom ?? runsFromFolder;
+    if ((await runsFrom(service.pid, folder)) === false) {
+      if ((await runsFrom(service.pid, this.deps.ownFolder)) !== true) {
+        return 'other';
+      }
+      if (!stop.aborted && (await this.deps.isSame(service, next)) && (await callService(service, '/update')).ok) {
+        return 'stays';
+      }
     }
     this.met = true;
     return stop.aborted ? null : this.handOver(service, stop);
@@ -180,7 +200,7 @@ export class UpdateHandover {
 
   /** Drey stays open: the service comes back when it left for the update, or a start was left out. */
   private async goOn(last: UpdateReadiness): Promise<void> {
-    const left = this.met && last !== 'other' && (await this.deps.home.live()) === null;
+    const left = this.met && last !== 'other' && last !== 'stays' && (await this.deps.home.live()) === null;
     if (!this.holding && (left || this.missed)) {
       await this.deps.start();
     }

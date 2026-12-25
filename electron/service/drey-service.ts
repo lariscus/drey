@@ -17,6 +17,8 @@ import { ServiceConnection } from './service-connection';
 import { ServiceControl } from './service-control';
 import { serviceOff, serviceRevivalOff } from './service-env';
 import { ServiceHome, serviceHomeOf } from './service-home';
+import { runtimeFoldersOf } from '../../packages/drey-service/src/runtime/runtime-folders';
+import { ServiceRuntime, type ServiceRuntimeDeps } from './service-runtime';
 import { ProcessLaunch, type ServiceLaunch } from './service-launch';
 import { ServicePreferences } from './service-prefs';
 import { ServiceLooks, ServiceRevival } from './service-revival';
@@ -46,6 +48,8 @@ export interface DreyServiceDeps {
   readonly packaged: boolean;
   /** The folder whose programs the installer of an update ends; null or absent where there is none. */
   readonly installedIn?: string | null;
+  /** What a shipped service is copied from into its home; null or absent where it runs from Drey's build. */
+  readonly runtime?: Omit<ServiceRuntimeDeps, 'home' | 'entry'> | null;
   readonly log: Log;
   readonly home?: string;
   readonly launch?: ServiceLaunch;
@@ -88,7 +92,7 @@ export class DreyService {
     this.build = new ServiceBuild(deps.entry, this.env);
     this.asks = new PartAsks(deps.partLimits);
     this.parts = new ConnectedParts(log, this.asks);
-    const launch = (this.launch = deps.launch ?? new ProcessLaunch(this.home.folder, deps.entry, deps.plugins));
+    const launch = (this.launch = deps.launch ?? new ProcessLaunch(this.home.folder, deps.entry, deps.plugins, log, deps.runtime == null ? null : new ServiceRuntime({ ...deps.runtime, home: this.home.folder, entry: deps.entry })));
     this.starter = new ServiceStart({ home: this.home, build: this.build, launch, asks: this.asks, has: (part) => this.parts.has(part), newer: deps.newer, late: (part, service) => void this.connectedLate(part, service), settings: (parts) => this.settingsOf(parts), log, ...(deps.upWaitMs === undefined ? {} : { upWaitMs: deps.upWaitMs }) });
     this.preferences = new ServicePreferences({ home: this.home, autostart: async (on) => {
         await this.settleHome();
@@ -96,7 +100,7 @@ export class DreyService {
       }, log });
     this.control = new ServiceControl({ home: this.home, work: () => this.parts.work(), stays: () => this.parts.stays(), hasParts: () => this.parts.all().length > 0, unconnected: () => this.parts.unconnected(), start: () => this.startAll(), nothing: deps.nothing, stopping: () => this.revival.rest() });
     this.leftOn = new LeftOnParts({ home: this.home, has: (id) => this.parts.all().some(({ part }) => part.id === id), counted: () => this.presence.held, inTurn: (step) => this.inTurn(step), closed: () => this.closed, log });
-    this.update = new UpdateHandover({ home: this.home, installedIn: serviceOff(this.env) ? null : (deps.installedIn ?? null), inTurn: (step) => this.inTurn(step), start: () => this.startAll(), log });
+    this.update = new UpdateHandover({ home: this.home, ownFolder: runtimeFoldersOf(this.home.folder).root, isSame: (service, next) => this.build.isUnchangedBy(service, next, this.parts.ofService()), installedIn: serviceOff(this.env) ? null : (deps.installedIn ?? null), inTurn: (step) => this.inTurn(step), start: () => this.startAll(), log });
     const looks = new ServiceLooks(this.home, (service) => this.parts.answer(service));
     this.revival = new ServiceRevival({
       look: () => looks.look(),

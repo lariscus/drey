@@ -23,7 +23,7 @@ import { SessionBackupStore } from './session';
 import { SpellcheckService } from './spellcheck';
 import { WorkerSpellEngine } from './worker-spell-engine';
 import { createPlantUmlRenderer, PlantUmlRenderer } from './plantuml';
-import { UpdateService } from './updater/update-service';
+import { UpdateService, type UpdateServiceDeps } from './updater/update-service';
 import { VaultChangeAnnouncer } from './vault-change-announcer';
 import { VaultManager } from './vault-manager';
 import { WorkspaceGit, WorkspaceManager } from './workspace';
@@ -48,7 +48,7 @@ import { atomicWriteFile } from './safe-file';
 export interface AppServicesDeps {
   readonly getMainWindow: () => BrowserWindow | null;
   /** Quits through the exit prompt, makes Drey Service ready for an update, and runs the step once the window is closed. */
-  readonly quitToInstall: (step: () => void) => void;
+  readonly quitToInstall: UpdateServiceDeps['quitThen'];
   /** Confirms an MCP / plugin vault write with the user (ADR-0021). */
   readonly mcpWriteBridge: McpWriteBridge;
   /** Asks the user about one external tool call (ADR-0063). */
@@ -351,16 +351,21 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   const conversationChats = new ConversationChats({ store: chatNotes, holds: (id) => chatNotes.holds(id), responder: (id) => conversationTurns.responder(id), log: (message) => consoleLog(message, 'warn') });
   // req-883 (ADR-0133): the tool groups plugins register once, for the calls that name them and for the MCP server.
   const conversationTools = new ConversationTools((message) => consoleLog(message, 'warn'));
+  // Only where an installer replaces the folder of a running Drey, and where it was tried: on Linux the service runs from Drey's files.
+  const installedOnWindows = app.isPackaged && process.platform === 'win32';
+  const pluginsFolder = path.join(app.getPath('userData'), 'plugins');
+  const extraPlugins = process.env['DREY_EXTRA_PLUGIN_DIR'] ?? '';
   const dreyService = new DreyService({
     // The compiled tree: this file is `dist-electron/electron/app-services.js`.
     entry: path.join(__dirname, '..', 'packages', 'drey-service', 'src', 'service-entry.js'),
-    plugins: path.join(app.getPath('userData'), 'plugins'),
+    plugins: pluginsFolder,
     partsReady: () => host.activationDone(),
     foreign: () => i18n.t('settings.service.foreign'),
     newer: () => i18n.t('settings.service.newer'),
     nothing: () => i18n.t('settings.service.start_nothing'),
     packaged: app.isPackaged,
-    installedIn: app.isPackaged && process.platform === 'win32' ? path.dirname(process.execPath) : null,
+    installedIn: installedOnWindows ? path.dirname(process.execPath) : null,
+    runtime: installedOnWindows ? { program: process.execPath, electronVersion: process.versions.electron, drey: app.getAppPath(), plugins: [pluginsFolder, ...(extraPlugins === '' ? [] : [extraPlugins])] } : null,
     log: consoleLog,
   });
   let sectionIndex: SectionIndex | null = null;

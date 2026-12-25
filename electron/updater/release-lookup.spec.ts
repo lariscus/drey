@@ -9,6 +9,7 @@ interface Release {
   /** The version GitHub answers as the latest one. */
   readonly latest?: boolean;
   readonly sdk?: string;
+  readonly service?: string;
   /** Only the tag is left. */
   readonly empty?: boolean;
 }
@@ -18,8 +19,8 @@ function github(releases: readonly Release[], asked: string[]) {
   const base = '/lariscus/drey/releases';
   const entry = ({ version }: Release): string =>
     `<entry><title>Drey ${version}</title><link rel="alternate" href="https://github.com${base}/tag/v${version}"/><content>No content.</content></entry>`;
-  const manifest = ({ version, sdk }: Release): string =>
-    `version: ${version}\nfiles:\n  - url: drey-${version}-setup.exe\n    sha512: abc\npath: drey-${version}-setup.exe\nsha512: abc\n` + (sdk === undefined ? '' : `vendor:\n  sdk: '${sdk}'\n`);
+  const manifest = ({ version, sdk, service }: Release): string =>
+    `version: ${version}\nfiles:\n  - url: drey-${version}-setup.exe\n    sha512: abc\npath: drey-${version}-setup.exe\nsha512: abc\n` + (sdk === undefined ? '' : `vendor:\n  sdk: '${sdk}'\n  service: '${service}'\n`);
   const answers = new Map<string, string>([
     [`${base}.atom`, `<?xml version="1.0"?><feed>${releases.map(entry).join('')}</feed>`],
     [`${base}/latest`, JSON.stringify({ tag_name: `v${releases.find((r) => r.latest)?.version}` })],
@@ -65,17 +66,17 @@ describe('the release to offer (the real electron-updater class over a made-up G
   });
 
   it('Development gets the newest state, a stable one included, and downloads what it offers', async () => {
-    const newer = installed('0.9.0', [{ version: DEV2, sdk: '2.10' }, { version: DEV1 }, { version: '0.9.0', latest: true }]);
-    await expect(newer.lookup.newest('development')).resolves.toEqual({ version: DEV2, sdk: { major: 2, minor: 10 } });
+    const newer = installed('0.9.0', [{ version: DEV2, sdk: '2.10', service: '0123456789abcdef' }, { version: DEV1 }, { version: '0.9.0', latest: true }]);
+    await expect(newer.lookup.newest('development')).resolves.toEqual({ version: DEV2, sdk: { major: 2, minor: 10 }, service: '0123456789abcdef' });
     expect(newer.held()).toBe(DEV2);
 
     // A fix of the stable line came out after the development state.
     const behind = installed('0.9.0', [{ version: '0.9.1', latest: true }, { version: DEV1 }]);
-    await expect(behind.lookup.newest('development')).resolves.toEqual({ version: DEV1, sdk: null });
+    await expect(behind.lookup.newest('development')).resolves.toEqual({ version: DEV1, sdk: null, service: null });
     expect(behind.held()).toBe(DEV1);
 
     const released = installed(DEV1, [{ version: '0.10.0', latest: true }, { version: DEV2 }, { version: DEV1 }]);
-    await expect(released.lookup.newest('development')).resolves.toEqual({ version: '0.10.0', sdk: null });
+    await expect(released.lookup.newest('development')).resolves.toEqual({ version: '0.10.0', sdk: null, service: null });
     expect(released.held()).toBe('0.10.0');
   });
 

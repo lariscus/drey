@@ -172,7 +172,7 @@ Two decisions give Drey its shape. The first is the platform: a **desktop applic
 
 **Work that outlives the window belongs to Drey Service.** The core has one background process, and it does no work of its own: what runs in it comes in as **parts**, each behind one contract ([service part](../../shared/plugin-api/service-part.ts)). A plugin registers its part and never starts a process for it. Without a part no service starts. Today Crew brings the only part.
 - *Why:* closing Drey ends Drey. What continues is visible as a program of its own ([ADR-0092](../09_architecture_decisions/0092-drey-service-the-shipped-background-process.md)).
-- *Why Drey owns it:* the service and its window run on Drey's program file, and the start with Windows, the icon and the uninstaller are the application's business. Two plugins with a process each would also mean two icons and two rules for quitting.
+- *Why Drey owns it:* the service runs on Electron's program, which Drey brings, its window on Drey's own, and the start with Windows, the icon and the uninstaller are the application's business. Two plugins with a process each would also mean two icons and two rules for quitting.
 - *Price:* Drey needs an update path for a second process, and a new version of Drey or of one part makes the whole service hand over (chapter 7).
 
 ### How the decisions serve the quality goals
@@ -430,7 +430,7 @@ Drey runs on one computer, for one user. There is no server part. The picture sh
 | Window process | The Shell, and the parts of plugins that draw and react to clicks | The main process | Unsaved buffers are copied aside and restored with the session. |
 | Child processes | One job each: the installed git, PlantUML, a command-line model, a speech program | The core or a plugin | They end with their job or with the main process. |
 | Processes of a plugin | What a plugin keeps apart from the main process, such as the terminal's shell host, or the web pages of the Browser tab | The plugin | The plugin's own rules. |
-| Drey Service | The parts of plugins that go on without the window; today only Crew's | The main process, when a part asks for it and has something to do, or Windows at sign-in. A running service is adopted | With background mode on it outlives Drey as long as a part needs it, and some minutes more. With background mode off it leaves a few seconds after the last Drey. An update hands its work over to the new service. How it lives: [Drey Service](building-blocks/drey-service/README.md). |
+| Drey Service | The parts of plugins that go on without the window; today only Crew's | The main process, when a part asks for it and has something to do, or Windows at sign-in. A running service is adopted | With background mode on it outlives Drey as long as a part needs it, and some minutes more. With background mode off it leaves a few seconds after the last Drey. An update that does not change it leaves it alone; otherwise it hands its work over to the new service. How it lives: [Drey Service](building-blocks/drey-service/README.md). |
 | Service window process | Drey Service's tray icon and window, from Drey's own executable | Drey Service | It ends with the service. |
 | MCP bridge | A stdio adapter for programs that cannot use HTTP | The calling program | Requires Drey's MCP endpoint to be running. |
 

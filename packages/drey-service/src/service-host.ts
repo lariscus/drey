@@ -13,6 +13,7 @@
 import { promises as fsp } from 'node:fs';
 import type { ComponentAction, ComponentReply, HandoverReason, ServiceComponentRow } from '../../../shared/plugin-api/service-part';
 import { AppliedSettings } from './applied-settings';
+import { processAlive } from './boot-claim';
 import { ComponentRoutes } from './control/component-routes';
 import { ControlServer } from './control/control-server';
 import { DreyRoutes } from './control/drey-routes';
@@ -35,6 +36,7 @@ import { ServiceParts, partProblem } from './service-parts';
 import { prefEntriesOf } from './shell-keys';
 import type { ServiceMode, ServiceStatus, ShutdownReply } from './service-status';
 import { ServiceStay } from './service-stay';
+import { UpdateWait } from './update-wait';
 import { serviceTokenOf } from './service-token';
 import { serviceSleepVerdict, type ServiceLiveness } from './sleep';
 import { WindowProcesses } from './window-processes';
@@ -63,7 +65,11 @@ export class ServiceHost {
   private readonly stay: ServiceStay;
   private readonly windows: WindowProcesses | null;
   private readonly logRoutes: LogRoutes;
-  private readonly dreys = new DreyRoutes(() => this.stay.saw(1));
+  private readonly dreys = new DreyRoutes(() => {
+    this.stay.saw(1);
+    this.update.came();
+  });
+  private readonly update: UpdateWait;
   private readonly lockWriter: LockWriter;
   private control: ControlServer | null = null;
   private port = 0;
@@ -90,6 +96,10 @@ export class ServiceHost {
       ...(opts.applyAutostart === undefined ? {} : { applyAutostart: opts.applyAutostart }),
     });
     this.windows = opts.spawnWindow === undefined ? null : new WindowProcesses({ spawn: opts.spawnWindow, log: (m, l) => this.log('window', m, l) });
+    this.update = new UpdateWait({ dreys: () => this.dreyClients(), alive: processAlive, ...(opts.now === undefined ? {} : { now: opts.now }), changed: (waiting) => {
+      this.log('service', waiting ? 'an update of Drey is being installed: the service goes on and waits for the new Drey' : 'the wait for the update of Drey is over');
+      this.windows?.pause(waiting);
+    } });
     this.logRoutes = new LogRoutes(this.serviceLog);
     this.lockWriter = new LockWriter(opts.home, (message) => this.log('service', message, 'error'));
     const contexts = new PartContexts({
@@ -100,7 +110,7 @@ export class ServiceHost {
       vault: opts.vaultPath,
       build: opts.build,
       log: (component, message, level) => this.log(component, message, level),
-      mayWork: () => this.settings.mode === 'background' || this.dreyClients() > 0,
+      mayWork: () => this.settings.mode === 'background' || this.dreyClients() > 0 || this.update.waiting,
       changed: () => void this.refreshLock(),
       restart: () => this.restart(),
     });
@@ -144,7 +154,7 @@ export class ServiceHost {
       new StatusRoutes({ build: this.opts.build, status: () => Promise.resolve(this.status()) }),
       this.logRoutes,
       this.dreys,
-      new LifecycleRoutes({ shutdown: (r) => this.shutdown(r), restart: () => this.restart(), log: (m) => this.log('service', m) }),
+      new LifecycleRoutes({ shutdown: (r) => this.shutdown(r), restart: () => this.restart(), updateComes: (installer) => this.update.announce(installer), log: (m) => this.log('service', m) }),
       new SettingsRoutes({ change: (raw) => this.changeSettings(raw) }),
       new ComponentRoutes((component, action) => this.act(component, action)),
       new PartRoutes({ views: () => this.parts.views(), choose: (id, entry, confirmed) => this.parts.choose(id, entry, confirmed), end: (id) => this.endPart(id) }),
@@ -200,7 +210,8 @@ export class ServiceHost {
     await this.refreshLock();
     await this.parts.tick();
     this.windows?.sync(this.settings.prefs.trayIcon);
-    const reason = this.stay.leaveReason(this.settings.mode, this.liveness());
+    const state = this.liveness();
+    const reason = this.stay.leaveReason(this.settings.mode, this.update.waiting ? { ...state, dreyClients: 1 } : state);
     if (reason !== null) {
       this.log('service', reason);
       void this.shutdown({ handover: false });

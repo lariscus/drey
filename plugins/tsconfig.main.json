@@ -26,8 +26,7 @@
     "../shared/plugin-api/**/*.ts",
     "../shared/tag-grammar.ts",
     "../shared/tag-style.ts",
-    "../shared/text-diff.ts",
-    "../packages/drey-service/src/**/*.ts"
+    "../shared/text-diff.ts"
   ],
   "exclude": [
     "../shared/plugin-api/plugin-api.ts",

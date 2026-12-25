@@ -37,6 +37,13 @@ describe('the launch seam', () => {
     expect(parseServiceArgs(['--vault', 'E:/notes']).drey).toBeNull();
   });
 
+  it('a service that runs from a copy is told Drey\'s program and where its parts come from, and reads both back', () => {
+    const parts = [{ id: 'one', entry: path.resolve('C:/home/runtime/parts/one/ab/one.js'), from: path.resolve('D:/plugins/one/one.js') }, { id: 'two', entry: path.resolve('D:/plugins/two.js') }];
+    const read = parseServiceArgs(serviceLaunchCommand({ ...target, app: 'D:/app/Drey.exe', parts }).args.slice(1));
+    expect(read).toMatchObject({ app: path.resolve('D:/app/Drey.exe'), parts });
+    expect(read.parts[1]).not.toHaveProperty('from');
+  });
+
   it('the log-in start names no vault: the service reads the last one from its config', () => {
     expect(serviceLaunchCommand({ ...target, vaultPath: null }).args).not.toContain('--vault');
   });

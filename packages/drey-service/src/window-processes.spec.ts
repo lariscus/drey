@@ -56,6 +56,20 @@ describe('WindowProcesses', () => {
     expect(h.spawned).toHaveLength(6);
   });
 
+  it('while an update replaces Drey none runs and none starts; after it the icon comes back at once', () => {
+    const h = harness();
+    h.windows.sync(true);
+    h.windows.pause(true);
+    expect(h.spawned[0]!.killed).toBe(true);
+    h.spawned[0]!.exit(1);
+    h.windows.sync(true);
+    expect(h.windows.open()).toMatchObject({ ok: false });
+    expect([h.spawned.length, h.logs]).toEqual([1, []]);
+    h.windows.pause(false);
+    h.windows.sync(true);
+    expect(h.spawned).toHaveLength(2);
+  });
+
   it('a hand-over exit (another window process holds the lock) and a clean leave are no failures', () => {
     const h = harness();
     h.windows.sync(true);

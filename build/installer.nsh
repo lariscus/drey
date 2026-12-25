@@ -1,10 +1,16 @@
 ; NSIS additions for the Drey installer (electron-builder `nsis.include`).
 ;
 ; Uninstall asks a running Drey Service to end before files are deleted
-; (stop-drey-service.ps1): the service and its tray icon run on Drey's own
-; program file. An update is not touched. Then comes electron-builder's own
-; check for programs still running from the install folder, unchanged: it
-; also covers a service that did not answer.
+; (stop-drey-service.ps1), and removes the folder in its home that it runs
+; from; the rest of that home is the user's. A service that does not leave
+; in time is ended there. Then comes electron-builder's own check for
+; programs still running from the install folder, unchanged.
+;
+; An installation, which may be an update the owner started by hand, tells
+; the service first (announce-update.ps1): one that runs from its own folder
+; goes on, one that runs from the install folder hands its work over. When
+; Drey itself updates, it has said so already; the installer says it again as
+; soon as it is there, so that the service knows for whom it waits.
 ;
 ; Uninstall removes Drey Service's start with Windows (req-165, ADR-0092):
 ; the per-user `Run` value `DreyService` the service writes while
@@ -25,6 +31,21 @@
 !include "getProcessInfo.nsh"
 Var pid
 
+!macro dreyAnnounceUpdate OPTIONS
+  Push $0
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\announce-update.ps1" "${BUILD_RESOURCES_DIR}\announce-update.ps1"
+  nsExec::Exec /TIMEOUT=90000 '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\announce-update.ps1" -InstallDir "$INSTDIR" ${OPTIONS}'
+  Pop $0
+  Pop $0
+!macroend
+
+!macro customInit
+  ${if} ${isUpdated}
+    !insertmacro dreyAnnounceUpdate "-OwnFolderOnly"
+  ${endIf}
+!macroend
+
 !macro dreyStopService
   Push $0
   InitPluginsDir
@@ -40,6 +61,8 @@ Var pid
     ${ifNot} ${isUpdated}
       !insertmacro dreyStopService
     ${endIf}
+  !else
+    !insertmacro dreyAnnounceUpdate ""
   !endif
   !insertmacro IS_POWERSHELL_AVAILABLE
   !insertmacro _CHECK_APP_RUNNING

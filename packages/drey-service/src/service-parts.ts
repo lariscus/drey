@@ -1,6 +1,6 @@
 import type { ComponentAction, ComponentReply, HandoverReason, RunningServicePart, ServiceComponentRow, ServicePart, ServicePartContext, ServiceReply } from '../../../shared/plugin-api/service-part';
 import type { ServicePartView } from '../../../shared/plugin-api/service-view';
-import { PLUGIN_API_VERSION } from '../../../shared/plugin-api/versions';
+import { PLUGIN_API_MAJOR } from '../../../shared/plugin-api/versions';
 import { isServicePartId } from '../../../shared/service-open';
 import { PartCalls, textOf, type PartCall, type PartLimits } from './part-calls';
 import { checkedRow } from './component-row-parser';
@@ -33,8 +33,8 @@ export function partProblem(part: ServicePart, others: readonly ServicePart[], h
   if (!usablePartId(part.id) || others.some((other) => other.id === part.id || other.componentNames.includes(part.id))) {
     return `the part name "${part.id}" is not usable or given twice`;
   }
-  if (part.apiVersion !== PLUGIN_API_VERSION.major) {
-    return `it is built for plugin API ${part.apiVersion}, this service has ${PLUGIN_API_VERSION.major}`;
+  if (part.apiVersion !== PLUGIN_API_MAJOR) {
+    return `it is built for plugin API ${part.apiVersion}, this service has ${PLUGIN_API_MAJOR}`;
   }
   const taken = [...SHELL_NAMES, ...others.flatMap((other) => [other.id, ...other.componentNames])];
   const bad = part.componentNames.find((name) => !COMPONENT_NAME.test(name) || taken.includes(name));

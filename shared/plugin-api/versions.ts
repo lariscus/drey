@@ -110,6 +110,9 @@
  */
 export const PLUGIN_API_VERSION = { major: 1, minor: 237 } as const;
 
+/** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
+export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;
+
 /**
  * Lifecycle status, reported to the renderer (`PluginDescriptorForRenderer`)
  * for the Settings → Plugins pane.

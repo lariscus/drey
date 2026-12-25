@@ -12,6 +12,8 @@ import { FileConfigStore } from './file-config';
 import { isBareElectron, serviceLaunchCommand, setAutostart, spawnService, spawnWindow, windowLaunchCommand } from './launch';
 import { leaveWithNothing } from './nothing-to-run';
 import type { FailedPart } from './part-start';
+import { RuntimeCleaning } from './runtime/runtime-cleaning';
+import { versionOf } from './runtime/runtime-folders';
 import type { CliOptions } from './service-args';
 import { ServiceHost } from './service-host';
 import { SERVICE_IDLE_KEY, SERVICE_VAULT_KEY } from './shell-keys';
@@ -33,12 +35,13 @@ export interface BootInput {
   readonly unloaded: readonly FailedPart[];
 }
 
-function windowSpawn(boot: BootInput, home: string): WindowSpawn | undefined {
+function windowSpawn(boot: BootInput, { home, app }: CliOptions): WindowSpawn | undefined {
   // A bare electron.exe without Drey's folder would open Electron's own start page.
-  if (process.env[SERVICE_TRAY_ENV] === 'off' || (boot.drey === null && isBareElectron(process.execPath))) {
+  const execPath = app ?? process.execPath;
+  if (process.env[SERVICE_TRAY_ENV] === 'off' || (boot.drey === null && isBareElectron(execPath))) {
     return undefined;
   }
-  return (mode) => spawnWindow(windowLaunchCommand({ appRoot: boot.drey, home, servicePid: process.pid, mode }));
+  return (mode) => spawnWindow(windowLaunchCommand({ appRoot: boot.drey, home, servicePid: process.pid, mode, execPath }));
 }
 
 /**
@@ -89,9 +92,9 @@ export async function runService(opts: CliOptions, boot: BootInput, out: (line: 
 }
 
 async function startHost(opts: CliOptions, boot: BootInput, run: { vault: string | null; config: FileConfigStore; out: (line: string) => void }): Promise<void> {
-  const self = { entry: boot.entry, home: opts.home, drey: opts.drey, plugins: opts.plugins };
+  const self = { entry: boot.entry, home: opts.home, drey: opts.drey, plugins: opts.plugins, app: opts.app };
   let named = opts.parts;
-  const spawn = windowSpawn(boot, opts.home);
+  const spawn = windowSpawn(boot, opts);
   const output = new StartOutput(run.out);
   const host = await ServiceHost.start({
     home: opts.home,
@@ -99,7 +102,7 @@ async function startHost(opts: CliOptions, boot: BootInput, run: { vault: string
     config: run.config,
     parts: boot.parts,
     unloadedParts: boot.unloaded,
-    partFiles: Object.fromEntries(opts.parts.map(({ id, entry }) => [id, entry])),
+    partFiles: Object.fromEntries(opts.parts.map(({ id, entry, from }) => [id, from ?? entry])),
     partEnded: (id) => (named = named.filter((part) => part.id !== id)),
     build: boot.build,
     idleMs: opts.idleMs ?? serviceIdleMsOf(await run.config.get<unknown>(SERVICE_IDLE_KEY)),
@@ -113,6 +116,9 @@ async function startHost(opts: CliOptions, boot: BootInput, run: { vault: string
     ...(spawn === undefined ? {} : { spawnWindow: spawn }),
   });
   output.startOver();
+  if (versionOf(opts.home, boot.entry) !== null) {
+    void new RuntimeCleaning({ home: opts.home, log: (message) => host.log('service', message) }).keep([process.execPath, boot.entry, ...opts.parts.map(({ entry }) => entry)]);
+  }
   const quit = (): void => void host.shutdown({ handover: false });
   process.on('SIGINT', quit);
   process.on('SIGTERM', quit);

@@ -19,6 +19,8 @@ export interface FoundRelease {
   readonly version: string;
   /** The plugin SDK the release says it has; null when it says nothing. */
   readonly sdk: SdkVersion | null;
+  /** The stamp of its Drey Service's code; null when it says nothing. */
+  readonly service: string | null;
 }
 
 /** The pre-release name of a development state (`0.10.0-dev.20261224.1`) and the library's word for a stable release. */
@@ -73,8 +75,14 @@ export class ReleaseLookup {
     if (channel === 'stable' && isPrerelease(info.version)) {
       return null;
     }
-    return { version: info.version, sdk: sdkOf(info.vendor) };
+    return { version: info.version, sdk: sdkOf(info.vendor), service: serviceOf(info.vendor) };
   }
+}
+
+/** The stamp of the service's code our build writes there too: the same one means that a running service may stay. */
+function serviceOf(vendor: unknown): string | null {
+  const service = (vendor as { service?: unknown } | null | undefined)?.service;
+  return typeof service === 'string' && /^[0-9a-f]{16}$/.test(service) ? service : null;
 }
 
 /** The SDK version our build writes into the release's data (`scripts/release-info.mjs`). */

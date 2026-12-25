@@ -23,6 +23,9 @@
   "electron/path-guard.spec.ts": {
     ".runIf(": 1
   },
+  "electron/service/service-runtime.process.spec.ts": {
+    ".runIf(": 1
+  },
   "electron/vault-manager-same-entry.spec.ts": {
     ".runIf(": 1
   },

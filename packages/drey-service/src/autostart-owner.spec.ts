@@ -45,6 +45,18 @@ describe('whose start with Windows is registered', () => {
     expect(await ownerOf({ entry: at('daily.js'), parts: [part('crew', at('gone.js')), part('notes', at('crew.js'))] })).toBe('other');
   });
 
+  it('a Drey whose service runs from a copy is told by its program, and the copy does not outlive it', async () => {
+    const start = (app: string, from = file('crew.js')) => autostartLauncherScript({ entry: file('copy.js'), app, home, vaultPath: null, parts: [{ id: 'crew', entry: file('copied.js'), from }] });
+    const owner = async (script: string): Promise<AutostartOwner> => {
+      writeFileSync(at(AUTOSTART_LAUNCHER), LAUNCHER_BOM + script, 'utf16le');
+      return autostartOwner({ entry: at('mine.js'), app: at('drey.exe'), home });
+    };
+    expect(await owner(start(file('drey.exe')))).toBe('ours');
+    expect(await owner(start(file('another.exe')))).toBe('other');
+    expect(await owner(start(at('gone.exe')))).toBe('gone');
+    expect(await owner(start(at('another.exe'), at('removed.js')))).toBe('gone');
+  });
+
   it.each([['a drive that is not there', '\\\\?\\Volume{00000000-0000-0000-0000-000000000000}\\daily.js']])('not gone: %s', async (_name, entry) => {
     expect(await ownerOf({ entry })).toBe('other');
   });

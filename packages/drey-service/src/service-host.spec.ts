@@ -87,6 +87,34 @@ describe('the shell of Drey Service', () => {
     host = null;
   });
 
+  it('through an update it stays without a Drey and its part may work, until a Drey is back or the time is up', async () => {
+    let now = Date.now();
+    let ticked: () => void = () => undefined;
+    const looks = async (count: number): Promise<void> => {
+      for (let i = 0; i < count; i++) {
+        await new Promise<void>((resolve) => (ticked = resolve));
+      }
+    };
+    settings = { 'service.enabled': false };
+    const part = fakePart('agents', [], { tick: async () => ticked() });
+    await start([part], { now: () => now, withDreyGraceMs: 1_000 });
+    const old = new DreyPresence();
+    old.be((await readServiceLock(home))!);
+    await vi.waitFor(() => expect(host!.status().dreyClients).toBe(1));
+    expect(await post('/update', { installer: process.pid })).toBe(200);
+    old.leave();
+    await vi.waitFor(() => expect(host!.status().dreyClients).toBe(0));
+    now += 20 * 60_000;
+    await looks(3);
+    expect(part.context!.mayWork()).toBe(true);
+    now += 11 * 60_000;
+    expect(part.context!.mayWork()).toBe(false);
+    await looks(2);
+    now += 2_000;
+    expect(await gone).toBe(0);
+    host = null;
+  });
+
   it('a part that does not start leaves the service up: the lock says which and why, and the window can ask for its log', async () => {
     const calls: string[] = [];
     const lines: string[] = [];

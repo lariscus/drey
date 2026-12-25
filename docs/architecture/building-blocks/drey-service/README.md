@@ -80,7 +80,7 @@ With background mode off, the service follows Drey. `serviceQuitGuard` asks ever
 
 ### `ControlServer`: the door
 
-`ControlServer` listens only on this computer, on a free port, and asks for the service's password on every request. Drey and the service window use it for the state, the settings, the log, stop, restart and handover. The uninstaller of Drey uses it to stop a service that runs from the folder it removes (`build/stop-drey-service.ps1`). A part that talks to its other half opens a port of its own.
+`ControlServer` listens only on this computer, on a free port, and asks for the service's password on every request. Drey and the service window use it for the state, the settings, the log, stop, restart and handover. The uninstaller of Drey uses it to stop the service of the Drey it removes (`build/stop-drey-service.ps1`), and the installer to say that Drey is about to be replaced (`build/announce-update.ps1`). A part that talks to its other half opens a port of its own.
 
 ### `FileConfigStore`: the shared settings
 
@@ -90,9 +90,13 @@ One part may own the folder of the service and write its keys without a prefix. 
 
 A home from before this note belongs to the part that knows settings lying there. Such a part names its old keys when it registers (`homeKeys`). When nobody names one of them, nobody gets the home, and the error says which line the user can add to the settings by hand; only a home without any settings of a part goes to the first that asks. Crew is the owner today, because its files are older than the parts.
 
+### `ServiceRuntime` and `RuntimeCleaning`: the service's own folder
+
+An installed Drey on Windows does not start the service from its own folder, because the installer of an update ends every program there and replaces the files. `ServiceRuntime`, in Drey, copies what the service needs into `runtime` in the home of the service, and the start uses the copies. `RuntimeCleaning`, in the service, removes the versions nobody uses any more. [What is written where](starting-and-finding.md#the-folder-the-service-runs-from) shows the folder. On Linux and in a checkout the service runs from Drey's files.
+
 ### `WindowProcesses`: icon and window
 
-`WindowProcesses` starts the icon as a process of its own from Drey's program file. It starts it again when it dies, each time after a longer pause, and gives up after five failures. See [below](#the-icon-and-the-window).
+`WindowProcesses` starts the icon as a process of its own from Drey's program file. It starts it again when it dies, each time after a longer pause, and gives up after five failures. While an update replaces Drey it starts none. See [below](#the-icon-and-the-window).
 
 ## Runtime view
 
@@ -120,7 +124,7 @@ sequenceDiagram
 
 A part gets a folder for its data, its own section of the settings, a way to write into the log, the service's password for a port of its own, and the read point's answer to what it may read (`PartContexts`). It gets nothing of another part.
 
-The file of a part must lie in Drey's own build or in a plugin folder of Drey. This guards against a wrong file, not against an attacker: a part runs with all rights of the user, as every plugin does.
+The file of a part must lie in Drey's own build, in a plugin folder of Drey, or among the copies of plugins in the service's own folder. A copy is loaded only while the plugin it was made from is there. This guards against a wrong file, not against an attacker: a part runs with all rights of the user, as every plugin does.
 
 A new version of one part makes the whole service hand over, because all parts live in one process. For the same reason a crash or an endless loop in one part takes the others with it. No limit helps against that.
 
@@ -139,10 +143,10 @@ In the third case the switch goes off as well. A plugin that is switched on agai
 
 - A plugin failed to start, needs a newer Drey, or lies on the disk and cannot be read. That may be the one with the part. A plugin whose folder is not there counts as removed.
 - The part of a plugin that is switched off stays in the running service, because another Drey is connected or you kept it (`LeftOnParts`).
-- The entry starts the service of another Drey. `autostartOwner` tells a Drey by its own service file and its plugins folder, so a second checkout on the same data does not touch the entry of the first.
+- The entry starts the service of another Drey. `autostartOwner` tells a Drey by its program, or by its service file where the service is not a copy, and by its plugins folder, so a second checkout on the same data does not touch the entry of the first.
 - A second Drey runs on the same data. It leaves the entry to the first.
 
-When the service file of the other Drey, or every part its entry names, is gone from the disk, the entry can start nothing and goes too, unless a service still runs. So an entry does not outlive a Drey that was moved or deleted. A drive that is not connected does not count as gone.
+When the program or the service file of the other Drey, or every part its entry names, is gone from the disk, the entry can start nothing and goes too, unless a service still runs. So an entry does not outlive a Drey that was moved or deleted. A drive that is not connected does not count as gone.
 
 An entry that Windows keeps is logged and shown as an error, and the next start of Drey tries again.
 
@@ -180,6 +184,7 @@ Icon and window hold nothing but which news were told. Every number comes from t
 | [ADR-0092](../../../09_architecture_decisions/0092-drey-service-the-shipped-background-process.md) | There is one background process, it is visible, and how long it stays |
 | [ADR-0145](../../../09_architecture_decisions/0145-drey-service-is-dreys-a-plugin-adds-its-part.md) | The service is Drey's, and how a plugin gets work into it |
 | [ADR-0141](../../../09_architecture_decisions/0141-one-read-point.md) | A part reads notes only by the one place that judges it |
+| [ADR-0164](../../../09_architecture_decisions/0164-drey-service-runs-from-a-folder-of-its-own.md) (proposed) | On Windows the service runs from its own folder, and an update that does not change it leaves it alone |
 
 ## Risks and technical debt
 
