@@ -1072,28 +1072,78 @@ to the workspace as a folder of its own.
 
 ### The architecture of a project {#architecture}
 
-Drey can draw how the parts of a program work together, read from its code. Tick
+Drey can show what a program does and how its parts work together, read from its
+code. Tick
 *Show the architecture of a project* under Settings → *Panels and plugins* →
 *Architecture*. A view *Architecture* then stands in the title bar and in the
 left rail. It needs a Git repository with TypeScript or JavaScript in the open
 workspace.
 
-Type a name into *Find a component*. The picture shows the component in the
-middle, at the left who uses it, at the right what it uses. On each arrow stands
-the method that is called; *+3 more* means that there are further ones.
+At the left, under *What it does*, stand the functions of the program, such as
+*Save a note*. Choose one: the picture shows the components that take part, each
+in the lane where it runs, and at the right you read *The way, step by step*.
+The numbers in the picture are those of the steps.
+
+- **Click a step** to see where in the picture it happens. *Side ways* below are
+  what happens only sometimes.
+- **Click a component or a label** to read what it decides, its methods, who
+  calls it and where, what goes over and what comes back. *The way, step by step*
+  above it leads back. *Open in the document* opens the page where it speaks of it.
+- **System**, **Building block** and **Component** above the picture change how
+  close you look. *System* shows the large parts of the whole project: a click on
+  one says which functions lead there. *Component* shows the inside of the
+  component you clicked: its methods, who calls them and whom they call.
+- **Click a line number** to open the code at that line.
+- **Side ways** draws them in the picture, paler. If there are too many lines,
+  they are off at first. **All connections** draws also what no step uses, and
+  **Step numbers** hides or shows the numbers.
+- **All calls, as they stand in the code**, below the steps, lists every call
+  from the first step on, in the order of the source text.
+- **Document** opens the page that describes the function.
+- **"Not found in the code"** at a step means: the text says so, but the code
+  does not, or not any more.
+
+Somebody has to write down which functions there are. The form is described in
+`specs/architecture-pictures.md` of the Drey source code. If a project has none,
+Drey says so, and you can still look at each component.
+
+**For any component** type its name into *Find a component*, below the list. The
+picture shows the component in the middle, at the left who uses it, at the right
+what it uses. On each arrow stands the method that is called; *+3 more* means
+that there are further ones.
 
 - **Click** a component or an arrow to see all of it at the right. *Show its own
-  picture* puts a component in the middle, the arrow at the top left goes back.
+  picture* puts a component in the middle, *Back* above the picture goes back.
 - **"12 more"** below a folder are components there was no room for. A click
   lists them.
 - **A planned change** is a Markdown file whose name ends in `.change.md`.
   Right-click it in *Files* → *Show in Architecture*, or take the same row in
-  the `⋯` menu above its text. This works with the setting off as well. What is
-  not built yet is dashed, what changes has a coloured frame, what goes is
-  struck through. If the file does not keep the form of a planned change, Drey
+  the `⋯` menu above its text. This works with the setting off as well. If the file does not keep the form of a planned change, Drey
   says which line is wrong.
 - **At the top right** stands the commit the picture was read from. Only what is
-  committed is in it. The button beside it reads the code again.
+  committed is in it. If files in your folder differ from that commit, it says
+  how many, and a pencil marks them in the picture of a function: a line number
+  can be wrong there. The button beside it reads the code again.
+- **"Not read in full"** at the top means that something may be missing in this
+  picture. All files with such a gap are listed below the functions at the left.
+
+**A planned change** is drawn into the picture of the function it touches. What
+is not built yet is hatched and dashed, what changes has a coloured frame, what
+goes is struck through. If no function has these components, you see them with
+their neighbours instead.
+
+- **The report** above the picture says why, what is new, changed and gone, who
+  else is affected and which decisions it rests on. What does not fit the code
+  stands on top in red; *line 12* opens that line of the plan. *May use* means that
+  the code does not say which of several is called there. The arrow beside
+  the title folds the report, the cross at the right closes the change.
+- **Click a name** in the report or in the picture: at the right opens the page of
+  `docs/architecture` that the change alters, at the place that speaks of it. If
+  several pages do, their title opens a list. If the new text does not fit into the
+  page, you read the reason instead.
+- ***Changes*** marks the words that change, ***Final*** shows the page as it will
+  read, and the two arrows go from one change to the next.
+- ***Details*** beside *Page* shows the steps, or what you clicked.
 
 Drey reads the code when you open the view and the commit is a new one. For a
 large project this takes about ten seconds and a gigabyte of memory; the button

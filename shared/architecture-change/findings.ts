@@ -63,6 +63,8 @@ const RULES = {
 
   no_component: notFound((name) => `${name} was not found among the exported names.`),
   no_member: notFound((name, other) => `${name} was not found among the public members of ${other}.`),
+  member_hidden: noted((name, other) => `${name} is private in ${other}: no other component can call it.`),
+  hidden_used: contradicts((name, other) => `${name} is private in ${other}, and no line says that this changes.`),
   not_checked: noted((name) => `${name} was not checked: the facts of the code hold no channels and no commands.`),
   not_all_read: noted((name, other) => `${name} could not be checked in full, as some of the code was not read: ${other}`),
   edge_known: noted((name, other) => `The file of ${name} has to do with ${other} already. Whether ${name} uses it in this way was not checked.`),
@@ -76,7 +78,7 @@ const RULES = {
   no_decision: contradicts((name) => `There is no decision ${name}.`),
   decision_ended: contradicts((name, other) => `${name} does not hold any more. Its status is "${other}".`),
   decision_not_accepted: noted((name, other) => `The status of ${name} is "${other}".`),
-  text_names_unknown: noted((name) => `These names of the new text were not found among the exported names, and the page does not have them today: ${name}`),
+  text_names_unknown: noted((name) => `These names of the new text were not found in the code, and the page does not have them today: ${name}`),
   text_names_gone: noted((name) => `The new text still names ${name}, which goes.`),
   text_without_new: noted((name) => `No page text names the new component ${name}.`),
 

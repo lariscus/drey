@@ -1,0 +1,25 @@
+{
+  "name": "Drey",
+  "page": "docs/architecture/README.md",
+  "parts": [
+    {"name": "Window", "column": 0, "row": 0, "does": "what you see", "folders": ["src"], "page": "docs/architecture/building-blocks/shell/README.md"},
+    {"name": "Main process", "column": 1, "row": 0, "does": "files, models, plugins", "folders": ["electron"], "page": "docs/architecture/README.md"},
+    {"name": "Drey Service", "column": 2, "row": 0, "does": "saves for the phone", "folders": ["packages/drey-service"], "page": "docs/architecture/building-blocks/drey-service/README.md"},
+    {"name": "Plugins, window side", "column": 0, "row": 1, "does": "panels and settings", "folders": ["plugins/*/renderer"], "page": "docs/architecture/building-blocks/plugins/README.md"},
+    {"name": "Plugins, main side", "column": 1, "row": 1, "does": "the work behind them", "folders": ["plugins/*/main"], "page": "docs/architecture/building-blocks/plugins/README.md"},
+    {"name": "Text and card surfaces", "column": 0, "row": 2, "does": "editor, cards, boards", "folders": ["libs"], "page": "docs/architecture/building-blocks/shell/README.md"},
+    {"name": "Shared logic", "column": 1, "row": 2, "does": "what both sides know", "folders": ["shared"], "page": "docs/architecture/README.md"},
+    {"name": "Package workspace", "column": 2, "row": 1, "does": "writes, locks, history", "folders": ["packages/workspace"], "page": "docs/architecture/building-blocks/vault-layer/README.md"}
+  ],
+  "ipc": { "window": "Window", "main": "Main process" },
+  "sdk": { "folder": "shared/plugin-api", "serves": { "Plugins, window side": "Window", "Plugins, main side": "Main process" } },
+  "quiet": [
+    "Window > Package workspace",
+    "Package workspace > Shared logic",
+    "Drey Service > Shared logic",
+    "Plugins, main side > Package workspace",
+    "Plugins, window side > Plugins, main side",
+    "Plugins, window side > Window",
+    "Plugins, window side > Package workspace"
+  ]
+}

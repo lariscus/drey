@@ -45,6 +45,7 @@ import { documentMenuRows } from '../editor-context-menu/context-menu-groups';
 import type { SlashFormattingToolbar } from './slash-commands';
 import type { ToolbarDocumentRow } from './toolbar-items';
 import { metaBarActionsOf, metaBarLinesOf, type MetaBarAction } from './meta-bar-actions';
+import { revealLine } from './revealed-line';
 
 /** The path's distance from the pane's edge while the text column gives no reading: the bar's own margin. */
 const PATH_EDGE = 16;
@@ -626,7 +627,7 @@ export class Editor implements AfterViewInit, OnDestroy {
     view.focus();
   }
 
-  /** Puts the caret at the start of 1-based `line` and scrolls it into view. */
+  /** Leads to 1-based `line`: see `revealLine`. */
   private applyRevealRequest(request: { id: number; key: string; line: number }): void {
     const view = this.view;
     if (!view || !this.editor.claimRevealRequest(request.id)) {
@@ -638,7 +639,7 @@ export class Editor implements AfterViewInit, OnDestroy {
     const doc = view.state.doc;
     const lineNo = Math.min(Math.max(1, request.line), doc.lines);
     const anchor = doc.line(lineNo).from;
-    view.dispatch({ selection: { anchor }, scrollIntoView: true });
+    revealLine(view, anchor);
     view.focus();
   }
 

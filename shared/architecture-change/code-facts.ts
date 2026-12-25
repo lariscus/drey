@@ -8,6 +8,15 @@ export interface CodeFacts {
   readonly decisions: readonly KnownDecision[];
   /** What the reading left out, each as a path or in a few words; empty when nothing is missing. */
   readonly leftOut: readonly string[];
+  /** By the name that is called, `*` for one that is only known at run time: calls nobody could place. */
+  readonly unsure?: Readonly<Record<string, readonly CodeSpot[]>>;
+}
+
+/** A line of the code, and the exported name it stands in; null = in none. */
+export interface CodeSpot {
+  readonly file: string;
+  readonly line: number;
+  readonly name: string | null;
 }
 
 export interface ExportedName {
@@ -15,8 +24,14 @@ export interface ExportedName {
   readonly file: string;
   /** Its public members. */
   readonly members: readonly string[];
+  /** Those that are private or protected. */
+  readonly hidden?: readonly string[];
   /** The other files that use the name. */
   readonly users: readonly string[];
+  /** By member: those of them that use it for sure. */
+  readonly memberUsers?: Readonly<Record<string, readonly string[]>>;
+  /** It can have more members than are listed: it takes some over, or its type is not written out. */
+  readonly isOpen?: true;
 }
 
 export interface KnownDecision {

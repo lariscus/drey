@@ -124,7 +124,7 @@ api.commands.run('terminal.typeCommand', { command, cwd });
 
 ## Showing a planned change
 
-If your plugin has a planned change of an architecture, the Architecture plugin draws the picture around it: the components the change names, who uses them and what they use. The command wakes that plugin, also when its setting is off.
+If your plugin has a planned change of an architecture, the Architecture plugin draws it into the picture of the function it touches, or shows the components it names with their neighbours, with the report above and the changed page beside it. The command wakes that plugin, also when its setting is off.
 
 ```ts
 if (api.commands.has('architecture.showChange')) { // false: leave the action out

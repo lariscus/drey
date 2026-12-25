@@ -1,7 +1,7 @@
 [
   {"to":"libs/cards/src/change-report-page.css","names":null,"runtime":true,"test":false},
   {"to":"libs/cards/src/change-report.css","names":null,"runtime":true,"test":false},
-  {"to":"libs/cards/src/change-report.ts","names":["createChangeReport"],"runtime":true,"test":false},
+  {"to":"libs/cards/src/change-report.ts","names":["createChangedPage","createChangeReport"],"runtime":true,"test":false},
   {"to":"libs/cards/src/modal-focus.ts","names":["holdModalFocus"],"runtime":true,"test":false},
   {"to":"libs/cards/src/plan-card.css","names":null,"runtime":true,"test":false},
   {"to":"libs/cards/src/plan-card.ts","names":["createPlanCard"],"runtime":true,"test":false},

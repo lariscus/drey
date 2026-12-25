@@ -7,12 +7,13 @@
  *
  * All its words come from a model and are drawn as text only.
  */
-import type { ChangeReportCallbacks, ChangeReportView } from '../../../shared/cards';
-import { changeReportOf, type ChangeReport, type ReportState } from '../../../shared/cards/change-report-model';
+import { changesOn } from '../../../shared/architecture-change';
+import type { ChangedPageView, ChangeReportCallbacks, ChangeReportView } from '../../../shared/cards';
+import { changeReportOf, isLoud, type ChangeReport, type ReportState } from '../../../shared/cards/change-report-model';
 import type { MessageKey } from '../../../shared/i18n';
-import type { ChangeReportHandle } from '../../../shared/plugin-api/renderer';
+import type { ChangedPageHandle, ChangeReportHandle } from '../../../shared/plugin-api/renderer';
 import { ChangeReportActions } from './change-report-actions';
-import { el, findingsList, focusIn, sign, words, type ChangeReportDeps } from './change-report-dom';
+import { button, el, findingsList, focusIn, sign, words, type ChangeReportDeps } from './change-report-dom';
 import { ChangeReportPage } from './change-report-page';
 import { drawParts } from './change-report-rows';
 
@@ -52,9 +53,10 @@ class ChangeReportCard implements ChangeReportHandle {
   }
 
   update(view: ChangeReportView): void {
-    const report = changeReportOf(view);
+    const { onConfirm, onSendBack, onShowPicture, onShowPlace } = this.callbacks;
+    const report = changeReportOf(view, onShowPlace !== undefined);
     // What the owner reads is drawn again only when it says something else: his place on a page stays.
-    const now = JSON.stringify([view.change, view.notAffected]);
+    const now = JSON.stringify([view.change, view.notAffected, view.inPicture, view.alsoServes, view.otherUsers]);
     if (now !== this.shown || view.key !== this.key) {
       const refocus = view.key === this.key ? focusIn(this.top) : null;
       this.drawPages(report, view.key === this.key);
@@ -63,7 +65,7 @@ class ChangeReportCard implements ChangeReportHandle {
       this.shown = now;
       this.key = view.key;
     }
-    const isAsking = !report.fits && Object.values(this.callbacks).some((one) => one !== undefined);
+    const isAsking = !report.fits && [onConfirm, onSendBack, onShowPicture].some((one) => one !== undefined);
     // What stays is not put in again: that would take the focus from it.
     if (!isAsking) {
       this.actions.element.remove();
@@ -93,7 +95,13 @@ class ChangeReportCard implements ChangeReportHandle {
     const title = el('h2', 'cr-title', report.title === '' ? t('cards.change.title') : words(report.title));
     title.id = this.id;
     const unread = report.unread === null ? [] : [el('p', 'cr-quiet cr-unread', t('cards.change.unread_because', { reason: words(report.unread) }))];
+    const { onShowPlace, onShowLine } = this.callbacks;
+    const isBeside = onShowPlace !== undefined;
+    this.element.classList.toggle('is-beside', isBeside);
     const goTo = (names: readonly string[]): (() => void) | null => {
+      if (onShowPlace !== undefined) {
+        return () => onShowPlace(names);
+      }
       for (const page of this.pages) {
         const at = page.placeOf(names);
         if (at !== null) {
@@ -102,18 +110,29 @@ class ChangeReportCard implements ChangeReportHandle {
       }
       return null;
     };
-    this.top.replaceChildren(el('div', 'cr-head', title, this.stateOf(report.state)), ...unread, ...findingsList(this.deps, report.findings), drawParts({ ...this.deps, goTo }, report.parts));
+    const lineOf = onShowLine === undefined ? undefined : (line: number): HTMLElement => button('cr-link', () => onShowLine(line), t('cards.change.line', { line }));
+    this.top.replaceChildren(el('div', 'cr-head', title, this.stateOf(report, isBeside)), ...unread, ...findingsList(this.deps, report.findings.filter((one) => !isBeside || isLoud(one)), lineOf), drawParts({ ...this.deps, goTo, beside: isBeside ? this.callbacks : null }, report.parts), ...(isBeside ? findingsList(this.deps, report.findings.filter((one) => !isLoud(one)), lineOf) : []));
   }
 
-  private stateOf({ kind, n }: ReportState): HTMLElement {
+  /** Above a picture what does not fit is counted as one, and what was not read in full is said where it counts: at who is affected. */
+  private stateOf({ state, findings }: ChangeReport, isBeside: boolean): HTMLElement {
     const { t, icon } = this.deps;
-    const { icon: name, key } = STATES[kind];
-    const node = el('span', `cr-state is-${kind}`, icon(name, 16), el('span', '', t(key, { n })));
+    const n = isBeside && state.kind !== 'refused' ? findings.filter(isLoud).length : 0;
+    if (n > 0) {
+      return el('span', 'cr-state is-wrong', icon('circle-alert', 16), el('span', '', t('cards.change.state.wrong', { n })));
+    }
+    const kind = isBeside && state.isOnlyLeftOut === true ? 'agrees' : state.kind;
+    const { icon: name, key } = state.isNames === true ? { icon: 'circle-alert', key: 'cards.change.state.names' as const } : STATES[kind];
+    const node = el('span', `cr-state is-${kind}`, icon(name, 16), el('span', '', t(key, { n: state.n })));
     node.title = t('cards.change.state.hint');
     return node;
   }
 
   private drawPages(report: ChangeReport, isSame: boolean): void {
+    if (this.callbacks.onShowPlace !== undefined) {
+      this.pagesElement.remove();
+      return;
+    }
     const { t } = this.deps;
     const before = (isSame ? this.pages : []).map((page) => ({ page, refocus: focusIn(page.element) }));
     this.pages = report.pages.map((page) => new ChangeReportPage(this.deps, page));
@@ -128,6 +147,29 @@ class ChangeReportCard implements ChangeReportHandle {
       }
     }
   }
+}
+
+/** One page without the report around it. */
+export function createChangedPage({ page, isPlanned, isFinal = false }: ChangedPageView, deps: ChangeReportDeps): ChangedPageHandle {
+  const places = changesOn(page).length;
+  const drawn = new ChangeReportPage(deps, { path: page.path, title: page.title, fate: 'changed', page, places, findings: [] }, isPlanned ? 'alone' : 'plain');
+  drawn.like({ isOpen: true, isFinal });
+  const element = el('div', 'cr', drawn.element);
+  return {
+    element,
+    get isFinal() {
+      return drawn.isFinal;
+    },
+    goTo: (names) => {
+      const at = names.length === 0 ? (changesOn(page)[0] ?? null) : drawn.placeOf(names);
+      if (at !== null) {
+        drawn.goTo(at);
+      }
+      return at !== null;
+    },
+    takeTools: () => el('div', 'cr is-apart', drawn.takeTools()),
+    dispose: () => element.remove(),
+  };
 }
 
 /** `callbacks` with no action at all make a card that is only read. */

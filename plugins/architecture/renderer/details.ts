@@ -1,91 +1,37 @@
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
-import type { Doubts, FoundComponent } from '../shared/messages';
+import type { Doubts } from '../shared/messages';
 import type { Component, Link, Picture } from '../shared/picture';
 import type { Chosen } from './canvas';
 import { button, el, named, setClosed } from './dom';
+import { componentList } from './find';
 import { folderName, subOf, wayName, wayNote } from './words';
 
 export interface DetailsActions {
   /** A picture of its own for a component. */
   show(id: string): void;
-  search(letters: string): Promise<readonly FoundComponent[]>;
   doubts(id: string): Promise<Doubts | null>;
 }
 
-/** Beside the picture: the search for a component, and what there is to say about what was clicked. */
+/** Beside the picture of some components: what there is to say about what was clicked. */
 export class Details {
-  readonly element: HTMLElement;
-  private readonly field = el('input', 'architecture-search');
-  private readonly body = el('div', 'architecture-details-body');
-  private asked = 0;
-  private last: () => void = () => this.body.replaceChildren();
-
   constructor(
     private readonly api: DreyPluginApi,
+    private readonly body: HTMLElement,
     private readonly actions: DetailsActions,
-  ) {
-    const name = api.i18n.t('architecture.bar.search');
-    this.field.type = 'search';
-    this.field.placeholder = name;
-    this.field.setAttribute('aria-label', name);
-    this.field.addEventListener('input', () => void this.search());
-    this.field.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === 'ArrowDown') {
-        event.preventDefault();
-        this.body.querySelector('button')?.[event.key === 'Enter' ? 'click' : 'focus']();
-      }
-    });
-    this.element = el('aside', 'architecture-details', this.field, this.body);
-  }
-
-  /** Searching needs facts. */
-  setReady(isReady: boolean): void {
-    this.field.disabled = !isReady;
-    this.field.title = isReady ? '' : this.api.i18n.t('architecture.bar.no_facts');
-  }
-
-  show(chosen: Chosen | null, picture: Picture): void {
-    this.field.value = '';
-    this.asked += 1;
-    this.last = () => this.draw(chosen, picture);
-    this.last();
-  }
-
-  /** There is no picture. What is being searched stays. */
-  clear(): void {
-    this.last = () => this.body.replaceChildren();
-    if (this.field.value === '') {
-      this.last();
-    }
-  }
+  ) {}
 
   private hint(): void {
     this.body.replaceChildren(el('p', 'architecture-quiet', this.api.i18n.t('architecture.details.hint')));
   }
 
-  private async search(): Promise<void> {
-    const asked = (this.asked += 1);
-    const letters = this.field.value.trim();
-    if (letters === '') {
-      this.last();
-      return;
-    }
-    const found = await this.actions.search(letters);
-    if (asked === this.asked) {
-      const { t } = this.api.i18n;
-      const head = found.length === 0 ? t('architecture.bar.search_none') : t('architecture.details.found', { n: found.length });
-      this.body.replaceChildren(el('p', 'architecture-quiet', head), this.list(found));
-    }
-  }
-
-  private draw(chosen: Chosen | null, picture: Picture): void {
+  show(chosen: Chosen | null, picture: Picture): void {
     if (chosen === null) {
       this.hint();
     } else if (chosen.kind === 'rest') {
       const { side, folder, names } = chosen.rest;
       const { t } = this.api.i18n;
       const place = { folder: folderName(this.api, folder) };
-      this.body.replaceChildren(el('h3', '', side === 'left' ? t('architecture.details.rest_left', place) : t('architecture.details.rest_right', place)), this.list(names));
+      this.body.replaceChildren(el('h3', '', side === 'left' ? t('architecture.details.rest_left', place) : t('architecture.details.rest_right', place)), componentList(names, (id) => this.actions.show(id)));
     } else if (chosen.kind === 'link') {
       const link = picture.links.find(({ from, to }) => from === chosen.from && to === chosen.to)!;
       const names = { from: nameIn(picture, link.from), to: nameIn(picture, link.to) };
@@ -139,10 +85,6 @@ export class Details {
       ...(doubts === null || doubts.calls === 0 ? [] : [el('p', 'architecture-quiet', t('architecture.details.doubt_calls', { n: doubts.calls }))]),
       ...(doubts?.template === true ? [el('p', 'architecture-quiet', t('architecture.details.doubt_template'))] : []),
     ];
-  }
-
-  private list(found: readonly FoundComponent[]): HTMLElement {
-    return el('div', 'architecture-found', ...found.map(({ id, name, file }) => button('architecture-row', () => this.actions.show(id), named('strong', '', name), named('span', 'architecture-path', file))));
   }
 }
 

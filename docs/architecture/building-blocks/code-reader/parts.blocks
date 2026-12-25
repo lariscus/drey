@@ -7,6 +7,6 @@ Drey / Code reader
   compareTrees [across]: what changed between two commits
   --
   DeclarationReader, UsageReader: exported names, who uses whom
-  CallReader, StandIns: who calls which member, also through an interface
+  CallReader, StandIns, TypePairs: who calls which member, also through an interface
   ChannelReader: the channels between processes
 below: git: gives the files of a commit | TypeScript: ships beside the program

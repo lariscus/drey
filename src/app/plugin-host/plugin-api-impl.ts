@@ -82,7 +82,7 @@ import { isAbsoluteNotePath } from '../../../shared/conversation';
 import { browserNotificationApi, showOsNotification } from './os-notify';
 import { dreyHighlightStyle } from '@markdown-surface/editor-theme';
 import { mermaidConfigFor } from '@markdown-surface/live-preview/mermaid-widget';
-import { createChangeReport } from '@cards/change-report';
+import { createChangedPage, createChangeReport, type ChangeReportDeps } from '@cards/change-report';
 import { createDecisionCard } from '@cards/decision-card';
 import { createQuestionCard } from '@cards/question-card';
 import { createPlanCard } from '@cards/plan-card';
@@ -212,6 +212,14 @@ export class PluginApiFactory {
    * puts each panel into its stored place as the panel arrives (`DockService.storedActive`).
    */
   private readonly dock = inject(DockService);
+
+  /** What the report of a planned change and its pages are drawn with. */
+  private changeReportDeps(): ChangeReportDeps {
+    const t: ChangeReportDeps['t'] = (key, params) => this.i18n.facade.t(key, params);
+    const icon = (name: string, size?: number): SVGElement => createIconElement(name, size);
+    const render = (source: string, near: HTMLElement): ReturnType<DiagramFrame['draw']> => this.answerDiagrams.draw(source, mermaidConfigFor(near), near);
+    return { t, icon, diagram: (source, asText) => diagramBlock({ t, icon, render }, source, asText) };
+  }
 
   create(
     plugin: PluginDescriptorForRenderer,
@@ -649,12 +657,8 @@ export class PluginApiFactory {
         createDecisionCard: (view, callbacks, begun) => createDecisionCard(view, { t: (key, params) => this.i18n.facade.t(key, params), icon: (name, size) => createIconElement(name, size) }, callbacks, begun),
         // req-896: the one plan card, its words from the catalog and its icons the host's.
         createPlanCard: (view, callbacks) => createPlanCard(view, { t: (key, params) => this.i18n.facade.t(key, params), icon: (name) => createIconElement(name) }, callbacks),
-        createChangeReport: (view, callbacks) => {
-          const t: typeof this.i18n.facade.t = (key, params) => this.i18n.facade.t(key, params);
-          const icon = (name: string, size?: number): SVGElement => createIconElement(name, size);
-          const render = (source: string, near: HTMLElement): ReturnType<DiagramFrame['draw']> => this.answerDiagrams.draw(source, mermaidConfigFor(near), near);
-          return createChangeReport(view, { t, icon, diagram: (source, asText) => diagramBlock({ t, icon, render }, source, asText) }, callbacks);
-        },
+        createChangeReport: (view, callbacks) => createChangeReport(view, this.changeReportDeps(), callbacks),
+        createChangedPage: (view) => createChangedPage(view, this.changeReportDeps()),
         terminal: this.terminals,
         setPanelMaximized: (widgetId, maximized) => this.dock.setMaximized(widgetId, maximized),
         panelMaximized: (widgetId) => this.dock.isMaximized(widgetId),

@@ -36,14 +36,16 @@ export class Waking {
 
   /** Shows a change; answers null, or a sentence that says why not. */
   async show(payload: unknown): Promise<string | null> {
-    const { text, root, vaultId } = (typeof payload === 'object' && payload !== null ? payload : {}) as { readonly text?: unknown; readonly root?: unknown; readonly vaultId?: unknown };
+    const { text, root, vaultId, path } = (typeof payload === 'object' && payload !== null ? payload : {}) as { readonly text?: unknown; readonly root?: unknown; readonly vaultId?: unknown; readonly path?: unknown };
     const taken = await this.requests.take({ text, root, vaultId });
     if ('refused' in taken) {
       return this.refusal(taken);
     }
     this.hasChange = true;
     this.settle();
-    await this.view!.showChange(taken.project, String(text));
+    const folder = taken.project.folders.find((one) => one.vaultId === vaultId);
+    const file = typeof path !== 'string' || folder === undefined ? null : folder.path === '' ? path : `${folder.path}/${path}`;
+    await this.view!.showChange(taken.project, String(text), file);
     this.api.ui.switchView(VIEW);
     return null;
   }
@@ -81,7 +83,7 @@ export class Waking {
     this.handle = this.api.ui.registerView({
       id: VIEW,
       label: this.api.i18n.t('architecture.title'),
-      icon: 'layers',
+      icon: 'shapes',
       order: 60,
       mount: (host, size) => {
         host.append(view.element);

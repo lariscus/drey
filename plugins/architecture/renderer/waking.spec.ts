@@ -14,7 +14,7 @@ let answers: Record<string, unknown>;
 
 beforeEach(() => {
   [asked, views, commands] = [[], [], new Map()];
-  answers = { projects: [], take: { project: { root: 'C:/p', name: 'p' } }, look: { title: 'A change', picture: { middle: [], left: [], right: [], links: [], rest: [], noRoom: [] } } };
+  answers = { projects: [], take: { project: { root: 'C:/p', name: 'p', folders: [] } }, look: { title: 'A change', picture: { middle: [], left: [], right: [], links: [], rest: [], noRoom: [] } } };
   const given = {
     backend: { invoke: async (method: string) => (asked.push(method), answers[method] ?? null) },
     commands: { register: (command: PluginCommand) => (commands.set(command.id, command), () => undefined) },
@@ -55,7 +55,7 @@ describe('the sleeping plugin', () => {
     answers['take'] = { refused: 'form' };
     await expect(show({ text: 'x' })).resolves.toBe('The text does not keep the form of a planned change.');
     expect(views).toEqual([]);
-    answers['take'] = { project: { root: 'C:/p', name: 'p' } };
+    answers['take'] = { project: { root: 'C:/p', name: 'p', folders: [] } };
     await expect(show({ text: 'x' })).resolves.toBeNull();
     expect(views).toEqual(['architecture']);
   });

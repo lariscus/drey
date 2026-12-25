@@ -1,28 +1,48 @@
 import type { DreyPluginApi, ViewSpaceSize } from '../../../shared/plugin-api/renderer';
-import type { Look, Project } from '../shared/messages';
+import type { Place } from '../shared/functions/function-picture';
+import type { Look, Project, Sought } from '../shared/messages';
 import { Bar } from './bar';
-import { Canvas, type Chosen } from './canvas';
+import { Beside } from './beside';
+import { ComponentView } from './component-view';
 import { Details } from './details';
 import { el } from './dom';
+import { emptyStage } from './empty-stage';
+import { Find } from './find';
+import { FunctionView } from './functions/function-view';
+import { OpenCode } from './open-code';
+import { PagePanel } from './page-panel';
+import { Report } from './report';
 import type { Requests } from './requests';
-import { Session } from './session';
+import { Session, type ShownChange } from './session';
+import { Side } from './side';
+import { SystemView } from './system/system-view';
+import { Tools } from './tools';
 
-/** Below this width the details stand under the picture. */
+/** Below this width the panel stands under the picture. */
 const NARROW = 1000;
-/** Around the picture, for the padding and a scrollbar. */
-const EDGE = 44;
+/** Below this width the left side folds by itself, so that the picture keeps its place beside the panel. */
+const TIGHT = 1240;
 
-/** The whole view: the bar, the picture and the details beside it. */
+/** The whole view: where one is, what the project does, the picture, and beside it the way or what was clicked; with a change its report above and its page beside. */
 export class ArchitectureView {
   readonly element: HTMLElement;
   private readonly session: Session;
   private readonly bar: Bar;
-  private readonly details: Details;
+  private readonly side: Side;
+  private readonly tools: Tools;
+  private readonly find: Find;
+  private readonly report: Report;
+  private readonly beside: Beside;
+  private readonly functions: FunctionView;
+  private readonly system: SystemView;
+  private readonly components: ComponentView;
   private readonly stage = el('div', 'architecture-stage');
-  private canvas: Canvas | null = null;
-  private drawn: { readonly look: Look; readonly room: number } | null = null;
-  private chosen: Chosen | null = null;
+  private readonly wayPanel = el('div', 'function-panel');
+  private readonly detailsPanel = el('div', 'architecture-details');
+  /** A name of the report that was clicked, for as long as the same thing is picked: more than the pick says. */
+  private named: { readonly pick: string; readonly sought: Sought } | null = null;
   private width = 0;
+  private drawn: Look['kind'] | null = null;
 
   /** `onChangeClosed` is told when the reader closes a change. */
   constructor(
@@ -30,14 +50,44 @@ export class ArchitectureView {
     requests: Requests,
     onChangeClosed: () => void,
   ) {
-    this.session = new Session(requests, () => this.draw());
-    this.bar = new Bar(api, this.session, () => void this.session.closeChange().then(onChangeClosed));
-    this.details = new Details(api, {
-      show: (id) => void this.session.show({ kind: 'component', id }),
-      search: (letters) => (this.session.project === null ? Promise.resolve([]) : requests.search(this.session.project.root, letters)),
-      doubts: (id) => (this.session.project === null ? Promise.resolve(null) : requests.doubts(this.session.project.root, id).catch(() => null)),
+    const session = new Session(requests, () => this.draw());
+    this.session = session;
+    const code = new OpenCode(api);
+    const open = (place: Place): void => void code.open(session.project, place);
+    const closed = (file: string): string | null => code.closed(session.project, file);
+    const showComponent = (id: string): void => {
+      this.find.clear();
+      void session.show({ kind: 'component', id });
+    };
+    // Whoever picks a function wants its picture and its way, not what he looked at in it before.
+    const showFunction = (id: string, name: string | null = null): void => {
+      this.functions.change({ inside: null, chosen: null });
+      void session.show({ kind: 'function', id }).then(() => (name === null ? undefined : this.functions.change({ inside: null, chosen: { kind: 'block', name } })));
+    };
+    const isEdited = (file: string): boolean => session.state?.read?.edited?.includes(file) === true;
+    this.bar = new Bar(api, session, { openPage: (file) => open({ file, line: 1 }), closed, inside: () => this.functions.shown?.inside ?? null });
+    this.find = new Find(api, { search: (letters) => (session.project === null ? Promise.resolve([]) : requests.search(session.project.root, letters)), show: showComponent });
+    this.side = new Side(api, session, this.find, () => this.draw(), showFunction);
+    this.functions = new FunctionView(api, this.stage, this.wayPanel, { open, closed, showComponent, isEdited, onChange: () => this.draw() });
+    this.system = new SystemView(this.stage, this.wayPanel, { api, open, closed, isEdited, showFunction }, () => this.draw());
+    this.tools = new Tools(api, session, this.functions);
+    const details = new Details(api, this.detailsPanel, {
+      show: showComponent,
+      doubts: (id) => (session.project === null ? Promise.resolve(null) : requests.doubts(session.project.root, id).catch(() => null)),
     });
-    this.element = el('div', 'architecture', this.bar.element, el('div', 'architecture-body', this.stage, this.details.element));
+    this.components = new ComponentView(api, this.stage, details, () => this.draw());
+    this.report = new Report(api, {
+      onShowPlace: (names) => this.goTo(names),
+      onOpenFile: (file, name) => open({ file, line: session.look?.change?.lines[`${file}::${name}`] ?? 1 }),
+      onShowFunction: (id) => showFunction(id),
+      onShowLine: (line) => open({ file: session.change?.file ?? '', line }),
+      close: () => void session.closeChange().then(onChangeClosed),
+    });
+    const page = new PagePanel(api, (request) => (session.project === null ? Promise.resolve(null) : requests.place({ root: session.project.root, ...request })));
+    this.beside = new Beside(api, page, () => this.draw());
+    const panel = el('aside', 'architecture-panel', this.beside.head, page.element, this.wayPanel, this.detailsPanel);
+    const columns = el('div', 'architecture-columns', el('main', 'architecture-main', this.tools.element, this.stage), panel);
+    this.element = el('div', 'architecture', this.bar.element, el('div', 'architecture-body', this.side.element, el('div', 'architecture-work', this.report.element, columns)));
     this.draw();
   }
 
@@ -46,8 +96,9 @@ export class ArchitectureView {
     void this.session.open();
   }
 
-  showChange(project: Project, text: string): Promise<void> {
-    return this.session.showChange(project, text);
+  /** `file`: where the text stands, from the top of the project. */
+  showChange(project: Project, text: string, file: string | null): Promise<void> {
+    return this.session.showChange(project, text, file);
   }
 
   resize({ width }: ViewSpaceSize): void {
@@ -61,88 +112,80 @@ export class ArchitectureView {
     this.element.remove();
   }
 
+  /** Draws anew; what had the focus has it again afterwards. */
   private draw(): void {
+    const held = this.element.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset['architectureKey'] : undefined;
     const { session } = this;
-    this.bar.draw();
-    this.details.setReady(session.state?.read != null);
+    const { change } = session;
     // A first reading ends in another picture: until then there is none, so that nothing moves under the reader.
     const isFirst = session.reading !== null && session.state?.read === null;
-    if (session.look === null || isFirst) {
-      [this.canvas, this.drawn, this.chosen] = [null, null, null];
-      this.stage.replaceChildren(this.empty());
-      this.details.clear();
-    } else {
-      this.drawPicture(session.look);
+    const look = isFirst ? null : session.look;
+    if (look?.kind === 'function') {
+      this.functions.turnTo(look.picture, look.change);
+    } else if (look?.kind === 'system') {
+      this.system.turnTo(look.picture);
+    }
+    this.element.classList.toggle('has-change', change !== null);
+    this.bar.draw();
+    this.report.draw(change, session.look?.change ?? null, session.unread);
+    this.find.setReady(session.state?.read != null);
+    this.side.draw(change !== null || (this.width > 0 && this.width < TIGHT));
+    this.tools.draw();
+    this.beside.draw(change, (session.look?.change?.checked.change.pages.length ?? 0) > 0);
+    this.wayPanel.hidden = this.beside.isPage || (look?.kind !== 'function' && look?.kind !== 'system');
+    this.detailsPanel.hidden = this.beside.isPage || look?.kind !== 'components';
+    this.drawStage(look);
+    if (look !== null) {
+      this.describe(look, change);
+    }
+    if (held !== undefined) {
+      this.element.querySelector<HTMLElement>(`[data-architecture-key="${CSS.escape(held)}"]`)?.focus({ preventScroll: true });
     }
   }
 
-  private drawPicture(look: Look): void {
-    const room = Math.max(0, (this.stage.clientWidth || this.width) - EDGE);
-    if (this.drawn !== null && this.drawn.look === look && this.drawn.room === room) {
+  private drawStage(look: Look | null): void {
+    // A picture of another kind begins at its top.
+    if (look !== null && look.kind !== this.drawn) {
+      this.drawn = look.kind;
+      this.stage.scrollTop = 0;
+      this.stage.scrollLeft = 0;
+    }
+    if (look?.kind === 'components') {
+      this.components.draw(look, this.width);
       return;
     }
-    const { picture } = look;
-    const isSame = this.drawn?.look.picture.middle[0]?.id === picture.middle[0]?.id && this.drawn?.look.title === look.title;
-    this.drawn = { look, room };
-    this.canvas = new Canvas(this.api, picture, room, (chosen) => this.choose(chosen));
-    const { scrollLeft, scrollTop } = this.stage;
-    this.stage.replaceChildren(this.canvas.element, ...this.notes(look));
-    this.stage.scrollTo?.(isSame ? { left: scrollLeft, top: scrollTop } : { left: 0, top: 0 });
-    const only = picture.middle.length === 1 ? ({ kind: 'component', id: picture.middle[0]!.id } as const) : null;
-    this.choose(isSame && isIn(this.chosen, look) ? this.chosen : only);
-    if (!isSame) {
-      this.canvas.reveal(picture.middle[0]?.id ?? '');
+    this.components.clear();
+    if (look === null) {
+      this.stage.replaceChildren(emptyStage(this.api, this.session, () => this.side.startSearch()));
+    } else {
+      (look.kind === 'system' ? this.system : this.functions).draw();
     }
   }
 
-  private choose(chosen: Chosen | null): void {
-    this.chosen = chosen;
-    this.canvas?.mark(chosen);
-    if (this.drawn !== null) {
-      this.details.show(chosen, this.drawn.look.picture);
-    }
+  private soughtOf({ kind }: Look): Sought | null {
+    return kind === 'function' ? this.functions.sought : kind === 'components' ? this.components.sought : null;
   }
 
-  private notes({ picture: { middle, links, rest, noRoom } }: Look): readonly HTMLElement[] {
-    const { t } = this.api.i18n;
-    const isKnown = middle.some(({ standing }) => standing === 'code');
-    return [
-      ...(middle.some(({ standing }) => standing === 'unread') ? [el('p', 'architecture-note', t('architecture.picture.unread_note'))] : []),
-      ...(isKnown && links.length === 0 && rest.length === 0 ? [el('p', 'architecture-note', t('architecture.picture.nobody'))] : []),
-      ...(noRoom.length === 0 ? [] : [el('p', 'architecture-note', t('architecture.picture.no_room', { names: noRoom.join(', ') }))]),
-    ];
+  /** With a change the page goes to what is picked. */
+  private describe(look: Look, change: ShownChange | null): void {
+    if (change === null) {
+      this.named = null;
+      return;
+    }
+    const picked = this.soughtOf(look);
+    this.beside.find(this.named?.pick === JSON.stringify(picked) ? this.named.sought : picked, this.session.state?.read?.at ?? '');
   }
 
-  /** Without a picture: one plain sentence that says what is missing. */
-  private empty(): HTMLElement {
-    const { t } = this.api.i18n;
-    const { projects, state, reading, unread, wanted, hasFailed } = this.session;
-    const say = (text: string): HTMLElement => this.api.ui.state({ kind: 'empty', text });
-    if (hasFailed) {
-      return this.api.ui.state({ kind: 'failed', text: t('architecture.state.failed') });
+  /** A name in the report: the component or the connection in the picture, where it stands there, and its place on the page. */
+  private goTo(names: readonly string[]): void {
+    const { look } = this.session;
+    const owner = names[0]?.split('.')[0] ?? '';
+    if (look?.kind === 'function') {
+      this.functions.pick(owner, names[0] ?? '');
+    } else if (look?.kind === 'components') {
+      this.components.pick(owner);
     }
-    if (projects?.length === 0) {
-      return say(t('architecture.state.no_project'));
-    }
-    if (state?.head === null) {
-      return say(t('architecture.unread.no_commit'));
-    }
-    if (state?.hasCode === false) {
-      return say(t('architecture.unread.no_code'));
-    }
-    if (state === null || (reading !== null && state.read === null)) {
-      return this.api.ui.state({ kind: 'loading', text: t('architecture.state.loading') });
-    }
-    if (state.read === null) {
-      return say(unread === null ? t('architecture.bar.no_facts') : t(`architecture.unread.${unread}`));
-    }
-    return say(t(wanted === null ? 'architecture.state.pick' : 'architecture.state.gone'));
+    this.named = { pick: JSON.stringify(look === null ? null : this.soughtOf(look)), sought: { names, about: [owner] } };
+    this.beside.turnTo('page');
   }
-}
-
-function isIn(chosen: Chosen | null, { picture: { middle, left, right, links } }: Look): boolean {
-  if (chosen?.kind === 'component') {
-    return [...middle, ...left, ...right].some(({ id }) => id === chosen.id);
-  }
-  return chosen?.kind === 'link' && links.some(({ from, to }) => from === chosen.from && to === chosen.to);
 }

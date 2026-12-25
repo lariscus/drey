@@ -88,6 +88,16 @@ export class CodeMap {
     return this.callers.get(id) ?? 0;
   }
 
+  /** Who calls or hands on a member of a component, `null` for any; also a place that speaks to an interface and may mean another class. */
+  callsOf(id: string, member: string | null): readonly { readonly from: string; readonly member: string; readonly may: boolean }[] {
+    const all = [...Object.entries(this.facts.calls[id] ?? {}), ...Object.entries(this.facts.hiddenCalls[id] ?? {})];
+    return all
+      .map(([name, uses]) => ({ name: name.endsWith('()') ? '' : name.replace(/^\?/, ''), uses }))
+      .filter(({ name }) => member === null || name === member)
+      .flatMap(({ name, uses }) => uses.map((use) => ({ from: placeId(use), member: name, may: use.oneOf !== undefined })))
+      .filter(({ from }) => from !== id);
+  }
+
   /** The files that use the name although no call from them was found. */
   usersOf(id: string): readonly string[] {
     const calling = new Set(this.linksOf(id).filter(({ to }) => to === id).map(({ from }) => this.get(from).file));
@@ -133,12 +143,12 @@ export class CodeMap {
     const uses = Object.entries(this.facts.calls).flatMap(([to, members]) => Object.entries(members).flatMap(([member, places]) => places.map((place) => ({ to, member, place }))));
     for (const { to, member, place } of uses) {
       if (place.through !== undefined) {
-        const key = spot(place, member, place.through);
+        const key = spot(place, place.handedAs ?? member, place.through);
         behind.set(key, (behind.get(key) ?? new Set()).add(to));
       }
     }
     for (const { to, member, place } of uses) {
-      const own = behind.get(spot(place, member, place.through ?? to))?.size ?? 0;
+      const own = behind.get(spot(place, place.handedAs ?? member, place.through ?? to))?.size ?? 0;
       const isWanted = place.through === undefined ? own !== 1 : own === 1;
       if (isWanted) {
         const how: How = place.how === 'named' ? 'hands_on' : member === '()' ? 'calls' : member === 'constructor()' ? 'creates' : 'member';

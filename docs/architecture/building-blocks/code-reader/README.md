@@ -38,9 +38,17 @@ The files come from git and not from the folder, so what is not committed plays 
 
 ### `treeFacts`: the facts of one commit
 
-`DeclarationReader` finds the exported names and their public members. `UsageReader` finds which name uses which other name. Private names stay out, so they cannot be asked for.
+`DeclarationReader` finds the exported names and their public members. `UsageReader` finds which name uses which other name. Private members are not among those a component offers. They stand apart, under `places`, with the line of every member: a plan that names one is told that it is private, and a call that stands in one is found there (`inside`). `MemberReader` adds what one wants to know of a member without opening the file: whether it is a method, the first sentence of its comment, and which other members of the same class it calls. For a function these are the helpers its file keeps to itself.
 
-`CallReader` finds who calls which member. Much code speaks to an interface and never names the class behind it. `StandIns` finds that class: it says so itself (`implements`), or an object of it is handed over where the interface is asked for. Such a call counts for the interface and for the class, and carries the name of the interface (`through`). It then means that the class can be the one called, not that it is.
+`CallReader` finds who calls which member. Much code speaks to an interface and never names the class behind it. `StandIns` finds that class: it says so itself (`implements`), or an object of it is used somewhere as the interface. Such a call counts for the interface and for the class, and carries the name of the interface (`through`). It then means that the class can be the one called, not that it is. Who answers for a class answers for what that class answers for.
+
+A function can be handed over by itself too, as in `new GuardedNoteWriter({ replace: atomicWriteFile })`. The writer calls `replace` and never names the other. `Fillings` collects what was put there, `HandedOver` follows it. The call then counts for `atomicWriteFile` and carries the name it has at the caller (`handedAs`). A small function in between is looked through as far as it calls something each time it runs. What it calls only under a condition is left out. When it calls a private member of the class that hands it over, the call stands under `hiddenCalls`, because no other component could make it.
+
+Nobody can always say which function a call reaches. So every called name has one count, `oneOf`: its own body, the subclasses and classes that answer for it, and everything that was put in its place. Two ways to the same function count once. A value nobody can follow, such as the result of a call, a condition or a spread, counts as one more, because it can be any function. No `oneOf` means: this one and no other was found.
+
+`StandIns` knows no list of places where an object changes its type. At every expression the compiler is asked which type is wanted there, and `TypePairs` compares it with the type the value has: also inside lists, maps, promises, other objects, and the arguments and answers of functions. A value of the type `any` or `unknown` that is used as an interface or a class of the tree can be anything: all members of that type get one more that nobody can follow. A function whose arguments come from somebody unknown is treated the same.
+
+`Listeners` finds who calls back. A plugin hands a function to `save.onNoteSaved`; a list in `PluginHost` keeps it; `emitNoteSaved` goes through that list and calls what is in it. The facts hold such a member with every place that handed something over (`listening`).
 
 ### `ChannelReader`: the channels between processes
 
@@ -57,9 +65,9 @@ The two places are seldom the components one wants to know about. In the window,
 | Side | What the code says | What the facts hold |
 |---|---|---|
 | Window | `exposeInMainWorld('dreyApi', { saveNote: … })`, and the interface `Window` gives `dreyApi` a type | `servedBy`: `NotesIpc.saveNote`. Whoever calls that member asks in this channel |
-| Main process | the handler returns `noteManager.saveNote(request)` and no other answer, but for a fixed one such as `null` | `answeredBy`: `NoteManager.saveNote` |
+| Main process | every answer the handler gives comes from `noteManager.saveNote(request)`, but for a fixed one such as `null` | `answeredBy`: `NoteManager.saveNote` |
 
-Both come from the compiler and never from equal names. A window that reaches its object by a cast, or a handler that puts its answer together itself, leaves the field out. The end then stays where the channel is written.
+Both come from the compiler and never from equal names. A window that reaches its object by a cast, or a handler with an answer of its own, leaves the field out. The end then stays where the channel is written.
 
 ## What the facts do not know
 
@@ -91,4 +99,5 @@ TypeScript is a tool of the checkout and no dependency of the app. `scripts/bund
 ## Risks and technical debt
 
 - The rule for channels goes by names. An object that is called `webContents` and is none would count as one.
-- A class handed over by a path the compiler cannot type, such as a list of an installed package, is not found behind its interface. Nothing in the facts points that out.
+- A class handed over by a path the compiler cannot type, such as a list of an installed package, is not found behind its interface. Where the value comes back under the type of the interface, the count says that there is one more, but not which.
+- What an HTML template hands to a component, and what Angular is told to give in place of a class (`useClass`), changes no count.

@@ -36,13 +36,29 @@ export class MemberNames {
   placeOf(node: ts.Node): CodePlace {
     const source = node.getSourceFile();
     const at = { file: this.files.get(source) ?? '', line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1 };
+    let own: string | undefined;
     for (let outer = node.parent; outer !== undefined; outer = outer.parent) {
       const found = this.of(outer);
       if (found !== null) {
-        return { ...at, name: splitKey(found.key).name, member: this.isNoMember(outer) ? null : found.member };
+        return { ...at, name: splitKey(found.key).name, ...this.within(outer, found.member) };
       }
+      own = this.ownName(outer) ?? own;
     }
-    return { ...at, name: null, member: null };
+    return { ...at, name: null, member: null, ...(own === undefined ? {} : { inside: own }) };
+  }
+
+  private within(node: ts.Node, member: string | null): Pick<CodePlace, 'member' | 'inside'> {
+    if (member !== null || this.isNoMember(node)) {
+      return { member: this.isNoMember(node) ? null : member };
+    }
+    const inside = this.typescript.getNameOfDeclaration(node as ts.Declaration)?.getText();
+    return { member, ...(inside === undefined ? {} : { inside }) };
+  }
+
+  /** The name of a function or class that its file keeps to itself. */
+  private ownName(node: ts.Node): string | undefined {
+    const t = this.typescript;
+    return t.isFunctionDeclaration(node) || t.isClassDeclaration(node) || (t.isVariableDeclaration(node) && !this.isNoMember(node)) ? node.name?.getText() : undefined;
   }
 
   /** Code of a class outside its members, and what works out the value of a constant. */

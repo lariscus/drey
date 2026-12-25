@@ -30,13 +30,14 @@ const looksOver = (facts: TreeFacts | null): Looks =>
 const change = (...lines: string[]): string => ['# A change', '', '### Architecture change', '', '- verdict: changes', '- why: Because.', ...lines, '', '<!-- end of pages -->', ''].join('\n');
 const names = (list: readonly Component[]): string[] => list.map(({ name }) => name);
 
-async function pictureOf(facts: TreeFacts | null, text: string): Promise<Picture> {
-  return (await looksOver(facts).look('r', { kind: 'change', text }))!.picture;
+async function pictureOf(facts: TreeFacts | null, wanted: string | { readonly id: string }): Promise<Picture> {
+  const look = await looksOver(facts).look('r', typeof wanted === 'string' ? { kind: 'change', text: wanted } : { kind: 'component', ...wanted });
+  return look?.kind === 'components' ? look.picture : expect.unreachable();
 }
 
 describe('the picture of a component', () => {
   it('shows as many neighbours as can be read, and counts all others by folder', async () => {
-    const { picture } = (await looksOver(many).look('r', { kind: 'component', id: STORE }))!;
+    const picture = await pictureOf(many, { id: STORE });
     expect(picture.left).toHaveLength(9);
     const left = picture.rest.filter(({ side }) => side === 'left').flatMap((rest) => rest.names.map(({ name }) => name));
     // Drawn or counted, each once: nobody is left out in silence.
@@ -46,13 +47,13 @@ describe('the picture of a component', () => {
 
   it('counts a file that only hands the component on, also where there is room for it', async () => {
     const few = factsWith({ 'desk/index.ts': "export { FileStore } from '../packages/core/src/notes/store';\n" });
-    const { picture } = (await looksOver(few).look('r', { kind: 'component', id: STORE }))!;
+    const picture = await pictureOf(few, { id: STORE });
     expect(names(picture.left)).not.toContain('index.ts');
     expect(picture.rest).toEqual([{ side: 'left', folder: 'desk', names: [{ id: 'desk/index.ts', name: 'index.ts', file: 'desk/index.ts' }] }]);
   });
 
   it('names what is called on the arrow', async () => {
-    const { picture } = (await looksOver(many).look('r', { kind: 'component', id: STORE }))!;
+    const picture = await pictureOf(many, { id: STORE });
     expect(picture.links[0]!.ways[0]).toMatchObject({ name: 'read', how: 'member' });
   });
 

@@ -121,9 +121,10 @@ refused without reading it.
 ## Checking it
 
 `checkChange` compares a change with the facts of the code and with the pages. It reads no file: `CodeFacts` holds the
-exported names with their public members and the files that use them, the decisions, and what the reading left out.
-`changeFactsOf` of `packages/code-facts` makes them from the facts of a commit. That reader also knows who calls a member
-and which channels there are; the check does not ask for either yet.
+exported names with their public members, the names of the private ones, the files that use them and those that use one
+member for sure, the calls nobody could place, the decisions, and what the reading left out.
+`changeFactsOf` of `packages/code-facts` makes them from the facts of a commit. That reader also knows which channels
+there are; the check does not ask for them yet.
 
 - Two more weights: `contradicts` when code, decisions or pages say otherwise, and `not_found`.
 - **A name that is not among the facts is "not found among the exported names".** The check never says that it does not
@@ -134,13 +135,19 @@ and which channels there are; the check does not ask for either yet.
 - `unchecked` is a line the facts cannot settle: every line without facts, a channel or a command, a new component, a new
   use or a removal while something was left out of the reading, a member of a component that the file uses already, and a
   decision that is not accepted yet. A finding says which.
+- A private member is named as private. A new use of one is a contradiction, unless a line under `change` speaks of it.
 - A component is new only in its folder. One with the same name in another folder is noted.
 - A line that counts on something the change takes away is a contradiction, and so is a decision that does not hold any more.
-- `affected` lists the files that use what changes and that the change does not speak of. `usersUnknown` names what this
-  could not be found out for. `CodeFacts` knows who uses a component, not who uses one member of it.
-- A component that goes while a file with exported names still uses it is a contradiction. A line under `change`, `gone` or
+- `affected` lists the files that use the component that changes and that the change does not speak of. `usersUnknown`
+  names what this could not be found out for. `unsure` lists the calls nobody could place that have the name of a member
+  that changes: each can mean it. Who has facts of single calls can narrow `affected` down, and marks with `may` whoever
+  calls one of several.
+- A component or a member that goes while a file with exported names still uses it is a contradiction. A line under `change`, `gone` or
   `new` about a component of that file settles it; an `edge` line does not. A file that exports nothing, which only starts
   or passes on, is listed as affected.
+- A name in the new text of a page that is neither in the code nor on the page today is noted. `Saver.flush` is one too when
+  `Saver` has no `flush`, whoever else has; it is not said of a class that takes members over from another one. The card
+  then says how many names were not found, not that nothing contradicts the code.
 - For the pages the check asks the same code as the weaving. What would stop the weaving at that moment stands among the
   findings.
 

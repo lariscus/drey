@@ -75,7 +75,7 @@ A plugin has a part in the window, a part in the main process, or both. The wind
 | [Terminal](terminal/README.md) | Runs shells in a panel and owns their processes. Off by default | both |
 | [OCR](ocr/README.md) | Has a model read the text of a picture; puts it under the picture in a note, or into a new tab | both |
 | [Blender](blender-bridge/README.md) | Connects to a running Blender: live picture, scene switches, a conversation that works in the scene. Off by default | both |
-| [Architecture](architecture/README.md) | Draws who uses whom in the code of a project, also around a planned change. Sleeps until it is asked for | both |
+| [Architecture](architecture/README.md) | Shows what a project does, step by step, and who uses whom in its code, also around a planned change. Sleeps until it is asked for | both |
 | **Answers in chats** | | |
 | [Assistant](assistant/README.md) | Answers in chats about the notes, proposes and makes changes through the vault toolset | both |
 

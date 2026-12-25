@@ -21,7 +21,7 @@
 import type { ChatMessage, LlmCapabilities, LlmDebugEntry, ManifestView } from '../llm';
 import type { AppSettings } from './app-settings';
 import type { BudgetChange, BudgetsView, SpendReport } from '../budget';
-import type { ChangeReportCallbacks, ChangeReportView, DecisionCardCallbacks, DecisionCardView, PlanCardView, QuestionAnswer, QuestionCardCallbacks, QuestionCardView } from '../cards';
+import type { ChangedPageView, ChangeReportCallbacks, ChangeReportView, DecisionCardCallbacks, DecisionCardView, PlanCardView, QuestionAnswer, QuestionCardCallbacks, QuestionCardView } from '../cards';
 import type { DictationOutcome } from './dictation';
 import type { ElementNotesApi } from './element-note';
 /* eslint-disable drey/module-barrel -- the SDK names types only; through the barrel they would lead to Drey's inside (scripts/packages/guards.mjs) */
@@ -3104,6 +3104,12 @@ export interface DreyPluginApi {
      */
     createChangeReport(view: ChangeReportView, callbacks?: ChangeReportCallbacks): ChangeReportHandle;
     /**
+     * One page of the architecture on its own (SDK 1.233), drawn as in the report: with its changes marked or as it
+     * reads afterwards, or without a change as it is. `view.page` is what `comparePage` answers. For a caller that shows
+     * the pages beside the report (`ChangeReportCallbacks.onShowPlace`).
+     */
+    createChangedPage(view: ChangedPageView): ChangedPageHandle;
+    /**
      * The terminal seam (SDK 1.101, req-601b): xterm.js owned by the base,
      * loaded lazily on the first `create`, themed from the tokens and with
      * the terminal key filter. See `shared/plugin-api/terminal.ts`.
@@ -3380,6 +3386,18 @@ export interface ChangeReportHandle {
   update(view: ChangeReportView): void;
   /** Moves the focus to the first control. */
   focus(): void;
+  dispose(): void;
+}
+
+/** The page `ui.createChangedPage` hands back (SDK 1.233). */
+export interface ChangedPageHandle {
+  readonly element: HTMLElement;
+  /** What the reader has chosen by now: the page as it reads afterwards. */
+  readonly isFinal: boolean;
+  /** Marks the place that speaks of the first of these names and brings it on screen; without names, the first change. False: the page has none. */
+  goTo(names: readonly string[]): boolean;
+  /** Takes the steps between the changes and the switch *Changes | Final* out of the page, for a row of your own above it. */
+  takeTools(): HTMLElement;
   dispose(): void;
 }
 

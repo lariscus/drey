@@ -73,6 +73,7 @@
   color: var(--success);
 }
 
+.cr-state.is-partly,
 .cr-state.is-refused,
 .cr-state.is-contradicts,
 .cr-state.is-not_found {
@@ -177,6 +178,38 @@
 .cr-name:active,
 .cr-link:active {
   background: var(--press-bg);
+}
+
+/* Above a picture: what does not fit is red there too, and a name that is wrong is underlined as a misspelled word is. */
+.cr.is-beside .cr-state {
+  align-self: center;
+}
+
+.cr-state.is-wrong,
+.cr.is-beside .cr-finding.is-loud > .cr-sign,
+.cr .cr-wrong {
+  color: var(--danger);
+}
+
+.cr.is-beside .cr-finding.is-loud {
+  color: var(--text-primary);
+}
+
+.cr.is-beside .cr-row {
+  grid-template-columns: 108px minmax(0, 1fr);
+}
+
+.cr.is-beside .cr-row .cr-quiet {
+  color: inherit;
+}
+
+.cr.is-beside .cr-rows + .cr-findings {
+  margin-top: var(--space-2);
+}
+
+.cr .cr-wrong {
+  text-decoration: underline wavy;
+  text-underline-offset: 3px;
 }
 
 .cr-foot {

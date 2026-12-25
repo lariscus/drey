@@ -156,6 +156,31 @@
   font-size: var(--fs-small);
 }
 
+.cr-page.is-alone > .cr-page-body > .cr-text {
+  padding-left: 0;
+}
+
+.cr-page.is-alone > .cr-page-head:not([hidden]) {
+  justify-content: flex-end;
+}
+
+/* The tools in a row of their host: the steps at its left, the switch at its right. */
+.cr.is-apart {
+  flex: 1;
+}
+
+.cr.is-apart .cr-seg {
+  margin-left: auto;
+}
+
+.cr-seg-part[aria-disabled='true'] {
+  cursor: default;
+}
+
+.cr-seg-part[aria-disabled='true']:not([aria-pressed='true']) {
+  opacity: 0.6;
+}
+
 .cr-heading {
   margin: var(--space-4) 0 var(--space-2);
   color: var(--text-heading);
@@ -193,6 +218,11 @@
   border-bottom: 1px solid var(--divider-faint);
   text-align: left;
   vertical-align: top;
+}
+
+/* A word stays in one piece: a narrow page scrolls its table. */
+.cr-table :is(th, td, code) {
+  overflow-wrap: normal;
 }
 
 .cr-table th {

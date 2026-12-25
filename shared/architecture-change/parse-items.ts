@@ -14,6 +14,8 @@ const COMPONENT = new RegExp(`^(${NAME})\\s+in\\s+([^\\s;]+)\\s*(?:;\\s*(.*))?$`
 const EDGE = new RegExp(`^(${NAME})\\s*->\\s*(${NAME})(?:\\s*:\\s*(${NAME}))?$`, 'u');
 /** A component, a member of one, or the id of a channel or a command, which has colons or dots of its own. */
 const ITEM = new RegExp(`^(${NAME}(?:\\.${NAME})?|[\\w-]+(?:[.:][\\w-]+)+)(?:\\s+in\\s+([^\\s:;]+))?(?:\\s*:(?:\\s+(.*))?)?$`, 'su');
+/** At the end; the look back keeps a long run from being tried from each of its places. */
+const SLASHES = /(?<!\/)\/+$/;
 const DECISION = /^(?:(ADR-\d+)\s+(fits|replaced)|(new))\s*(?::\s*(.*))?$/s;
 
 /** `Name in folder; decides: ...; not: ...` */
@@ -23,7 +25,7 @@ export function componentOf({ value, line }: Entry): PlannedComponent | null {
   if (name === undefined || folder === undefined || parts === null) {
     return null;
   }
-  return { name, folder: folder.replace(/\/+$/, ''), decides: (parts[1] ?? '').replace(/;\s*$/, '').trim(), doesNotDecide: (parts[2] ?? '').trim(), line };
+  return { name, folder: folder.replace(SLASHES, ''), decides: (parts[1] ?? '').replace(/;\s*$/, '').trim(), doesNotDecide: (parts[2] ?? '').trim(), line };
 }
 
 /** `From -> To: member` */
@@ -35,7 +37,7 @@ export function edgeOf({ value, line }: Entry): PlannedEdge | null {
 /** `Component.member: what is said of it`, or `Component.member in file: ...` */
 export function itemOf({ value, line }: Entry): PlannedItem | null {
   const [, target, file = '', text = ''] = ITEM.exec(value) ?? [];
-  return target === undefined ? null : { target, file: file.replace(/\/+$/, ''), text: text.trim(), line };
+  return target === undefined ? null : { target, file: file.replace(SLASHES, ''), text: text.trim(), line };
 }
 
 /** What is new without being a component. */

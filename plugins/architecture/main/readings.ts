@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { FACTS_FORMAT, ReadingFailed, type CodeFactsProgram, type ReadingGap, type TreeFacts, type TreeListing } from '../../../packages/code-facts/src';
+import { FACTS_FORMAT, isProductFile, ReadingFailed, type CodeFactsProgram, type ReadingGap, type TreeFacts, type TreeListing } from '../../../packages/code-facts/src';
 import type { ProjectState, ReadingResult, Unread } from '../shared/messages';
 import { CodeMap } from '../shared/code-map';
+import { GROUP_FILE, PICTURE_FILE } from './functions/choice-files';
 import { askGit } from './git';
 
 /** The facts of a commit as they are worked with. */
@@ -15,6 +16,9 @@ export interface ReadCode {
   /** Product code in languages nobody here reads. */
   readonly unread: readonly string[];
 }
+
+/** Stands among what was not read when git did not list the files. */
+const UNLISTED = 'files in other languages, as git did not list them';
 
 /** So many commits of a project are kept. */
 const KEPT = 3;
@@ -54,13 +58,25 @@ export class Readings {
       hasCode: listing?.hasCode ?? head !== null,
       files: listing?.files.length ?? 0,
       took: code?.facts.cost.ms ?? null,
-      read: code === null ? null : { commit: code.commit, at: code.at, gaps: [...new Set([...code.unread, ...code.facts.gaps.files, ...code.facts.gaps.imports])].sort() },
+      read: code === null ? null : { commit: code.commit, at: code.at, gaps: [...new Set([...code.unread, ...code.facts.gaps.files, ...code.facts.gaps.imports])].sort(), edited: await this.edited(root, code.commit) },
     };
+  }
+
+  /** What lies in the folder and is not as the commit has it: a line of the picture can be another one there. */
+  private async edited(root: string, commit: string): Promise<readonly string[] | null> {
+    const asked = Promise.all([askGit(root, 'diff', '--name-only', '--no-ext-diff', '--no-renames', '-z', commit), askGit(root, 'ls-files', '--others', '--exclude-standard', '-z')]);
+    const answers = await asked.catch(() => [null]);
+    if (answers.includes(null)) {
+      return null;
+    }
+    const files = answers.flatMap((answer) => answer!.split('\0'));
+    return [...new Set(files)].filter((file) => isProductFile(file) || file.endsWith(GROUP_FILE) || file.endsWith(PICTURE_FILE)).sort();
   }
 
   /** The facts of the commit that is checked out, else the last ones there are. */
   async code(root: string, head?: string | null): Promise<ReadCode | null> {
-    const wanted = head === undefined ? await askGit(root, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}') : head;
+    // Without an answer the last facts there are still say something, and `state` says that the rest is unknown.
+    const wanted = head === undefined ? await askGit(root, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}').catch(() => null) : head;
     const kept = await this.kept(root);
     const best = kept.find(({ commit }) => commit === wanted) ?? kept[0];
     if (best === undefined) {
@@ -68,7 +84,9 @@ export class Readings {
     }
     if (this.open?.root !== root || this.open.code.commit !== best.commit) {
       const code = await this.load(root, best.commit, best.at);
-      this.open = code === null ? null : { root, code };
+      // What git did not say it may say the next time.
+      this.open = code === null || code.unread.includes(UNLISTED) ? null : { root, code };
+      return code;
     }
     return this.open?.code ?? null;
   }
@@ -139,7 +157,7 @@ export class Readings {
     try {
       const facts = JSON.parse(await readFile(file, 'utf8')) as TreeFacts;
       if (facts.format === FACTS_FORMAT) {
-        const unread = await this.program.listingOf(root, commit).then((listing) => listing.unread, () => []);
+        const unread = await this.program.listingOf(root, commit).then((listing) => listing.unread, () => [UNLISTED]);
         return { commit, at, facts, map: new CodeMap(facts), unread };
       }
     } catch (error) {

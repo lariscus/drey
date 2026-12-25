@@ -27,13 +27,15 @@ export class ChangeReportPage {
   private readonly fold: HTMLButtonElement;
   private readonly tools = el('div', 'cr-page-tools');
   private drawn: DrawnPage | null = null;
-  private isFinal = false;
+  isFinal = false;
   /** The place that was asked for last. */
   private at: number | null = null;
 
   constructor(
     private readonly deps: ChangeReportDeps,
     readonly page: ReportPage,
+    /** `listed`: a line of the report that opens. `alone`: open, without a name of its own. `plain`: also without a change to show. */
+    private readonly look: 'listed' | 'alone' | 'plain' = 'listed',
   ) {
     const { t, icon } = deps;
     this.body.id = `cr-page-${(nextId += 1)}`;
@@ -47,7 +49,14 @@ export class ChangeReportPage {
     this.head.append(this.fold, el('span', 'cr-quiet', about), this.tools);
     this.body.append(...this.notes(), this.text);
     this.element.append(this.head, ...findingsList(deps, page.findings), this.body);
-    this.drawTools();
+    if (look === 'listed') {
+      this.drawTools();
+      return;
+    }
+    this.element.classList.add('is-alone');
+    this.head.replaceChildren(this.tools);
+    this.head.hidden = look === 'plain';
+    this.open(true);
   }
 
   get isOpen(): boolean {
@@ -85,12 +94,18 @@ export class ChangeReportPage {
   }
 
   /** Takes over what the reader had opened when the same report is drawn again. */
-  like({ isOpen, isFinal }: ChangeReportPage): void {
+  like({ isOpen, isFinal }: Pick<ChangeReportPage, 'isOpen' | 'isFinal'>): void {
     this.isFinal = isFinal;
     this.text.classList.toggle('is-final', isFinal);
     if (isOpen) {
       this.open(true);
     }
+  }
+
+  /** The tools stand somewhere else from now on. */
+  takeTools(): HTMLElement {
+    this.head.hidden = true;
+    return this.tools;
   }
 
   private notes(): readonly HTMLElement[] {
@@ -118,8 +133,11 @@ export class ChangeReportPage {
       node.setAttribute('aria-disabled', String(off));
       return node;
     };
+    const isAsItWas = this.look === 'alone' && this.page.places === 0 && this.page.page.unseen === false;
     const part = (final: boolean, name: string): HTMLButtonElement => {
-      const node = button('cr-seg-part', () => this.show(final), name);
+      const node = button('cr-seg-part', () => (isAsItWas ? undefined : this.show(final)), name);
+      node.setAttribute('aria-disabled', String(isAsItWas));
+      node.title = isAsItWas ? t('cards.change.page.no_places') : '';
       node.setAttribute('aria-pressed', String(final === this.isFinal));
       return node;
     };
@@ -131,7 +149,7 @@ export class ChangeReportPage {
 
   /** Changes the look while the text under the reader's eyes stays where it is. */
   private show(isFinal: boolean): void {
-    const top = this.head.getBoundingClientRect().bottom;
+    const top = this.tools.getBoundingClientRect().bottom;
     const held = this.drawn?.byBlock.find((node, at) => this.page.page?.blocks[at]?.fate === 'same' && node.getBoundingClientRect().bottom > top);
     const before = held?.getBoundingClientRect().top ?? 0;
     this.isFinal = isFinal;

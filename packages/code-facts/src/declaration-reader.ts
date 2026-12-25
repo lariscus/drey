@@ -1,5 +1,7 @@
 import type ts from 'typescript';
-import type { Declaration, DeclarationKind } from './facts';
+import type { Declaration, DeclarationKind, DeclarationPlace } from './facts';
+import { firstSentence } from './first-sentence';
+import { MemberReader } from './member-reader';
 
 type Member = readonly [name: string, shape: string];
 
@@ -10,10 +12,16 @@ export class DeclarationReader {
   readonly keyOf = new Map<ts.Node, string>();
   /** `<file>::<name>` of what could not be read. */
   readonly failed = new Set<string>();
+  readonly places: Record<string, DeclarationPlace> = {};
   private readonly printer: ts.Printer;
+  private readonly inside: MemberReader;
 
-  constructor(private readonly typescript: typeof ts) {
+  constructor(
+    private readonly typescript: typeof ts,
+    checker: Pick<ts.TypeChecker, 'getSymbolAtLocation'>,
+  ) {
     this.printer = typescript.createPrinter({ removeComments: true });
+    this.inside = new MemberReader(typescript, (member) => this.isHidden(member), (name) => checker.getSymbolAtLocation(name)?.valueDeclaration);
   }
 
   read(source: ts.SourceFile, file: string): void {
@@ -120,6 +128,13 @@ export class DeclarationReader {
     const before = this.found[key]?.members ?? {}; // an interface or a function written in several pieces
     this.found[key] = { kind, members: { ...before, ...Object.fromEntries(members) } };
     this.keyOf.set(node, key);
+    const [line, last] = [this.lineOf(node, node.getStart()), this.lineOf(node, node.end)];
+    const says = firstSentence(this.typescript, node);
+    this.places[key] ??= { line, lines: last - line + 1, ...(says === '' ? {} : { says }), ...(this.typescript.isClassLike(node) ? this.inside.ofClass(node) : kind === 'function' ? this.inside.ofFunction(node) : {}) };
+  }
+
+  private lineOf(node: ts.Node, at: number): number {
+    return node.getSourceFile().getLineAndCharacterOfPosition(at).line + 1;
   }
 
   private classMembers(node: ts.ClassLikeDeclaration, source: ts.SourceFile): Member[] {

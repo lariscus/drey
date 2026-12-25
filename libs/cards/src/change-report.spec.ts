@@ -4,7 +4,7 @@ import { checkChange, parseChange, type CodeReading, type ReadPage } from '../..
 import type { ChangeReportCallbacks, ChangeReportView } from '../../../shared/cards';
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- the spec reads the real catalog; the card itself only gets `t` from its host
 import { i18n } from '../../../shared/i18n';
-import { createChangeReport } from './change-report';
+import { createChangedPage, createChangeReport } from './change-report';
 
 const PAGE = '# Saving\n\nOne class writes.\n\n1. You never write twice.\n';
 const FACTS: CodeReading = {
@@ -51,6 +51,18 @@ describe('the report of a planned change', () => {
     expect(unread.all('.cr-state.is-partly')).toHaveLength(1);
     expect(open(viewOf(chapter(['- change: Editor: x']))).part('affected')).toBe('Nobody besides what the plan names');
     expect(open(viewOf(chapter(['- change: Saver: x']))).part('affected')).toContain('Editor uses Saver');
+  });
+
+  it('names the calls nobody could place, and says of a caller that may mean another class only that', () => {
+    const change = checkChange(parseChange(chapter(['- change: Editor.open: x'])), { ...FACTS, unsure: { open: [1, 2, 3, 4].map((line) => ({ file: 'src/a.ts', line, name: null })) } }, () => PAGE);
+    expect(open({ key: 'p1', change }).part('affected')).toBe('4 calls of this name could not be traced and may mean what changes: src/a.ts:1, src/a.ts:2, src/a.ts:3, …');
+    const may = { ...change, unsure: [], affected: [{ file: 'src/b.ts', names: ['Desk'], uses: 'open', may: true as const }] };
+    expect(open({ key: 'p2', change: may }).part('affected')).toContain('Desk may use open');
+  });
+
+  it('says how many names of the page texts nobody found, and is not green then', () => {
+    const { all } = open(viewOf(chapter(['- change: Saver.save: x'], '# Saving\n\n`SaveQueue` and `Saver.flushAll()`.')));
+    expect([all('.cr-state.is-partly')[0]?.textContent, all('.cr-state.is-agrees').length]).toEqual(['2 names in the new page text were not found in the code', 0]);
   });
 
   it('puts a finding at the entry it is about, and one without a place on top', () => {
@@ -229,6 +241,49 @@ describe('a changed page', () => {
     const { all } = open(viewOf(chapter(['- change: Saver: x'], '# Saving\n\n`Saver` writes.')));
     all('[data-part="changed"] .cr-name')[0]!.click();
     expect(all('.is-target')[0]!.textContent).toContain('Saver writes.');
+  });
+});
+
+describe('a report whose pages stand beside it', () => {
+  it('lists none, hands over the names that were clicked, and still says what speaks against a page', () => {
+    const onShowPlace = vi.fn();
+    const { all, part } = open(viewOf(chapter(['- change: Saver.save: waits'], '# Saving\n\n`Saver` writes.'), FACTS, () => null), { onShowPlace });
+    expect(all('.cr-page, .cr-actions')).toHaveLength(0);
+    expect(all('.cr-finding').some((one) => one.textContent!.includes('docs/a.md'))).toBe(true);
+    all('[data-part="changed"] .cr-name')[0]!.click();
+    expect(onShowPlace).toHaveBeenLastCalledWith(['Saver.save', 'save', 'Saver']);
+    expect(part('affected')).toContain('Editor');
+    all('[data-part="affected"] .cr-name')[0]!.click();
+    expect(onShowPlace).toHaveBeenLastCalledWith(['Editor']);
+  });
+
+  it('has each finding on top with its line, marks the name that is wrong, and opens files and functions', () => {
+    const calls = { onShowPlace: vi.fn(), onShowLine: vi.fn(), onOpenFile: vi.fn(), onShowFunction: vi.fn() };
+    const view = viewOf(chapter(['- change: Saver.open: x', '- change: Saver.save: waits', '- decision: ADR-0060 fits: x']), { ...FACTS, leftOut: ['a.ts', 'b.ts'] });
+    const { all, part } = open({ ...view, notAffected: ['Clock'], inPicture: 3, alsoServes: [{ id: 'print', name: 'Print it' }] }, calls);
+    expect(all('.cr-state')[0]!.textContent).toBe('1 point does not fit the code');
+    expect(all('.cr-findings')).toHaveLength(1);
+    expect(all('.cr-wrong').map((one) => one.textContent)).toEqual(['Saver.open']);
+    expect(part('not_affected')).toBe('1 of 3 components in this picture: Clock');
+    expect(part('affected')).toContain('The same interfaces serve: Print it2 files of the project were not read in full, so something can be missing here.');
+    all('.cr-finding .cr-link')[0]!.click();
+    all('[data-part="affected"] .cr-link')[0]!.click();
+    all('[data-part="affected"] .cr-name')[0]!.click();
+    all('[data-part="decisions"] .cr-name')[0]!.click();
+    expect([calls.onShowLine.mock.calls, calls.onShowFunction.mock.calls, calls.onOpenFile.mock.calls]).toEqual([[[7]], [['print']], [['src/app/editor.ts', 'Editor'], ['docs/adr/0060-x.md', 'ADR-0060']]]);
+  });
+
+  it('gives the page on its own, which goes to a name and keeps the choice between Changes and Final', () => {
+    const page = viewOf(chapter(['- change: Saver: x'], '# Saving\n\nOne class writes.\n\n`Saver` waits.')).change.pages[0]!;
+    const deps = { t: i18n.t.bind(i18n), icon: () => document.createElement('i') };
+    const one = createChangedPage({ page, isPlanned: true }, deps);
+    document.body.append(one.element);
+    expect([one.goTo(['Nobody']), one.goTo(['Saver'])]).toEqual([false, true]);
+    expect(one.element.querySelector('.is-target')!.textContent).toContain('waits');
+    one.element.querySelectorAll<HTMLElement>('.cr-seg-part')[1]!.click();
+    expect(one.isFinal).toBe(true);
+    const next = createChangedPage({ page, isPlanned: true, isFinal: true }, deps);
+    expect(next.element.querySelector('.cr-text')!.classList.contains('is-final')).toBe(true);
   });
 });
 

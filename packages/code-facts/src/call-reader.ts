@@ -1,6 +1,7 @@
 import type ts from 'typescript';
 import type { AnyCall, CodeSymbols } from './code-symbols';
 import { FileImports } from './file-imports';
+import { push } from './push';
 
 /** One use of a declaration. */
 export interface Use {
@@ -8,6 +9,10 @@ export interface Use {
   readonly at: ts.Node;
   /** The call; null = it is only named. */
   readonly call: AnyCall | null;
+  /** The type here is one of several, and each has a declaration of its own: all of them. */
+  readonly among?: readonly ts.Declaration[];
+  /** `super.save()`: what stands behind the base class is not asked. */
+  readonly isSuper?: true;
 }
 
 /** The name `gaps.calls` has for a member that is only known at run time. */
@@ -16,6 +21,8 @@ export const ANY_MEMBER = '*';
 /** Collects every call of the tree's own code by the declaration it means, and those that mean nobody knows what. */
 export class CallReader {
   readonly uses = new Map<ts.Node, Use[]>();
+  /** By the parameter: the uses of a function under the name it was handed in as. */
+  readonly held = new Map<ts.Node, Use[]>();
   /** By the name that is called: calls of something whose type is not known. */
   readonly unsure = new Map<string, ts.Node[]>();
 
@@ -56,7 +63,9 @@ export class CallReader {
       return;
     }
     const found = this.symbols.declarationsOf(at);
-    found.filter((one) => this.isKept(one)).forEach((one) => this.add(one, { at, call }));
+    const use: Use = { at, call, ...(new Set(found.map(({ parent }) => parent)).size > 1 ? { among: found } : {}), ...(t.isPropertyAccessExpression(at.parent) && at.parent.expression.kind === t.SyntaxKind.SuperKeyword ? { isSuper: true } : {}) };
+    found.filter((one) => this.isKept(one)).forEach((one) => this.add(one, use));
+    found.filter((one) => t.isParameter(one)).forEach((one) => push(this.held, one, use));
     const isMember = !t.isIdentifier(at) || t.isPropertyAccessExpression(at.parent);
     if (found.length === 0 && isMember && at.kind !== t.SyntaxKind.SuperKeyword && !this.isFromOutside(call.expression, imports, file)) {
       push(this.unsure, (at as ts.Identifier | ts.StringLiteral).text, at);
@@ -88,7 +97,9 @@ export class CallReader {
     if (this.isNoUse(node)) {
       return;
     }
-    this.symbols.declarationsOf(at).filter((one) => this.isKept(one) && this.symbols.isFunction(one)).forEach((one) => this.add(one, { at, call: null }));
+    const found = this.symbols.declarationsOf(at);
+    found.filter((one) => this.isKept(one) && this.symbols.isFunction(one)).forEach((one) => this.add(one, { at, call: null }));
+    found.filter((one) => this.typescript.isParameter(one) && this.symbols.isFunctionType(one.type)).forEach((one) => push(this.held, one, { at, call: null }));
   }
 
   /** What `called` counts, what is set, and a name in its own declaration. */
@@ -119,14 +130,5 @@ export class CallReader {
 
   private add(declaration: ts.Node, use: Use): void {
     push(this.uses, declaration, use);
-  }
-}
-
-function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
-  const list = map.get(key);
-  if (list === undefined) {
-    map.set(key, [value]);
-  } else {
-    list.push(value);
   }
 }
