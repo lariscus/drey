@@ -134,7 +134,7 @@ function argsOf(raw: unknown): Record<string, unknown> {
 /** A step's muted meta when its answer has a better one than its first line: `2 open` for a comment read. */
 export function stepMeta(t: Translate, name: string, result: string | undefined): string | null {
   if (name === 'vault_comments' && result !== undefined) {
-    const open = /— (\d+) threads?/.exec(result);
+    const open = /(?:—|:) (\d+) threads?/.exec(result);
     return open !== null ? t('conversation.step.open', { count: Number(open[1]) }) : /has no open comments/.test(result) ? t('conversation.step.open', { count: 0 }) : null;
   }
   return null;
