@@ -46,7 +46,7 @@ export class Session {
       this.projects = await this.requests.projects();
       const still = this.projects.find(({ root }) => root === this.project?.root) ?? this.projects[0] ?? null;
       if (still?.root !== this.project?.root) {
-        this.enter(still);
+        await this.turnTo(still);
       }
       this.onChange();
       await this.load();
@@ -54,17 +54,23 @@ export class Session {
   }
 
   async choose(project: Project): Promise<void> {
-    this.enter(project);
-    await this.guarded(() => this.load());
+    await this.guarded(async () => {
+      await this.turnTo(project);
+      await this.load();
+    });
   }
 
   /** Shows a change of a project; what was on screen stays behind it. */
   async showChange(project: Project, text: string): Promise<void> {
-    if (project.root !== this.project?.root) {
-      await this.requests.stop();
-      this.enter(project);
+    const isOther = project.root !== this.project?.root;
+    if (isOther) {
+      await this.turnTo(project);
     }
     await this.show({ kind: 'change', text });
+    if (isOther) {
+      // Not waited for: the change is on screen, and reading the code can take its time.
+      void this.guarded(() => this.load());
+    }
   }
 
   async show(wanted: Wanted): Promise<void> {
@@ -96,16 +102,21 @@ export class Session {
     void this.requests.stop();
   }
 
-  private enter(project: Project | null): void {
+  /** Nobody waits for the code of a project that is left. */
+  private async turnTo(project: Project | null): Promise<void> {
+    if (this.reading !== null) {
+      await this.requests.stop();
+    }
     this.project = project;
     [this.state, this.look, this.wanted, this.unread, this.tried] = [null, null, null, null, null];
     this.earlier.length = 0;
     this.onChange();
   }
 
+  /** While a reading runs no other one starts; `read` comes back here for a project that was chosen meanwhile. */
   private async load(isAsked = false): Promise<void> {
     const project = this.project;
-    if (project === null || this.reading !== null) {
+    if (project === null) {
       return;
     }
     const state = await this.requests.state(project.root);
@@ -115,7 +126,7 @@ export class Session {
     this.state = state;
     await this.draw();
     const isNew = state.head !== state.read?.commit && state.head !== this.tried;
-    if (state.hasCode && (isAsked || isNew)) {
+    if (this.reading === null && state.hasCode && (isAsked || isNew)) {
       await this.read(project, state);
     }
   }
@@ -126,15 +137,19 @@ export class Session {
     this.onChange();
     try {
       const result = await this.requests.read(project.root);
-      if (project !== this.project) {
-        return;
+      const state = await this.requests.state(project.root);
+      if (project === this.project) {
+        [this.unread, this.state] = [result.read ? null : result.why, state];
       }
-      this.unread = result.read ? null : result.why;
-      this.state = await this.requests.state(project.root);
+    } catch (error) {
+      // A project that was left may be closed by now, and then nobody answers for it.
+      if (project === this.project) {
+        throw error;
+      }
     } finally {
       this.reading = null;
     }
-    await this.draw();
+    await (project === this.project ? this.draw() : this.load());
   }
 
   /** The last picture stands until the new one is there. */

@@ -55,7 +55,6 @@
   "architecture.way.more": "+{n, number} more",
   "architecture.way.with": "{what}, +{n, number}",
   "architecture.way.said": "{from} to {to}: {names}",
-  "architecture.bar.project_reading": "Stop the reading first",
   "architecture.bar.change": "Planned change: {title}",
   "architecture.bar.change_untitled": "Planned change",
   "architecture.bar.close_change": "Close the change",

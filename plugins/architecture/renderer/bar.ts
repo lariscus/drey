@@ -42,7 +42,7 @@ export class Bar {
     setClosed(this.back, t('architecture.bar.back'), session.canGoBack ? null : t('architecture.bar.back_none'));
     this.project.textContent = project?.name ?? '';
     this.projects.hidden = (session.projects?.length ?? 0) < 2;
-    setClosed(this.projects, t('architecture.bar.project'), reading === null ? null : t('architecture.bar.project_reading'));
+    setClosed(this.projects, t('architecture.bar.project'), null);
     const title = look?.title ?? '';
     this.title.textContent = wanted?.kind !== 'change' ? title : title === '' ? t('architecture.bar.change_untitled') : t('architecture.bar.change', { title });
     this.title.title = this.title.textContent;
@@ -102,6 +102,6 @@ export class Bar {
 
   private pickProject(): void {
     const { projects, project } = this.session;
-    this.api.ui.openPanelMenu(this.projects, (projects ?? []).map((one) => ({ kind: 'check', label: one.name, checked: one === project, run: () => void this.session.choose(one) })));
+    this.api.ui.openPanelMenu(this.projects, (projects ?? []).map((one) => ({ kind: 'check', label: one.name, checked: one.root === project?.root, run: () => void this.session.choose(one) })));
   }
 }
