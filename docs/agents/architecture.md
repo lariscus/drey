@@ -62,6 +62,7 @@ The binding detail behind the invariants in `AGENTS.md`. Read the bullet of the 
 
 ## Other programs
 
+- **Starting a program** (`shared/node/program-search.ts`): Windows takes a bare name out of the folder the program runs in first. Every process of Drey that starts programs therefore calls `searchProgramsOnPathOnly()` as its first act; what the user runs or opens (shell, command, agent, editor, git with its hooks) gets `userEnvironment()`, files go out through `openFile`. The variable does not cover a relative path, nor a bare name behind `cmd /c`, `start` or `shell: true` with the user's environment: name such a program by its full path.
 - **Office documents** open in their own program (ADR-0066): allowlist `shared/external-document.ts`, re-checked in main; never a tab; `file:` only for allowlisted local documents, never a network share.
 - **draw.io** (ADR-0064): the `drawio` plugin hosts draw.io's web app offline in an iframe (`plugin://drawio/webapp/`); diagrams are ordinary `.drawio.svg/.png` images; diagram tabs save automatically.
 - **Git vaults** (ADR-0065): the installed git via `execFile`, no shell, one queue per repository, no timeout but cancellable, never a force-push, no rebase/clone/hunk staging. A plugin that rewrote the tree calls `ctx.vault.announceChanges`. `.drafts/` and atomic temp files are never staged, stashed or listed (pathspec exclude, no `.gitignore`).

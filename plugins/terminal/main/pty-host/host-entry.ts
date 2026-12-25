@@ -1,3 +1,4 @@
+import { searchProgramsOnPathOnly } from '../../../../shared/node/program-search';
 import { HostCore } from './host-core';
 import { isHostCommand } from './host-messages';
 import { NodePtySpawner } from './node-pty-spawner';
@@ -8,6 +9,8 @@ import { NodePtySpawner } from './node-pty-spawner';
  * else, so a native crash or a flood ends this process, never the main
  * process that saves notes.
  */
+
+searchProgramsOnPathOnly();
 
 interface ParentPortLike {
   on(event: 'message', listener: (event: { data: unknown }) => void): void;

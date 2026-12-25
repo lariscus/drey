@@ -76,7 +76,7 @@ sequenceDiagram
 
 **3. The folder** (`resolveStartFolder`). Links are followed to their real place. This place must lie in a folder of the open workspace or in your home folder. A saved tab may point to a folder that is gone or no longer in the workspace. Then the pane tries the usual start folder, once, before it shows a refusal. A folder you picked with *Open in terminal* goes before the fixed folder of a profile, and no other one takes its place.
 
-**4. The variables** (`shellEnvironment`). The shell gets your environment without the variables that belong to Drey. A Drey that you start from the terminal would otherwise take itself for a part of the running one.
+**4. The variables** (`shellEnvironment`). The shell gets your environment without the variables that belong to Drey. A Drey that you start from the terminal would otherwise take itself for a part of the running one. The variable with which Drey keeps Windows from starting a program out of an opened folder goes too: in your shell `gradlew` is found in the current folder as usual.
 
 **5. The PTY host** is started by `UtilityHostLauncher`, if it does not run yet. It starts the shell and answers with its process id. The first output can be faster than this answer. `SessionRouter` keeps it until the pane knows its session.
 
