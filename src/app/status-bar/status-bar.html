@@ -14,7 +14,7 @@
     type="button"
     class="slot slot-btn update-slot"
     data-status-item="update"
-    [title]="(item.kind === 'progress' ? 'status.update.progress_tip' : 'status.update.restart_tip') | t: { version: item.version }"
+    [title]="item.tip | t: { version: item.version }"
     (click)="onUpdateClick(item.kind)"
   >
     @if (item.kind === 'progress') {

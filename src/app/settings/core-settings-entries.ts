@@ -86,8 +86,8 @@ export const CORE_ENTRIES: Readonly<Record<string, readonly SettingsSearchEntry[
   ],
   about: [
     s('updates', 'updates.check-on-start', i18n.t('settings.updates.check_on_start'), 'Automatic check, updates'),
-    s('updates', 'updates.channel', i18n.t('settings.updates.channel'), 'Stable, development, pre-release channel'),
-    s('updates', 'updates.status', i18n.t('settings.updates.check_now'), 'Update status, download, install'),
+    s('updates', 'updates.channel', i18n.t('settings.updates.channel'), 'Stable, development, pre-release channel, my versions, own versions'),
+    s('updates', 'updates.status', i18n.t('settings.updates.check_now'), 'Update status, download, install, go back, last version that worked'),
   ],
   shortcuts: [e('shortcuts', 'Keyboard shortcuts', 'Commands, chords and quick capture')],
   widgets: [e('widgets', 'Panels and plugins', 'Toggle panels and plugins')],
