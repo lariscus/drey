@@ -24,6 +24,8 @@ import { UsageReader } from './usage-reader';
 export interface SourceTree {
   readonly texts: ReadonlyMap<string, string>;
   readonly ids: ReadonlyMap<string, string>;
+  /** The paths of code that lies in the tree and is not among the texts (`isExcludedCode`). */
+  readonly excluded: readonly string[];
 }
 
 interface ReadFile {
@@ -36,7 +38,7 @@ function callFacts(typescript: typeof ts, checker: ts.TypeChecker, sources: read
   const files = new Map(sources.map(({ path, source }) => [source, path]));
   const symbols = new CodeSymbols(typescript, checker, files);
   const names = new MemberNames(typescript, declarations.keyOf, files);
-  const reader = new CallReader(typescript, symbols, (module, from) => host.fileOf(module, from) !== null || host.isLost(module, from));
+  const reader = new CallReader(typescript, symbols, (module, from) => host.fileOf(module, from) !== null || host.gapOf(module, from) !== null);
   const standIns = new StandIns(typescript, checker, symbols);
   const handsOn = new HandsOn(typescript, symbols);
   const fillings = new Fillings(typescript, symbols, standIns);
@@ -69,7 +71,7 @@ export function treeFacts(typescript: typeof ts, tree: SourceTree, library: Libr
   const paths = [...tree.texts.keys()];
   const product = paths.filter(isProductFile).sort();
   const options = compilerOptions(typescript);
-  const host = new TreeHost(typescript, tree.texts, library, options);
+  const host = new TreeHost(typescript, tree, library, options);
   const roots = [...product, ...paths.filter(isAmbientFile)].map((path) => `${TREE_ROOT}/${path}`);
   const program = typescript.createProgram(roots, options, host.host);
   const sources = product.map((path) => {
@@ -102,7 +104,7 @@ export function treeFacts(typescript: typeof ts, tree: SourceTree, library: Libr
     abilities: [...usage.abilities].sort(),
     packages: packageFacts(tree.texts),
     documents: documentFacts(tree.texts, tree.ids),
-    gaps: { imports: [...usage.lost].sort(), files: [...new Set([...broken, ...usage.computed])].sort(), names: [...declarations.failed].sort(), ...gaps },
+    gaps: { imports: usage.lost, files: broken, names: [...declarations.failed].sort(), ...gaps },
     cost: { ms: Math.round(performance.now() - started), mb: Math.round(process.memoryUsage().rss / 1e6) },
   };
 }

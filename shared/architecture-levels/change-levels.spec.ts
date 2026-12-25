@@ -5,7 +5,7 @@ import { architectureFacts, isQuiet } from './change-levels';
 
 const NOTHING: TreeChange = {
   newParts: [], goneParts: [], newRegions: [], partEdges: [], regionEdges: [], shapes: [], added: [], gone: [], abilities: [],
-  packages: [], packagesGone: [], formats: [], decisions: [], invariants: false, cycles: 0, ruleFiles: [], partsFile: false, files: ['app/a.ts'], unread: { imports: [], files: [], names: [] },
+  packages: [], packagesGone: [], formats: [], decisions: [], invariants: false, cycles: 0, ruleFiles: [], partsFile: false, levelsFile: null, files: ['app/a.ts'], unread: { imports: [], known: [], files: [], names: [] },
 };
 const APP = { part: 'app', region: 'app/x' };
 const comparedWith = (change: Partial<TreeChange>, places: ComparedTrees['places'] = { 'app/a.ts': APP }): ComparedTrees => ({ change: { ...NOTHING, ...change }, places });

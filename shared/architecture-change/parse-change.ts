@@ -1,11 +1,11 @@
+import { CHAPTER, findChapter, type FoundChapter } from './chapter-text';
 import { findingOf, type Finding, type FindingKind } from './findings';
-import { MOST_TEXT, readMarkdownPage, withoutEnd, type MarkdownPage, type PageHeading } from './markdown-page';
+import type { MarkdownPage, PageHeading } from './markdown-page';
 import { askOf, componentOf, decisionOf, edgeOf, entriesIn, FORMS, itemOf, memberItemOf, type Entry } from './parse-items';
-import { endMark, firstMark, PageTexts, strayMarks } from './parse-pages';
+import { firstMark, PageTexts, strayMarks } from './parse-pages';
 import { isQuotable, isWholeSentence } from './page-sentences';
 import type { PlannedChange, PlannedItem } from './planned-change';
 
-const CHAPTER = 'Architecture change';
 const KEYS = ['verdict', 'why', 'asks', 'new', 'edge', 'change', 'gone', 'decision'];
 /** These stand there once. */
 const SINGLE = ['verdict', 'why'];
@@ -15,28 +15,23 @@ const SINGLE = ['verdict', 'why'];
  * always answers: what cannot be read stands in `findings`, and nothing is passed over in silence.
  */
 export function parseChange(text: string): PlannedChange {
-  if (text.length > MOST_TEXT) {
-    return { ...changeFrom([], []), findings: [findingOf('too_large', 1)] };
+  const chapter = findChapter(text);
+  if ('kind' in chapter) {
+    return { ...changeFrom([], []), findings: [chapter] };
   }
-  const page = readMarkdownPage(text.replace(/^\uFEFF/, ''));
-  const chapters = page.headings.filter((heading) => heading.text.toLowerCase() === CHAPTER.toLowerCase());
-  const [chapter] = chapters;
-  if (chapter === undefined) {
-    return { ...changeFrom([], []), findings: [findingOf('no_chapter', 1)] };
-  }
-  // The page texts stand in code blocks, so the next heading is one of the text around the chapter.
-  const own = { from: chapter.at + 1, to: chapter.introEnd };
-  const lines = page.lines.map(withoutEnd);
-  const blocks = codeBlocks(page);
-  const end = endMark(lines, own, blocks);
-  const read = { from: own.from, to: end ?? own.to };
+  // The page texts stand in code blocks, so every heading in the chapter is one nobody would read below of.
+  const { page, heading, end, next, blocks } = chapter;
+  const read = { from: heading.at + 1, to: end ?? next };
+  const inner = page.headings.filter(({ at }) => at >= read.from && at < read.to).map(({ at }) => at);
+  const lines = chapter.lines.map((line, at) => (inner.includes(at) ? '' : line));
   const pages = { from: firstMark(page, read), to: read.to };
-  const rows = entriesIn(lines, { from: own.from, to: pages.from }, blocks);
+  const rows = entriesIn(lines, { from: read.from, to: pages.from }, blocks);
   const texts = new PageTexts(page).read(pages);
-  const change = changeFrom(rows.entries, [...chapterFindings(page, chapters), ...rows.findings, ...strayMarks(page, read), ...texts.findings]);
-  const whole = { ...change, title: titleAbove(page, chapter), pages: texts.steps };
-  const last = endFindings(lines, end, own.to, change.verdict);
-  return { ...whole, findings: [...whole.findings, ...last, ...verdictFindings(whole, chapter.at + 1)].sort((a, b) => a.line - b.line) };
+  const headings = [...looseHeading(chapter), ...inner.map((at) => findingOf('inner_heading', at + 1, { name: chapter.lines[at]?.trim() ?? '' }))];
+  const change = changeFrom(rows.entries, [...headings, ...rows.findings, ...strayMarks(page, read), ...texts.findings]);
+  const whole = { ...change, title: titleAbove(page, heading), pages: texts.steps };
+  const last = endFindings(lines, end, next, change.verdict);
+  return { ...whole, findings: [...whole.findings, ...last, ...verdictFindings(whole, heading.at + 1)].sort((a, b) => a.line - b.line) };
 }
 
 /** Without the last line nobody knows whether something is missing; what follows it belongs to the text around. */
@@ -51,18 +46,11 @@ function endFindings(lines: readonly string[], end: number | null, to: number, v
   ];
 }
 
-/** The first line of each code block, and the line after it. */
-const codeBlocks = ({ tokens, bodyAt }: MarkdownPage): ReadonlyMap<number, number> =>
-  new Map(tokens.flatMap(({ type, level, map }) => (type === 'fence' && level === 0 && map ? [[bodyAt + map[0], bodyAt + map[1]] as const] : [])));
-
 const titleAbove = ({ headings }: MarkdownPage, { at }: PageHeading): string => headings.find((one) => one.level === 1 && one.at < at)?.text ?? '';
 
-function chapterFindings({ lines }: MarkdownPage, [chapter, second]: readonly PageHeading[]): readonly Finding[] {
-  const written = withoutEnd(lines[chapter?.at ?? 0] ?? '').trim();
-  return [
-    ...(written === `### ${CHAPTER}` ? [] : [findingOf('loose_form', (chapter?.at ?? 0) + 1, { name: written })]),
-    ...(second === undefined ? [] : [findingOf('two_chapters', second.at + 1)]),
-  ];
+function looseHeading({ lines, heading }: FoundChapter): readonly Finding[] {
+  const written = lines[heading.at]?.trim() ?? '';
+  return written === `### ${CHAPTER}` ? [] : [findingOf('loose_form', heading.at + 1, { name: written })];
 }
 
 function changeFrom(entries: readonly Entry[], before: readonly Finding[]): PlannedChange {

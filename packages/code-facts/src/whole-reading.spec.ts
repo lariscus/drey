@@ -1,7 +1,8 @@
 import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
+import { compareTrees } from './compare';
 import { ImportPaths } from './import-paths';
-import { changeWith, TINY } from './tiny-tree.fake';
+import { changeWith, factsWith, TINY } from './tiny-tree.fake';
 
 const STORE = 'packages/core/src/notes/store.ts';
 const FROM = 'packages/core/src/words/more.ts';
@@ -30,12 +31,63 @@ describe('a reading that says nothing changed has read all of it', () => {
   });
 
   it.each([
-    ['an import that leads nowhere', { [FROM]: "import { a } from './generated';\nexport const b = a;\n" }, { imports: [`${FROM} > ./generated`], files: [] }],
+    ['an import that leads nowhere', { [FROM]: "import { a } from './generated';\nexport const b = a;\n" }, { imports: [{ file: FROM, name: './generated', to: 'packages/core/src/words/generated' }], files: [] }],
     ['changed code it does not read', {}, { files: ['main.py', 'scripts/release.mjs', 'packages/core/testing/bench.ts'].sort() }],
     ['a changed file with a mistake in it', { [FROM]: 'export class More { go(: void {{{\n' }, { files: [FROM] }],
   ])('says so of %s', (_what, files, unread) => {
     const paths = 'files' in unread && unread.files.length === 3 ? [...unread.files, 'README.md', 'packages/core/src/a.spec.ts'] : [];
     expect(changeWith(files, { paths }).unread).toMatchObject(unread);
+  });
+
+  it.each([
+    ['a test', './fixtures/net', 'packages/core/src/words/fixtures/net.ts', {}],
+    ['a file named as one', './net.test', 'packages/core/src/words/net.test.ts', {}],
+    ['a build', '../dist/net', 'packages/core/src/dist/net.js', {}],
+    ['a script, by a name for its folder', '@tools/net', 'tools/net.mjs', { 'tsconfig.json': '{ "compilerOptions": { "paths": { "@tools/*": ["tools/*"] } } }' }],
+    ['a script, by its package', '@my/net', 'tools/w/main.mjs', { 'tools/w/package.json': '{ "name": "@my/net", "main": "main.mjs" }' }],
+    ['a script, by a name of the manifest', '#net', 'tools/net.mjs', { 'packages/core/package.json': '{ "name": "@tiny/core" }', 'package.json': '{ "imports": { "#net": "./tools/net.mjs" } }' }],
+  ])('names %s the product imports', (_what, name, to, more) => {
+    const from = name.startsWith('#') ? 'app/net.ts' : FROM;
+    const { unread } = changeWith({ ...more, [from]: `import { go } from '${name}';\nexport const a = go;\n`, [to]: 'export const go = 1;\n' }, { paths: [to] });
+    expect(unread).toMatchObject({ imports: [{ file: from, name, to }], files: [to] });
+  });
+
+  it('names code whose place or name keeps it from being read', () => {
+    const paths = ['node_modules/evil/test/index.js', 'packages/core/src/dist/new.ts', 'packages/core/src/words/net.TS', 'app/a > b.ts'];
+    const { unread, files } = changeWith(Object.fromEntries(paths.map((file) => [file, 'export const a = fetch("x");\n'])), { paths });
+    expect([unread.files, files]).toEqual([[...paths].sort(), []]);
+  });
+
+  it('tells a gap the file had before from a new one', () => {
+    const file = 'app/load.ts';
+    const had = "export const load = (name: string): unknown => import(name);\nimport './generated';\n";
+    const change = (now: string) => compareTrees(factsWith({ [file]: had }), factsWith({ [file]: now }), { renames: [], paths: [file] }).change.unread;
+    const [computed, lost] = [{ file, name: 'name', to: '', computed: true }, { file, name: './generated', to: 'app/generated' }];
+    expect(change(`${had}export const a = 1;\n`)).toMatchObject({ files: [], imports: [], known: [computed, lost] });
+    expect(change(`${had}export const again = (name: string): unknown => import(name);\n`)).toMatchObject({ imports: [computed], known: [computed, lost] });
+    expect(change(`${had}export const other = (at: string): unknown => import(at);\n`)).toMatchObject({ imports: [{ name: 'at' }] });
+    expect(change(`${had}export class {{{\n`).files).toEqual([file]);
+  });
+
+  it('reads what a constant names, a program that is started, and names a loader that is handed on', () => {
+    const to = 'tools/net.mjs';
+    const change = (text: string) => changeWith({ [FROM]: text, 'packages/core/src/words/name.ts': "export const NAME = 'node:child_process';\n", [to]: '1;\n' });
+    for (const text of ["const n = 'child_process';\nvoid import(n);\n", "import { NAME } from './name';\nvoid import(NAME);\n", "module.require(`child_process`);\n", "createRequire(import.meta.url)('child_process');\n"]) {
+      expect(change(text)).toMatchObject({ abilities: [{ file: FROM }], unread: { imports: [] } });
+    }
+    for (const [text, name] of [["const r = require;\nr('fs');\n", 'require'], ["export const r = createRequire(import.meta.url);\n", 'createRequire'], ["const r = module.require;\nr('fs');\n", 'module.require']] as const) {
+      expect(change(text).unread.imports).toEqual([{ file: FROM, name, to: '', computed: true }]);
+    }
+    expect(change("if (typeof require === 'function' && require.main === module) {}\n").unread.imports).toEqual([]);
+    for (const text of ["new Worker('./tools/net.mjs');\n", "fork('tools/net.mjs');\n", "new URL('../../../../tools/net.mjs', import.meta.url);\n"]) {
+      expect(change(text).unread.imports).toMatchObject([{ file: FROM, to }]);
+    }
+  });
+
+  it('tells a changed file of the loader it uses', () => {
+    const loader = { 'app/load.ts': 'export const load = (name: string): unknown => import(name);\n' };
+    const { change } = compareTrees(factsWith(loader), factsWith({ ...loader, 'app/use.ts': "import { load } from './load';\nvoid load('child_process');\n" }), { renames: [], paths: ['app/use.ts'] });
+    expect(change.unread).toMatchObject({ imports: [], known: [{ file: 'app/load.ts', name: 'name' }] });
   });
 
   it('follows settings that name themselves once', () => {

@@ -20,9 +20,9 @@ This page opens the block *Code reader* of [Drey](../../README.md#5-building-blo
 
 | Interface | Who uses it | What it is for |
 |---|---|---|
-| `CodeFactsProgram` | The plugin [Architecture](../plugins/architecture/README.md); Crew, once it takes the dev kit | List a commit, read it into a file, compare two files. |
-| `changeFactsOf` | Whoever checks a planned change | Turn the facts into the `CodeFacts` that `checkChange` takes. |
-| `runCodeFacts` | A plugin that ships the program in a package of its own | The program itself, to be bundled into one file. |
+| `CodeFactsProgram` | The plugin [Architecture](../plugins/architecture/README.md); the command [`architecture-check`](../../../agents/architecture-check.md); Crew, once it takes the dev kit | List a commit, read it into a file, compare two files. |
+| `changeFactsOf` | Whoever checks a planned change or what was built | Turn the facts into the `CodeFacts` that `checkChange` and `compareBuilt` take. |
+| `runCodeFacts` | A plugin or a command that ships the program in a package of its own | The program itself, to be bundled into one file. |
 
 ## Building block view
 
@@ -76,13 +76,14 @@ A missing entry must not look like the answer "nobody". Everything the reader no
 | Where | What it holds |
 |---|---|
 | `TreeListing.unread` | Product code in languages TypeScript does not read, and repositories inside this one |
-| `gaps.files`, `gaps.imports`, `gaps.names` | Files with mistakes or with an import named only at run time, imports that lead nowhere, names without a readable shape |
+| `TreeListing.excluded` | TypeScript and JavaScript that is left out: tests, scripts, installed and built files. An import that leads there is a gap |
+| `gaps.files`, `gaps.imports`, `gaps.names` | Files with mistakes, imports that lead to no file read or whose name is known only at run time, names without a readable shape |
 | `gaps.calls` | Calls of a member whose owner is not known, by the name of the member; `*` for a member that is only known at run time |
 | `gaps.templates` | Classes with an HTML template. The template may call any of their members and is not read |
 | `channels.unknown` | Places that take part in a channel without a constant name, or that hand Electron's messaging on |
 | `channels.kinds` | The kinds of channel that were looked for at all |
 
-`changeFactsOf` passes the first two rows on, because the check asks for names and their users. It does not ask for members or channels yet.
+`changeFactsOf` passes `unread` and the gaps of files, imports and names on, because the check asks for names and their users. It does not ask for members or channels yet.
 
 Installed packages are never read. Types that come out of them are unknown, which is where most entries of `gaps.calls` come from. One exception is built in: Angular's `inject(Store)` gives a `Store`.
 

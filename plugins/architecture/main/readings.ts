@@ -58,7 +58,7 @@ export class Readings {
       hasCode: listing?.hasCode ?? head !== null,
       files: listing?.files.length ?? 0,
       took: code?.facts.cost.ms ?? null,
-      read: code === null ? null : { commit: code.commit, at: code.at, gaps: [...new Set([...code.unread, ...code.facts.gaps.files, ...code.facts.gaps.imports])].sort(), edited: await this.edited(root, code.commit) },
+      read: code === null ? null : { commit: code.commit, at: code.at, gaps: [...new Set([...code.unread, ...code.facts.gaps.files, ...code.facts.gaps.imports.map(({ file, name }) => `${file} > ${name}`)])].sort(), edited: await this.edited(root, code.commit) },
     };
   }
 

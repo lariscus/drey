@@ -9,7 +9,7 @@ export const DOCS = 'docs/architecture';
 export const ROOT_PAGE = `${DOCS}/README.md`;
 /** Working material that is no page of the documentation. */
 const NOT_PAGES = [`${DOCS}/audit/`];
-const SKIPPED_DIRS = new Set(['node_modules', '.git', '.tools', 'dist', 'dist-electron', 'dist-packages']);
+const SKIPPED_DIRS = new Set(['node_modules', '.git', '.tools', 'dist', 'dist-electron', 'dist-packages', 'dist-tools']);
 
 export function treeOf(root) {
   const listings = new Map();

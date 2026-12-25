@@ -1,8 +1,8 @@
-import type { ComparedTrees, NewDeclaration } from '../../packages/code-facts/src';
-import { architectureFacts, membersText, type ArchitectureFact } from '../architecture-levels';
+import type { ComparedTrees, NewDeclaration } from '../../../packages/code-facts/src';
+import { architectureFacts, membersText, type ArchitectureFact } from '../../architecture-levels';
 import type { BuiltNames } from './built-names';
 import { membersOf, numberIn } from './built-plan';
-import { hasEnded, isId, isIn, memberOf, ownerOf, type PlannedChange, type PlannedComponent, type PlannedItem } from './planned-change';
+import { hasEnded, isId, isIn, memberOf, ownerOf, type PlannedChange, type PlannedComponent, type PlannedItem } from '../planned-change';
 
 /** Says of a fact of the code how much of it no line of the plan speaks of. In doubt that is all of it. */
 export class PlannedFacts {

@@ -4,15 +4,15 @@ import { rename, rm } from 'node:fs/promises';
 import { constants, setPriority } from 'node:os';
 import path from 'node:path';
 import { Writable } from 'node:stream';
-import { gitEnv } from '../../../shared/node/git-env';
 import { killTree } from '../../../shared/node/process-tree';
 import { awakeTimeout } from './awake-timeout';
-import { BATCH_FORMAT, MOST_BYTES } from './batch-reader';
+import { BATCH_FORMAT, headOf, MOST_BYTES } from './batch-reader';
 import type { ComparedTrees } from './change';
 import type { GitChange, Rename } from './compare';
 import type { CodeFactsFiles } from './code-facts-files';
 import { KEPT_FACTS_DAMAGED } from './facts';
-import { isProductFile, isUnreadProductCode, isWanted } from './tree-files';
+import { readOnlyGit } from './read-only-git';
+import { isExcludedCode, isProductFile, isUnreadProductCode, isWanted } from './tree-files';
 import { ReadingFailed } from './reading-failed';
 
 /** The largest tree tried took 1.6 GB; the program ends itself above this. */
@@ -20,6 +20,8 @@ const MEMORY_MB = 3072;
 const LIMIT_MINUTES = 10;
 const GIT_OUTPUT = 128 * 1024 * 1024;
 const ERROR_KEEP = 4096;
+/** A file that only became executable, or is no longer: it reads as before. */
+const ONLY_MODE = /^:100\d+ 100\d+ ([0-9a-f]+) \1 M$/;
 
 /** What a start gets from outside: the stop, and who wants to know the process. */
 export interface ReadingStart {
@@ -36,11 +38,15 @@ export interface TreeListing {
   readonly hasCode: boolean;
   /** Product code no compiler here reads: files of another language, and repositories inside this one (`<path>/`). */
   readonly unread: readonly string[];
+  /** The paths of all TypeScript and JavaScript that is not read, tests and scripts included. */
+  readonly excluded: readonly string[];
 }
 
 interface Job extends ReadingStart {
   readonly args: readonly string[];
   readonly reads: readonly string[];
+  /** Goes in before `input`. */
+  readonly head?: string;
   readonly input: NodeJS.ReadableStream | string;
   readonly output: NodeJS.WritableStream;
 }
@@ -85,18 +91,18 @@ export class CodeFactsProgram {
     if (bytes > MOST_BYTES) {
       throw new ReadingFailed('too-large', `${Math.round(bytes / 1e6)} MB of source`);
     }
-    return { commit, files: files.map(({ id, name }) => `${id} ${name}\n`), hasCode: files.some(({ name }) => isProductFile(name)), unread: [...blobs.map(({ name }) => name), ...inside].filter(isUnreadProductCode) };
+    return { commit, files: files.map(({ id, name }) => `${id} ${name}\n`), hasCode: files.some(({ name }) => isProductFile(name)), unread: [...blobs.map(({ name }) => name), ...inside].filter(isUnreadProductCode), excluded: blobs.map(({ name }) => name).filter(isExcludedCode) };
   }
 
   /** The facts of one commit into `file`. */
-  async read(repo: string, { commit, files }: TreeListing, file: string, start: ReadingStart): Promise<void> {
+  async read(repo: string, { commit, files, excluded }: TreeListing, file: string, start: ReadingStart): Promise<void> {
     const objects = spawn('git', ['-C', repo, 'cat-file', `--batch=${BATCH_FORMAT}`], { env: readOnlyGit(), windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
     objects.on('error', () => undefined); // the program then reads an input that ends too early, and says so
     objects.stdin.on('error', () => undefined);
     objects.stdin.end(files.join(''));
     const draft = `${file}.${commit.slice(0, 8)}.tmp`;
     try {
-      await this.run({ ...start, args: ['read', this.files.typescript, String(files.length)], reads: [this.files.typescript], input: objects.stdout, output: createWriteStream(draft) });
+      await this.run({ ...start, args: ['read', this.files.typescript, String(files.length)], reads: [this.files.typescript], head: headOf(excluded), input: objects.stdout, output: createWriteStream(draft) });
       await rename(draft, file);
     } finally {
       objects.kill();
@@ -115,7 +121,7 @@ export class CodeFactsProgram {
 
   /** What git says of the two trees: `:<mode> <mode> <id> <id> <status>`, then one path, or two of a rename. */
   private async changeOf(repo: string, before: string, after: string): Promise<GitChange> {
-    const text = await this.git(repo, ['diff-tree', '-r', '-z', '--raw', '-M50%', '-l3000', '--no-ext-diff', '--no-textconv', before, after]);
+    const text = await this.git(repo, ['diff-tree', '-r', '-z', '--raw', '-M50%', '-l3000', '--no-ext-diff', '--no-textconv', '--ignore-submodules=none', before, after]);
     const words = text.split('\0');
     const renames: Rename[] = [];
     const paths: string[] = [];
@@ -126,7 +132,9 @@ export class CodeFactsProgram {
       if (moved) {
         renames.push([from, to]);
       }
-      paths.push(...new Set([from, to].map((path) => (/\b160000\b/.test(head) ? `${path}/` : path)))); // 160000: a repository inside this one
+      if (!ONLY_MODE.test(head)) {
+        paths.push(...new Set([from, to].map((path) => (/\b160000\b/.test(head) ? `${path}/` : path)))); // 160000: a repository inside this one
+      }
       i += moved ? 3 : 2;
     }
     return { renames, paths };
@@ -157,6 +165,7 @@ export class CodeFactsProgram {
       job.onSpawn(child.pid);
     }
     child.stdin.on('error', () => undefined); // it ended before it had read everything; its exit says why
+    child.stdin.write(job.head ?? '');
     if (typeof job.input === 'string') {
       child.stdin.end(job.input);
     } else {
@@ -215,9 +224,6 @@ function realOf(folder: string): string {
     return folder;
   }
 }
-
-/** Git that only reads what is there: no lock, no fetch of a missing object, no replaced one. */
-const readOnlyGit = (): NodeJS.ProcessEnv => ({ ...gitEnv(), GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1' });
 
 /** Nothing of the host's environment; Windows adds the few names every program gets. */
 const bareEnv = (): NodeJS.ProcessEnv => ({ ELECTRON_RUN_AS_NODE: '1', ...(process.env['SystemRoot'] === undefined ? {} : { SystemRoot: process.env['SystemRoot'] }) });

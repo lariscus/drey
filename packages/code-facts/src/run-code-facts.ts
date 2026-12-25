@@ -1,7 +1,7 @@
 /**
  * The program that reads code facts, one job per start, nothing written but its answer:
  *
- * - `read <typescript> <files>`: a tree of so many files on standard input as `git cat-file --batch` prints it, its facts on standard output;
+ * - `read <typescript> <files>`: the names of the code left out (`headOf`) and a tree of so many files on standard input, as `git cat-file --batch` prints it, its facts on standard output;
  *   `<typescript>` is the folder of the TypeScript that ships with this program;
  * - `compare <before.json> <after.json>`: what git says of the two trees as JSON on standard input, the change on standard output;
  * - `propose <facts.json>`: a first `parts-of-code.yaml` for the owner to correct.
@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type ts from 'typescript';
-import { readBatch } from './batch-reader';
+import { readBatch, splitHead } from './batch-reader';
 import { compareTrees, type GitChange } from './compare';
 import { KEPT_FACTS_DAMAGED, type TreeFacts } from './facts';
 import { LibraryFiles } from './library-files';
@@ -34,7 +34,8 @@ function answer([job, first = '', second = '']: readonly string[]): string {
   switch (job) {
     case 'read': {
       const library = new LibraryFiles(first);
-      const tree = readBatch(input());
+      const { excluded, batch } = splitHead(input());
+      const tree = { ...readBatch(batch), excluded };
       if (tree.texts.size !== Number(second)) {
         throw new Error(`git gave ${tree.texts.size} of ${second} files`);
       }

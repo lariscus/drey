@@ -1,12 +1,12 @@
-import type { ComparedTrees } from '../../packages/code-facts/src';
-import { architectureFacts, levelOf, type ArchitectureFact, type ArchitectureRule, type ChangeLevel } from '../architecture-levels';
+import type { ComparedTrees } from '../../../packages/code-facts/src';
+import { architectureFacts, levelOf, type ArchitectureFact, type ArchitectureRule, type ChangeLevel } from '../../architecture-levels';
 import type { BuiltChange, BuiltItem } from './built-change';
 import { PlannedFacts } from './built-facts';
 import { BuiltNames } from './built-names';
 import { BuiltPlan } from './built-plan';
-import type { CodeFacts } from './code-facts';
-import { isRefused } from './findings';
-import type { PlannedChange } from './planned-change';
+import type { CodeFacts } from '../code-facts';
+import { isRefused } from '../findings';
+import type { PlannedChange } from '../planned-change';
 
 export interface WeighedBy {
   /** The facts of the commit the change began at: they tell what was there before. */
@@ -50,9 +50,7 @@ const notPlanned = ({ fact, name, file, region, detail }: ArchitectureFact, leve
   kind: fact, level, name, place: file ?? (region === '' ? detail : region), planned: '', standing: 'not_planned', seen: file === detail ? '' : detail, line: 0,
 });
 
-/** The gaps of files that did not change were there before and hide nothing of the change. */
+/** Names of files that did not change were unreadable before and hide nothing of the change. The import gaps are new ones. */
 function unreadIn({ change: { files, unread } }: ComparedTrees): readonly string[] {
-  const changed = new Set(files);
-  const isOfChange = (entry: string, end: string): boolean => changed.has(entry.slice(0, Math.max(0, entry.indexOf(end))));
-  return [...unread.files, ...unread.imports.filter((entry) => isOfChange(entry, ' > ')), ...unread.names.filter((entry) => isOfChange(entry, '::'))];
+  return [...unread.files, ...unread.imports.map(({ file, name }) => `${file} > ${name}`), ...unread.names.filter((entry) => files.some((file) => entry.startsWith(`${file}::`)))];
 }

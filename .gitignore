@@ -6,6 +6,7 @@
 /dist-plugins
 /dist-packages
 /dist-dev-kit
+/dist-tools
 /tmp
 /out-tsc
 /bazel-out

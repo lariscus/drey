@@ -26,7 +26,7 @@ export const isFixed = (fact: ArchitectureFactId): boolean => FIXED.has(fact);
 
 const NOTHING: TreeChange = {
   newParts: [], goneParts: [], newRegions: [], partEdges: [], regionEdges: [], shapes: [], added: [], gone: [], abilities: [], packages: [], packagesGone: [], formats: [],
-  decisions: [], invariants: false, cycles: 0, ruleFiles: [], partsFile: false, files: [], unread: { imports: [], files: [], names: [] },
+  decisions: [], invariants: false, cycles: 0, ruleFiles: [], partsFile: false, levelsFile: null, files: [], unread: { imports: [], known: [], files: [], names: [] },
 };
 
 type Place = Pick<ArchitectureFact, 'part' | 'region'>;
@@ -172,6 +172,7 @@ function documentFacts(change: TreeChange): ArchitectureFact[] {
     ...(change.invariants ? [fact('fixed-rule', documentPlace('CLAUDE.md'), 'invariants')] : []),
     ...(change.cycles > 0 ? [fact('fixed-rule', documentPlace('scripts/cycles-baseline.json'), 'import cycles', `+${change.cycles}`)] : []),
     ...(change.partsFile ? [fact('fixed-rule', documentPlace('docs/architecture/parts-of-code.yaml'), 'parts-of-code.yaml')] : []),
+    ...(change.levelsFile === null ? [] : [fact('fixed-rule', documentPlace(change.levelsFile), lastOf(change.levelsFile))]),
     ...change.ruleFiles.map((file) => inFile('lint-rule', documentPlace(file), lastOf(file), file)),
   ];
 }

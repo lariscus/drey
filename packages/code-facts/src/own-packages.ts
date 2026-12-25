@@ -33,14 +33,20 @@ function sourcesOf(target: string): string[] {
 
 /** The packages that lie in the tree itself: an import of one leads to its source, never to a build or an installed copy. */
 export class OwnPackages {
+  private readonly byFolder: ReadonlyMap<string, Manifest>;
   private readonly byName: ReadonlyMap<string, { readonly folder: string; readonly manifest: Manifest }>;
 
   constructor(files: ReadonlyMap<string, string>) {
-    this.byName = new Map(manifests(files).flatMap(([file, manifest]) => (typeof manifest.name === 'string' ? [[manifest.name, { folder: path.posix.dirname(file), manifest }] as const] : [])));
+    const all = manifests(files);
+    this.byFolder = new Map(all.map(([file, manifest]) => [path.posix.dirname(file), manifest]));
+    this.byName = new Map(all.flatMap(([file, manifest]) => (typeof manifest.name === 'string' ? [[manifest.name, { folder: path.posix.dirname(file), manifest }] as const] : [])));
   }
 
-  /** The places in the tree `@scope/name/sub` may stand for; null = no package of the tree. */
-  placesOf(name: string): readonly string[] | null {
+  /** The places in the tree `@scope/name/sub` may stand for, or `#name` for a file; null = no package of the tree. */
+  placesOf(name: string, from: string): readonly string[] | null {
+    if (name.startsWith('#')) {
+      return this.ownNames(name, from);
+    }
     const own = name.split('/').slice(0, name.startsWith('@') ? 2 : 1).join('/');
     const found = this.byName.get(own);
     if (found === undefined) {
@@ -49,5 +55,19 @@ export class OwnPackages {
     const sub = name.slice(own.length + 1).replace(CODE_END, '');
     const usual = sub === '' ? ['src/index', 'index', 'src/main', 'src/public-api', 'src/public_api'] : [`src/${sub}`, sub, `src/${sub}/index`, `${sub}/index`];
     return [...namedTargets(found.manifest, name.slice(own.length + 1)).flatMap(sourcesOf), ...usual].map((place) => path.posix.join(found.folder, place));
+  }
+
+  /** What the `imports` of the nearest manifest say of `#name`. */
+  private ownNames(name: string, from: string): readonly string[] | null {
+    let folder = path.posix.dirname(from);
+    while (folder !== '.' && !this.byFolder.has(folder)) {
+      folder = path.posix.dirname(folder);
+    }
+    const imports = this.byFolder.get(folder)?.['imports'];
+    if (!isRecord(imports)) {
+      return null;
+    }
+    const named = Object.fromEntries(Object.entries(imports).map(([key, value]) => [key.replace('#', './'), value]));
+    return namedTargets({ exports: named }, name.slice(1)).flatMap(sourcesOf).map((place) => path.posix.join(folder, place));
   }
 }

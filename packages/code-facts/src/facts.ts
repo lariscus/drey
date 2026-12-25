@@ -1,7 +1,7 @@
 /** The facts of one source tree, as they are kept by commit. Plain data: it crosses a process and lies in a file. */
 
 /** Counts up with every change that makes kept facts unreadable or wrong. */
-export const FACTS_FORMAT = 9;
+export const FACTS_FORMAT = 10;
 
 /** What the program says of kept facts that do not read: they are to be made anew. */
 export const KEPT_FACTS_DAMAGED = 'the kept facts cannot be read';
@@ -166,11 +166,22 @@ export interface DocumentFacts {
   readonly parts: string | null;
 }
 
+/** An import of the tree's own code that leads to no file read. */
+export interface ImportGap {
+  readonly file: string;
+  /** What is imported, as it is written; of a computed one the code that makes the name. */
+  readonly name: string;
+  /** The file nobody read, or the place where it would have to be; '' = not known. */
+  readonly to: string;
+  /** The name is only known at run time. */
+  readonly computed?: true;
+}
+
 /** What the reading of a tree left out, so that nobody takes a part of it for the whole. */
 export interface ReadingGaps {
-  /** `<file> > <import>`: imports of the tree's own code that lead to no file read. */
-  readonly imports: readonly string[];
-  /** `<file>`: its text has mistakes the compiler works around, or an import whose name is only known at run time. */
+  /** One for each place, so that a second one of the same text counts. */
+  readonly imports: readonly ImportGap[];
+  /** `<file>`: its text has mistakes the compiler works around. */
   readonly files: readonly string[];
   /** `<file>::<name>`: names whose shape could not be read. */
   readonly names: readonly string[];

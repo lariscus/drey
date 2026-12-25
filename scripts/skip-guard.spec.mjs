@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vitest';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE_FILE = path.join(repoRoot, 'scripts', 'skip-baseline.json');
 const ROOTS = ['e2e', 'src', 'plugins', 'packages', 'shared', 'electron', 'libs', 'apps', 'scripts'];
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-electron', 'dist-packages', 'test-results']);
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-electron', 'dist-packages', 'dist-tools', 'test-results']);
 const SELF = 'scripts/skip-guard.spec.mjs';
 
 /** Kind name -> pattern; one match is one switched-off test or group. */

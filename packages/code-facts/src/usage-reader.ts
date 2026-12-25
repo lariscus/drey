@@ -1,7 +1,8 @@
 import type ts from 'typescript';
 import { calledAbilities, importedAbilities } from './abilities';
-import { splitKey, type Ability, type Edge } from './facts';
+import { splitKey, type Ability, type Edge, type ImportGap } from './facts';
 import { FileImports } from './file-imports';
+import { LoadedNames, type Loaded } from './loaded-names';
 
 const NAMES_KEPT = 6;
 
@@ -14,7 +15,10 @@ interface CountedEdge {
 /** Where an import leads (`TreeHost`). */
 export interface ImportTargets {
   fileOf(name: string, from: string): string | null;
-  isLost(name: string, from: string): boolean;
+  /** Where an import leads that leads to no file read; null = it is read, or no code of the tree. */
+  gapOf(name: string, from: string): string | null;
+  /** The file of the tree it leads to and that nobody read; null = none. */
+  excludedAt(name: string, from: string): string | null;
 }
 
 /** The file that is read, and what its names stand for. */
@@ -29,10 +33,9 @@ type Kind = 'runtime' | 'types';
 /** Reads one file at a time: which files it needs, whose exported names it uses, and what its code can do beyond computing. */
 export class UsageReader {
   readonly abilities = new Set<string>();
-  /** `<file> > <import>` that leads nowhere. */
-  readonly lost = new Set<string>();
-  /** The files with an import whose name is only known at run time. */
-  readonly computed = new Set<string>();
+  /** The imports that lead to no file read, file by file, those whose name is only known at run time included. */
+  readonly lost: ImportGap[] = [];
+  private readonly loaded: LoadedNames;
   private readonly users = new Map<string, Set<string>>();
   private readonly edges = new Map<string, CountedEdge>();
 
@@ -41,7 +44,9 @@ export class UsageReader {
     private readonly checker: ts.TypeChecker,
     private readonly keyOf: ReadonlyMap<ts.Node, string>,
     private readonly targets: ImportTargets,
-  ) {}
+  ) {
+    this.loaded = new LoadedNames(typescript, checker);
+  }
 
   read(source: ts.SourceFile, file: string): void {
     const t = this.typescript;
@@ -71,7 +76,7 @@ export class UsageReader {
     const t = this.typescript;
     if (t.isCallExpression(node) || t.isNewExpression(node)) {
       this.can(calledAbilities(node.expression.getText(here.source).replace(/\s+/g, ''), here.source.text), here);
-      this.loads(node, here);
+      this.loads(this.loaded.ofCall(node, here.source), here);
     } else if (t.isImportTypeNode(node) && t.isLiteralTypeNode(node.argument) && t.isStringLiteral(node.argument.literal)) {
       this.connect(node.argument.literal.text, here, 'types');
     } else if (t.isExternalModuleReference(node) && t.isStringLiteralLike(node.expression)) {
@@ -116,34 +121,38 @@ export class UsageReader {
     }
   }
 
-  /** `import('./x')`, `require('./x')` and a `URL` made beside the module. */
-  private loads(node: ts.CallExpression | ts.NewExpression, here: Here): void {
-    const t = this.typescript;
-    const [first] = node.arguments ?? [];
-    const called = node.expression;
-    if (first === undefined) {
+  /** What runs in a file of its own, or is loaded while the program runs. */
+  private loads(loaded: Loaded | null, here: Here): void {
+    if (loaded === null) {
       return;
     }
-    if (called.kind === t.SyntaxKind.ImportKeyword || (t.isIdentifier(called) && called.text === 'require')) {
-      if (t.isStringLiteralLike(first)) {
-        this.connect(first.text, here, 'runtime');
-        this.can(importedAbilities(first.text.replace(/^node:/, '')), here);
-      } else {
-        this.computed.add(here.file);
-      }
-    } else if (t.isNewExpression(node) && t.isStringLiteralLike(first) && this.isFileUrl(node, here)) {
-      this.edgeTo(this.targets.fileOf(first.text, here.file), here, 'runtime', []);
+    const { as, name, written } = loaded;
+    if (name === null) {
+      this.lost.push({ file: here.file, name: written, to: '', computed: true });
+    } else if (as === 'file') {
+      this.starts(name, here);
+    } else {
+      this.connect(name, here, 'runtime');
+      this.can(importedAbilities(name.replace(/^node:/, '')), here);
     }
   }
 
-  private isFileUrl({ expression, arguments: given }: ts.NewExpression, here: Here): boolean {
-    return this.typescript.isIdentifier(expression) && expression.text === 'URL' && /^import\.meta\.url$/.test(given?.[1]?.getText(here.source) ?? '');
+  /** The path of a program is meant from the file or, for a worker and a process, from the top of the project. */
+  private starts(name: string, here: Here): void {
+    const path = /^\.{1,2}\//.test(name) ? name : `./${name}`;
+    const from = [here.file, 'top'].find((file) => this.targets.fileOf(path, file) !== null || this.targets.excludedAt(path, file) !== null);
+    if (from !== undefined) {
+      const to = this.targets.excludedAt(path, from);
+      this.lost.push(...(to === null ? [] : [{ file: here.file, name, to }]));
+      this.edgeTo(this.targets.fileOf(path, from), here, 'runtime', []);
+    }
   }
 
   /** An import by its text: a connection to the file it leads to (null = none is made here), or one that got lost. */
   private connect(name: string, here: Here, kind: Kind | null, names: readonly string[] = []): void {
-    if (this.targets.isLost(name, here.file)) {
-      this.lost.add(`${here.file} > ${name}`);
+    const to = this.targets.gapOf(name, here.file);
+    if (to !== null) {
+      this.lost.push({ file: here.file, name, to });
     } else if (kind !== null) {
       this.edgeTo(this.targets.fileOf(name, here.file), here, kind, names);
     }
@@ -157,6 +166,7 @@ export class UsageReader {
 
   private use(node: ts.Identifier, here: Here): void {
     const kind = this.isInType(node) ? 'types' : 'runtime';
+    this.loads(kind === 'types' ? null : this.loaded.ofName(node, here.source), here);
     const imported = kind === 'types' ? null : here.imports.nameOf(node);
     if (imported !== null) {
       this.can(importedAbilities(imported), here);

@@ -3,6 +3,10 @@
 /** Folders at the top that hold no product code. */
 const NOT_PRODUCT = new Set(['e2e', 'test', 'tests', 'test-support', '__tests__', 'scripts', 'tools', 'docs', 'specs', 'dist', 'build', 'out', 'coverage', 'examples']);
 const CODE = /\.[cm]?[jt]sx?$/;
+/** Some systems tell `a.TS` from `a.ts`, and the compiler reads only the second. */
+const CODE_IN_ANY_CASE = /\.[cm]?[jt]sx?$/i;
+/** Signs the facts are written with: a file with one of them in its name is named as not read. */
+const ODD_NAME = /[>\p{Cc}]|::/u;
 const DECLARATIONS = /\.d\.[cm]?ts$/;
 const SKIPPED = /\.process\.[cm]?[jt]sx?$|(^|\/)(testing|dist|node_modules|sample)\/|\.min\.js$/;
 /** The settings of a tool; one below `src/` belongs to the product (`app.config.ts`). */
@@ -12,6 +16,7 @@ const TESTS = /\.(spec|test|fake|fixture|spec-support|stories)\.\w+$|^tests?\/|(
 /** Code no compiler here reads. */
 const OTHER_CODE = /\.(vue|svelte|astro|py|go|rs|java|kt|kts|scala|cs|fs|vb|c|h|cc|cpp|cxx|hpp|m|mm|swift|rb|php|pl|lua|dart|ex|exs|erl|hs|clj|sql|proto|graphql|sh|bash|ps1|psm1|bat|cmd)$/i;
 const INSTALLED_OR_BUILT = /(^|\/)(node_modules|dist|coverage)\//;
+const INSTALLED = /(^|\/)node_modules\//;
 
 /** A test, or what only tests need. */
 export const isTestFile = (path: string): boolean => TESTS.test(path);
@@ -19,19 +24,31 @@ export const isTestFile = (path: string): boolean => TESTS.test(path);
 /** A file of the product's own TypeScript or JavaScript. */
 export function isProductFile(path: string): boolean {
   const top = path.split('/')[0] ?? '';
-  return CODE.test(path) && !DECLARATIONS.test(path) && !TESTS.test(path) && !SKIPPED.test(path) && !TOOL_SETTINGS.test(path) && !top.startsWith('.') && !NOT_PRODUCT.has(top);
+  return CODE.test(path) && !ODD_NAME.test(path) && !DECLARATIONS.test(path) && !TESTS.test(path) && !SKIPPED.test(path) && !TOOL_SETTINGS.test(path) && !top.startsWith('.') && !NOT_PRODUCT.has(top);
 }
 
-/** Code beside the tests that is not read: of another language, or in a folder that holds no product code as a rule. */
+/** TypeScript or JavaScript that is not read, tests included. An import of the product that leads there is a gap. */
+export const isExcludedCode = (path: string): boolean => CODE_IN_ANY_CASE.test(path) && !isWanted(path);
+
+/** Code beside the tests that is not read: of another language, installed or built, or in a folder that holds no product code as a rule. */
 export function isUnreadCode(path: string): boolean {
-  const code = CODE.test(path) || OTHER_CODE.test(path) || path.endsWith('/'); // `/`: a repository inside this one
-  return code && !isProductFile(path) && !TESTS.test(path) && !INSTALLED_OR_BUILT.test(path) && !isLintRuleFile(path);
+  const code = CODE_IN_ANY_CASE.test(path) || OTHER_CODE.test(path) || path.endsWith('/'); // `/`: a repository inside this one
+  return code && !isProductFile(path) && (INSTALLED.test(path) || !TESTS.test(path)) && !isLintRuleFile(path);
 }
 
-/** The same, only where product code lies: what a reading has to name as left out. */
+/**
+ * Unread code that is no part of the product by its place or its kind: a folder without product code at the top, the
+ * settings of a tool, and types alone. Whether the product takes something from there is not known here.
+ */
+export function isBesideProduct(path: string): boolean {
+  const top = path.split('/')[0] ?? '';
+  return isUnreadCode(path) && (NOT_PRODUCT.has(top) || top.startsWith('.') || TOOL_SETTINGS.test(path) || DECLARATIONS.test(path));
+}
+
+/** Unread code where product code lies: what a reading has to name as left out. */
 export function isUnreadProductCode(path: string): boolean {
   const top = path.split('/')[0] ?? '';
-  return (OTHER_CODE.test(path) || path.endsWith('/')) && isUnreadCode(path) && !top.startsWith('.') && !NOT_PRODUCT.has(top);
+  return (OTHER_CODE.test(path) || path.endsWith('/')) && isUnreadCode(path) && !INSTALLED_OR_BUILT.test(path) && !top.startsWith('.') && !NOT_PRODUCT.has(top);
 }
 
 /** Declarations of modules the product's own code imports; those of the tests say what only the tests see. */
