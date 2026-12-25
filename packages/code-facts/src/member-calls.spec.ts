@@ -6,6 +6,13 @@ const STORE = 'packages/core/src/notes/store.ts';
 const shown = ({ file, line, name, member, inside, how, through, handedAs }: MemberUse): string => `${file}:${line} ${name}.${member ?? `(${inside ?? ''})`} ${how}${through === undefined ? '' : ` through ${through}`}${handedAs === undefined ? '' : ` as ${handedAs}`}`;
 const callsOf = (facts: TreeFacts, key: string, member: string): string[] => (facts.calls[key]?.[member] ?? []).map(shown);
 
+/** A writer that is given what it calls. */
+const WRITING = {
+  'app/files.ts': 'export function writeFile(text: string): void {}\nexport class Bus { saved(): void {} other(text?: string): void {} }\n',
+  'app/writer.ts': "export interface Ports { readonly replace: (text: string) => void; done(): void }\nexport class Writer {\n  constructor(private readonly ports: Ports, private readonly close: () => void) {}\n  write(): void { this.ports.replace('a'); this.ports.done(); this.end(); }\n  private end(): void { this.close(); }\n}\n",
+  'app/start.ts': "import { Bus, writeFile } from './files';\nimport { Writer } from './writer';\nexport function start(bus: Bus, wanted: boolean): Writer {\n  return new Writer({ replace: writeFile, done: () => { bus.saved(); if (wanted) { bus.other(); } } }, () => bus.saved());\n}\n",
+};
+
 describe('who calls which member', () => {
   it('names the member that calls, and finds the class behind an interface', () => {
     const facts = factsWith({
@@ -33,13 +40,13 @@ describe('who calls which member', () => {
   });
 
   it('finds who calls a function that was handed in, under the name it has there', () => {
-    const facts = factsWith({
-      'app/files.ts': 'export function writeFile(text: string): void {}\nexport class Bus { saved(): void {} other(): void {} }\n',
-      'app/writer.ts': "export interface Ports { readonly replace: (text: string) => void; done(): void }\nexport class Writer {\n  constructor(private readonly ports: Ports, private readonly close: () => void) {}\n  write(): void { this.ports.replace('a'); this.ports.done(); this.end(); }\n  private end(): void { this.close(); }\n}\n",
-      'app/start.ts': "import { Bus, writeFile } from './files';\nimport { Writer } from './writer';\nexport function start(bus: Bus, wanted: boolean): Writer {\n  return new Writer({ replace: writeFile, done: () => { bus.saved(); if (wanted) { bus.other(); } } }, () => bus.saved());\n}\n",
-    });
+    const facts = factsWith(WRITING);
     expect(callsOf(facts, 'app/files.ts::writeFile', '()')).toEqual(['app/start.ts:4 start.() named', 'app/writer.ts:4 Writer.write call through app/writer.ts::Ports as replace']);
     expect(callsOf(facts, 'app/files.ts::Bus', 'saved').slice(-2)).toEqual(['app/writer.ts:4 Writer.write call through app/writer.ts::Ports as done', 'app/writer.ts:5 Writer.(end) call through app/writer.ts::Writer as close']);
+    // Another writer gets another function: from then on nobody knows which one a call reaches.
+    expect(facts.calls['app/files.ts::writeFile']!['()']!.map(({ oneOf }) => oneOf)).toEqual([undefined, undefined]);
+    const two = factsWith({ ...WRITING, 'app/other.ts': "import { Bus } from './files';\nimport { Writer } from './writer';\nexport const other = (bus: Bus): Writer => new Writer({ replace: (text) => bus.other(text), done: () => {} }, () => {});\n" });
+    expect(two.calls['app/files.ts::writeFile']!['()']!.map(({ oneOf }) => oneOf)).toEqual([undefined, 2]);
     // It is only called when something else holds: calling `done` does not say so.
     expect(callsOf(facts, 'app/files.ts::Bus', 'other')).toEqual(['app/start.ts:4 start.() call']);
   });

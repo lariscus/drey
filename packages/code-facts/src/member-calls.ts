@@ -21,11 +21,12 @@ export class MemberCalls {
     for (const [declaration, uses] of this.reader.uses) {
       this.put(found, declaration, uses);
       const through = this.ownerName(declaration);
-      this.hinted.behind.get(declaration)?.forEach((member) => this.put(found, member, uses, { through }));
+      const classes = this.hinted.behind.get(declaration) ?? new Set<ts.Node>();
+      classes.forEach((member) => this.put(found, member, uses, { through, ...manyOf(classes.size) }));
     }
-    for (const { name, means, uses } of this.hinted.handed) {
+    for (const { name, means, oneOf, uses } of this.hinted.handed) {
       const [through, handedAs] = [this.holderName(name), this.typescript.getNameOfDeclaration(name)?.getText()];
-      means.forEach((member) => this.put(found, member, uses, { through, ...(handedAs === undefined ? {} : { handedAs }) }));
+      means.forEach((member) => this.put(found, member, uses, { through, ...(handedAs === undefined ? {} : { handedAs }), ...manyOf(oneOf) }));
     }
     return Object.fromEntries([...found].sort(byKey).map(([key, members]) => [key, Object.fromEntries([...members].map(([member, uses]) => [member, [...uses.values()].sort(byPlace)]))]));
   }
@@ -37,7 +38,7 @@ export class MemberCalls {
     return Object.fromEntries(places.map(([name, nodes]) => [name, nodes.map((node) => this.names.placeOf(node)).sort(byPlace)]));
   }
 
-  private put(found: Map<string, Map<string, Map<string, MemberUse>>>, declaration: ts.Node, uses: readonly Use[], by: Pick<MemberUse, 'through' | 'handedAs'> = {}): void {
+  private put(found: Map<string, Map<string, Map<string, MemberUse>>>, declaration: ts.Node, uses: readonly Use[], by: Pick<MemberUse, 'through' | 'handedAs' | 'oneOf'> = {}): void {
     const target = this.names.of(declaration);
     if (target === null || target.member === null) {
       return;
@@ -70,6 +71,7 @@ export class MemberCalls {
   }
 }
 
+const manyOf = (oneOf: number): Pick<MemberUse, 'oneOf'> => (oneOf > 1 ? { oneOf } : {});
 const byKey = ([a]: readonly [string, unknown], [b]: readonly [string, unknown]): number => (a < b ? -1 : 1);
 const byPlace = (a: CodePlace, b: CodePlace): number => (a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1);
 

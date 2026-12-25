@@ -12,6 +12,15 @@ export interface CalledCode {
   readonly behind: ReadonlyMap<ts.Node, ReadonlySet<ts.Node>>;
 }
 
+/** A name that stands for a function, and what is meant by it. */
+export interface HandedName {
+  readonly name: ts.Declaration;
+  readonly means: ReadonlySet<ts.Node>;
+  /** So many different functions are put there; with more than one nobody knows which one a call reaches. */
+  readonly oneOf: number;
+  readonly uses: readonly Use[];
+}
+
 /**
  * Finds the function behind a name that only stands for one: a member of an interface that an object fills, as in
  * `new Writer({ replace: writeFile })`, or a parameter, as in `watch(() => store.close())`.
@@ -39,9 +48,9 @@ export class HandedOver {
   }
 
   /** What is meant by the uses of names that only stand for a function, asked once every file was read. */
-  usesOf(code: CalledCode, held: ReadonlyMap<ts.Node, readonly Use[]>): readonly { readonly name: ts.Declaration; readonly means: ReadonlySet<ts.Node>; readonly uses: readonly Use[] }[] {
+  usesOf(code: CalledCode, held: ReadonlyMap<ts.Node, readonly Use[]>): readonly HandedName[] {
     const names = [...[...this.fills.keys()].map((name) => [name, code.uses.get(name) ?? []] as const), ...held];
-    return names.filter(([, uses]) => uses.length > 0).map(([name, uses]) => ({ name: name as ts.Declaration, means: this.meantBy(name, code), uses }));
+    return names.filter(([, uses]) => uses.length > 0).map(([name, uses]) => ({ name: name as ts.Declaration, ...this.meantBy(name, code), uses }));
   }
 
   /** The functions that are written where a name is filled or handed over, and the method itself where it is one. */
@@ -110,10 +119,11 @@ export class HandedOver {
   }
 
   /** The declarations a name comes down to; a function written in place is what it calls each time it runs. */
-  private meantBy(name: ts.Node, code: CalledCode): ReadonlySet<ts.Node> {
+  private meantBy(name: ts.Node, code: CalledCode): Pick<HandedName, 'means' | 'oneOf'> {
     const t = this.typescript;
     const seen = new Set<ts.Node>();
     const means = new Set<ts.Node>();
+    let oneOf = 1;
     const visit = (node: ts.Node, steps: number): void => {
       if (seen.has(node) || steps > MOST_STEPS) {
         return;
@@ -121,12 +131,16 @@ export class HandedOver {
       seen.add(node);
       const values = this.valuesOf(node, code);
       if (values.length === 0 && steps > 0 && !t.isParameter(node)) {
-        [...(code.behind.get(node) ?? [node])].forEach((one) => means.add(one));
+        const classes = [...(code.behind.get(node) ?? [node])];
+        classes.forEach((one) => means.add(one));
+        oneOf = Math.max(oneOf, classes.length);
       }
-      values.flatMap((value) => this.namesIn(value)).flatMap((at) => this.symbols.declarationsOf(at)).filter((one) => this.symbols.fileOf(one) !== null).forEach((one) => visit(one, steps + 1));
+      const reached = values.map((value) => this.namesIn(value).flatMap((at) => this.symbols.declarationsOf(at)));
+      oneOf = Math.max(oneOf, differentOf(values, reached));
+      reached.flat().filter((one) => this.symbols.fileOf(one) !== null).forEach((one) => visit(one, steps + 1));
     };
     visit(name, 0);
-    return means;
+    return { means, oneOf };
   }
 
   private namesIn(value: ts.Node): readonly ts.Node[] {
@@ -138,6 +152,12 @@ export class HandedOver {
     }
     return t.isIdentifier(bare) ? [bare] : t.isPropertyAccessExpression(bare) ? [bare.name] : [];
   }
+}
+
+/** How many of the values are not the same function; one that calls nothing known counts as one of its own. */
+function differentOf(values: readonly ts.Node[], reached: readonly (readonly ts.Declaration[])[]): number {
+  const firsts = new Set(reached.map(([first], at) => (reached[at]!.length === 1 ? first : values[at])));
+  return firsts.size;
 }
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {

@@ -47,6 +47,8 @@ export interface MemberUse extends CodePlace {
    * What was handed in may be a function that only calls the member.
    */
   readonly handedAs?: string;
+  /** So many different classes or functions can be the one that is called here; absent = only this one. */
+  readonly oneOf?: number;
 }
 
 /** Where a member of a class is written. */
