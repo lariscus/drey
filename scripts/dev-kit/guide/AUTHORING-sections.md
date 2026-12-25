@@ -16,9 +16,16 @@ plugin/
 - `main/index.ts` becomes one CommonJS file with everything it imports, `renderer/index.ts` one ES module.
 - Every `.css` file under `renderer/` is copied to the same place. A file named in the manifest's `css` that is not there
   fails the build.
+- What comes out is judged by the same code as Drey's installer. The build refuses a wrong manifest, a text key or message
+  that is not allowed, a missing file and a version Drey does not have, each with the rule and an allowed example.
 - `prompts/` is copied. The content of `vendor/` lands at the plugin's root, so `vendor/webapp/` is `plugin://<id>/webapp/`.
 
-`npm run try` builds and starts the kit's Drey with the plugin. A running Drey keeps the code it started with.
+| To | Run |
+|---|---|
+| look at the plugin | `npm run try`: builds it and starts the kit's Drey with it and the notes of `try/`. Nothing is installed |
+| install it in the Drey you work with | `npm run package`: builds it, writes `dist/<id>-<version>.zip` and prints the path. Then *Settings → Panels and plugins → Install…* and a restart |
+
+A running Drey keeps the code it started with.
 
 ## Renderer rules
 
@@ -34,8 +41,9 @@ types: a second copy of a CodeMirror module breaks the editor silently.
 2. Take colours, sizes, spacing and radii from Drey's tokens: `--text-*`, `--bg-*`, `--fs-*`, `--space-*`, `--radius-*`,
    `--accent*`, `--font-*`. Themes, type size and accent then follow the user's settings. A literal colour or font size does
    not.
-3. Use the app's classes for controls: `.icon-btn` for an icon button (`aria-pressed` tints it, `.glyph` for a short
-   text), `.seg` for a segmented switch. Labels are sentence case. An icon-only button needs a `title` and an `aria-label`.
+3. Use the app's classes for controls: `.btn` for a button with a text, `.icon-btn` for an icon button, `.seg` for a
+   segmented switch. A bare `<button>` looks like the browser's. [Buttons, rows and the empty
+   state](authoring/ui.md#buttons-rows-and-the-empty-state) shows them, and so does the example.
 4. Never `window.alert()` or `confirm()`: after them the keyboard focus is broken on Windows. See
    [Dialogs and menus](authoring/ui.md#dialogs-and-menus).
 
@@ -50,7 +58,7 @@ The e2e fixture fails a test on any violation in the console.
 
 ## Testing
 
-- A spec sits beside its file and runs with `npm test` (Vitest, `plugin/**/*.spec.ts`). One that needs a DOM opens with
+- A spec sits beside its file and runs with `npm test` (Vitest, `plugin/**/*.spec.ts`), which builds the plugin first. One that needs a DOM opens with
   `// @vitest-environment jsdom`.
 - Keep logic in functions without `api` or `ctx`; the wiring around them is then thin enough for a fake. The fake hosts are
   `fakeMainContext` (`@drey/kernel/testing`) and `fakePluginApi` (`@drey/ui/testing`): you give the members your plugin

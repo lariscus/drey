@@ -16,9 +16,12 @@ export function spellings(folder) {
   return [...new Set([windows, windows.replaceAll('\\', '/'), windows.replaceAll('\\', '\\\\')])].map((text) => text.toLowerCase());
 }
 
+/** The one file for agents that is for whoever begins with the example. */
+const FOR_THE_READER = 'example/AGENTS.md';
+
 /** The problems of one file, in words. */
 export function problemsOf(name, data, machinePaths, places = PLACES) {
-  const problems = !places.test(name) || NEVER.test(name) ? [`${name} does not belong into a kit`] : [];
+  const problems = !places.test(name) || (NEVER.test(name) && name !== FOR_THE_READER) ? [`${name} does not belong into a kit`] : [];
   const text = data.toString('latin1').toLowerCase();
   const found = machinePaths.find((folder) => text.includes(folder));
   return found === undefined ? problems : [...problems, `${name} names a folder of this machine: ${found}`];

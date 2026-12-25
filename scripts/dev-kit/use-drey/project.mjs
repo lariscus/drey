@@ -55,6 +55,25 @@ export function removeLinkAsDrey(project, kits) {
   return true;
 }
 
+const DOCS = '.drey-docs';
+/** Keeps the folder out of Git without a line in the project's own `.gitignore`, and tells whose folder it is. */
+const DOCS_IGNORED = '# Written by use:drey, which replaces this folder.\n*\n';
+
+/**
+ * Copies the guide of the kit into the project. A link would lead out of it, and an agent that may read only its project
+ * could not follow. A folder of that name that `use:drey` did not write stays, and is named.
+ */
+export function copyDocs(project, files) {
+  const folder = path.join(project, DOCS);
+  const there = lstatSync(folder, { throwIfNoEntry: false });
+  const mark = path.join(folder, '.gitignore');
+  if (there?.isSymbolicLink()) removeLink(folder);
+  else if (there && !(existsSync(mark) && readFileSync(mark, 'utf8') === DOCS_IGNORED)) throw new Refusal(`${folder} is in the way: use:drey writes the guide there and did not make this one. Move it away.`);
+  rmSync(folder, { recursive: true, force: true });
+  const docs = [...files].filter(([name]) => name.startsWith('docs/')).map(([name, read]) => [name.slice('docs/'.length), read]);
+  writeFiles(new Map([...docs, ['.gitignore', () => DOCS_IGNORED]]), folder);
+}
+
 const manifestOf = (files) => JSON.parse(files.get('package.json')().toString('utf8'));
 
 function unpackPackages(project, packages, pin) {

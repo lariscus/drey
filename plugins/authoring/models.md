@@ -99,6 +99,8 @@ If a tool of your own writes into the vault, use `insideOnly`, `landingRefusal` 
 
 ## Private folders
 
+This section is about text that goes to a model. What *Private* means for a plugin that only lists or shows notes is in [Which notes a plugin sees](main.md#which-notes-a-plugin-sees).
+
 The user lists folders as *Private* or *Deny*. One place decides what a model may read ([ADR-0141](../../docs/09_architecture_decisions/0141-one-read-point.md)): *Deny* and secret files are for nobody, *Private* only for a connection with the switch *May read private folders*. A model picked for one call inherits the switch, unless its id marks it as a cloud model.
 
 The vault and repository tools do this for you. The rest is yours:

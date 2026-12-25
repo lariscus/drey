@@ -2,6 +2,7 @@
 
 Part of the [plugin guide](../AUTHORING.md). `MainPluginContext` is in [`shared/plugin-api/main-plugin-api.ts`](../../shared/plugin-api/main-plugin-api.ts).
 
+- [Which notes a plugin sees](#which-notes-a-plugin-sees)
 - [Reading and writing vault files](#reading-and-writing-vault-files), [reacting to changes](#reacting-to-changes), [an index over the notes](#an-index-over-the-notes)
 - [Search and tasks for others](#search-and-tasks-for-others)
 - [Before the window closes](#before-the-window-closes)
@@ -22,6 +23,58 @@ export default plugin;
 ```
 
 Do not call the export `module`: that hides the name CommonJS needs, and the file does not load.
+
+## Which notes a plugin sees
+
+The user's files lie in one or more folders; the SDK calls each one a **vault**. The Files panel shows those of the open workspace: its main folder, further folders and repositories, and the **notes folder**, a folder the user has chosen for the notes of every project. `ctx.vault.listVaults()` answers exactly these, `api.vault.listVaults()` the same in the window.
+
+**A call without `vaultId` means the active vault only.** That is the main folder of the open workspace, often a project and not the place where the notes are. A plugin about the user's notes goes through the list:
+
+```ts
+/** Every note the user sees in Files, except what lies in a Private or Deny folder. */
+async function openNotes(ctx: MainPluginContext): Promise<{ vaultId: string; path: string; changed: number }[]> {
+  const found: { vaultId: string; path: string; changed: number }[] = [];
+  for (const { id: vaultId, exists } of await ctx.vault.listVaults()) {
+    if (!exists) continue; // its drive is not connected, for example
+    const changed = new Map<string, number>();
+    await ctx.vault.sweepNotes({
+      vaultId,
+      wants: (path, stamp) => {
+        changed.set(path, stamp.mtimeMs);
+        return false; // true: read this note and hand its text to `take`
+      },
+      take: () => undefined,
+    });
+    for (const [path, time] of changed) {
+      const verdict = await ctx.vault.judgeRead?.(path, { vaultId, mayReadPrivate: false });
+      if (verdict?.closed === null) found.push({ vaultId, path, changed: time });
+    }
+  }
+  return found;
+}
+```
+
+| You want | Take from the list |
+|---|---|
+| everything the user sees in Files | every entry whose `exists` is true |
+| the notes folder | the entry with `notes: true`. There is none when the user has chosen none: then take the active one |
+| the main folder of the open workspace | the entry with `active: true` |
+| only what may be written | entries whose `kind` is not `'reference'`, a read-only folder |
+
+- **Name a note by `vaultId` and `path` together.** The same path can exist in two folders. Pass the id on to every call: `ctx.vault.read(path, { vaultId })`, `api.documents.open(path, undefined, { vaultId })`.
+- A folder that lies inside another one of the list is listed on its own and left out of the outer one, so no note comes twice.
+- The list changes when the user opens another workspace or changes its folders. Ask again when you need it, and draw anew on `ctx.vault.onChanged`.
+- `ctx.vault.listAllVaults()` adds the folders of workspaces that are not open. The user does not see them in Files, so use it only for work that spans all workspaces.
+- Folders whose name begins with a dot are never listed, and `sweepNotes` leaves out what Git ignores.
+
+**Private and Deny.** The user marks folders as *Private* or *Deny* to say what a **language model** may read. No call of `ctx.vault` holds back their files from your code, and `sweepNotes` lists them too, so it is up to you. Ask `ctx.vault.judgeRead(path, { vaultId, mayReadPrivate })` for each file and leave it out unless `closed` is null:
+
+- before its text goes to a model ([Private folders](models.md#private-folders));
+- before you show its name or text where the user does not expect it, such as in a list of suggestions.
+
+With `mayReadPrivate: false` both kinds are closed. With `true` only *Deny* is, and `private` says whether the file is *Private*.
+
+**When a note was used.** `stamp.mtimeMs` is the last change of the file, by any program. Drey does not keep when a note was last opened. A plugin that needs it notes it down itself, from the day it is installed: in the window `api.documents.onChange` tells `active-changed` with `path` and `vaultId`, also for a note opened from Files.
 
 ## Reading and writing vault files
 

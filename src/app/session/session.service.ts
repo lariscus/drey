@@ -393,7 +393,7 @@ export class SessionService {
       return this.openKey(key);
     }
     if (isExternalTab(tab)) {
-      return this.restoreExternal(tab, pre);
+      return this.inItsMode(tab, await this.restoreExternal(tab, pre));
     }
     if (!isTextTab(tab)) {
       // A registered doc kind (ADR-0044): its owner recreates the tab from
@@ -416,7 +416,15 @@ export class SessionService {
       }
     }
 
-    return this.restoreText(tab, pre);
+    return this.inItsMode(tab, await this.restoreText(tab, pre));
+  }
+
+  /** Shows the tab that came back the way it was shown before. */
+  private inItsMode(tab: TextTab | ExternalTab, opened: Reopened): Reopened {
+    if (typeof opened === 'string' && tab.viewMode !== undefined) {
+      this.editor.restoreViewMode(tab.viewMode, opened);
+    }
+    return opened;
   }
 
   /**
@@ -436,7 +444,7 @@ export class SessionService {
       return this.giveBackBeside(tab, kept.content);
     }
     if (outside !== null) {
-      await this.editor.openExternalFile(tab.path, { prefetched: outside, ...(tab.viewMode === 'view' ? { viewMode: 'view' as const } : {}) });
+      await this.editor.openExternalFile(tab.path, { prefetched: outside });
     }
     if (kept === null) {
       return this.openKey(key);
@@ -558,7 +566,7 @@ export class SessionService {
         const backupId = this.backupIdOf(doc);
         if (doc.routed === true || backupId !== undefined) {
           const unsaved = backupId === undefined ? {} : { backupId };
-          tabs.push({ vaultId: null, path: doc.path, kind: 'external', ...(doc.viewMode === 'view' ? { viewMode: 'view' as const } : {}), ...unsaved });
+          tabs.push({ vaultId: null, path: doc.path, kind: 'external', viewMode: doc.viewMode, ...unsaved });
         }
         continue;
       }
@@ -590,6 +598,7 @@ export class SessionService {
           path: doc.path,
           kind: 'text',
           onDisk: doc.existsOnDisk,
+          viewMode: doc.viewMode,
           backupId: this.backupIdOf(doc),
           ...draft,
           ...pin,

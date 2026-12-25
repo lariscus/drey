@@ -26,17 +26,13 @@ import { dialog, shell } from 'electron';
 import { refocusRenderer } from '../focus';
 import { i18n } from '../../shared/i18n';
 import type { PluginHost } from './plugin-host';
-import { validateManifest, type PluginManifest } from '../../shared/plugin-api';
+import type { PluginManifest } from '../../shared/plugin-api';
 import type { PluginInstallResult, PluginUninstallResult } from '../../shared/ipc-api';
-import { isSafeEntryPath } from './plugin-discovery';
-import { classifyArchivePath, readZipEntries, type ArchiveEntry } from './plugin-archive';
+import { MAX_ARCHIVE_BYTES, MAX_UNCOMPRESSED_BYTES, classifyArchivePath, readZipEntries, type ArchiveEntry } from './plugin-archive';
 import { carryOver, writeFileList } from './plugin-data';
+import { packageProblems, readManifest } from './package-check';
 import { clearLeftovers, exchange, isPackage, settleExchange, stagingFolder, takeOut } from './plugin-exchange';
-import { hostVersions, unmetRequirement } from './plugin-requirements';
-
-/** A plugin package is a convenience bundle, not a vendor image — bounded. */
-const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024;
-const MAX_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024;
+import { hostVersions } from './plugin-requirements';
 
 export interface PluginInstallerDeps {
   /** `<userData>/plugins` — the user-installed discovery root (ADR-0044). */
@@ -107,39 +103,17 @@ export class PluginInstaller {
     }
     entries = usable;
 
-    const manifestEntry = entries.find((e) => e.name === 'plugin.json');
-    if (manifestEntry === undefined) {
-      return err('no-manifest', 'The package has no plugin.json at the archive root.');
+    const read = readManifest(entries.find((e) => e.name === 'plugin.json')?.data.toString('utf8'));
+    if ('problem' in read) {
+      return { status: 'error', ...read.problem };
     }
-    let rawManifest: unknown;
-    try {
-      rawManifest = JSON.parse(manifestEntry.data.toString('utf8'));
-    } catch (error) {
-      return err('invalid-manifest', `plugin.json is not valid JSON: ${asString(error)}`);
-    }
-    const validated = validateManifest(rawManifest);
-    if ('errors' in validated) {
-      return err('invalid-manifest', `plugin.json is invalid: ${validated.errors.join('; ')}`);
-    }
-    const manifest: PluginManifest = validated.manifest;
-
-    const unmet = unmetRequirement(manifest, hostVersions(this.deps.dreyVersion));
-    if (unmet !== null) {
-      return err('api-version', unmet);
-    }
-
-    for (const ref of [manifest.main, manifest.renderer, ...(manifest.css ?? [])]) {
-      if (ref !== undefined && !entries.some((e) => e.name === ref)) {
-        return err('missing-entry', `The package is missing the manifest entry "${ref}".`);
-      }
-    }
-
-    const discovered = this.deps.pluginHost.pluginById(manifest.id);
-    if (discovered?.builtin === true) {
-      return err(
-        'builtin-collision',
-        `"${manifest.id}" is a built-in plugin of this Drey and cannot be replaced.`,
-      );
+    const { manifest } = read;
+    const [problem] = packageProblems(manifest, new Set(entries.map((e) => e.name)), {
+      versions: hostVersions(this.deps.dreyVersion),
+      isBuiltin: (id) => this.deps.pluginHost.pluginById(id)?.builtin === true,
+    });
+    if (problem !== undefined) {
+      return { status: 'error', ...problem };
     }
 
     return this.extract(manifest, entries);

@@ -7,9 +7,10 @@
     "use:drey": "node tools/use-drey.mjs",
     "build": "node node_modules/@drey/plugin-tools/build-plugin.mjs plugin",
     "try": "npm run build && node node_modules/@drey/plugin-tools/try.mjs dist",
+    "package": "node node_modules/@drey/plugin-tools/package-plugin.mjs plugin",
     "typecheck": "tsc -p plugin/main && tsc -p plugin && tsc -p e2e",
     "lint": "eslint plugin",
-    "test": "vitest run",
+    "test": "npm run build && vitest run",
     "e2e": "npm run build && playwright test"
   },
   "devDependencies": {

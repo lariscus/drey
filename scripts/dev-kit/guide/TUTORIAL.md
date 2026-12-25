@@ -30,12 +30,14 @@ npm run use:drey
 ```
 
 The first `use:drey` links the kit as `.drey-kit`, puts the `@drey/*` packages into `node_modules` and writes
-`drey-version.json`, the one line that says which Drey your plugin is made for. `npm install` fetches what `package.json`
+`drey-version.json`, the one line that says which Drey your plugin is made for. It also copies this guide into
+`.drey-docs/`, which Git ignores, so that an agent that may read only the project has it. `npm install` fetches what `package.json`
 lists, at the versions of the kit. npm removes packages it did not install itself, so `use:drey` runs once more, and after
 every later `npm install`.
 
 ```
 package.json          the commands below and what npm installs
+AGENTS.md             what a coding agent has to know about the project
 drey-version.json     the Drey of this project (commit it)
 tools/use-drey.mjs    links a kit (commit it)
 plugin/
@@ -47,6 +49,7 @@ plugin/
 e2e/                  one Playwright spec against the kit's Drey
 try/                  the notes `npm run try` starts with
 dist/<id>/            the built plugin (not committed)
+.drey-docs/           this guide (not committed)
 ```
 
 ## Step 2: check and build
@@ -58,8 +61,18 @@ npm test
 npm run build
 ```
 
-`npm test` runs the specs beside the sources, with a fake host in place of Drey. `npm run build` writes `dist/weblinks/`,
-the folder Drey loads.
+`npm test` builds the plugin and runs the specs beside the sources, with a fake host in place of Drey. `npm run build`
+writes `dist/weblinks/`, the folder Drey loads. It refuses everything Drey's installer would refuse, and says the rule and
+an allowed example. A text key in the wrong form, for instance:
+
+```
+Drey would refuse this plugin:
+- Web links: the text key weblinks.copyAll is not allowed. Each part between the dots consists of small letters and
+  digits, begins with a letter and may join words with single underscores. Allowed is weblinks.copy_all.
+```
+
+Two commands show you the plugin in a real Drey. `npm run try` (step 3) is for looking: nothing is installed.
+`npm run package` (step 6) makes the file that is installed.
 
 ## Step 3: see it
 
@@ -92,6 +105,8 @@ The manifest, `plugin/plugin.json`:
 
 - `id` is small letters, digits and hyphens. It is the built folder's name and the prefix of your CSS classes, text keys
   and command ids. Change it in every place at once.
+- Texts stand in `plugin/strings.en.json`. A key begins with the id, and its parts are small letters, digits and single
+  underscores: `weblinks.copy_all`.
 - `requires.sdk` is the lowest version of the plugin SDK your plugin needs. A Drey that is older does not load it.
 
 The main side answers the window side. `plugin/main/index.ts`:
@@ -119,6 +134,15 @@ const plugin: PluginRendererModule = {
 export default plugin;
 ```
 
+Buttons take Drey's look from a class: `btn` for one with a text, `icon-btn` for one with an icon. An empty panel shows
+`api.ui.state`. The example has all three, and
+[Buttons, rows and the empty state](authoring/ui.md#buttons-rows-and-the-empty-state) lists them:
+
+```ts
+  button.className = 'btn';
+  button.className = 'icon-btn';
+```
+
 `mount` fills the panel's element and returns what undoes it; `api.documents.onChange` draws it anew. The window side
 reaches the main side with `api.backend.invoke('linksInFile', path)`; the e2e spec does that.
 
@@ -129,6 +153,8 @@ Rules that surprise newcomers:
 3. **No `alert()` and no `confirm()`:** they break the keyboard focus on Windows. Use `api.ui.showMessage`,
    `api.ui.confirm` or `api.ui.showModal`.
 4. **The window side imports no npm package.** Only its own files and `@drey/*`; the build refuses the rest.
+5. **The user's notes may lie in several folders.** `ctx.vault` without a `vaultId` means only the main folder of the open
+   project. Before you list or read notes, read [Which notes a plugin sees](authoring/main.md#which-notes-a-plugin-sees).
 
 ## Step 5: test it in Drey
 
@@ -141,23 +167,15 @@ every test.
 
 ## Step 6: package it
 
-The built folder is the package. Zip its content, so that `plugin.json` is at the top of the archive. With the `tar` of
-Windows:
-
 ```
-tar -a -c -f weblinks.zip -C dist/weblinks plugin.json strings.en.json main renderer
+npm run package
 ```
 
-On Linux and macOS:
-
-```
-(cd dist/weblinks && zip -r ../../weblinks.zip .)
-```
-
-Name what your plugin has at its top; `.` in the `tar` command writes paths the installer refuses.
+builds the plugin, writes `dist/weblinks-1.0.0.zip` and prints its path. It needs no other program, and the file is the
+same on Windows, Linux and macOS: programs in `plugin/vendor/` are marked as programs in it.
 
 ## Step 7: install it
 
 In the Drey you work with: **Settings → Panels and plugins → Install…**, choose the `.zip`, restart. Installing again
-upgrades and keeps the settings; *Remove* in the same place takes it out. The installer refuses a package without a valid
-`plugin.json` at the top, one that needs a newer Drey or SDK, and one that lacks a file the manifest names.
+upgrades and keeps the settings; *Remove* in the same place takes it out. For a new version raise `version` in
+`plugin/plugin.json`, then package and install again.

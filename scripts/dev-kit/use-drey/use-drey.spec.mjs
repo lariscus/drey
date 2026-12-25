@@ -19,6 +19,8 @@ function kitFolder(name, { drey = '0.8.1', text = 'app', platform = PLATFORM } =
   mkdirSync(path.join(folder, 'app'));
   writeFileSync(path.join(folder, 'app', 'main.js'), text);
   writeFileSync(path.join(folder, 'packages', 'drey-kernel.tgz'), gzipSync(tarOf(Object.entries(files).map(([file, data]) => ({ name: `package/${file}`, data: Buffer.from(data) })))));
+  mkdirSync(path.join(folder, 'docs', 'authoring'), { recursive: true });
+  writeFileSync(path.join(folder, 'docs', 'authoring', 'ui.md'), text);
   mkdirSync(path.join(folder, 'example'));
   writeFileSync(path.join(folder, 'example', 'package.json'), JSON.stringify({ devDependencies: { electron: '43.0.0', vitest: '4.0.8', yaml: '2.0.0' } }));
   writeManifest(folder, { drey, sdk: '1.211', platform, electron: '43.0.0' });
@@ -65,7 +67,20 @@ describe('use:drey', () => {
       mkdirSync(path.join(project, 'node_modules', name), { recursive: true });
       writeFileSync(path.join(project, 'node_modules', name, 'package.json'), JSON.stringify({ version }));
     }
-    expect(use()).toHaveLength(1);
+    expect(use()).toHaveLength(2);
+  });
+
+  it('copies the guide into the project as files that Git ignores, and leaves a folder of that name alone that is not its own', () => {
+    use(kitFolder('one'), '--take');
+    const page = path.join(project, '.drey-docs', 'authoring', 'ui.md');
+    expect(realpathSync(page)).toBe(page);
+    expect(readFileSync(page, 'utf8')).toBe('app');
+    expect(readFileSync(path.join(project, '.drey-docs', '.gitignore'), 'utf8')).toMatch(/^\*$/m);
+    use(kitFolder('two', { text: 'new' }), '--take');
+    expect(readFileSync(page, 'utf8')).toBe('new');
+    rmSync(path.join(project, '.drey-docs', '.gitignore'));
+    expect(() => use()).toThrow('.drey-docs is in the way');
+    expect(readFileSync(page, 'utf8')).toBe('new');
   });
 
   it('removes a .drey that links into the kits folder, and leaves a real folder or a link elsewhere alone', () => {

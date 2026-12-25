@@ -1,3 +1,4 @@
+import type { EditorViewMode } from '../editor/editor-prefs.service';
 import type { PaneLayoutSnapshot } from '../panes';
 
 /**
@@ -25,7 +26,7 @@ export type SessionTab =
  * A file outside every vault, `path` absolute: one a plugin's document route claims (D-328: a ticket of a store
  * checkout), which main reads in any run, or one with unsaved text (`backupId`), whose path main keeps beside the text.
  */
-export type ExternalTab = { vaultId: null; path: string; kind: 'external'; viewMode?: 'view'; backupId?: string };
+export type ExternalTab = { vaultId: null; path: string; kind: 'external'; viewMode?: EditorViewMode; backupId?: string };
 
 /** A text tab; with unsaved text (`backupId`) it is kept for the next start when it cannot come back at this one. */
 export type TextTab = {
@@ -33,6 +34,8 @@ export type TextTab = {
   path: string;
   kind: 'text';
   onDisk: boolean;
+  /** How the tab showed its text; absent in a list written before this was kept, then it opens in the default mode. */
+  viewMode?: EditorViewMode;
   backupId?: string;
   pinned?: boolean;
   dirty?: boolean;

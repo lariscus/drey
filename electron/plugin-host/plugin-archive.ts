@@ -7,6 +7,10 @@
  */
 import { inflateRawSync } from 'node:zlib';
 
+/** A plugin package is a convenience bundle, not a vendor image: bounded. */
+export const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024;
+export const MAX_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024;
+
 /**
  * Archive-entry classification, stricter than `isSafeEntryPath` (which
  * governs manifest *references*): separators may be `/` or `\` (the

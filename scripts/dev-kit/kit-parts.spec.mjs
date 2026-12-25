@@ -119,7 +119,7 @@ describe("the kit's guide", () => {
     for (const command of ['npm run build:plugins', 'npm run test:plugin', 'npm run dev', 'DREY_BUILD_SAMPLE_PLUGINS']) expect([...pages.values()].join('\n')).not.toContain(command);
     expect(guide).toContain('`npm run build` (`@drey/plugin-tools/build-plugin.mjs`) writes `dist/<id>/`');
     expect(guide).toContain('## Manifest');
-    for (const command of ['npm run use:drey -- <kit> --take', 'npm run try', 'tar -a -c -f weblinks.zip', 'Panels and plugins → Install…']) expect(pages.get('TUTORIAL.md')).toContain(command);
+    for (const command of ['npm run use:drey -- <kit> --take', 'npm run try', 'npm run package', 'Panels and plugins → Install…']) expect(pages.get('TUTORIAL.md')).toContain(command);
     for (const [name, text] of pages) if (name !== 'TUTORIAL.md') expect(text).toContain(WHERE_PATHS_LEAD);
   });
 
