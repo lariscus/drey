@@ -1,0 +1,58 @@
+import { isRefused, parseChange, type PlannedChange } from '../../../shared/architecture-change';
+import { pictureOf } from '../shared/choose';
+import type { Doubts, FoundComponent, Look, Wanted } from '../shared/messages';
+import { subjectOf, subjectOfChange } from '../shared/subject';
+import type { ReadCode, Readings } from './readings';
+
+/** A planned change is text from others: longer ones are not even read. */
+const MOST_TEXT = 400_000;
+const MOST_FOUND = 30;
+
+/** The change a text holds; null when it does not keep the form. */
+export function changeOf(text: unknown): PlannedChange | null {
+  if (typeof text !== 'string' || text.length > MOST_TEXT) {
+    return null;
+  }
+  const change = parseChange(text);
+  return isRefused(change.findings) ? null : change;
+}
+
+/** Answers what the view asks about the facts that are there. */
+export class Looks {
+  constructor(private readonly readings: Pick<Readings, 'code'>) {}
+
+  /** The picture of a component or of a change; null for a component when there are no facts, or when they do not have it. */
+  async look(root: string, wanted: Wanted): Promise<Look | null> {
+    const map = (await this.readings.code(root))?.map ?? null;
+    if (wanted.kind === 'component') {
+      const isThere = map !== null && map.has(wanted.id);
+      return isThere ? { picture: pictureOf(map, subjectOf(map, wanted.id)), title: map.get(wanted.id).name } : null;
+    }
+    const change = changeOf(wanted.text);
+    if (change === null) {
+      throw new Error('This text is no planned change.');
+    }
+    return { picture: pictureOf(map, subjectOfChange(map, change)), title: change.title };
+  }
+
+  async search(root: string, letters: string): Promise<readonly FoundComponent[]> {
+    const code = await this.readings.code(root);
+    return (code?.map.search(letters.trim(), MOST_FOUND) ?? []).map(({ id, name, file }) => ({ id, name, file }));
+  }
+
+  async doubts(root: string, id: string): Promise<Doubts | null> {
+    const code = await this.readings.code(root);
+    return code === null ? null : doubtsOf(code, id);
+  }
+}
+
+function doubtsOf({ facts, map }: ReadCode, id: string): Doubts | null {
+  if (!Object.hasOwn(facts.declarations, id)) {
+    return null;
+  }
+  const names = Object.keys(facts.declarations[id]!.members).map((member) => member.replace(/^\?/, ''));
+  const own = new Set(names.filter((member) => /^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(member)));
+  const { file } = map.get(id);
+  const calls = Object.entries(facts.gaps.calls).filter(([member]) => own.has(member));
+  return { calls: calls.reduce((sum, [, places]) => sum + places.filter((place) => place.file !== file).length, 0), template: facts.gaps.templates.includes(id) };
+}

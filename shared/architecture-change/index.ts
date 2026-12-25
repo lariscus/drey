@@ -7,6 +7,6 @@ export { comparePage } from './compare-pages';
 export { isRefused, sentenceOf, type Finding, type FindingKind, type FindingNames, type FindingWeight } from './findings';
 export { withNamedSigns } from './hidden-signs';
 export { parseChange } from './parse-change';
-export { movedIn } from './planned-change';
+export { isId, memberOf, movedIn, ownerOf } from './planned-change';
 export type { PagePlace, PageStep, PlannedChange, PlannedComponent, PlannedDecision, PlannedEdge, PlannedItem } from './planned-change';
 export { weaveChange, type PageReading, type PageText, type ReadPage, type Woven } from './weave';

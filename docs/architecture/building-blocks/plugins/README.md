@@ -75,6 +75,7 @@ A plugin has a part in the window, a part in the main process, or both. The wind
 | [Terminal](terminal/README.md) | Runs shells in a panel and owns their processes. Off by default | both |
 | [OCR](ocr/README.md) | Has a model read the text of a picture; puts it under the picture in a note, or into a new tab | both |
 | [Blender](blender-bridge/README.md) | Connects to a running Blender: live picture, scene switches, a conversation that works in the scene. Off by default | both |
+| [Architecture](architecture/README.md) | Draws who uses whom in the code of a project, also around a planned change. Sleeps until it is asked for | both |
 | **Answers in chats** | | |
 | [Assistant](assistant/README.md) | Answers in chats about the notes, proposes and makes changes through the vault toolset | both |
 
@@ -97,6 +98,7 @@ One plugin depends on what another registered only at the places below. A change
 | The sentence that says where tickets are made (`HandOverService.workAnswer`) | Crew | the Assistant's tool `crew_request` | the tool is not offered |
 | The commands `assistant.newNoteChat` and `assistant.appendBuildLine` | Assistant | Crew, for a new concept and after a build | no chat opens, and no line appears in one |
 | The commands `git.fileHistory` and `terminal.takeRun` | Git, Terminal | Crew, in a review and when trying a ticket | the click does nothing |
+| The picture around a planned change: the command `architecture.showChange` | Architecture | whoever has a planned change | `commands.has` answers false, and the action is left out |
 | Notes about an element of a web page (`elementNotes`) | the Browser, which writes them | the Assistant and Crew, which take them | the Browser shows no button for pointing |
 | Marks on the sections of a note | Crew | Outline | no marks |
 | Which vaults a plugin manages (`ManagedVaults`) | Crew | Git, which then refuses to stage, commit, discard, pull and push there | Git treats the vault like any other |

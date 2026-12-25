@@ -1,3 +1,4 @@
+import catalog3 from '../plugins/architecture/strings.en.json';
 import catalog0 from '../plugins/assistant/strings.en.json';
 import catalog1 from '../plugins/backlinks/strings.en.json';
 import catalog2 from '../plugins/blender-bridge/strings.en.json';
@@ -15,6 +16,7 @@ import catalog14 from '../plugins/terminal/strings.en.json';
 import { i18n, type MessageKey, type MessageParams } from '../shared/i18n';
 
 const own = {
+  'architecture': catalog3,
   'assistant': catalog0,
   'backlinks': catalog1,
   'blender-bridge': catalog2,

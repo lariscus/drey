@@ -1,0 +1,17 @@
+above: Shell: gives the view its whole space
+Drey / Plugins / Architecture
+  In the window [entry] (stacked)
+    Waking: is there a view
+    Session: what is shown
+    Canvas: draws the picture
+    Details: search and clicks
+  In the main process (stacked)
+    Projects: repositories
+    Readings: keeps the facts
+    Looks: answers the view
+  --
+  Shared rules
+    CodeMap: who uses whom
+    pictureOf: which are shown
+    layOut: where they stand
+below: Code reader: facts of one commit | git: commits, read only

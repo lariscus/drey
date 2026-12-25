@@ -11,6 +11,7 @@ addLook({
     'libs/board-surface': 1,
     'libs/cards': 2,
     'libs/markdown-surface': 0,
+    'plugins/architecture': 2,
     'plugins/assistant': 1,
     'plugins/authoring': 0,
     'plugins/backlinks': 1,
@@ -78,6 +79,9 @@ addLook({
     'src/app/calendar/calendar.css': ['.weekday'],
     // The status bar, throughout: its own text, the word count, the plugin items.
     'src/app/status-bar/status-bar.css': [':host', '.slot'],
+    // The Architecture picture: the file or the state of a component, and what kind of call an arrow is, below the name.
+    'plugins/architecture/renderer/architecture.css': ['.architecture code', '.architecture-path'],
+    'plugins/architecture/renderer/picture.css': ['.architecture-sub', '.architecture-how'],
     // The card of a view the Assistant proposes (req-746): *Proposed view* beside its name, and
     // the small plan of the regions -- their sizes and panel names, secondary to the name and the sentence.
     'plugins/assistant/renderer/assistant.css': ['.view-card-who', '.view-card-plan'],
@@ -147,6 +151,8 @@ addLook({
     ],
     'src/app/workspace/new-workspace-dialog.css': ['.hint.error small'], // the git error's raw text
     'src/app/conversation/host/conversation-host.css': ['.target-card-diff'],
+    'plugins/architecture/renderer/architecture.css': ['.architecture code', '.architecture-path'], // names of methods and channels, the path of a source file
+    'plugins/architecture/renderer/picture.css': ['.architecture-sub.is-file'], // the name of a source file
     'plugins/assistant/renderer/assistant.css': [
       '.assistant-thread .tool-chip-body', // the context list of a tool chip -- borderline, req-631
     ],
@@ -221,6 +227,7 @@ addLook({
     'electron/service-window',
     'electron/quick-capture',
     'apps/quick-capture/src',
+    'plugins/architecture/renderer',
     'plugins/git/renderer',
     'plugins/outline/renderer',
     'plugins/browser/main',
