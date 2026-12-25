@@ -20,9 +20,9 @@ This page opens the block *Code reader* of [Drey](../../README.md#5-building-blo
 
 | Interface | Who uses it | What it is for |
 |---|---|---|
-| `CodeFactsProgram` | The plugin [Architecture](../plugins/architecture/README.md); Crew, once it takes the dev kit | List a commit, read it into a file, compare two files. |
-| `changeFactsOf` | Whoever checks a planned change | Turn the facts into the `CodeFacts` that `checkChange` takes. |
-| `runCodeFacts` | A plugin that ships the program in a package of its own | The program itself, to be bundled into one file. |
+| `CodeFactsProgram` | The plugin [Architecture](../plugins/architecture/README.md); the command [`architecture-check`](../../../agents/architecture-check.md); Crew, once it takes the dev kit | List a commit, read it into a file, compare two files. |
+| `changeFactsOf` | Whoever checks a planned change or what was built | Turn the facts into the `CodeFacts` that `checkChange` and `compareBuilt` take. |
+| `runCodeFacts` | A plugin or a command that ships the program in a package of its own | The program itself, to be bundled into one file. |
 
 ## Building block view
 

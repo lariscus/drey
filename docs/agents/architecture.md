@@ -82,6 +82,7 @@ The binding detail behind the invariants in `AGENTS.md`. Read the bullet of the 
 - `shared/architecture-change/` owns the format of `specs/architecture-change.md`: read, check, weave into the pages, compare, also with what was built (`compareBuilt`). Pure; a new key gets a check in the same change, or it stays refused.
 - Weaving loses and doubles no text of a page: a new way to change a page is a new place in `weave-places.ts`, never a replacement beside it. Whether code has a name is asked of the `CodeFacts` handed in, never of the files. A line `agrees` only for what was looked up, and check and weaving ask one function (`weavePages`) what stands in the way.
 - `shared/architecture-levels/` says how much a fact of the code weighs, and holds the owner's rules over it. Its entry `rules-file/` carries `yaml` and never goes into window code. A new fact gets a level, and an answer in `built-facts.ts` to which line of a plan speaks of it: in doubt none.
+- `packages/architecture-check/` is the command that holds a branch against its base for a pull request check: read [architecture-check.md](architecture-check.md) first. It only reads, prints and decides the exit code; what counts as a difference stays in `compareBuilt`. Whatever it cannot tell is never a 0.
 
 ## Views layout
 
