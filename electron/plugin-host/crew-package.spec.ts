@@ -115,7 +115,7 @@ describe('Crew as an installed plugin', () => {
     for (const shipped of [true, false]) {
       if (!shipped) fs.rmSync(path.join(tmp, 'builtin'), { recursive: true });
       const listed = await started();
-      expect(listed['tickets']).toMatchObject({ status: 'failed', builtin: shipped, error: expect.stringMatching(/^Crew brings the text \S+, which is outside its text areas\.$/) });
+      expect(listed['tickets']).toMatchObject({ status: 'failed', builtin: shipped, error: expect.stringMatching(/^Crew brings the text \S+, which is outside its text areas\. /) });
       expect(listed['rival']).toMatchObject({ status: 'active' });
     }
   });
@@ -126,7 +126,7 @@ describe('Crew as an installed plugin', () => {
     rival();
     const listed = await started();
     expect(listed['tickets']).toMatchObject({ status: 'active', builtin: true });
-    expect(listed['rival']).toMatchObject({ status: 'failed', error: 'Rival claims the text area concept, which belongs to Crew.' });
+    expect(listed['rival']).toMatchObject({ status: 'failed', error: expect.stringContaining('Rival claims the text area concept, which belongs to Crew.') });
   });
 });
 
@@ -141,14 +141,14 @@ describe('two plugins that meet in one text area', () => {
       if (shipped) fs.cpSync(path.join(tmp, 'user', 'tickets'), path.join(tmp, 'builtin', 'tickets'), { recursive: true });
       const listed = await started();
       expect(listed['tickets']).toMatchObject({ status: 'active', builtin: shipped });
-      expect(listed['plan']).toMatchObject({ status: 'failed', error: 'Plan claims the text area plan, which belongs to Crew.' });
+      expect(listed['plan']).toMatchObject({ status: 'failed', error: expect.stringContaining('Plan claims the text area plan, which belongs to Crew.') });
     }
   });
 
   it('the installer refuses the newcomer with its sentence and installs nothing, also beside one installed in the same session', async () => {
-    await expect(installOther('plan', {}, { 'plan.title': 'Plan' })).resolves.toMatchObject({ status: 'error', message: 'plan claims the text area plan, which belongs to Crew.' });
+    await expect(installOther('plan', {}, { 'plan.title': 'Plan' })).resolves.toMatchObject({ status: 'error', message: expect.stringContaining('plan claims the text area plan, which belongs to Crew.') });
     await expect(installOther('second', { textAreas: ['drawer'] }, { 'drawer.title': 'Mine' })).resolves.toMatchObject({ status: 'installed' });
-    await expect(installOther('rival', { textAreas: ['drawer.menu'] }, {})).resolves.toMatchObject({ status: 'error', message: 'rival claims the text area drawer.menu, which belongs to second.' });
+    await expect(installOther('rival', { textAreas: ['drawer.menu'] }, {})).resolves.toMatchObject({ status: 'error', message: expect.stringContaining('rival claims the text area drawer.menu, which belongs to second.') });
     await expect(installOther('second', { textAreas: ['drawer'] }, { 'drawer.title': 'Mine' })).resolves.toMatchObject({ status: 'installed', upgraded: true });
     expect(fs.readdirSync(path.join(tmp, 'user'))).toEqual(['second']);
   });

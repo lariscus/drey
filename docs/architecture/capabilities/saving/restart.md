@@ -16,7 +16,7 @@ The second idea is about leaving. **Closing the window, quitting and switching t
 |---|---|---|
 | Unsaved text of a note, also outside the vaults | back, without the last three seconds or so | back, even if you chose *Exit without saving* |
 | An untitled tab | back | back as a draft file, or still untitled if you chose *Exit without saving* or no vault is active |
-| Open tabs, panes and widths | back | back |
+| Open tabs, each in the mode it was shown in (live, view or source), panes and widths | back | back |
 | A clean tab of a file outside the vaults | not back, except for tickets | not back, except for tickets |
 | Cursor, scroll position, undo steps | gone | gone |
 
