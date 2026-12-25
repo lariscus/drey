@@ -25,7 +25,7 @@ const VAULT_MANY = {
 export const VAULT_LIST: McpToolDef = {
   name: 'vault_list',
   description:
-    'List the files of the vault — the way to see what exists before searching or reading. ' +
+    'List the files of the vault, to see what exists before searching or reading. ' +
     'Returns one vault-relative path per line. Pass `path` to list one folder, `glob` to ' +
     'filter by name, and `headings` to see each note\'s headings (with their line numbers) ' +
     'under its path. A vault with many files comes back as its folders with file counts: ' +
@@ -49,13 +49,13 @@ const TAGS_SENTENCE = '`tags` restricts to sections carrying all of those #tags.
 export const VAULT_SEARCH: McpToolDef = {
   name: 'vault_search',
   description:
-    'Find text in notes — exact matching, like a search field. `query` is one or more words: ' +
+    'Find text in notes by exact matching, like a search field. `query` is one or more words: ' +
     'a note section matches when it contains ALL of them (any order, upper or lower case), ' +
     'and the lines that carry them come back as `path`, heading and `line: text`. Put a ' +
     'phrase in double quotes to match it as written. Set `regex` to treat `query` as a ' +
     'JavaScript regular expression matched line by line. ' +
     TAGS_SENTENCE +
-    '`path` restricts to one folder — or to ONE FILE, which is ' +
+    '`path` restricts to one folder, or to ONE FILE, which is ' +
     'how you search inside a note. Use few, distinctive words; if nothing matches, try other ' +
     'words or fewer. Read a hit in full with vault_read.',
   inputSchema: {
@@ -80,7 +80,7 @@ export const VAULT_READ: McpToolDef = {
     'part of the file. A long file is returned in parts: the last line of the result says ' +
     'how many lines the file has and which `start_line` continues it. Pass `heading` to ' +
     'read just one section (its heading text, as vault_list or a search hit shows it), or ' +
-    '`start_line` and `line_count` to read a range — a search hit\'s line number is a good ' +
+    '`start_line` and `line_count` to read a range; a search hit\'s line number is a good ' +
     '`start_line`. A file that is open in the editor comes back as its tab shows it, ' +
     'unsaved changes included.',
   inputSchema: {
@@ -99,7 +99,7 @@ export const VAULT_READ: McpToolDef = {
 export const VAULT_EDIT: McpToolDef = {
   name: 'vault_edit',
   description:
-    'Change part of a file by replacing exact text — the tool for every change to an ' +
+    'Change part of a file by replacing exact text: the tool for every change to an ' +
     'existing note. Each edit gives `old_text`, copied exactly from the file (same spaces ' +
     'and line breaks, WITHOUT the line numbers vault_read shows), and `new_text` to put in ' +
     'its place. `old_text` must occur exactly once in the file: include a neighbouring line ' +
@@ -107,7 +107,7 @@ export const VAULT_EDIT: McpToolDef = {
     'Several edits in one call apply in order, and all or none: if one does not match, ' +
     'nothing is changed and the error says which. To insert, replace a line with itself ' +
     'plus the new lines; to delete, replace with an empty `new_text`. Read the file first. ' +
-    'Add, do not rewrite: never delete or change the lines the user wrote unless they ask for that.',
+    'Add, do not rewrite: never delete or change the lines the owner wrote unless they ask for that.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -142,7 +142,7 @@ export const VAULT_WRITE: McpToolDef = {
   description:
     'Write a whole file. `mode` says what you mean: "create" makes a new file and fails if ' +
     'one is already there; "append" adds `content` to the end of a file (creating it if ' +
-    'needed) — the way to add an entry to a log or a daily note; "overwrite" replaces ' +
+    'needed), the way to add an entry to a log or a daily note; "overwrite" replaces ' +
     'everything in the file. To change part of an existing note use vault_edit instead: ' +
     'overwriting loses whatever you did not repeat. Notes are Markdown files ending in .md; ' +
     'missing folders are created.',
@@ -183,8 +183,8 @@ export const VAULT_MOVE: McpToolDef = {
 export const VAULT_DELETE: McpToolDef = {
   name: 'vault_delete',
   description:
-    'Delete one file. It goes to the recycle bin, and the user is asked every time. Only ' +
-    'when the user asked for the file to be deleted.',
+    'Delete one file. It goes to the recycle bin, and the owner is asked every time. Only ' +
+    'when the owner asked for the file to be deleted.',
   inputSchema: {
     type: 'object',
     properties: {

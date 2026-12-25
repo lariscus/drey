@@ -16,7 +16,7 @@ export const WEB_FETCH_SPEC: ToolSpec = {
   name: WEB_FETCH_TOOL_NAME,
   description:
     'Fetch one web page or text resource by URL (http or https) and return its content as ' +
-    'Markdown. Use it to read a page a search result or the user pointed at. It does not ' +
+    'Markdown. Use it to read a page a search result or the owner pointed at. It does not ' +
     'search; it reads exactly the URL given. It refuses addresses of the local network ' +
     'and the machine itself.',
   parameters: {

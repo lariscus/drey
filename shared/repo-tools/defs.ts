@@ -33,7 +33,7 @@ export function repoToolSpecs(repos: readonly RepoRef[]): ToolSpec[] {
     {
       name: REPO_LIST,
       description:
-        "List the files of a code repository of the open workspace — tracked files and new ones git does not ignore. Read-only. Pass `path` to list one folder and `glob` to filter by name. Many files come back as folders with file counts: list one of them next. Keys, credentials, git internals, installed dependencies and binaries are never listed.",
+        "List the files of a code repository of the open workspace: tracked files and new ones git does not ignore. Read-only. Pass `path` to list one folder and `glob` to filter by name. Many files come back as folders with file counts: list one of them next. Keys, credentials, git internals, installed dependencies and binaries are never listed.",
       parameters: {
         type: 'object',
         properties: { repo, path: PATH_IN_REPO, glob: { type: 'string', description: 'Name pattern, e.g. "*.ts", "src/**/*.spec.ts". `*` stays inside one folder, `**` crosses folders.' } },
