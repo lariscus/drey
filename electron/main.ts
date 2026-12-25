@@ -356,8 +356,8 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
     if (canInstallOwn() && app.hasSingleInstanceLock() && (await settleOwnVersions()) === 'underway') {
       splashHandoverDone = true;
       clearTimeout(absoluteSplashFailOpen);
-      splash.close();
       await dialog.showMessageBox({ type: 'info', title: 'Drey', message: i18n.t('own_versions.box.underway'), buttons: ['OK'], noLink: true });
+      splash.close(); // the last window: closed before the message, it would end Drey without it
       app.quit();
       return;
     }
