@@ -6,7 +6,7 @@ Some seconds after a start a box says that a new version is there. You are in th
 
 **Drey looks by itself, and does nothing else by itself.** It may ask once after a start whether there is a newer release. Downloading, installing and restarting each need your word.
 
-**The releases on GitHub are the only source.** The library `electron-updater` finds, downloads and checks the file. Drey decides everything around it: when to look, what to ask, when to install.
+**The releases on GitHub are the source for everybody.** The library `electron-updater` finds, downloads and checks the file. Drey decides everything around it: when to look, what to ask, when to install.
 
 **Installing is a normal close.** Drey asks about unsaved documents as it always does, and only when the window is really gone does the installer run. Before that, Drey Service is made ready: if the new Drey has the same service it goes on, otherwise it hands over its work and leaves.
 
@@ -21,11 +21,11 @@ Some seconds after a start a box says that a new version is there. You are in th
 
 ## Stable or Development
 
-Settings offers one choice, *Versions*. *Stable* is the default and gets releases. *Development* gets the newest state there is: a pre-release of the same repository, with a version such as `0.10.0-dev.20261224.57`, or a release that is newer than it. The choice changes only what the look finds. The questions stay the same.
+Settings offers one choice, *Versions*. Its third value, *My versions*, is for whoever builds Drey: [versions of your own](updating/own-versions.md) tells it, with its way back. This page is about the other two. *Stable* is the default and gets releases. *Development* gets the newest state there is: a pre-release of the same repository, with a version such as `0.10.0-dev.20261224.57`, or a release that is newer than it. The choice changes only what the look finds. The questions stay the same.
 
 `electron-updater` asks GitHub either for the release marked as the latest, or for the newest pre-release of one name, and then no longer for a release. `ReleaseLookup` therefore asks both for Development and takes the newer. For Stable it never asks for a pre-release, and refuses one that is marked as the latest by mistake.
 
-**Drey never goes back.** Whoever returns to Stable on a development state keeps it until a newer stable version is out, and Settings says so. An older Drey may not be able to read what a newer one wrote. A development state that was found or downloaded, but not installed, is dropped with the choice.
+**Drey never goes back to an older release.** Whoever returns to Stable on a development state keeps it until a newer stable version is out, and Settings says so. An older Drey may not be able to read what a newer one wrote. A development state that was found or downloaded, but not installed, is dropped with the choice.
 
 Where Drey cannot update itself, the choice is greyed; a `.deb` hears of stable versions only.
 
@@ -37,7 +37,8 @@ Where Drey cannot update itself, the choice is greyed; a `.deb` hears of stable 
 flowchart LR
     W["Settings, Help menu,<br/>status bar"] -->|IPC| US["UpdateService<br/>main process"]
     T["10 s after start"] --> US
-    US --> RL["ReleaseLookup<br/>which release"]
+    US -->|"Stable, Development"| RL["ReleaseLookup<br/>which release"]
+    US -->|"My versions"| OS["OwnVersionSource<br/>your folder"]
     RL --> EU["electron-updater<br/>transport"]
     US --> PH["PluginHost<br/>plugins that would stop"]
     EU --> GH["GitHub releases"]
@@ -51,6 +52,7 @@ flowchart LR
 |---|---|---|
 | `UpdateService` in the main process | the whole flow, its questions and its state | how a file is fetched |
 | `ReleaseLookup` | which release is offered: the newest one the choice allows | whether the user is asked |
+| `OwnVersionSource` | which version of your own is offered, and how it comes in and goes back | when Drey closes |
 | `electron-updater` | how releases are read, the download and its check | anything unasked: automatic download and install at quit are switched off |
 | `UpdateService` in the window | what the status bar and Settings show | |
 | `UpdateHandover` | how Drey Service is made ready for the installer, and whether you are asked | when the installer runs |
@@ -149,7 +151,7 @@ Crew's part of Drey Service is another matter: it reads how much of its allowanc
 | Nothing is downloaded or installed unasked | It is your computer and your connection | `update-service.spec.ts` |
 | Installing goes through the ordinary close | No unsaved text may be lost to an update | `update-service.spec.ts` |
 | The installer runs only after a service that has to go has left, or on your word | Its work would be cut off | `update-handover.spec.ts`, `main-window.spec.ts` |
-| Stable is never offered a pre-release, and nobody an older version | Data of a newer Drey may be unreadable for an older one | `release-lookup.spec.ts` |
+| Stable is never offered a pre-release, and GitHub never leads to an older version | Data of a newer Drey may be unreadable for an older one | `release-lookup.spec.ts` |
 | A failed look at start stays quiet | It must not disturb a start without network | `update-service.spec.ts` |
 | A new request that leaves the computer unasked needs a decision of the owner | Nothing leaves unasked | *nothing* |
 
@@ -158,6 +160,7 @@ Crew's part of Drey Service is another matter: it reads how much of its allowanc
 - The flow and its questions: `UpdateService` in `electron/updater`.
 - What happens to Drey Service before an update: `UpdateHandover` in `electron/service`, the one place.
 - Which release is offered: `ReleaseLookup` in `electron/updater`.
+- Versions of your own: `electron/own-versions`.
 - Comparing versions and the releases address: `shared/updates.ts`.
 - What is built and published: `electron-builder.yml`, `.github/workflows/ci.yml`.
 - The version of a development state: `scripts/development-version.mjs`. The SDK and the service's stamp in a release's data: `scripts/release-info.mjs`.
@@ -166,5 +169,6 @@ Crew's part of Drey Service is another matter: it reads how much of its allowanc
 
 - [ADR-0074](../../09_architecture_decisions/0074-github-releases-auto-update.md): updates from GitHub Releases, asked before download and install.
 - [ADR-0157](../../09_architecture_decisions/0157-development-states-are-pre-releases.md) (proposed): the owner may choose development states, which are pre-releases.
+- [ADR-0165](../../09_architecture_decisions/0165-own-versions-come-as-updates-with-a-way-back.md) (proposed): versions of your own come from a folder, with a way back.
 - [ADR-0164](../../09_architecture_decisions/0164-drey-service-runs-from-a-folder-of-its-own.md) (proposed): an update leaves a service alone that it does not change.
 - [ADR-0023](../../09_architecture_decisions/0023-windows-packaging-electron-builder.md): how the programs are packaged.
