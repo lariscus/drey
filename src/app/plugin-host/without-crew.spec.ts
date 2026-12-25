@@ -10,6 +10,7 @@ import { PLUGIN_MODULE_LOADER } from './plugin-module-loader';
 import { PluginHostService } from './plugin-host.service';
 import { bundledPluginCatalogs } from '../../../test-support/plugin-catalogs';
 /* eslint-disable @typescript-eslint/no-restricted-imports -- this spec alone puts the real plugins into the real host; the base still imports none */
+import architectureManifest from '../../../plugins/architecture/plugin.json';
 import assistantManifest from '../../../plugins/assistant/plugin.json';
 import backlinksManifest from '../../../plugins/backlinks/plugin.json';
 import blenderBridgeManifest from '../../../plugins/blender-bridge/plugin.json';
@@ -27,6 +28,7 @@ import terminalManifest from '../../../plugins/terminal/plugin.json';
 
 /** Every other shipped plugin: its real manifest and its real renderer code. */
 const SHIPPED: Readonly<Record<string, readonly [manifest: object, load: () => Promise<unknown>]>> = {
+  'architecture': [architectureManifest, () => import('../../../plugins/architecture/renderer/index')],
   'assistant': [assistantManifest, () => import('../../../plugins/assistant/renderer/index')],
   'backlinks': [backlinksManifest, () => import('../../../plugins/backlinks/renderer/index')],
   'blender-bridge': [blenderBridgeManifest, () => import('../../../plugins/blender-bridge/renderer/index')],
