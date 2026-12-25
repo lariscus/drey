@@ -2,8 +2,8 @@ import type { CodeCaller, CodeFacts, ExportedName, KnownDecision } from '../../.
 import { own, splitKey, type Declaration, type DeclarationKind, type MemberUse, type TreeFacts } from './facts';
 import { PartMap } from './part-map';
 
-/** The call of a function itself. */
-const CALLED = '()';
+/** The call of a function itself, and the making of a class. */
+const CALLED: ReadonlySet<string> = new Set(['()', 'constructor()']);
 /** Stands among the members of a declaration and is none. */
 const WHAT_IT_EXTENDS = 'extends';
 const CAN_CALL: ReadonlySet<DeclarationKind> = new Set(['class', 'function', 'const']);
@@ -34,7 +34,7 @@ function exportedName(facts: TreeFacts, key: string, parts: PartMap): ExportedNa
   // Who may mean another class is no certain user of this one.
   const using = Object.entries(own(facts.calls, key) ?? {})
     .map(([member, uses]) => [member.replace(/^\?/, ''), callersIn(facts, uses.filter((use) => use.oneOf === undefined && use.file !== file))] as const)
-    .filter(([member, callers]) => (MEMBER.test(member) || member === CALLED) && callers.length > 0);
+    .filter(([member, callers]) => (MEMBER.test(member) || CALLED.has(member)) && callers.length > 0);
   return {
     name,
     file,

@@ -31,7 +31,7 @@ export interface ExportedName {
   readonly hidden?: readonly string[];
   /** The other files that use the name. */
   readonly users: readonly string[];
-  /** By member: those of them that use it for sure. `()` = they call the function itself. */
+  /** By member: those of them that use it for sure. `()` = they call the function itself, `constructor()` = they make one of the class. */
   readonly memberUsers?: Readonly<Record<string, readonly string[]>>;
   /** By member, as `memberUsers`: the components that use it. */
   readonly callers?: Readonly<Record<string, readonly CodeCaller[]>>;

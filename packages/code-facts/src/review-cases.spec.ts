@@ -118,6 +118,16 @@ describe('who calls', () => {
     expect(answers(BY_B, '- edge: B -> upper: upper')).toEqual([['as_confirmed', '']]);
   });
 
+  it('counts making one as a call of the class, and says of a type beside it only that no call was found', () => {
+    const core: Files = { 'core/store.ts': 'export interface Store { read(): string }\nexport class FileStore implements Store { read(): string { return ""; } }\n' };
+    const text = (a: string, b: string): Files => ({ ...core, 'app/use.ts': `import { FileStore } from '../core/store';\nexport const A = (): unknown => ${a};\nexport const B = (): unknown => ${b};\n` });
+    const answer = (line: string, to = text('new FileStore()', '1')): unknown => built({ ...core, 'app/use.ts': 'export const A = 1;\nexport const B = 1;\n' }, to, { lines: [line] }).items.filter(({ kind }) => kind === 'edge').map(({ standing, seen }) => [standing, seen]);
+    expect(answer('- edge: A -> FileStore: FileStore')).toEqual([['as_confirmed', '']]);
+    expect(answer('- edge: A -> FileStore: Store')).toEqual([['not_proven', 'A uses FileStore, but no call of Store was found.']]);
+    expect(answer('- edge: A -> FileStore: FileStore', text('1', 'new FileStore()'))).toEqual([['not_proven', 'app/use.ts uses FileStore, but in B and not in A.']]);
+    expect(answer('- edge: A -> FileStore: Shop')).toEqual([['missing', 'FileStore has no Shop.']]);
+  });
+
   it('is not known where a helper of several calls, and is where the file offers one component', () => {
     const helper = 'const help = (): string => upper("");\nexport const A = (): string => help();\n';
     expect(answers(`${helper}export const B = (): string => help();\n`, '- edge: A -> upper: upper')).toEqual([['not_proven', 'app/use.ts uses upper, but nothing says that A does it.']]);

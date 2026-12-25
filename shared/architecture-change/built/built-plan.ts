@@ -109,7 +109,7 @@ export class BuiltPlan {
     if (this.uses(user, used, member)) {
       return this.usedBefore(user, used, member) ? WAS_THERE : CONFIRMED;
     }
-    if (member !== '' && !used.members.includes(member) && used.isOpen !== true) {
+    if (member !== '' && !used.members.includes(member) && used.isOpen !== true && this.besideIn(used, member, false) === undefined) {
       return ['missing', `${this.names.called(used)} has no ${member}.`];
     }
     return ['not_proven', this.whyNot(user, used, member)];
@@ -149,9 +149,13 @@ export class BuiltPlan {
 
   /** What stands beside the component in its file belongs to it too: a type and the functions that work with it. */
   private callsIn(file: string, used: ExportedName, member: string, was: boolean): readonly Caller[] {
-    const all = was ? this.names.before(member) : this.names.now(member);
-    const beside = member === used.name ? used : used.members.includes(member) ? undefined : all.find((one) => one.file === used.file);
-    return [...callersIn(file, used, member), ...(beside?.isFunction === true ? callersIn(file, beside, '()') : [])];
+    const beside = used.members.includes(member) ? undefined : this.besideIn(used, member, was);
+    return [...callersIn(file, used, member), ...(beside === undefined ? [] : [...callersIn(file, beside, '()'), ...callersIn(file, beside, 'constructor()')])];
+  }
+
+  /** The component itself, or another name its file exports. */
+  private besideIn(used: ExportedName, name: string, was: boolean): ExportedName | undefined {
+    return name === used.name ? used : (was ? this.names.before(name) : this.names.now(name)).find(({ file }) => file === used.file);
   }
 
   private change(one: PlannedItem): Answer {
