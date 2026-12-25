@@ -262,7 +262,7 @@ Each paragraph says what a block is responsible for and what stays outside. The 
 
 **[Plugins](building-blocks/plugins/README.md).** Every feature of Drey that is neither core nor Crew. The owner can switch each of them off; Terminal and Blender are off until the owner switches them on.
 
-- **What they are.** Views over notes (tags, tasks, backlinks, outline, templates), tabs for files (diagrams, browser, 3D models), tools (Git, terminal, OCR, Blender, Blender for the crew), and the Assistant, which answers in chats.
+- **What they are.** Views over notes (tags, tasks, backlinks, outline, templates), tabs for files (diagrams, browser, 3D models), tools (Git, terminal, OCR, architecture of a project, Blender, Blender for the crew), and the Assistant, which answers in chats.
 - **What they offer.** Panels, kinds of tabs, commands, reactions to a save, settings pages and answers in a chat, all registered through the SDK. They may also offer tools for a model or for the MCP server.
 - **What the core gives them.** A context of their own with access to notes, models, settings and the channel between their two parts. Notes written through it pass the guarded writer. A plugin that throws while it starts is set aside, and the rest keeps running.
 - **What they must do.** They import nothing from the code of the window or the main process, and no other plugin. Shared code, `libs/` and `packages/` are allowed (INV-SYS-04). They call `judgeRead` for note text they put into a prompt themselves (INV-SYS-05). They look after their own data and processes.
@@ -741,6 +741,7 @@ Rows 1 to 8 are ordered by severity; rows 9 to 14 are medium.
   - [How the service leaves](building-blocks/drey-service/leaving-and-handing-over.md)
 - [Code reader](building-blocks/code-reader/README.md)
 - [Plugins](building-blocks/plugins/README.md)
+  - [Architecture](building-blocks/plugins/architecture/README.md)
   - [Assistant](building-blocks/plugins/assistant/README.md)
     - [A turn](building-blocks/plugins/assistant/capabilities/a-turn.md)
     - [The prompt](building-blocks/plugins/assistant/capabilities/the-prompt.md)

@@ -1,0 +1,85 @@
+import type { DreyPluginApi, ViewHandle } from '../../../shared/plugin-api/renderer';
+import type { Requests } from './requests';
+import { ArchitectureView } from './view';
+
+export const SHOW_KEY = 'show';
+const VIEW = 'architecture';
+
+/**
+ * Whether the plugin is awake. Asleep it has no view, no icon and asks its main side for nothing. It is awake while its
+ * setting is on, and while a change is shown that another plugin handed over.
+ */
+export class Waking {
+  private view: ArchitectureView | null = null;
+  private handle: ViewHandle | null = null;
+  private isSwitchedOn = false;
+  private hasChange = false;
+
+  constructor(
+    private readonly api: DreyPluginApi,
+    private readonly requests: Requests,
+  ) {
+    api.ui.onActiveViewChange(() => this.isActive() && this.view?.open());
+  }
+
+  async start(): Promise<void> {
+    this.switchTo((await this.api.settings.get<boolean>(SHOW_KEY)) === true);
+  }
+
+  switchTo(isOn: boolean): void {
+    this.isSwitchedOn = isOn;
+    this.settle();
+  }
+
+  /** Shows a change; answers null, or a sentence that says why not. */
+  async show(payload: unknown): Promise<string | null> {
+    const { text, root } = (typeof payload === 'object' && payload !== null ? payload : {}) as { readonly text?: unknown; readonly root?: unknown };
+    const taken = await this.requests.take(text, root);
+    if ('refused' in taken) {
+      return this.api.i18n.t(`architecture.take.${taken.refused}`);
+    }
+    this.hasChange = true;
+    this.settle();
+    await this.view!.showChange(taken.project, String(text));
+    this.api.ui.switchView(VIEW);
+    return null;
+  }
+
+  private isActive(): boolean {
+    return this.view !== null && this.api.ui.activeViewId() === VIEW;
+  }
+
+  private settle(): void {
+    if (this.isSwitchedOn || this.hasChange) {
+      this.wake();
+    } else if (this.view !== null) {
+      this.handle?.dispose();
+      this.view.dispose();
+      [this.view, this.handle] = [null, null];
+      void this.requests.sleep();
+    }
+  }
+
+  private wake(): void {
+    if (this.view !== null) {
+      return;
+    }
+    const view = new ArchitectureView(this.api, this.requests, () => {
+      this.hasChange = false;
+      this.settle();
+    });
+    this.view = view;
+    this.handle = this.api.ui.registerView({
+      id: VIEW,
+      label: this.api.i18n.t('architecture.title'),
+      icon: 'layers',
+      order: 60,
+      mount: (host, size) => {
+        host.append(view.element);
+        view.resize(size);
+        view.open();
+        return { resize: (now) => view.resize(now), dispose: () => view.element.remove() };
+      },
+    });
+  }
+}

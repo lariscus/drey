@@ -1,0 +1,90 @@
+import { execFileSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { expect, test, type Page } from './fixtures/drey';
+
+/** The Architecture view (`plugins/architecture`) over a small repository: asleep, switched on, and woken by a change another plugin hands over. */
+
+/** Stands for any plugin that has a change to show. */
+const MESSENGER = {
+  'plugin.json': JSON.stringify({ id: 'messenger', name: 'Messenger', version: '1.0.0', requires: { sdk: '1.226' }, description: 'Written by the spec', renderer: 'renderer/index.js' }),
+  'renderer/index.js': `export default { activate(api) {
+    window.showChange = (payload) => new Promise((answer) => api.commands.run('architecture.showChange', { ...payload, answer }));
+  } };`,
+};
+
+const REPOSITORY = {
+  'src/shop/basket.ts': "import { PriceList } from '../prices/price-list';\nexport class Basket {\n  constructor(private readonly prices: PriceList) {}\n  add(name: string): number {\n    return this.prices.priceOf(name);\n  }\n}\n",
+  'src/prices/price-list.ts': 'export class PriceList {\n  priceOf(name: string): number {\n    return name.length;\n  }\n}\n',
+  'src/shop/till.ts': "import { Basket } from './basket';\nexport class Till {\n  constructor(private readonly basket: Basket) {}\n  scan(name: string): number {\n    return this.basket.add(name);\n  }\n}\n",
+};
+
+const CHANGE = `# Prices are kept for a while
+
+### Architecture change
+
+- verdict: changes
+- why: The same price is asked for again and again.
+- new: PriceMemory in src/prices; decides: how long a price is kept; not: what something costs
+- edge: Basket -> PriceMemory: recall
+- change: Basket.add: asks the memory first
+
+<!-- end of pages -->
+`;
+
+const icon = (page: Page) => page.locator('app-rail [data-rail-item="architecture:view:architecture"]');
+const box = (page: Page, name: string) => page.locator('.architecture-box', { has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) });
+const show = (page: Page, payload: object) =>
+  page.evaluate((given) => (window as unknown as { showChange(payload: object): Promise<string | null> }).showChange(given), payload);
+
+test.use({ seedVault: REPOSITORY, userDataPlugins: { messenger: MESSENGER } });
+
+test('sleeps until its setting is ticked, and then draws a component with who uses it and what it uses', async ({ page, vaultDir, userDataDir }) => {
+  test.setTimeout(120_000);
+  commitAll(vaultDir);
+  await expect(page.locator('app-rail')).toBeVisible();
+  await expect(icon(page)).toHaveCount(0);
+
+  await page.keyboard.press('Control+,');
+  await page.locator('app-settings .category', { hasText: 'Panels and plugins' }).click();
+  await page.getByRole('switch', { name: 'Show the architecture of a project' }).click();
+  await page.keyboard.press('Escape');
+  await expect(icon(page)).toHaveCount(1);
+  expect(fs.existsSync(path.join(userDataDir, 'architecture', 'data')), 'nothing is read before the view is opened').toBe(false);
+
+  await icon(page).click();
+  const search = page.getByRole('searchbox', { name: 'Find a component' });
+  await expect(search).toBeEnabled({ timeout: 60_000 });
+  await search.fill('bask');
+  await page.locator('.architecture-row').first().click();
+  await expect(box(page, 'Basket')).toBeVisible();
+  await expect(box(page, 'Till')).toBeVisible();
+  await expect(page.locator('.architecture-label', { hasText: 'priceOf' })).toHaveAttribute('title', 'Basket to PriceList: priceOf');
+  expect(execFileSync('git', ['status', '--porcelain', 'src'], { cwd: vaultDir, encoding: 'utf8' })).toBe('');
+});
+
+test('a change of another plugin wakes it: planned things are dashed, and closing the change lets it sleep again', async ({ page, vaultDir }) => {
+  test.setTimeout(120_000);
+  commitAll(vaultDir);
+  await page.waitForFunction(() => 'showChange' in window);
+  expect(await show(page, { text: '# No plan\n' })).toBe('The text does not keep the form of a planned change.');
+  expect(await show(page, { text: CHANGE, root: path.dirname(vaultDir) })).toBe('The project of this change is not open.');
+  await expect(icon(page)).toHaveCount(0);
+
+  expect(await show(page, { text: CHANGE })).toBeNull();
+  await expect(box(page, 'Till')).toBeVisible({ timeout: 60_000 });
+  await expect(box(page, 'PriceMemory')).toHaveClass(/is-planned/);
+  await expect(box(page, 'PriceMemory')).toContainText('not built yet');
+  await expect(box(page, 'Basket')).toHaveClass(/is-changes/);
+  await expect(page.locator('.architecture-label', { hasText: 'recall' })).toHaveClass(/is-planned/);
+
+  await page.getByRole('button', { name: 'Close the change' }).click();
+  await expect(icon(page)).toHaveCount(0);
+});
+
+function commitAll(folder: string): void {
+  const git = (...args: string[]): void => void execFileSync('git', args, { cwd: folder, stdio: 'ignore' });
+  git('init', '-b', 'main');
+  git('add', '-A');
+  git('-c', 'user.name=E2E', '-c', 'user.email=e2e@example.invalid', 'commit', '-m', 'A shop');
+}

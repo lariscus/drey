@@ -1,0 +1,11 @@
+{
+  "id": "architecture",
+  "name": "Architecture",
+  "version": "1.0.0",
+  "requires": { "sdk": "1.226" },
+  "description": "Draws how the components of a project work together, read from its code, with the pages that describe them. Sleeps until you switch it on.",
+  "author": "Drey",
+  "main": "main/index.js",
+  "renderer": "renderer/index.js",
+  "css": ["renderer/architecture.css", "renderer/picture.css"]
+}

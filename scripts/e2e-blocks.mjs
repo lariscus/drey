@@ -17,6 +17,7 @@
 /** @type {Readonly<Record<string, readonly string[]>>} */
 export const E2E_BLOCKS = {
   'answer-diagram.spec.ts': ['base'],
+  'architecture.spec.ts': ['plugin:architecture'],
   'areas.spec.ts': ['base'],
   'assistant-selection-chip.spec.ts': ['plugin:assistant', 'base'],
   'assistant-steady.spec.ts': ['plugin:assistant', 'base'],

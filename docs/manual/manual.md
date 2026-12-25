@@ -134,6 +134,8 @@ Your notes work without any of these. Switch on what you want in Settings:
   [Tools and MCP](#11-tools-and-mcp).
 - **Web search and web fetch** for the Assistant.
 - **Terminal** and **Blender**, under *Panels and plugins*.
+- **The architecture of a project**, also there. See
+  [The architecture of a project](#architecture).
 
 The only thing Drey does on the network by itself is ask GitHub at the start
 whether a newer version exists. You can turn that off under Settings → *About*.
@@ -1068,6 +1070,31 @@ them up to three levels down, 25 at most, and shows them in the panel. They are
 read only there: you can look at changes and history. To work with one, add it
 to the workspace as a folder of its own.
 
+### The architecture of a project {#architecture}
+
+Drey can draw how the parts of a program work together, read from its code. Tick
+*Show the architecture of a project* under Settings → *Panels and plugins* →
+*Architecture*. A view *Architecture* then stands in the title bar and in the
+left rail. It needs a Git repository with TypeScript or JavaScript in the open
+workspace.
+
+Type a name into *Find a component*. The picture shows the component in the
+middle, at the left who uses it, at the right what it uses. On each arrow stands
+the method that is called; *+3 more* means that there are further ones.
+
+- **Click** a component or an arrow to see all of it at the right. *Show its own
+  picture* puts a component in the middle, the arrow at the top left goes back.
+- **"12 more"** below a folder are components there was no room for. A click
+  lists them.
+- **A planned change** can be shown by another part of Drey. What is not built
+  yet is dashed, what changes has a coloured frame, what goes is struck through.
+- **At the top right** stands the commit the picture was read from. Only what is
+  committed is in it. The button beside it reads the code again.
+
+Drey reads the code when you open the view and the commit is a new one. For a
+large project this takes about ten seconds and a gigabyte of memory; the button
+at the top right stops it. The project itself is not changed.
+
 ---
 
 ## 13. Diagrams
@@ -1448,7 +1475,7 @@ asks you to restart. If a plugin could not be loaded, its row says why.
 *Install…* adds a plugin from a file. A plugin is a program that runs with your
 rights: install only what you trust.
 
-Below the list are the settings of *Diagrams*, *Git* and *Tasks*.
+Below the list are the settings of *Architecture*, *Diagrams*, *Git* and *Tasks*.
 
 ### About and updates {#settings-about}
 

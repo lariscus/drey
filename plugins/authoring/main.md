@@ -122,6 +122,21 @@ api.commands.run('terminal.typeCommand', { command, cwd });
 - The terminal starts with the user's default profile, so you do not know the shell. Only cmd, PowerShell, bash, zsh, fish and WSL can take a command; the check says so for another one.
 - The user's own profile script can change the folder or add keys of its own. What stands at the prompt is what counts.
 
+## Showing a planned change
+
+If your plugin has a planned change of an architecture, the Architecture plugin draws the picture around it: the components the change names, who uses them and what they use. The command wakes that plugin, also when its setting is off.
+
+```ts
+if (api.commands.has('architecture.showChange')) { // false: leave the action out
+  api.commands.run('architecture.showChange', { text, root, answer: (why) => why !== null && tell(why) });
+}
+```
+
+- `text` is the planned change in the form of [`specs/architecture-change.md`](../../specs/architecture-change.md), at most 400,000 characters. It is read as data: nothing in it is run, and it names no folder that is read.
+- `root` is the absolute path of the repository, which has to be a folder of the open workspace. Left out, it is the workspace's first repository.
+- `answer` is called once: with null when the picture's view is open, else with a sentence that says why not. It does not wait for the code to be read.
+- Nothing comes back about the picture, and confirming a change stays yours.
+
 ## Work that outlives the window
 
 Drey has one background process, [Drey Service](../../docs/architecture/building-blocks/drey-service/README.md). A plugin puts a part into it and never starts a process of its own for lasting work. A part has two halves: `ctx.service.register` takes the one in Drey (`PluginServicePart` in [`plugin-service.ts`](../../shared/plugin-api/plugin-service.ts)) with the path of a file that exports the other one as `servicePart` (`ServicePart` in [`service-part.ts`](../../shared/plugin-api/service-part.ts)).

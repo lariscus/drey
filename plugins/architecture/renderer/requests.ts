@@ -1,0 +1,22 @@
+import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
+import type { Doubts, FoundComponent, Look, Project, ProjectState, ReadingResult, Taken, Wanted } from '../shared/messages';
+
+/** What the window asks the main side. */
+export class Requests {
+  constructor(private readonly api: Pick<DreyPluginApi, 'backend'>) {}
+
+  readonly projects = (): Promise<readonly Project[]> => this.ask('projects');
+  readonly take = (text: unknown, root: unknown): Promise<Taken> => this.ask('take', { text, root });
+  readonly state = (root: string): Promise<ProjectState> => this.ask('state', { root });
+  readonly read = (root: string): Promise<ReadingResult> => this.ask('read', { root });
+  readonly stop = (): Promise<void> => this.ask('stop');
+  /** Ends a reading and lets go of the facts in memory. */
+  readonly sleep = (): Promise<void> => this.ask('sleep');
+  readonly look = (root: string, wanted: Wanted): Promise<Look | null> => this.ask('look', { root, wanted });
+  readonly search = (root: string, letters: string): Promise<readonly FoundComponent[]> => this.ask('search', { root, letters });
+  readonly doubts = (root: string, id: string): Promise<Doubts | null> => this.ask('doubts', { root, id });
+
+  private ask<T>(name: string, payload?: object): Promise<T> {
+    return this.api.backend.invoke(name, payload) as Promise<T>;
+  }
+}

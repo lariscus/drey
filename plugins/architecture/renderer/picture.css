@@ -1,0 +1,241 @@
+/* The picture: lanes by folder, boxes, lines and the names on them. Where each stands is shared/layout.ts. */
+.architecture-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-4);
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.architecture-canvas {
+  position: relative;
+  isolation: isolate;
+  margin: 0 auto;
+}
+
+.architecture-lane,
+.architecture-lane-title,
+.architecture-box,
+.architecture-label-place,
+.architecture-rest {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.architecture-lane {
+  border-radius: var(--radius-card);
+  background: var(--surface-chrome);
+}
+
+.architecture-lane-title {
+  padding: var(--space-2);
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.architecture-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.architecture-line {
+  fill: none;
+  stroke: var(--text-4);
+  stroke-width: 1.5;
+}
+
+.architecture-line.is-changes,
+.architecture-line.is-new {
+  stroke: var(--warning);
+}
+
+.architecture-line.is-goes {
+  stroke: var(--danger);
+  stroke-dasharray: 2 4;
+}
+
+.architecture-line.is-planned {
+  stroke: var(--text-4);
+  stroke-dasharray: 6 5;
+}
+
+.architecture-line.is-arrow {
+  stroke-width: 2;
+  stroke-dasharray: none;
+}
+
+.architecture-line.is-lit {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.architecture-line.is-weak {
+  opacity: 0.4;
+}
+
+.architecture-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text-heading);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.architecture-box:hover {
+  background: var(--hover-bg-strong);
+}
+
+.architecture-box:active {
+  background: var(--press-bg);
+}
+
+.architecture-box.is-code.is-new,
+.architecture-box.is-code.is-changes {
+  border: 2px solid var(--warning);
+}
+
+.architecture-box.is-code.is-new .architecture-sub,
+.architecture-box.is-code.is-changes .architecture-sub {
+  color: var(--warning);
+}
+
+.architecture-box.is-goes {
+  border: 2px dotted var(--danger);
+}
+
+.architecture-box.is-goes strong {
+  text-decoration: line-through;
+}
+
+.architecture-box.is-goes .architecture-sub {
+  color: var(--danger);
+}
+
+.architecture-box.is-planned,
+.architecture-box.is-not_found,
+.architecture-box.is-unread {
+  border: 2px dashed var(--field-border);
+  background: transparent;
+  color: var(--text-3);
+}
+
+/* Hatched at its end only, so that no line runs through its name. */
+.architecture-box.is-planned {
+  background: repeating-linear-gradient(135deg, var(--divider-faint) 0 1px, transparent 1px 8px) right / 24px 100% no-repeat;
+}
+
+.architecture-sub {
+  color: var(--text-4);
+  font-size: var(--fs-small);
+  line-height: 16px;
+}
+
+.architecture-sub.is-file {
+  font-family: var(--font-mono);
+}
+
+.architecture-label-place {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.architecture-label {
+  max-width: 100%;
+  padding: var(--space-1);
+  border: 1px solid var(--divider-faint);
+  border-radius: var(--radius-chip);
+  background: var(--surface-content);
+  color: var(--text-primary);
+  font: inherit;
+  line-height: 16px;
+  text-align: center;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.architecture-label:hover {
+  border-color: var(--text-3);
+}
+
+.architecture-label:active {
+  background: var(--press-bg);
+}
+
+.architecture-label.is-changes,
+.architecture-label.is-new {
+  border-color: var(--warning);
+}
+
+.architecture-label.is-goes {
+  border-color: var(--danger);
+}
+
+.architecture-label.is-goes > :first-child {
+  text-decoration: line-through;
+}
+
+.architecture-label.is-planned {
+  border: 1px dashed var(--field-border);
+  color: var(--text-3);
+}
+
+.architecture-how {
+  display: block;
+  color: var(--text-4);
+  font-size: var(--fs-small);
+}
+
+.architecture-rest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-4);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.architecture-rest:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.architecture-rest:active {
+  background: var(--press-bg);
+}
+
+.architecture-box[aria-pressed='true'],
+.architecture-label[aria-pressed='true'],
+.architecture-rest[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.architecture-box:focus-visible,
+.architecture-label:focus-visible,
+.architecture-rest:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.architecture-note {
+  max-width: 640px;
+  margin: var(--space-4) auto 0;
+  color: var(--text-4);
+}
