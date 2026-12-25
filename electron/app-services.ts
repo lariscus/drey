@@ -28,6 +28,7 @@ import { VaultManager } from './vault-manager';
 import { WorkspaceGit, WorkspaceManager } from './workspace';
 import { moveForOwner } from './owner-move';
 import { NodeRepoHost } from './repo-tools';
+import { settledProgram } from '../shared/node/program-search';
 import { RepoTools, type RepoRef } from '../shared/repo-tools';
 import type { VaultEntryHolds } from './vault-entry-in-use';
 import { watchVaultFolder } from './vault-fs-watcher';
@@ -145,10 +146,11 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   // the plain vault registry before anything reads it.
   // The installed git for clones (ADR-0065): the git plugin's program setting, else `git` on PATH.
   const gitConfig = new PluginConfigStore(path.join(app.getPath('userData'), 'plugins'));
+  const gitProgram = async (): Promise<string> => settledProgram(((await gitConfig.get<string>('git', 'gitPath').catch(() => undefined)) ?? '').trim() || 'git');
   const workspaces = new WorkspaceManager(
     vaultManager,
     undefined,
-    new WorkspaceGit(async () => ((await gitConfig.get<string>('git', 'gitPath').catch(() => undefined)) ?? '').trim() || 'git'),
+    new WorkspaceGit(gitProgram),
   );
   workspaces.useKnownNotes((vaultId) => noteHistory.paths(vaultId));
   workspaces.start();
@@ -263,7 +265,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     connection: () => appConfig.get().llm,
   });
   const repoTools = {
-    tools: new RepoTools(new NodeRepoHost(async () => ((await gitConfig.get<string>('git', 'gitPath').catch(() => undefined)) ?? '').trim() || 'git')),
+    tools: new RepoTools(new NodeRepoHost(gitProgram)),
     // req-676: each repository carries the workspace's deny list (built-in patterns + `deny:`), and the read point's
     // right as the call's reader reads it.
     repositories: (mayReadPrivate = false): RepoRef[] => readPoint.repositories(mayReadPrivate),

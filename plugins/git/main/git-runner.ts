@@ -14,6 +14,7 @@
 import { execFile } from 'node:child_process';
 import { gitEnv } from '../../../shared/node/git-env';
 import { killTree } from '../../../shared/node/process-tree';
+import { settledProgram } from '../../../shared/node/program-search';
 
 /** 64 MB: a `git show` of a large file must not hit the 1 MB default. */
 const MAX_BUFFER = 64 * 1024 * 1024;
@@ -94,7 +95,7 @@ export class GitRunner {
         reject(new GitError('cancelled', 'Cancelled.'));
         return;
       }
-      const exe = this.executable();
+      const exe = settledProgram(this.executable());
       let cancelled = false;
       const child = execFile(
         exe,
