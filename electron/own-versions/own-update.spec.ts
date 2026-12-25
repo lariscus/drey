@@ -188,7 +188,7 @@ describe('*Go back*', () => {
     await service.goBack();
     expect(mocks.shown).toEqual([expect.objectContaining({ message: 'Go back to Drey 0.10.0-rc.1?', buttons: ['Go back and restart', 'Cancel'] })]);
     const { detail } = mocks.shown[0]!;
-    expect(detail.split('\n\n').map((part) => part.replace(/\d\d:\d\d today/g, '<then>').replace(/Dec 25, 2026, \d\d:\d\d/g, '<then>'))).toEqual([
+    expect(detail.split('\n\n').map((part) => part.replace(/\d\d:\d\d today/g, '<then>').replace(/Dec 25, 2026, \d\d:\d\d|\d\d:\d\d(?=:)/g, '<then>'))).toEqual([
       'It ran until <then>, with Crew 1.1.0-rc.1.',
       'Stays as it is now: notes, tickets, chats and unsaved text.',
       'Goes back to <then>: settings. You changed two since then:\nEditor font, Text size\nKeys and passwords you changed go back too: API key.',

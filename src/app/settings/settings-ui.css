@@ -622,7 +622,8 @@
   padding: 14px 0;
 }
 
-:where(.settings-ui) .sc-card > :is(.sc-row, .sc-block) + :is(.sc-row, .sc-block) {
+:where(.settings-ui) .sc-card > :is(.sc-row, .sc-block) + :is(.sc-row, .sc-block),
+:where(.settings-ui) .sc-card > .sc-row ~ app-settings-own-versions > .sc-row {
   border-top: 1px solid var(--sc-line);
 }
 

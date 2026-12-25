@@ -87,7 +87,7 @@ export function backText({ running, worked, changed, putAside }: BackQuestion): 
     detail: paragraphs([
       when === null ? null : plugins === '' ? i18n.t('own_versions.back.ran', { when }) : i18n.t('own_versions.back.ran_with', { when, plugins }),
       i18n.t('own_versions.back.stays'),
-      `${i18n.t('own_versions.back.settings', { when: when ?? i18n.t('own_versions.back.then') })} ${changed ?? i18n.t('own_versions.back.unknown')}`,
+      `${i18n.t('own_versions.back.settings', { when: worked.until === null ? i18n.t('own_versions.back.then') : whenShort(worked.until) })} ${changed ?? i18n.t('own_versions.back.unknown')}`,
       i18n.t('own_versions.back.aside', { folder: putAside }),
       running.receipt === null ? null : [...(running.ticket === null ? [] : [i18n.t('own_versions.back.ticket', { ticket: running.ticket })]), i18n.t('own_versions.back.file', { version: running.label })].join(' '),
     ]),

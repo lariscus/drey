@@ -40,6 +40,8 @@ public static class DreyBox {
     [DllImport("kernel32.dll")] static extern bool DeactivateActCtx(uint flags, IntPtr cookie);
     [DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr window, uint message, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+    // Before the first window: else Windows enlarges the box as a picture, and its words are blurred.
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window, int how);
 
@@ -101,7 +103,7 @@ public static class DreyBox {
 function Show-Box([string]$Title, [string]$Heading, [string]$Text, [string[]]$Buttons, [string]$CloseWhen = '', [string]$Program = '') {
     Add-Type -AssemblyName System.Windows.Forms
     try {
-        if (-not ('DreyBox' -as [type])) { Add-Type -TypeDefinition $boxSource }
+        if (-not ('DreyBox' -as [type])) { Add-Type -TypeDefinition $boxSource; [DreyBox]::SetProcessDPIAware() | Out-Null }
         Add-Type -AssemblyName System.Drawing
         if ($Program -and (Test-Path -LiteralPath $Program)) { $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($Program); [DreyBox]::Small = $icon.Handle }
         return [DreyBox]::Show($Title, $Heading, $Text, $Buttons, $CloseWhen, [System.Windows.Forms.Form].Assembly.Location)
