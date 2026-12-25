@@ -196,7 +196,8 @@ describe.runIf(process.platform === 'win32')('what a command leaves running, ove
     expect(await job.end()).toBe(true);
     expect(processAlive(other.pid!)).toBe(true);
     expect(await job.assign(other.pid!, process.pid, bornBefore - 60_000)).toBe(false);
-    expect(await job.assign(other.pid!, process.pid, bornBefore)).toBe(true);
+    // Node's clock may run behind the one Windows stamps a process with.
+    expect(await job.assign(other.pid!, process.pid, bornBefore - 500)).toBe(true);
     expect(await job.programs()).toEqual(['node']);
   }, 60_000);
 });
