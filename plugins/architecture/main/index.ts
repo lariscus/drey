@@ -22,7 +22,10 @@ function textOf(value: unknown): string {
 
 function wantedOf(value: unknown): Wanted {
   const { kind, id, text } = record(value);
-  return kind === 'change' ? { kind, text: textOf(text) } : { kind: 'component', id: textOf(id) };
+  if (kind === 'change') {
+    return { kind, text: textOf(text) };
+  }
+  return kind === 'function' ? { kind, id: textOf(id) } : { kind: 'component', id: textOf(id) };
 }
 
 /** A change out of a file or from another plugin. Its content is data: it chooses no folder and no program. */
@@ -59,10 +62,12 @@ const plugin: MainPluginModule = {
     ctx.ipc.handle('sleep', async () => {
       await kept.stop();
       kept.forget();
+      looks.forget();
     });
     handle('state', (root) => kept.state(root));
     handle('read', (root) => kept.read(root));
     handle('look', (root, { wanted }) => looks.look(root, wantedOf(wanted)));
+    handle('functions', (root) => looks.list(root));
     handle('search', (root, { letters }) => looks.search(root, textOf(letters)));
     handle('doubts', (root, { id }) => looks.doubts(root, textOf(id)));
   },

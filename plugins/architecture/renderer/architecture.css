@@ -1,4 +1,4 @@
-/* The Architecture view: the bar above, the details beside. The picture itself is picture.css. */
+/* The Architecture view: the bar above, what the project does at the left, the panel at the right. The pictures have files of their own. */
 .architecture {
   display: flex;
   flex-direction: column;
@@ -45,14 +45,25 @@
   gap: var(--space-2);
   box-sizing: border-box;
   height: 40px;
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-3) 0 var(--space-5);
   border-bottom: 1px solid var(--divider-faint);
   white-space: nowrap;
 }
 
-.architecture-title {
-  overflow: hidden;
+.architecture-trail {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   min-width: 80px;
+  color: var(--text-3);
+}
+
+.architecture-trail svg {
+  flex: none;
+}
+
+.architecture-trail strong {
+  overflow: hidden;
   color: var(--text-heading);
   text-overflow: ellipsis;
 }
@@ -64,8 +75,12 @@
 .architecture-status {
   overflow: hidden;
   min-width: 0;
-  color: var(--text-4);
+  color: var(--text-3);
   text-overflow: ellipsis;
+}
+
+.architecture-status svg {
+  vertical-align: -3px;
 }
 
 .architecture-status.is-warning {
@@ -82,53 +97,102 @@
   min-height: 0;
 }
 
-.architecture-details {
+.architecture-work {
   display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.architecture-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.architecture-panel {
   flex: none;
-  flex-direction: column;
   box-sizing: border-box;
-  width: 280px;
+  width: 340px;
+  min-height: 0;
   border-left: 1px solid var(--divider-faint);
-  background: var(--surface-chrome);
 }
 
-.architecture.is-narrow .architecture-body {
+.architecture-side.is-folded + .architecture-work .architecture-panel {
+  width: 320px;
+}
+
+.architecture.is-narrow .architecture-work {
   flex-direction: column;
 }
 
-.architecture.is-narrow .architecture-details {
+.architecture.is-narrow .architecture-work .architecture-panel {
   width: 100%;
   height: 34%;
   border-top: 1px solid var(--divider-faint);
   border-left: 0;
 }
 
-.architecture-search {
+.architecture-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
   flex: none;
-  box-sizing: border-box;
-  height: 28px;
-  margin: var(--space-3) var(--space-3) var(--space-2);
-  padding: 0 var(--space-2);
-  border: 1px solid var(--field-border);
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-4);
+}
+
+.architecture-switches {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.architecture-switch {
+  height: 24px;
+  padding: 0 10px; /* guard: the approved picture */
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--bg-input);
-  color: var(--text-primary);
+  background: transparent;
+  color: var(--text-3);
   font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.architecture-search:disabled {
-  opacity: 0.5;
+.architecture-switch:hover {
+  background: var(--hover-bg);
 }
 
-.architecture-search:focus-visible {
+.architecture-switch:active {
+  background: var(--press-bg);
+}
+
+.architecture-switch[aria-pressed='true'] {
+  background: var(--fill);
+  color: var(--text-heading);
+  font-weight: 600;
+}
+
+.architecture-switch:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 0;
+  outline-offset: -2px;
 }
 
-.architecture-details-body {
-  flex: 1;
-  min-height: 0;
-  padding: var(--space-1) var(--space-3) var(--space-4);
+.architecture-switch svg {
+  margin-right: var(--space-1);
+  vertical-align: -3px;
+}
+
+.architecture-faults {
+  overflow-wrap: anywhere;
+}
+
+.architecture-details {
+  box-sizing: border-box;
+  height: 100%;
+  padding: var(--space-3) 20px var(--space-5); /* guard: the approved picture */
   overflow-y: auto;
   overflow-wrap: anywhere;
   scrollbar-gutter: stable;
@@ -163,7 +227,7 @@
   display: block;
 }
 
-.architecture-details-body > .btn {
+.architecture-details > .btn {
   margin: var(--space-3) 0 var(--space-1);
 }
 
@@ -185,31 +249,4 @@
 .architecture-ways .is-goes code {
   color: var(--danger);
   text-decoration: line-through;
-}
-
-.architecture-row {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.architecture-row:hover {
-  background: var(--hover-bg);
-}
-
-.architecture-row:active {
-  background: var(--press-bg);
-}
-
-.architecture-row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
 }

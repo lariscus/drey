@@ -81,7 +81,7 @@ export class Waking {
     this.handle = this.api.ui.registerView({
       id: VIEW,
       label: this.api.i18n.t('architecture.title'),
-      icon: 'layers',
+      icon: 'shapes',
       order: 60,
       mount: (host, size) => {
         host.append(view.element);

@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { FACTS_FORMAT, ReadingFailed, type CodeFactsProgram, type ReadingGap, type TreeFacts, type TreeListing } from '../../../packages/code-facts/src';
+import { FACTS_FORMAT, isProductFile, ReadingFailed, type CodeFactsProgram, type ReadingGap, type TreeFacts, type TreeListing } from '../../../packages/code-facts/src';
 import type { ProjectState, ReadingResult, Unread } from '../shared/messages';
 import { CodeMap } from '../shared/code-map';
+import { GROUP_FILE, PICTURE_FILE } from './functions/choice-files';
 import { askGit } from './git';
 
 /** The facts of a commit as they are worked with. */
@@ -54,8 +55,15 @@ export class Readings {
       hasCode: listing?.hasCode ?? head !== null,
       files: listing?.files.length ?? 0,
       took: code?.facts.cost.ms ?? null,
-      read: code === null ? null : { commit: code.commit, at: code.at, gaps: [...new Set([...code.unread, ...code.facts.gaps.files, ...code.facts.gaps.imports])].sort() },
+      read: code === null ? null : { commit: code.commit, at: code.at, gaps: [...new Set([...code.unread, ...code.facts.gaps.files, ...code.facts.gaps.imports])].sort(), edited: await this.edited(root, code.commit) },
     };
+  }
+
+  /** What lies in the folder and is not as the commit has it: a line of the picture can be another one there. */
+  private async edited(root: string, commit: string): Promise<readonly string[]> {
+    const answers = await Promise.all([askGit(root, 'diff', '--name-only', '--no-ext-diff', '--no-renames', '-z', commit), askGit(root, 'ls-files', '--others', '--exclude-standard', '-z')]);
+    const files = answers.flatMap((answer) => (answer ?? '').split('\0'));
+    return [...new Set(files)].filter((file) => isProductFile(file) || file.endsWith(GROUP_FILE) || file.endsWith(PICTURE_FILE)).sort();
   }
 
   /** The facts of the commit that is checked out, else the last ones there are. */

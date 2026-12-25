@@ -3,12 +3,16 @@ Drey / Plugins / Architecture
   In the window [entry] (stacked)
     Waking: is there a view
     Session: what is shown
-    Canvas: draws the picture
-    Details: search and clicks
+    Side: functions and search
+    FunctionView: one function
+    Canvas: one component
+    Details: what was clicked
   In the main process (stacked)
     Projects: repositories
     Readings: keeps the facts
     Looks: answers the view
+    FunctionPictures: written ways
+    Connections: proves the steps
   --
   Shared rules
     CodeMap: who uses whom

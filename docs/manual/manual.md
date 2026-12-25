@@ -1072,18 +1072,40 @@ to the workspace as a folder of its own.
 
 ### The architecture of a project {#architecture}
 
-Drey can draw how the parts of a program work together, read from its code. Tick
+Drey can show what a program does and how its parts work together, read from its
+code. Tick
 *Show the architecture of a project* under Settings → *Panels and plugins* →
 *Architecture*. A view *Architecture* then stands in the title bar and in the
 left rail. It needs a Git repository with TypeScript or JavaScript in the open
 workspace.
 
-Type a name into *Find a component*. The picture shows the component in the
-middle, at the left who uses it, at the right what it uses. On each arrow stands
-the method that is called; *+3 more* means that there are further ones.
+At the left, under *What it does*, stand the functions of the program, such as
+*Save a note*. Choose one: the picture shows the components that take part, each
+in the lane where it runs, and at the right you read *The way, step by step*.
+The numbers in the picture are those of the steps.
+
+- **Click a step** to see where in the picture it happens. *Side ways* below are
+  what happens only sometimes.
+- **Click a component or a label** to read what it decides, its methods, who
+  calls it and where. *The way, step by step* above it leads back.
+- **Click a line number** to open the code at that line.
+- **All connections** draws also what no step uses. **Step numbers** hides or
+  shows the numbers.
+- **Document** opens the page that describes the function.
+- **"Not found in the code"** at a step means: the text says so, but the code
+  does not, or not any more.
+
+Somebody has to write down which functions there are. The form is described in
+`specs/architecture-pictures.md` of the Drey source code. If a project has none,
+Drey says so, and you can still look at each component.
+
+**For any component** type its name into *Find a component*, below the list. The
+picture shows the component in the middle, at the left who uses it, at the right
+what it uses. On each arrow stands the method that is called; *+3 more* means
+that there are further ones.
 
 - **Click** a component or an arrow to see all of it at the right. *Show its own
-  picture* puts a component in the middle, the arrow at the top left goes back.
+  picture* puts a component in the middle, *Back* above the picture goes back.
 - **"12 more"** below a folder are components there was no room for. A click
   lists them.
 - **A planned change** is a Markdown file whose name ends in `.change.md`.
@@ -1093,7 +1115,9 @@ the method that is called; *+3 more* means that there are further ones.
   struck through. If the file does not keep the form of a planned change, Drey
   says which line is wrong.
 - **At the top right** stands the commit the picture was read from. Only what is
-  committed is in it. The button beside it reads the code again.
+  committed is in it. If files in your folder differ from that commit, it says
+  how many, and a pencil marks them in the picture of a function: a line number
+  can be wrong there. The button beside it reads the code again.
 
 Drey reads the code when you open the view and the commit is a new one. For a
 large project this takes about ten seconds and a gigabyte of memory; the button

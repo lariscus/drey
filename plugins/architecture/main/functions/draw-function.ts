@@ -2,7 +2,7 @@ import type { TreeFacts } from '../../../../packages/code-facts/src/facts';
 import type { CodeMap } from '../../shared/code-map';
 import { PLUGINS, type ChosenLane, type GroupChoice, type PictureChoice } from '../../shared/functions/choice';
 import { stepsOf, type Block, type BlockStanding, type Connection, type FunctionPicture, type Pair, type Place, type SideWay, type WayStep } from '../../shared/functions/function-picture';
-import { Connections, memberOf, nameIn, plain } from './connections';
+import { Connections, memberOf, nameIn, ownIn, plain } from './connections';
 import { proveStep } from './prove-steps';
 
 export interface ReadFacts {
@@ -31,7 +31,9 @@ export function drawFunction({ facts, map }: ReadFacts, { id, group, choice, pag
   const keys = new Map([...looked].flatMap(([block, { key }]) => (key === null ? [] : [[block, key] as const])));
   const pluginLane = lanes.find(({ blocks }) => blocks.includes(PLUGINS) && looked.get(PLUGINS)?.standing === 'plugins');
   const finder = new Connections(facts, { keys, listeners: pluginLane === undefined ? null : { name: PLUGINS, folder: pluginLane.folder } });
-  const connections = finder.find().map((one) => ({ ...one, sentence: group.sentences[one.label] ?? '' }));
+  // That one creates the other says little about a function: it is drawn only where a person speaks of it.
+  const written = new Set([...choice.labels, ...[...choice.way, ...choice.sideWays.flatMap(({ steps }) => steps)].map((step) => step.name)]);
+  const connections = finder.find().filter(({ label }) => label !== 'constructor' || written.has(label)).map((one) => ({ ...one, sentence: ownIn(group.sentences, one.label) ?? '' }));
   const blocks = lanes.flatMap((lane, at) => lane.blocks.flatMap((block, row) => (block === null ? [] : [{ ...blockOf(facts, block, looked.get(block)!), ...textOf(group, block), name: block, lane: at, row }])));
   const withListeners = blocks.map((block) => (block.standing === 'plugins' && pluginLane !== undefined ? { ...block, listeners: listenersOf(facts, pluginLane, new Set(connections.filter(({ reach }) => reach === 'registered').map(({ from, label }) => `${keys.get(from)}|${label}`))) } : block));
   const code = { blocks, connections, lookUp: finder, memberAt: (block: string, member: string) => memberAt(facts, keys.get(block), member) };

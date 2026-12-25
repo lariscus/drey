@@ -1,6 +1,6 @@
 # Architecture
 
-The Architecture plugin draws how the components of a project work together: who uses a component, what it uses, and by which methods and channels. It draws the same picture around a planned change, with what is not built yet dashed. Everything in it is read from the code of one commit; nobody draws it by hand. It is a block of its own because most people who write notes have no use for it, and because reading code is heavy work that must not happen unasked.
+The Architecture plugin shows what a project does and how its components work together. For each function of the project, such as *Save a note*, it draws the components that take part and the way through them, step by step. For any single component it draws who uses it and what it uses, and it draws the same picture around a planned change, with what is not built yet dashed. A person writes which components belong to a function and in what order things happen; everything else is read from the code of one commit, and every written name and step is looked up there. It is a block of its own because most people who write notes have no use for it, and because reading code is heavy work that must not happen unasked.
 
 This page opens the block *Architecture* of [Drey](../../../README.md#5-building-block-view), inside [Plugins](../README.md#the-plugins).
 
@@ -10,14 +10,16 @@ This page opens the block *Architecture* of [Drey](../../../README.md#5-building
 
 **It is responsible for**
 
-- choosing which components a picture shows, counting the others, and drawing it,
+- drawing the functions a project describes, and saying at each step whether the code proves it,
+- choosing which components the picture of a component or a change shows, counting the others, and drawing it,
 - when the code of a project is read, and keeping the facts,
-- saying what was not read.
+- saying what was not read, and which files differ in the working folder.
 
 **It is not responsible for**
 
 - reading code: the [code reader](../../code-reader/README.md),
 - the form of a planned change: [`parseChange`](../../../../../specs/architecture-change.md),
+- which functions a project has: whoever writes its [picture files](../../../../../specs/architecture-pictures.md),
 - judging a change, confirming it, or showing the pages it changes: whoever hands the change over.
 
 ### Interfaces
@@ -26,7 +28,8 @@ This page opens the block *Architecture* of [Drey](../../../README.md#5-building
 
 | Interface | Who uses it | What it is for |
 |---|---|---|
-| View `architecture` | Owner | See the picture of a component |
+| View `architecture` | Owner | See what the project does, step by step, or the picture of any component; open the code at a step |
+| [Picture files](../../../../../specs/architecture-pictures.md) `*.pictures.json` and `*.picture.json` | Whoever documents a project | Say which functions there are, their components and their steps |
 | Command `architecture.showChange` | Any plugin that has a planned change | Show the picture around it. The payload is in the [guide for authors](../../../../../plugins/authoring/main.md#showing-a-planned-change) |
 | Row *Show in Architecture* on `*.change.md` | Owner | Open a planned change from its file: in the menu of Files and in the `⋯` menu above the text |
 | Settings page | Owner | Switch the view on |
@@ -37,21 +40,29 @@ This page opens the block *Architecture* of [Drey](../../../README.md#5-building
 |---|---|
 | [Code reader](../../code-reader/README.md) | The facts of a commit, through `CodeFactsProgram` |
 | [Plugin host](../../plugin-host/README.md) | Registration, the folders of the open workspace, the calls between the two parts |
-| [Shell](../../shell/README.md) | The whole space of a view |
+| [Shell](../../shell/README.md) | The whole space of a view, and opening a file at a line |
 
 ## Building block view
 
-![Architecture consists of Waking, Session, Canvas and Details in the window, of the rules CodeMap, pictureOf and layOut, and of Projects, Readings and Looks in the main process](parts.svg)
+![Architecture consists of Waking, Session, Side, FunctionView, Canvas and Details in the window, of the rules CodeMap, pictureOf and layOut, and of Projects, Readings, Looks, FunctionPictures and Connections in the main process](parts.svg)
 
-*The main process part reads and chooses; the window part places and draws.*
+*The main process part reads, chooses and proves; the window part places and draws.*
 
 ### `Waking`: asleep or awake
 
 The plugin is loaded with Drey but sleeps: no view, no icon and no question to its main process part. It is awake while its setting is on, and while a change is shown that came out of a file or from another plugin. A text that does not keep the form wakes nothing: `faultsOf` names the lines that are wrong. When the owner closes such a change and the setting is off, it takes its view away again, stops a reading and lets go of the facts in memory.
 
-### `Session`, `Canvas` and `Details`: the view
+### `Session`, `Side`, `Canvas` and `Details`: the view
 
-`Session` holds what is shown, the way back and the reading that runs; it draws nothing. `Canvas` draws one picture and marks what is clicked without moving anything. `Details` holds the search for a component, all ways of the component or arrow that was clicked, and what could not be traced.
+`Session` holds what is shown, the way back and the reading that runs; it draws nothing. `Side` lists the functions of the project and holds the search for any other component under them. A project without picture files gets a sentence that says so, and the search. `Canvas` draws the picture of a component or a change and marks what is clicked without moving anything; `Details` lists all ways of the component or arrow that was clicked, and what could not be traced.
+
+### `FunctionView`: one function
+
+`FunctionView` draws the picture of a function and, beside it, its steps or what was clicked. The components stand in lanes by where they run. The main way is strong, side ways are paler, and connections that no step takes are drawn on demand. A click on a line number opens the file there. A step the code does not prove stands in its place and says why.
+
+### `FunctionPictures` and `Connections`: written and looked up
+
+`FunctionPictures` reads the picture files of the commit whose code was read, so that text and code never come from two states. `Connections` finds everything that goes between the components of a picture: direct calls, channels, functions that are handed in, calls through an interface, and plugins that registered. Each written step is then looked up among them: it is *proven*, *partly proven*, for instance where a function is handed on and called somewhere else, or *not found*. A name that several components share counts only if one of them lies in the folder of its lane.
 
 ### `CodeMap`, `pictureOf` and `layOut`: the picture
 
@@ -63,7 +74,7 @@ The plugin is loaded with Drey but sleeps: no view, no icon and no question to i
 
 ### `Projects`, `Readings` and `Looks`: the main process part
 
-`Projects` lists the git repositories among the folders of the open workspace. No request can name any other folder. The file of a change belongs to the repository it lies in. `Readings` has the commit read that is checked out, one at a time, and keeps the facts. `Looks` answers for a component or a change; without facts it says `unread` of every component of a change.
+`Projects` lists the git repositories among the folders of the open workspace. No request can name any other folder. The file of a change belongs to the repository it lies in. `Readings` has the commit read that is checked out, one at a time, and keeps the facts. `Looks` answers for a component or a change; without facts it says `unread` of every component of a change. Beside the commit `Readings` names the files that differ from it in the working folder, because a line number can be wrong there.
 
 ## Runtime view
 
@@ -80,8 +91,10 @@ sequenceDiagram
         R->>C: read the commit in a program of its own
         C-->>R: facts, or why there are none
     end
-    V->>L: picture of a component or a change
-    L-->>V: components, connections, what is counted
+    V->>L: the functions of the project
+    L-->>V: functions, how many steps were not found
+    V->>L: picture of a function, a component or a change
+    L-->>V: components, connections, steps with their proof, what is counted
 ```
 
 An earlier picture stands while a reading runs. A commit whose reading failed or was stopped is read again only when the owner presses refresh.
@@ -92,7 +105,7 @@ An earlier picture stands while a reading runs. A commit whose reading failed or
 
 | Data | Kept where | Lifetime or what happens if it is lost |
 |---|---|---|
-| Facts of a commit, about 7 MB for Drey | `architecture/data` in Drey's user data folder | The last three commits of each project; read again |
+| Facts of a commit, about 9 MB for Drey | `architecture/data` in Drey's user data folder | The last three commits of each project; read again |
 | Facts in use | Memory of the main process | Until the plugin goes to sleep |
 | What is shown and the way back | Memory of the window | Until Drey ends |
 
@@ -103,16 +116,19 @@ An earlier picture stands while a reading runs. A commit whose reading failed or
 | Asleep, register no view and ask the main process part for nothing. | Nobody asked for it, and a reading takes a gigabyte. | `waking.spec.ts`, `architecture.spec.ts` (e2e) |
 | Read only when the view is opened or refresh is pressed, never on a file change or at the start. | The same. | *nothing* |
 | Count every neighbour that is not drawn. | A picture that leaves something out in silence is wrong. | `looks.spec.ts` |
+| Show a step or a name the code does not have at its place, never leave it out. | A picture that hides what went wrong is believed. | `functions.spec.ts`, `function-view.spec.ts` |
 | Say "not read" where nobody read. | "Nothing there" would be believed. | `looks.spec.ts` |
 | Write no file of the project. | It only shows. | *nothing* |
 
 ## Architecture decisions
 
-**The picture is computed anew from facts, never kept or drawn by hand.** It cannot disagree with the commit it names. The price is that it knows only what a compiler sees. A channel goes as one arrow from who asks to who answers where the types of the code connect the two, and ends at the function that registers the answer where they do not. ([ADR-0159](../../../../09_architecture_decisions/0159-a-planned-change-of-the-architecture-is-text-that-code-checks.md), `⚠ proposed`)
+**A picture is computed anew from facts, never kept or drawn by hand.** What a person writes, the choice of components and the order of the steps, is checked against the same facts. The price is that a picture proves only what a compiler sees. A channel goes as one arrow from who asks to who answers where the types of the code connect the two, and ends at the function that registers the answer where they do not. ([ADR-0159](../../../../09_architecture_decisions/0159-a-planned-change-of-the-architecture-is-text-that-code-checks.md), `⚠ proposed`)
 
 **A change comes as text, out of a file or from another plugin by a command.** The two then need not know each other, and either can be off. The price is a contract that nothing checks at build time.
 
 ## Risks and technical debt
 
-- The picture shows what is committed. Work that is not committed is not in it.
+- The picture shows what is committed. Work that is not committed is not in it; the view only names the files that differ.
+- That each step exists is checked, that the steps happen in the written order is not.
+- In a picture with many connections between the same two lanes, labels stand close together and can lie over a line.
 - With several components in the middle that share neighbours, their lines cross. A click on one component tells its lines from the others.

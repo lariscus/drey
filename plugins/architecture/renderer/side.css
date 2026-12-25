@@ -1,0 +1,157 @@
+/* The left side of the Architecture view: what the project does, and the search for a component. */
+.architecture-side {
+  flex: none;
+  box-sizing: border-box;
+  width: 212px;
+  padding: var(--space-2);
+  overflow-y: auto;
+  border-right: 1px solid var(--divider-faint);
+  background: var(--surface-chrome);
+}
+
+.architecture-side.is-folded {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 40px;
+  padding: var(--space-2) 0;
+}
+
+.architecture-upright {
+  color: var(--text-3);
+  writing-mode: vertical-rl;
+}
+
+.architecture-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: var(--space-2);
+}
+
+.architecture-group {
+  margin-top: var(--space-3);
+  padding: 0 var(--space-2);
+  color: var(--text-4);
+}
+
+.architecture-function {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 2px; /* guard: the approved picture */
+  padding: 6px var(--space-2); /* guard: the approved picture */
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.architecture-function:hover {
+  background: var(--hover-bg);
+}
+
+.architecture-function:active {
+  background: var(--press-bg);
+}
+
+.architecture-function[aria-pressed='true'] {
+  background: var(--fill);
+  color: var(--text-heading);
+  font-weight: 600;
+}
+
+.architecture-function:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.architecture-sentence {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--text-2);
+  font-weight: 400;
+}
+
+.architecture-trouble {
+  display: block;
+  color: var(--warning);
+  font-weight: 400;
+}
+
+.architecture-trouble svg {
+  vertical-align: -2px;
+}
+
+.architecture-remarks {
+  margin: 0;
+  padding: 0 var(--space-2);
+  color: var(--text-3);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.architecture-side-hint {
+  margin: var(--space-5) 0 0;
+  padding: 0 var(--space-2);
+  color: var(--text-4);
+}
+
+.architecture-search {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--space-2));
+  height: 28px;
+  margin: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.architecture-search:disabled {
+  opacity: 0.5;
+}
+
+.architecture-search:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.architecture-find > div > .architecture-quiet {
+  margin: 0;
+  padding: 0 var(--space-2);
+}
+
+.architecture-row {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.architecture-row:hover {
+  background: var(--hover-bg);
+}
+
+.architecture-row:active {
+  background: var(--press-bg);
+}
+
+.architecture-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

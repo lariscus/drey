@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import type { VaultStatus } from '../../../shared/plugin-api/vault-types';
 import type { Project } from '../shared/messages';
@@ -5,17 +6,28 @@ import { askGit } from './git';
 
 const same = (folder: string): string => (process.platform === 'win32' ? path.resolve(folder).toLowerCase() : path.resolve(folder));
 
+/** Git answers with the real path, and the folder may be named by a link to it. */
+const real = (folder: string): string => {
+  try {
+    return realpathSync.native(folder);
+  } catch {
+    return path.resolve(folder);
+  }
+};
+
 /** The repositories of the open workspace: the only places this plugin reads. */
 export class Projects {
   constructor(private readonly folders: () => Promise<readonly VaultStatus[]>) {}
 
   async list(): Promise<readonly Project[]> {
     const sources = (await this.folders()).filter(({ kind, exists }) => exists && kind !== 'reference').sort((a, b) => Number(a.notes === true) - Number(b.notes === true));
-    const found = await Promise.all(sources.map(async ({ name, path: folder }) => ({ name, root: await askGit(folder, 'rev-parse', '--show-toplevel') })));
+    const found = await Promise.all(sources.map(async ({ id, name, path: folder }) => ({ id, name, folder, root: await askGit(folder, 'rev-parse', '--show-toplevel') })));
     const byRoot = new Map<string, Project>();
-    for (const { name, root } of found) {
-      if (root !== null && root !== '' && !byRoot.has(same(root))) {
-        byRoot.set(same(root), { name, root: path.resolve(root) });
+    for (const { id, name, folder, root } of found) {
+      if (root !== null && root !== '') {
+        const known = byRoot.get(same(root)) ?? { name, root: path.resolve(root), folders: [] };
+        const folders = [...known.folders, { vaultId: id, path: path.relative(real(root), real(folder)).split(path.sep).join('/') }];
+        byRoot.set(same(root), { ...known, folders: folders.sort((a, b) => b.path.length - a.path.length) });
       }
     }
     return [...byRoot.values()];

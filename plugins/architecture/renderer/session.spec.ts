@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { ProjectState, ReadingResult } from '../shared/messages';
+import type { FunctionRow, ProjectState, ReadingResult } from '../shared/messages';
 import type { Requests } from './requests';
 import { Session } from './session';
 
-const A = { root: 'C:/a', name: 'a' };
-const B = { root: 'C:/b', name: 'b' };
+const A = { root: 'C:/a', name: 'a', folders: [] };
+const B = { root: 'C:/b', name: 'b', folders: [] };
+const row = (id: string, wrong: readonly string[] = []): FunctionRow => ({ id, name: id, sentence: '', open: 0, partly: 0, wrong });
 
 /** A main side whose readings end only when somebody ends them; `stop` ends the one that runs. */
 function mainSide(): { readonly requests: Requests; readonly end: (result: ReadingResult) => void; readonly asked: string[] } {
@@ -20,7 +21,8 @@ function mainSide(): { readonly requests: Requests; readonly end: (result: Readi
   };
   const requests = {
     projects: async () => [A, B],
-    state: async (root: string): Promise<ProjectState> => ({ head: 'c1', hasCode: true, files: 3, took: null, read: read.has(root) ? { commit: 'c1', at: '', gaps: [] } : null }),
+    state: async (root: string): Promise<ProjectState> => ({ head: 'c1', hasCode: true, files: 3, took: null, read: read.has(root) ? { commit: 'c1', at: '', gaps: [], edited: [] } : null }),
+    functions: async () => ({ system: null, wrong: [], groups: [{ file: 'g', name: 'g', wrong: [], rows: [row('broken', ['a fault']), row('save'), row('open')] }] }),
     read: (root: string) => (asked.push(root), new Promise<ReadingResult>((answer) => (running = { root, answer }))),
     stop: async () => end({ read: false, why: 'stopped' }),
     look: async () => null,
@@ -47,5 +49,24 @@ describe('a project that is chosen while the code of another is read', () => {
     await settled();
     expect(asked).toEqual([A.root, B.root]);
     expect([session.project, session.state?.read?.commit, session.reading, session.unread]).toEqual([B, 'c1', null, null]);
+  });
+});
+
+describe('the functions of a project', () => {
+  it('open with the first that has a picture; another one takes its place, and a component leads back to it', async () => {
+    const { requests, end } = mainSide();
+    const session = new Session(requests, () => undefined);
+    void session.open();
+    await settled();
+    end({ read: true });
+    await settled();
+    expect(session.row?.id).toBe('save');
+
+    await session.show({ kind: 'function', id: 'open' });
+    expect(session.canGoBack).toBe(false);
+    await session.show({ kind: 'component', id: 'a.ts::A' });
+    expect([session.row, session.firstFunction?.id]).toEqual([null, 'open']);
+    await session.back();
+    expect(session.row?.id).toBe('open');
   });
 });

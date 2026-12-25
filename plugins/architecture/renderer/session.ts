@@ -1,4 +1,4 @@
-import type { Look, Project, ProjectState, Unread, Wanted } from '../shared/messages';
+import type { FunctionRow, Functions, Look, Project, ProjectState, Unread, Wanted } from '../shared/messages';
 import type { Requests } from './requests';
 
 /** A reading that runs. */
@@ -18,12 +18,18 @@ export class Session {
   /** Why the last reading brought nothing. */
   unread: Unread | null = null;
   look: Look | null = null;
+  /** The functions of the project; null until code was read. */
+  functions: Functions | null = null;
   wanted: Wanted | null = null;
   hasFailed = false;
   private readonly earlier: Wanted[] = [];
   /** A commit whose reading failed or was stopped is read again only when the reader asks for it. */
   private tried: string | null = null;
   private step = 0;
+  /** The commit `functions` was asked for. */
+  private listed: string | null = null;
+  /** The function that was shown last, for the way back to it. */
+  private last: string | null = null;
   private opening: Promise<void> | null = null;
 
   constructor(
@@ -33,6 +39,29 @@ export class Session {
 
   get canGoBack(): boolean {
     return this.earlier.length > 0;
+  }
+
+  private get rows(): readonly FunctionRow[] {
+    return this.functions?.groups.flatMap(({ rows }) => rows) ?? [];
+  }
+
+  /** The function that is shown; null while something else is. */
+  get row(): FunctionRow | null {
+    const { wanted } = this;
+    return wanted?.kind === 'function' ? (this.rows.find(({ id }) => id === wanted.id) ?? null) : null;
+  }
+
+  /** The function to show when none was chosen: the last one, else the first with a picture. */
+  get firstFunction(): FunctionRow | null {
+    const withPicture = this.rows.filter(({ wrong }) => wrong.length === 0);
+    return withPicture.find(({ id }) => id === this.last) ?? withPicture[0] ?? null;
+  }
+
+  async showFunction(): Promise<void> {
+    const { firstFunction } = this;
+    if (firstFunction !== null && this.row === null) {
+      await this.show({ kind: 'function', id: firstFunction.id });
+    }
   }
 
   /** The view came on screen: the code of a commit nobody read yet is read now. Being told twice of it counts once. */
@@ -74,7 +103,9 @@ export class Session {
   }
 
   async show(wanted: Wanted): Promise<void> {
-    if (this.wanted !== null && JSON.stringify(this.wanted) !== JSON.stringify(wanted)) {
+    // From one function to the next is not a way somebody goes back.
+    const isTurn = this.wanted?.kind === 'function' && wanted.kind === 'function';
+    if (this.wanted !== null && !isTurn && JSON.stringify(this.wanted) !== JSON.stringify(wanted)) {
       this.earlier.push(this.wanted);
     }
     this.wanted = wanted;
@@ -109,6 +140,7 @@ export class Session {
     }
     this.project = project;
     [this.state, this.look, this.wanted, this.unread, this.tried] = [null, null, null, null, null];
+    [this.functions, this.listed, this.last] = [null, null, null];
     this.earlier.length = 0;
     this.onChange();
   }
@@ -155,11 +187,33 @@ export class Session {
   /** The last picture stands until the new one is there. */
   private async draw(): Promise<void> {
     const step = (this.step += 1);
-    const { project, wanted } = this;
+    const { project } = this;
+    await this.list(project);
+    if (step !== this.step) {
+      return;
+    }
+    const { wanted } = this;
+    this.last = wanted?.kind === 'function' ? wanted.id : this.last;
     const look = project === null || wanted === null ? null : await this.requests.look(project.root, wanted);
     if (step === this.step) {
       [this.look, this.hasFailed] = [look, false];
       this.onChange();
+    }
+  }
+
+  /** Fetches the functions once for each commit that was read. With nothing else to show the first one is shown. */
+  private async list(project: Project | null): Promise<void> {
+    const commit = this.state?.read?.commit ?? null;
+    if (project !== null && commit !== null && commit !== this.listed) {
+      const functions = await this.requests.functions(project.root);
+      if (project !== this.project) {
+        return;
+      }
+      [this.functions, this.listed] = [functions, commit];
+    }
+    const { firstFunction } = this;
+    if (this.wanted === null && firstFunction !== null) {
+      this.wanted = { kind: 'function', id: firstFunction.id };
     }
   }
 

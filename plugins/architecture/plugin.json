@@ -3,9 +3,9 @@
   "name": "Architecture",
   "version": "1.0.0",
   "requires": { "sdk": "1.226" },
-  "description": "Draws how the components of a project work together, read from its code, with the pages that describe them. Sleeps until you switch it on.",
+  "description": "Shows what a project does step by step and how its components work together, checked against its code. Sleeps until you switch it on.",
   "author": "Drey",
   "main": "main/index.js",
   "renderer": "renderer/index.js",
-  "css": ["renderer/architecture.css", "renderer/picture.css"]
+  "css": ["renderer/architecture.css", "renderer/side.css", "renderer/picture.css", "renderer/function-picture.css", "renderer/function-panel.css"]
 }

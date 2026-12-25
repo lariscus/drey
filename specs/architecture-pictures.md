@@ -77,6 +77,7 @@ belongs to the component, when it is the only class or exported function of the 
 | a channel between window and main process | the channel: `note:save`. `to` is the component that does the work behind it |
 | a function that was handed in under another name | the name it was handed in as: `replace` |
 | a method through an interface | the name of the method |
+| the creation of an object | `constructor`. It is drawn only where a step or `labels` names it |
 | functions that others registered | the member they registered with: `save.onNoteSaved` |
 
 ### A lane

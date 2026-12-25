@@ -1,7 +1,9 @@
 import { isRefused, parseChange, sentenceOf, type PlannedChange } from '../../../shared/architecture-change';
 import { pictureOf } from '../shared/choose';
-import type { Doubts, Fault, FoundComponent, Look, Wanted } from '../shared/messages';
+import type { CodeMap } from '../shared/code-map';
+import type { ComponentLook, Doubts, Fault, FoundComponent, Functions, Look, Wanted } from '../shared/messages';
 import { subjectOf, subjectOfChange } from '../shared/subject';
+import { FunctionPictures } from './functions/function-list';
 import type { ReadCode, Readings } from './readings';
 
 /** A planned change is text from others: longer ones are not even read. */
@@ -25,20 +27,41 @@ export function faultsOf(text: string): readonly Fault[] {
 
 /** Answers what the view asks about the facts that are there. */
 export class Looks {
-  constructor(private readonly readings: Pick<Readings, 'code'>) {}
+  constructor(
+    private readonly readings: Pick<Readings, 'code'>,
+    private readonly functions: FunctionPictures = new FunctionPictures(),
+  ) {}
 
-  /** The picture of a component or of a change; null for a component when there are no facts, or when they do not have it. */
+  /** The functions that have a picture; null when no code was read, as nothing could be looked up. */
+  async list(root: string): Promise<Functions | null> {
+    const code = await this.readings.code(root);
+    return code === null ? null : this.functions.list(root, code);
+  }
+
+  forget(): void {
+    this.functions.forget();
+  }
+
+  /** The picture of a component or of a change; null for a component or a function when there are no facts, or when they do not have it. */
   async look(root: string, wanted: Wanted): Promise<Look | null> {
-    const map = (await this.readings.code(root))?.map ?? null;
+    const code = await this.readings.code(root);
+    if (wanted.kind === 'function') {
+      const picture = code === null ? null : await this.functions.picture(root, code, wanted.id);
+      return picture === null ? null : { kind: 'function', picture };
+    }
+    return this.components(code?.map ?? null, wanted);
+  }
+
+  private components(map: CodeMap | null, wanted: Exclude<Wanted, { readonly kind: 'function' }>): ComponentLook | null {
     if (wanted.kind === 'component') {
       const isThere = map !== null && map.has(wanted.id);
-      return isThere ? { picture: pictureOf(map, subjectOf(map, wanted.id)), title: map.get(wanted.id).name } : null;
+      return isThere ? { kind: 'components', picture: pictureOf(map, subjectOf(map, wanted.id)), title: map.get(wanted.id).name } : null;
     }
     const change = changeOf(wanted.text);
     if (change === null) {
       throw new Error('This text is no planned change.');
     }
-    return { picture: pictureOf(map, subjectOfChange(map, change)), title: change.title };
+    return { kind: 'components', picture: pictureOf(map, subjectOfChange(map, change)), title: change.title };
   }
 
   async search(root: string, letters: string): Promise<readonly FoundComponent[]> {

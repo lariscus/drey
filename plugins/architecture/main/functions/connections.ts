@@ -19,6 +19,9 @@ type Draft = Omit<Connection, 'calls' | 'sentence'> & { readonly calls: Caller[]
 /** The member a place stands in; a function is a member of its own name, and code outside of every member has none. */
 export const memberOf = ({ name, member, inside }: CodePlace): string => (member === '()' ? (name ?? '') : plain(member ?? inside ?? ''));
 
+/** The entry of a name out of the code, which can be `constructor`: every object has one of those from birth. */
+export const ownIn = <T>(entries: Readonly<Record<string, T>> | undefined, name: string): T | undefined => (entries !== undefined && Object.hasOwn(entries, name) ? entries[name] : undefined);
+
 /** The components a picture asks about. */
 export interface Wanted {
   /** By the name in the picture: the key in the facts. */
@@ -121,7 +124,7 @@ export class Connections {
 
   /** Not the script that puts an object on `window`, but whoever calls that object. */
   private placesOf({ servedBy, ...end }: ChannelEnd): readonly CodePlace[] {
-    const users = servedBy === undefined ? [] : (this.facts.calls[servedBy.key]?.[servedBy.member] ?? []);
+    const users = servedBy === undefined ? [] : (ownIn(this.facts.calls[servedBy.key], servedBy.member) ?? []);
     return users.length === 0 ? [end] : users;
   }
 
@@ -138,7 +141,7 @@ export class Connections {
 
   private add({ key, raw, ...one }: Omit<Draft, 'id' | 'calls' | 'target' | 'shape'> & { readonly key: string; readonly raw: string }, place: CodePlace, oneOf = 1): void {
     const id = [one.from, one.to, one.label, one.member].join('|');
-    const known = this.found.get(id) ?? { ...one, id, calls: [], target: one.reach === 'registered' ? null : this.targetOf(key, raw), shape: this.facts.declarations[key]?.members[raw] ?? '' };
+    const known = this.found.get(id) ?? { ...one, id, calls: [], target: one.reach === 'registered' ? null : this.targetOf(key, raw), shape: ownIn(this.facts.declarations[key]?.members, raw) ?? '' };
     known.calls.push({ member: memberOf(place), at: { file: place.file, line: place.line }, oneOf });
     this.found.set(id, known);
   }

@@ -33,6 +33,6 @@ export function offerChangeFiles(api: DreyPluginApi, show: Show): void {
       return [];
     }
     const { path, vaultId } = doc;
-    return [{ label, icon: 'layers', group: 'document', run: () => void open(path, vaultId) }];
+    return [{ label, icon: 'shapes', group: 'document', run: () => void open(path, vaultId) }];
   });
 }

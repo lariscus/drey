@@ -12,9 +12,10 @@ import { FunctionPictures } from './function-list';
 /** What the code says to a written picture: which steps it proves, and how it says that one is not there. */
 
 const facts = factsWith({
-  'app/preload.ts': "import { contextBridge, ipcRenderer } from 'electron';\ncontextBridge.exposeInMainWorld('tiny', { save: () => ipcRenderer.invoke('note:save'), load: () => ipcRenderer.invoke('note:load') });\n",
-  'app/api.ts': 'export interface Api { save(): Promise<void>; load(): Promise<void> }\ndeclare global { interface Window { tiny: Api } }\n',
-  'app/editor.ts': 'export class Editor {\n  save(): void { this.send(); }\n  load(): void { void window.tiny.load(); }\n  private send(): void { void window.tiny.save(); }\n}\n',
+  'app/preload.ts': "import { contextBridge, ipcRenderer } from 'electron';\ncontextBridge.exposeInMainWorld('tiny', { save: () => ipcRenderer.invoke('note:save'), load: () => ipcRenderer.invoke('note:load'), time: () => ipcRenderer.invoke('note:time') });\n",
+  'app/api.ts': 'export interface Api { save(): Promise<void>; load(): Promise<void>; time(): Promise<number> }\ndeclare global { interface Window { tiny: Api } }\n',
+  'app/editor.ts': 'export class Editor {\n  save(): void { this.send(); }\n  load(): void { void window.tiny.load(); }\n  private send(): void { void window.tiny.save(); }\n  time(): void { void window.tiny.time(); }\n}\n',
+  'electron/clock.ts': "import { ipcMain } from 'electron';\nexport class Clock {\n  constructor() { ipcMain.handle('note:time', () => Date.now()); }\n}\nexport class Tower {\n  build(): Clock { return new Clock(); }\n}\n",
   'electron/ipc.ts': "import { ipcMain } from 'electron';\nimport type { Notes } from './notes';\nexport function register(notes: Notes): void {\n  ipcMain.handle('note:save', async () => { const done = await notes.save(); return done; });\n  ipcMain.handle('note:load', () => ({ at: Date.now() }));\n}\n",
   'electron/notes.ts': "export interface Ports { readonly replace: (text: string) => void }\nexport class Notes {\n  private readonly hooks: (() => void)[] = [];\n  constructor(private readonly ports: Ports) {}\n  onSaved(hook: () => void): void { this.hooks.push(hook); }\n  save(): boolean { this.write(); this.tell(); return true; }\n  private write(): void { this.ports.replace('a'); }\n  tell(): void { for (const hook of this.hooks) { hook(); } }\n}\n",
   'electron/files.ts': 'export function writeFile(text: string): void {}\n',
@@ -61,6 +62,12 @@ describe('the steps of a function', () => {
     const picture = await drawn({ way, lanes });
     expect(proofs(picture)).toEqual(['partly other_member send app/editor.ts:4', 'partly asks_only register app/editor.ts:3', 'open no_call load', 'open no_member wipe', 'open no_component Gone']);
     expect(picture.blocks.find(({ name }) => name === 'Gone')!.standing).toBe('missing');
+  });
+
+  it('can create a component or meet its constructor at a channel, and the picture can go to the window', async () => {
+    const picture = await drawn({ way: [call('Editor', 'time', 'Clock', 'note:time'), call('Tower', 'build', 'Clock', 'constructor')], lanes: [...LANES, { title: 'More', folder: 'electron', column: 3, blocks: ['Clock', 'Tower'] }] });
+    expect(proofs(picture)).toEqual(['proven app/editor.ts:5', 'proven electron/clock.ts:6']);
+    expect(structuredClone(picture)).toEqual(picture);
   });
 
   it('are counted in the list, which also names what fits nothing', async () => {

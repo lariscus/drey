@@ -1,0 +1,208 @@
+/* The picture of a function: lanes, boxes, lines, labels and step numbers. Where each stands is shared/functions/lanes.ts. */
+.function-canvas {
+  position: relative;
+  isolation: isolate;
+}
+
+.function-lane {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 10px var(--space-3); /* guard: the approved picture */
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--surface-chrome);
+  color: var(--text-heading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.function-lane span {
+  color: var(--text-4);
+}
+
+.function-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.function-line {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 2;
+}
+
+.function-line.is-lit {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.function-line.is-weak {
+  stroke: var(--field-border);
+  stroke-width: 1.25;
+}
+
+.function-box,
+.function-label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text-heading);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.function-box {
+  padding: 0 2px 0 9px; /* guard: a long file name fits */
+}
+
+.function-box:hover,
+.function-label:hover {
+  border-color: var(--text-3);
+}
+
+.function-box:active,
+.function-label:active {
+  background: var(--press-bg);
+}
+
+.function-box[aria-pressed='true'],
+.function-box.is-lit,
+.function-label[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.function-box:focus-visible,
+.function-label:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.function-box.is-group {
+  border-style: double;
+  border-width: 3px;
+}
+
+.function-box.is-missing {
+  border-color: var(--danger);
+}
+
+.function-box strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.function-box-file {
+  color: var(--text-4);
+  font-size: var(--fs-small);
+}
+
+.function-box-file.is-code {
+  display: flex;
+  align-items: center;
+  font-family: var(--font-mono);
+}
+
+.function-box-file svg {
+  flex: none;
+  margin-left: var(--space-1);
+  color: var(--warning);
+}
+
+.function-box.is-missing .function-box-file,
+.function-box.is-missing .function-box-file svg {
+  margin-left: 0;
+  color: var(--danger);
+}
+
+.function-box-file span,
+.function-label-name,
+.function-label-how {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.function-label {
+  align-items: center;
+  padding: 0 var(--space-1);
+  border-color: var(--divider-faint);
+  background: var(--surface-content);
+  color: var(--text-4);
+  font-size: var(--fs-small);
+  line-height: 16px;
+}
+
+/* Its number must not lie under a neighbour. */
+.function-label:not(.is-weak) {
+  z-index: 1;
+}
+
+.function-label-name,
+.function-label-how {
+  max-width: 100%;
+}
+
+.function-label-name {
+  color: var(--text-heading);
+  font-family: var(--font-mono);
+}
+
+.function-number {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 16px;
+  padding: 0 3px; /* guard: a number of two digits stays small */
+  border: 1px solid var(--text-3);
+  border-radius: var(--radius-chip);
+  color: var(--text-4);
+  font-family: var(--font-sans);
+  font-size: var(--fs-small);
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* It sits on the corner, so that the label and the box keep their width. */
+.function-label .function-number,
+.function-box > .function-number {
+  position: absolute;
+  z-index: 2;
+  top: -13px;
+  left: -8px;
+  background: var(--surface-content);
+}
+
+.function-box > .function-number {
+  top: -9px;
+}
+
+.function-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1) var(--space-6);
+  margin: var(--space-4) 0 0;
+}
+
+.function-legend dt,
+.function-legend dd {
+  display: inline;
+  margin: 0;
+}
+
+.function-legend dt {
+  font-weight: 600;
+}
+
+.function-legend dd {
+  color: var(--text-4);
+}

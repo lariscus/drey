@@ -1,26 +1,42 @@
 import type { DreyPluginApi, ViewSpaceSize } from '../../../shared/plugin-api/renderer';
-import type { Look, Project } from '../shared/messages';
+import type { Place } from '../shared/functions/function-picture';
+import type { ComponentLook, Project } from '../shared/messages';
 import { Bar } from './bar';
 import { Canvas, type Chosen } from './canvas';
 import { Details } from './details';
 import { el } from './dom';
+import { emptyStage } from './empty-stage';
+import { Find } from './find';
+import { FunctionView } from './functions/function-view';
+import { OpenCode } from './open-code';
 import type { Requests } from './requests';
 import { Session } from './session';
+import { Side } from './side';
+import { Tools } from './tools';
 
-/** Below this width the details stand under the picture. */
+/** Below this width the panel stands under the picture. */
 const NARROW = 1000;
+/** Below this width the left side folds by itself, so that the picture keeps its place beside the panel. */
+const TIGHT = 1240;
 /** Around the picture, for the padding and a scrollbar. */
 const EDGE = 44;
 
-/** The whole view: the bar, the picture and the details beside it. */
+/** The whole view: where one is, what the project does, the picture, and beside it the way or what was clicked. */
 export class ArchitectureView {
   readonly element: HTMLElement;
   private readonly session: Session;
   private readonly bar: Bar;
+  private readonly side: Side;
+  private readonly tools: Tools;
+  private readonly find: Find;
+  private readonly functions: FunctionView;
   private readonly details: Details;
+  private readonly code: OpenCode;
   private readonly stage = el('div', 'architecture-stage');
+  private readonly wayPanel = el('div', 'function-panel');
+  private readonly detailsPanel = el('div', 'architecture-details');
   private canvas: Canvas | null = null;
-  private drawn: { readonly look: Look; readonly room: number } | null = null;
+  private drawn: { readonly look: ComponentLook; readonly room: number } | null = null;
   private chosen: Chosen | null = null;
   private width = 0;
 
@@ -30,14 +46,26 @@ export class ArchitectureView {
     requests: Requests,
     onChangeClosed: () => void,
   ) {
-    this.session = new Session(requests, () => this.draw());
-    this.bar = new Bar(api, this.session, () => void this.session.closeChange().then(onChangeClosed));
-    this.details = new Details(api, {
-      show: (id) => void this.session.show({ kind: 'component', id }),
-      search: (letters) => (this.session.project === null ? Promise.resolve([]) : requests.search(this.session.project.root, letters)),
-      doubts: (id) => (this.session.project === null ? Promise.resolve(null) : requests.doubts(this.session.project.root, id).catch(() => null)),
+    const session = new Session(requests, () => this.draw());
+    this.session = session;
+    this.code = new OpenCode(api);
+    const open = (place: Place): void => void this.code.open(session.project, place);
+    const closed = (file: string): string | null => this.code.closed(session.project, file);
+    const showComponent = (id: string): void => {
+      this.find.clear();
+      void session.show({ kind: 'component', id });
+    };
+    this.bar = new Bar(api, session, { closeChange: () => void session.closeChange().then(onChangeClosed), openPage: (file) => open({ file, line: 1 }), closed });
+    this.find = new Find(api, { search: (letters) => (session.project === null ? Promise.resolve([]) : requests.search(session.project.root, letters)), show: showComponent });
+    this.side = new Side(api, session, this.find, () => this.draw());
+    this.functions = new FunctionView(api, this.stage, this.wayPanel, { open, closed, showComponent, isEdited: (file) => session.state?.read?.edited.includes(file) === true, onChange: () => this.draw() });
+    this.tools = new Tools(api, session, this.functions);
+    this.details = new Details(api, this.detailsPanel, {
+      show: showComponent,
+      doubts: (id) => (session.project === null ? Promise.resolve(null) : requests.doubts(session.project.root, id).catch(() => null)),
     });
-    this.element = el('div', 'architecture', this.bar.element, el('div', 'architecture-body', this.stage, this.details.element));
+    const work = el('div', 'architecture-work', el('main', 'architecture-main', this.tools.element, this.stage), el('aside', 'architecture-panel', this.wayPanel, this.detailsPanel));
+    this.element = el('div', 'architecture', this.bar.element, el('div', 'architecture-body', this.side.element, work));
     this.draw();
   }
 
@@ -61,22 +89,38 @@ export class ArchitectureView {
     this.element.remove();
   }
 
+  /** Draws anew; what had the focus has it again afterwards. */
   private draw(): void {
+    const held = this.element.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset['architectureKey'] : undefined;
     const { session } = this;
-    this.bar.draw();
-    this.details.setReady(session.state?.read != null);
     // A first reading ends in another picture: until then there is none, so that nothing moves under the reader.
     const isFirst = session.reading !== null && session.state?.read === null;
-    if (session.look === null || isFirst) {
-      [this.canvas, this.drawn, this.chosen] = [null, null, null];
-      this.stage.replaceChildren(this.empty());
-      this.details.clear();
+    const look = isFirst ? null : session.look;
+    if (look?.kind === 'function') {
+      this.functions.turnTo(look.picture);
+    }
+    this.bar.draw();
+    this.find.setReady(session.state?.read != null);
+    this.side.draw(this.width > 0 && this.width < TIGHT);
+    this.tools.draw();
+    this.wayPanel.hidden = look?.kind !== 'function';
+    this.detailsPanel.hidden = look?.kind !== 'components';
+    if (look?.kind === 'components') {
+      this.drawComponents(look);
     } else {
-      this.drawPicture(session.look);
+      [this.canvas, this.drawn, this.chosen] = [null, null, null];
+      if (look === null) {
+        this.stage.replaceChildren(emptyStage(this.api, session, () => this.side.startSearch()));
+      } else {
+        this.functions.draw();
+      }
+    }
+    if (held !== undefined) {
+      this.element.querySelector<HTMLElement>(`[data-architecture-key="${CSS.escape(held)}"]`)?.focus({ preventScroll: true });
     }
   }
 
-  private drawPicture(look: Look): void {
+  private drawComponents(look: ComponentLook): void {
     const room = Math.max(0, (this.stage.clientWidth || this.width) - EDGE);
     if (this.drawn !== null && this.drawn.look === look && this.drawn.room === room) {
       return;
@@ -103,7 +147,7 @@ export class ArchitectureView {
     }
   }
 
-  private notes({ picture: { middle, links, rest, noRoom } }: Look): readonly HTMLElement[] {
+  private notes({ picture: { middle, links, rest, noRoom } }: ComponentLook): readonly HTMLElement[] {
     const { t } = this.api.i18n;
     const isKnown = middle.some(({ standing }) => standing === 'code');
     return [
@@ -112,35 +156,9 @@ export class ArchitectureView {
       ...(noRoom.length === 0 ? [] : [el('p', 'architecture-note', t('architecture.picture.no_room', { names: noRoom.join(', ') }))]),
     ];
   }
-
-  /** Without a picture: one plain sentence that says what is missing. */
-  private empty(): HTMLElement {
-    const { t } = this.api.i18n;
-    const { projects, state, reading, unread, wanted, hasFailed } = this.session;
-    const say = (text: string): HTMLElement => this.api.ui.state({ kind: 'empty', text });
-    if (hasFailed) {
-      return this.api.ui.state({ kind: 'failed', text: t('architecture.state.failed') });
-    }
-    if (projects?.length === 0) {
-      return say(t('architecture.state.no_project'));
-    }
-    if (state?.head === null) {
-      return say(t('architecture.unread.no_commit'));
-    }
-    if (state?.hasCode === false) {
-      return say(t('architecture.unread.no_code'));
-    }
-    if (state === null || (reading !== null && state.read === null)) {
-      return this.api.ui.state({ kind: 'loading', text: t('architecture.state.loading') });
-    }
-    if (state.read === null) {
-      return say(unread === null ? t('architecture.bar.no_facts') : t(`architecture.unread.${unread}`));
-    }
-    return say(t(wanted === null ? 'architecture.state.pick' : 'architecture.state.gone'));
-  }
 }
 
-function isIn(chosen: Chosen | null, { picture: { middle, left, right, links } }: Look): boolean {
+function isIn(chosen: Chosen | null, { picture: { middle, left, right, links } }: ComponentLook): boolean {
   if (chosen?.kind === 'component') {
     return [...middle, ...left, ...right].some(({ id }) => id === chosen.id);
   }

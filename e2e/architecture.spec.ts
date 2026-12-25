@@ -17,6 +17,22 @@ const REPOSITORY = {
   'src/shop/basket.ts': "import { PriceList } from '../prices/price-list';\nexport class Basket {\n  constructor(private readonly prices: PriceList) {}\n  add(name: string): number {\n    return this.prices.priceOf(name);\n  }\n}\n",
   'src/prices/price-list.ts': 'export class PriceList {\n  priceOf(name: string): number {\n    return name.length;\n  }\n}\n',
   'src/shop/till.ts': "import { Basket } from './basket';\nexport class Till {\n  constructor(private readonly basket: Basket) {}\n  scan(name: string): number {\n    return this.basket.add(name);\n  }\n}\n",
+  'docs/selling.md': '# Selling\n',
+  'docs/shop.pictures.json': JSON.stringify({ group: 'Selling', pictures: ['sell'] }),
+  'docs/sell.picture.json': JSON.stringify({
+    name: 'Sell something',
+    page: 'selling.md',
+    sentence: 'You scan it, and the till shows its price.',
+    way: [
+      { does: 'It is put into the basket.', from: 'Till', in: 'scan', to: 'Basket', name: 'add' },
+      { does: 'Its price is looked up.', from: 'Basket', in: 'add', to: 'PriceList', name: 'priceOf' },
+      { does: 'The price is kept.', block: 'PriceList', method: 'keep' },
+    ],
+    lanes: [
+      { title: 'Shop', folder: 'src/shop', column: 0, blocks: ['Till', 'Basket'] },
+      { title: 'Prices', folder: 'src/prices', column: 1, blocks: [null, 'PriceList'] },
+    ],
+  }),
 };
 
 const CHANGE = `# Prices are kept for a while
@@ -39,7 +55,7 @@ const show = (page: Page, payload: object) =>
 
 test.use({ seedVault: REPOSITORY, userDataPlugins: { messenger: MESSENGER } });
 
-test('sleeps until its setting is ticked, and then draws a component with who uses it and what it uses', async ({ page, vaultDir, userDataDir }) => {
+test('sleeps until its setting is ticked, and then draws what the project does, and a component with who uses it and what it uses', async ({ page, vaultDir, userDataDir }) => {
   test.setTimeout(120_000);
   commitAll(vaultDir);
   await expect(page.locator('app-rail')).toBeVisible();
@@ -53,8 +69,15 @@ test('sleeps until its setting is ticked, and then draws a component with who us
   expect(fs.existsSync(path.join(userDataDir, 'architecture', 'data')), 'nothing is read before the view is opened').toBe(false);
 
   await icon(page).click();
+  const steps = page.locator('.function-step');
+  await expect(steps).toHaveCount(3, { timeout: 60_000 });
+  await expect(steps.nth(2)).toContainText('Not found in the code. There is no keep.');
+  await steps.nth(1).getByRole('button', { name: ':5' }).click();
+  await expect(page.locator('app-editor .cm-revealedLine')).toHaveText('return this.prices.priceOf(name);');
+
+  await icon(page).click();
+  await page.getByRole('button', { name: 'Show what it does' }).click();
   const search = page.getByRole('searchbox', { name: 'Find a component' });
-  await expect(search).toBeEnabled({ timeout: 60_000 });
   await search.fill('bask');
   await page.locator('.architecture-row').first().click();
   await expect(box(page, 'Basket')).toBeVisible();

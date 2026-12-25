@@ -1,3 +1,4 @@
+import type { FunctionPicture } from './functions/function-picture';
 import type { Picture } from './picture';
 
 /** What the two sides of the plugin say to each other. */
@@ -6,6 +7,8 @@ import type { Picture } from './picture';
 export interface Project {
   readonly root: string;
   readonly name: string;
+  /** The open folders its files lie in, the longest path first; `path` is from the root of the repository, empty for all of it. */
+  readonly folders: readonly { readonly vaultId: string; readonly path: string }[];
 }
 
 /** Why there are no facts; the window has a sentence for each. */
@@ -17,6 +20,8 @@ export interface ReadCommit {
   readonly at: string;
   /** What took part and could not be read in full. */
   readonly gaps: readonly string[];
+  /** Code and choice files that lie in the folder in another state than this commit has them. */
+  readonly edited: readonly string[];
 }
 
 export interface ProjectState {
@@ -31,14 +36,24 @@ export interface ProjectState {
   readonly took: number | null;
 }
 
-/** What the picture is to be about: a component by its id, or the text of a planned change. */
-export type Wanted = { readonly kind: 'component'; readonly id: string } | { readonly kind: 'change'; readonly text: string };
+/** What the picture is to be about: a function by the file of its choice, a component by its id, or the text of a planned change. */
+export type Wanted = { readonly kind: 'function'; readonly id: string } | { readonly kind: 'component'; readonly id: string } | { readonly kind: 'change'; readonly text: string };
 
-export interface Look {
+/** Some components with what lies next to them. */
+export interface ComponentLook {
+  readonly kind: 'components';
   readonly picture: Picture;
   /** The name of the component or of the change. */
   readonly title: string;
 }
+
+/** What a function does, with the components that take part in it. */
+export interface FunctionLook {
+  readonly kind: 'function';
+  readonly picture: FunctionPicture;
+}
+
+export type Look = ComponentLook | FunctionLook;
 
 /** One function of a project that somebody wrote a picture for. */
 export interface FunctionRow {
