@@ -16,7 +16,7 @@ This page opens the block *Code reader* of [Drey](../../README.md#5-building-blo
 **It is not responsible for**
 
 - deciding when to read, and keeping facts for later: whoever asks does that;
-- judging a change. [`checkChange`](../../../../specs/architecture-change.md#checking-it) holds a plan against the facts, and Crew has rules of its own.
+- judging a change. [`checkChange`](../../../../specs/architecture-change.md#checking-it) holds a plan against the facts, [`compareBuilt`](../../../../specs/architecture-change.md#comparing-it-with-what-was-built) holds what was built against the plan, and `shared/architecture-levels` says how much a change weighs.
 
 | Interface | Who uses it | What it is for |
 |---|---|---|

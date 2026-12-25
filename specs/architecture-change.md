@@ -192,6 +192,44 @@ itself have the look `struck`. `unseen` is true when two texts differ only in sp
 long texts are given as gone and new, not word by word. A page that could not be compared is named in
 `pagesNotCompared`.
 
+## Comparing it with what was built
+
+`compareBuilt` holds a confirmed change against the code after building. It gets what the reader of code says of the two
+commits (`compareTrees`) and of the last one (`changeFactsOf`), all as data. Every line gets one item, except `asks` and a
+decision that `fits`, and so does every fact of the code that no line speaks of:
+
+| Standing | Means |
+|---|---|
+| `as_confirmed` | A line says it and the code has it |
+| `not_planned` | The code has it and no line speaks of it |
+| `missing` | A line says it and the code does not have it |
+| `not_proven` | The facts cannot say it; `seen` gives the reason |
+
+The verdict is `differs` when something is missing, or when something not planned has the level `stop`. It is `not_proven`
+when nothing differs but a line could not be proven, a file of the change was not read, or the plan is refused. Else it is
+`agrees`. Without a plan, and with one that `fits` or is refused, no line speaks of anything.
+
+**Levels.** `shared/architecture-levels` gives each fact one of three levels, and rules of the owner can move them. `stop`
+asks him, `list` is told, `silent` is neither. A new class is a component when the section *Building block view* of an
+architecture page or a picture beside the pages names it (`namedComponents`): one of them is a stop. Any other new class
+is a helper inside a component and is listed. An interface that only takes on more is listed; one that decides who may
+do what is a stop with every change.
+
+**What a line speaks of.** In doubt a fact is not planned.
+
+- `new` speaks of a component of that name in that folder. One that stands elsewhere is missing, and `seen` says where it is.
+- `change`, `gone` and `new` about a component speak of all it offers. About members, they speak of its interface only
+  when they name each member that no longer fits its users.
+- `edge` speaks of a new connection between two parts when one of its uses runs between the files of both ends.
+- A fact that names only a file, such as a first use of the network, needs a line about a component in that file.
+- A package or a key of a file format has to stand in the plan in backticks or quotation marks.
+- Each `decision: new` speaks of one new record, and each `replaced` of the one that takes its place.
+
+**What cannot be proven.** A channel or a command is not among the exported names. A change inside a component leaves its
+file changed and its interface as it was. A component that is handed over while the program runs leaves no use in the code.
+Where several files export a name and the line gives no path, nobody knows which is meant. A file that was not changed at
+all is no such case: a `change` of its component is missing. Whether the pages read as planned is not compared.
+
 ## Weaving it in
 
 `weaveChange` gets each page as it reads now and as it read at confirmation. It gives the new texts and writes nothing.
