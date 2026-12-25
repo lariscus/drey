@@ -67,6 +67,7 @@ export const REVIEWED = {
   'shared/node/git-env.ts': '',
   'shared/node/process-tree.ts': '',
   'shared/plugin-api/service-part.ts': 'the contract of a part, free of the rest of the SDK',
+  'shared/architecture-change/built/index.ts': 'the comparison with what was built; the types of the SDK must not lead to the reader of code through the barrel',
   'shared/architecture-levels/rules-file/index.ts': 'the YAML of the rules; window code must not get `yaml` through the barrel',
   'shared/service-window/contract.ts': 'the words Drey and its service window agree on',
   'shared/session-lifecycle.ts': 'the states of a session; the service window of Drey reads them too',

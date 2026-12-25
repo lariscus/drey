@@ -1,7 +1,8 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { compareBuilt, isRefused, memberOf, namedComponents, ownerOf, parseChange, sentenceOf, type BuiltChange, type PlannedChange } from '../../../shared/architecture-change';
+import { isRefused, memberOf, namedComponents, ownerOf, parseChange, sentenceOf, type PlannedChange } from '../../../shared/architecture-change';
+import { compareBuilt, type BuiltChange } from '../../../shared/architecture-change/built';
 import { changeFactsOf, ReadingFailed, type CodeFactsProgram, type ComparedTrees, type ReadingGap, type TreeFacts, type TreeListing } from '../../code-facts/src';
 import type { CheckCall } from './arguments';
 import { rulesOf } from './base-rules';

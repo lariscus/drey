@@ -1,4 +1,4 @@
-import type { ArchitectureFactId, ChangeLevel } from '../architecture-levels';
+import type { ArchitectureFactId, ChangeLevel } from '../../architecture-levels';
 
 /**
  * - `as_confirmed`: the plan says it and the code has it;

@@ -5,7 +5,8 @@ and how the architecture pages read afterwards. A person confirms it, code check
 into the pages.
 
 For whoever writes such a change, a person or an agent, and for whoever reads one with code. The code is
-`shared/architecture-change/`, for a plugin `@drey/kernel/architecture-change`. The decision is
+`shared/architecture-change/`, for a plugin `@drey/kernel/architecture-change`, and
+`@drey/kernel/architecture-change/built` for the comparison with what was built. The decision is
 [ADR-0159](../docs/09_architecture_decisions/0159-a-planned-change-of-the-architecture-is-text-that-code-checks.md).
 
 The format is Markdown text and says nothing about where the text lies. It can be a file of its own or one chapter among

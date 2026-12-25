@@ -1,6 +1,6 @@
-import type { ComparedTrees, ShapeChange } from '../../packages/code-facts/src';
-import type { CodeFacts, ExportedName } from './code-facts';
-import { isIn, ownerOf, type PlannedChange, type PlannedItem } from './planned-change';
+import type { ComparedTrees, ShapeChange } from '../../../packages/code-facts/src';
+import type { CodeFacts, ExportedName } from '../code-facts';
+import { isIn, ownerOf, type PlannedChange, type PlannedItem } from '../planned-change';
 
 /** What a name of the plan means in the code after building. */
 export interface Meant {

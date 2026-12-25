@@ -1,4 +1,5 @@
-import { withNamedSigns, type BuiltItem } from '../../../shared/architecture-change';
+import { withNamedSigns } from '../../../shared/architecture-change';
+import type { BuiltItem } from '../../../shared/architecture-change/built';
 import type { CheckAnswer } from './architecture-check';
 import type { CheckStopped, Verdict } from './check-stopped';
 

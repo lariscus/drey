@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { ComparedTrees, TreeChange } from '../../packages/code-facts/src';
-import type { ArchitectureRule } from '../architecture-levels';
-import { compareBuilt, parseChange, type BuiltChange, type CodeFacts, type ExportedName } from './index';
+import type { ComparedTrees, TreeChange } from '../../../packages/code-facts/src';
+import type { ArchitectureRule } from '../../architecture-levels';
+import { parseChange, type CodeFacts, type ExportedName } from '..';
+import { compareBuilt, type BuiltChange } from '.';
 
 /** Facts written by hand: nothing here knows the language of the code. */
 const NOTHING: TreeChange = {

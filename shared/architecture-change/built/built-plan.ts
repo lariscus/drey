@@ -1,8 +1,8 @@
-import type { ComparedTrees, ShapeChange } from '../../packages/code-facts/src';
+import type { ComparedTrees, ShapeChange } from '../../../packages/code-facts/src';
 import type { BuiltItem, BuiltKind, BuiltStanding } from './built-change';
 import type { BuiltNames, Meant } from './built-names';
-import type { ExportedName } from './code-facts';
-import { hasEnded, isIn, isUnknownId, memberOf, ownerOf, type PlannedChange, type PlannedComponent, type PlannedDecision, type PlannedEdge, type PlannedItem } from './planned-change';
+import type { ExportedName } from '../code-facts';
+import { hasEnded, isIn, isUnknownId, memberOf, ownerOf, type PlannedChange, type PlannedComponent, type PlannedDecision, type PlannedEdge, type PlannedItem } from '../planned-change';
 
 export const numberIn = (name: string): number => Number(/\d+/.exec(name)?.[0] ?? Number.NaN);
 const nameOf = (file: string): string => file.slice(file.lastIndexOf('/') + 1);

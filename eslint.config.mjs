@@ -107,8 +107,8 @@ const otherPluginPatterns = (id) =>
  */
 const OPEN_MODULES = ['shared/plugin-api'];
 
-/** Entries beside a module's barrel: they carry `yaml`, which window code must not get through it. */
-const SECOND_ENTRIES = ['shared/architecture-levels/rules-file', 'shared/conversation/vault-store'];
+/** Entries beside a module's barrel: they carry `yaml`, which window code must not get through it, or lead to the reader of code. */
+const SECOND_ENTRIES = ['shared/architecture-change/built', 'shared/architecture-levels/rules-file', 'shared/conversation/vault-store'];
 
 /**
  * The i18n runtime is host-owned (ADR-0091): a plugin reads the catalog

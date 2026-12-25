@@ -1,12 +1,12 @@
-import type { ComparedTrees } from '../../packages/code-facts/src';
-import { architectureFacts, levelOf, type ArchitectureFact, type ArchitectureRule, type ChangeLevel } from '../architecture-levels';
+import type { ComparedTrees } from '../../../packages/code-facts/src';
+import { architectureFacts, levelOf, type ArchitectureFact, type ArchitectureRule, type ChangeLevel } from '../../architecture-levels';
 import type { BuiltChange, BuiltItem } from './built-change';
 import { PlannedFacts } from './built-facts';
 import { BuiltNames } from './built-names';
 import { BuiltPlan } from './built-plan';
-import type { CodeFacts } from './code-facts';
-import { isRefused } from './findings';
-import type { PlannedChange } from './planned-change';
+import type { CodeFacts } from '../code-facts';
+import { isRefused } from '../findings';
+import type { PlannedChange } from '../planned-change';
 
 export interface WeighedBy {
   /** The facts of the commit the change began at: they tell what was there before. */
