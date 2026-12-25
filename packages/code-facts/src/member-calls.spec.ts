@@ -51,6 +51,31 @@ describe('who calls which member', () => {
     expect(callsOf(facts, 'app/files.ts::Bus', 'other')).toEqual(['app/start.ts:4 start.() call']);
   });
 
+  it.each([
+    ['a class and an object behind one interface', "export interface Port { save(): void }\nexport class Disk implements Port { save(): void {} }\nexport const port: Port = { save: () => other() };\nexport const go = (one: Port): void => one.save();\n", 'Disk', 'save', 2],
+    ['a filling that is the result of a call', "export interface Port { save(): void }\nexport class Disk { save(): void {} }\nexport const all = (disk: Disk): Port[] => [{ save: () => disk.save() }, { save: made() }];\nexport const go = (one: Port): void => one.save();\n", 'Disk', 'save', 2],
+    ['an object that is handed over under its own name', "export interface Port { save(): void }\nexport class Disk implements Port { save(): void {} }\nexport const go = (one: Port): void => one.save();\nconst own = { save: other };\ngo(own);\n", 'Disk', 'save', 2],
+    ['a member that comes with a spread', "export interface Port { save(): void; end?(): void }\nexport class Disk implements Port { save(): void {} }\nconst usual = { save: other };\nexport const port: Port = { ...usual, end() {} };\nexport const go = (one: Port): void => one.save();\n", 'Disk', 'save', 2],
+    ['a member that is set later', "export interface Port { save(): void }\nexport class Disk implements Port { save(): void {} }\nexport function go(one: Port): void { one.save = made(); one.save(); }\n", 'Disk', 'save', 2],
+    ['a subclass that has its own', "export class Disk { save(): void {} }\nexport class Fast extends Disk { save(): void { super.save(); } }\nexport const go = (one: Disk): void => one.save();\n", 'Disk', 'save', 2],
+    ['a subclass of the class behind an interface', "export interface Port { save(): void }\nexport class Disk implements Port { save(): void {} }\nexport class Fast extends Disk { save(): void {} }\nexport const go = (one: Port): void => one.save();\n", 'Disk', 'save', 2],
+    ['a type that is one of two classes', "export class Disk { save(): void {} }\nexport class Net { save(): void {} }\nexport const go = (one: Disk | Net): void => one.save();\n", 'Disk', 'save', 2],
+    ['an argument that is spread', "export function save(): void {}\nexport const go = (then: () => void): void => then();\ngo(save);\nconst rest: [() => void] = [other];\ngo(...rest);\n", 'save', '()', 2],
+    ['a function that is handed on and called by nobody knows whom', "export function save(): void {}\nexport const go = (then: () => void): void => then();\ngo(save);\nexport const later = [go];\n", 'save', '()', 2],
+    ['a class that takes over the constructor', "export function save(): void {}\nexport class Base { constructor(private readonly then: () => void) {}\n go(): void { this.then(); } }\nexport class Own extends Base {}\nnew Base(save); new Own(other);\n", 'save', '()', 2],
+    ['a function that hands its own parameter on to itself', "export function save(): void {}\nexport function go(then: () => void, n: number): void { then(); go(then, n - 1); }\ngo(save, 2);\n", 'save', '()', undefined],
+  ])('counts everything a call can reach: %s', (_, code, name, member, oneOf) => {
+    const facts = factsWith({ 'app/one.ts': `import { other, made } from './two';\n${code}`, 'app/two.ts': 'export function other(): void {}\nexport function made(): () => void { return other; }\n' });
+    const uses = facts.calls[`app/one.ts::${name}`]![member]!.filter(({ name: by, member: at, how }) => how === 'call' && (by === 'go' || at === 'go'));
+    expect(uses.map((use) => use.oneOf)).toEqual([oneOf]);
+  });
+
+  it('knows that `super` means the base class and no other', () => {
+    const facts = factsWith({ 'app/one.ts': 'export class Disk { save(): void {} }\nexport class Fast extends Disk { save(): void { super.save(); } }\n' });
+    expect(facts.calls['app/one.ts::Disk']!['save']!.map(({ name, oneOf }) => [name, oneOf])).toEqual([['Fast', undefined]]);
+    expect(facts.calls['app/one.ts::Fast']?.['save']).toBeUndefined();
+  });
+
   it('finds a private member that its own class handed over, apart from what others can call', () => {
     const facts = factsWith({
       'app/keeper.ts': 'export interface Keeper { leave(): void }\nexport class Rooms {\n  private keeper: Keeper | null = null;\n  keep(keeper: Keeper): void { this.keeper = keeper; }\n  close(): void { this.keeper?.leave(); }\n}\n',

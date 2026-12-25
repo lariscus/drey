@@ -1,7 +1,7 @@
 /** The facts of one source tree, as they are kept by commit. Plain data: it crosses a process and lies in a file. */
 
 /** Counts up with every change that makes kept facts unreadable or wrong. */
-export const FACTS_FORMAT = 6;
+export const FACTS_FORMAT = 7;
 
 /** What the program says of kept facts that do not read: they are to be made anew. */
 export const KEPT_FACTS_DAMAGED = 'the kept facts cannot be read';

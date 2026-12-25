@@ -1,7 +1,8 @@
 import type ts from 'typescript';
 import type { AnyCall, CodeSymbols } from './code-symbols';
 import type { Listening } from './facts';
-import type { CalledCode, HandedOver } from './handed-over';
+import type { CalledCode } from './fillings';
+import type { HandedOver } from './handed-over';
 import type { MemberNames } from './member-names';
 
 const MOST_SEEN = 12;

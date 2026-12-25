@@ -8,6 +8,7 @@ import { compilerOptions } from './compiler-options';
 import { DeclarationReader } from './declaration-reader';
 import { documentFacts, packageFacts } from './document-facts';
 import { FACTS_FORMAT, type ReadingGaps, type TreeFacts } from './facts';
+import { Fillings } from './fillings';
 import { HandedOver } from './handed-over';
 import { HandsOn } from './hands-on';
 import type { LibraryFiles } from './library-files';
@@ -38,16 +39,19 @@ function callFacts(typescript: typeof ts, checker: ts.TypeChecker, sources: read
   const reader = new CallReader(typescript, symbols, (module, from) => host.fileOf(module, from) !== null || host.isLost(module, from));
   const standIns = new StandIns(typescript, checker, symbols);
   const handsOn = new HandsOn(typescript, symbols);
-  const handed = new HandedOver(typescript, symbols, handsOn);
+  const fillings = new Fillings(typescript, symbols, standIns);
+  const handed = new HandedOver(typescript, symbols, handsOn, fillings);
   const channels = new ChannelReader(typescript, symbols, names, new ChannelSides(typescript, checker, symbols, { names, handsOn }));
   for (const { path, source } of sources) {
     reader.read(source, path);
     standIns.read(source);
-    handed.read(source);
+    fillings.read(source);
     channels.read(source);
   }
   const code = { uses: reader.uses, behind: standIns.behind };
-  const calls = new MemberCalls(typescript, names, reader, { behind: standIns.behind, handed: handed.usesOf(code, reader.held) });
+  standIns.close();
+  fillings.settle(code);
+  const calls = new MemberCalls(typescript, names, { reader, code, reachedBy: (declaration) => handed.reachedBy(declaration, code) });
   return {
     ...calls.usesOf(),
     channels: channels.factsOf(new ChannelNames(typescript, checker, symbols, code)),
@@ -75,9 +79,9 @@ export function treeFacts(typescript: typeof ts, tree: SourceTree, library: Libr
     }
     return { path, source };
   });
-  const declarations = new DeclarationReader(typescript);
-  sources.forEach(({ path, source }) => declarations.read(source, path));
   const checker = program.getTypeChecker();
+  const declarations = new DeclarationReader(typescript, checker);
+  sources.forEach(({ path, source }) => declarations.read(source, path));
   const usage = new UsageReader(typescript, checker, declarations.keyOf, host);
   sources.forEach(({ path, source }) => usage.read(source, path));
   const { calls, hiddenCalls, listening, channels, gaps } = callFacts(typescript, checker, sources, { declarations, host });

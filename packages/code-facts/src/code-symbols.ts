@@ -76,6 +76,10 @@ export class CodeSymbols {
     return at;
   }
 
+  typeOf(node: ts.Expression): ts.Type {
+    return this.checker.getTypeAtLocation(node);
+  }
+
   /** Whether an expression is an object of a class or an interface of the tree. */
   isOwnObject(node: ts.Expression): boolean {
     const declared = this.checker.getTypeAtLocation(node).symbol?.declarations ?? [];

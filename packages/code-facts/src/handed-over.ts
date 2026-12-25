@@ -1,56 +1,27 @@
 import type ts from 'typescript';
-import type { Use } from './call-reader';
 import type { CodeSymbols } from './code-symbols';
+import type { CalledCode, Filling, Fillings } from './fillings';
 import type { HandsOn } from './hands-on';
 
 /** So many functions that hand a function on are followed. */
 const MOST_STEPS = 4;
 
-/** Who calls what, and which class stands behind which interface. */
-export interface CalledCode {
-  readonly uses: ReadonlyMap<ts.Node, readonly Use[]>;
-  readonly behind: ReadonlyMap<ts.Node, ReadonlySet<ts.Node>>;
-}
-
-/** A name that stands for a function, and what is meant by it. */
-export interface HandedName {
-  readonly name: ts.Declaration;
+/** What a call of a name can reach. */
+export interface Reached {
+  /** The functions that were handed in under this name; without the ones that answer for an interface. */
   readonly means: ReadonlySet<ts.Node>;
-  /** So many different functions are put there; with more than one nobody knows which one a call reaches. */
-  readonly oneOf: number;
-  readonly uses: readonly Use[];
+  /** Everything that can be the one that is called: a body, or a value nobody can follow. */
+  readonly all: ReadonlySet<ts.Node>;
 }
 
-/**
- * Finds the function behind a name that only stands for one: a member of an interface that an object fills, as in
- * `new Writer({ replace: writeFile })`, or a parameter, as in `watch(() => store.close())`.
- */
+/** Finds the functions behind a name that only stands for one. */
 export class HandedOver {
-  /** By the member of an interface: what objects put there. */
-  private readonly fills = new Map<ts.Node, ts.Node[]>();
-
   constructor(
     private readonly typescript: typeof ts,
     private readonly symbols: CodeSymbols,
     private readonly handsOn: HandsOn,
+    private readonly fillings: Fillings,
   ) {}
-
-  read(source: ts.SourceFile): void {
-    const t = this.typescript;
-    const visit = (node: ts.Node): void => {
-      if (t.isObjectLiteralExpression(node)) {
-        this.filled(node);
-      }
-      t.forEachChild(node, visit);
-    };
-    visit(source);
-  }
-
-  /** What is meant by the uses of names that only stand for a function, asked once every file was read. */
-  usesOf(code: CalledCode, held: ReadonlyMap<ts.Node, readonly Use[]>): readonly HandedName[] {
-    const names = [...[...this.fills.keys()].map((name) => [name, code.uses.get(name) ?? []] as const), ...held];
-    return names.filter(([, uses]) => uses.length > 0).map(([name, uses]) => ({ name: name as ts.Declaration, ...this.meantBy(name, code), uses }));
-  }
 
   /** The functions that are written where a name is filled or handed over, and the method itself where it is one. */
   bodiesOf(declaration: ts.Node, code: CalledCode): readonly ts.FunctionLikeDeclaration[] {
@@ -62,7 +33,7 @@ export class HandedOver {
       }
       found.add(node);
       code.behind.get(node)?.forEach((one) => visit(one, steps + 1));
-      this.valuesOf(node, code).forEach((value) => {
+      this.fillings.valuesOf(node, code).filter(({ isOpen }) => isOpen !== true).forEach(({ value }) => {
         const bare = t.isExpression(value) ? this.symbols.bare(value) : value;
         const isWritten = t.isFunctionLike(bare);
         (isWritten ? [bare] : this.symbols.declarationsOf(t.isPropertyAccessExpression(bare) ? bare.name : bare)).forEach((one) => visit(one, steps + 1));
@@ -75,70 +46,47 @@ export class HandedOver {
     });
   }
 
-  private filled(literal: ts.ObjectLiteralExpression): void {
-    const t = this.typescript;
-    const giving = literal.properties.filter((one) => this.isGiven(one));
-    const type = giving.length === 0 ? undefined : this.symbols.wantedType(literal);
-    if (type === undefined) {
-      return;
-    }
-    for (const property of giving) {
-      const members = type.getProperty(property.name!.getText())?.declarations ?? [];
-      const value = t.isPropertyAssignment(property) ? property.initializer : t.isShorthandPropertyAssignment(property) ? property.name : property;
-      members.filter((one) => one !== property && this.symbols.fileOf(one) !== null && (t.isTypeElement(one) || t.isPropertyDeclaration(one))).forEach((one) => push(this.fills, one, value));
-    }
-  }
-
-  /** Whether a property is filled with a function; anything else is not asked for its type, which would take long. */
-  private isGiven(property: ts.ObjectLiteralElementLike): boolean {
-    const t = this.typescript;
-    if (t.isMethodDeclaration(property)) {
-      return true;
-    }
-    const value = t.isPropertyAssignment(property) ? this.symbols.bare(property.initializer) : t.isShorthandPropertyAssignment(property) ? property.name : undefined;
-    if (value === undefined) {
-      return false;
-    }
-    return t.isArrowFunction(value) || t.isFunctionExpression(value) || this.symbols.declarationsOf(t.isPropertyAccessExpression(value) ? value.name : value).some((one) => this.symbols.isFunction(one) || t.isParameter(one) || t.isBindingElement(one));
-  }
-
-  /** What stands for a name: the values of an interface's member, or the arguments given for a parameter. */
-  private valuesOf(node: ts.Node, { uses }: CalledCode): readonly ts.Node[] {
-    const t = this.typescript;
-    if (!t.isParameter(node)) {
-      return this.fills.get(node) ?? [];
-    }
-    const called = node.dotDotDotToken === undefined ? this.symbols.holderOf(node.parent) : null;
-    const at = node.parent.parameters.indexOf(node);
-    return (called === null ? [] : (uses.get(called) ?? [])).flatMap(({ call }) => {
-      const given = call?.arguments?.slice(0, at + 1) ?? [];
-      return given.length > at && !given.some((one) => t.isSpreadElement(one)) ? [given[at]!] : [];
-    });
-  }
-
-  /** The declarations a name comes down to; a function written in place is what it calls each time it runs. */
-  private meantBy(name: ts.Node, code: CalledCode): Pick<HandedName, 'means' | 'oneOf'> {
-    const t = this.typescript;
-    const seen = new Set<ts.Node>();
+  /** Everything a call of a declaration can reach: its own body, the classes that answer for it, and what was put in its place. */
+  reachedBy(declaration: ts.Node, code: CalledCode): Reached {
     const means = new Set<ts.Node>();
-    let oneOf = 1;
-    const visit = (node: ts.Node, steps: number): void => {
-      if (seen.has(node) || steps > MOST_STEPS) {
-        return;
+    /** Null = it is just being followed: a function that hands its own parameter on to itself brings nothing new. */
+    const known = new Map<ts.Node, ReadonlySet<ts.Node> | null>();
+    const follow = (node: ts.Node, steps: number): ReadonlySet<ts.Node> | null => {
+      const before = known.get(node);
+      if (before !== undefined || steps > MOST_STEPS) {
+        return before === undefined ? new Set([node]) : before;
       }
-      seen.add(node);
-      const values = this.valuesOf(node, code);
-      if (values.length === 0 && steps > 0 && !t.isParameter(node)) {
-        const classes = [...(code.behind.get(node) ?? [node])];
-        classes.forEach((one) => means.add(one));
-        oneOf = Math.max(oneOf, classes.length);
-      }
-      const reached = values.map((value) => this.namesIn(value).flatMap((at) => this.symbols.declarationsOf(at)));
-      oneOf = Math.max(oneOf, differentOf(values, reached));
-      reached.flat().filter((one) => this.symbols.fileOf(one) !== null).forEach((one) => visit(one, steps + 1));
+      known.set(node, null);
+      const values = this.fillings.valuesOf(node, code);
+      const answering = [...(code.behind.get(node) ?? [])];
+      const isOwn = this.hasBody(node) || (steps > 0 && values.length + answering.length === 0 && !this.typescript.isParameter(node));
+      const own = [...(isOwn ? [node] : []), ...answering];
+      (steps === 0 ? [] : own).forEach((one) => means.add(one));
+      const all = new Set([...own, ...values.flatMap((value) => [...this.behindValue(value, (one) => follow(one, steps + 1))])]);
+      known.set(node, all.size === 0 ? new Set([node]) : all);
+      return known.get(node)!;
     };
-    visit(name, 0);
-    return { means, oneOf };
+    return { all: follow(declaration, 0)!, means };
+  }
+
+  /** A function that calls several others calls all of them: the one that leaves the most open says how many can be meant. */
+  private behindValue({ value, isOpen }: Filling, follow: (declaration: ts.Node) => ReadonlySet<ts.Node> | null): ReadonlySet<ts.Node> {
+    const names = isOpen === true ? [] : this.namesIn(value).map((name) => withBody(this.symbols.declarationsOf(name).filter((one) => this.symbols.fileOf(one) !== null), (one) => this.hasBody(one)));
+    const followed = names.map((all) => all.map(follow));
+    if (names.length === 1 && followed[0]!.length > 0 && followed[0]!.every((one) => one === null)) {
+      return new Set();
+    }
+    const reached = followed.map((all) => new Set(all.flatMap((one) => [...(one ?? [])])));
+    const most = reached.reduce((a, b) => (b.size > a.size ? b : a), new Set<ts.Node>());
+    return most.size > 1 || (names.length === 1 && most.size === 1) ? most : new Set([value]);
+  }
+
+  /** Whether a declaration does something by itself, and does not only say what others have to do. */
+  private hasBody(node: ts.Node): boolean {
+    const t = this.typescript;
+    const isAbstract = (t.getCombinedModifierFlags(node as ts.Declaration) & t.ModifierFlags.Abstract) !== 0;
+    const isOnlySaid = (t.isMethodDeclaration(node) || t.isFunctionDeclaration(node)) && node.body === undefined;
+    return !t.isParameter(node) && !t.isTypeElement(node) && !isAbstract && !isOnlySaid;
   }
 
   private namesIn(value: ts.Node): readonly ts.Node[] {
@@ -152,12 +100,8 @@ export class HandedOver {
   }
 }
 
-/** How many of the values are not the same function; one that calls nothing known counts as one of its own. */
-function differentOf(values: readonly ts.Node[], reached: readonly (readonly ts.Declaration[])[]): number {
-  const firsts = new Set(reached.map(([first], at) => (reached[at]!.length === 1 ? first : values[at])));
-  return firsts.size;
-}
-
-function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
-  map.set(key, [...(map.get(key) ?? []), value]);
+/** Of a function that is written in several shapes only the one that does something. */
+function withBody(all: readonly ts.Declaration[], hasBody: (one: ts.Declaration) => boolean): readonly ts.Declaration[] {
+  const doing = all.filter(hasBody);
+  return doing.length > 0 && all.length > 1 ? doing : all;
 }

@@ -13,6 +13,8 @@ export class MemberReader {
   constructor(
     private readonly typescript: typeof ts,
     private readonly isHidden: (member: ts.ClassElement) => boolean,
+    /** Where a name is declared: a parameter can have the name of a function of the file. */
+    private readonly declaredAt: (name: ts.Identifier) => ts.Node | undefined,
   ) {}
 
   ofClass(node: ts.ClassLikeDeclaration): Within {
@@ -37,7 +39,10 @@ export class MemberReader {
   /** The functions of its file that nobody else can name, as far as this one comes to them. */
   ofFunction(node: ts.Node): Within {
     const helpers = this.helpersOf(node.getSourceFile());
-    const called = (call: ts.CallExpression): string | null => (this.typescript.isIdentifier(call.expression) && helpers.has(call.expression.text) ? call.expression.text : null);
+    const called = (call: ts.CallExpression): string | null => {
+      const name = this.typescript.isIdentifier(call.expression) ? call.expression : null;
+      return name !== null && helpers.has(name.text) && this.declaredAt(name) === helpers.get(name.text) ? name.text : null;
+    };
     const own = this.callsIn(node, called);
     const members: Record<string, MemberPlace> = {};
     const next = Object.keys(own.calls ?? {});

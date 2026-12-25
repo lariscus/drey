@@ -16,9 +16,12 @@ export class DeclarationReader {
   private readonly printer: ts.Printer;
   private readonly inside: MemberReader;
 
-  constructor(private readonly typescript: typeof ts) {
+  constructor(
+    private readonly typescript: typeof ts,
+    checker: Pick<ts.TypeChecker, 'getSymbolAtLocation'>,
+  ) {
     this.printer = typescript.createPrinter({ removeComments: true });
-    this.inside = new MemberReader(typescript, (member) => this.isHidden(member));
+    this.inside = new MemberReader(typescript, (member) => this.isHidden(member), (name) => checker.getSymbolAtLocation(name)?.valueDeclaration);
   }
 
   read(source: ts.SourceFile, file: string): void {

@@ -40,4 +40,9 @@ function unused(): void {}
     });
     expect(lines['app/box.ts']).toBe(18);
   });
+
+  it('does not take a parameter for the function of the file that has the same name', () => {
+    const { places } = factsWith({ 'app/one.ts': 'const write = (): void => {};\nexport const run = (write: () => void): void => write();\nexport const own = (): void => write();\n' });
+    expect([places['app/one.ts::run']!.calls, places['app/one.ts::own']!.calls]).toEqual([undefined, { write: 3 }]);
+  });
 });

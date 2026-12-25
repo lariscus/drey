@@ -1,6 +1,6 @@
 import type ts from 'typescript';
 import type { CodeSymbols } from './code-symbols';
-import type { CalledCode } from './handed-over';
+import type { CalledCode } from './fillings';
 
 /** So many functions that hand a name on are followed. */
 const MOST_STEPS = 4;

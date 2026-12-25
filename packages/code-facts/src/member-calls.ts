@@ -1,7 +1,8 @@
 import type ts from 'typescript';
 import { ANY_MEMBER, type CallReader, type Use } from './call-reader';
 import type { CodePlace, Declaration, MemberUse, TreeFacts } from './facts';
-import type { HandedOver } from './handed-over';
+import type { CalledCode } from './fillings';
+import type { Reached } from './handed-over';
 import type { MemberNames } from './member-names';
 
 /** By component and member: its uses, each once. */
@@ -9,27 +10,35 @@ type Found = Map<string, Map<string, Map<string, MemberUse>>>;
 
 /** Puts what `CallReader` and `StandIns` found into the words of the facts. */
 export class MemberCalls {
+  private readonly reached = new Map<ts.Node, Reached>();
+
   constructor(
     private readonly typescript: typeof ts,
     private readonly names: MemberNames,
-    private readonly reader: CallReader,
-    private readonly hinted: { readonly behind: ReadonlyMap<ts.Node, ReadonlySet<ts.Node>>; readonly handed: ReturnType<HandedOver['usesOf']> },
+    private readonly found: {
+      readonly reader: CallReader;
+      readonly code: CalledCode;
+      /** What a call of a declaration can reach. */
+      readonly reachedBy: (declaration: ts.Node) => Reached;
+    },
   ) {}
 
   /** The uses of every public member of an exported name, also those that speak to an interface it stands behind. */
   usesOf(): Pick<TreeFacts, 'calls' | 'hiddenCalls'> {
     const found: Found = new Map();
     const hidden: Found = new Map();
-    for (const [declaration, uses] of this.reader.uses) {
-      this.put(found, declaration, uses);
-      const through = this.ownerName(declaration);
-      const classes = this.hinted.behind.get(declaration) ?? new Set<ts.Node>();
-      classes.forEach((member) => this.put(found, member, uses, { through, ...manyOf(classes.size) }));
-    }
-    for (const { name, means, oneOf, uses } of this.hinted.handed) {
-      const [through, handedAs] = [this.holderName(name), this.typescript.getNameOfDeclaration(name)?.getText()];
-      const by = { through, ...(handedAs === undefined ? {} : { handedAs }), ...manyOf(oneOf) };
-      means.forEach((member) => this.put(this.names.of(member)?.member === null ? hidden : found, member, uses, by));
+    for (const [declaration, uses] of [...this.found.reader.uses, ...this.found.reader.held]) {
+      const { all, means } = this.reachedBy(declaration);
+      if (!this.typescript.isParameter(declaration)) {
+        // Who speaks to an interface means the interface, whoever answers for it.
+        this.put(found, declaration, uses, all.has(declaration) ? manyOf(all.size) : {});
+      }
+      const open = uses.filter(({ isSuper }) => isSuper !== true);
+      const through = this.holderName(declaration);
+      this.found.code.behind.get(declaration)?.forEach((member) => this.put(found, member, open, { through, ...manyOf(all.size) }));
+      const handedAs = this.typescript.getNameOfDeclaration(declaration as ts.Declaration)?.getText();
+      const by = { through, ...(handedAs === undefined ? {} : { handedAs }), ...manyOf(all.size) };
+      means.forEach((member) => this.put(this.names.of(member)?.member === null ? hidden : found, member, open, by));
     }
     return { calls: this.sorted(found), hiddenCalls: this.sorted(hidden) };
   }
@@ -41,27 +50,43 @@ export class MemberCalls {
   /** The calls nobody can place, as far as a member of the tree has that name. */
   unsureOf(declarations: Readonly<Record<string, Declaration>>): Record<string, CodePlace[]> {
     const members = new Set([ANY_MEMBER, ...Object.values(declarations).flatMap((one) => Object.keys(one.members))]);
-    const places = [...this.reader.unsure].filter(([name]) => members.has(name)).sort(byKey);
+    const places = [...this.found.reader.unsure].filter(([name]) => members.has(name)).sort(byKey);
     return Object.fromEntries(places.map(([name, nodes]) => [name, nodes.map((node) => this.names.placeOf(node)).sort(byPlace)]));
   }
 
-  private put(found: Found, declaration: ts.Node, uses: readonly Use[], by: Pick<MemberUse, 'through' | 'handedAs' | 'oneOf'> = {}): void {
+  private reachedBy(declaration: ts.Node): Reached {
+    const reached = this.reached.get(declaration) ?? this.found.reachedBy(declaration);
+    this.reached.set(declaration, reached);
+    return reached;
+  }
+
+  /** So many can be called by one use. */
+  private countOf({ among, isSuper }: Use, oneOf = 1): number {
+    return isSuper === true ? 1 : among === undefined ? oneOf : new Set(among.flatMap((one) => [...this.reachedBy(one).all])).size;
+  }
+
+  private put(found: Found, declaration: ts.Node, uses: readonly Use[], { oneOf, ...by }: Pick<MemberUse, 'through' | 'handedAs' | 'oneOf'> = {}): void {
     const target = this.names.of(declaration);
-    const member = target?.member ?? (by.handedAs === undefined ? undefined : this.typescript.getNameOfDeclaration(declaration as ts.Declaration)?.getText());
-    if (target === null || member === undefined) {
+    const member = target?.member ?? this.hiddenName(declaration, by.handedAs);
+    if (target === null || member === undefined || uses.length === 0) {
       return;
     }
     const members = found.get(target.key) ?? new Map<string, Map<string, MemberUse>>();
     const places = members.get(member) ?? new Map<string, MemberUse>();
-    for (const { at, call } of uses) {
-      const use: MemberUse = { ...this.names.placeOf(at), how: call === null ? 'named' : 'call', ...by };
+    for (const one of uses) {
+      const use: MemberUse = { ...this.names.placeOf(one.at), how: one.call === null ? 'named' : 'call', ...by, ...manyOf(this.countOf(one, oneOf)) };
       places.set([use.file, use.line, use.name, use.member, use.how, by.through, by.handedAs].join('\n'), use);
     }
     found.set(target.key, members.set(member, places));
   }
 
+  /** A hidden member is named only where it was handed over. */
+  private hiddenName(declaration: ts.Node, handedAs: string | undefined): string | undefined {
+    return handedAs === undefined ? undefined : this.typescript.getNameOfDeclaration(declaration as ts.Declaration)?.getText();
+  }
+
   /** The same for a parameter: the function or the class that has it. */
-  private holderName(name: ts.Declaration): string {
+  private holderName(name: ts.Node): string {
     if (!this.typescript.isParameter(name)) {
       return this.ownerName(name);
     }
