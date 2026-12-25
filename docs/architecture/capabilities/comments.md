@@ -50,10 +50,22 @@ A suggested change shows its new words in the text itself. By default you read t
 | You | the name of your account on this computer |
 | The Assistant | the name in force: `Assistant`, with Crew `Pia` |
 | A review | the name of its review profile, for example *Architect review* |
-| A program on Drey's MCP server | `MCP client` |
+| A program on Drey's MCP server | the name of its key; without a key `MCP client` |
 | A coding agent of Crew | the name of its persona, otherwise `Crew` |
 
 A name is all that Drey knows about an author. If your account on the laptop has another name, Drey does not take the comments you wrote there for yours, and does not send them to the Assistant as your messages.
+
+## Documents that are no notes
+
+A plugin can draw a document that is no file, for example a plan with a report of what it changes. It can let you comment there as well: the same cards, the same marks, *Comment* on a selection and `Ctrl+Alt+M`. A report has a button at each of its parts.
+
+Three things are different, because such a document belongs to its plugin:
+
+- **The plugin keeps the comments.** No comment file is written.
+- **What you have not sent, only you see.** A dot marks it. When it is sent, and what happens then, is up to the plugin. In a note there is no such step for programs: whoever may read the note may read its comments.
+- **A program can read, answer and comment, and nothing else.** It has no way to send or to confirm, and it can resolve only what it began itself. Its messages are marked as a program's, whatever it says about itself.
+
+The document belongs to a folder, and whoever may not read that folder does not even learn that the document exists. In the window `CommentLists` puts the cards beside what the plugin draws; for programs `CommentDocumentRegistry` holds the registered documents, and the four comment tools reach them by a name such as `plans://winter-mode`.
 
 ## What lies where
 
@@ -62,6 +74,7 @@ A name is all that Drey knows about an author. If your account on the laptop has
 | Comments and suggested changes of `Winter mode.md` | `Winter mode.md.review.yaml`, in the same folder | yours, a plain file |
 | Comments whose note is gone, when another note takes its name | `Winter mode.md.review-orphan.yaml` | yours, a plain file |
 | Comments that could not be written yet | memory. After a failed try also `session-backups/` in the user data folder | Drey's, gone once they are written |
+| Comments on a document of a plugin | wherever the plugin keeps them | the plugin's |
 | How changes are shown | the storage of the window | Drey's |
 
 There is no index of comments. The window reads the comment file when a tab shows its note for the first time, keeps it while the tab is open and forgets it when the tab closes. A tool reads the file at each call.
@@ -92,4 +105,4 @@ The comment file lies in the folder of its note and is judged like the note. A m
 - [Shell](../building-blocks/shell/README.md) and [vault layer](../building-blocks/vault-layer/README.md): the building blocks that carry this
 - [Format of the comment file](../../../specs/frontmatter-schema.md): every field
 
-Decisions: [comments in a file beside the note](../../09_architecture_decisions/0113-comments-and-suggestions-as-mrsf-sidecars.md), [a model's changes wait for you](../../09_architecture_decisions/0124-pia-s-changes-are-tracked-changes.md), [one set of tools for notes](../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md).
+Decisions: [a plugin's document takes comments](../../09_architecture_decisions/0163-a-plugin-registers-a-document-that-takes-comments.md), [comments in a file beside the note](../../09_architecture_decisions/0113-comments-and-suggestions-as-mrsf-sidecars.md), [a model's changes wait for you](../../09_architecture_decisions/0124-pia-s-changes-are-tracked-changes.md), [one set of tools for notes](../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md).

@@ -143,6 +143,41 @@ Comments are stored beside the note ([ADR-0113](../../docs/09_architecture_decis
 
 **Review.** `comments.registerReviewProfiles` adds choices to a document's *Review* menu.
 
+**A document of your own.** Something you draw that is no note can take comments too (SDK 1.236, [ADR-0163](../../docs/09_architecture_decisions/0163-a-plugin-registers-a-document-that-takes-comments.md)). You keep the threads and decide what sending means. The [sample plugin](../sample/) has a whole one: `main/plan-comments.ts` and `renderer/plan-page.ts`.
+
+In the main side, register your documents, so the comment tools of the Assistant and of the MCP server find them:
+
+```ts
+ctx.comments.registerDocuments({
+  list: async () => [{ id: 'winter', title: 'Winter plan', folder: 'C:/work/maps' }],
+  read: async (id) => ({ id, title: 'Winter plan', folder: 'C:/work/maps', texts, threads }),
+  add: async (id, comment) => ({ kept: true, thread: await keep(id, comment) }),
+  reply: async (id, thread, message) => ({ kept: true, thread: await answer(id, thread, message) }),
+  resolve: async (id, thread, resolved, by) => ({ kept: false, reason: 'This plan is closed.' }),
+});
+```
+
+- `folder` decides who may read the document. With `null`, or a folder of no open workspace, no program gets it.
+- Hand over all threads. Drey leaves out the messages of the owner without `sent: true`.
+- What a program writes comes with `by: 'program'`, set by Drey. Keep it, and do not count it as the owner's.
+- `texts` are the words a program may quote. Hand over what you draw: the raw Markdown of a view, `ChangeReportHandle.texts()` of a report.
+
+In the window, put the cards beside what you draw:
+
+```ts
+const list = api.ui.createCommentList({ threads, drafts, onAdd, onReply, onResolve, onRemove, onDrafts });
+const report = api.ui.createChangeReport(view, {}, { list, part: 'change' });
+const text = api.ui.createMarkdownView({ content, mode: 'view', comments: { list, part: 'steps', heading: 'Steps' } });
+content.append(report.element, text.element);
+host.append(list.page(content));
+```
+
+- `part` is the key of a text. It must be the same in every version, or the comment loses its place. A report adds its own parts: `change/why`, `change/new`, `change/page:docs/a.md`.
+- `onAdd` answers with the id of the new thread, `onReply` and `onResolve` with `true`. `null`, `false` or a rejection keeps the words in the field and tells the user.
+- Call `update` with all threads after each change. The open card and the words begun stay, also when you draw the page anew with the same list. Store `onDrafts` if they shall outlive the window.
+- A thread's `lines` stand under it, for example that the passage changed. A thread whose passage is gone stands at its part as *Detached*.
+- `start()` opens the field for the whole document, `reveal(thread)` brings a passage on screen.
+
 ## Handing a document over
 
 *Hand over* means: this document describes work, let somebody do it. The plugin that knows somebody registers `editor.registerHandOver(provider, extras)`; the Crew does. Everybody else asks: `editor.handOverAction` for a document, `editor.handOverOrder` for a plain sentence.
