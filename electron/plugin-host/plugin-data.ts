@@ -28,6 +28,18 @@ export async function readFileList(folder: string): Promise<readonly string[] | 
 }
 
 /**
+ * The files of the package in `folder`, as far as they are there. Without a list, everything but the settings: an older
+ * Drey installed it, and nobody can tell what the plugin wrote since.
+ */
+export async function filesOfPackage(folder: string): Promise<readonly string[]> {
+  const listed = await readFileList(folder);
+  const all = (await fs.promises.readdir(folder, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile());
+  const names = all.map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)).replaceAll('\\', '/'));
+  const packaged = listed === null ? null : new Set(listed.map(keyOf));
+  return names.filter((name) => name !== FILE_LIST && !isSettings(name) && (packaged === null || packaged.has(keyOf(name)))).sort();
+}
+
+/**
  * Copies into `to` what the plugin and the person keep in `from`; `brought` are the files of the new package.
  * Without a list of the old package only its texts are left out, since Drey would read them. A second call copies
  * only what has changed since the first.
