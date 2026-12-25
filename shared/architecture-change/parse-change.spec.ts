@@ -192,8 +192,14 @@ describe('parseChange', () => {
     expect(kinds(pageText(`<!-- page: ${path} -->`, '## A'))).toEqual(['refused unreadable_page']);
   });
 
+  it('reads which file an end of a connection means, and leaves a line without one as it was', () => {
+    const { edges, findings } = parseChange(chapter('- verdict: changes', '- why: x', '- edge: plugin in a/main/index.ts -> `Log` in a/shared/: add', '- edge: plugin -> Log: add'));
+    expect(edges).toEqual([{ from: 'plugin', fromFile: 'a/main/index.ts', to: 'Log', toFile: 'a/shared', member: 'add', line: 4 }, { from: 'plugin', to: 'Log', member: 'add', line: 5 }]);
+    expect(findings.filter(({ kind }) => kind === 'unreadable')).toEqual([]);
+  });
+
   it('says of a line it cannot read what a line of its key looks like', () => {
     const { findings } = parseChange(chapter('- verdict: changes', '- why: x', '- edge: A uses B'));
-    expect(findings.map(sentenceOf)).toEqual(['This line cannot be read: edge: A uses B. It has to look like this: - edge: Component -> Component: member']);
+    expect(findings.map(sentenceOf)).toEqual(['This line cannot be read: edge: A uses B. It has to look like this: - edge: Component -> Component: member, or - edge: Component in path -> Component in path: member']);
   });
 });

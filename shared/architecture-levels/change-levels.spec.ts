@@ -61,6 +61,7 @@ describe('the level of a fact', () => {
     const own = (name: string, kind: 'interface' | 'type' | 'function', parts: readonly string[] = ['b']) => ({ file: 'app/a.ts', name, kind, parts });
     const added = [own('Store', 'interface'), own('Row', 'type'), own('open', 'function'), own('Inner', 'interface', [])];
     expect(factsOf({ added }).map(({ fact, name, level, count }) => `${level} ${fact} ${name} ${count}`)).toEqual(['stop interface-between-parts Store 1', 'stop interface-between-parts Row 1', 'list new-interface open 1']);
+    expect(factsOf({ added: [{ ...own('Row', 'type'), isData: true as const }] }).map(({ fact, level }) => `${level} ${fact}`)).toEqual(['list new-data']);
     expect(levels({ added: [own('Access', 'interface')] }, { 'app/a.ts': { ...APP, guard: true } })).toContainEqual(['interface-between-parts', 'stop']);
   });
 
@@ -72,6 +73,11 @@ describe('the level of a fact', () => {
   it('asks for a decision that comes with code, and lists one on paper', () => {
     const decisions = [{ file: 'docs/adr/2.md', what: 'new' as const, before: '', after: 'Proposed' }];
     expect([levels({ decisions }), levels({ decisions, files: [] })]).toEqual([[['new-decision', 'stop']], [['decision-only', 'list']]]);
+  });
+
+  it('asks for a file of the parts that takes a border away, not for one that follows the code', () => {
+    expect([levels({ partsFile: true }), levels({ partsFile: true, partsFollow: true })]).toEqual([[['fixed-rule', 'stop']], []]);
+    expect(isQuiet(comparedWith({ partsFile: true, partsFollow: true }))).toBe(true);
   });
 
   it('is told from what is too small to be a fact', () => {

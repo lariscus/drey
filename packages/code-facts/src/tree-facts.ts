@@ -5,6 +5,7 @@ import { ChannelReader } from './channel-reader';
 import { ChannelSides } from './channel-sides';
 import { CodeSymbols } from './code-symbols';
 import { compilerOptions } from './compiler-options';
+import { DataTypes } from './data-types';
 import { DeclarationReader } from './declaration-reader';
 import { documentFacts, packageFacts } from './document-facts';
 import { FACTS_FORMAT, type ReadingGaps, type TreeFacts } from './facts';
@@ -82,7 +83,7 @@ export function treeFacts(typescript: typeof ts, tree: SourceTree, library: Libr
     return { path, source };
   });
   const checker = program.getTypeChecker();
-  const declarations = new DeclarationReader(typescript, checker);
+  const declarations = new DeclarationReader(typescript, checker, new DataTypes(typescript, checker));
   sources.forEach(({ path, source }) => declarations.read(source, path));
   const usage = new UsageReader(typescript, checker, declarations.keyOf, host);
   sources.forEach(({ path, source }) => usage.read(source, path));

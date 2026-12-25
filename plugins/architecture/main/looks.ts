@@ -50,7 +50,12 @@ export class Looks {
   /** The functions that have a picture; null when no code was read, as nothing could be looked up. */
   async list(root: string): Promise<Functions | null> {
     const code = await this.readings.code(root);
-    return code === null ? null : this.functions.list(root, code);
+    if (code === null) {
+      return null;
+    }
+    const [functions, pages] = await Promise.all([this.functions.list(root, code), new Pages(root).all()]);
+    const depth = ({ path }: { readonly path: string }): number => path.split('/').length;
+    return { ...functions, pages: [...pages].sort((a, b) => depth(a) - depth(b)).map((page) => ({ path: page.path, title: titleOf(page) })) };
   }
 
   forget(): void {
@@ -83,7 +88,7 @@ export class Looks {
       return picture === null ? null : checked === null ? { kind: 'function', picture, change: null } : functionLook(picture, checked, await this.functions.all(root, code), code);
     }
     const { map } = code;
-    return map.has(wanted.id) ? { kind: 'components', picture: pictureOf(map, subjectOf(map, wanted.id)), title: map.get(wanted.id).name, change: beside } : null;
+    return map.has(wanted.id) ? { kind: 'components', picture: pictureOf(map, subjectOf(map, wanted.id)), title: map.labelOf(wanted.id), change: beside } : null;
   }
 
   private async touchedMost(root: string, code: ReadCode, checked: Checked): Promise<FunctionLook | null> {
@@ -131,7 +136,7 @@ export class Looks {
 
   async search(root: string, letters: string): Promise<readonly FoundComponent[]> {
     const code = await this.readings.code(root);
-    return (code?.map.search(letters.trim(), MOST_FOUND) ?? []).map(({ id, name, file }) => ({ id, name, file }));
+    return code === null ? [] : code.map.search(letters.trim(), MOST_FOUND).map(({ id, file }) => ({ id, name: code.map.labelOf(id), file }));
   }
 
   async doubts(root: string, id: string): Promise<Doubts | null> {
@@ -166,7 +171,7 @@ const drawn = ({ middle, left, right }: Picture): number => [...middle, ...left,
 function untouched({ right, links }: Picture, { affected, unsure = [] }: CheckedChange): readonly string[] {
   const files = new Set([...affected, ...unsure].map(({ file }) => file));
   const touched = new Set(links.filter(({ ways }) => ways.some(({ mark }) => mark !== null)).flatMap(({ from, to }) => [from, to]));
-  return right.filter(({ id, file }) => !touched.has(id) && file !== null && !files.has(file)).map(({ name }) => name);
+  return right.filter(({ id, file }) => !touched.has(id) && file !== null && !files.has(file)).map(({ label }) => label);
 }
 
 function doubtsOf({ facts, map }: ReadCode, id: string): Doubts | null {

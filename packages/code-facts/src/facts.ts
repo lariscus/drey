@@ -1,7 +1,7 @@
 /** The facts of one source tree, as they are kept by commit. Plain data: it crosses a process and lies in a file. */
 
 /** Counts up with every change that makes kept facts unreadable or wrong. */
-export const FACTS_FORMAT = 10;
+export const FACTS_FORMAT = 12;
 
 /** What the program says of kept facts that do not read: they are to be made anew. */
 export const KEPT_FACTS_DAMAGED = 'the kept facts cannot be read';
@@ -12,6 +12,8 @@ export type DeclarationKind = 'class' | 'interface' | 'type' | 'function' | 'con
 export interface Declaration {
   readonly kind: DeclarationKind;
   readonly members: Readonly<Record<string, string>>;
+  /** Of an interface or a type: it only holds values, and nothing in it can be called. */
+  readonly isData?: true;
 }
 
 /**

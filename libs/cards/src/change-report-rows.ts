@@ -109,7 +109,7 @@ function drawSays(deps: RowsDeps, says: ReportSays, wrong: readonly string[]): r
     case 'component':
       return drawComponent(deps, says, wrong.length > 0);
     case 'edge':
-      return [name(deps, says.from, [], { isWrong: isAt(says.from, wrong) }), ' → ', name(deps, says.to, [says.member], { isWrong: isAt(says.to, wrong) || (wrong.length > 0 && !isAt(says.from, wrong)) }), ...(says.member === '' ? [] : [' ', el('code', '', words(`${says.member}()`))])];
+      return drawEdge(deps, says, wrong);
     case 'item':
       return drawItem(deps, says, wrong.length > 0);
     case 'affected':
@@ -121,6 +121,19 @@ function drawSays(deps: RowsDeps, says: ReportSays, wrong: readonly string[]): r
     case 'functions':
       return sentence(t, 'cards.change.serves', { names: el('span', '', ...says.functions.flatMap(({ id, name: own }, at) => [at === 0 ? '' : ', ', drawFunction(deps, id, own)])) });
   }
+}
+
+function drawEdge(deps: RowsDeps, { from, fromFile, to, toFile, member }: Extract<ReportSays, { kind: 'edge' }>, wrong: readonly string[]): readonly Child[] {
+  const place = (file: string): readonly Child[] => (file === '' || deps.beside !== null ? [] : [' ', el('span', 'cr-place', words(file))]);
+  const isFromWrong = isAt(from, wrong);
+  return [
+    name(deps, from, [], { isWrong: isFromWrong, file: fromFile }),
+    ...place(fromFile),
+    ' → ',
+    name(deps, to, [member], { isWrong: isAt(to, wrong) || (wrong.length > 0 && !isFromWrong), file: toFile }),
+    ...place(toFile),
+    ...(member === '' ? [] : [' ', el('code', '', words(`${member}()`))]),
+  ];
 }
 
 function drawAsk({ t }: RowsDeps, { sentence: said, page }: Extract<ReportSays, { kind: 'ask' }>): HTMLElement {

@@ -44,15 +44,16 @@ export class Details {
 
   private component(component: Component, picture: Picture): void {
     const { t } = this.api.i18n;
-    const { id, name, file, standing, decides, doesNotDecide } = component;
+    const { id, name, label, file, standing, decides, doesNotDecide } = component;
     const own = button('btn', () => this.actions.show(id), t('architecture.details.own'));
     const isOwn = picture.middle.length === 1 && picture.middle[0]!.id === id;
     setClosed(own, '', standing !== 'code' ? t('architecture.details.own_none') : isOwn ? t('architecture.details.own_now') : null);
     const sub = subOf(this.api, component);
     const doubts = el('div', '');
-    const said = (label: string, text: string): readonly Node[] => (text === '' ? [] : [el('h4', '', label), el('p', '', text)]);
+    const said = (title: string, text: string): readonly Node[] => (text === '' ? [] : [el('h4', '', title), el('p', '', text)]);
     this.body.replaceChildren(
-      named('strong', 'architecture-details-title', name),
+      named('strong', 'architecture-details-title', label),
+      ...(label === name ? [] : [named('code', 'architecture-path', name)]),
       ...(sub.isFile ? [] : [el('p', 'architecture-quiet', sub.text)]),
       ...(file === null ? [] : [named('code', 'architecture-path', file)]),
       own,
@@ -88,4 +89,4 @@ export class Details {
   }
 }
 
-const nameIn = ({ middle, left, right }: Picture, id: string): string => [...middle, ...left, ...right].find((one) => one.id === id)?.name ?? id;
+const nameIn = ({ middle, left, right }: Picture, id: string): string => [...middle, ...left, ...right].find((one) => one.id === id)?.label ?? id;

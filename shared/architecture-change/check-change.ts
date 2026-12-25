@@ -8,7 +8,7 @@ import type { PlannedChange } from './planned-change';
 import { isUnread, weavePages, type ReadPage } from './weave';
 
 /** The facts do not hold what it would take to say more. */
-const OPEN: readonly FindingKind[] = ['not_checked', 'not_all_read', 'edge_known', 'decision_not_accepted', 'sentence_not_looked_up'];
+const OPEN: readonly FindingKind[] = ['not_checked', 'member_open', 'not_all_read', 'edge_known', 'decision_not_accepted', 'sentence_not_looked_up'];
 const NO_FACTS = { names: [], decisions: [], leftOut: [] };
 
 /**
@@ -45,7 +45,7 @@ export function checkChange(change: PlannedChange, code: CodeReading, pageOf: Re
     pagesNotCompared: pages.notCompared,
     codeUnread,
     leftOut: 'unread' in code ? [] : code.leftOut,
-    findings: [...change.findings, ...asked, ...found, ...pages.findings].sort((a, b) => a.line - b.line),
+    findings: [...(codeUnread === null ? change.findings.map((one) => check.withExample(one)) : change.findings), ...asked, ...found, ...pages.findings].sort((a, b) => a.line - b.line),
   };
 }
 

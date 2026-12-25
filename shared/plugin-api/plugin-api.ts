@@ -3134,7 +3134,8 @@ export interface DreyPluginApi {
     createPlanCard(view: PlanCardView, callbacks?: PlanCardCallbacks): PlanCardHandle;
     /**
      * The report of a planned architecture change (SDK 1.231, ADR-0159), over a plan the owner confirms: why, which
-     * sentences of the pages become false or are missing (SDK 1.235: `CheckedChange.asks`), what is new,
+     * sentences of the pages become false or are missing (SDK 1.235: `CheckedChange.asks`), what is new, a connection with the files its
+     * ends mean where the plan names them (SDK 1.237: `PlannedEdge.fromFile`, `toFile`),
      * changed and gone, who is affected, the decisions, and each changed page with its changes and as it reads
      * afterwards. `view.change` is what `checkChange` of `@drey/kernel/architecture-change` answers; what was not looked
      * up is shown as not checked. A change that `fits` is one line without actions, unless a decision or a finding

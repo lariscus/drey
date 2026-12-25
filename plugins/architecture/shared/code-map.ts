@@ -1,5 +1,6 @@
 import type { ChannelEnd, MemberRef, MemberUse, TreeFacts } from '../../../packages/code-facts/src/facts';
-import type { How, Way } from './picture';
+import { PartMap } from '../../../packages/code-facts/src/part-map';
+import { folderOf, type How, type Way } from './picture';
 
 /** A component of the code, or a file whose code belongs to none. */
 export interface Known {
@@ -39,8 +40,10 @@ export class CodeMap {
   private readonly links = new Map<string, { readonly from: string; readonly to: string; readonly ways: Map<string, FoundWay> }>();
   private readonly of = new Map<string, string[]>();
   private readonly callers = new Map<string, number>();
+  private readonly parts: PartMap;
 
   constructor(private readonly facts: TreeFacts) {
+    this.parts = PartMap.orNone(facts.documents.parts);
     for (const [id, { kind }] of Object.entries(facts.declarations)) {
       const at = id.lastIndexOf('::');
       const one: Known = { id, file: id.slice(0, at), name: id.slice(at + 2), kind: kind === 'class' || kind === 'function' ? kind : 'other' };
@@ -66,17 +69,30 @@ export class CodeMap {
     return this.known.get(id) ?? { id, file: id, name: id.slice(id.lastIndexOf('/') + 1), kind: 'file' };
   }
 
+  /** Where a file is shown: in its part, as the project's own file names it, else in its folder. */
+  placeOf(file: string): string {
+    return this.parts.nameOf(file) ?? folderOf(file);
+  }
+
+  /** What to call a component: by its part where several files export its name and the part tells them apart. */
+  labelOf(id: string): string {
+    const { name, file } = this.get(id);
+    const part = this.parts.nameOf(file);
+    const others = this.named(name).filter((other) => other !== id);
+    return part === null || others.length === 0 || others.some((other) => this.parts.nameOf(this.get(other).file) === part) ? name : part;
+  }
+
   /** The components of a name; `place` is a file or a folder where the name alone could mean several. */
   named(name: string, place = ''): readonly string[] {
     const all = this.byName.get(name) ?? [];
     return place === '' ? all : all.filter((id) => `${this.get(id).file}/`.startsWith(`${place.replace(/\/$/, '')}/`));
   }
 
-  /** The components whose name or file has these letters, the closest first. */
+  /** The components whose name on screen or in the code has these letters, the closest first. */
   search(letters: string, most: number): readonly Known[] {
     const wanted = letters.toLowerCase();
     const rank = ({ name, kind }: Known): number => (name.toLowerCase() === wanted ? 0 : name.toLowerCase().startsWith(wanted) ? 1 : 2) * 10 + (kind === 'class' ? 0 : kind === 'function' ? 1 : 2);
-    return [...this.known.values()].filter(({ name }) => name.toLowerCase().includes(wanted)).sort((a, b) => rank(a) - rank(b) || a.name.length - b.name.length || a.id.localeCompare(b.id)).slice(0, most);
+    return [...this.known.values()].filter(({ id, name }) => name.toLowerCase().includes(wanted) || this.labelOf(id).toLowerCase().includes(wanted)).sort((a, b) => rank(a) - rank(b) || a.name.length - b.name.length || a.id.localeCompare(b.id)).slice(0, most);
   }
 
   linksOf(id: string): readonly FoundLink[] {

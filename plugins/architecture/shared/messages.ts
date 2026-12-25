@@ -139,6 +139,8 @@ export interface Functions {
   readonly system: string | null;
   readonly groups: readonly FunctionGroup[];
   readonly wrong: readonly string[];
+  /** The architecture pages the project has, the outermost first. */
+  readonly pages: readonly { readonly path: string; readonly title: string }[];
   /** Git did not give all of it: it is asked again the next time. */
   readonly isUnknown?: true;
 }

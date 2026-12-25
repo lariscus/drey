@@ -1139,7 +1139,8 @@ The numbers in the picture are those of the steps.
 
 Somebody has to write down which functions there are. The form is described in
 `specs/architecture-pictures.md` of the Drey source code. If a project has none,
-Drey says so, and you can still look at each component.
+Drey lists its architecture pages there instead: click one to open it. You can
+still look at each component.
 
 **For any component** type its name into *Find a component*, below the list. The
 picture shows the component in the middle, at the left who uses it, at the right
@@ -1192,7 +1193,7 @@ your project for two things, both below `docs/architecture/`:
 
 - **The parts of the code**, in `parts-of-code.yaml`: each part with its folders.
   An interface that one part defines and another uses is then an agreement
-  between parts. Without the file each top folder is one part, and `plugins/`,
+  between parts, and picture and check call each part by its name here. Without the file each top folder is one part, and `plugins/`,
   `packages/`, `libs/`, `apps/`, `services/` and `modules/` count one part per
   folder inside.
 - **The names of the components**, on a page with a section *Building block
@@ -1224,8 +1225,9 @@ and `docs/architecture/README.md`:
 ```
 
 With these two files the check stops for a new class `LinkIndex`, and for a new
-interface in `plugin/shared` that the window side uses, until a confirmed change
-names it. A new class that no page names is only listed.
+interface with methods in `plugin/shared` that the window side uses, until a
+confirmed change names it. A new class that no page names, and a type that only
+holds values, are only listed.
 
 ---
 

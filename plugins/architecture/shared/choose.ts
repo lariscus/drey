@@ -1,5 +1,5 @@
 import type { CodeMap, FoundLink } from './code-map';
-import { folderOf, type Component, type How, type Link, type Mark, type Picture, type Rest, type Side, type Way } from './picture';
+import type { Component, How, Link, Mark, Picture, Rest, Side, Way } from './picture';
 import { inCode, type Subject } from './subject';
 
 /** So many components are drawn at most. */
@@ -30,7 +30,7 @@ const HOWS: readonly How[] = ['member', 'channel', 'calls', 'creates', 'hands_on
 export function pictureOf(map: CodeMap | null, subject: Subject): Picture {
   const middle = inOrder(map, subject, subject.components.slice(0, MOST));
   const links = middle.length === 0 ? [] : linksWithin(map, middle, subject);
-  const noRoom = subject.components.slice(MOST).map(({ name }) => name);
+  const noRoom = subject.components.slice(MOST).map(({ label }) => label);
   if (map === null) {
     return { middle, left: [], right: [], links, rest: [], noRoom };
   }
@@ -156,10 +156,10 @@ function choose(all: readonly Neighbour[], middle: readonly Component[], most: n
 function restOf(map: CodeMap, left: readonly Neighbour[]): readonly Rest[] {
   const groups = new Map<string, Rest>();
   for (const { id, side } of left) {
-    const { name, file } = map.get(id);
-    const folder = folderOf(file);
+    const { file } = map.get(id);
+    const folder = map.placeOf(file);
     const group = groups.get(`${side}|${folder}`);
-    groups.set(`${side}|${folder}`, { side, folder, names: [...(group?.names ?? []), { id, name, file }] });
+    groups.set(`${side}|${folder}`, { side, folder, names: [...(group?.names ?? []), { id, name: map.labelOf(id), file }] });
   }
   return [...groups.values()].sort((a, b) => b.names.length - a.names.length || a.folder.localeCompare(b.folder));
 }

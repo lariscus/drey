@@ -100,6 +100,25 @@ describe('checkChange', () => {
     expect(check('- change: plugin in plugins/a/index.ts: x').findings).toEqual([]);
   });
 
+  it('says which end of a connection can mean several files, and what would tell them apart', () => {
+    const ends = (row: string): readonly string[] => said(check(row));
+    const [a, b] = ['plugins/a/index.ts', 'plugins/b/index.ts'];
+    expect(ends('- edge: plugin -> Saver: save')).toEqual([`noted: plugin is exported by several files, and this line does not say which it means: ${a}, ${b}. This says it: - edge: plugin in ${a} -> Saver: save`]);
+    expect(ends('- edge: plugin -> plugin')[0]).toContain(`This says it: - edge: plugin in ${a} -> plugin in ${b}`);
+    expect(ends(`- edge: plugin in ${b} -> Saver: save`)).toEqual([]);
+    expect(ends(`- edge: plugin -> Saver: save\n- change: plugin in ${b}: saves`)).toEqual([]);
+    expect(ends('- edge: plugin in plugins/c -> Saver: save')).toEqual(['not_found: plugin in plugins/c was not found among the exported names.']);
+  });
+
+  it('does not look for a member the plan can bring with what it says of the component', () => {
+    const facts = { ...FACTS, names: [...FACTS.names, { name: 'pick', file: 'src/save/pick.ts', members: [], users: [], isOpen: true as const, isFunction: true as const }, { name: 'recall', file: 'src/save/saver.ts', members: [], users: [] }] };
+    const kinds = (row: string): readonly string[] => check(row, facts).findings.map(({ kind }) => kind);
+    expect(kinds('- edge: Editor -> pick: shown')).toEqual(['member_open']);
+    expect([...kinds('- edge: Editor -> pick: pick'), ...kinds('- edge: plugin in plugins/a -> Saver: recall')]).toEqual([]);
+    expect(kinds('- edge: plugin in plugins/a -> Saver: wipe')).toEqual(['no_member']);
+    expect(kinds('- edge: plugin in plugins/a -> Saver: wipe\n- change: Saver: can wipe')).toEqual(['member_open']);
+  });
+
   it('calls nothing right that was not looked up', () => {
     const checked = check('- change: Saver: x\n- new: Queue in src/save\n- change: note:save: x', { unread: 'too big' });
     expect([...checked.changed, ...checked.newComponents].map(({ standing }) => standing)).toEqual(['unchecked', 'unchecked', 'unchecked']);

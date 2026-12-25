@@ -1,4 +1,5 @@
 import type ts from 'typescript';
+import type { DataTypes } from './data-types';
 import type { Declaration, DeclarationKind, DeclarationPlace } from './facts';
 import { firstSentence } from './first-sentence';
 import { MemberReader } from './member-reader';
@@ -19,6 +20,7 @@ export class DeclarationReader {
   constructor(
     private readonly typescript: typeof ts,
     checker: Pick<ts.TypeChecker, 'getSymbolAtLocation'>,
+    private readonly types: Pick<DataTypes, 'isData'>,
   ) {
     this.printer = typescript.createPrinter({ removeComments: true });
     this.inside = new MemberReader(typescript, (member) => this.isHidden(member), (name) => checker.getSymbolAtLocation(name)?.valueDeclaration);
@@ -125,8 +127,9 @@ export class DeclarationReader {
   }
 
   private add(node: ts.Node, key: string, kind: DeclarationKind, members: readonly Member[]): void {
-    const before = this.found[key]?.members ?? {}; // an interface or a function written in several pieces
-    this.found[key] = { kind, members: { ...before, ...Object.fromEntries(members) } };
+    const before = this.found[key]; // an interface or a function written in several pieces, or a value and a type of one name
+    const isData = (before === undefined || before.isData === true) && (this.typescript.isInterfaceDeclaration(node) || this.typescript.isTypeAliasDeclaration(node)) && this.types.isData(node);
+    this.found[key] = { kind, members: { ...before?.members, ...Object.fromEntries(members) }, ...(isData ? { isData } : {}) };
     this.keyOf.set(node, key);
     const [line, last] = [this.lineOf(node, node.getStart()), this.lineOf(node, node.end)];
     const says = firstSentence(this.typescript, node);

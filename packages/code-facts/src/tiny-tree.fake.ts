@@ -30,8 +30,11 @@ export const TINY: Files = {
 const library = new LibraryFiles(path.resolve(ts.sys.getExecutingFilePath(), '..', '..'));
 
 /** The facts of the tiny project with these files put in or, with null, taken out. */
-export function factsWith(changed: Readonly<Record<string, string | null>> = {}): TreeFacts {
-  const files = Object.entries({ ...TINY, ...changed }).filter((entry): entry is [string, string] => entry[1] !== null);
+export const factsWith = (changed: Readonly<Record<string, string | null>> = {}): TreeFacts => factsOf({ ...TINY, ...changed });
+
+/** The facts of these files alone. */
+export function factsOf(all: Readonly<Record<string, string | null>>): TreeFacts {
+  const files = Object.entries(all).filter((entry): entry is [string, string] => entry[1] !== null);
   const wanted = files.filter(([path]) => isWanted(path));
   return treeFacts(ts, { texts: new Map(wanted), ids: new Map(wanted), excluded: files.map(([path]) => path).filter(isExcludedCode) }, library);
 }

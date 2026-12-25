@@ -14,7 +14,7 @@ function sizesFor(api: DreyPluginApi): Sizes {
   return {
     box: (component, width) => {
       const sub = subOf(api, component);
-      return 16 + linesOf(component.name, CHAR.name, width - 20) * LINE.name + linesOf(sub.text, sub.isFile ? CHAR.code : CHAR.small, width - 20) * LINE.small;
+      return 16 + linesOf(component.label, CHAR.name, width - 20) * LINE.name + linesOf(sub.text, sub.isFile ? CHAR.code : CHAR.small, width - 20) * LINE.small;
     },
     label: (link, width) => {
       const { first, second, isName } = linkWords(api, link);
@@ -107,10 +107,10 @@ export class Canvas {
   }
 
   private box(component: Component): HTMLElement {
-    const { id, name, file, standing, mark } = component;
+    const { id, label, file, standing, mark } = component;
     const chosen: Chosen = { kind: 'component', id };
     const sub = subOf(this.api, component);
-    const node = button(`architecture-box is-${standing} ${mark === null ? '' : `is-${mark}`}`.trim(), () => this.choose(chosen), named('strong', '', name), named('span', sub.isFile ? 'architecture-sub is-file' : 'architecture-sub', sub.text));
+    const node = button(`architecture-box is-${standing} ${mark === null ? '' : `is-${mark}`}`.trim(), () => this.choose(chosen), named('strong', '', label), named('span', sub.isFile ? 'architecture-sub is-file' : 'architecture-sub', sub.text));
     node.title = file ?? sub.text;
     return this.keep(chosen, node);
   }
@@ -135,7 +135,7 @@ export class Canvas {
   }
 
   private nameOf(id: string): string {
-    return [...this.picture.middle, ...this.picture.left, ...this.picture.right].find((one) => one.id === id)?.name ?? id;
+    return [...this.picture.middle, ...this.picture.left, ...this.picture.right].find((one) => one.id === id)?.label ?? id;
   }
 }
 

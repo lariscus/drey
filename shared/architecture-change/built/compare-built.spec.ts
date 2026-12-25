@@ -130,7 +130,7 @@ describe('what was built, beside the plan', () => {
   it('cannot prove what leaves no trace in the facts', () => {
     const names = [name('Saver', SAVER, { members: ['save'] }), name('Editor', EDITOR), name('Queue', QUEUE, { members: ['later'] })];
     const lines = ['- change: Saver.save: waits', '- edge: Editor -> Queue: later', '- change: note:save: waits'];
-    expect(said(compare(lines, { names, change: { files: [SAVER] } }))).toEqual(['not_proven', `not_proven change Saver.save: ${SAVER} changed, but not what Saver.save offers to others.`,
+    expect(said(compare(lines, { names, change: { files: [SAVER] } }))).toEqual(['not_proven', `not_proven change Saver.save: ${SAVER} changed, but not what others can use of Saver.save. Whether it does now what the plan says is for a review to read.`,
       `not_proven edge Editor -> Queue: No use of Queue was found in ${EDITOR}.`, 'not_proven change note:save: The id of a channel or a command is not among the exported names.']);
     const unread = { files: ['src/save/new.x'], imports: [{ file: SAVER, name: './lost', to: '' }], known: [], names: ['src/old.x::Old'] };
     const built = compare(['- new: Queue in src/save; decides: x'], { change: { files: [SAVER], unread } });
@@ -161,13 +161,23 @@ describe('what was built, beside the plan', () => {
     const went = { names: names.slice(1), change: { ...change, gone: [{ ...added('Saver', SAVER), parts: [] }] } };
     expect(said(compare([`- change: Saver.save in ${SAVER}: x`], went))).toContain(`missing change Saver.save: There is no Saver in ${SAVER}.`);
     const old = { names: [name('Editor', EDITOR), name('Queue', QUEUE), name('Queue', OTHER, { users: [EDITOR] })], change: { files: [QUEUE], added: [added('Queue', QUEUE)] } };
-    expect(said(compare(['- new: Queue in src/save; decides: x', '- edge: Editor -> Queue'], old))[2]).toBe(`not_proven edge Editor -> Queue: No use of Queue was found in ${EDITOR}.`);
+    expect(said(compare(['- new: Queue in src/save; decides: x', '- edge: Editor -> Queue'], old))[2]).toBe(`not_proven edge Editor -> Queue: No use of Queue in ${QUEUE} was found in ${EDITOR}.`);
     const watches = { files: [OTHER], abilities: [{ file: OTHER, ability: 'watch' as const, first: true }] };
     expect(said(compare(['- change: Saver: x'], { names, change: watches }))).toEqual(['differs', `not_proven change Saver: Several files export Saver: ${SAVER}, ${OTHER}.`, 'not_planned watches-folders saver.x']);
     expect(said(compare(['- gone: Saver'], went))[1]).toMatch(/^not_proven gone Saver/);
     expect(said(compare([`- gone: Saver in ${SAVER}`], went))[1]).toBe('as_confirmed gone Saver');
     const both = { names: [name('Queue', QUEUE), name('Queue', OTHER)], named: ['Queue'], change: { files: [QUEUE, OTHER], added: [added('Queue', QUEUE), added('Queue', OTHER)] } };
     expect(said(compare(['- new: Queue in src/save; decides: x'], both))).toEqual(['differs', 'as_confirmed new Queue', 'not_planned named-component Queue']);
+  });
+
+  it('takes the file a connection names, and calls two of one name by their parts', () => {
+    const OTHER = 'src/app/saver.x';
+    const names = [name('Saver', SAVER, { part: 'disk' }), name('Saver', OTHER, { part: 'window' }), name('Queue', QUEUE, { members: ['later'], users: [OTHER], memberUsers: { later: [OTHER] } })];
+    const change = { files: [QUEUE, OTHER], added: [added('Queue', QUEUE)] };
+    const labels = (line: string): readonly string[] => compare(['- new: Queue in src/save; decides: x', line], { names, change }).items.slice(1).map(({ standing, label }) => `${standing} ${label}`);
+    expect(labels(`- edge: Saver in ${OTHER} -> Queue: later`)).toEqual(['as_confirmed window -> Queue']);
+    expect(labels(`- edge: Saver in ${SAVER} -> Queue: later`)).toEqual(['not_proven disk -> Queue']);
+    expect(labels('- edge: Saver -> Queue: later')).toEqual(['not_proven undefined']);
   });
 
   it('counts decisions, and takes a file or a package only for planned when a line is about it', () => {

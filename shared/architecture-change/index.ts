@@ -3,7 +3,7 @@ export { chapterOf, type ChapterText } from './chapter-text';
 export { changesOn, placeOnPage, touched, type ChangedPage, type Fate, type PageBlock, type Run } from './changed-page';
 export { checkChange } from './check-change';
 export type { Affected, Checked, CheckedChange, Standing } from './checked-change';
-export type { CodeFacts, CodeReading, ExportedName, KnownDecision } from './code-facts';
+export type { CodeCaller, CodeFacts, CodeReading, ExportedName, KnownDecision } from './code-facts';
 export { comparePage } from './compare-pages';
 export { namedComponents } from './component-names';
 export { isRefused, sentenceOf, type Finding, type FindingKind, type FindingNames, type FindingWeight } from './findings';

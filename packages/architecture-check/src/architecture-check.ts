@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { isRefused, memberOf, namedComponents, ownerOf, parseChange, sentenceOf, type PlannedChange } from '../../../shared/architecture-change';
-import { compareBuilt, type BuiltChange } from '../../../shared/architecture-change/built';
+import { compareBuilt, NOT_COMPARED, type BuiltChange } from '../../../shared/architecture-change/built';
 import { changeFactsOf, ReadingFailed, type CodeFactsProgram, type ComparedTrees, type ReadingGap, type TreeFacts, type TreeListing } from '../../code-facts/src';
 import type { CheckCall } from './arguments';
 import { rulesOf } from './base-rules';
@@ -53,7 +53,8 @@ export class ArchitectureCheck {
   ) {}
 
   async run({ repo, base, head, plan, rules }: CheckCall): Promise<CheckAnswer> {
-    const planned = plan === null ? null : await confirmedIn(plan);
+    const confirmed = plan === null ? null : await confirmedIn(plan);
+    const planned = confirmed?.change ?? null;
     const repository = await Repository.open(repo);
     const span = await repository.span(base, head);
     const followed = await rulesOf(repository, span, rules);
@@ -65,6 +66,7 @@ export class ArchitectureCheck {
       base: changeFactsOf(before.facts, before.listing.unread),
       rules: followed.rules,
       named: namedComponents(pages),
+      planText: confirmed?.text ?? '',
     });
     return {
       ...built,
@@ -78,6 +80,7 @@ export class ArchitectureCheck {
         ...(pages.length === 0 ? [`There are no architecture pages in ${PAGES}, so no single class counts as a component.`] : []),
         ...compared.change.unread.known.map(({ file, name }) => `${file} still imports what nobody read: ${name}. What changed behind it was not seen.`),
         ...followed.notes,
+        ...notCompared(planned),
       ],
       lineOf: ({ name, place }) => lineIn(after.facts, name, place),
     };
@@ -119,8 +122,11 @@ async function pagesIn(repository: Repository, { fork, target, head }: Span): Pr
   return pages;
 }
 
+/** What the owner confirmed and no comparison answers. */
+const notCompared = (planned: PlannedChange | null): readonly string[] => (planned?.verdict === 'changes' ? [`Not compared, so for a review to read: ${NOT_COMPARED.join(' ')}`] : []);
+
 /** A text that is no confirmed change speaks of nothing, and nobody would see why everything is refused. */
-async function confirmedIn(file: string): Promise<PlannedChange> {
+async function confirmedIn(file: string): Promise<{ readonly text: string; readonly change: PlannedChange }> {
   const text = await readFile(file, 'utf8').catch(() => {
     throw new CheckStopped('could_not_run', `The confirmed change ${file} cannot be read.`);
   });
@@ -129,7 +135,7 @@ async function confirmedIn(file: string): Promise<PlannedChange> {
     const reasons = planned.findings.filter(({ weight }) => weight === 'refused').map((finding) => `line ${finding.line}: ${sentenceOf(finding)}`);
     throw new CheckStopped('could_not_run', `The confirmed change ${file} does not keep the form. ${reasons.join(' ')}`);
   }
-  return planned;
+  return { text, change: planned };
 }
 
 function lineIn({ places }: TreeFacts, name: string, file: string): number | null {
