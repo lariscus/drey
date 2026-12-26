@@ -31,6 +31,12 @@ describe('the store of made versions', () => {
     expect(() => store.writeReceipt({ ...made, parts: [{ ...made.parts[0], version: 'x' }] })).toThrow('format');
   });
 
+  it('has the checks of every part in the receipt', async () => {
+    store.writeReceipt({ title: 'a', ticket: null, parts: [{ ...(await part()), checks: ['of the part'] }], checks: ['of both'] });
+    const [{ checks, parts }] = store.receipts();
+    expect([checks, 'checks' in parts[0]]).toEqual([['of both', 'of the part'], false]);
+  });
+
   it('stops at a receipt it cannot read: the counter would be wrong', () => {
     mkdirSync(store.receiptsFolder, { recursive: true });
     writeFileSync(path.join(store.receiptsFolder, 'drey-1.json'), '{}');

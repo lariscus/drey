@@ -79,8 +79,10 @@ export class VersionStore {
     return part;
   }
 
-  /** Writes the receipt, once and never again. */
-  writeReceipt({ title, ticket, parts, checks, madeAt = new Date() }) {
+  /** Writes the receipt, once and never again. What the command of a part has checked (`checks` in its JSON) goes along with the rest. */
+  writeReceipt({ title, ticket, parts: made, checks: own, madeAt = new Date() }) {
+    const parts = made.map(({ checks: _, ...part }) => part);
+    const checks = [...own, ...made.flatMap((part) => part.checks ?? [])];
     const receipt = parseReceipt({ format: RECEIPT_FORMAT, name: nameOfVersion(parts[0]), madeAt: madeAt.toISOString(), title, ticket, parts, checks });
     if (receipt === null) throw new Error('what was made does not fit the format of a receipt');
     mkdirSync(this.receiptsFolder, { recursive: true });

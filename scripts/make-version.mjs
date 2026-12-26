@@ -9,7 +9,7 @@
  * the network, and the checkout is only read.
  *
  * `--with` takes in what another command made, such as Crew's: a `VersionPart` of `shared/own-versions` as JSON, with
- * its file beside it. Both are then one version. `--folder` is the folder chosen in Settings; without it, `versions`
+ * its file beside it, and with `checks` when it has any to add. Both are then one version. `--folder` is the folder chosen in Settings; without it, `versions`
  * beside the main checkout. `--home` stands for `~/.drey-engine`. `--keep` leaves the copy there to look at.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
