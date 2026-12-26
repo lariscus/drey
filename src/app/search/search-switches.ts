@@ -39,9 +39,17 @@ export class SearchSwitches {
   show(prefs: SearchPrefs, hasQuery: boolean): void {
     for (const [key, button] of this.buttons) {
       button.setAttribute('aria-pressed', String(prefs[key]));
+      button.title = this.tip(button.ariaLabel ?? '', prefs[key]);
     }
     const replace = this.buttons.get('replaceOpen')!;
     replace.disabled = !hasQuery && !prefs.replaceOpen;
-    replace.title = this.api.i18n.t(replace.disabled ? 'search.replace_empty' : 'search.replace');
+    if (replace.disabled) {
+      replace.title = this.api.i18n.t('search.replace_empty');
+    }
+  }
+
+  /** The colour of its lines is all that shows a switch is on, so its tooltip says it too. */
+  private tip(label: string, isOn: boolean): string {
+    return isOn ? this.api.i18n.t('search.switch_on', { label }) : label;
   }
 }

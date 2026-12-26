@@ -827,6 +827,7 @@
   "search.menu.match_case": "Match case",
   "search.menu.whole_word": "Whole word",
   "search.menu.regex": "Regular expression",
+  "search.switch_on": "{label} (on)",
   "search.menu.include_chats": "Include chats",
   "search.menu.export": "Export results to a note",
   "search.menu.export_empty": "Export: there is no match",

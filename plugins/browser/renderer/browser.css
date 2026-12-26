@@ -147,14 +147,13 @@
   background: var(--press-bg);
 }
 
-/* Pointing at an element: the button stays pressed while it lasts. */
+/* Pointing at an element: the button is on while it lasts. */
 .drey-browser-nav[hidden] {
   display: none;
 }
 
 .drey-browser-nav[aria-pressed='true'] {
-  background: var(--fill);
-  color: var(--accent);
+  color: var(--toggle-on);
 }
 
 /* The page as it was at the click; it stands where the page stood while the note is written. */

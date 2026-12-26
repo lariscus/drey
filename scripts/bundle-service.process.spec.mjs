@@ -39,6 +39,8 @@ describe('the one file of Drey Service', () => {
   it('holds neither the minor of the plugin SDK nor a path of this machine', () => {
     expect(text).not.toMatch(/\bminor\b/);
     expect(text).not.toContain('../node_modules');
-    expect(text).not.toContain(path.basename(repoRoot));
+    // The whole path in both spellings: a checkout may be called `drey`, a word the file holds.
+    expect(text).not.toContain(repoRoot.replaceAll('\\', '/'));
+    expect(text).not.toContain(JSON.stringify(repoRoot).slice(1, -1));
   });
 });
