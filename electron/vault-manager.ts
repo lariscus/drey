@@ -258,7 +258,10 @@ export interface VaultEntryAt {
   readonly path: string;
 }
 
-/** What follows the files of a vault: told after an entry has moved or is gone, a folder for everything in it. */
+/**
+ * What follows the files of a vault: told after an entry has moved or is gone, a folder for everything in it. `gone`
+ * also comes where a new file is made: whatever is left of an earlier one of that name is not about it.
+ */
 export interface EntryFollower {
   moved(from: VaultEntryAt, to: VaultEntryAt): Promise<void>;
   gone(at: VaultEntryAt): Promise<void>;
@@ -1410,7 +1413,7 @@ export class VaultManager {
     this.follower = follower;
   }
 
-  /** `to` null: it was deleted. The move or the deletion stands whatever becomes of it. */
+  /** `to` null: it was deleted, or is a new entry that shares only the name with an earlier one. The move or the deletion stands whatever becomes of it. */
   private async follow(from: VaultEntryAt, to: VaultEntryAt | null): Promise<void> {
     await (to === null ? this.follower?.gone(from) : this.follower?.moved(from, to))?.catch((error: unknown) => console.warn('[vault]', error));
   }
@@ -1440,9 +1443,16 @@ export class VaultManager {
   }
 
   /** `make` writes the file at `relativePath`, a new one without the comments of an earlier file of its name. */
-  private making<T>(vaultId: string, relativePath: string, make: () => Promise<T>): Promise<T> {
+  private async making<T>(vaultId: string, relativePath: string, make: () => Promise<T>): Promise<T> {
     const held = (): void => this.commentsLeft({ kind: 'not_set_aside', vaultId, path: relativePath, commentFile: reviewSidecarPathFor(relativePath) });
-    return this.comments.creating(this.resolveInVault(relativePath, vaultId), make, held);
+    const file = this.resolveInVault(relativePath, vaultId);
+    const isNew = !fs.existsSync(file);
+    const made = await this.comments.creating(file, make, held);
+    if (isNew) {
+      // The earlier note of this name may have been deleted outside Drey, where nobody heard of it.
+      await this.follow({ vaultId, path: relativePath }, null);
+    }
+    return made;
   }
 
   /** The comments of a copied file, or of the files in a copied folder. */
@@ -1553,8 +1563,10 @@ export class VaultManager {
       }
     }
     await this.copyComments({ rel: srcRel, vaultId: srcVault.id }, { from: src, to: dest, toRel: this.toRelative(dest, destVault.id) }, folder);
-    this.ownWrites?.recordStructural(destVault.id, this.toRelative(dest, destVault.id));
-    return this.toRelative(dest, destVault.id);
+    const copied = this.toRelative(dest, destVault.id);
+    this.ownWrites?.recordStructural(destVault.id, copied);
+    await this.follow({ vaultId: destVault.id, path: copied }, null);
+    return copied;
   }
 
   /** Copies an entry next to itself, always with a `" copy"` suffix. */

@@ -30,6 +30,8 @@ export type UndoOutcome =
 export interface ChangeStepsIpc {
   /** The open steps of a note, oldest first. */
   listChangeSteps(at: ChangeStepsAt): Promise<readonly ChangeStep[]>;
+  /** Where the note of a step is now, also after a rename; null: the text before it is not kept any more. */
+  findChangeStep(stepId: string): Promise<ChangeStepsAt | null>;
   undoChangeSteps(request: UndoRequest): Promise<UndoOutcome>;
   /** The changes stay: the steps are forgotten, the note is not touched. */
   finishChangeSteps(at: ChangeStepsAt, range: StepRange): Promise<void>;
