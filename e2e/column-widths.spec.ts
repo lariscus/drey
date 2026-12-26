@@ -23,10 +23,13 @@ const columns = (page: Page): Locator => page.locator('app-pane-pager .column');
 const tabs = (page: Page): Promise<string[]> => page.locator('app-band-bar .strip .tab .name').allTextContents();
 const widths = (page: Page): Promise<number[]> => columns(page).evaluateAll((all) => all.map((column) => Math.round(column.getBoundingClientRect().width)));
 
-/** Where the first paragraph shown in the left column starts. */
+/**
+ * Where the first paragraph shown in the left column starts. A scroll position is a whole pixel and a line's place is
+ * not: the paragraph at the top may stand a fraction above the edge, and the one after it moves when it wraps anew.
+ */
 const topLine = (page: Page): Promise<{ text: string; top: number }> =>
   columns(page).first().evaluate((column) => {
-    const from = column.querySelector('.cm-scroller')!.getBoundingClientRect().top;
+    const from = column.querySelector('.cm-scroller')!.getBoundingClientRect().top - 2;
     const line = [...column.querySelectorAll('.cm-line')].find((el) => el.getBoundingClientRect().top >= from && el.textContent!.startsWith('Paragraph'))!;
     return { text: line.textContent!.slice(0, 14), top: line.getBoundingClientRect().top };
   });

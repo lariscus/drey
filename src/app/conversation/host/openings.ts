@@ -31,6 +31,10 @@ export class Opening implements ChatAt {
   unclear = false;
   /** The call that takes the target there; null once it is over. Until then the target may still be in another chat. */
   arriving: Promise<void> | null = null;
+  /** The chat's thread is being read again; null once that is over. */
+  rereading: Promise<void> | null = null;
+  /** The thread changed while it was being read: one more read follows. */
+  changedMeanwhile = false;
 
   constructor(
     readonly no: number,
@@ -82,6 +86,10 @@ export class Openings {
     /** The target runs a turn by itself. */
     private readonly runs: (target: string) => boolean,
   ) {}
+
+  has(target: string): boolean {
+    return this.current.has(target);
+  }
 
   at(target: string): Opening {
     return this.current.get(target) ?? this.move(target, 'newest');

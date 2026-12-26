@@ -166,7 +166,9 @@ export const test = base.extend<DreyFixtures>({
   userDataDir: async ({}, use) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drey-e2e-'));
     await use(dir);
-    fs.rmSync(dir, { recursive: true, force: true });
+    // On Windows the app's helper processes and the virus scanner let go of files a moment after the app has ended, and
+    // neither tells it: the call itself tries again (about 3 s in all), then fails as before.
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   },
 
   seedVault: [{}, { option: true }],

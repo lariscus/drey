@@ -132,8 +132,28 @@ export class TargetState {
     return this.read(this.move(id, 'newest', topic), setTopic);
   }
 
-  /** Reads the thread again, the target's chat having changed by itself. */
+  /**
+   * Reads the thread again, the target's chat having changed by itself. A read under way may have been answered before
+   * the change: one more follows it, however many changes come meanwhile.
+   */
   async readAgain(id: string): Promise<void> {
+    if (!this.openings.has(id)) {
+      return;
+    }
+    const opening = this.openings.at(id);
+    const running = opening.arriving ?? opening.rereading;
+    if (running === null) {
+      opening.rereading = this.reread(id).finally(() => (opening.rereading = null));
+      await opening.rereading;
+    } else if (!opening.changedMeanwhile) {
+      opening.changedMeanwhile = true;
+      await running.catch(() => undefined);
+      opening.changedMeanwhile = false;
+      await this.readAgain(id);
+    }
+  }
+
+  private async reread(id: string): Promise<void> {
     const target = this.byId(id);
     // Never replace the thread under a send that is still on its way; a conversation that runs its turn itself
     // (`sendTurn`) keeps the thread current throughout.

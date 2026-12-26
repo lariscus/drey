@@ -159,6 +159,7 @@ export default tseslint.config(
           'packages/companion/tsconfig.json',
           'packages/code-facts/tsconfig.json',
           'packages/architecture-check/tsconfig.json',
+          'tsconfig.e2e.json',
         ],
         tsconfigRootDir: import.meta.dirname,
       },
