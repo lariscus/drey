@@ -34,6 +34,13 @@ describe('how the lint is divided', () => {
     expect(parts.length).toBeGreaterThan(1);
   });
 
+  it('the specs of the built app can be linted too: each has a project', () => {
+    const homes = homesOf(ts, root, projectsOf(config));
+    const specs = lintedFiles(root, ['e2e']);
+    expect(specs.length).toBeGreaterThan(50);
+    expect(specs.filter((file) => !homes.has(file))).toEqual([]);
+  });
+
   it('a change that touches a promise takes its importers in, another change does not', () => {
     const importersOf = (file) => (file === 'a.ts' ? ['x.ts', 'b.ts'] : ['y.ts']);
     expect(withImporters(['a.ts', 'b.ts'], ['a.ts'], importersOf)).toEqual(['a.ts', 'b.ts', 'x.ts']);
