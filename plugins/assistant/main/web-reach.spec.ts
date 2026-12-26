@@ -15,7 +15,7 @@ describe('webReachText: why the call has nothing of the web, and how the owner g
     ['no tool loop', { ready: ALL, closed: 'no-tools' }, ['runs no tools', 'Settings → Assistant → Model']],
     ['private notes were read', { ready: ALL, closed: 'private' }, ['private notes were read', 'new conversation']],
     ['private notes were read and nothing is set up', { ready: NONE, closed: 'private' }, ['private notes were read']],
-    ['a comment thread or a review', { ready: ALL, closed: 'note-only' }, ["in the Assistant's chat"]],
+    ['a comment thread or a review', { ready: ALL, closed: 'note-only' }, ["in Drey's chat panel"]],
     ['on, but only pages can be read', { ready: { ...ALL, webSearch: false }, closed: null }, ['without a search', '"Web search" in Settings']],
     ['off, and only a server is set up', { ready: { ...NONE, servers: true }, closed: 'button' }, ["the tools of the owner's MCP servers", 'Web search is not set up yet']],
   ])('%s: says so, never that Drey cannot, and gives no such detail from memory', (_case, web, says) => {

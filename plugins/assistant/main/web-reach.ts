@@ -49,7 +49,7 @@ function closedText({ ready, closed }: WebReach): string | null {
     return `not set up. The owner switches on ${SEARCH_SETTING}, then ${BUTTON}, and asks again.`;
   }
   if (closed === 'note-only') {
-    return `not part of a comment thread or a review. The owner can ask in the Assistant's chat, with ${BUTTON} on.`;
+    return `not part of a comment thread or a review. The owner can ask in Drey's chat panel, with ${BUTTON} on.`;
   }
   if (closed === 'button') {
     return buttonOff(ready);

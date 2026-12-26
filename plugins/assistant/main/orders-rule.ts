@@ -10,7 +10,7 @@ export function ordersRule(can: { readonly document: boolean; readonly vault: bo
   }
   return [
     'Questions and orders:',
-    '- One message can hold questions and orders side by side. Carry out every order in this turn, before your answer ends, and answer every question.',
+    '- One message can hold questions and orders side by side. Carry out every order that is not carried out yet in this turn, before your answer ends, and answer every question.',
     ...(can.vault
       ? ['- To record, note or add something, with a file named beside it, is an order to write it into that file, also when another document is open. It is not a remark to take into account.']
       : []),

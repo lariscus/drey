@@ -22,7 +22,7 @@ const workspace = (sources: Record<string, 'none' | 'local'>, folders: Record<st
 
 function drey(over: Partial<DreyNow> = {}, rules: AccessWorkspace = workspace({}, {})) {
   const mcp = new PluginMcpTools(() => undefined);
-  const guides = createGuides(() => undefined, { vaults: () => [HOME, NOTES], access: () => vaultAccessOf([rules], false), config: () => DEFAULT_APP_CONFIG, plugins: () => [], ...over }, mcp);
+  const guides = createGuides(() => undefined, { assistant: () => 'Assistant', vaults: () => [HOME, NOTES], access: () => vaultAccessOf([rules], false), config: () => DEFAULT_APP_CONFIG, plugins: () => [], ...over }, mcp);
   return { mcp, about: (vaultIds: readonly string[]) => guides.read({ argsJson: '{"id":"drey"}', vaultIds }) };
 }
 
@@ -59,6 +59,22 @@ describe('the folders in the guide of Drey', () => {
       expect(await about(['v1', 'n1'])).toContain('"My notes"');
     });
     expect(await about(['v1', 'n1'])).not.toContain('My notes');
+  });
+});
+
+describe('the name of the Assistant in the guide of Drey', () => {
+  it('is the one in force when the guide is read, also where the settings carry it', async () => {
+    let name = 'Nova';
+    const { about } = drey({ assistant: () => name });
+    const named = await about(['v1']);
+    expect(named).toContain("Drey's Assistant, the one the owner talks to in Drey's chat, goes by the name Nova here.");
+    expect(named).toContain('*Nova access*');
+    expect(named).toContain('chats with Nova: chats/');
+    expect(named).not.toContain('*Assistant access*');
+    name = 'Assistant';
+    const shipped = await about(['v1']);
+    expect(shipped).toContain('*Assistant access*');
+    expect(shipped).not.toContain('goes by the name');
   });
 });
 

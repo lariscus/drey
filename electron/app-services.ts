@@ -386,7 +386,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   // ADR-0175: what a model may read about Drey and its plugins, in a call of the Assistant's and over MCP.
   const guides = createGuides(
     (message) => consoleLog(message, 'warn'),
-    { vaults: () => turnProject.listVaults(), access: () => readPoint.access(false), config: () => appConfig.get(), plugins: () => host.listForRenderer() },
+    { assistant: () => i18n.t('conversation.title'), vaults: () => turnProject.listVaults(), access: () => readPoint.access(false), config: () => appConfig.get(), plugins: () => host.listForRenderer() },
     pluginMcpTools,
   );
   // req-883 (ADR-0133): the tool groups plugins register once, for the calls that name them and for the MCP server.

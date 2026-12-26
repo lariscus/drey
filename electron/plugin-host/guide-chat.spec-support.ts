@@ -96,7 +96,7 @@ export async function chatWithGuides({ caps = {}, limitMs }: { readonly caps?: P
   const log: string[] = [];
   const guides = new GuideRegistry((message) => void log.push(message), limitMs);
   const plugins = [{ name: 'Tags', description: 'Colors #tags.', status: 'active' as const }, { name: 'Terminal', description: 'A terminal.', status: 'disabled' as const }];
-  registerDreyGuides(guides, { vaults: () => VAULTS, access: () => readPoint.access(false), config: () => DEFAULT_APP_CONFIG, plugins: () => plugins }, ['docs/manual/manual.md']);
+  registerDreyGuides(guides, { assistant: () => 'Assistant', vaults: () => VAULTS, access: () => readPoint.access(false), config: () => DEFAULT_APP_CONFIG, plugins: () => plugins }, ['docs/manual/manual.md']);
   const settings = new Map<string, unknown>();
   const ends: Array<() => void> = [];
   const { ctx, handlers } = pluginContext(guides, 'tags', settings, ends);

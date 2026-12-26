@@ -2,11 +2,14 @@
  * The guide `drey` (ADR-0175): what Drey is, where things are and what a model can do here. Prompt text. The folders
  * and the plugins are the ones of this moment; how something is done by hand stands in the manual, not here.
  */
+import { DEFAULT_STANDING_NAMES } from '../../shared/i18n';
 import { untrustedBlock } from '../../shared/llm';
 import type { PluginGuide } from '../../shared/plugin-api';
 
 /** What the text reads of the running Drey. Folder names are the owner's words. */
 export interface DreyFacts {
+  /** The name the Assistant goes by: the shipped one, the owner's, or the one a plugin gave it. */
+  readonly assistant: string;
   /** The folders of the open workspace's main folder, relative to it; null: one that not every model may read, which is not named. */
   readonly folders: { readonly daily: string | null; readonly templates: string | null; readonly prompts: string | null; readonly chats: string | null };
   /** The notes folder beside every project, when one is chosen; its name and folders null as above. */
@@ -17,6 +20,7 @@ export interface DreyFacts {
 
 const PLUGIN_LINE_MAX = 160;
 const PLUGIN_NAME_MAX = 60;
+const SHIPPED = DEFAULT_STANDING_NAMES['pia'];
 
 const UNNAMED = 'a folder that not every model may read, so it is not named here';
 const DAY = '<year>/<month>/<YYYY-MM-DD>.md';
@@ -42,21 +46,21 @@ const WRITE = `## Writing into notes
 - A section runs from one heading to the next. Search, tags and tasks count by section.
 - Besides ordinary Markdown Drey shows callouts (\`> [!note]\`), \`==highlight==\`, footnotes, math in \`$…$\`, and diagrams in a \`mermaid\` or \`plantuml\` code block.`;
 
-const CAN = `## What you can do
+const canDo = (assistant: string): string => `## What you can do
 
 - In this conversation you can do exactly what your tools do. What none of them does, you cannot do: say so, and tell the owner where he does it himself (guide \`manual\`).
 - You cannot change settings, install or switch on plugins, or open another workspace.
-- Folders are open to you as the owner set it (*Allow*, *Private*, *Deny*, in Settings, Workspace, *Assistant access*). A refusal of a tool is his decision: do not look for a way around it. Never guess what a closed folder holds.
+- Folders are open to you as the owner set it (*Allow*, *Private*, *Deny*, in Settings, Workspace, *${assistant} access*). A refusal of a tool is his decision: do not look for a way around it. Never guess what a closed folder holds.
 - What becomes of a change you make stands in the descriptions of your tools and in their answers. The owner can set for the Assistant whether it may change notes, and whether a new note or a move is asked first (Settings, Assistant, *Tools*), and for other programs whether he is asked before each change (Settings, MCP server). A deletion is always asked.
 - Settings pages: Appearance, Assistant, Daily notes, Keyboard shortcuts, MCP server, Spelling, Workspace, Panels and plugins, About, and a page of its own for some plugins, such as Tags.`;
 
-function foldersBlock({ folders, notes }: DreyFacts, vaultIds: readonly string[]): string {
+function foldersBlock({ assistant, folders, notes }: DreyFacts, vaultIds: readonly string[]): string {
   const at = (folder: string | null, below = ''): string => (folder === null ? UNNAMED : `${folder}/${below}`);
   const lines = [
     `daily notes: ${at(folders.daily, DAY)}`,
     `templates: ${at(folders.templates)}`,
     `saved prompts: ${at(folders.prompts)}`,
-    `chats with the Assistant: ${at(folders.chats)}`,
+    `chats with ${assistant}: ${at(folders.chats)}`,
   ];
   const reached = notes !== null && vaultIds.includes(notes.vaultId);
   // Its name is one of the owner's vaults: only for a call that reaches it, and when every model may read there.
@@ -69,6 +73,9 @@ function foldersBlock({ folders, notes }: DreyFacts, vaultIds: readonly string[]
   }
   return `${block}\n\nNew daily notes do not go to the main folder but to ${reached ? UNNAMED : 'a folder that this conversation does not reach'}.`;
 }
+
+/** Said only where the Assistant has a name of its own. */
+const namedAs = (assistant: string): string[] => (assistant === SHIPPED ? [] : [`Drey's Assistant, the one the owner talks to in Drey's chat, goes by the name ${assistant} here. In the settings and the manual it is "the Assistant".`]);
 
 /** Words of a manifest as a part of one line. */
 function short(text: string, max: number): string {
@@ -85,8 +92,9 @@ export function dreyGuide(facts: () => DreyFacts): PluginGuide {
     id: 'drey',
     when: 'what Drey is, where things are, what you can and cannot do here, which plugins are on',
     text: ({ vaultIds }) => {
-      const now = facts();
-      return [WHAT, foldersBlock(now, vaultIds), WRITE, CAN, pluginLines(now.plugins)].join('\n\n');
+      const read = facts();
+      const now = { ...read, assistant: short(read.assistant, PLUGIN_NAME_MAX) };
+      return [WHAT, ...namedAs(now.assistant), foldersBlock(now, vaultIds), WRITE, canDo(now.assistant), pluginLines(now.plugins)].join('\n\n');
     },
   };
 }

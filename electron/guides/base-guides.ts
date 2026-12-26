@@ -12,6 +12,8 @@ import { GuideRegistry } from './guide-registry';
 import { manualGuide } from './manual-guide';
 
 export interface DreyNow {
+  /** The name the Assistant goes by now. */
+  readonly assistant: () => string;
   /** The vaults of the running turn, of the workspace in front outside one. */
   readonly vaults: () => readonly VaultStatus[];
   /** What a model without the right to *Private* may read: a guide is the same for every reader. */
@@ -33,7 +35,7 @@ export function registerDreyGuides(guides: Pick<GuideRegistry, 'registerBase'>, 
   guides.registerBase(manualGuide(() => firstOf(manual)));
 }
 
-function factsOf({ vaults, access, config, plugins }: DreyNow): DreyFacts {
+function factsOf({ assistant, vaults, access, config, plugins }: DreyNow): DreyFacts {
   const { daily, templates } = config();
   const listed = vaults();
   const main = listed.find(({ active }) => active);
@@ -44,6 +46,7 @@ function factsOf({ vaults, access, config, plugins }: DreyNow): DreyFacts {
   const inMain = openIn(main);
   const inNotes = openIn(notes);
   return {
+    assistant: assistant(),
     folders: { daily: inMain(daily.dir), templates: inMain(templates.dir), prompts: inMain(templates.promptsDir), chats: inMain(main?.chatsDir ?? DEFAULT_CHATS_DIR) },
     notes:
       notes === undefined
