@@ -4,6 +4,7 @@ import type { ContextDraft, ConversationTarget, ConversationThread, TurnHandle, 
 import { runTargetTurn } from '../../../../shared/conversation';
 import type { ConversationPanelApi } from '../panel-api';
 import { hostParts } from './composer-fixtures';
+import { chatThread, world } from './draft-world';
 import { createTargetController } from './targets';
 import { fixture, thread } from './targets-fixture';
 import { targetTurns } from './turn-fake';
@@ -64,6 +65,41 @@ describe('createTargetController', () => {
     expect(c.thread()?.title).toBe('Other note');
     c.destroy();
     expect(f.threadListenerCount()).toBe(0);
+  });
+
+  it('reads once more for the changes that came while a read was running, the first one or a later one', async () => {
+    const w = world();
+    w.targets.select('t.p');
+    w.change();
+    w.change();
+    expect(w.reads).toHaveLength(1);
+    w.reads[0]!.resolve(chatThread('a.md', { title: 'before' }));
+    await settle();
+    expect(w.reads).toHaveLength(2);
+    w.change();
+    w.change();
+    w.reads[1]!.resolve(chatThread('a.md', { title: 'after' }));
+    await settle();
+    expect([w.targets.thread()?.title, w.reads.length]).toEqual(['after', 3]);
+    w.reads[2]!.resolve(chatThread('a.md', { title: 'last' }));
+    await settle();
+    expect([w.targets.thread()?.title, w.reads.length]).toEqual(['last', 3]);
+  });
+
+  it('a read of a chat he left holds up no change of the next one', async () => {
+    const w = world();
+    w.targets.select('t.p');
+    w.reads[0]!.resolve(chatThread('a.md'));
+    await settle();
+    w.change(); // never answered
+    void w.targets.openThread('b.md');
+    await settle();
+    w.reads[2]!.resolve(chatThread('b.md', { title: 'before' }));
+    await settle();
+    w.change();
+    w.reads[3]!.resolve(chatThread('b.md', { title: 'after' }));
+    await settle();
+    expect(w.targets.thread()?.title).toBe('after');
   });
 
   it("req-944: sends the composer's chips and attachments — the note's block; a `vault` chip of an old caller gathers nothing", async () => {
