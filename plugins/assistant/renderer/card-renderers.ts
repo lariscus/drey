@@ -19,6 +19,7 @@ import { createCardRows } from './card-rows.js';
 import { createQuestionCards, type QuestionSink } from './chat-questions.js';
 import { taskListNode } from './task-block.js';
 import { createViewCards } from './view-card.js';
+import { webCardRenderer, WEB_RENDERER, type WebSwitch } from './web-card.js';
 import { MODEL_CHAT } from '../shared/ask.js';
 
 export type { ContextChipData, QuestionData, QuestionSendData, TaskBlockData, ViewProposalData, WrittenData } from './card-data.js';
@@ -35,6 +36,7 @@ export const CARD_RENDERER = {
   view: 'assistant.view-proposal',
   question: 'assistant.question',
   send: 'assistant.question-send',
+  web: WEB_RENDERER,
 } as const;
 
 /**
@@ -85,7 +87,7 @@ function sinkOf(context: ConversationCardContext): QuestionSink {
 }
 
 /** The renderers, over one plugin's session state. */
-export function assistantCardRenderers(api: DreyPluginApi): ConversationCardRenderer[] {
+export function assistantCardRenderers(api: DreyPluginApi, web: WebSwitch): ConversationCardRenderer[] {
   const contexts = new CardContexts();
   const rerender = (key: string): void => contexts.of(key)?.rerender();
   const open = new Set<string>();
@@ -179,5 +181,6 @@ export function assistantCardRenderers(api: DreyPluginApi): ConversationCardRend
         return held(data.group, context, questions.sendBar(data.group, data.questions, sinkOf(context)));
       },
     },
+    webCardRenderer(api, DRAWN_TARGETS, web),
   ];
 }

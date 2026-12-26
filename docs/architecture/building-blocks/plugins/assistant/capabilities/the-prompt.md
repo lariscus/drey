@@ -14,7 +14,7 @@ You ask the third question about `winter-mode.md`: "Is ten centimetres of snow r
 
 Three things are not obvious.
 
-**What stays the same comes first, what is new comes last.** Many providers keep the beginning of a prompt ready and charge less for it when the next one starts in the same way. So nothing that changes from question to question may be in the instructions. The date is there without the time, and the number of open comments is in your message, not above.
+**What stays the same comes first, what is new comes last.** Many providers keep the beginning of a prompt ready and charge less for it when the next one starts in the same way. So nothing that changes from question to question may be in the instructions, nor in the descriptions of the tools, which stand even before them. The date is there without the time, and the number of open comments is in your message, not above.
 
 **A long note is named, not sent.** Your message says that `winter-mode.md` is open, that it is a Markdown note of 400 lines, and whether it has changes you have not saved. The model reads what it needs with `vault_read`, and that tool gives it the text you see in the tab. Attached files are named in the same way. So a long note does not fill the prompt when the question is about one paragraph.
 
@@ -64,7 +64,7 @@ flowchart TB
 
 | Layer | Says |
 |---|---|
-| Companion | Who is speaking in a question or a reply about an ordinary note. Without Crew it is the short built-in identity of Drey's own assistant (`SEED_IDENTITY`), which claims no memory. With Crew it is Pia, with what she knows about you. |
+| Companion | Who is speaking in a question or a reply about an ordinary note. Without Crew it is the short built-in identity of Drey's own assistant (`seedIdentity`), with the name from Settings, which claims no memory. With Crew it is Pia, with what she knows about you. |
 | Architect (`conceptArchitect`) | Who is speaking on a concept note, and how a concept is worked out. Its last step, building, goes along only while `build` is offered. |
 | Role | What this conversation is: a question about a note or a question without one. In a review (`REVIEW_SYSTEM`) it says who is speaking: the reviewer of this document. |
 | Your instructions | Only for the architect and the reviewer: what you wrote on your page in Crew for everybody who writes for you. In the other cases it is among the companion's parts. |
@@ -72,7 +72,7 @@ flowchart TB
 | Working with notes (`noteVoice`) | How to write, how to review, when to draw a diagram |
 | Surroundings (`buildDateNote` and the vaults) | The date, the vaults and what is open to the model there |
 | Tools, and rules for them | One line for each kind of tool in this request, and when it asks you first |
-| The web (`webReachText`) | Only when this request cannot search the web: why (the **Web** button is off, nothing is set up, private notes were read, a comment thread or a review, a connection without tools) and how you get there. It names no tool. Without it a model says that Drey cannot search at all, and answers with dates from memory. |
+| The web (`webReachText`) | Only when this request cannot search the web: why (the **Web** button is off, nothing is set up, private notes were read, a comment thread or a review, a connection without tools) and how you get there. It names no tool but `needs_web`, where that one goes along. Without it a model says that Drey cannot search at all, and answers with dates from memory. |
 | Links | How to write a link to a note |
 
 **3. The conversation is read from the chat note** and turned back into messages. If Drey still has a message of yours in memory (`ChatSessions`), it sends the same text again, with one line in place of the note. Otherwise, or if one of its files is now closed to this model, `replayUserTurn` builds the message again. It reads the files anew, and names the long ones that the model can read itself. A model without tools never gets a message that only names a file: it is built again with the text. The model's answers always come from the chat note. Long results of tools are cut to 2,000 characters, with a remark that the tool can be called again. The model's own thinking is not sent again, and an old picture is only mentioned. The full list is on [Conversations](../../../../capabilities/conversations/what-the-model-remembers.md#what-is-sent-again).
@@ -105,7 +105,7 @@ If no size is set for a model in Settings, Drey assumes (`defaultContextWindow`)
 | Rule | Why | Held by |
 |---|---|---|
 | **Name a tool only if it goes along.** Text about a tool belongs into `systemLayers`, with a check for this tool. | The model would promise something and then fail, or claim that it had done it. | `system-prompt.spec.ts` for tools in general, `engine.spec.ts` for the web, `chat-engine-one-note.spec.ts` for a tool server that is not connected, `chat-engine-companion.spec.ts` for Pia's journal |
-| **Nothing that changes from question to question belongs into the instructions.** | The provider could no longer reuse its work. Every question would be slower and cost more. | `system-prompt.spec.ts` compares two times of one day, `context-assembler.spec.ts` two different messages |
+| **Nothing that changes from question to question belongs into the instructions.** | The provider could no longer reuse its work. Every question would be slower and cost more. | `system-prompt.spec.ts` compares two times of one day, `context-assembler.spec.ts` two different messages, `chat-engine.spec.ts` the tools of two turns |
 | **One identity, and it comes first.** The companion, the architect and the reviewer never speak in the same request. | A model that reads two descriptions of itself answers as a mixture: the architect becomes a helper. | `chat-engine-companion.spec.ts`, "who answers" |
 | **Of the companion, the architect and the reviewer get two parts by name:** your instructions, and what earlier work learned. | Her character, her memory of you or her journal would speak in their place. | `chat-engine-companion.spec.ts`, "what earlier work learned" |
 | **Never cut who the model is, or what you just wrote.** | An answer to half a question is worse than a refusal. | `context-assembler.spec.ts` |

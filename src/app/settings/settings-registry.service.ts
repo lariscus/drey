@@ -211,6 +211,7 @@ function withWorkspaceCards(page: SettingsCategory, cards: readonly WorkspaceSet
 const MOVED_PAGES: Readonly<Record<string, { readonly category: string; readonly section: string }>> = {
   llm: { category: 'assistant', section: 'model' },
   tools: { category: 'assistant', section: 'tools' },
+  web: { category: 'assistant', section: 'web' },
   updates: { category: 'about', section: 'updates' },
   // req-494: a project is a workspace — the old Projects links open Settings → Workspace.
   projects: { category: 'vault', section: 'workspaces' },
@@ -259,6 +260,7 @@ function coreCategories(i18n: I18nService, workspaceNav: WorkspaceSettingsNav): 
       component: SettingsAssistant,
       group: 'core',
       sections: [
+        { id: 'name', label: i18n.t('settings.assistant.section.name') },
         { id: 'model', label: i18n.t('settings.assistant.section.model') },
         { id: 'tools', label: i18n.t('settings.assistant.section.tools') },
         { id: 'web', label: i18n.t('settings.assistant.section.web') },

@@ -73,6 +73,7 @@ export function readChatNoteFrontmatter(noteText: string): ChatNoteFrontmatter {
     note: scalar('note'),
     ...(scalar('readPrivate') === 'true' ? { readPrivate: true as const } : {}),
     ...('readForeign' in fields ? { readForeign: foreignIn(fields['readForeign']!) } : {}),
+    ...(scalar('effort') === null ? {} : { effort: scalar('effort')! }),
   };
 }
 

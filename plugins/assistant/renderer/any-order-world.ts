@@ -101,7 +101,7 @@ export async function anyOrderWorld(pick: (n: number) => number) {
     noteDoc: () => null,
     noteBody: async () => 'Body.',
     scratchBody: () => null,
-    externalTools: async () => false,
+    externalTools: async () => ({ external: false, webSearch: false }),
     listVaults: async () => [],
   } as unknown as AssistantPorts;
   const state = new AssistantState(ports, createAssistantShared(ports));

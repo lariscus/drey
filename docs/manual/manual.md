@@ -744,6 +744,10 @@ model the rest of Drey works as before. To use it, connect a model first (see
 [AI providers](#10-ai-providers)), then open the **Assistant** panel with its
 icon in the right dock.
 
+You can give it a **name** in Settings → Assistant → *Name*. It stands in chats and
+comments, and the Assistant answers to it. Comments it signed with another name
+remain its own. If a plugin has set the name, the field is grey and says so.
+
 ### Asking
 
 Type into the field at the bottom and press `Enter`; `Shift+Enter` starts a new
@@ -761,7 +765,11 @@ line.
   workspace.
 - **Prompts** you saved are listed when you type `/`; see
   [Templates and prompts](#8-templates-and-prompts).
-- **The model** can be changed in the menu under the field.
+- **The model** can be changed in the menu under the field. **Effort** in the same
+  menu says how much the model thinks and writes: *Low*, *Medium* or *High*. Drey
+  uses *Medium* for chats and changes and *High* for reviews and concepts. A level
+  you pick holds for that chat. Models without such a setting show no levels; for
+  a local or OpenAI-compatible server a level is sent only once you pick one.
 - **The microphone** starts Windows voice typing (`Win+H`). Your Windows
   settings decide where the speech is recognized. The button exists on Windows
   only.
@@ -992,7 +1000,12 @@ Once one of them is on, a **globe** appears under the message field. It decides
 for each question: off, and nothing leaves your computer through a tool; on, and
 the Assistant may search, read pages and use your MCP servers. With *Ask every
 time* you see each search before it is sent. When an answer needs the web and the
-globe is off, the Assistant says so instead of giving dates or prices from memory.
+globe is off, the Assistant says so instead of giving dates or prices from memory,
+and a button stands under the answer: **Turn on Web and ask again** switches the
+globe on and sends the same question once more. The new answer takes the place of
+the old one, unless the old one already changed something: then it stays, and the
+new one follows below. If no search is set up, the button is **Set up web search**
+and opens this page. A conversation that has read private notes has no such button.
 
 ### MCP servers for the Assistant
 
@@ -1550,7 +1563,7 @@ setting on any page. `Esc` closes the settings.
 | Page | What you set there |
 | --- | --- |
 | [Appearance](#settings-appearance) | theme, colors, font, text size, tabs, PlantUML |
-| Assistant | the [model](#10-ai-providers), [tools, web and MCP servers](#11-tools-and-mcp), [default prompts](#writing-rules) |
+| Assistant | its [name](#9-the-assistant), the [model](#10-ai-providers), [tools, web and MCP servers](#11-tools-and-mcp), [default prompts](#writing-rules) |
 | Daily notes | whether today's note opens at the start, the entry block |
 | [Keyboard shortcuts](#settings-keyboard-shortcuts) | the keys of every command |
 | MCP server | [access for other programs](#mcp-server) |

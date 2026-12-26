@@ -14,6 +14,7 @@ export interface ChatFrontmatterPatch {
   readonly model?: string;
   readonly provider?: string;
   readonly session?: string | null;
+  readonly effort?: string | null;
   readonly title?: string;
   /** D-293: a turn read a *Private* folder; never taken back. */
   readonly readPrivate?: true;
@@ -83,14 +84,8 @@ function patchLf(noteText: string, patch: ChatFrontmatterPatch): string {
   if (patch.readForeign !== undefined) {
     doc.set('readForeign', oneLine(doc, patch.readForeign));
   }
-  if (patch.session === null) {
-    // Cleared (truncate) — remove the key entirely rather than writing `session: null`.
-    if (doc.has('session')) {
-      doc.delete('session');
-    }
-  } else if (patch.session !== undefined) {
-    setScalar(doc, 'session', patch.session, false);
-  }
+  setOrDrop(doc, 'session', patch.session);
+  setOrDrop(doc, 'effort', patch.effort);
   // Nothing went into an empty block: the YAML would be written as `null`.
   return doc.contents === null ? noteText : `---\n${yamlText(doc)}---\n${noteText.slice(block.end)}`;
 }
@@ -118,6 +113,17 @@ function quotedScalar(value: string): Scalar {
   const node = new Scalar(value);
   node.type = Scalar.QUOTE_DOUBLE;
   return node;
+}
+
+/** Undefined leaves the key; null removes it rather than writing `key: null`. */
+function setOrDrop(doc: Document, key: string, value: string | null | undefined): void {
+  if (value === null) {
+    if (doc.has(key)) {
+      doc.delete(key);
+    }
+  } else if (value !== undefined) {
+    setScalar(doc, key, value, false);
+  }
 }
 
 function setScalar(doc: Document, key: string, value: string, quoted: boolean): void {

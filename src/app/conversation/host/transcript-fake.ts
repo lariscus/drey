@@ -10,6 +10,7 @@ export function fakeTranscriptApi(): { readonly api: Pick<DreyPluginApi, 'ui' | 
   let last: readonly TranscriptEntry[] = [];
   const api = {
     ui: {
+      icon: () => document.createElement('span'),
       createTranscript: () => ({
         element: document.createElement('div'),
         update: (entries: readonly TranscriptEntry[]) => {

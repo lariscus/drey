@@ -35,6 +35,7 @@ const THREAD_TEXTS = {
   failed: 'blender_bridge.thread.failed',
   left: 'blender_bridge.thread.left',
   busy: 'blender_bridge.thread.busy',
+  name: 'blender_bridge.speaker.assistant',
 } as const;
 
 const plugin: MainPluginModule = {

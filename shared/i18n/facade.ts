@@ -56,6 +56,10 @@ export interface I18nInstance extends I18n {
   catalog(): Catalog;
   /** req-724: sets standing names (`{pia}`); a blank value returns that name to its default. A call's own params win. */
   setNames(names: StandingNames): void;
+  /** The names the owner chose. One stands in place of the shipped name, and gives way to one `setNames` set. Blank: the shipped name. */
+  setDefaultNames(names: StandingNames): void;
+  /** Whether `setNames` set this name, so that the owner's own choice is not in force. */
+  isNameSet(slot: string): boolean;
   /** The standing names as they are now. */
   names(): Readonly<Record<string, string>>;
 }
@@ -68,6 +72,20 @@ export function createI18n(options: I18nOptions): I18nInstance {
   const extensionMessages = new Map<string, string>();
   const reported = new Set<string>();
   let names: Readonly<Record<string, string>> = DEFAULT_STANDING_NAMES;
+  const chosen = new Map<string, string>();
+  const set = new Map<string, string>();
+
+  const take = (into: Map<string, string>, next: StandingNames): void => {
+    for (const [slot, value] of Object.entries(next)) {
+      const text = typeof value === 'string' ? value.trim() : '';
+      if (text === '') {
+        into.delete(slot);
+      } else {
+        into.set(slot, text);
+      }
+    }
+    names = { ...DEFAULT_STANDING_NAMES, ...Object.fromEntries(chosen), ...Object.fromEntries(set) };
+  };
 
   const reportOnce = (key: string, error?: unknown): void => {
     if (reported.has(key)) {
@@ -145,19 +163,9 @@ export function createI18n(options: I18nOptions): I18nInstance {
     setMissingKeyReporter: (reporter) => {
       report = reporter;
     },
-    setNames: (next) => {
-      const merged: Record<string, string> = { ...names };
-      for (const [slot, value] of Object.entries(next)) {
-        const text = typeof value === 'string' ? value.trim() : '';
-        const fallback = DEFAULT_STANDING_NAMES[slot];
-        if (text !== '') {
-          merged[slot] = text;
-        } else if (fallback !== undefined) {
-          merged[slot] = fallback;
-        }
-      }
-      names = merged;
-    },
+    setNames: (next) => take(set, next),
+    setDefaultNames: (next) => take(chosen, next),
+    isNameSet: (slot) => set.has(slot),
     names: () => names,
   };
 }

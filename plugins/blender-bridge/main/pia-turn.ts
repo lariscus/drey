@@ -14,7 +14,7 @@
  * gets the tools and a notice in the thread instead of a silent failure.
  */
 import { assemble, budgetOf, type ChatMessage, type ContextLayer, type HistoryTurn, type LlmCapabilities, type LlmChatResult, type ToolSpec } from '../../../shared/llm';
-import { SEED_IDENTITY } from '../../../packages/companion/src';
+import { seedIdentity } from '../../../packages/companion/src';
 import type { CompanionLayer, CompanionLayersProvider } from '../../../shared/plugin-api';
 import { DROPPED_PICTURE_NOTE, blenderLayerText, pictureTurnText } from '../shared/prompt';
 import { toolSummary, type ThreadState } from '../shared/thread';
@@ -45,7 +45,7 @@ export interface TurnPorts extends RecordPorts {
   /** The thread changed (an entry, busy, a notice): the renderer reads it again. */
   changed(state: ThreadState): void;
   /** Catalog strings the thread shows (main side `ctx.i18n`). */
-  text(key: 'noTools' | 'noImages' | 'projectClosed' | 'failed' | 'bound' | 'scenePrivate' | 'left' | 'busy'): string;
+  text(key: 'noTools' | 'noImages' | 'projectClosed' | 'failed' | 'bound' | 'scenePrivate' | 'left' | 'busy' | 'name'): string;
 }
 
 /** What every model call of one turn shares. */
@@ -132,7 +132,7 @@ export class PiaTurnHost {
     }
     thread.binding.noteForeign(project.foreign === undefined ? [] : [project.foreign]);
     const provider = this.ports.companion();
-    const companionLayers: readonly CompanionLayer[] = (await provider?.layers({ readPrivate: thread.binding.mark }).catch(() => null)) ?? [{ id: 'identity', group: 'identity', text: SEED_IDENTITY }];
+    const companionLayers: readonly CompanionLayer[] = (await provider?.layers({ readPrivate: thread.binding.mark }).catch(() => null)) ?? [{ id: 'identity', group: 'identity', text: seedIdentity(this.ports.text('name')) }];
     const tools: ToolSpec[] = [...blenderTools(takesTickets), ...(provider?.tools ?? [])];
     const offered = new Set([...tools.map((t) => t.name), 'vault_read', 'vault_edit', 'vault_write', 'vault_list', 'vault_search']);
     const system: ContextLayer[] = [...companionLayers.filter((l) => l.tool === undefined || offered.has(l.tool)).map((l): ContextLayer => ({ id: l.id, group: l.group, text: l.text })), { id: 'blender', group: 'standing', text: blenderLayerText(project.project, project.closed) }];

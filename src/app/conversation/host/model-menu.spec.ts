@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ConversationModels, DreyPluginApi, ModelChoice } from '../../../../shared/plugin-api/renderer';
-import { modelLabel, modelRows, openModelMenu, type ModelMenuHost } from './model-menu';
+import { effortRows, modelLabel, modelRows, openModelMenu, type ModelMenuHost } from './model-menu';
 
 const WORDS: Record<string, string> = {
   'conversation.composer.target_model': "{name}'s model",
   'conversation.composer.model_picker': 'Model',
+  'conversation.composer.model_picker_of': 'Model · {source}',
   'conversation.composer.model_refused': 'The model was not changed',
   'conversation.composer.model_with_effort': '{model} · {effort}',
   'conversation.composer.no_model': 'No model set',
@@ -123,11 +124,19 @@ describe('the one model and effort menu (req-880; req-400, req-873)', () => {
     expect(picks).toEqual([{ effort: 'low' }]);
   });
 
+  it('says on the Default row which level it stands for, where the responder names it', () => {
+    const { api } = fakeApi();
+    const [first, ...levels] = effortRows(api, { ...EFFORT, effort: { ...EFFORT.effort!, default: 'Medium' } });
+    expect(first).toMatchObject({ id: null, detail: 'Medium' });
+    expect(levels.map((row) => row.detail)).toEqual(['', '']);
+    expect(effortRows(api, EFFORT)[0]?.detail).toBe('');
+  });
+
   it("the Assistant's menu: its provider as the head, no own-model row, a filter and a typed id", async () => {
     const { api } = fakeApi();
     const picks: ModelChoice[] = [];
     openModelMenu(api, anchor(), host(picks), ASSISTANT);
-    expect(document.querySelector('.assistant-picker-head')?.textContent).toBe('LM Studio (local)');
+    expect(document.querySelector('.assistant-picker-head')?.textContent).toBe('Model · LM Studio (local)');
     expect(labels()).toEqual(['qwen3', 'gemma']);
     const [filter, typed] = [...document.querySelectorAll<HTMLInputElement>('.assistant-picker-input')];
     filter!.value = 'qw';

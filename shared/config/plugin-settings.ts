@@ -1,13 +1,13 @@
 /** Cuts what a plugin may read out of the app config: field by field, so a new setting stays inside until it is named. */
 import type { AppSettings, MainAppSettings } from '../plugin-api';
-import { hasExternalTools } from './normalize';
+import { externalToolSources, hasExternalTools } from './normalize';
 import type { AppConfig } from './schema';
 
 export function windowSettingsOf({ llm, templates, tools }: AppConfig): AppSettings {
   return {
     llm: { enabled: llm.enabled, model: llm.model },
     templates: { dir: templates.dir, promptsDir: templates.promptsDir },
-    tools: { external: hasExternalTools(tools) },
+    tools: { external: hasExternalTools(tools), webSearch: externalToolSources(tools).webSearch },
   };
 }
 

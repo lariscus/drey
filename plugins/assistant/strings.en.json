@@ -61,7 +61,9 @@
   "assistant.ask.unrecorded": "This message carries something from a private folder, but the chat could not be saved. Nothing was sent.",
   "assistant.ask.history_unchecked": "The access lists could not be read, so the files this conversation carried cannot be checked. Continue it with a connection allowed to read private folders, or start a new conversation.",
   "assistant.composer.effort_refused": "The effort was not changed",
-  "assistant.responder.label": "Assistant",
+  "assistant.effort.high": "High",
+  "assistant.effort.low": "Low",
+  "assistant.effort.medium": "Medium",
   "assistant.attach.section_vault": "Workspace",
   "assistant.attach.section_computer": "This computer",
   "assistant.attach.vault_files": "Notes and files",
@@ -78,6 +80,8 @@
   "assistant.question.send_none": "Send answers",
   "assistant.question.count": "{done, number} of {total, number} answered",
   "assistant.question.count_none": "No answers yet",
+  "assistant.web.ask_again": "Turn on Web and ask again",
+  "assistant.web.set_up": "Set up web search",
   "assistant.thread.written": "{section} · written",
   "assistant.thread.comments_left": "{count, plural, one {# comment} other {# comments}} on {note}",
   "assistant.thread.comments_open": "Open the note",
@@ -85,7 +89,7 @@
   "assistant.thread.empty": "Start a chat. Attach a note or file to give it context.",
   "assistant.thread.empty_off": "Enable LLM features in Settings to get a reply.",
   "assistant.element_note.off": "Enable LLM features in Settings, then send the note again.",
-  "assistant.element_note.busy": "The Assistant is still answering. Send the note again when it is done.",
+  "assistant.element_note.busy": "{pia} is still answering. Send the note again when it is done.",
   "assistant.no_chats": "The chats could not be listed.",
   "assistant.speaker.assistant": "{pia}"
 }

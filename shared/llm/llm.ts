@@ -12,6 +12,8 @@
  * imports -- that file type-imports this one.
  */
 
+import type { EffortUse } from './effort';
+
 /** Anthropic's stop reason for an answer the model's context window ended. */
 export const CONTEXT_FULL = 'model_context_window_exceeded';
 
@@ -183,6 +185,8 @@ export interface LlmCapabilities {
   readonly modelListing: boolean;
   /** `options.attachments` images are sent as vision content parts. */
   readonly imageAttachments: boolean;
+  /** How `options.effort` is taken for the model of Settings; absent: the provider or that model takes none. */
+  readonly effort?: EffortUse;
 }
 
 /**

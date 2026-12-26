@@ -19,6 +19,7 @@ const QUESTIONS = [
 ];
 
 function setup() {
+  const search = { ready: true };
   const opened: string[] = [];
   const kept: string[] = [];
   const api = {
@@ -26,13 +27,14 @@ function setup() {
     documents: { open: (path: string) => (opened.push(path), Promise.resolve()) },
     backend: { invoke: () => Promise.resolve([]) },
     editor: { openHandOver: () => undefined },
+    commands: { run: (id: string, payload: unknown) => (opened.push(`${id} ${JSON.stringify(payload)}`), Promise.resolve()) },
     ui: {
       icon: () => document.createElement('span'),
       createQuestionCard: (view: never, callbacks: never) => createQuestionCard(view, { t: i18n.t.bind(i18n) }, callbacks),
       viewProposals: { keep: (view: { label: string }) => (kept.push(view.label), Promise.resolve({ ok: true })) },
     },
   } as unknown as DreyPluginApi;
-  const renderers = new Map(assistantCardRenderers(api).map((renderer) => [renderer.id, renderer]));
+  const renderers = new Map(assistantCardRenderers(api, { searchReady: () => search.ready, refreshWeb: async () => undefined, subscribe: () => () => undefined }).map((renderer) => [renderer.id, renderer]));
   const acted: [string, string | undefined, string][] = [];
   let busy = false;
   let redraws = 0;
@@ -48,10 +50,28 @@ function setup() {
     (renderers.get(renderer) as ConversationCardRenderer).draw(card(renderer, data), on);
   const draw = (renderer: string, data: unknown, on?: ConversationCardContext): HTMLElement => drawn(renderer, data, on).node;
   const version = (renderer: string, data: unknown): string => renderers.get(renderer)?.version?.(card(renderer, data)) ?? '';
-  return { renderers, draw, drawn, contextOf, version, acted, opened, kept, redraws: () => redraws, setBusy: (on: boolean) => void (busy = on) };
+  return { search, renderers, draw, drawn, contextOf, version, acted, opened, kept, redraws: () => redraws, setBusy: (on: boolean) => void (busy = on) };
 }
 
 describe("the Assistant's rows as card renderers (req-942)", () => {
+  it('below an answer that lacked the web: the press goes to the chat, or to the settings while no search is set up', () => {
+    const { draw, version, search, acted, opened, setBusy } = setup();
+    const button = draw(CARD_RENDERER.web, { keep: false }) as HTMLButtonElement;
+    expect(button.textContent).toBe('assistant.web.ask_again');
+    button.click();
+    draw(CARD_RENDERER.web, { keep: true }).click();
+    expect(acted.map(([action, value]) => [action, value])).toEqual([['web', 'replace'], ['web', 'keep']]);
+    const before = version(CARD_RENDERER.web, { keep: false });
+    setBusy(true);
+    expect((draw(CARD_RENDERER.web, { keep: false }) as HTMLButtonElement).disabled).toBe(true);
+    expect(version(CARD_RENDERER.web, { keep: false })).not.toBe(before);
+    search.ready = false;
+    const settings = draw(CARD_RENDERER.web, { keep: false }) as HTMLButtonElement;
+    expect([settings.textContent, settings.disabled]).toEqual(['assistant.web.set_up', false]);
+    settings.click();
+    expect(opened).toEqual(['settings.open {"category":"web"}']);
+  });
+
   it('registers every renderer in its own namespace', () => {
     const { renderers } = setup();
     expect([...renderers.keys()].sort()).toEqual(Object.values(CARD_RENDERER).sort());

@@ -27,6 +27,8 @@ export interface ChatNotePatch {
   readonly provider?: string;
   /** The provider-side session; `null` removes the key. */
   readonly session?: string | null;
+  /** SDK 1.241: the effort level the owner picked for the chat; `null` removes the key. */
+  readonly effort?: string | null;
 }
 
 /** The owner's decision on a proposed edit, recorded on the last answer. */

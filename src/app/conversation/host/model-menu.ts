@@ -34,13 +34,13 @@ export function modelRows(api: Pick<DreyPluginApi, 'i18n'>, name: string, models
   return [...own, ...models.options.map((option) => ({ kind: 'model' as const, id: option.id, label: option.label, detail: option.label === option.id ? '' : option.id }))];
 }
 
-/** req-873: the effort rows — *Default* first (nothing sent), then the levels the picked model takes. */
+/** req-873: the effort rows — *Default* first (with the level it stands for, where the responder names one), then the levels the picked model takes. */
 export function effortRows(api: Pick<DreyPluginApi, 'i18n'>, models: ConversationModels): readonly MenuRow[] {
   if (models.effort === undefined || models.effort.options.length === 0) {
     return [];
   }
   return [
-    { kind: 'effort', id: null, label: api.i18n.t('conversation.composer.effort_default'), detail: '' },
+    { kind: 'effort', id: null, label: api.i18n.t('conversation.composer.effort_default'), detail: models.effort.default ?? '' },
     ...models.effort.options.map((option) => ({ kind: 'effort' as const, id: option.id, label: option.label, detail: '' })),
   ];
 }
@@ -120,7 +120,7 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
 
   const rowElOf = (row: MenuRow, index: number): HTMLElement => {
     const current = models !== null && isCurrent(models, row);
-    const rowEl = el('div', 'assistant-picker-row' + (index === activeIndex ? ' active' : '') + (current ? ' current' : ''));
+    const rowEl = el('div', 'assistant-picker-row' + (index === activeIndex ? ' active' : '') + (current ? ' current' : '') + (row.kind === 'effort' ? ' effort' : ''));
     rowEl.setAttribute('role', 'option');
     rowEl.setAttribute('aria-selected', String(current));
     rowEl.append(el('span', 'model-row-label', row.label));
@@ -168,7 +168,7 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
   };
 
   const render = (): void => {
-    head.textContent = models?.source ?? api.i18n.t('conversation.composer.model_picker');
+    head.textContent = models?.source === undefined ? api.i18n.t('conversation.composer.model_picker') : api.i18n.t('conversation.composer.model_picker_of', { source: models.source });
     body.textContent = '';
     if (models?.note !== undefined) {
       body.appendChild(el('div', 'assistant-picker-note', models.note));

@@ -21,6 +21,7 @@ import type { BrowserWindow } from 'electron';
 import type {
   ChatAttachment,
   ChatMessage,
+  EffortLevel,
   LlmCapabilities,
   LlmChatResult,
   ToolCallEvent,
@@ -633,6 +634,11 @@ export interface MainChatOptions {
    * identical prefix on their own ignore it.
    */
   readonly promptCache?: boolean;
+  /**
+   * SDK 1.241: how much the model thinks and writes. Absent: nothing is sent, the model's own default holds. A model
+   * that refuses the level is asked once more without it. `capabilities().effort` says when a caller may name one.
+   */
+  readonly effort?: EffortLevel;
 }
 
 /** What the Files-panel context menu was opened on (SDK 1.32). */

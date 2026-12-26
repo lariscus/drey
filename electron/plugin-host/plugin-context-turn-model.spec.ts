@@ -59,6 +59,7 @@ function harness(settingsModel: string, connection: { readonly provider?: string
   const asked: string[] = [];
   const tools = { ...defaultToolsConfig(), vault: { write: 'auto' as const } };
   const reach: boolean[] = [];
+  const efforts: unknown[] = [];
   const script: Array<[string, Record<string, unknown>] | (() => void)> = [];
   const llmConfig = { enabled: true, provider: 'openai-compat', baseUrl: 'http://127.0.0.1:1234/v1', model: settingsModel, ...connection };
   const readPoint = new ReadPoint({
@@ -70,6 +71,7 @@ function harness(settingsModel: string, connection: { readonly provider?: string
     appConfig: { get: () => ({ llm: llmConfig, tools }) },
     llm: {
       chat: async (_messages: unknown, options: LlmChatOptions) => {
+        efforts.push(options.effort);
         // One round per tool call, then the closing round — each goes out after the caller's check.
         for (const step of script) {
           options.beforeRound?.();
@@ -90,8 +92,15 @@ function harness(settingsModel: string, connection: { readonly provider?: string
     readPoint,
     repoTools: { tools: { specs: () => [], run: vi.fn() }, repositories: (mayReadPrivate: boolean) => (reach.push(mayReadPrivate), []) },
   };
-  return { llm: buildLlmContext(deps as never), answers, reach, script, llmConfig, asked };
+  return { llm: buildLlmContext(deps as never), answers, reach, efforts, script, llmConfig, asked };
 }
+
+it('hands the effort level of a call on, and names none for a call without one', async () => {
+  const h = harness(LOCAL_MODEL);
+  await h.llm.chat([], { effort: 'high' });
+  await h.llm.chat([]);
+  expect(h.efforts).toEqual(['high', undefined]);
+});
 
 describe('H3: the turn’s own model decides the host’s half of the gate', () => {
   it('Settings’ model is local, the turn’s is a cloud model: the Private note is refused, the repositories are judged hosted', async () => {

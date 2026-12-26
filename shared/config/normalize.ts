@@ -11,6 +11,7 @@
  * re-exported from `shared/app-config.ts`.
  */
 import type { MainAppSettings, WebSearchSettings } from '../plugin-api/app-settings';
+import { normalizeAssistant } from './assistant-name';
 import { isLocalEndpoint } from './local-endpoint';
 import { normalizeMcpKeys } from './mcp-keys';
 import { normalizeProviderKeys, searchKeyOf } from './provider-keys';
@@ -657,6 +658,7 @@ export function normalizeAppConfig(raw: unknown): AppConfig {
   return {
     version: 1,
     llm: normalizeLlm(source['llm']),
+    assistant: normalizeAssistant(source['assistant']),
     spellcheck: normalizeSpellcheck(source['spellcheck']),
     editor: normalizeEditor(source['editor']),
     appearance: normalizeAppearance(source['appearance']),

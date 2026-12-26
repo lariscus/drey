@@ -45,6 +45,8 @@ export interface ChatTurnMeta {
   view?: ChatViewMeta;
   /** req-810: the questions this turn asked on cards — the transcript draws a card under the answer for each. */
   questions?: ChatQuestionMeta[];
+  /** The model reported that this answer lacked the web: the transcript draws the button that asks again with it. */
+  needsWeb?: true;
   /** req-810: what the owner answered from those cards — on his turn that follows them. */
   answers?: ChatAnswerMeta[];
   /** ADR-0166: what earlier work learned, as this turn was given it; written where it differs from the turn before, `[]` when it ended. */
@@ -185,6 +187,8 @@ export interface ChatNoteFrontmatter {
   readPrivate?: true;
   /** ADR-0152: the sources of text from others the chat read (`readForeign:`), whatever became of the turn; absent = none. */
   readForeign?: readonly string[];
+  /** The effort level the owner picked for the chat (`effort:`), as written; absent = the default of each turn. */
+  effort?: string;
 }
 
 export interface ChatNoteView {
