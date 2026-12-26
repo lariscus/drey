@@ -108,8 +108,9 @@
  * 1.236 (ADR-0163): `ctx.comments.registerDocuments`: documents of a plugin take comments like a note, and the four comment tools of the MCP server and the Assistant find them (`CommentDocumentSource`; each call gets a signal and has ten seconds, and `occurrence` tells equal passages apart). In the window `api.ui.createCommentList` shows such comments with a note's cards; `createMarkdownView`, `createChangeReport` and `createChangedPage` take part with `comments`, and `ChangeReportHandle.texts` has the words they quote.
  * 1.237 (ADR-0159): `PlannedEdge.fromFile` and `toFile`: a planned connection can say which file is meant where several export the name. The report shows them.
  * 1.238 (ADR-0165): `ctx.app.registerQuitGuard` takes a second function that says what of the plugin's would end with Drey, for the notice before an installation.
+ * 1.239 (ADR-0166): `CompanionLayersProvider.lessons`: what earlier work learned, for the architect of a concept and its reviewers, given as one block with a limit. A user message (`ConversationMessage.given`) and the transcript (the entry `given`) show the lines that were given.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 238 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 239 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

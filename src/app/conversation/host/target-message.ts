@@ -153,7 +153,11 @@ export function messageEntries(api: DreyPluginApi, targets: TargetController, ca
   if (message.role === 'user') {
     const images = messageImages(api, message);
     const actions = messageActions(api, targets, message);
-    return [{ kind: 'user', key, markdown: message.text, ...(images.length > 0 ? { images } : {}), ...(actions.length > 0 ? { actions } : {}), ...stamp }];
+    const given = message.given;
+    return [
+      { kind: 'user', key, markdown: message.text, ...(images.length > 0 ? { images } : {}), ...(actions.length > 0 ? { actions } : {}), ...stamp },
+      ...(given === undefined ? [] : [{ kind: 'given' as const, key: `${key}.given`, label: api.i18n.t('conversation.turn.given', { count: given.length }), items: given, ...stamp }]),
+    ];
   }
   const out: TranscriptEntry[] = [];
   const live = isLive(message);

@@ -994,6 +994,12 @@ export interface ConversationMessage {
    */
   readonly images?: readonly ConversationImage[];
   /**
+   * SDK 1.239 (ADR-0166): what earlier work learned, as the answer to this message was given it, in the wording that was
+   * sent: one quiet line under his words that opens to them. An empty list says that from here on there are none. Only a
+   * `user` message carries them.
+   */
+  readonly given?: readonly { readonly text: string; readonly from: string }[];
+  /**
    * SDK 1.166 (req-941): the message's own buttons, icon-only under it (replay, retry, insert); a click calls the
    * target's `actOnMessage(message.id, action.id)` — never `act`, which is a card's — and a target without it gets
    * none drawn. The id `copy` is the host's: it copies the message's text, no call. Absent: a reply keeps the host's

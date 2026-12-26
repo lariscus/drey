@@ -57,6 +57,7 @@ function userMessage(t: Translate, turn: ChatNoteTurn, id: string): Conversation
     role: 'user',
     text: turn.text,
     ...(images.length > 0 ? { images } : {}),
+    ...(turn.meta.lessons !== undefined ? { given: turn.meta.lessons } : {}),
     // Replay (req-374): no confirmation — the question and everything after it leave the chat, the question goes back into the composer.
     actions: [action(t, MODEL_ACTION.replay, 'rotate-ccw'), action(t, MODEL_ACTION.copy, 'copy')],
     ...stampOf(turn),

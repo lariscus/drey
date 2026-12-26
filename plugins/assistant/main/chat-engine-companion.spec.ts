@@ -4,7 +4,7 @@ import { parseChatNote } from '../../../shared/conversation';
 import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
 import { DEFAULT_APP_CONFIG, normalizeAppConfig, type AppConfig } from '../../../shared/app-config';
 import type { ChatMessage, LlmCapabilities, LlmChatResult, ToolSpec, TurnManifest } from '../../../shared/llm';
-import type { CompanionLayer, CompanionLayersProvider } from '../../../shared/plugin-api';
+import type { CompanionLayer, CompanionLayersProvider, EarlierLesson } from '../../../shared/plugin-api';
 import { SEED_IDENTITY } from '../../../packages/companion/src';
 import { conceptArchitect } from '../shared/concept-architect';
 import { REVIEW_SYSTEM } from './ask-prompts';
@@ -248,6 +248,74 @@ describe('who answers', () => {
   it("the owner's instructions stand right after the role of a concept and of a review", async () => {
     expect((await systemOf({ note: PLAIN_NOTE, review: 'Check it.' }, provider())).startsWith(`${REVIEW_SYSTEM}\n\n${OWNER}\n\n`)).toBe(true);
     expect((await systemOf({ note: CONCEPT_NOTE }, provider())).startsWith(`${conceptArchitect()}\n\n${OWNER}\n\n`)).toBe(true);
+  });
+});
+
+/** ADR-0166: the one block of the companion's plugin that reaches the architect and the reviewers of a concept, by name. */
+describe('what earlier work learned', () => {
+  const CONCEPT_NOTE = { path: 'concepts/export.md', body: '---\nkind: concept\n---\n# Export\n' };
+  const LESSON: EarlierLesson = { text: 'A folder can be missing when Drey starts.', from: 'Revisit · T-0018', byOwner: false, used: 0, date: '2026-12-20' };
+  const asking = (lines: () => readonly EarlierLesson[]) => {
+    const readers: string[] = [];
+    return { readers, companion: provider({ lessons: async (reader) => (readers.push(reader), lines()) }) };
+  };
+  const systems = (h: ReturnType<typeof harness>): string[] => h.calls.map((call) => call.messages[0]!.content ?? '');
+  const recorded = (h: ReturnType<typeof harness>) => parseChatNote([...h.files.values()][0]!).turns.filter((turn) => turn.role === 'user').map((turn) => turn.meta.lessons);
+
+  it.each([
+    ['the architect', {}, 'architect', conceptArchitect()],
+    ['a reviewer', { review: 'Check it.' }, 'reviewer', REVIEW_SYSTEM],
+  ])('%s gets it after the role and the owner’s instructions, and nothing else of hers', async (_name, request, reader, role) => {
+    const { readers, companion } = asking(() => [LESSON]);
+    const h = harness({ companion });
+    await h.engine.ask({ ...ASK, note: CONCEPT_NOTE, ...request });
+    const [system] = systems(h);
+    expect(readers).toEqual([reader]);
+    expect(system!.startsWith(`${role}\n\n## The owner\n\nRobert is the owner.\n\n## What earlier work learned\n\n`)).toBe(true);
+    for (const hers of ['Who Pia is', '## Focus', '## Memory', 'journal']) {
+      expect(system).not.toContain(hers);
+    }
+    expect(recorded(h)).toEqual([[{ text: LESSON.text, from: LESSON.from }]]);
+  });
+
+  it('is not asked for an ordinary note, its review, or a question without a note', async () => {
+    const { readers, companion } = asking(() => [LESSON]);
+    const h = harness({ companion });
+    await h.engine.ask(ASK);
+    await h.engine.ask({ ...ASK, note: { path: 'a.md', body: '# A\n' } });
+    await h.engine.ask({ ...ASK, note: { path: 'a.md', body: '# A\n' }, review: 'Check it.' });
+    expect(readers).toEqual([]);
+    expect(systems(h).join('\n')).not.toContain('What earlier work learned');
+  });
+
+  it('leaves the prompt byte for byte as it is without a provider, with one that has none, and with one that fails', async () => {
+    const sent = async (over: Partial<CompanionLayersProvider>) => {
+      const h = harness({ companion: provider(over) });
+      await h.engine.ask({ ...ASK, note: CONCEPT_NOTE });
+      expect(recorded(h)).toEqual([undefined]);
+      return h.calls[0]!.messages;
+    };
+    const before = await sent({});
+    expect(before[0]!.content).not.toMatch(/earlier work|lesson/i);
+    expect(await sent({ lessons: async () => [] })).toEqual(before);
+    expect(await sent({ lessons: () => Promise.reject(new Error('no memory')) })).toEqual(before);
+    const alone = harness();
+    await alone.engine.ask({ ...ASK, note: CONCEPT_NOTE });
+    expect(systems(alone)[0]).toBe(String(before[0]!.content).replace('\n\n## The owner\n\nRobert is the owner.', ''));
+  });
+
+  it('records them again only when the ones it sends changed, with the wording of that moment', async () => {
+    let lines: EarlierLesson[] = [LESSON];
+    const h = harness({ companion: asking(() => lines).companion });
+    const { chatPath } = await h.engine.ask({ ...ASK, note: CONCEPT_NOTE });
+    await h.engine.ask({ ...ASK, note: CONCEPT_NOTE, chatPath });
+    lines = [{ ...LESSON, text: 'A folder may be gone.' }];
+    await h.engine.ask({ ...ASK, note: CONCEPT_NOTE, chatPath });
+    lines = [];
+    await h.engine.ask({ ...ASK, note: CONCEPT_NOTE, chatPath });
+    await h.engine.ask({ ...ASK, note: CONCEPT_NOTE, chatPath });
+    expect(recorded(h)).toEqual([[{ text: LESSON.text, from: LESSON.from }], undefined, [{ text: 'A folder may be gone.', from: LESSON.from }], [], undefined]);
+    expect(systems(h)[2]).toContain('- A folder may be gone.');
   });
 });
 

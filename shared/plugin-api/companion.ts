@@ -44,6 +44,23 @@ export interface CompanionTurnView {
   readonly readPrivate?: () => unknown;
 }
 
+/** SDK 1.239 (ADR-0166): who reads what earlier work learned: the architect of a concept, or a reviewer of one. */
+export type LessonReader = 'architect' | 'reviewer';
+
+/** SDK 1.239 (ADR-0166): one line earlier work left behind. It is a lesson, never an order, and says nothing about the companion. */
+export interface EarlierLesson {
+  /** One line, at most 200 characters; a longer one is cut. */
+  readonly text: string;
+  /** Where it comes from, as the reader of the chat sees it, already worded (`All workspaces · You`). */
+  readonly from: string;
+  /** The owner wrote it himself: his lines come first when not all of them fit. */
+  readonly byOwner: boolean;
+  /** How often it was used; 0 where nobody counts. */
+  readonly used: number;
+  /** `YYYY-MM-DD`, the day it was stored. */
+  readonly date: string;
+}
+
 /**
  * What a plugin registers so that another plugin's conversation can run on
  * the companion's layers.
@@ -74,4 +91,12 @@ export interface CompanionLayersProvider {
    * the provider offers no companion.
    */
   readOnlyPaths(): readonly string[];
+  /**
+   * SDK 1.239 (ADR-0166): what earlier work learned, for this reader. The plugin decides which lines that reader may
+   * have, and leaves out what lies in a folder closed to a model. The caller gives them as one block after the role
+   * and the owner's instructions, at most 20 lines and 1,000 tokens (the owner's first, then the most used, then the
+   * newest), and shows in the chat which ones it gave. It is the one part of this provider besides the owner's
+   * instructions that reaches a role other than the companion. Absent, empty or rejected: no block.
+   */
+  lessons?(reader: LessonReader): Promise<readonly EarlierLesson[]>;
 }

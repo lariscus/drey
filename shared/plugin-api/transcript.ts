@@ -202,6 +202,20 @@ export type TranscriptEntry =
       readonly at?: string;
     }
   | {
+      /**
+       * SDK 1.239 (ADR-0166): what earlier work learned, as the answer after it was given it: a quiet line that opens to
+       * the lines, in the wording that was sent. No items: only the label.
+       */
+      readonly kind: 'given';
+      readonly key: string;
+      /** The line's words (`Given 2 memories`). */
+      readonly label: string;
+      /** `text` is Markdown; `from` says where it comes from, muted under it. */
+      readonly items: readonly { readonly text: string; readonly from: string }[];
+      /** When it was said, ISO 8601: the chat look's day labels. */
+      readonly at?: string;
+    }
+  | {
       readonly kind: 'turn-end';
       readonly key: string;
       /** The words in the rule (`✓ Turn finished`). */
