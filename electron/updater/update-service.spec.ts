@@ -204,11 +204,11 @@ describe('UpdateService', () => {
     quit.goesOn();
     expect(service.status().phase).toBe('downloaded');
 
-    service.finishQuit();
+    void service.finishQuit();
     expect(updater.quitAndInstall).toHaveBeenCalledTimes(1);
     expect(updater.quitAndInstall).toHaveBeenCalledWith(false, true);
     // One-shot: electron-updater's own quit must not re-enter it.
-    service.finishQuit();
+    void service.finishQuit();
     expect(updater.quitAndInstall).toHaveBeenCalledTimes(1);
   });
 
@@ -315,14 +315,14 @@ describe('UpdateService', () => {
     updater.emit('update-downloaded', { version: '0.7.0' });
     await vi.waitFor(() => expect(quit.asked).toBe(1)); // ask 2 → install
     // The step is only run by the quit it was asked for; any other quit installs nothing.
-    service.finishQuit();
+    void service.finishQuit();
     expect(updater.quitAndInstall).not.toHaveBeenCalled();
 
     expect(service.status().phase).toBe('downloaded');
     service.install();
     expect(quit.asked).toBe(2);
     quit.goesOn();
-    service.finishQuit();
+    void service.finishQuit();
     expect(updater.quitAndInstall).toHaveBeenCalledTimes(1);
   });
 
