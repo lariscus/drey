@@ -160,16 +160,21 @@ test('the pointer on a card marks its places in the text; Accept puts every plac
   test.setTimeout(120_000);
   await openNote(page);
   const change = changeCard(page);
-  // The change's own places are marked while its card is under the pointer: the old words struck, the new underlined.
+  // The change's own places are framed while its card is under the pointer, and no line of the text moves.
   // The cards may still move to their lines after the note opened, away from a pointer that came too early.
+  const height = (): Promise<number> => page.locator('app-editor .cm-content').evaluate((el) => el.getBoundingClientRect().height);
   await expect(async () => {
     await page.mouse.move(5, 5);
+    const before = await height();
     await change.hover();
-    await expect(page.locator('app-editor .cm-review-delete', { hasText: 'a timer' })).toBeVisible({ timeout: 1_000 });
-    await expect(page.locator('app-editor .cm-review-insert.cm-review-tracked', { hasText: 'ten-minute' })).toBeVisible({ timeout: 1_000 });
+    await expect(page.locator('app-editor .cm-review-hovered', { hasText: 'ten-minute' })).toBeVisible({ timeout: 1_000 });
+    expect(await height()).toBe(before);
   }).toPass({ timeout: 20_000 });
-  // The row opens by a click; the places open in the card: a row per place.
+  await expect(page.locator('app-editor .cm-review-delete')).toHaveCount(0);
+  // The row opens by a click, and the text shows the old words struck beside the new; the places open in the card: a row per place.
   await change.click();
+  await expect(page.locator('app-editor .cm-review-delete', { hasText: 'a timer' })).toBeVisible();
+  await expect(page.locator('app-editor .cm-review-insert.cm-review-tracked', { hasText: 'ten-minute' })).toBeVisible();
   await change.locator('.pls').click();
   await expect(change.locator('.plo')).toHaveCount(PLACES);
   await change.locator('button[aria-label="Accept"]').click();
@@ -185,6 +190,23 @@ test('the pointer on a card marks its places in the text; Accept puts every plac
     .poll(() => readSidecar(vaultDir))
     .toContain('x_drey_outcome: accepted');
   await expect(button(page).locator('.cnt')).toHaveText('1');
+});
+
+test('the text keeps its place and its width when the note grows past the window', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openNote(page);
+  const column = (): Promise<{ x: number; width: number; scrolls: boolean }> =>
+    page.locator('app-editor .cm-content').evaluate((el) => {
+      const { x, width } = el.getBoundingClientRect();
+      const scroller = el.closest('.cm-scroller')!;
+      return { x, width, scrolls: scroller.scrollHeight > scroller.clientHeight };
+    });
+  const before = await column();
+  expect(before.scrolls).toBe(false);
+  await page.locator('app-editor .cm-content').press('Control+End');
+  await page.keyboard.type('\n'.repeat(20));
+  await expect.poll(async () => (await column()).scrolls).toBe(true);
+  expect(await column()).toEqual({ ...before, scrolls: true });
 });
 
 test('the menu: All markup shows what moved, Hidden shows nothing and keeps the count, Simple markup is the default again', async ({ page }) => {
@@ -214,8 +236,6 @@ test('the menu: All markup shows what moved, Hidden shows nothing and keeps the 
   await expect(lane(page)).toBeVisible();
   // The cards come back with the lane.
   await expect(lane(page).locator('.card')).toHaveCount(2);
-  // The pointer off the cards: a card under it shows its places as All markup does.
-  await page.mouse.move(5, 5);
   await expect(page.locator('app-editor .cm-review-accepted')).toHaveCount(PLACES);
 });
 
