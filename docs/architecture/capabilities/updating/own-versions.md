@@ -95,7 +95,7 @@ The change stands in one file from before Drey ends until the next start has set
 | A cut while the new Drey exchanges plugins or settings | the next start begins again. Every step can be done twice |
 | You start Drey by hand meanwhile | a short message, and it closes. The helper goes on |
 | A kept file was changed | nothing is installed or unpacked, and a sentence says why |
-| The installer breaks off after it removed the old version | a box: install again, go back, or close. The Start menu entry offers the same later |
+| The installer breaks off after it removed the old version | a box: install again, go back, or close. The Start menu entry offers a way on later too |
 | Going back finds the kept package of a plugin changed | the older Drey with its settings, and the newer plugin. That does not count as a version that worked |
 | The start cannot finish the change: the disk is full, or a program holds a file | a box with the cause: try again, or start as it is. Then the change ends, what is really there is noted, and going back stays possible |
 | A note or a kept file cannot be read | Drey says so and leaves everything as it is |
