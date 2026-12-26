@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { passageLabel, replacePassage, type PassageName } from './text-passage';
+import { findPassage, passageLabel, type PassageName } from './text-passage';
+
+/** The text of now with the passage replaced. */
+const replacePassage = (given: string, now: string, name: PassageName, newText: string) => {
+  const found = findPassage(given, now, name, newText);
+  return found.ok ? { ...found, text: now.slice(0, found.from) + found.put + now.slice(found.to) } : found;
+};
 
 const words = (startsWith: string, endsWith: string): PassageName => ({ kind: 'words', startsWith, endsWith });
 const cell = (row: string, column: string): PassageName => ({ kind: 'cell', row, column });
@@ -66,6 +72,24 @@ describe('a table cell by row and column', () => {
     expect(replacePassage(TABLE, TABLE, cell('2030', 'Remark'), 'x')).toMatchObject({ ok: false, error: expect.stringContaining('| Year | Trip | Remark |') as string });
     expect(replacePassage(TABLE, TABLE, cell('same', 'Year'), 'x').ok).toBe(false);
     expect(replacePassage(TABLE, TABLE.replace('Island', 'Big island'), cell('2022', 'Remark'), 'x').ok).toBe(false);
+  });
+
+  it('keeps to the table that was meant where another one has the same row', () => {
+    const row = '| Lake | same |';
+    const two = `| Trip | Remark |\n|---|---|\n${row}\n\n| Trip | Cost |\n|---|---|\n${row}\n`;
+    const now = two.replace(row, '| Lake | mine |');
+    expect(replacePassage(two, now, cell('Lake', 'Cost'), 'x')).toMatchObject({ ok: false, error: expect.stringContaining('more than once') as string });
+    expect(replacePassage(two, now, cell('Lake', 'Remark'), 'x').ok).toBe(false);
+  });
+
+  it('takes a row without its closing bar for no beginning of a longer one', () => {
+    const table = '| A | B\n|---|---\n| 1 | same\n';
+    expect(replacePassage(table, table.replace('| 1 | same', '| 1 | same, and mine'), cell('1', 'B'), 'x').ok).toBe(false);
+    expect(replacePassage(table, `${table}| 1 | same, and more\n`, cell('1', 'B'), 'x')).toMatchObject({ ok: true, text: '| A | B\n|---|---\n| 1 | x\n| 1 | same, and more\n' });
+  });
+
+  it('stays one cell also where words of it are named', () => {
+    expect(replacePassage(TABLE, TABLE, words('We went', 'bus.'), 'By | bus\nand foot.')).toMatchObject({ ok: true, text: TABLE.replace('We went by night train \\| bus.', 'By \\| bus<br>and foot.') });
   });
 
   it('fills an empty cell', () => {

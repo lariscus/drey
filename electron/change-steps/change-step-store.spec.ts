@@ -73,4 +73,27 @@ describe('ChangeStepStore', () => {
     expect(await one.list(at('a.md'))).toEqual([]);
     expect(await one.list(at('b.md'))).toHaveLength(1);
   });
+
+  it('answers and keeps nothing older than a month, also while the app goes on running', async () => {
+    const one = store();
+    await one.record(at('a.md'), write('a\n', 'A\n'));
+    clock = 1001 + KEEP_MS;
+    expect(await one.list(at('a.md'))).toEqual([]);
+    expect(readdirSync(path.join(root, 'v'))).toEqual([]);
+  });
+
+  it('finds a step by its id, wherever its note is by now', async () => {
+    const one = store();
+    const { stepId } = await one.record(at('Trips/a.md'), write('a\n', 'A\n'));
+    await one.rename(at('Trips'), at('old', 'w'));
+    expect(await one.find(stepId)).toEqual(at('old/a.md', 'w'));
+    expect(await one.find('none')).toBeNull();
+  });
+
+  it('leaves nothing of an earlier note where another one moves to', async () => {
+    const one = store();
+    await one.record(at('b.md'), write('b\n', 'B\n'));
+    await one.rename(at('a.md'), at('b.md'));
+    expect(await one.list(at('b.md'))).toEqual([]);
+  });
 });

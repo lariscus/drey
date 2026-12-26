@@ -14,7 +14,7 @@ import { currentText } from './current-text';
 import type { ScopedVault } from './scope';
 import { fail, ok, plural, refuse, type McpToolResult } from './types';
 import { draftOf } from './suggest';
-import { noteCreated } from './steps';
+import { noteLeft } from './steps';
 import { commit, ruleFor } from './write-commit';
 import { refuseCommentFile, refuseProtected, refuseReadOnly, refuseUngranted, WRITES_OFF, type WriteContext } from './write-context';
 
@@ -103,7 +103,7 @@ export async function vaultEdit(
       `Error: there is no file "${path}" in ${vault.name} to edit. Check the path with vault_list, or create the file with vault_write (mode "create").`,
     );
   }
-  const result = applyTextEdits(draftOf(ctx, vault.id, path) ?? file.text, edits, ctx.given?.text(vault.id, path));
+  const result = applyTextEdits(draftOf(ctx, vault.id, path, file.text) ?? file.text, edits, ctx.given?.text(vault.id, path));
   if (!result.ok) {
     await ctx.scope.noteRead(vault.id, path); // the refusal quotes the file's nearest line
     return fail(result.error);
@@ -177,7 +177,7 @@ export async function vaultWrite(
       `Error: ${path} already exists — nothing was written. Change it with vault_edit, add to it with mode "append", or pick another path.`,
     );
   }
-  const before = (file === null ? undefined : draftOf(ctx, vault.id, path)) ?? file?.text ?? '';
+  const before = (file === null ? undefined : draftOf(ctx, vault.id, path, file.text)) ?? file?.text ?? '';
   const after =
     mode === 'append' && before !== ''
       ? `${before}${before.endsWith('\n') ? '' : '\n'}${content}`
@@ -201,7 +201,7 @@ export async function vaultWrite(
     return done;
   }
   if (file === null) {
-    noteCreated(ctx, vault.id, path);
+    noteLeft(ctx, vault.id, path, after);
   }
   const lines = after.split('\n').length;
   return ok(

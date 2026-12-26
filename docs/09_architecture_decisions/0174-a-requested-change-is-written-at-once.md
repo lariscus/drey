@@ -30,7 +30,7 @@ it. A *place* is one passage, table row or table column that differs.
 
 - No text of the user is lost: not what stood there, and not what he types meanwhile.
 - What differs is worked out by the program. The model does not describe, mark or count it.
-- A change nobody asked for never gets into a note by itself.
+- What a review or an answer to a comment finds never gets into a note without his decision.
 
 **Weighed**, most important first
 
@@ -67,7 +67,9 @@ against C.
    [ADR-0113](0113-comments-and-suggestions-as-mrsf-sidecars.md) describes. That record
    now speaks only of such proposals.
 2. A review pass, an answer in a comment thread and a caller that does not ask for direct
-   writing can only propose. The program sees to it, not the prompt.
+   writing can only propose. The program sees to it, not the prompt. Inside a conversation
+   nothing in the program tells what was asked from what the model found: it has both tools,
+   and the prompt alone says which one to take.
 3. There is no setting for it.
 4. The questions that stood before a write stay: after text from others
    ([ADR-0152](0152-a-change-is-asked-after-text-from-others.md)), in a conversation that
@@ -77,28 +79,36 @@ against C.
 **The step**
 
 5. The text before is kept before the write. When it cannot be kept, nothing is written.
-6. All writes of one request to one note are one step. A note the request made itself has none.
+6. All writes of one request to one note are one step. A note the request made itself has none
+   as long as it reads as the request left it.
 7. The steps lie in Drey's own data on this computer, not in the vault. They outlive a
-   restart, follow a renamed note, and go with *Done*, with Undo, with the note, or after 30
-   days. The local versions ([ADR-0060](0060-save-conflicts-and-local-note-history.md)) are
-   kept besides.
-8. A tab with unsaved typing takes the change and stays unsaved.
-9. A program connected from outside leaves a step too. It is asked as before, and a step that
-   cannot be kept does not stop it.
+   restart, follow a note that is renamed in Drey, and go with *Done*, with an Undo that is
+   saved, or after 30 days. They also go when Drey deletes the note, when the optional watcher
+   reports it deleted ([ADR-0045](0045-optional-vault-file-watcher.md)), and when Drey makes a
+   new note of that name. When another program does both unseen, the new note shows the steps
+   of the earlier one until *Done*. The local versions
+   ([ADR-0060](0060-save-conflicts-and-local-note-history.md)) are kept besides.
+8. A note keeps at most 20 steps. With one more, the two oldest become one, so the text from
+   before the first request is never lost, only the border between two old requests.
+9. A tab with unsaved typing takes the change and stays unsaved.
+10. A program connected from outside leaves a step too. It is asked as before, and a step that
+    cannot be kept does not stop it.
 
 **The comparison and Undo**
 
-10. The places come from the two texts alone, by one function that every view uses.
-11. Undo compares three texts: before, after and now. What the user typed stays. Where he
+11. The places come from the two texts alone, by one function that every view uses.
+12. Undo compares three texts: before, after and now. What the user typed stays. Where he
     wrote in the same place, both texts are shown and he chooses.
-12. Undo takes back a whole step, several steps or one place.
+13. Undo takes back a whole step, several steps or one place. A neighbouring place goes along
+    when a line would be lost without it, for example where two paragraphs had become one.
+    If a line would be lost all the same, he is asked.
 
 **Naming a passage**
 
-13. The model may name a table cell by row and column, or a passage by its first and last
+14. The model may name a table cell by row and column, or a passage by its first and last
     words. The program finds it in the text the model was given and requires the full old
     passage unchanged, exactly once, in the note as it is now. Otherwise nothing is written.
-14. A whole note is only overwritten when the model has seen all of it as it is now.
+15. A whole note is only overwritten when the model has seen all of it as it is now.
 
 ## Consequences
 
@@ -106,6 +116,11 @@ against C.
   the line in the chat are there for that.
 - In a conversation the model decides by the wording whether something was asked for. A wrong
   choice costs one Undo or one *Accept*.
+- An instruction that stands in an ordinary note can mislead the model: it reads the note and
+  may carry the instruction out at once, in any note the conversation may write to. Text that
+  is marked as coming from others still leads to a question
+  ([ADR-0152](0152-a-change-is-asked-after-text-from-others.md)); text that nobody marked does
+  not. The change bar, the line in the chat and Undo are the answer to that, not a barrier.
 - The text of a note lies a second time on the computer while a step is open, also that of a
   private one, as with the local versions.
 - A step does not travel to another computer. The change does.

@@ -15,34 +15,51 @@ interface Span {
   readonly to: number;
 }
 
-export type PassageEdit =
-  | { readonly ok: true; readonly text: string; readonly from: number; readonly old: string }
-  | { readonly ok: false; readonly error: string };
+/** A named passage in the text of now: where it stands, what stands there and what goes in. */
+export interface FoundPassage extends Span {
+  readonly old: string;
+  readonly put: string;
+}
 
-/** Replaces the passage `name` means in `given` in the text of now; the refusals are written for the model. */
-export function replacePassage(given: string, now: string, name: PassageName, newText: string): PassageEdit {
+export type PassageSearch = ({ readonly ok: true } & FoundPassage) | { readonly ok: false; readonly error: string };
+
+/** Finds the passage `name` means in `given` in the text of now; the refusals are written for the model. */
+export function findPassage(given: string, now: string, name: PassageName, newText: string): PassageSearch {
   const found = name.kind === 'words' ? spansOfWords(given, name) : spansOfCell(given, name);
   if (found.length !== 1) {
     return { ok: false, error: found.length === 0 ? missing(given, name) : several(given, name, found) };
   }
   const span = found[0]!;
   const old = given.slice(span.from, span.to);
-  // Equal cells are common, equal rows are not: a cell is found again by its whole row.
-  const anchor = name.kind === 'cell' ? lineAround(given, span) : span;
-  const text = given.slice(anchor.from, anchor.to);
-  const [at, again] = [now.indexOf(text), now.indexOf(text, now.indexOf(text) + 1)];
-  if (at < 0) {
-    return { ok: false, error: `the passage has changed since you were given the text. ${presentPassage(now, name)}` };
-  }
-  if (again >= 0) {
+  const stands = startsOf(now, given, span, name.kind === 'cell');
+  // The same row in another table: which of the two is meant cannot be told once one of them has changed.
+  if (stands.length > 1 || startsOf(given, given, span, name.kind === 'cell').length > 1) {
     return { ok: false, error: 'that passage stands there more than once. Use old_text with a neighbouring line instead.' };
   }
-  const from = at + span.from - anchor.from;
-  const put = name.kind === 'cell' ? asCell(newText) : newText;
+  if (stands.length === 0) {
+    return { ok: false, error: `the passage has changed since you were given the text. ${presentPassage(now, name)}` };
+  }
+  const row = lineAround(given, span);
+  const put = ROW.test(given.slice(row.from, row.to)) ? asCell(newText) : newText;
   if (put === old) {
     return { ok: false, error: 'new_text is what stands there already.' };
   }
-  return { ok: true, text: now.slice(0, from) + put + now.slice(from + old.length), from, old };
+  return { ok: true, from: stands[0]!, to: stands[0]! + old.length, old, put };
+}
+
+/** Where the passage starts in `text`, for each time it stands there. A cell is found by its whole row: equal cells are common. */
+function startsOf(text: string, given: string, span: Span, byRow: boolean): number[] {
+  if (byRow) {
+    const row = lineAround(given, span);
+    const line = given.slice(row.from, row.to);
+    return linesOf(text).flatMap((one) => (one.text === line ? [one.from + span.from - row.from] : []));
+  }
+  const passage = given.slice(span.from, span.to);
+  const starts: number[] = [];
+  for (let at = text.indexOf(passage); at >= 0; at = text.indexOf(passage, at + 1)) {
+    starts.push(at);
+  }
+  return starts;
 }
 
 /** A passage in the words of an answer: whole when it is short, else its first and last words. */

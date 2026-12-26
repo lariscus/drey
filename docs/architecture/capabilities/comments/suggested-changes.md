@@ -45,9 +45,9 @@ The words go into the note at once. Before that, Drey keeps the text as it was. 
 
 **The program says what changed, not the model.** The model only delivers text. So the count, the marks and Undo are right even when its answer describes the change wrongly.
 
-**Undo keeps what you typed.** It compares three texts: before, after and now. Where you wrote in the same place, it shows both and you choose. It can take back a request, everything that is still open, or one place.
+**Undo keeps what you typed.** It compares three texts: before, after and now. Where you wrote in the same place, it shows both and you choose. It can take back a request, everything that is still open, or one place. If a line would be lost with that place, its neighbour goes along, or you are asked.
 
-**A step lies in Drey's own data on this computer**, not in the vault. It outlives a restart, follows a note that is renamed in Drey, and goes with **Done**, with Undo, when the note is deleted, or after 30 days. A tab with unsaved typing takes the change and stays unsaved. A program on Drey's MCP server leaves a step too, but one that cannot be kept does not stop it.
+**A step lies in Drey's own data on this computer**, not in the vault. It outlives a restart, follows a note that is renamed in Drey, and goes with **Done**, with an Undo that is saved, when the note is deleted, or after 30 days. Of a note Drey keeps 20 steps. With one more, the two oldest become one, so the first text is never lost. A note that another program deleted keeps its steps until the optional watcher reports it or Drey makes a new note of that name. A tab with unsaved typing takes the change and stays unsaved. A program on Drey's MCP server leaves a step too, but one that cannot be kept does not stop it.
 
 ## Who takes part
 

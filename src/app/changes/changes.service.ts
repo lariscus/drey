@@ -19,9 +19,6 @@ export interface ClashQuestion {
   answer(answers: readonly ClashAnswer[] | null): void;
 }
 
-/** The state of a step for the line in the chat; `unknown` until main has answered. */
-export type StepState = 'open' | 'closed' | 'unknown';
-
 /**
  * What requests changed in the open notes: main keeps the steps, this side reads them for every open note, says what of
  * them still shows in its text, and asks main to take one back or let it stay. The bar, the margin, the line in the
@@ -33,8 +30,8 @@ export class ChangesService implements OnDestroy {
   private readonly toasts = inject(ToastService);
   private readonly i18n = inject(I18nService);
   private readonly notes = signal<ReadonlyMap<string, NoteChange>>(new Map());
-  /** The ids of the steps main holds, by note, also of notes that are not open: the lines in the chat ask. */
-  private readonly ids = new Map<string, ReadonlySet<string>>();
+  /** Where the notes of the steps are that the lines in the chat ask for; null: that step is not kept any more. */
+  private readonly places = new Map<string, ChangeStepsAt | null>();
   private readonly recounts = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly listeners = new Set<() => void>();
   private readonly running = new Set<Promise<unknown>>();
@@ -44,7 +41,10 @@ export class ChangesService implements OnDestroy {
 
   constructor() {
     // For as long as the window lives, as this service does.
-    window.dreyApi?.onChangeStepsChanged?.((at) => this.track(this.read(at)));
+    window.dreyApi?.onChangeStepsChanged?.((at) => {
+      this.track(this.read(at));
+      this.track(this.findAgain());
+    });
     effect(() => {
       const docs = this.editor.openDocs();
       untracked(() => this.follow(docs));
@@ -73,13 +73,12 @@ export class ChangesService implements OnDestroy {
     return shown;
   });
 
-  stepState(at: ChangeStepsAt, step: string): StepState {
-    const ids = this.ids.get(keyOf(at));
-    if (ids === undefined) {
-      this.track(this.read(at));
-      return 'unknown';
+  /** The note of a step, wherever it was moved to; null: the text before it is not kept any more; `undefined` until main has answered. */
+  noteOf(step: string): ChangeStepsAt | null | undefined {
+    if (!this.places.has(step)) {
+      this.track(this.find([step]));
     }
-    return ids.has(step) ? 'open' : 'closed';
+    return this.places.get(step);
   }
 
   /** Hears every change of the steps of a note. */
@@ -99,6 +98,9 @@ export class ChangesService implements OnDestroy {
         return;
       }
       outcome = await this.ask(() => window.dreyApi!.undoChangeSteps({ ...request, settled: { clashes, answers } }));
+    }
+    if (outcome.kind === 'done' && outcome.unsaved && place === undefined) {
+      this.notes().get(keyOf(at))?.takenBack(range);
     }
     this.report(outcome);
   }
@@ -163,7 +165,13 @@ export class ChangesService implements OnDestroy {
       const note = known.get(key);
       if (note === undefined) {
         this.track(this.read({ vaultId: doc.vaultId!, path: doc.path }));
-      } else if (note.steps().length > 0 && note.now() !== doc.bufferContent) {
+        continue;
+      }
+      const undone = doc.bufferContent === doc.savedContent ? note.saved(doc.bufferContent) : null;
+      if (undone !== null) {
+        this.track(this.finish(note.at, undone));
+      }
+      if (note.steps().length > 0 && note.now() !== doc.bufferContent) {
         this.recountSoon(key);
       }
     }
@@ -186,11 +194,23 @@ export class ChangesService implements OnDestroy {
   private async read(at: ChangeStepsAt): Promise<void> {
     const steps = (await window.dreyApi?.listChangeSteps?.(at)) ?? [];
     const key = keyOf(at);
-    this.ids.set(key, new Set(steps.map((step) => step.id)));
     const doc = this.editor.docFor(key);
     if (doc !== null) {
       this.notes().get(key)?.take(steps, doc.bufferContent);
     }
+    this.listeners.forEach((listener) => listener());
+  }
+
+  /** A note was renamed, or steps went: a step that is gone never comes back, so only the others are asked for. */
+  private findAgain(): Promise<void> {
+    return this.find([...this.places].flatMap(([step, at]) => (at === null ? [] : [step])));
+  }
+
+  private async find(steps: readonly string[]): Promise<void> {
+    if (steps.length === 0) {
+      return;
+    }
+    await Promise.all(steps.map(async (step) => this.places.set(step, (await window.dreyApi?.findChangeStep?.(step)) ?? null)));
     this.listeners.forEach((listener) => listener());
   }
 

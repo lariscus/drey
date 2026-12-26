@@ -486,6 +486,7 @@ const dreyApi: DreyApi = {
     ipcRenderer.invoke(IPC_CHANNELS.historyCapture, relativePath, content, origin, vaultId),
   // The steps of a note: what a request changed in it.
   listChangeSteps: (at: ChangeStepsAt): Promise<readonly ChangeStep[]> => ipcRenderer.invoke(IPC_CHANNELS.changeStepsList, at),
+  findChangeStep: (stepId: string): Promise<ChangeStepsAt | null> => ipcRenderer.invoke(IPC_CHANNELS.changeStepsFind, stepId),
   undoChangeSteps: (request: UndoRequest): Promise<UndoOutcome> => ipcRenderer.invoke(IPC_CHANNELS.changeStepsUndo, request),
   finishChangeSteps: (at: ChangeStepsAt, range: StepRange): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.changeStepsFinish, at, range),
   onChangeStepsChanged: (listener: (at: ChangeStepsAt) => void): (() => void) => {

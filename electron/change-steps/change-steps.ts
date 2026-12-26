@@ -6,6 +6,8 @@ import type { ChangeStepStore, NoteAt, RecordedWrite } from './change-step-store
 export interface ChangeStepsDeps extends Pick<VaultToolDeps, 'openDocs' | 'announce'> {
   readonly vault: Pick<ToolVault, 'readFile' | 'writeFile'>;
   readonly store: ChangeStepStore;
+  /** Whether the file is really gone: a folder that cannot be reached has lost none. */
+  readonly isGone: (note: NoteAt) => Promise<boolean>;
   /** Tells the window that the steps of a note changed. */
   readonly changed: (note: NoteAt) => void;
 }
@@ -20,6 +22,11 @@ export class ChangeSteps {
 
   list(note: NoteAt): Promise<readonly ChangeStep[]> {
     return this.deps.store.list(note);
+  }
+
+  /** Where the note of a step is now; null: the step is not kept any more. */
+  find(stepId: string): Promise<NoteAt | null> {
+    return this.deps.store.find(stepId);
   }
 
   /** Before the write: a request that cannot keep the text before does not write. */
@@ -49,8 +56,19 @@ export class ChangeSteps {
     this.deps.changed(to);
   }
 
-  forget(gone: NoteAt): Promise<void> {
-    return this.deps.store.forget(gone);
+  async forget(gone: NoteAt): Promise<void> {
+    await this.deps.store.forget(gone);
+    this.deps.changed(gone);
+  }
+
+  /** Files another program is said to have deleted. A tab that still holds the text keeps the steps with it. */
+  async goneOutside(vaultId: string, paths: readonly string[]): Promise<void> {
+    for (const path of paths) {
+      const held = await this.deps.openDocs?.peek(vaultId, path);
+      if ((held ?? null) === null && (await this.deps.isGone({ vaultId, path }))) {
+        await this.forget({ vaultId, path });
+      }
+    }
   }
 
   async undo(request: UndoRequest): Promise<UndoOutcome> {
@@ -66,12 +84,15 @@ export class ChangeSteps {
     }
     const outcome =
       plan.text === file.text
-        ? 'saved'
+        ? file.dirty === true
+          ? 'unsaved'
+          : 'saved'
         : await writeText(this.deps, { vaultId, path, file, after: plan.text, origin: 'undo', save: file.dirty !== true, reveal: false });
     if (outcome !== 'saved' && outcome !== 'unsaved') {
       return { kind: 'not-written' };
     }
-    if (request.place === undefined) {
+    // An Undo that is not saved can still be discarded with the tab: then the change is in the file, and so must its step be.
+    if (request.place === undefined && outcome === 'saved') {
       await this.finish(request, request.range);
     }
     return { kind: 'done', unsaved: outcome === 'unsaved' };

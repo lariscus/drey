@@ -6,13 +6,15 @@
  * `replaceAll`) — that is what makes the format safe to apply without a
  * human reading a diff first: text that is not there, or that is there
  * twice, is refused instead of guessed at. Edits apply in order, so a
- * later one may build on an earlier one's replacement.
+ * later one may build on an earlier one's replacement. An edit that names
+ * its passage means the text the model was given: all of them are looked
+ * up before the first edit is made.
  *
  * The refusals are written for the model: each names the edit and what
  * to change about it.
  */
 
-import { passageLabel, replacePassage, type PassageName } from './text-passage';
+import { findPassage, passageLabel, type FoundPassage, type PassageName } from './text-passage';
 
 export interface TextEdit {
   oldText: string;
@@ -162,15 +164,47 @@ function quoteLong(line: string): string {
   return JSON.stringify(line.length > HINT_QUOTE_LIMIT ? `${line.slice(0, HINT_QUOTE_LIMIT)}…` : line);
 }
 
-/** What one edit makes of the text, or why it does not fit. */
-type OneEdit = { readonly ok: true; readonly text: string; readonly at: readonly number[]; readonly passage?: string } | { readonly ok: false; readonly error: string };
+/** What one edit makes of the text: where it replaced, how much stood there and how much does now; or why it does not fit. */
+type OneEdit = { readonly ok: true; readonly text: string; readonly at: readonly number[]; readonly was: number; readonly is: number } | Refusal;
+type Refusal = { readonly ok: false; readonly error: string };
 
-function applyNamed(work: string, edit: NamedEdit, label: string, given: string | undefined): OneEdit {
-  if (given === undefined) {
-    return { ok: false, error: `Error: ${label} names a passage of a file you were not given in this request, so nothing was changed. Read it with vault_read first, or give old_text.` };
+const samePassage = (label: string, other: string): Refusal => ({
+  ok: false,
+  error: `Error: ${label} and ${other} touch the same passage, so nothing was changed. Put both changes into one edit.`,
+});
+
+/** The named passages an edit still has to replace, by the edit's index. */
+type Waiting = Map<number, FoundPassage>;
+
+/** Looks up every passage that is named, before anything is replaced: one edit never makes another one's passage a changed one. */
+function findNamed(text: string, edits: readonly AnyEdit[], given: string | undefined, label: (i: number) => string): Waiting | Refusal {
+  const waiting: Waiting = new Map();
+  for (const [i, edit] of edits.entries()) {
+    if (!('passage' in edit)) {
+      continue;
+    }
+    if (given === undefined) {
+      return { ok: false, error: `Error: ${label(i)} names a passage of a file you were not given in this request, so nothing was changed. Read it with vault_read first, or give old_text.` };
+    }
+    const found = findPassage(given, text, edit.passage, edit.newText);
+    if (!found.ok) {
+      return { ok: false, error: `Error: ${label(i)}: ${found.error} Nothing was changed.` };
+    }
+    const other = [...waiting].find(([, one]) => one.from === found.from || (one.from < found.to && one.to > found.from));
+    if (other !== undefined) {
+      return samePassage(label(i), label(other[0]));
+    }
+    waiting.set(i, found);
   }
-  const done = replacePassage(given, work, edit.passage, edit.newText);
-  return done.ok ? { ok: true, text: done.text, at: [done.from], passage: passageLabel(done.old) } : { ok: false, error: `Error: ${label}: ${done.error} Nothing was changed.` };
+  return waiting;
+}
+
+/** The passages that wait stand further on, or back, by what was replaced above them. */
+function moveOn(waiting: Waiting, done: Extract<OneEdit, { ok: true }>): void {
+  for (const [i, one] of waiting) {
+    const by = done.at.filter((at) => at + done.was <= one.from).length * (done.is - done.was);
+    waiting.set(i, { ...one, from: one.from + by, to: one.to + by });
+  }
 }
 
 function applyExact(work: string, edit: TextEdit, label: string): OneEdit {
@@ -201,7 +235,7 @@ function applyExact(work: string, edit: TextEdit, label: string): OneEdit {
         .join(', ')}) — nothing was changed. Add surrounding lines so it matches once, or set replace_all to change every occurrence.`,
     };
   }
-  return { ok: true, text: work.split(edit.oldText).join(edit.newText), at: found };
+  return { ok: true, text: work.split(edit.oldText).join(edit.newText), at: found, was: edit.oldText.length, is: edit.newText.length };
 }
 
 /**
@@ -212,18 +246,33 @@ export function applyTextEdits(text: string, edits: readonly AnyEdit[], given?: 
   if (edits.length === 0) {
     return { ok: false, error: 'Error: no edits were given — pass at least one.' };
   }
+  const label = (i: number): string => (edits.length === 1 ? 'The edit' : `Edit ${i + 1}`);
+  const waiting = findNamed(text, edits, given, label);
+  if (!(waiting instanceof Map)) {
+    return waiting;
+  }
   let work = text;
   const lines: number[] = [];
   const passages: string[] = [];
   for (const [i, edit] of edits.entries()) {
-    const label = edits.length === 1 ? 'The edit' : `Edit ${i + 1}`;
-    const done = 'passage' in edit ? applyNamed(work, edit, label, given) : applyExact(work, edit, label);
+    const named = waiting.get(i);
+    waiting.delete(i);
+    const done = 'passage' in edit ? applyNamed(work, named!) : applyExact(work, edit, label(i));
     if (!done.ok) {
       return done;
     }
+    const hit = [...waiting].find(([, one]) => done.at.some((at) => at < one.to && at + done.was > one.from));
+    if (hit !== undefined) {
+      return samePassage(label(i), label(hit[0]));
+    }
+    moveOn(waiting, done);
     lines.push(...done.at.map((at) => lineOfIndex(work, at)));
-    passages.push(...(done.passage === undefined ? [] : [done.passage]));
+    passages.push(...(named === undefined ? [] : [passageLabel(named.old)]));
     work = done.text;
   }
   return { ok: true, text: work, replacements: lines.length, lines: [...lines].sort((a, b) => a - b), passages };
+}
+
+function applyNamed(work: string, { from, to, old, put }: FoundPassage): OneEdit {
+  return { ok: true, text: work.slice(0, from) + put + work.slice(to), at: [from], was: old.length, is: put.length };
 }
