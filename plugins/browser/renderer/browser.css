@@ -76,10 +76,10 @@
 .drey-browser-sign {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   width: 178px;
   flex: none;
-  padding: 0 6px;
+  padding: 0 var(--space-1);
   box-sizing: border-box;
   color: var(--text-4);
   font-size: var(--fs-text);
@@ -100,7 +100,8 @@
 
 .drey-browser-sign[data-tone='needs-you'],
 .drey-browser-nav[data-tone='needs-you'],
-.drey-browser-nav[data-tone='needs-you']:hover:not(:disabled) {
+.drey-browser-nav[data-tone='needs-you']:hover:not(:disabled),
+.drey-browser-nav[data-tone='needs-you']:active:not(:disabled) {
   color: var(--needs-you);
 }
 
@@ -110,6 +111,7 @@
 
 @container (max-width: 560px) {
   .drey-browser-sign {
+    justify-content: center;
     width: 28px;
   }
 

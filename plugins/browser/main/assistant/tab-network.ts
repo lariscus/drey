@@ -158,7 +158,7 @@ export class TabNetwork {
       await this.store.setProxy({ mode: 'fixed_servers', proxyRules: `http://127.0.0.1:${gate.port}`, proxyBypassRules: NO_EXCEPTION });
       await this.greet(gate);
       if (ends !== this.ends) {
-        throw new Error('closed meanwhile');
+        throw new Error('closed-meanwhile');
       }
     } catch {
       gate.close();
@@ -184,7 +184,7 @@ export class TabNetwork {
       const request = net.request({ url: gate.greeting, session: this.store, useSessionCookies: false });
       const late = setTimeout(() => {
         request.abort();
-        reject(new Error('the gate does not answer'));
+        reject(new Error('no-answer'));
       }, GREETING_MS);
       request.on('login', (asking, answer) => (gate.isAskedBy(asking) ? answer(gate.username, gate.password) : answer()));
       request.on('response', (response) => {
@@ -193,7 +193,7 @@ export class TabNetwork {
         if (response.statusCode === 204) {
           resolve();
         } else {
-          reject(new Error('the gate refused'));
+          reject(new Error('refused'));
         }
       });
       request.on('error', (error) => {

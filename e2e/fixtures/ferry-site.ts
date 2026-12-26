@@ -14,7 +14,7 @@ const CHECK = `<title>One moment, please</title>${LOOK}<h1>One moment, please</h
 export class FerrySite {
   /** Asks for the owner before it shows its fares. */
   asks = false;
-  /** Holds back the last request of the page, so that it stays unfinished. */
+  /** Holds back a picture, so that the page stays unfinished. */
   holds = false;
   /** What was asked of the site, with the cookie that came along. */
   readonly asked: string[] = [];
@@ -60,9 +60,9 @@ export class FerrySite {
         response.end('{}');
       }
     } else if (url === '/fares.js') {
-      response.writeHead(200, { 'content-type': 'text/javascript' }).end(`document.querySelector('main').innerHTML=${JSON.stringify(FARES)};fetch('/last')`);
+      response.writeHead(200, { 'content-type': 'text/javascript' }).end(`document.querySelector('main').innerHTML=${JSON.stringify(FARES)}`);
     } else {
-      html(this.asks ? CHECK : `<title>Norderwiek Ferries</title>${LOOK}<main></main><script src="/fares.js"></script>`);
+      html(this.asks ? CHECK : `<title>Norderwiek Ferries</title>${LOOK}<main></main><img src="/last" alt=""><script src="/fares.js"></script>`);
     }
   }
 }

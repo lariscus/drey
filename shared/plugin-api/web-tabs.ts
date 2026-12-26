@@ -69,6 +69,7 @@ export interface WebTabOrder {
   readonly chat: string;
   /** Null: the page the conversation's tab shows, for a model that cannot go on there. */
   readonly pass: SitePass | null;
+  /** Before the page loads, with an empty title, and again when it is there. */
   opened(page: { readonly url: string; readonly title: string }): void;
   /** Null: it waits no more. */
   waits(need: WebTabNeed | null): void;

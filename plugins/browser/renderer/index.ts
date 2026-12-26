@@ -16,7 +16,8 @@ import { createBrowserStore, type BrowserPorts, type BrowserStore } from './stat
  * pushes arrive over `backend.on`, "an overlay is up / a layout gesture is
  * running" over `env.onNativeSurfaceVisibility`.
  */
-const writesInNote = (): boolean => document.activeElement?.closest('.cm-editor') != null;
+/** The message field of a conversation is an editor too, but it stands beside the tab and loses nothing. */
+const writesInNote = (): boolean => document.activeElement?.closest('.cm-editor') != null && document.activeElement.closest('.composer-input') === null;
 
 const plugin: PluginRendererModule = {
   activate(api: DreyPluginApi) {

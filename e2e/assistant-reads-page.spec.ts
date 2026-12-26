@@ -3,9 +3,9 @@ import * as http from 'node:http';
 import * as path from 'node:path';
 import { openAssistant } from './fixtures/assistant-head';
 import { sendFromComposer } from './fixtures/composer-send';
-import { test, expect, type ElectronApplication, type Locator, type Page } from './fixtures/drey';
+import { reloadApp, test, expect, type ElectronApplication, type Locator, type Page } from './fixtures/drey';
 import { FerrySite } from './fixtures/ferry-site';
-import { OUT, sizeWindow } from './fixtures/fidelity-desk';
+import { arrangeDocks, OUT, sizeWindow } from './fixtures/fidelity-desk';
 import { lastOf, ScriptedModel, type ScriptedRule } from './fixtures/scripted-model';
 import { workerPort } from './fixtures/worker-port';
 
@@ -53,6 +53,7 @@ test.use({
   launchEnv: { DREY_E2E_WEB_SITES: `ferries.example:${site.port}` },
   seedVault: { 'Household/Island trip.md': '# Island trip\n\nTwo adults, two children, from 3 July.\n', 'Household/Packing list.md': '# Packing list\n' },
   appConfig: {
+    appearance: { theme: 'dark' },
     llm: { enabled: true, provider: 'openai-compat', baseUrl: `http://127.0.0.1:${MODEL_PORT}/v1`, apiKey: null, model: 'scripted-model' },
     tools: {
       vault: { write: 'auto' },
@@ -69,7 +70,10 @@ const panelOf = (page: Page): Locator => page.locator('.assistant-panel').first(
 const rowsOf = (page: Page): Locator => panelOf(page).locator('.assistant-thread').first();
 const sign = (page: Page): Locator => page.locator('.drey-browser-sign');
 const bar = (page: Page, name: string): Locator => page.locator('.drey-browser-toolbar').getByRole('button', { name });
-const lastToolResult = (): string => lastOf(model.requests.at(-1)!, 'tool');
+/** Opens the steps of the last answer, which stand in one line. */
+const openSteps = (page: Page): Promise<void> => rowsOf(page).locator('summary.tx-turn-head').last().click();
+/** What the model got of the page at last. The request for the chat's title comes later. */
+const lastToolResult = (): string => lastOf([...model.requests].reverse().find(({ messages }) => messages.at(-1)?.role === 'tool')!, 'tool');
 
 /** Names are answered inside the test, and the frame of the check comes from here: nobody outside is asked. */
 async function keepInside(app: ElectronApplication): Promise<void> {
@@ -81,11 +85,11 @@ async function keepInside(app: ElectronApplication): Promise<void> {
   });
 }
 
-/** The page of the Assistant's tab, or null. */
+/** What the page of the Assistant's tab says to a script, also while it loads; null without such a tab. */
 const inTab = <T>(app: ElectronApplication, code: string): Promise<T | null> =>
   app.evaluate(({ session, webContents }, script) => {
     const store = session.fromPartition('persist:assistant-tabs');
-    return webContents.getAllWebContents().find((one) => one.session === store)?.executeJavaScript(script) as Promise<unknown>;
+    return webContents.getAllWebContents().find((one) => one.session === store)?.mainFrame.executeJavaScript(script) as Promise<unknown>;
   }, code) as Promise<T | null>;
 
 async function press(app: ElectronApplication, selector: string): Promise<void> {
@@ -119,8 +123,21 @@ async function shoot(app: ElectronApplication, name: string): Promise<void> {
   fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(png!, 'base64'));
 }
 
+/** Between the panels stay less than 560 px: the sign is its icon alone, and says the rest in its tooltip. */
+async function narrow(page: Page, app: ElectronApplication, says: string, name: string): Promise<void> {
+  const width = (to: number): Promise<void> => app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows().find((one) => one.isVisible())!.setContentSize(size, 900), to);
+  await width(1240);
+  await expect(sign(page).locator('span')).toBeHidden();
+  await expect(sign(page)).toHaveAttribute('title', says);
+  await shoot(app, name);
+  await width(1440);
+  await expect(sign(page).locator('span')).toBeVisible();
+}
+
 async function askForTheFare(page: Page, app: ElectronApplication): Promise<void> {
   await sizeWindow(app);
+  await arrangeDocks(page, { left: ['Files'], shown: ['Files'], collapsed: [], flexes: {} });
+  await reloadApp(page);
   await keepInside(app);
   await openAssistant(page);
   await panelOf(page).locator('.composer-meta button[aria-label^="Web: "]').click();
@@ -135,11 +152,14 @@ test('a page without text is read in a tab, with a sign, and named under the ans
   await askForTheFare(page, electronApp);
 
   await expect(sign(page)).toHaveText('Assistant is reading');
+  await expect(page.locator('.favicon[data-tone="working"]').filter({ visible: true })).toHaveCount(1);
   await expect(bar(page, 'Stop the Assistant')).toBeEnabled();
   await expect(bar(page, 'Back')).toBeDisabled();
+  // The tab came to the front, and the message field kept the keyboard.
+  await expect(panelOf(page).locator('.composer-input .cm-content')).toBeFocused();
+  await openSteps(page);
   await expect(rowsOf(page)).toContainText('no text without scripts');
   await expect(rowsOf(page)).toContainText('Opened in a tab');
-  await expect(page.locator('.favicon[data-tone="working"]').first()).toBeVisible();
   await shoot(electronApp, 'read-in-tab-reading');
   site.letGo();
 
@@ -153,6 +173,7 @@ test('a page without text is read in a tab, with a sign, and named under the ans
   // Nothing of Drey stays attached to the page.
   expect(await electronApp.evaluate(({ webContents }) => webContents.getAllWebContents().some((one) => one.debugger.isAttached()))).toBe(false);
   await shoot(electronApp, 'read-in-tab-done');
+  await narrow(page, electronApp, 'Read by the Assistant', 'read-in-tab-done-narrow');
 });
 
 test('a page that asks for a person waits for the owner and goes on when he says so', async ({ page, electronApp }) => {
@@ -162,11 +183,13 @@ test('a page that asks for a person waits for the owner and goes on when he says
   const card = rowsOf(page).locator('.page-needs-you');
   await expect(card).toContainText('This page needs you', { timeout: 30_000 });
   await expect(card).toContainText('It asks whether you are a person.');
+  await openSteps(page);
   await expect(rowsOf(page)).toContainText('asks for a check');
   await expect(sign(page)).toHaveText('This page needs you');
   await expect(bar(page, 'Done, let the Assistant continue')).toBeEnabled();
   expect(await electronApp.evaluate(({ webContents }) => webContents.getAllWebContents().some((one) => one.debugger.isAttached()))).toBe(false);
   await shoot(electronApp, 'read-in-tab-needs-you');
+  await narrow(page, electronApp, 'This page needs you', 'read-in-tab-needs-you-narrow');
 
   // He does it in the page, and nothing goes on by itself.
   await press(electronApp, 'button');
@@ -186,6 +209,7 @@ test('he goes on without a page, and stops the reading of one', async ({ page, e
   await askForTheFare(page, electronApp);
   await rowsOf(page).locator('.page-needs-you').getByRole('button', { name: 'Go on without it' }).click({ timeout: 30_000 });
   await expect(rowsOf(page)).toContainText(SKIPPED, { timeout: 30_000 });
+  await openSteps(page);
   await expect(rowsOf(page)).toContainText('left out');
   expect(lastToolResult()).toContain('the owner went on without this page');
   await expect(sign(page)).toHaveText('Read by the Assistant');

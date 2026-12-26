@@ -18,6 +18,9 @@ class FakeContents {
   setWindowOpenHandler(handler: (details: { url: string }) => unknown): void {
     this.openWindow = handler;
   }
+  isDestroyed(): boolean {
+    return false;
+  }
   getUserAgent(): string {
     return 'Mozilla/5.0';
   }
@@ -40,6 +43,9 @@ vi.mock('electron', () => ({
     }
     setVisible(): void {
       // no window here
+    }
+    setBounds(): void {
+      // nor a place in one
     }
   },
 }));
@@ -186,7 +192,7 @@ describe('BrowserViewManager and tabs with a store of their own', () => {
     const used = vi.fn();
     const sent: BrowserEvent[] = [];
     const opened: string[] = [];
-    const window = { contentView: { addChildView: () => undefined }, webContents: { focus: () => undefined } } as unknown as BrowserWindow;
+    const window = { contentView: { addChildView: () => undefined, removeChildView: () => undefined }, webContents: { focus: () => undefined } } as unknown as BrowserWindow;
     const manager = new BrowserViewManager(() => window, (event) => sent.push(event), (to) => opened.push(to), (key) => key);
     manager.useStore((tabId) => tabId.startsWith('browser://assistant-'), {
       partition: 'persist:assistant-tabs',

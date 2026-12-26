@@ -103,7 +103,7 @@ export class TabPage {
       }
       await this.settled();
     }
-    throw new Error('the page kept changing');
+    throw new Error('kept-changing');
   }
 
   private async ask(code: string): Promise<unknown> {

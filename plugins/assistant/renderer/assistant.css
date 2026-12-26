@@ -553,7 +553,7 @@
 /* The card of a web page that waits for the owner: the site beside the title, the answers at the right. */
 .page-needs-you-site {
   margin-left: var(--space-2);
-  color: var(--text-2);
+  color: var(--text-4);
   font-weight: normal;
 }
 

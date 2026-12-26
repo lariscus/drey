@@ -90,6 +90,7 @@ export class Reading {
     await this.until(this.ports.free());
     let need: WebTabNeedKind | null = pass === null ? 'asked' : null;
     if (pass !== null) {
+      this.order.opened({ url: pass.url, title: '' }); // a page can take half a minute to load
       const loaded = await this.untilTaken(this.page.load(pass.url)).catch(takenOnly);
       const failed = await this.failureOf(loaded);
       if (failed !== null) {

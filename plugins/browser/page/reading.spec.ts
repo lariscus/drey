@@ -61,7 +61,7 @@ describe('the look at a page', () => {
     expect(page.look()).toEqual({ text: 7, password: false });
     document.body.innerHTML = '<p>Sign in</p><input type="PASSWORD">';
     expect(page.look()).toEqual({ text: 7, password: true });
-    document.body.innerHTML = `<p>${'word '.repeat(5000)}</p>`;
+    document.body.innerHTML = `<p>${'word'.repeat(5000)}</p>`;
     expect(page.look().text).toBe(2000);
   });
 });

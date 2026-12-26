@@ -136,6 +136,7 @@ export class NetworkGate {
   private async tunnel(request: http.IncomingMessage, client: Duplex, head: Buffer): Promise<void> {
     client.on('error', () => client.destroy());
     if (!this.knows(request)) {
+      // i18n-ignore -- words of the protocol
       client.end(lineOf('407 Proxy Authentication Required', ASKS));
       return;
     }
@@ -147,6 +148,7 @@ export class NetworkGate {
     }
     client.on('close', () => site.destroy());
     site.on('close', () => client.destroy());
+    // i18n-ignore -- words of the protocol
     client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
     site.write(head);
     site.pipe(client);

@@ -34,7 +34,8 @@ describe('Reading', () => {
     const at = reading([FINE]);
     expect(await at.reading.run()).toEqual(TEXT);
     expect(at.page.load).toHaveBeenCalledExactlyOnceWith('https://ferries.example/fares');
-    expect(at.order.opened).toHaveBeenCalledWith({ url: 'https://ferries.example/fares', title: 'Norderwiek Ferries' });
+    expect(at.order.opened).toHaveBeenNthCalledWith(1, { url: 'https://ferries.example/fares', title: '' });
+    expect(at.order.opened).toHaveBeenLastCalledWith({ url: 'https://ferries.example/fares', title: 'Norderwiek Ferries' });
     expect(at.page.letGo).toHaveBeenCalled();
     expect(at.states).toEqual(['reading']);
   });

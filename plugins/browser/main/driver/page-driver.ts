@@ -27,7 +27,7 @@ export class PageDriver {
       const browser = await chromium.connectOverCDP(transport);
       const page = browser.contexts()[0]?.pages()[0];
       if (page === undefined) {
-        throw new Error('no page');
+        throw new Error('no-page');
       }
       return new PageDriver(browser, page);
     } catch (error) {

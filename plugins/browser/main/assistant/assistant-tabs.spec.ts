@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SitePass, WebTabOrder, WebTabRead } from '../../../../shared/plugin-api/web-tabs.js';
 
 /** What the network of the tabs does here: open or not, and how often it was closed. */
-const network = { opens: true, closed: 0, cleared: 0, died: (): void => undefined };
+const network = { opens: true, closed: 0, cleared: 0, why: null as string | null, otherProxy: false, died: (): void => undefined };
 /** The page answers when the test says so. */
 const loads: { url: string; done: () => void }[] = [];
 
@@ -19,8 +19,8 @@ vi.mock('./tab-network.js', () => ({
     open = (): Promise<boolean> => Promise.resolve(network.opens);
     close = (): Promise<void> => (network.closed++, Promise.resolve());
     clear = (): Promise<void> => (network.cleared++, Promise.resolve());
-    closedBecause = (): Promise<null> => Promise.resolve(null);
-    needsOtherProxy = (): Promise<boolean> => Promise.resolve(false);
+    closedBecause = (): Promise<string | null> => Promise.resolve(network.why);
+    needsOtherProxy = (): Promise<boolean> => Promise.resolve(network.otherProxy);
   },
 }));
 vi.mock('./tab-page.js', () => ({
@@ -45,7 +45,7 @@ const closed: string[] = [];
 const failed: string[] = [];
 
 beforeEach(() => {
-  Object.assign(network, { opens: true, closed: 0, cleared: 0 });
+  Object.assign(network, { opens: true, closed: 0, cleared: 0, why: null, otherProxy: false });
   [loads, closed, failed].forEach((list) => list.splice(0));
   inputs = new Map();
   tabs = new AssistantTabs(() => Promise.reject(new Error('not asked here')), {
@@ -114,6 +114,19 @@ describe('AssistantTabs', () => {
     expect(await reading).toEqual({ kind: 'failed', reason: 'gate' });
     expect(failed).toHaveLength(2);
     expect(failed).toContain(`${quiet} gate`);
+  });
+
+  it('names what really kept a page away: the gate, the own network, the proxy of a company, then the browser', async () => {
+    const why = (): Promise<string> => tabs.reasonOf('https://ferries.example/', 'ERR_TUNNEL_CONNECTION_FAILED');
+    expect(await why()).toBe('ERR_TUNNEL_CONNECTION_FAILED');
+    network.why = 'no-address';
+    expect(await why()).toBe('ERR_NAME_NOT_RESOLVED');
+    network.otherProxy = true; // such a network often answers no name from outside
+    expect(await why()).toBe('proxy');
+    network.why = 'local';
+    expect(await why()).toBe('local');
+    network.opens = false;
+    expect(await why()).toBe('gate');
   });
 
   it('closes the network with the last tab, and Clear closes all and forgets', async () => {
