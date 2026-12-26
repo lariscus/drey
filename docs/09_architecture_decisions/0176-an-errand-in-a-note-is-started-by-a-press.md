@@ -85,7 +85,8 @@ the press allows one write at its place.
 9. This write is not asked, also after the errand has read text from others. That is the only
    exception to [ADR-0152](0152-a-change-is-asked-after-text-from-others.md). It holds for this
    place in this run. The question after private notes
-   ([ADR-0141](0141-one-read-point.md)) stays.
+   ([ADR-0141](0141-one-read-point.md)) stays, and so does the one where changing files is
+   switched off.
 10. Any other change of a note waits as a suggestion. A new note is asked every time.
 11. Moving, deleting, writing comments, templates, orders to Crew, connected servers and tools of
     other plugins that change something are not offered.

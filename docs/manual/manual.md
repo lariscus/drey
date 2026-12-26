@@ -916,6 +916,7 @@ moves or deletes anything.
 - If the line changed since you looked at it, nothing starts, and Drey shows you the line.
 - In a folder marked as [text from others](#access), Drey shows the whole line and asks
   before it starts, and there is no *Start all*.
+- With *Notes* set to [Read only](#11-tools-and-mcp), Drey asks before it writes the result.
 - An errand starts only in a saved note. A model that cannot use tools cannot do errands.
 
 ### Changes the Assistant proposes {#suggestions}

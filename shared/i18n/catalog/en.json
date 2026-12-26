@@ -1632,6 +1632,7 @@
   "conversation.step.verb.listed": "Listed",
   "conversation.step.verb.edited": "Edited",
   "conversation.step.verb.wrote": "Wrote",
+  "conversation.step.verb.did_errand": "Did the errand",
   "conversation.step.verb.moved": "Moved",
   "conversation.step.verb.deleted": "Deleted",
   "conversation.step.verb.read_comments": "Read comments",

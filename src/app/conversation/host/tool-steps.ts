@@ -8,6 +8,7 @@
  * `src/app/conversation/`), handed in as `t`.
  */
 import type { MessageKey, MessageParams } from '../../../../shared/i18n';
+import { summarizeArguments } from '../../../../shared/conversation';
 
 /** The catalog's `t`, as `api.i18n.t`. */
 export type Translate = (key: MessageKey, params?: MessageParams) => string;
@@ -48,7 +49,7 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
   vault_search: 'conversation.step.verb.searched',
   vault_list: 'conversation.step.verb.listed',
   vault_edit: 'conversation.step.verb.edited',
-  errand_write: 'conversation.step.verb.edited',
+  errand_write: 'conversation.step.verb.did_errand',
   vault_propose: 'conversation.step.verb.suggested',
   vault_write: 'conversation.step.verb.wrote',
   vault_move: 'conversation.step.verb.moved',
@@ -109,6 +110,9 @@ export function stepVerb(t: Translate, name: string): string {
   const key = VERBS[name];
   return key === undefined ? toolDisplayName(name) : t(key);
 }
+
+/** What a step's row says beside its verb: the file, else its arguments short; an errand's result stands in the note. */
+export const stepSubject = (name: string, args: unknown): string => (name === 'errand_write' ? '' : (stepTarget(args) ?? summarizeArguments(args)));
 
 /** The name a call counts under in the summary: a suggesting edit counts as a suggestion. */
 export function stepKind(name: string, result: string | undefined): string {

@@ -61,7 +61,7 @@ test('an errand starts by a press alone; its result takes the place of the marke
   await expect.poll(saved, { timeout: 30_000 }).toBe(NOTE.replace('!assistant bitte daten einfügen', DATES));
   await expect(page.locator('.assistant-panel .assistant-thread:not([hidden])')).toContainText('Errand in urlaub.md: bitte daten einfügen');
   const [run] = model.answersOf('period');
-  expect(run!.tools.filter((name) => /move|delete|comment|template|build|mcp__/.test(name))).toEqual([]);
+  expect(run!.tools.filter((name) => /move|delete|comment_|template|build|mcp__/.test(name))).toEqual([]);
   await expect(page.locator('app-change-bar .count [role="status"]')).toHaveText(/^1 place/);
   await expect(head(page)).toHaveText(/1 errand\b/);
 
