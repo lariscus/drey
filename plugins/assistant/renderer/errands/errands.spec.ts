@@ -3,13 +3,14 @@ import type { MetaBarMenu } from '../../../../shared/plugin-api/renderer';
 import { errandNames, placeOf, type ErrandPlace } from '../../../../shared/errands';
 import { ErrandMenu } from './errand-menu.js';
 import { ErrandRunner } from './errand-runner.js';
+import { markdownTree } from '../../../../shared/markdown/tree';
 import { OpenErrands, type ErrandDoc } from './open-errands.js';
 
 const TRIP = '# Reise\n\n- Fähre: !fennek trag die Abfahrten ein\n- (!pia such das)\n';
 
 function world(docs: ErrandDoc[] = [{ vaultId: 'v', path: 'reise.md', kind: 'text', buffer: TRIP }]) {
   const on = { llm: true, foreign: false, agrees: true };
-  const errands = new OpenErrands({ documents: () => docs, llmEnabled: () => on.llm, ownNote: (path) => path.startsWith('chats/') });
+  const errands = new OpenErrands({ documents: () => docs, llmEnabled: () => on.llm, treeOf: markdownTree, ownNote: (path) => path.startsWith('chats/') });
   errands.names = errandNames('Pia', 'Fennek');
   const menus = new Map<string, MetaBarMenu>();
   const started: (readonly ErrandPlace[])[] = [];

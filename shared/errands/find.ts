@@ -1,12 +1,11 @@
 /**
  * Errands in a note (ADR-0176): `!name` and words for the Assistant, found by a fixed rule and never by a model. What is
  * found here is text of the note: it starts nothing until the owner presses it. The window draws by this rule, and the
- * main process judges a start and a write by it, so what he pressed and what is done are the same.
+ * main process judges a start and a write by it, so what he pressed and what is done are the same. Pure of the grammar:
+ * main brings it by `in-text.ts`, the window by the host's `api.editor.markdownTree`.
  */
 import type { SyntaxNode, Tree } from '@lezer/common';
-import { GFM, type MarkdownParser, parser } from '@lezer/markdown';
 import { frontmatterEnd } from '../frontmatter-end';
-import { linkGrammar } from '../markdown/link-grammar';
 
 export interface FoundErrand {
   /** From the `!` to the end of the words: what a result replaces. */
@@ -33,14 +32,6 @@ const SHIPPED = 'assistant';
 export function errandNames(inForce: string, chosen: string): readonly string[] {
   const names = [SHIPPED, inForce, chosen].map((name) => name.replace(/\s+/g, '').toLowerCase()).filter((name) => name !== '');
   return [...new Set(names)].sort((a, b) => b.length - a.length);
-}
-
-let grammar: MarkdownParser | null = null;
-
-/** The text as the editor's own grammar sees it. */
-export function markdownTree(text: string): Tree {
-  grammar ??= parser.configure([GFM, ...linkGrammar]);
-  return grammar.parse(text);
 }
 
 /** Where a `!name` is no errand: code, quotes, HTML and the parts of a link nobody reads. */
@@ -92,7 +83,7 @@ function endOf(text: string, { from, wordsFrom, lineEnd, cell }: { from: number;
 }
 
 /** The errands of a note in their order, at most one in a line: the next one shows once the first is done. */
-export function findErrands(text: string, names: readonly string[]): readonly FoundErrand[] {
+export function errandsIn(text: string, names: readonly string[], treeOf: (text: string) => Tree): readonly FoundErrand[] {
   const calls = callsOf(names);
   const hits = text.includes('!') ? [...text.matchAll(calls)] : [];
   if (hits.length === 0) {
@@ -100,7 +91,7 @@ export function findErrands(text: string, names: readonly string[]): readonly Fo
   }
   const body = frontmatterEnd(text);
   // The frontmatter is no Markdown: read as such, its last line would be a heading.
-  const tree = markdownTree(text.slice(0, body).replace(/[^\n]/g, ' ') + text.slice(body));
+  const tree = treeOf(text.slice(0, body).replace(/[^\n]/g, ' ') + text.slice(body));
   const found: FoundErrand[] = [];
   let [lineNumber, counted, lastLine] = [1, 0, -1];
   for (const hit of hits) {

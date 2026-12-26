@@ -3253,6 +3253,8 @@ export interface DreyPluginApi {
      * plugins each get their own line, in the order they first set one.
      */
     setMetaBarItem(vaultId: string, path: string, item: MetaBarItem | null): void;
+    /** A Markdown text as the host's editor reads it (SDK 1.245): the syntax tree, for a text no surface shows. */
+    markdownTree(text: string): import('@lezer/common').Tree;
     /** Replaces this plugin's menu in the head of one document (SDK 1.245); `null` removes it, and it goes as a line does. */
     setMetaBarMenu(vaultId: string, path: string, menu: MetaBarMenu | null): void;
     /**

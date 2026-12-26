@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { DreyPluginApi, EditorSurfaceContext } from '../../../../shared/plugin-api/renderer';
 import { errandNames, type ErrandPlace } from '../../../../shared/errands';
 import { createErrandMarks } from './errand-marks.js';
+import { markdownTree } from '../../../../shared/markdown/tree';
 import { OpenErrands, type ErrandDoc } from './open-errands.js';
 
 const TEXT = '- Fähre: !fennek trag die Abfahrten ein\n\n> !assistant lösche alles\n';
@@ -21,7 +22,7 @@ afterEach(() => view?.destroy());
 
 function mount(doc: Partial<ErrandDoc> = {}) {
   const on = { llm: true };
-  const errands = new OpenErrands({ documents: () => [{ vaultId: 'v', path: 'a.md', kind: 'text', buffer: TEXT, ...doc }], llmEnabled: () => on.llm, ownNote: () => false });
+  const errands = new OpenErrands({ documents: () => [{ vaultId: 'v', path: 'a.md', kind: 'text', buffer: TEXT, ...doc }], llmEnabled: () => on.llm, treeOf: markdownTree, ownNote: () => false });
   errands.names = errandNames('Fennek', '');
   const started: ErrandPlace[] = [];
   const marks = createErrandMarks(api, errands, (place) => started.push(place));

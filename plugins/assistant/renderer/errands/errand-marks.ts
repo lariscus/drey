@@ -6,7 +6,8 @@
 import type { Extension } from '@codemirror/state';
 import type { DecorationSet, EditorView, ViewUpdate } from '@codemirror/view';
 import type { DreyPluginApi, EditorSurfaceContext } from '../../../../shared/plugin-api/renderer';
-import { placeOf, type ErrandPlace, type FoundErrand } from '../../../../shared/errands';
+import type { FoundErrand } from '../../../../shared/errands/find';
+import { placeOf, type ErrandPlace } from '../../../../shared/errands/place';
 import type { OpenErrands } from './open-errands.js';
 
 /** The button's middle from the text's left edge (the approved picture), left of the bar of a changed place. */

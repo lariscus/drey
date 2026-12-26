@@ -53,7 +53,7 @@
   gap: var(--space-2);
   flex: none;
   min-height: var(--menu-row-h, 28px);
-  padding: 5px var(--space-2); /* guard: one line of text stands in the middle of a menu row */
+  padding: var(--space-1) var(--space-2);
   border: none;
   border-radius: var(--radius-control);
   background: none;
@@ -98,6 +98,6 @@
 @media (pointer: coarse) {
   .menu button {
     min-height: 44px;
-    padding-block: 12px;
+    padding-block: var(--space-3);
   }
 }

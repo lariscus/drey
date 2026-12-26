@@ -2,7 +2,9 @@
  * What an errand may write (ADR-0176): text and links to pages its run opened, at its own place. A page the run read can
  * hold instructions, so this is checked here and not asked of the model. The refusals are for the model to act on.
  */
-import { type FoundErrand, findErrands, markdownTree } from './find';
+import { markdownTree } from '../markdown/tree';
+import type { FoundErrand } from './find';
+import { findErrands } from './in-text';
 
 export interface ErrandRun {
   readonly names: readonly string[];

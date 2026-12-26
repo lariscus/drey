@@ -1,6 +1,6 @@
 /** The errands of a note in its head: how many there are, and each of them in full, to start one or all. */
 import type { MetaBarMenu } from '../../../../shared/plugin-api/renderer';
-import { placeOf, type ErrandPlace } from '../../../../shared/errands';
+import { placeOf, type ErrandPlace } from '../../../../shared/errands/place';
 import type { ErrandDoc, OpenErrands } from './open-errands.js';
 
 export interface ErrandMenuPorts {

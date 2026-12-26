@@ -8,7 +8,7 @@ In `Island.md` stands `- Ferry: !assistant add the departures after noon on 3 Ju
 
 ```mermaid
 flowchart LR
-    N["The note"] --> F["findErrands<br/>a fixed rule"]
+    N["The note"] --> F["errandsIn<br/>a fixed rule"]
     F --> B["Mark, button,<br/>menu in the head"]
     B --> P{"You press"}
     P --> R["One run<br/>reads and looks up"]
@@ -24,7 +24,7 @@ flowchart LR
 
 | Component | Decides | Does not decide |
 |---|---|---|
-| `findErrands` in `shared/errands/` | what is an errand, by the Markdown tree and the names | whether it runs |
+| `errandsIn` in `shared/errands/` | what is an errand, by the Markdown tree and the names | whether it runs |
 | `withResult` in `shared/errands/` | whether a result may stand at the place, and the text of the note with it | who wrote it |
 | `OpenErrands`, `ErrandMenu`, the marks of `createErrandMarks` | what you see, and why an errand cannot start now | what a run may do |
 | `ErrandRunner` | the order of the runs, the question for a folder with text from others | whether main accepts the start |

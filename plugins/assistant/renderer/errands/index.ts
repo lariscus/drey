@@ -1,6 +1,7 @@
 /** Errands wired to the SDK (ADR-0176): the marks in the text, the menu in the note's head, and the one chat that does them. */
 import type { DreyPluginApi } from '../../../../shared/plugin-api/renderer';
-import { errandNames, type ErrandPlace } from '../../../../shared/errands';
+import { errandNames } from '../../../../shared/errands/find';
+import type { ErrandPlace } from '../../../../shared/errands/place';
 import { isAutoSavePath } from '../../../../shared/structural-folders';
 import type { ChatTarget } from '../chat-target.js';
 import { docKeyOf, noteTitleOf } from '../work.js';
@@ -21,6 +22,7 @@ export function registerErrands({ api, chat, chatsDir }: ErrandDeps): OpenErrand
   const errands = new OpenErrands({
     documents: () => api.documents.list(),
     llmEnabled: () => api.llm.enabled(),
+    treeOf: (text) => api.editor.markdownTree(text),
     ownNote: (path) => isAutoSavePath(path, chatsDir()),
   });
   /** What main said of a note's folder; a note nobody asked about yet counts as one with text from others. */

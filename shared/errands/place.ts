@@ -1,4 +1,4 @@
-import { type FoundErrand, findErrands } from './find';
+import type { FoundErrand } from './find';
 
 /** Which errand he pressed: the line as he saw it, not a position, so a change of that line is a different errand. */
 export interface ErrandPlace {
@@ -19,9 +19,9 @@ export function placeOf(note: Pick<ErrandPlace, 'vaultId' | 'path'>, found: read
   return { vaultId: note.vaultId, path: note.path, line: errand.line, at: errand.at, nth: equal.indexOf(errand), of: equal.length };
 }
 
-/** The errand of a place in the note as it reads now; null once its line changed or it is not clear any more which it is. */
-export function errandAt(text: string, names: readonly string[], place: ErrandPlace): FoundErrand | null {
-  const equal = alike(findErrands(text, names), place);
+/** The errand of a place among those the note holds now. */
+export function atPlace(found: readonly FoundErrand[], place: ErrandPlace): FoundErrand | null {
+  const equal = alike(found, place);
   return equal.length === place.of ? (equal[place.nth] ?? null) : null;
 }
 

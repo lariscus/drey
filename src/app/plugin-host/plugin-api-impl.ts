@@ -61,6 +61,7 @@ import { mountMarkdownView } from './markdown-view';
 import { withComments } from './report-comments';
 import { StatusItemsService } from './status-items.service';
 import { SectionStatesService } from './section-states.service';
+import { markdownTree } from '../../../shared/markdown/tree';
 import { MetaBarItemsService } from './meta-bar-items.service';
 import { MetaBarMenusService } from './meta-bar-menus.service';
 import { HandOverService } from './hand-over.service';
@@ -738,6 +739,7 @@ export class PluginApiFactory {
             this.metaBarItems.set(pluginId, vaultId, path, item);
           }
         },
+        markdownTree,
         setMetaBarMenu: (vaultId, path, menu) => {
           if (registrations.allows()) {
             this.metaBarMenus.set(pluginId, vaultId, path, menu);

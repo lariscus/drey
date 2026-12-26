@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { errandNames, findErrands } from './find';
+import { errandNames } from './find';
+import { findErrands } from './in-text';
 import { pageKey, withResult } from './result';
 
 const NAMES = errandNames('Fennek', '');

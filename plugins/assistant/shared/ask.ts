@@ -13,7 +13,7 @@
  * imports).
  */
 import { ATTACHMENT_TEXT_LIMIT, truncateAttachmentText } from '../../../shared/conversation';
-import { parseErrandPlace, type ErrandPlace } from '../../../shared/errands';
+import { parseErrandPlace, type ErrandPlace } from '../../../shared/errands/place';
 import { isEffortLevel, type AskOutcome, type EffortLevel } from '../../../shared/llm';
 import type { ViewProposalFacts } from '../../../shared/plugin-api';
 import { parseAnswers, type ChatAnswerMeta } from './chat-question.js';

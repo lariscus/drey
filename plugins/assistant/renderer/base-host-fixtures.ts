@@ -12,6 +12,7 @@ import { parseChatNote } from '../shared/chat-note';
 import { elementNoteText } from '../../../shared/element-note-text';
 import { holdsShown } from '../../../shared/conversation';
 import { i18n } from '../../../shared/i18n';
+import { markdownTree } from '../../../shared/markdown/tree';
 import type {
   ComposerContext,
   ContextDraft,
@@ -187,7 +188,7 @@ export function assistantWorld(options: WorldOptions = {}) {
   const apiOf = (pluginId: string): ConversationPanelApi => {
     const api = {
       i18n,
-      editor: { cm: { view, state, autocomplete }, setMetaBarItem: off, setMetaBarMenu: (vaultId: string, path: string, menu: MetaBarMenu | null) => void (menu === null ? menus.delete(`${vaultId}::${path}`) : menus.set(`${vaultId}::${path}`, menu)), registerExtension: () => off, takesOrders: () => options.crew === true, workAnswer: () => options.workAnswer ?? null },
+      editor: { cm: { view, state, autocomplete }, setMetaBarItem: off, setMetaBarMenu: (vaultId: string, path: string, menu: MetaBarMenu | null) => void (menu === null ? menus.delete(`${vaultId}::${path}`) : menus.set(`${vaultId}::${path}`, menu)), registerExtension: () => off, markdownTree, takesOrders: () => options.crew === true, workAnswer: () => options.workAnswer ?? null },
       dictation: { available: false, start: () => Promise.resolve({ ok: true }) },
       links: { onChange: () => off },
       documents: {

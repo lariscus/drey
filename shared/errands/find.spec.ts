@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { errandNames, findErrands } from './find';
+import { errandNames } from './find';
+import { findErrands } from './in-text';
 
 const NAMES = errandNames('Fennek', '');
 const wordsIn = (text: string, names = NAMES): string[] => findErrands(text, names).map(({ words }) => words);

@@ -2,7 +2,9 @@
  * Which errands stand in the open notes and what may be started now (ADR-0176). It finds and tells; only a press starts
  * one (`errand-runner.ts`). Pure of the SDK: documents and settings come in as ports.
  */
-import { errandAt, findErrands, placeOf, type ErrandPlace, type FoundErrand } from '../../../../shared/errands';
+import type { Tree } from '@lezer/common';
+import { errandsIn, type FoundErrand } from '../../../../shared/errands/find';
+import { atPlace, placeOf, type ErrandPlace } from '../../../../shared/errands/place';
 
 /** An open tab as the errands need it. */
 export interface ErrandDoc {
@@ -19,6 +21,8 @@ export type Reason = 'assistant.errand.off' | 'assistant.errand.unsaved' | 'assi
 export interface OpenErrandsPorts {
   documents(): readonly ErrandDoc[];
   llmEnabled(): boolean;
+  /** The text as the host's editor reads it. */
+  treeOf(text: string): Tree;
   /** Drey's own notes (chats, drafts): what stands there is no note of his. */
   ownNote(path: string): boolean;
 }
@@ -43,13 +47,13 @@ export class OpenErrands {
   }
 
   in(text: string): readonly FoundErrand[] {
-    return this.names.length === 0 ? [] : findErrands(text, this.names);
+    return this.names.length === 0 ? [] : errandsIn(text, this.names, (body) => this.ports.treeOf(body));
   }
 
   /** The errand of a place as the note reads now; null when its line changed. */
   now(place: ErrandPlace): FoundErrand | null {
     const doc = this.docAt(place.path, place.vaultId);
-    return doc === null || doc.vaultId !== place.vaultId ? null : errandAt(doc.buffer, this.names, place);
+    return doc === null || doc.vaultId !== place.vaultId ? null : atPlace(this.in(doc.buffer), place);
   }
 
   reason({ vaultId, path }: Pick<ErrandDoc, 'vaultId' | 'path'>, found: readonly FoundErrand[], index: number): Reason {

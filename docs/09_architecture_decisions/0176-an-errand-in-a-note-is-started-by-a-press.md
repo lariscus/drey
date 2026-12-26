@@ -84,10 +84,11 @@ the press allows one write at its place.
    place; the model cannot name another. It works once.
 9. This write is not asked, also after the errand has read text from others. That is the only
    exception to [ADR-0152](0152-a-change-is-asked-after-text-from-others.md). It holds for this
-   place in this run.
+   place in this run. The question after private notes
+   ([ADR-0141](0141-one-read-point.md)) stays.
 10. Any other change of a note waits as a suggestion. A new note is asked every time.
-11. Moving, deleting, comments, templates, orders to Crew, connected servers and tools of other
-    plugins are not offered.
+11. Moving, deleting, writing comments, templates, orders to Crew, connected servers and tools of
+    other plugins that change something are not offered.
 12. The web is there only if the user has switched it on. If the errand needs it, the marker stays
     and the answer offers the button.
 

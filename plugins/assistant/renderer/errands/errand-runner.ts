@@ -2,7 +2,7 @@
  * What a press on an errand does (ADR-0176): the line he saw is looked up once more, a note from others is asked for with
  * the whole line, and then the errands go out one after the other. His press is the yes, so nothing else calls this.
  */
-import type { ErrandPlace } from '../../../../shared/errands';
+import type { ErrandPlace } from '../../../../shared/errands/place';
 import type { ErrandStarted } from '../../shared/ask.js';
 import type { OpenErrands } from './open-errands.js';
 

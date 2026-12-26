@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { errandNames, findErrands } from './find';
-import { errandAt, placeOf } from './place';
+import { errandNames } from './find';
+import { errandAt, findErrands } from './in-text';
+import { placeOf } from './place';
 
 const NAMES = errandNames('Fennek', '');
 const AT = { vaultId: 'v', path: 'a.md' };
