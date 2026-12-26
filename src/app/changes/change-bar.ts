@@ -9,6 +9,8 @@ import { scrollToSpan } from './scroll-to-place';
 
 /** Under this width of the note's head the path goes and the count is short. */
 const NARROW_PX = 560;
+/** Under this one the path goes too while the bar has more to say: several requests, or text not saved yet. */
+const CROWDED_PX = 760;
 /** The menu's width, as its style has it. */
 const MENU_WIDTH = 248;
 
@@ -22,7 +24,7 @@ const MENU_WIDTH = 248;
   imports: [I18nPipe, Icon, OverlayGuardDirective],
   templateUrl: './change-bar.html',
   styleUrl: './change-bar.css',
-  host: { '[class.shown]': 'note() !== null', '[class.narrow]': 'narrow()', '(document:keydown.escape)': 'menuAt.set(null)' },
+  host: { '[class.shown]': 'note() !== null', '[class.alone]': 'alone()', '(document:keydown.escape)': 'menuAt.set(null)' },
 })
 export class ChangeBar {
   readonly vaultId = input.required<string | null>();
@@ -34,7 +36,10 @@ export class ChangeBar {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly countButton = viewChild<ElementRef<HTMLButtonElement>>('count');
 
-  protected readonly narrow = signal(false);
+  private readonly room = signal(Number.POSITIVE_INFINITY);
+  protected readonly narrow = computed(() => this.room() < NARROW_PX);
+  /** The head has no room for the path beside the bar. */
+  protected readonly alone = computed(() => this.room() < (this.several() || this.unsaved() ? CROWDED_PX : NARROW_PX));
   protected readonly menuAt = signal<{ readonly x: number; readonly y: number } | null>(null);
   protected readonly note = computed(() => this.changes.of(this.path() === '' ? null : docKey(this.vaultId(), this.path())));
   protected readonly places = computed(() => this.note()?.shown()?.places ?? []);
@@ -56,7 +61,7 @@ export class ChangeBar {
       if (row === null || typeof ResizeObserver === 'undefined') {
         return;
       }
-      const observer = new ResizeObserver(() => this.narrow.set(row.clientWidth < NARROW_PX));
+      const observer = new ResizeObserver(() => this.room.set(row.clientWidth));
       observer.observe(row);
       destroyRef.onDestroy(() => observer.disconnect());
     });
