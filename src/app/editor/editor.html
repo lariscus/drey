@@ -136,6 +136,10 @@
   }
 </ng-template>
 
+@if (shownDoc(); as doc) {
+  <app-skill-line [docKey]="doc.key" />
+}
+
 @if (editor.error(); as error) {
   <p class="err">{{ error }}</p>
 }

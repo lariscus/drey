@@ -1732,3 +1732,38 @@ select:focus-visible,
 .cm-editor :focus-visible {
   outline: none;
 }
+
+/* An open skill's frontmatter as *Used for* (src/app/skills/used-for.ts): drawn inside the editor, so no component's style reaches it. */
+.skill-used-for-outer {
+  padding-bottom: var(--space-4);
+}
+
+.skill-used-for {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--divider-faint);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  font: 400 var(--fs-text) / 1.5 var(--font-sans);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.skill-used-for:hover {
+  background: var(--fill);
+}
+
+.skill-used-for:active {
+  background: var(--press-bg);
+}
+
+.skill-used-for-label {
+  display: block;
+  color: var(--text-4);
+  font-size: var(--fs-small);
+  line-height: 16px;
+}

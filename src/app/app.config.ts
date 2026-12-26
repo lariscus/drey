@@ -10,6 +10,7 @@ import { LoggingErrorHandler } from './services/log.service';
 import { PluginHostService } from './plugin-host';
 import { registerCommentsEditor } from './comments';
 import { registerChanges } from './changes';
+import { registerSkills } from './skills';
 import { registerChangesView } from './changes-view';
 import { WorkspaceService } from './workspace';
 
@@ -39,5 +40,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => registerChangesView()),
     // Which changes those are, and the line in the chat.
     provideAppInitializer(() => registerChanges()),
+    // The owner's skills among the open notes.
+    provideAppInitializer(() => registerSkills()),
   ],
 };

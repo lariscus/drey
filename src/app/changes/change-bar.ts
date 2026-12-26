@@ -5,6 +5,7 @@ import { Icon } from '../icons/icon';
 import { OverlayGuardDirective } from '../services/overlay-guard.directive';
 import { docKey } from '../services/open-doc';
 import { ChangesService } from './changes.service';
+import type { ChangeBase } from './note-change';
 import { scrollToPlace } from './scroll-to-place';
 
 /** Under this width of the note's head the path goes and the count is short. */
@@ -43,14 +44,25 @@ export class ChangeBar {
   protected readonly menuAt = signal<{ readonly x: number; readonly y: number } | null>(null);
   protected readonly note = computed(() => this.changes.of(this.path() === '' ? null : docKey(this.vaultId(), this.path())));
   protected readonly places = computed(() => this.note()?.shown()?.places ?? []);
-  /** Another request before this one is still open: the count offers both. */
-  protected readonly several = computed(() => {
-    const open = this.note()?.open() ?? null;
-    return open !== null && open.first.id !== open.last.id;
+  /** What the menu offers to start from; one entry alone needs no menu. */
+  protected readonly bases = computed<readonly { readonly base: ChangeBase; readonly label: string }[]>(() => {
+    const [note, open] = [this.note(), this.note()?.open() ?? null];
+    return [
+      ...(open === null ? [] : [{ base: 'last' as const, label: this.i18n.t('changes.bar.last', { time: this.last() }) }]),
+      ...(open === null || open.first.id === open.last.id ? [] : [{ base: 'all' as const, label: this.i18n.t('changes.bar.all_since', { time: this.since() }) }]),
+      ...(note?.offersVersion() === true ? [{ base: 'version' as const, label: this.i18n.t('changes.bar.since_version') }] : []),
+    ];
   });
+  protected readonly several = computed(() => this.bases().length > 1);
   protected readonly since = computed(() => this.timeOf(this.note()?.open()?.first.at));
   protected readonly last = computed(() => this.timeOf(this.note()?.open()?.last.at));
-  protected readonly undoLabel = computed(() => (this.note()?.all() === true ? this.i18n.t('changes.bar.undo_all', { time: this.since() }) : this.i18n.t('changes.bar.undo')));
+  protected readonly undoLabel = computed(() => {
+    const base = this.note()?.base();
+    if (base === 'version') {
+      return this.i18n.t('changes.bar.undo_version');
+    }
+    return base === 'all' ? this.i18n.t('changes.bar.undo_all', { time: this.since() }) : this.i18n.t('changes.bar.undo');
+  });
   /** The place the arrows went to last. */
   private current: string | null = null;
 
@@ -72,8 +84,8 @@ export class ChangeBar {
     this.menuAt.update((at) => (at !== null || rect === undefined ? null : { x: Math.max(8, Math.min(rect.left, window.innerWidth - MENU_WIDTH - 8)), y: rect.bottom + 2 }));
   }
 
-  protected choose(all: boolean): void {
-    this.note()?.all.set(all);
+  protected choose(base: ChangeBase): void {
+    this.note()?.choose(base);
     this.menuAt.set(null);
   }
 
@@ -92,10 +104,18 @@ export class ChangeBar {
   }
 
   protected undo(): void {
+    if (this.note()?.base() === 'version') {
+      this.changes.backToVersion(this.note()!.at);
+      return;
+    }
     this.act((at, range) => this.changes.undo(at, range));
   }
 
   protected done(): void {
+    if (this.note()?.base() === 'version') {
+      void this.changes.finishVersion(this.note()!.at);
+      return;
+    }
     this.act((at, range) => this.changes.finish(at, range));
   }
 
