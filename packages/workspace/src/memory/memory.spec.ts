@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MEMORY_BODY_MAX,
   MEMORY_INDEX_MAX_CHARS,
   MEMORY_INDEX_MAX_LINES,
   entryOfDraft,
@@ -37,6 +38,37 @@ describe('the workspace memory format (req-701)', () => {
     const entry = parseMemoryEntry('note', 'Run the build twice.\nThe first one warms the cache.', '2026-12-07');
     expect(entry.title).toBe('Run the build twice.');
     expect(entry.source).toEqual({ kind: 'owner', date: '2026-12-07' });
+  });
+
+  it('cuts a long text of a session between characters, and reads a long file whole', () => {
+    const long = `${'x'.repeat(MEMORY_BODY_MAX - 2)}\u{1F600}and more`;
+    const cut = entryOfDraft('x', { ...draft, body: long }).body;
+    expect(cut).toBe(`${'x'.repeat(MEMORY_BODY_MAX - 2)}…`);
+    expect(parseMemoryEntry('x', `---\ntitle: T\n---\n\n${long}\n`, '2000-01-01').body).toBe(long);
+  });
+
+  it('reads a long title whole, and cuts it only in the index', () => {
+    const title = 'w'.repeat(260);
+    const entry = parseMemoryEntry('x', `---\ntitle: ${title}\n---\n\nWhy.\n`, '2026-12-01');
+    expect(entry.title).toBe(title);
+    expect(memoryIndexOf([entry], '2026-12-01').text).not.toContain('w'.repeat(200));
+  });
+
+  it.each(['\n', ' ', '\uFEFF', '\uFEFF\r\n \n'])('reads the header also behind %j', (before) => {
+    expect(parseMemoryEntry('x', `${before}---\ntitle: T\nsource: run\n---\n\nWhy.\n`, '2026-12-01')).toMatchObject({ title: 'T', body: 'Why.', source: { kind: 'run' } });
+  });
+
+  it('names for whom an insight is, and a file that does not stays as it was (ADR-0166)', () => {
+    const entry = entryOfDraft('x', { ...draft, roles: ['architect', 'planner'] });
+    const text = serializeMemoryEntry(entry);
+    expect(text).toContain('roles:\n  - architect\n  - planner\n');
+    expect(parseMemoryEntry('x', text, '2000-01-01')).toEqual(entry);
+    const rolesIn = (line: string) => parseMemoryEntry('x', `---\ntitle: T\n${line}---\n\nT\n`, '2000-01-01').roles;
+    expect(rolesIn('')).toBeUndefined();
+    expect(rolesIn('roles: planner\n')).toEqual(['planner']);
+    expect(rolesIn('roles: [tester, boss, architect]\n')).toEqual(['architect', 'tester']);
+    expect(rolesIn('roles: [boss]\n')).toEqual([]);
+    expect(rolesIn('roles:\n')).toEqual([]);
   });
 
   it('mints ids from the date and the title, unique in the folder', () => {

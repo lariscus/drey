@@ -122,7 +122,7 @@ sequenceDiagram
 
 *The plugin gives two things: its half in Drey ([`PluginServicePart`](../../../../shared/plugin-api/plugin-service.ts)) and the path of a file that exports the other half as `servicePart`.*
 
-A part gets a folder for its data, its own section of the settings, a way to write into the log, the service's password for a port of its own, and the read point's answer to what it may read (`PartContexts`). It gets nothing of another part.
+A part gets a folder for its data, its own section of the settings, a way to write into the log, the service's password for a port of its own, and the read point's answer to what it may read (`PartContexts`). When it starts a process that outlives the service, it can have the files of that process kept (`keepFiles`). It gets nothing of another part.
 
 The file of a part must lie in Drey's own build, in a plugin folder of Drey, or among the copies of plugins in the service's own folder. A copy is loaded only while the plugin it was made from is there. This guards against a wrong file, not against an attacker: a part runs with all rights of the user, as every plugin does.
 

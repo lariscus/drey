@@ -86,6 +86,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0163](09_architecture_decisions/0163-a-plugin-registers-a-document-that-takes-comments.md) | A plugin registers a document that takes comments, and keeps them itself | Proposed |
 | [0164](09_architecture_decisions/0164-drey-service-runs-from-a-folder-of-its-own.md) | Drey Service runs from a folder of its own | Proposed |
 | [0165](09_architecture_decisions/0165-own-versions-come-as-updates-with-a-way-back.md) | The owner's own versions come as updates, with a way back | Proposed |
+| [0166](09_architecture_decisions/0166-the-architect-gets-lessons-through-one-named-block.md) | The architect and the reviewers of a concept get lessons through one named block | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per

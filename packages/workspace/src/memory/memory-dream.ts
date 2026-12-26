@@ -9,7 +9,7 @@ import { MEMORY_CAP, MEMORY_DREAM_NEW_ENTRIES, type MemoryEntry } from './memory
 import { frontmatterBlock } from '../../../../shared/frontmatter-end';
 
 /** Why an insight went into the archive. */
-export type MemoryArchiveWhy = 'merged' | 'resolved' | 'unused' | 'over-cap' | 'dream' | 'refuted';
+export type MemoryArchiveWhy = 'merged' | 'resolved' | 'unused' | 'over-cap' | 'dream' | 'refuted' | 'deleted';
 
 /** One dream, as its log keeps it. */
 export interface MemoryDreamRecord {

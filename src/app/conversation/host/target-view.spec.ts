@@ -140,6 +140,13 @@ describe('the message seam on the base host (req-941)', () => {
     expect(f.acted).toEqual([['u1', 'replay']]);
   });
 
+  it('puts what the answer was given under his words, and says when there is nothing any more (ADR-0166)', () => {
+    const given = [{ text: 'A folder can be missing.', from: 'Revisit · T-0018' }];
+    const f = fixture([{ id: 'u1', role: 'user', text: 'Where?', given }, { id: 'u2', role: 'user', text: 'And now?' }, { id: 'u3', role: 'user', text: 'Now?', given: [] }]);
+    expect(f.entries().map((entry) => entry.kind)).toEqual(['user', 'given', 'user', 'user', 'given']);
+    expect(find(f.entries(), 'given').map((entry) => [entry.label, entry.items])).toEqual([['Given 1 memory', given], ['Given no memories', []]]);
+  });
+
   it("draws no button of the target's for a target without `actOnMessage`, and none on the message being written", () => {
     const f = fixture([{ id: 'u1', role: 'user', text: 'Hi', actions: [{ id: 'replay', label: 'Ask again' }, { id: 'copy', label: 'Copy' }] }]);
     f.withoutMessageActions();

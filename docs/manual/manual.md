@@ -882,6 +882,11 @@ its own and leaves its findings as proposed changes. In the chat of such a note
 the Assistant answers as a software architect, who weighs alternatives and says
 what a decision costs.
 
+A plugin can keep what earlier work taught, and hand it to the architect and the
+reviewers of a concept. Under your message the chat then says, for example,
+**Given 2 memories**. Click it to read them exactly as the model got them. The
+line comes again only when they have changed.
+
 ### Question cards and proposed views
 
 If the Assistant needs a decision from you, it may ask with a card: tick the

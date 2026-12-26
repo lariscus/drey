@@ -29,6 +29,7 @@ import { LockWriter } from './lock-writer';
 import { NodeLogFileSystem } from './node-log-file-system';
 import { PartContexts } from './part-contexts';
 import { machineProc, processMark, type ProcessMark } from './process-mark';
+import { RuntimeUsers } from './runtime/runtime-users';
 import { staySpans, type ServiceHostOptions } from './service-host-options';
 import { SERVICE_LOCK_VERSION, removeServiceLock } from './service-lock';
 import { ServiceLog, type LogComponent, type LogLevel } from './service-log';
@@ -106,6 +107,7 @@ export class ServiceHost {
       home: opts.home,
       settings: opts.config,
       setPreferences: async (patch) => void (await this.changeSettings(patch)),
+      runtimeUsers: opts.runtimeUsers ?? new RuntimeUsers(opts.home),
       token,
       vault: opts.vaultPath,
       build: opts.build,

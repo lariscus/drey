@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -67,9 +67,74 @@ describe('the versions in the runtime folder', () => {
     const old = version('service', 'a');
     writeFileSync(at('users'), 'in the way');
     const said: string[] = [];
-    await new RuntimeCleaning({ home, log: (line) => said.push(line), now: () => Date.now() + LATER }).keep([version('service', 'b')]);
+    await new RuntimeCleaning({ home, users: users(), log: (line) => said.push(line), now: () => Date.now() + LATER }).keep([version('service', 'b')]);
     expect(existsSync(old)).toBe(true);
     expect(said).toEqual([expect.stringContaining('could not be noted')]);
+  });
+
+  it('stay while a process of a part runs from them, whatever else is noted under its number', async () => {
+    const [mine, first, second, service] = [version('parts', 'crew', 'a'), version('parts', 'crew', 'b'), version('electron-43'), version('service', 'b')];
+    const noted = users();
+    expect(await noted.keep(1, [mine, first])).toBe(true);
+    expect(await noted.keep(1, [second])).toBe(true);
+    await noted.enter(1, [service]);
+    await clean();
+    expect([mine, first, second, service].map(existsSync)).toEqual([true, true, true, true]);
+    alive = [];
+    await clean();
+    expect([mine, first, second, service].map(existsSync)).toEqual([false, false, false, false]);
+  });
+
+  it('stay however the note spells them: another case, and another way to the home', async () => {
+    if (process.platform !== 'win32') return;
+    const [cased, upper, linked, launched] = [version('Parts', 'crew', 'a'), version('service', 'a'), version('parts', 'crew', 'b'), version('service', 'b')];
+    const way = path.join(home, 'way');
+    symlinkSync(home, way, 'junction');
+    const noted = users();
+    const throughLink = path.join(way, path.relative(home, linked));
+    expect([await noted.keep(1, [cased]), await noted.keep(1, [upper.toUpperCase()]), await noted.keep(1, [throughLink])]).toEqual([true, true, true]);
+    expect(await new RuntimeUsers(way, () => true).keep(2, [throughLink])).toBe(true);
+    const entry = path.join(way, path.relative(home, launched));
+    writeFileSync(path.join(home, AUTOSTART_LAUNCHER), LAUNCHER_BOM + autostartLauncherScript({ entry, execPath: entry, home: way, vaultPath: null }), 'utf16le');
+    await clean();
+    expect([cased, upper, linked, launched].map(existsSync)).toEqual([true, true, true, true]);
+  });
+
+  it('a process asked for again has one note, with the Drey that asked last', async () => {
+    const [file, more] = [version('service', 'a'), version('service', 'b')];
+    const notes = (): string[] => readdirSync(at('users'));
+    for (const app of ['D:/one/drey.exe', 'D:/two/drey.exe']) {
+      await new RuntimeUsers(home, () => true, app).keep(1, [file]);
+    }
+    expect(notes()).toHaveLength(1);
+    expect(JSON.parse(readFileSync(at('users', notes()[0]!), 'utf8'))).toEqual({ versions: [path.join('service', 'a')], app: 'D:/two/drey.exe' });
+    await users().keep(1, [file, more]);
+    expect(notes()).toHaveLength(2);
+  });
+
+  it('a yes during a round is kept: noted before it the version stays, after it the answer is no', async () => {
+    const [before, during] = [version('service', 'a'), version('service', 'b')];
+    const noted = users();
+    let late: Promise<boolean> | undefined;
+    // Asked for right before the first version goes, when the round has read who is noted.
+    const now = (): number => {
+      late ??= noted.keep(2, [during]);
+      return Date.now() + LATER;
+    };
+    version('electron-43');
+    const early = noted.keep(1, [before]);
+    await new RuntimeCleaning({ home, users: noted, log: () => undefined, now }).clean();
+    expect([await early, existsSync(before)]).toEqual([true, true]);
+    expect([await late, existsSync(during)]).toEqual([false, false]);
+  });
+
+  it('no yes for a file that is in no version or gone, for a process that is gone, and for nothing', async () => {
+    const [file, outside] = [version('service', 'a'), path.join(home, 'service.js')];
+    writeFileSync(outside, '');
+    const noted = users();
+    const answers = [noted.keep(1, [file, outside]), noted.keep(1, [file, at('service', 'gone', 'file.js')]), noted.keep(3, [file]), noted.keep(1, [])];
+    expect(await Promise.all(answers)).toEqual([false, false, false, false]);
+    expect(existsSync(at('users'))).toBe(false);
   });
 
   it('a strange folder and what a link leads to are left alone', async () => {

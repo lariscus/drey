@@ -163,6 +163,21 @@ export interface ServicePartContext {
   readonly changed: () => void;
   /** Hands everything over to a fresh service of the same build. */
   readonly restart: () => Promise<ServiceReply>;
+  /**
+   * A process the part started, and that outlives the service, runs from these files until it ends: no update and no
+   * cleaning takes their versions away before. `files` names everything it runs from: its program (`process.execPath`
+   * when that is the service's own) and every script.
+   *
+   * Ask right after its start, and again when the part meets such a process at a later start of the service: the process
+   * belongs to the Drey that asked last with these files. Asked again, other files are added and the same ones are noted once. False: the
+   * files lie where an update replaces them (the service runs from Drey's own folder), one of them or the process is
+   * gone, or it could not be noted. This call keeps nothing then, and the part does without such a process. Never rejects.
+   *
+   * The process writes nothing into the folder it runs from: a version is never changed. When that Drey is uninstalled,
+   * it is ended if its program lies in the service's `runtime` folder. A part that needs this names `requires.sdk` 1.240
+   * in its manifest.
+   */
+  readonly keepFiles: (pid: number, files: readonly string[]) => Promise<boolean>;
 }
 
 /**

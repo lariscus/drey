@@ -67,6 +67,7 @@ import {
   ChatToolEntry,
   ChatTurnUsage,
   EDIT_PROPOSAL_MARKER,
+  lessonsToRecord,
   storedTexts,
   toolEntriesFromTrace,
 } from '../shared/chat-note.js';
@@ -76,6 +77,7 @@ import {
   sectionsChanged,
 } from '../shared/note-view.js';
 import { ChatSessions } from './chat-sessions';
+import { lessonsBlock, type GivenLessons } from './lessons';
 import { buildNotePrompt, historyTurnsOf } from './note-prompt';
 import { TurnClock } from './turn-clock';
 import { buildAskUserMessage, openCommentsBlock } from './ask-prompts';
@@ -582,7 +584,8 @@ export class ChatEngine {
       this.ports.log?.(`the prompt files were not checked for text from others: ${String(error)}`, 'warn');
       return [];
     })) ?? [];
-    await foreign.note([...binding.foreign, ...prompts]).catch(() => Promise.reject(new Error(this.sentence(FOREIGN_UNRECORDED_KEY))));
+    const lessons = await this.lessonsFor(request);
+    await foreign.note([...binding.foreign, ...prompts, ...(lessons?.foreign ?? [])]).catch(() => Promise.reject(new Error(this.sentence(FOREIGN_UNRECORDED_KEY))));
 
     // 2 · The user turn (question + attachment PATHS; bodies ride the
     // message only) is persisted BEFORE the call — a crash leaves a
@@ -600,7 +603,7 @@ export class ChatEngine {
       role: 'user',
       at: formatDateTime(new Date()),
       // req-810: what he answered from Pia's cards, so the cards show it; nothing when he typed freely.
-      meta: { ...(request.answers !== undefined && request.answers.length > 0 ? { answers: request.answers } : {}), selection },
+      meta: { ...(request.answers !== undefined && request.answers.length > 0 ? { answers: request.answers } : {}), selection, ...lessonsToRecord(view.turns, lessons?.given ?? []) },
       text: question,
       attachments,
       tool: [],
@@ -976,6 +979,7 @@ export class ChatEngine {
         // A layer that names a tool rides only a call that offers that tool (ADR-0071).
         companion: companion.layers.filter((layer) => layer.tool === undefined || offered.some((tool) => tool.name === layer.tool)),
         ...(companion.instructions === undefined ? {} : { instructions: companion.instructions }),
+        ...(lessons === null ? {} : { lessons: lessons.layer }),
         history: historyTurnsOf(replay),
         // req-654a: the block names vault_comments, so it rides only a call that offers it (ADR-0071).
         // req-675, req-699: not on a reply — its thread rides the message already (prompt review F-3).
@@ -1332,6 +1336,22 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       return null;
     });
     return { layers: [], instructions: (layers ?? []).filter((layer) => layer.id === OWNER_LAYER), tools: [], call: null };
+  }
+
+  /**
+   * ADR-0166: what earlier work learned, for the architect of a concept or its reviewer; null on every other turn, and
+   * where no plugin has any. Read once per turn: what the chat note records is what every call of it sends.
+   */
+  private async lessonsFor({ note, review }: AskRequest): Promise<GivenLessons | null> {
+    if (note === null || !isConceptNote(note.body)) {
+      return null;
+    }
+    const reader = review !== undefined && review.trim() !== '' ? 'reviewer' : 'architect';
+    const lessons = await this.ports.companion?.()?.lessons?.(reader).catch((error: unknown) => {
+      this.ports.log?.(`what earlier work learned was not read: ${error instanceof Error ? error.message : String(error)}`, 'warn');
+      return [];
+    });
+    return lessonsBlock(lessons ?? []);
   }
 
   /**

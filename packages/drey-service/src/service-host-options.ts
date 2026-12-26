@@ -3,6 +3,7 @@ import type { ServicePart } from '../../../shared/plugin-api/service-part';
 import type { PartLimits } from './part-calls';
 import type { SharedSettings } from './part-settings';
 import type { FailedPart } from './part-start';
+import type { RuntimeUsers } from './runtime/runtime-users';
 import type { LogSink } from './service-log';
 import type { WindowSpawn } from './window-processes';
 
@@ -28,6 +29,8 @@ export interface ServiceHostOptions {
   readonly idleMs: number;
   /** `service.idleMinutes` applies live (the entry; a spec or `--idle-ms` keeps `idleMs` fixed). */
   readonly idleFromSettings?: boolean;
+  /** Who runs from the runtime folder, the same object that `RuntimeCleaning` asks; without it one of the host's own, for a service that cleans nothing. */
+  readonly runtimeUsers?: RuntimeUsers;
   /** Ends the process once the service has shut down; `process.exit` in the entry. */
   readonly exit: (code: number) => void;
   /** Mirrors every log line (the entry: stdout). */

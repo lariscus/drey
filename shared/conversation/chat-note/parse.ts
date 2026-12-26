@@ -1,6 +1,7 @@
 /**
  * Chat note text → its frontmatter and turns (ADR-0048). Never throws: malformed pieces degrade.
  */
+import { parseLessons } from './chat-lesson.js';
 import { parseAnswers, parseQuestions } from './chat-question.js';
 import { normalizeEol, readChatNoteFrontmatter } from './frontmatter.js';
 import { isAttachmentLine, parseContextLine, parseToolLine, parseUsage, parseView } from './lines.js';
@@ -158,6 +159,10 @@ export function parseChatNote(noteText: string): ChatNoteView {
           const answers = parseAnswers(meta['answers']);
           if (answers !== undefined) {
             turn.meta.answers = answers;
+          }
+          const lessons = parseLessons(meta['lessons']);
+          if (lessons !== undefined) {
+            turn.meta.lessons = lessons;
           }
           attachmentVaults = parseAttachmentVaults(meta['attachmentVaults']);
           const selection = parseSelection(meta['selection']);

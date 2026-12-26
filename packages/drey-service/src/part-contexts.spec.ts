@@ -1,9 +1,10 @@
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { decideAccess } from '../../../shared/vault-tools';
 import { PartContexts, partNotes, type PartContextsDeps } from './part-contexts';
+import { RuntimeUsers } from './runtime/runtime-users';
 import { fakePart, memorySettings } from './service-part.fake';
 
 const home = mkdtempSync(path.join(os.tmpdir(), 'drey-contexts-'));
@@ -14,6 +15,7 @@ const contextsOver = (data: Record<string, unknown>, over: Partial<PartContextsD
     home,
     settings: memorySettings(data),
     setPreferences: async (patch) => void (data['asked of the shell'] = patch),
+    runtimeUsers: new RuntimeUsers(home),
     token: 'tok',
     vault: null,
     build: 'b',
@@ -54,6 +56,23 @@ describe('what a part is given', () => {
     await expect(settings.delete('service.vaultPath')).rejects.toThrow('only read it');
     await expect(settings.setMany([['dk.path', 'x'], ['service.vaultPath', 'V']])).rejects.toThrow('only read it');
     expect(data['dk.path']).toBeUndefined();
+  });
+});
+
+describe('the files of a process that outlives the service', () => {
+  it('are kept for it in the runtime folder; elsewhere, and when that cannot be noted, the answer is no', async () => {
+    const copy = path.join(home, 'runtime', 'parts', 'one', 'ab12', 'one.js');
+    const installed = path.join(home, 'installed.js');
+    mkdirSync(path.dirname(copy), { recursive: true });
+    [copy, installed].forEach((file) => writeFileSync(file, ''));
+    const said: string[] = [];
+    const { keepFiles } = await contextsOver({}, { log: (_, message) => void said.push(message) }).of(fakePart('one', []));
+    expect([await keepFiles(process.pid, [copy]), await keepFiles(process.pid, [installed])]).toEqual([true, false]);
+    expect([...(await new RuntimeUsers(home).versions())]).toEqual([path.join('parts', 'one', 'ab12')]);
+    rmSync(path.join(home, 'runtime', 'users'), { recursive: true });
+    writeFileSync(path.join(home, 'runtime', 'users'), 'in the way');
+    expect(await keepFiles(process.pid, [copy])).toBe(false);
+    expect(said).toEqual([expect.stringContaining('could not be noted')]);
   });
 });
 
