@@ -843,11 +843,15 @@ change is saved.
 A grey bar in the margin marks each changed paragraph and table row, and the bar
 above the note says how many places changed:
 
-- **Result** shows the finished text, **Changes** compares it with the text
-  before.
+- **Result** shows the finished text. **Changes** shows old and new in place: old
+  words struck out with the new ones after them, or the old passage above the new
+  one where little of it stayed. In a table each row stands for itself; a table
+  that was rebuilt or sorted stands as a whole, old above new.
+- The button beside a place undoes that place alone.
 - The arrows go from place to place.
-- **Undo** puts the text before back. What you typed since stays. If you wrote
-  in the same place, Drey shows both texts and asks which one to keep.
+- **Undo** above the note puts the text before back. What you typed since stays.
+  If you wrote in the same place, Drey shows both texts and asks which one to
+  keep.
 - **Done** ends the comparison and leaves the text as it is.
 
 If several requests changed the note, click the count to look at the last one or

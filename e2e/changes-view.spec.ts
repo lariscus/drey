@@ -1,122 +1,59 @@
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Locator } from '@playwright/test';
-import { test, expect, waitForStartup, type Page } from './fixtures/drey';
+import { openAssistant } from './fixtures/assistant-head';
+import { ASK, BEFORE, CHANGING_MODEL, MORE_BEFORE, OLD_A, OLD_B, PLAN } from './fixtures/changed-notes';
+import { test, expect, type Page } from './fixtures/drey';
 import { ensureOut, OUT, sizeWindow } from './fixtures/fidelity-desk';
+import { ScriptedModel } from './fixtures/scripted-model';
+import { workerPort } from './fixtures/worker-port';
 
 /**
- * What the assistant changed in a note, drawn in place (`src/app/changes-view`): the result with a bar beside each
- * place, and old and new inside the text and the table. Driven through the drawing's test seam. With
- * `DREY_FIDELITY_SHOTS=1` it writes the pictures.
+ * What the assistant changed in a note he asked it to change: the bar in the note's head (`src/app/changes`) and the
+ * drawing in the text (`src/app/changes-view`), the result with a bar beside each place, and old and new inside the
+ * text and the table. The model is scripted. With `DREY_FIDELITY_SHOTS=1` it writes the pictures.
  */
-const OLD_A =
-  'Erst mit dem Nachtzug bis Villach, dann mit dem Bus weiter, der Bus hatte zwei Stunden Verspätung und wir standen am Bahnhof ohne Kaffee, also eigentlich ganz am Anfang schon schlechte Laune, dann aber am See alles gut, das Zimmer war klein, der Balkon groß, und am dritten Tag die Wanderung auf den Berg, die viel länger war als gedacht, und danach die Suppe in der Hütte, die beste Suppe überhaupt.';
-const OLD_B =
-  'Mit dem Auto, das war die Fahrt, wo unterwegs der Reifen kaputt ging, irgendwo hinter Rostock, und der Mann vom Abschleppdienst hat uns dann das Fischbrötchen empfohlen, das war dann wirklich gut, sonst viel Wind, viel Regen, zwei Tage Sonne, und das Museum mit den Schiffen haben wir nicht geschafft, das müssen wir noch mal machen.';
-const NEW_A =
-  'Anreise mit Nachtzug und Bus, zwei Stunden Verspätung in Villach. Zimmer klein, aber mit großem Balkon zum See. Höhepunkt: die lange Bergwanderung am dritten Tag und die Suppe in der Hütte.';
-const NEW_B = 'Anreise mit dem Auto, Reifenpanne hinter Rostock. Viel Wind und Regen, zwei Sonnentage. Offen geblieben: das Schifffahrtsmuseum.';
-const row = (year: string, trip: string, note: string): string => `| ${year} | ${trip} | ${note} |`;
-const note = (intro: string, rows: readonly string[], more: readonly string[] = []): string =>
-  [
-    '# Reisen',
-    '',
-    `Unsere Reisen ${intro}, damit wir nichts vergessen.`,
-    '',
-    '| Jahr | Reise | Bemerkung |',
-    '| --- | --- | --- |',
-    ...rows,
-    '',
-    '## Ideen',
-    '',
-    'Als Nächstes vielleicht wieder ans Wasser, aber diesmal mit weniger Gepäck und einer früheren Buchung, weil im Sommer immer alles voll ist.',
-    '',
-    'Am günstigsten war bisher Rügen im Sommer 2023.',
-    '',
-    ...more,
-  ].join('\n');
-const BEFORE = note('der letzten Jahre', [row('2021', 'Weißensee', OLD_A), row('2022', 'Rügen', OLD_B)]);
-const NOW = note('seit 2021', [
-  row('2021', 'Weißensee', NEW_A),
-  row('2022', 'Rügen', NEW_B),
-  row('2023', 'Lissabon', 'Fünf Tage Stadt, ein Tag am Meer. Die Straßenbahn 28 war überfüllt, zu Fuß war es schöner. Bestes Essen in einer kleinen Taverne in der Alfama.'),
-  row('2024', 'Dolomiten', 'Hüttentour über vier Etappen. Zweite Etappe wegen Gewitter abgekürzt, sonst Traumwetter. Nächstes Mal früher buchen.'),
-  row('2025', 'Kopenhagen', 'Mit dem Fahrrad durch die Stadt, Ausflug nach Malmö. Teuer, aber die Räder waren im Hotel dabei.'),
-]);
+const PORT = workerPort(41963);
+const model = new ScriptedModel(CHANGING_MODEL);
+test.beforeAll(() => model.start(PORT));
+test.afterAll(() => model.stop());
 
-/** Everything the approved pictures do not show: columns, removed rows and blocks, headings, lists, code, a quote. */
-const MORE_BEFORE = [
-  '# Packliste',
-  '',
-  'Dieser Absatz steht nicht mehr da.',
-  '',
-  '| Was | Wo | Menge |',
-  '| --- | --- | --- |',
-  '| Zelt | Keller | 1 |',
-  '| Kocher | Küche | 1 |',
-  '| Lampe | Flur | 2 |',
-  '',
-  '## Vor der Fahrt noch schnell alles erledigen',
-  '',
-  '- Öl am Auto prüfen',
-  '- Reifen aufpumpen lassen, falls sie zu wenig Luft haben',
-  '- Karten laden',
-  '',
-  '> Wer früh fährt, der steht nicht im Stau und hat mehr vom ersten Tag.',
-  '',
-  '```sh',
-  'cp karten/alt.gpx ziel/',
-  '```',
-  '',
-  'Letzter Satz.',
-  '',
-].join('\n');
-const MORE_NOW = [
-  '# Packliste',
-  '',
-  '| Was | Menge | Gewicht |',
-  '| --- | --- | --- |',
-  '| Zelt | 1 | 2 kg |',
-  '| Lampe | 3 | 200 g |',
-  '',
-  '## Checkliste',
-  '',
-  '- Öl am Auto prüfen',
-  '- Luftdruck messen',
-  '- Karten laden',
-  '- Wasser einpacken',
-  '',
-  '> Morgens um fünf los.',
-  '',
-  '```sh',
-  'cp karten/neu.gpx ziel/',
-  '```',
-  '',
-  'Letzter Satz.',
-  '',
-  'Ein ganz neuer Absatz.',
-  '',
-].join('\n');
-
-test.use({
-  seedVault: { 'reisen.md': NOW, 'packliste.md': MORE_NOW },
-  launchArgs: ['--force-device-scale-factor=1'],
-  appConfig: { spellcheck: { enabled: false }, appearance: { theme: 'dark' } },
+const config = (theme: 'dark' | 'light'): Record<string, unknown> => ({
+  plugins: { disabled: ['sample', 'tickets', 'templates', 'browser', 'drawio', 'ocr'] },
+  spellcheck: { enabled: false },
+  appearance: { theme },
+  llm: { enabled: true, provider: 'openai-compat', baseUrl: `http://127.0.0.1:${PORT}/v1`, apiKey: null, model: 'scripted-model' },
+  tools: { vault: { write: 'confirm' } },
 });
 
-type Mode = 'result' | 'changes';
+test.use({
+  seedVault: { 'reisen.md': BEFORE, 'packliste.md': MORE_BEFORE, 'plan.md': PLAN },
+  launchArgs: ['--force-device-scale-factor=1'],
+  appConfig: config('dark'),
+});
+
+const bar = (page: Page): Locator => page.locator('app-change-bar');
+const count = (page: Page): Locator => bar(page).locator('.count [role="status"]');
 
 async function open(page: Page, file: string): Promise<Locator> {
-  await page.evaluate(() => localStorage.setItem('drey.test.changes', '1'));
-  await page.reload();
-  await waitForStartup(page);
+  await openAssistant(page);
   await page.locator('app-dock[side="left"] .node.file', { hasText: file }).click();
   const editor = page.locator('app-editor .cm-editor').first();
-  await expect(editor.locator('.lp-table table')).toBeVisible();
+  await expect(editor.locator('.cm-content')).toContainText({ 'reisen.md': 'Reisen', 'packliste.md': 'Packliste' }[file] ?? 'Plan');
   return editor;
 }
 
-async function show(page: Page, before: string, mode: Mode): Promise<void> {
-  await page.evaluate((detail) => document.dispatchEvent(new CustomEvent('drey-test:changes', { detail })), { before, mode });
+async function ask(page: Page, request: string, places: number): Promise<void> {
+  await page.locator('.assistant-panel .assistant-composer .composer-input .cm-content').click();
+  await page.keyboard.type(request);
+  await page.keyboard.press('Enter');
+  await expect(count(page)).toHaveText(new RegExp(`^${places} places?`), { timeout: 30_000 });
+}
+
+async function show(page: Page, view: 'Result' | 'Changes'): Promise<void> {
+  const segment = bar(page).getByRole('button', { name: view, exact: true });
+  await segment.click();
+  await expect(segment).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('app-editor .cm-change-bar').first()).toBeAttached();
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 }
@@ -137,18 +74,20 @@ async function shot(page: Page, name: string): Promise<void> {
   }
 }
 
+/** In the packing list: four in the table, seven in the blocks around it. */
+const LIST_PLACES = 11;
 const UNDO = '.cm-change-undo:not([hidden])';
 
-test('the result has only the bars; the changes stand in the text and in the table, and one can be taken back', async ({ page, electronApp }) => {
+test('the result has only the bars; the changes stand in the text and in the table, and one can be taken back', async ({ page, electronApp, vaultDir }) => {
   await sizeWindow(electronApp);
   const editor = await open(page, 'reisen.md');
-  await show(page, BEFORE, 'result');
+  await ask(page, ASK.trips, 6);
   await expect(editor.locator('.cm-change-bar:not([hidden])')).toHaveCount(6);
   await expect(editor.locator(UNDO)).toHaveCount(0);
   await expect(editor.locator('del, ins, .cm-change-box')).toHaveCount(0);
   await shot(page, 'changes-result');
 
-  await show(page, BEFORE, 'changes');
+  await show(page, 'Changes');
   await expect(editor.locator('.cm-line del')).toHaveText('der letzten Jahre');
   await expect(editor.locator('.cm-line ins')).toHaveText('seit 2021');
   await expect(editor.locator('.cm-change-box small')).toHaveText(['Before', 'Now', 'Before', 'Now']);
@@ -166,6 +105,8 @@ test('the result has only the bars; the changes stand in the text and in the tab
   await expect(editor.locator(UNDO)).toHaveCount(5);
   await expect(editor.locator(UNDO).nth(2)).toBeFocused();
   await expect(editor.locator('tr').nth(2)).toContainText('das müssen wir noch mal machen.');
+  await expect(count(page)).toHaveText('5 places changed');
+  await expect.poll(() => fs.readFileSync(path.join(vaultDir, 'reisen.md'), 'utf8')).toContain(OLD_B);
 });
 
 /** The top of the row or line that is cut by the window's upper edge or starts under it. */
@@ -174,18 +115,19 @@ const topOf = (target: Locator): Promise<number> => target.evaluate((el) => el.g
 test('switching leaves the block at the top of the window where it is, there and back', async ({ page, electronApp }) => {
   await sizeWindow(electronApp);
   const editor = await open(page, 'reisen.md');
+  await ask(page, ASK.trips, 6);
   // A window lower than the text, so that every row can stand at its top.
   await page.evaluate(() => document.querySelector<HTMLElement>('app-editor .cm-editor')!.style.setProperty('height', '260px'));
-  await show(page, BEFORE, 'result');
+  await show(page, 'Result');
   const target = editor.locator('tr', { hasText: 'Lissabon' });
   await target.evaluate((el) => {
     const scroller = el.closest('.cm-scroller')!;
     scroller.scrollTop += el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + 10;
   });
   await expect.poll(() => topOf(target)).toBeCloseTo(-10, 0);
-  await show(page, BEFORE, 'changes');
+  await show(page, 'Changes');
   expect(Math.abs((await topOf(target)) + 10)).toBeLessThan(2);
-  await show(page, BEFORE, 'result');
+  await show(page, 'Result');
   expect(Math.abs((await topOf(target)) + 10)).toBeLessThan(2);
 });
 
@@ -201,9 +143,9 @@ test('in 470 px the buttons fit beside the text, nothing scrolls sideways and no
       return [rect.left, rect.width, rect.height];
     });
   const plain = await width();
-  await show(page, BEFORE, 'result');
+  await ask(page, ASK.trips, 6);
   expect(await width()).toEqual(plain);
-  await show(page, BEFORE, 'changes');
+  await show(page, 'Changes');
   expect(await width()).toEqual(plain);
   const fits = await editor.evaluate((el) => {
     const scroller = el.querySelector('.cm-scroller')!;
@@ -223,18 +165,75 @@ test('in 470 px the buttons fit beside the text, nothing scrolls sideways and no
   await shot(page, 'changes-narrow');
 });
 
+/** Whether the text stands inside the window. */
+const inWindow = (editor: Locator, text: string): Promise<boolean> =>
+  editor.evaluate((el, wanted) => {
+    const box = el.querySelector('.cm-scroller')!.getBoundingClientRect();
+    const found = [...el.querySelectorAll('.cm-line, .cm-change-gone')].find((part) => part.textContent?.includes(wanted));
+    const at = found?.getBoundingClientRect();
+    return at !== undefined && at.top >= box.top && at.bottom <= box.bottom;
+  }, text);
+
+test('the arrows, the menu of requests, Undo with his own words kept, and Done', async ({ page, electronApp, vaultDir }) => {
+  await sizeWindow(electronApp);
+  const editor = await open(page, 'plan.md');
+  // Two paragraphs changed, one gone; the blank line that came is no place.
+  await ask(page, ASK.plan, 3);
+  await show(page, 'Changes');
+  const next = bar(page).getByRole('button', { name: 'Next place' });
+  for (const text of ['Punkt 3 ', 'Punkt 30 ', 'Punkt 50 ', 'Punkt 3 ']) {
+    await next.click();
+    await expect.poll(() => inWindow(editor, text), text).toBe(true);
+  }
+  await bar(page).getByRole('button', { name: 'Previous place' }).click();
+  await expect.poll(() => inWindow(editor, 'Punkt 50 ')).toBe(true);
+
+  // His own words are not a place, and the marks are there again after the count.
+  await editor.locator('.cm-line', { hasText: 'Punkt 50 ' }).click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('Von mir.');
+  await page.waitForTimeout(600);
+  await expect(count(page)).toHaveText('3 places changed');
+  await expect(editor.locator('del, ins').filter({ hasText: 'Von mir' })).toHaveCount(0);
+
+  await ask(page, ASK.point, 1);
+  await bar(page).locator('button.count').click();
+  await page.getByRole('menuitemradio', { name: /^All since/ }).click();
+  await expect(count(page)).toHaveText('4 places changed');
+  await bar(page).locator('button.count').click();
+  await page.getByRole('menuitemradio', { name: /^Last request/ }).click();
+  await expect(count(page)).toHaveText('1 place changed');
+  await bar(page).locator('[data-change="undo"]').click();
+  await expect(count(page)).toHaveText('3 places changed');
+  await bar(page).locator('[data-change="undo"]').click();
+  await expect(count(page)).toHaveCount(0);
+  await expect(editor.locator('.cm-change-bar')).toHaveCount(0);
+  await page.keyboard.press('Control+S');
+  await expect.poll(() => fs.readFileSync(path.join(vaultDir, 'plan.md'), 'utf8').trimEnd()).toBe(`${PLAN}Von mir.`);
+
+  await ask(page, ASK.point, 1);
+  await bar(page).locator('[data-change="done"]').click();
+  await expect(count(page)).toHaveCount(0);
+  await expect(editor.locator('.cm-change-bar')).toHaveCount(0);
+  await expect.poll(() => fs.readFileSync(path.join(vaultDir, 'plan.md'), 'utf8')).toContain('nicht kürzer ist');
+});
+
 for (const theme of ['dark', 'light'] as const) {
   test.describe(theme, () => {
-    test.use({ appConfig: { spellcheck: { enabled: false }, appearance: { theme } } });
+    test.use({ appConfig: config(theme) });
 
     test('columns, removed rows and blocks, headings, lists, a quote and code', async ({ page, electronApp }) => {
       await sizeWindow(electronApp);
       const editor = await open(page, 'packliste.md');
-      await show(page, MORE_BEFORE, 'changes');
+      await ask(page, ASK.list, LIST_PLACES);
+      await show(page, 'Changes');
       await expect(editor.locator('.cm-change-col-gone')).toHaveText(['Wo', 'Keller', 'Küche', 'Flur']);
       await expect(editor.locator('.cm-change-col-added')).toHaveText(['Gewicht', '2 kg', '200 g']);
       await expect(editor.locator('tr.cm-change-row-gone')).toContainText('Kocher');
       await expect(editor.locator('.cm-change-gone').first()).toHaveText('Dieser Absatz steht nicht mehr da.');
+      // A short cell stays in its line.
+      await expect(editor.locator('.lp-table td', { hasText: '23' })).toHaveText('23');
+      await expect(editor.locator('.lp-table .cm-change-box')).toHaveCount(0);
       await shot(page, `changes-more-${theme}`);
     });
   });
