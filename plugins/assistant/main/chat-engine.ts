@@ -43,6 +43,7 @@ import { pickPreviewStyle } from '../../../shared/text-diff';
 import { CREW_REQUEST_TOOL_NAME, crewRequestSpec } from './crew-tool.js';
 import { BUILD_SPEC, BUILD_TOOL_NAME, buildMetaOf, buildRequestOf, buildResultText, type BuildOutcome, type BuildRequest } from './build-tool.js';
 import { PROPOSE_VIEW_TOOL_NAME, SeenFiles, pathsIn, proposeViewSpec, viewAskOf, viewMetaOf, viewResultText } from './view-tool.js';
+import { NEEDS_WEB_RESULT, NEEDS_WEB_SPEC, NEEDS_WEB_TOOL_NAME } from './needs-web-tool.js';
 import { QUESTION_SPEC, QUESTION_TOOL_NAME, questionAskOf, questionResultText } from './question-tool.js';
 import { QUESTIONS_MAX, questionsBlock, type ChatQuestionMeta } from '../shared/chat-question.js';
 import type { ViewProposal, ViewProposalVerdict } from '../../../shared/plugin-api';
@@ -742,6 +743,9 @@ export class ChatEngine {
     // req-810: Pia asks on a card — in every chat on a note, on a composer turn only (a reply in a thread asks nothing).
     const questionTool = canCall && action === 'ask' ? QUESTION_SPEC : null;
     const questionsAsked: ChatQuestionMeta[] = [];
+    // A chat turn that cannot search the web can say that it would have had to. Never in a private conversation: no press opens the web there.
+    const webMissing = (): boolean => canCall && action === 'ask' && !oneNote && !(request.web && external.webSearch) && !boundNow();
+    let needsWeb = false;
     // req-581: the system message's fixed parts (ADR-0071) as layers. They are not joined here:
     // the one context assembler builds the message (`buildNotePrompt`), the companion's layers first.
     // `withTools: false` is the same question for a model that turned out to take no tools:
@@ -768,6 +772,7 @@ export class ChatEngine {
             ...(buildPort !== undefined ? { build: true } : {}),
             ...(viewSpec !== null ? { views: true } : {}),
             ...(questionTool !== null ? { question: true } : {}),
+            ...(webMissing() ? { needsWeb: true } : {}),
             // req-698: a review pass reads its document and opens threads on it — nothing else of the vault set.
             ...(action === 'review' && noteFile !== null ? { review: true } : {}),
             ...(externalNamed(offered) ? { external: offered === undefined ? external : offeredExternal(offered) } : {}),
@@ -868,7 +873,7 @@ export class ChatEngine {
       // The round budget is the user's (`tools.maxRounds`, applied by the host).
       ...(!withTools
         ? {}
-        : tasksTool !== null || templateTools !== null || crewSentence !== undefined || buildPort !== undefined || viewSpec !== null || questionTool !== null || companionTools.length > 0
+        : tasksTool !== null || templateTools !== null || crewSentence !== undefined || buildPort !== undefined || viewSpec !== null || questionTool !== null || webMissing() || companionTools.length > 0
             ? {
                 tools: [
                   ...(templateTools !== null ? templateTools.specs : []),
@@ -877,6 +882,7 @@ export class ChatEngine {
                   ...(buildPort !== undefined ? [BUILD_SPEC] : []),
                   ...(viewSpec !== null ? [viewSpec] : []),
                   ...(questionTool !== null ? [QUESTION_SPEC] : []),
+                  ...(webMissing() ? [NEEDS_WEB_SPEC] : []),
                   ...companionTools,
                 ],
                 onToolCall: async (name: string, argsJson: string, signal?: AbortSignal) => {
@@ -929,6 +935,10 @@ export class ChatEngine {
                     }
                     questionsAsked.push(asked);
                     return Promise.resolve(questionResultText(questionsAsked.length));
+                  }
+                  if (name === NEEDS_WEB_TOOL_NAME && webMissing()) {
+                    needsWeb = true;
+                    return NEEDS_WEB_RESULT;
                   }
                   if (companion.call !== null && companionTools.some((tool) => tool.name === name)) {
                     // M2: her memory reaches every model — no memory line is proposed from a bound conversation.
@@ -1223,6 +1233,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         ...(buildStarted !== undefined ? { build: buildStarted } : {}),
         ...(viewProposed !== undefined ? { view: viewProposed } : {}),
         ...(questionsAsked.length > 0 ? { questions: questionsAsked } : {}),
+        ...(needsWeb && webMissing() ? { needsWeb: true as const } : {}),
       },
       text:
         outcome.kind === 'answer'

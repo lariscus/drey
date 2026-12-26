@@ -205,7 +205,7 @@ function setup(options: { llm?: boolean; chatAnnotations?: FakeMain['chatAnnotat
       return h.suggestRefused === null ? { places: 1, refused: null } : { places: 0, refused: h.suggestRefused };
     },
     listVaults: async () => h.vaultRegistry,
-    externalTools: async () => h.externalToolsOn,
+    externalTools: async () => ({ external: h.externalToolsOn, webSearch: h.externalToolsOn }),
     effort: h.effort,
   };
 
@@ -953,5 +953,15 @@ describe('assistant plugin state — the Web chip (milestone 79)', () => {
     h.shared.toggleWeb();
     await h.state.ask('drei');
     expect(h.asks[2]?.web).toBe(false);
+  });
+
+  it('goes on by the press below an answer, once a search is set up, and stays on when it was', async () => {
+    const h = setup();
+    expect([await h.state.turnWebOn(), h.shared.web()]).toEqual([false, false]);
+    h.externalToolsOn = true;
+    await h.state.turnWebOn();
+    expect([await h.state.turnWebOn(), h.shared.web()]).toEqual([true, true]);
+    await h.state.ask('noch einmal', { again: true });
+    expect(h.asks[0]).toMatchObject({ web: true, again: true });
   });
 });

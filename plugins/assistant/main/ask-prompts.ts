@@ -111,12 +111,19 @@ export interface AskMessageParts {
  * The user message of an ask turn. `changes` (req-674) stands right before the document it
  * describes; the history keeps it, and keeps the document as one line (`documentInline: false`, or its name).
  */
+/** The question went out once more with the web on, and the answer before did more than read. */
+const ASKED_AGAIN =
+  'SENT AGAIN: the owner turned the web on and sent the question above a second time. What your last answer already did (a change in a note, a comment, a build) stands: do not do it again, do only what was missing.';
+
 export function buildAskUserMessage(request: AskRequest, extras: AskMessageParts = {}): string {
   const naming = extras.naming ?? CARRIED;
   const parts = [`INSTRUCTION / QUESTION:\n${request.question.trim()}`];
   // req-810: the questions of her last turn's cards — answered or not — right after the message that holds the answers.
   if (extras.questions !== undefined && extras.questions !== null && extras.questions !== '') {
     parts.push(extras.questions);
+  }
+  if (request.again === true) {
+    parts.push(ASKED_AGAIN);
   }
   // req-699: the owner's reply in a comment thread — the thread and what he rejected, placed right after the question.
   // An answer in that thread, not a review (prompt review F-2): the review rule does not ride this call.

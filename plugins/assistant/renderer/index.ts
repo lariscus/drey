@@ -63,10 +63,6 @@ const plugin: PluginRendererModule = {
     api.conversations.registerResponder(assistantModels.responder());
     // req-883 (SDK 1.163): the document's chats, as a context provider.
     api.conversations.registerContext(documentChatsProvider(api));
-    // req-942 (SDK 1.167): its own rows as card renderers, drawn wherever a conversation's card names one.
-    for (const renderer of assistantCardRenderers(api)) {
-      api.conversations.registerCardRenderer(renderer);
-    }
     const ports: AssistantPorts = {
       effort,
       // req-962 (SDK 1.175): the chat note, its turns and their state are the base's; `state.ts` keeps what rides them.
@@ -129,7 +125,7 @@ const plugin: PluginRendererModule = {
       },
       // req-404: a proposed rewrite becomes suggestions in the Comments panel (ADR-0113), not a dialog.
       suggestChange: (request) => api.comments.suggest({ vaultId: request.vaultId, path: request.path, after: request.after, why: request.why }),
-      externalTools: async () => (await api.appConfig.get()).tools.external,
+      externalTools: async () => (await api.appConfig.get()).tools,
       listVaults: async () => {
         const list = await api.vault.listVaults();
         return list.map((vault) => ({
@@ -144,6 +140,10 @@ const plugin: PluginRendererModule = {
     // req-854: the chips that are one setting for every conversation, and the chat's own state (it outlives the panel's
     // mounts).
     const shared = createAssistantShared(ports);
+    // req-942 (SDK 1.167): its own rows as card renderers, drawn wherever a conversation's card names one.
+    for (const renderer of assistantCardRenderers(api, shared)) {
+      api.conversations.registerCardRenderer(renderer);
+    }
     // req-881 (SDK 1.164): the prompts folder in the `/` menu, the active vault's; a chat's commands are the base host's.
     const promptFiles = createVaultFileCache(api, '.md');
     api.conversations.registerSlashSource(

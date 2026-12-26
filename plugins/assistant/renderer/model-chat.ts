@@ -10,6 +10,7 @@ import type { ChatAnswerMeta } from '../shared/chat-note.js';
 import { MODEL_CHAT } from './card-renderers.js';
 import type { AssistantState } from './state.js';
 import { COMMENTS_CARD } from './turn-cards.js';
+import { WEB_CARD } from './web-card.js';
 import type { PanelWork } from './work.js';
 
 /** The chat's id in its own controller (`card-renderers.ts`, whose renderers name it): never the switcher's model id. */
@@ -70,12 +71,18 @@ export class ModelChatActions {
     if (state.asking() || (actionId !== MODEL_ACTION.replay && actionId !== MODEL_ACTION.retry)) {
       return;
     }
+    await this.restart(messageId, actionId === MODEL_ACTION.replay);
+  }
+
+  /** Takes the question of `messageId` and all after it out of the chat, and sends it again or (`hand`) gives it back. */
+  private async restart(messageId: string, hand: boolean): Promise<void> {
+    const { state } = this;
     const chat = state.activeChatPath();
     const question = await state.restartFrom(messageId);
     if (question === null) {
       return;
     }
-    if (actionId === MODEL_ACTION.replay || state.activeChatPath() !== chat) {
+    if (hand || state.activeChatPath() !== chat) {
       this.onRestarted(question, chat ?? undefined); // a Retry too, once another chat was opened meanwhile: his words wait in the one they came from
     } else {
       await state.ask(question);
@@ -86,6 +93,8 @@ export class ModelChatActions {
     const comments = cardId.indexOf(COMMENTS_CARD);
     if (actionId === 'open' && comments >= 0) {
       await this.openNote(cardId.slice(comments + COMMENTS_CARD.length));
+    } else if (actionId === 'web' && cardId.endsWith(WEB_CARD)) {
+      await this.askWithWeb(cardId.slice(0, -WEB_CARD.length), value !== 'replace');
     } else if (actionId === 'answer' && value !== undefined && !this.state.asking()) {
       // req-810: the questions' Send goes the composer's way, the answers riding his turn.
       const { text, answers } = JSON.parse(value) as { text: string; answers: readonly ChatAnswerMeta[] };
@@ -93,6 +102,27 @@ export class ModelChatActions {
       if (!(await this.state.ask(text, { answers }))) {
         throw new Error('the answers were not sent');
       }
+    }
+  }
+
+  /**
+   * The press below an answer that lacked the web. An answer that only read gives way, as with Retry; one that did
+   * something stays, and the question goes out below it with the word that this is done.
+   */
+  private async askWithWeb(messageId: string, keep: boolean): Promise<void> {
+    const { state } = this;
+    if (state.asking() || !(await state.turnWebOn())) {
+      return;
+    }
+    if (!keep) {
+      await this.restart(messageId, false);
+      return;
+    }
+    const messages = state.messages();
+    const at = messages.findIndex((one) => one.id === messageId);
+    const question = messages.slice(0, Math.max(at, 0)).reverse().find((one) => one.role === 'user');
+    if (question !== undefined) {
+      await state.ask(question.text, { again: true });
     }
   }
 

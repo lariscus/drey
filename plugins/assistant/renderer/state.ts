@@ -15,7 +15,7 @@ import type { RefusedAttachment } from '../../../shared/conversation';
 import { isAutoSavePath } from '../../../shared/structural-folders';
 import type { EffortPicks } from './effort-picks.js';
 import { MessageParts, type NoteDoc } from './message-parts.js';
-import type { AssistantShared, VaultEntry } from './assistant-shared.js';
+import type { AssistantShared, VaultEntry, WebSetup } from './assistant-shared.js';
 import { docKeyOf, type PanelWork } from './work.js';
 
 /** What a turn of the Assistant hands back beside the base's fields (`TurnResult.detail`, the engine's result). */
@@ -50,7 +50,7 @@ export interface AssistantPorts extends FileReader {
   /** The effort level picked for a chat and not sent yet. */
   readonly effort?: EffortPicks;
   /** Whether Settings has anything switched on that leaves the machine (live); the Web chip shows only then. */
-  externalTools(): Promise<boolean>;
+  externalTools(): Promise<WebSetup>;
   /** The registered vaults of the workspace in front. */
   listVaults(): Promise<readonly VaultEntry[]>;
 }
@@ -58,6 +58,8 @@ export interface AssistantPorts extends FileReader {
 export interface AskOptions {
   readonly selection?: string;
   readonly answers?: readonly ChatAnswerMeta[];
+  /** The last question once more while its answer stays (`AskRequest.again`). */
+  readonly again?: true;
   /** req-945 B2 (SDK 1.174): the turn the base host handed over; its parts ride instead of the state's chips. */
   readonly turn?: TurnRequest;
   readonly signal?: AbortSignal;
@@ -191,11 +193,20 @@ export class AssistantState {
     }
   }
 
+  /** The owner's press below an answer that lacked the web: the globe goes on as if he had pressed it. False: no search is set up any more. */
+  async turnWebOn(): Promise<boolean> {
+    await this.shared.refreshWeb();
+    if (this.shared.searchReady() && !this.shared.web()) {
+      this.shared.toggleWeb();
+    }
+    return this.shared.searchReady();
+  }
+
   /** Sends a question; false when it was not sent (so the composer can keep the text). */
   ask(question: string, options: AskOptions = {}): Promise<boolean> {
     const { turn, signal, ...data } = options;
     // A card's answer is of the chat it stands in; a Retry asks for the chat it cut.
-    return this.conversation.ask(question, { data, onScreen: options.answers !== undefined, ...(turn === undefined ? {} : { turn }), ...(signal === undefined ? {} : { signal }) });
+    return this.conversation.ask(question, { data, onScreen: options.answers !== undefined || options.again === true, ...(turn === undefined ? {} : { turn }), ...(signal === undefined ? {} : { signal }) });
   }
 
   /**

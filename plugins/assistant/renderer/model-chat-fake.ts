@@ -26,6 +26,8 @@ export interface ModelChatSetup {
   readonly openNote?: string | null;
   /** The ask does not go out (review of req-943: the Send keeps his answers). */
   readonly askFails?: boolean;
+  /** No web search is set up any more when he presses. */
+  readonly noSearch?: boolean;
   /** No plugin draws hand-over cards: the build line stands as its row (review of req-943). */
   readonly noHandOverCards?: boolean;
 }
@@ -54,7 +56,7 @@ export function modelChatWorld(setup: ModelChatSetup) {
   const fake = fakeTranscriptApi();
   const proposal = document.createElement('div');
   /** What the chat asked of the host and of its state, in order. */
-  const calls = { handOver: [] as unknown[][], open: [] as unknown[][], insert: [] as string[], ask: [] as unknown[][], restartFrom: [] as string[], dismiss: 0, restarted: [] as string[], openHandOver: [] as string[] };
+  const calls = { handOver: [] as unknown[][], open: [] as unknown[][], insert: [] as string[], ask: [] as unknown[][], restartFrom: [] as string[], webOn: 0, dismiss: 0, restarted: [] as string[], openHandOver: [] as string[] };
   const handOverCard = (...args: unknown[]): { element: HTMLElement; dispose(): void } | null => {
     calls.handOver.push(args);
     return setup.noHandOverCards === true ? null : { element: proposal, dispose: () => undefined };
@@ -76,7 +78,7 @@ export function modelChatWorld(setup: ModelChatSetup) {
     documents: { onChange: () => () => undefined, active: () => (setup.openNote ?? null) === null ? null : { path: setup.openNote }, open, insertAtCursor, list: () => [] },
     conversations: { cardRenderer: (id: string) => renderers.find((one) => one.id === id) ?? null, onCardRenderers: () => () => undefined },
   } as unknown as ConversationPanelApi;
-  renderers = [...assistantCardRenderers(api), usageCardRenderer(api)];
+  renderers = [...assistantCardRenderers(api, { searchReady: () => true, refreshWeb: async () => undefined, subscribe: () => () => undefined }), usageCardRenderer(api)];
   const listeners = new Set<() => void>();
   const ask = async (...args: unknown[]): Promise<boolean> => {
     calls.ask.push(args);
@@ -88,6 +90,10 @@ export function modelChatWorld(setup: ModelChatSetup) {
   const restartFrom = async (messageId: string): Promise<string | null> => {
     calls.restartFrom.push(messageId);
     return setup.turns[0]?.text ?? null;
+  };
+  const turnWebOn = async (): Promise<boolean> => {
+    calls.webOn += 1;
+    return setup.noSearch !== true;
   };
   const dismiss = (): void => {
     calls.dismiss += 1;
@@ -104,6 +110,7 @@ export function modelChatWorld(setup: ModelChatSetup) {
     asking: () => setup.running === true,
     since: () => (setup.running === true ? 1000 : null),
     restartFrom,
+    turnWebOn,
     dismiss,
     subscribe: (listener: () => void) => {
       listeners.add(listener);

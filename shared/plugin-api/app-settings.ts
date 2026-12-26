@@ -13,6 +13,8 @@ export interface AppSettings {
   readonly tools: {
     /** Whether a tool that leaves this computer is switched on: web search, web pages, a tool server. */
     readonly external: boolean;
+    /** Whether a web search is switched on and complete. */
+    readonly webSearch: boolean;
   };
 }
 

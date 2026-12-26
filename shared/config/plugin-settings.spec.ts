@@ -13,7 +13,7 @@ describe('what a plugin reads of the settings', () => {
   it('gives the window no key, and says whether a tool leaves the computer', () => {
     const settings = windowSettingsOf(config);
     expect(JSON.stringify(settings)).not.toContain('KEY');
-    expect(settings).toMatchObject({ llm: { enabled: true, model: 'm' }, tools: { external: true } });
+    expect(settings).toMatchObject({ llm: { enabled: true, model: 'm' }, tools: { external: true, webSearch: true } });
   });
 
   it('gives the main part copies of the named fields and nothing else', () => {

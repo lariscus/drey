@@ -38,6 +38,10 @@ export interface QuestionSendData {
   readonly group: string;
   readonly questions: readonly ChatQuestionMeta[];
 }
+export interface WebCardData {
+  /** The answer did more than read: it stays when the question goes out again. */
+  readonly keep: boolean;
+}
 type Fields = Record<string, unknown>;
 
 const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -68,6 +72,7 @@ const CHECKS = {
     isString(d['id']) && isObject(d['view']) && isString(d['view']['label']) && isObject(d['view']['plan']) && Array.isArray(d['view']['plan']['columns']),
   question: (d: Fields): d is Fields & QuestionData =>
     isString(d['group']) && listOf(d['questions'], isQuestion) && isIndex(d['qi']) && d['qi'] < (d['questions'] as unknown[]).length && CARD_STATES.has(String(d['state'])) && (d['answer'] === undefined || isAnswer(d['answer'])),
+  web: (d: Fields): d is Fields & WebCardData => typeof d['keep'] === 'boolean',
   send: (d: Fields): d is Fields & QuestionSendData => isString(d['group']) && listOf(d['questions'], isQuestion) && (d['questions'] as unknown[]).length > 0,
 } as const;
 
@@ -79,6 +84,7 @@ type DataOf = {
   view: ViewProposalData;
   question: QuestionData;
   send: QuestionSendData;
+  web: WebCardData;
 };
 
 /** The card's data as renderer `kind` draws it; throws where it is not that shape (the host then shows the text). */

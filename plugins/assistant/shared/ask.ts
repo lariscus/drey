@@ -153,6 +153,8 @@ export interface AskRequest {
    * answers under each question, whatever wrote it. Absent when he typed freely.
    */
   answers?: ChatAnswerMeta[];
+  /** The question of the last answer once more, now with the web, while that answer stays: what it did must not be done twice. */
+  again?: true;
 }
 
 /** req-878 (ADR-0133): the Assistant's model as a responder — the id its turn is registered under in main. */
@@ -267,6 +269,7 @@ export function parseAskPayload(payload: unknown): {
       ...(typeof model === 'string' && model.trim() !== '' ? { model: model.trim() } : {}),
       ...(foreign.length > 0 ? { foreign } : {}),
       ...(answers !== undefined ? { answers } : {}),
+      ...(shape['again'] === true ? { again: true as const } : {}),
       ...(views !== undefined ? { views } : {}),
     },
     ...(typeof taskId === 'string' ? { taskId } : {}),
