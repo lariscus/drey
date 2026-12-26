@@ -45,20 +45,23 @@ function rolesOf(data: Record<string, unknown>): { roles?: readonly MemoryRole[]
   return { roles: MEMORY_ROLES.filter((role) => named.includes(role)) };
 }
 
+/** The file's text from its first word on: a byte order mark, a space or an empty line before the header is typed easily, and hides it. */
+export const insightText = (raw: string): string => raw.replace(/^\s+/, '');
+
 /**
  * Reads one insight file (`<id>.md`): YAML frontmatter and the text as body. Tolerant: a file without
  * frontmatter is an insight whose title is its first line; a missing date reads as `fallbackDate`. One whose
- * frontmatter does not read is told by its body alone and never written back (`MemoryFolder`). A text over the cap is
- * read whole, so that writing the file again for another reason cuts nothing.
+ * frontmatter does not read is told by its body alone and never written back (`MemoryFolder`). A title or
+ * a text over its cap is read whole, so that writing the file again for another reason cuts nothing.
  */
 export function parseMemoryEntry(id: string, raw: string, fallbackDate: string): MemoryEntry {
-  const bare = raw.replace(/^\uFEFF/, '');
+  const bare = insightText(raw);
   const block = frontmatterBlock(bare);
   const doc = block === null || headerProblem(block.yaml) !== null ? null : parseDocument(block.yaml);
   const data = (doc?.toJS() ?? {}) as Record<string, unknown>;
   const words = (doc === null ? {} : (valuesAsWritten(doc) ?? {})) as Record<string, unknown>;
-  const body = memoryText(block === null ? raw : bare.slice(block.end));
-  const title = memoryLine(text(words['title']) || (body.split('\n')[0] ?? '') || id, MEMORY_TITLE_MAX);
+  const body = memoryText(block === null ? bare : bare.slice(block.end));
+  const title = memoryLine(text(words['title']), Number.MAX_SAFE_INTEGER) || memoryLine((body.split('\n')[0] ?? '') || id, MEMORY_TITLE_MAX);
   const extra = Object.fromEntries(Object.entries(data).filter(([key]) => !KNOWN.has(key)));
   const updated = day(data['updated']);
   return { id, title, body, ...rolesOf(data), source: sourceOf(words, fallbackDate), ...(updated === undefined ? {} : { updated }), use: useOf(data), extra };

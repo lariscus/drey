@@ -1,4 +1,4 @@
-import { MEMORY_INDEX_MAX_CHARS, MEMORY_INDEX_MAX_LINES, type MemoryEntry } from './memory-entry';
+import { MEMORY_INDEX_MAX_CHARS, MEMORY_INDEX_MAX_LINES, MEMORY_TITLE_MAX, memoryLine, type MemoryEntry } from './memory-entry';
 import { memoryOrder } from './memory-rank';
 
 /** The index as text and how many entries it shows of how many there are. */
@@ -10,10 +10,10 @@ export interface MemoryIndex {
 
 export const MEMORY_INDEX_HEAD = '# Workspace memory';
 
-/** One index line: the id (the file to read), the title, and where it came from. */
+/** One index line: the id (the file to read), the title within its cap, and where it came from. */
 export function memoryIndexLine(entry: MemoryEntry): string {
   const from = entry.source.ticket ?? entry.source.kind;
-  return `- ${entry.id}: ${entry.title} (${from}, ${entry.source.date})`;
+  return `- ${entry.id}: ${memoryLine(entry.title, MEMORY_TITLE_MAX)} (${from}, ${entry.source.date})`;
 }
 
 /**

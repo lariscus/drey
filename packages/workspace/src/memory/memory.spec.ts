@@ -47,6 +47,17 @@ describe('the workspace memory format (req-701)', () => {
     expect(parseMemoryEntry('x', `---\ntitle: T\n---\n\n${long}\n`, '2000-01-01').body).toBe(long);
   });
 
+  it('reads a long title whole, and cuts it only in the index', () => {
+    const title = 'w'.repeat(260);
+    const entry = parseMemoryEntry('x', `---\ntitle: ${title}\n---\n\nWhy.\n`, '2026-12-01');
+    expect(entry.title).toBe(title);
+    expect(memoryIndexOf([entry], '2026-12-01').text).not.toContain('w'.repeat(200));
+  });
+
+  it.each(['\n', ' ', '\uFEFF', '\uFEFF\r\n \n'])('reads the header also behind %j', (before) => {
+    expect(parseMemoryEntry('x', `${before}---\ntitle: T\nsource: run\n---\n\nWhy.\n`, '2026-12-01')).toMatchObject({ title: 'T', body: 'Why.', source: { kind: 'run' } });
+  });
+
   it('names for whom an insight is, and a file that does not stays as it was (ADR-0166)', () => {
     const entry = entryOfDraft('x', { ...draft, roles: ['architect', 'planner'] });
     const text = serializeMemoryEntry(entry);
