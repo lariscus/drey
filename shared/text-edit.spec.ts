@@ -15,6 +15,7 @@ describe('applyTextEdits', () => {
       text: DOC.replace('Open: daily', 'Open: weekdays'),
       replacements: 1,
       lines: [4],
+      passages: [],
     });
   });
 
