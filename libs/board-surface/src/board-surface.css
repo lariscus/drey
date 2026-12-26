@@ -57,7 +57,11 @@
   white-space: nowrap;
 }
 
-.bs-head-btn[aria-pressed='true'], .bs-head-btn[aria-expanded='true'][aria-haspopup] {
+.bs-head-btn[aria-pressed='true'] {
+  color: var(--toggle-on);
+}
+
+.bs-head-btn[aria-expanded='true'][aria-haspopup] {
   background: var(--fill);
   color: var(--text-heading);
 }

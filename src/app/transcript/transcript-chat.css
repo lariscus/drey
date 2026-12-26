@@ -869,8 +869,7 @@ app-dock .tx-chat .tx-codeblock {
   cursor: pointer;
 }
 
-.tx-diagram-source:hover,
-.tx-diagram-source[aria-pressed='true'] {
+.tx-diagram-source:hover {
   background: var(--fill);
   color: var(--text-primary);
 }
@@ -878,6 +877,10 @@ app-dock .tx-chat .tx-codeblock {
 .tx-diagram-source:active {
   background: var(--press-bg);
   color: var(--text-primary);
+}
+
+.tx-diagram-source[aria-pressed='true'] {
+  color: var(--toggle-on);
 }
 
 .tx-diagram-source:focus-visible {

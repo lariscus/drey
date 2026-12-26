@@ -1378,8 +1378,7 @@ input.assistant-picker-input {
 
 .assistant-head-actions .chat-back:hover,
 .assistant-head-actions .chat-switch:hover,
-.assistant-head-actions .chat-new:hover,
-.assistant-head-actions .chat-switch.on {
+.assistant-head-actions .chat-new:hover {
   background: var(--fill);
   color: var(--text-primary);
 }
@@ -1389,6 +1388,10 @@ input.assistant-picker-input {
 .assistant-head-actions .chat-new:active {
   background: var(--press-bg);
   color: var(--text-primary);
+}
+
+.assistant-head-actions .chat-switch.on {
+  color: var(--toggle-on);
 }
 
 .assistant-head-actions .chat-back[hidden],
@@ -1732,18 +1735,13 @@ input.assistant-picker-input {
   display: contents;
 }
 
-/* The composer stands on the fill a pressed icon has elsewhere; one step stronger, so that on is seen here too. */
-.assistant-composer .composer-strip .icon-btn[aria-pressed='true'] {
-  background: var(--hover-bg-strong);
-}
-
 .assistant-composer .composer-tools[hidden] {
   display: none;
 }
 
 /* req-944: the chips the base's row draws for every composer (`composer-chip-nodes.ts`). The queued message (req-464): a
    clock before its first words. The selection (req-490, board ui-redesign/boards/selection-chip.html) and the hover
-   card with its start. A plugin's own chip is an icon button: on is the shared grey, as every icon button. */
+   card with its start. A plugin's own chip is an icon button. */
 .assistant-composer .chip.queued > svg {
   flex: none;
   color: var(--text-5);
@@ -1759,11 +1757,6 @@ input.assistant-picker-input {
 .assistant-composer .chip .chip-x:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
-}
-
-.assistant-composer .icon-btn.plugin-chip.on {
-  background: var(--active-bg);
-  color: var(--text-primary);
 }
 
 .selection-peek.hover-card {
