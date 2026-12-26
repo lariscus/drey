@@ -13,6 +13,7 @@ This page opens the block *Vault toolset* of [Drey](../../README.md#5-building-b
 - the tools a model can call: their names, arguments, limits and result texts;
 - applying the scope, the write rule and the access rules to each call;
 - deciding whether a change is written, asked first or kept as a suggestion;
+- keeping the text from before a change, ahead of the write;
 - repeating, before a write, the check that the file is still the one that was shown;
 - stating the port that a host implements to give the tools a vault.
 
@@ -61,7 +62,7 @@ These three functions decide the limits: how many files a list names before it s
 
 ### `vaultEdit` and `vaultWrite`: changes
 
-`vaultEdit` replaces given passages, `vaultWrite` a whole file. Both check in a fixed order: the file is in scope, the caller may write there, and the change can be applied. Then `commit` takes the route: write now, ask the owner first, or keep it as a suggestion. After a question it reads the file again and writes nothing if the text has changed. Each write to a file that is not open also names the time the file had when its text was read, so a change of another program in between is refused, whether or not there was a question. An open tab takes a change only while it still holds the text the change was made from, so what the owner typed meanwhile stays. None of the two writes a comment file. After a conversation has read Private content, a change to a place outside Private folders is always asked. After it has read [text from others](../../capabilities/text-from-others.md), every change is asked, except a suggestion, which waits for the owner anyway.
+`vaultEdit` replaces given passages, `vaultWrite` a whole file. Both check in a fixed order: the file is in scope, the caller may write there, and the change can be applied. A passage can also be named by its first and last words, or a table cell by row and column. That name is looked up in the text the caller was given (`GivenTexts`) and must stand unchanged, exactly once, in the text of now. Then `commit` takes the route: write now, ask the owner first, or keep it as a suggestion. `vaultPropose` takes the same edits and always leaves a suggestion. Before a note is written, `commit` hands its text to the host as a *step* ([Changes at once](../../capabilities/comments/suggested-changes.md#a-change-you-asked-for)); if the host cannot keep it for the Assistant, nothing is written. After a question it reads the file again and writes nothing if the text has changed. Each write to a file that is not open also names the time the file had when its text was read, so a change of another program in between is refused, whether or not there was a question. An open tab takes a change only while it still holds the text the change was made from, so what the owner typed meanwhile stays. None of the two writes a comment file. After a conversation has read Private content, a change to a place outside Private folders is always asked. After it has read [text from others](../../capabilities/text-from-others.md), every change is asked, except a suggestion, which waits for the owner anyway.
 
 ### `vaultMove` and `vaultDelete`: moving and deleting
 
@@ -111,12 +112,13 @@ sequenceDiagram
         O-->>W: accept or decline
         W->>V: read again, write if unchanged
     else write now
+        W->>V: keep the text before
         W->>V: change the open tab, else the file, if unchanged
     end
     W-->>C: result text
 ```
 
-A suggestion needs an existing Markdown file in a session that asks for suggestions. Without that the change takes one of the other two routes. There are two exceptions: a review pass is refused, because it may only suggest, and an existing diagram is written at once with a record of the change. It is asked first if writing is switched off and it is attached, or if the conversation has read text from others. A declined change writes nothing and tells the model so. If the file changed while the owner was thinking, nothing is written and the model is asked to read again.
+A suggestion needs an existing Markdown file, and either the tool `vault_propose` or a session that may only suggest. A plugin's session may only suggest unless it asks for direct writing; the Assistant asks for it in a conversation, and not for a review or an answer to a comment. Without that the change takes one of the other two routes. There are two exceptions: a review pass is refused, because it may only suggest, and an existing diagram is written at once with a record of the change. It is asked first if writing is switched off and it is attached, or if the conversation has read text from others. A declined change writes nothing and tells the model so. If the file changed while the owner was thinking, nothing is written and the model is asked to read again.
 
 ## Crosscutting concepts
 
@@ -126,6 +128,7 @@ A suggestion needs an existing Markdown file in a session that asks for suggesti
 |---|---|---|
 | Notes and attachments | The vault | The toolset keeps no copy. |
 | Comment threads and suggestions | Comment file beside the note | Travels with the vault. Lost file means lost threads. |
+| Texts from before a change (steps) | Kept by the host in Drey's data folder | Until the owner is done with the change, or 30 days. Lost means that Undo and the comparison are gone, not the note. |
 | Scope, rights and grant of a call | Call options in memory | Built by the caller for one call. |
 | Write rule and switches | Settings | Read at each call. |
 
@@ -152,6 +155,8 @@ A suggestion needs an existing Markdown file in a session that asks for suggesti
 **Search has no embeddings and no index of its own.** Exact matching needs no model and no data that can go stale. The cost: a model must guess the words, and a large vault hits the search limits ([ADR-0072](../../../09_architecture_decisions/0072-vault-context-by-text-search.md)).
 
 **A deletion is always asked.** A caller that may write without asking still cannot delete on its own. The cost: an unattended program cannot clean up, and Drey Service offers no deletion ([ADR-0071](../../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)).
+
+**A requested change is written, a found one is suggested.** The owner reads the finished text and does not confirm what he ordered. The cost: a wrong change stands in the note until he sees it, so its text before must be kept first ([ADR-0174](../../../09_architecture_decisions/0174-a-requested-change-is-written-at-once.md)) `⚠ proposed`.
 
 **Suggestions are stored beside the note, not in it.** The note stays plain Markdown until the owner accepts. The cost: a second file that must follow renames and has no version history ([ADR-0113](../../../09_architecture_decisions/0113-comments-and-suggestions-as-mrsf-sidecars.md)).
 

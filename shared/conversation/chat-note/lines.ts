@@ -88,7 +88,8 @@ export function parseToolLine(line: string): ChatToolEntry | null {
     if (typeof w['path'] !== 'string' || w['path'] === '') {
       return null;
     }
-    return { kind: 'written', path: w['path'], sections: stringList(w['sections']) };
+    const kept = typeof w['vault'] === 'string' && typeof w['step'] === 'string' && typeof w['places'] === 'number' ? { vault: w['vault'], step: w['step'], places: w['places'] } : {};
+    return { kind: 'written', path: w['path'], sections: stringList(w['sections']), ...kept };
   }
   if (call && typeof call === 'object' && !Array.isArray(call)) {
     const c = call as Record<string, unknown>;

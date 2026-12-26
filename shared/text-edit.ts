@@ -12,11 +12,21 @@
  * to change about it.
  */
 
+import { passageLabel, replacePassage, type PassageName } from './text-passage';
+
 export interface TextEdit {
   oldText: string;
   newText: string;
   replaceAll?: boolean;
 }
+
+/** An edit that names its passage instead of copying it (`text-passage.ts`). */
+export interface NamedEdit {
+  passage: PassageName;
+  newText: string;
+}
+
+export type AnyEdit = TextEdit | NamedEdit;
 
 export type TextEditResult =
   | {
@@ -26,6 +36,8 @@ export type TextEditResult =
       replacements: number;
       /** The 1-based line of every replacement, in the text it was found in, ascending. */
       lines: number[];
+      /** What each named passage held: its first and last words and its length. */
+      passages: string[];
     }
   | { ok: false; error: string };
 
@@ -150,49 +162,68 @@ function quoteLong(line: string): string {
   return JSON.stringify(line.length > HINT_QUOTE_LIMIT ? `${line.slice(0, HINT_QUOTE_LIMIT)}…` : line);
 }
 
-/** Applies `edits` to `text`, all or none. Both are expected with `\n` line ends. */
-export function applyTextEdits(text: string, edits: readonly TextEdit[]): TextEditResult {
+/** What one edit makes of the text, or why it does not fit. */
+type OneEdit = { readonly ok: true; readonly text: string; readonly at: readonly number[]; readonly passage?: string } | { readonly ok: false; readonly error: string };
+
+function applyNamed(work: string, edit: NamedEdit, label: string, given: string | undefined): OneEdit {
+  if (given === undefined) {
+    return { ok: false, error: `Error: ${label} names a passage of a file you were not given in this request, so nothing was changed. Read it with vault_read first, or give old_text.` };
+  }
+  const done = replacePassage(given, work, edit.passage, edit.newText);
+  return done.ok ? { ok: true, text: done.text, at: [done.from], passage: passageLabel(done.old) } : { ok: false, error: `Error: ${label}: ${done.error} Nothing was changed.` };
+}
+
+function applyExact(work: string, edit: TextEdit, label: string): OneEdit {
+  if (edit.oldText === '') {
+    return {
+      ok: false,
+      error: `Error: ${label} has an empty old_text — nothing was changed. Give the text to replace; to add to the end of a file use vault_write with mode "append".`,
+    };
+  }
+  if (edit.oldText === edit.newText) {
+    return {
+      ok: false,
+      error: `Error: ${label} replaces ${quote(edit.oldText)} with the same text — nothing was changed.`,
+    };
+  }
+  const found = occurrences(work, edit.oldText);
+  if (found.length === 0) {
+    return {
+      ok: false,
+      error: `Error: ${label}: old_text ${quote(edit.oldText)} was not found — nothing was changed.${missHint(work, edit.oldText)}`,
+    };
+  }
+  if (found.length > 1 && edit.replaceAll !== true) {
+    return {
+      ok: false,
+      error: `Error: ${label}: old_text ${quote(edit.oldText)} occurs ${found.length} times (lines ${found
+        .map((at) => lineOfIndex(work, at))
+        .join(', ')}) — nothing was changed. Add surrounding lines so it matches once, or set replace_all to change every occurrence.`,
+    };
+  }
+  return { ok: true, text: work.split(edit.oldText).join(edit.newText), at: found };
+}
+
+/**
+ * Applies `edits` to `text`, all or none. Both are expected with `\n` line ends. `given`: the text the model was
+ * given, where the passages it names are looked up.
+ */
+export function applyTextEdits(text: string, edits: readonly AnyEdit[], given?: string): TextEditResult {
   if (edits.length === 0) {
     return { ok: false, error: 'Error: no edits were given — pass at least one.' };
   }
   let work = text;
-  let replacements = 0;
   const lines: number[] = [];
-  for (let i = 0; i < edits.length; i++) {
-    const edit = edits[i];
+  const passages: string[] = [];
+  for (const [i, edit] of edits.entries()) {
     const label = edits.length === 1 ? 'The edit' : `Edit ${i + 1}`;
-    if (edit.oldText === '') {
-      return {
-        ok: false,
-        error: `Error: ${label} has an empty old_text — nothing was changed. Give the text to replace; to add to the end of a file use vault_write with mode "append".`,
-      };
+    const done = 'passage' in edit ? applyNamed(work, edit, label, given) : applyExact(work, edit, label);
+    if (!done.ok) {
+      return done;
     }
-    if (edit.oldText === edit.newText) {
-      return {
-        ok: false,
-        error: `Error: ${label} replaces ${quote(edit.oldText)} with the same text — nothing was changed.`,
-      };
-    }
-    const found = occurrences(work, edit.oldText);
-    if (found.length === 0) {
-      return {
-        ok: false,
-        error: `Error: ${label}: old_text ${quote(edit.oldText)} was not found — nothing was changed.${missHint(work, edit.oldText)}`,
-      };
-    }
-    if (found.length > 1 && edit.replaceAll !== true) {
-      return {
-        ok: false,
-        error: `Error: ${label}: old_text ${quote(edit.oldText)} occurs ${found.length} times (lines ${found
-          .map((at) => lineOfIndex(work, at))
-          .join(', ')}) — nothing was changed. Add surrounding lines so it matches once, or set replace_all to change every occurrence.`,
-      };
-    }
-    for (const at of found) {
-      lines.push(lineOfIndex(work, at));
-    }
-    replacements += found.length;
-    work = work.split(edit.oldText).join(edit.newText);
+    lines.push(...done.at.map((at) => lineOfIndex(work, at)));
+    passages.push(...(done.passage === undefined ? [] : [done.passage]));
+    work = done.text;
   }
-  return { ok: true, text: work, replacements, lines: [...lines].sort((a, b) => a - b) };
+  return { ok: true, text: work, replacements: lines.length, lines: [...lines].sort((a, b) => a - b), passages };
 }

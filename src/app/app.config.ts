@@ -8,8 +8,9 @@ import {
 } from '@angular/core';
 import { LoggingErrorHandler } from './services/log.service';
 import { PluginHostService } from './plugin-host';
-import { listenForTestChanges, registerChangesView } from './changes-view';
 import { registerCommentsEditor } from './comments';
+import { registerChanges } from './changes';
+import { registerChangesView } from './changes-view';
 import { WorkspaceService } from './workspace';
 
 /**
@@ -36,6 +37,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => registerCommentsEditor()),
     // What the assistant changed in a note, drawn in place.
     provideAppInitializer(() => registerChangesView()),
-    provideAppInitializer(() => listenForTestChanges()),
+    // Which changes those are, and the line in the chat.
+    provideAppInitializer(() => registerChanges()),
   ],
 };

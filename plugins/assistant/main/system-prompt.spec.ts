@@ -178,7 +178,7 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
     });
 
     expect(confirm).toContain('- vault_edit, vault_write, vault_move, vault_delete:');
-    expect(confirm).toContain('A change to an existing note is not written: it arrives as a change with your why that the owner accepts or rejects, and one vault_edit call is one change. A new file, a move and a deletion are confirmed by the owner in a dialog.');
+    expect(confirm).toContain('A change to an existing note is written at once, and the owner can take it back, so change only what he asked for. A new file, a move and a deletion are confirmed by the owner in a dialog.');
     expect(confirm).toContain(
       'A template_write or template_delete applies immediately without confirmation',
     );
@@ -246,7 +246,11 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
 
       expect(text.startsWith(askToolsSystem('notes/plan.md'))).toBe(true);
       expect(text).toContain('call vault_edit with the document\'s path');
-      expect(text).toContain('each call waits as one change, with your why, that the owner accepts or rejects as a whole');
+      expect(text).toContain('Your change is written into the document at once.');
+      expect(text).toContain('- vault_propose: a change to an existing note that nobody asked for');
+      const reply = prompt({ document: DOCUMENT, action: 'reply' });
+      expect(reply).toContain('each call waits as one change, with your why');
+      expect(reply).not.toContain('vault_propose');
       expect(text).not.toContain('````document');
       expect(text).toContain(TOOL_RULES);
     });
@@ -255,8 +259,6 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
       const text = prompt({ document: DOCUMENT });
 
       expect(text).not.toContain('at most one per section');
-      expect(text).toContain('Make every change the owner asked for; a later edit builds on your earlier ones.');
-      expect(text).not.toContain('applied to the document at once');
     });
 
     it('with no vault in reach the tools reach the document only', () => {

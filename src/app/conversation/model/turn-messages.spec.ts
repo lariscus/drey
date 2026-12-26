@@ -46,6 +46,15 @@ describe('the turns of a chat note as messages (req-943, req-962)', () => {
     ]);
   });
 
+  it('a note the answer changed with its text before kept gets a line of its own; a write without that text does not', () => {
+    const tool: ChatToolEntry[] = [
+      { kind: 'written', path: 'trips/a.md', sections: [''], vault: 'v', step: 's1', places: 6 },
+      { kind: 'written', path: 'new.md', sections: [''] },
+    ];
+    const [message] = messages([turn('assistant', 'Done.', { tool })]);
+    expect(message!.cards).toEqual([{ id: 'c#t0.n0', kind: 'card', text: 'trips/a.md', render: { renderer: 'core.changed-note', data: { vaultId: 'v', path: 'trips/a.md', step: 's1', places: 6 } } }]);
+  });
+
   it('an answer the output limit ended says so first under its words', () => {
     const [cut, whole] = messages([turn('assistant', 'The first ha', { meta: { truncated: true, usage } }), turn('assistant', 'Done.')], ({ id }) => ({ under: [card(`${id}.mine`)] }));
     expect(cut!.cards?.map((one) => one.id)).toEqual(['c#t0.cut', 'c#t0.mine', 'c#t0.usage']);

@@ -2,23 +2,23 @@
  * The rules for writing about and into notes (req-582). They say nothing about who answers: the companion, the
  * assistant, the architect of a concept and a reviewer each stand first in the prompt with a text of their own, and
  * these rules hold for all of them. A review is suggestions and comments, a diagram is Mermaid with words beside it.
- * That a change to an existing note waits as a suggestion is the vault tools' own line (`system-prompt.ts`, req-404).
+ * Which change is written and which waits is the vault tools' own line (`system-prompt.ts`, ADR-0174).
  *
  * req-835: the review rule is the review pass's own rules (`shared/review-rules.ts`): suggestions with their
  * why, a comment only where the owner must decide, an overview he can triage, the same text on every path.
  *
  * The prompt names a tool only when it is attached to the call (ADR-0071): the review rule needs
- * `vault_comments`, `vault_comment_add` and `vault_edit`. Prompt text.
+ * `vault_comments`, `vault_comment_add` and `vault_propose`. Prompt text.
  */
 
 import { OWNER_BRIEFING, PLAIN_WRITING_NAME } from '../../../shared/owner-briefing';
-import { REVIEW_RULES } from '../shared/review-rules';
+import { REVIEW_RULES, reviewRules } from '../shared/review-rules';
 
-export const NOTE_REVIEW_RULE = `When the owner asks you to review, check or criticise a note (not when he answers in a comment thread), review it the way a review pass does. ${REVIEW_RULES.join(' ')}`;
+export const NOTE_REVIEW_RULE = `When the owner asks you to review, check or criticise a note (not when he answers in a comment thread), review it the way a review pass does. ${reviewRules('vault_propose').join(' ')}`;
 
 /**
  * The review rule where the call cannot change the note (writing off, no document of the conversation): the same
- * rules with every finding a comment, since naming vault_edit there would name a tool the call lacks (ADR-0071).
+ * rules with every finding a comment, since naming vault_propose there would name a tool the call lacks (ADR-0071).
  */
 export const NOTE_REVIEW_COMMENT_RULE = `When the owner asks you to review, check or criticise a note (not when he answers in a comment thread), review it the way a review pass does, with comments only, since you cannot change the note in this conversation. ${REVIEW_RULES[0]} ${REVIEW_RULES[1]} Each finding is one comment thread, opened with vault_comment_add at the passage it is about (quote that passage exactly as it stands): which part of the document it is about, in plain words; the problem, explained rather than named; why it matters; and the wording you would put there. Where the point turns on something only the owner can decide, name two or three options, each with what it means for him, and your recommendation. ${REVIEW_RULES[4]} When you are done, answer with an overview the owner can triage from the chat alone: one paragraph per finding, as long as it needs and no longer, in the order you left them.`;
 

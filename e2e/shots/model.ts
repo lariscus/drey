@@ -6,7 +6,7 @@ import { OPENING, PLAN } from './example/firm';
 export const PORT = workerPort(27600);
 
 export const QUESTION = 'What is still open before the launch?';
-export const REQUEST = 'Tighten the opening paragraph.';
+export const REQUEST = 'Review the opening paragraph.';
 export const TIGHTER = 'This spring we start delivering bakery boxes and roasted nuts by cargo bike in the old town. Three routes are enough to begin with.';
 
 const lastIsUser = (request: ModelRequest): boolean => request.messages.at(-1)?.role === 'user';
@@ -24,7 +24,7 @@ const OPEN = [
 const TITLES: readonly [RegExp, string][] = [
   [/line for the flyer/i, 'Words for the flyer'],
   [/note to the café/i, 'Note to Corner Café'],
-  [/tighten/i, 'A tighter opening'],
+  [/review the opening/i, 'A tighter opening'],
   [/before the launch/i, 'Open before the launch'],
 ];
 
@@ -41,18 +41,18 @@ const RULES: ScriptedRule[] = [
   { name: 'look', when: { offers: 'vault_search', user: /before the launch/i, test: lastIsUser }, reply: { toolCalls: [{ name: 'vault_search', args: { query: 'launch' } }] } },
   { name: 'open', when: { afterTool: 'vault_search' }, reply: { content: OPEN } },
   {
-    name: 'tighten',
-    when: { offers: 'vault_edit', user: /tighten/i, test: lastIsUser },
+    name: 'review',
+    when: { offers: 'vault_propose', user: /review the opening/i, test: lastIsUser },
     reply: {
       toolCalls: [
         {
-          name: 'vault_edit',
+          name: 'vault_propose',
           args: { path: PLAN, edits: [{ old_text: OPENING, new_text: TIGHTER }], why: 'Half as long, and it no longer hedges: the plan already says there are three routes.' },
         },
       ],
     },
   },
-  { name: 'proposed', when: { afterTool: 'vault_edit' }, reply: { content: 'I proposed a shorter opening. Accept it on the card beside the text, or reply there.' } },
+  { name: 'proposed', when: { afterTool: 'vault_propose' }, reply: { content: 'I proposed a shorter opening. Accept it on the card beside the text, or reply there.' } },
 ];
 
 export function exampleModel(): ScriptedModel {

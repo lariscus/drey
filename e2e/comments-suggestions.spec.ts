@@ -9,7 +9,7 @@ import { workerPort } from './fixtures/worker-port';
 
 /**
  * The Assistant's edits as suggestions (req-404, ADR-0113): a model's
- * `vault_edit` on the attached note writes no file but a suggestion; the
+ * `vault_propose` on the attached note writes no file but a suggestion; the
  * editor shows suggestions dashed in the text; ✓ puts one into the tab as
  * an unsaved edit Ctrl+Z takes back, ✗ settles it, *Accept all* does the
  * rest in one step; the sidecar records each outcome. With
@@ -107,7 +107,7 @@ function handler(req: http.IncomingMessage, res: http.ServerResponse): void {
                 id: 'e1',
                 type: 'function',
                 function: {
-                  name: 'vault_edit',
+                  name: 'vault_propose',
                   arguments: JSON.stringify({ path: NOTE_PATH, edits: [{ old_text: 'three levels', new_text: 'five levels' }], why: 'Five gives a curve.' }),
                 },
               },

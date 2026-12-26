@@ -252,6 +252,18 @@ function readOnlyVaults(state: WorkspaceVaultState): ReadonlySet<string> {
   ]);
 }
 
+/** A file or folder of a vault. */
+export interface VaultEntryAt {
+  readonly vaultId: string;
+  readonly path: string;
+}
+
+/** What follows the files of a vault: told after an entry has moved or is gone, a folder for everything in it. */
+export interface EntryFollower {
+  moved(from: VaultEntryAt, to: VaultEntryAt): Promise<void>;
+  gone(at: VaultEntryAt): Promise<void>;
+}
+
 /** An entry the Files panel may copy to the system clipboard, or why not (req-765). */
 export type CopyableEntry =
   | { readonly kind: 'ok'; readonly absolutePath: string }
@@ -300,6 +312,7 @@ export class VaultManager {
   /** Every change of a comment file, under the save lock of the file it belongs to (ADR-0113). */
   private readonly comments: CommentFiles;
   private commentsLeft: (left: CommentsLeftEvent) => void = () => undefined;
+  private follower: EntryFollower | null = null;
 
   /** `locks`: the save lock Drey Service shares (ADR-0060); absent only in specs of one process. */
   constructor(ownWrites?: OwnWriteLedger, history?: NoteHistoryStore, holds?: VaultEntryHolds, locks?: NoteLocks) {
@@ -1272,6 +1285,9 @@ export class VaultManager {
       trashItem: (p) => shell.trashItem(p),
       rm: (p) => fsp.rm(p, { recursive: true, force: true }),
     });
+    if (removal !== 'kept') {
+      await this.follow({ vaultId: resolvedVault.id, path: relativePath }, null);
+    }
     if (removal !== 'kept' && !folder && !isCommentFile(relativePath)) {
       await this.removeCompanions({ vaultId: resolvedVault.id, path: relativePath }, target, removal === 'trashed');
     }
@@ -1361,6 +1377,7 @@ export class VaultManager {
       );
       await this.carryChat({ rel: fromRel, vaultId: fromVault.id }, { rel: toRel, vaultId: toVault.id });
       await this.history?.rename(fromVault.id, fromRel, toVault.id, toRel);
+      await this.follow({ vaultId: fromVault.id, path: fromRel }, { vaultId: toVault.id, path: toRel });
       return this.toRelative(to, toVault.id);
     }
 
@@ -1384,7 +1401,18 @@ export class VaultManager {
     );
     await this.carryChat({ rel: fromRel, vaultId: fromVault.id }, { rel: toRel, vaultId: toVault.id });
     await this.history?.rename(fromVault.id, fromRel, toVault.id, toRel);
+    await this.follow({ vaultId: fromVault.id, path: fromRel }, { vaultId: toVault.id, path: toRel });
     return this.toRelative(to, toVault.id);
+  }
+
+  /** What Drey keeps about a file outside the vault follows its moves and goes with it. */
+  setFollower(follower: EntryFollower): void {
+    this.follower = follower;
+  }
+
+  /** `to` null: it was deleted. The move or the deletion stands whatever becomes of it. */
+  private async follow(from: VaultEntryAt, to: VaultEntryAt | null): Promise<void> {
+    await (to === null ? this.follower?.gone(from) : this.follower?.moved(from, to))?.catch((error: unknown) => console.warn('[vault]', error));
   }
 
   /** Hears of comments that are not where their file is ({@link CommentsLeftEvent}): the owner is told. */

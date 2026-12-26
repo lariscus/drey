@@ -4,15 +4,15 @@ import { ASK_SYSTEM, REVIEW_SYSTEM, askToolsSystem } from './ask-prompts';
 import { OWNER_BRIEFING, PLAIN_WRITING, PLAIN_WRITING_NAME } from '../../../shared/owner-briefing';
 import { conceptArchitect } from '../shared/concept-architect';
 import { plainWritingFindings } from '../../../packages/companion/src/evals/plain-writing';
-import { REVIEW_RULES } from '../shared/review-rules';
+import { REVIEW_RULES, reviewRules } from '../shared/review-rules';
 
 describe('the rules for notes', () => {
-  it('req-835: the composer review is the review pass rules; without writing, the same rules as comments', () => {
-    for (const rule of REVIEW_RULES) {
+  it('req-835: the composer review is the review pass rules, over vault_propose (ADR-0174); without writing, the same rules as comments', () => {
+    for (const rule of reviewRules('vault_propose')) {
       expect(NOTE_REVIEW_RULE).toContain(rule);
     }
     expect(NOTE_REVIEW_COMMENT_RULE).toContain(REVIEW_RULES[0]);
-    expect(NOTE_REVIEW_COMMENT_RULE).not.toContain('vault_edit');
+    expect(NOTE_REVIEW_COMMENT_RULE).not.toContain('vault_propose');
     expect(noteVoice('comment')).toContain(NOTE_REVIEW_COMMENT_RULE);
     expect(noteVoice('suggest')).toContain(NOTE_REVIEW_RULE);
     expect(noteVoice('off')).not.toContain('review it the way a review pass does');

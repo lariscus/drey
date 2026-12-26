@@ -44,6 +44,7 @@
     (moreOpened)="moreOpenings.update((n) => n + 1)"
   >
     <div class="actions">
+      <app-change-bar [vaultId]="shownDoc()?.vaultId ?? null" [path]="shownDoc()?.path ?? ''" [unsaved]="shownDoc() !== null && shownDoc()!.bufferContent !== shownDoc()!.savedContent" />
       @for (action of metaBarActions(); track action.id) {
         <!-- req-679: the bar's actions (a plugin's button), before Save and the view switch;
              icon-only, the label as tooltip and name; the one primary action carries the accent. -->

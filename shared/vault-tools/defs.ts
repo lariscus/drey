@@ -114,8 +114,7 @@ export const VAULT_EDIT: McpToolDef = {
       path: { type: 'string', description: 'Vault-relative path of an existing file.' },
       edits: {
         type: 'array',
-        description:
-          'The replacements, applied in order. When the change waits for the owner, one call is one change: everything you change for the same reason goes into this list.',
+        description: 'The replacements, applied in order. One call is one change: everything you change for the same reason goes into this list.',
         items: {
           type: 'object',
           properties: {
@@ -125,11 +124,6 @@ export const VAULT_EDIT: McpToolDef = {
           },
           required: ['old_text', 'new_text'],
         },
-      },
-      why: {
-        type: 'string',
-        description:
-          'Why, shown on the card the owner decides on. Required when the change waits as a change: written so he can decide without rereading the document (which part it is about, what is wrong or missing, why it matters, what your wording changes). One call is one change with one why; another reason is another call. Ignored when the change is written directly. Plain text: a blank line and a line starting with \"- \" show as written; Markdown does not render.',
       },
       vault: VAULT_ONE,
     },
@@ -152,11 +146,6 @@ export const VAULT_WRITE: McpToolDef = {
       path: { type: 'string', description: 'Vault-relative path, e.g. "projects/website/ideas.md".' },
       content: { type: 'string', description: 'The text to write.' },
       mode: { type: 'string', enum: ['create', 'append', 'overwrite'], description: 'Required. See the description.' },
-      why: {
-        type: 'string',
-        description:
-          'Why, shown on the card the owner decides on. Required when the write waits as a change (an existing Markdown note appended to or overwritten): written so he can decide without rereading the document (which part it is about, what is wrong or missing, why it matters, what your wording changes). Ignored when the file is written directly. Plain text: a blank line and a line starting with \"- \" show as written; Markdown does not render.',
-      },
       vault: VAULT_ONE,
     },
     required: ['path', 'content', 'mode'],

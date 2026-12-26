@@ -1,3 +1,4 @@
+import { GivenTexts } from '../../shared/vault-tools';
 import { describe, expect, it, vi } from 'vitest';
 import { defaultToolsConfig } from '../../shared/app-config';
 import type { VaultChangeEvent } from '../../shared/plugin-api';
@@ -160,6 +161,7 @@ describe('buildLlmContext — the tool set of a plugin call', () => {
       protectAppFolders: true,
       denyList: true,
       suggest: expect.objectContaining({ author: 'Assistant' }),
+      given: expect.any(GivenTexts),
       signal: expect.any(AbortSignal),
       // ADR-0141 rule 3: the conversation's bound state, asked at each change.
       bound: expect.any(Function),
@@ -190,6 +192,7 @@ describe('buildLlmContext — the tool set of a plugin call', () => {
       protectAppFolders: true,
       denyList: true,
       suggest: expect.objectContaining({ author: 'Assistant' }),
+      given: expect.any(GivenTexts),
       files: [
         { vaultId: 'active', path: 'a.md', live: true },
         { vaultId: 'docs', path: 'b.md' },
@@ -281,6 +284,7 @@ describe('assistantVaultOptions - what a plugin call hands the base', () => {
       protectAppFolders: true,
       denyList: true,
       suggest: expect.objectContaining({ author: 'Assistant' }),
+      given: expect.any(GivenTexts),
     });
     expect(assistantVaultOptions(['docs'], 'off')).toEqual({
       scope: ['docs'],
@@ -289,6 +293,7 @@ describe('assistantVaultOptions - what a plugin call hands the base', () => {
       protectAppFolders: true,
       denyList: true,
       suggest: expect.objectContaining({ author: 'Assistant' }),
+      given: expect.any(GivenTexts),
     });
   });
 

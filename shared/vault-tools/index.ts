@@ -16,6 +16,8 @@ export type {
   McpToolResult,
   OpenDocs,
   ScopeFile,
+  StepKeeper,
+  StepSession,
   SuggestSession,
   ToolReach,
   ToolVault,
@@ -27,6 +29,10 @@ export type {
 } from './types';
 export { READ_TOOLS, UNTAGGED_READ_TOOLS, WRITE_TOOLS } from './defs';
 export { COMMENT_WRITE_TOOLS } from './comment-defs';
+export { stepSession } from './steps';
+export { currentText } from './current-text';
+export { GivenTexts } from './given';
+export { writeText } from './write-text';
 export { suggestSession } from './suggest';
 export { ToolScope, cleanPath } from './scope';
 export { closedRefusal, type ClosedToTools } from './closed';

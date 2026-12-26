@@ -1,0 +1,135 @@
+/* The bar in the note's head: the head's own height, so nothing moves when it comes or goes. */
+:host {
+  display: inline-flex;
+  flex: none;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.unsaved {
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  color: var(--text-4);
+  white-space: nowrap;
+}
+
+.unsaved::before {
+  content: '· ';
+}
+
+.view {
+  display: inline-flex;
+  flex: none;
+  margin: 0 var(--space-2);
+  padding: 1px; /* guard: the frame shows round the chosen segment, and the row keeps its height */
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+.view-seg {
+  height: 22px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--text-4);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-seg:hover {
+  color: var(--text-primary);
+}
+
+.view-seg:active {
+  background: var(--press-bg);
+  color: var(--text-primary);
+}
+
+.view-seg.on {
+  background: var(--active-bg);
+  color: var(--text-primary);
+}
+
+.icon-btn {
+  width: var(--chrome-btn);
+  height: var(--chrome-btn);
+}
+
+.sep {
+  width: 0;
+  height: 16px;
+  margin: 0 var(--space-2);
+  border-left: 1px solid var(--border-strong);
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+}
+
+.menu {
+  /* Fixed: the note's head clips its contents. */
+  position: fixed;
+  z-index: 46;
+  display: flex;
+  flex-direction: column;
+  width: 248px;
+  padding: var(--space-1);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--menu-row-h, 28px);
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-primary);
+  font: 400 var(--fs-text) / 1.3 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu button:hover {
+  background: var(--hover-bg-strong);
+}
+
+.menu button:active {
+  background: var(--press-bg);
+}
+
+.menu .ck {
+  display: inline-flex;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  color: var(--ink-dim);
+}

@@ -218,6 +218,11 @@ export const IPC_CHANNELS = {
   historyList: 'history:list',
   historyRead: 'history:read',
   historyCapture: 'history:capture',
+  // The steps of a note: what a request changed in it, until Done or Undo.
+  changeStepsList: 'change-steps:list',
+  changeStepsUndo: 'change-steps:undo',
+  changeStepsFinish: 'change-steps:finish',
+  changeStepsChanged: 'change-steps:changed',
   // Windows is about to end the session: the page stores its unsaved text at once.
   sessionStoreNow: 'session:store-now',
   sessionWriteBackup: 'session:write-backup',

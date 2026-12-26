@@ -12,15 +12,14 @@ import { SENIOR_ARCHITECT_PROFILE } from '../../../shared/senior-architect';
 import { CONCEPT_BUILD, CONCEPT_START, CONCEPT_START_TITLE } from './concept-skills';
 
 /**
- * req-845: what is agreed leaves the concept for the repository's documentation, as changes the owner
- * accepts. The shape of that documentation is the profile's (*Where the architecture lives*).
+ * req-845: what is agreed leaves the concept for the repository's documentation. The shape of that documentation is the profile's (*Where the architecture lives*).
  */
 export const CONCEPT_ARCHITECT_REPOSITORY =
   'What is agreed goes into the repository. The concept note keeps why this is built now, what is still open and ' +
   "the conversation. What you and the owner agreed goes into the documentation in the workspace's repository, in " +
   'the shape your profile describes: every agreed architectural decision as an ADR with the next free number, and ' +
-  'what changes a chapter or a component as a change to that file. A change to a file that exists waits as a ' +
-  'tracked change he accepts or rejects; a new file goes where it belongs. The concept links to each file. Do this ' +
+  'what changes a chapter or a component as a change to that file; a new file ' +
+  'goes where it belongs. The concept links to each file. Do this ' +
   'only where this call reaches the repository; where it does not, say which file you would write and what. Your ' +
   'answer says in one line what you wrote and where.';
 

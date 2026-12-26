@@ -10,6 +10,7 @@ import {
 import type { ManifestView } from '../../../../shared/llm';
 import type { ConversationCard, ConversationMessage, ConversationMessageAction } from '../../../../shared/plugin-api/renderer';
 import { type Translate, usageCard } from '../host';
+import { changedNoteCards } from './changed-notes';
 import { cardsOf, type CardsHook, type DrawnCards } from './turn-cards';
 import { streamSteps, turnSteps } from './turn-steps';
 
@@ -97,7 +98,7 @@ function replyOf(t: Translate, { id, turn }: ModelTurn, cards: DrawnCards, manif
     ...(text !== '' ? { actions: [action(t, MODEL_ACTION.copy, 'copy'), action(t, MODEL_ACTION.retry, 'rotate-ccw'), action(t, MODEL_ACTION.insert, 'corner-down-left', { needs: 'open-note' })] } : {}),
     ...(model !== undefined ? { model } : {}),
     ...(durationMs !== undefined ? { durationMs } : {}),
-    cards: [...(turn.meta.truncated === true ? [cutLine(t, id, turn.meta.contextFull === true)] : []), ...cards.under, ...(usage === undefined ? [] : [usageCard(id, { usage, model, manifest })])],
+    cards: [...(turn.meta.truncated === true ? [cutLine(t, id, turn.meta.contextFull === true)] : []), ...changedNoteCards({ id, chat: '', turn }), ...cards.under, ...(usage === undefined ? [] : [usageCard(id, { usage, model, manifest })])],
     ...stampOf(turn),
   };
 }

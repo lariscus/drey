@@ -122,7 +122,7 @@ function role(input: SystemPromptInput): string {
   if (document === undefined) {
     return ASK_SYSTEM;
   }
-  return askToolsSystem(document.path, document.named === true);
+  return askToolsSystem(document.path, document.named === true, input.action === 'reply');
 }
 
 /**
@@ -210,6 +210,10 @@ function environment(input: SystemPromptInput): string {
   return lines.join('\n\n');
 }
 
+/** ADR-0174: what the owner asks for is written, what the model finds by itself is proposed. Prompt text. */
+const PROPOSE_LINE =
+  '- vault_propose: a change to an existing note that nobody asked for, such as a finding of a review: it waits with your why until the owner accepts or rejects it. What he asked you to change goes in with vault_edit.';
+
 function vaultLines(input: SystemPromptInput, vault: NonNullable<PromptTools['vault']>): string[] {
   const lines = [
     '- vault_list, vault_search, vault_read: look through the vault: list what exists, search for exact words (also inside one file), read a file or part of one. Search first, then read what you found before you answer. A file the message only names is not in the message: read it before you say anything about it.',
@@ -224,11 +228,18 @@ function vaultLines(input: SystemPromptInput, vault: NonNullable<PromptTools['va
   }
   lines.push(
     `- vault_edit, vault_write, vault_move, vault_delete: change the vault: vault_edit replaces exact text in a file (use it for every change to an existing note), vault_write creates a file or appends to one, vault_move renames or moves, vault_delete removes a file. ${
+      input.action === 'reply'
+        ? 'A change to an existing note is not written: it arrives as a change with your why that the owner accepts or rejects, and one vault_edit call is one change.'
+        : 'A change to an existing note is written at once, and the owner can take it back, so change only what he asked for.'
+    } ${
       vault.write === 'confirm'
-        ? 'A change to an existing note is not written: it arrives as a change with your why that the owner accepts or rejects, and one vault_edit call is one change. A new file, a move and a deletion are confirmed by the owner in a dialog.'
-        : 'A change to an existing note is not written: it arrives as a change with your why that the owner accepts or rejects, and one vault_edit call is one change. A new file or a move happens at once, so change only what was asked for. A deletion is always confirmed by the owner.'
+        ? 'A new file, a move and a deletion are confirmed by the owner in a dialog.'
+        : 'A new file or a move happens at once, so change only what was asked for. A deletion is always confirmed by the owner.'
     }`,
   );
+  if (input.action !== 'reply') {
+    lines.push(PROPOSE_LINE);
+  }
   if (input.mode === 'ask' && input.document === undefined) {
     lines.push(
       '  Never use them on the DOCUMENT of this conversation: change it with the Change reply form described above.',
@@ -242,7 +253,7 @@ function hasComments(input: SystemPromptInput): boolean {
   return input.tools.vault !== undefined || input.document !== undefined || input.tools.review === true;
 }
 
-/** req-835: which review rule a composer turn carries — suggestions where vault_edit is attached, else comments. */
+/** req-835: which review rule a composer turn carries: suggestions where vault_propose is attached, else comments. */
 function noteReview(input: SystemPromptInput, withTools: boolean): NoteReview {
   if (!withTools || !hasComments(input) || input.action === 'reply' || input.action === 'review') {
     return 'off';
@@ -279,6 +290,7 @@ function toolList(input: SystemPromptInput): string {
   } else if (input.document !== undefined) {
     lines.push(
       `- vault_read, vault_edit, vault_write: they reach only the document of this conversation (\`${input.document.path}\`): read it as it is now, change it. The rest of the vault is not available in this conversation.`,
+      ...(input.action === 'reply' || tools.review === true ? [] : [PROPOSE_LINE]),
     );
   }
   if (tools.review === true) {

@@ -3,14 +3,14 @@
  * rule, ADR-0141's rule 3 or text from others (ADR-0152) says so — never twice, never before a refusal — applies and announces.
  */
 import { reviewSidecarPathFor } from '../review';
-import type { OpenTabOutcome } from '../change-in-tab';
-import { NoteChangedError } from '../note-changed';
 import { currentText, type CurrentText } from './current-text';
 import { nobodyToAsk } from './foreign';
 import type { ScopedVault } from './scope';
 import { fail, NO_VAULT, refuse, type McpToolResult, type VaultWriteRule } from './types';
 import { recordChange, recordsChange, suggestChange, suggests } from './suggest';
+import { stepFor, type StepFor } from './steps';
 import { raceSignal, refuseSidecar, WRITES_OFF, type WriteContext } from './write-context';
+import { writeText, type WrittenText } from './write-text';
 
 /**
  * How a change to this file is made: `live` puts it into the open tab at
@@ -58,8 +58,8 @@ function whyAfter(why: string | undefined, foreign: readonly string[]): string |
 
 type FileNow = CurrentText | null;
 
-/** How an allowed change is made: as suggestions in the sidecar, or written (with a change record beside it). */
-type Route = { readonly kind: 'suggest' } | { readonly kind: 'write'; readonly recorded: boolean };
+/** How an allowed change is made: as suggestions in the sidecar, or written (a diagram with a change record beside it, a note with the text before kept as a step). */
+type Route = { readonly kind: 'suggest' } | { readonly kind: 'write'; readonly recorded: boolean; readonly step: StepFor | null };
 
 /**
  * Live edit, the model's view of the note (req-310): the lock begins with the turn's first write, so the owner may
@@ -75,7 +75,8 @@ function staleRefusal(seen: { text: string } | undefined, file: FileNow, path: s
 }
 
 /** The route of a change, or the refusal that stops it before anyone is asked. */
-async function routeOf(ctx: WriteContext, vault: ScopedVault, path: string, file: FileNow, rule: VaultWriteRule | 'live'): Promise<Route | McpToolResult> {
+async function routeOf(ctx: WriteContext, vault: ScopedVault, path: string, change: { readonly file: FileNow; readonly rule: VaultWriteRule | 'live'; readonly whole: boolean }): Promise<Route | McpToolResult> {
+  const { file, rule, whole } = change;
   if (file !== null && vault.id !== NO_VAULT && (await ctx.deps.vault.otherEncoding?.(path, vault.id)) === true) {
     return fail(`Error: ${path} is not UTF-8 text, and writing it would lose letters, so it cannot be changed here. Nothing was changed.`);
   }
@@ -83,7 +84,7 @@ async function routeOf(ctx: WriteContext, vault: ScopedVault, path: string, file
     return (await refuseSidecar(ctx, vault, path)) ?? { kind: 'suggest' };
   }
   // req-829: a review pass only ever suggests — a file that cannot carry suggestions is not written instead.
-  if (ctx.suggest?.reviewer === true) {
+  if (ctx.suggest?.reviewer === true || ctx.onlyProposes === true) {
     return fail(`Error: ${path} cannot carry suggestions, and a review changes nothing directly — nothing was changed. Leave a comment with vault_comment_add instead.`);
   }
   // req-654: a diagram is written live with a change record: the record is the owner's way back, not a dialog. With
@@ -96,7 +97,10 @@ async function routeOf(ctx: WriteContext, vault: ScopedVault, path: string, file
   if (vault.id === NO_VAULT && file?.open !== true) {
     return fail(`Error: ${path} is not open in the editor any more — nothing was changed.`);
   }
-  return { kind: 'write', recorded };
+  if (ctx.steps !== undefined && file !== null && rule !== 'live' && whole && ctx.given?.knows(vault.id, path, file) !== true) {
+    return fail(`Error: you have not seen all of ${path} as it is now, and overwriting it would lose what you did not see, so nothing was written. Read it with vault_read first, or change only the passage with vault_edit.`);
+  }
+  return { kind: 'write', recorded, step: file === null || rule === 'live' || recorded ? null : stepFor(ctx, vault, path) };
 }
 
 /**
@@ -111,8 +115,8 @@ async function privateAsks(ctx: WriteContext, vault: ScopedVault, path: string, 
   return sidecar && (await ctx.scope.writeAsks(vault.id, reviewSidecarPathFor(path)));
 }
 
-/** What the model reads when the open tab does not hold the change, or may not; null when it does. */
-function tabRefusal(path: string, outcome: OpenTabOutcome): McpToolResult | null {
+/** What the model reads when the change is not in the note, or may not be; null when it is. */
+function refusalOf(path: string, outcome: WrittenText): McpToolResult | null {
   switch (outcome) {
     case 'refused':
       return fail(`Error: ${path} is open in the editor and the change could not be applied there, so nothing was changed. Read the file again and retry once.`);
@@ -120,32 +124,67 @@ function tabRefusal(path: string, outcome: OpenTabOutcome): McpToolResult | null
       return fail(`Error: the change to ${path} was made in its open tab, but when it was saved the version on disk was kept instead, so the note does not hold it. Do not try again unless the user asks.`);
     case 'unanswered':
       return fail(`Error: the editor did not confirm the change to ${path} in time, so it is not known whether its open tab holds it (a question about saving it may still be open there). Read the file again before you do anything else with it.`);
+    case 'changed':
+      return fail(`Error: ${path} changed on disk since you read it, so nothing was written. Read it again with vault_read, then make your change.`);
     default:
       return null;
   }
 }
 
-/** Writes the change through its open tab or the vault manager; the note to add to the result, or the refusal. */
-async function apply(ctx: WriteContext, vault: ScopedVault, path: string, file: FileNow, after: string, live: boolean): Promise<McpToolResult | string> {
-  if (file?.open === true && ctx.deps.openDocs !== undefined) {
-    // A tab that was never saved stays unsaved: saving it is the user's choice of a place.
-    const save = !live && vault.id !== NO_VAULT;
-    const outcome = await ctx.deps.openDocs.apply(vault.id, path, { before: file.text, after }, { save, origin: ctx.origin, reveal: save });
-    return save && outcome === 'unsaved' ? ' The change is in the open editor tab and not saved yet.' : (tabRefusal(path, outcome) ?? '');
+/** One write that may happen now: how the file reads, what it becomes, and the step it is kept in. */
+interface Writing {
+  readonly path: string;
+  readonly file: FileNow;
+  readonly after: string;
+  readonly live: boolean;
+  readonly step: StepFor | null;
+}
+
+/** What {@link apply} answers: the note to add to the tool's result, and the step the change is kept in. */
+interface Applied {
+  readonly note: string;
+  readonly step?: string;
+}
+
+/** Keeps the text before, then writes the change through its open tab or the vault manager. */
+async function apply(ctx: WriteContext, vault: ScopedVault, writing: Writing): Promise<McpToolResult | Applied> {
+  const { path, file, after, live, step } = writing;
+  const at = { vaultId: vault.id, path };
+  const recorded = step === null ? null : await keepStep(ctx, vault, writing, step);
+  if (recorded !== null && 'content' in recorded) {
+    return recorded;
   }
-  const crlf = file?.crlf ?? false;
-  // Nobody was asked, or he answered a while ago: what is on disk must still be what this change was made from.
-  const base = file === null ? { mustBeNew: true } : { mustExist: true, ...(file.modifiedMs === undefined ? {} : { baseModifiedMs: file.modifiedMs }) };
+  // A tab that was never saved stays unsaved: saving it is the user's choice of a place. A change he asked for joins
+  // typing he has not saved, and does not save that for him.
+  const save = !live && vault.id !== NO_VAULT && !(ctx.steps !== undefined && file?.dirty === true);
+  let outcome: WrittenText;
   try {
-    await ctx.deps.vault.writeFile(path, crlf ? after.replace(/\n/g, '\r\n') : after, vault.id, { origin: ctx.origin, ...base });
+    outcome = await writeText(ctx.deps, { ...at, file, after, origin: ctx.origin, save, reveal: save && ctx.steps === undefined });
   } catch (error) {
-    if (error instanceof NoteChangedError) {
-      return fail(`Error: ${path} changed on disk since you read it, so nothing was written. Read it again with vault_read, then make your change.`);
-    }
+    await recorded?.drop();
     throw error;
   }
-  ctx.deps.announce({ vaultId: vault.id, changedPaths: [path], deletedPaths: [] });
-  return '';
+  const refused = refusalOf(path, outcome);
+  if (refused !== null) {
+    // Without an answer the tab may hold the change after all: then the text before must stay.
+    await (outcome === 'unanswered' ? undefined : recorded?.drop());
+    return refused;
+  }
+  if (recorded !== null) {
+    ctx.deps.steps?.written(at);
+  }
+  const unsaved = !live && vault.id !== NO_VAULT && outcome === 'unsaved';
+  return { note: unsaved ? ' The change is in the open editor tab and not saved yet.' : '', ...(recorded === null ? {} : { step: recorded.stepId }) };
+}
+
+/** Records the step; null: a program's write goes on without one. A change he asked for is not written when the text before cannot be kept. */
+async function keepStep(ctx: WriteContext, vault: ScopedVault, writing: Writing, step: StepFor): Promise<{ readonly stepId: string; drop(): Promise<void> } | McpToolResult | null> {
+  const { path, file, after } = writing;
+  try {
+    return await step.keeper.record({ vaultId: vault.id, path }, { request: step.request, origin: ctx.origin, at: Date.now(), before: file?.text ?? '', after });
+  } catch {
+    return step.required ? fail(`Error: the text before the change to ${path} could not be kept, so nothing was written. Tell the user.`) : null;
+  }
 }
 
 /**
@@ -170,12 +209,14 @@ export async function commit(
   }
   const seen = rule === 'live' ? ctx.scope.file(vault.id, path)?.liveSeen : undefined;
   const stale = staleRefusal(seen, file, path, mode === 'overwrite' && wholeFile);
-  const route = stale ?? (await routeOf(ctx, vault, path, file, rule));
+  const route = stale ?? (await routeOf(ctx, vault, path, { file, rule, whole: mode === 'overwrite' && wholeFile }));
   if ('content' in route) {
     return route;
   }
   const asked = await privateAsks(ctx, vault, path, route);
-  const unasked = route.kind === 'suggest' || (route.recorded && ctx.rule !== 'off');
+  // The record of a diagram and the step of a request are the owner's way back, not a dialog; a program from outside asks as ever.
+  const wayBack = route.kind === 'write' && (route.recorded || route.step?.required === true);
+  const unasked = route.kind === 'suggest' || (wayBack && ctx.rule !== 'off');
   // ADR-0152: after text from others every change is asked. A suggestion changes nothing until he accepts it, so it is
   // that question itself, and says what was read with its reason.
   const foreign = ctx.scope.foreignSources;
@@ -194,13 +235,14 @@ export async function commit(
   if (route.kind === 'suggest') {
     return suggestChange(ctx, vault, { path, before, after, why: whyAfter(why, ctx.scope.sourcesForFile) });
   }
-  const done = await apply(ctx, vault, path, file, after, rule === 'live');
-  if (typeof done !== 'string') {
+  const done = await apply(ctx, vault, { path, file, after, live: rule === 'live', step: route.step });
+  if ('content' in done) {
     return done;
   }
+  ctx.given?.whole(vault.id, path, after);
   if (seen !== undefined && (file === null || file.text === seen.text)) {
     seen.text = after;
   }
-  ctx.onChange?.({ vaultId: vault.id, path, before, after });
-  return route.recorded ? done + (await recordChange(ctx, vault, path, before, after)) : done;
+  ctx.onChange?.({ vaultId: vault.id, path, before, after, ...(done.step === undefined ? {} : { step: done.step }) });
+  return route.recorded ? done.note + (await recordChange(ctx, vault, path, before, after)) : done.note;
 }

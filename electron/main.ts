@@ -466,6 +466,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       quitThen: (step) => mainWindow.quitThen(step),
       sessionBackups: built.sessionBackups,
       noteHistory: built.noteHistory,
+      changeSteps: built.changeSteps,
       vaultManager,
       workspaces: built.workspaces,
       dailyNotes,
