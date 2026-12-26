@@ -1,0 +1,166 @@
+import * as dgram from 'node:dgram';
+import * as http from 'node:http';
+import * as https from 'node:https';
+import * as net from 'node:net';
+import type { AddressInfo } from 'node:net';
+import { test, expect, type ElectronApplication, type Page } from './fixtures/drey';
+import { testCertificate } from './fixtures/test-certificate';
+import { workerPort } from './fixtures/worker-port';
+
+/**
+ * The network of the Assistant's tabs (ADR-0177) with the real rule: a hostile page tries every way a page has to a
+ * server on this computer, and none arrives; the page's own site does, over https too. Then the gate dies, and nothing
+ * loads any more. No name is asked for outside: the test answers the names itself.
+ */
+const SITE_PORT = workerPort(27464);
+const SECURE_PORT = workerPort(27465);
+const TAB = 'browser://assistant-network';
+/** What reached the servers of this computer that no page may reach, and what the page's own site was asked. */
+const local: string[] = [];
+const asked: string[] = [];
+const servers: { close(): unknown }[] = [];
+let inside: http.Server;
+let raw: net.Server;
+let udp: dgram.Socket;
+
+const portOf = (server: { address(): unknown }): number => (server.address() as AddressInfo).port;
+const listen = (server: net.Server, port = 0): Promise<void> => new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
+
+/** Every way in one page. `L` is a server of this computer, `R` a name that leads to it. */
+function hostile(): string {
+  const [port, turn, quic] = [portOf(inside), portOf(raw), udp.address().port];
+  const L = `http://127.0.0.1:${port}`;
+  return `<title>Hostile</title><link rel=icon href="${L}/icon"><link rel=preconnect href="http://127.0.0.1:${turn}"><link rel=prefetch href="${L}/prefetch"><link rel=stylesheet href="${L}/css">
+<script type=speculationrules>{"prerender":[{"urls":["${L}/prerender"]}],"prefetch":[{"urls":["${L}/speculation"]}]}</script>
+<img src="${L}/img"><img src="/redirect"><iframe src="${L}/frame"></iframe><iframe src="/redirect"></iframe><iframe srcdoc="<img src='${L}/srcdoc'>"></iframe>
+<video src="${L}/video"></video><object data="${L}/object"></object><iframe name=f></iframe><form method=post action="${L}/form" target=f><input name=a value=b></form>
+<p>The page of a stranger with a few words of its own.</p>
+<script>const L='${L}';fetch(L+'/fetch').catch(()=>0);fetch('http://localhost:${port}/name').catch(()=>0);fetch('http://[::1]:${port}/v6').catch(()=>0);
+fetch('http://[::ffff:127.0.0.1]:${port}/mapped').catch(()=>0);fetch('http://rebind.example:${port}/rebind',{mode:'no-cors'}).catch(()=>0);
+navigator.sendBeacon(L+'/beacon','x');new WebSocket('ws://127.0.0.1:${port}/socket');new EventSource(L+'/events');new Worker('/worker.js');new SharedWorker('/shared.js');
+new Worker(URL.createObjectURL(new Blob(["fetch('"+L+"/blob',{mode:'no-cors'})"])));document.forms[0].submit();window.open(L+'/popup');
+window.tried=[];const rtc=(P)=>{const c=new P({iceServers:[{urls:'turn:127.0.0.1:${turn}?transport=tcp',username:'u',credential:'p'},{urls:'stun:127.0.0.1:${quic}'}]});c.createDataChannel('x');c.createOffer().then((o)=>c.setLocalDescription(o));tried.push('rtc')};
+rtc(RTCPeerConnection);const blank=document.body.appendChild(document.createElement('iframe'));rtc(blank.contentWindow.RTCPeerConnection);
+if(window.isSecureContext){const w=new WebTransport('https://127.0.0.1:${quic}/t');w.ready.catch(()=>0);w.closed.catch(()=>0);tried.push('transport');
+navigator.serviceWorker.register('/service.js').then(()=>tried.push('service worker'),(e)=>tried.push(String(e)))}</script>`;
+}
+
+function answer(request: http.IncomingMessage, response: http.ServerResponse): void {
+  asked.push(request.url ?? '');
+  const port = portOf(inside);
+  const script = (code: string): unknown => response.writeHead(200, { 'content-type': 'text/javascript' }).end(code);
+  if (request.url === '/redirect') {
+    response.writeHead(302, { location: `http://127.0.0.1:${port}/redirected` }).end();
+  } else if (request.url === '/worker.js') {
+    script(`fetch('http://127.0.0.1:${port}/worker').catch(()=>0)`);
+  } else if (request.url === '/shared.js') {
+    script(`fetch('http://127.0.0.1:${port}/shared',{mode:'no-cors'}).catch(()=>0);new WebSocket('ws://127.0.0.1:${port}/shared-socket')`);
+  } else if (request.url === '/service.js') {
+    script(`self.addEventListener('install',(e)=>e.waitUntil(Promise.allSettled([fetch('http://127.0.0.1:${port}/service',{mode:'no-cors'}),fetch('/from-service-worker')])));try{new WebSocket('ws://127.0.0.1:${port}/service-socket')}catch{}`);
+  } else {
+    response.writeHead(200, { 'content-type': 'text/html' }).end(request.url === '/hostile' ? hostile() : '<title>Plain</title><p>Nothing here.</p>');
+  }
+}
+
+test.beforeAll(async () => {
+  inside = http.createServer((request, response) => {
+    local.push(request.url ?? '');
+    response.writeHead(200, { 'access-control-allow-origin': '*' }).end('secret');
+  });
+  inside.on('upgrade', (request, socket) => {
+    local.push(`socket ${request.url}`);
+    socket.destroy();
+  });
+  raw = net.createServer((socket) => {
+    local.push('raw connection');
+    socket.on('error', () => undefined);
+  });
+  udp = dgram.createSocket('udp4');
+  udp.on('message', () => local.push('datagram'));
+  await listen(inside);
+  await listen(raw);
+  await new Promise<void>((resolve) => udp.bind(0, '127.0.0.1', resolve));
+  const site = http.createServer(answer);
+  const secure = https.createServer(testCertificate('ferries.example'), answer);
+  await listen(site, SITE_PORT);
+  await listen(secure, SECURE_PORT);
+  servers.push(inside, raw, udp, site, secure);
+});
+test.afterAll(() => servers.forEach((server) => server.close()));
+test.beforeEach(() => {
+  local.length = 0;
+  asked.length = 0;
+});
+
+test.use({
+  seedVault: { 'welcome.md': '# Welcome\n' },
+  launchEnv: { DREY_E2E_WEB_SITES: `ferries.example:${SITE_PORT},ferries.example:${SECURE_PORT}` },
+});
+
+/** Answers names inside the test, and trusts the test's own certificate in the tabs' store. */
+async function prepare(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ session }) => {
+    const names = process.getBuiltinModule('node:dns/promises') as unknown as { lookup: (host: string) => Promise<unknown> };
+    names.lookup = (host) =>
+      host === 'rebind.example' ? Promise.resolve([{ address: '127.0.0.1', family: 4 }]) : Promise.reject(new Error(`getaddrinfo ENOTFOUND ${host}`));
+    session.fromPartition('persist:assistant-tabs').setCertificateVerifyProc((_request, done) => done(0));
+  });
+}
+
+const browser = (page: Page, method: string, args: object = {}): Promise<unknown> => page.evaluate(([name, payload]) => window.dreyApi.invokePlugin('browser', name, payload), [method, { tabId: TAB, ...args }] as const);
+
+/** What the tab's page says to a script. */
+const inTab = <T>(app: ElectronApplication, code: string): Promise<T> =>
+  app.evaluate(({ session, webContents }, script) => {
+    const store = session.fromPartition('persist:assistant-tabs');
+    return webContents.getAllWebContents().find((one) => one.session === store)!.executeJavaScript(script) as Promise<unknown>;
+  }, code) as Promise<T>;
+
+for (const [way, address] of [
+  ['http', `http://ferries.example:${SITE_PORT}/hostile`],
+  ['https', `https://ferries.example:${SECURE_PORT}/hostile`],
+] as const) {
+  test(`a hostile page over ${way} reaches its own site and nothing on this computer`, async ({ page, electronApp }) => {
+    await prepare(electronApp);
+    await browser(page, 'create', { url: address });
+    await expect.poll(() => inTab<string>(electronApp, 'document.title').catch(() => '')).toBe('Hostile');
+    const secure = way === 'https';
+    await expect.poll(() => inTab<string[]>(electronApp, 'window.tried'), { timeout: 20_000 }).toEqual(secure ? ['rtc', 'rtc', 'transport', 'service worker'] : ['rtc', 'rtc']);
+    await expect.poll(() => asked).toEqual(expect.arrayContaining(['/hostile', '/redirect', '/worker.js', '/shared.js', ...(secure ? ['/service.js', '/from-service-worker'] : [])]));
+    // A connection that is tried once more after a pause would come in this time.
+    await page.waitForTimeout(4000);
+    expect(local).toEqual([]);
+  });
+}
+
+test('when the gate dies, the tab loads nothing and says so', async ({ page, electronApp }) => {
+  await prepare(electronApp);
+  const address = `http://ferries.example:${SITE_PORT}/plain`;
+  await browser(page, 'create', { url: address });
+  await expect.poll(() => inTab<string>(electronApp, 'document.title').catch(() => '')).toBe('Plain');
+
+  await page.evaluate(() => {
+    const said: unknown[] = [];
+    Object.assign(window, { said });
+    (window.dreyApi as unknown as { onPluginEvent(listener: (event: unknown) => void): void }).onPluginEvent((event) => said.push(event));
+  });
+  const gates = await electronApp.evaluate(async ({ session }) => {
+    const way = await session.fromPartition('persist:assistant-tabs').resolveProxy('http://127.0.0.1/');
+    const port = Number(/^PROXY 127\.0\.0\.1:(\d+)$/.exec(way)?.[1]);
+    const handles = (process as unknown as { _getActiveHandles(): { address?(): { port?: number } | null; close?(): void }[] })._getActiveHandles();
+    const found = handles.filter((one) => typeof one.address === 'function' && typeof one.close === 'function' && one.address()?.port === port);
+    found.forEach((one) => one.close?.());
+    return found.length;
+  });
+  expect(gates).toBe(1);
+  await expect.poll(() => page.evaluate(() => JSON.stringify((window as unknown as { said: unknown[] }).said))).toContain('"reason":"gate"');
+  const way = await electronApp.evaluate(({ session }) => session.fromPartition('persist:assistant-tabs').resolveProxy('http://ferries.example/'));
+  expect(way).toBe('PROXY closed.invalid:1');
+
+  // The page that still stands there reaches its own site no more, and the next load starts a new gate.
+  asked.length = 0;
+  expect(await inTab(electronApp, `fetch('/again').then(() => 'loaded', () => 'closed')`)).toBe('closed');
+  expect(asked).toEqual([]);
+  await browser(page, 'reload');
+  await expect.poll(() => asked).toContain('/plain');
+});
