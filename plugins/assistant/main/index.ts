@@ -214,6 +214,7 @@ const plugin: MainPluginModule = {
         assistantName: () => ctx.i18n.t('assistant.speaker.assistant'),
         // req-874: the base's title service after a new chat's first exchange.
         titles: ctx.conversations.titles,
+        guides: () => ctx.guides.list(),
         toolSpecs: (options) => ctx.llm.toolSpecs(sdkChatOptions(options)),
         manifests,
         seenDocuments,

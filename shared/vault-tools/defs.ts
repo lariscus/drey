@@ -36,7 +36,7 @@ export const VAULT_LIST: McpToolDef = {
       path: { type: 'string', description: 'A folder, vault-relative (e.g. "projects/website"). Default: the whole vault.' },
       glob: {
         type: 'string',
-        description: 'Name pattern, e.g. "*.md", "daily/2026-10-*", "**/meeting*". `*` stays inside one folder, `**` crosses folders.',
+        description: 'Name pattern, e.g. "*.md", "daily/2026-10-*", "**/meeting*". `*` stays inside one folder, `**` crosses folders, and a name without a slash ("overview.md") matches in every folder.',
       },
       headings: { type: 'boolean', description: 'Also show the headings of each note. Default false.' },
       vault: VAULT_MANY,

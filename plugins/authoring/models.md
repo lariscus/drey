@@ -4,6 +4,7 @@ Part of the [plugin guide](../AUTHORING.md). `MainChatOptions` is in [`shared/pl
 
 - [Calling the model](#calling-the-model)
 - [Tools of your own](#tools-of-your-own) for one call, [tool groups](#tool-groups) for every chat and for the MCP server
+- [Guides](#guides): what a model should know of your plugin
 - [Vault tools](#vault-tools), [external tools](#external-tools), [repository tools](#repository-tools)
 - [Private folders](#private-folders)
 - [The companion](#the-companion), [what a call costs](#what-a-call-costs)
@@ -74,6 +75,26 @@ ctx.tools.register({
 - Name group and tools after your plugin. A second registration of a group is refused and logged. The user has no switch for a group; it goes with your plugin.
 - On the MCP server a plain text is a plain result, also with `Error:` in front. Answer `{ text, isError: true }` for a failure; it works for both.
 - The example reads a note without a check. A real tool asks [`judgeRead`](#private-folders) first.
+
+## Guides
+
+A model knows nothing about your plugin or its files. A guide tells it, and it reads the guide only when it needs it:
+
+```ts
+ctx.guides.register({
+  id: 'recipes',
+  when: 'how a recipe is written: ingredients, amounts, steps',
+  text: () => `# Recipes\n\nA recipe is a note with the line \`kind: recipe\` … Amounts are in ${unit}.`,
+});
+```
+
+- **The list** of all guides stands in the instructions of the Assistant, a line for each, and is sent with every question. So `when` is one line of at most 120 characters. Say for which task to read the guide, not what your plugin is.
+- **The text** is made at each reading, so it can hold settings. It has five seconds and 12,000 characters. A guide that throws answers the model with an error; your message goes to the log.
+- **It reaches every model and every program connected over MCP.** Name nothing from a *Private* or *Deny* folder, or from one with text from others: ask [`judgeRead`](#private-folders) with `mayReadPrivate: false`. `vaultIds` says which vaults the call reaches; an empty list means none.
+- **What the user typed, and names from his notes, are data.** Put them into `untrustedBlock('vault', origin, text)` of `shared/llm`.
+- Do not repeat what the description of a tool says. No guide is better than one that says nothing new.
+- It goes with your plugin. A second guide with a taken id is refused and logged.
+- A model call of your own gets the tool `guide_read` with `guides: true`. Put the list from `ctx.guides.list()` into its prompt, and only if `ctx.llm.toolSpecs` names the tool.
 
 ## Vault tools
 

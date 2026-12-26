@@ -19,17 +19,22 @@
  * holds in it, never who is speaking.
  */
 import type { ContextLayer } from '../../../shared/llm';
+import type { GuideEntry } from '../../../shared/plugin-api';
 import { reachBlock, type AccessReach } from '../../../shared/vault-tools';
 import {
   ASK_ANSWER_SYSTEM,
+  ASK_ANSWER_WRITES_SYSTEM,
   ASK_SYSTEM,
+  ASK_WRITES_SYSTEM,
   REVIEW_SYSTEM,
   askToolsSystem,
   buildDateNote,
 } from './ask-prompts';
 import { conceptArchitect } from '../shared/concept-architect';
 import { NOTE_PLAIN_WRITING_RULE, noteVoice, type NoteReview } from './note-voice';
+import { guideLayer } from './guide-layer';
 import { NEEDS_WEB_LINE } from './needs-web-tool';
+import { ordersRule } from './orders-rule';
 import { externalLine, webReachText, type WebReach } from './web-reach';
 
 /** `ask`: a note is attached and may be changed; `answer`: no note. */
@@ -110,22 +115,30 @@ export interface SystemPromptInput {
   now: Date;
   /** What the call may do with the web, and if nothing, why (`web-reach.ts`); absent: nothing is said of it. */
   web?: WebReach;
+  /** ADR-0175: the guides this call can read; none where the host does not offer the tool for it. */
+  guides?: readonly GuideEntry[];
   /** req-817: Pia's reach inside a workspace — released and excluded — names only; absent outside one. */
   reach?: AccessReach;
+}
+
+/** Whether the call has the tools that change files of the vault. */
+function writesVault({ tools }: SystemPromptInput): boolean {
+  return tools.vault !== undefined && tools.vault.write !== 'off';
 }
 
 function role(input: SystemPromptInput): string {
   const { mode, document } = input;
   if (mode === 'answer') {
-    return ASK_ANSWER_SYSTEM;
+    return writesVault(input) ? ASK_ANSWER_WRITES_SYSTEM : ASK_ANSWER_SYSTEM;
   }
   if (input.action === 'review') {
     return REVIEW_SYSTEM;
   }
   if (document === undefined) {
-    return ASK_SYSTEM;
+    return writesVault(input) ? ASK_WRITES_SYSTEM : ASK_SYSTEM;
   }
-  return askToolsSystem(document.path, document.named === true, input.action === 'reply');
+  const reply = input.action === 'reply';
+  return askToolsSystem(document.path, document.named === true, reply, !reply && writesVault(input));
 }
 
 /**
@@ -140,8 +153,8 @@ export const TOOL_RULES = `How to work with tools:
 - Make the call instead of describing it. Do not tell the owner what you would have to look up.
 - A result that starts with "Error:" tells you what was wrong. Correct the arguments and call again; never repeat the same call unchanged, and stop after two failed attempts and say what did not work.
 - When a result was cut off, narrow the call instead of guessing the rest.
-- Change only what the owner asked for, and read a file before you change it.
-- When you have what you need, stop calling tools and answer in prose. Never mention a tool or its argument names in the answer.`;
+- Change what the owner asked for and nothing else, and read a file before you change it.
+- When you have what you need and have made every change he asked for, stop calling tools and answer in prose. Never mention a tool or its argument names in the answer.`;
 
 /**
  * The model writes these links itself. In the chat a name without a note is drawn muted, and a click creates the
@@ -261,7 +274,7 @@ function noteReview(input: SystemPromptInput, withTools: boolean): NoteReview {
   if (!withTools || !hasComments(input) || input.action === 'reply' || input.action === 'review') {
     return 'off';
   }
-  const canEdit = input.document !== undefined || (input.tools.vault !== undefined && input.tools.vault.write !== 'off');
+  const canEdit = input.document !== undefined || writesVault(input);
   return canEdit ? 'suggest' : 'comment';
 }
 
@@ -369,6 +382,9 @@ export function systemLayers(input: SystemPromptInput): ContextLayer[] {
     { id: 'tools', group: 'standing', text: withTools ? toolList(input) : '' },
     { id: 'web', group: 'standing', text: input.web === undefined ? '' : webReachText(input.web) },
     { id: 'tool-rules', group: 'identity', text: withTools ? TOOL_RULES : '' },
+    // On his own message only: a reply is one thread's matter, a review pass has its hand-over.
+    { id: 'orders', group: 'identity', text: (input.action ?? 'ask') === 'ask' ? ordersRule({ document: input.document !== undefined, vault: writesVault(input) }) : '' },
+    { id: 'guides', group: 'standing', text: guideLayer(input.guides ?? []) },
     { id: 'links', group: 'identity', text: reviewPass ? '' : LINKS_RULE },
   ];
 }

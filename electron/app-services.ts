@@ -49,6 +49,7 @@ import { TopicPages } from './topic-page';
 import { DreyService } from './service';
 import { BudgetLedger, BudgetService } from './budget';
 import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, TurnProject } from './conversation';
+import { createGuides } from './guides';
 import { atomicWriteFile } from './safe-file';
 
 /** What building the services needs from the window-and-lifecycle half. */
@@ -382,6 +383,12 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   });
   const conversationTurns = new ConversationTurns(attachmentGate, (message) => consoleLog(message, 'warn'), (work) => turnProject.within(work));
   const conversationChats = new ConversationChats({ store: chatNotes, holds: (id) => chatNotes.holds(id), responder: (id) => conversationTurns.responder(id), log: (message) => consoleLog(message, 'warn') });
+  // ADR-0175: what a model may read about Drey and its plugins, in a call of the Assistant's and over MCP.
+  const guides = createGuides(
+    (message) => consoleLog(message, 'warn'),
+    { assistant: () => i18n.t('conversation.title'), vaults: () => turnProject.listVaults(), access: () => readPoint.access(false), config: () => appConfig.get(), plugins: () => host.listForRenderer() },
+    pluginMcpTools,
+  );
   // req-883 (ADR-0133): the tool groups plugins register once, for the calls that name them and for the MCP server.
   const conversationTools = new ConversationTools((message) => consoleLog(message, 'warn'));
   // Only where an installer replaces the folder of a running Drey, and where it was tried: on Linux the service runs from Drey's files.
@@ -461,6 +468,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     turnProject,
     conversationTurns,
     conversationTools,
+    guides,
     // Plugin vault writes that must be visible immediately (chat notes)
     // run the same external-change round as an MCP write.
     vaultAnnouncer: () => vaultAnnouncer,

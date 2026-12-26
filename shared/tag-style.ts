@@ -111,7 +111,7 @@ export function tagChipColors(color: string): { fg: string; bg: string } {
 }
 
 /** `tag === prefix` or `tag` extends it at a `/` boundary. */
-function matchesPrefix(tag: string, prefix: string): boolean {
+export function matchesPrefix(tag: string, prefix: string): boolean {
   return tag === prefix || tag.startsWith(`${prefix}/`);
 }
 

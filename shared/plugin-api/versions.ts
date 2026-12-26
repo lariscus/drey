@@ -112,8 +112,9 @@
  * 1.240 (ADR-0164): `ServicePartContext.keepFiles`: a part of Drey Service says that a process it started, and that outlives the service, runs from files of the service's own folder; they stay until it ends.
  * 1.241: `MainChatOptions.effort` (`EffortLevel`): how much the model thinks, for one call; `LlmCapabilities.effort` says whether the configured model takes a level at all. `ConversationModels.effort.default` names the level the *Default* row stands for, and `ChatNotePatch.effort` keeps the owner's pick in the chat's note. `AppSettings.tools.webSearch`: whether a web search is set up.
  * 1.242 (ADR-0174): `MainChatOptions.vaultToolsChanges`: a change the owner asked for in a conversation is written at once, with the text before kept as a step (`onVaultChange` names it), and `vault_propose` proposes what the model finds by itself. `vaultToolsFiles[].text` is the text the message carries, so that the model can name a passage of it.
+ * 1.243 (ADR-0175): guides: `ctx.guides.register` lets a plugin say what a model should know of it (`PluginGuide`), read with the tool `guide_read` in a call with `MainChatOptions.guides` and on Drey's MCP server; `ctx.guides.list` gives the list for a prompt. `SectionSearchProvider.tagsByNote`: the tags of a vault note by note.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 242 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 243 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

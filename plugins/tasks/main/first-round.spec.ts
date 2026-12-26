@@ -25,6 +25,7 @@ async function activate(listable = true) {
       registerSectionSearch: (provider: unknown) => registered.push(provider),
       notifyChanged: () => pushes.push('changed'),
     },
+    guides: { register: () => () => undefined },
     tasks: { registerTaskQuery: (provider: unknown) => registered.push(provider) },
     vault: {
       onChanged: (hook: unknown) => (changed = hook as (event: VaultChangeEvent) => void),

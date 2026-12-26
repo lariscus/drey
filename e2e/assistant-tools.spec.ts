@@ -116,6 +116,11 @@ function handler(req: http.IncomingMessage, res: http.ServerResponse): void {
       respond({ content: 'High water is at 14:20.' });
       return;
     }
+    // The guide of the tags: the answer is its last line, the tags in use.
+    if (last?.role === 'tool' && typeof last.content === 'string' && last.content.startsWith('# Tags')) {
+      respond({ content: `IN USE: ${/#tide-table[^\n]*/.exec(last.content)?.[0].replaceAll('#', '') ?? 'none'}` });
+      return;
+    }
     if (last?.role === 'tool') {
       // Held back for a moment so the running chips are observable.
       respond({ content: ANSWER }, 1200);
@@ -137,6 +142,16 @@ function handler(req: http.IncomingMessage, res: http.ServerResponse): void {
             ? 'CONTEXT RECEIVED'
             : 'NO CONTEXT',
       });
+      return;
+    }
+    if (question.includes('tags do I use')) {
+      // Reads the guide only when the instructions name it.
+      const system = body.messages.find(({ role }) => role === 'system')?.content;
+      respond(
+        typeof system === 'string' && system.includes('\n- tags: ')
+          ? { content: null, tool_calls: [{ id: 'g1', type: 'function', function: { name: 'guide_read', arguments: '{"id":"tags"}' } }] }
+          : { content: 'NO GUIDE' },
+      );
       return;
     }
     if (question.includes('Which tools')) {
@@ -306,6 +321,7 @@ test.describe('Assistant tool loop', () => {
       'notes/harbour.md': NOTE,
       'berth.md': BERTH,
       'physics/relativity.md': RELATIVITY,
+      'physics/tides.md': '# Tides\n\n#tide-table\n',
     },
     appConfig: {
       llm: {
@@ -398,6 +414,16 @@ test.describe('Assistant tool loop', () => {
     const thread = page.locator('.assistant-panel .assistant-thread').first();
 
     await expect(thread).toContainText('VAULT TOOLS OFFERED', { timeout: 30_000 });
+  });
+
+  test('the guide of the tags is named in the instructions, and tells which tags are in use (ADR-0175)', async ({ page }) => {
+    await openForVaults(page);
+    await ask(page, 'Which tags do I use?');
+    const thread = page.locator('.assistant-panel .assistant-thread').first();
+
+    await expect(thread).toContainText('IN USE: tide-table', { timeout: 30_000 });
+    await thread.locator('summary.tx-turn-head').last().click();
+    await expect(thread.locator('.tx-step').last()).toContainText('Read a guide');
   });
 
   test('the open note is changed in its tab, which stays unsaved; Undo keeps what he typed', async ({

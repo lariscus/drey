@@ -18,6 +18,7 @@ const ALL: Required<NonNullable<ChatCallOptions>> = {
   repoTools: true,
   finalTools: ['build'],
   toolGroups: ['writes'],
+  guides: true,
   sessionRef: 's-1',
   attachments: [],
   onDelta: noop,

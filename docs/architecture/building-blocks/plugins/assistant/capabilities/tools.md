@@ -36,13 +36,14 @@ Notes, web pages and comments are texts that others may have written. One of the
 | `propose_view` | proposes an arrangement of panels as a card | in the chat panel |
 | `build` | hands a note or an order to Crew | in the chat panel, while somebody takes orders. Crew says whether it does (`editor.takesOrders`); another conversation in the panel, such as Blender's, does not count |
 | `crew_request` | tells you in a fixed sentence where tickets are made | in the chat panel, while Crew is there. The sentence is Crew's (`editor.workAnswer`); without Crew the model hears nothing of tickets |
+| `guide_read` | reads a [guide](#guides): how the owner writes tags, how a task looks, what Drey is, a chapter of the manual | in the chat panel and in an answer to a comment |
 | Pia's own: her journal, a proposal for her memory | see Crew's own document | Crew offers her |
 
 Other plugins can add groups of tools (`ConversationTools`). None of the plugins that come with Drey does so today for the Assistant, apart from what Crew brings with Pia.
 
 **A reply and a review get less.** When you answer in a comment, the model can answer in that thread but cannot open new ones. In a review it reads, comments and suggests. It cannot create, move or delete a file or settle someone else's comment. Neither of them gets tasks, templates, `question`, `needs_web`, `propose_view`, `build`, `crew_request` or the web.
 
-Both reach one note only: `ChatEngine` hands over that note and an empty list of vaults, and the host then opens no other vault, whatever the workspace allows. They get no repository and nothing of Pia's journal or memory (`chat-engine-one-note.spec.ts`, `one-note-call.spec.ts`).
+Both reach one note only: `ChatEngine` hands over that note and an empty list of vaults, and the host then opens no other vault, whatever the workspace allows. A reply can read the guides, because you may ask there for a tag or a task; a review cannot. They get no repository and nothing of Pia's journal or memory (`chat-engine-one-note.spec.ts`, `one-note-call.spec.ts`).
 
 **A model that cannot use tools gets none.** That is Claude Code, and a server that has just refused them. It can still [change the note you attached](providers.md#how-a-model-without-tools-changes-a-note).
 
@@ -87,6 +88,23 @@ Each of them has a file of its own that describes the tool for the model and for
 - **Question card.** `questionAskOf` checks the question. The window draws it with `createQuestionCards`, and your answer goes along with your next message.
 - **Proposed view and build.** Both can be carried out only by the window. `ViewRelay` and `BuildRelay` send the call there and bring the outcome back. Both wait through `WindowCalls`, so that Stop, or a window that starts anew, ends the wait. A proposed view may contain only files that the model has seen in this conversation; `ChatEngine` keeps them in `SeenFiles`.
 - **The sentence about tickets.** `crewRequestSpec` describes a tool that does nothing but answer with a fixed text.
+
+### Guides
+
+A model does not know your conventions. It would write `#Meeting` where you write `#m/weekly`, and it cannot know that you changed `m` to something else yesterday. A **guide** is a text that tells it, and it reads the guide only when it needs it.
+
+The instructions hold one line for each guide: its id, and for which task to read it. That is all that is sent with every question. The text comes with the call of `guide_read`, and it is made at that moment, so it says what your settings say now.
+
+| Guide | From | Holds |
+|---|---|---|
+| `drey` | the core | what Drey is, which folders it uses, what the model can do here, which plugins run |
+| `manual` | the core | the user manual Drey ships, by chapter and section |
+| `tags` | Tags | the form of a tag, your prefixes, where a tag goes, the tags in use |
+| `tasks` | Tasks | the form of a task line |
+
+A plugin registers its guide with `ctx.guides`, and it goes when the plugin is switched off. `GuideRegistry` in the core keeps the list and the limits: a line of 120 characters, a list of 1,200, a text of 12,000, and five seconds to make it. A guide that fails answers with an error, and the turn goes on.
+
+A guide reaches every model, so it names nothing from a folder that is private, denied or marked as text from others. `openTags` therefore lists a tag, or a further prefix the user colored, only if it stands in at least one note that everybody may read. For the same reason, reading a guide binds no chat. What you typed yourself, such as the description of a prefix, stands in a block marked as data.
 
 ## The flow of a call
 
@@ -167,9 +185,12 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 | **A chat that read text from others asks before every change.** | A page could change your notes. | `foreign-text.spec.ts` for the note tools and groups, `foreign-reads.spec.ts` for the chat and templates |
 | **A deletion is always asked.** | It is the one change that a suggestion cannot soften. | `vault-tools.spec.ts`, `template-tools.spec.ts` |
 | **A turn stays with the connection it began with.** | Half a conversation would go to another provider. | `read-point.spec.ts` for the check itself, `tool-loop-before-round.spec.ts` for ending the turn |
+| **A guide names nothing from a closed folder.** | Any model, and any program over MCP, may read it. | `guides-in-a-chat.spec.ts` for the tags. No test finds a new guide that does |
 | **A tool that reads files says so when one was private.** | The chat would stay open. | `chat-engine-binding.spec.ts` for the reaction. No test finds a new tool that forgets it. |
 
 ## Where a change goes
+
+**Something a model should know of a plugin** is a [guide](#guides) of that plugin, not a sentence in `system-prompt.ts`. What a single tool does belongs in the description of the tool.
 
 **A new ability to work with notes** belongs into the core's `VaultTools`, not here. Pia, Blender and programs outside use the same set, and the access checks are already there.
 
@@ -186,4 +207,5 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 - [One set of tools and one loop](../../../../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)
 - [Groups of tools and the Web button](../../../../../09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md)
 - [One place decides who may read](../../../../../09_architecture_decisions/0141-one-read-point.md)
+- [Guides a model reads when it needs them](../../../../../09_architecture_decisions/0175-guides-a-model-reads-when-it-needs-them.md)
 - [A requested change is written at once](../../../../../09_architecture_decisions/0174-a-requested-change-is-written-at-once.md)

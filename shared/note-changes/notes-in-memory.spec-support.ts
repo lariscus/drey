@@ -43,6 +43,7 @@ export async function startOverNotes(module: MainPluginModule, provider: Section
     config: { get: async () => undefined },
     save: { onNoteSaved: (hook: typeof saved) => (saved = hook) },
     search: { registerSectionSearch: () => undefined, registerTagStyles: () => undefined, notifyChanged: () => undefined, queryProvider: () => provider },
+    guides: { register: () => () => undefined },
     ipc: { handle: (method: string, handler: (payload: unknown) => unknown) => handlers.set(method, handler) },
     log: () => undefined,
     vault,

@@ -73,6 +73,7 @@ import type { ReadPoint } from '../access/read-point';
 import type { BudgetService } from '../budget';
 import { pluginOfPart, type DreyService, type PluginOfPart } from '../service';
 import type { ChatNoteStore, ConversationTitles } from '../../shared/conversation';
+import type { GuideRegistry } from '../guides';
 import { registerToolGroup, type ConversationTools, type ConversationTurns, type TurnProject, chatNotesFor } from '../conversation';
 import {
   discoverPlugins,
@@ -225,6 +226,8 @@ export interface PluginHostDeps {
   readonly turnProject?: Pick<TurnProject, 'runs' | 'activeVaultId' | 'listVaults' | 'listWorkspaces'>;
   /** req-883 (ADR-0133): the conversation tools' registry behind `ctx.tools.register`; absent in specs. */
   readonly conversationTools?: ConversationTools;
+  /** ADR-0175: the guides behind `ctx.guides` and `guide_read`; absent in specs. */
+  readonly guides?: GuideRegistry;
   /**
    * The external-change announcer, as a lazy closure — plugin vault
    * writes that must reach the tree/index/open tabs go through it (the
@@ -1097,6 +1100,11 @@ export class PluginHost {
       // SDK 1.236 (ADR-0163): the plugin's documents that take comments; they go with the plugin.
       comments: {
         registerDocuments: (source) => track(this.deps.commentDocuments.register(id, source)),
+      },
+      // SDK 1.243 (ADR-0175): what a model may read about the plugin; it goes with the plugin.
+      guides: {
+        register: (guide) => (this.deps.guides === undefined ? () => undefined : track(this.deps.guides.register(id, guide))),
+        list: () => this.deps.guides?.list() ?? [],
       },
       companion: {
         registerLayers: (provider) => plugin.guards.track(this.companion.registerLayers(provider, id)),

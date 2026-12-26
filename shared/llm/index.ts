@@ -76,7 +76,7 @@ export type { AssembledPrompt, Assembly, AssemblyManifest, ContextBudget, Contex
 export { assemble, budgetOf } from './context-assembler';
 export { CHARS_PER_TOKEN, estimateTokens } from './context-tokens';
 export type { UntrustedSource } from './untrusted-block';
-export { untrustedBlock, untrustedResult } from './untrusted-block';
+export { cutWithBlocks, untrustedBlock, untrustedResult } from './untrusted-block';
 export type { ManifestUsage, ManifestView, TurnManifest } from './turn-manifest';
 export { calledToolsOf, manifestFor, manifestLine, manifestUsageOf, manifestViewOf, parseManifestLines } from './turn-manifest';
 export type { ModelPrice, TurnTokens } from './model-prices';

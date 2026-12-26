@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLUGIN_API_VERSION, type MainPluginContext } from '../../shared/plugin-api';
 import { i18n } from '../../shared/i18n';
+import { GuideRegistry } from '../guides';
 import { assistantVaultOptions, PluginHost, type PluginHostDeps } from './plugin-host';
 
 vi.mock('electron', () => ({ app: { getVersion: () => '1.0.0', getPath: () => '' }, webContents: { fromId: () => undefined } }));
@@ -45,7 +46,7 @@ describe('the life of a main part', () => {
     for (const id of Object.keys(parts)) delete parts[id];
   });
 
-  const hostOf = (own: Record<string, Part>, limits = { startMs: 50, endMs: 50 }): PluginHost => {
+  const hostOf = (own: Record<string, Part>, limits = { startMs: 50, endMs: 50 }, more: { readonly disabled?: readonly string[]; readonly guides?: GuideRegistry } = {}): PluginHost => {
     for (const [id, part] of Object.entries(own)) {
       parts[id] = part;
       const dir = path.join(root, 'plugins', id);
@@ -57,13 +58,14 @@ describe('the life of a main part', () => {
       builtinRoot: path.join(root, 'plugins'),
       userRoot: path.join(root, 'user'),
       extraRoot: null,
-      appConfig: { get: () => ({ plugins: { disabled: [], enabled: [] } }) },
+      appConfig: { get: () => ({ plugins: { disabled: more.disabled ?? [], enabled: [] } }) },
       vaultManager: {},
       managedVaults: { clearPlugin, mark: marked },
       documentRoutes: { clearPlugin, set: () => undefined, clearRoute: () => undefined },
       getMainWindow: () => null,
       log,
       limits,
+      ...(more.guides === undefined ? {} : { guides: more.guides }),
     } as unknown as PluginHostDeps);
   };
   const logged = (): string => log.mock.calls.map(([line]) => line as string).join('\n');
@@ -202,6 +204,20 @@ describe('the life of a main part', () => {
     await host.deactivateAll();
     expect(host.allUp).toBe(false);
     expect(saved).not.toHaveBeenCalled();
+  });
+
+  it('has the guide of a plugin only while it runs: not when it is switched off, failed at its start or has ended', async () => {
+    const guides = new GuideRegistry(() => undefined);
+    const offering = (id: string, then: () => void = () => undefined): Part => ({ activate: (ctx) => (ctx.guides.register({ id, when: 'for a spec', text: () => 'x' }), then()) });
+    const fails = (): never => {
+      throw new Error('no start');
+    };
+    const host = hostOf({ first: offering('one'), second: offering('two', fails), third: offering('three') }, undefined, { disabled: ['third'], guides });
+    await host.discoverAndActivate();
+    expect(host.listForRenderer().map(({ status }) => status)).toEqual(['active', 'failed', 'disabled']);
+    expect(guides.list().map(({ id }) => id)).toEqual(['one']);
+    await host.deactivateAll();
+    expect(guides.list()).toEqual([]);
   });
 
   it('keeps nothing of a registration the plugin let go of itself', async () => {

@@ -48,7 +48,7 @@ import { QUESTION_SPEC, QUESTION_TOOL_NAME, questionAskOf, questionResultText } 
 import { QUESTIONS_MAX, questionsBlock, type ChatQuestionMeta } from '../shared/chat-question.js';
 import type { ViewProposal, ViewProposalVerdict } from '../../../shared/plugin-api';
 import { formatDateTime } from '../../../shared/timestamp';
-import type { CompanionLayer, CompanionLayersProvider, MainAppSettings, SdkTaskRecord } from '../../../shared/plugin-api';
+import type { CompanionLayer, CompanionLayersProvider, GuideEntry, MainAppSettings, SdkTaskRecord } from '../../../shared/plugin-api';
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   defaultContextWindow,
@@ -86,6 +86,7 @@ import { sectionChangesBlock } from '../../../shared/markdown/section-changes';
 import type { SeenDocument } from './document-seen-store';
 import { defaultEffort, type EffortOccasion } from '../shared/effort.js';
 import { isConceptNote } from '../../../shared/markdown/note-kind';
+import { guidesOffered } from './guide-layer';
 import { systemLayers, type SystemPromptInput } from './system-prompt';
 import type { WebClosed } from './web-reach';
 import type { TemplateTools } from './template-tools';
@@ -133,6 +134,8 @@ export type ChatFn = (
     finalTools?: readonly string[];
     /** req-883: the registered tool groups the call takes (SDK 1.163). */
     toolGroups?: readonly string[] | 'all';
+    /** ADR-0175: the call may read the guides (SDK 1.243). */
+    guides?: true;
     sessionRef?: string;
     attachments?: ChatAttachment[];
     onDelta?: (text: string) => void;
@@ -254,6 +257,8 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts {
    * them. Absent: only the options' own `tools` count (the specs).
    */
   toolSpecs?(options: ChatCallOptions): readonly ToolSpec[];
+  /** ADR-0175: the guides there are now (`ctx.guides.list`). Absent: none is named. */
+  guides?(): readonly GuideEntry[];
   /**
    * req-581: where a note turn's manifest is kept, one line per turn beside its chat note's
    * record. Absent: no manifest is written.
@@ -798,6 +803,7 @@ export class ChatEngine {
       vaults,
       scopeVaultIds: targets.length > 0 ? targets : null,
       web: { ready: external, closed: webClosed(withTools) },
+      guides: withTools ? guidesOffered(offered, this.ports.guides) : [],
       ...(reach !== undefined ? { reach } : {}),
       now: new Date(),
     });
@@ -866,6 +872,8 @@ export class ChatEngine {
       // req-883: every tool group a plugin registered for chats rides an ask that takes tools; a reply in a comment
       // thread and a review pass take none — they answer about the document (as the view and question tools).
       ...(withTools && action === 'ask' ? { toolGroups: 'all' as const } : {}),
+      // ADR-0175: a comment may ask for a tag or a task too; a review pass changes neither.
+      ...(withTools && action !== 'review' ? { guides: true as const } : {}),
       // req-677, D-155: crew_request's sentence ends the turn word for word — the model gets no round to add promises.
       ...(withTools && crewSentence !== undefined ? { finalTools: [CREW_REQUEST_TOOL_NAME] } : {}),
       // The round budget is the user's (`tools.maxRounds`, applied by the host).

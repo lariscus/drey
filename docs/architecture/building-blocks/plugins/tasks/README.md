@@ -30,6 +30,7 @@ This page opens the block *Tasks* of [Drey](../../../README.md#5-building-block-
 | Interface | Who uses it | What it is for |
 |---|---|---|
 | `TaskQueryProvider` | Assistant, vault toolset (also for programs on Drey's MCP server) | List tasks by filter and order; complete one |
+| Guide `tasks` | A model of the Assistant, or a program over MCP | [How a task line is written](../assistant/capabilities/tools.md#guides) |
 | Panel `tasks` and command `tasks.open` | Owner | See, filter and change the tasks |
 | Editor extensions and a menu row | Editor | Tick a line, pick a date or priority |
 | Settings page | Owner | Switch the digest on or off |
