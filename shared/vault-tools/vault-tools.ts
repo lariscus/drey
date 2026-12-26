@@ -14,7 +14,7 @@
  *    never change the note, so neither the write rule nor a grant gates them; a folder that is closed to
  *    the caller or Read only takes none;
  *  - `vault_edit`, `vault_write`, `vault_move`, `vault_delete` — change;
- *  - `vault_propose` — a change that waits for the owner, offered to a conversation, where `vault_edit` writes;
+ *  - `vault_propose`: a change that waits for the owner, offered to a conversation, where `vault_edit` writes;
  *  - `tasks_list` — the task index (offered to MCP clients here; the
  *    assistant attaches it itself).
  *

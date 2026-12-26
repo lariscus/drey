@@ -253,7 +253,7 @@ function hasComments(input: SystemPromptInput): boolean {
   return input.tools.vault !== undefined || input.document !== undefined || input.tools.review === true;
 }
 
-/** req-835: which review rule a composer turn carries — suggestions where vault_propose is attached, else comments. */
+/** req-835: which review rule a composer turn carries: suggestions where vault_propose is attached, else comments. */
 function noteReview(input: SystemPromptInput, withTools: boolean): NoteReview {
   if (!withTools || !hasComments(input) || input.action === 'reply' || input.action === 'review') {
     return 'off';
