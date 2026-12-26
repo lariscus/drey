@@ -27,6 +27,8 @@ plugin/
 
 A running Drey keeps the code it started with.
 
+When you hand a build to somebody, say all the steps: `npm run package` in a terminal in the project's folder (in Drey that is the *Terminal* panel, a plugin that may first have to be switched on under *Panels and plugins*), then *Install…* on the same page, choose the `.zip`, restart.
+
 ## Renderer rules
 
 **Plain DOM.** The host gives you an element, you fill it and return a function that cleans up. No Angular, no Node.

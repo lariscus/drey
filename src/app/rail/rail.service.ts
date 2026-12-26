@@ -53,6 +53,9 @@ export class RailService {
     if (this.entries().some((entry) => entry.key === key)) {
       return { setBadge: () => undefined, dispose: refuseTaken(warnInLog, 'rail item', key) }; // i18n-ignore: a log line's noun
     }
+    if (!isIconName(spec.icon)) {
+      warnInLog(`rail item "${key}": no icon "${spec.icon}" in the app's set, another one is shown`); // i18n-ignore: a log line
+    }
     const entry: RailEntry = {
       key,
       pluginId,

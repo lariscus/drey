@@ -172,7 +172,7 @@ every test.
 npm run package
 ```
 
-builds the plugin, writes `dist/weblinks-1.0.0.zip` and prints its path. It needs no other program, and the file is the
+builds the plugin, writes `dist/weblinks-1.0.0.zip` and prints its path. Run it in any terminal in your project's folder. Drey has one itself: switch on *Terminal* in **Settings → Panels and plugins**, restart, and open one with ``Ctrl+Shift+` `` (`cd` to the project if it starts elsewhere). It needs no other program, and the file is the
 same on Windows, Linux and macOS: programs in `plugin/vendor/` are marked as programs in it.
 
 ## Step 7: install it

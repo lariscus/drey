@@ -58,6 +58,11 @@ describe('the view API (SDK 1.124, req-745): a plugin registers a view, the host
 
   afterEach(() => localStorage.clear());
 
+  it('says in the log that a view names an icon the app does not have', () => {
+    host.register('acme', { ...REVIEW, icon: 'no-such-glyph' }, OPENERS);
+    expect(logged).toEqual(['warn view "acme.review" of plugin "acme": no icon "no-such-glyph" in the app\'s set, another one is shown']);
+  });
+
   it('lists the view after the presets, in its order, with its glyph; never renamable, never closable', () => {
     host.register('acme', { ...REVIEW, id: 'acme.later', label: 'Later', order: 40 }, OPENERS);
     host.register('acme', REVIEW, OPENERS);

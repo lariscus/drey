@@ -3,14 +3,15 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Linter } from 'eslint';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readZipEntries } from '../../../electron/plugin-host/plugin-archive';
 import { PLUGIN_API_VERSION } from '../../../shared/plugin-api';
+import { iconNames } from '../icon-names.mjs';
 import { buildPlugin as build } from './build-plugin.mjs';
 import { pluginRules } from './eslint.mjs';
 import { packagePlugin } from './package-plugin.mjs';
 
-const HOST = { drey: '0.9.0', plugins: [{ id: 'tags', name: 'Tags' }] };
+const HOST = { drey: '0.9.0', plugins: [{ id: 'tags', name: 'Tags' }], icons: iconNames(path.resolve(import.meta.dirname, '../../..')) };
 const MANIFEST = { id: 'words', name: 'Words', version: '1.0.0', requires: { sdk: `${PLUGIN_API_VERSION.major}.0` }, main: 'main/index.js', renderer: 'renderer/index.js', css: ['renderer/words.css'] };
 const buildPlugin = (options) => build({ ...options, host: HOST });
 
@@ -77,6 +78,27 @@ describe('the build of a plugin in its own repository', () => {
   ])('refuses the manifest with %j', async (change, said) => {
     put('plugin/plugin.json', JSON.stringify({ ...MANIFEST, ...change }));
     await expect(buildPlugin({ plugin })).rejects.toThrow(said);
+  });
+
+  it('builds and names each icon Drey does not have, with its file and line, near names and where the names are', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    put('plugin/shared/count.ts', "export const count = (text: string): number => text.length;\nexport const ROW = { icon: 'trash' };");
+    put('plugin/renderer/index.ts', [
+      "import { count, ROW } from '../shared/count';",
+      "// { icon: 'in-a-comment' }",
+      "export default { activate: (api) => [ROW, count(''), api.ui.icon('copyy'), api.ui.icon('copy', 16), api.ui.icon(ROW.icon),",
+      "  api.ui.registerWidget({ id: 'words', icon: count('') > 0 ? 'link' : 'chain-link' }), { icon: '\u2713' }] };",
+    ].join('\n'));
+    const { warnings } = await buildPlugin({ plugin, out });
+    expect(warnings.map((line) => line.replace(/ Near: [^.]*\./, ''))).toEqual([
+      expect.stringMatching(/renderer\/index\.ts:3: "copyy" is not an icon of Drey\..*\.drey-docs\/authoring\/icons\.md/),
+      expect.stringMatching(/renderer\/index\.ts:4: "chain-link" is not an icon of Drey\./),
+    ]);
+    expect(warnings[0]).toContain('Near: copy');
+    expect(warnings[1]).toContain('link');
+    expect(warn.mock.calls.map(([line]) => line)).toEqual(warnings.map((line) => `Warning: ${line}`));
+    expect(existsSync(path.join(out, 'renderer', 'index.js'))).toBe(true);
+    warn.mockRestore();
   });
 
   it('packs the build into a zip the installer reads, with the execute bit of a program on every system', async () => {

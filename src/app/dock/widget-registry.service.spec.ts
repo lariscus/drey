@@ -75,6 +75,17 @@ describe('WidgetRegistryService', () => {
     expect(registry.descriptor('none')?.icon).toBeUndefined();
   });
 
+  it('says in the log that a panel names an icon the app does not have, once, at its registration', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const registry = TestBed.inject(WidgetRegistryService);
+    const contrib = { title: 'Spec', defaultDock: 'left' as const, defaultOpen: true, defaultFlex: 100, mount: () => () => undefined };
+    registry.registerPluginWidget({ ...contrib, id: 'unknown', icon: 'no-such-glyph' });
+    registry.registerPluginWidget({ ...contrib, id: 'known', icon: 'search' });
+    registry.registerPluginWidget({ ...contrib, id: 'none' });
+    expect(warn.mock.calls.map(([line]) => line)).toEqual(['[drey] panel "unknown": no icon "no-such-glyph" in the app\'s set, its first letter is shown']);
+    warn.mockRestore();
+  });
+
   it('refuses a plugin widget id that collides with a core widget', () => {
     const registry = TestBed.inject(WidgetRegistryService);
     registry.registerPluginWidget({

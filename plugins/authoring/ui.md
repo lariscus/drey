@@ -42,6 +42,8 @@ api.ui.registerWidget({
 A panel (`PluginWidgetContrib`) is open, or closed to an icon in the strip of its dock. Everything called `default...` and `order` counts only for a fresh layout and for *Reset layout*; after that the user's own arrangement stays. The user's layouts store the `id`, so never change it. If you must merge or rename panels, name the old ids in `aliases`.
 
 - `mount` runs once. Its cleanup runs when the panel is unregistered, not when it is closed. The panel can be mounted while it is hidden, with no height to measure.
+- So the panel keeps itself current. `api.documents.onChange` tells of the open tabs and their text, `api.vault.onChanged` of files (a change by another program arrives after *Refresh*, or at once when the user has switched watching on). `api.settings` and `api.appConfig` have no event: when your own code saved a value, draw anew yourself, from the main side with `ctx.ipc.emit`; a change of Drey's settings reaches `ctx.appConfig.onChange` in main. Nothing tells you that a day began: a panel that depends on the date looks on a timer of its own, and clears it in its cleanup.
+- A side dock can be as narrow as 180 px, and less in a very small window. Let a row of buttons wrap (`flex-wrap: wrap`) and let long text shrink (`min-width: 0`). To try it, drag the edge of the dock in as far as it goes.
 - `status()`, `attention()` and `tabTitle()` are read again on document and vault events. If they change for another reason, such as an answer from your main side, call `ui.refreshStatus()`.
 - `status()` is shown after the title while the panel is open and in the icon's tooltip while it is closed. Keep it short.
 - `attention()` draws the orange dot on the icon, only while the panel is closed.
@@ -216,6 +218,7 @@ Show a note by its title or its file name without `.md`, and its folder in `--te
 ## Small parts
 
 - `ui.icon(name)` draws an icon of the app's set at 18 px. `16` is for a small arrow that opens something; any other size is ignored.
+- An icon name the set does not have is no error: `ui.icon` draws an empty icon, a panel shows the first letter of its title in its strip. The names are the keys of `ICONS` in `src/app/icons/icon.ts`.
 - `ui.state` is the one look for *empty*, *loading* and *failed*. `ui.toast` says that a step is done, with *Undo* as its action where it can be undone; `kind: 'error'` for a refusal or a failure. There is one toast at a time, and it goes by itself, so nothing the user must decide belongs in it.
 - `ui.notify` is a message of the operating system, for something that needs the user while they look elsewhere. A repeated `tag` replaces the earlier one, and `silent` leaves out the sound.
 - Set only `title` for a tooltip; the app draws it. A shortcut in brackets at its end, `(Ctrl+B)`, is dimmed.
