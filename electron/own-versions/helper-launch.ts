@@ -14,9 +14,15 @@ const LEAVES_WITHIN_MS = 5_000;
 
 export const POWERSHELL = path.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 
-/** The helper's command line; `-Back` asks the owner before it does anything. */
-export function helperArguments(home: Pick<VersionsHome, 'folder'>, mode: '-Change' | '-Back'): readonly string[] {
-  return ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', path.join(home.folder, HELPER), mode];
+const HIDDEN = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden'] as const;
+
+/** A text for PowerShell, which takes the curly marks for quotes too. */
+const quoted = (text: string): string => `'${text.replace(/['\u2018\u2019\u201a\u201b]/g, '$&$&')}'`;
+
+/** The command line of the Start menu entry. The rules of the computer may forbid the helper to run at all; then the command says `refused`. */
+export function wayBackArguments(home: Pick<VersionsHome, 'folder'>, refused: string): readonly string[] {
+  const say = `Add-Type -AssemblyName System.Windows.Forms; [void][Windows.Forms.MessageBox]::Show(${quoted(refused)}, 'Drey')`;
+  return [...HIDDEN, '-Command', `try { & ${quoted(path.join(home.folder, HELPER))} -Back } catch { ${say} }`];
 }
 
 /**
@@ -43,7 +49,7 @@ export class HelperLaunch {
         return false;
       }
     }
-    const child = spawn(POWERSHELL, [...helperArguments(this.home, '-Change'), '-Drey', String(drey)], { cwd: this.home.folder, detached: true, stdio: 'ignore', windowsHide: true });
+    const child = spawn(POWERSHELL, [...HIDDEN, '-File', path.join(this.home.folder, HELPER), '-Change', '-Drey', String(drey)], { cwd: this.home.folder, detached: true, stdio: 'ignore', windowsHide: true });
     let failed = false;
     child.once('error', () => (failed = true));
     child.once('exit', () => (failed = true));

@@ -2,7 +2,7 @@
 import * as path from 'node:path';
 import { i18n } from '../../shared/i18n';
 import type { ChangedSettings } from './changed-settings';
-import type { KeptPackages } from './kept-packages';
+import type { KeptPackage, KeptPackages } from './kept-packages';
 import { partsBetween, type Setup, type VersionChange } from './setup';
 import { backText, changedText, notStartedText, type WayBack } from './version-words';
 import type { VersionsHome } from './versions-home';
@@ -15,6 +15,8 @@ export interface HelperOrder {
   /** Drey's program. */
   readonly program: string;
   readonly installer: { readonly path: string; readonly sha256: string } | null;
+  /** On the way back: the packages Drey will put in place, which the helper checks before it closes anything. */
+  readonly packages: readonly KeptPackage[];
   /** The file Drey writes once it is up. */
   readonly report: string;
   /** The log that *Show the log* opens. */
@@ -35,13 +37,13 @@ export function changeOrder(change: VersionChange, way: WayBack | null, places: 
   return orderOf(change, places, boxWords(change.to, way));
 }
 
-/** The order that lies ready for the way back; `change` null when there is none. */
-export function wayBackOrder(change: VersionChange | null, places: OrderPlaces): HelperOrder {
+/** The order that lies ready for the way back; `change` null when there is none. `kept`: the packages it needs. */
+export function wayBackOrder(change: VersionChange | null, kept: readonly KeptPackage[], places: OrderPlaces): HelperOrder {
   if (change === null) {
     return orderOf(null, places, {});
   }
   const { message, detail } = backText({ running: change.from, worked: change.to, changed: CHANGED, putAside: places.home.putAside });
-  return orderOf(change, places, { ...boxWords(change.to, null), question: message, questionText: detail });
+  return { ...orderOf(change, places, { ...boxWords(change.to, null), question: message, questionText: detail }), packages: kept };
 }
 
 /** Stands in the prepared question for what the helper reads from the list of names when it asks. */
@@ -59,9 +61,10 @@ function orderOf(change: VersionChange | null, { home, packages, program, log }:
     change,
     program,
     installer: needed === null ? null : { path: packages.installerPath(needed), sha256: needed.sha256 },
+    packages: [],
     report: change === null ? path.join(home.folder, 'up.json') : home.reportOf(change.id),
     log,
-    words: { ...commonWords(), ...words },
+    words: { ...commonWords(home), ...words },
   };
 }
 
@@ -71,7 +74,7 @@ function boxWords(to: Setup, way: WayBack | null): Readonly<Record<string, strin
   return { notStarted: message, notStartedText: detail, ...back, changedFile: i18n.t('own_versions.problem.changed_file', { version: to.label }) };
 }
 
-const commonWords = (): Readonly<Record<string, string>> => ({
+const commonWords = (home: VersionsHome): Readonly<Record<string, string>> => ({
   title: 'Drey',
   wait: i18n.t('own_versions.box.wait'),
   showLog: i18n.t('own_versions.box.show_log'),
@@ -82,4 +85,11 @@ const commonWords = (): Readonly<Record<string, string>> => ({
   cutOff: i18n.t('own_versions.box.cut_off'),
   stillOpen: i18n.t('own_versions.box.still_open'),
   underway: i18n.t('own_versions.box.underway'),
+  mayNotRun: i18n.t('own_versions.box.may_not_run', { folder: home.packages }),
+  gone: i18n.t('own_versions.box.gone'),
+  goneText: i18n.t('own_versions.box.gone_text'),
+  goneNoInstaller: i18n.t('own_versions.box.gone_no_installer'),
+  installAgain: i18n.t('own_versions.box.install_again'),
+  failed: i18n.t('own_versions.stuck.message'),
+  changedPackage: i18n.t('own_versions.problem.changed_file', { version: '%NAME%' }),
 });

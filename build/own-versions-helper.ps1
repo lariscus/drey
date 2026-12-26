@@ -7,6 +7,9 @@
 #
 # What it does and every word it says stands in order.json or way-back.json, which Drey wrote. Of the plugins and the
 # settings Drey itself takes care when it starts: it finds the change in change.json.
+#
+# What cannot be read is unknown: then it says so and changes nothing. Whatever happens, it never ends without a word
+# when the owner started it.
 param(
     [switch]$Change,
     [switch]$Back,
@@ -17,7 +20,8 @@ param(
     [int]$CloseSeconds = 60,
     # A Drey without a window may be saving still.
     [int]$EndSeconds = 15,
-    [int]$ServiceSeconds = 60
+    [int]$ServiceSeconds = 60,
+    [string]$Editor = 'notepad.exe'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,19 +29,46 @@ $ProgressPreference = 'SilentlyContinue'
 $versions = $PSScriptRoot
 $serviceHome = Split-Path -Parent $versions
 $changeFile = Join-Path $versions 'change.json'
+$wayBackFile = Join-Path $versions 'way-back.json'
+
+# Where the rules of the computer allow only the simplest commands there is no box and no lock: a text says so instead.
+if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
+    if ($Back) {
+        $words = (Get-Content -LiteralPath $wayBackFile -Raw -Encoding UTF8 -ErrorAction SilentlyContinue | ConvertFrom-Json).words
+        $note = Join-Path $env:TEMP 'drey-way-back.txt'
+        Set-Content -LiteralPath $note -Encoding UTF8 -Value $(if ($words.mayNotRun) { $words.mayNotRun } else { 'The rules of this computer do not let Drey go back. Nothing was changed.' })
+        Start-Process -FilePath $Editor -ArgumentList "`"$note`""
+    }
+    exit 4
+}
 . (Join-Path $versions 'own-versions-box.ps1')
 
 function Write-Log([string]$Message) {
     try { Add-Content -LiteralPath (Join-Path $versions 'helper.log') -Encoding UTF8 -Value "$((Get-Date).ToString('s')) $Message" } catch { }
 }
 
+# Nothing only when there is no such file. One that another program holds is tried for a while.
 function Read-Json([string]$File) {
-    try { return Get-Content -LiteralPath $File -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return $null }
+    for ($try = 0; $true; $try++) {
+        try { return [IO.File]::ReadAllText($File) | ConvertFrom-Json }
+        catch {
+            if (-not (Test-Path -LiteralPath $File)) { return $null }
+            if ($try -ge 10) { Write-Log "$_"; throw "$File cannot be read." }
+            Start-Sleep -Milliseconds 200
+        }
+    }
 }
 
 function Say([object]$Order, [string]$Heading, [string]$Text = '') {
     Write-Log "said: $Heading $Text"
     Show-Box $Order.words.title $Heading $Text @($Order.words.close) '' $Order.program | Out-Null
+}
+
+# Tells what went wrong; also without an order, whose words could not be read then.
+function Say-Failure([Exception]$Why, [object]$Order) {
+    $heading = if ($Order.words.failed) { $Order.words.failed } else { 'The change of versions is not finished' }
+    $close = if ($Order.words.close) { $Order.words.close } else { 'Close' }
+    Show-Box 'Drey' $heading $Why.GetBaseException().Message @($close) '' "$($Order.program)" | Out-Null
 }
 
 # Every process that runs Drey's program. The service may run from the same file: it is no window and ends by itself.
@@ -58,14 +89,37 @@ function Remove-Change([string]$Why) {
     Remove-Item -LiteralPath $changeFile -Force -ErrorAction SilentlyContinue
 }
 
-# Opens the installer so that nobody can write to it, and answers it only when it is the file that was kept.
+# Opens the installer so that nobody can write to it, and answers it only when it is the file that was kept. Fails when
+# the file is there and cannot be read.
 function Open-Installer([object]$Installer) {
-    try { $file = [IO.File]::Open($Installer.path, 'Open', 'Read', 'Read') } catch { return $null }
+    for ($try = 0; $true; $try++) {
+        try { $file = [IO.File]::Open($Installer.path, 'Open', 'Read', 'Read'); break }
+        catch {
+            if (-not (Test-Path -LiteralPath $Installer.path)) { return $null }
+            if ($try -ge 10) { Write-Log "$_"; throw "$($Installer.path) cannot be read." }
+            Start-Sleep -Milliseconds 200
+        }
+    }
     $sha = [Security.Cryptography.SHA256]::Create()
     $sum = ([BitConverter]::ToString($sha.ComputeHash($file)) -replace '-').ToLowerInvariant()
     if ($sum -eq $Installer.sha256) { return $file }
     $file.Dispose()
     return $null
+}
+
+# Whether a kept package is the one Drey noted: the sum over the names and the bytes of its files (sha256OfFiles).
+function Test-Package([object]$Package) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    foreach ($name in $Package.files) {
+        $file = Join-Path $Package.path $name
+        if (-not (Test-Path -LiteralPath $file)) { return $false }
+        $bytes = [IO.File]::ReadAllBytes($file)
+        $title = [Text.Encoding]::UTF8.GetBytes("$name`0$($bytes.Length)`0")
+        $sha.TransformBlock($title, 0, $title.Length, $null, 0) | Out-Null
+        $sha.TransformBlock($bytes, 0, $bytes.Length, $null, 0) | Out-Null
+    }
+    $sha.TransformFinalBlock([byte[]]@(), 0, 0) | Out-Null
+    return ([BitConverter]::ToString($sha.Hash) -replace '-').ToLowerInvariant() -eq $Package.sha256
 }
 
 # Runs the installer of the order; false when there is nothing new to wait for.
@@ -107,14 +161,33 @@ function Wait-Report([object]$Order, [int]$Seconds) {
     return $false
 }
 
+# The program is gone, so waiting leads nowhere. Answers what the owner wants: 'install', 'back' or nothing.
+function Request-Program([object]$Order) {
+    $words = $Order.words
+    $answers = @()
+    if ($Order.installer) { $answers += 'install' }
+    if ($words.backTo) { $answers += 'back' }
+    $answers += 'close'
+    $names = @{ install = $words.installAgain; back = $words.backTo; close = $words.close }
+    Write-Log 'the program is gone'
+    $place = Show-Box $words.title $words.gone $(if ($Order.installer) { $words.goneText } else { $words.goneNoInstaller }) @($answers | ForEach-Object { $names[$_] }) '' ''
+    $said = if ($place -ge 0) { $answers[$place] } else { 'close' }
+    Write-Log "answered: $said"
+    return $said
+}
+
 # Installs, starts Drey and waits for its report; asks until there is one, or the owner decides.
 function Invoke-Order([object]$Order) {
-    if (-not (Install $Order)) {
-        Start-Drey $Order
-        return
+    $installed = Install $Order
+    while (-not (Test-Path -LiteralPath $Order.program)) {
+        $said = Request-Program $Order
+        if ($said -eq 'back') { Invoke-Back }
+        if ($said -ne 'install') { return }
+        $installed = Install $Order
     }
-    Start-Sleep -Milliseconds 1500 # the installer starts Drey itself
-    if ((Get-Drey $Order.program).Count -eq 0) { Start-Drey $Order }
+    if ($installed) { Start-Sleep -Milliseconds 1500 } # the installer may start Drey itself
+    Start-Drey $Order # always: of two only one stays, and a process without a window says nothing
+    if (-not $installed) { return }
     while (-not (Wait-Report $Order $ReportSeconds)) {
         $words = $Order.words
         $buttons = @($(if ($words.backTo) { $words.backTo }), $words.wait, $words.showLog) | Where-Object { $_ }
@@ -123,7 +196,7 @@ function Invoke-Order([object]$Order) {
             $place = Show-Box $words.title $words.notStarted $words.notStartedText $buttons $Order.report $Order.program
             $said = if ($place -ge 0) { $buttons[$place] } else { $words.wait }
             Write-Log "answered: $said"
-            if ($said -eq $words.showLog -and (Test-Path -LiteralPath $Order.log)) { Start-Process notepad.exe -ArgumentList "`"$($Order.log)`"" }
+            if ($said -eq $words.showLog -and (Test-Path -LiteralPath $Order.log)) { Start-Process $Editor -ArgumentList "`"$($Order.log)`"" }
         } while ($said -eq $words.showLog)
         if ($words.backTo -and $said -eq $words.backTo) {
             Invoke-Back
@@ -181,7 +254,13 @@ function Stop-Service([string]$Program) {
 
 # Goes back. Until the change is written nothing is changed.
 function Invoke-Back {
-    $order = Read-Json (Join-Path $versions 'way-back.json')
+    $order = Read-Json $wayBackFile
+    foreach ($package in $order.packages) {
+        if (-not (Test-Package $package)) {
+            Say $order $order.words.changedPackage.Replace('%NAME%', $package.name)
+            return
+        }
+    }
     if ($order.installer) {
         $file = Open-Installer $order.installer
         if (-not $file) {
@@ -209,10 +288,17 @@ function Invoke-Back {
 $lockFile = Join-Path $versions 'helper.lock'
 try { $only = [IO.File]::Open($lockFile, 'OpenOrCreate', 'ReadWrite', 'None') }
 catch {
-    $order = Read-Json (Join-Path $versions 'way-back.json')
-    if ($Back -and $order) { Say $order $order.words.underway }
+    # 32: another process has it.
+    $why = $_.Exception
+    $held = ($why.GetBaseException().HResult -band 0xFFFF) -eq 32
+    Write-Log "not at work: $_"
+    if ($Back) {
+        $order = try { Read-Json $wayBackFile } catch { $null }
+        if ($held -and $order) { Say $order $order.words.underway } else { Say-Failure $why $order }
+    }
     exit 3
 }
+$failed = $false
 try {
     if ($Change) {
         $order = Read-Json (Join-Path $versions 'order.json')
@@ -229,10 +315,15 @@ try {
         Invoke-Order $order
     }
     elseif ($Back) {
-        $order = Read-Json (Join-Path $versions 'way-back.json')
-        if (-not $order) { exit 1 }
+        $order = Read-Json $wayBackFile
+        if (-not $order) { throw 'Drey did not note a way back yet.' }
         if (-not $order.change) {
-            Start-Drey $order
+            # The version that runs is the one that worked. Without its program the last installation can be done again.
+            $last = if (-not (Test-Path -LiteralPath $order.program)) { Read-Json (Join-Path $versions 'order.json') }
+            if (-not $last) { $last = $order }
+            if ((Test-Path -LiteralPath $order.program) -or (Request-Program $last) -eq 'install') {
+                if ($last.installer) { Invoke-Order $last } else { Start-Drey $order }
+            }
             exit 0
         }
         $names = (Read-Json (Join-Path $versions 'changed-settings.json')).text
@@ -242,6 +333,12 @@ try {
 }
 catch {
     Write-Log "failed: $_ $($_.ScriptStackTrace)"
-    exit 1
+    Say-Failure $_.Exception $order
+    $failed = $true
 }
 finally { $only.Dispose() }
+# Drey was closed for this: it comes again, and settles what is there. Not before the lock is free.
+if ($failed) {
+    if ($order.program) { Start-Drey $order }
+    exit 1
+}
