@@ -1,3 +1,4 @@
+// i18n: catalog
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { BudgetRingsService } from '../budget';
 import { I18nPipe } from '../i18n';
@@ -7,6 +8,7 @@ import { KeybindingService } from '../keybindings';
 import { EditorService } from '../services/editor.service';
 import { UpdateService } from '../services/update.service';
 import { SettingsTabService } from '../settings/settings-tab.service';
+import type { MessageKey } from '../../../shared/i18n';
 import { ringShapeOf, type RingShape } from '../../../shared/usage-ring';
 
 /**
@@ -40,8 +42,8 @@ export class StatusBar {
    * it runs, "Restart to update" once it is done, nothing otherwise.
    */
   protected readonly updateItem = computed<
-    | { readonly kind: 'progress'; readonly percent: number; readonly version: string }
-    | { readonly kind: 'restart'; readonly version: string }
+    | { readonly kind: 'progress'; readonly percent: number; readonly version: string; readonly tip: MessageKey }
+    | { readonly kind: 'restart'; readonly version: string; readonly tip: MessageKey }
     | null
   >(() => {
     const status = this.update.status();
@@ -49,10 +51,11 @@ export class StatusBar {
       return null;
     }
     const version = status.availableVersion ?? status.currentVersion;
+    const own = status.channel === 'own'; // named as it is called, and only copied
     if (status.phase === 'downloading') {
-      return { kind: 'progress', percent: status.progressPercent ?? 0, version };
+      return own ? null : { kind: 'progress', percent: status.progressPercent ?? 0, version, tip: 'status.update.progress_tip' };
     }
-    return status.phase === 'downloaded' ? { kind: 'restart', version } : null;
+    return status.phase === 'downloaded' ? { kind: 'restart', version, tip: own ? 'status.update.restart_tip_own' : 'status.update.restart_tip' } : null;
   });
 
   protected onUpdateClick(kind: 'progress' | 'restart'): void {

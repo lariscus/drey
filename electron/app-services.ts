@@ -24,6 +24,8 @@ import { SpellcheckService } from './spellcheck';
 import { WorkerSpellEngine } from './worker-spell-engine';
 import { createPlantUmlRenderer, PlantUmlRenderer } from './plantuml';
 import { UpdateService, type UpdateServiceDeps } from './updater/update-service';
+import { QUIT_WAITS_MS } from './last-steps';
+import { canInstallOwn, ownVersionsOf, type OwnVersionParts } from './own-versions';
 import { VaultChangeAnnouncer } from './vault-change-announcer';
 import { VaultManager } from './vault-manager';
 import { WorkspaceGit, WorkspaceManager } from './workspace';
@@ -90,6 +92,8 @@ export interface AppServices {
   readonly plantuml: PlantUmlRenderer;
   readonly sessionBackups: SessionBackupStore;
   readonly updateService: UpdateService;
+  /** The owner's own versions (ADR-0165); null where Drey cannot install one. */
+  readonly ownVersions: OwnVersionParts | null;
   /** The month budget per API key (req-871). */
   readonly budgets: BudgetService;
   /** Drey's side of Drey Service. */
@@ -477,11 +481,26 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   const sessionBackups = new SessionBackupStore();
   // The in-app update system (ADR-0074): inert unless this is a packaged
   // Windows NSIS build; main.ts decides when the startup check runs.
+  const ownVersions = !canInstallOwn()
+    ? null
+    : ownVersionsOf({
+        folder: () => appConfig.get().updates.ownFolder,
+        manifests: () => host.installedManifests(),
+        pluginNames: () => host.pluginNames(),
+        isUp: (id) => ['active', 'disabled'].includes(host.listForRenderer().find((plugin) => plugin.id === id)?.status ?? ''),
+        work: async (next) => ({
+          agents: (await dreyService.workAtQuit(QUIT_WAITS_MS)).count,
+          agentsStay: await dreyService.update.wouldStay(next),
+          answers: conversationTurns.runningCount,
+          programs: await host.quitEndings(),
+        }),
+      });
   const updateService = new UpdateService({
     getMainWindow: deps.getMainWindow,
     quitThen: deps.quitToInstall,
     appConfig,
     pluginsStoppedBy: (sdk) => host.pluginsStoppedBy(sdk),
+    own: ownVersions?.source ?? null,
   });
 
   return {
@@ -508,6 +527,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     plantuml,
     sessionBackups,
     updateService,
+    ownVersions,
     budgets,
     dreyService,
     conversationTurns,

@@ -21,7 +21,9 @@
 ;
 ; So does what Windows knows of the notifications of Drey Service: its app id,
 ; the class for the clicks and the shortcut Electron may have made for them
-; (electron/service-window/app-registration.ts has the same names). All of
+; (electron/service-window/app-registration.ts has the same names), and the
+; entry for the way back to the last version that worked (electron/own-
+; versions/compose.ts): it would start a helper that finds no Drey. All of
 ; this lies with the user, so it goes for the one who uninstalls: of a Drey
 ; installed for all users the entries of the others stay behind.
 
@@ -76,6 +78,7 @@ Var pid
     Push $0
     ReadEnvStr $0 APPDATA
     Delete "$0\Microsoft\Windows\Start Menu\Programs\Drey Service.lnk"
+    Delete "$0\Microsoft\Windows\Start Menu\Programs\Drey, last version that worked.lnk"
     Pop $0
   ${endIf}
 !macroend

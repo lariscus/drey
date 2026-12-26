@@ -28,67 +28,71 @@
         [title]="choosable() ? '' : ('settings.updates.channel.unsupported' | t)"
         (change)="onChannelChange($any($event.target).value)"
       >
-        @for (channel of channels; track channel.id) {
+        @for (channel of channels(); track channel.id) {
           <option [value]="channel.id" [selected]="channel.id === updates.channel">{{ channel.labelKey | t }}</option>
         }
       </select>
     </app-set-row>
 
-    <app-set-row key="updates.status" [label]="'settings.updates.status' | t">
-      @if (statusLine(); as line) {
-        <p
-          sc-desc
-          class="sc-desc"
-          [class.status-ok]="update.status()?.phase === 'up-to-date'"
-          [class.status-error]="update.status()?.phase === 'error'"
-        >
-          {{ line }}
-        </p>
-      }
-      @if (update.status()?.phase === 'error' && update.status()?.error) {
-        <p sc-desc class="sc-desc status-error">{{ update.status()?.error }}</p>
-      }
-      @if (downloadPercent(); as percent) {
-        <div
-          sc-desc
-          class="download-bar"
-          role="progressbar"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          [attr.aria-valuenow]="percent.value"
-          [attr.aria-label]="'settings.updates.progress' | t"
-        >
-          <span class="download-fill" [style.width.%]="percent.value"></span>
-        </div>
-      }
-      @if (stopsPlugins(); as line) {
-        <p sc-desc class="sc-desc">{{ line }}</p>
-      }
-      @if (canInstall()) {
-        <p sc-desc class="sc-desc">{{ 'settings.updates.install_note' | t }}</p>
-      }
-      <button type="button" class="ghost" [disabled]="busy()" (click)="onCheck()">
-        {{ 'settings.updates.check_now' | t }}
-      </button>
-      @if (canDownload()) {
-        <button type="button" class="primary" (click)="update.download()">
-          {{ 'settings.updates.download' | t }}
+    @if (isOwn()) {
+      <app-settings-own-versions [folder]="updates.ownFolder" />
+    } @else {
+      <app-set-row key="updates.status" [label]="'settings.updates.status' | t">
+        @if (statusLine(); as line) {
+          <p
+            sc-desc
+            class="sc-desc"
+            [class.status-ok]="update.status()?.phase === 'up-to-date'"
+            [class.status-error]="update.status()?.phase === 'error'"
+          >
+            {{ line }}
+          </p>
+        }
+        @if (update.status()?.phase === 'error' && update.status()?.error) {
+          <p sc-desc class="sc-desc status-error">{{ update.status()?.error }}</p>
+        }
+        @if (downloadPercent(); as percent) {
+          <div
+            sc-desc
+            class="download-bar"
+            role="progressbar"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="percent.value"
+            [attr.aria-label]="'settings.updates.progress' | t"
+          >
+            <span class="download-fill" [style.width.%]="percent.value"></span>
+          </div>
+        }
+        @if (stopsPlugins(); as line) {
+          <p sc-desc class="sc-desc">{{ line }}</p>
+        }
+        @if (canInstall()) {
+          <p sc-desc class="sc-desc">{{ 'settings.updates.install_note' | t }}</p>
+        }
+        <button type="button" class="ghost" [disabled]="busy()" (click)="onCheck()">
+          {{ 'settings.updates.check_now' | t }}
         </button>
-      }
-      @if (canInstall()) {
-        <button type="button" class="primary" (click)="update.install()">
-          {{ 'settings.updates.install' | t }}
+        @if (canDownload()) {
+          <button type="button" class="primary" (click)="update.download()">
+            {{ 'settings.updates.download' | t }}
+          </button>
+        }
+        @if (canInstall()) {
+          <button type="button" class="primary" (click)="update.install()">
+            {{ 'settings.updates.install' | t }}
+          </button>
+        }
+        <button type="button" class="link" (click)="update.openReleasesPage()">
+          {{ 'settings.updates.releases' | t }}
         </button>
-      }
-      <button type="button" class="link" (click)="update.openReleasesPage()">
-        {{ 'settings.updates.releases' | t }}
-      </button>
-    </app-set-row>
+      </app-set-row>
+    }
 
     @if (updates.skippedVersion !== null) {
       <app-set-row
         key="updates.skipped"
-        [label]="'settings.updates.skipped' | t: { version: updates.skippedVersion }"
+        [label]="skippedLine()"
       >
         <button type="button" class="ghost" (click)="onClearSkip()">
           {{ 'settings.updates.ask_again' | t }}
@@ -96,4 +100,8 @@
       </app-set-row>
     }
   </app-set-card>
+
+  @if (isOwn()) {
+    <app-settings-kept-versions />
+  }
 }

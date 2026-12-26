@@ -43,7 +43,7 @@ const configFilePath = (): string => path.join(app.getPath('userData'), 'app-con
  * nothing -- that counts as unavailable, so values stay plain rather than
  * looking protected.
  */
-const osCipher: SecretCipher = {
+export const osCipher: SecretCipher = {
   isAvailable: () =>
     safeStorage.isEncryptionAvailable() &&
     (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),

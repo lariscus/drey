@@ -717,6 +717,7 @@ Rows 1 to 8 are ordered by severity; rows 9 to 14 are medium.
   - [Text from others](capabilities/text-from-others.md)
   - [The page of a topic](capabilities/topic-page.md)
   - [Updating Drey](capabilities/updating.md)
+    - [Versions of your own](capabilities/updating/own-versions.md)
 - Concepts that every part follows
   - [Window management](concepts/window-management.md)
   - [Text and languages](concepts/text-and-languages.md)

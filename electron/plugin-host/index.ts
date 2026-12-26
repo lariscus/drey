@@ -19,3 +19,9 @@ export {
 } from './plugin-discovery';
 export { PluginConfigStore } from './plugin-config-store';
 export { assistantVaultOptions, buildLlmContext } from './plugin-context';
+/** For the owner's own versions (`electron/own-versions/`). */
+export { copyPackage, installKept } from './kept-package';
+export { readPackage, unpackInto } from './plugin-package';
+export { hostVersions, pluginsStoppedBy, unmetRequirement, type HostVersions } from './plugin-requirements';
+export { filesOfPackage, writeFileList } from './plugin-data';
+export { settleExchanges } from './plugin-exchange';

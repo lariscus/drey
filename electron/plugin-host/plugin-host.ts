@@ -91,6 +91,8 @@ interface ActivatedPlugin {
   readonly guards: PluginRegistrations;
   readonly willQuitCallbacks: Array<() => void>;
   readonly quitGuards: Array<() => Promise<boolean>>;
+  /** What a guard says would end with Drey now. */
+  readonly quitEndings: Array<() => Promise<string | null>>;
   /** Its parts of Drey Service, and who opens what a notification of one names. */
   readonly serviceParts: Set<string>;
   readonly openRequestCallbacks: Array<(open: string) => void>;
@@ -496,10 +498,20 @@ export class PluginHost {
     });
   }
 
+  /** The manifests of the installed plugins as they lie on the disk now. */
+  async installedManifests(): Promise<readonly PluginManifest[]> {
+    return installed(await this.pluginsOnDisk(() => undefined));
+  }
+
+  /** The name of every plugin there is, those Drey ships included, by its id. */
+  async pluginNames(): Promise<ReadonlyMap<string, string>> {
+    return new Map((await this.pluginsOnDisk(() => undefined)).map(({ manifest: { id, name } }) => [id, name]));
+  }
+
   /** The names of the installed plugins that run on this Drey and would not run on one with another SDK. */
   async pluginsStoppedBy(sdk: HostVersions['sdk']): Promise<string[]> {
     const now = hostVersions(app.getVersion());
-    return pluginsStoppedBy(installed(await this.pluginsOnDisk(() => undefined)), now, { ...now, sdk });
+    return pluginsStoppedBy(await this.installedManifests(), now, { ...now, sdk });
   }
 
   /**
@@ -803,6 +815,21 @@ export class PluginHost {
     return this.taskProvider;
   }
 
+  /** What of the plugins would end with Drey now, a sentence each (SDK 1.238). */
+  async quitEndings(): Promise<readonly string[]> {
+    const said: string[] = [];
+    for (const [id, plugin] of this.activated) {
+      for (const ends of [...plugin.quitEndings]) {
+        const text = await ends().catch((error: unknown) => {
+          this.deps.log(`plugin "${id}": what ends with Drey is not known: ${error instanceof Error ? error.message : String(error)}`, 'warn');
+          return null;
+        });
+        said.push(...(text === null || text === '' ? [] : [text]));
+      }
+    }
+    return said;
+  }
+
   /**
    * The plugins' quit guards (SDK 1.53), one after another: false as soon as
    * one cancels the close. A guard that throws is logged and lets it go on.
@@ -885,6 +912,7 @@ export class PluginHost {
       guards: registrations(),
       willQuitCallbacks: [],
       quitGuards: [],
+      quitEndings: [],
       serviceParts: new Set(),
       openRequestCallbacks: [],
       module: null,
@@ -1138,9 +1166,17 @@ export class PluginHost {
         plugin.willQuitCallbacks.push(cb);
         return track(() => removeItem(plugin.willQuitCallbacks, cb));
       },
-      registerQuitGuard: (guard) => {
+      registerQuitGuard: (guard, ends) => {
         plugin.quitGuards.push(guard);
-        return track(() => removeItem(plugin.quitGuards, guard));
+        if (ends !== undefined) {
+          plugin.quitEndings.push(ends);
+        }
+        return track(() => {
+          removeItem(plugin.quitGuards, guard);
+          if (ends !== undefined) {
+            removeItem(plugin.quitEndings, ends);
+          }
+        });
       },
       onOpenRequest: (handler) => {
         plugin.openRequestCallbacks.push(handler);

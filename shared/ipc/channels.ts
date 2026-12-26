@@ -232,6 +232,9 @@ export const IPC_CHANNELS = {
   updateDownload: 'update:download',
   updateInstall: 'update:install',
   updateOpenReleases: 'update:open-releases',
+  updateGetOwnVersions: 'update:get-own-versions',
+  updateAcceptOwnVersion: 'update:accept-own-version',
+  updateGoBack: 'update:go-back',
   updateStatusChanged: 'update:status-changed', // push main -> renderer
   // Live builds (req-1012): the live home's state and the switches handed to its launcher.
   liveGetStatus: 'live:get-status',

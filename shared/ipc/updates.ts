@@ -7,6 +7,7 @@
  * the network (CSP forbids it anyway); it triggers and displays.
  */
 import type { UpdateChannel } from '../config/schema';
+import type { OwnVersionsView } from '../own-versions';
 
 /** Where the update flow stands; `UpdateStatus.phase`. */
 export type UpdatePhase =
@@ -38,6 +39,8 @@ export interface UpdateStatus {
   channel: UpdateChannel;
   /** Whether Drey can install an update over this installation (a Windows setup, an AppImage). */
   updatesItself: boolean;
+  /** Whether Drey can install the owner's own versions here: only an installed one on Windows. */
+  ownVersions: boolean;
   /** Installed plugins that run now and would not run in the found version, by name. */
   stopsPlugins: readonly string[];
   /** 0–100 while `downloading`, else `null`. */
@@ -79,6 +82,15 @@ export interface UpdatesIpc {
    * that cannot self-update.
    */
   openReleasesPage(): Promise<void>;
+
+  /** The owner's own versions; null where Drey cannot install one. */
+  getOwnVersions(): Promise<OwnVersionsView | null>;
+
+  /** The owner says that the running version works: *Go back* leads to it from now on. */
+  acceptOwnVersion(): Promise<OwnVersionsView | null>;
+
+  /** Asks in a native dialog, and goes back to the last version that worked. */
+  goBackToOwnVersion(): Promise<void>;
 
   /** Pushed after every phase change. Returns an unsubscribe. */
   onUpdateStatusChanged(listener: (status: UpdateStatus) => void): () => void;

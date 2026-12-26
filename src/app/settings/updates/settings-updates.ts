@@ -8,6 +8,8 @@ import { I18nPipe, I18nService } from '../../i18n';
 import { UpdateService } from '../../services/update.service';
 import { SettingsService } from '../../services/settings.service';
 import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
+import { SettingsKeptVersions } from './settings-kept-versions';
+import { SettingsOwnVersions } from './settings-own-versions';
 
 /**
  * "Updates" settings category (milestone 82, ADR-0074): the startup-check
@@ -19,7 +21,7 @@ import { SettingsCard, SettingsRow } from '../settings-card/settings-card';
 @Component({
   selector: 'app-settings-updates',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [I18nPipe, SettingsCard, SettingsRow],
+  imports: [I18nPipe, SettingsCard, SettingsKeptVersions, SettingsOwnVersions, SettingsRow],
   host: { style: 'display: contents' }, // i18n-ignore: a style, not text
   templateUrl: './settings-updates.html',
   styleUrl: './settings-updates.css',
@@ -31,10 +33,14 @@ export class SettingsUpdates {
 
   protected readonly updates = computed(() => this.settings.draft()?.updates ?? null);
 
-  protected readonly channels: ReadonlyArray<{ id: UpdateChannel; labelKey: MessageKey }> = [
+  /** *My versions* only where Drey can install one: an installed Drey on Windows. */
+  protected readonly channels = computed<ReadonlyArray<{ id: UpdateChannel; labelKey: MessageKey }>>(() => [
     { id: 'stable', labelKey: 'settings.updates.channel.stable' },
     { id: 'development', labelKey: 'settings.updates.channel.development' },
-  ];
+    ...(this.update.status()?.ownVersions === true ? [{ id: 'own', labelKey: 'settings.updates.channel.own' } as const] : []),
+  ]);
+
+  protected readonly isOwn = computed(() => this.update.status()?.ownVersions === true && this.updates()?.channel === 'own');
 
   protected readonly choosable = computed(() => this.update.status()?.updatesItself ?? true);
 
@@ -42,6 +48,9 @@ export class SettingsUpdates {
   protected readonly channelLine = computed<string>(() => {
     if (!this.choosable()) {
       return this.i18n.t('settings.updates.channel.unsupported');
+    }
+    if (this.isOwn()) {
+      return this.i18n.t('settings.updates.channel.own_desc');
     }
     const current = this.update.status()?.currentVersion;
     const stays = this.updates()?.channel === 'stable' && current !== undefined && isPrerelease(current);
@@ -78,6 +87,12 @@ export class SettingsUpdates {
       case 'error':
         return this.i18n.t('settings.updates.status.failed');
     }
+  });
+
+  /** An own version is named as it is called; any other one is Drey's. */
+  protected readonly skippedLine = computed<string>(() => {
+    const version = this.updates()?.skippedVersion ?? '';
+    return this.i18n.t(version.includes(' ') ? 'settings.updates.skipped_own' : 'settings.updates.skipped', { version });
   });
 
   /** The bar's fill while a download runs; null otherwise (an object, so 0 % still draws the bar). */

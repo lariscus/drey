@@ -91,6 +91,13 @@ export class UpdateHandover {
     return this.holding;
   }
 
+  /** Whether the service that runs would go on during the installation of a Drey whose service is `next`. */
+  async wouldStay(next: string | null): Promise<boolean> {
+    const service = await this.deps.home.live();
+    const runsFrom = this.deps.runsFrom ?? runsFromFolder;
+    return service !== null && (await runsFrom(service.pid, this.deps.ownFolder)) === true && this.deps.isSame(service, next);
+  }
+
   /** `next`: the stamp of the service in the release that is installed; null when the release does not say. */
   async makeReady(questions: UpdateQuestions, next: string | null = null): Promise<UpdateReadiness> {
     const folder = this.deps.installedIn;

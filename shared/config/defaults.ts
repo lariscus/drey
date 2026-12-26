@@ -44,6 +44,7 @@ export const DEFAULT_VAULT_CONFIG: VaultConfig = {
  */
 export const DEFAULT_UPDATES_CONFIG: UpdatesConfig = {
   channel: 'stable',
+  ownFolder: '',
   checkOnStartup: true,
   skippedVersion: null,
 };

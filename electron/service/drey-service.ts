@@ -160,10 +160,15 @@ export class DreyService {
     return this.round();
   }
 
+  /** Resolves once every part has its service or knows that there is none. */
+  async settled(): Promise<void> {
+    await Promise.all(this.parts.all().map(({ connection }) => connection.settled()));
+  }
+
   /** The work a quit decides about; a service still being connected is waited for, up to `waitMs`. */
   async workAtQuit(waitMs: number): Promise<QuitWork> {
     if (this.connecting && (await this.home.live()) !== null) {
-      await Promise.race([Promise.all(this.parts.all().map(({ connection }) => connection.settled())), new Promise((resolve) => setTimeout(resolve, waitMs).unref())]);
+      await Promise.race([this.settled(), new Promise((resolve) => setTimeout(resolve, waitMs).unref())]);
     }
     const work = await this.parts.workAtQuit();
     return this.connecting ? { ...work, sure: false } : work;
