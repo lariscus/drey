@@ -72,12 +72,14 @@ export const SEND_LEAD =
   'his you have not answered yet: answer him in each of those threads, one answer in each, in that thread. ' +
   'Check what he says against the note first: read the passage, and say plainly where he is right and where ' +
   'he is not, in a few sentences. Where he asks for a change to the text, make it: your edits arrive as ' +
-  'changes with your why that he accepts or rejects as a whole (one call is one change, and everything that ' +
-  'changes for the same reason goes into it), and your answer in the thread says what you changed. His message ' +
+  'changes with your why that he accepts or rejects as a whole. One call is one change: first collect every ' +
+  'passage that changes for the same reason, then put them all into that one call, never a second one for the ' +
+  'same reason. Your answer in the thread says what you changed. His message ' +
   'in the thread of one of your open changes is his answer to that change: change it where he asks (one call ' +
   'with the places it now has and the why of the change as it stands), or say why you keep it. Stay with these ' +
   'threads: open no other, and leave the rest of the note as it is. Do not propose a rejected change again ' +
-  'unless he asks for it; you may argue for it in your answer.';
+  'unless he asks for it; you may argue for it in your answer. Write in the language of his comments, in the ' +
+  'threads, in the why of a change and in your closing words in the conversation.';
 
 /** What a rejected change had proposed. */
 function rejectedLine(change: RejectedChange): string {

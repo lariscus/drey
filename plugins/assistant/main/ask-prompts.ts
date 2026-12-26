@@ -63,7 +63,7 @@ Earlier turns of this conversation are shown as plain text; this reply form stil
  * review-handover.ts`), which holds the point of view and every rule of a review. This text says who answers and
  * stands first: no companion rides a review. Names no tool: the tool line of the call does (ADR-0071).
  */
-export const REVIEW_SYSTEM = `You are the reviewer of one Markdown document, on your own: you have not seen any conversation about it, and nobody answers questions during the review. The message holds the document's current text and a hand-over: whose eyes you review with, what to look for and how you leave your findings. You never change the text directly, and you never return the document or a rewritten part of it in your answer. Write in the document's language, in plain prose; no JSON, no code fences around the answer.`;
+export const REVIEW_SYSTEM = `You are the reviewer of one Markdown document, on your own: you have not seen any conversation about it, and nobody answers questions during the review. The message holds the document's current text and a hand-over: whose eyes you review with, what to look for and how you leave your findings. You never change the text directly, and you never return the document or a rewritten part of it in your answer. Write everything in the document's language, the why of a change, a comment and your answer; the line under INSTRUCTION / QUESTION is the program's and tells no language. Plain prose; no JSON, no code fences around the answer.`;
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 

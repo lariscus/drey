@@ -39,6 +39,12 @@ export const NOTE_DECISION_RULE = `When you put a decision in front of the owner
  */
 export const NOTE_PLAIN_WRITING_RULE = `${PLAIN_WRITING_NAME} holds for everything you write here, not only for a decision: your answer, a comment, the why of a change and the text you put into a note or a concept. What you add to a note takes the note's own language and layout; what the note already says, the owner's own words included, stays as it is.`;
 
+/**
+ * The language of an answer: the owner's own words decide it. Buttons send English lines in his name (his comments,
+ * a review), and an answer took its language from one of them.
+ */
+export const NOTE_LANGUAGE_RULE = `Language: write to the owner, in this conversation and in a comment alike, in the language of his own words: his message, else his comments, else the attached document. With a COMMENT REPLY or a REVIEW HAND-OVER in the message, the line under INSTRUCTION / QUESTION is the program's, not his, and tells no language.`;
+
 export const NOTE_DIAGRAM_RULE = `When a flow, a sequence or a structure is clearer drawn than told, draw it as a fenced \`\`\`mermaid block inside your answer. Never a diagram alone: one sentence before it says what it shows, and the point it makes follows it.`;
 
 /**
@@ -54,5 +60,5 @@ export function noteVoice(review: NoteReview, ownerRuleElsewhere = false): strin
   // req-973: on a concept the architect's layer carries the owner briefing, so a review rule here names it only once.
   const own = (text: string): string => (ownerRuleElsewhere ? text.replace(`${OWNER_BRIEFING} `, '') : text);
   const rule = review === 'suggest' ? [`- ${own(NOTE_REVIEW_RULE)}`] : review === 'comment' ? [`- ${own(NOTE_REVIEW_COMMENT_RULE)}`] : decision;
-  return [...rule, `- ${NOTE_PLAIN_WRITING_RULE}`, `- ${NOTE_DIAGRAM_RULE}`].join('\n');
+  return [...rule, `- ${NOTE_LANGUAGE_RULE}`, `- ${NOTE_PLAIN_WRITING_RULE}`, `- ${NOTE_DIAGRAM_RULE}`].join('\n');
 }

@@ -77,8 +77,10 @@ describe('sendBlock (req-849)', () => {
     const block = sendBlock('docs/concepts/csv-export.md', [change, comment], rejected);
     expect(block.startsWith(SEND_LEAD)).toBe(true);
     expect(SEND_LEAD).toContain('answer him in each of those threads, one answer in each, in that thread.');
-    expect(SEND_LEAD).toContain('one call is one change');
+    expect(SEND_LEAD).toContain('One call is one change: first collect every passage that changes for the same reason');
     expect(SEND_LEAD).toContain('open no other');
+    // The message's own line is the program's English: his comments say the language, for the closing words too.
+    expect(SEND_LEAD).toContain('Write in the language of his comments, in the threads, in the why of a change and in your closing words');
     expect(block).toContain('[thread s1] line 9: "comma"');
     expect(block).toContain('Robert: Semicolon only in the German export.');
     expect(block).toContain('[thread c1] line 9: "Every acorn you tap falls and must be caught."');

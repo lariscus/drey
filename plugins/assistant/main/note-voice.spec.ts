@@ -17,6 +17,12 @@ describe('the rules for notes', () => {
     expect(noteVoice('suggest')).toContain(NOTE_REVIEW_RULE);
     expect(noteVoice('off')).not.toContain('review it the way a review pass does');
   });
+  it('takes the language of an answer from the owner, never from the line a button sends', () => {
+    for (const text of [noteVoice('off'), noteVoice('suggest'), noteVoice('comment', true), REVIEW_SYSTEM]) {
+      expect(text).toMatch(/line under INSTRUCTION \/ QUESTION is the program's.* tells no language/);
+    }
+  });
+
   it('req-841: a decision put in front of the owner follows the one owner rule; it rides once, never beside a review rule', () => {
     expect(NOTE_DECISION_RULE).toContain(OWNER_BRIEFING);
     expect(NOTE_DECISION_RULE).toContain('An ordinary answer stays short.');
