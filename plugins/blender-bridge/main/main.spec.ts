@@ -177,7 +177,7 @@ describe('PiaTurnHost: the outer loop for pictures', () => {
         return Promise.resolve(`${name} done; the picture is attached to the next message.`);
       },
       changed: () => undefined,
-      text: (key) => key,
+      text: (key) => (key === 'name' ? 'Assistant' : key),
       connection: () => ({ provider: 'anthropic', model: 'm', local: false }),
       offered: () => [],
       keep: async () => undefined,

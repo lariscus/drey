@@ -25,6 +25,7 @@ import { ExternalOpenService } from './external-open';
 import { HelpService } from './help/help.service';
 import { SessionService } from './session';
 import { AppearanceService } from './services/appearance.service';
+import { AssistantNameService } from './services/assistant-name.service';
 import { ThemeService } from './services/theme.service';
 import { DailyNoteService } from './services/daily-note.service';
 import { EditorService } from './services/editor.service';
@@ -209,6 +210,7 @@ export class App {
     // Instantiate so the selected theme's shell palette is applied on
     // startup and kept in sync (the editor swaps its own CM theme).
     inject(ThemeService);
+    inject(AssistantNameService);
     // Instantiate so the app-wide accent + UI scale from Settings ->
     // Appearance are applied on startup and kept in sync.
     inject(AppearanceService);

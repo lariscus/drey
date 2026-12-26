@@ -33,9 +33,12 @@ export class AssistantModels {
 
   /** The responder to register (`api.conversations.registerResponder`). */
   responder(): ConversationResponder {
+    const { i18n } = this.api;
     return {
       id: ASSISTANT_RESPONDER_ID,
-      label: this.api.i18n.t('assistant.responder.label'),
+      get label() {
+        return i18n.t('assistant.speaker.assistant');
+      },
       models: async (conversation, options) => {
         const [models, effort] = await Promise.all([this.models(options?.fresh === true), this.effort(conversation)]);
         return effort === undefined ? models : { ...models, effort };

@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import { seedIdentity, SEED_IDENTITY } from '../../packages/companion/src';
+import { assistantNameOf, assistantNameProblem, normalizeAssistant } from './assistant-name';
+
+describe('the name of the assistant', () => {
+  it('is short and plain, and never the one that heads the owner’s messages', () => {
+    expect(['Fennek', 'Jörg-Ole 2', '', 'x'.repeat(24)].map(assistantNameProblem)).toEqual([null, null, null, null]);
+    expect(['x'.repeat(25), '# Fennek', 'a\nb: c', '-a'].map(assistantNameProblem)).toEqual(['form', 'form', 'form', 'form']);
+    expect(assistantNameProblem(' user ')).toBe('user');
+  });
+
+  it('is stored tidied, and empty for the shipped one or one that cannot be', () => {
+    expect(['  Mr   Fennek ', 'Assistant', 'User', 7].map(assistantNameOf)).toEqual(['Mr Fennek', '', '', '']);
+    expect(normalizeAssistant({ name: 'Juno', formerNames: ['Fennek', 'Fennek', '*', 3] })).toEqual({ name: 'Juno', formerNames: ['Fennek'] });
+    expect(normalizeAssistant(undefined)).toEqual({ name: '', formerNames: [] });
+  });
+
+  it('is told to the model, and the shipped one leaves the prompt as it is', () => {
+    expect(seedIdentity('Assistant')).toBe(SEED_IDENTITY);
+    expect(seedIdentity('Fennek')).toContain('You are Fennek, the Assistant in Drey,');
+    expect(seedIdentity('Fennek')).toContain("you are Fennek, Drey's assistant, and");
+  });
+});

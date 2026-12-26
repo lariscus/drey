@@ -46,7 +46,7 @@ function provider(over: Partial<CompanionLayersProvider> = {}): CompanionLayersP
   };
 }
 
-function harness(options: { companion?: CompanionLayersProvider | null; reply?: (call: Call, index: number) => LlmChatResult | Promise<LlmChatResult>; tools?: boolean } = {}) {
+function harness(options: { assistantName?: () => string; companion?: CompanionLayersProvider | null; reply?: (call: Call, index: number) => LlmChatResult | Promise<LlmChatResult>; tools?: boolean } = {}) {
   const files = new Map<string, string>();
   const calls: Call[] = [];
   const manifests: TurnManifest[] = [];
@@ -83,6 +83,7 @@ function harness(options: { companion?: CompanionLayersProvider | null; reply?: 
     toolSpecs: (opts) => [...((opts as { tools?: readonly ToolSpec[] } | undefined)?.tools ?? [])],
     manifests: { append: async (_vault, _chat, manifest) => void manifests.push(manifest) },
     activeVaultId: async () => 'v1',
+    ...(options.assistantName === undefined ? {} : { assistantName: options.assistantName }),
   };
   const engine = new ChatEngine(
     store,
@@ -171,6 +172,12 @@ describe('no provider: Drey’s own assistant answers', () => {
     const sent = h.calls[0]!.messages.map((message) => message.content ?? '').join('\n');
     expect(sent).toContain("say in one or two sentences that you are Drey's assistant");
     expect(sent).not.toMatch(/\bPia\b|squirrel|headset|crew|ticket|journal|your memory|\bshe\b/i);
+  });
+
+  it('says the name the owner chose', async () => {
+    const h = harness({ assistantName: () => 'Fennek' });
+    await h.engine.ask(ASK);
+    expect(h.calls[0]!.messages[0]!.content).toContain('You are Fennek, the Assistant in Drey');
   });
 
   it('runs on the seed with no memory, journal or focus, and a follow-up replays the first turn as it was sent', async () => {

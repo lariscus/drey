@@ -27,7 +27,9 @@ export function elementNoteReceiver(deps: ElementNoteDeps): ElementNoteReceiver 
   };
   return {
     id: 'assistant.chat',
-    label: api.i18n.t('assistant.responder.label'),
+    get label() {
+      return api.i18n.t('assistant.speaker.assistant');
+    },
     receive: (note): Promise<ElementNoteOutcome> => {
       const before = known.get(note.id);
       if (before !== undefined) {

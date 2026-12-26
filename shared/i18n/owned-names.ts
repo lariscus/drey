@@ -1,6 +1,6 @@
 /**
  * The facade a plugin gets: the standing names (`{pia}`) it sets hold while it runs. When it ends, by a switch, a
- * failed start or a stop, each name it set goes back to the shipped one, and a name it still sets afterwards (a read
+ * failed start or a stop, each name it set goes back to the owner's or the shipped one, and a name it still sets afterwards (a read
  * that lands late) changes nothing. Both plugin hosts hand it out.
  */
 import type { I18nInstance } from './facade';

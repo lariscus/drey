@@ -21,7 +21,7 @@ import { app, safeStorage } from 'electron';
 import type { DeviceNoteFolders } from '../shared/ipc/workspace';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { AppConfig, newInstallConfig, normalizeAppConfig } from '../shared/app-config';
+import { AppConfig, newInstallConfig, normalizeAppConfig, withFormerNames } from '../shared/app-config';
 import { changedFields, withConfigChange, withFields, type ConfigChange } from '../shared/config/config-change';
 import { connectionMoved, withPrivateReset } from '../shared/config/private-reset';
 import { keepUnknownSettings } from '../shared/config/unknown-keys';
@@ -194,7 +194,8 @@ export class AppConfigStore {
     if (connectionMoved(this.device.llm, llm)) {
       this.stored = { ...this.stored, llm: {} }; // what a newer Drey allowed the old connection is not the new one's
     }
-    this.device = keepDeviceFolders({ ...normalized, llm }, this.device, this.folders);
+    const assistant = withFormerNames(this.device.assistant, normalized.assistant);
+    this.device = keepDeviceFolders({ ...normalized, llm, assistant }, this.device, this.folders);
     this.config = overlayNoteFolders(this.device, this.folders);
     this.unopened = stillUnopened(this.unopened, this.device);
     this.writeToDisk();

@@ -45,6 +45,7 @@ export const CORE_ENTRIES: Readonly<Record<string, readonly SettingsSearchEntry[
     e('daily.entry', i18n.t('settings.daily.entry'), 'Entry block, entry.md, the / menu Entry row'),
   ],
   assistant: [
+    s('name', 'assistant.name', i18n.t('settings.assistant.section.name'), 'Rename, call'),
     s('model', 'llm.enabled', i18n.t('settings.llm.enable'), 'LLM, language model'),
     s('model', 'llm.provider', i18n.t('settings.llm.provider'), 'LLM provider, local endpoint, OpenRouter, Anthropic, CLI'),
     s('model', 'llm.base-url', i18n.t('settings.llm.base_url'), 'Local endpoint, endpoint of the model server'),

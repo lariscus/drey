@@ -34,7 +34,7 @@ import type {
   ChatNoteStore,
   ConversationTitles,
 } from '../../../shared/conversation';
-import { SEED_IDENTITY } from '../../../packages/companion/src';
+import { seedIdentity } from '../../../packages/companion/src';
 import { BOUND_KEY, BUILD_BOUND, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY, EXTERNAL_BOUND, FOREIGN_UNRECORDED_KEY, MEMORY_LINE_BOUND, UNRECORDED_KEY, bindTurn, isBound, recordedAttachments, type AskRefusalKey } from './conversation-binding.js';
 import { ForeignReads, type ForeignTurn } from './foreign-reads.js';
 import { PrivateReads, TurnRead } from './private-reads.js';
@@ -172,6 +172,8 @@ export type TurnAccess = () => Promise<VaultAccess | undefined>;
 export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts {
   /** req-874: the base's title service (`ctx.conversations.titles`); absent = the chat keeps its first-question title. */
   titles?: ConversationTitles;
+  /** The assistant's name in force; absent = the shipped one. */
+  assistantName?(): string;
   /**
    * Vault text read for attachment re-hydration, from the vault the attachment was judged in (`vaultId`; null: the
    * active one) and no other; `null` = missing/unreadable.
@@ -323,7 +325,7 @@ interface CompanionRide {
 const OWNER_LAYER = 'owner';
 
 /** No plugin brings a companion: Drey's own assistant answers, with nothing beside its identity. */
-const SEED_RIDE: CompanionRide = { layers: [{ id: 'identity', group: 'identity', text: SEED_IDENTITY }], tools: [], call: null };
+const seedRide = (name: string): CompanionRide => ({ layers: [{ id: 'identity', group: 'identity', text: seedIdentity(name) }], tools: [], call: null });
 
 /** req-581: the model's context window the budget is taken from — the per-model setting, else the provider's default (the engine's rule). */
 function contextWindowOf(config: MainAppSettings): number {
@@ -1383,7 +1385,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
   private async companionOf(readPrivate: () => Promise<void>): Promise<CompanionRide> {
     const provider = this.ports.companion?.() ?? null;
     if (provider === null) {
-      return SEED_RIDE;
+      return seedRide(this.ports.assistantName?.() ?? '');
     }
     // H2 (ADR-0141): a journal note of a *Private* folder it lets through binds the conversation.
     const view = { readPrivate };
@@ -1393,7 +1395,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     });
     // Null: the plugin is active without a companion to offer — the seed stands in.
     if (layers === null) {
-      return SEED_RIDE;
+      return seedRide(this.ports.assistantName?.() ?? '');
     }
     return {
       layers,

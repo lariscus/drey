@@ -259,6 +259,7 @@ function coreCategories(i18n: I18nService, workspaceNav: WorkspaceSettingsNav): 
       component: SettingsAssistant,
       group: 'core',
       sections: [
+        { id: 'name', label: i18n.t('settings.assistant.section.name') },
         { id: 'model', label: i18n.t('settings.assistant.section.model') },
         { id: 'tools', label: i18n.t('settings.assistant.section.tools') },
         { id: 'web', label: i18n.t('settings.assistant.section.web') },

@@ -106,6 +106,19 @@ describe('createI18n', () => {
     expect(onMissing).not.toHaveBeenCalled();
   });
 
+  it('the owner’s name stands in place of the shipped one, and gives way to a plugin’s while that is set', () => {
+    const { i18n } = make({ 'a.say': 'Message {pia}…' });
+    i18n.setDefaultNames({ pia: 'Fennek' });
+    expect([i18n.lookup('a.say'), i18n.isNameSet('pia')]).toEqual(['Message Fennek…', false]);
+    i18n.setNames({ pia: 'Juno' });
+    i18n.setDefaultNames({ pia: 'Mara' });
+    expect([i18n.lookup('a.say'), i18n.isNameSet('pia')]).toEqual(['Message Juno…', true]);
+    i18n.setNames({ pia: null });
+    expect(i18n.lookup('a.say')).toBe('Message Mara…');
+    i18n.setDefaultNames({ pia: '' });
+    expect(i18n.names()).toEqual({ pia: 'Assistant' });
+  });
+
   it('req-724: no shipped message names the companion in letters — every one says {pia}', () => {
     for (const [key, text] of Object.entries(loadCatalog('en'))) {
       expect(text, key).not.toMatch(/\bPia\b/);
