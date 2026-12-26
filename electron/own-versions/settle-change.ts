@@ -5,6 +5,7 @@ import { causeOf } from './change-cause';
 import { ChangedFileError, type KeptPackages } from './kept-packages';
 import type { SettingsCopy } from './settings-copy';
 import { partsBetween, plainSetup, type Setup, type SetupPlugin, type VersionChange, type VersionState } from './setup';
+import { isThere } from './version-files';
 import type { VersionsHome } from './versions-home';
 
 /** How many copies of settings that a way back replaced stay. */
@@ -47,10 +48,26 @@ export class ChangeSettlement {
       } catch (error) {
         this.deps.log(`the change is not finished: ${String(error)}`);
         if ((await ask(causeOf(error, this.deps.t))) === 'as_it_is') {
-          await this.startAsItIs().catch((again: unknown) => this.deps.log(`the change stays for the next start: ${String(again)}`));
+          await this.startAsItIs().catch((again: unknown) => {
+            this.deps.log(`the change stays for the next start: ${String(again)}`);
+            return this.keepPutAside();
+          });
           return 'as_it_is';
         }
       }
+    }
+  }
+
+  /**
+   * The change stays, but Drey runs meanwhile and settings may be changed. What was put aside gets another name, so that
+   * the next start puts those of then aside too. A new name needs no space on the disk.
+   */
+  private async keepPutAside(): Promise<void> {
+    const { home, now } = this.deps;
+    const change = await home.change().catch(() => null);
+    const aside = change === null ? null : path.join(home.putAside, change.id);
+    if (aside !== null && (await isThere(aside))) {
+      await home.disk.move(aside, `${aside}-${now().getTime()}`);
     }
   }
 
@@ -74,7 +91,7 @@ export class ChangeSettlement {
       const at = now().toISOString();
       const running = whole ? { ...found, since: found.since ?? at } : { ...(found ?? plainSetup(drey, plugins, now())), id: `as-it-is-${now().getTime()}`, since: at, until: null };
       const left = whole && found.id === change.to.id && state.worked.id === change.from.id;
-      await home.saveState({ ...state, running, worked: left ? { ...change.from, until: at } : state.worked, problem: null, unreported: change?.id ?? null });
+      await home.saveState({ ...state, running, worked: left ? { ...change.from, until: at } : state.worked, problem: null, unreported: change?.id ?? (await home.waitedFor()) });
     }
     await home.dropChange();
   }

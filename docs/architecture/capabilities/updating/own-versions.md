@@ -86,7 +86,7 @@ Going back it closes Drey as its window would and has Drey Service hand over. Wi
 
 ## When something breaks off
 
-The change stands in one file from before Drey ends until the next start has settled it.
+The change stands in one file from before Drey ends until the next start has settled it. The usual cases are here, and [every state with its way on](own-versions/states.md) has a page of its own.
 
 | What happens | What you have then |
 |---|---|
@@ -115,7 +115,7 @@ The number is `0.10.0-rc.3`: the next minor version and a counter from the recei
 - Only an installed Drey on Windows has this choice.
 - A program with your rights can change the installed Drey directly. The receipt does not protect from that.
 - A plugin that came with a version for the first time stays after going back.
-- The very first version that worked can be gone back to only while its installer is on the computer. The notice says when it is not.
+- The first version to go back to is the Drey that runs when you choose *My versions*. Its installer comes from the copy that Windows' setup keeps, when the version in it is the same. If there is none, Settings and the notice say so.
 
 ## Rules for changes
 
@@ -125,6 +125,8 @@ The number is `0.10.0-rc.3`: the next minor version and a counter from the recei
 | Each step can be done twice, each file is written beside its place and renamed | A cut must not leave half of anything | `own-versions.spec.ts` cuts between any two steps |
 | Unknown is not none: a read error stops the step | A held file must not cost the way back | `not-finished.spec.ts` |
 | The helper never ends without a word | It is all there is when Drey does not start | `helper-trouble.process.spec.ts` |
+| Every state of a change has a window and a way on | Holes lie between the states, not in them | `states.spec.ts`, `helper-states.process.spec.ts` |
+| With another choice in Settings nothing is noted | An ordinary update would count as the version that worked, and nobody kept its installer | `states.spec.ts` |
 | Nothing goes back unasked | You may only be waiting for a slow start | `helper.process.spec.ts` |
 | A question names settings, never values | It may be a key | `changed-settings.spec.ts` |
 | The format of a receipt is only added to | Commands of other projects write it | `receipt.spec.ts` |

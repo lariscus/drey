@@ -14,7 +14,7 @@ const VIEW: OwnVersionsView = {
   running: { id: 'c', label: 'Drey 0.10.0-rc.3', plugins: ['Crew 1.1.0-rc.7'], title: 'Comment on a plan', ticket: 'T-0412', since: at(14, 20) },
   runningWorked: false,
   worked: { id: 'b', label: 'Drey 0.10.0-rc.2', plugins: ['Crew 1.1.0-rc.6'], title: 'Faster search', ticket: null, until: at(14, 20) },
-  canGoBack: true,
+  noWayBack: null,
   offered: null,
   heldBack: null,
 };
@@ -84,6 +84,12 @@ describe('SettingsUpdates', () => {
     show({ channel: 'own', ownFolder: 'E:\\versions' }, {}, { ...VIEW, runningWorked: true, worked: null });
     expect(rows()).toContain('Last version that worked Drey 0.10.0-rc.3 with Crew 1.1.0-rc.7, the one that runs.');
     expect([button('Go back…'), button('Mark as working')]).toEqual([undefined, undefined]);
+  });
+
+  it('says why there is no way back, instead of a button that leads nowhere', () => {
+    show({ channel: 'own', ownFolder: 'E:\\versions' }, {}, { ...VIEW, noWayBack: 'You cannot go back.' });
+    expect(rows()).toContain('Last version that worked Drey 0.10.0-rc.2 with Crew 1.1.0-rc.6, until 14:20 today. You cannot go back.');
+    expect(button('Go back…')).toBeUndefined();
   });
 
   it('installs what was found after Later, and says what is held back', () => {

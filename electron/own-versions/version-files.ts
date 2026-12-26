@@ -55,6 +55,17 @@ export class UnreadableError extends Error {
   }
 }
 
+/** A change was left for the next start: until then what runs belongs to no version, so nothing may be noted of it. */
+export class UnfinishedError extends UnreadableError {}
+
+/** For a `catch`: false when something cannot be read, and any other error goes on. */
+export function onlyUnreadable(error: unknown): false {
+  if (error instanceof UnreadableError) {
+    return false;
+  }
+  throw error;
+}
+
 /** What `read` answers; null only when `target` is not there. */
 async function known<T>(target: string, read: () => Promise<T>): Promise<T | null> {
   try {

@@ -56,6 +56,9 @@ export function plainSetup(drey: string, plugins: Setup['plugins'], at: Date): S
   return { id: `drey-${drey}-${at.getTime()}`, drey, installer: null, plugins, receipt: null, label: `Drey ${drey}`, title: '', ticket: null, since: null, until: null };
 }
 
+/** Neither the owner's own versions nor an unfinished change of them brought it: it is a Drey that was installed the usual way. */
+export const cameAnotherWay = ({ receipt, since }: Setup): boolean => receipt === null && since === null;
+
 export const sameSetup = (one: Pick<Setup, 'id'>, other: Pick<Setup, 'id'>): boolean => one.id === other.id;
 
 /** `now` with the parts of the receipt in it. */

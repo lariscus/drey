@@ -5,12 +5,12 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import * as path from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
+import { i18n } from '../../shared/i18n';
 import { onWindows, useHelperBench } from '../../test-support/own-versions-helper';
 import { POWERSHELL, wayBackArguments } from './helper-launch';
 import { sha256OfFiles } from './version-files';
 
 const { appFile, ran, startedOnce, boxes, change, put, order, helper, powershell, start, versions } = useHelperBench();
-const WORDS_WITHOUT_BACK = { title: 'Drey', close: 'Close', gone: 'gone', goneNoInstaller: 'no installer' };
 const answers = (...places: number[]): void => writeFileSync(path.join(versions(), 'answers'), places.join('\n'));
 
 /** Holds a file as a virus scanner may; the answer lets go of it. */
@@ -43,23 +43,6 @@ describe('an installer that broke off and left no Drey', () => {
     expect(change()).toMatchObject({ id: 'one' });
   }, 60_000);
 
-  it('is offered by the Start menu entry too when there is no way back', async () => {
-    if (!onWindows) return;
-    breaksOff();
-    order('way-back.json', { id: 'two', more: { change: null } });
-    writeFileSync(path.join(versions(), 'change.json'), '');
-    rmSync(appFile('drey.exe'));
-    answers(2);
-    expect(await helper('-Back')).toBe(0);
-    expect(boxes()).toEqual(['gone|broke off|Again,Back,Close']);
-  }, 60_000);
-
-  it('is said when no installer is kept either', async () => {
-    if (!onWindows) return;
-    order('way-back.json', { id: 'two', more: { change: null, words: WORDS_WITHOUT_BACK } });
-    expect(await helper('-Back')).toBe(0);
-    expect(boxes()).toEqual(['gone|no installer|Close']);
-  }, 60_000);
 });
 
 describe('a Drey without a window', () => {
@@ -111,16 +94,10 @@ describe('what the helper cannot judge', () => {
     await startedOnce('drey');
   }, 60_000);
 
-  it('an order it cannot read is told, also without the words of it', async () => {
-    if (!onWindows) return;
-    writeFileSync(path.join(versions(), 'way-back.json'), '{');
-    expect(await helper('-Back')).toBe(1);
-    expect(boxes()[0]).toMatch(/^The change of versions is not finished\|.*way-back\.json cannot be read/);
-  }, 60_000);
 });
 
 describe('the Start menu entry where the rules of the computer are strict', () => {
-  const entry = (): string[] => wayBackArguments({ folder: versions() }, "Drey's helper may not run").map((part) => part.replace(/\[void\]\[Windows\.Forms\.MessageBox\]::Show\((.*), 'Drey'\)/, "Set-Content -LiteralPath said -Value $1"));
+  const entry = (): string[] => wayBackArguments({ folder: versions() }, "Drey's helper may not run").map((part) => part.replace("[void][Windows.Forms.MessageBox]::Show($t, 'Drey')", 'Set-Content -LiteralPath said -Value $t').replace('notepad.exe', () => `'${appFile('editor.exe')}'`));
 
   it('says so when no unsigned script may run', async () => {
     if (!onWindows) return;
@@ -128,6 +105,20 @@ describe('the Start menu entry where the rules of the computer are strict', () =
     await powershell(...entry().map((part) => (part === 'Bypass' ? 'AllSigned' : part)).slice(2));
     expect(readFileSync(path.join(versions(), 'said'), 'utf8').trim()).toBe("Drey's helper may not run");
   }, 60_000);
+
+  it('says so in a text when no unsigned script may run and only the simplest commands are allowed', async () => {
+    if (!onWindows) return;
+    put('editor');
+    const args = entry().map((part) => (part === 'Bypass' ? 'AllSigned' : part)).slice(2);
+    await powershell(...args.slice(0, -1), `$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'; ${args.at(-1)!}`);
+    await startedOnce('editor');
+    expect(readFileSync(ran('editor')[0]!.trim().replaceAll('"', ''), 'utf8')).toContain("Drey's helper may not run");
+  }, 60_000);
+
+  it('fits into a shortcut, with the words it really has', () => {
+    const folder = 'C:\\Users\\a.rather.long.name\\.drey-engine\\versions';
+    expect(wayBackArguments({ folder }, i18n.t('own_versions.box.may_not_run', { folder: `${folder}\\packages` })).join(' ').length).toBeLessThan(1024);
+  });
 
   it('says so when only the simplest commands are allowed, and does not call it another helper', async () => {
     if (!onWindows) return;

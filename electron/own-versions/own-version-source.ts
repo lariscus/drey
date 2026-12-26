@@ -104,8 +104,7 @@ export class OwnVersionSource implements UpdaterHandle {
     const { running, worked, possible } = await versions.wayBack();
     const sound = possible && (await versions.checkWayBack().then(() => true, (error: unknown) => this.logged(error)));
     if (!sound) {
-      const byInstaller = running.drey !== worked.drey && worked.installer === null;
-      return { refused: i18n.t(byInstaller ? 'own_versions.no_way_back' : 'own_versions.no_way_back_files', { version: worked.label }) };
+      return { refused: whyNoWayBack(running, worked) };
     }
     return backText({ running, worked, changed: changedText(await versions.changed().catch(() => null)), putAside: this.deps.putAside });
   }
@@ -128,7 +127,7 @@ export class OwnVersionSource implements UpdaterHandle {
       running: { ...shown(running), since: running.since },
       runningWorked: sameSetup(running, worked),
       worked: sameSetup(running, worked) ? null : { ...shown(worked), until: worked.until },
-      canGoBack: possible,
+      noWayBack: possible || (sameSetup(running, worked) && worked.installer !== null) ? null : whyNoWayBack(running, worked),
       offered: receipt === null ? null : { id: receipt.name, label: labelOf(receipt), plugins: [], title: receipt.title, ticket: receipt.ticket },
       heldBack,
     };
@@ -151,6 +150,12 @@ export class OwnVersionSource implements UpdaterHandle {
     this.deps.log(`own versions: ${error instanceof Error ? error.message : String(error)}`);
     return false;
   }
+}
+
+/** Without its installer a version cannot come back, also the one that runs once another is installed. */
+function whyNoWayBack(running: Setup, worked: Setup): string {
+  const byInstaller = worked.installer === null && (running.drey !== worked.drey || sameSetup(running, worked));
+  return i18n.t(byInstaller ? 'own_versions.no_way_back' : 'own_versions.no_way_back_files', { version: worked.label });
 }
 
 function shown(setup: Setup): ShownVersion {

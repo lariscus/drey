@@ -101,7 +101,7 @@ export function ownVersionsOf({ folder, work, manifests, pluginNames, isUp }: Ow
     now: () => new Date(),
   });
   const source = new OwnVersionSource({ versions, folder, work, putAside: home.putAside, relaunch: () => app.relaunch(), log: consoleLog });
-  return { source, versions, report: new UpReport(async () => Object.keys((await versions.state()).running.plugins), isUp, () => versions.up()) };
+  return { source, versions, report: new UpReport(() => versions.belonging(), isUp, () => versions.up()) };
 }
 
 /** The way back in the Start menu, for a Drey that does not start. Only for the installed Drey, whose uninstaller removes it (`build/installer.nsh`). */

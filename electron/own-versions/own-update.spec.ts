@@ -94,6 +94,14 @@ describe('*My versions*', () => {
     expect(quits).toEqual([]);
   });
 
+  it('says in Settings that the running version cannot come back when its installer is not on this computer', async () => {
+    const noWayBack = async (): Promise<string | null | undefined> => (await bench.drives().versions.begin(), (await drey().service.own?.view())?.noWayBack);
+    bench.setupVersion = null;
+    expect(await noWayBack()).toBe('You cannot go back to Drey 0.10.0-rc.1: its installer is not on this computer.');
+    bench.setupVersion = bench.drey;
+    expect(await noWayBack()).toBeNull();
+  });
+
   it('installs only on the answer, once Drey has ended; the stamp of the service goes along only for Drey alone', async () => {
     bench.make({ drey: '0.10.0-rc.2' });
     mocks.answers.push(INSTALL);
@@ -106,6 +114,7 @@ describe('*My versions*', () => {
     await service.finishQuit();
     expect((await bench.home.change())?.to.label).toBe('Drey 0.10.0-rc.2');
 
+    await bench.home.dropChange(); // the installer was cancelled
     bench.make({ drey: '0.10.0-rc.3', crew: '1.1.0-rc.2' });
     mocks.answers.push(INSTALL);
     await drey().service.checkManually();

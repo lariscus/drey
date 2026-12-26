@@ -1,20 +1,26 @@
 import { randomBytes } from 'node:crypto';
 import { promises as fsp } from 'node:fs';
 import * as path from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
 import type { VersionReceipt } from '../../shared/own-versions';
 import type { PluginManifest } from '../../shared/plugin-api';
 import type { SecretCipher } from '../config-secrets';
 import { hostVersions } from '../plugin-host';
 import { changedSince, type ChangedSettings } from './changed-settings';
 import type { HelperLaunch } from './helper-launch';
-import { changedFile, changeOrder, wayBackOrder, type HelperOrder, type OrderPlaces } from './helper-order';
+import { changedFile, changeOrder, sameOrder, wayBackOrder, type HelperOrder, type OrderPlaces } from './helper-order';
 import type { KeptPackages } from './kept-packages';
 import { findOffer, type Offer } from './offer';
 import type { SettingsCopy, SettingsPlaces } from './settings-copy';
-import { partsBetween, plainSetup, sameSetup, withReceipt, type Setup, type SetupPlugin, type VersionChange, type VersionState } from './setup';
+import { installedAs, seenState } from './seen-state';
+import { cameAnotherWay, partsBetween, sameSetup, withReceipt, type Setup, type VersionChange, type VersionState } from './setup';
 import type { WayBack } from './version-words';
-import { isThere, UnreadableError } from './version-files';
+import { isThere, onlyUnreadable, UnfinishedError } from './version-files';
+import { writeReport } from './change-report';
 import type { VersionsHome } from './versions-home';
+
+/** How long a report that could not be written waits for the next try. */
+const REPORT_AGAIN_MS = 5_000;
 
 export interface OwnVersionsDeps {
   readonly home: VersionsHome;
@@ -54,7 +60,8 @@ export class OwnVersions {
   /** *My versions* is chosen: what runs now is kept, and the helper lies ready. */
   begin(): Promise<void> {
     return this.inTurn(async () => {
-      const state = await this.keepRunning(await this.known());
+      const kept = await this.keepRunning(await this.current());
+      const state = (await this.leadsNowhere(kept)) ? await this.save({ ...kept, worked: kept.running }) : kept;
       await this.deps.helper.lay();
       await this.layWayBack(state);
       await this.clear(state);
@@ -62,8 +69,15 @@ export class OwnVersions {
     });
   }
 
+  /** Looks only: with another choice in Settings nothing is noted. */
   state(): Promise<VersionState> {
-    return this.inTurn(() => this.known());
+    return this.inTurn(async () => (await this.look()).seen);
+  }
+
+  /** The plugins that have to be up. None while the notes cannot be read: this Drey is up all the same. */
+  async belonging(): Promise<readonly string[]> {
+    const state = await this.state().catch(onlyUnreadable);
+    return state === false ? [] : Object.keys(state.running.plugins);
   }
 
   async find(): Promise<Offer> {
@@ -115,9 +129,9 @@ export class OwnVersions {
   /** The owner accepts the running version: the way back now leads to it. */
   accept(): Promise<void> {
     return this.inTurn(async () => {
-      const state = await this.keepRunning(await this.known());
+      const state = await this.keepRunning(await this.current());
       const next = { ...state, worked: state.running, problem: null };
-      await this.deps.home.saveState(next);
+      await this.save(next);
       await this.layWayBack(next);
       await this.clear(next);
     });
@@ -132,7 +146,7 @@ export class OwnVersions {
   /** Drey is about to end: the version comes in once it has. False when the helper did not start; then nothing changes. */
   install(receipt: VersionReceipt): Promise<boolean> {
     return this.inTurn(async () => {
-      const state = await this.known();
+      const state = await this.current();
       const at = this.deps.now();
       const [from, to] = [state.running, withReceipt(state.running, receipt, at)];
       const noted = await this.deps.packages.keep({ ...to, installer: from.drey === to.drey ? from.installer : to.installer }, { runs: false });
@@ -140,14 +154,14 @@ export class OwnVersions {
       const worked = sameSetup(state.worked, from) ? { ...from, until: at.toISOString() } : state.worked;
       const way: WayBack = { worked, possible: await this.canReturn(noted, worked) };
       const change = this.changeOf('install', from, noted);
-      await this.lay(this.deps.home.wayBack, await this.orderBack(way.possible ? this.changeOf('back', noted, worked) : null));
+      await this.lay(this.deps.home.wayBack, await this.orderBack(way.possible ? this.changeOf('back', noted, worked) : null, noted));
       return this.start(change, way);
     });
   }
 
   goBack(): Promise<boolean> {
     return this.inTurn(async () => {
-      const { running, worked } = await this.known();
+      const { running, worked } = await this.current();
       return this.start(this.changeOf('back', running, worked), null);
     });
   }
@@ -155,7 +169,7 @@ export class OwnVersions {
   /** Notes for the next start why a change did not begin. */
   failed(problem: string): Promise<void> {
     return this.inTurn(async () => {
-      await this.deps.home.saveState({ ...(await this.known()), problem, partly: false });
+      await this.save({ ...(await this.current()), problem, partly: false });
     });
   }
 
@@ -172,16 +186,15 @@ export class OwnVersions {
   }
 
   /** The Drey that a change brought is up: its helper need not ask. */
-  up(): Promise<void> {
-    return this.inTurn(() => this.report());
-  }
-
-  private async report(): Promise<void> {
-    const { home } = this.deps;
-    const state = await home.state();
-    if (state !== null && state.unreported !== null) {
-      await home.disk.write(home.reportOf(state.unreported), JSON.stringify({ format: 1, pid: process.pid, at: this.deps.now().toISOString() }));
-      await home.saveState({ ...state, unreported: null });
+  async up(): Promise<void> {
+    for (;;) {
+      try {
+        return await this.inTurn(() => writeReport(this.deps.home, this.deps.now()));
+      } catch (error) {
+        // The disk may be full. A helper that waits would ask although Drey is there.
+        if (!(await this.deps.home.helperWorks().catch(() => false))) throw error;
+        await pause(REPORT_AGAIN_MS);
+      }
     }
   }
 
@@ -197,7 +210,7 @@ export class OwnVersions {
   private async start(change: VersionChange, way: WayBack | null): Promise<boolean> {
     const { home, packages, helper } = this.deps;
     await packages.check(change.to, partsBetween(change.from, change.to));
-    await this.report(); // the helper of the change before may still wait for it
+    await writeReport(this.deps.home, this.deps.now()); // the helper of the change before may still wait for it
     await helper.lay();
     await this.lay(home.order, changeOrder(change, way, this.places));
     await home.saveChange(change);
@@ -208,35 +221,34 @@ export class OwnVersions {
     return false;
   }
 
-  /** What is noted, corrected by what is there: another way of installing may have changed it. */
-  private async known(): Promise<VersionState> {
-    const { home, drey, now } = this.deps;
-    const [state, manifests] = [await home.state(), await this.deps.manifests()];
-    if (state === null) {
-      const running = plainSetup(drey, {}, now());
-      const first: VersionState = { running, worked: running, left: [], problem: null, unreported: null };
-      await home.saveState(first);
-      return first;
+  private async look(): Promise<{ readonly noted: VersionState | null; readonly seen: VersionState }> {
+    const { home, drey, now, packages } = this.deps;
+    if ((await home.change()) !== null) {
+      throw new UnfinishedError(home.folder, 'a change is not finished');
     }
-    const unread = Object.keys(state.running.plugins).filter((id) => !manifests.some((manifest) => manifest.id === id));
-    for (const id of unread) {
-      if ((await this.deps.packages.installed(id)) !== null) {
-        throw new UnreadableError(id, 'the plugin is there and was not read');
-      }
-    }
-    const isThis = (setup: Setup): boolean => setup.drey === drey && Object.entries(setup.plugins).every(([id, { version }]) => manifests.some((manifest) => manifest.id === id && manifest.version === version));
-    if (isThis(state.running)) {
-      return state;
-    }
-    const plugins = Object.keys(state.running.plugins).flatMap((id) => installedAs(manifests, id));
-    const next = { ...state, running: isThis(state.worked) ? state.worked : plainSetup(drey, Object.fromEntries(plugins), now()) };
-    await home.saveState(next);
-    return next;
+    const [noted, manifests] = [await home.state(), await this.deps.manifests()];
+    return { noted, seen: await seenState(noted, { drey, manifests, now, isInstalled: async (id) => (await packages.installed(id)) !== null }) };
+  }
+
+  /** What runs and what worked, noted when that is new: a step that changes something begins with it. */
+  private async current(): Promise<VersionState> {
+    const { noted, seen } = await this.look();
+    return seen === noted ? seen : this.save(seen);
+  }
+
+  private async save(state: VersionState): Promise<VersionState> {
+    await this.deps.home.saveState(state);
+    return state;
+  }
+
+  /** What worked cannot come back, and what runs is no version of the owner's: then the way back begins with it. */
+  private async leadsNowhere({ running, worked }: VersionState): Promise<boolean> {
+    return cameAnotherWay(running) && !sameSetup(running, worked) && !(await this.canReturn(running, worked));
   }
 
   /** The state with the plugins of the receipt in every setup: from now on they go back with Drey. */
   private async tracking({ parts }: VersionReceipt): Promise<VersionState> {
-    const [state, manifests] = [await this.known(), await this.deps.manifests()];
+    const [state, manifests] = [await this.current(), await this.deps.manifests()];
     const plugins = Object.fromEntries(parts.filter(({ kind }) => kind === 'plugin').flatMap(({ id }) => installedAs(manifests, id)));
     const withThem = (setup: Setup): Setup => ({ ...setup, plugins: { ...plugins, ...setup.plugins } });
     return { ...state, running: withThem(state.running), worked: withThem(state.worked) };
@@ -245,9 +257,7 @@ export class OwnVersions {
   /** Puts the installer and the packages of what runs aside, and notes them. */
   private async keepRunning(state: VersionState): Promise<VersionState> {
     const running = await this.deps.packages.keep(state.running);
-    const next = { ...state, running, worked: sameSetup(state.running, state.worked) ? running : await this.deps.packages.keep(state.worked, { runs: false }) };
-    await this.deps.home.saveState(next);
-    return next;
+    return this.save({ ...state, running, worked: sameSetup(state.running, state.worked) ? running : await this.deps.packages.keep(state.worked, { runs: false }) });
   }
 
   private async canReturn(running: Setup, worked: Setup): Promise<boolean> {
@@ -260,12 +270,14 @@ export class OwnVersions {
 
   private async layWayBack({ running, worked }: VersionState): Promise<void> {
     const change = (await this.canReturn(running, worked)) ? this.changeOf('back', running, worked) : null;
-    await this.lay(this.deps.home.wayBack, await this.orderBack(change));
+    await this.lay(this.deps.home.wayBack, await this.orderBack(change, running));
   }
 
-  private async orderBack(change: VersionChange | null): Promise<HelperOrder> {
-    const kept = change === null ? [] : await this.deps.packages.contents(change.to, partsBetween(change.from, change.to).plugins);
-    return wayBackOrder(change, kept, this.places);
+  private async orderBack(change: VersionChange | null, running: Setup): Promise<HelperOrder> {
+    if (change === null) {
+      return sameOrder(running, this.places);
+    }
+    return wayBackOrder(change, await this.deps.packages.contents(change.to, partsBetween(change.from, change.to).plugins), this.places);
   }
 
   private lay(file: string, order: HelperOrder): Promise<void> {
@@ -289,16 +301,4 @@ export class OwnVersions {
     this.turn = next.catch(() => undefined);
     return next;
   }
-}
-
-function onlyUnreadable(error: unknown): false {
-  if (error instanceof UnreadableError) {
-    return false;
-  }
-  throw error;
-}
-
-function installedAs(manifests: readonly PluginManifest[], id: string): readonly (readonly [string, SetupPlugin])[] {
-  const manifest = manifests.find((one) => one.id === id);
-  return manifest === undefined ? [] : [[id, { name: manifest.name, version: manifest.version, hash: null }]];
 }

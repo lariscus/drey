@@ -38,8 +38,8 @@ export interface OwnVersionsView {
   readonly runningWorked: boolean;
   /** The last version that worked, when another one runs. */
   readonly worked: WorkedVersion | null;
-  /** Its files are kept: *Go back* is possible. */
-  readonly canGoBack: boolean;
+  /** Why the last version that worked cannot come back, now or once another one runs: its files are not kept. Null when it can. */
+  readonly noWayBack: string | null;
   /** The version that is offered, once a look found one. */
   readonly offered: ShownVersion | null;
   /** The newest version that is not offered, because these plugins would not run with it. */

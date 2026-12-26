@@ -48,10 +48,12 @@
 @if (worked(); as line) {
   <app-set-row key="updates.worked" [label]="'settings.updates.own.worked' | t">
     <p sc-desc class="sc-desc">{{ line }}</p>
-    @if (view()?.worked) {
+    @if (view()?.noWayBack; as why) {
+      <p sc-desc class="sc-desc">{{ why }}</p>
+    } @else if (view()?.worked) {
       <p sc-desc class="sc-desc">{{ 'settings.updates.own.stays' | t }}</p>
     }
-    @if (view()?.worked) {
+    @if (view()?.worked && !view()?.noWayBack) {
       <button type="button" class="ghost" (click)="update.goBack()">
         {{ 'settings.updates.own.go_back' | t }}
       </button>

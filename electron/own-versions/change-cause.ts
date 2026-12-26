@@ -3,7 +3,7 @@ import { i18n, type MessageKey } from '../../shared/i18n';
 import { isEntryInUseError } from '../safe-file';
 import { ChangedFileError } from './kept-packages';
 import { LostSettingsError } from './settings-copy';
-import { UnreadableError } from './version-files';
+import { UnfinishedError, UnreadableError } from './version-files';
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
 
@@ -11,6 +11,9 @@ type Translate = (key: MessageKey, params?: Record<string, string | number>) => 
 export function causeOf(error: unknown, t: Translate): string {
   if (error instanceof ChangedFileError) {
     return t('own_versions.problem.changed_file', { version: error.message });
+  }
+  if (error instanceof UnfinishedError) {
+    return t('own_versions.stuck.message') + '.';
   }
   if (error instanceof UnreadableError) {
     return t('own_versions.cause.unread', { file: error.file });

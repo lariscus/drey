@@ -79,8 +79,8 @@ describe('the helper of an installation', () => {
     while (!existsSync(path.join(versions(), 'helper.lock'))) await pause(50);
     expect(() => readFileSync(path.join(versions(), 'helper.lock'))).toThrow(/EBUSY|EPERM|EACCES/);
     expect(await helper('-Back')).toBe(3);
-    expect(boxes()).toEqual(['underway||Close']);
     expect(await first).toBe(1); // Drey did not end
+    expect(boxes()).toEqual(['underway||Close', 'still open||Close']);
     expect(change()).toBeNull();
   }, 60_000);
 });

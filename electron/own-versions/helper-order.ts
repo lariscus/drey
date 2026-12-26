@@ -10,10 +10,11 @@ import type { VersionsHome } from './versions-home';
 /** What the helper outside Drey (`build/own-versions-helper.ps1`) is told. It decides nothing by itself and says only what stands here. */
 export interface HelperOrder {
   readonly format: 1;
-  /** Null: there is nothing to go back to, and the helper only starts Drey. */
+  /** Null: there is nothing to go back to, and the helper starts Drey. */
   readonly change: VersionChange | null;
   /** Drey's program. */
   readonly program: string;
+  /** What the change installs; without a change, the kept installer of the version that runs. */
   readonly installer: { readonly path: string; readonly sha256: string } | null;
   /** On the way back: the packages Drey will put in place, which the helper checks before it closes anything. */
   readonly packages: readonly KeptPackage[];
@@ -34,16 +35,18 @@ export interface OrderPlaces {
 
 /** The order for a change that starts now. `way`: where the box leads when the version does not start; null on the way back itself. */
 export function changeOrder(change: VersionChange, way: WayBack | null, places: OrderPlaces): HelperOrder {
-  return orderOf(change, places, boxWords(change.to, way));
+  return orderOf(change, neededOf(change), places, boxWords(change.to, way));
 }
 
-/** The order that lies ready for the way back; `change` null when there is none. `kept`: the packages it needs. */
-export function wayBackOrder(change: VersionChange | null, kept: readonly KeptPackage[], places: OrderPlaces): HelperOrder {
-  if (change === null) {
-    return orderOf(null, places, {});
-  }
+/** The order that lies ready while the version that runs is the one to return to: it can be started, or installed again. */
+export function sameOrder(running: Setup, places: OrderPlaces): HelperOrder {
+  return orderOf(null, running.installer, places, boxWords(running, null));
+}
+
+/** The order that lies ready for the way back. `kept`: the packages it needs. */
+export function wayBackOrder(change: VersionChange, kept: readonly KeptPackage[], places: OrderPlaces): HelperOrder {
   const { message, detail } = backText({ running: change.from, worked: change.to, changed: CHANGED, putAside: places.home.putAside });
-  return { ...orderOf(change, places, { ...boxWords(change.to, null), question: message, questionText: detail }), packages: kept };
+  return { ...orderOf(change, neededOf(change), places, { ...boxWords(change.to, null), question: message, questionText: detail }), packages: kept };
 }
 
 /** Stands in the prepared question for what the helper reads from the list of names when it asks. */
@@ -54,8 +57,9 @@ export function changedFile(changed: ChangedSettings): string {
   return `${JSON.stringify({ format: 1, ...changed, text: changedText(changed) }, null, 2)}\n`;
 }
 
-function orderOf(change: VersionChange | null, { home, packages, program, log }: OrderPlaces, words: Readonly<Record<string, string>>): HelperOrder {
-  const needed = change !== null && partsBetween(change.from, change.to).installer ? change.to.installer : null;
+const neededOf = ({ from, to }: VersionChange): Setup['installer'] => (partsBetween(from, to).installer ? to.installer : null);
+
+function orderOf(change: VersionChange | null, needed: Setup['installer'], { home, packages, program, log }: OrderPlaces, words: Readonly<Record<string, string>>): HelperOrder {
   return {
     format: 1,
     change,

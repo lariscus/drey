@@ -19,9 +19,14 @@ const HIDDEN = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '
 /** A text for PowerShell, which takes the curly marks for quotes too. */
 const quoted = (text: string): string => `'${text.replace(/['\u2018\u2019\u201a\u201b]/g, '$&$&')}'`;
 
-/** The command line of the Start menu entry. The rules of the computer may forbid the helper to run at all; then the command says `refused`. */
+/**
+ * The command line of the Start menu entry. The rules of the computer may forbid the helper to run at all; then the
+ * command says `refused`, in a box, or as a text where they allow only the simplest commands.
+ */
 export function wayBackArguments(home: Pick<VersionsHome, 'folder'>, refused: string): readonly string[] {
-  const say = `Add-Type -AssemblyName System.Windows.Forms; [void][Windows.Forms.MessageBox]::Show(${quoted(refused)}, 'Drey')`;
+  const box = "Add-Type -AssemblyName System.Windows.Forms; [void][Windows.Forms.MessageBox]::Show($t, 'Drey')";
+  const text = "$f = Join-Path $env:TEMP 'drey-way-back.txt'; Set-Content -LiteralPath $f -Encoding UTF8 -Value $t; Start-Process -FilePath notepad.exe -ArgumentList ([char]34 + $f + [char]34)";
+  const say = `$t = ${quoted(refused)}; try { ${box} } catch { ${text} }`;
   return [...HIDDEN, '-Command', `try { & ${quoted(path.join(home.folder, HELPER))} -Back } catch { ${say} }`];
 }
 

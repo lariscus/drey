@@ -3,7 +3,8 @@
 #
 #   -Change   Drey started it and ends now: it waits for that, runs the installer, starts Drey, and waits for the report
 #             that Drey is up. Without a report it asks. It never goes back unasked.
-#   -Back     The owner chose the entry in the Start menu: it asks, and goes back.
+#   -Back     The owner chose the entry in the Start menu: it asks, and goes back. When the version that runs is the one
+#             that worked, it starts it, and offers to install it again when that does not help.
 #
 # What it does and every word it says stands in order.json or way-back.json, which Drey wrote. Of the plugins and the
 # settings Drey itself takes care when it starts: it finds the change in change.json.
@@ -141,6 +142,7 @@ function Install([object]$Order) {
     catch {
         Write-Log "the installer could not be started: $_"
         Remove-Change 'no installer ran'
+        Say-Failure $_.Exception $Order
         return $false
     }
     finally { $file.Dispose() }
@@ -161,16 +163,29 @@ function Wait-Report([object]$Order, [int]$Seconds) {
     return $false
 }
 
-# The program is gone, so waiting leads nowhere. Answers what the owner wants: 'install', 'back' or nothing.
+# True once Drey shows a window: without a change it writes no report.
+function Wait-Window([object]$Order, [int]$Seconds) {
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    while ((Get-Date) -lt $deadline) {
+        if (@(Get-Drey $Order.program | Where-Object { $_.MainWindowHandle -ne 0 }).Count -gt 0) { return $true }
+        Start-Sleep -Milliseconds 500
+    }
+    return $false
+}
+
+# The program is gone or does not start, so waiting leads nowhere. Answers what the owner wants: 'install', 'back' or 'close'.
 function Request-Program([object]$Order) {
     $words = $Order.words
+    $gone = -not (Test-Path -LiteralPath $Order.program)
     $answers = @()
     if ($Order.installer) { $answers += 'install' }
     if ($words.backTo) { $answers += 'back' }
     $answers += 'close'
     $names = @{ install = $words.installAgain; back = $words.backTo; close = $words.close }
-    Write-Log 'the program is gone'
-    $place = Show-Box $words.title $words.gone $(if ($Order.installer) { $words.goneText } else { $words.goneNoInstaller }) @($answers | ForEach-Object { $names[$_] }) '' ''
+    Write-Log $(if ($gone) { 'the program is gone' } else { 'Drey shows no window' })
+    $heading = if ($gone) { $words.gone } else { $words.notStarted }
+    $text = if (-not $gone) { $words.notStartedText } elseif ($Order.installer) { $words.goneText } else { $words.goneNoInstaller }
+    $place = Show-Box $words.title $heading $text @($answers | ForEach-Object { $names[$_] }) '' ''
     $said = if ($place -ge 0) { $answers[$place] } else { 'close' }
     Write-Log "answered: $said"
     return $said
@@ -205,6 +220,19 @@ function Invoke-Order([object]$Order) {
     }
     Write-Log 'Drey is up'
     Remove-Item -LiteralPath $Order.report -Force -ErrorAction SilentlyContinue
+}
+
+# There is nothing to go back to: starts the version that runs, and installs it again as long as the owner wants that.
+function Invoke-Same([object]$Order) {
+    $again = $false
+    while ($true) {
+        if (Test-Path -LiteralPath $Order.program) {
+            Start-Drey $Order
+            if ($again -or (Wait-Window $Order $ReportSeconds)) { return }
+        }
+        if ((Request-Program $Order) -ne 'install') { return }
+        $again = Install $Order
+    }
 }
 
 # Closes Drey as its own window would; one without a window did not start and is ended. False: it is still open.
@@ -305,6 +333,7 @@ try {
         $gone = if ($Drey -gt 0) { Get-Process -Id $Drey -ErrorAction SilentlyContinue }
         if ($gone -and -not $gone.WaitForExit($LeaveSeconds * 1000)) {
             Remove-Change 'Drey did not end'
+            Say $order $order.words.stillOpen
             exit 1
         }
         $waiting = Read-Json $changeFile
@@ -318,12 +347,7 @@ try {
         $order = Read-Json $wayBackFile
         if (-not $order) { throw 'Drey did not note a way back yet.' }
         if (-not $order.change) {
-            # The version that runs is the one that worked. Without its program the last installation can be done again.
-            $last = if (-not (Test-Path -LiteralPath $order.program)) { Read-Json (Join-Path $versions 'order.json') }
-            if (-not $last) { $last = $order }
-            if ((Test-Path -LiteralPath $order.program) -or (Request-Program $last) -eq 'install') {
-                if ($last.installer) { Invoke-Order $last } else { Start-Drey $order }
-            }
+            Invoke-Same $order
             exit 0
         }
         $names = (Read-Json (Join-Path $versions 'changed-settings.json')).text

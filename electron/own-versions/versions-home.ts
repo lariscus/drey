@@ -9,6 +9,9 @@ const FORMAT = 1;
 
 const HELPER_LOCK = 'helper.lock';
 
+/** It becomes a part of file names. */
+const CHANGE_ID = /^[a-z0-9-]+$/;
+
 const isSetup = (value: unknown): value is Setup => {
   const { id, drey, plugins, label } = (value ?? {}) as Partial<Setup>;
   return [id, drey, label].every((one) => typeof one === 'string') && typeof plugins === 'object' && plugins !== null;
@@ -85,6 +88,16 @@ export class VersionsHome {
     return path.join(this.folder, `up-${change}.json`);
   }
 
+  /** The change whose report a helper may wait for, when `state.json` does not tell; null when none is under way. */
+  async waitedFor(): Promise<string | null> {
+    try {
+      return (await this.change())?.id ?? null;
+    } catch {
+      const { change } = ((await readObject(this.order).catch(() => null)) ?? {}) as { change?: VersionChange | null };
+      return change !== undefined && change !== null && CHANGE_ID.test(change.id) ? change.id : null;
+    }
+  }
+
   /** Every receipt that can be read. One that cannot is not offered. */
   async receipts(): Promise<readonly VersionReceipt[]> {
     const folder = path.join(this.folder, RECEIPTS_FOLDER);
@@ -109,7 +122,7 @@ export class VersionsHome {
 
   /** Null when none is under way. */
   change(): Promise<VersionChange | null> {
-    return this.own<VersionChange>('change.json', ({ from, to, id }) => isSetup(from) && isSetup(to) && /^[a-z0-9-]+$/.test(id));
+    return this.own<VersionChange>('change.json', ({ from, to, id }) => isSetup(from) && isSetup(to) && CHANGE_ID.test(id));
   }
 
   saveChange(change: VersionChange): Promise<void> {

@@ -141,6 +141,17 @@ describe('an own version', () => {
     expect(fs.existsSync(bench.home.reportOf(id))).toBe(false);
   });
 
+  it('is not the first version to go back to when it is an ordinary update that came after the choice was left', async () => {
+    bench.setupVersion = null;
+    await bench.drives().versions.begin(); // chosen once, and no installer is kept
+    [bench.drey, bench.setupVersion] = ['0.11.0', '0.11.0'];
+    await bench.drives().versions.state();
+    expect((await bench.home.state())!.running.drey).toBe('0.10.0-rc.1');
+    await bench.drives().versions.begin();
+    const { running, worked } = await bench.drives().versions.state();
+    expect([running.label, worked.label, worked.installer?.file]).toEqual(['Drey 0.11.0', 'Drey 0.11.0', 'drey-0.11.0-setup.exe']);
+  });
+
   it('gives way to what is really installed: another way of installing changed it', async () => {
     await install({ drey: '0.10.0-rc.2' });
     bench.drey = '0.11.0';

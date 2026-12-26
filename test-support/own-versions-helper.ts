@@ -90,7 +90,7 @@ export function useHelperBench() {
     const ended = started.filter(({ exitCode, signalCode }) => exitCode === null && signalCode === null).map((child) => new Promise((resolve) => child.once('exit', resolve).kill()));
     await Promise.all(ended);
     started = [];
-    for (const name of ['drey', 'older', 'setup', 'editor']) await untilFree(name);
+    for (const name of ['drey', 'older', 'own', 'open', 'setup', 'editor']) await untilFree(name);
     rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
   });
 
@@ -128,7 +128,9 @@ export function useHelperBench() {
   function order(file: 'order.json' | 'way-back.json', { id, setup, sha256, more = {} }: Order): string {
     const report = path.join(versions, `up-${id}.json`);
     const installer = setup === undefined ? null : { path: appFile(`${setup}.exe`), sha256: sha256 ?? put(setup) };
-    const wanted = { format: 1, change: { id, kind: file === 'order.json' ? 'install' : 'back', at: '2026-12-25T13:20:00.000Z', from: { id: 'a' }, to: { id: 'b', label: 'Drey 0.10.0-rc.2', plugins: {} } }, program: appFile('drey.exe'), installer, report, log: appFile('drey.log'), words: WORDS, ...more };
+    // On the way back there is no further one to offer.
+    const { backTo, ...last } = WORDS;
+    const wanted = { format: 1, change: { id, kind: file === 'order.json' ? 'install' : 'back', at: '2026-12-25T13:20:00.000Z', from: { id: 'a' }, to: { id: 'b', label: 'Drey 0.10.0-rc.2', plugins: {} } }, program: appFile('drey.exe'), installer, report, log: appFile('drey.log'), words: file === 'order.json' ? { ...last, backTo } : last, ...more };
     writeFileSync(path.join(versions, file), JSON.stringify(wanted));
     if (file === 'order.json') writeFileSync(path.join(versions, 'change.json'), JSON.stringify({ format: 1, ...wanted.change }));
     return report;
