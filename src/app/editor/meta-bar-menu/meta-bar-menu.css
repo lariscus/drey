@@ -1,0 +1,103 @@
+:host {
+  display: inline-flex;
+  flex: none;
+}
+
+/* The head's own height, so nothing moves when the button comes or goes. */
+.head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--chrome-btn);
+  padding: 0 var(--space-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  white-space: nowrap;
+}
+
+/* On: its lines, no fill. */
+.head.on {
+  color: var(--toggle-on);
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+}
+
+.menu {
+  /* Fixed: the note's head clips its contents. */
+  position: fixed;
+  z-index: 46;
+  display: flex;
+  flex-direction: column;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: var(--space-1);
+  background: var(--bg-input);
+  border: 1px solid var(--popover-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--popover-shadow);
+}
+
+.divider {
+  flex: none;
+  margin: var(--space-1) var(--space-2);
+  border-top: 1px solid var(--divider-faint);
+}
+
+.menu button {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  flex: none;
+  min-height: var(--menu-row-h, 28px);
+  padding: 5px var(--space-2); /* guard: one line of text stands in the middle of a menu row */
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-primary);
+  font: 400 var(--fs-text) / 1.4 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu app-icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--ink-dim);
+}
+
+/* The words stand whole: he starts what he reads. */
+.menu .text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.menu .count {
+  flex: none;
+  color: var(--text-4);
+}
+
+.menu button:hover,
+.menu button:focus-visible {
+  background: var(--hover-bg-strong);
+}
+
+.menu button:active {
+  background: var(--press-bg);
+}
+
+.menu button[aria-disabled] {
+  background: none;
+  color: var(--text-4);
+  cursor: default;
+}
+
+@media (pointer: coarse) {
+  .menu button {
+    min-height: 44px;
+    padding-block: 12px;
+  }
+}

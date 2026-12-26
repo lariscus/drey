@@ -44,6 +44,9 @@
     (moreOpened)="moreOpenings.update((n) => n + 1)"
   >
     <div class="actions">
+      @for (one of metaBarMenus(); track one.owner) {
+        <app-meta-bar-menu [menu]="one.value" />
+      }
       <app-change-bar [vaultId]="shownDoc()?.vaultId ?? null" [path]="shownDoc()?.path ?? ''" [unsaved]="shownDoc() !== null && shownDoc()!.bufferContent !== shownDoc()!.savedContent" />
       @for (action of metaBarActions(); track action.id) {
         <!-- req-679: the bar's actions (a plugin's button), before Save and the view switch;

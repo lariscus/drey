@@ -2433,6 +2433,31 @@ export interface SectionState {
   readonly tone: SectionStateTone;
 }
 
+/** One thing a menu of the document's head can start (SDK 1.245). */
+export interface MetaBarMenuEntry {
+  readonly id: string;
+  /** Drawn as it stands and in full, over several lines where it is long. */
+  readonly text: string;
+  /** After the text, dimmer. */
+  readonly count?: number;
+  /** Why it cannot run now, as its tooltip; the row stays, greyed. */
+  readonly disabled?: string;
+  run(): void;
+}
+
+/**
+ * A menu in the head of a document (SDK 1.245, `editor.setMetaBarMenu`): a button with a text, left of the changes and the
+ * actions. `labelKey`, `titleKey` (its tooltip) and `params` are catalog messages; a line stands between two groups.
+ */
+export interface MetaBarMenu {
+  readonly labelKey: string;
+  readonly titleKey: string;
+  readonly params?: MetaBarItem['params'];
+  /** An icon of the host's set, on the button and before every entry. */
+  readonly icon?: string;
+  readonly groups: readonly (readonly MetaBarMenuEntry[])[];
+}
+
 /**
  * One line in the editor's meta bar for a document, with at most one button
  * (SDK 1.69, `editor.setMetaBarItem`). The host draws it with the bar's own
@@ -3228,6 +3253,8 @@ export interface DreyPluginApi {
      * plugins each get their own line, in the order they first set one.
      */
     setMetaBarItem(vaultId: string, path: string, item: MetaBarItem | null): void;
+    /** Replaces this plugin's menu in the head of one document (SDK 1.245); `null` removes it, and it goes as a line does. */
+    setMetaBarMenu(vaultId: string, path: string, menu: MetaBarMenu | null): void;
     /**
      * Offers the hand-over of a document whose bar shows no primary action (SDK 1.113, req-677): the tickets
      * plugin's first Decompose, under the palette command's own checks. One provider per plugin.

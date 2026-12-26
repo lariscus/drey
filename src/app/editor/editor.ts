@@ -25,7 +25,7 @@ import { KeybindingService } from '../keybindings';
 import { ChangeBar } from '../changes';
 import { CommentsService, ReviewMenu } from '../comments';
 import { PagerService } from '../panes';
-import { EditorContextMenuRegistry, MenuContributionsService, MetaBarItemsService } from '../plugin-host';
+import { EditorContextMenuRegistry, MenuContributionsService, MetaBarItemsService, MetaBarMenusService } from '../plugin-host';
 import { PaneService } from '../panes';
 import { SettingsService } from '../services/settings.service';
 import { SpellcheckService } from '../services/spellcheck.service';
@@ -45,6 +45,7 @@ import { textColourAt, type TextColour } from '@markdown-surface/text-colour';
 import { documentMenuRows } from '../editor-context-menu/context-menu-groups';
 import type { SlashFormattingToolbar } from './slash-commands';
 import type { ToolbarDocumentRow } from './toolbar-items';
+import { MetaBarMenuButton } from './meta-bar-menu/meta-bar-menu';
 import { metaBarActionsOf, metaBarLinesOf, type MetaBarAction } from './meta-bar-actions';
 import { revealLine } from './revealed-line';
 
@@ -93,7 +94,7 @@ const COLUMN_PARTS = ['.cm-scroller', '.cm-gutters', '.cm-lineNumbers', '.cm-con
   selector: 'app-editor',
   templateUrl: './editor.html',
   styleUrl: './editor.css',
-  imports: [ChangeBar, EditorModeSwitch, I18nPipe, Icon, MarkdownSurface, MarkdownToolbar, NgTemplateOutlet, PlantUmlView, ReviewMenu],
+  imports: [ChangeBar, EditorModeSwitch, I18nPipe, Icon, MarkdownSurface, MarkdownToolbar, MetaBarMenuButton, NgTemplateOutlet, PlantUmlView, ReviewMenu],
   host: {
     // Editor typeface (Settings -> Appearance). Re-points the two font vars
     // on this host only, so the document editor's body + headings follow the
@@ -135,6 +136,7 @@ export class Editor implements AfterViewInit, OnDestroy {
     () => this.panes.pane(this.paneId())?.active ?? null,
   );
   private readonly metaBarItemsService = inject(MetaBarItemsService);
+  private readonly metaBarMenusService = inject(MetaBarMenusService);
   protected readonly comments = inject(CommentsService);
   private readonly pager = inject(PagerService);
   private readonly i18n = inject(I18nService);
@@ -150,6 +152,8 @@ export class Editor implements AfterViewInit, OnDestroy {
   protected readonly metaBarItems = computed(() =>
     this.metaBarItemsService.itemsFor(this.shownDoc()?.vaultId ?? null, this.shownDoc()?.path ?? ''),
   );
+  /** The menus plugins hang into the shown document's head (SDK 1.245). */
+  protected readonly metaBarMenus = computed(() => this.metaBarMenusService.menusFor(this.shownDoc()?.vaultId ?? null, this.shownDoc()?.path ?? ''));
   /** Whether the formatting strip sits in the meta bar: then the bar has no room for a plugin's line. */
   protected readonly stripPinned = computed(
     () =>

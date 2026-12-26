@@ -1,0 +1,46 @@
+<!-- i18n: catalog -->
+<button
+  #head
+  type="button"
+  class="btn quiet head"
+  [class.on]="at() !== null"
+  aria-haspopup="menu"
+  [attr.aria-expanded]="at() !== null"
+  [attr.title]="label(menu().titleKey)"
+  (click)="toggle()"
+>
+  @if (icon(); as name) {
+    <app-icon [name]="name" />
+  }
+  <span>{{ label(menu().labelKey) }}</span>
+  <app-icon name="chevron-down" />
+</button>
+
+@if (at(); as place) {
+  <div class="backdrop" appOverlayGuard (click)="at.set(null)" (contextmenu)="$event.preventDefault(); at.set(null)"></div>
+  <nav class="menu" role="menu" [attr.aria-label]="label(menu().titleKey)" [style.left.px]="place.x" [style.top.px]="place.y" [style.width.px]="place.width" (keydown)="move($event)">
+    @for (group of menu().groups; track $index) {
+      @if ($index > 0) {
+        <div class="divider" role="separator"></div>
+      }
+      @for (entry of group; track entry.id) {
+        <button
+          type="button"
+          role="menuitem"
+          [attr.data-entry]="entry.id"
+          [attr.aria-disabled]="entry.disabled !== undefined ? true : null"
+          [attr.title]="entry.disabled ?? null"
+          (click)="run(entry)"
+        >
+          @if (icon(); as name) {
+            <app-icon [name]="name" />
+          }
+          <span class="text">{{ entry.text }}</span>
+          @if (entry.count !== undefined) {
+            <span class="count">{{ entry.count }}</span>
+          }
+        </button>
+      }
+    }
+  </nav>
+}

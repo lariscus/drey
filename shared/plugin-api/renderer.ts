@@ -94,6 +94,8 @@ export type {
   HandOverOutcome,
   HandOverProvider,
   MetaBarItem,
+  MetaBarMenu,
+  MetaBarMenuEntry,
   SectionState,
   SectionStateTone,
   DreyPluginApi,

@@ -62,6 +62,7 @@ import { withComments } from './report-comments';
 import { StatusItemsService } from './status-items.service';
 import { SectionStatesService } from './section-states.service';
 import { MetaBarItemsService } from './meta-bar-items.service';
+import { MetaBarMenusService } from './meta-bar-menus.service';
 import { HandOverService } from './hand-over.service';
 import { ElementNotesService } from './element-notes.service';
 import { RailService } from '../rail';
@@ -190,6 +191,7 @@ export class PluginApiFactory {
   private readonly decorations = inject(FileDecorationService);
   private readonly sectionStates = inject(SectionStatesService);
   private readonly metaBarItems = inject(MetaBarItemsService);
+  private readonly metaBarMenus = inject(MetaBarMenusService);
   private readonly handOver = inject(HandOverService);
   private readonly elementNotes = inject(ElementNotesService);
   private readonly filesCommands = inject(FilesCommandsService);
@@ -258,6 +260,7 @@ export class PluginApiFactory {
     track(() => this.decorations.clear(pluginId));
     track(() => this.sectionStates.clear(pluginId));
     track(() => this.metaBarItems.clear(pluginId));
+    track(() => this.metaBarMenus.clear(pluginId));
     track(() => this.workspaceStates.clear(pluginId));
     track(() => this.filesRootItems.clear(pluginId));
     const invokeBackend = (method: string, payload?: unknown): Promise<unknown> =>
@@ -733,6 +736,11 @@ export class PluginApiFactory {
         setMetaBarItem: (vaultId, path, item) => {
           if (registrations.allows()) {
             this.metaBarItems.set(pluginId, vaultId, path, item);
+          }
+        },
+        setMetaBarMenu: (vaultId, path, menu) => {
+          if (registrations.allows()) {
+            this.metaBarMenus.set(pluginId, vaultId, path, menu);
           }
         },
         registerHandOver: (provider, extras) => track(this.handOver.register(pluginId, provider, extras)),
