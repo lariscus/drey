@@ -14,7 +14,8 @@
  * through to vitest: `-t "rename"` for single tests, `--watch` for watch
  * mode. An unknown scope fails loudly with the available plugin ids -- a
  * typo would otherwise run nothing (vitest finds no files) or, with a
- * too-wide fragment, far too much.
+ * too-wide fragment, far too much. So does a path that matches no spec of
+ * this suite, also beside others that do (`test-plugin-scope.mjs`).
  *
  * Run via `npm run test:plugin -- <id> [vitest args...]`.
  */
@@ -23,6 +24,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadOptInSpecs, vitestFilters } from './opt-in-specs.mjs';
+import { noSpecMessage, withoutSpecs } from './test-plugin-scope.mjs';
 import { kindOf } from './test-queue-core.mjs';
 import { enterTestQueue } from './test-queue.mjs';
 
@@ -77,6 +79,12 @@ if (pluginIds.includes(scope)) {
     `no such scope "${scope}" -- plugins: ${pluginIds.join(', ')}\n` +
       `(path fragments work too: shared, electron/ipc, plugins/tags/main)`,
   );
+}
+
+// Told before the wait in the queue: a path without a spec, also beside others that have some.
+const missed = await withoutSpecs([filter, ...extra], { repoRoot, config: 'vitest.plugins.config.mts' });
+if (missed.length > 0) {
+  fail(missed.map((one) => noSpecMessage(one, repoRoot)).join('\n'));
 }
 
 // One scope's specs take a light slot; a watch run takes none (req-910).
