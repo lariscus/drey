@@ -32,7 +32,6 @@ const KINDS: Readonly<Record<string, BlockKind>> = {
   FencedCode: 'code',
   CodeBlock: 'code',
   MathBlock: 'math',
-  Table: 'table',
   HTMLBlock: 'html',
   CommentBlock: 'html',
   ProcessingInstructionBlock: 'html',
@@ -104,12 +103,29 @@ class Walk {
         this.add('item', line, line, node.name === 'OrderedList' ? node.from : null);
         this.into(item);
       }
+    } else if (node.name === 'Table') {
+      this.table(node);
     } else if (node.name !== 'ListMark') {
       const kind = /Heading/.test(node.name) ? 'heading' : (KINDS[node.name] ?? 'other');
       this.add(kind, this.lines.at(node.from + this.offset), this.lines.at(Math.max(node.from, node.to - 1) + this.offset), null);
       if (node.name === 'FencedCode' && node.getChildren('CodeMark').length < 2) {
         this.found.at(-1)!.open = true;
       }
+    }
+  }
+
+  /**
+   * The grammar takes every line under a table into it until a blank one. The editor ends a table at the first line
+   * without a pipe (`realTableExtent`), so what follows is text here too.
+   */
+  private table(node: SyntaxNode): void {
+    const first = this.lines.at(node.from + this.offset);
+    const last = this.lines.at(Math.max(node.from, node.to - 1) + this.offset);
+    const glued = node.getChildren('TableRow').find((row) => row.getChild('TableDelimiter') === null);
+    const end = glued === undefined ? last : this.lines.at(glued.from + this.offset) - 1;
+    this.add('table', first, end, null);
+    if (end < last) {
+      this.add('paragraph', end + 1, last, null);
     }
   }
 

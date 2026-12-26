@@ -157,10 +157,15 @@ describe('hard cells', () => {
   });
 
   it('rows without outer pipes and rows too short or too long', () => {
-    const before = 'A | B\n--- | ---\n1 | 2\n3 | 4\n5\n';
+    const before = 'A | B\n--- | ---\n1 | 2\n3 | 4\n5 |\n';
     const now = '| A | B |\n|---|---|\n| 1 | 2 | 9 |\n| 3 | 5 |\n| 5 | 6 |\n';
     expect(told(before, now)).toEqual(['changed table row: 4 => 5', 'changed table row:  => 6']);
     expect(allReplaced(now, placesBetween(before, now))).toBe(before);
+  });
+
+  it('a line without a pipe under the last row is text, as in the editor', () => {
+    const rows = '| A | B |\n|---|---|\n| 1 | 2 |\n';
+    expect(told(`${rows}Ein Satz darunter.\n`, `${rows}Ein Satz direkt darunter.\n`)).toEqual(['changed paragraph: Ein Satz {+direkt +}darunter.']);
   });
 
   it('500 rows, every one changed, and very long cells take less than two seconds', () => {
