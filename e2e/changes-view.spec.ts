@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Locator } from '@playwright/test';
 import { openAssistant } from './fixtures/assistant-head';
-import { ASK, BEFORE, CHANGING_MODEL, MORE_BEFORE, OLD_A, OLD_B, PLAN } from './fixtures/changed-notes';
+import { ASK, BEFORE, CHANGING_MODEL, MORE_BEFORE, OLD_A, OLD_B, PLAN, RELEASE } from './fixtures/changed-notes';
 import { test, expect, type Page } from './fixtures/drey';
 import { ensureOut, OUT, sizeWindow } from './fixtures/fidelity-desk';
 import { ScriptedModel } from './fixtures/scripted-model';
@@ -27,7 +27,7 @@ const config = (theme: 'dark' | 'light'): Record<string, unknown> => ({
 });
 
 test.use({
-  seedVault: { 'reisen.md': BEFORE, 'packliste.md': MORE_BEFORE, 'plan.md': PLAN },
+  seedVault: { 'reisen.md': BEFORE, 'packliste.md': MORE_BEFORE, 'plan.md': PLAN, 'versionsplan.md': RELEASE },
   launchArgs: ['--force-device-scale-factor=1'],
   appConfig: config('dark'),
 });
@@ -37,9 +37,9 @@ const count = (page: Page): Locator => bar(page).locator('.count [role="status"]
 
 async function open(page: Page, file: string): Promise<Locator> {
   await openAssistant(page);
-  await page.locator('app-dock[side="left"] .node.file', { hasText: file }).click();
+  await page.locator('app-dock[side="left"] .node.file', { hasText: new RegExp(`^\\s*${file}`) }).click();
   const editor = page.locator('app-editor .cm-editor').first();
-  await expect(editor.locator('.cm-content')).toContainText({ 'reisen.md': 'Reisen', 'packliste.md': 'Packliste' }[file] ?? 'Plan');
+  await expect(editor.locator('.cm-content')).toContainText({ 'reisen.md': 'Reisen', 'packliste.md': 'Packliste', 'versionsplan.md': 'Versionsplan' }[file] ?? 'Plan');
   return editor;
 }
 
@@ -66,11 +66,11 @@ async function shot(page: Page, name: string): Promise<void> {
     // The whole note, as the approved pictures show it.
     const text = page.locator('app-editor .cm-scroller');
     const height = await text.evaluate((el) => el.scrollHeight);
-    const size = page.viewportSize();
-    await page.setViewportSize({ width: 1440, height: height + 130 });
+    const size = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+    await page.setViewportSize({ width: size.width, height: Math.max(size.height, height + 130) });
     await page.waitForTimeout(400);
     await page.locator('app-editor').first().screenshot({ path: path.join(OUT, `${name}-whole.png`) });
-    await page.setViewportSize(size ?? { width: 1440, height: 900 });
+    await page.setViewportSize(size);
   }
 }
 
@@ -218,6 +218,80 @@ test('the arrows, the menu of requests, Undo with his own words kept, and Done',
   await expect(count(page)).toHaveCount(0);
   await expect(editor.locator('.cm-change-bar')).toHaveCount(0);
   await expect.poll(() => fs.readFileSync(path.join(vaultDir, 'plan.md'), 'utf8')).toContain('nicht kürzer ist');
+});
+
+interface Beside {
+  /** How far the table reaches beyond the text at the left. */
+  readonly reach: number;
+  /** The smallest gap from the marks of the table's rows to the table, at both sides; negative: they lie over it. */
+  readonly marks: number;
+  readonly buttons: number;
+  /** What is left between the outermost button and the window's edge. */
+  readonly edge: number;
+  readonly sideways: number;
+  /** The left edges of the buttons, the paragraph's first. */
+  readonly at: readonly number[];
+}
+
+/** Where the marks stand beside the table (every place but the first is a row of it). */
+const beside = (editor: Locator): Promise<Beside> =>
+  editor.evaluate((el) => {
+    const scroller = el.querySelector('.cm-scroller')!;
+    const table = el.querySelector('.lp-table')!.getBoundingClientRect();
+    const text = [...el.querySelectorAll('.cm-line')].find((line) => line.textContent?.includes('Nach der Tabelle'))!.getBoundingClientRect();
+    const boxes = (selector: string): DOMRect[] => [...el.querySelectorAll(selector)].map((part) => part.getBoundingClientRect());
+    const left = boxes('.cm-changes-margin > .cm-change-bar:not([hidden]), .cm-changes-margin > .cm-change-sign:not([hidden])').filter((mark) => mark.top >= table.top);
+    const all = boxes('.cm-change-undo:not([hidden])');
+    const right = all.filter((button) => button.top >= table.top);
+    const round = Math.round;
+    return {
+      reach: round(text.left - table.left),
+      marks: round(Math.min(...left.map((mark) => table.left - mark.right))),
+      buttons: round(Math.min(...right.map((button) => button.left - table.right), 999)),
+      edge: round(scroller.getBoundingClientRect().left + scroller.clientWidth - Math.max(...all.map((button) => button.right), 0)),
+      sideways: scroller.scrollWidth - scroller.clientWidth,
+      at: all.map((button) => round(button.left)),
+    };
+  });
+
+test('a table shown wider keeps its marks beside it, through both views, Undo and back', async ({ page, electronApp }) => {
+  await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1920, 1000));
+  const editor = await open(page, 'versionsplan.md');
+  await ask(page, ASK.release, 3);
+  await show(page, 'Changes');
+  const plain = await beside(editor);
+  expect(plain).toMatchObject({ reach: 0, sideways: 0 });
+
+  const wider = editor.locator('.lp-table .lp-width');
+  await editor.locator('.lp-table').hover();
+  await wider.click();
+  await expect(wider).toHaveAttribute('aria-pressed', 'true');
+  const wide = async (view: 'Result' | 'Changes'): Promise<Beside> => {
+    await expect.poll(async () => (await beside(editor)).reach, view).toBeGreaterThan(100);
+    await expect.poll(async () => (await beside(editor)).marks, view).toBeGreaterThanOrEqual(0);
+    await expect.poll(async () => (await beside(editor)).buttons, view).toBeGreaterThanOrEqual(0);
+    const now = await beside(editor);
+    expect(now.edge).toBeGreaterThanOrEqual(0);
+    expect(now.sideways).toBe(0);
+    return now;
+  };
+  // The paragraph's own button stays beside the text.
+  expect((await wide('Changes')).at[0]).toBe(plain.at[0]);
+  await shot(page, 'changes-wide');
+
+  await show(page, 'Result');
+  await expect(wider).toHaveAttribute('aria-pressed', 'true');
+  await wide('Result');
+  await show(page, 'Changes');
+  await wide('Changes');
+  await editor.locator(UNDO).last().click();
+  await expect(count(page)).toHaveText('2 places changed');
+  await expect(wider).toHaveAttribute('aria-pressed', 'true');
+  await wide('Changes');
+
+  await editor.locator('.lp-table').hover();
+  await wider.click();
+  await expect.poll(async () => (await beside(editor)).at).toEqual(plain.at.slice(0, 2));
 });
 
 for (const theme of ['dark', 'light'] as const) {

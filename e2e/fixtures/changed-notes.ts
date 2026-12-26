@@ -102,8 +102,25 @@ export const PLAN = points(lines);
 export const PLAN_ONCE = points(without(30, [3, 50])).replace(`${line(10)}\n\n`, `${line(10)}\n\n\n`);
 const [P20, P20_NEW] = [line(20), line(20).replace('länger ist', 'nicht kürzer ist')];
 
+const cells = (...texts: readonly string[]): string => `| ${texts.join(' | ')} |`;
+const release = (intro: string, rows: readonly string[]): string =>
+  ['# Versionsplan', '', `Stand der Bereiche ${intro}, damit jeder weiß, woran er ist.`, '', cells('Version', 'Bereich', 'Zuständig', 'Status', 'Geplant', 'Offene Punkte', 'Risiko', 'Nächster Schritt'), cells(...Array<string>(8).fill('---')), ...rows, '', 'Nach der Tabelle.', ''].join('\n');
+const EDITOR_ROW = ['2.4 Herbst', 'Editor', 'Anna Berger', 'in Prüfung', '14. Oktober'] as const;
+const SEARCH_ROW = ['2.4 Herbst', 'Suche', 'Ben Carter', 'fertig', '20. Oktober', 'keine', 'gering', 'Handbuch'] as const;
+
+/** A table wider than the text: a cell written anew, a short cell, a new row, and a paragraph above it. */
+export const RELEASE = release('im September', [
+  cells(...EDITOR_ROW, 'Die Reihenfolge der Tasten ist noch nicht klar, und niemand weiß, wer das entscheidet', 'mittel', 'Zweite Prüfung'),
+  cells(...SEARCH_ROW),
+]);
+const RELEASE_NOW = release('im Oktober', [
+  cells(...EDITOR_ROW, 'Anna entscheidet bis Freitag über Tastenkürzel', 'gering', 'Zweite Prüfung'),
+  cells(...SEARCH_ROW),
+  cells('2.5 Winter', 'Tabellen', 'Clara Diaz', 'geplant', '12. Dezember', 'Breite auf kleinen Fenstern', 'gering', 'Entwurf zeigen'),
+]);
+
 /** What he asks, and the note the model writes for it. */
-export const ASK = { trips: 'Kürze die Bemerkungen.', list: 'Räum die Packliste auf.', plan: 'Überarbeite den Plan.', point: 'Ändere Punkt 20.' } as const;
+export const ASK = { trips: 'Kürze die Bemerkungen.', list: 'Räum die Packliste auf.', plan: 'Überarbeite den Plan.', point: 'Ändere Punkt 20.', release: 'Bring den Versionsplan auf den Stand.' } as const;
 
 const writes = (name: keyof typeof ASK, path: string, old_text: string, new_text: string): ScriptedRule => ({
   name,
@@ -117,5 +134,6 @@ export const CHANGING_MODEL: ScriptedRule[] = [
   writes('list', 'packliste.md', MORE_BEFORE.trimEnd(), MORE_NOW.trimEnd()),
   writes('plan', 'plan.md', PLAN.trimEnd(), PLAN_ONCE.trimEnd()),
   writes('point', 'plan.md', P20, P20_NEW),
+  writes('release', 'versionsplan.md', RELEASE.trimEnd(), RELEASE_NOW.trimEnd()),
   { name: 'done', when: { afterTool: 'vault_edit' }, reply: { content: 'Erledigt.' } },
 ];

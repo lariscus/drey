@@ -1,6 +1,8 @@
 import type { EditorState, Extension } from '@codemirror/state';
 import { type EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import type { ChangedPlace } from '../../../../shared/change-blocks';
+import { tableFromOf } from '../live-preview/table-cell-dom';
+import { reachOf, TABLE_WIDTH_EVENT } from '../live-preview/table-width-view';
 import { changesConfig, shownChanges, visiblePlaces, type ChangesConfig, type ChangesMode } from './state';
 import { changeIcon } from './text';
 
@@ -36,11 +38,16 @@ interface Extent {
 
 interface Measured {
   readonly mode: ChangesMode;
+  readonly places: readonly PlacedAt[];
+}
+
+/** Where a place's marks stand: beside the text, or beside a table that reaches further. */
+interface PlacedAt extends Extent {
+  readonly place: ChangedPlace;
   readonly left: number;
   readonly right: number;
   /** The button's width. */
   readonly button: number;
-  readonly places: readonly (Extent & { readonly place: ChangedPlace })[];
 }
 
 const px = (value: string): number => Number.parseFloat(value) || 0;
@@ -90,6 +97,23 @@ function extentAt(view: EditorView, place: ChangedPlace): Extent | null {
   return { top: at - GONE_PX / 2, bottom: at + GONE_PX / 2, line: at };
 }
 
+/** How far the table a place stands in reaches beyond the text. */
+function reachAt(view: EditorView, { shown }: ChangedPlace, tables: ReadonlyMap<number, HTMLElement>): { readonly left: number; readonly right: number } {
+  const table = tables.size === 0 ? undefined : tables.get(view.lineBlockAt(shown.from).from);
+  return table === undefined ? { left: 0, right: 0 } : reachOf(table);
+}
+
+function drawnTables(view: EditorView): Map<number, HTMLElement> {
+  const tables = new Map<number, HTMLElement>();
+  for (const widget of view.contentDOM.querySelectorAll<HTMLElement>('.lp-table')) {
+    const from = tableFromOf(view, widget);
+    if (from !== null) {
+      tables.set(from, widget);
+    }
+  }
+  return tables;
+}
+
 function measure(view: EditorView): Measured | null {
   const shown = view.state.field(shownChanges, false) ?? null;
   if (shown === null) {
@@ -100,20 +124,32 @@ function measure(view: EditorView): Measured | null {
   const style = getComputedStyle(view.contentDOM);
   const x = view.scrollDOM.scrollLeft - scroller.left - view.scrollDOM.clientLeft;
   const y = view.scrollDOM.scrollTop - scroller.top - view.scrollDOM.clientTop;
-  const right = content.right + x - px(style.paddingRight) - LINE_END_PX;
-  const wide = view.scrollDOM.clientWidth - right >= BUTTON_GAP_PX + BUTTON_PX;
+  const textLeft = Math.round(content.left + x + px(style.paddingLeft) + (px(style.getPropertyValue('--lp-edge')) || 6));
+  const textRight = content.right + x - px(style.paddingRight) - LINE_END_PX;
   const drawn = placeExtents(view);
+  const tables = drawnTables(view);
   const places = visiblePlaces(shown).flatMap((place) => {
     const at = drawn.get(place.id) ?? extentAt(view, place);
-    return at === null ? [] : [{ place, top: Math.round(at.top + y), bottom: Math.round(at.bottom + y), line: Math.round(at.line + y) }];
+    if (at === null) {
+      return [];
+    }
+    const reach = reachAt(view, place, tables);
+    // A table has no padding of a line's end: beyond the text its own box is the edge.
+    const right = textRight + (reach.right > 0 ? reach.right + LINE_END_PX : 0);
+    const roomy = view.scrollDOM.clientWidth - right >= BUTTON_GAP_PX + BUTTON_PX;
+    return [
+      {
+        place,
+        top: Math.round(at.top + y),
+        bottom: Math.round(at.bottom + y),
+        line: Math.round(at.line + y),
+        left: Math.round(textLeft - reach.left),
+        right: right + (roomy ? BUTTON_GAP_PX : BUTTON_GAP_NARROW_PX),
+        button: roomy ? BUTTON_PX : BUTTON_NARROW_PX,
+      },
+    ];
   });
-  return {
-    mode: shown.mode,
-    left: Math.round(content.left + x + px(style.paddingLeft) + (px(style.getPropertyValue('--lp-edge')) || 6)),
-    right: right + (wide ? BUTTON_GAP_PX : BUTTON_GAP_NARROW_PX),
-    button: wide ? BUTTON_PX : BUTTON_NARROW_PX,
-    places,
-  };
+  return { mode: shown.mode, places };
 }
 
 /** Two buttons can stand beside one header row, so a column's own says which one it is about. */
@@ -143,13 +179,13 @@ class Marks {
   }
 
   /** `free`: the button may not start above this. Returns where the next one may. */
-  draw(at: Measured['places'][number], measured: Measured, labels: ChangesConfig['labels'], free: number): number {
-    const both = measured.mode === 'changes';
+  draw(at: PlacedAt, mode: ChangesMode, labels: ChangesConfig['labels'], free: number): number {
+    const both = mode === 'changes';
     const { place } = at;
     // A column has its sign in its header: beside the table it would say the header row is new.
     const sign = both && place.table?.type !== 'column' && place.change !== 'changed' ? (place.change === 'inserted' ? 'plus' : 'minus') : '';
     this.bar.hidden = sign !== '';
-    this.bar.style.transform = `translate(${measured.left + BAR_X}px, ${at.top + BAR_INSET_PX}px)`;
+    this.bar.style.transform = `translate(${at.left + BAR_X}px, ${at.top + BAR_INSET_PX}px)`;
     this.bar.style.height = `${Math.max(BAR_INSET_PX, at.bottom - at.top - 2 * BAR_INSET_PX)}px`;
     this.sign.hidden = sign === '';
     if (sign !== '' && sign !== this.signed) {
@@ -158,11 +194,11 @@ class Marks {
       this.sign.innerHTML = changeIcon(sign);
       this.sign.setAttribute('aria-label', sign === 'plus' ? labels.added : labels.removed);
     }
-    this.sign.style.transform = `translate(${measured.left + SIGN_X}px, ${at.line - 8}px)`;
+    this.sign.style.transform = `translate(${at.left + SIGN_X}px, ${at.line - 8}px)`;
     this.button.hidden = !both;
     const top = Math.max(free, at.top);
-    this.button.style.width = `${measured.button}px`;
-    this.button.style.transform = `translate(${measured.right}px, ${top}px)`;
+    this.button.style.width = `${at.button}px`;
+    this.button.style.transform = `translate(${at.right}px, ${top}px)`;
     return top + BUTTON_PX;
   }
 }
@@ -181,6 +217,7 @@ class ChangesMargin {
         view.state.facet(changesConfig)?.onUndo(id);
       }
     });
+    view.contentDOM.addEventListener(TABLE_WIDTH_EVENT, this.schedule);
     view.scrollDOM.append(this.dom);
     this.schedule();
   }
@@ -192,12 +229,13 @@ class ChangesMargin {
   }
 
   destroy(): void {
+    this.view.contentDOM.removeEventListener(TABLE_WIDTH_EVENT, this.schedule);
     this.dom.remove();
   }
 
-  private schedule(): void {
+  private readonly schedule = (): void => {
     this.view.requestMeasure({ key: this, read: measure, write: (measured) => this.write(measured) });
-  }
+  };
 
   private write(measured: Measured | null): void {
     const config = this.view.state.facet(changesConfig);
@@ -220,7 +258,7 @@ class ChangesMargin {
     for (const at of places) {
       const marks = this.marks.get(at.place.id) ?? new Marks(at.place, config, this.view.state);
       this.marks.set(at.place.id, marks);
-      free = marks.draw(at, measured, config.labels, free);
+      free = marks.draw(at, measured.mode, config.labels, free);
       for (const element of [marks.bar, marks.sign, marks.button]) {
         const next: ChildNode | null = previous === null ? this.dom.firstChild : previous.nextSibling;
         if (next !== element) {
