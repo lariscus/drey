@@ -18,9 +18,12 @@ export function companionSignature(name: string | undefined): string {
   return signature;
 }
 
-/** Names the assistant had or has (the owner's choices in the settings): what is signed with one is the assistant's. */
-export function rememberCompanionNames(names: readonly string[]): void {
-  names.forEach((name) => NAMES.add(fold(name)));
+/**
+ * Names the assistant had or has (the owner's choices in the settings): what is signed with one is the assistant's.
+ * Never `owner`, the name on the owner's own comments, or those would count as the assistant's.
+ */
+export function rememberCompanionNames(names: readonly string[], owner: string): void {
+  names.map(fold).filter((name) => name !== '' && name !== fold(owner)).forEach((name) => NAMES.add(name));
 }
 
 /** Whether two comments are by the same author: the same name, or two names of the assistant. */

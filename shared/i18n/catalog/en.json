@@ -224,6 +224,7 @@
   "settings.assistant.name.plugin": "A plugin has set the name {pia}.",
   "settings.assistant.name.form": "Use up to 24 letters, digits, spaces or hyphens.",
   "settings.assistant.name.user": "“User” marks your own messages. Choose another name.",
+  "settings.assistant.name.owner": "This is your own name on comments. Choose another name.",
   "settings.assistant.section.model": "Model",
   "settings.assistant.section.tools": "Tools",
   "settings.assistant.section.web": "Web",

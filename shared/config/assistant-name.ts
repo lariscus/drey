@@ -14,8 +14,11 @@ export const DEFAULT_ASSISTANT_CONFIG: AssistantConfig = { name: '', formerNames
 
 const tidy = (text: string): string => text.trim().replace(/\s+/g, ' ');
 
-/** Why `text` cannot be the name: its form, or that it heads the owner's own messages. Null: it can; empty is the shipped one. */
-export function assistantNameProblem(text: string): 'form' | 'user' | null {
+/**
+ * Why `text` cannot be the name: its form, that it heads the owner's own messages in a chat note, or that `owner`, the
+ * name on his own comments, is the same: they would count as the assistant's. Null: it can; empty is the shipped one.
+ */
+export function assistantNameProblem(text: string, owner: string): 'form' | 'user' | 'owner' | null {
   const name = tidy(text);
   if (name === '') {
     return null;
@@ -23,12 +26,20 @@ export function assistantNameProblem(text: string): 'form' | 'user' | null {
   if (name.length > NAME_MAX || !NAME.test(name)) {
     return 'form';
   }
-  return name.toLowerCase() === 'user' ? 'user' : null;
+  if (name.toLowerCase() === 'user') {
+    return 'user';
+  }
+  return name.toLowerCase() === tidy(owner).toLowerCase() ? 'owner' : null;
 }
 
-/** The name as it is stored: empty for the shipped one and for a text that cannot be a name. */
+/** The stored name as it is in force beside the owner's own one: the shipped name (empty) where it is his. */
+export function assistantNameBeside(owner: string, { name }: AssistantConfig): string {
+  return assistantNameProblem(name, owner) === null ? name : '';
+}
+
+/** The name as it is stored: empty for the shipped one and for a text that cannot be a name on any computer. */
 export function assistantNameOf(raw: unknown): string {
-  const name = typeof raw === 'string' && assistantNameProblem(raw) === null ? tidy(raw) : '';
+  const name = typeof raw === 'string' && assistantNameProblem(raw, '') === null ? tidy(raw) : '';
   return name === SHIPPED ? '' : name;
 }
 

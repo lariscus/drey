@@ -3,6 +3,7 @@ import { normalizeAppConfig, type AppConfig } from '../../../../shared/app-confi
 import { withConfigChange, type ConfigChange } from '../../../../shared/config/config-change';
 import type { DreyApi } from '../../../../shared/ipc-api';
 import { I18nService } from '../../i18n';
+import { CommentAuthorService } from '../../services/comment-author.service';
 import { SettingsService } from '../../services/settings.service';
 import { SettingsAssistantName } from './settings-assistant-name';
 
@@ -18,6 +19,7 @@ describe('Settings, Assistant, Name', () => {
     disk = normalizeAppConfig({ assistant: { name: 'Fennek' } });
     window.dreyApi = {
       getConfig: () => Promise.resolve(structuredClone(disk)),
+      reviewAuthor: () => Promise.resolve('max'),
       changeConfig: (change: ConfigChange) => {
         disk = normalizeAppConfig(withConfigChange(disk, change));
         return Promise.resolve(structuredClone(disk));
@@ -26,6 +28,7 @@ describe('Settings, Assistant, Name', () => {
     settings = TestBed.inject(SettingsService);
     await settings.load();
     settings.openScreen();
+    await TestBed.inject(CommentAuthorService).ready;
     fixture = TestBed.createComponent(SettingsAssistantName);
     fixture.detectChanges();
   });
@@ -52,6 +55,8 @@ describe('Settings, Assistant, Name', () => {
   it('keeps a text that cannot be a name in the field, says why, and stores nothing', async () => {
     type('User');
     expect(root().querySelector('.status-error')?.textContent).toContain('marks your own messages');
+    type('Max');
+    expect([input().value, root().querySelector('.status-error')?.textContent]).toEqual(['Max', 'This is your own name on comments. Choose another name.']);
     type('a: b');
     expect([input().value, root().querySelector('.status-error')?.textContent]).toEqual(['a: b', 'Use up to 24 letters, digits, spaces or hyphens.']);
     await settings.flush();

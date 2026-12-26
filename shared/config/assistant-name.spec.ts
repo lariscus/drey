@@ -4,9 +4,9 @@ import { assistantNameOf, assistantNameProblem, normalizeAssistant } from './ass
 
 describe('the name of the assistant', () => {
   it('is short and plain, and never the one that heads the owner’s messages', () => {
-    expect(['Fennek', 'Jörg-Ole 2', '', 'x'.repeat(24)].map(assistantNameProblem)).toEqual([null, null, null, null]);
-    expect(['x'.repeat(25), '# Fennek', 'a\nb: c', '-a'].map(assistantNameProblem)).toEqual(['form', 'form', 'form', 'form']);
-    expect(assistantNameProblem(' user ')).toBe('user');
+    expect(['Fennek', 'Jörg-Ole 2', '', 'x'.repeat(24)].map((name) => assistantNameProblem(name, 'max'))).toEqual([null, null, null, null]);
+    expect(['x'.repeat(25), '# Fennek', 'a\nb: c', '-a'].map((name) => assistantNameProblem(name, 'max'))).toEqual(['form', 'form', 'form', 'form']);
+    expect([assistantNameProblem(' user ', 'max'), assistantNameProblem(' Max ', 'max'), assistantNameProblem('Max', '')]).toEqual(['user', 'owner', null]);
   });
 
   it('is stored tidied, and empty for the shipped one or one that cannot be', () => {
