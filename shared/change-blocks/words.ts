@@ -149,6 +149,24 @@ export function wordPieces(before: string, now: string, offset: number, code = f
   return stay * 2 >= words ? runs.pieces(offset) : null;
 }
 
+/** Up to this many characters on both sides a table cell is short: struck out and new after it still read at a glance. */
+export const SHORT_CELL_CHARS = 24;
+
+/**
+ * A short cell with other words: the old text and the new one after it, in the line ("~~2~~ 3"), where two boxes would
+ * be larger than what they say. `null` when a side is empty, longer than {@link SHORT_CELL_CHARS} or broken into lines.
+ */
+export function shortCellPieces(before: string, now: string, offset: number): WordPiece[] | null {
+  const short = (text: string): boolean => text !== '' && text.length <= SHORT_CELL_CHARS && !/<br\s*\/?>/i.test(text);
+  if (!short(before) || !short(now)) {
+    return null;
+  }
+  return [
+    { kind: 'removed', text: before, from: offset, to: offset },
+    { kind: 'inserted', text: now, from: offset, to: offset + now.length },
+  ];
+}
+
 /** How alike two texts are by the words they share, whatever their order: 0 to 1. Keeps what it has counted. */
 export class Likeness {
   private readonly ids = new Map<string, number>();

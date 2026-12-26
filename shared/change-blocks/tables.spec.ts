@@ -39,7 +39,7 @@ describe('the rows of a table', () => {
     expect([row.row, row.cells.map(({ column: at, before, pieces }) => [at, before, pieces !== null])]).toEqual([
       2,
       [
-        [1, 'Rügen', false],
+        [1, 'Rügen', true],
         [2, 'Mit dem Auto, viel Wind und Regen, zwei Tage Sonne.', true],
       ],
     ]);
@@ -48,6 +48,15 @@ describe('the rows of a table', () => {
   it('a cell written anew has no words, its row is still the same row', () => {
     const now = TRIPS.replace('Erst mit dem Nachtzug bis Villach, dann mit dem Bus weiter.', 'Anreise über Nacht.');
     expect(part(visible(TRIPS, now)[0], 'row').cells[0]).toMatchObject({ column: 2, pieces: null, now: 'Anreise über Nacht.' });
+  });
+
+  it('a short cell with another word shows old and new in the line, up to 24 characters without a line break', () => {
+    const cell = (old: string, now: string): unknown => part(visible(table('| A | B |', `| Zelt | ${old} |`), table('| A | B |', `| Zelt | ${now} |`))[0], 'row').cells[0]!.pieces?.map(({ kind, text }) => [kind, text]) ?? null;
+    expect(cell('2', '3')).toEqual([['removed', '2'], ['inserted', '3']]);
+    expect(cell('x'.repeat(24), 'y'.repeat(24))).not.toBeNull();
+    expect(cell('x'.repeat(24), 'y'.repeat(25))).toBeNull();
+    expect(cell('x'.repeat(25), 'y')).toBeNull();
+    expect(cell('eins<br>zwei', 'drei')).toBeNull();
   });
 
   it('new and removed rows are one place each', () => {
