@@ -9,6 +9,8 @@
 
 /** The memory's folder, relative to the main folder. */
 export const MEMORY_DIR = '.drey/memory';
+/** The folder of the memory that holds for all workspaces (ADR-0166), relative to the folder new workspaces are made in. */
+export const SHARED_MEMORY_DIR = '.drey/agents-memory';
 /** The generated index inside it: rewritten on every change, never edited by hand. */
 export const MEMORY_INDEX_FILE = 'index.md';
 /** Where the dream moves what is merged, resolved or no longer used (req-702): nothing is deleted. */
@@ -19,7 +21,7 @@ export const MEMORY_DREAM_LOG_FILE = 'dreams.md';
 export const MEMORY_RESERVED_FILES: ReadonlySet<string> = new Set([MEMORY_INDEX_FILE, MEMORY_DREAM_LOG_FILE]);
 
 /** An insight's one-line title — what the index shows. */
-export const MEMORY_TITLE_MAX = 120;
+export const MEMORY_TITLE_MAX = 200;
 /** An insight's text. */
 export const MEMORY_BODY_MAX = 2000;
 /**
@@ -40,6 +42,17 @@ export const MEMORY_DREAM_NEW_ENTRIES = 5;
 
 /** An insight's id: its file name without `.md`. */
 export const MEMORY_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,79}$/;
+
+/** For whom an insight is (ADR-0166), in the order they are shown. */
+export const MEMORY_ROLES = ['architect', 'planner', 'builder', 'reviewer', 'tester'] as const;
+export type MemoryRole = (typeof MEMORY_ROLES)[number];
+/** What a file that names no roles counts as: for everybody who makes something, never for one who judges it. */
+export const MEMORY_DEFAULT_ROLES: readonly MemoryRole[] = ['architect', 'planner', 'builder'];
+
+/** Whether the role judges the work of others: its insights come from the owner alone, and the file itself does not prove that. */
+export function isJudgingRole(role: MemoryRole): boolean {
+  return role === 'reviewer' || role === 'tester';
+}
 
 /** Who wrote an insight: a worker's run, Pia, the owner on the Memory page, or a dream that merged others (req-702). */
 export type MemoryAuthor = 'run' | 'pia' | 'owner' | 'dream';
@@ -68,6 +81,8 @@ export interface MemoryEntry {
   readonly id: string;
   readonly title: string;
   readonly body: string;
+  /** What the file names, in the order of {@link MEMORY_ROLES}; absent = none named ({@link MEMORY_DEFAULT_ROLES}), empty = nobody. */
+  readonly roles?: readonly MemoryRole[];
   readonly source: MemorySource;
   /** `YYYY-MM-DD` of the last edit; absent = never edited. */
   readonly updated?: string;

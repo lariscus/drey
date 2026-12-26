@@ -256,7 +256,7 @@ with tool calls persisted in
 turn whose tool calls changed the note holds, in its `drey-tool` fence,
 `{"written":{"path":…,"sections":[…]}}` (the rows *✓ section · written*;
 sections are heading texts, `""` for the text before the first heading). It
-is not replayed to the model — only metadata, never the diff. An owner's turn with attachments carries `"attachmentVaults":{"<path>":"<vault id>"}` in its meta comment (ADR-0141): the vault main read each attached file in, so a replay judges and reads that same file again; an attachment without an entry (a turn from before) is read in the active vault, never in another one. (The user turn's
+is not replayed to the model — only metadata, never the diff. An owner's turn with attachments carries `"attachmentVaults":{"<path>":"<vault id>"}` in its meta comment (ADR-0141): the vault main read each attached file in, so a replay judges and reads that same file again; an attachment without an entry (a turn from before) is read in the active vault, never in another one. An owner's turn on a concept note may carry `"lessons":[{"text":…,"from":…}]` in the same comment (ADR-0166): what earlier work learned, as it stood in the prompt of this turn (one line each, at most 200 characters, `from` as the chat shows it). It is written where the lines differ from the ones recorded before it in the chat, `[]` where there are none any more, and is not replayed. (The user turn's
 `{"hand":…}` line of an old turn is
 ignored on read.) An
 assistant turn whose model reasoned openly holds that reasoning
@@ -489,7 +489,7 @@ git-ignored. Its format is specified with Crew.
   quotes `''` for a quote. `specs/blender-project-cases.json` holds the forms both parsers are tested with.
 - `.drey/prompts/<id>.md` — a **prompt layer** (ADR-0131), in a workspace's
   main folder (the workspace layer) and in the *New workspaces in* folder (the owner's
-  personal layer; that folder's `.drey/` holds nothing else Drey reads). One file per
+  personal layer; beside them that folder's `.drey/` holds the memory for all workspaces, below). One file per
   overridable prompt id: `owner-writing.md`, `plain-writing.md` and `senior-architect.md` today. Plain Markdown, read on every call,
   its text never written by Drey (*Open* in Settings creates an empty file). Without a frontmatter (or with one that does not read) the whole
   file is an **addition**: its text follows the shipped default after a blank line; the
@@ -514,9 +514,14 @@ git-ignored. Its format is specified with Crew.
     title>` (lowercase letters, digits, dashes, at most 80 characters; `-2`,
     `-3` … when a live or an archived insight has it). Markdown with YAML frontmatter; the body is the
     insight's text (at most 2,000 characters). Keys, written in this order:
-    - `title` (required) — one line, at most 120 characters: what the index
-      shows. A file without frontmatter reads as an owner's insight titled by
+    - `title` (required) — one line, at most 200 characters: the rule itself, which the
+      index and a prompt show. A file without frontmatter reads as an owner's insight titled by
       its first line.
+    - `roles` (optional) — a list of `architect`, `planner`, `builder`, `reviewer` and
+      `tester`: for whom the insight is. Any other name is dropped. Absent = architect, planner and builder;
+      an empty list = nobody. `reviewer` and `tester` judge the work of others, so they
+      count only where the owner ticked them on the Memory page. The file alone does not prove
+      that, so a reader leaves the two out unless it knows it from elsewhere.
     - `source` — `run` (a worker's session), `pia`, `owner` or `dream` (an
       insight a dream wrote in place of others); absent or unknown =
       `owner`.
@@ -556,10 +561,13 @@ git-ignored. Its format is specified with Crew.
     refutes**; nothing is deleted, and a file there is never overwritten (a second insight of the same
     id gets `-2`, `-3` …). The same file, read by nobody, with three keys added after the
     known ones: `archived` (`YYYY-MM-DD`), `archived-why` (`merged` |
-    `resolved` | `unused` | `over-cap` | `dream` | `refuted`) and, for a merge, a
+    `resolved` | `unused` | `over-cap` | `dream` | `refuted` | `deleted`) and, for a merge, a
     resolved contradiction or a refuted insight, `merged-into` (the new insight's id). **Unused**
     = no use or creation in the last 30 days and never rated useful; **over
-    the cap** = the lowest-ranked beyond 50 live insights.
+    the cap** = the lowest-ranked beyond 50 live insights. **Deleted** = the owner deleted it on the Memory page.
+- `.drey/agents-memory/` — the **memory for all workspaces** (ADR-0166), in the
+  *New workspaces in* folder: the same files as `.drey/memory/`, with `index.md` and `archive/`. Only the owner
+  writes there, on the Memory page; there is no dream, no use count and no commit.
 - `.drey/tickets/` — the workspace's own **ticket store**, a
   dricket store on the lifecycle stages (its own git repository), made by the
   tickets engine on the board's first read while the workspace is active; and

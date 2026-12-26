@@ -39,6 +39,19 @@ describe('the workspace memory format (req-701)', () => {
     expect(entry.source).toEqual({ kind: 'owner', date: '2026-12-07' });
   });
 
+  it('names for whom an insight is, and a file that does not stays as it was (ADR-0166)', () => {
+    const entry = entryOfDraft('x', { ...draft, roles: ['architect', 'planner'] });
+    const text = serializeMemoryEntry(entry);
+    expect(text).toContain('roles:\n  - architect\n  - planner\n');
+    expect(parseMemoryEntry('x', text, '2000-01-01')).toEqual(entry);
+    const rolesIn = (line: string) => parseMemoryEntry('x', `---\ntitle: T\n${line}---\n\nT\n`, '2000-01-01').roles;
+    expect(rolesIn('')).toBeUndefined();
+    expect(rolesIn('roles: planner\n')).toEqual(['planner']);
+    expect(rolesIn('roles: [tester, boss, architect]\n')).toEqual(['architect', 'tester']);
+    expect(rolesIn('roles: [boss]\n')).toEqual([]);
+    expect(rolesIn('roles:\n')).toEqual([]);
+  });
+
   it('mints ids from the date and the title, unique in the folder', () => {
     const taken = new Set(['2026-12-07-ball-speed']);
     expect(memoryIdFor('Ball speed!', '2026-12-07', taken)).toBe('2026-12-07-ball-speed-2');

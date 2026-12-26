@@ -51,6 +51,7 @@ flowchart TB
 | `buildReplayMessages` | how an earlier turn is sent again | how many turns fit |
 | `buildAskUserMessage` | the order inside your message | what may be attached |
 | `namingOf` | which files this request only names | whether the model may read them, and how long a short text is (`ridesAlong` in `shared/conversation`) |
+| `lessonsBlock` | which lines of earlier work go in, and how many | for whom a line is; the plugin that keeps them does |
 | `buildNotePrompt` | what goes in at all | the length |
 | `assemble` | the order of the parts, and what is dropped | what a part says |
 | `AssistantPromptLayers` | whether a text of yours replaces or extends one of Drey's | when that text is used |
@@ -67,6 +68,7 @@ flowchart TB
 | Architect (`conceptArchitect`) | Who is speaking on a concept note, and how a concept is worked out. Its last step, building, goes along only while `build` is offered. |
 | Role | What this conversation is: a question about a note or a question without one. In a review (`REVIEW_SYSTEM`) it says who is speaking: the reviewer of this document. |
 | Your instructions | Only for the architect and the reviewer: what you wrote on your page in Crew for everybody who writes for you. In the other cases it is among the companion's parts. |
+| What earlier work learned (`lessonsBlock`) | Only on a concept note, for the architect and the reviewer, and only where a plugin has such lines: at most 20 lines and 1,000 tokens, yours first, then the most used, then the newest. Of the companion nothing else comes along. |
 | Working with notes (`noteVoice`) | How to write, how to review, when to draw a diagram |
 | Surroundings (`buildDateNote` and the vaults) | The date, the vaults and what is open to the model there |
 | Tools, and rules for them | One line for each kind of tool in this request, and when it asks you first |
@@ -104,6 +106,7 @@ If no size is set for a model in Settings, Drey assumes (`defaultContextWindow`)
 | **Name a tool only if it goes along.** Text about a tool belongs into `systemLayers`, with a check for this tool. | The model would promise something and then fail, or claim that it had done it. | `system-prompt.spec.ts` for tools in general, `engine.spec.ts` for the web, `chat-engine-one-note.spec.ts` for a tool server that is not connected, `chat-engine-companion.spec.ts` for Pia's journal |
 | **Nothing that changes from question to question belongs into the instructions.** | The provider could no longer reuse its work. Every question would be slower and cost more. | `system-prompt.spec.ts` compares two times of one day, `context-assembler.spec.ts` two different messages |
 | **One identity, and it comes first.** The companion, the architect and the reviewer never speak in the same request. | A model that reads two descriptions of itself answers as a mixture: the architect becomes a helper. | `chat-engine-companion.spec.ts`, "who answers" |
+| **Of the companion, the architect and the reviewer get two parts by name:** your instructions, and what earlier work learned. | Her character, her memory of you or her journal would speak in their place. | `chat-engine-companion.spec.ts`, "what earlier work learned" |
 | **Never cut who the model is, or what you just wrote.** | An answer to half a question is worse than a refusal. | `context-assembler.spec.ts` |
 | **Drop an old turn whole.** | A result without its call is refused by some providers. | `context-assembler.spec.ts` |
 | **Name a file only where `vault_read` reaches it in this request.** | The model would be sent to a file it cannot open, and would answer without it. | `chat-engine-naming.spec.ts` |
@@ -123,4 +126,5 @@ If no size is set for a model in Settings, Drey assumes (`defaultContextWindow`)
 ## Architecture decisions
 
 - [Your own layers over the shipped prompts](../../../../../09_architecture_decisions/0131-default-prompts-with-a-personal-and-a-workspace-layer.md)
+- [Lessons for the architect and the reviewers](../../../../../09_architecture_decisions/0166-the-architect-gets-lessons-through-one-named-block.md)
 - [Tools are named only when they go along](../../../../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)
