@@ -782,7 +782,8 @@ A code block in an answer has its own copy button. Characters you could not see,
 such as marks that turn the reading direction, are shown there as codes
 (`\u202e`) and copied like that.
 
-Under an answer you find *Copy*, *Retry* and *Insert into note*. **Replay from
+Under an answer you find *Copy*, *Retry*, *Insert into note* and
+[*Save as note*](#reports). **Replay from
 here** under a question of yours removes that question and everything after it
 from the chat and puts the question back into the field, so that you can change
 it.
@@ -885,6 +886,33 @@ Drey keeps the text before on this computer until you click *Done*, or until an
 *Undo* is saved, for 30 days at most, also when you close it. For one note it
 tells the last 19 requests apart. Older ones count as one, so *All since* still
 goes back to the first text.
+
+### Reports become notes {#reports}
+
+Ask for a report, an overview, a comparison or research, and the Assistant puts it
+into a note of its own. In the chat stands a short summary, and below it a small card asks where the
+note goes:
+
+- **Folder** holds the Assistant's suggestion with one sentence that says why. Click it for the other folders of
+  your workspace; the field at the top of the list filters them. *new folder* marks one that is
+  made with the note.
+- **Name** is yours to change. If a note of that name exists, the card says so, and the button becomes
+  **Add to that note**: the report then stands as a section at its end. It never
+  replaces a note.
+- **Create note** writes it, and a line in the chat opens it. **Keep in the chat**
+  puts the text into the answer instead.
+
+The card asks each time, also when the Assistant may create notes freely. You can answer later:
+the report waits in the chat, also after you closed Drey. If text from the web or a
+private folder went into it, the card says so.
+
+**Save as note** under any other answer opens the same card for that answer. A long
+answer with headings shows the button below its text.
+
+Whether a request is one for a report is the model's judgment. If a report
+stands in the chat after all, use *Save as note*, or say *put it into a note*.
+
+### What is asked first {#asked-first}
 
 Some changes are asked first: when *Notes* is set to *Read only*, when the
 conversation has read a private folder and the note lies outside it, and after

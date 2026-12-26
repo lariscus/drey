@@ -62,6 +62,8 @@ import {
 } from './types';
 import { vaultDelete, vaultMove } from './move';
 import { checkMove, type MoveCheck } from './move-check';
+import { filingFolders, filingState } from './filing';
+import type { FilingFolder, FilingPlace, FilingState } from '../plugin-api/note-filing';
 import { vaultEdit, vaultPropose, vaultWrite, type WriteContext } from './write';
 
 export type {
@@ -150,6 +152,16 @@ export class VaultTools {
    */
   checkMove(args: Readonly<Record<string, unknown>>, options: VaultCallOptions): Promise<MoveCheck> {
     return checkMove(this.writeContext(options), { ...args });
+  }
+
+  /** The folders a call with `options` may write a new note into (`ctx.vault.filing`). */
+  filingFolders(options: VaultCallOptions): Promise<FilingFolder[]> {
+    return filingFolders(this.deps.vault, this.writeContext(options).scope);
+  }
+
+  /** What stands where a call with `options` would file a note. */
+  filingState(place: FilingPlace, options: VaultCallOptions): Promise<FilingState> {
+    return filingState(this.deps.vault, this.writeContext(options).scope, place);
   }
 
   /**

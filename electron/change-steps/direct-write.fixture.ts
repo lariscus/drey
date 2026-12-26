@@ -44,6 +44,7 @@ export function world(files: Record<string, string>) {
     },
     otherEncoding: async () => false,
     ...NO_LINKS,
+    entryExists: async (name) => disk.has(name),
     deleteEntry: async () => ({ trashed: false }),
     readReviewSidecar: async (name) => disk.get(`${name}.review.yaml`)?.text ?? null,
     changeReviewSidecar: async (name, change) => {

@@ -100,12 +100,19 @@ describe("the responder's cards of a turn (req-962, `cards`)", () => {
     expect([plain!.text, plain!.steps?.tools.length, none]).toEqual(['Wrote it.', 1, undefined]);
   });
 
+  it('its own buttons stand after Copy, Retry and Insert, and none takes the name of one of them', () => {
+    const save = { id: 'save', label: 'Save', icon: 'save' };
+    const [answer] = messages([turn('assistant', 'Done.')], () => ({ actions: [{ id: 'retry', label: 'Mine' }, save] }));
+    expect(answer!.actions?.map((one) => one.id)).toEqual(['copy', 'retry', 'insert', 'save']);
+    expect(answer!.actions?.filter((one) => one.label === 'Mine')).toEqual([]);
+  });
+
   it.each<[string, unknown]>([
     ['throws', () => { throw new Error('broke'); }],
     ['returns a promise', () => Promise.resolve({ under: [card('c#t0.u')] })],
     ['returns a promise that fails', () => Promise.reject(new Error('late'))],
     ['returns nothing', () => undefined],
-    ['returns no lists', () => ({ before: 'x', steps: 7, written: {}, under: [null, 3, { id: 'elsewhere' }] })],
+    ['returns no lists', () => ({ before: 'x', steps: 7, written: {}, under: [null, 3, { id: 'elsewhere' }], actions: [null, 'x', { id: 'y' }] })],
   ])('a hook that %s leaves the words, the steps and the usage line as they are', (_what, hook) => {
     for (const tool of [READ, [...READ, ...WRITE]]) {
       const [answer] = messages([turn('assistant', 'Done.', { tool, meta: { usage } })], hook as never);

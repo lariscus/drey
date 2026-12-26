@@ -10,6 +10,7 @@ import type { ConversationPanelApi } from '../../../src/app/conversation/panel-a
 import type { ConversationCardRenderer, DreyPluginApi, TranscriptEntry } from '../../../shared/plugin-api/renderer';
 import type { ChatNoteTurn } from '../shared/chat-note.js';
 import { assistantCardRenderers } from './card-renderers.js';
+import { ReportCards } from './report-card';
 import { createModelThread, ModelChatActions, MODEL_CHAT } from './model-chat.js';
 import type { AssistantState } from './state.js';
 import { turnCards } from './turn-cards.js';
@@ -35,7 +36,7 @@ export interface ModelChatSetup {
 /** What the base's view reads of its controller, over the Assistant's chat alone: its thread with the running turn, its buttons and cards. */
 function chatController(api: DreyPluginApi, state: AssistantState, onRestarted: (question: string) => void): TargetController {
   const adapter = createModelThread(api, state);
-  const actions = new ModelChatActions(api, state, onRestarted);
+  const actions = new ModelChatActions(api, state, onRestarted, new ReportCards(api));
   return {
     activeId: () => MODEL_CHAT,
     thread: () => ({ ...adapter.kept(), messages: [...adapter.kept().messages, ...adapter.live()] }),
@@ -78,7 +79,7 @@ export function modelChatWorld(setup: ModelChatSetup) {
     documents: { onChange: () => () => undefined, active: () => (setup.openNote ?? null) === null ? null : { path: setup.openNote }, open, insertAtCursor, list: () => [] },
     conversations: { cardRenderer: (id: string) => renderers.find((one) => one.id === id) ?? null, onCardRenderers: () => () => undefined },
   } as unknown as ConversationPanelApi;
-  renderers = [...assistantCardRenderers(api, { searchReady: () => true, refreshWeb: async () => undefined, subscribe: () => () => undefined }), usageCardRenderer(api)];
+  renderers = [...assistantCardRenderers(api, { searchReady: () => true, refreshWeb: async () => undefined, subscribe: () => () => undefined }, new ReportCards(api)), usageCardRenderer(api)];
   const listeners = new Set<() => void>();
   const ask = async (...args: unknown[]): Promise<boolean> => {
     calls.ask.push(args);

@@ -1109,6 +1109,8 @@ export interface ModelTurnCards {
   readonly written?: readonly ConversationCard[];
   /** Under the answer, above the usage line. */
   readonly under?: readonly ConversationCard[];
+  /** SDK 1.248: the responder's own buttons beside *Copy*, *Retry* and *Insert*; a click is its target's `actOnMessage`. */
+  readonly actions?: readonly ConversationMessageAction[];
 }
 
 /** What the responder brings. All are called for this conversation's own turns only. */

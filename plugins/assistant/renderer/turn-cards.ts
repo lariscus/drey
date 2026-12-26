@@ -11,6 +11,7 @@ import { CARD_RENDERER, type ContextChipData, type QuestionData, type QuestionSe
 import type { CardState } from './chat-questions.js';
 import { commentsLeft, noteTitleOf } from './comment-count.js';
 import { baseName } from './dom.js';
+import { reportCards, savable, saveCards, SAVE_ACTION } from './report-card.js';
 import { webCard } from './web-card.js';
 import { TASKS_LIST_TOOL, parseTasksResult, taskFilterLabelParts } from './tool-format.js';
 
@@ -118,5 +119,5 @@ function webCards({ id, turn, next }: ModelTurn): ConversationCard[] {
 
 /** The Assistant's cards of one answer. */
 export function turnCards(t: DreyPluginApi['i18n']['t'], at: ModelTurn): ModelTurnCards {
-  return { before: contextCards(at), steps: taskCards(at), written: writtenCards(at), under: [...viewCards(at), ...questionCards(at), ...webCards(at), ...commentCards(t, at)] };
+  return { before: contextCards(at), steps: taskCards(at), written: writtenCards(at), under: [...reportCards(at), ...viewCards(at), ...questionCards(at), ...webCards(at), ...commentCards(t, at), ...saveCards(at)], actions: savable(at) ? [{ id: SAVE_ACTION, label: t('assistant.report.save'), icon: 'save' }] : [] };
 }

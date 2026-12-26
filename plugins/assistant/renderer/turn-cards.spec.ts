@@ -10,6 +10,7 @@ import { turnMessages } from '../../../src/app/conversation/model/turn-messages'
 import type { ChatNoteTurn, ChatToolEntry } from '../shared/chat-note.js';
 import { CARD_RENDERER } from './card-renderers';
 import { chatTurn } from './model-chat-fake';
+import { REPORT_RENDERER } from './report-card';
 import { turnCards } from './turn-cards';
 
 const t = i18n.t.bind(i18n);
@@ -22,7 +23,7 @@ describe("the Assistant's cards of a turn", () => {
     const tool: ChatToolEntry[] = [{ kind: 'call', id: 'c', name: 'vault_comment_add', arguments: { path: 'notes/b.md' } }, { kind: 'result', id: 'c', content: 'Opened' }];
     const [his, hers] = messagesOf(chatTurn('user', 'Hi.', { meta } as never), chatTurn('assistant', 'Hello.', { meta, tool } as never));
     expect(his?.cards ?? []).toEqual([]);
-    expect((hers?.cards ?? []).map((card) => card.render?.renderer ?? card.title)).toEqual([CARD_RENDERER.view, CARD_RENDERER.question, CARD_RENDERER.send, '1 comment on b', USAGE_CARD]);
+    expect((hers?.cards ?? []).map((card) => card.render?.renderer ?? card.title)).toEqual([CARD_RENDERER.view, CARD_RENDERER.question, CARD_RENDERER.send, '1 comment on b', REPORT_RENDERER, USAGE_CARD]);
   });
 
   it('the button for the web stands below the last answer alone, and keeps an answer that did something', () => {
