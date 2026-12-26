@@ -15,6 +15,8 @@ export interface PaneArea {
   readonly wanted: number | null;
   /** The columns asked for with "open beside"; `null` -- none. */
   readonly beside: number | null;
+  /** The slider's wish for more columns than the readable width fits; `null` -- none. */
+  readonly narrow: number | null;
   /** The widths he gave its columns, for each number of them; a number without is equal columns. */
   readonly shares: ColumnShares;
   /** The column it stands in, by the id of the area that began it (which may be gone). */
@@ -33,7 +35,7 @@ export interface PaneArea {
 export const FIRST_AREA_ID = 'a1';
 
 export function firstArea(band: readonly string[], active: string): PaneArea {
-  return { id: FIRST_AREA_ID, band, active, wanted: null, beside: null, shares: {}, column: FIRST_AREA_ID, width: 1, height: 1, from: null, order: 0 };
+  return { id: FIRST_AREA_ID, band, active, wanted: null, beside: null, narrow: null, shares: {}, column: FIRST_AREA_ID, width: 1, height: 1, from: null, order: 0 };
 }
 
 /** The columns the areas stand in, left to right, each from top to bottom. */
@@ -117,5 +119,5 @@ export function withoutArea(areas: readonly PaneArea[], id: string): { readonly 
 
 /** Every area joined into one, its documents in the order they stood; `current` lends its columns. */
 export function joinedAreas(areas: readonly PaneArea[], current: PaneArea): PaneArea {
-  return { ...current, ...firstArea(areas.flatMap(({ band }) => band), current.active), wanted: current.wanted, beside: current.beside };
+  return { ...current, ...firstArea(areas.flatMap(({ band }) => band), current.active), wanted: current.wanted, beside: current.beside, narrow: current.narrow };
 }

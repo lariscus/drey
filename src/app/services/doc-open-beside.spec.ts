@@ -109,6 +109,16 @@ describe('open beside: the explicit request for a second column', () => {
     expect(pager.count()).toBe(1);
   });
 
+  it('a number of columns set with the slider stays when a document in one of them is closed', async () => {
+    pager.setAreaWidth(1700); // two readable columns, four of 420 px
+    for (const name of ['a.md', 'b.md', 'c.md', 'd.md']) {
+      await open(name);
+    }
+    pager.current().setColumns(3);
+    await editor.closeTab(key('d.md'));
+    expect(pager.count()).toBe(3);
+  });
+
   it('closing a tab out of view leaves the pair', async () => {
     await open('x.md');
     await open('a.md');
