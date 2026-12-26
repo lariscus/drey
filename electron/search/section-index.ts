@@ -181,6 +181,18 @@ export class SectionIndex extends ShownIndexes<VaultIndex> {
     return sortedVocabulary(counts);
   }
 
+  /** The tags of one vault note by note, notes without one left out; empty while the vault has no index. */
+  tagsByNote(vaultId: string): ReadonlyMap<string, readonly string[]> {
+    const notes = new Map<string, readonly string[]>();
+    for (const [path, records] of this.get(vaultId)?.files() ?? []) {
+      const tags = new Set(records.flatMap((record) => record.tags));
+      if (tags.size > 0) {
+        notes.set(path, [...tags]);
+      }
+    }
+    return notes;
+  }
+
   /**
    * The records per file of each vault a scope names: no scope is the active vault, `all` every vault of the workspace.
    */

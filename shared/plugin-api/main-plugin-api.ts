@@ -32,6 +32,7 @@ import type { OpenTabChange, OpenTabOutcome } from '../change-in-tab';
 import type { CompanionLayersProvider } from './companion';
 import type { CommandRunner } from './command-runner';
 import type { ConversationToolProvider } from './conversation-tools';
+import type { GuideEntry, PluginGuide } from './guides';
 import type { AskOptions, PickFileOptions } from './dialogs';
 import type {
   SectionSearchPage,
@@ -200,6 +201,11 @@ export interface SectionSearchProvider {
   vocabulary(): readonly TagEntry[];
   /** SDK 1.226: the vocabulary of one vault. Absent = the provider tells no vault apart. */
   vocabularyOf?(vaultId: string): readonly TagEntry[];
+  /**
+   * SDK 1.242: the tags of one vault note by note, as far as it is indexed, notes without a tag left out. It asks no
+   * access list, like the vocabulary: who shows a tag to a model judges the notes that carry it (`ctx.vault.judgeRead`).
+   */
+  tagsByNote?(vaultId: string): ReadonlyMap<string, readonly string[]>;
   /**
    * The tag styles the provider knows about; read only while no plugin gave
    * its own through `ctx.search.registerTagStyles` (SDK 1.226).
@@ -611,6 +617,11 @@ export interface MainChatOptions {
    * `vaultToolsScope` reaches a vault and `tools.vault.write` is `auto` (its calls are not asked). The call's own `tools` and the vault set win a shared name.
    */
   readonly toolGroups?: readonly string[] | 'all';
+  /**
+   * SDK 1.242 (ADR-0175): the call may read the guides (`ctx.guides`) with `guide_read`. The caller puts their list into
+   * its prompt, only while `ctx.llm.toolSpecs` names the tool. They are read for the vaults of `vaultToolsScope`.
+   */
+  readonly guides?: true;
   /**
    * How many rounds of tool calls this call may take. Absent: the user's
    * setting (`tools.maxRounds`, SDK 1.23). When the budget is used up the
@@ -1177,6 +1188,16 @@ export interface MainPluginContext {
    */
   readonly comments: {
     registerDocuments(source: CommentDocumentSource): Unsubscribe;
+  };
+
+  /**
+   * SDK 1.242 (ADR-0175): guides, the instructions a model reads when it needs them. `register` offers one of the
+   * plugin's; it goes with the plugin, so a plugin that is off is not mentioned. `list` gives all guides there are now,
+   * the base's first and the others by id, for the prompt of a call with `MainChatOptions.guides`.
+   */
+  readonly guides: {
+    register(guide: PluginGuide): Unsubscribe;
+    list(): readonly GuideEntry[];
   };
 
   /**

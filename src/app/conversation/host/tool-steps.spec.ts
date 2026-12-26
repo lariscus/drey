@@ -20,6 +20,12 @@ describe('tool steps (req-417)', () => {
     expect(stepIcon('something_new')).toBe('circle-check');
   });
 
+  it('says that a guide was read', () => {
+    expect(stepSummary(t, ['guide_read'])).toBe('Read a guide');
+    expect(stepSummary(t, ['guide_read', 'guide_read'])).toBe('Read 2 guides');
+    expect([stepIcon('guide_read'), stepVerb(t, 'guide_read')]).toEqual(['book-open', 'Read a guide']);
+  });
+
   it('counts an edit that waits as a suggestion as "Suggested"', () => {
     expect(stepKind('vault_edit', 'Edited a.md: 1 replacement at line 3. It is not written into the note: it waits as 1 suggestion ("A").')).toBe('__suggested');
     expect(stepKind('vault_edit', 'Edited a.md: 1 replacement at line 3. It is not written into the note: it waits as one change in 2 places ("A", "B") for the owner to accept, reject or answer in one click.')).toBe('__suggested');

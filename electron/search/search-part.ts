@@ -66,6 +66,7 @@ function providerOver(ctx: MainPluginContext, index: SectionIndex, sections: Sec
     },
     vocabulary: () => index.getVocabulary(),
     vocabularyOf: (vaultId) => index.vocabularyFor(vaultId),
+    tagsByNote: (vaultId) => index.tagsByNote(vaultId),
   };
 }
 

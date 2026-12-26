@@ -32,6 +32,7 @@ export type {
 } from './view-proposal';
 
 export type { ConversationToolProvider } from './conversation-tools';
+export type { GuideEntry, GuideRequest, PluginGuide } from './guides';
 
 // SDK 1.228 (ADR-0158): what the owner says about an element of a web page.
 export type { ElementNote, ElementNoteOutcome, ElementNoteReceiver, ElementNotesApi, ElementSourceHint, PageElement } from './element-note';

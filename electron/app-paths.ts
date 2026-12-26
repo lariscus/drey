@@ -17,6 +17,9 @@ export const rendererDevServerUrl = process.env['DREY_RENDERER_URL'];
 
 export const rendererDistDir = path.join(__dirname, '../../dist/drey/browser');
 
+/** The user manual: a copy lies beside the built renderer (`scripts/sync-manual.mjs`), and in `public` before the first build. */
+export const manualFiles: readonly string[] = [path.join(rendererDistDir, 'manual/manual.md'), path.join(__dirname, '../../public/manual/manual.md')];
+
 /** The page of the quick capture slip (`apps/quick-capture`), built by `scripts/bundle-preload.mjs`. */
 export const captureDistDir = path.join(__dirname, '../quick-capture');
 

@@ -33,6 +33,15 @@ const search = (index: SectionIndex, query: TagSearchQuery, scope: SectionSearch
 
 const tags = (index: SectionIndex): string[] => index.getVocabulary().map((e) => e.tag);
 
+describe('the tags note by note', () => {
+  it('names each tag of a note once, leaves out notes without one, and knows no other vault', async () => {
+    const index = makeIndex({ 'a.md': '# A #one\n## B #two #one\n', 'plain.md': '# No tag\n' });
+    await index.requestRebuild(V);
+    expect([...index.tagsByNote(V)]).toEqual([['a.md', ['one', 'two']]]);
+    expect(index.tagsByNote('vault-b').size).toBe(0);
+  });
+});
+
 describe('SectionIndex templates exclusion', () => {
   it('excludes both the literal templates/ folder and the configured one', async () => {
     const index = makeIndex(FILES, () => 'meta/templates');

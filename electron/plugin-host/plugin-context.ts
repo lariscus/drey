@@ -232,6 +232,7 @@ export function buildLlmContext(
     | 'repoTools'
     | 'readPoint'
     | 'conversationTools'
+    | 'guides'
     | 'log'
   >,
   companion: CompanionGuard = NO_COMPANION,

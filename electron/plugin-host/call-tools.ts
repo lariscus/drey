@@ -8,6 +8,7 @@ import type { MainPluginContext } from '../../shared/plugin-api';
 import { companionSignature } from '../../shared/review';
 import { i18n } from '../../shared/i18n';
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '../../packages/web-tools/src';
+import { GUIDE_READ_TOOL, guideReadSpec } from '../../shared/guides';
 import { REPO_TOOL_NAMES } from '../../shared/repo-tools';
 import { TASKS_LIST_TOOL_NAME } from '../../shared/tasks-list-tool';
 import { GivenTexts, VAULT_TOOL_NAMES, nobodyToAsk, stepSession, withForeignSources } from '../../shared/vault-tools';
@@ -147,7 +148,7 @@ export const NO_COMPANION: CompanionGuard = { readOnlyPaths: () => [] };
 
 /** What `ctx.llm.chat` and `ctx.llm.toolSpecs` both read of a call's options (SDK 1.96). */
 export type ChatOptions = Parameters<MainPluginContext['llm']['chat']>[1];
-export type ToolDeps = Pick<PluginHostDeps, 'appConfig' | 'vaultManager' | 'vaultTools' | 'assistantToolbox' | 'repoTools' | 'readPoint' | 'conversationTools' | 'turnProject' | 'log'>;
+export type ToolDeps = Pick<PluginHostDeps, 'appConfig' | 'vaultManager' | 'vaultTools' | 'assistantToolbox' | 'repoTools' | 'readPoint' | 'conversationTools' | 'guides' | 'turnProject' | 'log'>;
 
 /** A call's tools: the merged definitions, and the dispatcher that runs each name where it was offered from. */
 export interface CallTools {
@@ -243,11 +244,13 @@ interface Offered {
   readonly repos: ReturnType<NonNullable<ToolDeps['repoTools']>['repositories']>;
   readonly grouped: CallGroupTools | null;
   readonly externalSpecs: readonly ToolSpec[];
+  /** ADR-0175: the tool that reads a guide, while there is one. */
+  readonly guideSpecs: readonly ToolSpec[];
   readonly merged: readonly ToolSpec[];
 }
 
 /**
- * The names of the vault, repository and web tools are Drey's own in every call, also in one they do not ride: a tool
+ * The names of the vault, repository, web and guide tools are Drey's own in every call, also in one they do not ride: a tool
  * under such a name would answer past the read check or the approval. `tasks_list` is no part of the vault set for a
  * model; the Assistant brings its own.
  */
@@ -256,6 +259,7 @@ const DREY_NAMES: ReadonlySet<string> = new Set([
   ...REPO_TOOL_NAMES,
   WEB_FETCH_TOOL_NAME,
   WEB_SEARCH_TOOL_NAME,
+  GUIDE_READ_TOOL,
 ]);
 
 /** The plugin's own tools of the call, without one that takes the name of a tool of Drey's. */
@@ -289,8 +293,9 @@ function offered(deps: ToolDeps, options: ChatOptions, reader: CallReader, vault
   const taken = new Set([...pluginNames, ...vaultSpecs, ...repoSpecs, ...(grouped?.specs ?? [])].map((spec) => (typeof spec === 'string' ? spec : spec.name)));
   const toolbox = deps.assistantToolbox;
   const externalSpecs = options?.externalTools === true && toolbox !== undefined ? toolbox.specs().filter((spec) => !taken.has(spec.name)) : [];
-  const merged = [...pluginTools, ...vaultSpecs, ...repoSpecs, ...(grouped?.specs ?? []), ...externalSpecs];
-  return { pluginNames, vaultSpecs, repoSpecs, repos, grouped, externalSpecs, merged };
+  const guideSpecs = options?.guides === true && (deps.guides?.list().length ?? 0) > 0 ? [guideReadSpec()] : [];
+  const merged = [...pluginTools, ...vaultSpecs, ...repoSpecs, ...guideSpecs, ...(grouped?.specs ?? []), ...externalSpecs];
+  return { pluginNames, vaultSpecs, repoSpecs, repos, grouped, externalSpecs, guideSpecs, merged };
 }
 
 /** Why a writing group's call does not run: never in a bound conversation, and after text from others only when the owner agrees. */
@@ -312,6 +317,14 @@ function argsShown(argsJson: string): Record<string, unknown> {
   } catch {
     return { arguments: argsJson };
   }
+}
+
+/** The vaults a guide may speak about: the scope of the vault tools, all of the call's vaults where it names none. */
+function guideVaults(options: ChatOptions, vault: VaultCallOptions): readonly string[] {
+  if (options?.vaultTools !== true) {
+    return [];
+  }
+  return options.vaultToolsScope ?? (vault.reach?.vaults ?? []).map(({ id }) => id);
 }
 
 const offers = (specs: readonly ToolSpec[], name: string): boolean => specs.some((spec) => spec.name === name);
@@ -357,6 +370,9 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
       const { text, source } = await deps.assistantToolbox.runResult(name, argsJson, callSignal);
       await reads.add(source === undefined ? [] : [source]);
       return text;
+    }
+    if (deps.guides !== undefined && offers(tools.guideSpecs, name)) {
+      return deps.guides.read({ argsJson, vaultIds: guideVaults(options, vaultOptions), signal: callSignal ?? signal });
     }
     if (offers(tools.vaultSpecs, name)) {
       return reporting({ name, argsJson, readPrivate, reads }, runVaultToolResult(deps.vaultTools, name, argsJson, vaultOptions));
