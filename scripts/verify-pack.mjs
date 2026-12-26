@@ -116,6 +116,10 @@ if (fs.existsSync(asarPath)) {
     }
   }
   check('asar: browser renderer css', listed.includes('dist-electron/plugins/browser/renderer/browser.css'));
+  // The Assistant's tabs (ADR-0177): what drives a page is there, what a test may switch on is not.
+  check('asar: playwright-core', ['lib/coreBundle.js', 'lib/utilsBundle.js', 'LICENSE', 'NOTICE'].every((file) => listed.includes(`node_modules/playwright-core/${file}`)));
+  check('asar: playwright-core without its viewer and tools', !listed.some((p) => /^node_modules\/playwright-core\/(lib\/(vite|tools)|bin|types)\//.test(p)));
+  check('asar: no sites of a test', !listed.includes('dist-electron/electron/web-tabs/test-sites.js'));
   // The in-app user manual (Help menu): markdown + at least one screenshot
   // in the packaged renderer output.
   check(
