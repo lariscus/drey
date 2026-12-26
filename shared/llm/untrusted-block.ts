@@ -31,6 +31,19 @@ export function untrustedBlock(source: UntrustedSource, origin: string, text: st
   return `${OPEN} source="${source}" origin="${where}">\n${SAYS[source]}\n${safe}\n${CLOSE}`;
 }
 
+/** The first `max` characters of a text that holds such blocks: a block the cut goes through is closed, one whose opening tag it cuts is left out. */
+export function cutWithBlocks(text: string, max: number): string {
+  if (text.length <= max) {
+    return text;
+  }
+  const head = text.slice(0, max);
+  const open = head.lastIndexOf(OPEN);
+  if (open <= head.lastIndexOf(CLOSE)) {
+    return head;
+  }
+  return head.indexOf('\n', open) < 0 ? head.slice(0, open).trimEnd() : `${head.replace(/<[^\s<>]*$/, '').trimEnd()}\n${CLOSE}`;
+}
+
 /**
  * A tool result as such a block, held to the limit of every tool result: the text is shortened, never the block. A
  * block cut from outside would lose its closing tag, and whatever follows in the prompt would count as inside it.

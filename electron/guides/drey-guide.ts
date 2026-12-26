@@ -7,15 +7,19 @@ import type { PluginGuide } from '../../shared/plugin-api';
 
 /** What the text reads of the running Drey. Folder names are the owner's words. */
 export interface DreyFacts {
-  /** The folders of the open workspace's main folder, relative to it. */
-  readonly folders: { readonly daily: string; readonly templates: string; readonly prompts: string; readonly chats: string };
-  /** The notes folder beside every project, when one is chosen. */
-  readonly notes: { readonly vaultId: string; readonly name: string; readonly daily: string; readonly templates: string } | null;
+  /** The folders of the open workspace's main folder, relative to it; null: one that not every model may read, which is not named. */
+  readonly folders: { readonly daily: string | null; readonly templates: string | null; readonly prompts: string | null; readonly chats: string | null };
+  /** The notes folder beside every project, when one is chosen; its name and folders null as above. */
+  readonly notes: { readonly vaultId: string; readonly name: string | null; readonly daily: string | null; readonly templates: string | null } | null;
   /** The plugins that run now. */
   readonly plugins: readonly { readonly name: string; readonly description?: string }[];
 }
 
 const PLUGIN_LINE_MAX = 160;
+const PLUGIN_NAME_MAX = 60;
+
+const UNNAMED = 'a folder that not every model may read, so it is not named here';
+const DAY = '<year>/<month>/<YYYY-MM-DD>.md';
 
 const WHAT = `# Drey
 
@@ -43,25 +47,36 @@ const CAN = `## What you can do
 - In this conversation you can do exactly what your tools do. What none of them does, you cannot do: say so, and tell the owner where he does it himself (guide \`manual\`).
 - You cannot change settings, install or switch on plugins, or open another workspace.
 - Folders are open to you as the owner set it (*Allow*, *Private*, *Deny*, in Settings, Workspace, *Assistant access*). A refusal of a tool is his decision: do not look for a way around it. Never guess what a closed folder holds.
-- Whether a change is written at once, proposed or asked first is also his setting (Settings, Assistant, *Tools*). A deletion is always asked.
+- What becomes of a change you make stands in the descriptions of your tools and in their answers. The owner can set for the Assistant whether it may change notes, and whether a new note or a move is asked first (Settings, Assistant, *Tools*), and for other programs whether he is asked before each change (Settings, MCP server). A deletion is always asked.
 - Settings pages: Appearance, Assistant, Daily notes, Keyboard shortcuts, MCP server, Spelling, Workspace, Panels and plugins, About, and a page of its own for some plugins, such as Tags.`;
 
 function foldersBlock({ folders, notes }: DreyFacts, vaultIds: readonly string[]): string {
+  const at = (folder: string | null, below = ''): string => (folder === null ? UNNAMED : `${folder}/${below}`);
   const lines = [
-    `daily notes: ${folders.daily}/<year>/<month>/<YYYY-MM-DD>.md`,
-    `templates: ${folders.templates}/`,
-    `saved prompts: ${folders.prompts}/`,
-    `chats with the Assistant: ${folders.chats}/`,
+    `daily notes: ${at(folders.daily, DAY)}`,
+    `templates: ${at(folders.templates)}`,
+    `saved prompts: ${at(folders.prompts)}`,
+    `chats with the Assistant: ${at(folders.chats)}`,
   ];
-  // Only for a call that reaches the notes folder: its name is one of the owner's vaults.
-  if (notes !== null && vaultIds.includes(notes.vaultId)) {
-    lines.push(`new daily notes go to the notes folder "${notes.name}" (vault \`${notes.vaultId}\`) instead: ${notes.daily}/<year>/<month>/<YYYY-MM-DD>.md, its templates are in ${notes.templates}/`);
+  const reached = notes !== null && vaultIds.includes(notes.vaultId);
+  // Its name is one of the owner's vaults: only for a call that reaches it, and when every model may read there.
+  if (reached && notes.name !== null) {
+    lines.push(`new daily notes go to the notes folder "${notes.name}" (vault \`${notes.vaultId}\`) instead: ${at(notes.daily, DAY)}`, `templates of the notes folder: ${at(notes.templates)}`);
   }
-  return `The folders Drey itself uses, in the main folder:\n${untrustedBlock('vault', 'folder names', lines.join('\n'))}`;
+  const block = `The folders Drey itself uses, in the main folder:\n${untrustedBlock('vault', 'folder names', lines.join('\n'))}`;
+  if (notes === null || (reached && notes.name !== null)) {
+    return block;
+  }
+  return `${block}\n\nNew daily notes do not go to the main folder but to ${reached ? UNNAMED : 'a folder that this conversation does not reach'}.`;
+}
+
+/** Words of a manifest as a part of one line. */
+function short(text: string, max: number): string {
+  return text.replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
 function pluginLines(plugins: DreyFacts['plugins']): string {
-  const lines = plugins.map(({ name, description }) => `- ${name}${description === undefined ? '' : `: ${description.replace(/\s+/g, ' ').slice(0, PLUGIN_LINE_MAX)}`}`);
+  const lines = plugins.map(({ name, description }) => `- ${short(name, PLUGIN_NAME_MAX)}${description === undefined ? '' : `: ${short(description, PLUGIN_LINE_MAX)}`}`);
   return `## Plugins that are on\n\nWhat a plugin does is for the owner; you use one only through a tool. A plugin that is not listed is off or not installed.\n\n${lines.length === 0 ? 'None.' : lines.join('\n')}`;
 }
 

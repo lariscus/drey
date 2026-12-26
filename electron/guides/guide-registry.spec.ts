@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GUIDE_LIST_MAX_CHARS, guideLines } from '../../shared/guides';
+import { untrustedBlock } from '../../shared/llm';
 import { guideMcpTools } from './guide-mcp';
 import { GUIDE_TEXT_MAX_CHARS, GuideRegistry } from './guide-registry';
 
@@ -48,6 +49,12 @@ describe('GuideRegistry', () => {
     const text = await read(guides, { id: 'book', chapter: 7 });
     expect(asked).toEqual({ vaultIds: ['v1'], chapter: '7' });
     expect(text).toMatch(new RegExp(`x\\n\\[cut after ${GUIDE_TEXT_MAX_CHARS} of ${GUIDE_TEXT_MAX_CHARS + 5} characters\\]$`));
+  });
+
+  it('closes the data block a cut goes through', async () => {
+    const { guides } = registry();
+    guides.register('a', guide('book', untrustedBlock('vault', 'names', 'x'.repeat(GUIDE_TEXT_MAX_CHARS))));
+    expect(await read(guides, { id: 'book' })).toMatch(/x\n<\/untrusted>\n\[cut after/);
   });
 
   it('answers a text that is none as a failure, and rejects when the caller cancels', async () => {

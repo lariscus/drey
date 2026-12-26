@@ -16,7 +16,7 @@ A task is one line in a note. There is no other place for it: the Tasks panel li
 - Done: put x into the box and ✅ with the day it was done at the end of the line. To open it again, take out both.
 - The rest of the line is what is to be done: one thing, short, and understandable without the text around it.
 - A task takes the #tags of the section it stands in, and one written on its own line. That is how a person or a topic is given to it: put the tag on the line when it is not the section's.
-- There are no repeating tasks and no reminder for a single one. Once a day Drey says how many are due.
+- There are no repeating tasks and no reminder for a single one. Once a day, while it runs, Drey says how many are due or overdue, unless the owner switched that off.
 - Tasks in a code block and in the templates folder do not count.
 
 When the owner asks to mark one as done, change only its line, and leave its words as they are.`;

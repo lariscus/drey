@@ -5,6 +5,7 @@
  * `Error:` line for the model and a line in the log for the user.
  */
 import { GUIDE_ID, GUIDE_LIST_ID, whenLine } from '../../shared/guides';
+import { cutWithBlocks } from '../../shared/llm';
 import type { GuideEntry, PluginGuide } from '../../shared/plugin-api';
 import { raceSignal } from '../../shared/vault-tools';
 
@@ -127,9 +128,9 @@ export class GuideRegistry {
   }
 }
 
-/** The text as the model gets it: past {@link GUIDE_TEXT_MAX_CHARS} its head and a line that says so. */
+/** The text as the model gets it: past {@link GUIDE_TEXT_MAX_CHARS} its head, a data block in it closed, and a line that says so. */
 function capped(text: string): string {
-  return text.length <= GUIDE_TEXT_MAX_CHARS ? text : `${text.slice(0, GUIDE_TEXT_MAX_CHARS)}\n[cut after ${GUIDE_TEXT_MAX_CHARS} of ${text.length} characters]`;
+  return text.length <= GUIDE_TEXT_MAX_CHARS ? text : `${cutWithBlocks(text, GUIDE_TEXT_MAX_CHARS)}\n[cut after ${GUIDE_TEXT_MAX_CHARS} of ${text.length} characters]`;
 }
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
