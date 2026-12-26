@@ -1,3 +1,4 @@
+import type { AcceptOutcome, AcceptRequest } from '../../../shared/ipc/change-steps';
 import type { CommentsLeftEvent } from '../../../shared/ipc-api';
 import { applySidecarOps, MrsfSidecar, type AppliedOps, type SidecarOp } from '../../../shared/review';
 
@@ -15,10 +16,14 @@ export class ReviewBridge {
   /** Set: the next write fails with it. */
   failure: Error | null = null;
 
+  /** What main does with accepted proposals. */
+  accept: (request: AcceptRequest) => AcceptOutcome = () => ({ kind: 'not-written' });
+
   /** Main says that a move left comments behind. */
   leftBehind: (left: CommentsLeftEvent) => void = () => undefined;
 
   readonly api = {
+    acceptProposed: async (request: AcceptRequest): Promise<AcceptOutcome> => this.accept(request),
     readVaultFileIfPresent: async (path: string): Promise<{ content: string; modifiedMs: number } | null> => {
       const content = this.notes.get(path);
       return content === undefined ? null : { content, modifiedMs: 1 };

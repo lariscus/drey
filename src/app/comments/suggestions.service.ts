@@ -1,4 +1,5 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Injector, inject } from '@angular/core';
+import { sameChange, standsAlready } from '../../../shared/change-blocks';
 import { EditorService } from '../services/editor.service';
 import { docKey, takesNoText } from '../services/open-doc';
 import { canCarryReview, isSuggestion, proposalOf, type ChangeWrite } from '../../../shared/review';
@@ -7,17 +8,14 @@ import { I18nService } from '../i18n';
 import { ToastService } from '../states';
 import type { ClosedNote } from './closed-note';
 import { CommentsService } from './comments.service';
+import { ProposalsService } from './proposals';
 import type { PlaceEdit, ReviewDoc } from './review-doc';
 
 /**
- * The Assistant's changes on the open note (ADR-0113, req-404, req-830):
- * accept puts every place of a change into the note's tab as one ordinary,
- * unsaved edit (Ctrl+Z takes it back, Ctrl+S saves through the guarded
- * save) — whole or not at all: a change one of whose places no longer fits
- * the text is not applied, stays open and says so (detached), and only
- * Reject is left for it (D-280) — reject settles it, *Accept all* / *Reject all* do every open one
- * at once, and a reply on a change goes back to the Assistant with the
- * note bar's *Send to Pia* (req-849), and she rewrites that change. Nothing here writes the note on disk.
+ * The changes on a note as the rest of the app asks for them (ADR-0113, req-404, req-830): a plugin proposes a text or
+ * takes every open change of a note that is open, the cards and the comments menu accept and reject by thread. What a
+ * press on a proposal does is `proposals/proposals.service.ts`; a reply on a change goes back to the Assistant with the
+ * note bar's *Send to Pia* (req-849), and she rewrites that change.
  */
 @Injectable({ providedIn: 'root' })
 export class SuggestionsService {
@@ -25,31 +23,12 @@ export class SuggestionsService {
   private readonly editor = inject(EditorService);
   private readonly i18n = inject(I18nService);
   private readonly toasts = inject(ToastService);
+  private readonly injector = inject(Injector);
 
   /** `key` names the note the changes belong to (req-831: the lane of a side column's note); the active one by default. */
   async accept(ids: readonly string[], key: string | null = this.comments.currentKey()): Promise<void> {
-    const shown = this.shown(key);
-    // Read first: what he accepts must still be what the file proposes, or its text goes into the note for nothing.
-    const review = key === null ? undefined : await this.comments.latest(key);
-    const view = key === null ? undefined : this.comments.viewOf(key);
-    if (key === null || review === undefined || !review.writable || view === undefined || this.editor.takesNoText(key)) {
-      return;
-    }
-    const { kept: changes, settled, refused } = planAcceptance(review, this.asShown(review, ids, shown), view.state.doc.toString());
-    if (refused.length > 0) {
-      // A change that no longer fits stays open, detached: its card says so.
-      this.comments.refresh(key);
-    }
-    if (changes.length === 0) {
-      return;
-    }
-    // One transaction: Accept all is one undo step, and the changes all address the same document.
-    view.dispatch({ changes, userEvent: 'input.suggestion' });
-    for (const id of settled) {
-      review.settle(id, 'accepted');
-      this.comments.closeReply(id);
-    }
-    await this.comments.persist(key);
+    const proposals = this.injector.get(ProposalsService);
+    await (key === null ? undefined : proposals.accept(key, proposals.idsOf(key, ids)));
   }
 
   /** What each change of the note proposes as it is drawn now; null: the note's comments are not drawn yet. */
@@ -74,18 +53,9 @@ export class SuggestionsService {
     return ids.filter((id) => !changed.has(id));
   }
 
-  /** Settles the open changes among `ids`; a suggestion of another tool, or one settled by now, stays as it is. */
   async reject(ids: readonly string[], key: string | null = this.comments.currentKey()): Promise<void> {
-    const review = key === null ? null : this.comments.loadedFor(key);
-    if (key === null || review === null) {
-      return;
-    }
-    const open = new Set(openChangeIds(review));
-    for (const id of ids.filter((one) => open.has(one))) {
-      review.settle(id, 'rejected');
-      this.comments.closeReply(id);
-    }
-    await this.comments.persist(key);
+    const proposals = this.injector.get(ProposalsService);
+    await (key === null ? undefined : proposals.reject(key, proposals.idsOf(key, ids)));
   }
 
   /** The open changes of the active note, in document order — one id per change, whatever its places. */
@@ -183,13 +153,15 @@ export class SuggestionsService {
         }
         this.editor.updateBuffer(key, text);
       }
+    }
+    if (settled.length > 0) {
       for (const id of settled) {
         review.settle(id, 'accepted');
       }
       await this.comments.persist(key);
     }
     const comments = review.threads().filter((t) => !t.root.resolved && !isSuggestion(t.root)).length;
-    return { accepted: kept.length === 0 ? 0 : settled.length, comments };
+    return { accepted: settled.length, comments };
   }
 
   /** SDK 1.106 (req-654): how many open changes a note's sidecar holds — the release's foot counts them. */
@@ -223,16 +195,20 @@ function openChangeIds(review: ReviewDoc, placed = false): string[] {
  * The edits accepting `ids` makes to `buffer`, and the changes that go in
  * whole: every place of a change (req-830), in one undo step. A change with a
  * place that no longer fits the text (`refused`, D-280)
- * or that overlaps an earlier edit cannot go in: it stays open, never in part.
+ * or that overlaps an earlier edit cannot go in: it stays open, never in part. One whose text the note has already, or
+ * that brings the same as an earlier one, is settled and puts nothing in a second time.
  */
 function planAcceptance(review: ReviewDoc, ids: Iterable<string>, buffer: string): { kept: PlaceEdit[]; settled: string[]; refused: string[] } {
   const changes: { id: string; places: PlaceEdit[] }[] = [];
   const refused: string[] = [];
   const placed = new Set(openChangeIds(review, true));
+  const twice: string[] = [];
   for (const id of ids) {
     const open = placed.has(id);
     const places = review.changesFor(id, buffer);
-    if (places !== null) {
+    if (places !== null && (standsAlready(buffer, places) || changes.some((one) => sameChange(buffer, one.places, places)))) {
+      twice.push(id);
+    } else if (places !== null) {
       changes.push({ id, places });
     } else if (open) {
       refused.push(id);
@@ -256,5 +232,5 @@ function planAcceptance(review: ReviewDoc, ids: Iterable<string>, buffer: string
     }
   }
   kept.sort((a, b) => a.from - b.from || a.to - b.to);
-  return { kept, settled, refused };
+  return { kept, settled: [...settled, ...twice], refused };
 }

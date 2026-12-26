@@ -1,6 +1,6 @@
-import { buildThreads, isSuggestion, lineAt, lineStarts, placesOf, proposeTrackedChanges, reopenBlock, sectionAt, writeChange } from '../../../shared/review';
+import { buildThreads, isSuggestion, lineAt, lineStarts, placesOf, placesSaying, proposeTrackedChanges, reopenBlock, sectionAt, settlePlaces, writeChange } from '../../../shared/review';
 import { applyOpsTo, MrsfSidecar, newCommentId, mrsfTimestamp, spanOf, type SuggestionOutcome, type MissedOp, type MrsfComment, type MrsfReadFailure, type SidecarOp } from '../../../shared/review';
-import type { ChangeWrite, EditorPlaces, HeldSpan, ReopenBlock } from '../../../shared/review';
+import type { ChangePlace, ChangeWrite, EditorPlaces, HeldSpan, ReopenBlock } from '../../../shared/review';
 import type { ReviewMark } from '@markdown-surface/review-marks';
 import { confirmedPlaces, detachedAll, heldChanges, mapHeld, placeAll, placeEdits, refind, rekeyed, type PlaceEdit, type ThreadPlace } from './change-fit';
 import { syncPatch } from './review-sync';
@@ -158,6 +158,47 @@ export class ReviewDoc {
     this.places.set(id, at);
     this.waiting.delete(id);
     return placeEdits(places, at);
+  }
+
+  /**
+   * The places of an open change one by one, for each is decided on its own: the edit it makes to `buffer`, or `null`
+   * and where it stood last when its text reads differently now, whatever became of the others.
+   */
+  partsOf(id: string, buffer: string): readonly { readonly place: ChangePlace; readonly edit: PlaceEdit | null; readonly heldAt: number }[] {
+    const root = this.sidecar?.find(id);
+    const places = root === undefined ? [] : placesOf(root);
+    const all = this.changesFor(id, buffer);
+    if (all !== null) {
+      return places.map((place, i) => ({ place, edit: all[i]!, heldAt: all[i]!.from }));
+    }
+    const taken: PlaceEdit[] = [];
+    return places.map((place, i) => {
+      const held = this.waiting.get(id)?.[i];
+      const edit = this.editOf(place, buffer, held);
+      const free = edit !== null && !taken.some((one) => one.from === edit.from && one.to === edit.to);
+      if (free) {
+        taken.push(edit);
+      }
+      return { place, edit: free ? edit : null, heldAt: held?.from ?? 0 };
+    });
+  }
+
+  /** The edit one place makes to `buffer`; `null` when its text does not stand there. */
+  editOf(place: ChangePlace, buffer: string, held?: ThreadPlace): PlaceEdit | null {
+    const at = confirmedPlaces([place], buffer, [held]);
+    return at === null ? null : placeEdits([place], at)[0]!;
+  }
+
+  /** Settles the places of an open change that say `words`; `false`: they are not all there any more, and nothing is settled. */
+  settlePart(id: string, words: readonly string[], outcome: SuggestionOutcome, buffer: string): boolean {
+    const root = this.sidecar?.find(id);
+    const places = root === undefined || root.resolved ? null : placesSaying(root, words);
+    if (places === null) {
+      return false;
+    }
+    settlePlaces(this.ensureSidecar(), id, places, outcome);
+    this.reanchorAll(buffer);
+    return true;
   }
 
   /** The heading of the section a thread's first place lies in (`''` before the first heading or when detached). */

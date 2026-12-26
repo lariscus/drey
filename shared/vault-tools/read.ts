@@ -11,6 +11,7 @@ import { currentText } from './current-text';
 import type { GivenTexts } from './given';
 import { ToolScope } from './scope';
 import { fail, McpToolResult, ok, refuse, VaultToolDeps } from './types';
+import { waitingBeside } from './waiting';
 
 export const READ_DEFAULT_LINES = 400;
 export const READ_MAX_LINES = 1000;
@@ -94,8 +95,9 @@ export async function vaultRead(
   const lines = content.split('\n');
   // A file ends with a line break: the empty piece after it is not a line.
   const total = lines.length > 1 && lines[lines.length - 1] === '' ? lines.length - 1 : lines.length;
+  const waiting = await waitingBeside(deps, scope, { vaultId: target.id, path, current });
   if (content === '') {
-    return ok(`${path} is empty.`);
+    return ok(`${path} is empty.${waiting}`);
   }
 
   let from = positiveInt(args['start_line']) ?? 1;
@@ -143,5 +145,5 @@ export async function vaultRead(
     : last < total
       ? `[${path}${section} — lines ${from}–${last} of ${total}. Continue with start_line=${last + 1}.]`
       : `[${path}${section} — lines ${from}–${last} of ${total}, the end of the file.]`;
-  return ok(`${out.join('\n')}\n${footer}`);
+  return ok(`${out.join('\n')}\n${footer}${waiting}`);
 }

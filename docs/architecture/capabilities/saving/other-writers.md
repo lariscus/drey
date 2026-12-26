@@ -122,7 +122,7 @@ sequenceDiagram
 
 A model in Drey always sees the text of the tab, including what you have not saved. So it does not answer about an old state. A change that goes through the tab is saved from there like one of yours, with the same check and the same question. Only where the tab already held unsaved text, a change you asked for stays unsaved with it. The history lists it as a change by the Assistant. The tab takes the change only while it holds the text the change was made from. If you typed in between, nothing is changed and the model reads again. After the save, `OpenDocsBridgeService` looks whether the saved text holds the change: you may have been asked and have chosen the version on disk. Then the model is told that its change is not in the note.
 
-A **suggested change** touches neither the tab nor the file. It is written into the note's comment file, and only *Accept* puts it into the tab, still unsaved. [Comments](../comments.md) has the details.
+A **suggested change** touches neither the tab nor the file. It is written into the note's comment file, and only *Accept* writes it, like a change you asked for: into the file, or into a tab that has unsaved typing. [Comments](../comments.md) has the details.
 
 A change to a file that is not open goes to `VaultManager.writeFile`, together with the time the file had when its text was read. If the file has another time by now, nothing is written, and the model is told to read it again. This also holds when no question was needed, and when the model only adds text at the end.
 

@@ -6,11 +6,11 @@ You ask the Assistant to tidy up your plan. When does it write into the note, wh
 
 You ask: "Make the snow rule in `Winter mode.md` more precise." You ordered this change, so the Assistant writes it into the note, and you read the finished text ([below](#a-change-you-asked-for)). You ask instead: "Review the plan." Now it finds things you did not ask it to change. So it does not write. It proposes, and the note stays as it is.
 
-**One proposal is one decision.** The Assistant renames *acorn* to *nut* in ten sentences. That is one suggested change with ten places, one reason and one click. You do not want to decide ten times on the same question.
+**You decide each place on its own.** The Assistant proposes a new opening and a shorter ending with one call. In the note these are two places, each with its own **Accept** and **Reject**, so you never accept a place you have not looked at. Only what cannot be parted shares one click: a sentence changed at two spots, or the cells of a new column. If it renames *acorn* to *nut* in ten sentences, these are ten places, and **Accept all** takes them together.
 
 **Every proposal says why.** A model that gives no reason is refused and has to try again. (A model without tools cannot give one. Its proposal carries your question instead, and after comments were sent no reason at all.) You decide by the reason, not by comparing words.
 
-**Accepting is an edit like your own.** The new words go into your tab, unsaved, and `Ctrl+Z` takes them back. Only your save brings them into the file.
+**Accepting writes the place, and the text before is kept.** The new words go into the note like a change you asked for, so the same bar above the note takes them back. If your tab has unsaved typing, it takes the words and stays unsaved.
 
 Not every change can wait like this. A new file, a moved one, a picture or a diagram has no text in which a proposal could be shown. Then the **write rule** counts: the setting that says whether models may change files, and whether Drey asks you before each change.
 
@@ -61,8 +61,8 @@ flowchart TB
     WC --> F[("Comment file")]
     F --> RD["ReviewDoc<br/>finds the places"]
     subgraph D["Deciding"]
-        RD --> SS["SuggestionsService<br/>accept, reject"]
-        SS --> T["Tab of the note"]
+        RD --> SS["ProposalsService<br/>places, accept, reject"]
+        SS -->|"the place, by the main process"| T["The note, and a step"]
     end
     SS -->|"the decision"| F
 ```
@@ -76,7 +76,10 @@ flowchart TB
 | `proposeTrackedChanges` | where a place begins and ends | which words are better |
 | `writeChange` | what happens to earlier open changes at the same passage | whether you accept |
 | `ReviewDoc` | whether a change still has its places. For a model without tools it also takes the way of the upper half | |
-| `SuggestionsService` | that everything goes in at once, and what is recorded | whether the tab is saved |
+| `waitingIn` | which places are one decision, whether the note has a text already, and which proposals say the same | what is written |
+| `ProposalsService` | what goes in with one click, and what is recorded | how a place is drawn |
+| `ChangeSteps.accept` | that the note still reads as on the screen, and that the text before is kept | which place |
+| `SuggestionsService` | the same for a card with a conversation, and for Build | |
 | `DiagramChangesService` | the same decisions for a diagram | |
 
 ## The flow
@@ -117,35 +120,47 @@ sequenceDiagram
 | a change of the same author, from an earlier question | the new one replaces it as a whole. The old one is kept as *superseded* among the settled threads, and its reason is put before the new one. Its places that the new change does not touch are no longer proposed |
 | a change of the same author, from the same question | the model corrects itself. What it replaces leaves no trace, except that the reason of a change it takes back whole goes into the new one |
 | a change of another author | refused. The model is told to ask you |
+| a change that brings the same text at the same place, blank lines apart | it stays one. The model is told that it waits already |
 | a suggestion that another program wrote | refused as well |
 
-Within one question the model builds on its own proposals: its second edit starts from the text with the first one in it. But if it reads the note, it gets the note, not its proposal.
+Within one question the model builds on its own proposals: its second edit starts from the text with the first one in it.
+
+### How a proposal looks
+
+It is drawn in the text, with the drawing of [a change you asked for](#a-change-you-asked-for), but the other way round: the old words are the note's own, the new ones are only drawn. A few words are struck with the new ones after them. A passage written anew stands in two boxes, *Now in the note* and *Proposed*. Under it is the reason with the two buttons. This works in a table and in Source mode as well.
+
+The drawing is always the same. Neither the pointer nor a click makes it larger, so the text does not move while you decide. The bar above the note counts what is open and leads from place to place.
+
+A question that the model can put as a choice between wordings stands under its passage, with one button for each answer. A remark without a wording is a comment, and so is a proposal you have talked about: both keep their card beside the text.
 
 ### You accept
 
 ```mermaid
 sequenceDiagram
     actor Y as You
-    participant S as SuggestionsService
+    participant S as ProposalsService
     participant F as Comment file
-    participant T as Tab
-    Y->>S: Accept
+    participant M as Main process
+    Y->>S: Accept this place
     S->>F: read once more
-    S->>S: is it still open? does every place stand?
+    S->>S: is it still open? does the place stand?
     alt yes
-        S->>T: all places in one step
-        S->>F: accepted
-        T-->>Y: new words, tab not saved
+        S->>M: the place, and the text on the screen
+        M->>M: does the note read so? keep it as a step
+        M-->>Y: the new words are in the note
+        S->>F: this place: accepted
     else no
-        S-->>Y: the card shows how it stands now
+        S-->>Y: the place shows how it stands now
     end
 ```
 
-**Accept** puts all places into the tab in one step, and one undo takes them all back. The file on disk is still the old one. The change stays recorded as accepted even if you undo it, and cannot be reopened. The words are in your hands from here on.
+**Accept** writes exactly the places of one decision. The rest of the same change goes on waiting: the comment file keeps the decided places as a settled record of their own (`settlePlaces`). A decision stays recorded as accepted even if you undo it, and cannot be reopened.
+
+**Nothing goes in twice.** `sameChange` and `standsAlready` compare the texts. If the note has the text by now, the place says so, and **Accept** only settles it. If two proposals bring the same section at the same place, the first one goes in and both are settled.
 
 **Reject** records the decision. The text is not touched. You can reopen a rejected or superseded change, unless another open change stands at its passage by now.
 
-**Accept all** takes every open change that still fits, in one step. A change that does not fit, or that overlaps another, stays open. **Reject all** rejects every open change that Drey wrote. A suggestion of another program stays.
+**Accept all** takes every open place that still fits, in one step. A place that does not fit, or that overlaps another, stays open. **Reject all** rejects every open change that Drey wrote. A suggestion of another program stays.
 
 **Build**, the button on a concept note that hands it to Crew, accepts everything that fits, whoever proposed it, as long as the new words are recorded in Drey's form (`isSuggestion`), and saves before the note is read. If the note has open changes but no tab, Build refuses, because an accepted change needs a tab.
 
@@ -153,15 +168,15 @@ sequenceDiagram
 
 | What happens | What becomes of the change |
 |---|---|
-| You edit the passage | It cannot be placed any more, only **Reject** is left. Undo your edit, and it is back |
+| You edit the passage | This place cannot be put in any more, and says so. Only **Reject** is left. The other places of the change still can. Undo your edit, and it is back |
 | A coding agent writes other words there | The same |
-| The model replaces the change while you read it, and you accept the old one | Nothing is accepted. The card changes, without a message |
-| The model takes back only some places of a change with several | The change keeps its card. If you had not seen that yet, **Accept** puts nothing into the note: Drey says so, the card shows the new form, and you decide again |
-| Somebody changes or removes this very proposal in the last moment, after Drey has read the file, and you accept | The words are already in the tab. The decision does not count, and Drey asks you to look again |
+| The model replaces or takes back a place while you read it, and you accept the old one | That place is not accepted, and Drey says so. What still reads the same goes in |
+| The note changes in the very moment you accept | Nothing is written, and Drey says so |
+| Somebody changes or removes this very proposal in the last moment, after Drey has read the file, and you accept | The words are already in the note. The decision does not count, and Drey asks you to look again |
 | You reject a change whose words or reason are different by now, or that is gone | The rejection does not count, and Drey asks you to look again |
-| Writing the decision fails | The words are in the tab, and the decision [waits](the-comment-file.md#when-it-cannot-be-written) |
-| Drey crashes after you accepted | The change counts as accepted, and the text comes back with the [session copy](../saving/restart.md), apart from the last seconds |
-| You close the tab with *Don't save* | The new words are gone, and the change still counts as accepted |
+| Writing the decision fails | The words are in the note, and the decision [waits](the-comment-file.md#when-it-cannot-be-written) |
+| Drey crashes between the text and the decision | The note has the words. The proposal still waits and says that the note already has its text |
+| You close a tab with unsaved typing with *Don't save* | The new words are gone with it, and the change still counts as accepted |
 
 ### Diagrams
 
@@ -178,17 +193,19 @@ The diagram is written before its record. If Drey crashes in between, there is n
 | A model in Drey, or a program on Drey's MCP server | the text of the open tab, with your unsaved edits and accepted changes, without the open ones |
 | A coding agent, or Crew's Pia | the saved file |
 
-In an ordinary question an open change is visible to a model only through the comment tools. (A send brings along the open changes of its threads.) So a second question may bring the same proposal again, if the model does not look there. It then replaces the first one.
+The text does not hold the open changes, so the model is told of them. `waitingProposals` puts a short list beside the text when a model reads the note with `vault_read` and when the note goes along with your question: how many wait, for which passage, and the old and the new words, marked as data. The list is capped, and it is judged like the comment file itself: who may not read that hears nothing.
 
 ## Rules for changes
 
 | Rule | Why | Held by |
 |---|---|---|
 | **All ways that change text go through `commit`.** | A new tool would write where all others propose. | `suggest.spec.ts`, `comments.spec.ts` for the existing tools. A new tool: *nothing* |
-| **One call is one change, whole or not at all.** | You would have half of a renamed term in the note. | `change-store.spec.ts`, `suggestions.round-trip.spec.ts` |
+| **Unrelated places are never accepted together.** | You would accept something you have not seen. | `proposed.spec.ts`, `waiting-units.spec.ts` |
+| **What is one decision goes in whole or not at all.** | You would have half of a sentence, or a column without its cells. | `proposals.service.spec.ts` |
+| **The same text at the same place goes in once.** | You would have the same section twice. | `same-change.spec.ts`, `change-twice.spec.ts`, `waiting-units.spec.ts` |
 | **A sentence changed at two spots is one place.** | Half of the old and half of the new sentence would be nonsense. | `sentence-units.spec.ts`, `comments.spec.ts` |
 | **Nobody replaces an open change of somebody else.** | A proposal that you have not seen would disappear. | `change-store.spec.ts`: *the file stays byte for byte as it was* |
-| **An accepted change goes into the tab, not into the file.** | A save has to stay your decision, with its check for conflicts. | `suggestions.service.spec.ts` |
+| **An accepted place is written only into the text you saw, and that text is kept.** | A change in between would be overwritten, or could not be taken back. | `accept.spec.ts` |
 | **A model settles only its own changes.** | It would accept for you. | `comments.spec.ts` |
 
 ## Where a change goes

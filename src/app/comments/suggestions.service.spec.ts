@@ -14,7 +14,7 @@ describe('SuggestionsService.acceptOpen', () => {
   const KEY = 'v1::concepts/nuts.md';
   /** The places of each open change (req-830: a change has one or more). */
   const places = new Map<string, readonly Change[]>([
-    ['s1', [{ from: 0, to: 4, insert: 'Nuts' }]],
+    ['s1', [{ from: 0, to: 4, insert: 'NUTS' }]],
     ['s2', [{ from: 9, to: 13, insert: 'ten' }]],
   ]);
   const thread = (id: string, resolved: boolean, suggestion: boolean) => ({
@@ -39,7 +39,7 @@ describe('SuggestionsService.acceptOpen', () => {
 
   beforeEach(() => {
     places.clear();
-    places.set('s1', [{ from: 0, to: 4, insert: 'Nuts' }]);
+    places.set('s1', [{ from: 0, to: 4, insert: 'NUTS' }]);
     places.set('s2', [{ from: 9, to: 13, insert: 'ten' }]);
     docPresent = true;
     writable = true;
@@ -84,7 +84,7 @@ describe('SuggestionsService.acceptOpen', () => {
 
   it('with no surface the changes go into the tab buffer, last first so the offsets hold', async () => {
     const result = await svc.acceptOpen('v1', 'concepts/nuts.md');
-    expect(updateBuffer).toHaveBeenCalledWith(KEY, 'Nuts and ten more text');
+    expect(updateBuffer).toHaveBeenCalledWith(KEY, 'NUTS and ten more text');
     expect(result?.accepted).toBe(2);
   });
 

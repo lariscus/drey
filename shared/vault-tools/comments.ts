@@ -22,12 +22,12 @@ import {
   reanchor,
   reviewSidecarPathFor,
   ReviewThread,
-  spanOf,
 } from '../review';
 import { changeComments } from './comment-write';
 import { reopenRefusal, resolveRefusal, type SettleCall } from './comment-settle';
 import { currentText } from './current-text';
 import { nobodyToAsk } from './foreign';
+import { oneLine } from './quote';
 import type { ScopedVault, ToolScope } from './scope';
 import { fail, McpToolResult, NO_VAULT, ok, plural, refuse, VaultCallOptions, VaultToolDeps, VaultWriteGrant } from './types';
 import { raceSignal } from './write-context';
@@ -43,10 +43,10 @@ export interface CommentCall {
   readonly signal?: AbortSignal;
 }
 
-type Located = { vault: ScopedVault; path: string; sidecar: MrsfSidecar | null };
+export type Located = { vault: ScopedVault; path: string; sidecar: MrsfSidecar | null };
 
 /** D-274: a change to a note's comments writes its sidecar — judged where the sidecar would land, as every write. */
-async function locateForChange(call: CommentCall, args: Record<string, unknown>): Promise<Located | McpToolResult> {
+export async function locateForChange(call: CommentCall, args: Record<string, unknown>): Promise<Located | McpToolResult> {
   const found = await locateNote(call, args);
   if ('content' in found) {
     return found;
@@ -59,7 +59,7 @@ async function locateForChange(call: CommentCall, args: Record<string, unknown>)
  * ADR-0141 rule 3, asked after every refusal: in a conversation that read *Private*, a sidecar outside it is written
  * only once the owner approved; so is every one after text from others was read (ADR-0152). Null: it may be written.
  */
-async function askedRefusal(call: CommentCall, found: Located, tool: string, args: Record<string, unknown>): Promise<McpToolResult | null> {
+export async function askedRefusal(call: CommentCall, found: Located, tool: string, args: Record<string, unknown>): Promise<McpToolResult | null> {
   const privateRead = await call.scope.writeAsks(found.vault.id, reviewSidecarPathFor(found.path));
   return askedToComment(call, { tool, args: { ...args, vault: found.vault.name }, privateRead });
 }
@@ -122,11 +122,6 @@ async function locateNote(call: CommentCall, args: Record<string, unknown>): Pro
     );
   }
   return { vault, path, sidecar: read.sidecar };
-}
-
-export function oneLine(text: string, max = 160): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
 
 function placeOf(thread: ReviewThread, note: string | null): string {
@@ -232,66 +227,6 @@ export function vaultCommentReply(call: CommentCall, args: Record<string, unknow
     sidecar.add({ id: newCommentId(), author: call.author, timestamp: mrsfTimestamp(), text, resolved: false, reply_to: root.id });
     return `Replied in thread ${root.id} on ${at.path} as ${call.author}.`;
   });
-}
-
-/** Where `quote` stands in `note`: its one occurrence, else why not (whitespace runs match any whitespace). */
-export function findQuote(note: string, quote: string): { from: number; to: number } | string {
-  const pattern = new RegExp(quote.trim().split(/\s+/u).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'gu');
-  const hits = [...note.matchAll(pattern)];
-  if (hits.length === 0) {
-    return 'is not in the note — copy the passage exactly as vault_read shows it';
-  }
-  if (hits.length > 1) {
-    return `stands ${hits.length} times in the note — quote more of it so it names one place`;
-  }
-  const from = hits[0]!.index;
-  return { from, to: from + hits[0]![0].length };
-}
-
-export async function vaultCommentAdd(call: CommentCall, args: Record<string, unknown>): Promise<McpToolResult> {
-  const quote = typeof args['quote'] === 'string' ? args['quote'] : '';
-  const text = typeof args['text'] === 'string' ? args['text'].trim() : '';
-  if (quote.trim() === '') {
-    return fail('Error: `quote` is empty — give the passage the comment is about.');
-  }
-  if (text === '') {
-    return fail('Error: `text` is empty — write the comment.');
-  }
-  const found = await locateForChange(call, args);
-  if ('content' in found) {
-    return found;
-  }
-  const { vault, path } = found;
-  const place = await quotedPlace(call, found, quote);
-  if ('content' in place) {
-    return place;
-  }
-  const declined = await askedRefusal(call, found, 'vault_comment_add', args);
-  if (declined !== null) {
-    return declined;
-  }
-  // The question may stand for minutes: the comment goes where the passage stands now, or nowhere.
-  const now = await quotedPlace(call, found, quote);
-  if ('content' in now) {
-    return now;
-  }
-  const { note, from, to } = now;
-  const answer = await changeComments(call.deps, vault, path, (sidecar) => {
-    const id = newCommentId();
-    sidecar.add({ id, author: call.author, timestamp: mrsfTimestamp(), text, resolved: false, ...spanOf(note, from, to), selected_text: note.slice(from, to) });
-    return `Opened thread ${id} on ${path}, line ${lineAt(lineStarts(note), from)}, as ${call.author}. The note is unchanged.`;
-  });
-  return typeof answer === 'string' ? ok(answer) : answer;
-}
-
-/** The quoted passage in the note as it is now, or the refusal. */
-async function quotedPlace(call: CommentCall, found: Located, quote: string): Promise<{ note: string; from: number; to: number } | McpToolResult> {
-  const note = await currentText(call.deps, found.vault.id, found.path);
-  if (note === null) {
-    return fail(`Error: ${found.path} does not exist.`);
-  }
-  const at = findQuote(note.text, quote);
-  return typeof at === 'string' ? fail(`Error: the quote "${oneLine(quote, 80)}" ${at}.`) : { note: note.text, ...at };
 }
 
 export function vaultCommentResolve(call: CommentCall, args: Record<string, unknown>): Promise<McpToolResult> {

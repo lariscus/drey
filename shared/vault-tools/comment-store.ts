@@ -3,7 +3,8 @@
  * sidecar (`comments.ts`), a registered document's with the plugin it belongs to (`document-comments.ts`).
  */
 import { isDocumentName } from '../comment-documents';
-import { vaultCommentAdd, vaultCommentReply, vaultCommentResolve, vaultComments, type CommentCall } from './comments';
+import { vaultCommentAdd } from './comment-add';
+import { vaultCommentReply, vaultCommentResolve, vaultComments, type CommentCall } from './comments';
 import { DocumentComments, listDocuments } from './document-comments';
 import type { McpToolResult } from './types';
 
