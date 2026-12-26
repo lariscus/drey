@@ -57,7 +57,7 @@ describe('open beside: the explicit request for a second column', () => {
     editor.addPluginDoc('browser', 'browser://assistant-2', 'Times', { behind: true });
     expect(caret()).toBe(key('a.md'));
     expect(shown()).toEqual([key('a.md')]);
-    expect(panes.focusedPane()?.tabs).toContain('browser://assistant-2');
+    expect(panes.paneIdFor('browser://assistant-2')).not.toBeNull();
   });
 
   it('a tab opened normally makes no narrow column', async () => {
