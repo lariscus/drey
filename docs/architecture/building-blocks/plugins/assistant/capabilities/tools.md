@@ -10,7 +10,7 @@ You write: "Shorten the introduction, put the open questions into a new note, an
 |---|---|
 | Change a passage in `winter-mode.md` | Puts a suggestion into the note. Nothing is asked, because your **Accept** is the answer. |
 | Create `open-questions.md` | Shows you the new note and asks. If you have switched the asking off, it writes at once. |
-| Search the web for "squirrel snow depth" | Asks you, with the search words, if the **Web** button is on. If it is off, the model does not have this tool at all. |
+| Search the web for "squirrel snow depth" | Asks you, with the search words, if the **Web** button is on. If it is off, the model does not have this tool at all, and is told that the button would bring it. |
 | Delete the old list | Always asks. |
 
 There are three barriers, one behind the other:

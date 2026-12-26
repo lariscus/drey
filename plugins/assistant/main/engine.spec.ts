@@ -422,6 +422,26 @@ describe('assistant plugin chat engine — persistence (bug-10b)', () => {
     expect(h.calls[2].opts['externalTools']).toBeUndefined();
   });
 
+  it('the prompt tells the truth about the web: off for this message, not set up, no tools, and nothing while it is on', async () => {
+    const h = chatHarness();
+    const web = async (on: boolean): Promise<string> => {
+      await h.engine.ask({ ...ASK, web: on });
+      return /^The web: .*$/m.exec(h.calls[h.calls.length - 1].messages[0].content ?? '')?.[0] ?? '';
+    };
+    h.config.tools.webFetch.enabled = false;
+    h.config.tools.webSearch.enabled = false;
+    expect(await web(false)).toContain('The web: not set up.');
+    // Switched on without the key its provider needs: still not set up.
+    h.config.tools.webSearch.enabled = true;
+    h.config.tools.webSearch.provider = 'brave';
+    expect(await web(true)).toContain('The web: not set up.');
+    h.config.tools.webSearch.provider = 'duckduckgo';
+    expect(await web(false)).toContain('The web: set up, but off for this message: web search.');
+    expect(await web(true)).toBe('');
+    h.setCapabilities({ tools: false });
+    expect(await web(true)).toContain('runs no tools');
+  });
+
   it('external tools (ADR-0063): on with web fetch or a server, with their rules in the prompt', async () => {
     const h = chatHarness();
     h.config.tools.webFetch.enabled = true;
