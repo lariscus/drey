@@ -1241,6 +1241,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         ...(viewProposed !== undefined ? { view: viewProposed } : {}),
         ...(questionsAsked.length > 0 ? { questions: questionsAsked } : {}),
         ...(needsWeb && webMissing() ? { needsWeb: true as const } : {}),
+        ...(result.toolBudgetExhausted === true ? { roundsUsedUp: true as const } : {}),
       },
       text:
         outcome.kind === 'answer'

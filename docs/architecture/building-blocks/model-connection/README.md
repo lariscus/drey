@@ -89,7 +89,7 @@ The dialect adapters are pure functions between the common message form, which i
 
 ### `runToolLoop`: the tool calls of an answer
 
-`runToolLoop` asks for one reply at a time through a small port that the provider implements (`ToolLoopPort`). It runs only tools that were offered, and turns wrong names, wrong arguments and failing tools into an error text the model can react to. It cuts a tool result at 20,000 characters and tells the model so. Web fetch, tool servers and Pia's own tools use the same limit, and a block of text from outside keeps its closing mark when it is cut. It does not run calls of a reply that the output limit cut off, and after the round budget asks once for an answer without tools. The budget is set in Settings, 12 by default.
+`runToolLoop` asks for one reply at a time through a small port that the provider implements (`ToolLoopPort`). It runs only tools that were offered, and turns wrong names, wrong arguments and failing tools into an error text the model can react to. It cuts a tool result at 20,000 characters and tells the model so. Web fetch, tool servers and Pia's own tools use the same limit, and a block of text from outside keeps its closing mark when it is cut. It does not run calls of a reply that the output limit cut off, and after the round budget asks once for an answer without tools. The budget is set in Settings, 50 by default.
 
 ### `AssistantToolbox` and `McpClientManager`: tools outside the machine
 

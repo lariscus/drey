@@ -12,6 +12,7 @@ import type { CardState } from './chat-questions.js';
 import { commentsLeft, noteTitleOf } from './comment-count.js';
 import { baseName } from './dom.js';
 import { webCard } from './web-card.js';
+import { goOnCard } from './go-on-card.js';
 import { TASKS_LIST_TOOL, parseTasksResult, taskFilterLabelParts } from './tool-format.js';
 
 /** The marker in a comments line card's id before the note's path (`act(id, 'open')` opens it). */
@@ -116,7 +117,12 @@ function webCards({ id, turn, next }: ModelTurn): ConversationCard[] {
   return turn.meta.needsWeb === true && next === undefined ? [webCard(id, turn)] : [];
 }
 
+/** Below the last answer only: an older one was already followed by something else. */
+function goOnCards({ id, turn, next }: ModelTurn): ConversationCard[] {
+  return turn.meta.roundsUsedUp === true && next === undefined ? [goOnCard(id)] : [];
+}
+
 /** The Assistant's cards of one answer. */
 export function turnCards(t: DreyPluginApi['i18n']['t'], at: ModelTurn): ModelTurnCards {
-  return { before: contextCards(at), steps: taskCards(at), written: writtenCards(at), under: [...viewCards(at), ...questionCards(at), ...webCards(at), ...commentCards(t, at)] };
+  return { before: contextCards(at), steps: taskCards(at), written: writtenCards(at), under: [...viewCards(at), ...questionCards(at), ...webCards(at), ...goOnCards(at), ...commentCards(t, at)] };
 }

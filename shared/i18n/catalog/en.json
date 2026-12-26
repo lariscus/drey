@@ -528,7 +528,7 @@
   "settings.llm.log.empty_body": "(empty)",
   "settings.tools.no_tools": "This provider can't call tools.",
   "settings.tools.rounds": "Tool rounds per question",
-  "settings.tools.rounds_hint": "When they run out, the Assistant answers with what it has.",
+  "settings.tools.rounds_hint": "When they run out, the Assistant answers with what it has, and Continue goes on from there.",
   "settings.tools.notes": "Notes",
   "settings.tools.notes.off": "Read only",
   "settings.tools.notes.confirm": "Change notes, ask before new notes and moves",

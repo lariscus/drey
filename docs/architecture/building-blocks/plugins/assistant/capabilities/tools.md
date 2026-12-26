@@ -143,7 +143,7 @@ sequenceDiagram
 4. **A change is written, suggested or asked**, see below.
 5. **The result goes back** to the model, at most 20,000 characters of it, and the next round begins.
 
-The rounds are limited: 12, unless you set another number in Settings. After the last one the model is asked once more, without tools, to answer with what it has.
+The rounds are limited: 50, unless you set another number in Settings. After the last one the model is asked once more, without tools, to answer with what it has. The chat note keeps that the rounds were used up, and **Continue** stands under the last answer. It sends a new question that tells the model to go on, with a budget of its own and all checks of a new turn.
 
 ### When you are asked
 

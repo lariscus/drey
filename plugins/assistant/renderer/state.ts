@@ -60,6 +60,8 @@ export interface AskOptions {
   readonly answers?: readonly ChatAnswerMeta[];
   /** The last question once more while its answer stays (`AskRequest.again`). */
   readonly again?: true;
+  /** On from an answer whose tool rounds were used up (`AskRequest.goOn`). */
+  readonly goOn?: true;
   /** req-945 B2 (SDK 1.174): the turn the base host handed over; its parts ride instead of the state's chips. */
   readonly turn?: TurnRequest;
   readonly signal?: AbortSignal;
@@ -206,7 +208,7 @@ export class AssistantState {
   ask(question: string, options: AskOptions = {}): Promise<boolean> {
     const { turn, signal, ...data } = options;
     // A card's answer is of the chat it stands in; a Retry asks for the chat it cut.
-    return this.conversation.ask(question, { data, onScreen: options.answers !== undefined || options.again === true, ...(turn === undefined ? {} : { turn }), ...(signal === undefined ? {} : { signal }) });
+    return this.conversation.ask(question, { data, onScreen: options.answers !== undefined || options.again === true || options.goOn === true, ...(turn === undefined ? {} : { turn }), ...(signal === undefined ? {} : { signal }) });
   }
 
   /**

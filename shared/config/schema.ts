@@ -616,9 +616,9 @@ export interface ToolsConfig {
   maxRounds: number;
 }
 
-export const TOOL_ROUNDS_DEFAULT = 12;
+export const TOOL_ROUNDS_DEFAULT = 50;
 export const TOOL_ROUNDS_MIN = 1;
-export const TOOL_ROUNDS_MAX = 50;
+export const TOOL_ROUNDS_MAX = 200;
 
 export const MCP_SERVER_ID_MAX = 24;
 

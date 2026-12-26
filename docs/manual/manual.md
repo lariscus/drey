@@ -1033,7 +1033,9 @@ A deletion is always asked, and the file goes to the recycle bin.
 
 **Tasks** lets the Assistant answer questions about your tasks. **Templates**
 lets it read and write templates. **Tool rounds per question** limits how often
-it may look something up before it must answer.
+it may look something up or change something before it must answer: 50 times, or up to 200.
+When they are used up, it answers with what it has, and **Continue** stands under the
+answer. It goes on from there with as many rounds again.
 
 ### Web search
 

@@ -82,6 +82,8 @@
   "assistant.question.count_none": "No answers yet",
   "assistant.web.ask_again": "Turn on Web and ask again",
   "assistant.web.set_up": "Set up web search",
+  "assistant.go_on.why": "The tool rounds are used up.",
+  "assistant.go_on.button": "Continue",
   "assistant.thread.written": "{section} · written",
   "assistant.thread.comments_left": "{count, plural, one {# comment} other {# comments}} on {note}",
   "assistant.thread.comments_open": "Open the note",
