@@ -164,7 +164,7 @@ export interface ServicePartContext {
   /** Hands everything over to a fresh service of the same build. */
   readonly restart: () => Promise<ServiceReply>;
   /**
-   * A process the part started, and that outlives the service, runs from these files until it ends: no update and no
+   * SDK 1.240. A process the part started, and that outlives the service, runs from these files until it ends: no update and no
    * cleaning takes their versions away before. `files` names everything it runs from: its program (`process.execPath`
    * when that is the service's own) and every script.
    *
