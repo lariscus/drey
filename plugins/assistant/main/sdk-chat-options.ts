@@ -12,6 +12,8 @@ export function sdkChatOptions(options: ChatCallOptions): MainChatOptions {
     ...(options?.vaultTools !== undefined ? { vaultTools: options.vaultTools } : {}),
     ...(options?.vaultToolsScope !== undefined ? { vaultToolsScope: options.vaultToolsScope } : {}),
     ...(options?.vaultToolsFiles !== undefined ? { vaultToolsFiles: options.vaultToolsFiles } : {}),
+    // A change he asked for in a conversation is written at once.
+    ...(options?.vaultToolsChanges !== undefined ? { vaultToolsChanges: options.vaultToolsChanges } : {}),
     ...(options?.vaultToolsExclude !== undefined ? { vaultToolsExclude: options.vaultToolsExclude } : {}),
     // req-698: a review pass signs its comments and suggestions with its profile.
     ...(options?.vaultToolsAuthor !== undefined ? { vaultToolsAuthor: options.vaultToolsAuthor } : {}),

@@ -42,13 +42,14 @@ export function suggestSession(author: string, reviewer = false): SuggestSession
 
 /** The text an edit of this session builds on: its own proposal so far, else the note. */
 export function draftOf(ctx: WriteContext, vaultId: string, path: string): string | undefined {
-  return ctx.suggest?.drafts.get(keyOf(vaultId, path));
+  return ctx.steps === undefined ? ctx.suggest?.drafts.get(keyOf(vaultId, path)) : undefined;
 }
 
-/** Whether a change to this file becomes suggestions: an existing Markdown note in a vault, in a suggesting call. */
+/** Whether a change to this file becomes suggestions: an existing Markdown note in a vault, in a call that suggests and does not write at once. */
 export function suggests(ctx: WriteContext, vault: ScopedVault, path: string, exists: boolean): boolean {
   return (
     ctx.suggest !== undefined &&
+    ctx.steps === undefined &&
     exists &&
     vault.id !== NO_VAULT &&
     canCarryReview(path) &&

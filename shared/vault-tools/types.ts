@@ -12,6 +12,8 @@ import type { SectionSearchProvider, TaskQueryProvider } from '../plugin-api';
 import type { VaultAccess } from './access';
 import type { ClosedToTools } from './closed';
 import type { HeldSpan } from '../review';
+import type { StepWrite } from '../change-steps';
+import type { GivenTexts } from './given';
 import type { LinkWriteOptions, TravelTest } from '../link-rewrite/rewriter';
 import type { SidecarChange } from '../review';
 import type { LinkReplacement } from '../link-scan';
@@ -204,6 +206,8 @@ export interface VaultToolDeps {
   documents?: CommentDocuments;
   /** Absent (no window, a spec): every tool works on the files on disk. */
   openDocs?: OpenDocs;
+  /** Keeps the text before a change of a note, so that the owner can see and undo it. Absent (Drey Service): nobody keeps it. */
+  steps?: StepKeeper;
 }
 
 /**
@@ -260,6 +264,25 @@ export interface VaultFileChange {
   path: string;
   before: string;
   after: string;
+  /** The step the change is kept in; absent: it is in none. */
+  step?: string;
+}
+
+/** Where the text before a change is kept (`shared/change-steps`). */
+export interface StepKeeper {
+  /** Before the write; rejects when the text cannot be kept. `drop` takes the record back when the write did not happen. */
+  record(note: { readonly vaultId: string; readonly path: string }, write: StepWrite): Promise<{ readonly stepId: string; drop(): Promise<void> }>;
+  /** The write is made. */
+  written(note: { readonly vaultId: string; readonly path: string }): void;
+}
+
+/**
+ * A call whose changes to existing notes are written at once, because the owner asked for them: all of one request are
+ * one step per note. `created`: the notes the request made itself, whose later changes are no change to him.
+ */
+export interface StepSession {
+  readonly request: string;
+  readonly created: Set<string>;
 }
 
 /** Whether a call may change files, and whether it asks first. */
@@ -317,6 +340,10 @@ export interface VaultCallOptions {
   author?: string;
   /** Present: a change to an existing Markdown note becomes suggestions (req-404). */
   suggest?: SuggestSession;
+  /** Present: a change to an existing Markdown note is written at once, with the text before kept as this request's step. */
+  steps?: StepSession;
+  /** The texts this request gave its model: a passage it names is looked up there. Absent: only copied text is replaced. */
+  given?: GivenTexts;
   /**
    * The app's own folders — `chats/` and `.drafts/` — stay out of
    * listings and searches and cannot be changed (the assistant; a

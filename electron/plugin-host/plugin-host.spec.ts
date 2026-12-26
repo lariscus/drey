@@ -1,3 +1,4 @@
+import { GivenTexts } from '../../shared/vault-tools';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -23,6 +24,7 @@ describe('assistantVaultOptions', () => {
       protectAppFolders: true,
       denyList: true,
       suggest: expect.objectContaining({ author: 'Assistant' }),
+      given: expect.any(GivenTexts),
     });
   });
 
@@ -33,6 +35,7 @@ describe('assistantVaultOptions', () => {
       protectAppFolders: true,
       denyList: true,
       suggest: expect.objectContaining({ author: 'Assistant' }),
+      given: expect.any(GivenTexts),
     });
   });
 });

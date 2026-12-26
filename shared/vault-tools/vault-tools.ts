@@ -14,6 +14,7 @@
  *    never change the note, so neither the write rule nor a grant gates them; a folder that is closed to
  *    the caller or Read only takes none;
  *  - `vault_edit`, `vault_write`, `vault_move`, `vault_delete` — change;
+ *  - `vault_propose` — a change that waits for the owner, offered to a conversation, where `vault_edit` writes;
  *  - `tasks_list` — the task index (offered to MCP clients here; the
  *    assistant attaches it itself).
  *
@@ -38,6 +39,7 @@ import {
   VAULT_WRITE,
   WRITE_TOOLS,
 } from './defs';
+import { editToolsFor, VAULT_PROPOSE } from './edit-defs';
 import { COMMENT_WRITE_TOOLS, forDocuments, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE, VAULT_COMMENTS } from './comment-defs';
 import { commentTool } from './comment-store';
 import type { CommentCall } from './comments';
@@ -60,7 +62,7 @@ import {
 } from './types';
 import { vaultDelete, vaultMove } from './move';
 import { checkMove, type MoveCheck } from './move-check';
-import { vaultEdit, vaultWrite, type WriteContext } from './write';
+import { vaultEdit, vaultPropose, vaultWrite, type WriteContext } from './write';
 
 export type {
   ApproveAction,
@@ -80,9 +82,9 @@ function bound(result: McpToolResult, scope: ToolScope): McpToolResult {
 }
 
 /** Every name the vault set uses, offered to a caller or not: no plugin's tool may take one of them. */
-export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, TASKS_LIST].map((tool) => tool.name));
+export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, VAULT_PROPOSE, TASKS_LIST].map((tool) => tool.name));
 
-const CHANGING: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS].map((tool) => tool.name));
+const CHANGING: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, VAULT_PROPOSE].map((tool) => tool.name));
 
 export class VaultTools {
   constructor(private readonly deps: VaultToolDeps) {}
@@ -102,7 +104,7 @@ export class VaultTools {
     const scope = new ToolScope(this.deps.vault, options ?? {});
     const ownFiles = scope.files.length > 0;
     if (scope.inScope.length === 0 && ownFiles) {
-      return [VAULT_READ, VAULT_EDIT, VAULT_WRITE, VAULT_COMMENTS, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE].filter(
+      return [VAULT_READ, ...editToolsFor([VAULT_EDIT, VAULT_WRITE], options), VAULT_COMMENTS, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE].filter(
         (tool) => !(options?.exclude ?? []).includes(tool.name),
       );
     }
@@ -112,7 +114,7 @@ export class VaultTools {
     return [
       ...(this.deps.getSearchProvider === undefined ? UNTAGGED_READ_TOOLS : READ_TOOLS),
       ...COMMENT_WRITE_TOOLS,
-      ...writing,
+      ...editToolsFor(writing, options),
       ...(include.tasks ? [TASKS_LIST] : []),
     ]
       .filter((tool) => !excluded.has(tool.name))
@@ -174,6 +176,8 @@ export class VaultTools {
       ...(options?.signal !== undefined ? { signal: options.signal } : {}),
       ...(options?.grant !== undefined ? { grant: options.grant } : {}),
       ...(options?.suggest !== undefined ? { suggest: options.suggest } : {}),
+      ...(options?.steps !== undefined ? { steps: options.steps } : {}),
+      ...(options?.given !== undefined ? { given: options.given } : {}),
     };
   }
 
@@ -254,9 +258,11 @@ export class VaultTools {
       case 'vault_search':
         return await vaultSearch(deps, scope, args, write.signal);
       case 'vault_read':
-        return await vaultRead(deps, scope, args);
+        return await vaultRead(deps, scope, args, write.given);
       case 'vault_edit':
         return await vaultEdit(write, args);
+      case 'vault_propose':
+        return await vaultPropose(write, args);
       case 'vault_write':
         return await vaultWrite(write, args);
       case 'vault_move':

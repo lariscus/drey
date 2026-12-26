@@ -74,7 +74,6 @@ import {
 import { buildReplayMessages } from '../shared/chat-replay.js';
 import { selectionRecordOf } from './selection-record';
 import {
-  sectionsChanged,
 } from '../shared/note-view.js';
 import { ChatSessions } from './chat-sessions';
 import { lessonsBlock, type GivenLessons } from './lessons';
@@ -97,6 +96,7 @@ import { DEFAULT_CHATS_DIR, isAutoSavePath } from '../../../shared/structural-fo
 import { isAbort, normalizeDoc } from './doc-reply';
 import { afterWrite } from './after-write';
 import { turnImages, type ImagePorts } from './turn-images';
+import { TurnChanges, type TurnChange } from './turn-changes';
 import { confirmWords, type WordsOnlyPorts } from './words-only';
 import { withLayeredPrompts, type ComposedPrompt } from '../../../packages/workspace/src/prompts';
 
@@ -112,13 +112,17 @@ export type ChatFn = (
     vaultToolsFiles?: readonly {
       vaultId?: string | null;
       path: string;
+      /** Its text as this call's message carries it; absent: the message only names it. */
+      text?: string;
     }[];
+    /** `write`: the owner asks in this conversation, so his change is written at once (SDK 1.241). */
+    vaultToolsChanges?: 'write' | 'propose';
     /** Vault tools this call leaves out (req-675: the owner's action decides). */
     vaultToolsExclude?: readonly string[];
     /** req-698 (SDK 1.127): who the call's comments and suggestions are signed by — a review pass's profile. */
     vaultToolsAuthor?: string;
     /** One change a vault tool of this call made. */
-    onVaultChange?: (change: { vaultId: string; path: string; before: string; after: string }) => void;
+    onVaultChange?: (change: { vaultId: string; path: string; before: string; after: string; step?: string }) => void;
     /** web_search, web_fetch + the user's MCP servers (SDK 1.15, ADR-0063). */
     externalTools?: boolean;
     /** req-611: the read-only repository tools over the open workspace's repositories (SDK 1.111). */
@@ -684,7 +688,9 @@ export class ChatEngine {
         ? await this.ports.openCommentCount(noteFile.path, noteFile.vaultId).catch(() => 0)
         : 0;
     // What the tools did to the note in this turn, in order.
-    const noteChanges: { before: string; after: string }[] = [];
+    const changed = new TurnChanges();
+    const attachedAt = noteFile === null ? null : { vaultId: noteFile.vaultId ?? '', path: noteFile.path };
+    const noteChanges = (): readonly TurnChange[] => (attachedAt === null ? [] : changed.of(attachedAt.vaultId, attachedAt.path));
     // External tools (ADR-0063): web_search, web_fetch and the user's MCP
     // servers -- what Settings switched on, and only while the Web chip
     // of this question is on, and only where
@@ -818,21 +824,10 @@ export class ChatEngine {
       ...(withTools && (vaultReach || noteFile !== null) && action === 'review' ? { vaultToolsExclude: REVIEW_EXCLUDED_TOOLS } : {}),
       // req-698: a review pass signs its threads with its profile.
       ...(request.author !== undefined ? { vaultToolsAuthor: request.author } : {}),
-      ...(withTools && noteFile !== null
-        ? {
-            vaultToolsFiles: [noteFile],
-            onVaultChange: (change: {
-              vaultId: string;
-              path: string;
-              before: string;
-              after: string;
-            }) => {
-              if (change.vaultId === (noteFile.vaultId ?? '') && change.path === noteFile.path) {
-                noteChanges.push({ before: change.before, after: change.after });
-              }
-            },
-          }
-        : {}),
+      ...(withTools && noteFile !== null && note !== null ? { vaultToolsFiles: [naming.document ? noteFile : { ...noteFile, text: note.body }] } : {}),
+      // What he asks for in the composer is written at once; the answer in a comment thread and a review pass propose.
+      ...(withTools && action === 'ask' ? { vaultToolsChanges: 'write' as const } : {}),
+      ...(withTools ? { onVaultChange: (change: TurnChange) => changed.add(change) } : {}),
       ...(withTools && externalOn ? { externalTools: true } : {}),
       // The conversation binding: the host reports a vault-set or repository call that let through a *Private* folder.
       ...(withTools ? { vaultToolsReadPrivate: notePrivate, vaultToolsBound: boundNow, vaultToolsReadForeign: foreign.note, vaultToolsForeign: foreign.sources } : {}),
@@ -1084,7 +1079,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     if (action === 'review') {
       // req-698, req-829: a review pass leaves suggestions and comments; its words are the overview of its findings, never a proposal.
       outcome = { kind: 'answer', text: proseOutsideFences(result.text) || result.text.trim() };
-    } else if (noteChanges.length > 0) {
+    } else if (noteChanges().length > 0) {
       // The note was changed through the tools: whatever the reply fences
       // is no proposal against a text that is already gone.
       outcome = { kind: 'answer', text: proseOutsideFences(result.text) || result.text.trim() };
@@ -1220,9 +1215,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       attachments: [],
       tool: [
         ...toolEntries,
-        ...(note !== null && noteChanges.length > 0
-          ? [{ kind: 'written' as const, path: note.path, sections: sectionsChanged(noteChanges) }]
-          : []),
+        ...changed.written(attachedAt),
         ...posthocEntries,
       ],
       context: [],
@@ -1251,19 +1244,20 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       naming: naming.files.some((name) => name !== null),
     });
     // The document's text reached the model: it rode the message, it was read, or the model's own changes made it.
-    const documentSeen = !naming.document || noteChanges.length > 0 || (note !== null && readInTrace(result.toolTrace, note));
+    const documentSeen = !naming.document || noteChanges().length > 0 || (note !== null && readInTrace(result.toolTrace, note));
     // D-314: the turn is in the chat note. What follows each runs, and what fails is said beside the answer — never
     // the turn's error, which would give the words back while the note has them.
-    const lastChange = noteChanges.length > 0 ? noteChanges[noteChanges.length - 1].after : undefined;
+    const lastChange = noteChanges().at(-1);
     const failedAfter = await afterWrite(
       [
         ['manifest', () => writeManifest(endedAt, calledToolsOf(result.toolTrace), result.usage)],
         // A turn whose tools changed the note persists the document as it stands afterwards as the turn's `edit`
-        // entry (applied: true) — the next replay then shows the model its own result, as a confirmed proposal.
-        ['edit-outcome', () => (note !== null && lastChange !== undefined ? this.store.appendEditOutcome(chatPath, { path: note.path, applied: true, after: lastChange }) : undefined)],
+        // entry (applied: true) — the next replay then shows the model its own result, as a confirmed proposal. A change
+        // kept as a step needs none: the calls say what it did, and the text before is with the step.
+        ['edit-outcome', () => (note !== null && lastChange !== undefined && lastChange.step === undefined ? this.store.appendEditOutcome(chatPath, { path: note.path, applied: true, after: lastChange.after }) : undefined)],
         // req-674: what this turn saw of the document — the text sent, or what her own direct writes made
-        // of it (a tab never saved; a change to a saved note waits as a suggestion and is not in the text).
-        ['seen-document', () => (note !== null && seenVaultId !== null && documentSeen ? this.ports.seenDocuments?.write(seenVaultId, chatPath, { path: note.path, text: lastChange ?? note.body, turns: userTurnIndex + 2 }) : undefined)],
+        // of it (a proposal waits and is not in the text).
+        ['seen-document', () => (note !== null && seenVaultId !== null && documentSeen ? this.ports.seenDocuments?.write(seenVaultId, chatPath, { path: note.path, text: lastChange?.after ?? note.body, turns: userTurnIndex + 2 }) : undefined)],
       ],
       (message) => this.ports.log?.(`chat ${chatPath}: ${message}`, 'warn'),
     );
