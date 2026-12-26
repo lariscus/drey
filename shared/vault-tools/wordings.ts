@@ -22,6 +22,32 @@ export function parseWordings(raw: unknown): readonly Wording[] | string {
   return wordings.length > MAX_WORDINGS ? `Error: at most ${MAX_WORDINGS} wordings stand under one question. No comment was opened.` : wordings;
 }
 
+/**
+ * The passage with the blanks the model quoted around it, for `newText` was written for them too: a row's line break, an
+ * item's indent. Where the note has other blanks there, the new text loses its own. What both have goes from both.
+ */
+function wholePassage(note: string, at: { readonly from: number; readonly to: number }, oldText: string, newText: string): { from: number; to: number; proposed: string } {
+  const [lead, tail] = [/^\s*/.exec(oldText)![0], /\s*$/.exec(oldText)![0]];
+  const [leads, tails] = [note.endsWith(lead, at.from), note.startsWith(tail, at.to)];
+  let from = leads ? at.from - lead.length : at.from;
+  let to = tails ? at.to + tail.length : at.to;
+  let proposed = leads ? newText : newText.trimStart();
+  proposed = tails ? proposed : proposed.trimEnd();
+  // A break the old text ends with and the new one lacks was forgotten: only taking all away takes the line too.
+  if (tails && proposed.trim() !== '' && !/\s$/.test(proposed)) {
+    to = at.to;
+  }
+  while (from < to && proposed !== '' && /\s/.test(proposed[0]!) && proposed[0] === note[from]) {
+    from++;
+    proposed = proposed.slice(1);
+  }
+  while (to > from && proposed !== '' && /\s/.test(proposed.at(-1)!) && proposed.at(-1) === note[to - 1]) {
+    to--;
+    proposed = proposed.slice(0, -1);
+  }
+  return { from, to, proposed };
+}
+
 /** The wordings with the places they stand for in `note`; the string is the refusal. */
 export function placedWordings(note: string, wordings: readonly Wording[]): readonly MrsfWording[] | string {
   const placed: MrsfWording[] = [];
@@ -30,7 +56,7 @@ export function placedWordings(note: string, wordings: readonly Wording[]): read
     if (typeof at === 'string') {
       return `Error: the old_text of the wording "${oneLine(label, 40)}" ${at}. No comment was opened.`;
     }
-    placed.push({ label, ...furtherOf(note, { ...at, proposed: newText, insertAfter: false }) });
+    placed.push({ label, ...furtherOf(note, { ...wholePassage(note, at, oldText, newText), insertAfter: false }) });
   }
   return placed;
 }

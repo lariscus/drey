@@ -1,8 +1,10 @@
-import { buildThreads, isSuggestion, lineAt, lineStarts, placesOf, placesSaying, proposeTrackedChanges, reopenBlock, sectionAt, settlePlaces, writeChange } from '../../../shared/review';
+import { buildThreads, isSuggestion, lineAt, lineStarts, placesOf, placesSeen, proposeTrackedChanges, reopenBlock, sectionAt, seenPlaces, settlePlaces, writeChange } from '../../../shared/review';
 import { applyOpsTo, MrsfSidecar, newCommentId, mrsfTimestamp, spanOf, type SuggestionOutcome, type MissedOp, type MrsfComment, type MrsfReadFailure, type SidecarOp } from '../../../shared/review';
-import type { ChangePlace, ChangeWrite, EditorPlaces, HeldSpan, ReopenBlock } from '../../../shared/review';
+import type { ChangePlace, ChangeWrite, EditorPlaces, HeldSpan, ReopenBlock, SeenPlace } from '../../../shared/review';
 import type { ReviewMark } from '@markdown-surface/review-marks';
 import { confirmedPlaces, detachedAll, heldChanges, mapHeld, placeAll, placeEdits, refind, rekeyed, type PlaceEdit, type ThreadPlace } from './change-fit';
+import { partsApart, type PartOfChange } from './parts-of-change';
+import { PlaceNames } from './place-names';
 import { syncPatch } from './review-sync';
 import { openMarks, pointed, rankOf, settledMarks, type PlacedThread } from './review-threads';
 
@@ -23,6 +25,7 @@ export class ReviewDoc {
    * ({@link recheck}) — an undo, a paste, a line restored — without writing anything.
    */
   private waiting = new Map<string, readonly ThreadPlace[]>();
+  private readonly names = new PlaceNames();
 
   private constructor(
     readonly notePath: string,
@@ -164,35 +167,30 @@ export class ReviewDoc {
    * The places of an open change one by one, for each is decided on its own: the edit it makes to `buffer`, or `null`
    * and where it stood last when its text reads differently now, whatever became of the others.
    */
-  partsOf(id: string, buffer: string): readonly { readonly place: ChangePlace; readonly edit: PlaceEdit | null; readonly heldAt: number }[] {
-    const root = this.sidecar?.find(id);
-    const places = root === undefined ? [] : placesOf(root);
+  partsOf(id: string, buffer: string): readonly PartOfChange[] {
+    const places = this.changeOf(id);
+    const seen = this.seen(id);
     const all = this.changesFor(id, buffer);
-    if (all !== null) {
-      return places.map((place, i) => ({ place, edit: all[i]!, heldAt: all[i]!.from }));
-    }
-    const taken: PlaceEdit[] = [];
-    return places.map((place, i) => {
-      const held = this.waiting.get(id)?.[i];
-      const edit = this.editOf(place, buffer, held);
-      const free = edit !== null && !taken.some((one) => one.from === edit.from && one.to === edit.to);
-      if (free) {
-        taken.push(edit);
-      }
-      return { place, edit: free ? edit : null, heldAt: held?.from ?? 0 };
-    });
+    return all === null
+      ? partsApart(places, seen, this.waiting.get(id), buffer)
+      : places.map((place, i) => ({ place, seen: seen[i]!, edit: all[i]!, heldAt: all[i]!.from }));
   }
 
-  /** The edit one place makes to `buffer`; `null` when its text does not stand there. */
-  editOf(place: ChangePlace, buffer: string, held?: ThreadPlace): PlaceEdit | null {
-    const at = confirmedPlaces([place], buffer, [held]);
-    return at === null ? null : placeEdits([place], at)[0]!;
-  }
-
-  /** Settles the places of an open change that say `words`; `false`: they are not all there any more, and nothing is settled. */
-  settlePart(id: string, words: readonly string[], outcome: SuggestionOutcome, buffer: string): boolean {
+  private changeOf(id: string): readonly ChangePlace[] {
     const root = this.sidecar?.find(id);
-    const places = root === undefined || root.resolved ? null : placesSaying(root, words);
+    return root === undefined ? [] : placesOf(root);
+  }
+
+  /** The places of a change, each to be found again after others were decided or the note was saved. */
+  private seen(id: string): readonly SeenPlace[] {
+    const places = this.changeOf(id);
+    return seenPlaces(places, this.names.of(id, places));
+  }
+
+  /** Settles the places `decided` of an open change; `false`: they are not all there any more, and nothing is settled. */
+  settlePart(id: string, decided: readonly SeenPlace[], outcome: SuggestionOutcome, buffer: string): boolean {
+    const root = this.sidecar?.find(id);
+    const places = root === undefined || root.resolved ? null : placesSeen(this.seen(id), decided);
     if (places === null) {
       return false;
     }
@@ -369,9 +367,12 @@ export class ReviewDoc {
       const at = this.places.get(thread.root.id) ?? [];
       const patch = syncPatch(thread.root, at, text);
       if (patch !== null) {
+        const before = this.changeOf(thread.root.id);
         this.sidecar.update(thread.root.id, patch);
         changed = true;
-        this.places.set(thread.root.id, rekeyed(at, placesOf(this.sidecar.find(thread.root.id)!)));
+        const now = this.changeOf(thread.root.id);
+        this.names.renew(thread.root.id, before, now);
+        this.places.set(thread.root.id, rekeyed(at, now));
       }
     }
     return changed;

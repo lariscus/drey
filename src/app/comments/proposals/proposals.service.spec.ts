@@ -45,7 +45,7 @@ describe('ProposalsService', () => {
     });
     const comments = {
       revision,
-      loadedFor: () => review,
+      loadedFor: (key: string) => (key === KEY ? review : null),
       latest: async () => review,
       persist: async () => void persisted++,
       refresh: () => revision.update((n) => n + 1),
@@ -123,5 +123,76 @@ describe('ProposalsService', () => {
   it('shows nothing while the comments are hidden', () => {
     markup.set('hidden');
     expect([service.of(KEY), service.shownNotes().size]).toEqual([null, 0]);
+  });
+
+  describe('of one word in several places', () => {
+    const TREES = 'Die Eichel liegt da.\n\nEine Eichel ist rund.\n\nMeine Eichel gehört mir.\n';
+    const third = TREES.replace('Meine Eichel', 'Meine Nuss');
+
+    beforeEach(() => {
+      type(TREES);
+      review = ReviewDoc.read('n.md', null, TREES);
+      review.suggestChange(TREES, TREES.replaceAll('Eichel', 'Nuss'), 'Assistant', 'Weil.');
+      look();
+    });
+    const look = (): void => {
+      revision.update((n) => n + 1);
+      TestBed.tick();
+      vi.advanceTimersByTime(300);
+    };
+    const settledAt = (): (number | undefined)[] => review.comments().filter((one) => one.resolved).map((one) => one.line);
+
+    it('accepts the one he pressed, and records that one', async () => {
+      await service.accept(KEY, [ids()[2]!]);
+      expect([text(), settledAt()]).toEqual([third, [5]]);
+      await service.accept(KEY, ids());
+      expect(text()).toBe(TREES.replaceAll('Eichel', 'Nuss'));
+      expect(outcomes()).toEqual(['accepted', 'accepted']);
+    });
+
+    it('rejects the one he pressed, and Accept all does not bring it back', async () => {
+      await service.reject(KEY, [ids()[2]!]);
+      expect(settledAt()).toEqual([5]);
+      look();
+      await service.accept(KEY, ids());
+      expect(text()).toBe(TREES.replaceAll('Eichel', 'Nuss').replace('Meine Nuss', 'Meine Eichel'));
+    });
+
+    it('takes a double click for one, and says nothing of it', async () => {
+      const [first] = ids();
+      await Promise.all([service.accept(KEY, [first!]), service.accept(KEY, [first!])]);
+      expect([text(), said]).toEqual([TREES.replace('Eichel', 'Nuss'), []]);
+      look();
+      const [next] = ids();
+      await Promise.all([service.reject(KEY, [next!]), service.reject(KEY, [next!])]);
+      expect([settledAt().sort(), said]).toEqual([[1, 3], []]);
+    });
+
+    it('takes a second press while the first is written, also when a save recorded the places anew meanwhile', async () => {
+      const longer = TREES.replace('Die Eichel', 'Oben.\n\nDie Eichel');
+      vi.spyOn(TestBed.inject(CommentsService), 'persist').mockImplementation(async () => void review.syncLineFields(text()));
+      type(longer);
+      review.reanchorAll(longer);
+      look();
+      const [first, , last] = ids();
+      review.syncLineFields(longer);
+      await Promise.all([service.accept(KEY, [first!]), service.accept(KEY, [last!])]);
+      expect([text(), said]).toEqual([longer.replace('Die Eichel', 'Die Nuss').replace('Meine Eichel', 'Meine Nuss'), []]);
+    });
+  });
+
+  it('looks at a note again only when it or the comments changed', () => {
+    const looked = vi.spyOn(review, 'partsOf');
+    docs.update((open) => [...open, { key: 'v::other.md', bufferContent: '', path: 'other.md', vaultId: 'v' }]);
+    TestBed.tick();
+    for (const letter of 'abc') {
+      docs.update(([one, other]) => [one!, { ...other!, bufferContent: other!.bufferContent + letter }]);
+      TestBed.tick();
+      vi.advanceTimersByTime(300);
+    }
+    expect(looked).not.toHaveBeenCalled();
+    revision.update((n) => n + 1);
+    TestBed.tick();
+    expect(looked).toHaveBeenCalledOnce();
   });
 });

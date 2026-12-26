@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placesSaying, placeWords, settlePlaces } from './change-parts';
+import { placesSeen, seenPlaces, settlePlaces } from './change-parts';
 import { writeChange } from './change-store';
 import { MrsfSidecar } from './mrsf-sidecar';
 import { placesOf } from './mrsf-types';
@@ -47,9 +47,21 @@ describe('settlePlaces', () => {
   });
 });
 
-it('placesSaying finds places by what they say, each once', () => {
+describe('placesSeen', () => {
   const { sidecar, id } = change();
-  const words = placesOf(sidecar.find(id)!).map(placeWords);
-  expect(placesSaying(sidecar.find(id)!, [words[2]!, words[0]!])).toEqual([0, 2]);
-  expect(placesSaying(sidecar.find(id)!, [words[0]!, words[0]!])).toBeNull();
+  const places = placesOf(sidecar.find(id)!);
+  const [one, two, three] = places;
+  const seen = seenPlaces(places, ['1', '2', '3']);
+
+  it('finds each place by its name, once', () => {
+    expect(placesSeen(seen, [seen[2]!, seen[0]!])).toEqual([0, 2]);
+    expect(placesSeen(seen, [seen[0]!, seen[0]!])).toBeNull();
+  });
+
+  it('finds one under another name by its words while no other says the same, then and now', () => {
+    expect(placesSeen(seenPlaces([two!, three!], ['x', 'y']), [seen[2]!])).toEqual([1]);
+    expect(placesSeen(seenPlaces([three!, three!], ['x', 'y']), [seen[2]!])).toBeNull();
+    const same = seenPlaces([one!, one!], ['1', '2']);
+    expect(placesSeen(seenPlaces([one!], ['2']), [same[0]!])).toBeNull();
+  });
 });

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { withEdits } from '../../shared/change-blocks';
+import { editsFit, withEdits } from '../../shared/change-blocks';
 import { changeOf, undoPlace, undoWhole, type ChangeStep, type ClashAnswer, type StepRange, type StepWrite, type UndoPlan } from '../../shared/change-steps';
 import type { AcceptOutcome, AcceptRequest, UndoOutcome, UndoRequest } from '../../shared/ipc/change-steps';
 import { currentText, writeText, type ToolVault, type VaultToolDeps } from '../../shared/vault-tools';
@@ -84,6 +84,9 @@ export class ChangeSteps {
     }
     if (file.text !== before) {
       return { kind: 'changed' };
+    }
+    if (!editsFit(before, edits)) {
+      return { kind: 'not-written' };
     }
     const after = withEdits(before, edits);
     if (after === before) {

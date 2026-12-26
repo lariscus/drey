@@ -97,4 +97,14 @@ describe('accepting a proposal', () => {
     await change('Trips', 'Journeys');
     expect(await w.steps.list(at)).toHaveLength(3);
   });
+
+  it('refuses edits that do not fit the text: out of range, no whole numbers, out of order, one over the other', async () => {
+    const w = opened();
+    const one = { from: 2, to: 7, insert: 'ONE' };
+    for (const edits of [[{ ...one, to: 9_999 }], [{ ...one, from: -1 }], [{ ...one, from: 2.5 }], [{ ...one, from: 8 }], [one, { from: 0, to: 1, insert: 'x' }], [one, { from: 5, to: 9, insert: 'TWO' }], [{ ...one, insert: undefined as unknown as string }]]) {
+      expect(await w.steps.accept({ ...at, before: NOTE, edits }), JSON.stringify(edits)).toEqual({ kind: 'not-written' });
+    }
+    expect([w.onDisk('trips.md'), await w.steps.list(at)]).toEqual([NOTE, []]);
+    expect(await w.steps.accept({ ...at, before: NOTE, edits: [one, { from: 7, to: 7, insert: '!' }] })).toEqual({ kind: 'done', unsaved: false });
+  });
 });

@@ -1202,6 +1202,8 @@
   "proposals.take": "Take this",
   "proposals.resolve": "Close this question",
   "proposals.answer": "{label}: “{text}”",
+  "proposals.answer.instead": "{label}: “{text}” instead of “{old}”",
+  "proposals.answer.removes": "{label}: takes “{old}” away",
   "proposals.stands": "The note already has this text.",
   "proposals.moved": "The text here has changed since, so this can no longer be put in.",
   "proposals.stood": "{count, plural, one {The note already had this text. It was not put in again.} other {The note already had the text of # proposals. It was not put in again.}}",

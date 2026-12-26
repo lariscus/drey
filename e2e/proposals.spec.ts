@@ -81,7 +81,7 @@ test('a review stands in the text; each place is accepted or rejected on its own
   // The old side is the note's own line.
   await expect(editor.locator('.cm-line.cm-proposal-now')).toHaveText(IDEA);
   await expect(editor.locator('.cm-change-box .cm-change-body').last()).toHaveText(IDEA_NEW);
-  await expect(editor.locator('.cm-question-answer span')).toHaveText([`Im Satz: “${CHEAP_NEW}”`, 'In der Tabelle: “2023, Rügen”']);
+  await expect(editor.locator('.cm-question-answer span')).toHaveText([`Im Satz: “${CHEAP_NEW}”`, 'In der Tabelle: “2023, Rügen” instead of “2022, Rügen”']);
   await expect(page.locator('app-review-card')).toHaveCount(0);
   await shot(page, 'proposals');
 

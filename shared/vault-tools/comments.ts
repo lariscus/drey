@@ -11,6 +11,7 @@
  */
 import {
   buildThreads,
+  type ChangePlace,
   canCarryReview,
   lineAt,
   lineStarts,
@@ -22,6 +23,7 @@ import {
   reanchor,
   reviewSidecarPathFor,
   ReviewThread,
+  wordingsOf,
 } from '../review';
 import { changeComments } from './comment-write';
 import { reopenRefusal, resolveRefusal, type SettleCall } from './comment-settle';
@@ -142,6 +144,22 @@ function messageLine(comment: MrsfComment): string {
   return `  ${comment.author || 'unknown'} (${comment.timestamp}): ${comment.text.replace(/\n/g, '\n    ')}`;
 }
 
+/** Where one place of a thread stands now; `recorded` when the note cannot be read. */
+function lineOf(place: ChangePlace, note: string | null, recorded: string): string {
+  if (note === null) {
+    return recorded;
+  }
+  const { from } = reanchor(note, place);
+  return from === undefined ? 'detached' : `line ${lineAt(lineStarts(note), from)}`;
+}
+
+/** The wordings a question offers, one line each. */
+const offersOf = (root: MrsfComment, note: string | null): string[] =>
+  wordingsOf(root).map(
+    ({ label, place }) =>
+      `  offers "${oneLine(label, 80)}": ${lineOf(place, note, `line ${place.line}`)} "${oneLine(place.selected_text ?? '')}" → "${oneLine(place.proposed)}"${place.proposed.trim() === '' ? ' (taken away)' : ''}`,
+  );
+
 export async function vaultComments(call: CommentCall, args: Record<string, unknown>): Promise<McpToolResult> {
   const found = await locateNote(call, args);
   if ('content' in found) {
@@ -174,14 +192,10 @@ export async function vaultComments(call: CommentCall, args: Record<string, unkn
           ? [`  ${verb}: "${oneLine(places[0]!.proposed, 400)}"`]
           : [
               `  ${verb} (${places.length} places): ${places
-                .map((place) => {
-                  const at = note === null ? null : reanchor(note, place);
-                  const line = at === null ? thread.root.line : (at.from === undefined ? 'detached' : `line ${lineAt(lineStarts(note!), at.from)}`);
-                  return `${line} "${oneLine(place.selected_text ?? place.anchored_text ?? '')}" → "${oneLine(place.proposed, 160)}"${place.insertAfter ? ' after it' : ''}`;
-                })
+                .map((place) => `${lineOf(place, note, `${thread.root.line}`)} "${oneLine(place.selected_text ?? place.anchored_text ?? '')}" → "${oneLine(place.proposed, 160)}"${place.insertAfter ? ' after it' : ''}`)
                 .join('; ')}`,
             ];
-    const lines = [quote === undefined ? head : `${head}: "${oneLine(quote)}"`, ...proposes, messageLine(thread.root), ...thread.replies.map(messageLine)];
+    const lines = [quote === undefined ? head : `${head}: "${oneLine(quote)}"`, ...proposes, ...offersOf(thread.root, note), messageLine(thread.root), ...thread.replies.map(messageLine)];
     return lines.join('\n');
   });
   return ok(`Comments on ${found.path} — ${plural(shown.length, 'thread')}${tail}:\n\n${blocks.join('\n\n')}`);

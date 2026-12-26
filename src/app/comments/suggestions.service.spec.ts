@@ -190,4 +190,16 @@ describe('SuggestionsService.acceptOpen', () => {
       { from: 4, to: 4, insert: 'B' },
     ]);
   });
+
+  it('one that brings the text of a change left out for another stays open', async () => {
+    buffer = 'aaaa bbbb cccc';
+    places.clear();
+    places.set('s1', [{ from: 0, to: 9, insert: 'whole' }]);
+    places.set('s2', [{ from: 5, to: 9, insert: 'B' }, { from: 10, to: 14, insert: 'C' }]);
+    places.set('s3', [{ from: 5, to: 9, insert: 'B' }, { from: 10, to: 14, insert: 'C' }]);
+    const result = await svc.acceptOpen('v1', 'concepts/nuts.md');
+    expect(updateBuffer).toHaveBeenCalledWith(KEY, 'whole cccc');
+    expect(settle.mock.calls).toEqual([['s1', 'accepted']]);
+    expect(result?.accepted).toBe(1);
+  });
 });

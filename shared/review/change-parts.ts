@@ -42,20 +42,35 @@ export function keepPlaces(sidecar: MrsfSidecar, comment: MrsfComment, keep: rea
   });
 }
 
-/** What a place says, whatever line it is recorded at: its words and what they become. */
-export const placeWords = (place: ChangePlace): string => JSON.stringify([place.selected_text ?? '', place.proposed, place.insertAfter]);
+/** One place of a change as it was seen, to find it in the comment as it stands by now. */
+export interface SeenPlace {
+  /** Which of the places it is, whatever others read the same. */
+  readonly name: string;
+  /** What it says, whatever line it is recorded at. */
+  readonly words: string;
+  /** No other place of the change said the same when it was seen. */
+  readonly alone: boolean;
+}
 
-/** Which places of `comment` say `words`, each place for one of them; `null`: one of them is not there any more. */
-export function placesSaying(comment: MrsfComment, words: readonly string[]): readonly number[] | null {
-  const left = placesOf(comment).map((place): string | null => placeWords(place));
-  const found = words.map((one) => {
-    const at = left.indexOf(one);
-    if (at >= 0) {
-      left[at] = null;
-    }
-    return at;
+const wordsOf = (place: ChangePlace): string => JSON.stringify([place.selected_text ?? '', place.proposed, place.insertAfter]);
+
+/** The places of a change, called `names`. */
+export function seenPlaces(places: readonly ChangePlace[], names: readonly string[]): readonly SeenPlace[] {
+  const words = places.map(wordsOf);
+  return words.map((one, i) => ({ name: names[i]!, words: one, alone: words.indexOf(one) === words.lastIndexOf(one) }));
+}
+
+/**
+ * Where the places `seen` stand among those the change has `now`; `null`: one of them is not there any more. A place
+ * is known by its name. Its words alone find it only while no other said the same, then or now: among several, the
+ * wrong one would be decided.
+ */
+export function placesSeen(now: readonly SeenPlace[], seen: readonly SeenPlace[]): readonly number[] | null {
+  const found = seen.map((one) => {
+    const at = now.findIndex(({ name }) => name === one.name);
+    return at >= 0 || !one.alone ? at : now.findIndex(({ words, alone }) => alone && words === one.words);
   });
-  return found.includes(-1) ? null : found.sort((a, b) => a - b);
+  return found.includes(-1) || new Set(found).size < found.length ? null : found.sort((a, b) => a - b);
 }
 
 /**

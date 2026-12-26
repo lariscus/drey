@@ -27,6 +27,22 @@ export function withEdits(text: string, edits: readonly TextEdit[]): string {
   return out + text.slice(at);
 }
 
+/** Whether both change the same words; two that only touch, or go in at one point, do not. */
+export const overlapping = (a: TextEdit, b: TextEdit): boolean => a.from < b.to && b.from < a.to;
+
+/** Whether `edits` can be made in `text` as {@link withEdits} makes them. They may come from another process, so nothing is taken for granted. */
+export function editsFit(text: string, edits: readonly TextEdit[]): boolean {
+  let end = 0;
+  return (
+    Array.isArray(edits) &&
+    edits.every(({ from, to, insert }) => {
+      const fits = Number.isInteger(from) && Number.isInteger(to) && typeof insert === 'string' && from >= end && to >= from && to <= text.length;
+      end = to;
+      return fits;
+    })
+  );
+}
+
 /** The places of a proposal; never none, for one that only moves blank lines is still one to decide on. */
 export function proposedPlaces(note: string, edits: readonly TextEdit[]): readonly ChangedPlace[] {
   const places = placesBetween(withEdits(note, edits), note).filter(({ quiet }) => !quiet);

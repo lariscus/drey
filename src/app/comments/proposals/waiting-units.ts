@@ -1,5 +1,6 @@
-import { proposedUnits, sameChange, standsAlready, type ChangedPlace, type ProposedUnit, type TextEdit } from '../../../../shared/change-blocks';
-import { isSuggestion, placesOf, placeWords, wordingsOf, type ChangePlace } from '../../../../shared/review';
+import { overlapping, proposedUnits, sameChange, standsAlready, type ChangedPlace, type ProposedUnit, type TextEdit } from '../../../../shared/change-blocks';
+import { isSuggestion, wordingsOf, type ChangePlace, type SeenPlace } from '../../../../shared/review';
+import { editOfPlace } from '../parts-of-change';
 import type { ReviewDoc } from '../review-doc';
 import { drawnInText, type PlacedThread } from '../review-threads';
 
@@ -10,11 +11,11 @@ import { drawnInText, type PlacedThread } from '../review-threads';
  */
 
 export interface WaitingUnit {
-  /** Of its contents, so it names the same proposal after the comment file was read again, and no other. */
+  /** Of its places, so it names the same proposal after the comment file was read again, and never another that reads the same. */
   readonly id: string;
   readonly commentId: string;
-  /** What its places say (`placeWords`), to find them in the comment as it stands when he has decided. */
-  readonly words: readonly string[];
+  /** Its places, to find them in the comment as it stands when he has decided. */
+  readonly seen: readonly SeenPlace[];
   /** What Accept writes; none when it can not. */
   readonly edits: readonly TextEdit[];
   readonly places: readonly ChangedPlace[];
@@ -30,7 +31,16 @@ export interface WaitingQuestion {
   readonly from: number;
   readonly to: number;
   readonly text: string;
-  readonly answers: readonly { readonly label: string; readonly text: string; readonly edit: TextEdit | null }[];
+  readonly answers: readonly WaitingAnswer[];
+}
+
+export interface WaitingAnswer {
+  readonly label: string;
+  /** What comes; empty: it only takes away. */
+  readonly text: string;
+  /** What goes, where the passage of the question does not show it; else null. */
+  readonly old: string | null;
+  readonly edit: TextEdit | null;
 }
 
 export interface Waiting {
@@ -43,17 +53,11 @@ export interface Waiting {
 /** What waits in `text`, in its order. */
 export function waitingIn(review: ReviewDoc, text: string): Waiting {
   const threads = review.threads().filter(({ root }) => !root.resolved);
-  const seen = new Map<string, number>();
   const cut = threads.filter(({ root }) => isSuggestion(root)).map((thread) => partsOf(review, thread, text));
   const parted = unitsApart(text, cut.map(({ placed }) => placed.map(({ edit }) => edit)));
   const units = cut.flatMap((parts, index) => unitsOf(parts, parted[index]!, text));
-  const named = units.map((unit) => {
-    const id = `${unit.commentId}:${hash(unit.words.join('\n'))}`;
-    const count = seen.get(id) ?? 0;
-    seen.set(id, count + 1);
-    return { ...unit, id: count === 0 ? id : `${id}:${count}` };
-  });
-  const questions = threads.filter((thread) => !isSuggestion(thread.root) && drawnInText(thread)).map((thread) => questionOf(review, thread, text));
+  const named = units.map((unit) => ({ ...unit, id: `${unit.commentId}:${hash(unit.seen.map(({ name }) => name).join('\n'))}` }));
+  const questions = threads.filter((thread) => !isSuggestion(thread.root) && drawnInText(thread)).map((thread) => questionOf(thread, text));
   return { now: text, units: named.sort((a, b) => a.places[0]!.shown.from - b.places[0]!.shown.from), questions };
 }
 
@@ -91,26 +95,55 @@ const inOrder = (a: TextEdit, b: TextEdit): number => a.from - b.from || a.to - 
 
 function unitsOf({ thread, parts, placed }: Parts, units: readonly ProposedUnit[], text: string): Omit<WaitingUnit, 'id'>[] {
   const { root } = thread;
-  const words = placesOf(root).map(placeWords);
   const common = { commentId: root.id, reason: root.text, inText: drawnInText(thread) };
   const fitting = units.map(({ edits, places }): Omit<WaitingUnit, 'id'> => {
     const own = edits.map((at) => placed[at]!);
     const made = own.map(({ edit }) => edit);
-    return { ...common, words: own.map(({ index }) => words[index]!), edits: made, places, state: standsAlready(text, made) ? 'stands' : 'open' };
+    return { ...common, seen: own.map(({ index }) => parts[index]!.seen), edits: made, places, state: standsAlready(text, made) ? 'stands' : 'open' };
   });
-  const moved = parts.flatMap((part, index): Omit<WaitingUnit, 'id'>[] =>
+  const moved = parts.flatMap((part): Omit<WaitingUnit, 'id'>[] =>
     part.edit !== null
       ? []
-      : [{ ...common, words: [words[index]!], edits: [], places: [proposedAt(Math.min(part.heldAt, text.length), part.place.proposed)], state: standsIn(text, part.place) ? 'stands' : 'moved' }],
+      : [{ ...common, seen: [part.seen], edits: [], places: [proposedAt(Math.min(part.heldAt, text.length), part.place.proposed)], state: standsIn(text, part.place, part.heldAt) ? 'stands' : 'moved' }],
   );
   return [...fitting, ...moved];
 }
 
-/** What was proposed is in the note word for word: between the words it was meant for, or as a sentence anywhere. */
-function standsIn(text: string, { proposed, insertAfter, selected_text: old, before, after }: ChangePlace): boolean {
-  const words = proposed.trim();
-  const between = before !== undefined && after !== undefined && before.trim() + after.trim() !== '';
-  return words !== '' && ((/\s/.test(words) && text.includes(words)) || (between && text.includes(`${before}${insertAfter ? (old ?? '') : ''}${proposed}${after}`)));
+/**
+ * What was proposed is in the note word for word: between the words it was meant for, or, where it is whole lines, as
+ * lines beside where it was held last. The same words elsewhere say nothing about this place.
+ */
+function standsIn(text: string, place: ChangePlace, heldAt: number): boolean {
+  const { proposed, insertAfter, before = '', after = '' } = place;
+  if (proposed.trim() === '') {
+    return false;
+  }
+  const wholeLines = proposed.trim().includes('\n') || (insertAfter && proposed.startsWith('\n')) || (before.endsWith('\n') && after.startsWith('\n'));
+  return wholeLines ? linesBeside(text, proposed, heldAt) : betweenItsWords(text, place, heldAt);
+}
+
+/** Whether the words stand once in the line they were meant for: known by the words around them, or, without any, by where it was held. */
+function betweenItsWords(text: string, { proposed, insertAfter, selected_text: old = '', before, after }: ChangePlace, heldAt: number): boolean {
+  if (before === undefined || after === undefined) {
+    return false;
+  }
+  const line = `${before}${insertAfter ? old : ''}${proposed}${after}`;
+  const at = text.indexOf(line);
+  // Without anything before or after them, they were the beginning or the end of their line.
+  const begins = before !== '' || at === 0 || text[at - 1] === '\n';
+  const ends = after !== '' || at + line.length === text.length || text[at + line.length] === '\n';
+  return at >= 0 && begins && ends && text.indexOf(line, at + 1) === -1 && (/[\p{L}\p{N}]/u.test(before + after) || Math.abs(readableTo(text, at) - readableTo(text, heldAt)) <= 1);
+}
+
+const readable = (lines: string): string[] => lines.split('\n').map((line) => line.trimEnd()).filter((line) => line !== '');
+
+/** Which line that is not blank `at` lies in, or comes before. */
+const readableTo = (text: string, at: number): number => readable(text.slice(0, text.lastIndexOf('\n', at - 1) + 1)).length;
+
+/** Whether the lines of `proposed` stand in `text` where `at` lies in them or next to them; blank lines do not count. */
+function linesBeside(text: string, proposed: string, at: number): boolean {
+  const [note, own, here] = [readable(text), readable(proposed), readableTo(text, at)];
+  return note.some((_, i) => i <= here + 1 && i + own.length >= here && own.every((line, j) => note[i + j] === line));
 }
 
 /** The proposed text where the place was last seen. */
@@ -119,12 +152,14 @@ function proposedAt(at: number, proposed: string): ChangedPlace {
   return { id: 'moved', kind: 'block', change: 'removed', ...span, before: proposed, block: 'paragraph', quiet: false, shown: span, old: proposed.trim(), oldFrom: 0, pieces: null, table: null, undo: [] };
 }
 
-function questionOf(review: ReviewDoc, { root, place }: PlacedThread, text: string): WaitingQuestion {
+function questionOf({ root, place }: PlacedThread, text: string): WaitingQuestion {
   const [from, to] = [place.from ?? 0, place.to ?? 0];
-  const answers = wordingsOf(root).map(({ label, place: wording }) => {
-    const edit = review.editOf(wording, text);
+  const answers = wordingsOf(root).map(({ label, place: wording }): WaitingAnswer => {
+    const edit = editOfPlace(wording, text);
     const inRow = edit !== null && text.slice(text.lastIndexOf('\n', edit.from - 1) + 1).trimStart().startsWith('|');
-    return { label, text: asRead(wording.proposed, inRow), edit };
+    const [coming, going] = [asRead(wording.proposed, inRow), asRead(wording.selected_text ?? '', inRow)];
+    const elsewhere = edit !== null && (edit.from < from || edit.to > to);
+    return { label, text: coming, old: coming === '' || elsewhere ? going : null, edit };
   });
   return { id: root.id, from, to, text: root.text, answers };
 }
@@ -166,7 +201,7 @@ export function acceptPlan({ now, units }: Waiting, wanted: ReadonlySet<string>)
       settled.push(unit);
     } else if (same(unit)) {
       settled.push(unit);
-    } else if (!taken.some(({ edits }) => edits.some((one) => unit.edits.some((other) => meet(one, other))))) {
+    } else if (!taken.some(({ edits }) => edits.some((one) => unit.edits.some((other) => overlapping(one, other))))) {
       taken.push(unit);
       settled.push(unit);
     }
@@ -174,5 +209,3 @@ export function acceptPlan({ now, units }: Waiting, wanted: ReadonlySet<string>)
   const twins = units.filter((unit) => !wanted.has(unit.id) && same(unit));
   return { edits: taken.flatMap(({ edits }) => edits).sort(inOrder), settled: [...settled, ...twins], stood, twins: twins.length };
 }
-
-const meet = (a: TextEdit, b: TextEdit): boolean => a.from < b.to && b.from < a.to;

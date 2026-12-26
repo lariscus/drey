@@ -3,7 +3,7 @@
  * sides share — the sidecar reader/writer, threads, re-anchoring and the
  * file rule.
  */
-export { placesSaying, placeWords, settlePlaces } from './change-parts';
+export { placesSeen, seenPlaces, settlePlaces, type SeenPlace } from './change-parts';
 export { reopenBlock, type ReopenBlock } from './change-reopen';
 export {
   type ChangeWrite,

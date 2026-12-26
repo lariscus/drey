@@ -111,3 +111,15 @@ describe('proposedUnits', () => {
     expect(withEdits(NOTE, edits)).toContain('Schluss.');
   });
 });
+
+describe('a very large note', () => {
+  it('keeps its proposals apart, first to last', () => {
+    const lines = Array.from({ length: 9_000 }, (_, i) => `Absatz ${i} erzählt von Tag ${i}.`);
+    const note = `${lines.join('\n\n')}\n`;
+    const edits = [3, 4_000, 8_990].map((i): TextEdit => {
+      const from = note.indexOf(`von Tag ${i}.`);
+      return { from, to: from + 3, insert: 'über' };
+    });
+    expect(proposedUnits(note, edits).map((unit) => [unit.edits, unit.places.length])).toEqual([[[0], 1], [[1], 1], [[2], 1]]);
+  });
+});

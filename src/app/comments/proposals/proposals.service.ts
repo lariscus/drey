@@ -2,7 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked, type OnDestroy
 import type { TextEdit } from '../../../../shared/change-blocks';
 import type { AcceptOutcome } from '../../../../shared/ipc/change-steps';
 import type { MessageKey } from '../../../../shared/i18n';
-import type { SuggestionOutcome } from '../../../../shared/review';
+import type { SeenPlace, SuggestionOutcome } from '../../../../shared/review';
 import type { NoteProposals } from '../../changes-view';
 import { EditorPrefsService } from '../../editor/editor-prefs.service';
 import { I18nService } from '../../i18n';
@@ -11,10 +11,13 @@ import { pathOfKey, takesNoText, vaultIdOfKey, type OpenDoc } from '../../servic
 import { ToastService } from '../../states';
 import { CommentsService } from '../comments.service';
 import type { ReviewDoc } from '../review-doc';
-import { acceptPlan, waitingIn, type Waiting, type WaitingUnit } from './waiting-units';
+import { acceptPlan, waitingIn, type Waiting, type WaitingAnswer, type WaitingUnit } from './waiting-units';
 
 /** How long the text stays still before the proposals are looked for again. */
 const RECOUNT_IDLE_MS = 300;
+
+/** How much of the old words an answer names. */
+const OLD_CHARS = 80;
 
 /**
  * What waits for his word in the open notes: the proposals and the questions of their comment files. Accept hands the
@@ -30,6 +33,10 @@ export class ProposalsService implements OnDestroy {
   private readonly toasts = inject(ToastService);
   private readonly notes = signal<ReadonlyMap<string, Waiting>>(new Map());
   private readonly recounts = new Map<string, ReturnType<typeof setTimeout>>();
+  /** What each note and its comments were when they were last looked at. */
+  private readonly looked = new Map<string, { readonly revision: number; readonly text: string }>();
+  /** The proposals whose decision is on its way: a second press on one is the same press. */
+  private readonly deciding = new Set<string>();
   /** One decision after the other: the second one reads what the first has written. */
   private last: Promise<unknown> = Promise.resolve();
 
@@ -63,8 +70,8 @@ export class ProposalsService implements OnDestroy {
     return shown;
   });
 
-  accept(key: string, ids: readonly string[]): Promise<void> {
-    return this.inTurn(async () => {
+  accept(key: string, pressed: readonly string[]): Promise<void> {
+    return this.decide(pressed, async (ids) => {
       const review = await this.comments.latest(key);
       const doc = this.editor.docFor(key);
       if (review === undefined || !review.writable || doc === null || takesNoText(doc)) {
@@ -91,9 +98,19 @@ export class ProposalsService implements OnDestroy {
     });
   }
 
-  reject(key: string, ids: readonly string[]): Promise<void> {
-    const rejected = this.notes().get(key)?.units.filter(({ id }) => ids.includes(id)) ?? [];
-    return this.inTurn(() => this.settle(key, rejected, 'rejected'));
+  reject(key: string, pressed: readonly string[]): Promise<void> {
+    const shown = this.notes().get(key)?.units ?? [];
+    return this.decide(pressed, async (ids) => {
+      await this.settle(key, shown.filter(({ id }) => ids.includes(id)), 'rejected');
+      this.recount(key);
+    });
+  }
+
+  /** Runs one decision on those of `pressed` that none is on its way for. */
+  private decide(pressed: readonly string[], run: (ids: readonly string[]) => Promise<void>): Promise<void> {
+    const ids = pressed.filter((id) => !this.deciding.has(id));
+    ids.forEach((id) => this.deciding.add(id));
+    return ids.length === 0 ? Promise.resolve() : this.inTurn(() => run(ids).finally(() => ids.forEach((id) => this.deciding.delete(id))));
   }
 
   /** The proposals of whole changes, by the ids of their comments. */
@@ -150,8 +167,8 @@ export class ProposalsService implements OnDestroy {
   private async settle(key: string, units: readonly WaitingUnit[], outcome: SuggestionOutcome): Promise<void> {
     const comments = [...new Set(units.map(({ commentId }) => commentId))];
     const settleIn = (review: ReviewDoc, text: string): void => {
-      const wordsOf = (id: string): string[] => units.filter(({ commentId }) => commentId === id).flatMap(({ words }) => words);
-      const lost = comments.filter((id) => !review.settlePart(id, wordsOf(id), outcome, text));
+      const placesOf = (id: string): SeenPlace[] => units.filter(({ commentId }) => commentId === id).flatMap(({ seen }) => seen);
+      const lost = comments.filter((id) => !review.settlePart(id, placesOf(id), outcome, text));
       if (lost.length > 0) {
         this.say('comments.changed_meanwhile', lost.length);
       }
@@ -173,12 +190,14 @@ export class ProposalsService implements OnDestroy {
   private follow(docs: readonly OpenDoc[]): void {
     const known = this.notes();
     const open = new Set(docs.map(({ key }) => key));
+    [...this.looked.keys()].filter((key) => !open.has(key)).forEach((key) => this.looked.delete(key));
     if ([...known.keys()].some((key) => !open.has(key))) {
       this.notes.set(new Map([...known].filter(([key]) => open.has(key))));
     }
     for (const { key, bufferContent } of docs) {
       const now = known.get(key)?.now;
-      if (this.comments.loadedFor(key) === null) {
+      const last = this.looked.get(key);
+      if (this.comments.loadedFor(key) === null || (last?.text === bufferContent && last.revision === this.comments.revision())) {
         continue;
       }
       if (now === undefined || now === bufferContent) {
@@ -197,6 +216,7 @@ export class ProposalsService implements OnDestroy {
     if (review === null || doc === null) {
       return;
     }
+    this.looked.set(key, { revision: this.comments.revision(), text: doc.bufferContent });
     const marked = review.marks().length;
     const waiting = waitingIn(review, doc.bufferContent);
     if (JSON.stringify(waiting) !== JSON.stringify(this.notes().get(key))) {
@@ -223,13 +243,22 @@ export class ProposalsService implements OnDestroy {
         from,
         to,
         text,
-        answers: answers.map((answer) => ({ text: this.i18n.t('proposals.answer', { label: answer.label, text: answer.text }), takes: answer.edit !== null })),
+        answers: answers.map((answer) => ({ text: this.wordsOf(answer), takes: answer.edit !== null })),
       })),
       accept: (id) => void this.accept(key, [id]),
       reject: (id) => void this.reject(key, [id]),
       take: (id, index) => void this.answer(key, id, index),
       resolve: (id) => void this.resolve(key, id),
     };
+  }
+
+  /** One answer in words: what comes, with what goes where the question's own passage does not show it. */
+  private wordsOf({ label, text, old }: WaitingAnswer): string {
+    const gone = old === null || old.length <= OLD_CHARS ? old : `${old.slice(0, OLD_CHARS - 1)}…`;
+    if (gone === null) {
+      return this.i18n.t('proposals.answer', { label, text });
+    }
+    return text === '' ? this.i18n.t('proposals.answer.removes', { label, old: gone }) : this.i18n.t('proposals.answer.instead', { label, text, old: gone });
   }
 
   private say(text: MessageKey, count: number): void {

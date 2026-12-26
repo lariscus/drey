@@ -1,5 +1,5 @@
 import { Injectable, Injector, inject } from '@angular/core';
-import { sameChange, standsAlready } from '../../../shared/change-blocks';
+import { overlapping, sameChange, standsAlready } from '../../../shared/change-blocks';
 import { EditorService } from '../services/editor.service';
 import { docKey, takesNoText } from '../services/open-doc';
 import { canCarryReview, isSuggestion, proposalOf, type ChangeWrite } from '../../../shared/review';
@@ -202,35 +202,24 @@ function planAcceptance(review: ReviewDoc, ids: Iterable<string>, buffer: string
   const changes: { id: string; places: PlaceEdit[] }[] = [];
   const refused: string[] = [];
   const placed = new Set(openChangeIds(review, true));
-  const twice: string[] = [];
+  const settled: string[] = [];
   for (const id of ids) {
     const open = placed.has(id);
     const places = review.changesFor(id, buffer);
-    if (places !== null && (standsAlready(buffer, places) || changes.some((one) => sameChange(buffer, one.places, places)))) {
-      twice.push(id);
-    } else if (places !== null) {
+    if (places === null) {
+      refused.push(...(open ? [id] : []));
+      continue;
+    }
+    // Compared with those that go in: the text of one that is left out is nowhere.
+    const [stands, over] = [standsAlready(buffer, places) || changes.some((one) => sameChange(buffer, one.places, places)), changes.some((one) => one.places.some((a) => places.some((b) => overlapping(a, b))))];
+    if (!stands && !over) {
       changes.push({ id, places });
-    } else if (open) {
-      refused.push(id);
+    }
+    if (stands || !over) {
+      settled.push(id);
     }
   }
-  const inside = new Set<PlaceEdit>();
-  let end = -Infinity;
-  for (const place of changes.flatMap((change) => change.places).sort((a, b) => a.from - b.from)) {
-    if (place.from >= end) {
-      inside.add(place);
-      end = place.to;
-    }
-  }
-  const kept: PlaceEdit[] = [];
   // In the order of the text, whatever the order of the changes: one transaction, and a buffer edited last first.
-  const settled: string[] = [];
-  for (const change of changes) {
-    if (change.places.every((place) => inside.has(place))) {
-      kept.push(...change.places);
-      settled.push(change.id);
-    }
-  }
-  kept.sort((a, b) => a.from - b.from || a.to - b.to);
-  return { kept, settled: [...settled, ...twice], refused };
+  const kept = changes.flatMap(({ places }) => places).sort((a, b) => a.from - b.from || a.to - b.to);
+  return { kept, settled, refused };
 }
