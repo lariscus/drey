@@ -65,7 +65,6 @@
 
 .menu app-icon {
   flex: none;
-  margin-top: 1px;
   color: var(--ink-dim);
 }
 

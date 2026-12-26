@@ -24,7 +24,7 @@ interface Placed {
 
 export interface ErrandMarks {
   readonly extension: (context: EditorSurfaceContext) => unknown;
-  /** Names, model or runs changed: every surface draws again. */
+  /** Names, model, runs or the open tabs changed: every surface draws again, after what runs now. */
   redraw(): void;
 }
 
@@ -128,13 +128,24 @@ export function createErrandMarks(api: Pick<DreyPluginApi, 'editor' | 'ui' | 'i1
             return [];
           }
           const block = view.lineBlockAt(from);
-          // Inside a drawn table the text has no place of its own: the block's first line stands for it.
-          const at = Array.isArray(block.type) || block.widget !== null ? null : view.coordsAtPos(from, 1);
+          const drawn = Array.isArray(block.type) || block.widget !== null;
+          const at = drawn ? this.rowOf(from, block.from) : view.coordsAtPos(from, 1);
           const middle = at === null ? view.documentTop + block.top + view.defaultLineHeight / 2 : (at.top + at.bottom) / 2;
           const top = Math.max(free, Math.round(middle + y - BUTTON_PX / 2));
           free = top + BUTTON_PX + BUTTON_GAP_PX;
           return [{ index, left, top }];
         });
+      }
+
+      /** The row of a drawn table, whose text has no place of its own; null leaves the block's first line to stand for it. */
+      private rowOf(from: number, tableFrom: number): { readonly top: number; readonly bottom: number } | null {
+        const { node, offset } = this.view.domAtPos(tableFrom);
+        const table = node.childNodes[offset] ?? node;
+        const { doc } = this.view.state;
+        const lines = doc.lineAt(from).number - doc.lineAt(tableFrom).number;
+        // The second line of a table is the rule under its head and no row.
+        const row = table instanceof Element ? table.querySelectorAll('tr')[Math.max(0, lines - 1)] : undefined;
+        return row?.getBoundingClientRect() ?? null;
       }
 
       private write(placed: readonly Placed[]): void {
@@ -150,14 +161,25 @@ export function createErrandMarks(api: Pick<DreyPluginApi, 'editor' | 'ui' | 'i1
 
     return [ViewPlugin.fromClass(Marks, { decorations: (marks) => marks.decorations }), View.baseTheme(THEME)];
   };
-  return { extension, redraw: () => [...live].forEach((marks) => marks.redraw()) };
+  let waits = false;
+  const redraw = (): void => {
+    if (!waits) {
+      waits = true;
+      // Never inside an update of the editor, which the change may come from.
+      queueMicrotask(() => {
+        waits = false;
+        [...live].forEach((marks) => marks.redraw());
+      });
+    }
+  };
+  return { extension, redraw };
 }
 
 const THEME = {
   // The tint reaches a little beyond the letters by a shadow, which takes no room.
   '.drey-errand-name, .drey-errand-name *': { color: 'var(--accent-fg)' },
   '.drey-errand-name': { background: 'var(--accent-surface)', boxShadow: '0 0 0 2px var(--accent-surface)', borderRadius: 'var(--radius-chip)' },
-  '.drey-errand-margin': { position: 'absolute', top: '0', left: '0', width: '0', height: '0', zIndex: '3' },
+  '.drey-errand-margin': { position: 'absolute', top: '0', left: '0', width: '0', height: '0', zIndex: '201' }, // over the fold signs of the gutter, which stand at 200
   '.drey-errand-start': {
     position: 'absolute',
     top: '0',
@@ -171,11 +193,11 @@ const THEME = {
     border: 'none',
     borderRadius: 'var(--radius-control)',
     background: 'none',
-    color: 'var(--accent-fg)',
+    color: 'var(--ink-dim)',
     cursor: 'pointer',
   },
   '.drey-errand-start[hidden]': { display: 'none' },
-  '.drey-errand-start:hover, .drey-errand-start:focus-visible': { background: 'var(--hover-bg-strong)' },
+  '.drey-errand-start:hover, .drey-errand-start:focus-visible': { background: 'var(--hover-bg-strong)', color: 'var(--text-primary)' },
   '.drey-errand-start:active': { background: 'var(--press-bg)' },
   '.drey-errand-start[aria-disabled="true"]': { color: 'var(--text-4)', background: 'none', cursor: 'default' },
   // A finger needs more room than the picture shows; the sign stays as it is.

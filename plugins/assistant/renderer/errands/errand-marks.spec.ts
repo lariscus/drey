@@ -22,14 +22,15 @@ afterEach(() => view?.destroy());
 
 function mount(doc: Partial<ErrandDoc> = {}) {
   const on = { llm: true };
-  const errands = new OpenErrands({ documents: () => [{ vaultId: 'v', path: 'a.md', kind: 'text', buffer: TEXT, ...doc }], llmEnabled: () => on.llm, treeOf: markdownTree, ownNote: () => false });
+  const tab = { vaultId: 'v', path: 'a.md', kind: 'text', buffer: TEXT, ...doc };
+  const errands = new OpenErrands({ documents: () => [tab], llmEnabled: () => on.llm, treeOf: markdownTree, ownNote: () => false });
   errands.names = errandNames('Fennek', '');
   const started: ErrandPlace[] = [];
   const marks = createErrandMarks(api, errands, (place) => started.push(place));
   const context = { slot: 'document', path: () => 'a.md', filename: () => 'a.md', vaultId: () => 'v' } as EditorSurfaceContext;
   view = new EditorView({ doc: TEXT, extensions: [marks.extension(context) as cmState.Extension], parent: document.body });
   const buttons = () => [...view!.dom.querySelectorAll<HTMLButtonElement>('.drey-errand-start')];
-  return { on, marks, started, buttons, names: () => [...view!.dom.querySelectorAll('.drey-errand-name')].map((one) => one.textContent) };
+  return { on, tab, marks, started, buttons, names: () => [...view!.dom.querySelectorAll('.drey-errand-name')].map((one) => one.textContent) };
 }
 
 describe('the marks of an errand', () => {
@@ -45,10 +46,11 @@ describe('the marks of an errand', () => {
     expect(w.started).toEqual([{ vaultId: 'v', path: 'a.md', line: '- Fähre: !fennek trag die Abfahrten ein', at: 9, nth: 0, of: 1 }]);
   });
 
-  it('stay greyed with the reason where nothing can start', () => {
+  it('stay greyed with the reason where nothing can start', async () => {
     const w = mount();
     w.on.llm = false;
     w.marks.redraw();
+    await Promise.resolve();
     expect(w.buttons()[0]!.title).toBe('assistant.errand.off');
     w.buttons()[0]!.click();
     expect(w.started).toEqual([]);
@@ -58,6 +60,15 @@ describe('the marks of an errand', () => {
     const w = mount();
     view!.dispatch({ changes: { from: 0, to: TEXT.indexOf('\n'), insert: 'Fertig' } });
     expect([w.names(), w.buttons().length]).toEqual([[], 0]);
+  });
+
+  it('come once the tab is known that the surface was built for', async () => {
+    const w = mount({ path: 'other.md' });
+    expect(w.names()).toEqual([]);
+    w.tab.path = 'a.md';
+    w.marks.redraw();
+    await Promise.resolve();
+    expect([w.names(), w.buttons().length]).toEqual([['!fennek'], 1]);
   });
 
   it('are not there in a read-only file', () => {

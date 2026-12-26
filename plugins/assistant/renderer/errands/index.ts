@@ -93,6 +93,9 @@ export function registerErrands({ api, chat, chatsDir }: ErrandDeps): OpenErrand
   api.documents.onChange((event) => {
     if (event.type === 'docs-changed' || event.type === 'buffer-changed' || event.type === 'active-changed') {
       look(event.type === 'docs-changed');
+      if (event.type !== 'buffer-changed') {
+        marks.redraw(); // a surface is built before its tab is in the list
+      }
     }
   });
   /** The connection or the name may have changed in Settings. */
