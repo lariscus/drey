@@ -32,6 +32,8 @@ export type {
 } from './view-proposal';
 
 export type { ConversationToolProvider } from './conversation-tools';
+// SDK 1.246 (ADR-0177): a page the Assistant reads in a tab.
+export type { MainWebTabsApi, PlainResult, SitePass, SiteRuling, SitesCheck, WebTabAnswer, WebTabChat, WebTabNeed, WebTabNeedKind, WebTabOrder, WebTabPage, WebTabRead, WebTabReader } from './web-tabs';
 export type { GuideEntry, GuideRequest, PluginGuide } from './guides';
 
 // SDK 1.228 (ADR-0158): what the owner says about an element of a web page.

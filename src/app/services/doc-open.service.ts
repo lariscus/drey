@@ -428,17 +428,22 @@ export class DocOpenService {
    * {@link openFile}); an already-open key reveals, beside the anchor from two columns on.
    * `beside` (SDK 1.37) anchors the landing on an open tab's pane (see
    * {@link openFile}): its pane is focused before the tab is added.
+   * `behind` (SDK 1.246): what is in front stays there with the caret; over an empty area the tab is in front.
    */
-  addPluginDoc(kind: string, key: string, name: string, opts: { split?: DocSplit; beside?: string; file?: { vaultId: string; path: string } } = {}): void {
+  addPluginDoc(kind: string, key: string, name: string, opts: { split?: DocSplit; beside?: string; behind?: boolean; file?: { vaultId: string; path: string } } = {}): void {
     this.focusAnchor(opts.beside);
     const stays = this.activeToKeep(opts.split);
     if (this.store.has(key)) {
       this.reveal(key, stays);
       return;
     }
+    const front = opts.behind === true ? this.store.activeKey() : null;
     this.land(stays);
     this.store.add(pluginDoc(kind, key, name, opts.file));
     this.keepActive(stays);
+    if (front !== null) {
+      this.panes.open(front);
+    }
   }
 
   /**

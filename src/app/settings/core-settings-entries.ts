@@ -61,6 +61,7 @@ export const CORE_ENTRIES: Readonly<Record<string, readonly SettingsSearchEntry[
     s('tools', 'tools.templates', i18n.t('settings.tools.templates')),
     s('web', 'tools.web-search', i18n.t('settings.tools.web_search'), 'DuckDuckGo, SearXNG, search provider'),
     s('web', 'tools.web-fetch', i18n.t('settings.tools.web_fetch'), 'Read a page'),
+    s('web', 'tools.web-tabs', i18n.t('settings.tools.web_tabs'), 'Cookies, sign-in, browser tab'),
     s('mcp-servers', 'tools.mcp', i18n.t('settings.assistant.section.mcp_servers'), 'Model Context Protocol, external servers'),
     s('default-prompts', 'prompts.defaults', i18n.t('settings.default_prompts.title'), 'Writing for you, senior architect, prompt layers, profile prompts, newer default'),
   ],

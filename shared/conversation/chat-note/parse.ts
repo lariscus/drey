@@ -1,6 +1,7 @@
 /**
  * Chat note text → its frontmatter and turns (ADR-0048). Never throws: malformed pieces degrade.
  */
+import { parsePages } from './page-meta';
 import { parseLessons } from './chat-lesson.js';
 import { parseAnswers, parseQuestions } from './chat-question.js';
 import { normalizeEol, readChatNoteFrontmatter } from './frontmatter.js';
@@ -158,6 +159,10 @@ export function parseChatNote(noteText: string): ChatNoteView {
           }
           if (meta['needsWeb'] === true) {
             turn.meta.needsWeb = true;
+          }
+          const pages = parsePages(meta['pages']);
+          if (pages !== undefined) {
+            turn.meta.pages = pages;
           }
           const answers = parseAnswers(meta['answers']);
           if (answers !== undefined) {

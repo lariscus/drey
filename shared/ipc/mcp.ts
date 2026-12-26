@@ -167,6 +167,8 @@ export interface McpIpc {
 
   /** Connection state of the configured external MCP servers (ADR-0063). */
   getToolsStatus(): Promise<McpClientServerStatus[]>;
+  /** Forgets what sites left in the Assistant's tabs and closes them (ADR-0177); false: the plugin with the tabs is off. */
+  clearWebTabs(): Promise<boolean>;
 
   /** Drops and re-opens one external MCP server connection. */
   reconnectToolServer(id: string): Promise<McpClientServerStatus[]>;

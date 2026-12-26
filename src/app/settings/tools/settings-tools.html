@@ -207,6 +207,17 @@
         </option>
       </select>
     </app-set-row>
+    <app-set-row
+      [sub]="true"
+      key="tools.web-tabs"
+      for="tools-web-tabs-clear"
+      [label]="'settings.tools.web_tabs' | t"
+      [description]="tabsCleared() ?? ('settings.tools.web_tabs_hint' | t)"
+    >
+      <button id="tools-web-tabs-clear" type="button" class="ghost" (click)="clearWebTabs()">
+        {{ 'settings.tools.web_tabs_clear' | t }}
+      </button>
+    </app-set-row>
   </app-set-card>
 
   <app-set-card [title]="'settings.assistant.section.mcp_servers' | t" section="mcp-servers">

@@ -11,7 +11,7 @@ import type { ManifestView } from '../../../../shared/llm';
 import type { ConversationCard, ConversationMessage, ConversationMessageAction } from '../../../../shared/plugin-api/renderer';
 import { type Translate, usageCard } from '../host';
 import { changedNoteCards } from './changed-notes';
-import { cardsOf, type CardsHook, type DrawnCards } from './turn-cards';
+import { cardsOf, liveCardsOf, type CardsHook, type DrawnCards, type LiveCardsHook } from './turn-cards';
 import { streamSteps, turnSteps } from './turn-steps';
 
 /*
@@ -86,6 +86,17 @@ function cutLine(t: Translate, id: string, contextFull: boolean): ConversationCa
   return { id: `${id}.cut`, kind: 'card', text: '', line: true, icon: 'triangle-alert', title };
 }
 
+/** Which pages the answer read in a tab, and when: said by the program, for the model's own words prove nothing. */
+function sourceLines(t: Translate, { id, turn }: ModelTurn): ConversationCard[] {
+  return (turn.meta.pages ?? []).flatMap(({ state, at, title, site }, index) => {
+    if (state !== 'read' || at === undefined) {
+      return [];
+    }
+    const line = t('conversation.turn.page_source', { title: title === '' ? site : title, when: new Date(at) });
+    return [{ id: `${id}.page${index}`, kind: 'card' as const, text: '', line: true, icon: 'globe', title: line }];
+  });
+}
+
 /** The answer itself: its words with their buttons, the responder's cards under them, the usage line. */
 function replyOf(t: Translate, { id, turn }: ModelTurn, cards: DrawnCards, manifest: ManifestView | undefined): Omit<ConversationMessage, 'id'> {
   const { model, durationMs, usage } = turn.meta;
@@ -98,7 +109,7 @@ function replyOf(t: Translate, { id, turn }: ModelTurn, cards: DrawnCards, manif
     ...(text !== '' ? { actions: [action(t, MODEL_ACTION.copy, 'copy'), action(t, MODEL_ACTION.retry, 'rotate-ccw'), action(t, MODEL_ACTION.insert, 'corner-down-left', { needs: 'open-note' })] } : {}),
     ...(model !== undefined ? { model } : {}),
     ...(durationMs !== undefined ? { durationMs } : {}),
-    cards: [...(turn.meta.truncated === true ? [cutLine(t, id, turn.meta.contextFull === true)] : []), ...changedNoteCards({ id, chat: '', turn }), ...cards.under, ...(usage === undefined ? [] : [usageCard(id, { usage, model, manifest })])],
+    cards: [...(turn.meta.truncated === true ? [cutLine(t, id, turn.meta.contextFull === true)] : []), ...sourceLines(t, { id, chat: '', turn }), ...changedNoteCards({ id, chat: '', turn }), ...cards.under, ...(usage === undefined ? [] : [usageCard(id, { usage, model, manifest })])],
     ...stampOf(turn),
   };
 }
@@ -160,7 +171,7 @@ const NEW_CHAT = 'new';
  * The running turn (`live()`): his question the moment it is sent (D-106) and her streamed thinking, steps and answer,
  * under the ids the turns will have once the note is re-read.
  */
-function liveMessages(t: Translate, ids: string, next: number, running: RunningTurn): ConversationMessage[] {
+function liveMessages(t: Translate, ids: string, next: number, running: RunningTurn & { readonly hook: LiveCardsHook | undefined }): ConversationMessage[] {
   const { question, streaming } = running;
   const out: ConversationMessage[] = [];
   let index = next;
@@ -170,13 +181,16 @@ function liveMessages(t: Translate, ids: string, next: number, running: RunningT
   }
   if (streaming !== null) {
     const steps = streamSteps(t, streaming);
+    const id = `${ids}#t${index}`;
+    const cards = liveCardsOf(running.hook, { id, tools: streaming.tools });
     out.push({
-      id: `${ids}#t${index}`,
+      id,
       role: 'agent',
       text: streaming.text,
       streaming: true,
       ...(streaming.reasoning !== '' ? { thought: streaming.reasoning } : {}),
       ...(steps !== null ? { steps } : {}),
+      ...(cards.length > 0 ? { cards } : {}),
     });
   }
   return out;
@@ -191,6 +205,7 @@ export class ChatMessages {
   constructor(
     private readonly t: Translate,
     private readonly hook: CardsHook | undefined,
+    private readonly liveHook?: LiveCardsHook,
   ) {}
 
   /** What opens the ids of `chat`'s messages. They stay as first drawn, or what the owner unfolded would close as the note is written. */
@@ -217,6 +232,6 @@ export class ChatMessages {
   }
 
   live(chat: string | null, view: ChatNoteView | null, running: RunningTurn): readonly ConversationMessage[] {
-    return liveMessages(this.t, this.idsOf(chat), view?.turns.length ?? 0, running);
+    return liveMessages(this.t, this.idsOf(chat), view?.turns.length ?? 0, { ...running, hook: this.liveHook });
   }
 }

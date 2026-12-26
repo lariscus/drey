@@ -4,6 +4,7 @@
  */
 import type { ManifestView } from '../../llm';
 import type { ViewPlan } from '../../plugin-api';
+import type { WebTabPage } from '../../plugin-api/web-tabs';
 import type { TurnUsage } from '../conversation';
 import type { ChatLessonMeta } from './chat-lesson.js';
 import type { ChatAnswerMeta, ChatQuestionMeta } from './chat-question.js';
@@ -47,6 +48,8 @@ export interface ChatTurnMeta {
   questions?: ChatQuestionMeta[];
   /** The model reported that this answer lacked the web: the transcript draws the button that asks again with it. */
   needsWeb?: true;
+  /** ADR-0177: the pages this turn read in a tab, by their call: the transcript draws their rows and the source line. */
+  pages?: ChatPageMeta[];
   /** req-810: what the owner answered from those cards — on his turn that follows them. */
   answers?: ChatAnswerMeta[];
   /** ADR-0166: what earlier work learned, as this turn was given it; written where it differs from the turn before, `[]` when it ended. */
@@ -69,6 +72,11 @@ export interface ChatTurnMeta {
 export interface ChatSelectionMeta {
   readonly path?: string;
   readonly vault?: string;
+}
+
+/** What became of a page a call opened in a tab; `call`: the call's place among the turn's tool lines. The program writes it, never a model. */
+export interface ChatPageMeta extends Omit<WebTabPage, 'need'> {
+  readonly call: number;
 }
 
 /** req-684: a build a turn started: the analysis' ticket, and the note's file name (absent = a plain order). */

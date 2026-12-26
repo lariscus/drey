@@ -13,8 +13,12 @@ import {
   htmlToMarkdown,
   parseFetchUrl,
   renderFetched,
-  runWebFetch,
+  SiteGate, runWebFetch,
 } from '../../packages/web-tools/src/index';
+import type { PageReading } from '../web-tabs/page-reading';
+
+/** Pages without a browser: only how they are asked for matters here. */
+const pagesFrom = (fetch: PageReading['fetch']): Pick<PageReading, 'fetch' | 'askOwner' | 'hasTabs'> => ({ fetch, askOwner: async () => 'asked', hasTabs: false });
 
 /**
  * The assistant's external tools (milestone 63, ADR-0063): the MCP client
@@ -203,10 +207,10 @@ describe('AssistantToolbox', () => {
         asked.push({ source: request.source, tool: request.tool });
         return answer;
       },
-      async (args) => {
+      pagesFrom(async (args) => {
         fetched.push(args);
         return 'page';
-      },
+      }),
       async (args, search) => {
         searched.push({ args, provider: search.provider });
         return 'results';
@@ -279,7 +283,7 @@ describe('AssistantToolbox', () => {
     const config = structuredClone(DEFAULT_APP_CONFIG);
     Object.assign(config.tools.webSearch, { enabled: true, provider: 'tavily', apiKeys: { brave: 'key-b', tavily: 'key-t' }, approval: 'allow' });
     const search = vi.fn(async () => 'found');
-    const box = new AssistantToolbox(() => config, managerWith([]).manager, async () => true, undefined, search);
+    const box = new AssistantToolbox(() => config, managerWith([]).manager, async () => true, pagesFrom(async () => ''), search);
     expect(await box.run('web_search', '{"query":"x"}')).toBe('found');
     expect(search).toHaveBeenCalledWith({ query: 'x' }, { enabled: true, provider: 'tavily', apiKey: 'key-t', baseUrl: '' }, undefined);
   });
@@ -296,7 +300,7 @@ describe('AssistantToolbox', () => {
     const ran = vi.fn(async () => 'ran');
     const signals: (AbortSignal | undefined)[] = [];
     // Nobody answers the dialog.
-    const box = new AssistantToolbox(() => config, manager, (_request, signal) => (signals.push(signal), new Promise<boolean>(() => undefined)), ran, ran);
+    const box = new AssistantToolbox(() => config, manager, (_request, signal) => (signals.push(signal), new Promise<boolean>(() => undefined)), pagesFrom(ran), ran);
     for (const name of ['web_search', 'web_fetch', 'mcp__brave__t']) {
       const stop = new AbortController();
       const outcome = Promise.race([box.run(name, '{}', stop.signal).catch((error: Error) => error.name), new Promise((resolve) => setTimeout(() => resolve('waiting'), 20))]);
@@ -366,20 +370,20 @@ describe('web_fetch', () => {
   });
 
   it('fetches, converts and reports failures as text', async () => {
-    const lookup = async () => [{ address: '203.0.113.7' }];
+    const sites = new SiteGate({ lookup: async () => [{ address: '203.0.113.7' }] });
     const page = (async () =>
       new Response('<p>Hello</p>', { headers: { 'content-type': 'text/html' } })) as unknown as typeof fetch;
-    expect(await runWebFetch({ url: 'https://example.org' }, undefined, page, lookup)).toBe('Hello');
+    expect(await runWebFetch({ url: 'https://example.org' }, undefined, page, sites)).toBe('Hello');
 
     const missing = (async () => new Response('', { status: 404, statusText: 'Not Found' })) as unknown as typeof fetch;
-    expect(await runWebFetch({ url: 'https://example.org/x' }, undefined, missing, lookup)).toBe(
+    expect(await runWebFetch({ url: 'https://example.org/x' }, undefined, missing, sites)).toBe(
       'Error: https://example.org/x answered 404 Not Found',
     );
 
     const down = (async () => {
       throw new Error('getaddrinfo ENOTFOUND');
     }) as unknown as typeof fetch;
-    expect(await runWebFetch({ url: 'https://nowhere.example' }, undefined, down, lookup)).toMatch(/could not fetch/);
+    expect(await runWebFetch({ url: 'https://nowhere.example' }, undefined, down, sites)).toMatch(/could not fetch/);
     expect(await runWebFetch({ url: 'ftp://x' }, undefined, page)).toMatch(/only http and https/);
   });
 });

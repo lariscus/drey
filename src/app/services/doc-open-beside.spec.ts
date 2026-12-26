@@ -50,6 +50,16 @@ describe('open beside: the explicit request for a second column', () => {
     expect([pager.current().sliderShown(), pager.current().maxColumns()]).toEqual([true, 2]);
   });
 
+  it("a plugin's tab opened behind leaves the caret and what is shown where they are", async () => {
+    editor.addPluginDoc('browser', 'browser://assistant-1', 'Fares', { behind: true });
+    expect(caret()).toBe('browser://assistant-1'); // over an empty area it is in front
+    await open('a.md');
+    editor.addPluginDoc('browser', 'browser://assistant-2', 'Times', { behind: true });
+    expect(caret()).toBe(key('a.md'));
+    expect(shown()).toEqual([key('a.md')]);
+    expect(panes.focusedPane()?.tabs).toContain('browser://assistant-2');
+  });
+
   it('a tab opened normally makes no narrow column', async () => {
     await open('a.md');
     await open('b.md');

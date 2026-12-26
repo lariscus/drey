@@ -173,6 +173,14 @@ export class SettingsTools {
     this.settings.patchTools((t) => void (t.webFetch.enabled = on));
   }
 
+  /** What the last press on *Clear* came to. */
+  protected readonly tabsCleared = signal<string | null>(null);
+
+  protected async clearWebTabs(): Promise<void> {
+    const done = await window.dreyApi?.clearWebTabs?.().catch(() => false);
+    this.tabsCleared.set(this.i18n.t(done === true ? 'settings.tools.web_tabs_cleared' : 'settings.tools.web_tabs_off'));
+  }
+
   protected setWebFetchApproval(mode: string): void {
     this.settings.patchTools((t) => void (t.webFetch.approval = this.approvalMode(mode)));
   }

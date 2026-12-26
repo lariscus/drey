@@ -549,3 +549,14 @@
 .assistant-picker.assistant-attach-list {
   width: 360px;
 }
+
+/* The card of a web page that waits for the owner: the site beside the title, the answers at the right. */
+.page-needs-you-site {
+  margin-left: var(--space-2);
+  color: var(--text-2);
+  font-weight: normal;
+}
+
+.page-needs-you .target-card-actions {
+  justify-content: flex-end;
+}

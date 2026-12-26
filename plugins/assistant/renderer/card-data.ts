@@ -5,6 +5,7 @@
  * guard; a view's layout is checked and clamped again by the host when it is kept (`viewProposals.keep`).
  */
 import type { ConversationCard, SdkTaskRecord } from '../../../shared/plugin-api/renderer';
+import type { WebTabNeedKind } from '../../../shared/plugin-api/web-tabs';
 import type { ChatAnswerMeta, ChatContextEntry, ChatContextStatus, ChatQuestionMeta, ChatViewMeta } from '../shared/chat-note.js';
 import type { CardState } from './chat-questions.js';
 
@@ -42,6 +43,12 @@ export interface WebCardData {
   /** The answer did more than read: it stays when the question goes out again. */
   readonly keep: boolean;
 }
+export interface PageCardData {
+  /** The id of what waits. */
+  readonly need: string;
+  readonly kind: WebTabNeedKind;
+  readonly site: string;
+}
 type Fields = Record<string, unknown>;
 
 const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -61,6 +68,7 @@ const isQuestion = (value: unknown): value is ChatQuestionMeta =>
   isObject(value) && isString(value['q']) && isStrings(value['options']) && (value['recommended'] === undefined || isIndex(value['recommended']));
 const isAnswer = (value: unknown): value is ChatAnswerMeta =>
   isObject(value) && isString(value['q']) && Array.isArray(value['ticks']) && value['ticks'].every(isIndex) && (value['own'] === undefined || isString(value['own']));
+const NEEDS = new Set(['check', 'sign-in', 'refused', 'taken', 'asked']);
 const CARD_STATES = new Set(['open', 'answered', 'closed']);
 
 /** Each renderer's check: the data as its shape, or null where it is not. */
@@ -73,6 +81,7 @@ const CHECKS = {
   question: (d: Fields): d is Fields & QuestionData =>
     isString(d['group']) && listOf(d['questions'], isQuestion) && isIndex(d['qi']) && d['qi'] < (d['questions'] as unknown[]).length && CARD_STATES.has(String(d['state'])) && (d['answer'] === undefined || isAnswer(d['answer'])),
   web: (d: Fields): d is Fields & WebCardData => typeof d['keep'] === 'boolean',
+  page: (d: Fields): d is Fields & PageCardData => isString(d['need']) && NEEDS.has(String(d['kind'])) && isString(d['site']),
   send: (d: Fields): d is Fields & QuestionSendData => isString(d['group']) && listOf(d['questions'], isQuestion) && (d['questions'] as unknown[]).length > 0,
 } as const;
 
@@ -85,6 +94,7 @@ type DataOf = {
   question: QuestionData;
   send: QuestionSendData;
   web: WebCardData;
+  page: PageCardData;
 };
 
 /** The card's data as renderer `kind` draws it; throws where it is not that shape (the host then shows the text). */

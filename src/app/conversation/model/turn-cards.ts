@@ -1,7 +1,8 @@
-import type { ModelTurn } from '../../../../shared/conversation';
+import type { ModelRunningTurn, ModelTurn } from '../../../../shared/conversation';
 import type { ConversationCard, ModelConversationSpec, ModelTurnCards } from '../../../../shared/plugin-api/renderer';
 
 export type CardsHook = NonNullable<ModelConversationSpec['cards']>;
+export type LiveCardsHook = NonNullable<ModelConversationSpec['liveCards']>;
 export type DrawnCards = Required<ModelTurnCards>;
 
 const NO_CARDS: DrawnCards = { before: [], steps: {}, written: [], under: [] };
@@ -30,5 +31,16 @@ export function cardsOf(hook: CardsHook | undefined, turn: ModelTurn): DrawnCard
   } catch (error) {
     console.warn(`the cards of "${turn.id}" failed; it is drawn without them:`, error);
     return NO_CARDS;
+  }
+}
+
+/** The responder's cards of the running turn; without them where it fails. */
+export function liveCardsOf(hook: LiveCardsHook | undefined, turn: ModelRunningTurn): readonly ConversationCard[] {
+  try {
+    const made: unknown = hook?.(turn);
+    return Array.isArray(made) ? made.filter((card) => isCardOf(turn.id, card)) : [];
+  } catch (error) {
+    console.warn(`the live cards of "${turn.id}" failed; it is drawn without them:`, error);
+    return [];
   }
 }

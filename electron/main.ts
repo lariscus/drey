@@ -403,6 +403,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       llmDebug,
       mcpHttp,
       mcpClients,
+      webTabs,
       pluginHost,
     } = built;
     lostSecrets = appConfig.lostSecrets;
@@ -487,6 +488,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       mcpHttp,
       mcpWriteBridge,
       mcpClients,
+      webTabs,
       toolApprovalBridge,
       openDocsBridge,
       syncMcpClients: () => mcpClients.sync(appConfig.get().tools.servers),

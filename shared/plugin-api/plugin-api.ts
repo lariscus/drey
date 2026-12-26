@@ -31,7 +31,7 @@ import type { ContextProvider } from '../conversation/context';
 import type { ComposerContext, SlashSource } from '../conversation/composer';
 import type { ComposerChip, ComposerSelection, MentionItem, MentionSource } from '../conversation/composer-chips';
 import type { ChatNoteTurn } from '../conversation/chat-note/types';
-import type { ModelAsk, ModelAskOptions, ModelChatPlace, ModelTurn, ModelTurnParts } from '../conversation/model-conversation';
+import type { ModelAsk, ModelAskOptions, ModelChatPlace, ModelRunningTurn, ModelTurn, ModelTurnParts } from '../conversation/model-conversation';
 import type { TurnAttachment } from '../conversation/attachments';
 import type { ConversationModels, ConversationRef, ConversationResponder, ModelChoice, TurnHandle, TurnRequest, TurnResult, TurnSink } from '../conversation/responder';
 import type { ConversationMeta } from '../conversation/conversation';
@@ -621,6 +621,11 @@ export interface PluginDocKindContrib {
   /** Tab-strip fallback glyph — an icon name from the host's vendored set. */
   icon?: string;
   /**
+   * SDK 1.246: the glyph of one tab, in place of its favicon and the kind's `icon`, while a program does something
+   * there; `label` is its tooltip. Null: the tab looks as always.
+   */
+  tabSign?(path: string): { readonly icon: string; readonly label: string; readonly tone: 'working' | 'needs-you' | 'quiet' } | null;
+  /**
    * The id of a view preset (`ui.registerView`) this kind
    * belongs to. Adding a tab of this kind switches to that view first, so
    * the tab opens there; `stayInView` on `documents.addDoc` opts out. Ignored
@@ -1128,6 +1133,12 @@ export interface ModelConversationSpec {
    * returns no cards the turn stands without them — its words, steps and usage line are the base's.
    */
   cards?(turn: ModelTurn): ModelTurnCards;
+  /**
+   * SDK 1.246: the responder's cards of the turn that runs, below its words so far: what it waits for the owner with.
+   * Asked at every change of the stream and drawn from at once. The host runs no action of a card while a turn runs, so
+   * such a card has a renderer whose buttons go to the plugin's own main side.
+   */
+  liveCards?(turn: ModelRunningTurn): readonly ConversationCard[];
 }
 
 /**
@@ -2640,6 +2651,8 @@ export interface DreyPluginApi {
       opts?: BesideOptions & {
         readonly split?: DocSplit;
         readonly stayInView?: boolean;
+        /** SDK 1.246: the tab opens, and what he works in stays in front with the caret. */
+        readonly behind?: boolean;
         /** SDK 1.106 (req-654): the vault file the tab shows (a diagram) — the Comments panel shows its change records. */
         readonly file?: { readonly vaultId: string; readonly path: string };
       },

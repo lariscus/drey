@@ -34,6 +34,7 @@ const ICONS: Readonly<Record<string, string>> = {
   tasks_list: 'check-square',
   web_search: 'globe',
   web_fetch: 'globe',
+  web_needs_you: 'globe',
   question: 'message-square',
   guide_read: 'book-open',
   // The companion's tools (SDK `CompanionLayers.tools`).
@@ -57,6 +58,7 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
   tasks_list: 'conversation.step.verb.listed_tasks',
   web_search: 'conversation.step.verb.searched_the_web',
   web_fetch: 'conversation.step.verb.fetched',
+  web_needs_you: 'conversation.step.verb.asked_in_tab',
   question: 'conversation.step.verb.asked',
   guide_read: 'conversation.step.verb.read_guide',
   __suggested: 'conversation.step.verb.suggested',
@@ -80,6 +82,7 @@ const SUMMARY: Readonly<Record<string, MessageKey>> = {
   tasks_list: 'conversation.step.summary.tasks_list',
   web_search: 'conversation.step.summary.web_search',
   web_fetch: 'conversation.step.summary.web_fetch',
+  web_needs_you: 'conversation.step.summary.web_needs_you',
   question: 'conversation.step.summary.question',
   guide_read: 'conversation.step.summary.guide_read',
   __suggested: 'conversation.step.summary.suggested',

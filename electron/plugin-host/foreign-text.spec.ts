@@ -56,7 +56,7 @@ function world(options: ChatOptions = {}) {
     readPoint: { access: () => undefined },
     repoTools: { tools: new RepoTools(host as unknown as RepoHost), repositories: () => [{ name: 'game', root: 'C:/game', foreign: marks }] },
     conversationTools,
-    assistantToolbox: new AssistantToolbox(() => config, clients as never, async () => false, async () => 'a page'),
+    assistantToolbox: new AssistantToolbox(() => config, clients as never, async () => false, { fetch: async () => 'a page', askOwner: async () => 'a page', hasTabs: true }),
     log: () => undefined,
   } as unknown as ToolDeps;
   const reads: (readonly string[])[] = [];
@@ -103,7 +103,7 @@ describe('a change after text from others', () => {
     const w = world();
     const config = structuredClone(DEFAULT_APP_CONFIG);
     config.tools.webFetch = { ...config.tools.webFetch, enabled: true, approval: 'ask' };
-    const toolbox = new AssistantToolbox(() => config, { server: () => null } as never, async () => false, async () => 'a page');
+    const toolbox = new AssistantToolbox(() => config, { server: () => null } as never, async () => false, { fetch: async () => 'a page', askOwner: async () => 'a page', hasTabs: true });
     expect(await toolbox.runResult('web_fetch', '{"url":"https://example.org"}')).toEqual({ text: 'The user declined this call.' });
     expect(await toolbox.runResult(REMOTE, '{}')).toEqual({ text: `Error: unknown tool ${REMOTE}.` });
     expect(w.asked).toEqual([]);

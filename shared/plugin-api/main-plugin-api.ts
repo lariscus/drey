@@ -49,6 +49,7 @@ import type { PluginManifest } from './manifest';
 import type { I18n, StandingNames } from '../i18n';
 import type { PluginServiceApi } from './plugin-service';
 import type { NotesAccess, NotesFolderReader, NotesFolders } from './service-part';
+import type { MainWebTabsApi, WebTabChat } from './web-tabs';
 import type { NoteHistoryPlace, RegisteredWorkspace } from './workspace-types';
 
 /**
@@ -545,6 +546,12 @@ export interface MainChatOptions {
    * and the vault set win a name collision.
    */
   readonly externalTools?: boolean;
+  /**
+   * SDK 1.246 (ADR-0177): the owner sees the conversation of this call, so a page that `web_fetch` cannot read plainly
+   * may open in a tab of the Assistant's, and the model may ask for him there (`web_needs_you`). Absent: no page opens a
+   * tab. `page` hears what becomes of each; the page of a call is told between the call's `start` and `end`.
+   */
+  readonly webTabs?: WebTabChat;
   /**
    * SDK 1.182 (milestone 937, M3): asked before each call of an EXTERNAL tool (`web_search`,
    * `web_fetch`, an MCP server's tool) runs; a string is the refusal the model reads in place of the call's result,
@@ -1249,6 +1256,13 @@ export interface MainPluginContext {
     registerCommandRunner(runner: CommandRunner): Unsubscribe;
     commandRunner(): CommandRunner | null;
   };
+
+  /**
+   * SDK 1.246 (ADR-0177): the pages the Assistant reads in tabs. The plugin with the id `browser` registers the reader;
+   * for every other one the call throws. `answer` hands on what the owner pressed on the card of a page that waits;
+   * false: it waits no more.
+   */
+  readonly webTabs: MainWebTabsApi;
 
   /**
    * The host's message catalog and ICU runtime (SDK 1.46, ADR-0091) for

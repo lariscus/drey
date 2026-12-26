@@ -444,6 +444,7 @@ const dreyApi: DreyApi = {
   resolveMcpWrite: (id: number, approved: boolean): Promise<void> =>
     ipcRenderer.invoke(IPC_CHANNELS.mcpWriteDecision, id, approved),
   getToolsStatus: (): Promise<McpClientServerStatus[]> => ipcRenderer.invoke(IPC_CHANNELS.toolsStatus),
+  clearWebTabs: (): Promise<boolean> => ipcRenderer.invoke(IPC_CHANNELS.webTabsClear),
   reconnectToolServer: (id: string): Promise<McpClientServerStatus[]> =>
     ipcRenderer.invoke(IPC_CHANNELS.toolsReconnect, id),
   onToolApprovalRequest: (listener: (request: ToolApprovalRequest) => void): (() => void) => {

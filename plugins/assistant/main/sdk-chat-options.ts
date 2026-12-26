@@ -19,6 +19,7 @@ export function sdkChatOptions(options: ChatCallOptions): MainChatOptions {
     ...(options?.vaultToolsAuthor !== undefined ? { vaultToolsAuthor: options.vaultToolsAuthor } : {}),
     ...(options?.onVaultChange !== undefined ? { onVaultChange: options.onVaultChange } : {}),
     ...(options?.externalTools !== undefined ? { externalTools: options.externalTools } : {}),
+    ...(options?.webTabs !== undefined ? { webTabs: options.webTabs } : {}),
     // The conversation binding: the host's word that a call let through a Private folder, and the external calls' vet.
     ...(options?.vaultToolsReadPrivate !== undefined ? { vaultToolsReadPrivate: options.vaultToolsReadPrivate } : {}),
     ...(options?.vaultToolsBound !== undefined ? { vaultToolsBound: options.vaultToolsBound } : {}),

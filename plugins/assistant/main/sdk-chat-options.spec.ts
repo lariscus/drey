@@ -15,6 +15,7 @@ const ALL: Required<NonNullable<ChatCallOptions>> = {
   vaultToolsChanges: 'write',
   onVaultChange: noop,
   externalTools: true,
+  webTabs: { chat: 'chats/a.md', page: noop },
   repoTools: true,
   finalTools: ['build'],
   toolGroups: ['writes'],

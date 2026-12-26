@@ -4,6 +4,7 @@ import { AppConfigStore } from '../app-config';
 import { McpHttpTransport } from '../mcp';
 import { McpClientManager } from '../mcp-client';
 import { changeMcpKey } from '../mcp-keys';
+import type { WebTabs } from '../web-tabs/web-tabs';
 import { McpWriteBridge } from './mcp-write-bridge';
 import { OpenDocsBridge } from './open-docs-bridge';
 import { ToolApprovalBridge } from './tool-approval-bridge';
@@ -16,6 +17,7 @@ export interface McpHandlerDeps {
   stdioBridgePath: () => string;
   mcpWriteBridge: McpWriteBridge;
   mcpClients: McpClientManager;
+  webTabs: Pick<WebTabs, 'clear'>;
   toolApprovalBridge: ToolApprovalBridge;
   openDocsBridge: OpenDocsBridge;
 }
@@ -28,6 +30,7 @@ export function registerMcpHandlers({
   stdioBridgePath,
   mcpWriteBridge,
   mcpClients,
+  webTabs,
   toolApprovalBridge,
   openDocsBridge,
 }: McpHandlerDeps): void {
@@ -47,6 +50,7 @@ export function registerMcpHandlers({
   });
   // The assistant's external MCP servers (ADR-0063).
   ipcMain.handle(IPC_CHANNELS.toolsStatus, (): McpClientServerStatus[] => mcpClients.status());
+  ipcMain.handle(IPC_CHANNELS.webTabsClear, (): Promise<boolean> => webTabs.clear());
   ipcMain.handle(IPC_CHANNELS.toolsReconnect, async (_event, id: string): Promise<McpClientServerStatus[]> => {
     await mcpClients.reconnect(String(id));
     return mcpClients.status();
