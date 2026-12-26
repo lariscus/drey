@@ -146,6 +146,7 @@ The provider offers several ways to ask, because the callers need different amou
 |---|---|---|
 | `searchPage` | the Search panel | one page of hits with a short excerpt, plus the number of all hits |
 | `search` | a model's tag filter. The preview of a replacement asks `SectionSearch` for the same | all hits with their full text |
+| `tagsByNote` | the guide of [Tags](../../building-blocks/plugins/tags/README.md) | the tags of each note of a vault. It knows closed folders too, so the caller asks the read point before it shows a tag to a model |
 | `vocabulary`, `vocabularyOf` | the editor and the settings page of Tags | tag names with the number of sections, over all vaults or for one. Colors and roles come from [Tags](../../building-blocks/plugins/tags/README.md) |
 | `whenIndexed` | a model's tag filter, and the settings page of Tags for its list | waits for the first round, then names the vaults that could not be read |
 | `unread` | a model's tag filter, and the settings page of Tags. The panel gets it with `index-state` | the folders and notes the index misses |

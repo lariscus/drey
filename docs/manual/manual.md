@@ -831,7 +831,9 @@ computer, and the program gets no access to the network.
 It looks for what it needs in the open workspace and the notes folder: it lists
 files, searches for words and reads notes, and in a Git repository also code and
 the commit history. Which folders are open to it is decided by the workspace's
-[access card](#access). A model that cannot use tools gets the open note
+[access card](#access). It can also look up how Drey works: this manual, the form
+of a task, and your [tags](#manage-tags) with the letters you chose. So you can
+ask *How do I link a note?*, or *Tag this note*. A model that cannot use tools gets the open note
 and what you attach as text, and sees nothing else.
 
 ### Changes you ask for {#changes}
@@ -1039,6 +1041,7 @@ notes through Drey:
 
 The program can then list, search, read, write, move and delete notes, read your
 tasks, and read and answer comments in the open workspace and the notes folder.
+It can look up how you write tags and tasks, and it sees which plugins are on.
 
 - The server listens only on your own computer (`127.0.0.1`).
 - You see every change before it is made and accept or decline it. **YOLO mode**

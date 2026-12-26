@@ -19,6 +19,7 @@ Look up one thing and read only that section. If you have never written a plugin
 | work in the main process: vault files, an index, search, tasks, quitting, commands in the terminal | [authoring/main.md](authoring/main.md) |
 | let work go on after Drey has closed, in Drey's background service | [authoring/main.md](authoring/main.md#work-that-outlives-the-window) |
 | call a model, offer it tools, respect *Private* folders | [authoring/models.md](authoring/models.md) |
+| tell a model how to work with your plugin and its files | [authoring/models.md](authoring/models.md#guides) |
 | take part in a chat: a conversation of your own, cards, composer, context, chat notes | [authoring/conversations.md](authoring/conversations.md) |
 
 Why the system is built this way is in the architecture: [Plugin host](../docs/architecture/building-blocks/plugin-host/README.md) (start, channels, quitting, trust, installing), [Plugins](../docs/architecture/building-blocks/plugins/README.md) (what each plugin does) and [ADR-0044](../docs/09_architecture_decisions/0044-runtime-plugin-system.md).

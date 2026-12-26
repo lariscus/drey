@@ -12,6 +12,7 @@ This page opens the block *Tags* of [Drey](../../../README.md#5-building-block-v
 
 - the colors of tag prefixes, and the **roles**: which prefix means a meeting, a person or a topic,
 - renaming and merging tags,
+- telling a model how the owner writes tags,
 - the settings page *Tags*.
 
 **It is not responsible for**
@@ -28,6 +29,7 @@ This page opens the block *Tags* of [Drey](../../../README.md#5-building-block-v
 |---|---|---|
 | `registerTagStyles` | The core, for the editor and the Search panel | Colors and roles |
 | Settings page | Owner | Rename, merge, colors, roles |
+| Guide `tags` | A model of the Assistant, or a program over MCP | The form of a tag, the prefixes as they are set, the tags in use |
 
 **Uses**
 
@@ -55,6 +57,10 @@ These two functions are shared with Replace in the Search panel (`shared/note-ch
 ### `normalizePrefixRows` and `normalizeTagRoles`: colors and roles
 
 The main process part reads the stored prefix colors and roles through these two functions and keeps them in memory, because the core must get them at once when the editor draws. A free prefix that collides with a role is dropped: the role wins. How a color becomes a pill is decided by `resolveTagStyle` in the core.
+
+### `tagsGuide` and `openTags`: what a model learns of the tags
+
+`tagsGuide` is the [guide](../assistant/capabilities/tools.md#guides) that a model reads before it writes a tag. It holds the grammar, the shapes of the three roles with the prefixes as they are set at that moment, and rules for choosing a tag. `openTags` adds up to 60 tags in use, the most used first. The index knows the notes of closed folders too, so a tag is named only if the read point finds at least one note with it that every model may read. Chats and drafts do not count. What the owner wrote about a prefix, and the names of the tags, stand in a block marked as data.
 
 ## Runtime view
 

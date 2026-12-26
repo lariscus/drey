@@ -69,7 +69,7 @@ The stdio bridge is a small script that a client starts itself. It passes each l
 
 ### `PluginMcpTools`: tools of plugins
 
-`PluginMcpTools` keeps the tools of each tool group that a plugin registered with the mark `mcp`. A second group under a taken name does not get here: `ConversationTools` refuses and logs it. If two groups offer a tool of the same name, the first one keeps it. A failure of a tool becomes an error answer. The names of the vault tools belong to the core: a plugin tool with such a name is neither listed nor called, and the log says so once. When a plugin fails at its start or is switched off, its tools leave the server. Today Crew adds its fleet tools here. The server does not ask the owner for these tools and does not give them the read point's rights.
+`PluginMcpTools` keeps the tools of each tool group that a plugin registered with the mark `mcp`. A second group under a taken name does not get here: `ConversationTools` refuses and logs it. If two groups offer a tool of the same name, the first one keeps it. A failure of a tool becomes an error answer. The names of the vault tools belong to the core: a plugin tool with such a name is neither listed nor called, and the log says so once. When a plugin fails at its start or is switched off, its tools leave the server. Today Crew adds its fleet tools here, and the core itself `guide_read` (`guideMcpTools`), which reads the [guides](../plugins/assistant/capabilities/tools.md#guides). No prompt of Drey's reaches these programs, so the list of the guides stands in the description of that tool. The server does not ask the owner for these tools and does not give them the read point's rights.
 
 ### `McpWriteBridge` and `ToolApprovalBridge`: asking the owner
 
@@ -136,6 +136,8 @@ The server keeps no sessions and no log of calls.
 **A change is shown to the owner before it is written, unless the owner switched that off.** A remote program should not overwrite notes unseen. The cost: an unattended client waits and then fails ([ADR-0021](../../../09_architecture_decisions/0021-mcp-vault-server.md)).
 
 **The protocol comes from the official SDK.** The cost: a dependency, in return for negotiation of protocol versions ([ADR-0063](../../../09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md)).
+
+**The guides are offered here too.** A program that writes notes should follow the owner's conventions as well. The cost: a caller learns the names of the running plugins, the tag prefixes with their descriptions, and the most used tags of the folders it may read ([ADR-0175](../../../09_architecture_decisions/0175-guides-a-model-reads-when-it-needs-them.md)).
 
 **Callers are never trusted with Private folders.** Drey cannot know which model stands behind a program `⚠ inferred`. The cost: no program can work on Private notes through Drey ([ADR-0141](../../../09_architecture_decisions/0141-one-read-point.md)).
 
