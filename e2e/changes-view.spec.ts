@@ -261,6 +261,11 @@ test('a table shown wider keeps its marks beside it, through both views, Undo an
   await show(page, 'Changes');
   const plain = await beside(editor);
   expect(plain).toMatchObject({ reach: 0, sideways: 0 });
+  // The text of a box stays readable in a crowded table, which scrolls instead.
+  const boxes = await editor.locator('.lp-table .cm-change-box').evaluateAll((all) => all.map((box) => box.getBoundingClientRect().width));
+  expect(boxes).toHaveLength(2);
+  expect(Math.min(...boxes)).toBeGreaterThan(150);
+  await shot(page, 'changes-crowded-table');
 
   const wider = editor.locator('.lp-table .lp-width');
   await editor.locator('.lp-table').hover();

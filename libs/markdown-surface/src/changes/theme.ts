@@ -90,6 +90,8 @@ export const changesTheme = EditorView.theme({
   // Inside a drawn table.
   '.lp-table .cm-change-row-added > *, .lp-table .cm-change-col-added': { background: NEW_TINT },
   '.lp-table .cm-change-row-gone > *, .lp-table .cm-change-col-gone': { background: OLD_TINT, color: 'var(--text-3)', cursor: 'default' },
+  // A crowded table scrolls sideways; without a width of its own the box would shrink to one letter a line.
+  '.lp-table .cm-change-cell .cm-change-box': { minWidth: '12em' },
   '.lp-table .cm-change-cell .cm-change-box:last-child': { marginBottom: '2px' },
   '.lp-table.cm-change-table-added table': { background: NEW_TINT },
   '.lp-table.cm-change-table-now': {
