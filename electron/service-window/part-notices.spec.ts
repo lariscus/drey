@@ -16,18 +16,25 @@ describe('PartNotices', () => {
   /** What the operating system shows, whichever run put it there. */
   let shown: { id: string; title: string; open: boolean }[];
   let drey: { open: Mock<DreyLauncher['open']> };
+  /** The files of every run of a test: they write on after a look. */
+  let stores: NoticeFile[];
 
   beforeEach(() => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'drey-notices-'));
     file = path.join(home, 'service-window', 'notices.json');
     shown = [];
+    stores = [];
     drey = { open: vi.fn() };
   });
-  afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+  afterEach(async () => {
+    await Promise.all(stores.map((store) => store.idle()));
+    fs.rmSync(home, { recursive: true, force: true });
+  });
 
   /** A run of the process. */
   function run() {
     const store = new NoticeFile(file);
+    stores.push(store);
     let click: (id: string | null) => void = () => undefined;
     const prepare = vi.fn((clicked: typeof click) => void (click = clicked));
     const notices = new PartNotices(
