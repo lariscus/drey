@@ -1,49 +1,46 @@
 // i18n: catalog
-/** Settings → Voice: where the program and the model lie, which voice speaks, and how it sounds. */
-import type { DreyPluginApi, SettingsCardHandle } from '../../../shared/plugin-api/renderer';
-import { NORMAL_SPEED, SPEEDS, type VoiceSetup } from '../shared/voice.js';
+/** Settings → Voice: the languages to install, how they are read, and the user's own files. */
+import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
+import type { SpokenLanguage } from '../shared/spoken-words.js';
+import { readsOwn, type InstallEnd, type VoiceSetup } from '../shared/voice-setup.js';
+import type { LanguageAct } from './language-line.js';
+import { languagesCard } from './languages-card.js';
+import { ownFilesCard, ownFilesFold } from './own-files-card.js';
+import { readingCard } from './reading-card.js';
 import type { Voice } from './voice.js';
 import { SETTINGS_PAGE } from './voice-button.js';
 
-/** The two things on the disk the user points at; the main side opens the dialog and remembers the place. */
-const PLACES = ['program', 'model'] as const;
-
 export function registerVoiceSettings(api: DreyPluginApi, voice: Voice): void {
   const t = api.i18n.t.bind(api.i18n);
-  const ask = (method: string, payload?: unknown) => voice.look(() => api.backend.invoke(method, payload) as Promise<VoiceSetup>).catch((error: unknown) => api.ui.toast({ text: error instanceof Error ? error.message : String(error), kind: 'error' }));
+  /** How many of these pages are open in the window. */
+  let open = 0;
+  const failed = (error: unknown): void => void api.ui.toast({ text: error instanceof Error ? error.message : String(error), kind: 'error' });
+  const ask = (method: string, payload?: unknown): void => void voice.look(() => api.backend.invoke(method, payload) as Promise<VoiceSetup>).catch(failed);
 
-  const placeRow = (card: SettingsCardHandle, place: (typeof PLACES)[number], setup: VoiceSetup | null): void => {
-    const row = card.row({ label: t(`voice.settings.${place}`), description: t(`voice.settings.${place}.description`), key: `voice.${place}` });
-    // Shown, not typed: the window must not be able to name a program that is started.
-    row.text({ value: setup?.[place] ?? '', wide: true, mono: true, disabled: true, onChange: () => undefined }).title = setup?.[place] ?? '';
-    row.button({ label: t('voice.settings.choose'), onClick: () => void ask(`choose-${place}`) });
-  };
-
-  const draw = (): HTMLElement => {
-    const { setup } = voice;
-    const card = api.ui.settings.card();
-    PLACES.forEach((place) => placeRow(card, place, setup));
-    card.row({ label: t('voice.settings.voice'), key: 'voice.voice' }).select({
-      value: setup?.voice ?? '',
-      options: (setup?.voices ?? []).map((name) => ({ value: name, label: name })),
-      disabled: (setup?.voices.length ?? 0) === 0,
-      onChange: (name) => void ask('choose-voice', name),
-    });
-    card.row({ label: t('voice.settings.speed'), key: 'voice.speed' }).select({
-      value: String(setup?.speed ?? NORMAL_SPEED),
-      options: SPEEDS.map((speed) => ({ value: String(speed), label: t(speed === NORMAL_SPEED ? 'voice.settings.speed.normal' : 'voice.settings.speed.times', { speed }) })),
-      onChange: (speed) => void ask('choose-speed', Number(speed)),
-    });
-    const fault = setup?.fault ?? null;
-    const row = card.row({ label: t('voice.settings.try'), key: 'voice.try' });
-    row.button({ label: t(voice.speaking ? 'voice.settings.try.stop' : 'voice.settings.try.start'), disabled: setup === null || fault !== null, onClick: () => (voice.speaking ? voice.stop() : voice.tryIt()) });
-    if (fault !== null) {
-      const reason = document.createElement('p');
-      reason.className = 'status-error voice-fault';
-      reason.textContent = t(`voice.fault.${fault}`);
-      card.block(reason);
+  /** When all is there it speaks a sentence, where one looks at the page, nothing else is read and no own files read this language; else a word says so. */
+  const install = async (language: SpokenLanguage): Promise<void> => {
+    if (((await api.backend.invoke('install', language)) as InstallEnd) !== 'installed') {
+      return;
     }
-    return card.element;
+    await voice.look();
+    const { setup } = voice;
+    if (open > 0 && !voice.reading && setup !== null && !readsOwn(setup.own, language)) {
+      voice.tryIt(language);
+    } else {
+      api.ui.toast({ text: t('voice.languages.done', { language: t(`voice.language.${language}`) }) });
+    }
+  };
+  const remove = async (language: SpokenLanguage): Promise<void> => {
+    const size = Math.round((voice.setup?.takes[language] ?? 0) / 1_000_000);
+    const message = t('voice.languages.remove.ask', { language: t(`voice.language.${language}`), size });
+    if (await api.ui.confirm({ message, confirmLabel: t('voice.languages.remove'), danger: true })) {
+      voice.stop();
+      await api.backend.invoke('remove', language);
+    }
+  };
+  const act = (what: LanguageAct, language: SpokenLanguage): void => {
+    const done = what === 'remove' ? remove(language) : what === 'cancel' || what === 'discard' ? api.backend.invoke(what, language) : install(language);
+    void done.catch(failed);
   };
 
   api.ui.registerSettingsPage({
@@ -51,18 +48,76 @@ export function registerVoiceSettings(api: DreyPluginApi, voice: Voice): void {
     label: t('voice.settings.label'),
     hint: t('voice.settings.hint'),
     description: t('voice.settings.description'),
-    entries: [...PLACES, 'voice', 'speed', 'try'].map((key) => ({ key: `voice.${key}`, label: api.i18n.lookup(`voice.settings.${key}`) })),
+    entries: [
+      { key: 'voice.de', label: t('voice.language.de') },
+      { key: 'voice.en', label: t('voice.language.en') },
+      { key: 'voice.voice.de', label: t('voice.reading.de') },
+      { key: 'voice.voice.en', label: t('voice.reading.en') },
+      { key: 'voice.speed', label: t('voice.settings.speed') },
+      { key: 'voice.own-files', label: t('voice.own') },
+    ],
     mount: (body) => {
-      const holder = document.createElement('div');
-      const show = (): void => holder.replaceChildren(draw());
-      show();
-      body.append(holder);
-      const off = voice.subscribe(show);
-      void voice.look().catch(() => undefined); // what was missing may be there now
+      open += 1;
+      const close = mountPage(api, voice, body, { ask, act });
       return () => {
-        off();
-        holder.remove();
+        open -= 1;
+        close();
       };
     },
   });
+}
+
+interface Acts {
+  ask(method: string, payload?: unknown): void;
+  act(what: LanguageAct, language: SpokenLanguage): void;
+}
+
+/** Draws a card anew only when what it shows is another: a list that is open stays open while the other card counts. */
+function mountPage(api: DreyPluginApi, voice: Voice, body: HTMLElement, { ask, act }: Acts): () => void {
+  const page = document.createElement('div');
+  page.className = 'voice-page';
+  page.hidden = true;
+  const reading = document.createElement('div');
+  const own = document.createElement('div');
+  const languages = languagesCard(api, act);
+  let unfolded: boolean | null = null;
+  const fold = ownFilesFold(api, () => {
+    unfolded = own.hidden !== false;
+    show();
+  });
+  fold.element.dataset['settingKey'] = 'voice.own-files';
+  page.append(languages.element, reading, fold.element, own);
+  body.append(page);
+
+  let drawn = '';
+  let follow = (): void => undefined;
+  const show = (): void => {
+    const { setup } = voice;
+    if (setup === null) {
+      return;
+    }
+    page.hidden = false;
+    languages.show(setup);
+    // Open where own files are in use, until the user folds it.
+    unfolded ??= setup.own !== 'none' ? true : null;
+    own.hidden = unfolded !== true;
+    fold.show(!own.hidden);
+    const { de, en } = setup.languages;
+    const now = JSON.stringify([de.choices, de.voice, en.choices, en.voice, setup.speed, setup.own, setup.ownFault, setup.program, setup.model]);
+    if (now !== drawn) {
+      drawn = now;
+      const card = readingCard(api, voice, setup, ask);
+      reading.replaceChildren(card.element);
+      follow = card.follow;
+      own.replaceChildren(ownFilesCard(api, setup, ask));
+    }
+    follow();
+  };
+  show();
+  const off = voice.subscribe(show);
+  void voice.look().catch(() => undefined); // what was missing may be there now
+  return () => {
+    off();
+    page.remove();
+  };
 }

@@ -3,7 +3,8 @@ import { sentencesOf } from './sentences';
 import { spokenPieces } from './spoken';
 import { languageOf } from './spoken-words';
 
-const said = (markdown: string): string[] => spokenPieces(markdown, true).map((piece) => piece.text);
+const pieces = (markdown: string, done: boolean) => spokenPieces(markdown, done, languageOf(markdown) ?? 'en');
+const said = (markdown: string): string[] => pieces(markdown, true).map((piece) => piece.text);
 
 const GERMAN = [
   '## Stand der Dinge',
@@ -51,7 +52,7 @@ describe('what is spoken of an answer', () => {
 
   it('follows the language of the answer', () => {
     expect(said('Run it with this command:\n```sh\nnpm test\n```\nIt takes 3 * 4 minutes → be patient.')).toEqual(['Run it with this command:', 'Here is some code.', 'It takes 3 times 4 minutes, be patient.']);
-    expect([languageOf('Der Build ist da.'), languageOf('The build is there.'), languageOf('OK')]).toEqual(['de', 'en', 'en']);
+    expect([languageOf('Der Build ist da.'), languageOf('The build is there.'), languageOf('OK')]).toEqual(['de', 'en', null]);
   });
 
   it.each([
@@ -78,14 +79,14 @@ describe('what is spoken of an answer', () => {
   });
 
   it('pauses longer after a heading and an item than inside a paragraph', () => {
-    const pauses = spokenPieces('# Kopf\n\nEins. Zwei.\n\n- Punkt', true).map((piece) => piece.pause);
+    const pauses = pieces('# Kopf\n\nEins. Zwei.\n\n- Punkt', true).map((piece) => piece.pause);
     expect(pauses[0]).toBeGreaterThan(pauses[2]!);
     expect(pauses[3]).toBeGreaterThan(pauses[1]!);
   });
 });
 
 describe('an answer that is still written', () => {
-  const steps = Array.from({ length: GERMAN.length + 1 }, (_one, length) => spokenPieces(GERMAN.slice(0, length), false).map((piece) => piece.text));
+  const steps = Array.from({ length: GERMAN.length + 1 }, (_one, length) => pieces(GERMAN.slice(0, length), false).map((piece) => piece.text));
 
   it('never takes back or changes a sentence it gave, wherever the stream is cut', () => {
     const whole = said(GERMAN);
@@ -93,9 +94,9 @@ describe('an answer that is still written', () => {
   });
 
   it('gives a sentence as soon as the next word begins, not at the end of the paragraph', () => {
-    expect(spokenPieces('Der erste Satz ist fertig. D', false).map((piece) => piece.text)).toEqual(['Der erste Satz ist fertig.']);
-    expect(spokenPieces('Der erste Satz ist fertig.', false)).toEqual([]);
-    expect(spokenPieces('Ich sehe nach.\n\n', false)).toHaveLength(1);
+    expect(pieces('Der erste Satz ist fertig. D', false).map((piece) => piece.text)).toEqual(['Der erste Satz ist fertig.']);
+    expect(pieces('Der erste Satz ist fertig.', false)).toEqual([]);
+    expect(pieces('Ich sehe nach.\n\n', false)).toHaveLength(1);
   });
 
   it('keeps an abbreviation, a number and a link in one sentence', () => {

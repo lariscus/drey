@@ -19,10 +19,10 @@
 <text x="259" y="213" font-size="13" text-anchor="middle" fill="#52606D">read aloud, stop, what is missing</text>
 <rect x="494" y="168" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="717" y="195" font-size="15" text-anchor="middle" font-weight="600">Settings page</text>
-<text x="717" y="213" font-size="13" text-anchor="middle" fill="#52606D">program, model, voice, speed, sample</text>
+<text x="717" y="213" font-size="13" text-anchor="middle" fill="#52606D">languages, voices, speed, own files</text>
 <rect x="36" y="242" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="259" y="269" font-size="15" text-anchor="middle" font-weight="600">Voice</text>
-<text x="259" y="287" font-size="13" text-anchor="middle" fill="#52606D">what is read, and how far</text>
+<text x="259" y="287" font-size="13" text-anchor="middle" fill="#52606D">what is read, in which language, how far</text>
 <rect x="494" y="242" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="717" y="269" font-size="15" text-anchor="middle" font-weight="600">spokenPieces</text>
 <text x="717" y="287" font-size="13" text-anchor="middle" fill="#52606D">Markdown as sentences</text>
@@ -34,29 +34,42 @@
 <text x="717" y="361" font-size="13" text-anchor="middle" fill="#52606D">plays without gaps, silent at once</text>
 <rect x="22" y="404" width="932" height="202" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
 <text x="36" y="427" font-size="15" font-weight="700">In the main process</text>
-<rect x="36" y="438" width="904" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="488" y="465" font-size="15" text-anchor="middle" font-weight="600">VoiceService</text>
-<text x="488" y="483" font-size="13" text-anchor="middle" fill="#52606D">what is missing, one sentence at a time</text>
-<rect x="36" y="512" width="217" height="80" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
-<text x="144.5" y="539" font-size="15" text-anchor="middle" font-weight="600">SpeechProgram</text>
-<text x="144.5" y="557" font-size="13" text-anchor="middle" fill="#52606D">one run per sentence, no</text>
-<text x="144.5" y="575" font-size="13" text-anchor="middle" fill="#52606D">network</text>
-<rect x="265" y="512" width="217" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="373.5" y="548" font-size="15" text-anchor="middle" font-weight="600">TrimSilence, Faster</text>
-<text x="373.5" y="566" font-size="13" text-anchor="middle" fill="#52606D">no silence, said faster</text>
-<rect x="494" y="512" width="217" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="602.5" y="539" font-size="15" text-anchor="middle" font-weight="600">readModel</text>
-<text x="602.5" y="557" font-size="13" text-anchor="middle" fill="#52606D">voices and files of the</text>
-<text x="602.5" y="575" font-size="13" text-anchor="middle" fill="#52606D">folder</text>
-<rect x="723" y="512" width="217" height="80" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
-<text x="831.5" y="548" font-size="15" text-anchor="middle" font-weight="600">ChoiceStore</text>
-<text x="831.5" y="566" font-size="13" text-anchor="middle" fill="#52606D">program, model, voice, speed</text>
-<rect x="8" y="650" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
-<text x="245" y="677" font-size="15" text-anchor="middle" font-weight="600">Speech program</text>
-<text x="245" y="695" font-size="13" text-anchor="middle" fill="#52606D">Pocket TTS, fetched by the owner</text>
-<path d="M245 623V646" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
-<rect x="494" y="650" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
-<text x="731" y="677" font-size="15" text-anchor="middle" font-weight="600">Model folder</text>
-<text x="731" y="695" font-size="13" text-anchor="middle" fill="#52606D">model and voices</text>
-<path d="M731 623V646" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="36" y="438" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="259" y="465" font-size="15" text-anchor="middle" font-weight="600">VoiceService</text>
+<text x="259" y="483" font-size="13" text-anchor="middle" fill="#52606D">what reads a language, one sentence at a time</text>
+<rect x="494" y="438" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="717" y="465" font-size="15" text-anchor="middle" font-weight="600">Languages</text>
+<text x="717" y="483" font-size="13" text-anchor="middle" fill="#52606D">installs and removes a language</text>
+<rect x="36" y="512" width="171.2" height="80" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="121.6" y="539" font-size="15" text-anchor="middle" font-weight="600">FileLoader</text>
+<text x="121.6" y="557" font-size="13" text-anchor="middle" fill="#52606D">listed files, hosts</text>
+<text x="121.6" y="575" font-size="13" text-anchor="middle" fill="#52606D">and checksums</text>
+<rect x="219.2" y="512" width="171.2" height="80" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="304.8" y="539" font-size="15" text-anchor="middle" font-weight="600">SpeechProgram</text>
+<text x="304.8" y="557" font-size="13" text-anchor="middle" fill="#52606D">one run per sentence,</text>
+<text x="304.8" y="575" font-size="13" text-anchor="middle" fill="#52606D">no network</text>
+<rect x="402.4" y="512" width="171.2" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="539" font-size="15" text-anchor="middle" font-weight="600">TrimSilence, Faster</text>
+<text x="488" y="557" font-size="13" text-anchor="middle" fill="#52606D">no silence, said</text>
+<text x="488" y="575" font-size="13" text-anchor="middle" fill="#52606D">faster</text>
+<rect x="585.6" y="512" width="171.2" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="671.2" y="539" font-size="15" text-anchor="middle" font-weight="600">OwnFilesReader</text>
+<text x="671.2" y="557" font-size="13" text-anchor="middle" fill="#52606D">the owner's program</text>
+<text x="671.2" y="575" font-size="13" text-anchor="middle" fill="#52606D">and model</text>
+<rect x="768.8" y="512" width="171.2" height="80" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="854.4" y="539" font-size="15" text-anchor="middle" font-weight="600">ChoiceStore</text>
+<text x="854.4" y="557" font-size="13" text-anchor="middle" fill="#52606D">own files, voices,</text>
+<text x="854.4" y="575" font-size="13" text-anchor="middle" fill="#52606D">speed</text>
+<rect x="8" y="650" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="164" y="677" font-size="15" text-anchor="middle" font-weight="600">Speech program</text>
+<text x="164" y="695" font-size="13" text-anchor="middle" fill="#52606D">Pocket TTS</text>
+<path d="M164 623V646" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="332" y="650" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="488" y="677" font-size="15" text-anchor="middle" font-weight="600">Installed languages, own files</text>
+<text x="488" y="695" font-size="13" text-anchor="middle" fill="#52606D">model and voices</text>
+<path d="M488 623V646" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="656" y="650" width="312" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="812" y="677" font-size="15" text-anchor="middle" font-weight="600">GitHub, Hugging Face</text>
+<text x="812" y="695" font-size="13" text-anchor="middle" fill="#52606D">the listed files</text>
+<path d="M812 623V646" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
 </svg>

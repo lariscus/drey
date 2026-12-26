@@ -26,6 +26,10 @@
 ; versions/compose.ts): it would start a helper that finds no Drey. All of
 ; this lies with the user, so it goes for the one who uninstalls: of a Drey
 ; installed for all users the entries of the others stay behind.
+;
+; The same goes for the speech program and the voices that Drey fetched on the
+; user's word (plugins/voice/main/voice-places.ts names the folder): several
+; hundred MB that nothing but Drey uses.
 
 ; electron-builder leaves these two out once `customCheckAppRunning` exists,
 ; and its own check needs them.
@@ -79,6 +83,11 @@ Var pid
     ReadEnvStr $0 APPDATA
     Delete "$0\Microsoft\Windows\Start Menu\Programs\Drey Service.lnk"
     Delete "$0\Microsoft\Windows\Start Menu\Programs\Drey, last version that worked.lnk"
+    ReadEnvStr $0 LOCALAPPDATA
+    ${if} $0 != ""
+      RMDir /r "$0\Drey\voice"
+      RMDir "$0\Drey"
+    ${endIf}
     Pop $0
   ${endIf}
 !macroend

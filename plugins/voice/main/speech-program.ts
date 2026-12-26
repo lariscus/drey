@@ -57,7 +57,10 @@ export class SpeechProgram {
   /** Whether `program` is a speech program this plugin can use: it explains the options it will be given. */
   async fits(program: string, folder: string): Promise<boolean> {
     let help = '';
-    const child = this.start(program, folder, ['generate', '--help']);
+    const child = this.begin(program, folder, ['generate', '--help']);
+    if (typeof child === 'string') {
+      return false;
+    }
     const stop = setTimeout(() => child.kill(), CHECK_MS);
     child.stdin.end();
     child.stdout.on('data', (chunk: Buffer) => (help += chunk.toString('utf8')));
@@ -71,7 +74,10 @@ export class SpeechProgram {
     if (signal.aborted) {
       return { kind: 'stopped' };
     }
-    const child = this.start(files.program, files.folder, ['generate', '--text', '-', '--config', files.description, '--voice', files.voice, '--output-path', '-', '--quiet']);
+    const child = this.begin(files.program, files.folder, ['generate', '--text', '-', '--config', files.description, '--voice', files.voice, '--output-path', '-', '--quiet']);
+    if (typeof child === 'string') {
+      return { kind: 'failed', words: child };
+    }
     const stop = (): void => void child.kill();
     signal.addEventListener('abort', stop, { once: true });
     const watch = setTimeout(stop, this.silenceMs);
@@ -105,6 +111,15 @@ export class SpeechProgram {
     const all = [...this.running];
     all.forEach(([child]) => child.kill());
     await Promise.all(all.map(([, gone]) => gone));
+  }
+
+  /** The run, or why there is none: Windows refuses some programs, such as one a virus scanner blocks, before they are a process. */
+  private begin(program: string, folder: string, args: readonly string[]): Child | string {
+    try {
+      return this.start(program, folder, args);
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
   }
 
   private start(program: string, folder: string, args: readonly string[]): Child {

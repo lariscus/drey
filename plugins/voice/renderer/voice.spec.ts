@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ScreenAnswer } from '../../../shared/plugin-api/renderer';
-import type { SpeakRequest, SpeakResult, VoiceSetup } from '../shared/voice';
+import type { SpeakRequest, SpeakResult } from '../shared/voice';
+import type { VoiceSetup } from '../shared/voice-setup';
+import { installedLanguage, voiceSetup } from '../../../test-support/voice-setup';
 import { Speaker } from './speaker';
 import { Voice } from './voice';
 
-const READY: VoiceSetup = { program: 'p', model: 'm', voices: ['anna'], voice: 'anna', speed: 1, fault: null };
+const READY = voiceSetup({ de: installedLanguage(), en: installedLanguage() });
 
 /** A voice whose sentences end only when the spec says so. */
 async function voice(setup: VoiceSetup = READY, on = true) {
@@ -136,8 +138,36 @@ describe('Voice', () => {
   });
 
   it('says nothing while something is missing', async () => {
-    const { voice: made, asked } = await voice({ ...READY, fault: 'no_model' });
+    const { voice: made, asked } = await voice({ ...READY, fault: 'no_voice' });
     made.hear(PANEL, answer('Eins ist da.', 'done'));
     expect(asked).toEqual([]);
+  });
+
+  it('reads an answer in the language of its first sentence, whatever comes later', async () => {
+    const { voice: made, asked, texts } = await voice();
+    made.hear(PANEL, answer('Das ist ein deutscher Satz. T'));
+    await asked[0]!.end({ kind: 'said' });
+    made.hear(PANEL, answer('Das ist ein deutscher Satz. The rest of it is in English and that is the most of the text.\n\n```\nx\n```\n', 'done'));
+    await asked[1]!.end({ kind: 'said' });
+    expect(asked.map(({ request }) => request.language)).toEqual(['de', 'de', 'de']);
+    expect(texts()[2]).toBe('Hier steht Code.');
+  });
+
+  it('reads an answer that does not tell its language like the one before, the first one with what is installed', async () => {
+    const { voice: made, asked } = await voice(voiceSetup({ en: installedLanguage() }));
+    made.hear(PANEL, answer('OK.', 'done', 1));
+    made.hear(PANEL, answer('Das ist gut.', 'done', 2));
+    made.hear(PANEL, answer('OK.', 'done', 3));
+    expect(made.setup?.fault).toBeNull();
+    await asked[0]!.end({ kind: 'stopped' });
+    expect(asked.map(({ request }) => request.language)).toEqual(['en', 'de', 'de']);
+  });
+
+  it('speaks the sample of the language that is tried', async () => {
+    const { voice: made, asked, texts } = await voice();
+    made.tryIt('de');
+    expect([texts()[0], made.trying, asked[0]!.request.language]).toEqual(['So klingen die Antworten.', 'de', 'de']);
+    made.stop();
+    expect(made.trying).toBeNull();
   });
 });
