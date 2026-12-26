@@ -1344,8 +1344,10 @@ pair returns when there is room again.
   along the row.
 - The slider at the right end of the bar sets how many columns you see. It is
   there when the window has room for two comfortable columns, or while two or
-  more are shown. Pulled to the end it means *as many as fit*. Nothing is closed
-  when you show fewer.
+  more are shown. At the number that stands there by itself, Drey goes on fitting
+  the columns to the width of the window. Further to the right you get more and
+  narrower columns: the wider the window, the more. Nothing is closed when you
+  show fewer.
 - Drag the line between two columns to make one wider and the other narrower.
   Each keeps at least 420 pixels. Double-click the line to make the two equal.
   With the keyboard, run *Resize* from the command palette, move the line with

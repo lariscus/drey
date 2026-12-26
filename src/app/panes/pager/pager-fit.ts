@@ -37,7 +37,7 @@ export function columnsThatFit(areaWidth: number, columnPx = READABLE_COLUMN_PX)
   return Math.floor((areaWidth + COLUMN_SEAM_PX) / (columnPx + COLUMN_SEAM_PX));
 }
 
-/** The most columns he can ask for with "open beside": what fits at 420 px, never more than the open documents. */
+/** The most columns he can ask for, with "open beside" or the slider: what fits at 420 px, never more than the open documents. */
 export function besideMax(areaWidth: number, documents: number): number {
   return Math.max(1, Math.min(columnsThatFit(areaWidth, BESIDE_COLUMN_PX), documents));
 }
@@ -57,7 +57,7 @@ export function laneFits(columnPx: number): boolean {
 }
 
 /**
- * The slider's end (req-762, § 10.2): what fits, but never more than the open documents. One at least: a
+ * As many readable columns as fit (req-762, § 10.2), but never more than the open documents. One at least: a
  * narrower area, or no document, shows one slot.
  */
 export function sliderMax(areaWidth: number, documents: number): number {
@@ -65,10 +65,10 @@ export function sliderMax(areaWidth: number, documents: number): number {
 }
 
 /**
- * How many slots the aperture has: the owner's wish (`null` -- as many as fit), never more than the slider's
- * end; one at least while anything is open, none while nothing is. The wish is kept by the caller, so a
- * document opened later or a wider area lifts the count again. `beside` is the count he asked for with
- * "open beside" (`null` -- none): it lifts the result over the readable rule while every column keeps 420 px.
+ * How many slots the aperture has: the owner's wish (`null` -- as many as fit), never more than
+ * readable columns fit; one at least while anything is open, none while nothing is. The wish is kept by the caller, so a
+ * document opened later or a wider area lifts the count again. `beside` is the count he asked for
+ * beyond that, with "open beside" or the slider (`null` -- none): it lifts the result over the readable rule while every column keeps 420 px.
  */
 export function shownColumns(wanted: number | null, areaWidth: number, documents: number, beside: number | null = null): number {
   if (documents <= 0) {
@@ -80,7 +80,7 @@ export function shownColumns(wanted: number | null, areaWidth: number, documents
 }
 
 /**
- * The wish a move of the slider leaves (§ 10.2): the thumb at its end means *as many as fit* and follows the
+ * The wish a move of the slider leaves (§ 10.2): the thumb at `max`, the readable columns, means *as many as fit* and follows the
  * window (`null`); any other place is that fixed count, which a wider window keeps.
  */
 export function wishFromSlider(value: number, max: number): number | null {

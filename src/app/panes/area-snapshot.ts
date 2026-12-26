@@ -17,6 +17,7 @@ export interface AreaSnapshot {
   readonly order: number;
   readonly columns?: number;
   readonly beside?: number;
+  readonly narrow?: number;
   readonly shares?: ColumnShares;
 }
 
@@ -24,7 +25,7 @@ export function snapshotOfAreas(areas: readonly PaneArea[]): readonly AreaSnapsh
   if (areas.length === 1) {
     return undefined;
   }
-  return areas.map(({ id, band, active, wanted, beside, shares, column, width, height, from, order }) => ({
+  return areas.map(({ id, band, active, wanted, beside, narrow, shares, column, width, height, from, order }) => ({
     id,
     panes: band,
     active,
@@ -35,6 +36,7 @@ export function snapshotOfAreas(areas: readonly PaneArea[]): readonly AreaSnapsh
     ...(from === null ? {} : { from }),
     ...(wanted === null ? {} : { columns: wanted }),
     ...(beside === null ? {} : { beside }),
+    ...(narrow === null ? {} : { narrow }),
     ...(Object.keys(shares).length === 0 ? {} : { shares }),
   }));
 }
@@ -67,6 +69,7 @@ function areaOf(stored: AreaSnapshot, band: readonly string[]): PaneArea {
     id: stored.id,
     wanted: wishOf(stored.columns),
     beside: band.length > 1 ? wishOf(stored.beside) : null,
+    narrow: wishOf(stored.narrow),
     shares: readColumnShares(stored.shares),
     column: stored.column ?? stored.id,
     width: stored.width,
