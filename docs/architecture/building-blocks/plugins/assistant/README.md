@@ -218,7 +218,7 @@ The rules of each flow are on its capability page. These hold for the whole plug
 
 **Drey's bookkeeping stays out of the vault.** A vault may lie in Git or a synchronised folder, and a record of a turn must not travel with it. The price is that the records do not follow a chat note to another computer, or one that another program moves or renames.
 
-**A change to an existing note waits as a suggestion.** The owner's **Accept** is the permission, so the model does not have to wait. Some small changes are written at once ([Tools](capabilities/tools.md#when-you-are-asked)). ([ADR-0113](../../../../09_architecture_decisions/0113-comments-and-suggestions-as-mrsf-sidecars.md))
+**In a conversation a requested change is written at once.** What the model finds by itself, in a review or on its own, waits as a suggestion ([Tools](capabilities/tools.md#when-you-are-asked)). The price is that the model tells the two apart by your wording. ([ADR-0174](../../../../09_architecture_decisions/0174-a-requested-change-is-written-at-once.md)) `⚠ proposed`
 
 ## Risks and technical debt
 

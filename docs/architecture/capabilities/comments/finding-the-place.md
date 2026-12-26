@@ -108,4 +108,4 @@ sequenceDiagram
 ## Architecture decisions
 
 - [Comments in a file beside the note](../../../09_architecture_decisions/0113-comments-and-suggestions-as-mrsf-sidecars.md)
-- [A model's changes wait for you](../../../09_architecture_decisions/0124-pia-s-changes-are-tracked-changes.md)
+- [What a model finds waits for you, what you asked for is written](../../../09_architecture_decisions/0174-a-requested-change-is-written-at-once.md)

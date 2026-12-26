@@ -128,6 +128,6 @@ There is no time limit. A model on your own computer may need many minutes for f
 
 ## Architecture decisions
 
-- [A model's changes wait for you](../../../09_architecture_decisions/0124-pia-s-changes-are-tracked-changes.md)
+- [What a model finds waits for you, what you asked for is written](../../../09_architecture_decisions/0174-a-requested-change-is-written-at-once.md)
 - [One place decides who may read](../../../09_architecture_decisions/0141-one-read-point.md)
 - [No time limit](../../../09_architecture_decisions/0014-no-chat-timeout-cancellable-tasks.md)

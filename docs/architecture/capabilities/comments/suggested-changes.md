@@ -4,7 +4,7 @@ You ask the Assistant to tidy up your plan. When does it write into the note, wh
 
 ## The idea
 
-You ask: "Make the snow rule in `Winter mode.md` more precise." The Assistant could write the new sentence into the note. Then you would have to find out afterwards what has changed. So it does not write. It proposes, and the note stays as it is.
+You ask: "Make the snow rule in `Winter mode.md` more precise." You ordered this change, so the Assistant writes it into the note, and you read the finished text ([below](#a-change-you-asked-for)). You ask instead: "Review the plan." Now it finds things you did not ask it to change. So it does not write. It proposes, and the note stays as it is.
 
 **One proposal is one decision.** The Assistant renames *acorn* to *nut* in ten sentences. That is one suggested change with ten places, one reason and one click. You do not want to decide ten times on the same question.
 
@@ -18,7 +18,9 @@ Not every change can wait like this. A new file, a moved one, a picture or a dia
 
 | Who changes an existing Markdown note | What happens |
 |---|---|
-| The Assistant, or another plugin that lets a model work with Drey's tools for notes | a suggested change |
+| The Assistant in a conversation, for what you asked | written directly, and the text before is kept |
+| The Assistant in a review, in an answer to a comment, or for something it found by itself | a suggested change |
+| Another plugin that lets a model work with Drey's tools for notes | a suggested change, unless it asks for direct writing |
 | A model without tools that answers with the rewritten note | a suggested change, also when the note is open in no tab. If it is no saved Markdown note, or its comment file cannot be read, a sentence says so |
 | Crew's Pia, who adds a requirement to a concept note after you confirmed her card | a suggested change. Refused where an open change stands |
 | A program on Drey's MCP server | written directly. Drey asks you first, unless you switched the asking off |
@@ -30,7 +32,22 @@ A suggested change never opens a question of its own, because accepting it is th
 
 The Assistant writes directly, under the write rule, what cannot be proposed: a new file, a file that is not Markdown, a move, and a tab that was never saved. A deletion is always asked. With writing switched off, it can still propose for the note that goes along with your question, and for a tab that was never saved it asks each time. All other files are closed.
 
-`⚠ open` Should your own edits be tracked as well, with a switch to turn it off? Today they are not. Recommendation: yes, switched on at first.
+## A change you asked for
+
+The words go into the note at once. Before that, Drey keeps the text as it was. This kept text is a **step**: one for each request and note, however often the model wrote in it. If the text cannot be kept, nothing is written.
+
+| Component | Decides | Does not decide |
+|---|---|---|
+| `commit` | that the step is kept before the write | which texts belong together |
+| `ChangeStepStore` | which writes are one step, how long it stays | what differs |
+| `placesBetween` | what differs, from the two texts alone | which text is "before" |
+| `ChangesService` | which step you look at, Undo and Done | how a place is drawn |
+
+**The program says what changed, not the model.** The model only delivers text. So the count, the marks and Undo are right even when its answer describes the change wrongly.
+
+**Undo keeps what you typed.** It compares three texts: before, after and now. Where you wrote in the same place, it shows both and you choose. It can take back a request, everything that is still open, or one place.
+
+**A step lies in Drey's own data on this computer**, not in the vault. It outlives a restart, follows a note that is renamed in Drey, and goes with **Done**, with Undo, when the note is deleted, or after 30 days. A tab with unsaved typing takes the change and stays unsaved. A program on Drey's MCP server leaves a step too, but one that cannot be kept does not stop it.
 
 ## Who takes part
 
@@ -188,6 +205,6 @@ In an ordinary question an open change is visible to a model only through the co
 
 ## Architecture decisions
 
-- [A model's changes wait for you](../../../09_architecture_decisions/0124-pia-s-changes-are-tracked-changes.md)
+- [What a model finds waits for you, what you asked for is written](../../../09_architecture_decisions/0174-a-requested-change-is-written-at-once.md)
 - [One set of tools for notes](../../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)
 - [Comments in a file beside the note](../../../09_architecture_decisions/0113-comments-and-suggestions-as-mrsf-sidecars.md)
