@@ -26,6 +26,7 @@ export type {
   ToolSpec,
 } from './llm';
 export { TOOL_RESULT_HEAD_MAX, extractJsonObject, parseJsonObject } from './llm';
+export { EFFORT_LEVELS, isEffortLevel, type EffortLevel, type EffortUse } from './effort';
 export { RefusedParameters, type AskedParameters, type ParameterReply, type ParameterSender } from './refused-parameters';
 export { usageOfBody } from './stream-usage';
 

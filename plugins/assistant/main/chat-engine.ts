@@ -55,7 +55,7 @@ import {
   validContextWindows,
   type ExternalToolSources,
 } from '../../../shared/app-config';
-import type { LlmCapabilities } from '../../../shared/llm';
+import { isEffortLevel, type EffortLevel, type EffortUse, type LlmCapabilities } from '../../../shared/llm';
 import type { AskRequest, AssistantOutcome } from '../shared/ask';
 import { quoteSelection } from '../shared/ask.js';
 import { extractDocumentFence } from '../shared/document-fence';
@@ -84,6 +84,7 @@ import { buildAskUserMessage, openCommentsBlock } from './ask-prompts';
 import { CARRIED, documentNamed, namingOf, readInTrace, VAULT_READ_TOOL, type Naming } from './naming';
 import { sectionChangesBlock } from '../../../shared/markdown/section-changes';
 import type { SeenDocument } from './document-seen-store';
+import { defaultEffort, type EffortOccasion } from '../shared/effort.js';
 import { isConceptNote } from '../../../shared/markdown/note-kind';
 import { systemLayers, type SystemPromptInput } from './system-prompt';
 import type { WebClosed } from './web-reach';
@@ -147,6 +148,8 @@ export type ChatFn = (
     maxToolRounds?: number;
     /** Cache this call's prompt prefix where the provider takes breakpoints (SDK 1.68, req-349). */
     promptCache?: boolean;
+    /** How much the model thinks (`turnEffort`); absent: the model's own default. */
+    effort?: EffortLevel;
     /** Progress of the tool loop, one `start` and one `end` per call. */
     onToolEvent?: (event: ToolCallEvent) => void;
     /** SDK 1.188: a vault-set or repository call of this call let through something of a *Private* folder. */
@@ -424,6 +427,18 @@ function isToolTarget(
   return home !== undefined && home.exists !== false;
 }
 
+/**
+ * The effort level a turn names. The one the owner picked for the chat comes first; where nobody knows what the server
+ * makes of a level (`picked`), nothing else is named. Drey changes the level of a chat by itself only with the note
+ * that is open: every change makes the provider read the whole conversation anew.
+ */
+function turnEffort(use: EffortUse | undefined, picked: string | null | undefined, turn: EffortOccasion): EffortLevel | undefined {
+  if (use === undefined) {
+    return undefined;
+  }
+  return isEffortLevel(picked) ? picked : use === 'default' ? defaultEffort(turn) : undefined;
+}
+
 /** The counters of a turn as the chat note keeps them; `undefined` when the provider reported none. */
 function turnUsageOf(usage: LlmChatResult['usage']): ChatTurnUsage | undefined {
   if (usage === undefined || (usage.inputTokens === undefined && usage.outputTokens === undefined)) {
@@ -612,7 +627,7 @@ export class ChatEngine {
       contextStatus: null,
       start: 0,
     };
-    await this.store.append(chatPath, userTurn);
+    await this.store.append(chatPath, userTurn, request.effort === undefined ? {} : { effort: request.effort });
     let discarded = false;
     const dropAsked = async (): Promise<void> => {
       discarded = created && (await this.discardNew(chatPath));
@@ -801,9 +816,11 @@ export class ChatEngine {
 
     const images = await turnImages(this.ports, request, caps.imageAttachments);
     const clock = new TurnClock();
+    const effort = turnEffort(caps.effort, request.effort === undefined ? view.frontmatter.effort : request.effort, { review: action === 'review', concept: note !== null && isConceptNote(note.body) });
     const options = (useSession: boolean, withTools: boolean) => ({
       taskId,
       promptCache: true,
+      ...(effort === undefined ? {} : { effort }),
       // D-108: the output-limit setting rides the assistant's calls too —
       // a thinking model spends the cap on its reasoning first, and the
       // provider's own fallback (4096 on the Anthropic dialect) cut the

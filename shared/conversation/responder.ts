@@ -177,13 +177,15 @@ export interface ConversationModels {
   readonly selected: string | null;
   /**
    * SDK 1.150 (req-873): the effort the picked model takes — the menu's second section, its rows in the responder's
-   * order, `label` already worded; the host adds a *Default* row (none sent). Absent = no effort section (the model
+   * order, `label` already worded; the host adds a *Default* row. Absent = no effort section (the model
    * or the way it is reached takes none).
    */
   readonly effort?: {
     readonly options: readonly { readonly id: string; readonly label: string }[];
     /** The option picked; null = the default. */
     readonly selected: string | null;
+    /** SDK 1.241: the level the default stands for now, in words, shown on the *Default* row; absent = none is sent. */
+    readonly default?: string;
   };
   /** SDK 1.161: a model id may be typed by hand (a provider that lists none, or not the one wanted): a filter and a field. */
   readonly typed?: boolean;

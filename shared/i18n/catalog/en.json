@@ -1489,6 +1489,7 @@
   "conversation.composer.model_no_match": "No matching model",
   "conversation.composer.model_none_listed": "The provider lists no models. Type the id below.",
   "conversation.composer.model_picker": "Model",
+  "conversation.composer.model_picker_of": "Model · {source}",
   "conversation.composer.model_refused": "Couldn’t change the model",
   "conversation.composer.model_typed": "Model id, typed by hand …",
   "conversation.composer.model_use": "Use",

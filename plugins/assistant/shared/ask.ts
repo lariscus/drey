@@ -13,7 +13,7 @@
  * imports).
  */
 import { ATTACHMENT_TEXT_LIMIT, truncateAttachmentText } from '../../../shared/conversation';
-import type { AskOutcome } from '../../../shared/llm';
+import { isEffortLevel, type AskOutcome, type EffortLevel } from '../../../shared/llm';
 import type { ViewProposalFacts } from '../../../shared/plugin-api';
 import { parseAnswers, type ChatAnswerMeta } from './chat-question.js';
 import { parseViewFacts } from './view-facts.js';
@@ -92,6 +92,11 @@ export interface AskRequest {
    * as Settings switched them on. Off: none of them rides the call.
    */
   web: boolean;
+  /**
+   * The effort level the owner picked since this chat's last message, kept in the chat from this turn on; null takes
+   * the kept one away. Absent: nothing was picked, the chat's own level or the default of the turn holds.
+   */
+  effort?: EffortLevel | null;
   /**
    * The text selected in the open note, sent only while the composer's
    * selection chip showed (req-490). Rides the user message as a
@@ -252,6 +257,7 @@ export function parseAskPayload(payload: unknown): {
       noteKey: noteKey === undefined ? null : (noteKey as string | null),
       vaultIds: vaultIds === undefined ? [] : (vaultIds as string[]),
       web: web === true,
+      ...(shape['effort'] === null || isEffortLevel(shape['effort']) ? { effort: shape['effort'] } : {}),
       ...(typeof selection === 'string' && selection.trim() !== '' ? { selection } : {}),
       ...(crew === 'absent' || crew === 'elsewhere' ? { crew } : {}),
       ...(typeof crewAnswer === 'string' && crewAnswer.trim() !== '' ? { crewAnswer } : {}),

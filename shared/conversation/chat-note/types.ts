@@ -185,6 +185,8 @@ export interface ChatNoteFrontmatter {
   readPrivate?: true;
   /** ADR-0152: the sources of text from others the chat read (`readForeign:`), whatever became of the turn; absent = none. */
   readForeign?: readonly string[];
+  /** The effort level the owner picked for the chat (`effort:`), as written; absent = the default of each turn. */
+  effort?: string;
 }
 
 export interface ChatNoteView {

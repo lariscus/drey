@@ -13,6 +13,7 @@ import type { ChatSummary } from '../shared/chat-note.js';
 import { ipcErrorMessage } from '../../../shared/ipc-error';
 import type { RefusedAttachment } from '../../../shared/conversation';
 import { isAutoSavePath } from '../../../shared/structural-folders';
+import type { EffortPicks } from './effort-picks.js';
 import { MessageParts, type NoteDoc } from './message-parts.js';
 import type { AssistantShared, VaultEntry } from './assistant-shared.js';
 import { docKeyOf, type PanelWork } from './work.js';
@@ -46,6 +47,8 @@ export interface AssistantPorts extends FileReader {
    * `null` only for a note the message named no vault for.
    */
   suggestChange(request: { vaultId: string | null; path: string; after: string; why?: string }): Promise<CommentSuggestResult>;
+  /** The effort level picked for a chat and not sent yet. */
+  readonly effort?: EffortPicks;
   /** Whether Settings has anything switched on that leaves the machine (live); the Web chip shows only then. */
   externalTools(): Promise<boolean>;
   /** The registered vaults of the workspace in front. */
@@ -77,7 +80,7 @@ export class AssistantState {
   ) {
     const notify = (): void => this.notify();
     this.parts = new MessageParts(ports.noteDoc, notify);
-    const preparer = new AskPreparer({ ports, shared, parts: this.parts, chat: () => this.activeChatPath() });
+    const preparer = new AskPreparer({ ports, shared, parts: this.parts, chat: () => this.activeChatPath(), newChat: () => this.newChatToken() });
     this.conversation = ports.openConversation({
       prepare: (ask) => preparer.prepare(ask),
       landed: (result) => preparer.landed(result),

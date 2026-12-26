@@ -22,6 +22,9 @@ import { answerBuildCall } from './build-call.js';
 import { answerViewCall } from './view-call.js';
 import { followFocus } from './follow-focus.js';
 import { turnCards } from './turn-cards.js';
+import { EffortPicks } from './effort-picks.js';
+import { defaultEffort } from '../shared/effort.js';
+import { isConceptNote } from '../../../shared/markdown/note-kind';
 import { uid } from './uid.js';
 import { AssistantState, type AssistantPorts } from './state.js';
 import { createAssistantShared } from './assistant-shared.js';
@@ -51,7 +54,11 @@ const plugin: PluginRendererModule = {
     // req-878 (ADR-0133): every ask is a turn of the base on the Assistant's responder; Stop is the turn's.
     const turns = createAssistantTurns(api);
     // req-880 (SDK 1.161): the Assistant's name and its model menu, the one the composer draws for every responder.
-    const assistantModels = new AssistantModels(api);
+    const effort = new EffortPicks();
+    const assistantModels = new AssistantModels(api, effort, () => {
+      const note = state.parts.now(undefined).note;
+      return defaultEffort({ review: false, concept: note !== null && isConceptNote(note.body) });
+    });
     assistantModels.watch();
     api.conversations.registerResponder(assistantModels.responder());
     // req-883 (SDK 1.163): the document's chats, as a context provider.
@@ -61,6 +68,7 @@ const plugin: PluginRendererModule = {
       api.conversations.registerCardRenderer(renderer);
     }
     const ports: AssistantPorts = {
+      effort,
       // req-962 (SDK 1.175): the chat note, its turns and their state are the base's; `state.ts` keeps what rides them.
       openConversation: (spec) => api.conversations.openModelConversation({ ...spec, responder: ASSISTANT_RESPONDER_ID }),
       turnCards: (turn) => turnCards(api.i18n.t.bind(api.i18n), turn),

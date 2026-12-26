@@ -110,8 +110,9 @@
  * 1.238 (ADR-0165): `ctx.app.registerQuitGuard` takes a second function that says what of the plugin's would end with Drey, for the notice before an installation.
  * 1.239 (ADR-0166): `CompanionLayersProvider.lessons`: what earlier work learned, for the architect of a concept and its reviewers, given as one block with a limit. A user message (`ConversationMessage.given`) and the transcript (the entry `given`) show the lines that were given.
  * 1.240 (ADR-0164): `ServicePartContext.keepFiles`: a part of Drey Service says that a process it started, and that outlives the service, runs from files of the service's own folder; they stay until it ends.
+ * 1.241: `MainChatOptions.effort` (`EffortLevel`): how much the model thinks, for one call; `LlmCapabilities.effort` says whether the configured model takes a level at all. `ConversationModels.effort.default` names the level the *Default* row stands for, and `ChatNotePatch.effort` keeps the owner's pick in the chat's note.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 240 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 241 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

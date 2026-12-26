@@ -4,7 +4,7 @@
  * running turn named, because main may leave it out and a rewrite goes into its comments.
  */
 import { cancelledError } from '../../../shared/abort';
-import type { ModelAsk, ModelTurnParts, TurnResult } from '../../../shared/plugin-api/renderer';
+import type { ConversationRef, ModelAsk, ModelTurnParts, TurnResult } from '../../../shared/plugin-api/renderer';
 import type { AskRequest } from '../shared/ask';
 import { gatherFiles, partsOfTurn, type AskParts } from './ask-parts.js';
 import type { AssistantShared } from './assistant-shared.js';
@@ -19,10 +19,14 @@ export interface AskPreparerDeps {
   readonly parts: MessageParts;
   /** The open chat's path; null for a new one. */
   chat(): string | null;
+  /** Which new chat is open; null on a chat note. */
+  newChat(): string | null;
 }
 
 export class AskPreparer {
   private sentNote: AskRequest['note'] = null;
+  /** The chat the running turn went to and the effort level it carried. */
+  private sentEffort: { readonly chat: Pick<ConversationRef, 'id' | 'newChat'>; readonly level: AskRequest['effort'] } | null = null;
 
   constructor(private readonly deps: AskPreparerDeps) {}
 
@@ -40,6 +44,7 @@ export class AskPreparer {
     }
     parts.sent();
     this.sentNote = carried.note;
+    this.sentEffort = { chat: this.chatRef(), level: request.effort };
     const { parts: turn, notice } = await ports.turnParts(request);
     const said = [...skipped, ...(notice === undefined ? [] : [notice])];
     return { parts: turn, ...(said.length > 0 ? { notice: said.join(' ') } : {}) };
@@ -49,6 +54,9 @@ export class AskPreparer {
     const { ports, parts } = this.deps;
     const { outcome } = result.detail as AssistantTurnDetail;
     const note = this.sentNote;
+    if (this.sentEffort !== null) {
+      ports.effort?.carried(this.sentEffort.chat, this.sentEffort.level);
+    }
     const left = note === null ? undefined : result.refused?.find((one) => one.path === note.path);
     parts.refuse(left === undefined || ports.describeRefused === undefined ? null : { path: left.path, words: ports.describeRefused([left]) });
     if (outcome.kind === 'edit') {
@@ -63,6 +71,11 @@ export class AskPreparer {
     return {};
   }
 
+  private chatRef(): Pick<ConversationRef, 'id' | 'newChat'> {
+    const newChat = this.deps.newChat();
+    return { id: this.deps.chat(), ...(newChat === null ? {} : { newChat }) };
+  }
+
   /** The turn the base host handed over, or the chips as they stand for a question the chat asks by itself. */
   private carried(ask: ModelAsk, own: OwnData): AskParts {
     const { parts } = this.deps;
@@ -72,7 +85,8 @@ export class AskPreparer {
   }
 
   private request(ask: ModelAsk, { carried, extraFiles, answers }: { carried: AskParts; extraFiles: AskRequest['extraFiles']; answers: NonNullable<OwnData['answers']> }): AskRequest {
-    const { shared, chat, parts } = this.deps;
+    const { ports, shared, chat, parts } = this.deps;
+    const effort = ports.effort?.waiting(this.chatRef());
     const foreign = parts.foreignAmong([...carried.files, ...carried.images]);
     return {
       question: ask.text,
@@ -85,6 +99,7 @@ export class AskPreparer {
       vaultIds: [],
       // Only what the chip shows: with nothing switched on in Settings it is hidden, and a remembered "on" must not ride unseen.
       web: shared.web() && shared.webAvailable(),
+      ...(effort === undefined ? {} : { effort }),
       ...(foreign.length > 0 ? { foreign: [...foreign] } : {}),
       ...(carried.selection !== null ? { selection: carried.selection, ...(carried.selectionIn === null ? {} : { selectionIn: carried.selectionIn }) } : {}),
       // req-810: what he answered from Pia's cards rides his turn; the message above is composed from it.

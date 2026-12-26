@@ -35,6 +35,7 @@ export function sdkChatOptions(options: ChatCallOptions): MainChatOptions {
     ...(options?.onDelta !== undefined ? { onDelta: options.onDelta } : {}),
     ...(options?.onReasoning !== undefined ? { onReasoning: options.onReasoning } : {}),
     ...(options?.maxOutputTokens !== undefined ? { maxOutputTokens: options.maxOutputTokens } : {}),
+    ...(options?.effort !== undefined ? { effort: options.effort } : {}),
     ...(options?.onToolEvent !== undefined ? { onToolEvent: options.onToolEvent } : {}),
     // req-349's breakpoints: the engine asks for them on every chat call; the mapping dropped the flag before req-581.
     ...(options?.promptCache === true ? { promptCache: true } : {}),

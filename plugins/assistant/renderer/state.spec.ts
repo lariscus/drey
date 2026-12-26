@@ -4,6 +4,7 @@ import type { AskRequest, AssistantOutcome } from '../shared/ask';
 import type { ChatNoteView, ChatSummary } from '../shared/chat-note';
 import { parseChatNote } from '../shared/chat-note';
 import type { PanelWork } from './work';
+import { EffortPicks } from './effort-picks';
 import { createAssistantShared, type AssistantShared } from './assistant-shared';
 import type { CommentSuggestRefusal, TurnStep } from '../../../shared/plugin-api/renderer';
 
@@ -20,6 +21,7 @@ interface Harness {
   state: AssistantState;
   /** The plugin's store of the Web chip and the registry. */
   shared: AssistantShared;
+  effort: EffortPicks;
   asks: AskRequest[];
   /** Chat-note texts by path (what `chat:read` parses). */
   chatNotes: Map<string, string>;
@@ -125,6 +127,7 @@ function setup(options: { llm?: boolean; chatAnnotations?: FakeMain['chatAnnotat
     ],
     state: undefined as never,
     shared: undefined as never,
+    effort: new EffortPicks(),
   };
   let activePath: string | null = null;
   let activeBody = '';
@@ -203,6 +206,7 @@ function setup(options: { llm?: boolean; chatAnnotations?: FakeMain['chatAnnotat
     },
     listVaults: async () => h.vaultRegistry,
     externalTools: async () => h.externalToolsOn,
+    effort: h.effort,
   };
 
   h.shared = createAssistantShared(ports);
@@ -223,6 +227,18 @@ describe('assistant plugin state — chat-first asks (ADR-0048)', () => {
     // The ask result's chatPath became the active chat, and its view loaded.
     expect(h.state.activeChatPath()).not.toBeNull();
     expect(baseOf(h.state).view()?.turns.map((t) => t.role)).toEqual(['user', 'assistant']);
+  });
+
+  it('carries the effort level picked for the chat once; a failed message keeps it for the next', async () => {
+    const h = setup();
+    h.setActive(null);
+    h.effort.pick({ id: null, newChat: h.state.newChatToken()! }, 'low');
+    h.failAsk = true;
+    await h.state.ask('Eins?');
+    h.failAsk = false;
+    await h.state.ask('Eins?');
+    await h.state.ask('Zwei?');
+    expect(h.asks.map((ask) => ask.effort)).toEqual(['low', undefined]);
   });
 
   it('carries the selection a question was asked about, and none otherwise', async () => {
