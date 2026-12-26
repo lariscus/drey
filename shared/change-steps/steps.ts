@@ -2,7 +2,8 @@
  * The steps of a note: one per request that changed it, each with the text before and the text it left. From them and
  * the text of now the program works out what is marked, and what Undo writes. Nothing here comes from a model.
  */
-import { placesBetween, withoutPlace, type ChangedPlace } from '../change-blocks';
+import { placesBetween, type ChangedPlace } from '../change-blocks';
+import { lostLines, placeTakenBack, stretchOf } from './one-place';
 import { takeBack, type ChangeTexts, type Clash, type ClashAnswer } from './take-back';
 
 export interface ChangeStep extends ChangeTexts {
@@ -24,7 +25,7 @@ export interface StepWrite extends ChangeTexts {
 
 /** A program without requests writes again and again: what comes within this time is one step. */
 export const SAME_STEP_MS = 10 * 60 * 1000;
-/** More open steps than this no one looks at: the oldest go. The local versions still have their texts. */
+/** More open steps than this no one looks at one by one: then the two oldest become one. */
 export const MAX_STEPS = 20;
 
 /** Consecutive steps, by the ids of the first and the last. */
@@ -44,7 +45,17 @@ export function withWrite(steps: readonly ChangeStep[], write: StepWrite, newId:
     }
   }
   const { request, origin, at, before, after } = write;
-  return [...steps, { id: newId(), request, origin, at, lastAt: at, before, after }].slice(-MAX_STEPS);
+  return folded([...steps, { id: newId(), request, origin, at, lastAt: at, before, after }], newId);
+}
+
+/** At most {@link MAX_STEPS}. The oldest are taken together, so the text before the first of them is never lost; what is two requests now is found by neither's id. */
+function folded(steps: readonly ChangeStep[], newId: () => string): readonly ChangeStep[] {
+  const [first, second, ...rest] = steps;
+  if (steps.length <= MAX_STEPS || first === undefined || second === undefined) {
+    return steps;
+  }
+  const both = changeOf(steps, { first: first.id, last: second.id })!;
+  return folded([{ ...second, ...both, id: newId(), at: first.at }, ...rest], newId);
 }
 
 /** The steps of a range as one change; null when an end of it is gone. */
@@ -96,20 +107,21 @@ export function undoWhole(now: string, change: ChangeTexts, answers?: readonly C
   return { kind: 'write', text: back.text };
 }
 
-/** What taking back one place writes. */
+/** What taking back one place writes; he is asked where he wrote in it, and where a line would go that the change did not bring. */
 export function undoPlace(now: string, change: ChangeTexts, placeId: string, answers?: readonly ClashAnswer[]): UndoPlan {
   const { before, places } = shownChange(change, now);
   const place = places.find((one) => one.id === placeId);
-  const text = withoutPlace(before, now, placeId);
+  const texts = { before, after: change.after, now };
+  const text = place === undefined ? null : placeTakenBack(texts, placeId);
   if (place === undefined || text === null) {
     return { kind: 'gone' };
   }
   const touched = takeBack(now, change).clashes.some((clash) => place.from < clash.to && place.to > clash.from || (place.from === place.to && place.from >= clash.from && place.from <= clash.to));
-  if (!touched) {
+  if (!touched && lostLines(texts, text).length === 0) {
     return { kind: 'write', text };
   }
   if (answers === undefined || answers.length !== 1) {
-    return { kind: 'ask', clashes: [{ from: place.from, to: place.to, now: now.slice(place.from, place.to), before: place.before }] };
+    return { kind: 'ask', clashes: [stretchOf(now, text)] };
   }
   return { kind: 'write', text: answers[0] === 'before' ? text : now };
 }

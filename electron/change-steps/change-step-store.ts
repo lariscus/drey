@@ -14,7 +14,7 @@ export interface ChangeStepStoreOptions {
   readonly log?: (message: string) => void;
 }
 
-/** A step nobody looked at for this long goes. */
+/** A step goes this long after its last write. */
 export const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
 export interface NoteAt {
@@ -36,16 +36,32 @@ interface NoteFile {
 /**
  * The open steps of the notes, on disk so that they outlive a restart: `<root>/<vaultId>/<hash of the path>.json`,
  * each with the note's path and its steps, oldest first. The texts lie outside the vault, like the local versions,
- * and go with *Done*, with Undo, with the note, or after {@link KEEP_MS}.
+ * and go with *Done*, with a saved Undo, with the note, or after {@link KEEP_MS}.
  */
 export class ChangeStepStore {
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly options: ChangeStepStoreOptions) {}
 
-  /** The steps of a note, oldest first. */
+  /** The steps of a note, oldest first; those whose time is over go now, however long the app runs. */
   async list(note: NoteAt): Promise<readonly ChangeStep[]> {
-    return (await this.read(this.fileOf(note))).steps;
+    const { steps } = await this.read(this.fileOf(note));
+    const kept = this.inTime(steps);
+    if (kept !== steps) {
+      await this.change(note, (all) => all);
+    }
+    return kept;
+  }
+
+  /** Where the note of a step is now, in whichever vault; null when the step is not kept any more. */
+  async find(stepId: string): Promise<NoteAt | null> {
+    for (const vaultId of await this.vaults()) {
+      const held = (await this.filesOf(vaultId)).find(({ note }) => this.inTime(note.steps).some((step) => step.id === stepId));
+      if (held !== undefined) {
+        return { vaultId, path: held.note.path };
+      }
+    }
+    return null;
   }
 
   /** Keeps the text before a write. Rejects when it cannot: then the caller does not write. */
@@ -53,7 +69,7 @@ export class ChangeStepStore {
     return this.alone(note.vaultId, async () => {
       const file = this.fileOf(note);
       const { steps } = await this.read(file);
-      const next = withWrite(steps, write, () => crypto.randomBytes(8).toString('hex'));
+      const next = withWrite(this.inTime(steps), write, () => crypto.randomBytes(8).toString('hex'));
       await this.save(file, { path: note.path, steps: next });
       const step = next[next.length - 1]!;
       const earlier = steps.find((one) => one.id === step.id);
@@ -69,8 +85,11 @@ export class ChangeStepStore {
     });
   }
 
-  /** The steps follow a renamed or moved file, and everything under a folder. */
+  /** The steps follow a renamed or moved file, and everything under a folder; an earlier note of the new name leaves none. */
   async rename(from: NoteAt, to: NoteAt): Promise<void> {
+    if (this.fileOf(from) !== this.fileOf(to)) {
+      await this.forget(to);
+    }
     for (const { file, note } of await this.under(from)) {
       const target = { vaultId: to.vaultId, path: to.path + note.path.slice(from.path.length) };
       await this.alone(to.vaultId, () => this.save(this.fileOf(target), { path: target.path, steps: note.steps }));
@@ -89,17 +108,26 @@ export class ChangeStepStore {
 
   /** Drops what is older than {@link KEEP_MS}, once per start. */
   async sweep(): Promise<void> {
-    const vaults = await fsp.readdir(this.options.root, { withFileTypes: true }).catch(() => []);
-    const oldest = this.now() - KEEP_MS;
-    for (const vault of vaults.filter((entry) => entry.isDirectory())) {
-      for (const { file, note } of await this.filesOf(vault.name)) {
-        if (note.steps.some((step) => step.lastAt < oldest)) {
-          await this.change({ vaultId: vault.name, path: note.path }, (steps) => steps.filter((step) => step.lastAt >= oldest));
-        } else if (note.steps.length === 0) {
+    for (const vaultId of await this.vaults()) {
+      for (const { file, note } of await this.filesOf(vaultId)) {
+        if (note.steps.length === 0) {
           await fsp.rm(file, { force: true });
+        } else {
+          await this.list({ vaultId, path: note.path });
         }
       }
     }
+  }
+
+  private async vaults(): Promise<readonly string[]> {
+    const entries = await fsp.readdir(this.options.root, { withFileTypes: true }).catch(() => []);
+    return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  }
+
+  /** The steps whose time is not over; the same list when that is all of them. */
+  private inTime(steps: readonly ChangeStep[]): readonly ChangeStep[] {
+    const oldest = this.now() - KEEP_MS;
+    return steps.every((step) => step.lastAt >= oldest) ? steps : steps.filter((step) => step.lastAt >= oldest);
   }
 
   /** The step as it was before a write that did not happen: gone when that write had made it. */
@@ -111,7 +139,7 @@ export class ChangeStepStore {
     return this.alone(note.vaultId, async () => {
       const file = this.fileOf(note);
       const { steps } = await this.read(file);
-      const next = make(steps);
+      const next = make(this.inTime(steps));
       if (next.length === 0) {
         await fsp.rm(file, { force: true });
       } else if (next !== steps) {

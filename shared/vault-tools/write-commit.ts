@@ -8,7 +8,7 @@ import { nobodyToAsk } from './foreign';
 import type { ScopedVault } from './scope';
 import { fail, NO_VAULT, refuse, type McpToolResult, type VaultWriteRule } from './types';
 import { recordChange, recordsChange, suggestChange, suggests } from './suggest';
-import { stepFor, type StepFor } from './steps';
+import { noteLeft, ownNote, stepFor, type StepFor } from './steps';
 import { raceSignal, refuseSidecar, WRITES_OFF, type WriteContext } from './write-context';
 import { writeText, type WrittenText } from './write-text';
 
@@ -58,8 +58,11 @@ function whyAfter(why: string | undefined, foreign: readonly string[]): string |
 
 type FileNow = CurrentText | null;
 
-/** How an allowed change is made: as suggestions in the sidecar, or written (a diagram with a change record beside it, a note with the text before kept as a step). */
-type Route = { readonly kind: 'suggest' } | { readonly kind: 'write'; readonly recorded: boolean; readonly step: StepFor | null };
+/**
+ * How an allowed change is made: as suggestions in the sidecar, or written (a diagram with a change record beside it, a
+ * note with the text before kept as a step). `own`: a note this request made itself, as it left it.
+ */
+type Route = { readonly kind: 'suggest' } | { readonly kind: 'write'; readonly recorded: boolean; readonly own: boolean; readonly step: StepFor | null };
 
 /**
  * Live edit, the model's view of the note (req-310): the lock begins with the turn's first write, so the owner may
@@ -100,7 +103,8 @@ async function routeOf(ctx: WriteContext, vault: ScopedVault, path: string, chan
   if (ctx.steps !== undefined && file !== null && rule !== 'live' && whole && ctx.given?.knows(vault.id, path, file) !== true) {
     return fail(`Error: you have not seen all of ${path} as it is now, and overwriting it would lose what you did not see, so nothing was written. Read it with vault_read first, or change only the passage with vault_edit.`);
   }
-  return { kind: 'write', recorded, step: file === null || rule === 'live' || recorded ? null : stepFor(ctx, vault, path) };
+  const own = file !== null && rule !== 'live' && ownNote(ctx, vault, path, file.text);
+  return { kind: 'write', recorded, own, step: file === null || rule === 'live' || recorded || own ? null : stepFor(ctx, vault, path) };
 }
 
 /**
@@ -214,8 +218,9 @@ export async function commit(
     return route;
   }
   const asked = await privateAsks(ctx, vault, path, route);
-  // The record of a diagram and the step of a request are the owner's way back, not a dialog; a program from outside asks as ever.
-  const wayBack = route.kind === 'write' && (route.recorded || route.step?.required === true);
+  // The record of a diagram and the step of a request are the owner's way back, not a dialog, and to a note this request
+  // made he agreed when it was made; a program from outside asks as ever.
+  const wayBack = route.kind === 'write' && (route.recorded || route.own || route.step?.required === true);
   const unasked = route.kind === 'suggest' || (wayBack && ctx.rule !== 'off');
   // ADR-0152: after text from others every change is asked. A suggestion changes nothing until he accepts it, so it is
   // that question itself, and says what was read with its reason.
@@ -239,7 +244,14 @@ export async function commit(
   if ('content' in done) {
     return done;
   }
-  ctx.given?.whole(vault.id, path, after);
+  if (route.own) {
+    noteLeft(ctx, vault.id, path, after);
+  }
+  if (file === null || (mode === 'overwrite' && wholeFile)) {
+    ctx.given?.whole(vault.id, path, after);
+  } else {
+    ctx.given?.changed(vault.id, path, before, after);
+  }
   if (seen !== undefined && (file === null || file.text === seen.text)) {
     seen.text = after;
   }

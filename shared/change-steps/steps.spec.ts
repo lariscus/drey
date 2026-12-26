@@ -32,13 +32,16 @@ describe('withWrite', () => {
     expect(add(one, { at: 1000 + SAME_STEP_MS, before: 'b\n', after: 'c\n' })).toHaveLength(2);
   });
 
-  it('keeps a bounded number of steps', () => {
+  it('makes one step of the two oldest where there are too many, so the first text stays', () => {
     let steps: readonly ChangeStep[] = [];
     for (let i = 0; i < MAX_STEPS + 5; i++) {
-      steps = add(steps, { request: `q${i}`, before: `${i}\n`, after: `${i + 1}\n` });
+      steps = add(steps, { request: `q${i}`, at: 1000 + i, before: `${i}\n`, after: `${i + 1}\n` });
     }
     expect(steps).toHaveLength(MAX_STEPS);
-    expect(steps[steps.length - 1]!.after).toBe(`${MAX_STEPS + 5}\n`);
+    expect(steps[0]).toMatchObject({ before: '0\n', after: '6\n', at: 1000, lastAt: 1005 });
+    expect(new Set(steps.map((step) => step.id)).size).toBe(MAX_STEPS);
+    const last = `${MAX_STEPS + 5}\n`;
+    expect(undoWhole(last, changeOf(steps, whole(steps))!)).toEqual({ kind: 'write', text: '0\n' });
   });
 });
 

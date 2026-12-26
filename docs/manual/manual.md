@@ -856,8 +856,10 @@ If several requests changed the note, click the count to look at the last one or
 at all of them. In the chat a line names each changed note: click it to open the
 note, or undo the change there.
 
-Drey keeps the text before on this computer until you click *Done* or *Undo*, for
-30 days at most, also when you close it.
+Drey keeps the text before on this computer until you click *Done*, or until an
+*Undo* is saved, for 30 days at most, also when you close it. For one note it
+tells the last 19 requests apart. Older ones count as one, so *All since* still
+goes back to the first text.
 
 Some changes are asked first: when *Notes* is set to *Read only*, when the
 conversation has read a private folder and the note lies outside it, and after

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { VaultCallOptions } from '../../shared/vault-tools';
+import { openRange } from '../../shared/change-steps';
 import { request, said, world } from './direct-write.fixture';
 
 const NOTE = '# Trips\n\nOur trips.\n\n| Year | Trip | Remark |\n| --- | --- | --- |\n| 2021 | Lake | By night train and bus. |\n| 2022 | Island | By car. |\n\nLast line.\n';
@@ -66,6 +67,20 @@ describe('a change he asked for', () => {
     expect(w.onDisk('trips.md')).toBe(NOTE);
   });
 
+  it('can still be taken back when the tab in which it was undone is discarded', async () => {
+    const w = opened();
+    await w.edit(request(), 'Our trips.', 'Trips.');
+    const tab = w.tab('trips.md', w.onDisk('trips.md')!.replace('Last line.', 'Half a sen'));
+    const range = await w.range();
+    expect(await w.steps.undo({ ...at, range })).toEqual({ kind: 'done', unsaved: true });
+    expect(await w.steps.undo({ ...at, range })).toEqual({ kind: 'done', unsaved: true });
+    tab.buffer = tab.saved;
+    expect(openRange(await w.steps.list(at), w.text('trips.md'))).not.toBeNull();
+    expect(await w.steps.undo({ ...at, range })).toEqual({ kind: 'done', unsaved: false });
+    expect(w.onDisk('trips.md')).toBe(NOTE);
+    expect(await w.steps.list(at)).toEqual([]);
+  });
+
   it('is saved where the tab had nothing unsaved', async () => {
     const w = opened();
     w.tab('trips.md');
@@ -113,11 +128,39 @@ describe('a change he asked for', () => {
     expect(await w.steps.list({ vaultId: 'v', path: 'new.md' })).toEqual([]);
   });
 
+  it('asks once for a note the request makes, and keeps what he wrote into it since', async () => {
+    const w = opened();
+    const ask = request();
+    const note = { vaultId: 'v', path: 'new.md' };
+    await w.tools.call('vault_write', { path: 'new.md', mode: 'create', content: 'One.\n\nTwo.\n' }, ask);
+    await w.edit(ask, 'One.', '1.', 'new.md');
+    await w.edit(ask, 'Two.', '2.', 'new.md');
+    expect(w.asks).toEqual(['new.md']);
+    w.putOnDisk('new.md', '1.\n\n2.\n\nMine.\n');
+    await w.edit(ask, '1.', 'Mine is gone.', 'new.md');
+    expect(await w.steps.list(note)).toMatchObject([{ before: '1.\n\n2.\n\nMine.\n' }]);
+    expect(w.asks).toEqual(['new.md']);
+  });
+
   it('asks first where writing is off, and writes nothing on a no', async () => {
     const w = opened();
     w.state.confirm = false;
     await w.edit(request({ write: 'off' }), 'Our trips.', 'Trips.');
     expect(w.onDisk('trips.md')).toBe(NOTE);
+    expect(await w.steps.list(at)).toEqual([]);
+  });
+
+  it('goes with a note deleted outside Drey, and stays while the note is there or its text is in a tab', async () => {
+    const w = opened();
+    await w.edit(request(), 'Our trips.', 'Trips.');
+    await w.steps.goneOutside('v', ['trips.md']);
+    expect(await w.steps.list(at)).toHaveLength(1);
+    w.tab('trips.md');
+    w.remove('trips.md');
+    await w.steps.goneOutside('v', ['trips.md']);
+    expect(await w.steps.list(at)).toHaveLength(1);
+    w.closeTab('trips.md');
+    await w.steps.goneOutside('v', ['trips.md']);
     expect(await w.steps.list(at)).toEqual([]);
   });
 

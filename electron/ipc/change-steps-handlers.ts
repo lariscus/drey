@@ -11,6 +11,7 @@ export interface ChangeStepsHandlerDeps {
 /** The steps of a note for the window: read them, take one back, or let the change stay. */
 export function registerChangeStepsHandlers({ changeSteps }: ChangeStepsHandlerDeps): void {
   ipcMain.handle(IPC_CHANNELS.changeStepsList, (_event, at: ChangeStepsAt): Promise<readonly ChangeStep[]> => changeSteps.list(at));
+  ipcMain.handle(IPC_CHANNELS.changeStepsFind, (_event, stepId: string): Promise<ChangeStepsAt | null> => changeSteps.find(stepId));
   ipcMain.handle(IPC_CHANNELS.changeStepsUndo, (_event, request: UndoRequest): Promise<UndoOutcome> => changeSteps.undo(request));
   ipcMain.handle(IPC_CHANNELS.changeStepsFinish, (_event, at: ChangeStepsAt, range: StepRange): Promise<void> => changeSteps.finish(at, range));
 }

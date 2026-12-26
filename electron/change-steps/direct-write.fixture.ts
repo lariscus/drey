@@ -76,7 +76,7 @@ export function world(files: Record<string, string>) {
     closed: async () => undefined,
   };
   const open = (): ChangeSteps =>
-    new ChangeSteps({ vault, openDocs, announce: () => undefined, changed: () => undefined, store: new ChangeStepStore({ root, replace: (file, text) => state.replace(file, text) }) });
+    new ChangeSteps({ vault, openDocs, isGone: async ({ path: name }) => !disk.has(name), announce: () => undefined, changed: () => undefined, store: new ChangeStepStore({ root, replace: (file, text) => state.replace(file, text) }) });
   const steps = open();
   const tools = new VaultTools({
     vault,
@@ -110,6 +110,8 @@ export function world(files: Record<string, string>) {
       tabs.set(name, tab);
       return tab;
     },
+    closeTab: (name: string): void => void tabs.delete(name),
+    remove: (name: string): void => void disk.delete(name),
     /** The app started again: nothing but the files is left. */
     restarted: open,
     close: (): void => rmSync(root, { recursive: true, force: true }),

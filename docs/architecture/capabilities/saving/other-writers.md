@@ -8,7 +8,7 @@ There are two directions, and they are easily confused.
 
 **Somebody else has written, and your tab must follow.** You read `Winter mode.md` while your phone adds a line. If your tab is clean, it can simply show the new text. If it is dirty, it must not: your sentence would be gone. It keeps your text and shows **Changed on disk**.
 
-**A tool of Drey wants to write, and you may be typing.** A program on Drey's MCP server, through which other AI programs reach your notes, wants to add an entry to a note that you have open. If it wrote into the file, your tab would be out of date at once. So it asks for the open tab first and makes the change there. Only when the note is not open does it go to the file. The Assistant is more careful still: in a Markdown note it only suggests a change.
+**A tool of Drey wants to write, and you may be typing.** A program on Drey's MCP server, through which other AI programs reach your notes, wants to add an entry to a note that you have open. If it wrote into the file, your tab would be out of date at once. So it asks for the open tab first and makes the change there. Only when the note is not open does it go to the file. The Assistant does the same when you ask it for a change. What it finds by itself it only suggests.
 
 The first direction has a condition: somebody must tell Drey that a file has changed. Tools that belong to Drey do. A foreign program does not. **By default Drey does not watch the folder.** A watcher on a large vault on a network drive or in a synced folder costs time and reports much that nobody needs. You can switch it on in Settings → *Vault*. Without it a clean tab may show an old text until you press *Refresh*, or until you save an edit. Then you are [asked](conflicts.md), so nothing is lost.
 
@@ -101,8 +101,11 @@ sequenceDiagram
     participant V as VaultManager
     M->>C: change this note
     C->>B: is it open? give me the text of the tab
-    alt a Markdown note, changed by the Assistant
+    alt a Markdown note, and you did not ask for the change
         C->>Y: suggested change on a card
+    else a Markdown note, and you asked the Assistant for it
+        C->>C: keep the text before
+        C->>B: put it into the tab, or into the file
     else another file, or a program on Drey's MCP server
         C->>Y: may I? (depends on your setting)
         Y-->>C: yes
@@ -115,9 +118,9 @@ sequenceDiagram
     end
 ```
 
-*The tab comes before the file, and the Assistant suggests instead of changing a note.*
+*The tab comes before the file. Whether the Assistant writes or suggests depends on whether you asked.*
 
-A model in Drey always sees the text of the tab, including what you have not saved. So it does not answer about an old state. A change that goes through the tab is saved from there like one of yours, with the same check and the same question. The history lists it as a change by the Assistant. The tab takes the change only while it holds the text the change was made from. If you typed in between, nothing is changed and the model reads again. After the save, `OpenDocsBridgeService` looks whether the saved text holds the change: you may have been asked and have chosen the version on disk. Then the model is told that its change is not in the note.
+A model in Drey always sees the text of the tab, including what you have not saved. So it does not answer about an old state. A change that goes through the tab is saved from there like one of yours, with the same check and the same question. Only where the tab already held unsaved text, a change you asked for stays unsaved with it. The history lists it as a change by the Assistant. The tab takes the change only while it holds the text the change was made from. If you typed in between, nothing is changed and the model reads again. After the save, `OpenDocsBridgeService` looks whether the saved text holds the change: you may have been asked and have chosen the version on disk. Then the model is told that its change is not in the note.
 
 A **suggested change** touches neither the tab nor the file. It is written into the note's comment file, and only *Accept* puts it into the tab, still unsaved. [Comments](../comments.md) has the details.
 

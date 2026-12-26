@@ -240,7 +240,7 @@ export interface ScopeFile {
  * The built-in Assistant's ask (ADR-0113, req-404; req-830): a change to an
  * existing Markdown note becomes a change that waits in its sidecar instead of a
  * write — one `vault_edit` call is one change, with its required `why`.
- * `drafts` holds the proposed text per note, so a second edit of the same ask
+ * `drafts` holds the proposed text per note and the note's text it was made from, so a second edit of the same ask
  * builds on the first; `ids` the changes this ask wrote, by note (they follow
  * the ask's text). The runs of changed words are the places of one change
  * (ADR-0124), and a diagram is written live with a change record (req-654).
@@ -254,7 +254,7 @@ export interface SuggestSession {
    * such a call too, for every author).
    */
   readonly reviewer?: boolean;
-  readonly drafts: Map<string, string>;
+  readonly drafts: Map<string, { readonly note: string; readonly text: string }>;
   readonly ids: Map<string, Set<string>>;
 }
 
@@ -278,11 +278,12 @@ export interface StepKeeper {
 
 /**
  * A call whose changes to existing notes are written at once, because the owner asked for them: all of one request are
- * one step per note. `created`: the notes the request made itself, whose later changes are no change to him.
+ * one step per note. `created`: the notes the request made itself, each with the text it left: while a note still reads
+ * so, a later change of the request is no change to him.
  */
 export interface StepSession {
   readonly request: string;
-  readonly created: Set<string>;
+  readonly created: Map<string, string>;
 }
 
 /** Whether a call may change files, and whether it asks first. */

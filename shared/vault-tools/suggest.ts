@@ -40,9 +40,20 @@ export function suggestSession(author: string, reviewer = false): SuggestSession
   return { author, ...(reviewer ? { reviewer: true } : {}), drafts: new Map(), ids: new Map() };
 }
 
-/** The text an edit of this session builds on: its own proposal so far, else the note. */
-export function draftOf(ctx: WriteContext, vaultId: string, path: string): string | undefined {
-  return ctx.steps === undefined ? ctx.suggest?.drafts.get(keyOf(vaultId, path)) : undefined;
+/**
+ * The text a proposal of this session builds on: its own proposal so far, else the note. Once the note changed, by an
+ * edit he ordered or by his typing, the draft is over: a proposal made from it would hold the way back of that change.
+ * What the session proposed until then goes on waiting; what follows is a change of its own.
+ */
+export function draftOf(ctx: WriteContext, vaultId: string, path: string, now: string): string | undefined {
+  const [session, key] = [ctx.steps === undefined ? ctx.suggest : undefined, keyOf(vaultId, path)];
+  const draft = session?.drafts.get(key);
+  if (session !== undefined && draft !== undefined && draft.note !== now) {
+    session.drafts.delete(key);
+    session.ids.delete(key);
+    return undefined;
+  }
+  return draft?.text;
 }
 
 /** Whether a change to this file becomes suggestions: an existing Markdown note in a vault, in a call that suggests and does not write at once. */
@@ -116,7 +127,7 @@ export async function suggestChange(ctx: WriteContext, vault: ScopedVault, call:
   // The ask builds on this change only once it is in the file.
   if (typeof answer === 'string' && written.ids !== null) {
     session.ids.set(keyOf(vault.id, path), written.ids);
-    session.drafts.set(keyOf(vault.id, path), after);
+    session.drafts.set(keyOf(vault.id, path), { note: note.text, text: after });
   }
   return answer;
 }

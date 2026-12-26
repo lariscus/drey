@@ -186,7 +186,13 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     vaults: () => vaultManager.listVaults().filter((vault) => vault.exists),
     isEnabled: () => appConfig.get().vault.watch,
     ledger: ownWrites,
-    announcer: vaultAnnouncer,
+    announcer: {
+      announceFullRefresh: (vaultId) => vaultAnnouncer.announceFullRefresh(vaultId),
+      announceExternal: (changes) => {
+        vaultAnnouncer.announceExternal(changes);
+        void changeSteps.goneOutside(changes.vaultId, changes.deletedPaths).catch((error: unknown) => console.warn('[change-steps]', error));
+      },
+    },
     vaultsInside: (root) => vaultManager.vaultsInside(root),
     watchFactory: watchVaultFolder,
     log: consoleLog,
@@ -222,6 +228,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   // Undo is the owner's own act: it writes through the vault manager, as his saves do.
   const changeSteps = new ChangeSteps({
     store: changeStepStore,
+    isGone: async ({ vaultId, path: file }) => (await vaultManager.readFileIfPresent(file, vaultId).catch(() => '')) === null,
     vault: vaultManager,
     openDocs: deps.openDocsBridge,
     announce: announceTexts,
