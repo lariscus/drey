@@ -22,7 +22,7 @@ export const E2E_BLOCKS = {
   'assistant-selection-chip.spec.ts': ['plugin:assistant', 'base'],
   'assistant-steady.spec.ts': ['plugin:assistant', 'base'],
   'assistant-stop.spec.ts': ['plugin:assistant'],
-  'assistant-tools.spec.ts': ['plugin:assistant', 'base'],
+  'assistant-tools.spec.ts': ['plugin:assistant', 'base', 'plugin:tags'],
   'assistant.spec.ts': ['plugin:assistant'],
   'backlinks.spec.ts': ['plugin:backlinks'],
   'branding.spec.ts': ['base'],

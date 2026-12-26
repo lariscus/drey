@@ -19,6 +19,7 @@
  * holds in it, never who is speaking.
  */
 import type { ContextLayer } from '../../../shared/llm';
+import type { GuideEntry } from '../../../shared/plugin-api';
 import { reachBlock, type AccessReach } from '../../../shared/vault-tools';
 import {
   ASK_ANSWER_SYSTEM,
@@ -29,6 +30,7 @@ import {
 } from './ask-prompts';
 import { conceptArchitect } from '../shared/concept-architect';
 import { NOTE_PLAIN_WRITING_RULE, noteVoice, type NoteReview } from './note-voice';
+import { guideLayer } from './guide-layer';
 import { externalLine, webReachText, type WebReach } from './web-reach';
 
 /** `ask`: a note is attached and may be changed; `answer`: no note. */
@@ -107,6 +109,8 @@ export interface SystemPromptInput {
   now: Date;
   /** What the call may do with the web, and if nothing, why (`web-reach.ts`); absent: nothing is said of it. */
   web?: WebReach;
+  /** ADR-0175: the guides this call can read; none where the host does not offer the tool for it. */
+  guides?: readonly GuideEntry[];
   /** req-817: Pia's reach inside a workspace — released and excluded — names only; absent outside one. */
   reach?: AccessReach;
 }
@@ -363,6 +367,7 @@ export function systemLayers(input: SystemPromptInput): ContextLayer[] {
     { id: 'tools', group: 'standing', text: withTools ? toolList(input) : '' },
     { id: 'web', group: 'standing', text: input.web === undefined ? '' : webReachText(input.web) },
     { id: 'tool-rules', group: 'identity', text: withTools ? TOOL_RULES : '' },
+    { id: 'guides', group: 'standing', text: guideLayer(input.guides ?? []) },
     { id: 'links', group: 'identity', text: reviewPass ? '' : LINKS_RULE },
   ];
 }

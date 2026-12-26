@@ -28,6 +28,7 @@ export function sdkChatOptions(options: ChatCallOptions): MainChatOptions {
     ...(options?.vetExternalCall !== undefined ? { vetExternalCall: options.vetExternalCall } : {}),
     ...(options?.repoTools !== undefined ? { repoTools: options.repoTools } : {}),
     ...(options?.finalTools !== undefined ? { finalTools: options.finalTools } : {}),
+    ...(options?.guides === true ? { guides: true as const } : {}),
     ...(options?.toolGroups !== undefined ? { toolGroups: options.toolGroups } : {}),
     ...(options?.tools !== undefined ? { tools: options.tools } : {}),
     ...(options?.onToolCall !== undefined ? { onToolCall: options.onToolCall } : {}),
