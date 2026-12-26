@@ -5,6 +5,7 @@
   class="btn quiet head"
   [class.on]="at() !== null"
   aria-haspopup="menu"
+  [attr.aria-label]="label(menu().labelKey)"
   [attr.aria-expanded]="at() !== null"
   [attr.title]="label(menu().titleKey)"
   (click)="toggle()"
@@ -12,8 +13,12 @@
   @if (icon(); as name) {
     <app-icon [name]="name" />
   }
-  <span>{{ label(menu().labelKey) }}</span>
-  <app-icon name="chevron-down" />
+  @if (count(); as short) {
+    <span>{{ short }}</span>
+  } @else {
+    <span>{{ label(menu().labelKey) }}</span>
+    <app-icon name="chevron-down" />
+  }
 </button>
 
 @if (at(); as place) {

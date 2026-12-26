@@ -63,7 +63,7 @@ test('an errand starts by a press alone; its result takes the place of the marke
   const [run] = model.answersOf('period');
   expect(run!.tools.filter((name) => /move|delete|comment_|template|build|mcp__/.test(name))).toEqual([]);
   await expect(page.locator('app-change-bar .count [role="status"]')).toHaveText(/^1 place/);
-  await expect(head(page)).toHaveText(/1 errand\b/);
+  await expect(head(page)).toHaveAccessibleName('1 errand');
 
   // A line of its own, from the menu in the head.
   await head(page).click();
@@ -76,8 +76,8 @@ test('an errand starts by a press alone; its result takes the place of the marke
 
   // Undo of the last step brings its errand back, and nothing starts it again.
   const asked = model.requests.length;
-  await page.locator('app-change-bar').getByRole('button', { name: 'Undo', exact: true }).click();
+  await page.locator('app-change-bar').getByRole('button', { name: /^Undo/ }).click();
   await expect(editor.locator('.cm-content')).toContainText(HOLIDAYS);
-  await expect(head(page)).toHaveText(/errand/);
+  await expect(head(page)).toHaveAccessibleName(/errand/);
   expect(model.requests.slice(asked).filter((request) => request.tools.length > 0)).toEqual([]);
 });

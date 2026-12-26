@@ -44,6 +44,19 @@ describe('a plugin menu in the head of a note', () => {
     expect(root.querySelector('[role="menu"]')).toBeNull();
   });
 
+  it('keeps its number alone beside the bar of a changed note where the head is narrow, and its name for a reader', () => {
+    const { fixture, root } = setup();
+    fixture.componentRef.setInput('menu', { ...menu(vi.fn(), vi.fn()), params: { count: 2 } });
+    fixture.componentRef.setInput('crowded', true);
+    fixture.detectChanges();
+    const head = root.querySelector('.head')!;
+    const words = head.getAttribute('aria-label');
+    expect(head.textContent!.trim()).toBe(words);
+    (fixture.componentInstance as unknown as { room: { set(px: number): void } }).room.set(640);
+    fixture.detectChanges();
+    expect([head.textContent!.trim(), head.getAttribute('aria-label')]).toEqual(['2', words]);
+  });
+
   it('closes with Escape and with a click beside it', () => {
     const { fixture, root, open } = setup();
     open();

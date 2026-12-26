@@ -45,7 +45,7 @@ import { textColourAt, type TextColour } from '@markdown-surface/text-colour';
 import { documentMenuRows } from '../editor-context-menu/context-menu-groups';
 import type { SlashFormattingToolbar } from './slash-commands';
 import type { ToolbarDocumentRow } from './toolbar-items';
-import { MetaBarMenuButton } from './meta-bar-menu/meta-bar-menu';
+import { MENU_SHORT_PX, MetaBarMenuButton } from './meta-bar-menu/meta-bar-menu';
 import { metaBarActionsOf, metaBarLinesOf, type MetaBarAction } from './meta-bar-actions';
 import { revealLine } from './revealed-line';
 
@@ -152,6 +152,7 @@ export class Editor implements AfterViewInit, OnDestroy {
   protected readonly metaBarItems = computed(() =>
     this.metaBarItemsService.itemsFor(this.shownDoc()?.vaultId ?? null, this.shownDoc()?.path ?? ''),
   );
+  protected readonly menuShortPx = MENU_SHORT_PX;
   /** The menus plugins hang into the shown document's head (SDK 1.245). */
   protected readonly metaBarMenus = computed(() => this.metaBarMenusService.menusFor(this.shownDoc()?.vaultId ?? null, this.shownDoc()?.path ?? ''));
   /** Whether the formatting strip sits in the meta bar: then the bar has no room for a plugin's line. */

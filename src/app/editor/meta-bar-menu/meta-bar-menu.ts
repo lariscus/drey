@@ -1,9 +1,13 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 import type { MetaBarMenu, MetaBarMenuEntry } from '../../../../shared/plugin-api/renderer';
 import { I18nService } from '../../i18n';
 import { Icon, isIconName } from '../../icons/icon';
 import { OverlayGuardDirective } from '../../services/overlay-guard.directive';
 
+/** Beside the bar of a changed note the button needs this much head for its words; under it, its number alone. */
+const WORDS_PX = 760;
+/** What the button takes without its words. */
+export const MENU_SHORT_PX = 48;
 const WIDTH = 360;
 /** What stays free between the menu and the window's edge. */
 const EDGE = 8;
@@ -19,17 +23,33 @@ const EDGE = 8;
 })
 export class MetaBarMenuButton {
   readonly menu = input.required<MetaBarMenu>();
+  /** The bar of a changed note stands in the same head. */
+  readonly crowded = input(false);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly i18n = inject(I18nService);
   private readonly injector = inject(Injector);
   private readonly head = viewChild.required<ElementRef<HTMLButtonElement>>('head');
 
+  private readonly room = signal(Number.POSITIVE_INFINITY);
+  protected readonly count = computed(() => (this.crowded() && this.room() < WORDS_PX ? this.menu().params?.['count'] : undefined));
   protected readonly at = signal<{ readonly x: number; readonly y: number; readonly width: number } | null>(null);
   protected readonly icon = computed(() => {
     const { icon } = this.menu();
     return icon !== undefined && isIconName(icon) ? icon : null;
   });
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      const row = this.host.nativeElement.closest<HTMLElement>('.chrome');
+      if (row !== null && typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(() => this.room.set(row.clientWidth));
+        observer.observe(row);
+        destroyRef.onDestroy(() => observer.disconnect());
+      }
+    });
+  }
 
   protected label(key: string): string {
     return this.i18n.lookup(key, this.menu().params);

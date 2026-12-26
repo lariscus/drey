@@ -30,18 +30,21 @@ export class ChangeBar {
   readonly vaultId = input.required<string | null>();
   readonly path = input.required<string>();
   readonly unsaved = input(false);
+  /** What else stands in the head and takes its room, in px. */
+  readonly beside = input(0);
 
   private readonly changes = inject(ChangesService);
   private readonly i18n = inject(I18nService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly countButton = viewChild<ElementRef<HTMLButtonElement>>('count');
 
-  private readonly room = signal(Number.POSITIVE_INFINITY);
+  private readonly width = signal(Number.POSITIVE_INFINITY);
+  private readonly room = computed(() => this.width() - this.beside());
   protected readonly narrow = computed(() => this.room() < NARROW_PX);
   /** The head has no room for the path beside the bar. */
   protected readonly alone = computed(() => this.room() < (this.several() || this.unsaved() ? CROWDED_PX : NARROW_PX));
   protected readonly menuAt = signal<{ readonly x: number; readonly y: number } | null>(null);
-  protected readonly note = computed(() => this.changes.of(this.path() === '' ? null : docKey(this.vaultId(), this.path())));
+  readonly note = computed(() => this.changes.of(this.path() === '' ? null : docKey(this.vaultId(), this.path())));
   protected readonly places = computed(() => this.note()?.shown()?.places ?? []);
   /** Another request before this one is still open: the count offers both. */
   protected readonly several = computed(() => {
@@ -61,7 +64,7 @@ export class ChangeBar {
       if (row === null || typeof ResizeObserver === 'undefined') {
         return;
       }
-      const observer = new ResizeObserver(() => this.room.set(row.clientWidth));
+      const observer = new ResizeObserver(() => this.width.set(row.clientWidth));
       observer.observe(row);
       destroyRef.onDestroy(() => observer.disconnect());
     });
