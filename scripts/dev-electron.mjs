@@ -45,6 +45,7 @@ const STEPS = {
     [path.join('scripts', 'bundle-preload.mjs')],
     [path.join('scripts', 'bundle-service.mjs')],
     [path.join('scripts', 'bundle-code-facts.mjs')],
+    [path.join('scripts', 'bundle-pdf-program.mjs')],
   ],
   plugins: [[path.join('scripts', 'build-plugins.mjs')]],
 };
