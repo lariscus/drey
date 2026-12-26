@@ -75,7 +75,7 @@ function safelyParseJson(text: string): unknown {
  * a replayed tool result.
  */
 function posthocNote(records: string): string {
-  return `[After your answer, the app showed the user this task list — you did not call a tool for it: ${replayedResult(records)}]`;
+  return `[After your answer, the app showed the owner this task list; you did not call a tool for it: ${replayedResult(records)}]`;
 }
 
 export interface ReplayResult {
@@ -231,7 +231,7 @@ function editText(entry: Extract<ChatToolEntry, { kind: 'edit' }>, madeToolCalls
   if (entry.applied) {
     return `[Applied change to ${entry.path}]`;
   }
-  return `[A proposed change to ${entry.path} was discarded by the user]`;
+  return `[A proposed change to ${entry.path} was discarded by the owner]`;
 }
 
 /** Persisted arguments keep their parsed form when it parsed — stringified back here. */

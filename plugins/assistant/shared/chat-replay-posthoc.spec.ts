@@ -48,7 +48,7 @@ describe('chat-replay — the post-hoc tasks_list pair', () => {
         role: 'assistant',
         content:
           'Frida has two open tasks.\n\n' +
-          '[After your answer, the app showed the user this task list — you did not call a tool for it: ' +
+          '[After your answer, the app showed the owner this task list; you did not call a tool for it: ' +
           '{"title":"Call the harbour","done":false}]',
       },
     ]);
@@ -163,7 +163,7 @@ describe('chat-replay — the post-hoc tasks_list pair', () => {
       {
         role: 'assistant',
         content:
-          'a1\n\n[After your answer, the app showed the user this task list — you did not call a tool for it: {"title":"t"}]',
+          'a1\n\n[After your answer, the app showed the owner this task list; you did not call a tool for it: {"title":"t"}]',
       },
       { role: 'user', content: 'q2' },
       { role: 'assistant', content: null, tool_calls: [

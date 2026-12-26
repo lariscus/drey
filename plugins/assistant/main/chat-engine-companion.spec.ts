@@ -6,6 +6,8 @@ import { DEFAULT_APP_CONFIG, normalizeAppConfig, type AppConfig } from '../../..
 import type { ChatMessage, LlmCapabilities, LlmChatResult, ToolSpec, TurnManifest } from '../../../shared/llm';
 import type { CompanionLayer, CompanionLayersProvider } from '../../../shared/plugin-api';
 import { SEED_IDENTITY } from '../../../packages/companion/src';
+import { conceptArchitect } from '../shared/concept-architect';
+import { REVIEW_SYSTEM } from './ask-prompts';
 
 /**
  * req-581: a note turn is Pia's — her layers from the SDK's companion seam come first in the system
@@ -207,6 +209,45 @@ describe('a concept turn is the architect’s (req-844)', () => {
     const plain = harness({ companion: provider() });
     await plain.engine.ask({ ...ASK, note: { path: 'a.md', body: '# A\n' } });
     expect(plain.calls[0]!.messages[0]!.content?.startsWith('## Who Pia is')).toBe(true);
+  });
+});
+
+/** Every situation of a note turn has one identity, and it stands first; what the owner wrote for his writers follows it. */
+describe('who answers', () => {
+  const CONCEPT_NOTE = { path: 'concepts/export.md', body: '---\nkind: concept\n---\n# Export\n' };
+  const PLAIN_NOTE = { path: 'a.md', body: '# A\n' };
+  const OWNER = '## The owner\n\nRobert is the owner.';
+  const IDENTITIES = ['## Who Pia is', SEED_IDENTITY, '## The architect', REVIEW_SYSTEM];
+  const systemOf = async (request: object, companion: CompanionLayersProvider | null): Promise<string> => {
+    const h = harness({ companion });
+    await h.engine.ask({ ...ASK, ...request });
+    return h.calls[0]!.messages[0]!.content ?? '';
+  };
+
+  it.each([
+    ['a question', {}, '## Who Pia is', SEED_IDENTITY],
+    ['a note', { note: PLAIN_NOTE }, '## Who Pia is', SEED_IDENTITY],
+    ['a concept', { note: CONCEPT_NOTE }, '## The architect', '## The architect'],
+    ['a comment on a concept', { note: CONCEPT_NOTE, reply: 'In the thread.' }, '## The architect', '## The architect'],
+    ['a review of a concept', { note: CONCEPT_NOTE, review: 'Check it.' }, REVIEW_SYSTEM, REVIEW_SYSTEM],
+    ['a review of a note', { note: PLAIN_NOTE, review: 'Check it.' }, REVIEW_SYSTEM, REVIEW_SYSTEM],
+  ])('%s: one identity, stated first, with a companion and without', async (_name, request, withCompanion, without) => {
+    for (const [companion, identity] of [[provider(), withCompanion], [null, without]] as const) {
+      const system = await systemOf(request, companion);
+      expect(system.startsWith(identity)).toBe(true);
+      expect(IDENTITIES.filter((text) => system.includes(text))).toEqual([identity]);
+      if (identity !== '## Who Pia is') {
+        expect(system).not.toMatch(/\bPia\b/);
+      }
+      if (companion !== null) {
+        expect(system.split(OWNER).length - 1, "the owner's own instructions reach every role once").toBe(1);
+      }
+    }
+  });
+
+  it("the owner's instructions stand right after the role of a concept and of a review", async () => {
+    expect((await systemOf({ note: PLAIN_NOTE, review: 'Check it.' }, provider())).startsWith(`${REVIEW_SYSTEM}\n\n${OWNER}\n\n`)).toBe(true);
+    expect((await systemOf({ note: CONCEPT_NOTE }, provider())).startsWith(`${conceptArchitect()}\n\n${OWNER}\n\n`)).toBe(true);
   });
 });
 

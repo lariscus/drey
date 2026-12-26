@@ -19,7 +19,7 @@ export const REVIEW_RULES: readonly string[] = [
     'document, new_text the wording you would put there, and why. The why stands on its own: which part of the ' +
     'document it is about, in plain words; what the problem is, explained rather than named; why it matters (' +
     'what breaks or stays undecided if the text stays as it is); and what your wording changes. Your change is ' +
-    'not written into the document: it waits as a tracked change, signed with your point of view, that the ' +
+    'not written into the document: it waits as a tracked change that the ' +
     'owner accepts or rejects. Something missing is a suggestion too: the sentence or section you would add, ' +
     'inserted where it belongs.',
   'Only where a point turns on something only the owner can decide (a goal, a priority, a trade he has to ' +

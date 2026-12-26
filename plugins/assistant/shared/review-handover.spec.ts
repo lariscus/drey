@@ -17,9 +17,8 @@ describe('req-698: the built-in review profiles', () => {
   });
 
   it('req-829: each ends in what its view delivers — the text it would write, not a question', () => {
-    expect(BUILT_IN_REVIEW_PROFILES[0].instructions).toContain('You are the architect of this concept');
     for (const skill of CONCEPT_SKILLS) {
-      expect(skill.delivers).toMatch(/as you would put (it|them) into the concept/);
+      expect(skill.delivers).toMatch(/as you would put (it|them) into the document/);
     }
   });
 
@@ -30,15 +29,14 @@ describe('req-698: the built-in review profiles', () => {
 });
 
 describe('req-698: the hand-over of a review pass', () => {
-  it('names the document and the point of view, then the lead, then what to look for', () => {
+  it('names the document and the point of view, then who the reviewer is, then how he leaves his findings', () => {
     const text = reviewHandOver('concepts/level.md', { id: 'x', label: 'UX review', instructions: '  Walk through it.  ' });
     expect(text).toBe(
-      ['Document: concepts/level.md', 'Point of view: UX review', REVIEW_HANDOVER_LEAD, 'What to look for:\nWalk through it.'].join('\n\n'),
+      ['Document: concepts/level.md', 'Point of view: UX review', 'Who you are in this review, and what to look for:\nWalk through it.', REVIEW_HANDOVER_LEAD].join('\n\n'),
     );
   });
 
-  it('req-829: says the pass has no conversation and delivers each finding as one suggestion with its why', () => {
-    expect(REVIEW_HANDOVER_LEAD).toContain('you have not seen any conversation about it');
+  it('req-829: delivers each finding as one suggestion with its why', () => {
     expect(REVIEW_HANDOVER_LEAD).toContain('deliver the text you would write, not an opinion and not a question');
     expect(REVIEW_HANDOVER_LEAD).toContain('Each finding is one suggestion: call vault_edit once per finding');
     expect(REVIEW_HANDOVER_LEAD).toContain('it waits as a tracked change');
@@ -66,12 +64,6 @@ describe('req-698: the hand-over of a review pass', () => {
   it('req-835: the review rules are one text — the pass and the composer read the same', () => {
     for (const rule of REVIEW_RULES) {
       expect(REVIEW_HANDOVER_LEAD).toContain(rule);
-    }
-  });
-
-  it('req-829 (addendum): every built-in profile asks for findings he can decide without rereading', () => {
-    for (const skill of CONCEPT_SKILLS) {
-      expect(skill.delivers).toContain('so that the owner can decide it without rereading the concept');
     }
   });
 

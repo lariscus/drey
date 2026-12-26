@@ -218,9 +218,9 @@ function buildSpecs(dir: string): readonly ToolSpec[] {
     {
       name: 'template_list',
       description:
-        `List the templates in the user's template library (the \`${dir}/\` folder of the ` +
+        `List the templates in the owner's template library (the \`${dir}/\` folder of the ` +
         'active vault). One vault-relative path per line. Templates are reusable Markdown ' +
-        'blocks the user inserts into notes via the slash menu or Mod+T. ' +
+        'blocks the owner inserts into notes via the slash menu or Mod+T. ' +
         'Call this before creating a template so you do not duplicate one, and to ' +
         'find fitting names and categories.',
       parameters: { type: 'object', properties: {} },
@@ -229,7 +229,7 @@ function buildSpecs(dir: string): readonly ToolSpec[] {
       name: 'template_read',
       description:
         "Read one template's Markdown source from the library. Pass \"name\" relative to " +
-        'the library root, subfolders allowed, ".md" optional — e.g. "meeting-notes" or ' +
+        'the library root, subfolders allowed, ".md" optional, e.g. "meeting-notes" or ' +
         '"meetings/retro".',
       parameters: {
         type: 'object',
@@ -242,7 +242,7 @@ function buildSpecs(dir: string): readonly ToolSpec[] {
     {
       name: 'template_write',
       description:
-        `Create or replace one template in the user's template library (the \`${dir}/\` ` +
+        `Create or replace one template in the owner's template library (the \`${dir}/\` ` +
         'folder). Pass "name" (relative to the library root; subfolders become categories ' +
         'in the template picker, ".md" is appended when missing), "content" (the FULL ' +
         'Markdown body) and "overwrite" (REQUIRED boolean: false creates only and fails ' +
@@ -257,7 +257,7 @@ function buildSpecs(dir: string): readonly ToolSpec[] {
           overwrite: {
             type: 'boolean',
             description:
-              'false (default): create only — fails when a template with this name exists. ' +
+              'false (default): create only, fails when a template with this name exists. ' +
               'true: replace an existing template.',
           },
         },
@@ -269,7 +269,7 @@ function buildSpecs(dir: string): readonly ToolSpec[] {
       description:
         'Delete one template from the library (it moves to the OS recycle bin). Pass ' +
         `"name" like template_read. The daily-note seed \`${dir}/${DAILY_TEMPLATE_FILE}\` ` +
-        'is refused — it is app-managed.',
+        'is refused: it is app-managed.',
       parameters: {
         type: 'object',
         properties: {

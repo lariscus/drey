@@ -14,17 +14,17 @@ export const QUESTION_TOOL_NAME = 'question';
 export const QUESTION_SPEC: ToolSpec = {
   name: QUESTION_TOOL_NAME,
   description:
-    "Ask the user one question whose answers you can name. It shows on a card under your answer: the answers to tick and room for the user's own. " +
-    'The answers come with the next message, so ask every open question of this kind in this answer, one call each, and then end the turn — nothing waits for an answer inside it. ' +
+    "Ask the owner one question whose answers you can name. It shows on a card under your answer: the answers to tick and room for the owner's own. " +
+    'The answers come with the next message, so ask every open question of this kind in this answer, one call each, and then end the turn: nothing waits for an answer inside it. ' +
     `At most ${QUESTIONS_MAX} cards in one answer. A question without answers to pick stays in your text.`,
   parameters: {
     type: 'object',
     properties: {
-      question: { type: 'string', description: "The question, one line, in the user's language." },
+      question: { type: 'string', description: "The question, one line, in the owner's language." },
       options: {
         type: 'array',
         items: { type: 'string' },
-        description: `${OPTIONS_MIN} to ${OPTIONS_MAX} short answers to pick, in the user's language; several may be ticked.`,
+        description: `${OPTIONS_MIN} to ${OPTIONS_MAX} short answers to pick, in the owner's language; several may be ticked.`,
       },
       recommended: { type: 'integer', description: 'The answer you recommend, as its index from 0. Leave it out when you recommend none.' },
     },
@@ -69,5 +69,5 @@ export function questionAskOf(argsJson: string): ChatQuestionMeta | string {
 /** The tool's answer to the model. */
 export function questionResultText(count: number): string {
   const last = count >= QUESTIONS_MAX ? `That is the last card of this answer (${QUESTIONS_MAX}). ` : '';
-  return `The question is on a card under your answer; the user answers there and the answers come with the next message. ${last}Ask your other open questions the same way, one call each, then end the turn.`;
+  return `The question is on a card under your answer; the owner answers there and the answers come with the next message. ${last}Ask your other open questions the same way, one call each, then end the turn.`;
 }

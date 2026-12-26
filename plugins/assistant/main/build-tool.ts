@@ -15,14 +15,14 @@ export const BUILD_TOOL_NAME = 'build';
 export const BUILD_SPEC: ToolSpec = {
   name: BUILD_TOOL_NAME,
   description:
-    'Start building. Call it when the user asks to build or implement something: the attached note, a note they name, or a plain order in their own words. ' +
-    'It hands the work to the crew and starts the analysis at once; the analysis only reads and ends in proposed tickets the user accepts, so do not ask first and do not do the work yourself. ' +
-    'Leave both fields out to build the attached note. Its answer says what started or why nothing did; tell the user that in one sentence.',
+    'Start building. Call it when the owner asks to build or implement something: the attached note, a note they name, or a plain order in their own words. ' +
+    'It hands the work to the crew and starts the analysis at once; the analysis only reads and ends in proposed tickets the owner accepts, so do not ask first and do not do the work yourself. ' +
+    'Leave both fields out to build the attached note. Its answer says what started or why nothing did; tell the owner that in one sentence.',
   parameters: {
     type: 'object',
     properties: {
       note: { type: 'string', description: 'A note to build, vault-relative with its extension (concepts/nuts.md), when it is not the attached one.' },
-      order: { type: 'string', description: "A plain order with no note: what to build, in the user's words, complete." },
+      order: { type: 'string', description: "A plain order with no note: what to build, in the owner's words, complete." },
     },
   },
 };
@@ -59,7 +59,7 @@ export function buildRequestOf(argsJson: string, attached: { readonly vaultId: s
     return order.length > MAX_ORDER_CHARS ? `Error: "order" is at most ${MAX_ORDER_CHARS} characters. Nothing was started.` : { kind: 'order', text: order };
   }
   if (attached === null) {
-    return 'Error: no note is attached — name the note in "note", or give the order in "order". Nothing was started.';
+    return 'Error: no note is attached: name the note in "note", or give the order in "order". Nothing was started.';
   }
   return { kind: 'note', vaultId: attached.vaultId, path: attached.path };
 }
@@ -73,7 +73,7 @@ export function buildResultText(request: BuildRequest, outcome: BuildOutcome): s
   }
   const what = request.kind === 'note' ? `the analysis of ${fileOf(request.path)}` : 'the analysis of the order';
   return outcome.started
-    ? `Started ${what}: ${outcome.ticket}. It only reads; its result is a plan of proposed tickets that waits on ${outcome.ticket} for the user to accept. The transcript already shows the ticket.`
+    ? `Started ${what}: ${outcome.ticket}. It only reads; its result is a plan of proposed tickets that waits on ${outcome.ticket} for the owner to accept. The transcript already shows the ticket.`
     : `${outcome.ticket} was created for ${what}, but the analysis did not start; ${outcome.ticket} says why.`;
 }
 

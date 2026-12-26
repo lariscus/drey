@@ -97,7 +97,8 @@ describe('a run that answers for one note', () => {
     expect(options['repoTools']).toBeUndefined();
     expect(options['toolGroups']).toBeUndefined();
     expect(toolsOf(options)).toEqual([]);
-    expect(prompt).toContain('## Who Pia is');
+    // A reply in a thread is the companion's; a review pass is the reviewer's own.
+    expect(prompt.includes('## Who Pia is')).toBe('reply' in request);
     expect(prompt).not.toContain('Repository');
     expect(prompt).not.toMatch(/tasks_list|template_list|journal_read|vault_search|vault_list/);
   });

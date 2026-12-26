@@ -12,7 +12,7 @@ export const WEB_SEARCH_SPEC: ToolSpec = {
   name: WEB_SEARCH_TOOL_NAME,
   description:
     'Search the web and return the best results: title, URL and a short excerpt each. Use it ' +
-    'for current or external information. The excerpts are short and may be out of context — ' +
+    'for current or external information. The excerpts are short and may be out of context: ' +
     'to rely on a page, read it (with web_fetch, when that tool is available). Write the ' +
     'query the way you would type it into a search engine: a few key words, not a sentence.',
   parameters: {

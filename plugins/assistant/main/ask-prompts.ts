@@ -11,7 +11,7 @@ import { documentLine } from '../shared/replay-user-turn.js';
 import { namedOnly } from '../../../shared/conversation';
 import { CARRIED, type Naming } from './naming';
 
-export const ASK_SYSTEM = `This conversation is about a Markdown document. The user either asks a question about it or gives an instruction to change it. Further files may be attached below the document; treat them as read-only reference for this reply.
+export const ASK_SYSTEM = `This conversation is about a Markdown document. The owner either asks a question about it or gives an instruction to change it. Further files may be attached below the document; treat them as read-only reference for this reply.
 
 Two reply forms, nothing else:
 - Question (answer only, change nothing): answer in plain prose. No JSON, no code fences around the answer.
@@ -22,7 +22,7 @@ Two reply forms, nothing else:
 \`\`\`\`
 
 For a change you ALWAYS return the whole document, not just the changed part.
-Use the Change form ONLY when the user explicitly asks you to modify, add to or rewrite the document. Everything else is a Question, including a short confirmation or follow-up to your own previous reply ("yes, do that", "go ahead"): continue what you offered there (look it up with your tools if you have any) and answer in prose. Never put an answer, a list or a lookup result into the document unless the user asked for it to be written there.
+Use the Change form ONLY when the owner explicitly asks you to modify, add to or rewrite the document. Everything else is a Question, including a short confirmation or follow-up to your own previous reply ("yes, do that", "go ahead"): continue what you offered there (look it up with your tools if you have any) and answer in prose. Never put an answer, a list or a lookup result into the document unless the owner asked for it to be written there.
 Earlier turns of this conversation are shown as plain text; these two reply forms still apply.`;
 
 /**
@@ -34,14 +34,14 @@ Earlier turns of this conversation are shown as plain text; these two reply form
 // req-675: the write rule left the signature — a change to the document always waits as a change; req-830: one call is one change, with its why.
 export function askToolsSystem(path: string, named = false): string {
   const where = named
-    ? 'The user message names it without its text: read what you need of it with vault_read before you say anything about it or change it. What you read earlier in this conversation may be older than the document.'
-    : 'Its current text is in the user message.';
-  return `This conversation is about a Markdown document: \`${path}\`. ${where} The user either asks a question about it or gives an instruction to change it. Further files may be attached below the document; treat them as read-only reference for this reply.
+    ? 'The message names it without its text: read what you need of it with vault_read before you say anything about it or change it. What you read earlier in this conversation may be older than the document.'
+    : 'Its current text is in the message.';
+  return `This conversation is about a Markdown document: \`${path}\`. ${where} The owner either asks a question about it or gives an instruction to change it. Further files may be attached below the document; treat them as read-only reference for this reply.
 
 - Question (answer only, change nothing): answer in plain prose. No JSON, no code fences around the answer.
-- Change: call vault_edit with the document's path and replace exactly the text that has to change; copy old_text from the document character for character, never from memory; when the call does not match, the error quotes the file's closest line: re-copy from it and retry. One vault_edit call is one change for the user: everything that changes for the same reason goes into that call's edits, with its why (which part it is about, what is wrong, why it matters, what your wording changes); another reason is another call. Use vault_write with mode "overwrite" only to restructure the whole document. Your changes are not written into the document: each call waits as one change, with your why, that the user accepts or rejects as a whole. Make every change the user asked for; a later edit builds on your earlier ones. When the changes are made, say in one or two sentences what you changed; never repeat the document in your reply.
+- Change: call vault_edit with the document's path and replace exactly the text that has to change; copy old_text from the document character for character, never from memory; when the call does not match, the error quotes the file's closest line: re-copy from it and retry. One vault_edit call is one change for the owner: everything that changes for the same reason goes into that call's edits, with its why (which part it is about, what is wrong, why it matters, what your wording changes); another reason is another call. Use vault_write with mode "overwrite" only to restructure the whole document. Your changes are not written into the document: each call waits as one change, with your why, that the owner accepts or rejects as a whole. Make every change the owner asked for; a later edit builds on your earlier ones. When the changes are made, say in one or two sentences what you changed; never repeat the document in your reply.
 
-Change the document ONLY when the user explicitly asks you to modify, add to or rewrite it. Everything else is a Question, including a short confirmation or follow-up to your own previous reply ("yes, do that", "go ahead"): continue what you offered there and answer in prose. Never put an answer, a list or a lookup result into the document unless the user asked for it to be written there.
+Change the document ONLY when the owner explicitly asks you to modify, add to or rewrite it. Everything else is a Question, including a short confirmation or follow-up to your own previous reply ("yes, do that", "go ahead"): continue what you offered there and answer in prose. Never put an answer, a list or a lookup result into the document unless the owner asked for it to be written there.
 Earlier turns of this conversation are shown as plain text; these rules still apply.`;
 }
 
@@ -51,7 +51,7 @@ Earlier turns of this conversation are shown as plain text; these rules still ap
  * dropped entirely — the model has nothing to return a whole document
  * against.
  */
-export const ASK_ANSWER_SYSTEM = `The user asks about their note vault. The attached files are read-only context for this reply -- there is no document to edit.
+export const ASK_ANSWER_SYSTEM = `This conversation is about the owner's notes, and no document is attached to change. Files in the message are read-only context for this reply.
 
 Answer in plain prose. No JSON, no code fences around the answer.
 
@@ -60,12 +60,10 @@ Earlier turns of this conversation are shown as plain text; this reply form stil
 /**
  * req-698 (D11): the role of a review pass from *Review* — a fresh call in a new chat, so there is no earlier
  * turn. The user message carries the document and the `REVIEW HAND-OVER` (`plugins/assistant/shared/
- * review-handover.ts`), which says from which point of view and how the findings land. Names no tool: the
- * tool line of the call does (ADR-0071).
+ * review-handover.ts`), which holds the point of view and every rule of a review. This text says who answers and
+ * stands first: no companion rides a review. Names no tool: the tool line of the call does (ADR-0071).
  */
-export const REVIEW_SYSTEM = `You review a Markdown document. Its current text is in the user message, with a hand-over that says from which point of view to review it and how to leave your findings. You leave each finding as a suggestion (the wording you would write, which waits for the owner to accept or reject), never as an opinion or a question. You never change the text directly, and you never return the document or a rewritten part of it in your answer. You write for the owner coming back to the document cold: plain words in the document's language, every term of the document explained the first time, no shorthand.
-
-Your answer is an overview he can triage from the chat alone: a paragraph per finding, as long as it needs: the part of the document, the problem, what you propose. Plain prose; no JSON, no code fences around the answer.`;
+export const REVIEW_SYSTEM = `You are the reviewer of one Markdown document, on your own: you have not seen any conversation about it, and nobody answers questions during the review. The message holds the document's current text and a hand-over: whose eyes you review with, what to look for and how you leave your findings. You never change the text directly, and you never return the document or a rewritten part of it in your answer. Write everything in the document's language, the why of a change, a comment and your answer; the line under INSTRUCTION / QUESTION is the program's and tells no language. Plain prose; no JSON, no code fences around the answer.`;
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 

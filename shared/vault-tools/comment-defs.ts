@@ -14,7 +14,7 @@ const PATH = { type: 'string', description: 'Vault-relative path of the note.' }
 export const VAULT_COMMENTS: McpToolDef = {
   name: 'vault_comments',
   description:
-    "Read the comments on a note — the owner's and other authors' remarks on passages of a draft. " +
+    "Read the comments on a note: the owner's and other authors' remarks on passages of a draft. " +
     'Each thread comes back with its id, whether it is open, the passage it is about (its line ' +
     'in the note as it is now, or "detached" when the passage is gone) and its messages in order, ' +
     'each with author and time. Open threads only, unless `resolved` is set. Answer a thread ' +
@@ -36,7 +36,7 @@ export const VAULT_COMMENT_REPLY: McpToolDef = {
   description:
     'Reply in one comment thread of a note, as yourself. Plain text, no Markdown: say what you ' +
     'changed or why you did not, or answer the question. The note itself is not changed by a ' +
-    'reply — change the text with the editing tools. `thread` is the id vault_comments gave.',
+    'reply: change the text with the editing tools. `thread` is the id vault_comments gave.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -52,7 +52,7 @@ export const VAULT_COMMENT_REPLY: McpToolDef = {
 export const VAULT_COMMENT_RESOLVE: McpToolDef = {
   name: 'vault_comment_resolve',
   description:
-    'Mark one comment thread of a note as resolved — only when what it asked for is done or ' +
+    'Mark one comment thread of a note as resolved, only when what it asked for is done or ' +
     'the owner agreed it is settled; a question you merely answered stays open for the owner ' +
     'to close. An open change of another author is not yours to resolve: only the owner accepts ' +
     'or rejects it. Set `reopen` to open a resolved thread again.',
@@ -71,7 +71,7 @@ export const VAULT_COMMENT_RESOLVE: McpToolDef = {
 export const VAULT_COMMENT_ADD: McpToolDef = {
   name: 'vault_comment_add',
   description:
-    'Open a new comment thread on a passage of a note, as yourself — how you review a note: ' +
+    'Open a new comment thread on a passage of a note, as yourself. This is how you review a note: ' +
     'the note itself is not changed. `quote` is the passage, copied exactly from the note as ' +
     'vault_read shows it (a phrase or a sentence, not a whole section); when it occurs more ' +
     'than once, quote more of it. `text` is your remark, plain text, no Markdown: one point per ' +
@@ -100,7 +100,7 @@ const DOCUMENT_PATH = {
 const DOCUMENT_WORDS: Readonly<Record<string, string>> = {
   [VAULT_COMMENTS.name]:
     ' Other documents take comments too: without a `path` you get the names of those with open comments, and such a name ' +
-    'works as `path` in all four comment tools. You see what the user has sent, and with `content` also the text.',
+    'works as `path` in all four comment tools. You see what the owner has sent, and with `content` also the text.',
   [VAULT_COMMENT_ADD.name]: ' For another document than a note, copy the passage from what vault_comments shows with `content`.',
   [VAULT_COMMENT_RESOLVE.name]: ' On another document than a note you resolve only a thread you began.',
 };

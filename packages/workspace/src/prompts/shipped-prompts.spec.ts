@@ -16,8 +16,8 @@ import {
 describe('the shipped defaults (req-843)', () => {
   it('are the owner rule and the senior architect profile, each with a layer file of its id', () => {
     expect(SHIPPED_PROMPTS.map((shipped) => shipped.id)).toEqual(['owner-writing', 'plain-writing', 'senior-architect']);
-    expect(SENIOR_ARCHITECT.version).toBe(2);
-    for (const line of ['Propose, do not only judge.', 'Name the cost of each decision', 'named seams', 'best practice', 'at the minimum', 'two levels', 'docs/adr/', 'docs/components/<name>/', 'after arc42 with C4']) {
+    expect(SENIOR_ARCHITECT.version).toBe(3);
+    for (const line of ['Propose, do not only judge.', 'Name the cost of each decision', 'named seams', 'best practice', 'at the minimum', 'two levels', 'What the repository already has decides', 'docs/architecture/', 'building-blocks/<name>/README.md', 'docs/decisions/', 'after arc42 with C4']) {
       expect(SENIOR_ARCHITECT.text).toContain(line);
     }
     expect(SENIOR_ARCHITECT.text).not.toMatch(/—/);

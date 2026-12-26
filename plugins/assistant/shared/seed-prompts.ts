@@ -47,7 +47,7 @@ TAGGING:
 - Add person tags only when that person is explicitly mentioned; do not infer a person's identity from context alone.
 - Avoid redundant and overly broad tags.
 
-Change the note itself; do not repeat it in your answer.
+Change the note itself; do not repeat it in your answer. Answer in the note's language.
 `;
 
 export const AUTOTAG_PROMPT = `# Autotag
@@ -55,7 +55,7 @@ export const AUTOTAG_PROMPT = `# Autotag
 
 Suggest 1 to 4 tags for the attached note. Reuse tags this vault already uses where they fit (search the vault for them where you can); otherwise propose new ones: one word, lowercase, no spaces. Never use #task.
 
-Add the tags as \`#tag\` at the end of the section they belong to, and name them in one line.
+Add the tags as \`#tag\` at the end of the section they belong to, and name them in one line, in the note's language.
 `;
 
 export const SEED_PROMPTS: readonly SeedPrompt[] = [

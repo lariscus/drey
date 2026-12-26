@@ -22,12 +22,12 @@ export const TASKS_LIST_MAX_RESULTS = 150;
 export const TASKS_LIST_SPEC: ToolSpec = {
   name: TASKS_LIST_TOOL_NAME,
   description:
-    "List the user's tasks from the app's task index (checkbox and #task lines, with " +
+    "List the owner's tasks from the app's task index (checkbox and #task lines, with " +
     'due dates and priorities, across all vaults or one vault). One JSON object per ' +
     'line: path, vaultId, line, text, done, kind, heading, tags, due, priority, ' +
-    'completed — already sorted by importance (due date first; completed tasks ' +
+    'completed; already sorted by importance (due date first; completed tasks ' +
     'newest first). Returns OPEN tasks unless status says otherwise. Use it ' +
-    'for any question about tasks, to-dos or deadlines — always answer from this ' +
+    'for any question about tasks, to-dos or deadlines, and always answer from this ' +
     'result instead of quoting task lines you saw elsewhere. ' +
     'IMPORTANT: when the question names a person, project or topic, you MUST pass it ' +
     'as the text argument (e.g. "tasks of Robert" → {"text":"Robert"}); when it names ' +
@@ -59,7 +59,7 @@ export const TASKS_LIST_SPEC: ToolSpec = {
       text: {
         type: 'string',
         description:
-          'A word the question restricts to — a person, project or topic (e.g. "Robert"). ALL result tasks contain it in their text or heading. ALWAYS set this when the question names one.',
+          'A word the question restricts to: a person, project or topic (e.g. "Robert"). ALL result tasks contain it in their text or heading. ALWAYS set this when the question names one.',
       },
       tag: {
         type: 'string',

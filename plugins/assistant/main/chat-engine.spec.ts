@@ -499,7 +499,7 @@ describe('ChatEngine with no crew conversation (req-551)', () => {
     const options = h.calls[0].options as ToolOptions;
     expect(options.tools?.map((tool) => tool.name)).toContain('crew_request');
     expect(await options.onToolCall?.('crew_request', '{"request":"a ticket for the CSV export"}')).toBe(CREW_SENTENCE);
-    expect(String(h.calls[0].messages[0]?.content)).toContain('- crew_request — tickets, runs and errands belong to the crew.');
+    expect(String(h.calls[0].messages[0]?.content)).toContain('- crew_request: tickets, runs and errands belong to the crew.');
   });
 
   it('a notes question still runs with the other tools; with a crew conversation the tool is never attached nor named', async () => {
@@ -567,7 +567,7 @@ describe('ChatEngine with no crew conversation (req-551)', () => {
     expect(options.tools?.map((tool) => tool.name)).toEqual(expect.arrayContaining(['build', 'crew_request']));
     const crewSpec = options.tools?.find((tool) => tool.name === 'crew_request') as { description?: string } | undefined;
     expect(crewSpec?.description).not.toContain('build a concept');
-    expect(String(h.calls[0].messages[0]?.content)).toContain('- build — when the user asks to build or implement');
+    expect(String(h.calls[0].messages[0]?.content)).toContain('- build: when the owner asks to build or implement');
   });
 
   it('req-684: a build call with no arguments builds the attached note; the outcome is the tool result and meta.build is persisted', async () => {
@@ -638,7 +638,7 @@ describe('ChatEngine with no crew conversation (req-551)', () => {
     const options = absent.calls[0].options as ToolOptions;
     expect(options.tools?.map((tool) => tool.name)).not.toContain('build');
     expect(await options.onToolCall?.('crew_request', '{}')).toBe(CREW_SENTENCE);
-    expect(String(absent.calls[0].messages[0]?.content)).not.toContain('- build —');
+    expect(String(absent.calls[0].messages[0]?.content)).not.toContain('- build:');
     const noPort = makeHarness();
     await noPort.engine.ask(askRequest({ question: 'build it', note, crew: 'elsewhere', crewAnswer: ELSEWHERE_SENTENCE }));
     const two = noPort.calls[0].options as ToolOptions;
@@ -681,7 +681,7 @@ describe('ChatEngine -- propose_view (req-746)', () => {
     expect(spec?.description).toContain('at most 3 columns');
     expect(spec?.description).toContain('Document kinds: diff.');
     expect(JSON.stringify(spec?.parameters)).toContain('"enum":["files","assistant"]');
-    expect(String(h.calls[0].messages[0]?.content)).toContain('- propose_view — when the user asks for a view');
+    expect(String(h.calls[0].messages[0]?.content)).toContain('- propose_view: when the owner asks for a view');
   });
 
   it('is not attached without the facts, without the port, or on a reply in a thread', async () => {
@@ -710,7 +710,7 @@ describe('ChatEngine -- propose_view (req-746)', () => {
     });
     await h.engine.ask(askRequest({ question: 'give me a view', views: FACTS }));
     expect(asked).toEqual([{ label: 'Review week', layout: { left: { size: 90, panels: ['files'] } } }]);
-    expect(answer).toBe('The card shows the view "Review week": left 320 px (Files). The user keeps it as a view or discards it there; tell them in one sentence what you proposed, without repeating the plan.');
+    expect(answer).toBe('The card shows the view "Review week": left 320 px (Files). The owner keeps it as a view or discards it there; tell him in one sentence what you proposed, without repeating the plan.');
     const persisted = [...h.files.values()].join('\n');
     expect(persisted).toContain('"view":{"label":"Review week","layout":{"left":{"size":320,"panels":["files"]}},"plan":{"left":{"size":320,"panels":["Files"]},"columns":[]},"sentence":"Files left."}');
   });
@@ -770,7 +770,7 @@ describe('ChatEngine -- question (req-810)', () => {
     await onNote.engine.ask(askRequest({ question: 'Work this out with me.', note: { path: 'concepts/chestnut.md', body: '# Chestnut', vaultId: 'v1' } }));
     for (const h of [bare, onNote]) {
       expect(toolNames(h)).toContain('question');
-      expect(promptOf(h)).toContain('- question — to ask the user something whose answers you can name, call it once per question');
+      expect(promptOf(h)).toContain('- question: to ask the owner something whose answers you can name, call it once per question');
       expect(promptOf(h)).toContain('Ask every open question of this kind in one answer, then end the turn.');
     }
   });
@@ -784,7 +784,7 @@ describe('ChatEngine -- question (req-810)', () => {
     await noTools.engine.ask(askRequest());
     for (const h of [reply, review, noTools]) {
       expect(toolNames(h)).not.toContain('question');
-      expect(promptOf(h)).not.toContain('- question — to ask the user');
+      expect(promptOf(h)).not.toContain('- question: to ask the owner');
     }
   });
 
@@ -816,7 +816,7 @@ describe('ChatEngine -- question (req-810)', () => {
     });
     await h.engine.ask(askRequest());
     expect(answers[0]).toBe(
-      'The question is on a card under your answer; the user answers there and the answers come with the next message. Ask your other open questions the same way, one call each, then end the turn.',
+      'The question is on a card under your answer; the owner answers there and the answers come with the next message. Ask your other open questions the same way, one call each, then end the turn.',
     );
     expect(answers[1]).toContain('one call each, then end the turn.');
     expect(noteOf(h)).toContain(

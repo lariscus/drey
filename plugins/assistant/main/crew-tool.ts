@@ -15,10 +15,10 @@ export function crewRequestSpec(withBuild: boolean): ToolSpec {
   const work = withBuild ? '' : 'build a concept or an order, ';
   return {
     name: CREW_REQUEST_TOOL_NAME,
-    description: `Hand work to the crew: ${work}create or change a ticket, start, stop or steer a run, run an errand, ask about the board. Call it for any such request; its answer is the reply to the user, given as it stands.`,
+    description: `Hand work to the crew: ${work}create or change a ticket, start, stop or steer a run, run an errand, ask about the board. Call it for any such request; its answer is the reply to the owner, given as it stands.`,
     parameters: {
       type: 'object',
-      properties: { request: { type: 'string', description: "The user's request in a few words." } },
+      properties: { request: { type: 'string', description: "The owner's request in a few words." } },
       required: ['request'],
     },
   };

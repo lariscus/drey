@@ -28,7 +28,7 @@ describe('threadBlock (req-403, req-699)', () => {
 
   it('says where a detached or a whole-note thread stands, and names an author it does not know', () => {
     expect(threadBlock('a.md', { id: 'c3', quote: 'space collects the nut', line: null, detached: true, messages: [{ author: '', text: 'Space is Pause.' }] })).toContain(
-      '[thread c3] detached — the passage is no longer in the note: "space collects the nut"\n  unknown: Space is Pause.',
+      '[thread c3] detached: the passage is no longer in the note: "space collects the nut"\n  unknown: Space is Pause.',
     );
     expect(threadBlock('a.md', { id: 'c4', quote: '', line: null, detached: false, messages: [] })).toContain('[thread c4] whole note');
   });
@@ -77,13 +77,15 @@ describe('sendBlock (req-849)', () => {
     const block = sendBlock('docs/concepts/csv-export.md', [change, comment], rejected);
     expect(block.startsWith(SEND_LEAD)).toBe(true);
     expect(SEND_LEAD).toContain('answer him in each of those threads, one answer in each, in that thread.');
-    expect(SEND_LEAD).toContain('one call is one change');
+    expect(SEND_LEAD).toContain('One call is one change: first collect every passage that changes for the same reason');
     expect(SEND_LEAD).toContain('open no other');
+    // The message's own line is the program's English: his comments say the language, for the closing words too.
+    expect(SEND_LEAD).toContain('Write in the language of his comments, in the threads, in the why of a change and in your closing words');
     expect(block).toContain('[thread s1] line 9: "comma"');
     expect(block).toContain('Robert: Semicolon only in the German export.');
     expect(block).toContain('[thread c1] line 9: "Every acorn you tap falls and must be caught."');
     expect(block.indexOf('[thread s1]')).toBeLessThan(block.indexOf('[thread c1]'));
-    expect(block.endsWith('Changes he rejected since your last answer — do not propose them again:\n- to insert after "stage": ", persona"')).toBe(true);
+    expect(block.endsWith('Changes he rejected since your last answer; do not propose them again:\n- to insert after "stage": ", persona"')).toBe(true);
   });
 
   it('carries no rejection part when he rejected nothing', () => {
