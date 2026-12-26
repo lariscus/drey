@@ -196,6 +196,7 @@ Drey has one background process, [Drey Service](../../docs/architecture/building
 
 - Your part has the folder `parts/<id>` and settings under `part.<id>.`. `ownsHome` gives one part the folder of the service itself and keys without a prefix. It is there for files older than the parts. The home remembers the one part that has it, and any other that asks stays out of the service with an error. Leave it out.
 - Every call has a limit, an action on a component (`control`) and a choice in the menu included. After it the service goes on without your answer.
+- A process that you start and that outlives the service keeps its files with `keepFiles(pid, files)` of the part's context (SDK 1.240), right after its start. An update would clean them away otherwise. With the answer false they are not safe: end that process and do without one.
 - `words` on the registration says two things in your own sentences: `work(count)` in the question when Drey quits while your work runs, and `stays()` under *Settings > Drey Service* (the page is there while a plugin brings a part), what keeps the service running. Without them Drey uses its own.
 
 **What the owner sees of it** your part says itself, from its own catalog. The service draws it in the icon's menu, the service window and *Settings > Drey Service* (`ServicePartView` in [`service-view.ts`](../../shared/plugin-api/service-view.ts)). `view()` on the running part answers with:

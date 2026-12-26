@@ -3,14 +3,15 @@ import { promises as fsp } from 'node:fs';
 import * as path from 'node:path';
 import { AUTOSTART_LAUNCHER } from '../launch';
 import { ELECTRON_FOLDER, UNFINISHED, runtimeFoldersOf } from './runtime-folders';
-import { RuntimeUsers } from './runtime-users';
+import type { RuntimeUsers } from './runtime-users';
 
 /** Another Drey may be about to start a service from what it has just written. */
 const YOUNG_MS = 60 * 60_000;
 
 export interface RuntimeCleaningDeps {
   readonly home: string;
-  readonly users?: RuntimeUsers;
+  /** The one the parts' notes go through: a note and a round never cross. */
+  readonly users: RuntimeUsers;
   readonly log: (message: string) => void;
   readonly now?: () => number;
 }
@@ -20,11 +21,7 @@ export interface RuntimeCleaningDeps {
  * a process is noted as its user, while the start with Windows names it, while it is young, and while Windows holds one of its files.
  */
 export class RuntimeCleaning {
-  private readonly users: RuntimeUsers;
-
-  constructor(private readonly deps: RuntimeCleaningDeps) {
-    this.users = deps.users ?? new RuntimeUsers(deps.home);
-  }
+  constructor(private readonly deps: RuntimeCleaningDeps) {}
 
   /** Notes this process as the user of what it runs from, then cleans: now and every hour. Never rejects, since the service must not end over it. */
   async keep(files: readonly string[]): Promise<void> {
@@ -35,7 +32,7 @@ export class RuntimeCleaning {
   /** Without the note nothing is removed: nobody could tell that this process needs its versions. */
   private async round(files: readonly string[]): Promise<void> {
     try {
-      await this.users.enter(process.pid, files);
+      await this.deps.users.enter(process.pid, files);
     } catch (error) {
       this.deps.log(`old versions stay in the runtime folder, this process could not be noted as a user: ${String(error)}`);
       return;
@@ -43,17 +40,24 @@ export class RuntimeCleaning {
     await this.clean();
   }
 
+  /** Looks and sets aside in one turn, so nobody is noted as a user in between; the deleting takes longer and comes after. */
   async clean(): Promise<void> {
+    const gone = new Map<string, string>();
     try {
-      const inUse = await this.users.versions();
-      const launcher = await this.launcher();
-      for (const version of await this.versions()) {
-        if (!inUse.has(version.toLowerCase()) && !launcher.includes(version.toLowerCase()) && (await this.isOld(version))) {
-          await this.remove(version);
+      await this.deps.users.alone(async () => {
+        const inUse = await this.deps.users.versions();
+        const launcher = await this.launcher();
+        for (const version of await this.versions()) {
+          if (!inUse.has(version.toLowerCase()) && !launcher.includes(version.toLowerCase()) && (await this.isOld(version))) {
+            await this.setAside(version, gone);
+          }
         }
-      }
+      });
     } catch (error) {
       this.deps.log(`old versions in the runtime folder were not looked through: ${String(error)}`);
+    }
+    for (const [version, leaving] of gone) {
+      await this.remove(version, leaving);
     }
   }
 
@@ -77,14 +81,22 @@ export class RuntimeCleaning {
   }
 
   /** Renamed first: a folder with a program that runs refuses that, and half a version never bears a version's name. */
-  private async remove(version: string): Promise<void> {
+  private async setAside(version: string, gone: Map<string, string>): Promise<void> {
     const leaving = path.join(runtimeFoldersOf(this.deps.home).root, `${UNFINISHED}gone-${randomUUID()}`);
     try {
       await fsp.rename(version, leaving);
+      gone.set(version, leaving);
+    } catch (error) {
+      this.deps.log(`stays in the runtime folder: ${version}: ${String(error)}`);
+    }
+  }
+
+  private async remove(version: string, leaving: string): Promise<void> {
+    try {
       await fsp.rm(leaving, { recursive: true, force: true });
       this.deps.log(`removed from the runtime folder, nobody uses it: ${version}`);
     } catch (error) {
-      this.deps.log(`stays in the runtime folder: ${version}: ${String(error)}`);
+      this.deps.log(`not removed whole from the runtime folder, the next round goes on: ${version}: ${String(error)}`);
     }
   }
 }

@@ -69,7 +69,8 @@ service's home, and starts it from there.
 2. `service/<hash>/` holds the service as one file, bundled when Drey is built.
 3. `parts/<id>/<hash>/` holds the whole plugin a part came with. A part finds the files
    beside it as before. The settings that Drey keeps in the plugin's folder are not copied.
-4. `users/<pid>.json` names the versions a process runs from.
+4. `users/<pid>.json` names the versions the service runs from, and `users/<pid>.<note>.json`
+   those of a process that a part started.
 
 **How it is kept**
 
@@ -77,7 +78,8 @@ service's home, and starts it from there.
    changed afterwards. One that is no longer whole is replaced.
 6. The running service removes a version when no process is noted as its user, the start
    with Windows does not name it and it is older than an hour. If it cannot note itself as a
-   user, it removes nothing.
+   user, it removes nothing. A part says which files a process of its own needs that outlives
+   the service (`keepFiles`), and hears when they cannot be kept. Noting and removing take turns.
 7. Copied is only a plugin from Drey's plugin folders, without links and without a file
    from outside. The service takes a copied part only from `runtime/parts`, and only when no
    link leads there. It loads the copy only while the plugin it came from is there.
@@ -100,8 +102,9 @@ service's home, and starts it from there.
 12. The installer announces the update itself, so a setup started by hand is covered. A
     service that runs from Drey's folder is asked to hand over.
 13. The uninstaller asks the service of the Drey it removes to leave, ends it when it has not
-    left in time, and deletes `runtime`. The rest of
-    the home stays. An update does neither.
+    left in time, and deletes `runtime`. Before that it ends the processes that still run a
+    program from there, unless another Drey's service is there. The rest of
+    the home stays. An update does none of this.
 
 On Linux nothing ends the running service at an update. It runs from Drey's files there, as
 before, and so does the service of a checkout.
@@ -119,6 +122,6 @@ before, and so does the service of a checkout.
   Electron it is twice that until the old version is removed.
 - A file that a part uses must lie in its plugin. A part that uses one from outside makes
   the service start from Drey's folder.
-- A service that starts something which has to outlive it notes that process as a user, and
-  its version stays.
+- A process that a part started and that outlives the service keeps its versions, over updates
+  too. If the service runs from Drey's folder, a part cannot have such a process.
 - The first start after an update of Electron copies the program and takes some seconds longer.

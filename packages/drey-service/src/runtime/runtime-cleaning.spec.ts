@@ -67,9 +67,47 @@ describe('the versions in the runtime folder', () => {
     const old = version('service', 'a');
     writeFileSync(at('users'), 'in the way');
     const said: string[] = [];
-    await new RuntimeCleaning({ home, log: (line) => said.push(line), now: () => Date.now() + LATER }).keep([version('service', 'b')]);
+    await new RuntimeCleaning({ home, users: users(), log: (line) => said.push(line), now: () => Date.now() + LATER }).keep([version('service', 'b')]);
     expect(existsSync(old)).toBe(true);
     expect(said).toEqual([expect.stringContaining('could not be noted')]);
+  });
+
+  it('stay while a process of a part runs from them, whatever else is noted under its number', async () => {
+    const [mine, first, second, service] = [version('parts', 'crew', 'a'), version('parts', 'crew', 'b'), version('electron-43'), version('service', 'b')];
+    const noted = users();
+    expect(await noted.keep(1, [mine, first])).toBe(true);
+    expect(await noted.keep(1, [second])).toBe(true);
+    await noted.enter(1, [service]);
+    await clean();
+    expect([mine, first, second, service].map(existsSync)).toEqual([true, true, true, true]);
+    alive = [];
+    await clean();
+    expect([mine, first, second, service].map(existsSync)).toEqual([false, false, false, false]);
+  });
+
+  it('a yes during a round is kept: noted before it the version stays, after it the answer is no', async () => {
+    const [before, during] = [version('service', 'a'), version('service', 'b')];
+    const noted = users();
+    let late: Promise<boolean> | undefined;
+    // Asked for right before the first version goes, when the round has read who is noted.
+    const now = (): number => {
+      late ??= noted.keep(2, [during]);
+      return Date.now() + LATER;
+    };
+    version('electron-43');
+    const early = noted.keep(1, [before]);
+    await new RuntimeCleaning({ home, users: noted, log: () => undefined, now }).clean();
+    expect([await early, existsSync(before)]).toEqual([true, true]);
+    expect([await late, existsSync(during)]).toEqual([false, false]);
+  });
+
+  it('no yes for a file that is in no version or gone, for a process that is gone, and for nothing', async () => {
+    const [file, outside] = [version('service', 'a'), path.join(home, 'service.js')];
+    writeFileSync(outside, '');
+    const noted = users();
+    const answers = [noted.keep(1, [file, outside]), noted.keep(1, [file, at('service', 'gone', 'file.js')]), noted.keep(3, [file]), noted.keep(1, [])];
+    expect(await Promise.all(answers)).toEqual([false, false, false, false]);
+    expect(existsSync(at('users'))).toBe(false);
   });
 
   it('a strange folder and what a link leads to are left alone', async () => {

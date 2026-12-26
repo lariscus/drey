@@ -8,7 +8,7 @@ import { liesBelow, realPathOf } from '../real-path';
  *   runtime/electron-<version>/   the program and what it cannot start without
  *   runtime/service/<hash>/       the service's one file
  *   runtime/parts/<id>/<hash>/    the plugin a part came with
- *   runtime/users/<pid>.json      the versions a process runs from
+ *   runtime/users/<pid>.json      the versions the service runs from; `<pid>.<note>.json`: a process a part started
  *
  * A version is written once, under another name first, and never changed. Drey writes them, the service removes them.
  */

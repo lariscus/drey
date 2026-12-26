@@ -30,17 +30,20 @@ describe('the uninstaller and a running Drey Service', () => {
   let home;
   let service;
   let said;
+  let others;
 
   beforeEach(async () => {
     home = await mkdtemp(path.join(tmpdir(), 'drey-uninstall-'));
     said = '';
     service = null;
+    others = [];
   });
 
   afterEach(async () => {
-    if (service !== null && service.exitCode === null) {
-      const gone = new Promise((resolve) => service.once('exit', resolve));
-      service.kill();
+    for (const one of [service, ...others]) {
+      if (one === null || one.exitCode !== null || one.signalCode !== null) continue;
+      const gone = new Promise((resolve) => one.once('exit', resolve));
+      one.kill();
       await gone;
     }
     await rm(home, { recursive: true, force: true });
@@ -60,6 +63,14 @@ describe('the uninstaller and a running Drey Service', () => {
     await mkdir(folder, { recursive: true });
     await copyFile(process.execPath, path.join(folder, 'drey-service.exe'));
     return path.join(folder, 'drey-service.exe');
+  }
+
+  /** A process a part started: it goes on when the service has left. */
+  async function startOther(program) {
+    const other = spawn(program, ['-e', "console.log('up'); setInterval(() => {}, 1000)"], { stdio: ['ignore', 'pipe', 'inherit'] });
+    others.push(other);
+    await new Promise((resolve) => other.stdout.once('data', resolve));
+    return other;
   }
 
   const uninstallStep = (installDir, waitSeconds) => step('stop-drey-service.ps1', installDir, waitSeconds);
@@ -139,9 +150,29 @@ describe('the uninstaller and a running Drey Service', () => {
     if (!onWindows) return;
     const program = await copiedProgram();
     await startService('polite', program, '--app', 'C:\\Program Files\\Drey dev\\drey.exe');
+    const other = await startOther(program);
     expect(await uninstallStep('C:\\Program Files\\Drey')).toBe(0);
     expect(said).not.toContain('/shutdown');
     expect(existsSync(program)).toBe(true);
+    expect(other.exitCode).toBeNull();
+    await rm(path.join(home, 'service.lock'));
+    expect(await uninstallStep('C:\\Program Files\\Drey')).toBe(0);
+    expect([service.exitCode, other.exitCode]).toEqual([null, null]);
+  });
+
+  it('ends what a part left running from that folder, and no program of the same name elsewhere', async () => {
+    if (!onWindows) return;
+    const program = await copiedProgram();
+    const beside = path.join(home, 'runtime-of-mine', 'drey-service.exe');
+    await mkdir(path.dirname(beside));
+    await copyFile(process.execPath, beside);
+    await startService('deaf', program, '--app', 'C:\\Program Files\\Drey\\drey.exe');
+    const [left, mine] = [await startOther(program), await startOther(beside)];
+    const gone = new Promise((resolve) => left.once('exit', resolve));
+    expect(await uninstallStep('C:\\Program Files\\Drey', 1)).toBe(0);
+    await gone;
+    expect(existsSync(path.join(home, 'runtime'))).toBe(false);
+    expect(mine.exitCode).toBeNull();
   });
 
   it('is told of an installation: one in its own folder goes on, one in the install folder hands over and leaves', async () => {

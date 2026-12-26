@@ -163,6 +163,14 @@ export interface ServicePartContext {
   readonly changed: () => void;
   /** Hands everything over to a fresh service of the same build. */
   readonly restart: () => Promise<ServiceReply>;
+  /**
+   * A process the part started, and that outlives the service, runs from these files until it ends: no update and no
+   * cleaning takes their versions away before. Ask right after its start, once for each process; asked again, the files
+   * add up. False: the files lie where an update replaces them (the service runs from Drey's own folder), one of them or
+   * the process is gone, or it could not be noted. Nothing is kept then, and the part does without such a process.
+   * Never rejects.
+   */
+  readonly keepFiles: (pid: number, files: readonly string[]) => Promise<boolean>;
 }
 
 /**

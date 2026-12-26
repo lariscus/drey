@@ -14,6 +14,7 @@ import { leaveWithNothing } from './nothing-to-run';
 import type { FailedPart } from './part-start';
 import { RuntimeCleaning } from './runtime/runtime-cleaning';
 import { versionOf } from './runtime/runtime-folders';
+import { RuntimeUsers } from './runtime/runtime-users';
 import type { CliOptions } from './service-args';
 import { ServiceHost } from './service-host';
 import { SERVICE_IDLE_KEY, SERVICE_VAULT_KEY } from './shell-keys';
@@ -96,10 +97,12 @@ async function startHost(opts: CliOptions, boot: BootInput, run: { vault: string
   let named = opts.parts;
   const spawn = windowSpawn(boot, opts);
   const output = new StartOutput(run.out);
+  const users = new RuntimeUsers(opts.home);
   const host = await ServiceHost.start({
     home: opts.home,
     vaultPath: run.vault,
     config: run.config,
+    runtimeUsers: users,
     parts: boot.parts,
     unloadedParts: boot.unloaded,
     partFiles: Object.fromEntries(opts.parts.map(({ id, entry, from }) => [id, from ?? entry])),
@@ -117,7 +120,7 @@ async function startHost(opts: CliOptions, boot: BootInput, run: { vault: string
   });
   output.startOver();
   if (versionOf(opts.home, boot.entry) !== null) {
-    void new RuntimeCleaning({ home: opts.home, log: (message) => host.log('service', message) }).keep([process.execPath, boot.entry, ...opts.parts.map(({ entry }) => entry)]);
+    void new RuntimeCleaning({ home: opts.home, users, log: (message) => host.log('service', message) }).keep([process.execPath, boot.entry, ...opts.parts.map(({ entry }) => entry)]);
   }
   const quit = (): void => void host.shutdown({ handover: false });
   process.on('SIGINT', quit);
