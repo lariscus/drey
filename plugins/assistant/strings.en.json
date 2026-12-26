@@ -72,7 +72,7 @@
   "assistant.attach.filter": "Filter",
   "assistant.attach.unsaved_tab": "unsaved tab",
   "assistant.attach.unsaved_tab_title": "Unsaved tab: {path}, its live text is attached (snapshotted to .drafts/ when sent)",
-  "assistant.attach.no_files": "No Markdown files in the workspace",
+  "assistant.attach.no_files": "No notes or PDFs in the workspace",
   "assistant.attach.no_matching_file": "No matching file",
   "assistant.attach.no_images": "No images in the workspace. Paste or drop one into the composer",
   "assistant.attach.no_matching_image": "No matching image",

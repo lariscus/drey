@@ -11,7 +11,7 @@ import type { AssistantState } from './state.js';
  * External-file paste/drop staging. Files dropped or pasted onto the
  * composer — vault files OR files from anywhere — are staged into the
  * vault (attachments/ beside the reference note) and land as
- * chips: images hash-named via saveAsset, text files name-preserving and
+ * chips: images hash-named via saveAsset, text files and PDFs name-preserving and
  * uniqued, everything else skipped.
  *
  * It takes the files themselves (the base composer's `stage`, SDK 1.172), each routed on its own.
@@ -35,7 +35,11 @@ export function createFileStager(api: DreyPluginApi, state: AssistantState): (fi
         .filter((entry) => entry.type === 'file' && entry.relativePath.startsWith(`${dir}/`))
         .map((entry) => entry.relativePath.slice(dir.length + 1));
       const target = `${dir}/${uniqueStagedName(file.name, siblings)}`;
-      await api.vault.writeFile(target, await file.text());
+      if (kind === 'pdf') {
+        await api.vault.writeBinary(target, new Uint8Array(await file.arrayBuffer()), { announce: true });
+      } else {
+        await api.vault.writeFile(target, await file.text());
+      }
       state.parts.addFile(target);
       return true;
     } catch {

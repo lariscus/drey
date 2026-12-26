@@ -428,7 +428,7 @@ const plugin: MainPluginModule = {
     ctx.ipc.handle('chat:attachExternal', (payload) => {
       // Files NOT yet in the vault: a native multi-select dialog, then each
       // pick is staged into the vault (images hash-named via saveAsset,
-      // text files copied name-preserving under the reference note's
+      // text files and PDFs copied name-preserving under the reference note's
       // attachments/) so the chat note's attachment links resolve and a
       // replay re-reads them like any other attachment (ADR-0048).
       const { referenceNote } = shape(payload) as { referenceNote?: unknown };
@@ -490,7 +490,7 @@ async function stageExternalFiles(
     title: 'Attach files to the chat',
     multiple: true,
     filters: [
-      { name: 'Text and images', extensions: [...STAGE_DIALOG_EXTENSIONS] },
+      { name: 'Text, PDF and images', extensions: [...STAGE_DIALOG_EXTENSIONS] },
       { name: 'All files', extensions: ['*'] },
     ],
   });
@@ -498,6 +498,7 @@ async function stageExternalFiles(
     return { staged: [], skipped: [] };
   }
 
+  const vaultId = (await ctx.vault.listVaults()).find((vault) => vault.active)?.id ?? '';
   const targetDir = stagedAttachmentsDir(referenceNote);
   const existing = new Set(flattenFileTree(await ctx.vault.list()));
   const staged: StagedFile[] = [];
@@ -523,6 +524,14 @@ async function stageExternalFiles(
       }
       const unique = uniqueStagedName(name, [...existing].map((p) => p.split('/').pop() ?? p));
       const target = `${targetDir}/${unique}`;
+      if (kind === 'pdf') {
+        const saved = await ctx.vault.saveAsset(new Uint8Array(await readFile(absolute)), 'pdf', referenceNote, { name: unique });
+        const kept = `${targetDir}/${path.basename(saved)}`;
+        ctx.vault.announceChanges({ vaultId, changedPaths: [kept] });
+        staged.push({ path: kept, kind: 'file' });
+        existing.add(kept);
+        continue;
+      }
       await ctx.vault.writeAnnounced(target, await readFile(absolute, 'utf8'));
       staged.push({ path: target, kind });
       existing.add(target);
@@ -535,7 +544,7 @@ async function stageExternalFiles(
 
 /** The dialog filter union — staging itself routes per file via `externalFileKind`. */
 const STAGE_DIALOG_EXTENSIONS = [
-  ...'md markdown mdx txt csv json ts js py c h cpp cs xml yaml yml log'.split(' '),
+  ...'pdf md markdown mdx txt csv json ts js py c h cpp cs xml yaml yml log'.split(' '),
   ...'png jpg jpeg webp gif'.split(' '),
 ];
 

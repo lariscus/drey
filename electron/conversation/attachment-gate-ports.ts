@@ -18,6 +18,8 @@ export interface AttachmentGatePorts {
   realPath(vaultId: string, path: string): Promise<string | null>;
   /** The file's text; rejects with a `LinkedFileRefusal` for a file with a second name on disk (D-337). */
   readFile(vaultId: string, path: string): Promise<string>;
+  /** The line a PDF rides as instead of its text (`shared/pdf-text`); rejects like {@link readFile}. Absent: a PDF is a binary file. */
+  pdfLine?(vaultId: string, path: string): Promise<string>;
   /** Whether that file has a second name on disk: its open text is judged by this, as a read of it is by `readFile`. */
   otherNames(vaultId: string, path: string): Promise<boolean>;
   /** A file outside every vault, by the lists of all workspaces that hold it, for a reader who may (not) read *Private*. */

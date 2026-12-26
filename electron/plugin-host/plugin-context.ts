@@ -174,7 +174,7 @@ export function buildVaultContext(
     announceFileChanges: (changes) =>
       deps.vaultAnnouncer()?.announceOutsideVaults({ changedPaths: changes.changedPaths, deletedPaths: changes.deletedPaths ?? [] }),
     saveAsset: (bytes, ext, noteRelPath, opts) =>
-      vaultManager.saveAsset(bytes, ext, noteRelPath, opts?.vaultId),
+      vaultManager.saveAsset(bytes, ext, noteRelPath, opts?.vaultId, opts?.name),
     list: (opts) => perfTrace.trace(`plugin:${pluginId}`, 'vault.list', () => vaultManager.listFiles(opts?.vaultId)),
     listMarkdownFiles: (opts) =>
       perfTrace.trace(`plugin:${pluginId}`, 'vault.listMarkdownFiles', async () =>

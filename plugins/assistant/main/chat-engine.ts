@@ -40,6 +40,7 @@ import { ForeignReads, type ForeignTurn } from './foreign-reads.js';
 import { PrivateReads, TurnRead } from './private-reads.js';
 import { nameJudge, type ReadJudge } from './replay-access.js';
 import { pickPreviewStyle } from '../../../shared/text-diff';
+import { isPdfPath, PDF_NAMED } from '../../../shared/pdf-text';
 import { CREW_REQUEST_TOOL_NAME, crewRequestSpec } from './crew-tool.js';
 import { BUILD_SPEC, BUILD_TOOL_NAME, buildMetaOf, buildRequestOf, buildResultText, type BuildOutcome, type BuildRequest } from './build-tool.js';
 import { PROPOSE_VIEW_TOOL_NAME, SeenFiles, proposeViewSpec, viewAskOf, viewMetaOf, viewResultText } from './view-tool.js';
@@ -1003,7 +1004,7 @@ export class ChatEngine {
         : (
             await buildReplayMessages(
               view.turns,
-              (path, turn) => this.ports.readVaultText(path, held.vaultOf(turn, path)),
+              (path, turn) => (isPdfPath(path) ? Promise.resolve(PDF_NAMED) : this.ports.readVaultText(path, held.vaultOf(turn, path))),
               {
                 sent: this.sessions.sentMessages(chatPath, withTools),
                 ...(note !== null ? { documentPath: note.path } : {}),

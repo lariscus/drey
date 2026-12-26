@@ -850,6 +850,19 @@ of a task, and your [tags](#manage-tags) with the letters you chose. So you can
 ask *How do I link a note?*, or *Tag this note*. A model that cannot use tools gets the open note
 and what you attach as text, and sees nothing else.
 
+It reads the text of a **PDF** too: one that lies in an open folder, one you attach with
+the paperclip or `@`, and one behind a web address when the globe is on. A long PDF is
+read part by part, and the line of the step says which pages were read, for example
+*paper.pdf · pages 1 to 6*. Four things it cannot do:
+
+- see the pictures and drawings in a PDF. A scan has no text, only pictures of pages, and the
+  Assistant then says so;
+- open a PDF with a password, or one larger than 50 MB (25 MB from the web);
+- search inside PDFs. It finds one by its name, or you name it;
+- change a PDF.
+
+A PDF that is only open in a tab does not go along by itself: attach it.
+
 ### Changes you ask for {#changes}
 
 Ask for a change, and the Assistant writes it into your note. You go on with the
@@ -1336,7 +1349,7 @@ addresses.
   its source.
 - **Text in pictures**: right-click a picture → *Recognize text*. This needs a
   connected model that can read pictures; the picture is sent to that model.
-- **PDFs** open in a tab.
+- **PDFs** open in a tab. The Assistant can [read their text](#what-the-assistant-can-read).
 - **Office files** open in their own program; see
   [Files from outside](#files-from-outside).
 

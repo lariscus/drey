@@ -6,7 +6,7 @@
  *
  * - A file or a vault image: a vault-relative path (`attachmentPath`) not in a folder of the active vault the workspace
  *   closes; a file off the whole read deny list, readable, riding with at most `ATTACHMENT_TEXT_LIMIT` characters of
- *   it; an image (named, never read) off its keys and credentials.
+ *   it, a PDF with one line that says how long it is; an image (named, never read) off its keys and credentials.
  * - A tab's text (`scratch`), as the base's renderer read it from the editor, bound to the tab's path (milestone 857's
  *   second later change, `withLiveText`; nothing is written to disk for it). A tab that names a vault file — the file
  *   open with unsaved edits — is judged as that file is, and rides as that file with the text he sees. A tab that names
@@ -34,7 +34,8 @@ import {
   isAbsoluteNotePath,
   type TurnNote,
 } from '../../shared/conversation';
-import { deniedPath, resolvedRefusal } from '../../shared/read-deny';
+import { isPdfPath } from '../../shared/pdf-text';
+import { deniedPath, resolvedRefusal, resolvedTextRefusal } from '../../shared/read-deny';
 import { isDraftPath } from '../../shared/structural-folders';
 import { fromPrivate, nearestRealPlace } from '../../shared/vault-tools';
 import type { AdmitOptions, AttachmentGatePorts } from './attachment-gate-ports';
@@ -241,10 +242,15 @@ export class AttachmentGate {
       return refused(place.path, 'no-vault');
     }
     try {
-      return marked(judge, place.private, wrap(bound(await this.ports.readFile(judge.vaultId, place.real))));
+      return marked(judge, place.private, wrap(bound(await this.textOf(judge.vaultId, place))));
     } catch (error) {
       return refused(place.path, failure(error));
     }
+  }
+
+  /** A file's text, or a PDF's line: the model reads its pages itself. */
+  private textOf(vaultId: string, { path, real }: Place): Promise<string> {
+    return isPdfPath(path) && this.ports.pdfLine !== undefined ? this.ports.pdfLine(vaultId, real) : this.ports.readFile(vaultId, real);
   }
 
   /**
@@ -266,7 +272,7 @@ export class AttachmentGate {
     } catch (error) {
       return refused(path, failure(error));
     }
-    const reason = as === 'file' ? resolvedRefusal(path, real)?.reason : imageRefusal(path, real);
+    const reason = as === 'image' ? imageRefusal(path, real) : (this.ports.pdfLine === undefined ? resolvedRefusal : resolvedTextRefusal)(path, real)?.reason;
     if (reason !== undefined) {
       return refused(path, reason);
     }

@@ -145,22 +145,22 @@ const plugin: PluginRendererModule = {
       api.conversations.registerCardRenderer(renderer);
     }
     // req-881 (SDK 1.164): the prompts folder in the `/` menu, the active vault's; a chat's commands are the base host's.
-    const promptFiles = createVaultFileCache(api, '.md');
+    const files = createVaultFileCache(api, '.md', '.pdf');
     api.conversations.registerSlashSource(
       promptsSlashSource(api.i18n.t('assistant.prompt.section_prompts'), {
         load: async () => {
           const dir = (await api.appConfig.get()).templates.promptsDir;
           const read = (path: string): Promise<string> => api.vault.readFile(path).then((file) => file.content);
-          return { dir, prompts: await promptEntriesFrom(await promptFiles.ensureLoaded(), read, dir) };
+          return { dir, prompts: await promptEntriesFrom(await files.ensureLoaded(), read, dir) };
         },
         emptyLabel: (dir) => api.i18n.t('assistant.prompt.empty', { dir }),
       }),
     );
-    // req-944 (SDK 1.169): the Web chip and the vault's notes for `@`, on the base's composer seams.
-    const offComposerSeams = registerComposerSeams(api, shared, promptFiles);
+    // req-944 (SDK 1.169): the Web chip and the vault's notes and PDFs for `@`, on the base's composer seams.
+    const offComposerSeams = registerComposerSeams(api, shared, files);
     const state = new AssistantState(ports, shared);
     // req-945 B2 (SDK 1.174): the chat, its composer parts (a guest's over Pia's day) and the door, for the base host.
-    const lists = { files: promptFiles, images: createVaultFileCache(api, ...STAGE_IMAGE_EXTENSIONS) };
+    const lists = { files, images: createVaultFileCache(api, ...STAGE_IMAGE_EXTENSIONS) };
     const chat = createChatTarget({ api, state, composer: createChatComposer({ api, state, shared, lists }) });
     api.conversations.registerTargets({ targets: () => [chat.target], onChange: () => () => undefined });
     api.conversations.registerComposerParts(createGuestParts({ api, state, shared, lists }));
