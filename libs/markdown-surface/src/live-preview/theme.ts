@@ -456,7 +456,7 @@ export const livePreviewTheme = EditorView.theme(
       {
         opacity: '1',
       },
-    '.lp-edit, .lp-lens, .lp-stop': {
+    '.lp-edit, .lp-lens, .lp-stop, .lp-width': {
       display: 'inline-flex',
       padding: '3px',
       border: '0',
@@ -465,9 +465,23 @@ export const livePreviewTheme = EditorView.theme(
       color: 'var(--text-6)',
       cursor: 'pointer',
     },
-    '.lp-edit:hover, .lp-lens:hover, .lp-stop:hover': {
+    '.lp-edit:hover, .lp-lens:hover, .lp-stop:hover, .lp-width:hover': {
       color: 'var(--text-primary)',
       background: 'var(--hover-bg-strong)',
+    },
+    // A button that is on shows it by its lines; one with nothing to do stays, greyed (its title says why).
+    ".lp-width[aria-pressed='true']": {
+      color: 'var(--toggle-on)',
+    },
+    ".lp-width[aria-disabled='true']": {
+      color: 'var(--text-4)',
+      background: 'var(--hover-bg)',
+      cursor: 'default',
+      opacity: '0.6',
+    },
+    // Reached by keyboard, the tools show without the pointer.
+    '.lp-tools:has(:focus-visible)': {
+      opacity: '1',
     },
 
     // The revealed-source container: while an embed's raw Markdown is shown

@@ -103,6 +103,7 @@ export const E2E_BLOCKS = {
   'tab-plus-open-mode.spec.ts': ['base'],
   'table-cell-edit.spec.ts': ['base'],
   'table-formulas.spec.ts': ['base'],
+  'table-wide.spec.ts': ['base'],
   'task-meta.spec.ts': ['plugin:tasks', 'base', 'plugin:tags'],
   'tasks.spec.ts': ['plugin:tasks', 'plugin:tags'],
   'terminal-find.spec.ts': ['plugin:terminal'],
