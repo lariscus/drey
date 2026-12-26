@@ -100,6 +100,7 @@ function mapPlace(place: ChangedPlace, changes: ChangeDesc): ChangedPlace {
     ...mapSpan(place, changes),
     shown: mapSpan(place.shown, changes),
     pieces: place.pieces?.map((piece) => mapPiece(piece, changes)) ?? null,
+    undo: place.undo.map((edit) => mapSpan(edit, changes)),
     table: table?.type === 'row' ? { ...table, cells: table.cells.map(cell) } : table,
   };
 }

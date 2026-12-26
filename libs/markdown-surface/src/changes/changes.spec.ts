@@ -159,6 +159,22 @@ describe('changes in a drawn table', () => {
     expect(texts(dom, 'ins')).toEqual(['großen']);
     expect(texts(dom, '.cm-change-gone')).toEqual(['| 2 | c | d |']);
   });
+
+  it('draws a renamed, a realigned, a new and a removed column into the raw source, also while he types above it', () => {
+    const now = 'Oben.\n\n| Ort | B | E |\n|---|:--|---|\n| 1 | 2 | x |\n| 4 | 5 | y |\n';
+    const dom = open('Oben.\n\n| Stadt | B | C |\n|---|---|---|\n| 1 | 2 | 3 |\n| 4 | 5 | 6 |\n', now, 'changes', 'source');
+    const words = (): string[][] => ['Ort', ':--', ' 1 ', ' 4 '].map((row) => {
+      const line = [...dom.querySelectorAll('.cm-line')].find((one) => one.textContent.includes(row))!;
+      return [...line.querySelectorAll('del, ins')].map((part) => `${part.tagName} ${part.textContent}`);
+    });
+    const drawn = words();
+    expect(drawn[0]).toEqual(expect.arrayContaining(['DEL Stadt', 'INS Ort', 'DEL | C', 'INS | E']));
+    expect(drawn[1]).toEqual(expect.arrayContaining(['DEL ---', 'INS :--', 'DEL |---', 'INS |---']));
+    expect(drawn[2]).toEqual(expect.arrayContaining(['DEL | 3', 'INS | x']));
+    expect(drawn[3]).toEqual(expect.arrayContaining(['DEL | 6', 'INS | y']));
+    handle!.view.dispatch({ changes: { from: 0, insert: 'Ganz ' } });
+    expect(words()).toEqual(drawn);
+  });
 });
 
 describe('beside the text', () => {

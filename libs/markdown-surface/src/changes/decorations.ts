@@ -114,8 +114,11 @@ class Drawing {
 
   place(place: ChangedPlace): void {
     const both = this.shown.mode === 'changes';
+    if (both && place.table?.type === 'column' && !drawnAsWidget(this.state, place.shown)) {
+      this.column(place);
+    }
     if (place.change === 'removed') {
-      if (both && place.table?.type !== 'column' && !this.insideDrawnTable(place)) {
+      if (both && place.kind !== 'column' && !this.insideDrawnTable(place)) {
         this.old(place, 'nothing');
       }
       return;
@@ -150,13 +153,6 @@ class Drawing {
 
   /** A row that is gone stands in the drawn table, not above or under it. */
   private insideDrawnTable(place: ChangedPlace): boolean {
-    if (place.table?.type === 'column') {
-      const now = this.state.sliceDoc(place.shown.from, place.shown.to);
-      if (now !== place.old) {
-        this.gone(place.old, place.shown.from, now);
-        this.came(place.shown);
-      }
-    }
     if (place.table?.type !== 'row') {
       return false;
     }
@@ -194,6 +190,20 @@ class Drawing {
       } else if (cell.column !== null) {
         this.gone(cell.before, cell.from, cell.now);
         this.came(cell);
+      }
+    }
+  }
+
+  /** A column in the table's own source stands in every line: its cells before and now are what its way back writes. */
+  private column({ change, undo }: ChangedPlace): void {
+    for (const { from, to, insert } of undo) {
+      const now = this.state.sliceDoc(from, to);
+      const start = from + now.length - now.trimStart().length;
+      if (change !== 'inserted') {
+        this.gone(insert.trim(), start, now.trim());
+      }
+      if (change !== 'removed') {
+        this.came({ from: start, to: from + now.trimEnd().length });
       }
     }
   }
