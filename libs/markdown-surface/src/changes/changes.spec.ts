@@ -96,6 +96,15 @@ describe('changes in the text', () => {
     expect(dom.querySelector('.cm-line')!.textContent).toContain('seit 2021 oder so,');
   });
 
+  it('leaves the marks where they are when the text is written again as a whole, a line longer', () => {
+    const now = 'Eins ist hier.\n\nZwei bleibt.\n\nDrei ist neu.\n';
+    const dom = open('Eins ist da.\n\nZwei bleibt.\n\nDrei ist alt.\n', now);
+    const { view } = handle!;
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: now.replace('Zwei bleibt.', 'Zwei bleibt.\n\nVon mir.') } });
+    expect(texts(dom, 'ins')).toEqual(['hier', 'neu']);
+    expect(texts(dom, 'del')).toEqual(['da', 'alt']);
+  });
+
   it('shows both texts of a frontmatter, which may be folded, and a diagram under its old source', () => {
     const dom = open('---\ntitle: Alt\n---\n\n$$\na\n$$\n', '---\ntitle: Neu\n---\n\n$$\nb\n$$\n');
     expect(texts(dom, '.cm-change-of-frontmatter .cm-change-body')).toEqual(['---\ntitle: Alt\n---', '---\ntitle: Neu\n---']);

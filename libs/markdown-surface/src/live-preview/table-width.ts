@@ -31,7 +31,7 @@ export const wideTables = StateField.define<ReadonlySet<number>>({
  * Each change narrowed to what really differs before the positions are mapped:
  * a reload after a save replaces the whole document, and most of it is the same.
  */
-function mapStarts(starts: ReadonlySet<number>, tr: Transaction): ReadonlySet<number> {
+export function narrowedChanges(tr: Transaction): ChangeSet {
   const narrowed: { from: number; to: number; insert: string }[] = [];
   tr.changes.iterChanges((from, to, _fromB, _toB, inserted) => {
     const before = tr.startState.doc.sliceString(from, to);
@@ -47,7 +47,11 @@ function mapStarts(starts: ReadonlySet<number>, tr: Transaction): ReadonlySet<nu
     }
     narrowed.push({ from: from + head, to: to - tail, insert: after.slice(head, after.length - tail) });
   });
-  const changes = ChangeSet.of(narrowed, tr.startState.doc.length);
+  return ChangeSet.of(narrowed, tr.startState.doc.length);
+}
+
+function mapStarts(starts: ReadonlySet<number>, tr: Transaction): ReadonlySet<number> {
+  const changes = narrowedChanges(tr);
   const mapped = new Set<number>();
   for (const start of starts) {
     const at = changes.mapPos(start, 1, MapMode.TrackDel);

@@ -1,5 +1,6 @@
 import { type ChangeDesc, Facet, StateEffect, StateField, type EditorState } from '@codemirror/state';
 import type { DecorationSet } from '@codemirror/view';
+import { narrowedChanges } from '../live-preview/table-width';
 import type { CellChange, ChangedPlace, TextSpan, WordPiece } from '../../../../shared/change-blocks';
 
 /**
@@ -50,7 +51,8 @@ export const shownChanges = StateField.define<ShownChanges | null>({
   update(value, tr) {
     let next = value;
     if (next !== null && tr.docChanged) {
-      next = { mode: next.mode, places: next.places.map((place) => mapPlace(place, tr.changes)) };
+      const changes = narrowedChanges(tr);
+      next = { mode: next.mode, places: next.places.map((place) => mapPlace(place, changes)) };
     }
     for (const effect of tr.effects) {
       if (effect.is(setShownChanges)) {
