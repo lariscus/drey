@@ -33,7 +33,7 @@ One question with its answer is called a **turn**. Whoever answers it is a **par
 
 | | Assistant | Pia | Agent of a ticket | Blender |
 |---|---|---|---|---|
-| What it is for | your notes: search, explain, propose changes | the board: explain, propose tickets and orders | the work it is doing now | the scene in the 3D program |
+| What it is for | your notes: search, explain, change, review | the board: explain, propose tickets and orders | the work it is doing now | the scene in the 3D program |
 | Where the answer is made | Drey's main process | Drey's main process. Crew's part in Drey Service, the background process, keeps the chat | the run of the agent | Drey's main process |
 | Stored as | a note for each chat | a file for each chat in the tickets vault | the record of the run | not stored |
 | What it remembers | the whole chat, as far as it fits | the last 20 messages, or the session of an agent program | the session of the run | the present thread, as far as it fits |
