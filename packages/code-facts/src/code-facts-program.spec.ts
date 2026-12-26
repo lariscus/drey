@@ -71,7 +71,8 @@ describe('the program that reads code', () => {
   });
 
   it('knows a project without code before anything starts', async () => {
-    git('switch', '-q', '--orphan', 'empty');
+    // Where the file system knows the right to execute, the file the test before made executable in the index only counts as changed.
+    git('switch', '-qf', '--orphan', 'empty');
     const id = commit({ 'main.go': 'package main' });
     expect(await new CodeFactsProgram({ script, typescript, reads: [] }).listingOf(repo, id)).toEqual({ commit: id, files: [], hasCode: false, unread: ['main.go'], excluded: [] });
     git('switch', '-qf', 'main');
