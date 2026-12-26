@@ -14,8 +14,8 @@ import { workerPort } from './fixtures/worker-port';
  * the reply text is read, `vault_edit` changes a note on disk. Every turn
  * is offered the vault tools (the Vault chip is gone, owner 2026-12-20; no
  * section rides the prompt by itself). The open note is changed with the
- * same tool: through its tab, unsaved text included — since req-404 a
- * saved note gets suggestions instead.
+ * same tool: through its tab, unsaved text included, and what stood there
+ * before can be taken back (ADR-0174).
  */
 
 const MOCK_PORT = workerPort(27320);
@@ -380,17 +380,16 @@ test.describe('Assistant tool loop', () => {
     await expect.poll(() => chatNotes(vaultDir), { timeout: 10_000 }).toContain('vault_read');
   });
 
-  test('vault_edit on a note waits as a suggestion; the note on disk stays (req-404)', async ({ page, vaultDir }) => {
+  test('a change he asked for is in the note at once, with no suggestion beside it (ADR-0174)', async ({ page, vaultDir }) => {
     await openForVaults(page);
     await ask(page, 'Raise the fee to 14 euros.');
 
     const file = path.join(vaultDir, 'notes', 'harbour.md');
-    const sidecar = `${file}.review.yaml`;
-    await expect
-      .poll(() => (fs.existsSync(sidecar) ? fs.readFileSync(sidecar, 'utf8') : ''), { timeout: 30_000 })
-      .toMatch(/selected_text: "?12"?[^]*x_drey_proposed: "?14"?/);
-    expect(fs.readFileSync(file, 'utf8')).toBe(NOTE);
-    await expect.poll(() => chatNotes(vaultDir), { timeout: 10_000 }).toContain('Edited notes/harbour.md');
+    await expect.poll(() => fs.readFileSync(file, 'utf8'), { timeout: 30_000 }).toBe(NOTE.replace('12 euros', '14 euros'));
+    expect(fs.existsSync(`${file}.review.yaml`)).toBe(false);
+    // The line in the chat takes it back.
+    await page.locator('.assistant-panel .changed-note', { hasText: 'harbour.md' }).locator('.changed-note-undo').click();
+    await expect.poll(() => fs.readFileSync(file, 'utf8'), { timeout: 10_000 }).toBe(NOTE);
   });
 
   test('every turn is offered the vault tools, no chip needed', async ({ page }) => {
@@ -401,7 +400,7 @@ test.describe('Assistant tool loop', () => {
     await expect(thread).toContainText('VAULT TOOLS OFFERED', { timeout: 30_000 });
   });
 
-  test('the open note gets a suggestion against its tab, unsaved text included', async ({
+  test('the open note is changed in its tab, which stays unsaved; Undo keeps what he typed', async ({
     page,
     vaultDir,
   }) => {
@@ -413,12 +412,11 @@ test.describe('Assistant tool loop', () => {
 
     await ask(page, 'Raise the berth fee to 25 euros.');
 
-    // req-404: the change waits as a suggestion (shown dashed in the tab); the typed text stays, nothing is saved.
-    const sidecar = path.join(vaultDir, 'berth.md.review.yaml');
-    await expect
-      .poll(() => (fs.existsSync(sidecar) ? fs.readFileSync(sidecar, 'utf8') : ''), { timeout: 30_000 })
-      .toMatch(/x_drey_proposed: "?25"?/);
-    await expect(page.locator('app-editor .cm-review-accepted', { hasText: '25' })).toBeVisible();
+    await expect(content).toContainText('25 euros', { timeout: 30_000 });
+    await expect(content).toContainText('Mooring lines are extra.');
+    expect(fs.readFileSync(path.join(vaultDir, 'berth.md'), 'utf8')).toBe(BERTH);
+    await page.locator('app-change-bar [data-change="undo"]').click();
+    await expect(content).toContainText('20 euros');
     await expect(content).toContainText('Mooring lines are extra.');
     expect(fs.readFileSync(path.join(vaultDir, 'berth.md'), 'utf8')).toBe(BERTH);
   });
