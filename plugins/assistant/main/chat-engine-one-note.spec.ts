@@ -101,6 +101,7 @@ describe('a run that answers for one note', () => {
     expect(prompt.includes('## Who Pia is')).toBe('reply' in request);
     expect(prompt).not.toContain('Repository');
     expect(prompt).not.toMatch(/tasks_list|template_list|journal_read|vault_search|vault_list/);
+    expect(prompt).toContain('The web: ');
   });
 
   it('a question in the same workspace reaches every vault a right names', async () => {
@@ -146,6 +147,11 @@ describe('the external tools a prompt names', () => {
   it('name a server whose tools the call has', async () => {
     const { prompt } = await harness({ tools, offered: ['vault_read', 'web_fetch', 'mcp__tickets__list'] }).ask({ web: true });
     expect(prompt).toContain('mcp__');
+  });
+
+  it.each([{ reply: 'In the thread.' }, { review: 'Check it.' }])('send a reply and a review pass to the chat for the web', async (request) => {
+    const { prompt } = await harness({ tools }).ask(request);
+    expect(prompt).toContain('The web: not part of a comment thread or a review.');
   });
 
   it('are none when the call has none of them', async () => {

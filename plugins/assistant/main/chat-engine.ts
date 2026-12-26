@@ -86,6 +86,7 @@ import { sectionChangesBlock } from '../../../shared/markdown/section-changes';
 import type { SeenDocument } from './document-seen-store';
 import { isConceptNote } from '../../../shared/markdown/note-kind';
 import { systemLayers, type SystemPromptInput } from './system-prompt';
+import type { WebClosed } from './web-reach';
 import type { TemplateTools } from './template-tools';
 import {
   TASKS_LIST_TOOL_NAME,
@@ -731,7 +732,9 @@ export class ChatEngine {
     // D-141: the document part names vault_edit, so it rides only a call whose host really offers
     // that tool (`offered`, when the host reports its merged set) — never on the engine's word alone.
     // An external tool likewise: a server that is switched on and not connected offers none, so it is not named.
-    const externalNamed = (offered?: readonly ToolSpec[]): boolean => externalOn && (offered === undefined || Object.values(offeredExternal(offered)).includes(true));
+    const externalNamed = (offered?: readonly ToolSpec[]): boolean => externalOn && (offered === undefined || Object.values(offeredExternal(offered)).includes(true)) && !boundNow();
+    const webClosed = (withTools: boolean): WebClosed | null =>
+      !withTools ? 'no-tools' : boundNow() ? 'private' : oneNote ? 'note-only' : request.web ? null : 'button';
     const systemInput = (withTools: boolean, offered?: readonly ToolSpec[]): SystemPromptInput => ({
       mode: promptMode,
       action,
@@ -763,6 +766,7 @@ export class ChatEngine {
         : {}),
       vaults,
       scopeVaultIds: targets.length > 0 ? targets : null,
+      web: { ready: external, closed: webClosed(withTools) },
       ...(reach !== undefined ? { reach } : {}),
       now: new Date(),
     });
