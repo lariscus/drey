@@ -29,7 +29,7 @@ A change of versions can break off at any point: the power goes, the disk is ful
 | `worked-gone-no-installer` | the same, and no installer is kept | | says that Drey has to be installed |
 | `newer` | another version runs than the one that worked | runs | asks whether to go back |
 | `newer-gone` | the same, but the program is gone | | asks whether to go back |
-| `notes-unreadable` | `state.json` cannot be read | runs, and says that your own versions rest | asks whether to go back: it does not need these notes |
+| `notes-unreadable` | `state.json` cannot be read | runs, and says at each start that your own versions rest | asks whether to go back. That needs no `state.json`, and afterwards there is a new one: `back-ran-notes-damaged` |
 | `way-back-unreadable` | `way-back.json` cannot be read | runs, and writes it again | says which file, and changes nothing |
 
 ## A change is not finished
@@ -40,15 +40,16 @@ A change of versions can break off at any point: the power goes, the disk is ful
 | `install-underway` | the helper works | says so, and closes | |
 | `install-ran` | the new program | puts the plugins in place, notes the version, and reports | waits for the report. Without one after three minutes: go back, wait, or the log |
 | `install-cancelled` | the installer ended with an error, the old program is there | runs | drops the change and starts Drey |
-| `install-broke-off` | the installer left no program | | install again, go back, or close |
+| `install-broke-off` | the installer left no program | | says that the installation broke off: install again, go back, or close |
 | `drey-stays-open` | Drey did not end | | drops the change, and says that Drey is still open |
 | `package-changed` | the new program, and the kept package of a plugin is another one | notes what is there, and says which plugin did not come | |
 | `back-ran` | the older program | puts the plugins and the settings back, and reports | |
 | `back-package-changed` | the older program, and the kept package of a plugin is another one | returns the settings, does not call it a version that worked, and says so | |
+| `back-ran-notes-damaged` | the older program, and `state.json` is damaged | puts the plugins and the settings back as `change.json` names them, keeps the damaged file as `state-damaged.json`, writes a new one, and reports | |
 | `stuck` | a file is held, or the copy of the settings is gone | asks: try again, or start as it is. Then the change ends, what is there is noted, and Drey reports | |
 | `stuck-disk-full` | nothing can be written | asks the same. As it is: the change stays, your own versions rest, and the report is tried until it is written | |
 | `stuck-then-space` | the start after `stuck-disk-full`, with settings changed meanwhile | puts the settings of now aside, finishes the change, and reports | |
-| `change-and-notes-unreadable` | `state.json` cannot be read | asks the same. As it is: nothing is touched, and Drey reports | |
+| `change-and-notes-unreadable` | the new program, and `state.json` cannot be read | asks the same. As it is: nothing is touched, and Drey reports. The entry leads back and ends it | |
 | `change-unreadable` | `change.json` cannot be read | asks the same. As it is: the change ends, and Drey reports | says which file, and starts Drey |
 
 The entry can also be chosen while a change is not finished. When a helper works, it says that a version is being installed. Otherwise it does what `way-back.json` says: ask whether to go back, or start or install the version that the change brings.

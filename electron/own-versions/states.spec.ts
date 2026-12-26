@@ -94,6 +94,7 @@ const STATES: Readonly<Record<string, readonly [lay: () => Promise<void>, Outcom
   'package-changed': [async () => (await installerRan(), change('crew-1.1.0-rc.2')), { settled: 'dropped', told: 'own_versions.problem.came_without', ...NEW_RUNS, crew: '1.1.0-rc.1', reported: true }],
   'back-ran': [backRan, { settled: 'done', ...OLD_RUNS, reported: true }],
   'back-package-changed': [async () => (await backRan(), change('crew-1.1.0-rc.1')), { settled: 'dropped', told: 'own_versions.problem.back_without', ...OLD_RUNS, crew: '1.1.0-rc.2', runningWorked: false, reported: true }],
+  'back-ran-notes-damaged': [async () => (await backRan(), damage('state.json')), { settled: 'done', ...OLD_RUNS, reported: true }],
   'stuck': [async () => (await backRan(), fs.rmSync(path.join(bench.home.settingsOf((await bench.home.change())!.to), 'copy.json'))), { settled: 'as_it_is', asked: ['own_versions.cause.lost_settings'], ...OLD_RUNS, settings: 'second', runningWorked: false, reported: true }],
   'stuck-disk-full': [backOnFullDisk, { settled: 'as_it_is', asked: ['own_versions.cause.full'], ...OLD_RUNS, settings: 'second', runningWorked: null, changeStays: true, reported: true }],
   'stuck-then-space': [async () => (await backOnFullDisk(), await start(), void (disk = versionDisk), bench.settings('third')), { settled: 'done', ...OLD_RUNS, reported: true }],
@@ -137,6 +138,14 @@ describe('a start of Drey', () => {
       expect([fs.readFileSync(file('state.json'), 'utf8'), fs.readdirSync(bench.home.packages)]).toEqual([before[0], packages]);
     }
     expect(fs.existsSync(bench.home.folder)).toBe(wanted.nothingWritten !== true);
+  });
+
+  it('after a way back without the old notes does not ask again, and keeps what was left of them', async () => {
+    await STATES['back-ran-notes-damaged']![0]();
+    await start();
+    expect(await start()).toEqual({ settled: 'nothing', asked: [], told: null });
+    expect(fs.readFileSync(file('state-damaged.json'), 'utf8')).toBe('{');
+    expect((await bench.drives().versions.state()).left).toEqual([`drey-${NEW}`]);
   });
 
   it('after a full disk puts the settings of now aside beside the older ones', async () => {

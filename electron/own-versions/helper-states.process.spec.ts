@@ -41,13 +41,13 @@ interface Outcome {
 
 type Row = readonly [lay: () => void, answers: readonly number[], Outcome];
 
-const GONE = 'gone|broke off|Again,Close';
+const GONE = 'gone|not there|Again,Close';
 const ENTRY: Readonly<Record<string, Row>> = {
   'worked': [() => (put('drey'), worked(true)), [0], { ends: 0, boxes: ['did not start|no report|Again,Close'], installed: { own: 1 } }],
   'worked-gone': [() => worked(true), [0, 1], { ends: 0, boxes: [GONE, GONE], installed: { own: 1 } }],
   'worked-gone-no-installer': [() => worked(false), [0], { ends: 0, boxes: ['gone|no installer|Close'] }],
   'newer': [() => (put('drey'), newer()), [0], { ends: 0, boxes: [/^Go back\?\|/], installed: { older: 1 }, change: 'two' }],
-  'newer-gone': [newer, [0, 1], { ends: 0, boxes: [/^Go back\?\|/, GONE], installed: { older: 1 }, change: 'two' }],
+  'newer-gone': [newer, [0, 1], { ends: 0, boxes: [/^Go back\?\|/, 'gone|broke off|Again,Close'], installed: { older: 1 }, change: 'two' }],
   'notes-unreadable': [() => (put('drey'), newer(), note('state.json', '{')), [1], { ends: 0, boxes: [/^Go back\?\|/] }],
   'way-back-unreadable': [() => (put('drey'), note('way-back.json', '{')), [], { ends: 1, boxes: [/^The change of versions is not finished\|.*way-back\.json cannot be read/] }],
 };

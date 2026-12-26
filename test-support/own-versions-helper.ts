@@ -43,7 +43,7 @@ function Show-Box([string]$Title, [string]$Heading, [string]$Text, [string[]]$Bu
 }`;
 
 const WORDS = {
-  title: 'Drey', wait: 'Wait', showLog: 'Log', close: 'Close', goBack: 'Go back', cancel: 'Cancel', unknown: 'cannot say', cutOff: 'cut off', gone: 'gone', goneText: 'broke off', goneNoInstaller: 'no installer', installAgain: 'Again', failed: 'not finished', mayNotRun: 'may not run', changedPackage: '%NAME% changed', stillOpen: 'still open',
+  title: 'Drey', wait: 'Wait', showLog: 'Log', close: 'Close', goBack: 'Go back', cancel: 'Cancel', unknown: 'cannot say', cutOff: 'cut off', gone: 'gone', goneText: 'not there', brokeOff: 'broke off', goneNoInstaller: 'no installer', installAgain: 'Again', failed: 'not finished', mayNotRun: 'may not run', changedPackage: '%NAME% changed', stillOpen: 'still open',
   underway: 'underway', notStarted: 'did not start', notStartedText: 'no report', backTo: 'Back', changedFile: 'another checksum', question: 'Go back?', questionText: 'Changed: %CHANGED%.',
 };
 
@@ -69,7 +69,7 @@ export function useHelperBench() {
     shared = mkdtempSync(path.join(tmpdir(), 'drey-helper-program-'));
     program = path.join(shared, 'program.exe');
     writeFileSync(path.join(shared, 'program.cs'), PROGRAM);
-    const made = spawnSync(POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command', "Add-Type -TypeDefinition (Get-Content -Raw program.cs) -OutputAssembly program.exe -OutputType WindowsApplication"], { cwd: shared, encoding: 'utf8' });
+    const made = spawnSync(POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command', "Add-Type -TypeDefinition (Get-Content -Raw program.cs) -OutputAssembly program.exe -OutputType WindowsApplication"], { cwd: shared, encoding: 'utf8', windowsHide: true });
     if (!existsSync(program)) throw new Error(made.stderr);
   });
 
@@ -136,17 +136,17 @@ export function useHelperBench() {
   }
 
   function helper(...args: string[]): Promise<number | null> {
-    return powershell('-ExecutionPolicy', 'Bypass', '-File', path.join(versions, 'own-versions-helper.ps1'), ...args, '-ReportSeconds', '1', '-LeaveSeconds', '2', '-CloseSeconds', '1', '-EndSeconds', '1', '-ServiceSeconds', '2');
+    return powershell('-ExecutionPolicy', 'Bypass', '-File', path.join(versions, 'own-versions-helper.ps1'), ...args, '-ReportSeconds', '1', '-LeaveSeconds', '2', '-CloseSeconds', '1', '-EndSeconds', '1', '-ServiceSeconds', '2', '-Editor', appFile('editor.exe')); // never the real one: a test opens no window
   }
 
   function powershell(...args: string[]): Promise<number | null> {
-    const child = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', ...args], { stdio: 'inherit', cwd: versions });
+    const child = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', ...args], { stdio: 'inherit', cwd: versions, windowsHide: true });
     started.push(child);
     return new Promise((resolve) => child.once('exit', resolve));
   }
 
   function start(file: string): ChildProcess {
-    const child = spawn(file, [], { stdio: 'ignore' });
+    const child = spawn(file, [], { stdio: 'ignore', windowsHide: true });
     started.push(child);
     return child;
   }

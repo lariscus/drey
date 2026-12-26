@@ -5,7 +5,7 @@ import { causeOf } from './change-cause';
 import { ChangedFileError, type KeptPackages } from './kept-packages';
 import type { SettingsCopy } from './settings-copy';
 import { partsBetween, plainSetup, type Setup, type SetupPlugin, type VersionChange, type VersionState } from './setup';
-import { isThere } from './version-files';
+import { DamagedError, isThere } from './version-files';
 import type { VersionsHome } from './versions-home';
 
 /** How many copies of settings that a way back replaced stay. */
@@ -102,7 +102,7 @@ export class ChangeSettlement {
     if (change === null) {
       return 'nothing';
     }
-    const state = await home.state();
+    const state = await this.notesFor(change);
     if (state === null) {
       await home.dropChange();
       return 'dropped';
@@ -124,6 +124,24 @@ export class ChangeSettlement {
     }
     await this.finish(change, state, partsBetween(change.from, change.to).plugins);
     return 'done';
+  }
+
+  /**
+   * What is noted. A way back needs no notes: the change names what ran and what worked. So damaged ones do not keep it
+   * from its end, and Drey does not ask at every start. Of an installation only the notes know which version worked.
+   */
+  private async notesFor(change: VersionChange): Promise<VersionState | null> {
+    const { home, log } = this.deps;
+    try {
+      return await home.state();
+    } catch (error) {
+      if (!(error instanceof DamagedError) || change.kind !== 'back') {
+        throw error;
+      }
+      log(`own versions: ${String(error)}`);
+      await home.keepDamaged();
+      return { running: change.from, worked: change.to, left: [], problem: null };
+    }
   }
 
   private async finish(change: VersionChange, state: VersionState, plugins: readonly string[], missing?: string): Promise<void> {

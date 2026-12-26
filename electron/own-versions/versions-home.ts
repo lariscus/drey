@@ -2,7 +2,7 @@ import { promises as fsp } from 'node:fs';
 import * as path from 'node:path';
 import { parseReceipt, RECEIPTS_FOLDER, VERSIONS_FOLDER, type VersionReceipt } from '../../shared/own-versions';
 import type { Setup, VersionChange, VersionState } from './setup';
-import { readObject, UnreadableError, versionDisk, type VersionDisk } from './version-files';
+import { DamagedError, readObject, UnreadableError, versionDisk, type VersionDisk } from './version-files';
 
 /** The format of what Drey itself writes here. A file of another one is a file it cannot read. */
 const FORMAT = 1;
@@ -108,6 +108,11 @@ export class VersionsHome {
     return this.own<VersionState>('state.json', ({ running, worked, left }) => isSetup(running) && isSetup(worked) && Array.isArray(left));
   }
 
+  /** Puts a copy of notes that say nothing any more beside them, before new ones take their place. */
+  keepDamaged(): Promise<void> {
+    return this.disk.copy(path.join(this.folder, 'state.json'), path.join(this.folder, 'state-damaged.json'));
+  }
+
   saveState(state: VersionState): Promise<void> {
     return this.save('state.json', state);
   }
@@ -132,7 +137,7 @@ export class VersionsHome {
     const file = path.join(this.folder, name);
     const value = await readObject(file);
     if (value !== null && (value['format'] !== FORMAT || !fits(value as unknown as T))) {
-      throw new UnreadableError(file, 'it is of another format');
+      throw new DamagedError(file, 'it is of another format');
     }
     return value as unknown as T | null;
   }

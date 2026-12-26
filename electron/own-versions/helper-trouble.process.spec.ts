@@ -15,7 +15,7 @@ const answers = (...places: number[]): void => writeFileSync(path.join(versions(
 
 /** Holds a file as a virus scanner may; the answer lets go of it. */
 async function hold(file: string): Promise<() => Promise<void>> {
-  const child = spawn(POWERSHELL, ['-NoProfile', '-Command', "$f = [IO.File]::Open($env:HELD, 'Open', 'Read', 'None'); 'held'; [Console]::In.ReadLine() | Out-Null; $f.Dispose()"], { env: { ...process.env, HELD: file }, stdio: ['pipe', 'pipe', 'inherit'] });
+  const child = spawn(POWERSHELL, ['-NoProfile', '-Command', "$f = [IO.File]::Open($env:HELD, 'Open', 'Read', 'None'); 'held'; [Console]::In.ReadLine() | Out-Null; $f.Dispose()"], { env: { ...process.env, HELD: file }, stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
   await once(child.stdout, 'data');
   return async () => {
     child.stdin.write('\n');

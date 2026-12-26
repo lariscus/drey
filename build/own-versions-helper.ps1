@@ -176,8 +176,9 @@ function Wait-Window([object]$Order, [int]$Seconds) {
     return $false
 }
 
-# The program is gone or does not start, so waiting leads nowhere. Answers what the owner wants: 'install', 'back' or 'close'.
-function Request-Program([object]$Order) {
+# The program is gone or does not start, so waiting leads nowhere. Answers what the owner wants: 'install', 'back' or 'close'. -BrokeOff: an
+# installer of this change was seen to leave nothing.
+function Request-Program([object]$Order, [switch]$BrokeOff) {
     $words = $Order.words
     $gone = -not (Test-Path -LiteralPath $Order.program)
     $answers = @()
@@ -187,7 +188,7 @@ function Request-Program([object]$Order) {
     $names = @{ install = $words.installAgain; back = $words.backTo; close = $words.close }
     Write-Log $(if ($gone) { 'the program is gone' } else { 'Drey shows no window' })
     $heading = if ($gone) { $words.gone } else { $words.notStarted }
-    $text = if (-not $gone) { $words.notStartedText } elseif ($Order.installer) { $words.goneText } else { $words.goneNoInstaller }
+    $text = if (-not $gone) { $words.notStartedText } elseif ($BrokeOff) { $words.brokeOff } elseif ($Order.installer) { $words.goneText } else { $words.goneNoInstaller }
     $place = Show-Box $words.title $heading $text @($answers | ForEach-Object { $names[$_] }) '' ''
     $said = if ($place -ge 0) { $answers[$place] } else { 'close' }
     Write-Log "answered: $said"
@@ -198,7 +199,7 @@ function Request-Program([object]$Order) {
 function Invoke-Order([object]$Order) {
     $installed = Install $Order
     while (-not (Test-Path -LiteralPath $Order.program)) {
-        $said = Request-Program $Order
+        $said = Request-Program $Order -BrokeOff:([bool]$Order.installer)
         if ($said -eq 'back') { Invoke-Back }
         if ($said -ne 'install') { return }
         $installed = Install $Order

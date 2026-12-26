@@ -157,7 +157,13 @@ describe('the way back from the Start menu', () => {
 describe('the box of the helper', () => {
   it('can be seen though the helper is started hidden, and closes by itself when Drey is up', () => {
     if (!onWindows) return;
-    copyFileSync(path.join(build, 'own-versions-box.ps1'), path.join(versions(), 'own-versions-box.ps1'));
+    // Shown for real, but beside the screen and without a place in the task bar: a test opens no window on it.
+    const beside = 'if (message == CREATED) { SetWindowLongW(window, -20, 0x80); SetWindowPos(window, IntPtr.Zero, -20000, -20000, 0, 0, 0x15); }';
+    const box = readFileSync(path.join(build, 'own-versions-box.ps1'), 'utf8')
+      .replace('static extern bool SetForegroundWindow(IntPtr window);', '$& [DllImport("user32.dll")] static extern int SetWindowLongW(IntPtr w, int i, int v); [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int cx, int cy, uint how);')
+      .replaceAll('SetForegroundWindow(window);', '')
+      .replace('if (message == CREATED) {', `${beside} $&`);
+    writeFileSync(path.join(versions(), 'own-versions-box.ps1'), box);
     writeFileSync(path.join(versions(), 'up.json'), '{}');
     const script = '. ./own-versions-box.ps1; $said = Show-Box "Drey" "A box of a test" "It closes by itself." @("Wait") "up.json"; "$said $([DreyBox]::Seen)"';
     const { stdout, stderr } = spawnSync(POWERSHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { cwd: versions(), encoding: 'utf8', windowsHide: true });

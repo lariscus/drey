@@ -88,6 +88,7 @@ const commonWords = (home: VersionsHome): Readonly<Record<string, string>> => ({
   mayNotRun: i18n.t('own_versions.box.may_not_run', { folder: home.packages }),
   gone: i18n.t('own_versions.box.gone'),
   goneText: i18n.t('own_versions.box.gone_text'),
+  brokeOff: i18n.t('own_versions.box.broke_off'),
   goneNoInstaller: i18n.t('own_versions.box.gone_no_installer'),
   installAgain: i18n.t('own_versions.box.install_again'),
   failed: i18n.t('own_versions.stuck.message'),

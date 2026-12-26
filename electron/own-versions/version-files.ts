@@ -55,6 +55,9 @@ export class UnreadableError extends Error {
   }
 }
 
+/** It could be read, and it is no note of this Drey: waiting does not help. */
+export class DamagedError extends UnreadableError {}
+
 /** A change was left for the next start: until then what runs belongs to no version, so nothing may be noted of it. */
 export class UnfinishedError extends UnreadableError {}
 
@@ -98,10 +101,10 @@ export async function readObject(file: string): Promise<Readonly<Record<string, 
   try {
     value = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch (error) {
-    throw new UnreadableError(file, error);
+    throw new DamagedError(file, error);
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new UnreadableError(file, 'it holds something else');
+    throw new DamagedError(file, 'it holds something else');
   }
   return value as Record<string, unknown>;
 }
