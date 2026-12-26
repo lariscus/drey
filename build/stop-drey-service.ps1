@@ -7,10 +7,10 @@
 # left in time is ended, this one process and only while it is still the one that was asked: from its own folder the
 # installer's check for programs of the install folder would not find it.
 #
-# Then the processes go that a part of the service started and that still run a program of the "runtime" folder, unless
-# another Drey's service is there: they may be its own. An update runs none of this.
+# Then the processes go that a part of this Drey's service started and noted, and that run a program of the "runtime"
+# folder; not while another Drey's service is there. An update runs none of this.
 #
-# Of the home only "runtime" goes, copies of Drey's own files, and only when no program runs from it any more.
+# Of the home only "runtime" goes, copies of Drey's own files, and only when nothing runs from it any more.
 #
 # Exit code 0: nothing of this install is left to wait for. 1: the service did not leave in time.
 param(
@@ -55,37 +55,79 @@ function Stop-OwnService {
     }
 }
 
-# Another Drey's service: the one the lock names now that ours is gone, or one that runs from the same folder.
-function Test-OtherService {
+# One look at all processes, by number: a question for each takes too long when there are many.
+function Get-Processes {
+    $all = @{}
+    foreach ($one in Get-CimInstance -ClassName Win32_Process) { $all[[int]$one.ProcessId] = $one }
+    return $all
+}
+
+# Another Drey's service: the one the lock names now that ours is gone, or one that runs from the same folder. A process
+# younger than the lock only has the number of a service that is gone.
+function Test-OtherService($All) {
     $lockFile = Join-Path $ServiceHome 'service.lock'
     if (Test-Path -LiteralPath $lockFile) {
-        $named = [int](Get-Content -LiteralPath $lockFile -Raw -Encoding UTF8 | ConvertFrom-Json).pid
-        if (Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $named") { return $true }
+        $named = $All[[int](Get-Content -LiteralPath $lockFile -Raw -Encoding UTF8 | ConvertFrom-Json).pid]
+        if ($named -and $named.CreationDate -le (Get-Item -LiteralPath $lockFile -Force).LastWriteTime) { return $true }
     }
-    return [bool](Get-RuntimeProcess | Where-Object { [string]$_.CommandLine -match '--app"?\s' -and -not (Test-OwnService $_) })
+    foreach ($one in $All.Values) {
+        if ((Test-Below $one.ExecutablePath $inRuntime) -and [string]$one.CommandLine -match '--app"?\s' -and -not (Test-OwnService $one)) { return $true }
+    }
+    return $false
 }
 
-function Get-RuntimeProcess {
-    return Get-CimInstance -ClassName Win32_Process | Where-Object { Test-Below $_.ExecutablePath $inRuntime }
+# The running processes that are noted as users of the folder (packages/drey-service/src/runtime/runtime-users.ts), by
+# number: true when every note names this Drey. A process younger than its note only has the number of the noted one.
+function Get-Noted($All) {
+    $noted = @{}
+    $users = Join-Path $runtime 'users'
+    if (-not (Test-Path -LiteralPath $users)) { return $noted }
+    foreach ($file in Get-ChildItem -LiteralPath $users -File -Force) {
+        if ($file.Name -notmatch '^(\d{1,9})\.') { continue }
+        $id = [int]$Matches[1]
+        if (-not $All[$id] -or $All[$id].CreationDate -gt $file.LastWriteTime) { continue }
+        $app = $null
+        try { $app = (Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).app } catch { }
+        $noted[$id] = (Test-Below $app $root) -and $noted[$id] -ne $false
+    }
+    return $noted
 }
 
-# While the process is held open, Windows gives its number to no other: what is looked at then is what is ended.
-function Stop-RuntimeProcesses {
-    $ended = @()
-    foreach ($seen in @(Get-RuntimeProcess)) {
+# Held open first and looked at after that: Windows gives the number of a held process to no other, so what is ended is
+# what was looked at.
+function Stop-Noted($All) {
+    $noted = Get-Noted $All
+    $held = @{}
+    foreach ($id in @($noted.Keys)) {
+        if (-not $noted[$id] -or -not (Test-Below $All[$id].ExecutablePath $inRuntime)) { continue }
         try {
-            $held = [Diagnostics.Process]::GetProcessById([int]$seen.ProcessId)
-            [void]$held.Handle
-            $now = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $($seen.ProcessId)"
-            if ($now -and $now.CreationDate -eq $seen.CreationDate -and (Test-Below $now.ExecutablePath $inRuntime)) {
-                $held.Kill()
-                $ended += $held
-            }
+            $process = [Diagnostics.Process]::GetProcessById($id)
+            [void]$process.Handle
+            $held[$id] = $process
         }
-        catch { } # it has left by itself, or it is not ours to end: the folder stays then
+        catch { } # it has left by itself, or may not be ended: the folder stays then
+    }
+    if ($held.Count -eq 0) { return }
+    $now = Get-Processes
+    $ended = @()
+    foreach ($id in $held.Keys) {
+        if (-not $now[$id] -or $now[$id].CreationDate -ne $All[$id].CreationDate -or -not (Test-Below $now[$id].ExecutablePath $inRuntime)) { continue }
+        try {
+            $held[$id].Kill()
+            $ended += $held[$id]
+        }
+        catch { }
     }
     $deadline = (Get-Date).AddSeconds(5)
-    foreach ($held in $ended) { [void]$held.WaitForExit([Math]::Max(0, [int]($deadline - (Get-Date)).TotalMilliseconds)) }
+    foreach ($process in $ended) { [void]$process.WaitForExit([Math]::Max(0, [int]($deadline - (Get-Date)).TotalMilliseconds)) }
+    foreach ($process in $held.Values) { $process.Dispose() }
+}
+
+function Test-InUse($All) {
+    foreach ($one in $All.Values) {
+        if (Test-Below $one.ExecutablePath $inRuntime) { return $true }
+    }
+    return (Get-Noted $All).Count -gt 0
 }
 
 function Test-OwnService($Process) {
@@ -118,9 +160,10 @@ function Remove-Folder([IO.DirectoryInfo]$Folder) {
 function Remove-Runtime {
     $folder = Get-Item -LiteralPath $runtime -Force -ErrorAction SilentlyContinue
     if (-not $folder -or ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
-    if (Test-OtherService) { return }
-    Stop-RuntimeProcesses
-    if (Get-RuntimeProcess) { return }
+    $all = Get-Processes
+    if (Test-OtherService $all) { return }
+    Stop-Noted $all
+    if (Test-InUse (Get-Processes)) { return }
     Remove-Folder $folder
 }
 

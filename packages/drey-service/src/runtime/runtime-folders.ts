@@ -8,7 +8,7 @@ import { liesBelow, realPathOf } from '../real-path';
  *   runtime/electron-<version>/   the program and what it cannot start without
  *   runtime/service/<hash>/       the service's one file
  *   runtime/parts/<id>/<hash>/    the plugin a part came with
- *   runtime/users/<pid>.json      the versions the service runs from; `<pid>.<note>.json`: a process a part started
+ *   runtime/users/<pid>.json      the versions the service runs from; `<pid>.<hash>.json`: a process a part started
  *
  * A version is written once, under another name first, and never changed. Drey writes them, the service removes them.
  */
@@ -28,15 +28,22 @@ export const ELECTRON_FOLDER = 'electron-';
 /** A version that is being written, or on its way out. */
 export const UNFINISHED = '.';
 
-/** The version `file` belongs to: its folder; null for a file outside the runtime folder. */
+/** Two spellings of one name are equal in this one: Windows does not tell large letters from small ones. */
+export const sameCase = (name: string): string => (process.platform === 'win32' ? name.toLowerCase() : name);
+
+/**
+ * The version `file` belongs to: its folder, seen from the runtime folder; null for a file outside. Both are looked up on
+ * the disk first, since the home may be reached by a link or a short name.
+ */
 export function versionOf(home: string, file: string): string | null {
-  const { root } = runtimeFoldersOf(home);
-  if (!liesBelow(path.resolve(file), path.resolve(root))) {
+  const [root, real] = [realPathOf(runtimeFoldersOf(home).root), realPathOf(file)];
+  if (!liesBelow(real, root)) {
     return null;
   }
-  const steps = path.relative(path.resolve(root), path.resolve(file)).split(path.sep);
-  const depth = steps[0] === 'parts' ? 3 : steps[0] === 'service' ? 2 : 1;
-  return steps.length > depth ? path.join(path.resolve(root), ...steps.slice(0, depth)) : null;
+  const steps = path.relative(root, real).split(path.sep);
+  const kind = sameCase(steps[0]!);
+  const depth = kind === 'parts' ? 3 : kind === 'service' ? 2 : 1;
+  return steps.length > depth ? path.join(...steps.slice(0, depth)) : null;
 }
 
 /**

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -83,6 +83,33 @@ describe('the versions in the runtime folder', () => {
     alive = [];
     await clean();
     expect([mine, first, second, service].map(existsSync)).toEqual([false, false, false, false]);
+  });
+
+  it('stay however the note spells them: another case, and another way to the home', async () => {
+    if (process.platform !== 'win32') return;
+    const [cased, upper, linked, launched] = [version('Parts', 'crew', 'a'), version('service', 'a'), version('parts', 'crew', 'b'), version('service', 'b')];
+    const way = path.join(home, 'way');
+    symlinkSync(home, way, 'junction');
+    const noted = users();
+    const throughLink = path.join(way, path.relative(home, linked));
+    expect([await noted.keep(1, [cased]), await noted.keep(1, [upper.toUpperCase()]), await noted.keep(1, [throughLink])]).toEqual([true, true, true]);
+    expect(await new RuntimeUsers(way, () => true).keep(2, [throughLink])).toBe(true);
+    const entry = path.join(way, path.relative(home, launched));
+    writeFileSync(path.join(home, AUTOSTART_LAUNCHER), LAUNCHER_BOM + autostartLauncherScript({ entry, execPath: entry, home: way, vaultPath: null }), 'utf16le');
+    await clean();
+    expect([cased, upper, linked, launched].map(existsSync)).toEqual([true, true, true, true]);
+  });
+
+  it('a process asked for again has one note, with the Drey that asked last', async () => {
+    const [file, more] = [version('service', 'a'), version('service', 'b')];
+    const notes = (): string[] => readdirSync(at('users'));
+    for (const app of ['D:/one/drey.exe', 'D:/two/drey.exe']) {
+      await new RuntimeUsers(home, () => true, app).keep(1, [file]);
+    }
+    expect(notes()).toHaveLength(1);
+    expect(JSON.parse(readFileSync(at('users', notes()[0]!), 'utf8'))).toEqual({ versions: [path.join('service', 'a')], app: 'D:/two/drey.exe' });
+    await users().keep(1, [file, more]);
+    expect(notes()).toHaveLength(2);
   });
 
   it('a yes during a round is kept: noted before it the version stays, after it the answer is no', async () => {

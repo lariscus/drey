@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { promises as fsp } from 'node:fs';
 import * as path from 'node:path';
 import { AUTOSTART_LAUNCHER } from '../launch';
-import { ELECTRON_FOLDER, UNFINISHED, runtimeFoldersOf } from './runtime-folders';
+import { ELECTRON_FOLDER, UNFINISHED, runtimeFoldersOf, sameCase } from './runtime-folders';
 import type { RuntimeUsers } from './runtime-users';
 
 /** Another Drey may be about to start a service from what it has just written. */
@@ -47,8 +47,12 @@ export class RuntimeCleaning {
       await this.deps.users.alone(async () => {
         const inUse = await this.deps.users.versions();
         const launcher = await this.launcher();
+        const { root } = runtimeFoldersOf(this.deps.home);
         for (const version of await this.versions()) {
-          if (!inUse.has(version.toLowerCase()) && !launcher.includes(version.toLowerCase()) && (await this.isOld(version))) {
+          const name = path.relative(root, version);
+          // The launcher may spell the home in another way, not what is in it.
+          const starts = launcher.includes(path.join(path.basename(root), name).toLowerCase());
+          if (!inUse.has(sameCase(name)) && !starts && (await this.isOld(version))) {
             await this.setAside(version, gone);
           }
         }

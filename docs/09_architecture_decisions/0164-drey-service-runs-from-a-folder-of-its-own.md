@@ -69,8 +69,8 @@ service's home, and starts it from there.
 2. `service/<hash>/` holds the service as one file, bundled when Drey is built.
 3. `parts/<id>/<hash>/` holds the whole plugin a part came with. A part finds the files
    beside it as before. The settings that Drey keeps in the plugin's folder are not copied.
-4. `users/<pid>.json` names the versions the service runs from, and `users/<pid>.<note>.json`
-   those of a process that a part started.
+4. `users/<pid>.json` names the versions the service runs from, and `users/<pid>.<hash>.json`
+   those of a process that a part started, with the Drey whose service noted it last.
 
 **How it is kept**
 
@@ -102,9 +102,9 @@ service's home, and starts it from there.
 12. The installer announces the update itself, so a setup started by hand is covered. A
     service that runs from Drey's folder is asked to hand over.
 13. The uninstaller asks the service of the Drey it removes to leave, ends it when it has not
-    left in time, and deletes `runtime`. Before that it ends the processes that still run a
-    program from there, unless another Drey's service is there. The rest of
-    the home stays. An update does none of this.
+    left in time, and deletes `runtime`. Before that it ends the processes that parts of
+    this Drey's service noted and that run a program from there, unless another Drey's service
+    is there. While anything else runs from `runtime`, the folder stays. The rest of the home stays. An update does none of this.
 
 On Linux nothing ends the running service at an update. It runs from Drey's files there, as
 before, and so does the service of a checkout.

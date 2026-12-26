@@ -68,7 +68,7 @@ describe('the files of a process that outlives the service', () => {
     const said: string[] = [];
     const { keepFiles } = await contextsOver({}, { log: (_, message) => void said.push(message) }).of(fakePart('one', []));
     expect([await keepFiles(process.pid, [copy]), await keepFiles(process.pid, [installed])]).toEqual([true, false]);
-    expect([...(await new RuntimeUsers(home).versions())]).toEqual([path.dirname(copy).toLowerCase()]);
+    expect([...(await new RuntimeUsers(home).versions())]).toEqual([path.join('parts', 'one', 'ab12')]);
     rmSync(path.join(home, 'runtime', 'users'), { recursive: true });
     writeFileSync(path.join(home, 'runtime', 'users'), 'in the way');
     expect(await keepFiles(process.pid, [copy])).toBe(false);

@@ -198,7 +198,7 @@ The installer of an update ends each program that runs from Drey's folder. So on
 | `service/<hash>/` | the service, one file | the service changes |
 | `parts/<id>/<hash>/` | the whole plugin that brought the part, without its settings | the plugin changes |
 | `users/<pid>.json` | the versions the service runs from | |
-| `users/<pid>.<note>.json` | the versions a process runs from that a part started | |
+| `users/<pid>.<hash>.json` | the versions a process runs from that a part started, and the program of the Drey whose service noted it last | the process runs from other versions as well |
 
 **A version is whole or it is not there.** `ServiceRuntime` writes it under another name, checks it and renames it. At each start it checks it again, by the content or, for Electron's program, by the sizes, and replaces one that is damaged. It also runs the copied program for a moment, because a rule of the computer may forbid it.
 
@@ -208,7 +208,7 @@ The installer of an update ends each program that runs from Drey's folder. So on
 
 **It is cleaned by the service.** Every hour `RuntimeCleaning` removes a version that no running process has noted as its own, that the start with Windows does not name, and that is older than an hour. A service that cannot note itself removes nothing and says so in its log.
 
-**A process that outlives the service keeps its files.** A part that starts one says so with `keepFiles` (`ServicePartContext`), and the versions stay until that process ends. A note and a round of cleaning take turns (`RuntimeUsers`), so a version is never noted while it is being removed. If the service runs from Drey's folder, the answer is no, because the next update replaces the files there, and the part does without such a process. An update leaves the process alone. The uninstaller ends every process that still runs a program from `runtime`, unless another Drey's service is there.
+**A process that outlives the service keeps its files.** A part that starts one says so with `keepFiles` (`ServicePartContext`), and the versions stay until that process ends. A note and a round of cleaning take turns (`RuntimeUsers`), so a version is never noted while it is being removed. If the service runs from Drey's folder, the answer is no, because the next update replaces the files there, and the part does without such a process. An update leaves the process alone. The uninstaller of the Drey that the note names ends it, if its program lies in `runtime` and no other Drey's service is there. While anything else runs from `runtime`, the folder stays.
 
 The icon and the window are Drey's program and need all of it, so they still run from Drey's folder.
 

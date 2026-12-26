@@ -97,7 +97,7 @@ async function startHost(opts: CliOptions, boot: BootInput, run: { vault: string
   let named = opts.parts;
   const spawn = windowSpawn(boot, opts);
   const output = new StartOutput(run.out);
-  const users = new RuntimeUsers(opts.home);
+  const users = new RuntimeUsers(opts.home, undefined, opts.app);
   const host = await ServiceHost.start({
     home: opts.home,
     vaultPath: run.vault,
