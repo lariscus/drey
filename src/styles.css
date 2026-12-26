@@ -1337,6 +1337,11 @@ textarea::placeholder {
    `--lane-w` is the lane's own basis (`review-lane.ts`, on the editor while the lane stands), `--lane-gutter`
    the fold gutter in the row, `--lane-strip` the scroller's right margin the lane brings (`review-lane.ts`
    `STRIP_PX`): it narrows the scroller, so the centre is taken from the width without it. */
+/* The scrollbar's room is there before the scrollbar: a note that grows past the window keeps its lines. */
+app-editor .cm-scroller {
+  scrollbar-gutter: stable;
+}
+
 :root[data-readable-line='on'] app-editor .cm-editor:not(.cm-code) .cm-content {
   --readable-column: 37.5em;
   --readable-w: calc(var(--readable-column) + 2 * var(--readable-pad, 24px));

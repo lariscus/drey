@@ -2,7 +2,7 @@ import { Injectable, type OnDestroy, computed, effect, inject, signal, untracked
 import type { ChangeDesc } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { EditorView as CmEditorView } from '@codemirror/view';
-import { reviewMarksField, type ReviewMarkup, setActiveReviewMark, setReviewMarkup, setReviewMarks } from '@markdown-surface/review-marks';
+import { reviewMarksField, type ReviewMarkup, setActiveReviewMark, setHoveredReviewMark, setReviewMarkup, setReviewMarks } from '@markdown-surface/review-marks';
 // The sidecar path rule only: the MRSF model (and the yaml library under it) loads lazily, in its own chunk.
 import { canCarryReview, reviewSidecarPathFor } from '../../../shared/review';
 import { isSuggestion, placesOf } from '../../../shared/review';
@@ -871,21 +871,15 @@ export class CommentsService implements OnDestroy {
     if (draft !== null && draft.key === key) {
       marks.push({ id: DRAFT_MARK, from: draft.from, to: draft.to, kind: 'comment' });
     }
-    // What the text marks: the passage being commented, else the card under the pointer, else the active card.
-    const hovered = this.hovered();
-    const active =
-      draft !== null && draft.key === key
-        ? DRAFT_MARK
-        : hovered !== null && hovered.key === key
-          ? hovered.id
-          : key === this.currentKey()
-            ? this.activeId()
-            : null;
+    // What the text marks: the passage being commented, else the active card; the card under the pointer beside it.
+    const active = draft !== null && draft.key === key ? DRAFT_MARK : key === this.currentKey() ? this.activeId() : null;
+    const over = this.hovered();
+    const hovered = over !== null && over.key === key ? over.id : null;
     // Source is plain source (req-361): there the text shows a change as it stands — the old words struck, the new
     // underlined — whatever the machine's markup; Simple markup, which reads as accepted, is for the rendered note.
     const markup: ReviewMarkup = key === undefined ? this.prefs.reviewMarkup() : this.markupFor(key);
     view.dispatch({
-      effects: [setReviewMarks.of(marks), setActiveReviewMark.of(active), setReviewMarkup.of(markup)],
+      effects: [setReviewMarks.of(marks), setActiveReviewMark.of(active), setHoveredReviewMark.of(hovered), setReviewMarkup.of(markup)],
     });
   }
 

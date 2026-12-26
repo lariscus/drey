@@ -54,8 +54,7 @@ export function registerCommentsEditor(): void {
           };
         },
       },
-      // D-278: no `onHover` where the cards stand in the text — marking a change moves the lines, and what the
-      // pointer rests on with them; there a click marks.
+      // D-278: no `onHover` where the cards stand in the text; there a click marks.
       inline: {
         mountCard: (dom, id, view) => lists.viewPlace(view)?.mountCard(dom, id) ?? mountReviewInlineCard(injector, dom, id, view, keyOf),
       },

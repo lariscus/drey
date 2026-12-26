@@ -312,24 +312,21 @@ describe('CommentsService — the lane and the text (req-831)', () => {
     expect(marks().markup).toBe('hidden');
   });
 
-  it('the card under the pointer outranks the active card in the text, until the pointer leaves', async () => {
+  it('the card under the pointer is marked beside the active one, which stays as it is, until the pointer leaves', async () => {
     const first = await comment('First');
     const second = await comment('Second');
     svc.activate(first);
     expect(marks().active).toBe(first);
     svc.hover(KEY, second);
     tick();
-    expect(marks().active).toBe(second);
+    expect(marks()).toMatchObject({ active: first, hovered: second });
     // The pointer on a card of another note marks nothing here.
     svc.hover(OTHER, second);
     tick();
-    expect(marks().active).toBe(first);
-    svc.hover(OTHER, null);
-    tick();
-    expect(marks().active).toBe(first);
+    expect(marks()).toMatchObject({ active: first, hovered: null });
     svc.hover(KEY, null);
     tick();
-    expect(marks().active).toBe(first);
+    expect(marks()).toMatchObject({ active: first, hovered: null });
     svc.activate(null);
     expect(marks().active).toBeNull();
   });

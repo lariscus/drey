@@ -2,7 +2,7 @@
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { reviewMarks, reviewMarksField, ReviewMarksConfig, setActiveReviewMark, setReviewMarks, setReviewMarkup } from './review-marks';
+import { reviewMarks, reviewMarksField, ReviewMarksConfig, setActiveReviewMark, setHoveredReviewMark, setReviewMarks, setReviewMarkup } from './review-marks';
 
 const TEXT = 'Mouse or arrow keys move the basket; space collects the nut.';
 
@@ -83,6 +83,24 @@ describe('reviewMarks', () => {
       expect(view.contentDOM.querySelector('.cm-review-insert.cm-review-active')?.textContent).toBe('click');
       view.dispatch({ effects: setActiveReviewMark.of(null) });
       expect(view.contentDOM.querySelector('.cm-review-accepted')?.textContent).toBe('click');
+    });
+
+    it('the pointer on a card frames the new words and leaves the text as long as it was', () => {
+      const { view } = make();
+      const comment = { id: 'c1', from: 0, to: 5, kind: 'comment' } as const;
+      const note = { id: 'ins', from: TEXT.length, to: TEXT.length, kind: 'suggestion', proposed: ' Go.', insert: true, tracked: true } as const;
+      view.dispatch({ effects: setReviewMarks.of([comment, change, note]) });
+      const before = view.contentDOM.textContent;
+      for (const id of ['s1', 'ins']) {
+        view.dispatch({ effects: setHoveredReviewMark.of(id) });
+        expect(view.contentDOM.textContent).toBe(before);
+        expect(view.contentDOM.querySelector('.cm-review-delete')).toBeNull();
+        expect(view.contentDOM.querySelector('.cm-review-accepted.cm-review-hovered')?.getAttribute('data-review-id')).toBe(id);
+      }
+      view.dispatch({ effects: setHoveredReviewMark.of('c1') });
+      expect(view.contentDOM.querySelector('.cm-review-mark.cm-review-active')?.textContent).toBe('Mouse');
+      view.dispatch({ effects: setHoveredReviewMark.of(null) });
+      expect(view.contentDOM.querySelector('.cm-review-hovered, .cm-review-active')).toBeNull();
     });
 
     it('Simple markup: an insertion is plain text and a deletion is gone', () => {
