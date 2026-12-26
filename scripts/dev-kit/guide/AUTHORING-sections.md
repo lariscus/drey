@@ -67,4 +67,7 @@ The e2e fixture fails a test on any violation in the console.
   uses, and a member you forgot is named in the error.
 - `npm run e2e` runs the Playwright specs of `e2e/` against the kit's Drey, each test with a home, vault and settings of its
   own (`test` and `expect` from `@drey/e2e`, `extraPluginDir` names the folder with your built plugin).
+- For a build server or another tool that wants to know which tests passed: set `TEST_REPORT_DIR` to a folder, and
+  `npm test` writes `vitest.json` and `npm run e2e` writes `playwright.json` into it, beside the console output. A
+  `--reporter` on the command line replaces both, the JSON file included.
 - Give an element that a test looks for a `data-*` attribute, not a styling class.
