@@ -35,6 +35,7 @@ export const E2E_BLOCKS = {
   'code-palette.spec.ts': ['base'],
   'column-pager.spec.ts': ['base', 'plugin:drawio'],
   'column-widths.spec.ts': ['base'],
+  'changes-view.spec.ts': ['base'],
   'comments-lane.spec.ts': ['base'],
   'comments-revise.spec.ts': ['base', 'plugin:assistant'],
   'comments-suggestions.spec.ts': ['base', 'plugin:assistant'],

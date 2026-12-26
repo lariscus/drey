@@ -2,7 +2,7 @@ import type { EditorView } from '@codemirror/view';
 import { widgetLinkHref } from '../link-open';
 import { rectMarkdown, rectTsv, renderedToSourceRow, type CellRect } from '../table-cells';
 import { tableAt } from '../table-edit';
-import { cellAt, cellOf, editable, renderedSize, tableFromOf, widgetAt, type RenderedCell } from './table-cell-dom';
+import { cellAt, cellContent, cellOf, editable, renderedSize, tableFromOf, widgetAt, type RenderedCell } from './table-cell-dom';
 import { openCellEditor } from './table-cell-editor';
 
 /** A press that moved further than this many pixels is no click. */
@@ -189,7 +189,8 @@ function clipOf(view: EditorView, widget: HTMLElement, tableFrom: number, area: 
     const row: string[] = [];
     html += '<tr>';
     for (let c = area.cols[0]; c <= area.cols[1]; c++) {
-      const cell = cellAt(widget, { row: r, col: c });
+      const drawn = cellAt(widget, { row: r, col: c });
+      const cell = drawn === null ? null : cellContent(drawn);
       const tag = r === 0 ? 'th' : 'td';
       row.push(cell?.textContent ?? '');
       html += `<${tag}>${cell?.innerHTML ?? ''}</${tag}>`;

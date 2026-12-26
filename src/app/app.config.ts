@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { LoggingErrorHandler } from './services/log.service';
 import { PluginHostService } from './plugin-host';
+import { listenForTestChanges, registerChangesView } from './changes-view';
 import { registerCommentsEditor } from './comments';
 import { WorkspaceService } from './workspace';
 
@@ -33,5 +34,8 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(loadPlugins),
     // Comment highlights on every document surface (ADR-0113, a base editor extension).
     provideAppInitializer(() => registerCommentsEditor()),
+    // What the assistant changed in a note, drawn in place.
+    provideAppInitializer(() => registerChangesView()),
+    provideAppInitializer(() => listenForTestChanges()),
   ],
 };
