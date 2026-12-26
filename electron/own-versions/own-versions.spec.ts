@@ -100,7 +100,7 @@ describe('an own version', () => {
     fs.writeFileSync(path.join(bench.home.packages, 'crew-1.1.0-rc.2', 'main', 'index.js'), 'other');
     expect(await bench.drives().settle()).toBe('dropped');
     expect(bench.pluginVersion()).toBe('1.1.0-rc.1');
-    expect(await bench.drives().versions.takeProblem()).toBe('own_versions.problem.changed_file');
+    expect(await bench.drives().versions.takeProblem()).toEqual({ text: 'own_versions.problem.changed_file', partly: false });
     expect(await bench.drives().versions.takeProblem()).toBeNull();
   });
 

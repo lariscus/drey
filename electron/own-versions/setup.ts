@@ -45,6 +45,8 @@ export interface VersionState {
   readonly left: readonly string[];
   /** Why the last change was not finished; null when it was. */
   readonly problem: string | null;
+  /** Whether a part of that change came about. */
+  readonly partly?: boolean;
   /** The change whose helper still waits to hear that Drey is up. */
   readonly unreported: string | null;
 }

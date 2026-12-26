@@ -1,5 +1,5 @@
 // i18n: catalog
-import { app, shell } from 'electron';
+import { app, dialog, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
@@ -10,11 +10,11 @@ import { osCipher } from '../app-config';
 import { logFileLocation, logLine } from '../logger';
 import { installKept } from '../plugin-host';
 import { ServiceHome, serviceHomeOf } from '../service';
-import { HelperLaunch, POWERSHELL, helperArguments } from './helper-launch';
+import { HelperLaunch, POWERSHELL, wayBackArguments } from './helper-launch';
 import { KeptPackages } from './kept-packages';
 import { OwnVersionSource, type OwnVersionSourceDeps } from './own-version-source';
 import { OwnVersions } from './own-versions';
-import { ChangeSettlement, type Settled } from './settle-change';
+import { ChangeSettlement, type Settled, type StuckAnswer } from './settle-change';
 import { SettingsCopy } from './settings-copy';
 import { UpReport } from './up-report';
 import { VersionsHome } from './versions-home';
@@ -33,6 +33,8 @@ export interface OwnVersionParts {
 export interface OwnVersionWiring extends Pick<OwnVersionSourceDeps, 'folder' | 'work'> {
   readonly manifests: () => Promise<readonly PluginManifest[]>;
   readonly pluginNames: () => Promise<ReadonlyMap<string, string>>;
+  /** Whether a plugin runs or is switched off. */
+  readonly isUp: (id: string) => boolean;
 }
 
 /** Own versions go over the installed Drey of Windows: not over a development run, the portable one, or another system. */
@@ -49,7 +51,21 @@ function rooms(): { home: VersionsHome; packages: KeptPackages; settings: Settin
   return { home, plugins, serviceHome, packages: new KeptPackages({ folder: home.packages, disk: home.disk, plugins, setupCopy, versionOf }), settings: new SettingsCopy({ userData, serviceHome }, home.disk) };
 }
 
-/** Finishes a change of versions; before anything reads the settings or a plugin. */
+/** There is no window of Drey yet, so the box stands for itself. */
+async function askStuck(cause: string): Promise<StuckAnswer> {
+  const { response } = await dialog.showMessageBox({
+    type: 'warning',
+    title: 'Drey',
+    message: i18n.t('own_versions.stuck.message'),
+    detail: `${cause}\n\n${i18n.t('own_versions.stuck.text')}`,
+    buttons: [i18n.t('own_versions.stuck.again'), i18n.t('own_versions.stuck.as_it_is')],
+    cancelId: 0,
+    noLink: true,
+  });
+  return response === 1 ? 'as_it_is' : 'again';
+}
+
+/** Finishes a change of versions; before anything reads the settings or a plugin. It asks when that fails, and never rejects. */
 export function settleOwnVersions(): Promise<Settled> {
   const { home, packages, settings, plugins, serviceHome } = rooms();
   const service = new ServiceHome(serviceHome, consoleLog);
@@ -63,10 +79,10 @@ export function settleOwnVersions(): Promise<Settled> {
     t: (key, params) => i18n.t(key, params),
     now: () => new Date(),
     log: consoleLog,
-  }).settle();
+  }).settleOrAsk(askStuck);
 }
 
-export function ownVersionsOf({ folder, work, manifests, pluginNames }: OwnVersionWiring): OwnVersionParts {
+export function ownVersionsOf({ folder, work, manifests, pluginNames, isUp }: OwnVersionWiring): OwnVersionParts {
   const { home, packages, settings, serviceHome } = rooms();
   const versions = new OwnVersions({
     home,
@@ -85,7 +101,7 @@ export function ownVersionsOf({ folder, work, manifests, pluginNames }: OwnVersi
     now: () => new Date(),
   });
   const source = new OwnVersionSource({ versions, folder, work, putAside: home.putAside, relaunch: () => app.relaunch(), log: consoleLog });
-  return { source, versions, report: new UpReport(async () => Object.keys((await versions.state()).running.plugins), () => versions.up()) };
+  return { source, versions, report: new UpReport(async () => Object.keys((await versions.state()).running.plugins), isUp, () => versions.up()) };
 }
 
 /** The way back in the Start menu, for a Drey that does not start. Only for the installed Drey, whose uninstaller removes it (`build/installer.nsh`). */
@@ -95,7 +111,7 @@ function layShortcut(home: VersionsHome): void {
     return;
   }
   const link = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${i18n.t('own_versions.shortcut')}.lnk`);
-  const args = helperArguments(home, '-Back').map((part) => (/\s/.test(part) ? `"${part}"` : part)).join(' ');
+  const args = wayBackArguments(home, i18n.t('own_versions.box.may_not_run', { folder: home.packages })).map((part) => (/\s/.test(part) ? `"${part}"` : part)).join(' ');
   if (!shell.writeShortcutLink(link, 'create', { target: POWERSHELL, args, icon: process.execPath, iconIndex: 0 })) {
     consoleLog('the way back could not be put into the Start menu');
   }

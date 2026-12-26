@@ -2,10 +2,11 @@
 import { i18n } from '../../shared/i18n';
 import type { OwnVersionsView, ShownVersion, VersionReceipt } from '../../shared/own-versions';
 import type { UpdaterHandle } from '../updater/updater-handle';
-import { ChangedFileError } from './kept-packages';
+import { causeOf } from './change-cause';
 import type { Offer } from './offer';
 import type { OwnVersions } from './own-versions';
 import { labelOf, pluginLabels, sameSetup, type Setup } from './setup';
+import { UnreadableError } from './version-files';
 import { backText, changedText, noticeText, type BoxText, type RunningWork } from './version-words';
 
 export interface OwnVersionSourceDeps {
@@ -63,7 +64,7 @@ export class OwnVersionSource implements UpdaterHandle {
       return;
     }
     await this.deps.versions.prepare(receipt).catch((error: unknown) => {
-      throw error instanceof ChangedFileError ? new Error(i18n.t('own_versions.problem.changed_file', { version: error.message })) : error;
+      throw new Error(causeOf(error, (key, params) => i18n.t(key, params)), { cause: error });
     });
     this.downloaded.forEach((listener) => listener({ version: labelOf(receipt) }));
   }
@@ -109,13 +110,18 @@ export class OwnVersionSource implements UpdaterHandle {
     return backText({ running, worked, changed: changedText(await versions.changed().catch(() => null)), putAside: this.deps.putAside });
   }
 
-  async accept(): Promise<OwnVersionsView> {
+  async accept(): Promise<OwnVersionsView | null> {
     await this.deps.versions.accept();
     return this.view();
   }
 
-  async view(): Promise<OwnVersionsView> {
-    const { running, worked, possible } = await this.deps.versions.wayBack();
+  /** Null while the notes of the versions cannot be read: Drey said so at its start. */
+  async view(): Promise<OwnVersionsView | null> {
+    const back = await this.deps.versions.wayBack().catch((error: unknown) => (error instanceof UnreadableError ? this.logged(error) : Promise.reject(error)));
+    if (back === false) {
+      return null;
+    }
+    const { running, worked, possible } = back;
     const { receipt, heldBack } = this.offer;
     return {
       folder: this.deps.folder(),
@@ -130,9 +136,13 @@ export class OwnVersionSource implements UpdaterHandle {
 
   /** Runs at the very end of Drey: what goes wrong is told by the Drey that starts again. */
   private async leave(change: () => Promise<boolean>): Promise<void> {
-    const begun = await change().catch((error: unknown) => this.logged(error));
+    let why = i18n.t('own_versions.problem.no_helper');
+    const begun = await change().catch((error: unknown) => {
+      why = `${why}\n\n${causeOf(error, (key, params) => i18n.t(key, params))}`;
+      return this.logged(error);
+    });
     if (!begun) {
-      await this.deps.versions.failed(i18n.t('own_versions.problem.no_helper')).catch((error: unknown) => this.logged(error));
+      await this.deps.versions.failed(why).catch((error: unknown) => this.logged(error));
       this.deps.relaunch();
     }
   }

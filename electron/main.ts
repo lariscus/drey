@@ -46,7 +46,7 @@ import { PluginDialogs } from './plugin-host';
 import { serviceQuitGuard } from './service';
 import { LiveBuilds } from './live/live-builds';
 import { LiveReady } from './live/live-ready';
-import { canInstallOwn, settleOwnVersions } from './own-versions';
+import { canInstallOwn, settleOwnVersions, unreadNotes } from './own-versions';
 
 /**
  * The main process's entry point and composition root: it decides *when*
@@ -140,14 +140,18 @@ async function followOwnVersions({ appConfig }: AppServices, { versions }: NonNu
     }
     begun = chosen();
   });
+  let unread: string | null = null;
   if (begun) {
-    await versions.begin();
-    await versions.noteChanged();
+    await versions.begin().then(() => versions.noteChanged()).catch((error: unknown) => {
+      failed(error);
+      unread = unreadNotes(error);
+    });
   }
-  const problem = await versions.takeProblem();
+  const problem = unread === null ? await versions.takeProblem() : { text: unread, partly: true };
   await shown;
   if (problem !== null) {
-    const box = { type: 'warning' as const, title: 'Drey', message: i18n.t('own_versions.problem.title'), detail: problem, buttons: ['OK'], noLink: true };
+    const title = unread !== null ? 'own_versions.problem.resting' : problem.partly ? 'own_versions.problem.partly' : 'own_versions.problem.title';
+    const box = { type: 'warning' as const, title: 'Drey', message: i18n.t(title), detail: problem.text, buttons: ['OK'], noLink: true };
     const owner = mainWindow.current;
     await (owner === null ? dialog.showMessageBox(box) : dialog.showMessageBox(owner, box));
   }
@@ -331,12 +335,14 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
     };
     // Fail-open 1: nothing (not even the main window's page) loaded in
     // 30 s — show whatever there is and drop the splash.
-    absoluteSplashFailOpen = setTimeout(() => {
-      if (!splashHandoverDone) {
-        logLine('[startup] splash fail-open: 30 s absolute timer fired');
-      }
-      splashHandover();
-    }, 30_000);
+    const watchSplash = (): void => {
+      absoluteSplashFailOpen = setTimeout(() => {
+        if (!splashHandoverDone) {
+          logLine('[startup] splash fail-open: 30 s absolute timer fired');
+        }
+        splashHandover();
+      }, 30_000);
+    };
     // Renderer-fed stages while the splash is up (fire-and-forget sends).
     ipcMain.on(IPC_CHANNELS.startupProgress, (_event, report: StartupProgressReport) => {
       if (splashHandoverDone || report === null || typeof report !== 'object') {
@@ -353,14 +359,15 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
     });
 
     // The last part of an exchange of versions, before anything reads the settings or a plugin (ADR-0165).
+    // It may ask, and the splash is the only window meanwhile: the fail-open would close it, and Drey with it.
     if (canInstallOwn() && app.hasSingleInstanceLock() && (await settleOwnVersions()) === 'underway') {
       splashHandoverDone = true;
-      clearTimeout(absoluteSplashFailOpen);
       await dialog.showMessageBox({ type: 'info', title: 'Drey', message: i18n.t('own_versions.box.underway'), buttons: ['OK'], noLink: true });
       splash.close(); // the last window: closed before the message, it would end Drey without it
       app.quit();
       return;
     }
+    watchSplash();
 
     const built = buildAppServices({
       getMainWindow: () => mainWindow.current,
@@ -371,7 +378,6 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       servedReadOnly: (absolutePath) => externalFiles.servedReadOnly(absolutePath),
       onPluginActivated: ({ id, name, ok, ms, index, total }) => {
         liveReady.pluginActivated(id, ok);
-        services?.ownVersions?.report.pluginActivated(id, ok);
         logLine(
           `[startup] plugin "${id}" ${ok ? 'activated' : 'FAILED'} in ${Math.round(ms)}ms`,
         );

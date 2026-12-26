@@ -5,7 +5,7 @@ import { nameOfVersion, type VersionPart, type VersionReceipt } from '../../shar
 import type { SdkVersion } from '../updater/release-lookup';
 import { copyPackage, filesOfPackage, readPackage, unpackInto, writeFileList } from '../plugin-host';
 import type { PartsToChange, Setup, SetupPlugin } from './setup';
-import { isThere, sha256Of, sha256OfFiles, type VersionDisk } from './version-files';
+import { isThere, readObject, sha256Of, sumOf, sumOfFiles, type VersionDisk } from './version-files';
 
 export interface KeptPackagesDeps {
   /** Where they are kept, closed to agents. */
@@ -17,6 +17,14 @@ export interface KeptPackagesDeps {
   readonly setupCopy: string;
   /** The version a setup program names; null when it names none. */
   readonly versionOf: (program: string) => Promise<string | null>;
+}
+
+export interface KeptPackage {
+  readonly name: string;
+  readonly path: string;
+  readonly files: readonly string[];
+  /** `sha256OfFiles` of them. */
+  readonly sha256: string;
 }
 
 /** A file is not what its receipt, or Drey's own note of it, says. */
@@ -55,19 +63,36 @@ export class KeptPackages {
       if (runs && !(await isThere(to))) {
         await this.asOne(to, (unfinished) => copyPackage(path.join(this.deps.plugins, id), unfinished));
       }
-      plugins[id] = { ...plugin, hash: plugin.hash ?? (await this.hashOf(to).catch(() => null)) };
+      plugins[id] = { ...plugin, hash: plugin.hash ?? (await this.hashOf(to)) };
     }
     return { ...setup, plugins, installer: await this.keepInstaller(setup, runs) };
   }
 
-  /** Whether everything of the setup is kept as it was noted; `parts` says of what. */
+  /** The plugin as it is installed now; null when it is not. */
+  async installed(id: string): Promise<SetupPlugin | null> {
+    const { name, version } = (await readObject(path.join(this.deps.plugins, id, 'plugin.json'))) ?? {};
+    return typeof version === 'string' ? { name: String(name), version, hash: null } : null;
+  }
+
+  /** The kept packages of these plugins, for a helper that cannot look for their files itself. */
+  async contents(setup: Setup, ids: readonly string[]): Promise<readonly KeptPackage[]> {
+    return Promise.all(
+      ids.map(async (id) => {
+        const plugin = setup.plugins[id]!;
+        const at = this.pluginPath(id, plugin);
+        return { name: `${plugin.name} ${plugin.version}`, path: at, files: (await isThere(at)) ? await filesOfPackage(at) : [], sha256: plugin.hash ?? '' };
+      }),
+    );
+  }
+
+  /** Whether everything of the setup is kept as it was noted; `parts` says of what. Only what was read whole and is another file counts as changed. */
   async check(setup: Setup, parts: PartsToChange): Promise<void> {
     if (parts.installer && (setup.installer === null || !(await this.isInstaller(setup.installer)))) {
       throw new ChangedFileError(`Drey ${setup.drey}`);
     }
     for (const id of parts.plugins) {
       const plugin = setup.plugins[id];
-      if (plugin === undefined || plugin.hash === null || (await this.hashOf(this.pluginPath(id, plugin)).catch(() => null)) !== plugin.hash) {
+      if (plugin === undefined || plugin.hash === null || (await this.hashOf(this.pluginPath(id, plugin))) !== plugin.hash) {
         throw new ChangedFileError(plugin === undefined ? id : `${plugin.name} ${plugin.version}`);
       }
     }
@@ -133,11 +158,12 @@ export class KeptPackages {
   }
 
   private async isInstaller({ file, sha256 }: NonNullable<Setup['installer']>): Promise<boolean> {
-    return (await sha256Of(path.join(this.deps.folder, file)).catch(() => null)) === sha256;
+    return (await sumOf(path.join(this.deps.folder, file))) === sha256;
   }
 
-  private async hashOf(folder: string): Promise<string> {
-    return sha256OfFiles(folder, await filesOfPackage(folder));
+  /** Null when the package is not there. */
+  private hashOf(folder: string): Promise<string | null> {
+    return sumOfFiles(folder, () => filesOfPackage(folder));
   }
 
   /** Fills a folder under another name and renames it, so that one with its name is whole. */

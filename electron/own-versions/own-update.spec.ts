@@ -167,7 +167,7 @@ describe('*My versions*', () => {
     quits[0]!.step();
     await service.finishQuit();
     expect(relaunched).toBe(1);
-    expect(await bench.drives().versions.takeProblem()).toBe('The installation could not be started. Nothing was changed.');
+    expect(await bench.drives().versions.takeProblem()).toEqual({ text: 'The installation could not be started. Nothing was changed.', partly: false });
   });
 });
 

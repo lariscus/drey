@@ -4,27 +4,22 @@
  * ready do not count.
  */
 export class UpReport {
-  private readonly failed = new Set<string>();
   private readonly waits = new Set(['window', 'plugins', 'service']);
 
   constructor(
     /** The ids of the plugins that belong to the version. */
     private readonly plugins: () => Promise<readonly string[]>,
+    /** Whether a plugin runs, or is switched off. One that was refused, failed or could not be read does not. */
+    private readonly isUp: (id: string) => boolean,
     private readonly tell: () => Promise<void>,
   ) {}
-
-  pluginActivated(id: string, ok: boolean): void {
-    if (!ok) {
-      this.failed.add(id);
-    }
-  }
 
   /** One of the three is there. */
   async ready(part: 'window' | 'plugins' | 'service'): Promise<void> {
     if (!this.waits.delete(part) || this.waits.size > 0) {
       return;
     }
-    if (!(await this.plugins()).some((id) => this.failed.has(id))) {
+    if ((await this.plugins()).every(this.isUp)) {
       await this.tell();
     }
   }

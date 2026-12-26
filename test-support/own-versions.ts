@@ -120,8 +120,8 @@ export class VersionBench {
     return new Date((this.clock += 1000));
   }
 
-  /** The parts of a running Drey, on this disk. */
-  drives(disk: VersionDisk = versionDisk): { readonly versions: OwnVersions; readonly settle: () => Promise<Settled>; readonly packages: KeptPackages } {
+  /** The parts of a running Drey, on this disk. `read`: the plugins it could read, when that is not what is there. */
+  drives(disk: VersionDisk = versionDisk, read?: readonly PluginManifest[]): { readonly versions: OwnVersions; readonly settle: () => Promise<Settled>; readonly settlement: ChangeSettlement; readonly packages: KeptPackages } {
     const home = new VersionsHome(this.serviceHome, disk);
     const places = { userData: this.userData, serviceHome: this.serviceHome };
     const plugins = path.join(this.userData, 'plugins');
@@ -133,7 +133,7 @@ export class VersionBench {
       cipher: { decrypt: (sealed) => Buffer.from(sealed).toString('utf8').replace(/^\d+:/, '') },
       drey: this.drey, program: path.join(this.root, 'app', 'drey.exe'), log: path.join(this.root, 'drey.log'),
       folder: () => this.folder,
-      manifests: () => Promise.resolve(fs.existsSync(path.join(plugins, 'crew', 'plugin.json')) ? [this.manifest(this.pluginVersion())] : []),
+      manifests: () => Promise.resolve(read ?? (fs.existsSync(path.join(plugins, 'crew', 'plugin.json')) ? [this.manifest(this.pluginVersion())] : [])),
       pluginNames: () => Promise.resolve(new Map([['crew', 'Crew']])),
       shortcut: () => (this.shortcuts += 1),
       now: () => this.now(),
@@ -147,6 +147,6 @@ export class VersionBench {
       },
       t: (key) => key, now: () => this.now(), log: () => undefined,
     });
-    return { versions, packages, settle: () => settlement.settle() };
+    return { versions, packages, settlement, settle: () => settlement.settle() };
   }
 }

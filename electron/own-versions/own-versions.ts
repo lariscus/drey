@@ -13,7 +13,7 @@ import { findOffer, type Offer } from './offer';
 import type { SettingsCopy, SettingsPlaces } from './settings-copy';
 import { partsBetween, plainSetup, sameSetup, withReceipt, type Setup, type SetupPlugin, type VersionChange, type VersionState } from './setup';
 import type { WayBack } from './version-words';
-import { isThere } from './version-files';
+import { isThere, UnreadableError } from './version-files';
 import type { VersionsHome } from './versions-home';
 
 export interface OwnVersionsDeps {
@@ -46,6 +46,8 @@ export interface OwnVersionsDeps {
 export class OwnVersions {
   /** One step at a time: each reads the notes, and writes them back. */
   private turn: Promise<unknown> = Promise.resolve();
+  /** The version whose files are copied already and that waits for the answer. */
+  private coming: VersionReceipt | null = null;
 
   constructor(private readonly deps: OwnVersionsDeps) {}
 
@@ -70,7 +72,7 @@ export class OwnVersions {
       return { receipt: null, heldBack: null };
     }
     const [{ running }, receipts, manifests] = [await this.state(), await this.deps.home.receipts(), await this.deps.manifests()];
-    return findOffer({ receipts, running, manifests, host: hostVersions(this.deps.drey), isThere: ({ file }) => isThere(path.join(folder, file)) });
+    return findOffer({ receipts, running, manifests, host: hostVersions(this.deps.drey), isThere: ({ file }) => isThere(path.join(folder, file)).catch(() => false) });
   }
 
   /** Copies the version to its own place and checks the copy; keeps what runs, so that there is a way back. */
@@ -80,13 +82,15 @@ export class OwnVersions {
       const [major, minor] = (program?.sdk ?? '').split('.').map(Number);
       const host = hostVersions(this.deps.drey);
       await this.deps.packages.takeIn(receipt, this.deps.folder(), program === undefined ? { version: host.drey, sdk: host.sdk } : { version: program.version, sdk: { major: major!, minor: minor! } });
+      this.coming = receipt;
       await this.keepRunning(await this.tracking(receipt));
     });
   }
 
+  /** For what is shown: a way back that cannot be read is none now. */
   async wayBack(): Promise<WayBack & { readonly running: Setup }> {
     const { running, worked } = await this.state();
-    return { running, worked, possible: await this.canReturn(running, worked) };
+    return { running, worked, possible: await this.canReturn(running, worked).catch(onlyUnreadable) };
   }
 
   /** What the owner changed since the version that worked was left; null when that cannot be said. */
@@ -104,7 +108,7 @@ export class OwnVersions {
   async noteChanged(): Promise<void> {
     const { running, worked } = await this.state();
     const { home } = this.deps;
-    const changed = sameSetup(running, worked) ? null : await this.changed();
+    const changed = sameSetup(running, worked) ? null : await this.changed().catch(() => null); // without the names the helper says that they are unknown
     await this.inTurn(() => (changed === null ? home.disk.remove(home.changedSettings) : home.disk.write(home.changedSettings, changedFile(changed))));
   }
 
@@ -136,7 +140,7 @@ export class OwnVersions {
       const worked = sameSetup(state.worked, from) ? { ...from, until: at.toISOString() } : state.worked;
       const way: WayBack = { worked, possible: await this.canReturn(noted, worked) };
       const change = this.changeOf('install', from, noted);
-      await this.lay(this.deps.home.wayBack, wayBackOrder(way.possible ? this.changeOf('back', noted, worked) : null, this.places));
+      await this.lay(this.deps.home.wayBack, await this.orderBack(way.possible ? this.changeOf('back', noted, worked) : null));
       return this.start(change, way);
     });
   }
@@ -151,19 +155,19 @@ export class OwnVersions {
   /** Notes for the next start why a change did not begin. */
   failed(problem: string): Promise<void> {
     return this.inTurn(async () => {
-      await this.deps.home.saveState({ ...(await this.known()), problem });
+      await this.deps.home.saveState({ ...(await this.known()), problem, partly: false });
     });
   }
 
   /** Why the last change was not finished, once: it is told at the start. */
-  takeProblem(): Promise<string | null> {
+  takeProblem(): Promise<{ readonly text: string; readonly partly: boolean } | null> {
     return this.inTurn(async () => {
       const state = await this.deps.home.state();
       if (state === null || state.problem === null) {
         return null;
       }
       await this.deps.home.saveState({ ...state, problem: null });
-      return state.problem;
+      return { text: state.problem, partly: state.partly === true };
     });
   }
 
@@ -214,6 +218,12 @@ export class OwnVersions {
       await home.saveState(first);
       return first;
     }
+    const unread = Object.keys(state.running.plugins).filter((id) => !manifests.some((manifest) => manifest.id === id));
+    for (const id of unread) {
+      if ((await this.deps.packages.installed(id)) !== null) {
+        throw new UnreadableError(id, 'the plugin is there and was not read');
+      }
+    }
     const isThis = (setup: Setup): boolean => setup.drey === drey && Object.entries(setup.plugins).every(([id, { version }]) => manifests.some((manifest) => manifest.id === id && manifest.version === version));
     if (isThis(state.running)) {
       return state;
@@ -250,17 +260,22 @@ export class OwnVersions {
 
   private async layWayBack({ running, worked }: VersionState): Promise<void> {
     const change = (await this.canReturn(running, worked)) ? this.changeOf('back', running, worked) : null;
-    await this.lay(this.deps.home.wayBack, wayBackOrder(change, this.places));
+    await this.lay(this.deps.home.wayBack, await this.orderBack(change));
+  }
+
+  private async orderBack(change: VersionChange | null): Promise<HelperOrder> {
+    const kept = change === null ? [] : await this.deps.packages.contents(change.to, partsBetween(change.from, change.to).plugins);
+    return wayBackOrder(change, kept, this.places);
   }
 
   private lay(file: string, order: HelperOrder): Promise<void> {
     return this.deps.home.disk.write(file, `${JSON.stringify(order, null, 2)}\n`);
   }
 
-  /** At most three versions stay: what runs, what worked, and one that is offered, which comes in later. */
+  /** At most three versions stay: what runs, what worked, and the one that waits for the answer. */
   private async clear({ running, worked }: VersionState): Promise<void> {
     const { home, packages } = this.deps;
-    await packages.clear([running, worked]);
+    await packages.clear([running, worked, ...(this.coming === null ? [] : [withReceipt(running, this.coming, this.deps.now())])]);
     const names = new Set([running, worked].map(({ id }) => id));
     for (const name of await fsp.readdir(home.setups).catch(() => [])) {
       if (!names.has(name)) {
@@ -274,6 +289,13 @@ export class OwnVersions {
     this.turn = next.catch(() => undefined);
     return next;
   }
+}
+
+function onlyUnreadable(error: unknown): false {
+  if (error instanceof UnreadableError) {
+    return false;
+  }
+  throw error;
 }
 
 function installedAs(manifests: readonly PluginManifest[], id: string): readonly (readonly [string, SetupPlugin])[] {

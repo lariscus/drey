@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { createReadStream, promises as fsp } from 'node:fs';
+import { createReadStream, promises as fsp, type Dirent } from 'node:fs';
 import * as path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { retryWhileHeld } from '../safe-file';
@@ -45,6 +45,28 @@ export const versionDisk: VersionDisk = {
   remove: (target) => fsp.rm(target, { recursive: true, force: true }),
 };
 
+/**
+ * A file that is there and does not say what it holds: another program has it, the disk fails, or it is damaged. What it
+ * would say is unknown, so nothing is deleted, overwritten or called good because of it.
+ */
+export class UnreadableError extends Error {
+  constructor(readonly file: string, why: unknown) {
+    super(`${file} cannot be read: ${why instanceof Error ? why.message : String(why)}`, { cause: why });
+  }
+}
+
+/** What `read` answers; null only when `target` is not there. */
+async function known<T>(target: string, read: () => Promise<T>): Promise<T | null> {
+  try {
+    return await retryWhileHeld(read);
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) {
+      return null;
+    }
+    throw new UnreadableError(target, error);
+  }
+}
+
 /** SHA-256 of a file, as small hex. */
 export async function sha256Of(file: string): Promise<string> {
   const hash = createHash('sha256');
@@ -52,19 +74,36 @@ export async function sha256Of(file: string): Promise<string> {
   return hash.digest('hex');
 }
 
-/** The object in a JSON file; null when there is none, or it holds something else. */
+/** The checksum of a file that may not be there: null then. */
+export const sumOf = (file: string): Promise<string | null> => known(file, () => sha256Of(file));
+
+/** The object in a JSON file; null when there is no file. */
 export async function readObject(file: string): Promise<Readonly<Record<string, unknown>> | null> {
-  try {
-    const value: unknown = JSON.parse((await retryWhileHeld(() => fsp.readFile(file, 'utf8'))).replace(/^\uFEFF/, ''));
-    return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-  } catch {
+  const text = await known(file, () => fsp.readFile(file, 'utf8'));
+  if (text === null) {
     return null;
   }
+  let value: unknown;
+  try {
+    value = JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch (error) {
+    throw new UnreadableError(file, error);
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new UnreadableError(file, 'it holds something else');
+  }
+  return value as Record<string, unknown>;
 }
 
-export const isThere = (target: string): Promise<boolean> => fsp.stat(target).then(() => true, () => false);
+export const isThere = async (target: string): Promise<boolean> => (await known(target, () => fsp.stat(target))) !== null;
 
-/** SHA-256 over the names and the bytes of these files of a folder. */
+/** What lies in a folder; empty when there is none. */
+export const entriesOf = async (folder: string): Promise<readonly Dirent[]> => (await known(folder, () => fsp.readdir(folder, { withFileTypes: true }))) ?? [];
+
+/** The sum over a folder of files; null when the folder or one of them is not there. */
+export const sumOfFiles = (folder: string, names: () => Promise<readonly string[]>): Promise<string | null> => known(folder, async () => sha256OfFiles(folder, await names()));
+
+/** SHA-256 over the names and the bytes of these files of a folder. The helper outside Drey counts the same way. */
 export async function sha256OfFiles(folder: string, names: readonly string[]): Promise<string> {
   const hash = createHash('sha256');
   for (const name of names) {

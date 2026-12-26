@@ -38,7 +38,7 @@ flowchart LR
 | `KeptPackages` | whether a copy is the file the receipt names | |
 | `SettingsCopy` | which files are settings | |
 | the helper | when the installer runs, and when it asks | anything about plugins and settings |
-| `ChangeSettlement` | what is left to do when Drey starts after a change | whether there is a change |
+| `ChangeSettlement` | what is left to do when Drey starts after a change, and what is noted when that fails | whether there is a change |
 | `UpReport` | when Drey counts as up: window, plugins and Drey Service | |
 
 ## A version comes in
@@ -95,6 +95,14 @@ The change stands in one file from before Drey ends until the next start has set
 | A cut while the new Drey exchanges plugins or settings | the next start begins again. Every step can be done twice |
 | You start Drey by hand meanwhile | a short message, and it closes. The helper goes on |
 | A kept file was changed | nothing is installed or unpacked, and a sentence says why |
+| The installer breaks off after it removed the old version | a box: install again, go back, or close. The Start menu entry offers the same later |
+| Going back finds the kept package of a plugin changed | the older Drey with its settings, and the newer plugin. That does not count as a version that worked |
+| The start cannot finish the change: the disk is full, or a program holds a file | a box with the cause: try again, or start as it is. Then the change ends, what is really there is noted, and going back stays possible |
+| A note or a kept file cannot be read | Drey says so and leaves everything as it is |
+
+**What cannot be read is unknown.** A file that another program holds for a moment is no missing one and no changed one. So only a file that is not there counts as none, and only a checksum that was read to the end counts as another one. Otherwise nothing is deleted, overwritten or called a version that worked.
+
+Some computers forbid scripts without a signature. There the helper cannot run, *My versions* installs nothing, and the Start menu entry says why.
 
 ## Making a version
 
@@ -115,6 +123,8 @@ The number is `0.10.0-rc.3`: the next minor version and a counter from the recei
 |---|---|---|
 | Only what a receipt names is offered, and it is checked before it runs | Every program can write to the folder | `own-versions.spec.ts`, `helper.process.spec.ts` |
 | Each step can be done twice, each file is written beside its place and renamed | A cut must not leave half of anything | `own-versions.spec.ts` cuts between any two steps |
+| Unknown is not none: a read error stops the step | A held file must not cost the way back | `not-finished.spec.ts` |
+| The helper never ends without a word | It is all there is when Drey does not start | `helper-trouble.process.spec.ts` |
 | Nothing goes back unasked | You may only be waiting for a slow start | `helper.process.spec.ts` |
 | A question names settings, never values | It may be a key | `changed-settings.spec.ts` |
 | The format of a receipt is only added to | Commands of other projects write it | `receipt.spec.ts` |

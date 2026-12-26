@@ -1,6 +1,8 @@
-import { promises as fsp } from 'node:fs';
 import * as path from 'node:path';
-import { isThere, readObject, type VersionDisk } from './version-files';
+import { entriesOf, isThere, readObject, UnreadableError, type VersionDisk } from './version-files';
+
+/** The settings that belong to a version are not kept any more. */
+export class LostSettingsError extends Error {}
 
 /** The list of what a copy holds; written last, so a folder that has it is whole. */
 const LIST = 'copy.json';
@@ -51,8 +53,15 @@ export class SettingsCopy {
 
   /** What a copy holds; null when there is no whole one. */
   async list(folder: string): Promise<CopyList | null> {
-    const { files, installed } = (await readObject(path.join(folder, LIST))) ?? {};
-    return Array.isArray(files) && Array.isArray(installed) ? { files: files.map(String), installed: installed.map(String) } : null;
+    const list = await readObject(path.join(folder, LIST));
+    if (list === null) {
+      return null;
+    }
+    const { files, installed } = list;
+    if (!Array.isArray(files) || !Array.isArray(installed)) {
+      throw new UnreadableError(path.join(folder, LIST), 'it holds something else');
+    }
+    return { files: files.map(String), installed: installed.map(String) };
   }
 
   /**
@@ -62,7 +71,7 @@ export class SettingsCopy {
   async giveBack(folder: string): Promise<void> {
     const list = await this.list(folder);
     if (list === null) {
-      throw new Error(`${folder} holds no whole copy of the settings`);
+      throw new LostSettingsError(`${folder} holds no whole copy of the settings`);
     }
     for (const name of [DREY, ...(await this.pluginIds()).map(pluginFile), ...list.files.filter((file) => file.startsWith('plugins/'))]) {
       await this.giveBackOne(folder, name, list);
@@ -95,7 +104,7 @@ export class SettingsCopy {
 
   /** The folders a plugin may have settings in, built-in ones included. A dot folder belongs to an exchange. */
   private async pluginIds(): Promise<readonly string[]> {
-    const entries = await fsp.readdir(path.join(this.places.userData, 'plugins'), { withFileTypes: true }).catch(() => []);
+    const entries = await entriesOf(path.join(this.places.userData, 'plugins'));
     return entries.filter((entry) => entry.isDirectory() && /^[a-z][a-z0-9-]*$/.test(entry.name)).map(({ name }) => name);
   }
 

@@ -2,9 +2,9 @@ import { promises as fsp } from 'node:fs';
 import * as path from 'node:path';
 import { parseReceipt, RECEIPTS_FOLDER, VERSIONS_FOLDER, type VersionReceipt } from '../../shared/own-versions';
 import type { Setup, VersionChange, VersionState } from './setup';
-import { readObject, versionDisk, type VersionDisk } from './version-files';
+import { readObject, UnreadableError, versionDisk, type VersionDisk } from './version-files';
 
-/** The format of what Drey itself writes here. A file of another one counts as none. */
+/** The format of what Drey itself writes here. A file of another one is a file it cannot read. */
 const FORMAT = 1;
 
 const HELPER_LOCK = 'helper.lock';
@@ -72,7 +72,11 @@ export class VersionsHome {
       await (await fsp.open(path.join(this.folder, HELPER_LOCK), 'r+')).close();
       return false;
     } catch (error) {
-      return (error as NodeJS.ErrnoException).code !== 'ENOENT';
+      const { code } = error as NodeJS.ErrnoException;
+      if (code === 'ENOENT' || code === 'EBUSY') {
+        return code === 'EBUSY';
+      }
+      throw new UnreadableError(path.join(this.folder, HELPER_LOCK), error);
     }
   }
 
@@ -81,31 +85,31 @@ export class VersionsHome {
     return path.join(this.folder, `up-${change}.json`);
   }
 
-  /** Every receipt that can be read. */
+  /** Every receipt that can be read. One that cannot is not offered. */
   async receipts(): Promise<readonly VersionReceipt[]> {
     const folder = path.join(this.folder, RECEIPTS_FOLDER);
     const names = (await fsp.readdir(folder).catch(() => [])).filter((name) => name.endsWith('.json'));
     const read = await Promise.all(
       names.map(async (name) => {
-        const receipt = parseReceipt(await readObject(path.join(folder, name)));
+        const receipt = parseReceipt(await readObject(path.join(folder, name)).catch(() => null));
         return receipt !== null && `${receipt.name}.json` === name ? [receipt] : [];
       }),
     );
     return read.flat();
   }
 
-  async state(): Promise<VersionState | null> {
-    const value = await this.own<VersionState>('state.json');
-    return value !== null && isSetup(value.running) && isSetup(value.worked) && Array.isArray(value.left) ? value : null;
+  /** Null before the first note. */
+  state(): Promise<VersionState | null> {
+    return this.own<VersionState>('state.json', ({ running, worked, left }) => isSetup(running) && isSetup(worked) && Array.isArray(left));
   }
 
   saveState(state: VersionState): Promise<void> {
     return this.save('state.json', state);
   }
 
-  async change(): Promise<VersionChange | null> {
-    const value = await this.own<VersionChange>('change.json');
-    return value !== null && isSetup(value.from) && isSetup(value.to) && /^[a-z0-9-]+$/.test(value.id) ? value : null;
+  /** Null when none is under way. */
+  change(): Promise<VersionChange | null> {
+    return this.own<VersionChange>('change.json', ({ from, to, id }) => isSetup(from) && isSetup(to) && /^[a-z0-9-]+$/.test(id));
   }
 
   saveChange(change: VersionChange): Promise<void> {
@@ -121,8 +125,13 @@ export class VersionsHome {
     return this.disk.write(path.join(this.folder, name), `${JSON.stringify({ format: FORMAT, ...value }, null, 2)}\n`);
   }
 
-  private async own<T>(name: string): Promise<T | null> {
-    const value = await readObject(path.join(this.folder, name));
-    return value?.['format'] === FORMAT ? (value as unknown as T) : null;
+  /** Null only when there is no such file: another one says something Drey does not know. */
+  private async own<T>(name: string, fits: (value: T) => boolean): Promise<T | null> {
+    const file = path.join(this.folder, name);
+    const value = await readObject(file);
+    if (value !== null && (value['format'] !== FORMAT || !fits(value as unknown as T))) {
+      throw new UnreadableError(file, 'it is of another format');
+    }
+    return value as unknown as T | null;
   }
 }

@@ -1,9 +1,8 @@
-import { promises as fsp } from 'node:fs';
 import * as path from 'node:path';
 import { isSealed, type SecretCipher } from '../config-secrets';
 import { nameOfForeignSetting, nameOfSetting } from './setting-names';
 import type { SettingsPlaces } from './settings-copy';
-import { readObject } from './version-files';
+import { entriesOf, readObject } from './version-files';
 
 /** Names only. No value leaves this module. */
 export interface ChangedSettings {
@@ -26,7 +25,7 @@ export interface Comparison {
   readonly nameOfPlugin: (id: string) => string;
 }
 
-/** What the owner changed since a copy was taken, by name. Sealed keys are opened in memory, since a key is sealed anew at each save. */
+/** What the owner changed since a copy was taken, by name; rejects when one of the files cannot be read. Sealed keys are opened in memory, since a key is sealed anew at each save. */
 export async function changedSince({ copy, places, cipher, nameOfPlugin }: Comparison): Promise<ChangedSettings> {
   const settings = new Set<string>();
   const keys = new Set<string>();
@@ -49,8 +48,8 @@ export async function changedSince({ copy, places, cipher, nameOfPlugin }: Compa
 }
 
 async function pluginsWithSettings(folders: readonly string[]): Promise<ReadonlySet<string>> {
-  const names = await Promise.all(folders.map((folder) => fsp.readdir(folder).catch(() => [])));
-  return new Set(names.flat().filter((name) => /^[a-z][a-z0-9-]*$/.test(name)));
+  const names = await Promise.all(folders.map(entriesOf));
+  return new Set(names.flat().map(({ name }) => name).filter((name) => /^[a-z][a-z0-9-]*$/.test(name)));
 }
 
 async function leavesIn(file: string, cipher: Comparison['cipher']): Promise<Leaves> {

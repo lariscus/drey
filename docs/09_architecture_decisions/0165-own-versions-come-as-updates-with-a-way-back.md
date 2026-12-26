@@ -102,6 +102,9 @@ word, and only to a version whose settings were kept.
     good by the next start.
 16. Only one helper runs. A Drey started by hand during a change does not take it over and
     closes again.
+17. What cannot be read is unknown. Then nothing is deleted, overwritten or marked as working,
+    and Drey or the helper says why. A start that cannot finish the change asks: try again, or
+    start as it is.
 
 This is for an installed Drey on Windows. Elsewhere the choice does not appear.
 

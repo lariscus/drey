@@ -1626,7 +1626,9 @@ Below the list are the settings of *Architecture*, *Diagrams*, *Git* and *Tasks*
   the one that **Go back…** leads to. Going back returns the settings to what they were then
   and says which ones you had changed; notes, tickets, chats and unsaved text stay. If a new
   version does not start, a box asks after three minutes whether to go back. The entry
-  *Drey, last version that worked* in the Start menu asks the same at any time.
+  *Drey, last version that worked* in the Start menu asks the same at any time. If Drey
+  cannot finish a change when it starts, it names the cause and lets you try again or start
+  as it is.
 - If a plugin you installed would not run with the new version, the update message
   names it before you download.
 - On Windows, what runs in Drey Service, such as agents, goes on during the installation when the

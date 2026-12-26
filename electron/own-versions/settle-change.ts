@@ -1,9 +1,10 @@
 import { promises as fsp } from 'node:fs';
 import * as path from 'node:path';
 import type { MessageKey } from '../../shared/i18n';
+import { causeOf } from './change-cause';
 import { ChangedFileError, type KeptPackages } from './kept-packages';
 import type { SettingsCopy } from './settings-copy';
-import { partsBetween, type Setup, type VersionChange, type VersionState } from './setup';
+import { partsBetween, plainSetup, type Setup, type SetupPlugin, type VersionChange, type VersionState } from './setup';
 import type { VersionsHome } from './versions-home';
 
 /** How many copies of settings that a way back replaced stay. */
@@ -25,7 +26,10 @@ export interface SettlementDeps {
 }
 
 /** `underway`: an installation is not done yet, so this Drey must not start now. */
-export type Settled = 'nothing' | 'done' | 'dropped' | 'underway';
+export type Settled = 'nothing' | 'done' | 'dropped' | 'underway' | 'as_it_is';
+
+/** What the owner decides when the change cannot be finished. */
+export type StuckAnswer = 'again' | 'as_it_is';
 
 /**
  * Finishes the change of a version at the start of Drey, before it reads a setting or a plugin. The program was exchanged
@@ -34,6 +38,46 @@ export type Settled = 'nothing' | 'done' | 'dropped' | 'underway';
  */
 export class ChangeSettlement {
   constructor(private readonly deps: SettlementDeps) {}
+
+  /** Settles, and asks as long as that fails: a start never ends without a word. `ask` is told the cause. */
+  async settleOrAsk(ask: (cause: string) => Promise<StuckAnswer>): Promise<Settled> {
+    for (;;) {
+      try {
+        return await this.settle();
+      } catch (error) {
+        this.deps.log(`the change is not finished: ${String(error)}`);
+        if ((await ask(causeOf(error, this.deps.t))) === 'as_it_is') {
+          await this.startAsItIs().catch((again: unknown) => this.deps.log(`the change stays for the next start: ${String(again)}`));
+          return 'as_it_is';
+        }
+      }
+    }
+  }
+
+  /**
+   * Drops the change and notes what is really there. Nothing is called working that was not: what was half exchanged is a
+   * setup of its own. Rejects before it drops anything when it cannot tell, and the next start asks again.
+   */
+  private async startAsItIs(): Promise<void> {
+    const { home, packages, drey, now } = this.deps;
+    const change = await home.change().catch(() => null);
+    const state = await home.state();
+    if (state !== null) {
+      const plugins: Record<string, SetupPlugin> = {};
+      for (const id of Object.keys({ ...state.running.plugins, ...change?.from.plugins, ...change?.to.plugins })) {
+        const plugin = await packages.installed(id);
+        if (plugin !== null) plugins[id] = plugin;
+      }
+      const isThis = (setup: Setup): boolean => setup.drey === drey && Object.keys(setup.plugins).length === Object.keys(plugins).length && Object.entries(plugins).every(([id, { version }]) => setup.plugins[id]?.version === version);
+      const found = change === null ? undefined : [change.to, change.from].find(isThis);
+      const whole = change?.kind === 'install' && found !== undefined; // an installation touches no settings
+      const at = now().toISOString();
+      const running = whole ? { ...found, since: found.since ?? at } : { ...(found ?? plainSetup(drey, plugins, now())), id: `as-it-is-${now().getTime()}`, since: at, until: null };
+      const left = whole && found.id === change.to.id && state.worked.id === change.from.id;
+      await home.saveState({ ...state, running, worked: left ? { ...change.from, until: at } : state.worked, problem: null, unreported: change?.id ?? null });
+    }
+    await home.dropChange();
+  }
 
   async settle(): Promise<Settled> {
     const { home } = this.deps;
@@ -56,27 +100,29 @@ export class ChangeSettlement {
       await this.deps.packages.check(change.to, { installer: false, plugins: partsBetween(change.from, change.to).plugins });
     } catch (error) {
       this.deps.log(`own versions: ${String(error)}`);
-      const version = error instanceof ChangedFileError ? error.message : change.to.label;
-      return this.halfDone(change, state, this.deps.t('own_versions.problem.changed_file', { version }));
+      if (!(error instanceof ChangedFileError)) {
+        throw error;
+      }
+      return this.withoutPlugins(change, state, error.message);
     }
-    await this.finish(change, state);
+    await this.finish(change, state, partsBetween(change.from, change.to).plugins);
     return 'done';
   }
 
-  private async finish(change: VersionChange, state: VersionState): Promise<void> {
+  private async finish(change: VersionChange, state: VersionState, plugins: readonly string[], missing?: string): Promise<void> {
     const { home, packages, settings, installPlugin } = this.deps;
     const back = change.kind === 'back';
     const aside = path.join(home.putAside, change.id);
     if (back && (await settings.list(aside)) === null) {
       await settings.take(aside); // once: after a cut these may be the older ones already
     }
-    for (const id of partsBetween(change.from, change.to).plugins) {
+    for (const id of plugins) {
       await installPlugin(id, packages.pluginPath(id, change.to.plugins[id]!));
     }
     const problem = back ? await this.returnSettings(change.to) : null;
-    await home.saveState(this.after(change, state, problem));
+    await home.saveState(missing === undefined ? { ...this.after(change, state, problem), partly: problem !== null } : this.afterPart(change, state, missing));
     await home.dropChange();
-    await this.clearPutAside();
+    await this.clearPutAside().catch((error: unknown) => this.deps.log(`own versions: ${String(error)}`));
   }
 
   private async returnSettings(to: Setup): Promise<string | null> {
@@ -94,19 +140,27 @@ export class ChangeSettlement {
     return { running, worked, left, problem, unreported: id };
   }
 
-  /** The program is the new one already, and a package is not what it was: what is there stays. */
-  private async halfDone(change: VersionChange, state: VersionState, problem: string): Promise<Settled> {
+  /** A package is not what it was. The program may be exchanged already: then its settings go with it, and the plugins that are there stay. */
+  private async withoutPlugins(change: VersionChange, state: VersionState, missing: string): Promise<Settled> {
     if (change.from.drey === change.to.drey) {
-      return this.drop(state, problem);
+      return this.drop(state, this.deps.t('own_versions.problem.changed_file', { version: missing }));
     }
-    const plugins = { ...change.to.plugins, ...change.from.plugins };
-    await this.deps.home.saveState(this.after({ ...change, to: { ...change.to, plugins } }, state, problem));
-    await this.deps.home.dropChange();
+    await this.finish(change, state, [], missing);
     return 'dropped';
   }
 
+  /** The program came and the plugins did not. A way back does not count as the version that worked then. */
+  private afterPart(change: VersionChange, state: VersionState, missing: string): VersionState {
+    const { kind, from, to } = change;
+    const back = kind === 'back';
+    const id = back ? `${to.id}-partly-${this.deps.now().getTime()}` : to.id;
+    const problem = this.deps.t(back ? 'own_versions.problem.back_without' : 'own_versions.problem.came_without', { version: to.label, plugin: missing });
+    const next = this.after({ ...change, to: { ...to, id, plugins: { ...to.plugins, ...from.plugins } } }, state, problem);
+    return { ...next, worked: back ? state.worked : next.worked, partly: true };
+  }
+
   private async drop(state: VersionState, problem: string): Promise<Settled> {
-    await this.deps.home.saveState({ ...state, problem });
+    await this.deps.home.saveState({ ...state, problem, partly: false });
     await this.deps.home.dropChange();
     return 'dropped';
   }
