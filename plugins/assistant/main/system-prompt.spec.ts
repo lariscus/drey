@@ -35,13 +35,14 @@ const joined = (input: SystemPromptInput): string =>
 const prompt = (over: Partial<SystemPromptInput>): string => joined({ ...BASE, ...over });
 
 describe('systemLayers — the assistant’s parts of a note turn’s system message', () => {
-  it('names its parts for the turn manifest: the architect, role, note voice, environment, tools, tool rules, links — a blank one is there to be left out', () => {
+  it('names its parts for the turn manifest: the architect, role, note voice, environment, tools, web, tool rules, links — a blank one is there to be left out', () => {
     expect(systemLayers(BASE).map((layer) => [layer.id, layer.group])).toEqual([
       ['concept-architect', 'identity'],
       ['role', 'identity'],
       ['note-voice', 'identity'],
       ['environment', 'standing'],
       ['tools', 'standing'],
+      ['web', 'standing'],
       ['tool-rules', 'identity'],
       ['links', 'identity'],
     ]);
@@ -51,6 +52,7 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
       ['note-voice', true],
       ['environment', true],
       ['tools', true],
+      ['web', false],
       ['tool-rules', true],
       ['links', true],
     ]);
@@ -124,6 +126,12 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
     expect(text).not.toContain('vault_search');
     expect(text).not.toContain('template_list');
     expect(text.indexOf('You can call these tools')).toBeLessThan(text.indexOf(TOOL_RULES));
+  });
+
+  it('says of the web what holds for this call, also where no tool is attached', () => {
+    const ready = { webSearch: true, webFetch: true, servers: false };
+    expect(prompt({ web: { ready, closed: 'button' } })).toContain('The web: set up, but off for this message');
+    expect(prompt({ web: { ready, closed: null }, tools: { external: ready } })).not.toContain('The web:');
   });
 
   it('names of the external tools only those that are switched on', () => {

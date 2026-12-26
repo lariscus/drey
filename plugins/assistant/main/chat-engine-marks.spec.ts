@@ -122,6 +122,10 @@ describe('M3 and M2: the web and a memory line are refused once the conversation
     bound = true;
     await h.engine.ask(askRequest({ question: 'and then?', chatPath: first.chatPath }));
     expect(h.seen).toEqual([EXTERNAL_BOUND]);
+    // The prompt says the same: no web tool named, and the reason is the private notes, not the button.
+    const prompt = JSON.stringify(h.outbound[h.outbound.length - 1]);
+    expect(prompt).toContain('The web: closed in this conversation, because private notes were read in it');
+    expect(prompt).not.toMatch(/web_search|web_fetch/);
   });
 
   it('a model that may not read Private (a -cloud id), chosen meanwhile, is refused in a bound conversation', async () => {

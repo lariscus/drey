@@ -985,7 +985,8 @@ Both are off at first.
 Once one of them is on, a **globe** appears under the message field. It decides
 for each question: off, and nothing leaves your computer through a tool; on, and
 the Assistant may search, read pages and use your MCP servers. With *Ask every
-time* you see each search before it is sent.
+time* you see each search before it is sent. When an answer needs the web and the
+globe is off, the Assistant says so instead of giving dates or prices from memory.
 
 ### MCP servers for the Assistant
 

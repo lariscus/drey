@@ -22,7 +22,7 @@ A short text goes along (`ridesAlong`): a file of up to 6,000 characters, and up
 
 A text goes along at any length where no tool can fetch it: a tab that was never saved, a file outside the vaults, the note of a review, whose task is about all of it, and everything for a model that cannot use tools. The passage you selected is always text, because it is exactly what you mean. A note sent in full is in the prompt once, with the newest message. In older messages, one line stands in its place.
 
-**The instructions are made for this one request.** They name `web_search` only if the model can really call it now. The same goes for every other tool.
+**The instructions are made for this one request.** They name `web_search` only if the model can really call it now. The same goes for every other tool. If the web is out of reach, they say so in plain words, with the reason.
 
 ## Who takes part
 
@@ -72,6 +72,7 @@ flowchart TB
 | Working with notes (`noteVoice`) | How to write, how to review, when to draw a diagram |
 | Surroundings (`buildDateNote` and the vaults) | The date, the vaults and what is open to the model there |
 | Tools, and rules for them | One line for each kind of tool in this request, and when it asks you first |
+| The web (`webReachText`) | Only when this request cannot search the web: why (the **Web** button is off, nothing is set up, private notes were read, a comment thread or a review, a connection without tools) and how you get there. It names no tool. Without it a model says that Drey cannot search at all, and answers with dates from memory. |
 | Links | How to write a link to a note |
 
 **3. The conversation is read from the chat note** and turned back into messages. If Drey still has a message of yours in memory (`ChatSessions`), it sends the same text again, with one line in place of the note. Otherwise, or if one of its files is now closed to this model, `replayUserTurn` builds the message again. It reads the files anew, and names the long ones that the model can read itself. A model without tools never gets a message that only names a file: it is built again with the text. The model's answers always come from the chat note. Long results of tools are cut to 2,000 characters, with a remark that the tool can be called again. The model's own thinking is not sent again, and an old picture is only mentioned. The full list is on [Conversations](../../../../capabilities/conversations/what-the-model-remembers.md#what-is-sent-again).
