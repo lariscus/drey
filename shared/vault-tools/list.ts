@@ -103,6 +103,25 @@ function summarize(files: readonly string[], base: string): { folders: string[];
   };
 }
 
+/** The files of a tree a call may be told of by their names, but for the folders its access holds back. */
+function nameableFiles(scope: ToolScope, vaultId: string, tree: readonly VaultFileEntry[], folder: string): string[] {
+  return flattenFiles(tree).filter((file) => isUnder(file, folder) && !scope.isProtected(file, vaultId) && !scope.isDenied(file, vaultId));
+}
+
+/** Those of `files` that a listing holds back for where they really lie. */
+function heldOf(vault: ToolVault, scope: ToolScope, vaultId: string, tree: readonly VaultFileEntry[], files: readonly string[]): Promise<ReadonlySet<string>> {
+  const links = linkedFiles(tree);
+  return heldByLinks(vault, vaultId, files.map((path) => ({ path, link: links.has(path) })), scope.linkJudge(vaultId));
+}
+
+/** The files of one vault that fit `pattern`, exactly those `vault_list` names to the same call. */
+export async function filesLike(vault: ToolVault, scope: ToolScope, vaultId: string, pattern: RegExp): Promise<string[]> {
+  const tree = await vault.listFiles(vaultId);
+  const released = nameableFiles(scope, vaultId, tree, '').filter((file) => pattern.test(file) && scope.isReleased(vaultId, file));
+  const held = await heldOf(vault, scope, vaultId, tree, released);
+  return released.filter((file) => !held.has(file));
+}
+
 async function listOne(
   vault: ToolVault,
   scope: ToolScope,
@@ -113,8 +132,7 @@ async function listOne(
   withHeadings: boolean,
 ): Promise<string> {
   const tree = await vault.listFiles(target.id);
-  const links = linkedFiles(tree);
-  const nameable = flattenFiles(tree).filter((file) => isUnder(file, folder) && !scope.isProtected(file, target.id) && !scope.isDenied(file, target.id));
+  const nameable = nameableFiles(scope, target.id, tree, folder);
   // req-817: a file the gate holds back is not listed; its folder is named once at the end. L5: a link is judged by
   // where it really lies, so a junction never shows the names of a folder the gate holds back. M-c: a summarised
   // listing names only the files directly in the folder, so only those are judged; with a pattern its counts would tell
@@ -123,7 +141,7 @@ async function listOne(
   const released = nameable.filter((file) => (pattern === null || pattern.test(file)) && scope.isReleased(target.id, file));
   const summarised = released.length > LIST_MAX_FILES;
   const named = summarised && pattern === null ? released.filter((file) => !(folder === '' ? file : file.slice(folder.length + 1)).includes('/')) : released;
-  const linked = await heldByLinks(vault, target.id, named.map((file) => ({ path: file, link: links.has(file) })), scope.linkJudge(target.id));
+  const linked = await heldOf(vault, scope, target.id, tree, named);
   const all = released.filter((file) => !linked.has(file));
   const gated = gatedSummary(scope, target, nameable.filter((file) => !scope.isReleased(target.id, file) || (pattern === null && linked.has(file))), resolved.labelled);
   const unread = openGaps(scope, target.id, unreadFolders(tree), folder);

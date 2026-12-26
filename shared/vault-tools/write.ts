@@ -12,6 +12,7 @@
 import { applyTextEdits, type AnyEdit } from '../text-edit';
 import { currentText } from './current-text';
 import type { ScopedVault } from './scope';
+import { appendElsewhere } from './namesakes';
 import { fail, ok, plural, refuse, type McpToolResult } from './types';
 import { draftOf } from './suggest';
 import { noteLeft } from './steps';
@@ -176,6 +177,10 @@ export async function vaultWrite(
     return fail(
       `Error: ${path} already exists — nothing was written. Change it with vault_edit, add to it with mode "append", or pick another path.`,
     );
+  }
+  const elsewhere = mode === 'append' && file === null ? await appendElsewhere(ctx.deps.vault, ctx.scope, vault, path) : null;
+  if (elsewhere !== null) {
+    return elsewhere;
   }
   const before = (file === null ? undefined : draftOf(ctx, vault.id, path, file.text)) ?? file?.text ?? '';
   const after =
