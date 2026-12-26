@@ -67,7 +67,9 @@ reads one.
    can reuse the beginning of the prompt.
 6. A guide reaches every model, trusted or not. It names nothing from a folder that is
    private, denied or marked as text from others, and it is made for the vaults of the call.
-   So reading one marks no conversation.
+   So reading one marks no conversation. A further tag prefix the user set is named only when a
+   note that every model may read bears it: a prefix can be the name of a private matter. The
+   prefixes of meetings, people and topics are always named.
 7. What the user typed and names from his notes stand in a block marked as data.
 8. Drey's MCP server offers the same tool. The list stands in the description of the tool.
 
@@ -76,8 +78,11 @@ reads one.
 - A model that does not follow the line still guesses. The prompt tells it when to read, and
   nothing forces it.
 - Reading a guide costs a round, in which the whole prompt is sent again.
-- A tag that stands only in closed folders is missing from the list of the tags in use. The
-  model may then make a second one for the same thing.
+- A tag that stands only in closed folders is missing from the list of the tags in use, and so
+  is a prefix that no open note bears yet. The model may then make a second one for the same
+  thing.
+- Looking for the tags takes three seconds at most. When the time runs out, the guide says that
+  tags may be missing, and leaves out a prefix it has not checked.
 - A program over MCP learns the names of the running plugins, the tag prefixes with their
-  descriptions, and the most used tags of the folders it may read.
+  descriptions as far as rule 6 names them, and the most used tags of the folders it may read.
 - The interface only grows: a plugin that needs it asks for SDK 1.243.

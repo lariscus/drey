@@ -1,11 +1,16 @@
 /**
  * The guide `tags` (ADR-0175): how the owner writes tags, with the prefixes as they are set in Settings, Tags at the
  * moment of reading, and the tags he uses. Prompt text. The prefixes are words the settings page checked against the
- * grammar; his descriptions and the tag names are his, so they stand in a marked block.
+ * grammar; his descriptions and the tag names are his, so they stand in a marked block. A role's prefix is always
+ * named. A further prefix can be the name of a private matter, so it is named only when `openTags` found it.
  */
 import { untrustedBlock } from '../../../shared/llm';
 import type { PluginGuide, TagRoleId, TagRoleStyle, TagStyles } from '../../../shared/plugin-api';
-import type { OpenTags } from './open-tags';
+import type { OpenTags, TagsAsked } from './open-tags';
+
+/** Longest list of what the owner wrote about his prefixes. */
+const WORDS_MAX_CHARS = 3_000;
+const MORE_WORDS = '(there are more than fit here)';
 
 const WHAT = `# Tags
 
@@ -36,10 +41,17 @@ const SHAPES: Readonly<Record<TagRoleId, (prefix: string) => string>> = {
   topic: (p) => `- Topic: #${p}/<topic>, such as #${p}/pricing. Deeper is allowed: #${p}/pricing/discounts.`,
 };
 
+/** The lines that fit into {@link WORDS_MAX_CHARS}. */
+function fitting(lines: readonly string[]): string {
+  let left = WORDS_MAX_CHARS - MORE_WORDS.length;
+  const kept = lines.filter((line) => (left -= line.length + 1) >= 0);
+  return [...kept, ...(kept.length < lines.length ? [MORE_WORDS] : [])].join('\n');
+}
+
 function prefixes({ prefixes: own, roles }: TagPrefixes): string {
   const described = [...roles, ...own].flatMap(({ prefix, description }) => (description === undefined ? [] : [`#${prefix}: ${description}`]));
-  const bare = own.filter(({ description }) => description === undefined).map(({ prefix }) => `#${prefix}`);
-  const words = [...described, ...(bare.length === 0 ? [] : [`without a description: ${bare.join(' ')}`])];
+  const bare = own.flatMap(({ prefix, description }) => (description === undefined ? [`#${prefix}, without a description`] : []));
+  const words = [...described, ...bare];
   return [
     `## The prefixes with a meaning
 
@@ -48,7 +60,7 @@ The owner chooses these prefixes in Settings, Tags, and can change them at any t
 ${roles.map(({ role, prefix }: TagRoleStyle) => SHAPES[role](prefix)).join('\n')}
 
 A tag without one of them is an ordinary tag and just as good.`,
-    ...(words.length === 0 ? [] : [`What the owner wrote about his prefixes, and further prefixes of his own:\n${untrustedBlock('vault', 'Settings, Tags', words.join('\n'))}`]),
+    ...(words.length === 0 ? [] : [`What the owner wrote about his prefixes, and further prefixes of his own:\n${untrustedBlock('vault', 'Settings, Tags', fitting(words))}`]),
   ].join('\n\n');
 }
 
@@ -69,7 +81,7 @@ export type TagPrefixes = Required<Pick<TagStyles, 'prefixes' | 'roles'>>;
 
 export interface TagsGuidePorts {
   readonly styles: () => TagPrefixes;
-  readonly openTags: (vaultIds: readonly string[], signal: AbortSignal) => Promise<OpenTags>;
+  readonly openTags: (asked: TagsAsked, signal: AbortSignal) => Promise<OpenTags>;
 }
 
 export function tagsGuide({ styles, openTags }: TagsGuidePorts): PluginGuide {
@@ -77,8 +89,9 @@ export function tagsGuide({ styles, openTags }: TagsGuidePorts): PluginGuide {
     id: 'tags',
     when: 'how the owner writes #tags, his prefixes for meetings, people and topics, and the tags in use',
     text: async ({ vaultIds, signal }) => {
-      const used = await openTags(vaultIds, signal);
-      return [WHAT, prefixes(styles()), WHERE, WHICH, inUse(used, vaultIds.length > 0)].join('\n\n');
+      const { roles, prefixes: own } = styles();
+      const used = await openTags({ vaultIds, prefixes: own.map(({ prefix }) => prefix) }, signal);
+      return [WHAT, prefixes({ roles, prefixes: own.filter(({ prefix }) => used.prefixes.has(prefix)) }), WHERE, WHICH, inUse(used, vaultIds.length > 0)].join('\n\n');
     },
   };
 }

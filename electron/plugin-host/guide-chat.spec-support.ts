@@ -96,7 +96,7 @@ export async function chatWithGuides({ caps = {}, limitMs }: { readonly caps?: P
   const log: string[] = [];
   const guides = new GuideRegistry((message) => void log.push(message), limitMs);
   const plugins = [{ name: 'Tags', description: 'Colors #tags.', status: 'active' as const }, { name: 'Terminal', description: 'A terminal.', status: 'disabled' as const }];
-  registerDreyGuides(guides, { vaults: () => VAULTS, config: () => DEFAULT_APP_CONFIG, plugins: () => plugins }, ['docs/manual/manual.md']);
+  registerDreyGuides(guides, { vaults: () => VAULTS, access: () => readPoint.access(false), config: () => DEFAULT_APP_CONFIG, plugins: () => plugins }, ['docs/manual/manual.md']);
   const settings = new Map<string, unknown>();
   const ends: Array<() => void> = [];
   const { ctx, handlers } = pluginContext(guides, 'tags', settings, ends);
@@ -149,6 +149,11 @@ export async function chatWithGuides({ caps = {}, limitMs }: { readonly caps?: P
     /** Settings, Tags: stores the roles and announces it, as the page does. */
     setRoles: async (roles: unknown) => {
       settings.set('prefixRoles', roles);
+      await handlers.get('colors-changed')!(undefined);
+    },
+    /** The same for the further prefixes the owner colored. */
+    setPrefixes: async (rows: unknown) => {
+      settings.set('prefixColors', rows);
       await handlers.get('colors-changed')!(undefined);
     },
     switchTagsOff: () => ends.forEach((end) => end()),

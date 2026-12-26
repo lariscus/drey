@@ -51,7 +51,7 @@ const plugin: MainPluginModule = {
     ctx.guides.register(
       tagsGuide({
         styles: () => ({ prefixes, roles }),
-        openTags: (vaultIds, signal) => openTags({ provider: () => ctx.search.queryProvider(), vault: ctx.vault }, vaultIds, signal),
+        openTags: (asked, signal) => openTags({ provider: () => ctx.search.queryProvider(), vault: ctx.vault }, asked, signal),
       }),
     );
 

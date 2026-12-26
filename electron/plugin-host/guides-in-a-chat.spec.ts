@@ -60,10 +60,23 @@ describe('the guide of the tags', () => {
     expect(text).not.toMatch(/secret-illness|denied-salary|from-others|only-in-a-chat|behind-a-link/);
   });
 
+  it('names a further prefix only when a note bears it that every model may read, itself or below it, and says nothing of the others', async () => {
+    const drey = await chatWithGuides();
+    const color = '#aa0000';
+    const open = [{ prefix: 'winter-mode', color, description: 'When it is cold' }, { prefix: 'harbour', color }];
+    const closed = ['secret-illness', 'denied-salary', 'from-others', 'only-in-a-chat', 'behind-a-link', 'borne-nowhere'];
+    await drey.setPrefixes(open);
+    const without = await drey.ask(readTags);
+    expect(without).toContain('#winter-mode: When it is cold\n#harbour, without a description\n');
+    await drey.setPrefixes([...open, ...closed.map((prefix) => ({ prefix, color, description: `About ${prefix}` }))]);
+    expect(await drey.ask(readTags)).toBe(without);
+  });
+
   it('names no tag of a folder to an answer in a comment thread, which has its note alone', async () => {
     const text = await (await chatWithGuides()).ask(readTags, { reply: 'Tag this.' });
     expect(text).toContain('This conversation reaches no folder');
     expect(text).not.toContain('#second-folder');
+    expect(text).toContain('- Person: #p/<name>');
   });
 });
 

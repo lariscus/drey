@@ -60,7 +60,7 @@ The main process part reads the stored prefix colors and roles through these two
 
 ### `tagsGuide` and `openTags`: what a model learns of the tags
 
-`tagsGuide` is the [guide](../assistant/capabilities/tools.md#guides) that a model reads before it writes a tag. It holds the grammar, the shapes of the three roles with the prefixes as they are set at that moment, and rules for choosing a tag. `openTags` adds up to 60 tags in use, the most used first. The index knows the notes of closed folders too, so a tag is named only if the read point finds at least one note with it that every model may read. Chats and drafts do not count. What the owner wrote about a prefix, and the names of the tags, stand in a block marked as data.
+`tagsGuide` is the [guide](../assistant/capabilities/tools.md#guides) that a model reads before it writes a tag. It holds the grammar, the shapes of the three roles with the prefixes as they are set at that moment, and rules for choosing a tag. `openTags` adds up to 60 tags in use, the most used first. The index knows the notes of closed folders too, so a tag is named only if the read point finds at least one note with it that every model may read. Chats and drafts do not count. The same holds for a further prefix the user colored, because it can be the name of a private matter; the prefixes of the three roles are always named. The search ends after three seconds. What is not checked by then is left out, and the guide says that tags may be missing. What the owner wrote about a prefix, and the names of the tags, stand in a block marked as data.
 
 ## Runtime view
 

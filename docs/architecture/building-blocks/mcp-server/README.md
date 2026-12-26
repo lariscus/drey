@@ -137,7 +137,7 @@ The server keeps no sessions and no log of calls.
 
 **The protocol comes from the official SDK.** The cost: a dependency, in return for negotiation of protocol versions ([ADR-0063](../../../09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md)).
 
-**The guides are offered here too.** A program that writes notes should follow the owner's conventions as well. The cost: a caller learns the names of the running plugins, the tag prefixes with their descriptions, and the most used tags of the folders it may read ([ADR-0175](../../../09_architecture_decisions/0175-guides-a-model-reads-when-it-needs-them.md)).
+**The guides are offered here too.** A program that writes notes should follow the owner's conventions as well. The cost: a caller learns the names of the running plugins, the prefixes of meetings, people and topics, and the further prefixes and most used tags of the folders it may read, with the descriptions of the prefixes ([ADR-0175](../../../09_architecture_decisions/0175-guides-a-model-reads-when-it-needs-them.md)).
 
 **Callers are never trusted with Private folders.** Drey cannot know which model stands behind a program `⚠ inferred`. The cost: no program can work on Private notes through Drey ([ADR-0141](../../../09_architecture_decisions/0141-one-read-point.md)).
 
