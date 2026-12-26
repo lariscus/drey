@@ -2,6 +2,8 @@ import TurndownService from 'turndown';
 import { TOOL_RESULT_MAX_CHARS, type ToolSpec } from '../../../shared/llm';
 import { checkAddress, defaultLookup, type AddressLookup } from './address-guard';
 import { fetchBound } from './bound-fetch';
+import type { PdfReader } from '../../../shared/pdf-text';
+import { pdfPage, type PdfPageRun } from './pdf-page';
 
 export { defaultLookup, isLocalName, isPrivateAddress } from './address-guard';
 export type { AddressLookup } from './address-guard';
@@ -84,11 +86,10 @@ export function renderFetched(contentType: string, body: string): string | null 
   return null;
 }
 
+const limitOf = (maxChars: unknown): number => (typeof maxChars === 'number' && maxChars > 0 ? Math.min(HARD_MAX_CHARS, Math.floor(maxChars)) : DEFAULT_MAX_CHARS);
+
 export function capText(text: string, maxChars: unknown): string {
-  const limit =
-    typeof maxChars === 'number' && maxChars > 0
-      ? Math.min(HARD_MAX_CHARS, Math.floor(maxChars))
-      : DEFAULT_MAX_CHARS;
+  const limit = limitOf(maxChars);
   return text.length > limit
     ? `${text.slice(0, limit)}\n[truncated, ${text.length - limit} more characters]`
     : text;
@@ -149,6 +150,8 @@ interface FetchRun {
   readonly fetchFn: typeof fetch;
   readonly lookup: AddressLookup;
   readonly maxChars: unknown;
+  /** Absent: the host reads no PDFs. */
+  readonly pdf?: PdfPageRun;
 }
 
 /** The redirect loop: every hop's address is guarded before anything is fetched from it, and the hop connects to that address. */
@@ -168,6 +171,10 @@ async function fetchFollowing(url: URL, run: FetchRun): Promise<string> {
     const response = await fetchBound(fetchFn, current, init, checked.addresses);
     const hop = nextHop(response, current, url, redirects);
     if (hop === null) {
+      const pdf = response.ok && run.pdf !== undefined ? await pdfPage(response, current, run.pdf) : null;
+      if (pdf !== null) {
+        return pdf;
+      }
       return pageText(response, current, maxChars);
     }
     if (typeof hop === 'string') {
@@ -189,14 +196,25 @@ export async function runWebFetch(
   fetchFn: typeof fetch = fetch,
   lookup: AddressLookup = defaultLookup,
 ): Promise<string> {
+  return runWebFetchBy(args, signal, { fetchFn, lookup });
+}
+
+/** {@link runWebFetch} of a host that reads PDFs too, where it hands in `pdfs`. */
+export async function runWebFetchBy(
+  args: Record<string, unknown>,
+  signal: AbortSignal | undefined,
+  { fetchFn = fetch, lookup = defaultLookup, pdfs }: { readonly fetchFn?: typeof fetch; readonly lookup?: AddressLookup; readonly pdfs?: PdfReader },
+): Promise<string> {
   const url = parseFetchUrl(args['url']);
   if (!(url instanceof URL)) {
     return `Error: ${url.error}`;
   }
   const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
   const deadline = signal !== undefined ? AbortSignal.any([signal, timeout]) : timeout;
+  // A page's marks and the last line come on top of the text.
+  const pdf = pdfs === undefined ? {} : { pdf: { reader: pdfs, args, chars: Math.min(limitOf(args['maxChars']), HARD_MAX_CHARS - 1_000), signal } };
   try {
-    return await fetchFollowing(url, { deadline, fetchFn, lookup, maxChars: args['maxChars'] });
+    return await fetchFollowing(url, { deadline, fetchFn, lookup, maxChars: args['maxChars'], ...pdf });
   } catch (err) {
     if (signal?.aborted) {
       throw err;
