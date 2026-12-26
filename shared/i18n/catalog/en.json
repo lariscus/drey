@@ -1665,6 +1665,7 @@
   "conversation.step.summary.discarded": "{count, plural, one {Discarded # proposal} other {Discarded # proposals}}",
   "conversation.step.mcp_count": "{name} · {count, number}",
   "conversation.step.open": "{count, number} open",
+  "conversation.step.pages": "{count, plural, one {page {from, number}} other {pages {from, number} to {to, number}}}",
   "conversation.thread.no_messages": "No messages yet.",
   "conversation.thread.loading": "Loading …",
   "conversation.target.left": "Message not sent: its chat is no longer open.",

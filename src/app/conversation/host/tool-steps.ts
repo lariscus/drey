@@ -8,6 +8,7 @@
  * `src/app/conversation/`), handed in as `t`.
  */
 import type { MessageKey, MessageParams } from '../../../../shared/i18n';
+import { pagesShown } from '../../../../shared/pdf-text';
 
 /** The catalog's `t`, as `api.i18n.t`. */
 export type Translate = (key: MessageKey, params?: MessageParams) => string;
@@ -137,13 +138,17 @@ function argsOf(raw: unknown): Record<string, unknown> {
   return raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
 }
 
-/** A step's muted meta when its answer has a better one than its first line: `2 open` for a comment read. */
+/** The PDF pages a read showed, or null. */
+const pdfPages = (name: string, result: string): ReturnType<typeof pagesShown> => (name === 'vault_read' || name === 'web_fetch' ? pagesShown(result) : null);
+
+/** A step's muted meta when its answer has a better one than its first line: `2 open` for a comment read, the pages of a PDF. */
 export function stepMeta(t: Translate, name: string, result: string | undefined): string | null {
   if (name === 'vault_comments' && result !== undefined) {
     const open = /(?:—|:) (\d+) threads?/.exec(result);
     return open !== null ? t('conversation.step.open', { count: Number(open[1]) }) : /has no open comments/.test(result) ? t('conversation.step.open', { count: 0 }) : null;
   }
-  return null;
+  const pages = result === undefined ? null : pdfPages(name, result);
+  return pages === null ? null : t('conversation.step.pages', { count: pages.to - pages.from + 1, from: pages.from, to: pages.to });
 }
 
 /** The file name of a call's `path` argument, or null; req-810: a question card's row names its question. */
@@ -167,7 +172,7 @@ export function stepTarget(rawArgs: unknown): string | null {
  */
 export function readNote(name: string, rawArgs: unknown, result: string | undefined): { note: { name: string; text: string; firstLine: number }; meta: string } | null {
   // i18n-ignore: the tool loop's failure prefix, not text on screen
-  if (name !== 'vault_read' || result === undefined || result.startsWith('Error')) {
+  if (name !== 'vault_read' || result === undefined || result.startsWith('Error') || pdfPages(name, result) !== null) {
     return null;
   }
   const lines: string[] = [];
