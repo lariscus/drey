@@ -183,6 +183,9 @@ export class WidgetRegistryService {
     if (this.widgetMap().has(contrib.id)) {
       return refuseTaken(warnInLog, 'panel', contrib.id); // i18n-ignore: a log line's noun
     }
+    if (contrib.icon !== undefined && !isIconName(contrib.icon)) {
+      warnInLog(`panel "${contrib.id}": no icon "${contrib.icon}" in the app's set, its first letter is shown`); // i18n-ignore: a log line
+    }
     this.contribs.set(contrib.id, contrib);
     const { status } = contrib;
     this.pluginWidgets.update((list) => [

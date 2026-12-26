@@ -64,6 +64,7 @@ async function openNotes(ctx: MainPluginContext): Promise<{ vaultId: string; pat
 - **Name a note by `vaultId` and `path` together.** The same path can exist in two folders. Pass the id on to every call: `ctx.vault.read(path, { vaultId })`, `api.documents.open(path, undefined, { vaultId })`.
 - A folder that lies inside another one of the list is listed on its own and left out of the outer one, so no note comes twice.
 - The list changes when the user opens another workspace or changes its folders. Ask again when you need it, and draw anew on `ctx.vault.onChanged`.
+- A folder that cannot be reached now, on a network drive or a disk that is unplugged, is not a deleted one. It is listed with `exists: false`, calls that read it reject, and the folders of a workspace that is not open are not listed at all. Keep what you store about its notes; forget a note only when its folder is there and the note is not.
 - `ctx.vault.listAllVaults()` adds the folders of workspaces that are not open. The user does not see them in Files, so use it only for work that spans all workspaces.
 - Folders whose name begins with a dot are never listed, and `sweepNotes` leaves out what Git ignores.
 

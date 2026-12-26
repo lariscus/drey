@@ -57,6 +57,9 @@ export class PluginViewHost {
     if ('preset' in spec) {
       return this.registerPreset(pluginId, { id, label, preset: spec.preset }, openers.opener);
     }
+    if (spec.icon !== undefined && !isIconName(spec.icon)) {
+      this.log.record('warn', `view "${id}" of plugin "${pluginId}": no icon "${spec.icon}" in the app's set, another one is shown`); // i18n-ignore: a log line
+    }
     const icon = spec.icon !== undefined && isIconName(spec.icon) ? spec.icon : VIEW_GLYPH;
     const remove = this.registry.add({ id, pluginId, label, icon, ...(spec.order !== undefined ? { order: spec.order } : {}), place: placeOf(spec, openers) });
     // A plugin view the owner left open at his last start is active before its plugin registers it:

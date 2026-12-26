@@ -2,6 +2,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
+import { iconNames } from './icon-names.mjs';
 
 const NEEDS = ['esbuild', 'eslint', 'intl-messageformat', 'typescript', 'typescript-eslint'];
 const AT_BUILD = new Set(['esbuild', 'intl-messageformat', 'typescript']);
@@ -11,10 +12,10 @@ const bundle = (repoRoot, entry, outfile) =>
 
 export const writeUseDrey = (repoRoot, kit) => bundle(repoRoot, 'use-drey/use-drey.mjs', path.join(kit, 'use-drey.mjs'));
 
-/** What `plugin-build.mjs` judges a plugin against: this Drey's version and the plugins it brings, with their text areas. */
+/** What `plugin-build.mjs` judges a plugin against: this Drey's version, its icon names and the plugins it brings, with their text areas. */
 export function hostOf(repoRoot, { version }) {
   const manifests = readdirSync(path.join(repoRoot, 'plugins')).filter((id) => id !== 'sample').map((id) => path.join(repoRoot, 'plugins', id, 'plugin.json')).filter(existsSync);
-  return { drey: version, plugins: manifests.map((file) => JSON.parse(readFileSync(file, 'utf8'))).map(({ id, name, textAreas }) => ({ id, name, textAreas })) };
+  return { drey: version, icons: iconNames(repoRoot), plugins: manifests.map((file) => JSON.parse(readFileSync(file, 'utf8'))).map(({ id, name, textAreas }) => ({ id, name, textAreas })) };
 }
 
 /** Writes the package into `folder` and returns its manifest. */

@@ -28,6 +28,14 @@ describe('Rail', () => {
     return event;
   };
 
+  it('says in the log that a rail item names an icon the app does not have', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    view('p', 'a', 'A', 'v', 'no-such-glyph');
+    view('p', 'b', 'B', 'w');
+    expect(warn.mock.calls.map(([line]) => line)).toEqual(['[drey] rail item "p:a": no icon "no-such-glyph" in the app\'s set, another one is shown']);
+    warn.mockRestore();
+  });
+
   const command = (pluginId: string, id: string, label: string, order: number): void => {
     rail.register(pluginId, { id, icon: 'file-text', label, order, opens: { kind: 'command', commandId: `${pluginId}.${id}` } });
   };

@@ -177,6 +177,8 @@ api.backend.on('changed', () => refresh());
 
 `api.settings` in the renderer and `ctx.config` in the main side read and write the same file, your plugin's own `config.json`. `api.appConfig.get()` and `ctx.appConfig.get()` answer the few settings of Drey a plugin may read (`AppSettings`, `MainAppSettings`); only the main side gets keys. A plugin does not write them. The one it can change is the model of the Assistant's connection, with `api.llm.chooseModel`. In main, `ctx.appConfig.onChange` tells you when to read again.
 
+What a `get` answers was not checked against your type: `get<T>` only names what you hope for. The file holds JSON that an older version of your plugin or the user may have written, so check the shape where you read it and fall back to your default. Store plain JSON values only: a `Date` or a `Map` is not one after a restart. `get` answers `undefined` for a key that was never set, and also while the file cannot be read (a `set` then rejects, and nothing is overwritten) or after it was damaged (Drey keeps a copy beside it and tells the user).
+
 ## Between plugins
 
 A plugin never imports another one. What it offers goes through a registry of the base (search, tasks, companion, command runner and so on), or through a command:

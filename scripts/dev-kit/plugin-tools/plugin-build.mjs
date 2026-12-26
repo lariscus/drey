@@ -3,7 +3,7 @@
  * imports, `renderer/index.ts` one ES module, beside them the files both read. What comes out is judged by the code the
  * installer of Drey uses, so what builds is what installs.
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
 import { packageProblems, readManifest } from '../../../electron/plugin-host/package-check';
@@ -11,27 +11,31 @@ import { classifyArchivePath } from '../../../electron/plugin-host/plugin-archiv
 import { TextAreas, checkPluginCatalog } from '../../../electron/plugin-host/plugin-catalog';
 import { hostVersions } from '../../../electron/plugin-host/plugin-requirements';
 import { copyStaticFiles } from '../../plugin-renderer.mjs';
+import { iconWarnings } from './icon-check.mjs';
 
 const SHARED_OPTIONS = { bundle: true, target: 'es2022', sourcemap: true, logLevel: 'silent' };
 
-/** The Drey of the kit: its version and the plugins it brings (`tools-package.mjs` writes the file). */
+/** The Drey of the kit: its version, its icon names and the plugins it brings (`tools-package.mjs` writes the file). */
 const kitHost = () => JSON.parse(readFileSync(new URL('./drey.json', import.meta.url), 'utf8'));
 
 /**
  * Builds the folder `plugin` into `out`, which is replaced; default is `dist/<id>` beside it. Returns id, version and
- * `out`. Throws with every reason Drey would have to refuse it, and leaves no build behind then.
+ * `out`. Throws with every reason Drey would have to refuse it, and leaves no build behind then. What Drey takes and
+ * then shows otherwise than meant is said on stderr and returned as `warnings`.
  */
 export async function buildPlugin({ plugin, out, host = kitHost() }) {
   const manifest = manifestOf(plugin);
   const target = path.resolve(out ?? path.join(plugin, '..', 'dist', manifest.id));
   clear(target, manifest.id);
-  await writeFiles(path.resolve(plugin), target);
+  const sources = await writeFiles(path.resolve(plugin), target);
   const problems = await refusals(target, manifest, host);
   if (problems.length > 0) {
     rmSync(target, { recursive: true, force: true });
     refuse(problems);
   }
-  return { id: manifest.id, version: manifest.version, out: target };
+  const warnings = iconWarnings(sources, host.icons);
+  for (const warning of warnings) console.warn(`Warning: ${warning}`);
+  return { id: manifest.id, version: manifest.version, out: target, warnings };
 }
 
 function refuse(problems) {
@@ -46,7 +50,9 @@ function manifestOf(plugin) {
   return read.manifest;
 }
 
+/** Writes the build and returns the files of the plugin itself that went into its window side. */
 async function writeFiles(plugin, out) {
+  let sources = [];
   mkdirSync(out, { recursive: true });
   cpSync(path.join(plugin, 'plugin.json'), path.join(out, 'plugin.json')); // first, so that a build that fails is known as one
   const [main, renderer] = ['main', 'renderer'].map((side) => path.join(plugin, side, 'index.ts'));
@@ -55,11 +61,22 @@ async function writeFiles(plugin, out) {
     writeFileSync(path.join(out, 'main', 'package.json'), '{ "type": "commonjs" }\n'); // the project around `dist/` may say "module"
   }
   if (existsSync(renderer)) {
-    await build({ ...SHARED_OPTIONS, entryPoints: [renderer], outfile: path.join(out, 'renderer', 'index.js'), platform: 'browser', format: 'esm', plugins: [onlyDrey] });
+    const { metafile } = await build({ ...SHARED_OPTIONS, entryPoints: [renderer], outfile: path.join(out, 'renderer', 'index.js'), platform: 'browser', format: 'esm', plugins: [onlyDrey], metafile: true });
+    sources = ownSources(plugin, Object.keys(metafile.inputs));
     copyStaticFiles(path.join(plugin, 'renderer'), path.join(out, 'renderer'));
   }
   for (const file of ['strings.en.json', 'prompts']) if (existsSync(path.join(plugin, file))) cpSync(path.join(plugin, file), path.join(out, file), { recursive: true });
   if (existsSync(path.join(plugin, 'vendor'))) cpSync(path.join(plugin, 'vendor'), out, { recursive: true });
+  return sources;
+}
+
+/** Of the files a bundle read, those in the plugin's folder: what `@drey/*` brings is not the author's. */
+function ownSources(plugin, inputs) {
+  const root = realpathSync(plugin);
+  return inputs
+    .map((input) => path.resolve(input))
+    .filter((file) => /\.[cm]?[jt]sx?$/.test(file) && existsSync(file))
+    .filter((file) => !path.relative(root, realpathSync(file)).startsWith('..') && !file.includes('node_modules'));
 }
 
 /** Every reason to refuse the built folder, each with its rule and an allowed example. */

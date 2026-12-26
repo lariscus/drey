@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildInfo, runtimeManifest } from './app-build.mjs';
 import { exampleManifest } from './example-manifest.mjs';
+import { iconNames } from './icon-names.mjs';
 import { WHERE_PATHS_LEAD, guidePages, linksInside, replaceSections } from './kit-docs.mjs';
 import { storedFormats } from './manifest.mjs';
 import { closureOf, isLoaded, packagesNamedIn } from './runtime-modules.mjs';
@@ -121,6 +122,14 @@ describe("the kit's guide", () => {
     expect(guide).toContain('## Manifest');
     for (const command of ['npm run use:drey -- <kit> --take', 'npm run try', 'npm run package', 'Panels and plugins → Install…']) expect(pages.get('TUTORIAL.md')).toContain(command);
     for (const [name, text] of pages) if (name !== 'TUTORIAL.md') expect(text).toContain(WHERE_PATHS_LEAD);
+  });
+
+  it('carries the icon names of the app, read from where the app keeps them', () => {
+    const names = iconNames(repoRoot);
+    expect(names).toEqual(expect.arrayContaining(['chevron-right', 'copy', 'link', 'kanban']));
+    const listed = [...pages.get('authoring/icons.md').matchAll(/^- `(.+)`$/gm)].map(([, name]) => name);
+    expect(listed).toEqual([...names].sort());
+    expect(pages.get('authoring/ui.md')).toContain('](icons.md)');
   });
 
   it('shows in its tutorial the example as it is', () => {
