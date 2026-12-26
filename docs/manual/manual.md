@@ -626,7 +626,8 @@ plugins* → *Tasks*.
 
 Write `#tag` anywhere in a note. A tag belongs to the section it stands in, so
 one note can hold several topics. Slashes group tags: `#project/relaunch`. Drey
-suggests tags you already use.
+suggests tags you already use. The Assistant sets tags too, in what it
+[writes for you](#changes).
 
 ### The page of a topic
 
@@ -869,6 +870,12 @@ above the note says how many places changed:
   If you wrote in the same place, Drey shows both texts and asks which one to
   keep.
 - **Done** ends the comparison and leaves the text as it is.
+
+When the Assistant writes a text or reworks one of yours, it also looks for tags
+that help you find the subject again: first one you already use, then a level
+below it, and a new one only when nothing fits. It keeps the tags that are there.
+Its tags are part of the change, so *Changes* shows them and *Undo* takes them
+back. For a corrected word it sets none.
 
 If several requests changed the note, click the count to look at the last one or
 at all of them. In the chat a line names each changed note: click it to open the
