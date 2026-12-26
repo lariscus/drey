@@ -92,6 +92,7 @@ import {
   VaultRegistration,
   VaultStatus,
 } from '../shared/ipc-api';
+import type { OwnVersionsView } from '../shared/own-versions';
 import type { AppliedOps, SidecarOp } from '../shared/review';
 
 /**
@@ -519,6 +520,9 @@ const dreyApi: DreyApi = {
   downloadUpdate: (): Promise<UpdateStatus> => ipcRenderer.invoke(IPC_CHANNELS.updateDownload),
   installUpdate: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.updateInstall),
   openReleasesPage: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.updateOpenReleases),
+  getOwnVersions: (): Promise<OwnVersionsView | null> => ipcRenderer.invoke(IPC_CHANNELS.updateGetOwnVersions),
+  acceptOwnVersion: (): Promise<OwnVersionsView | null> => ipcRenderer.invoke(IPC_CHANNELS.updateAcceptOwnVersion),
+  goBackToOwnVersion: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.updateGoBack),
   onUpdateStatusChanged: (listener: (status: UpdateStatus) => void): (() => void) => {
     // Forward only the payload, never the IpcRendererEvent (ADR-0001).
     const wrapped = (_event: IpcRendererEvent, status: UpdateStatus): void => listener(status);

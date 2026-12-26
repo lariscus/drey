@@ -55,6 +55,7 @@ import {
   WINDOW_ZOOM_STEPS,
   UpdateLinksMode,
   VaultConfig,
+  type UpdateChannel,
   UpdatesConfig,
   WidgetsConfig,
   PluginsConfig,
@@ -566,10 +567,13 @@ function normalizeTemplatesConfig(raw: unknown): TemplatesConfig {
   };
 }
 
+const UPDATE_CHANNELS: readonly UpdateChannel[] = ['stable', 'development', 'own'];
+
 function normalizeUpdates(raw: unknown): UpdatesConfig {
   const source = (raw ?? {}) as Record<string, unknown>;
   return {
-    channel: source['channel'] === 'development' ? 'development' : DEFAULT_UPDATES_CONFIG.channel,
+    channel: UPDATE_CHANNELS.find((channel) => channel === source['channel']) ?? DEFAULT_UPDATES_CONFIG.channel,
+    ownFolder: optionalText(source['ownFolder']) ?? DEFAULT_UPDATES_CONFIG.ownFolder,
     checkOnStartup: bool(source['checkOnStartup'], DEFAULT_UPDATES_CONFIG.checkOnStartup),
     skippedVersion: optionalText(source['skippedVersion']),
   };

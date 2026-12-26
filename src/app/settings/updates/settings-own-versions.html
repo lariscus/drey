@@ -1,0 +1,62 @@
+<!-- i18n: catalog -->
+<app-set-row key="updates.folder" for="updates-folder" [label]="'settings.updates.folder' | t">
+  <p sc-desc class="sc-desc">{{ folderLine[0] }}<strong>{{ 'settings.updates.folder_command' | t }}</strong>{{ folderLine[1] }}</p>
+  <input
+    id="updates-folder"
+    type="text"
+    class="sc-wide"
+    spellcheck="false"
+    autocomplete="off"
+    [placeholder]="'settings.updates.folder_none' | t"
+    [value]="folder()"
+    (change)="onFolder($any($event.target).value)"
+  />
+  <button
+    type="button"
+    class="icon-btn"
+    [title]="'settings.updates.folder_choose' | t"
+    [attr.aria-label]="'settings.updates.folder_choose' | t"
+    (click)="onChoose()"
+  >
+    <app-icon name="folder" />
+  </button>
+</app-set-row>
+
+<app-set-row key="updates.status" [label]="'settings.updates.status' | t">
+  @if (runs(); as line) {
+    <p sc-desc class="sc-desc">{{ line }}</p>
+  }
+  @if (contains(); as line) {
+    <p sc-desc class="sc-desc">{{ line }}</p>
+  }
+  @if (found(); as line) {
+    <p sc-desc class="sc-desc" [class.status-error]="phase() === 'error'">{{ line }}</p>
+  }
+  @if (heldBack(); as line) {
+    <p sc-desc class="sc-desc">{{ line }}</p>
+  }
+  <button type="button" class="ghost" [disabled]="busy() || folder() === ''" (click)="onCheck()">
+    {{ 'settings.updates.check_now' | t }}
+  </button>
+  @if (installable()) {
+    <button type="button" class="primary" (click)="onInstall()">
+      {{ 'settings.updates.install' | t }}
+    </button>
+  }
+</app-set-row>
+
+@if (worked(); as line) {
+  <app-set-row key="updates.worked" [label]="'settings.updates.own.worked' | t">
+    <p sc-desc class="sc-desc">{{ line }}</p>
+    @if (view()?.noWayBack; as why) {
+      <p sc-desc class="sc-desc">{{ why }}</p>
+    } @else if (view()?.worked) {
+      <p sc-desc class="sc-desc">{{ 'settings.updates.own.stays' | t }}</p>
+    }
+    @if (view()?.worked && !view()?.noWayBack) {
+      <button type="button" class="ghost" (click)="update.goBack()">
+        {{ 'settings.updates.own.go_back' | t }}
+      </button>
+    }
+  </app-set-row>
+}

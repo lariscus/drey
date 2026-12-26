@@ -701,8 +701,11 @@ export interface MainPluginContext {
      * saving": resolve `true` to let the close go on, `false` to cancel it
      * (the window stays). A guard may ask the owner itself (`ask`); guards run one after another, the first `false`
      * wins. A guard that throws lets the close go on.
+     *
+     * `ends` (SDK 1.238) asks nobody: it answers in a sentence what of the plugin's would end with Drey now, null when
+     * nothing would. Drey says it before the owner decides on an installation.
      */
-    registerQuitGuard(guard: () => Promise<boolean>): Unsubscribe;
+    registerQuitGuard(guard: () => Promise<boolean>, ends?: () => Promise<string | null>): Unsubscribe;
     /**
      * SDK 1.229: the owner clicked a notification that this plugin's part of Drey Service gave (`ServiceNotice`);
      * `open` is the word it gave with it. Subscribe in `activate`: a click that started Drey is told once every

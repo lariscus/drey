@@ -5,13 +5,13 @@ export const QUIT_WAITS_MS = 5_000;
 
 export interface LastParts {
   /** Null when Drey ends before its services were there. */
-  readonly services: Pick<AppServices, 'mcpHttp' | 'mcpClients' | 'plantuml' | 'vaultWatcher' | 'pluginHost' | 'dreyService' | 'updateService'> | null;
+  readonly services: Pick<AppServices, 'appConfig' | 'mcpHttp' | 'mcpClients' | 'plantuml' | 'vaultWatcher' | 'pluginHost' | 'dreyService' | 'updateService' | 'ownVersions'> | null;
   readonly endRunningClis: () => void;
   readonly shortcuts: { unregisterAll(): void };
   readonly splash: { close(): void } | null;
 }
 
-/** What ends with Drey. Only the plugins and a change given to Drey Service last are waited for, each for its short limit. */
+/** What ends with Drey. Only the plugins, a change given to Drey Service last, and the start of an installation are waited for, each for its short limit. */
 export async function lastSteps({ services, endRunningClis, shortcuts, splash }: LastParts): Promise<void> {
   // The answers that still run end with Drey; the CLIs behind them would not.
   endRunningClis();
@@ -30,5 +30,8 @@ export async function lastSteps({ services, endRunningClis, shortcuts, splash }:
   await left;
   // A confirmed update install runs its installer now (ADR-0074): all
   // windows are gone, the exit prompt already decided over dirty tabs.
-  services?.updateService.finishQuit();
+  if (services?.ownVersions != null && services.appConfig.get().updates.channel === 'own') {
+    await services.ownVersions.versions.noteChanged().catch(() => undefined); // the plugins have saved theirs
+  }
+  await services?.updateService.finishQuit();
 }

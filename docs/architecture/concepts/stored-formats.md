@@ -51,7 +51,7 @@ A plugin does the same for its own data, because the core does not know what is 
 | Rule | Why | Held by |
 |---|---|---|
 | **An old settings file still works.** | An update must not lose the settings. | `app-config.spec.ts` |
-| **Unknown entries of the settings are kept.** | The owner may go back to an older Drey for a while. | `unknown-keys.spec.ts` |
+| **Unknown entries of the settings are kept.** | The owner may go back to an older Drey for a while. [Going back to a version of your own](../capabilities/updating/own-versions.md) returns the settings as well, but tickets, chats and the data of a plugin stay as the newer version wrote them. | `unknown-keys.spec.ts` |
 | **What cannot be understood is copied before it is replaced.** | It may hold the only copy of what the owner has set or typed. | `safe-file.spec.ts`, `plugin-config-store.spec.ts`, `session-backups.spec.ts` |
 | **Unknown entries of a comments file are kept.** | Another program may have written them. | `mrsf-sidecar.spec.ts` |
 | **Files are replaced as a whole**, see [Saving and history](../capabilities/saving.md#how-a-file-is-written). | A power cut would otherwise leave half a file. | explained there |

@@ -659,8 +659,8 @@ export interface VaultHistoryConfig {
 export type UpdateLinksMode = 'ask' | 'always' | 'never';
 export const UPDATE_LINKS_MODES: readonly UpdateLinksMode[] = ['ask', 'always', 'never'];
 
-/** `development`: pre-releases too. */
-export type UpdateChannel = 'stable' | 'development';
+/** `development`: pre-releases too. `own`: the versions the owner makes on this computer (ADR-0165); nothing is asked of GitHub. */
+export type UpdateChannel = 'stable' | 'development' | 'own';
 
 /**
  * Settings category "Updates" (milestone 82, ADR-0074): the in-app update
@@ -671,6 +671,8 @@ export type UpdateChannel = 'stable' | 'development';
 export interface UpdatesConfig {
   /** Which versions Drey looks for: stable releases, or the newest state of any kind. */
   channel: UpdateChannel;
+  /** The folder of the owner's own versions; empty until he chose one. */
+  ownFolder: string;
   /** Look for a newer release on app start (ADR-0074's opt-in ruling). */
   checkOnStartup: boolean;
   /**

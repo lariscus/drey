@@ -267,6 +267,11 @@ export class ConversationTurns {
     }
   }
 
+  /** How many answers are being written. */
+  get runningCount(): number {
+    return this.running.size;
+  }
+
   /** Stop. Returns whether a running turn was aborted; an id not running yet is remembered. */
   cancel(turnId: string): boolean {
     const controller = this.running.get(turnId);

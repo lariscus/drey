@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import type { UpdateStatus } from '../../../shared/ipc-api';
+import type { OwnVersionsView } from '../../../shared/own-versions';
 import { isPrerelease } from '../../../shared/updates';
 import { I18nService } from '../i18n';
 
@@ -24,6 +25,9 @@ export class UpdateService {
    */
   readonly notice = signal<string | null>(null);
 
+  /** The owner's own versions; null while another choice counts, or where Drey cannot install one. */
+  readonly own = signal<OwnVersionsView | null>(null);
+
   private readonly i18n = inject(I18nService);
   private noticeTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -32,8 +36,8 @@ export class UpdateService {
     if (api === undefined) {
       return;
     }
-    api.onUpdateStatusChanged((status) => this.status.set(status));
-    void api.getUpdateStatus().then((status) => this.status.set(status));
+    api.onUpdateStatusChanged((status) => this.take(status));
+    void api.getUpdateStatus().then((status) => this.take(status));
   }
 
   /**
@@ -49,8 +53,30 @@ export class UpdateService {
     });
   }
 
+  /** The owner says that the running version works. */
+  acceptOwn(): void {
+    void window.dreyApi?.acceptOwnVersion().then((own) => this.own.set(own));
+  }
+
+  /** Main asks first; Drey ends when he goes back. */
+  goBack(): void {
+    void window.dreyApi?.goBackToOwnVersion();
+  }
+
+  private take(status: UpdateStatus | null): void {
+    this.status.set(status);
+    if (status?.channel !== 'own') {
+      this.own.set(null);
+    } else if (status.phase !== 'checking') {
+      void window.dreyApi?.getOwnVersions().then((own) => this.own.set(own));
+    }
+  }
+
   /** What "nothing newer" means here: a development state is not the latest version for somebody who looks for stable ones. */
   upToDateText({ channel, currentVersion }: UpdateStatus): string {
+    if (channel === 'own') {
+      return this.i18n.t('settings.updates.own.none');
+    }
     const between = channel === 'stable' && isPrerelease(currentVersion);
     return this.i18n.t(between ? 'settings.updates.status.no_newer_stable' : 'settings.updates.status.up_to_date', { version: currentVersion });
   }

@@ -88,6 +88,7 @@
   "terminal.quit.message": "Quit Drey and end the programs started from the terminal?",
   "terminal.quit.detail": "{n, plural, one {Programs started from one terminal are still running.} other {Programs started from # terminals are still running.}} Their windows close too.",
   "terminal.quit.left": "Left running by a command that has ended: {programs}.",
+  "terminal.quit.ends": "{n, plural, one {A program is running in the terminal. It ends when Drey closes.} other {Programs are running in # terminals. They end when Drey closes.}}",
   "terminal.quit.quit": "Quit",
   "terminal.quit.cancel": "Cancel",
   "terminal.source.builtin": "Built-in",

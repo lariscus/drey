@@ -23,8 +23,11 @@ export interface FoundRelease {
   readonly service: string | null;
 }
 
+/** Own versions are not on GitHub. */
+type GitHubChannel = Exclude<UpdateChannel, 'own'>;
+
 /** The pre-release name of a development state (`0.10.0-dev.20261224.1`) and the library's word for a stable release. */
-const LIBRARY_CHANNEL: Record<UpdateChannel, string> = { stable: 'latest', development: 'dev' };
+const LIBRARY_CHANNEL: Record<GitHubChannel, string> = { stable: 'latest', development: 'dev' };
 
 /** No development state is on GitHub, or only its tag is left. */
 const NOTHING_THERE = ['ERR_UPDATER_NO_PUBLISHED_VERSIONS', 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND'];
@@ -41,7 +44,7 @@ export class ReleaseLookup {
   ) {}
 
   /** The newest release this installation may get, or null when none is newer than what runs. */
-  async newest(channel: UpdateChannel): Promise<FoundRelease | null> {
+  async newest(channel: GitHubChannel): Promise<FoundRelease | null> {
     const stable = await this.look('stable');
     if (channel === 'stable') {
       return stable;
@@ -64,7 +67,7 @@ export class ReleaseLookup {
     }
   }
 
-  private async look(channel: UpdateChannel): Promise<FoundRelease | null> {
+  private async look(channel: GitHubChannel): Promise<FoundRelease | null> {
     this.source.channel = LIBRARY_CHANNEL[channel];
     this.source.allowDowngrade = false; // setting the channel switches it on
     this.source.allowPrerelease = channel === 'development';

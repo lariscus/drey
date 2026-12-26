@@ -1620,6 +1620,15 @@ Below the list are the settings of *Architecture*, *Diagrams*, *Git* and *Tasks*
   *Development* gets the newest state of Drey, which is tested less. With *Stable*
   chosen on a development state, Drey stays on it until a newer stable version is
   out: it never goes back to an older one.
+- *My versions*, on Windows, is for versions of Drey that you build yourself. Drey offers
+  those from the **Folder** you choose and asks GitHub nothing. Before each installation it
+  keeps the running version and your settings. **Mark as working** makes the running version
+  the one that **Go back…** leads to. Going back returns the settings to what they were then
+  and says which ones you had changed; notes, tickets, chats and unsaved text stay. If a new
+  version does not start, a box asks after three minutes whether to go back. The entry
+  *Drey, last version that worked* in the Start menu asks the same at any time. If Drey
+  cannot finish a change when it starts, it names the cause and lets you try again or start
+  as it is.
 - If a plugin you installed would not run with the new version, the update message
   names it before you download.
 - On Windows, what runs in Drey Service, such as agents, goes on during the installation when the

@@ -28,9 +28,9 @@ import { i18n } from '../../shared/i18n';
 import type { PluginHost } from './plugin-host';
 import type { PluginManifest } from '../../shared/plugin-api';
 import type { PluginInstallResult, PluginUninstallResult } from '../../shared/ipc-api';
-import { MAX_ARCHIVE_BYTES, MAX_UNCOMPRESSED_BYTES, classifyArchivePath, readZipEntries, type ArchiveEntry } from './plugin-archive';
+import { MAX_ARCHIVE_BYTES, type ArchiveEntry } from './plugin-archive';
 import { carryOver, writeFileList } from './plugin-data';
-import { packageProblems, readManifest } from './package-check';
+import { readPackage, unpackInto } from './plugin-package';
 import { clearLeftovers, exchange, isPackage, settleExchange, stagingFolder, takeOut } from './plugin-exchange';
 import { hostVersions } from './plugin-requirements';
 
@@ -79,44 +79,11 @@ export class PluginInstaller {
       return err('io', `Could not read "${path.basename(zipPath)}": ${asString(error)}`);
     }
 
-    let entries: ArchiveEntry[];
-    try {
-      entries = [...readZipEntries(archive)];
-    } catch (error) {
-      return err('not-a-zip', `${path.basename(zipPath)}: ${asString(error)}`);
-    }
-
-    // Normalize separators (Windows PowerShell's Compress-Archive writes
-    // backslash entry names), drop archive junk (Finder's __MACOSX and
-    // resource forks, .DS_Store, stray Node module-type markers) and
-    // refuse everything that could leave the plugin folder (zip-slip) or
-    // is malformed.
-    const usable: ArchiveEntry[] = [];
-    for (const entry of entries) {
-      const classification = classifyArchivePath(entry.name);
-      if (classification === 'unsafe') {
-        return err('unsafe-entry', `The package contains an unsafe path: "${entry.name}".`);
-      }
-      if (classification === 'ok') {
-        usable.push({ ...entry, name: entry.name.replace(/\\/g, '/') });
-      }
-    }
-    entries = usable;
-
-    const read = readManifest(entries.find((e) => e.name === 'plugin.json')?.data.toString('utf8'));
-    if ('problem' in read) {
-      return { status: 'error', ...read.problem };
-    }
-    const { manifest } = read;
-    const [problem] = packageProblems(manifest, new Set(entries.map((e) => e.name)), {
+    const read = readPackage(archive, path.basename(zipPath), {
       versions: hostVersions(this.deps.dreyVersion),
       isBuiltin: (id) => this.deps.pluginHost.pluginById(id)?.builtin === true,
     });
-    if (problem !== undefined) {
-      return { status: 'error', ...problem };
-    }
-
-    return this.extract(manifest, entries);
+    return 'problem' in read ? { status: 'error', ...read.problem } : this.extract(read.manifest, read.entries);
   }
 
   /** Moves validated entries into the user root, with what an earlier version saved there. */
@@ -131,17 +98,8 @@ export class PluginInstaller {
     try {
       await settleExchange(userRoot, manifest.id, log);
       await fs.promises.rm(staging, { recursive: true, force: true });
-      await fs.promises.mkdir(staging, { recursive: true });
-      let total = 0;
-      for (const entry of entries) {
-        total += entry.data.length;
-        if (total > MAX_UNCOMPRESSED_BYTES) {
-          return err('too-large', 'The package expands beyond 1 GB.');
-        }
-        const file = path.join(staging, ...entry.name.split('/'));
-        await fs.promises.mkdir(path.dirname(file), { recursive: true });
-        // Linux and macOS start only a file with the execute bit; Windows takes the mode and ignores it.
-        await fs.promises.writeFile(file, entry.data, { mode: entry.executable ? 0o755 : 0o644 });
+      if (!(await unpackInto(staging, entries))) {
+        return err('too-large', 'The package expands beyond 1 GB.');
       }
       const refusal = await this.deps.pluginHost.textRefusal(staging, manifest);
       if (refusal !== null) {
