@@ -584,7 +584,8 @@ export class ChatEngine {
       this.ports.log?.(`the prompt files were not checked for text from others: ${String(error)}`, 'warn');
       return [];
     })) ?? [];
-    await foreign.note([...binding.foreign, ...prompts]).catch(() => Promise.reject(new Error(this.sentence(FOREIGN_UNRECORDED_KEY))));
+    const lessons = await this.lessonsFor(request);
+    await foreign.note([...binding.foreign, ...prompts, ...(lessons?.foreign ?? [])]).catch(() => Promise.reject(new Error(this.sentence(FOREIGN_UNRECORDED_KEY))));
 
     // 2 · The user turn (question + attachment PATHS; bodies ride the
     // message only) is persisted BEFORE the call — a crash leaves a
@@ -598,7 +599,6 @@ export class ChatEngine {
     // D-313's reviews: the engine's own cut of a failed turn names what it appended — as the note reads it back, its
     // trailing link lines moved to the attachments — so a write meanwhile wins and its own turn is always cut.
     const question = request.selection !== undefined ? quoteSelection(request.selection, request.question) : request.question;
-    const lessons = await this.lessonsFor(request);
     const userTurn: ChatNoteTurn = {
       role: 'user',
       at: formatDateTime(new Date()),

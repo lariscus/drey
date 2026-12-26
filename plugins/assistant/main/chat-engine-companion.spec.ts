@@ -304,6 +304,12 @@ describe('what earlier work learned', () => {
     expect(systems(alone)[0]).toBe(String(before[0]!.content).replace('\n\n## The owner\n\nRobert is the owner.', ''));
   });
 
+  it('marks the conversation when one lies in a folder with text from others, before anything is sent (ADR-0152)', async () => {
+    const h = harness({ companion: asking(() => [{ ...LESSON, foreign: 'Notes/mails' }]).companion });
+    await h.engine.ask({ ...ASK, note: CONCEPT_NOTE });
+    expect(parseChatNote([...h.files.values()][0]!).frontmatter.readForeign).toEqual(['Notes/mails']);
+  });
+
   it('records them again only when the ones it sends changed, with the wording of that moment', async () => {
     let lines: EarlierLesson[] = [LESSON];
     const h = harness({ companion: asking(() => lines).companion });

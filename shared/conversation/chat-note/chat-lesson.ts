@@ -37,9 +37,12 @@ export function parseLessons(raw: unknown): ChatLessonMeta[] | undefined {
   return out;
 }
 
-/** What a turn records: the lines it was given where they differ from the ones recorded last, else nothing. */
+const keyOf = ({ text, from }: ChatLessonMeta): string => JSON.stringify([text, from]);
+
+/** What a turn records: the lines it was given where they are others than the ones recorded last, in whatever order; else nothing. */
 export function lessonsToRecord(turns: readonly { readonly meta: { readonly lessons?: readonly ChatLessonMeta[] } }[], given: readonly ChatLessonMeta[]): { lessons?: ChatLessonMeta[] } {
   const last = [...turns].reverse().find((turn) => turn.meta.lessons !== undefined)?.meta.lessons ?? [];
-  const same = last.length === given.length && last.every((one, i) => one.text === given[i]!.text && one.from === given[i]!.from);
+  const known = new Set(last.map(keyOf));
+  const same = last.length === given.length && given.every((one) => known.has(keyOf(one)));
   return same ? {} : { lessons: [...given] };
 }

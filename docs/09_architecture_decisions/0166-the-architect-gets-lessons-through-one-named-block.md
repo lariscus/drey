@@ -71,9 +71,14 @@ makes one block of the answer, and writes down what it gave.
 5. It is taken by this one name. No other part of the companion comes along.
 6. No plugin, no lessons, or an error: there is no block, and the prompt does not mention it.
 7. The chat note records the lines of the block with the question they were sent with. It
-   records them again only when they differ from the ones before. The chat shows them there
-   as *Given 2 memories*.
+   records them again only when they are others than the ones before, in whatever order. The
+   chat shows them there as *Given 2 memories*.
 8. Several lines of a lesson become one, so that none can look like a heading of the prompt.
+9. A lesson can name the folder with text from others that it lies in
+   ([ADR-0152](0152-a-change-is-asked-after-text-from-others.md)). The conversation it is given to is marked with it, as
+   for a prompt from such a folder.
+10. The order and the limit are one function (`lessonsWithin`) that the plugin can call too, to
+    tell the user which of his lines do not fit.
 
 ## Consequences
 

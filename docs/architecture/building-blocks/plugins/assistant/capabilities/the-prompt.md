@@ -68,7 +68,7 @@ flowchart TB
 | Architect (`conceptArchitect`) | Who is speaking on a concept note, and how a concept is worked out. Its last step, building, goes along only while `build` is offered. |
 | Role | What this conversation is: a question about a note or a question without one. In a review (`REVIEW_SYSTEM`) it says who is speaking: the reviewer of this document. |
 | Your instructions | Only for the architect and the reviewer: what you wrote on your page in Crew for everybody who writes for you. In the other cases it is among the companion's parts. |
-| What earlier work learned (`lessonsBlock`) | Only on a concept note, for the architect and the reviewer, and only where a plugin has such lines: at most 20 lines and 1,000 tokens, yours first, then the most used, then the newest. Of the companion nothing else comes along. |
+| What earlier work learned (`lessonsBlock`) | Only on a concept note, for the architect and the reviewer, and only where a plugin has such lines: at most 20 lines and 1,000 tokens, yours first, then the most used, then the newest (`lessonsWithin`). If one lies in a folder with text from others, the chat is marked with that folder. Of the companion nothing else comes along. |
 | Working with notes (`noteVoice`) | How to write, how to review, when to draw a diagram |
 | Surroundings (`buildDateNote` and the vaults) | The date, the vaults and what is open to the model there |
 | Tools, and rules for them | One line for each kind of tool in this request, and when it asks you first |

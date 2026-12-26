@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MEMORY_BODY_MAX,
   MEMORY_INDEX_MAX_CHARS,
   MEMORY_INDEX_MAX_LINES,
   entryOfDraft,
@@ -37,6 +38,13 @@ describe('the workspace memory format (req-701)', () => {
     const entry = parseMemoryEntry('note', 'Run the build twice.\nThe first one warms the cache.', '2026-12-07');
     expect(entry.title).toBe('Run the build twice.');
     expect(entry.source).toEqual({ kind: 'owner', date: '2026-12-07' });
+  });
+
+  it('cuts a long text of a session between characters, and reads a long file whole', () => {
+    const long = `${'x'.repeat(MEMORY_BODY_MAX - 2)}\u{1F600}and more`;
+    const cut = entryOfDraft('x', { ...draft, body: long }).body;
+    expect(cut).toBe(`${'x'.repeat(MEMORY_BODY_MAX - 2)}…`);
+    expect(parseMemoryEntry('x', `---\ntitle: T\n---\n\n${long}\n`, '2000-01-01').body).toBe(long);
   });
 
   it('names for whom an insight is, and a file that does not stays as it was (ADR-0166)', () => {

@@ -1,5 +1,5 @@
 import { parseDocument, stringify as stringifyYaml } from 'yaml';
-import { MEMORY_ROLES, MEMORY_TITLE_MAX, NO_USE, memoryBody, memoryLine, type MemoryAuthor, type MemoryEntry, type MemoryRole, type MemorySource, type MemoryUse } from './memory-entry';
+import { MEMORY_ROLES, MEMORY_TITLE_MAX, NO_USE, memoryBody, memoryLine, memoryText, type MemoryAuthor, type MemoryEntry, type MemoryRole, type MemorySource, type MemoryUse } from './memory-entry';
 import { frontmatterBlock } from '../../../../shared/frontmatter-end';
 import { headerProblem, valuesAsWritten } from '../../../../shared/frontmatter-problem';
 
@@ -48,7 +48,8 @@ function rolesOf(data: Record<string, unknown>): { roles?: readonly MemoryRole[]
 /**
  * Reads one insight file (`<id>.md`): YAML frontmatter and the text as body. Tolerant: a file without
  * frontmatter is an insight whose title is its first line; a missing date reads as `fallbackDate`. One whose
- * frontmatter does not read is told by its body alone and never written back (`MemoryFolder`).
+ * frontmatter does not read is told by its body alone and never written back (`MemoryFolder`). A text over the cap is
+ * read whole, so that writing the file again for another reason cuts nothing.
  */
 export function parseMemoryEntry(id: string, raw: string, fallbackDate: string): MemoryEntry {
   const bare = raw.replace(/^\uFEFF/, '');
@@ -56,7 +57,7 @@ export function parseMemoryEntry(id: string, raw: string, fallbackDate: string):
   const doc = block === null || headerProblem(block.yaml) !== null ? null : parseDocument(block.yaml);
   const data = (doc?.toJS() ?? {}) as Record<string, unknown>;
   const words = (doc === null ? {} : (valuesAsWritten(doc) ?? {})) as Record<string, unknown>;
-  const body = memoryBody(block === null ? raw : bare.slice(block.end));
+  const body = memoryText(block === null ? raw : bare.slice(block.end));
   const title = memoryLine(text(words['title']) || (body.split('\n')[0] ?? '') || id, MEMORY_TITLE_MAX);
   const extra = Object.fromEntries(Object.entries(data).filter(([key]) => !KNOWN.has(key)));
   const updated = day(data['updated']);

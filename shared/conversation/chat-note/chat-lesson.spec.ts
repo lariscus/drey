@@ -21,6 +21,9 @@ describe('what earlier work learned, in the chat note (ADR-0166)', () => {
     expect(lessonsToRecord([], [])).toEqual({});
     expect(lessonsToRecord([], given)).toEqual({ lessons: given });
     expect(lessonsToRecord([turn({ lessons: given }), turn({})], given)).toEqual({});
+    const two = [...given, { text: 'b', from: FROM }];
+    expect(lessonsToRecord([turn({ lessons: two })], [...two].reverse())).toEqual({});
+    expect(lessonsToRecord([turn({ lessons: two })], [given[0]!, { text: 'c', from: FROM }])).toMatchObject({ lessons: [{}, { text: 'c' }] });
     expect(lessonsToRecord([turn({ lessons: given })], [])).toEqual({ lessons: [] });
     expect(lessonsToRecord([turn({ lessons: [] })], [])).toEqual({});
   });

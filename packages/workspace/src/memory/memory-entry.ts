@@ -96,13 +96,18 @@ export const NO_USE: MemoryUse = { used: 0, useful: 0 };
 /** One line, trimmed and cut to `max` characters (an ellipsis marks a cut). */
 export function memoryLine(text: string, max: number): string {
   const line = text.replace(/\s+/g, ' ').trim();
-  return line.length <= max ? line : `${line.slice(0, max - 1).trimEnd()}…`;
+  return cutTo(line, max);
 }
 
-/** The text, trimmed, line ends normalized, cut to {@link MEMORY_BODY_MAX}. */
-export function memoryBody(text: string): string {
-  const body = text.replace(/\r\n/g, '\n').trim();
-  return body.length <= MEMORY_BODY_MAX ? body : `${body.slice(0, MEMORY_BODY_MAX - 1).trimEnd()}…`;
+/** The text, trimmed, line ends normalized; as long as it is. */
+export const memoryText = (text: string): string => text.replace(/\r\n/g, '\n').trim();
+
+/** The same, cut to {@link MEMORY_BODY_MAX}: what a session stores. */
+export const memoryBody = (text: string): string => cutTo(memoryText(text), MEMORY_BODY_MAX);
+
+/** `text` within `max` characters, an ellipsis for what is cut; never between the two halves of one character. */
+function cutTo(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd()}…`;
 }
 
 /** `<date>-<slug of the title>`, unique against `taken` (`-2`, `-3`, …). */

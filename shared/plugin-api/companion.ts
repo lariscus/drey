@@ -59,6 +59,8 @@ export interface EarlierLesson {
   readonly used: number;
   /** `YYYY-MM-DD`, the day it was stored. */
   readonly date: string;
+  /** The folder with text from others it lies in (ADR-0152), as the owner reads its name; the conversation it is given to is marked with it. Absent = none. */
+  readonly foreign?: string;
 }
 
 /**

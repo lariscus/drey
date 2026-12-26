@@ -59,6 +59,7 @@ export { BUILT_IN_CREDENTIAL_FOLDERS, BUILT_IN_DENIED_FOLDERS, BUILT_IN_DENIED_S
 export { RUN_DENY_NAMES, RUN_DENY_UNLESS_SOURCE, runDenyFormsOf, type RunDenyForms } from './deny/run-forms';
 export * from './memory/memory-entry';
 export { entryOfDraft, parseMemoryEntry, serializeMemoryEntry } from './memory/memory-file';
+export * from './memory/memory-lessons';
 export { MEMORY_INDEX_HEAD, memoryIndexLine, memoryIndexOf, type MemoryIndex } from './memory/memory-index';
 export { daysBetween, isFreshMemory, isUnusedMemory, memoryOrder, overCapMemory } from './memory/memory-rank';
 export { MEMORY_DREAM_LOG_MAX, archivedMemory, dreamDue, newSinceDream, parseDreamLog, serializeDreamLog, type MemoryArchiveWhy, type MemoryDreamRecord } from './memory/memory-dream';
