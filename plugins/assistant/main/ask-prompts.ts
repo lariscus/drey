@@ -25,8 +25,14 @@ For a change you ALWAYS return the whole document, not just the changed part.
 Use the Change form ONLY when the owner explicitly asks you to modify, add to or rewrite the document. Everything else is a Question, including a short confirmation or follow-up to your own previous reply ("yes, do that", "go ahead"): continue what you offered there (look it up with your tools if you have any) and answer in prose. Never put an answer, a list or a lookup result into the document unless the owner asked for it to be written there.
 Earlier turns of this conversation are shown as plain text; these two reply forms still apply.`;
 
+/** What the owner's message may hold, where the call changes the document alone, and where it changes other files too. */
+const ASKS_OF_DOCUMENT =
+  'The owner asks questions about it, orders changes to it, or does both in one message. Further files may be attached below the document; treat them as read-only reference for this reply.';
+const ASKS_OF_FILES =
+  'The owner asks questions, gives orders, or does both in one message; an order can also be about another file. Further files may be attached below the document: they are for reference, and you change one only when he orders it.';
+
 const WRITTEN =
-  'Your change is written into the document at once. Drey itself shows the owner which places differ and lets him take back each of them, so do not describe, mark or list what you changed in the document, and give no reasons unless he asks. When the changes are made, answer in one sentence; never repeat the document in your reply.';
+  'Your change is written into the document at once. Drey itself shows the owner which places differ and lets him take back each of them, so do not describe, mark or list what you changed in the document, and give no reasons unless he asks. When the changes are made, say so in one sentence and answer what he asked besides; never repeat the document in your reply.';
 
 const WAITS =
   'Your changes are not written into the document: each call waits as one change, with your why (which part it is about, what is wrong, why it matters, what your wording changes), that the owner accepts or rejects as a whole. Everything that changes for the same reason goes into one call; another reason is another call. Make every change the owner asked for; a later edit builds on your earlier ones. When the changes are made, say in one or two sentences what you changed; never repeat the document in your reply.';
@@ -38,13 +44,14 @@ const WAITS =
  * above stays the protocol for a call without tools.
  */
 // ADR-0174: what the owner asks for in the conversation is written; the answer to his reply in a comment thread proposes (`waits`).
-export function askToolsSystem(path: string, named = false, waits = false): string {
+// `others`: the call may change other files too.
+export function askToolsSystem(path: string, named = false, waits = false, others = false): string {
   const where = named
     ? 'The message names it without its text: read what you need of it with vault_read before you say anything about it or change it. What you read earlier in this conversation may be older than the document.'
     : 'Its current text is in the message.';
-  return `This conversation is about a Markdown document: \`${path}\`. ${where} The owner either asks a question about it or gives an instruction to change it. Further files may be attached below the document; treat them as read-only reference for this reply.
+  return `This conversation is about a Markdown document: \`${path}\`. ${where} ${others ? ASKS_OF_FILES : ASKS_OF_DOCUMENT}
 
-- Question (answer only, change nothing): answer in plain prose. No JSON, no code fences around the answer.
+- Question: answer in plain prose, and change nothing for it. No JSON, no code fences around the answer.
 - Change: call vault_edit with the document's path and replace exactly the text that has to change, all of it in as few calls as you can. A long passage or a table cell you name (its first and last words, or its row and column) instead of copying it; a short piece you copy into old_text character for character, never from memory. When a call does not fit, the error says why and shows what stands there: correct it and retry. Use vault_write with mode "overwrite" only to restructure the whole document. ${waits ? WAITS : WRITTEN}
 
 Change the document ONLY when the owner asks you to modify, add to or rewrite it, or when he agrees to a change of the document you offered ("yes, do that", "go ahead"): then make that change. A confirmation of anything else (look something up, explain more) is a Question: continue what you offered there and answer in prose. Never put an answer, a list or a lookup result into the document unless the owner asked for it to be written there.
@@ -62,6 +69,18 @@ export const ASK_ANSWER_SYSTEM = `This conversation is about the owner's notes, 
 Answer in plain prose. No JSON, no code fences around the answer.
 
 Earlier turns of this conversation are shown as plain text; this reply form still applies.`;
+
+/** {@link ASK_SYSTEM} for a document the vault tools cannot reach (a file outside the vaults), in a call that may change notes. */
+export const ASK_WRITES_SYSTEM = ASK_SYSTEM.replace(
+  'treat them as read-only reference for this reply.',
+  'they are for reference, and you change one only when the owner orders it. An order about another file is carried out with the tools, before you reply in one of the two forms.',
+);
+
+/** {@link ASK_ANSWER_SYSTEM} where the call may change notes: a file in the message is then no reason to leave an order undone. */
+export const ASK_ANSWER_WRITES_SYSTEM = ASK_ANSWER_SYSTEM.replace(
+  'Files in the message are read-only context for this reply.',
+  'Files in the message are for reference, and you change one only when the owner orders it.',
+);
 
 /**
  * req-698 (D11): the role of a review pass from *Review* — a fresh call in a new chat, so there is no earlier

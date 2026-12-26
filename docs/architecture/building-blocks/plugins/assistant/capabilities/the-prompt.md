@@ -72,6 +72,7 @@ flowchart TB
 | Working with notes (`noteVoice`) | How to write, how to review, when to draw a diagram |
 | Surroundings (`buildDateNote` and the vaults) | The date, the vaults and what is open to the model there |
 | Tools, and rules for them | One line for each kind of tool in this request, and when it asks you first |
+| Orders (`ordersRule`) | Only when this request can change something, and not in a comment thread or a review: every order in the message is carried out before the answer ends, and *add this* with a file named beside it goes into that file. Without it a model takes such an order for a remark. |
 | The web (`webReachText`) | Only when this request cannot search the web: why (the **Web** button is off, nothing is set up, private notes were read, a comment thread or a review, a connection without tools) and how you get there. It names no tool. Without it a model says that Drey cannot search at all, and answers with dates from memory. |
 | Guides (`guideLayer`) | One line for each [guide](tools.md#guides) the model can read, and when to read one before it answers. Only when `guide_read` goes along |
 | Links | How to write a link to a note |
