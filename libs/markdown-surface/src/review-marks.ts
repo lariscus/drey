@@ -66,17 +66,20 @@ export interface ReviewMarksConfig {
 export const setReviewMarks = StateEffect.define<readonly ReviewMark[]>();
 /** Makes one mark the active one (`null`: none). */
 export const setActiveReviewMark = StateEffect.define<string | null>();
+/** Marks the thread whose card the pointer rests on (`null`: none). Its look never moves a line: the pointer crosses cards on its way. */
+export const setHoveredReviewMark = StateEffect.define<string | null>();
 /** Sets how the text shows its comments and changes (req-831). */
 export const setReviewMarkup = StateEffect.define<ReviewMarkup>();
 
 export interface ReviewMarksState {
   readonly marks: readonly ReviewMark[];
   readonly active: string | null;
+  readonly hovered: string | null;
   readonly markup: ReviewMarkup;
 }
 
 /** The state before any mark: Simple markup, nothing active. */
-const NO_MARKS: ReviewMarksState = { marks: [], active: null, markup: 'simple' };
+const NO_MARKS: ReviewMarksState = { marks: [], active: null, hovered: null, markup: 'simple' };
 
 /** Whether the lane stands in `state`: the column has room (`reviewLaneRoom`), a thread or a composer is open or shown, and the markup is not hidden. */
 export const laneShownIn = (state: EditorState): boolean => {
@@ -88,7 +91,7 @@ export const laneShownIn = (state: EditorState): boolean => {
 export const reviewMarksField = StateField.define<ReviewMarksState>({
   create: () => NO_MARKS,
   update(value, tr) {
-    let { marks, active, markup } = value;
+    let { marks, active, hovered, markup } = value;
     if (tr.docChanged) {
       marks = marks.map((mark) => {
         const from = tr.changes.mapPos(mark.from, 1);
@@ -103,11 +106,14 @@ export const reviewMarksField = StateField.define<ReviewMarksState>({
         marks = effect.value.every((mark) => mark.to <= end) ? effect.value : effect.value.filter((mark) => mark.to <= end);
       } else if (effect.is(setActiveReviewMark)) {
         active = effect.value;
+      } else if (effect.is(setHoveredReviewMark)) {
+        hovered = effect.value;
       } else if (effect.is(setReviewMarkup)) {
         markup = effect.value;
       }
     }
-    return marks === value.marks && active === value.active && markup === value.markup ? value : { marks, active, markup };
+    const same = marks === value.marks && active === value.active && hovered === value.hovered && markup === value.markup;
+    return same ? value : { marks, active, hovered, markup };
   },
   provide: (field) => [
     EditorView.decorations.from(field, decorationsOf),
@@ -145,12 +151,13 @@ class AcceptedWidget extends WidgetType {
   constructor(
     private readonly text: string,
     private readonly id: string,
+    private readonly className: string,
   ) {
     super();
   }
 
   override eq(other: AcceptedWidget): boolean {
-    return other.text === this.text && other.id === this.id;
+    return other.text === this.text && other.id === this.id && other.className === this.className;
   }
 
   /** CodeMirror leaves a widget's events alone by default; a click on the text a change puts in is a click on the change. */
@@ -160,7 +167,7 @@ class AcceptedWidget extends WidgetType {
 
   toDOM(): HTMLElement {
     const span = document.createElement('span');
-    span.className = 'cm-review-accepted';
+    span.className = this.className;
     span.textContent = this.text;
     span.dataset['reviewId'] = this.id;
     return span;
@@ -175,7 +182,8 @@ function decorationsOf(state: ReviewMarksState): DecorationSet {
       continue;
     }
     const active = mark.id === state.active;
-    const on = active ? ' cm-review-active' : '';
+    const hovered = mark.id === state.hovered;
+    const on = active || hovered ? ' cm-review-active' : '';
     const attributes = { 'data-review-id': mark.id };
     if (mark.kind === 'comment') {
       if (mark.to > mark.from) {
@@ -187,19 +195,21 @@ function decorationsOf(state: ReviewMarksState): DecorationSet {
     const tracked = mark.tracked === true ? ' cm-review-tracked' : '';
     const proposed = mark.proposed ?? '';
     const replaces = mark.to > mark.from && mark.insert !== true;
-    // Simple markup: the text reads as it would be with the change accepted, until its card is the active one.
+    // Simple markup: the text reads as it would be with the change accepted, until its card is the active one. The
+    // pointer on the card only frames the new words: the old ones beside them would move every line below.
     const accepted = simple && !active;
+    const acceptedClass = `cm-review-accepted${hovered ? ' cm-review-hovered' : ''}`;
     if (replaces) {
       ranges.push(
         accepted
-          ? Decoration.replace(proposed === '' ? {} : { widget: new AcceptedWidget(proposed, mark.id) }).range(mark.from, mark.to)
+          ? Decoration.replace(proposed === '' ? {} : { widget: new AcceptedWidget(proposed, mark.id, acceptedClass) }).range(mark.from, mark.to)
           : Decoration.mark({ class: `cm-review-delete${tracked}${on}`, attributes }).range(mark.from, mark.to),
       );
     }
     if (proposed !== '' && !(accepted && replaces)) {
       // A tracked insertion shows exactly what goes in; req-404's card-style one keeps its leading space.
       const text = mark.insert === true && mark.tracked !== true ? ` ${proposed}` : proposed;
-      const widget = new ProposedWidget(text, mark.id, accepted ? 'cm-review-insert cm-review-accepted' : `cm-review-insert${tracked}${on}`);
+      const widget = new ProposedWidget(text, mark.id, accepted ? `cm-review-insert ${acceptedClass}` : `cm-review-insert${tracked}${on}`);
       ranges.push(Decoration.widget({ widget, side: 1 }).range(mark.to));
     }
   }
@@ -314,7 +324,7 @@ const reviewTheme = EditorView.baseTheme({
     textDecoration: 'underline dotted var(--success, #6cc581)',
     textUnderlineOffset: '4px',
   },
-  '.cm-review-insert.cm-review-active': {
+  '.cm-review-insert.cm-review-active, .cm-review-accepted.cm-review-hovered': {
     outline: '1px solid var(--accent)',
     outlineOffset: '1px',
     borderRadius: '2px',

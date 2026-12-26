@@ -177,9 +177,9 @@ export class ReviewLane {
   /** Each card's height and whether its author is too long for the head's line (`LaneCardMeasure`). */
   private readonly sizes = signal<ReadonlyMap<string, readonly [number, boolean]>>(new Map());
   /**
-   * The card under the pointer and where it stood when the pointer came onto it: the text is marked anew under a
-   * hovered card (Simple markup shows the change's words), which may move the lines — the card under the pointer
-   * stays put, and the others are laid out around it, so one that grows (its places opened) still pushes them.
+   * The card under the pointer and where it stood when the pointer came onto it: whatever moves the lines meanwhile
+   * (an edit, a change that arrives), the card under the pointer stays put, and the others are laid out around it, so
+   * one that grows (its places opened) still pushes them.
    */
   private readonly pinned = signal<{ readonly id: string; readonly y: number } | null>(null);
 
