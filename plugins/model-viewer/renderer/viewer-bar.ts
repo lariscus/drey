@@ -67,24 +67,29 @@ export class ViewerBar {
     const sep = document.createElement('span');
     sep.className = 'mv-sep';
     const fit = iconButton(glyph('fit'), t('model_viewer.fit'), () => this.pickView('free', handlers));
+    const show = (button: HTMLButtonElement, on: boolean): void => {
+      const label = button.getAttribute('aria-label') ?? '';
+      press(button, on);
+      button.title = on ? t('model_viewer.switch_on', { label }) : label;
+    };
     const gridButton = iconButton(glyph('grid'), t('model_viewer.grid'), () => {
       this.grid = !this.grid;
-      press(gridButton, this.grid);
+      show(gridButton, this.grid);
       handlers.grid(this.grid);
     });
     const boxButton = iconButton(glyph('bbox'), t('model_viewer.bbox'), () => {
       this.boundingBox = !this.boundingBox;
-      press(boxButton, this.boundingBox);
+      show(boxButton, this.boundingBox);
       handlers.boundingBox(this.boundingBox);
     });
     const detailsButton = iconButton(api.ui.icon('info'), t('model_viewer.details'), () => {
       this.detailsOpen = !this.detailsOpen;
-      press(detailsButton, this.detailsOpen);
+      show(detailsButton, this.detailsOpen);
       handlers.details();
     });
-    press(gridButton, this.grid);
-    press(boxButton, this.boundingBox);
-    press(detailsButton, this.detailsOpen);
+    show(gridButton, this.grid);
+    show(boxButton, this.boundingBox);
+    show(detailsButton, this.detailsOpen);
     this.controls = [seg, sep, fit, gridButton, boxButton, detailsButton];
     this.element.append(label, grow, ...this.controls);
     this.setControlsShown(false);

@@ -40,7 +40,7 @@
 }
 
 .dock-toggle.on {
-  color: var(--text-primary);
+  color: var(--toggle-on);
 }
 
 /* Back / forward through the session's document history, right of the menu button. */
