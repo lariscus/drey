@@ -1,5 +1,5 @@
 /**
- * Guides (SDK 1.242, ADR-0175): what a model should know of a plugin and its files before it works with them, such as
+ * Guides (SDK 1.243, ADR-0175): what a model should know of a plugin and its files before it works with them, such as
  * how the owner writes his tags. A model call that asks for guides (`MainChatOptions.guides`) gets one tool,
  * `guide_read`, and its caller puts the list of the guides (`ctx.guides.list`) into the prompt: a line for each, with
  * the text only when the model reads it. Drey's MCP server offers the same list and tool to the programs connected to it.

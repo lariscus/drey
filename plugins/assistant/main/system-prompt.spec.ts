@@ -55,6 +55,7 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
       ['tools', true],
       ['web', false],
       ['tool-rules', true],
+      ['guides', false],
       ['links', true],
     ]);
   });

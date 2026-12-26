@@ -202,7 +202,7 @@ export interface SectionSearchProvider {
   /** SDK 1.226: the vocabulary of one vault. Absent = the provider tells no vault apart. */
   vocabularyOf?(vaultId: string): readonly TagEntry[];
   /**
-   * SDK 1.242: the tags of one vault note by note, as far as it is indexed, notes without a tag left out. It asks no
+   * SDK 1.243: the tags of one vault note by note, as far as it is indexed, notes without a tag left out. It asks no
    * access list, like the vocabulary: who shows a tag to a model judges the notes that carry it (`ctx.vault.judgeRead`).
    */
   tagsByNote?(vaultId: string): ReadonlyMap<string, readonly string[]>;
@@ -618,7 +618,7 @@ export interface MainChatOptions {
    */
   readonly toolGroups?: readonly string[] | 'all';
   /**
-   * SDK 1.242 (ADR-0175): the call may read the guides (`ctx.guides`) with `guide_read`. The caller puts their list into
+   * SDK 1.243 (ADR-0175): the call may read the guides (`ctx.guides`) with `guide_read`. The caller puts their list into
    * its prompt, only while `ctx.llm.toolSpecs` names the tool. They are read for the vaults of `vaultToolsScope`.
    */
   readonly guides?: true;
@@ -1191,7 +1191,7 @@ export interface MainPluginContext {
   };
 
   /**
-   * SDK 1.242 (ADR-0175): guides, the instructions a model reads when it needs them. `register` offers one of the
+   * SDK 1.243 (ADR-0175): guides, the instructions a model reads when it needs them. `register` offers one of the
    * plugin's; it goes with the plugin, so a plugin that is off is not mentioned. `list` gives all guides there are now,
    * the base's first and the others by id, for the prompt of a call with `MainChatOptions.guides`.
    */

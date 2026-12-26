@@ -132,7 +132,7 @@ export type ChatFn = (
     finalTools?: readonly string[];
     /** req-883: the registered tool groups the call takes (SDK 1.163). */
     toolGroups?: readonly string[] | 'all';
-    /** ADR-0175: the call may read the guides (SDK 1.242). */
+    /** ADR-0175: the call may read the guides (SDK 1.243). */
     guides?: true;
     sessionRef?: string;
     attachments?: ChatAttachment[];

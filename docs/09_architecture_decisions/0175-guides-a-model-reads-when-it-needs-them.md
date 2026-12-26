@@ -80,4 +80,4 @@ reads one.
   model may then make a second one for the same thing.
 - A program over MCP learns the names of the running plugins, the tag prefixes with their
   descriptions, and the most used tags of the folders it may read.
-- The interface only grows: a plugin that needs it asks for SDK 1.242.
+- The interface only grows: a plugin that needs it asks for SDK 1.243.

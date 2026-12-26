@@ -1101,7 +1101,7 @@ export class PluginHost {
       comments: {
         registerDocuments: (source) => track(this.deps.commentDocuments.register(id, source)),
       },
-      // SDK 1.242 (ADR-0175): what a model may read about the plugin; it goes with the plugin.
+      // SDK 1.243 (ADR-0175): what a model may read about the plugin; it goes with the plugin.
       guides: {
         register: (guide) => (this.deps.guides === undefined ? () => undefined : track(this.deps.guides.register(id, guide))),
         list: () => this.deps.guides?.list() ?? [],

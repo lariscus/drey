@@ -1,5 +1,5 @@
 /**
- * The guides (SDK 1.242, ADR-0175): what the base and the plugins let a model read about themselves. The list is in
+ * The guides (SDK 1.243, ADR-0175): what the base and the plugins let a model read about themselves. The list is in
  * the order the prompt keeps: the base's guides as they were registered, then the plugins' by id, so that two starts
  * of Drey send the same text. A reading makes the text anew; one that throws, hangs or answers with no text is an
  * `Error:` line for the model and a line in the log for the user.
