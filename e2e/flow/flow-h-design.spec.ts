@@ -170,7 +170,7 @@ test('design phase: the Assistant reads the open concept, gets the diff of the o
   await expect(thread).toContainText('NUT_SPEED in src/nuts.ts', { timeout: 30_000 });
   const grepCall = model.answersOf('grep')[0]!;
   expect(grepCall.tools).toEqual(expect.arrayContaining(['repo_list', 'repo_grep', 'repo_read', 'git_log']));
-  expect(systemOf(grepCall)).toContain('- repo_list, repo_grep, repo_read, git_log — read the code repositories of the open workspace');
+  expect(systemOf(grepCall)).toContain('- repo_list, repo_grep, repo_read, git_log: read the code repositories of the open workspace');
   const result = lastOf(model.answersOf('grep-answer')[0]!, 'tool');
   expect(result).toContain('<untrusted source="repo"');
   expect(result).toContain('src/nuts.ts:1: export const NUT_SPEED = 3;');
