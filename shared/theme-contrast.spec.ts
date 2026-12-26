@@ -126,6 +126,7 @@ const TEXT_PAIRS: ReadonlyArray<readonly [string, readonly string[]]> = [
  */
 const MARKS: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['--accent', ['--bg-dock', '--bg-editor']],
+  ['--toggle-on', CHROME],
   ['--success', ['--bg-dock', '--bg-editor']],
   ['--danger', ['--bg-dock', '--bg-editor']],
   ['--needs-you', ['--bg-dock', '--bg-editor']],
@@ -384,6 +385,8 @@ describe('theme contrast (req-500)', () => {
           for (const ground of CHROME) {
             const ratio = contrastRatio(colour(look, '--accent-fg', ground, extra), colour(look, ground));
             expect(ratio, `${preset.id} link on ${ground}`).toBeGreaterThanOrEqual(4.5);
+            const on = contrastRatio(colour(look, '--toggle-on', ground, extra), colour(look, ground));
+            expect(on, `${preset.id} button that is on, on ${ground}`).toBeGreaterThanOrEqual(3);
           }
         }
       });

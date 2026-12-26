@@ -52,6 +52,7 @@
   "terminal.find.next_title": "Next match (Enter)",
   "terminal.find.case": "Match case",
   "terminal.find.regex": "Regular expression",
+  "terminal.find.switch_on": "{label} (on)",
   "terminal.find.close": "Close",
   "terminal.find.close_title": "Close (Escape)",
   "terminal.find.count": "{index, number} of {total}",

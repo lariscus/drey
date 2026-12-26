@@ -135,7 +135,10 @@ export class FindBar {
 
   private toggle(key: MessageKey, glyph: string): HTMLButtonElement {
     const button = this.button(key, document.createTextNode(glyph), () => {
-      button.ariaPressed = String(button.ariaPressed !== 'true');
+      const isOn = button.ariaPressed !== 'true';
+      const label = this.api.i18n.t(key);
+      button.ariaPressed = String(isOn);
+      button.title = isOn ? this.api.i18n.t('terminal.find.switch_on', { label }) : label;
       this.search('previous');
     });
     button.classList.add('glyph');
