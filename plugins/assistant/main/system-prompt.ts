@@ -311,7 +311,7 @@ function toolList(input: SystemPromptInput): string {
   }
   if (tools.views === true) {
     lines.push(
-      '- propose_view: when the owner asks for a view, a layout or an arrangement of panels and documents, propose one. It shows on a card; the owner keeps it as a new view or discards it. It never changes a view that exists: if the owner wants a view changed, propose a new one. Name only the panels, kinds and files its description lists. After a proposal, say in one sentence what it is for.',
+      '- propose_view: when the owner asks for a view, a layout or an arrangement of panels and documents, propose one. It shows on a card; the owner keeps it as a new view or discards it. It never changes a view that exists: if the owner wants a view changed, propose a new one. Name only the panels and kinds its description lists, and files you read or found in this conversation. After a proposal, say in one sentence what it is for.',
     );
   }
   if (tools.question === true) {

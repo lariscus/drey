@@ -42,7 +42,7 @@ import { nameJudge, type ReadJudge } from './replay-access.js';
 import { pickPreviewStyle } from '../../../shared/text-diff';
 import { CREW_REQUEST_TOOL_NAME, crewRequestSpec } from './crew-tool.js';
 import { BUILD_SPEC, BUILD_TOOL_NAME, buildMetaOf, buildRequestOf, buildResultText, type BuildOutcome, type BuildRequest } from './build-tool.js';
-import { PROPOSE_VIEW_TOOL_NAME, SeenFiles, pathsIn, proposeViewSpec, viewAskOf, viewMetaOf, viewResultText } from './view-tool.js';
+import { PROPOSE_VIEW_TOOL_NAME, SeenFiles, proposeViewSpec, viewAskOf, viewMetaOf, viewResultText } from './view-tool.js';
 import { NEEDS_WEB_RESULT, NEEDS_WEB_SPEC, NEEDS_WEB_TOOL_NAME } from './needs-web-tool.js';
 import { QUESTION_SPEC, QUESTION_TOOL_NAME, questionAskOf, questionResultText } from './question-tool.js';
 import { QUESTIONS_MAX, questionsBlock, type ChatQuestionMeta } from '../shared/chat-question.js';
@@ -739,7 +739,10 @@ export class ChatEngine {
     const viewPort = canCall && action === 'ask' && request.views !== undefined ? this.ports.proposeView : undefined;
     const seenFiles = new SeenFiles();
     let viewProposed: ChatViewMeta | undefined;
-    const viewSpec = viewPort !== undefined && request.views !== undefined ? proposeViewSpec(request.views, seenInConversation(seenFiles, view.turns, request)) : null;
+    const viewSpec = viewPort !== undefined && request.views !== undefined ? proposeViewSpec(request.views) : null;
+    if (viewSpec !== null) {
+      seenInConversation(seenFiles, view.turns, request);
+    }
     // req-810: Pia asks on a card — in every chat on a note, on a composer turn only (a reply in a thread asks nothing).
     const questionTool = canCall && action === 'ask' ? QUESTION_SPEC : null;
     const questionsAsked: ChatQuestionMeta[] = [];
@@ -1453,10 +1456,9 @@ ${openCommentsBlock(noteFile.path, openComments)}`
 
 /**
  * req-746: seeds `seen` with what Pia has seen in this conversation — the attached note and files, the sections an
- * older turn was given (the removed Vault chip's), every tool call's arguments and every result of the turns before —
- * and returns the files among them, newest last and at most 40, for the tool's description.
+ * older turn was given (the removed Vault chip's), every tool call's arguments and every result of the turns before.
  */
-function seenInConversation(seen: SeenFiles, turns: readonly ChatNoteTurn[], request: AskRequest): string[] {
+function seenInConversation(seen: SeenFiles, turns: readonly ChatNoteTurn[], request: AskRequest): void {
   const texts: string[] = [
     ...(request.note !== null ? [request.note.path] : []),
     ...request.extraFiles.map((file) => file.path),
@@ -1474,7 +1476,6 @@ function seenInConversation(seen: SeenFiles, turns: readonly ChatNoteTurn[], req
   for (const text of texts) {
     seen.add(text);
   }
-  return seen.list(texts.flatMap((text) => pathsIn(text))).slice(-40);
 }
 
 /** The turn's vaults that the registry lists, in its order (ids of removed vaults drop out). */

@@ -672,6 +672,15 @@ describe('ChatEngine -- propose_view (req-746)', () => {
   };
   type Tools = { tools?: ToolSpec[]; onToolCall?: (name: string, argsJson: string) => Promise<string> };
 
+  it('the tool list stays the same from turn to turn, also when a new file joins the conversation: it stands before the cached chat', async () => {
+    const h = makeHarness({ proposeView: async () => ACCEPTED });
+    const first = await h.engine.ask(askRequest({ question: 'give me a view', views: FACTS }));
+    await h.engine.ask(askRequest({ question: 'and with this one', views: FACTS, chatPath: first.chatPath, note: { path: 'Garden/plan.md', body: 'Beds.' } }));
+    const [one, two] = h.calls.map((call) => JSON.stringify((call.options as Tools).tools));
+    expect(one).toContain('propose_view');
+    expect(two).toBe(one);
+  });
+
   it('rides a composer turn that carries the facts, its lists filled from them, and the prompt names it', async () => {
     const h = makeHarness({ proposeView: async () => ACCEPTED });
     await h.engine.ask(askRequest({ question: 'give me a view', views: FACTS }));
