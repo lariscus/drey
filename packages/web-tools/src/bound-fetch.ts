@@ -1,5 +1,6 @@
 import { isIPv6 } from 'node:net';
 import { nodeDispatcher, type Dispatcher } from '../../../shared/llm';
+import type { SitePass } from '../../../shared/plugin-api/web-tabs';
 
 /**
  * A request that connects to the address its name was checked with, not to what a second lookup answers. It stays
@@ -32,13 +33,11 @@ function boundTo(address: string): Dispatcher {
   };
 }
 
-/** `fetchFn` over the checked `addresses`, one after the other until one answers, IPv4 first; none: a literal address. */
-export async function fetchBound(fetchFn: typeof fetch, url: URL, init: RequestInit, addresses: readonly string[]): Promise<Response> {
-  if (addresses.length === 0) {
-    return fetchFn(url, init);
-  }
+/** `fetchFn` over the addresses the pass was checked with, one after the other until one answers, IPv4 first. */
+export async function fetchBound(fetchFn: typeof fetch, pass: SitePass, init: RequestInit): Promise<Response> {
+  const url = new URL(pass.url);
   let failure: unknown;
-  for (const address of [...addresses].sort((a, b) => Number(isIPv6(a)) - Number(isIPv6(b)))) {
+  for (const address of [...pass.addresses].sort((a, b) => Number(isIPv6(a)) - Number(isIPv6(b)))) {
     try {
       return await fetchFn(url, { ...init, dispatcher: boundTo(address) } as RequestInit);
     } catch (error) {

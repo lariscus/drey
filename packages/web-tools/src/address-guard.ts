@@ -66,12 +66,13 @@ export function isPrivateAddress(host: string): boolean {
   return family !== 0 && PRIVATE.check(bare, family === 4 ? 'ipv4' : 'ipv6');
 }
 
-/** Whether a NAME is refused without a lookup: the machine's own names. */
+/** Whether a NAME is refused without a lookup: the machine's own names and those of its network. */
 export function isLocalName(host: string): boolean {
   // `localhost.` is the same name, written from the root.
   const bare = host.toLowerCase().replace(/\.$/, '');
   return (
-    bare === 'localhost' ||
+    // A name without a dot is one of the network at hand (`nas`), `localhost` too.
+    !bare.includes('.') ||
     bare.endsWith('.localhost') ||
     bare.endsWith('.local') ||
     bare.endsWith('.internal')
@@ -79,26 +80,26 @@ export function isLocalName(host: string): boolean {
 }
 
 /** Why a URL may not be fetched, or the addresses its name was checked with (none for a literal address). */
-export type CheckedUrl = { readonly refused: string } | { readonly addresses: readonly string[] };
+export type CheckedUrl = { readonly refused: string; readonly local: boolean } | { readonly addresses: readonly string[] };
 
 /** Throws only when the lookup fails. */
 export async function checkAddress(url: URL, lookup: AddressLookup): Promise<CheckedUrl> {
   const host = stripBrackets(url.hostname.toLowerCase());
   if (isPrivateAddress(host)) {
-    return { refused: `${url.href} is an address of the machine itself or its local network, and web_fetch does not reach it.` };
-  }
-  if (isLocalName(host)) {
-    return { refused: `${url.href} is a local name, and web_fetch does not reach it.` };
+    return { refused: `${url.href} is an address of the machine itself or its local network, and web_fetch does not reach it.`, local: true };
   }
   if (isIP(host) !== 0) {
     return { addresses: [] };
   }
+  if (isLocalName(host)) {
+    return { refused: `${url.href} is a local name, and web_fetch does not reach it.`, local: true };
+  }
   const addresses = (await lookup(host)).map((record) => record.address);
   if (addresses.length === 0) {
-    return { refused: `${url.href} has no address.` };
+    return { refused: `${url.href} has no address.`, local: false };
   }
   if (addresses.some(isPrivateAddress)) {
-    return { refused: `${url.href} resolves to an address of the local network, and web_fetch does not reach it.` };
+    return { refused: `${url.href} resolves to an address of the local network, and web_fetch does not reach it.`, local: true };
   }
   return { addresses };
 }
