@@ -82,6 +82,8 @@ test('the result has only the bars; the changes stand in the text and in the tab
   await sizeWindow(electronApp);
   const editor = await open(page, 'reisen.md');
   await ask(page, ASK.trips, 6);
+  // The note fitted the window and is longer now: it still stands at its top.
+  expect(await editor.locator('.cm-scroller').evaluate((el) => [el.scrollTop, el.scrollHeight > el.clientHeight])).toEqual([0, true]);
   await expect(editor.locator('.cm-change-bar:not([hidden])')).toHaveCount(6);
   await expect(editor.locator(UNDO)).toHaveCount(0);
   await expect(editor.locator('del, ins, .cm-change-box')).toHaveCount(0);

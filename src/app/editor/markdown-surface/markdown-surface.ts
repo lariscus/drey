@@ -927,6 +927,15 @@ export class MarkdownSurface implements AfterViewInit, OnDestroy {
   }
 
   /**
+   * Whether the view follows the end of the document when `next` replaces its text. A text that fits the window is at
+   * its bottom and at its top at once: it follows only what grows at the end (a stream), and a rewrite leaves it at the top.
+   */
+  followsTail(next: string): boolean {
+    const view = this._view;
+    return view !== undefined && this.pinnedToBottom() && (view.scrollDOM.scrollTop > 0 || next.startsWith(view.state.doc.toString()));
+  }
+
+  /**
    * Replaces the whole document as a single UNDOABLE edit, keeping the
    * caret at `anchor` (owner-driven in-place reloads: the save pipeline's
    * frontmatter rewrite, a watcher reload, each buffer push of a tool --
@@ -946,7 +955,7 @@ export class MarkdownSurface implements AfterViewInit, OnDestroy {
     // a full document replace, so a pinned view would drift off the bottom
     // as the content grows. This dispatch carries no `scrollIntoView`, so
     // CodeMirror does not re-scroll to the selection afterwards.
-    const pinned = this.pinnedToBottom();
+    const pinned = this.followsTail(text);
     view.dispatch({
       changes: { from: 0, to: view.state.doc.length, insert: text },
       selection: { anchor: resolvedAnchor },
