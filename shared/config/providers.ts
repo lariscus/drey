@@ -55,6 +55,7 @@ const HTTP_TOOLS: LlmCapabilities = {
   sessions: false,
   modelListing: true,
   imageAttachments: true,
+  effort: 'picked',
 };
 
 const NO_TOOLS: LlmCapabilities = {
@@ -100,7 +101,7 @@ export const PROVIDER_PRESETS: Record<LlmProviderId, LlmProviderPreset> = {
     client: 'anthropic-messages',
     defaultBaseUrl: 'https://api.anthropic.com',
     requiresApiKey: true,
-    capabilities: HTTP_TOOLS,
+    capabilities: { ...HTTP_TOOLS, effort: 'default' },
     fieldGroup: 'http',
   },
   'zai-glm': {
@@ -116,7 +117,7 @@ export const PROVIDER_PRESETS: Record<LlmProviderId, LlmProviderPreset> = {
     client: 'claude-code-cli',
     defaultBaseUrl: null,
     requiresApiKey: false,
-    capabilities: { ...NO_TOOLS, sessions: true, imageAttachments: true },
+    capabilities: { ...NO_TOOLS, sessions: true, imageAttachments: true, effort: 'default' },
     fieldGroup: 'cli',
   },
   'copilot-cli': {

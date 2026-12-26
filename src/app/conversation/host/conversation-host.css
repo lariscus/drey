@@ -1709,6 +1709,15 @@ input.assistant-picker-input {
   margin-left: 0;
 }
 
+/* The level *Default* stands for: at the right edge, before the check. */
+.assistant-model-menu .assistant-picker-row.effort .assistant-picker-detail {
+  margin-left: auto;
+}
+
+.assistant-model-menu .assistant-picker-row.effort .assistant-picker-detail + svg {
+  margin-left: 0;
+}
+
 .assistant-model-menu .assistant-picker-row > svg {
   flex: none;
   margin-left: auto;

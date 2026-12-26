@@ -19,10 +19,16 @@ export interface VaultEntry {
   readonly chatsDir?: string;
 }
 
+/** What Settings has switched on that leaves the machine: anything at all, and a web search. */
+export interface WebSetup {
+  readonly external: boolean;
+  readonly webSearch: boolean;
+}
+
 /** What the shared store reads from the host. */
 export interface AssistantSharedPorts {
   listVaults(): Promise<readonly VaultEntry[]>;
-  externalTools(): Promise<boolean>;
+  externalTools(): Promise<WebSetup>;
 }
 
 export interface AssistantShared {
@@ -34,6 +40,8 @@ export interface AssistantShared {
   web(): boolean;
   toggleWeb(): void;
   webAvailable(): boolean;
+  /** Whether a web search is set up. */
+  searchReady(): boolean;
   refreshWeb(): Promise<void>;
   subscribe(listener: () => void): () => void;
 }
@@ -62,7 +70,7 @@ export function createAssistantShared(ports: AssistantSharedPorts): AssistantSha
   let loaded = false;
   let vaults: VaultEntry[] = [];
   let web = loadWeb();
-  let webAvailable = false;
+  let setup: WebSetup = { external: false, webSearch: false };
   const listeners = new Set<() => void>();
 
   const notify = (): void => {
@@ -95,16 +103,17 @@ export function createAssistantShared(ports: AssistantSharedPorts): AssistantSha
       storeWeb(web);
       notify();
     },
-    webAvailable: () => webAvailable,
+    webAvailable: () => setup.external,
+    searchReady: () => setup.webSearch,
     refreshWeb: async () => {
-      let next: boolean;
+      let next: WebSetup;
       try {
         next = await ports.externalTools();
       } catch {
         return; // keep whatever we had
       }
-      if (next !== webAvailable) {
-        webAvailable = next;
+      if (next.external !== setup.external || next.webSearch !== setup.webSearch) {
+        setup = next;
         notify();
       }
     },

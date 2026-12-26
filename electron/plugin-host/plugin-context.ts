@@ -267,6 +267,7 @@ export function buildLlmContext(
             ? { maxOutputTokens: options.maxOutputTokens }
             : {}),
           ...(options?.promptCache === true ? { promptCache: true } : {}),
+          ...(options?.effort !== undefined ? { effort: options.effort } : {}),
           beforeRound: () => route.check(),
           signal,
         });

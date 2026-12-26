@@ -43,6 +43,8 @@ export interface PaneLayoutSnapshot {
   readonly columns?: number;
   /** The columns asked for with "open beside"; absent = none. */
   readonly beside?: number;
+  /** The slider's wish for more columns than the readable width fits; absent = none. */
+  readonly narrow?: number;
   /** The widths he gave the columns, by the number of columns; absent = equal. */
   readonly shares?: ColumnShares;
   /**
@@ -62,7 +64,7 @@ export function snapshotOfSlot(slot: ViewSlot): PaneLayoutSnapshot {
   const dock: Partial<Record<PaneDockSide, DockedPaneSnapshot>> = {};
   const panes: Record<string, PaneRecord> = {};
   const band = slotBand(slot);
-  const { active, wanted, beside, shares } = currentArea(slot);
+  const { active, wanted, beside, narrow, shares } = currentArea(slot);
   const areas = snapshotOfAreas(slot.areas);
   for (const id of band) {
     panes[id] = slot.panes[id] ?? { id, tabs: [], active: null };
@@ -82,6 +84,7 @@ export function snapshotOfSlot(slot: ViewSlot): PaneLayoutSnapshot {
     ...(Object.keys(dock).length > 0 ? { dock } : {}),
     ...(wanted !== null ? { columns: wanted } : {}),
     ...(beside !== null ? { beside } : {}),
+    ...(narrow !== null ? { narrow } : {}),
     ...(Object.keys(shares).length > 0 ? { shares } : {}),
     ...(areas !== undefined ? { areas } : {}),
   };
@@ -148,7 +151,7 @@ export function slotOfSnapshot(
   const active = pickActive(snap, band);
   const focusedId = band.includes(snap.focusedId) || docked.includes(snap.focusedId) ? snap.focusedId : active;
   const areas = readAreas(snap.areas, band) ?? [
-    { ...firstArea(band, active), wanted: wishOf(snap.columns), beside: wishOf(snap.beside), shares: readColumnShares(snap.shares) },
+    { ...firstArea(band, active), wanted: wishOf(snap.columns), beside: wishOf(snap.beside), narrow: wishOf(snap.narrow), shares: readColumnShares(snap.shares) },
   ];
   const last = areas.find((area) => area.band.includes(focusedId)) ?? areas.find((area) => area.band.includes(active));
   return { areas, used: last === undefined ? [] : [last.id], panes, focusedId, dockPanes, bandHeights };

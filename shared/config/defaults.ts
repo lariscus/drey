@@ -5,6 +5,7 @@
  */
 import { DEFAULT_DAILY_DIR } from '../daily';
 import { DEFAULT_CAPTURE_CHORD } from '../keybindings';
+import { DEFAULT_ASSISTANT_CONFIG } from './assistant-name';
 import {
   AppConfig,
   AppearanceConfig,
@@ -89,6 +90,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
     contextWindows: {},
     mayReadPrivate: false,
   },
+  assistant: DEFAULT_ASSISTANT_CONFIG,
   spellcheck: {
     enabled: true,
     language: 'de',

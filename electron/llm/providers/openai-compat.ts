@@ -22,6 +22,7 @@
 import { LlmEndpoint } from '../../../shared/app-config';
 import {
   ModelRedirectError,
+  LlmCapabilities,
   LlmChatResult,
   ChatMessage,
   buildOpenAiUserContent,
@@ -53,10 +54,10 @@ const LIST_TIMEOUT_MS = 8_000;
  * Cancel instead (`electron/llm/llm-tasks.ts`).
  */
 
-const askedOf = (options: LlmChatOptions): AskedParameters => ({ maxOutputTokens: options.maxOutputTokens, temperature: options.temperature ?? 0.2 });
+const askedOf = (options: LlmChatOptions): AskedParameters => ({ maxOutputTokens: options.maxOutputTokens, temperature: options.temperature ?? 0.2, effort: options.effort });
 
 export class OpenAiCompatProvider implements LlmClient {
-  /** Adds temperature and output limit to a request, in the form the endpoint takes them. */
+  /** Adds temperature, output limit and effort level to a request, in the form the endpoint takes them. */
   private readonly parameters = new RefusedParameters();
   readonly id: 'lmstudio' | 'openai-compat' | 'openrouter';
   private readonly http: LoggedHttp;
@@ -70,13 +71,15 @@ export class OpenAiCompatProvider implements LlmClient {
     this.http = new LoggedHttp(id, debug, 'authorization');
   }
 
-  capabilities() {
+  capabilities(): LlmCapabilities {
+    const { baseUrl, model } = this.config.get().llm;
     return {
       tools: true,
       streaming: true,
       sessions: false,
       modelListing: true,
       imageAttachments: true,
+      ...(this.parameters.takesEffort(baseUrl.replace(/\/+$/, ''), model ?? '') ? { effort: 'picked' as const } : {}),
     };
   }
 

@@ -9,6 +9,7 @@
 | Building block | Its part |
 |---|---|
 | `createI18n`, the shared translator | Finds the key, chooses the form for one or many, fills in values, formats numbers, dates and durations. The window and the main process use the same code, each with a copy of its own. |
+| `setNames` and `setDefaultNames` | Fill in the name of the assistant, which is no translation: a plugin's name wins over the one from Settings, and that one over "Assistant". |
 | Shell | Offers the translator to its components (`I18nService`) and templates (`I18nPipe`). |
 | Plugin host | Reads the catalog of a plugin before the plugin starts and checks it (`readPluginCatalog`), adds it to the translator in both processes, and offers the translator through the SDK. |
 | Plugin | Brings its catalog. Its keys begin with its id, or lie in an area that its manifest declares, as most of Crew's do. |

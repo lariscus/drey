@@ -25,6 +25,19 @@ describe("the Assistant's cards of a turn", () => {
     expect((hers?.cards ?? []).map((card) => card.render?.renderer ?? card.title)).toEqual([CARD_RENDERER.view, CARD_RENDERER.question, CARD_RENDERER.send, '1 comment on b', USAGE_CARD]);
   });
 
+  it('the button for the web stands below the last answer alone, and keeps an answer that did something', () => {
+    const lacked = (tool: ChatToolEntry[] = [], meta = {}) => chatTurn('assistant', 'Not in the notes.', { tool, meta: { needsWeb: true, ...meta } });
+    const web = (...turns: ChatNoteTurn[]) => messagesOf(...turns).flatMap((message) => message.cards ?? []).filter((card) => card.render?.renderer === CARD_RENDERER.web);
+    const call = (name: string): ChatToolEntry => ({ kind: 'call', id: name, name, arguments: {} });
+    expect(web(chatTurn('user', 'When?'), lacked(), chatTurn('user', 'Well?'))).toEqual([]);
+    expect(web(chatTurn('user', 'When?'), chatTurn('assistant', 'At noon.'))).toEqual([]);
+    const keep = (turn: ChatNoteTurn): unknown => web(chatTurn('user', 'When?'), turn)[0]?.render?.data;
+    expect(keep(lacked([call('vault_read'), call('needs_web')]))).toEqual({ keep: false });
+    for (const did of [lacked([call('vault_edit')]), lacked([call('a_new_tool')]), lacked([{ kind: 'edit', path: 'a.md', applied: true }]), lacked([], { build: { ticket: 'T-1' } })]) {
+      expect(keep(did)).toEqual({ keep: true });
+    }
+  });
+
   it('a context chip opens the turn; a written section splits it around the answer, named by its file where it has no name', () => {
     expect(ids(chatTurn('assistant', 'Hello.', { context: [{ path: 'a.md', heading: 'A', line: 1 }] }))).toEqual(['c#t0.ctx', 'c#t0']);
     const [head, reply] = messagesOf(chatTurn('assistant', 'Wrote it.', { tool: [{ kind: 'written', path: 'notes/a.md', sections: [] }] }));

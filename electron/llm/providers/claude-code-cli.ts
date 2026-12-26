@@ -19,7 +19,7 @@
  *   Pia's harness writes): the program gets them on its input and needs no
  *   tool or file for them.
  */
-import { CONTEXT_FULL, flattenMessages, type ChatMessage, type LlmCapabilities } from '../../../shared/llm';
+import { CONTEXT_FULL, flattenMessages, type ChatMessage, type LlmCapabilities, type LlmChatResult } from '../../../shared/llm';
 import { AppConfigStore } from '../../app-config';
 import { modelOfCall } from '../call-target';
 import { LlmChatOptions } from '../llm-client';
@@ -64,6 +64,8 @@ function hasPictures(options: LlmChatOptions): boolean {
 
 export class ClaudeCodeCliProvider extends CliProviderBase {
   readonly id = 'claude-code' as const;
+  /** The models (empty: the program's own) that refused an effort level. */
+  private readonly noEffort = new Set<string>();
 
   /** `folder`: the program's own folder, empty but for a running call. */
   constructor(
@@ -71,6 +73,30 @@ export class ClaudeCodeCliProvider extends CliProviderBase {
     private readonly folder: () => string,
   ) {
     super();
+  }
+
+  /**
+   * A program or a model that does not take the effort level says so before it answers: the call starts once more
+   * without it, and later calls of that model start without it.
+   */
+  override async chat(messages: readonly ChatMessage[], options: LlmChatOptions = {}): Promise<LlmChatResult> {
+    const model = modelOfCall(options.model, this.config.get().llm.model) ?? '';
+    const plain = { ...options, effort: undefined };
+    if (options.effort === undefined || this.noEffort.has(model)) {
+      return super.chat(messages, plain);
+    }
+    let began = false;
+    const onDelta = options.onDelta && ((delta: string) => ((began = true), options.onDelta!(delta)));
+    try {
+      return await super.chat(messages, { ...options, onDelta });
+    } catch (err) {
+      if (began || !(err instanceof LlmError) || !/\beffort\b/i.test(err.message)) {
+        throw err;
+      }
+    }
+    const answer = await super.chat(messages, plain);
+    this.noEffort.add(model);
+    return answer;
   }
 
   protected workdir(): string {
@@ -88,6 +114,7 @@ export class ClaudeCodeCliProvider extends CliProviderBase {
       sessions: true,
       modelListing: false,
       imageAttachments: true,
+      ...(this.noEffort.has(this.config.get().llm.model ?? '') ? {} : { effort: 'default' as const }),
     };
   }
 
@@ -111,6 +138,9 @@ export class ClaudeCodeCliProvider extends CliProviderBase {
         throw new LlmError('no-model', `"${model}" is not a usable model id for the CLI.`);
       }
       args.push('--model', model);
+    }
+    if (options.effort !== undefined) {
+      args.push('--effort', options.effort);
     }
     if (options.sessionRef !== undefined) {
       if (!isValidCliToken(options.sessionRef)) {

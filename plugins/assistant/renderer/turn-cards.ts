@@ -11,6 +11,7 @@ import { CARD_RENDERER, type ContextChipData, type QuestionData, type QuestionSe
 import type { CardState } from './chat-questions.js';
 import { commentsLeft, noteTitleOf } from './comment-count.js';
 import { baseName } from './dom.js';
+import { webCard } from './web-card.js';
 import { TASKS_LIST_TOOL, parseTasksResult, taskFilterLabelParts } from './tool-format.js';
 
 /** The marker in a comments line card's id before the note's path (`act(id, 'open')` opens it). */
@@ -110,7 +111,12 @@ function commentCards(t: DreyPluginApi['i18n']['t'], { id, turn }: ModelTurn): C
   }));
 }
 
+/** Below the last answer only: an older one's question is not what he asks any more. */
+function webCards({ id, turn, next }: ModelTurn): ConversationCard[] {
+  return turn.meta.needsWeb === true && next === undefined ? [webCard(id, turn)] : [];
+}
+
 /** The Assistant's cards of one answer. */
 export function turnCards(t: DreyPluginApi['i18n']['t'], at: ModelTurn): ModelTurnCards {
-  return { before: contextCards(at), steps: taskCards(at), written: writtenCards(at), under: [...viewCards(at), ...questionCards(at), ...commentCards(t, at)] };
+  return { before: contextCards(at), steps: taskCards(at), written: writtenCards(at), under: [...viewCards(at), ...questionCards(at), ...webCards(at), ...commentCards(t, at)] };
 }

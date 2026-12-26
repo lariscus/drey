@@ -6,7 +6,7 @@
  * owner keeps it as a view or discards it. She never changes a view that exists; there is no tool for that.
  *
  * What code can decide is decided here, not in the prompt: the lists she may name are handed in at call time
- * (the spec is built per call from the renderer's facts and the files of this conversation), a file she has
+ * (the spec is built per call from the renderer's facts), a file she has
  * not seen is refused here, everything about panels, kinds, names, columns and sizes by the host.
  */
 import type { ToolSpec } from '../../../shared/llm';
@@ -19,8 +19,11 @@ export const PROPOSE_VIEW_TOOL_NAME = 'propose_view';
 const MAX_LABEL_CHARS = 60;
 const MAX_SENTENCE_CHARS = 300;
 
-/** The tool as this call offers it: its lists and limits are the ones registered now, the files those she has seen. */
-export function proposeViewSpec(facts: ViewProposalFacts, files: readonly string[]): ToolSpec {
+/**
+ * The tool as this call offers it: its lists and limits are the ones registered now. It says nothing of the conversation:
+ * a text that changes with every turn stands before all the messages and has the provider read the whole chat anew.
+ */
+export function proposeViewSpec(facts: ViewProposalFacts): ToolSpec {
   const panelIds = facts.panels.map((panel) => panel.id);
   const panels = facts.panels.map((panel) => `${panel.id} (${panel.title})`).join(', ');
   const side = facts.side.max === undefined ? `at least ${facts.side.min}` : `${facts.side.min} to ${facts.side.max}`;
@@ -51,7 +54,6 @@ export function proposeViewSpec(facts: ViewProposalFacts, files: readonly string
       `A side dock is ${side} px wide; the bottom dock ${bottom} px high, each of its panels at least ${facts.bottom.panelMin} px wide. ` +
       `Documents: at most ${facts.columns} columns beside docks of 320 and 360 px; a column's width is in twelfths of the area. ` +
       'A tab names a file you read or found in this conversation, or a document kind. ' +
-      (files.length > 0 ? `Files you have seen so far: ${files.join(', ')}. ` : '') +
       (facts.kinds.length > 0 ? `Document kinds: ${facts.kinds.join(', ')}. ` : '') +
       'Sizes outside the limits are clamped; its answer says what the card shows, or in one sentence why nothing was shown.',
     parameters: {
@@ -172,11 +174,6 @@ export class SeenFiles {
   has(path: string): boolean {
     return this.texts.some((text) => contains(text, path));
   }
-
-  /** The paths among `candidates` that were seen, for the spec's list. */
-  list(candidates: Iterable<string>): string[] {
-    return [...new Set(candidates)].filter((path) => this.has(path));
-  }
 }
 
 /** True when `path` stands in `text` as a whole path: not the tail of a longer one, nor the head of one. */
@@ -189,13 +186,6 @@ function contains(text: string, path: string): boolean {
     }
   }
   return false;
-}
-
-/** The vault-relative file paths that stand in a text, for the spec's list of files she may name. */
-export function pathsIn(text: string): string[] {
-  return [...text.replaceAll('\\\\', '/').replaceAll('\\', '/').matchAll(/(?<![\w./-])((?:[\w .-]+\/)*[\w .-]*\w\.[A-Za-z][\w]{0,7})(?![\w/-])/g)]
-    .map((match) => match[1].trim())
-    .filter((path) => path !== '' && !path.startsWith('.') && !/^https?:/.test(path));
 }
 
 /** A call on its way to the renderer: `id` is what the answer names. */

@@ -156,6 +156,9 @@ export function parseChatNote(noteText: string): ChatNoteView {
           if (questions !== undefined) {
             turn.meta.questions = questions;
           }
+          if (meta['needsWeb'] === true) {
+            turn.meta.needsWeb = true;
+          }
           const answers = parseAnswers(meta['answers']);
           if (answers !== undefined) {
             turn.meta.answers = answers;

@@ -86,6 +86,11 @@ export class ConversationTargetsService {
     return null;
   }
 
+  /** What a target says of itself changed without its provider (the assistant's name): whoever lists targets reads them again. */
+  refresh(): void {
+    this.fire(this.targetListeners);
+  }
+
   onTargetsChange(listener: () => void): Unsubscribe {
     this.targetListeners.add(listener);
     return () => this.targetListeners.delete(listener);

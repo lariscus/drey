@@ -176,6 +176,14 @@ export const CLASSIC_ENTRY_PATTERN = '## {{time}}{{title}}\n{{content}}\n{{tags}
 /** The entry block's file name inside the templates folder (req-527). */
 export const ENTRY_TEMPLATE_FILE = 'entry.md';
 
+/** Settings, Assistant, Name (`config/assistant-name.ts` has the rules). */
+export interface AssistantConfig {
+  /** What the assistant is called; empty: "Assistant". */
+  name: string;
+  /** The names it had before, kept by the store: what it signed with one of them stays its own. */
+  formerNames: string[];
+}
+
 /** Settings category "Daily notes". */
 export interface DailyConfig {
   /**
@@ -688,6 +696,7 @@ export interface AppConfig {
   /** Bumped only on a breaking shape change; `normalizeAppConfig` migrates. */
   version: 1;
   llm: LlmConfig;
+  assistant: AssistantConfig;
   spellcheck: SpellcheckConfig;
   editor: EditorConfig;
   appearance: AppearanceConfig;

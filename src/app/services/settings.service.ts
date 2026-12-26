@@ -453,6 +453,12 @@ export class SettingsService {
     return changed;
   }
 
+  setAssistantName(name: string): void {
+    this.mutate((config) => {
+      config.assistant = { ...config.assistant, name };
+    });
+  }
+
   patchDaily(patch: Partial<DailyConfig>): void {
     this.mutate((config) => {
       config.daily = { ...config.daily, ...patch };

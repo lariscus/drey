@@ -7,7 +7,7 @@
  * In a dev build the report is a console warning; a production build
  * shows the key and stays quiet.
  */
-import { Injectable, isDevMode } from '@angular/core';
+import { Injectable, isDevMode, signal } from '@angular/core';
 import {
   DEFAULT_LOCALE,
   createI18n,
@@ -59,8 +59,27 @@ export class I18nService implements I18n {
   /** The plugin whose names the last start left; null once settled, or when none is known. */
   private readonly stored = storedNames();
 
+  private readonly namesInForce = signal(this.impl.names());
+
   constructor() {
-    this.impl.setNames(this.stored.names);
+    this.setNames(this.stored.names);
+  }
+
+  private setNames(names: StandingNames): void {
+    this.impl.setNames(names);
+    this.namesInForce.set(this.impl.names());
+  }
+
+  /** The names the owner chose; a plugin's name wins while it runs. */
+  setOwnerNames(names: StandingNames): void {
+    this.impl.setDefaultNames(names);
+    this.namesInForce.set(this.impl.names());
+  }
+
+  /** Whether a plugin named `slot`, so that the owner's own name is not in force. */
+  isNamedByPlugin(slot: string): boolean {
+    this.namesInForce();
+    return this.impl.isNameSet(slot);
   }
 
   /**
@@ -68,8 +87,9 @@ export class I18nService implements I18n {
    * are kept with its id, so the next start paints them at once.
    */
   pluginFacade(pluginId: string, track: (letGo: () => void) => unknown): I18nInstance {
-    return withOwnedNames(this.impl, track, (names) => {
-      this.impl.setNames(names);
+    const named = { ...this.impl, setNames: (names: StandingNames) => this.setNames(names) };
+    return withOwnedNames(named, track, (names) => {
+      this.setNames(names);
       try {
         localStorage.setItem(NAMES_KEY, JSON.stringify({ owner: pluginId, names: this.impl.names() }));
       } catch {
@@ -86,7 +106,7 @@ export class I18nService implements I18n {
     if (storedNames().owner !== this.stored.owner) {
       return; // another plugin set its names at this start
     }
-    this.impl.setNames(Object.fromEntries(Object.keys(this.stored.names).map((slot) => [slot, null])));
+    this.setNames(Object.fromEntries(Object.keys(this.stored.names).map((slot) => [slot, null])));
     try {
       localStorage.removeItem(NAMES_KEY);
     } catch {
@@ -94,9 +114,9 @@ export class I18nService implements I18n {
     }
   }
 
-  /** The standing names in force. */
+  /** The standing names in force, as a signal: a name can change while Drey runs. */
   names(): Readonly<Record<string, string>> {
-    return this.impl.names();
+    return this.namesInForce();
   }
 
   get locale(): SupportedLocale {

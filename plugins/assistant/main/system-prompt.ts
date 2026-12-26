@@ -29,6 +29,7 @@ import {
 } from './ask-prompts';
 import { conceptArchitect } from '../shared/concept-architect';
 import { NOTE_PLAIN_WRITING_RULE, noteVoice, type NoteReview } from './note-voice';
+import { NEEDS_WEB_LINE } from './needs-web-tool';
 import { externalLine, webReachText, type WebReach } from './web-reach';
 
 /** `ask`: a note is attached and may be changed; `answer`: no note. */
@@ -74,6 +75,8 @@ export interface PromptTools {
   views?: boolean;
   /** req-810: `question` — a composer turn: Pia asks on a card under her answer. */
   question?: boolean;
+  /** `needs_web`: the call cannot search the web, and an answer that lacked it can say so. */
+  needsWeb?: boolean;
   /** req-611: `repo_list`, `repo_grep`, `repo_read`, `git_log` — the host offers them on this call. */
   repos?: boolean;
   /** req-698: a review pass's tools — `vault_read`, `vault_comments`, `vault_comment_add` on its document. */
@@ -320,7 +323,7 @@ function toolList(input: SystemPromptInput): string {
   }
   if (tools.views === true) {
     lines.push(
-      '- propose_view: when the owner asks for a view, a layout or an arrangement of panels and documents, propose one. It shows on a card; the owner keeps it as a new view or discards it. It never changes a view that exists: if the owner wants a view changed, propose a new one. Name only the panels, kinds and files its description lists. After a proposal, say in one sentence what it is for.',
+      '- propose_view: when the owner asks for a view, a layout or an arrangement of panels and documents, propose one. It shows on a card; the owner keeps it as a new view or discards it. It never changes a view that exists: if the owner wants a view changed, propose a new one. Name only the panels and kinds its description lists, and files you read or found in this conversation. After a proposal, say in one sentence what it is for.',
     );
   }
   if (tools.question === true) {
@@ -329,6 +332,9 @@ function toolList(input: SystemPromptInput): string {
         'Ask every open question of this kind in one answer, then end the turn. A question without answers to pick stays in your text.' +
         (isConceptTurn(input) ? ' The questions of step 4 are asked this way.' : ''),
     );
+  }
+  if (tools.needsWeb === true) {
+    lines.push(NEEDS_WEB_LINE);
   }
   if (tools.repos === true) {
     lines.push(REPO_LINE);

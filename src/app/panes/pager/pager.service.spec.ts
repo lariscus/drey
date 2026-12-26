@@ -35,15 +35,15 @@ describe('PagerService: the fixed aperture (req-763)', () => {
   });
 
   it.each([
-    [1920, true, 1],
-    [2300, true, 2],
-    [2560, true, 2],
-    [2560, false, 3],
-    [3840, true, 4],
-  ])('at a window of %i px (docks: %s) has %i slots', (window, docks, count) => {
+    [1920, true, 1, 1],
+    [2300, true, 2, 3],
+    [2560, true, 2, 4],
+    [2560, false, 3, 5],
+    [3840, true, 4, 6],
+  ])('at a window of %i px (docks: %s) has %i slots, and the slider goes to %i', (window, docks, count, most) => {
     pager.setAreaWidth(area(window, docks));
     expect(pager.count()).toBe(count);
-    expect(pager.current().maxColumns()).toBe(count);
+    expect(pager.current().maxColumns()).toBe(most);
   });
 
   it('lays the slots around the active document; the band stops at its ends, no slot empty (req-775)', () => {
@@ -146,16 +146,34 @@ describe('PagerService: the fixed aperture (req-763)', () => {
     expect(shown(panes, pager)).toEqual(['seeds', 'meeting', 'inbox', 'compost']);
   });
 
-  it('the slider: a fixed count kept by a wider window, the thumb at its end as many as fit', () => {
+  it('the slider: a fixed count kept by a wider window, at the readable columns as many as fit', () => {
     pager.setAreaWidth(area(2560, false)); // three fit
     pager.current().setColumns(2);
     expect(pager.count()).toBe(2);
     expect(panes.wanted()).toBe(2);
     pager.setAreaWidth(area(3840, false));
     expect(pager.count()).toBe(2);
-    pager.current().setColumns(pager.current().maxColumns());
+    pager.current().setColumns(4);
     expect(panes.wanted()).toBeNull();
     expect(pager.count()).toBe(4);
+  });
+
+  it('the slider past the readable columns: narrower ones, as many as the width gives, until it is moved back', () => {
+    pager.setAreaWidth(area(3840, true)); // four readable
+    pager.current().setColumns(5);
+    expect(pager.count()).toBe(5);
+    expect(pager.current().widths().every((width) => width >= 420)).toBe(true);
+    pager.setAreaWidth(area(2300, true));
+    expect(pager.count()).toBe(3);
+    pager.setAreaWidth(area(3840, true));
+    expect(pager.count()).toBe(5);
+    panes.closeEverywhere('compost');
+    panes.open('new');
+    expect(pager.count()).toBe(5);
+    pager.current().setColumns(4);
+    expect(pager.count()).toBe(4);
+    pager.setAreaWidth(area(2300, true));
+    expect(pager.count()).toBe(2);
   });
 
   it('ends the slider at the open documents', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ViewProposalFacts } from '../../../shared/plugin-api';
-import { SeenFiles, ViewRelay, pathsIn, planLine, proposeViewSpec, viewAskOf, viewMetaOf, viewResultText, type ViewCall } from './view-tool';
+import { SeenFiles, ViewRelay, planLine, proposeViewSpec, viewAskOf, viewMetaOf, viewResultText, type ViewCall } from './view-tool';
 
 const FACTS: ViewProposalFacts = {
   panels: [
@@ -20,25 +20,24 @@ const seenOf = (...texts: string[]): SeenFiles => {
 };
 
 describe('proposeViewSpec (req-746)', () => {
-  it('hands in the panels, the limits and the files of this call', () => {
-    const spec = proposeViewSpec(FACTS, ['Garden/plan.md']);
+  it('hands in the panels, and the limits of this call', () => {
+    const spec = proposeViewSpec(FACTS);
     expect(spec.name).toBe('propose_view');
     expect(spec.description).toContain('Panels: calendar (Calendar), files (Files).');
     expect(spec.description).toContain('A side dock is at least 180 px wide; the bottom dock at least 100 px high, each of its panels at least 260 px wide.');
     expect(spec.description).toContain('at most 6 columns');
-    expect(spec.description).toContain('Files you have seen so far: Garden/plan.md.');
     expect(spec.description).not.toContain('Document kinds');
   });
 
   it('keeps the schema flat: a label, a sentence, up to three regions and a list of columns, no top strip', () => {
-    const parameters = proposeViewSpec(FACTS, []).parameters as { properties: Record<string, { properties?: Record<string, unknown> }>; required: string[] };
+    const parameters = proposeViewSpec(FACTS).parameters as { properties: Record<string, { properties?: Record<string, unknown> }>; required: string[] };
     expect(Object.keys(parameters.properties)).toEqual(['label', 'sentence', 'layout']);
     expect(Object.keys(parameters.properties['layout'].properties ?? {})).toEqual(['left', 'right', 'bottom', 'documents']);
     expect(parameters.required).toEqual(['label', 'layout']);
   });
 
   it('offers a document kind only while one is registered', () => {
-    const tab = (facts: ViewProposalFacts): string => JSON.stringify(proposeViewSpec(facts, []).parameters);
+    const tab = (facts: ViewProposalFacts): string => JSON.stringify(proposeViewSpec(facts).parameters);
     expect(tab(FACTS)).not.toContain('"kind"');
     expect(tab({ ...FACTS, kinds: ['diff'] })).toContain('"enum":["diff"]');
   });
@@ -95,11 +94,6 @@ describe('SeenFiles (req-746)', () => {
 
   it('reads Windows separators as vault separators', () => {
     expect(seenOf('{"path":"Garden\\\\plan.md"}').has('Garden/plan.md')).toBe(true);
-  });
-
-  it('lists the files of a text that were seen', () => {
-    const seen = seenOf('Found: Garden/plan.md, Recipes/bread.md');
-    expect(seen.list(pathsIn('Found: Garden/plan.md, Recipes/bread.md'))).toEqual(['Garden/plan.md', 'Recipes/bread.md']);
   });
 });
 
