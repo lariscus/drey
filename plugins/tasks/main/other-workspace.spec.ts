@@ -16,6 +16,7 @@ describe('the task index and another workspace', () => {
     save: { onNoteSaved: (hook: typeof saved) => (saved = hook) },
     ipc: { handle: (method: string, handler: (payload?: unknown) => unknown) => handlers.set(method, handler), emit: () => undefined },
     log: () => undefined,
+    guides: { register: () => () => undefined },
     tasks: { registerTaskQuery: () => undefined },
     vault: {
       onChanged: (hook: typeof changed) => (changed = hook),

@@ -1,0 +1,26 @@
+/** The guide `tasks` (ADR-0175): how a task is written, after the grammar in `plugins/tasks/shared/tasks.ts`. Prompt text. */
+import type { PluginGuide } from '../../../shared/plugin-api';
+
+const TEXT = `# Tasks
+
+A task is one line in a note. There is no other place for it: the Tasks panel lists these lines from all notes.
+
+\`\`\`markdown
+- [ ] Clarify image rights with the editor 📅 2026-10-14 ⏫
+- [x] Book the room ✅ 2026-10-02
+\`\`\`
+
+- Write a task as a list item with a box: \`- [ ]\` open, \`- [x]\` done. A line that has #task in it and no box is a task too, done with #task/done. Write new ones with a box, without #task.
+- Due date: 📅, a space and the date as YYYY-MM-DD, on the same line. Work out the date yourself: "Friday" is not understood. Without a date the owner gave, write none.
+- Priority: 🔺 highest, ⏫ high, 🔽 low, with a space before it. No sign is normal, which is the usual case.
+- Done: put x into the box and ✅ with the day it was done at the end of the line. To open it again, take out both.
+- The rest of the line is what is to be done: one thing, short, and understandable without the text around it.
+- A task takes the #tags of the section it stands in, and one written on its own line. That is how a person or a topic is given to it: put the tag on the line when it is not the section's.
+- There are no repeating tasks and no reminder for a single one. Once a day Drey says how many are due.
+- Tasks in a code block and in the templates folder do not count.
+
+When the owner asks to mark one as done, change only its line, and leave its words as they are.`;
+
+export function tasksGuide(): PluginGuide {
+  return { id: 'tasks', when: 'how a task is written in a note: box, due date, priority, done', text: () => TEXT };
+}

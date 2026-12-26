@@ -6,6 +6,7 @@ import { unindexedVaults, unreadPlacesOf } from '../../../shared/swept-note-inde
 import { TaskIndex } from './task-index';
 import { changeTask } from './change-task';
 import { createTaskQueryProvider } from './task-provider';
+import { tasksGuide } from './tasks-guide';
 import type { TaskChange } from '../shared/task-change';
 import type { TaskRecord } from '../shared/tasks';
 
@@ -52,6 +53,8 @@ const plugin: MainPluginModule = {
       return failed;
     };
     ctx.tasks.registerTaskQuery(createTaskQueryProvider({ ...ports, all: () => index.all(), whenIndexed, unread: async (vaultId) => unreadPlacesOf(await coveredIds(vaultId), index) }));
+
+    ctx.guides.register(tasksGuide());
 
     // The panel does not wait: it shows what there is, says so, and pulls again on `index-updated`.
     ctx.ipc.handle('index-state', async () => {

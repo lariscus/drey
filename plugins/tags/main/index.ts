@@ -6,6 +6,8 @@ import { diffStats, lineDiff } from '../../../shared/text-diff';
 import type { DiffRow } from '../../../shared/text-diff';
 import { normalizeTagName, renameTagInContent } from '../shared/rename';
 import { normalizePrefixRows } from '../shared/prefix-config';
+import { openTags } from './open-tags';
+import { tagsGuide } from './tags-guide';
 import { unreadNames } from '../../../shared/shown-indexes';
 import { noteFilter, type ApplyResult, type NoteRef } from '../../../shared/note-changes/file-changes';
 import { writePatches } from '../../../shared/note-changes/write-patches';
@@ -14,7 +16,7 @@ import { inTemplateFolder } from '../../../shared/template-folders';
 /**
  * The Tags plugin's main entry (ADR-0017): the prefix colors and the tag
  * roles (Settings → Tags, per-plugin config), which it hands to the base, and
- * the rename and merge of a tag across notes. The tags themselves are read
+ * the rename and merge of a tag across notes. It tells a model how the owner writes tags (`tags-guide.ts`). The tags themselves are read
  * from the index of Search, which is a part of the base.
  */
 
@@ -46,6 +48,12 @@ const plugin: MainPluginModule = {
     };
     await reloadPrefixes();
     ctx.search.registerTagStyles(() => ({ prefixes, roles }));
+    ctx.guides.register(
+      tagsGuide({
+        styles: () => ({ prefixes, roles }),
+        openTags: (vaultIds, signal) => openTags({ provider: () => ctx.search.queryProvider(), vault: ctx.vault }, vaultIds, signal),
+      }),
+    );
 
     ctx.ipc.handle('colors-changed', async () => {
       await reloadPrefixes();
