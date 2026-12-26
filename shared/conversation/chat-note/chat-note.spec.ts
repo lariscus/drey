@@ -445,7 +445,10 @@ describe('the written entry', () => {
       ...user,
       role: 'assistant',
       text: 'Wrote it.',
-      tool: [{ kind: 'written', path: 'docs/c.md', sections: ['Event kinds', ''] }],
+      tool: [
+        { kind: 'written', path: 'docs/c.md', sections: ['Event kinds', ''] },
+        { kind: 'written', path: 'docs/d.md', sections: [''], vault: 'v', step: 's1', places: 6 },
+      ],
     };
 
     const parsed = parseChatNote(appendTurn(appendTurn('---\nkind: chat\n---\n', user), assistant));

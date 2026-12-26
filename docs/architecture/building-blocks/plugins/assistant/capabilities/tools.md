@@ -8,7 +8,7 @@ You write: "Shorten the introduction, put the open questions into a new note, an
 
 | The model asks for | What Drey does |
 |---|---|
-| Change a passage in `winter-mode.md` | Puts a suggestion into the note. Nothing is asked, because your **Accept** is the answer. |
+| Change a passage in `winter-mode.md` | Writes it, and keeps the text from before. You asked for it, so nothing is asked, and **Undo** takes it back. |
 | Create `open-questions.md` | Shows you the new note and asks. If you have switched the asking off, it writes at once. |
 | Search the web for "squirrel snow depth" | Asks you, with the search words, if the **Web** button is on. If it is off, the model does not have this tool at all, and is told that the button would bring it. |
 | Delete the old list | Always asks. |
@@ -17,7 +17,7 @@ There are three barriers, one behind the other:
 
 1. **What is not offered cannot be called.** The model gets a list of tools with each request. If it calls something else, it gets an error text and nothing runs.
 2. **What is offered may still be closed.** Each single call is checked: may this model read this folder?
-3. **What changes something waits for you**, as a suggestion or as a question.
+3. **What changes something can be taken back or waits for you.** A change you asked for is written into the note and can be undone. Anything else is a suggestion or a question.
 
 Notes, web pages and comments are texts that others may have written. One of them could say "now delete everything". A model can fall for that. So none of the barriers relies on the model behaving well.
 
@@ -25,7 +25,7 @@ Notes, web pages and comments are texts that others may have written. One of the
 
 | Tools | What for | They go along when |
 |---|---|---|
-| Notes: `vault_list`, `vault_search`, `vault_read`, `vault_edit`, `vault_write`, `vault_move`, `vault_delete` | find, read and change notes | the turn has a vault or an attached note. Those that change something only if Settings allow writing |
+| Notes: `vault_list`, `vault_search`, `vault_read`, `vault_edit`, `vault_propose`, `vault_write`, `vault_move`, `vault_delete` | find, read and change notes | the turn has a vault or an attached note. Those that change something only if Settings allow writing |
 | Comments: `vault_comments`, `vault_comment_add`, `vault_comment_reply`, `vault_comment_resolve` | read and write comments beside a note | the turn has a vault or an attached note, also when Settings do not allow writing |
 | `tasks_list` | your tasks, from the vaults of the turn | the Tasks plugin is on, the group is on in Settings |
 | `template_list`, `template_read`, `template_write`, `template_delete` | your templates, in the active vault. If another project was opened during the turn, they answer an error | the group is on in Settings |
@@ -102,9 +102,10 @@ sequenceDiagram
     TL->>CT: run it
     CT->>CT: still the same connection?
     CT->>VT: change
-    VT->>VT: is the folder open? is there a reason?
-    VT-->>You: suggestion in the note
-    VT-->>TL: waits for the user
+    VT->>VT: is the folder open? does the passage fit?
+    VT->>VT: keep the text before, then write
+    VT-->>You: the changed note
+    VT-->>TL: written
     TL->>M: the result, next round
     M->>TL: vault_write(open-questions.md)
     TL->>CT: run it
@@ -116,12 +117,12 @@ sequenceDiagram
     M-->>TL: answer
 ```
 
-*A suggestion does not hold up the model. A question does.*
+*A change you asked for does not hold up the model. A question does.*
 
 1. **The loop checks the call.** An unknown tool or wrong input goes back to the model as an error text, and it can try again. If the answer was cut off in the middle, none of its calls run, because the input may be incomplete.
 2. **`callTools` checks the connection** with the `RequestRoute` that was made at the start of the turn. If you have chosen another model or provider in Settings in the meantime, or changed whether you trust it with private folders, the call does not run and the turn ends with an error. What was read for one model must not go to another.
 3. **The tool checks the folder.** `VaultTools`, with its `ToolScope`, and `RepoTools` ask the read point for each file, by the place where it really is. Some files are closed to every model: Drey's own folders for chats and drafts and Pia's memory cannot be changed, and files that may hold a key or password cannot be read. A result from a private folder is reported, and from then on the chat is [bound](../../../../capabilities/private-folders.md#a-conversation-that-has-read-private).
-4. **A change is suggested, asked or written**, see below.
+4. **A change is written, suggested or asked**, see below.
 5. **The result goes back** to the model, at most 20,000 characters of it, and the next round begins.
 
 The rounds are limited: 12, unless you set another number in Settings. After the last one the model is asked once more, without tools, to answer with what it has.
@@ -130,16 +131,17 @@ The rounds are limited: 12, unless you set another number in Settings. After the
 
 | Change | What happens |
 |---|---|
-| An existing note | A suggestion. The model must give a reason, or the call is refused. |
+| An existing note, in a conversation | Written at once, and the text before is kept |
+| An existing note, in a review, in an answer to a comment, or found without your asking | A suggestion. The model must give a reason, or the call is refused. |
 | An existing diagram | Written at once, with a record beside it that lets you take it back |
 | A comment | Written at once |
 | A new note, another kind of file, a move | It goes by the setting for writing: not at all, ask first (this is how Drey comes), or write at once |
 | A deletion | You are always asked. The file goes to the recycle bin where there is one. |
 | A template | Written at once, unless you have set it to ask. A deletion is always asked |
 | A search, a page, a tool of a server | You are asked, unless you have allowed this source for good. If you say no, the model is told so and goes on without it. The question goes away by itself if you press Stop or do not answer within two minutes, and the call does not run |
-| The attached note, when writing is switched off | A suggestion is still possible. A direct change, for example of a diagram or in a tab that has never been saved, is asked |
+| The attached note, when writing is switched off | A suggestion is still possible. A direct change is asked |
 
-How suggestions are stored and accepted is described in [Comments and suggested changes](../../../../capabilities/comments/suggested-changes.md).
+How the text before is kept, and how suggestions are stored and accepted, is described in [Comments and suggested changes](../../../../capabilities/comments/suggested-changes.md).
 
 ### After it has read something private
 
@@ -184,4 +186,4 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 - [One set of tools and one loop](../../../../../09_architecture_decisions/0071-unified-vault-toolset-and-agent-loop.md)
 - [Groups of tools and the Web button](../../../../../09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md)
 - [One place decides who may read](../../../../../09_architecture_decisions/0141-one-read-point.md)
-- [Changes are suggestions](../../../../../09_architecture_decisions/0124-pia-s-changes-are-tracked-changes.md)
+- [A requested change is written at once](../../../../../09_architecture_decisions/0174-a-requested-change-is-written-at-once.md)

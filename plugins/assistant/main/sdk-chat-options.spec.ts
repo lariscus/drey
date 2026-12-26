@@ -12,6 +12,7 @@ const ALL: Required<NonNullable<ChatCallOptions>> = {
   vaultToolsFiles: [{ vaultId: 'v1', path: 'concepts/a.md' }],
   vaultToolsExclude: ['vault_comment_reply'],
   vaultToolsAuthor: 'Architect review',
+  vaultToolsChanges: 'write',
   onVaultChange: noop,
   externalTools: true,
   repoTools: true,

@@ -79,6 +79,8 @@ test.use({
     plugins: { disabled: ['sample', 'tickets', 'templates', 'browser', 'drawio', 'ocr'] },
     spellcheck: { enabled: false },
     llm: { enabled: true, provider: 'openai-compat', baseUrl: `http://127.0.0.1:${PORT}/v1`, apiKey: null, model: 'scripted-model' },
+    // The rule a new installation has; a config without it reads as *Read only*, where a change is asked.
+    tools: { vault: { write: 'confirm' } },
   },
 });
 
@@ -102,7 +104,7 @@ async function ask(page: Page, question: string): Promise<void> {
   await page.keyboard.press('Enter');
 }
 
-test('design phase: the Assistant reads the open concept, gets the diff of the owner\'s edit, edits as a tracked change, and reads the code', async ({ page }) => {
+test('design phase: the Assistant reads the open concept, gets the diff of the owner\'s edit, edits the note, and reads the code', async ({ page }) => {
   test.setTimeout(240_000);
 
   // A workspace with the work repository, the concept in its main folder.
@@ -158,12 +160,10 @@ test('design phase: the Assistant reads the open concept, gets the diff of the o
   const copies = second.messages.filter((m) => typeof m.content === 'string' && m.content.includes(UNIQUE));
   expect(copies.map((m) => m.role)).toEqual(['tool']);
 
-  // req-675: her edit is a tracked change in the sidecar; the note on disk keeps the owner's text.
-  const sidecar = `${notePath}.review.yaml`;
-  await expect.poll(() => (fs.existsSync(sidecar) ? fs.readFileSync(sidecar, 'utf8') : ''), { timeout: 15_000 }).toContain('type: suggestion');
-  expect(fs.readFileSync(sidecar, 'utf8')).toMatch(/x_drey_proposed: "?Three/);
-  expect(fs.readFileSync(notePath, 'utf8')).toContain('One level.');
-  expect(fs.readFileSync(notePath, 'utf8')).not.toContain('Three levels.');
+  // What he asked for is in the note at once, beside his own lines, and nothing waits (ADR-0174).
+  await expect.poll(() => fs.readFileSync(notePath, 'utf8'), { timeout: 15_000 }).toContain('Three levels.');
+  expect(fs.readFileSync(notePath, 'utf8')).toContain(OWNER_LINE);
+  expect(fs.existsSync(`${notePath}.review.yaml`)).toBe(false);
 
   // Turn 3: req-611 — a question about the work repository, answered with repo_grep.
   await ask(page, 'How fast does the nut fly in the code?');

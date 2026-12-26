@@ -485,7 +485,19 @@ export interface MainChatOptions {
      * first write are never replaced unseen; the box is updated as the call goes on.
      */
     readonly liveSeen?: { text: string };
+    /**
+     * The file's text as this call's message carries it (SDK 1.242); absent: the message only names it. The model
+     * may then name a passage of it by its first and last words instead of copying it, and may replace it as a whole.
+     */
+    readonly text?: string;
   }[];
+  /**
+   * What a change of an existing Markdown note becomes in this ONE call (SDK 1.242, ADR-0174). `write`: the owner asked
+   * for it in a conversation, so it is written at once, and Drey keeps the text before until he is done with it; for what the
+   * model finds by itself the call then offers `vault_propose`. Absent or `propose`: it waits until he accepts it.
+   * A call with `vaultToolsAuthor` always proposes.
+   */
+  readonly vaultToolsChanges?: 'write' | 'propose';
   /**
    * Vault tools this ONE call leaves out (SDK 1.110, req-675): the caller decides by what the owner
    * did which tools the model gets — the assistant's answer to a reply in a comment thread leaves `vault_comment_add`
@@ -516,6 +528,8 @@ export interface MainChatOptions {
     path: string;
     before: string;
     after: string;
+    /** SDK 1.242: the step the text before is kept in; absent: it is kept in none. */
+    step?: string;
   }) => void;
   /**
    * Opts this ONE call into the EXTERNAL tool set (SDK 1.15, ADR-0063):

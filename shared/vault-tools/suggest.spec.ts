@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { MrsfSidecar, placeKey, placesOf, type HeldSpan } from '../review';
-import { VAULT_WRITE } from './defs';
 import { ASSISTANT, harness, NOTE, PIA, REVIEWER, sidecarOf, textOf } from './comments.fixture';
 
 /** req-830, D-280, D-286: a suggesting `vault_edit` or `vault_write` call as one change, and what its answer says. */
@@ -42,7 +41,7 @@ describe('req-830: one vault_edit call is one change, with its reason', () => {
   it('vault_write to an existing note is a change too: the tool takes the why, and is refused without one', async () => {
     // Found by the e2e run of flow b (req-654, G11): the schema had no `why`, so an overwrite could never go through.
     const { tools, files } = harness({ withSidecar: false });
-    expect(VAULT_WRITE.inputSchema.properties).toHaveProperty('why');
+    expect(tools.list(PIA()).find((tool) => tool.name === 'vault_write')?.inputSchema.properties).toHaveProperty('why');
     const overwrite = { path: 'game.md', mode: 'overwrite', content: NOTE.replace('space collects', 'up collects') };
     const refused = await tools.call('vault_write', overwrite, PIA());
     expect(refused.isError).toBe(true);

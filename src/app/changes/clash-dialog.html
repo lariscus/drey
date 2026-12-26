@@ -1,0 +1,32 @@
+<!-- i18n: catalog -->
+@if (question(); as asked) {
+  <div class="backdrop" appOverlayGuard (click)="cancel()"></div>
+  <div class="dialog" role="dialog" appModalFocus aria-modal="true" aria-labelledby="clash-title">
+    <header>
+      <h2 id="clash-title">{{ 'changes.clash.title' | t }}</h2>
+      <p class="summary">{{ 'changes.clash.summary' | t: { count: count(), path: asked.path } }}</p>
+    </header>
+    <div class="places">
+      @for (clash of asked.clashes; track $index; let i = $index) {
+        <div class="place" role="radiogroup">
+          @for (choice of choices; track choice.answer) {
+            <label class="choice" [class.on]="answers()[i] === choice.answer">
+              <input type="radio" [name]="'clash-' + i" [checked]="answers()[i] === choice.answer" (change)="choose(i, choice.answer)" />
+              <span class="name">{{ choice.label | t }}</span>
+              @let text = choice.answer === 'now' ? clash.now : clash.before;
+              @if (text.trim() === '') {
+                <span class="nothing">{{ 'changes.clash.nothing' | t }}</span>
+              } @else {
+                <pre>{{ text.trimEnd() }}</pre>
+              }
+            </label>
+          }
+        </div>
+      }
+    </div>
+    <footer>
+      <button type="button" class="btn" (click)="cancel()">{{ 'changes.clash.cancel' | t }}</button>
+      <button type="button" class="btn primary" (click)="apply()">{{ 'changes.clash.apply' | t }}</button>
+    </footer>
+  </div>
+}

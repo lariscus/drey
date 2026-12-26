@@ -37,10 +37,28 @@ export function tableFromOf(view: EditorView, widget: HTMLElement): number | nul
   return null;
 }
 
+/** On a row or a cell that is drawn for the text before (`changes/`): it stands in no source and counts nowhere. */
+const NOT_IN_SOURCE = '[data-change-old]';
+
 /** The rendered `<tr>` rows of a widget's table. */
 export function renderedRows(widget: HTMLElement): HTMLTableRowElement[] {
   const table = widget.querySelector('table');
-  return table === null ? [] : [...table.querySelectorAll('tr')];
+  return table === null ? [] : [...table.querySelectorAll('tr')].filter((row) => !row.matches(NOT_IN_SOURCE));
+}
+
+/** The cells of a rendered row, by column. */
+export function renderedCells(row: HTMLTableRowElement): HTMLTableCellElement[] {
+  return [...row.cells].filter((cell) => !cell.matches(NOT_IN_SOURCE));
+}
+
+/** A rendered cell as it stands in the note: without what is drawn in it for the text before. */
+export function cellContent(cell: HTMLTableCellElement): HTMLElement {
+  const copy = cell.cloneNode(true) as HTMLElement;
+  if (cell.querySelector(`${NOT_IN_SOURCE}, .cm-change-ins`) !== null) {
+    copy.querySelectorAll(`${NOT_IN_SOURCE}, .cm-change-box > svg`).forEach((old) => old.remove());
+    copy.querySelectorAll('.cm-change-ins, .cm-change-box, .cm-change-text, .cm-change-body').forEach((wrap) => wrap.replaceWith(...wrap.childNodes));
+  }
+  return copy;
 }
 
 /** The `<td>` / `<th>` `el` sits in, inside `widget`'s table, and where it is. */
@@ -49,21 +67,22 @@ export function cellOf(widget: HTMLElement, el: EventTarget | null): { cell: HTM
   if (!(cell instanceof HTMLTableCellElement) || !widget.contains(cell)) {
     return null;
   }
-  const row = renderedRows(widget).indexOf(cell.parentElement as HTMLTableRowElement);
-  return row < 0 ? null : { cell, at: { row, col: cell.cellIndex } };
+  const element = cell.parentElement as HTMLTableRowElement;
+  const row = renderedRows(widget).indexOf(element);
+  const col = renderedCells(element).indexOf(cell);
+  return row < 0 || col < 0 ? null : { cell, at: { row, col } };
 }
 
 /** The cell at a rendered position, or `null` outside the table. */
 export function cellAt(widget: HTMLElement, at: RenderedCell): HTMLTableCellElement | null {
   const row = renderedRows(widget)[at.row];
-  const cell = row?.cells[at.col];
-  return cell instanceof HTMLTableCellElement ? cell : null;
+  return row === undefined ? null : (renderedCells(row)[at.col] ?? null);
 }
 
 /** The number of rendered rows and the header's column count. */
 export function renderedSize(widget: HTMLElement): { rows: number; cols: number } {
   const rows = renderedRows(widget);
-  return { rows: rows.length, cols: rows[0]?.cells.length ?? 0 };
+  return { rows: rows.length, cols: rows[0] === undefined ? 0 : renderedCells(rows[0]).length };
 }
 
 /** The rendered widget of the table starting at `tableFrom`, after a redraw. */

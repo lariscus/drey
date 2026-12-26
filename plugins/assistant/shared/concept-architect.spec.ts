@@ -21,9 +21,8 @@ describe('the architect on a concept (req-844)', () => {
     expect(text).not.toMatch(/\bPia\b/);
   });
 
-  it('req-845: what is agreed goes into the repository as changes the owner accepts, and the concept links to them', () => {
+  it('req-845: what is agreed goes into the repository, and the concept links to them', () => {
     expect(CONCEPT_ARCHITECT_REPOSITORY).toContain('every agreed architectural decision as an ADR with the next free number');
-    expect(CONCEPT_ARCHITECT_REPOSITORY).toContain('waits as a tracked change he accepts or rejects');
     expect(CONCEPT_ARCHITECT_REPOSITORY).toContain('The concept links to each file.');
     expect(CONCEPT_ARCHITECT_REPOSITORY).toContain('only where this call reaches the repository');
   });

@@ -10,7 +10,7 @@ import { i18n } from '../../shared/i18n';
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '../../packages/web-tools/src';
 import { REPO_TOOL_NAMES } from '../../shared/repo-tools';
 import { TASKS_LIST_TOOL_NAME } from '../../shared/tasks-list-tool';
-import { VAULT_TOOL_NAMES, nobodyToAsk, withForeignSources } from '../../shared/vault-tools';
+import { GivenTexts, VAULT_TOOL_NAMES, nobodyToAsk, stepSession, withForeignSources } from '../../shared/vault-tools';
 import { NO_VAULT, suggestSession, type VaultCallOptions, type VaultTools, type VaultWriteRule } from '../mcp';
 import type { CallGroupTools } from '../conversation';
 import type { PluginHostDeps } from './plugin-host';
@@ -22,13 +22,15 @@ import type { PluginHostDeps } from './plugin-host';
  * app's own folders stay out. `extra` carries the files that are in scope
  * by themselves (the attached note), the caller's change listener, and
  * the call's cancellation signal. A change to an existing Markdown note
- * becomes suggestions (req-404): every call gets its own suggest session.
+ * becomes suggestions (req-404): every call gets its own suggest session. With `direct` (the owner asked in a
+ * conversation) it is written at once instead, and the text before is kept as the step of this call; the suggest
+ * session then serves `vault_propose` and the change record of a diagram.
  * Pure, spec-covered.
  */
 export function assistantVaultOptions(
   scope: readonly string[] | undefined,
   write: VaultWriteRule,
-  extra: Pick<VaultCallOptions, 'files' | 'onChange' | 'signal' | 'readOnlyPaths' | 'exclude' | 'author' | 'access' | 'bound' | 'foreign' | 'reach'> = {},
+  extra: { readonly direct?: boolean; readonly given?: GivenTexts } & Pick<VaultCallOptions, 'files' | 'onChange' | 'signal' | 'readOnlyPaths' | 'exclude' | 'author' | 'access' | 'bound' | 'foreign' | 'reach'> = {},
 ): VaultCallOptions {
   return {
     ...(scope !== undefined ? { scope } : {}),
@@ -46,6 +48,9 @@ export function assistantVaultOptions(
     // tracked changes, one suggestion per change — one session per call.
     // req-829: a review pass signed by a profile never proposes over another author's open suggestion.
     suggest: suggestSession(extra.author ?? companionSignature(i18n.names()['pia']), extra.author !== undefined),
+    // A reviewer never writes, whatever its caller says.
+    ...(extra.direct === true && extra.author === undefined ? { steps: stepSession() } : {}),
+    given: extra.given ?? new GivenTexts(),
     // req-698 (SDK 1.127 `vaultToolsAuthor`): a review pass signs its comments with its profile's label.
     ...(extra.author !== undefined ? { author: extra.author } : {}),
     ...(extra.files !== undefined && extra.files.length > 0 ? { files: extra.files } : {}),
@@ -186,6 +191,18 @@ function callFiles(options: ChatOptions, activeVaultId: string | null): VaultCal
   });
 }
 
+/** The texts of its files the call's message carries. */
+function givenTexts(options: ChatOptions, activeVaultId: string | null): GivenTexts {
+  const given = new GivenTexts();
+  for (const file of options?.vaultToolsFiles ?? []) {
+    const vaultId = file.vaultId === null ? NO_VAULT : (file.vaultId ?? activeVaultId);
+    if (vaultId !== null && file.text !== undefined) {
+      given.whole(vaultId, file.path, file.text.replace(/\r\n/g, '\n'));
+    }
+  }
+  return given;
+}
+
 /** What a writing tool group answers in a bound conversation (ADR-0141 rule 3): its calls are not asked. */
 export const GROUP_BOUND =
   'Error: this conversation read a Private folder, and this tool changes things without asking the user — it does not run here. Tell the user what you would have done instead.';
@@ -202,6 +219,8 @@ function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContex
   // index would answer for the wrong vault.
   const vaultOptions = assistantVaultOptions(options?.vaultToolsScope, deps.appConfig.get().tools.vault.write, {
     files: callFiles(options, reach.activeVaultId),
+    given: givenTexts(options, reach.activeVaultId),
+    ...(options?.vaultToolsChanges === 'write' ? { direct: true } : {}),
     ...(options?.onVaultChange !== undefined ? { onChange: options.onVaultChange } : {}),
     ...(signal !== undefined ? { signal } : {}),
     readOnlyPaths: companion.readOnlyPaths(),

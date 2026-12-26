@@ -1,0 +1,98 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 40;
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  z-index: 41;
+  width: min(var(--dialog-w-content), calc(100vw - 48px));
+  height: fit-content;
+  max-height: calc(100vh - 64px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-main);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  box-shadow: var(--dialog-shadow);
+}
+
+header {
+  padding: var(--space-4) var(--space-5) var(--space-3);
+}
+
+.summary {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-text);
+  color: var(--text-4);
+}
+
+.places {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--space-5);
+}
+
+.place {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.choice:hover {
+  background: var(--hover-bg);
+}
+
+.choice:active {
+  background: var(--press-bg);
+}
+
+.choice.on {
+  border-color: var(--accent);
+}
+
+.name {
+  font-size: var(--fs-text);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.choice pre,
+.nothing {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+}
+
+.nothing {
+  color: var(--text-4);
+}
+
+footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5) var(--space-4);
+}

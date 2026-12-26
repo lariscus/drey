@@ -1149,6 +1149,61 @@ input.assistant-picker-input {
   color: var(--success);
 }
 
+/* A note the answer changed: open it, or take the change back. */
+.changed-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 36px;
+  padding: 0 var(--space-1) 0 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+.changed-note-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: stretch;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.changed-note-open:hover {
+  background: var(--hover-bg);
+}
+
+.changed-note-open:active {
+  background: var(--press-bg);
+}
+
+.changed-note-open > svg,
+.changed-note-count,
+.changed-note-undo {
+  flex: none;
+}
+
+.changed-note-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.changed-note-count {
+  color: var(--text-4);
+}
+
 .usage-record.hover-card {
   /* req-443: an overlay in document.body while it shows (hover-card.ts) — nothing in the
      transcript moves, nothing clips it. */

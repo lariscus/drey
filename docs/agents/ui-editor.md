@@ -18,6 +18,8 @@ Read [`ui.md`](ui.md) first.
 - **Clamped text** folds only when at least five lines would hide: fade, then one row with chevron and count; open, the way back is an icon at the section heading (sticky), nothing below the text. All through `shared/cards/fold-toggle.ts`; labels are catalog keys.
 - **Embeds:** shown source (`</>` button or caret) sits in a bordered container; an image keeps its picture under the raw line. `</>` = source, magnifier = zoom.
 
+- **Changes of a note** (`libs/markdown-surface/src/changes/`, `ChangesViewService`): *Result* only has bars in the left margin; *Changes* draws old and new in place, words in the line, else the old block above the new one, in tables per cell, row and column. The places come from `shared/change-blocks/`, never from a model. Text of before is always a widget with `data-change-old`: table lookups and copies pass over it. Marks beside the text lie over the scroller; switching keeps the block at the window's top (`showChanges`).
+
 ## Code colours
 
 Code is the one colourful exception: `--code-*` tokens in two sets (Vivid default, Muted) for Dark, Light and Washi, 4.5:1 on editor and code block. All highlight paths use `codePaletteRules` (`libs/markdown-surface/src/editor-theme.ts`); nothing but code reads `--code-*` (`test-support/look/code-readers.spec.ts`). Mission Control has Vivid only.

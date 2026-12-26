@@ -848,13 +848,46 @@ the commit history. Which folders are open to it is decided by the workspace's
 [access card](#access). A model that cannot use tools gets the open note
 and what you attach as text, and sees nothing else.
 
+### Changes you ask for {#changes}
+
+Ask for a change, and the Assistant writes it into your note. You go on with the
+finished text. If the tab had unsaved text, it stays unsaved; otherwise the
+change is saved.
+
+A grey bar in the margin marks each changed paragraph and table row, and the bar
+above the note says how many places changed:
+
+- **Result** shows the finished text. **Changes** shows old and new in place: old
+  words struck out with the new ones after them, or the old passage above the new
+  one where little of it stayed. In a table each row stands for itself; a table
+  that was rebuilt or sorted stands as a whole, old above new.
+- The button beside a place undoes that place alone.
+- The arrows go from place to place.
+- **Undo** above the note puts the text before back. What you typed since stays.
+  If you wrote in the same place, Drey shows both texts and asks which one to
+  keep.
+- **Done** ends the comparison and leaves the text as it is.
+
+If several requests changed the note, click the count to look at the last one or
+at all of them. In the chat a line names each changed note: click it to open the
+note, or undo the change there.
+
+Drey keeps the text before on this computer until you click *Done*, or until an
+*Undo* is saved, for 30 days at most, also when you close it. For one note it
+tells the last 19 requests apart. Older ones count as one, so *All since* still
+goes back to the first text.
+
+Some changes are asked first: when *Notes* is set to *Read only*, when the
+conversation has read a private folder and the note lies outside it, and after
+[text from others](#access).
+
 ### Changes the Assistant proposes {#suggestions}
 
 ![A proposed change shown in the text, with its card and reason beside it](img/assistant-proposal.png)
 
-Ask for a change, and the Assistant does not write into your note. It proposes
-the change as a card beside the text, with its reason. One card can cover
-several places, for example a term renamed in the whole note.
+What you did not ask for, the Assistant only proposes, for example in a
+[review](#review): a card beside the text with the change and its reason. One
+card can cover several places, for example a term renamed in the whole note.
 
 - **Accept** puts the change into the note. It is unsaved until you save, and
   `Ctrl+Z` takes it back.
@@ -876,7 +909,7 @@ New notes are written directly or after a question, depending on the
 above the diagram lets you see the version **before**, *Keep the change* or
 *Restore the previous version*.
 
-### Having a note reviewed
+### Having a note reviewed {#review}
 
 Ask the Assistant to review the open note, and each finding becomes a proposed
 change you accept or reject.
@@ -977,9 +1010,9 @@ Settings → Assistant → **Tools** sets what the model may do on its own.
 
 | Level | A change to a note | A new note, a move |
 | --- | --- | --- |
-| Read only | only in the attached note, as a proposal | not possible |
-| Suggest changes, ask before new notes and moves (default) | a proposal | asked first |
-| Suggest changes, create and move freely | a proposal | done at once |
+| Read only | only in the attached note, asked first or as a proposal | not possible |
+| Change notes, ask before new notes and moves (default) | written, with *Undo* | asked first |
+| Change notes, create and move freely | written, with *Undo* | done at once |
 
 A deletion is always asked, and the file goes to the recycle bin.
 

@@ -15,6 +15,7 @@ describe('applyTextEdits', () => {
       text: DOC.replace('Open: daily', 'Open: weekdays'),
       replacements: 1,
       lines: [4],
+      passages: [],
     });
   });
 
@@ -101,5 +102,25 @@ describe('applyTextEdits', () => {
 
   it('shortens a long first line when it quotes it', () => {
     expect(error(DOC, [{ oldText: 'x'.repeat(200), newText: 'y' }])).toContain(`"${'x'.repeat(80)}…"`);
+  });
+});
+
+describe('edits that name their passages', () => {
+  const table = '| A | B | C |\n|---|---|---|\n| 1 | two | 3 |\n| 4 | five | 6 |\n';
+  const cell = (row: string, column: string, newText: string) => ({ passage: { kind: 'cell' as const, row, column }, newText });
+
+  it('are all looked up in the text that was given, so one call can change a whole row', () => {
+    const result = applyTextEdits(table, [cell('1', 'C', 'c'), cell('1', 'A', 'a much longer one'), cell('1', 'B', 'b')], table);
+    expect(result).toMatchObject({ ok: true, text: table.replace('| 1 | two | 3 |', '| a much longer one | b | c |'), replacements: 3, lines: [3, 3, 3] });
+  });
+
+  it('go together with exact text above, below and in the same line', () => {
+    const result = applyTextEdits(table, [{ oldText: '| 1 ', newText: '| one ' }, cell('1', 'C', 'c'), { oldText: 'two', newText: 't\u00a0w\u00a0o' }, cell('4', 'B', 'V')], table);
+    expect(result).toMatchObject({ ok: true, text: table.replace('| 1 | two | 3 |', '| one | t\u00a0w\u00a0o | c |').replace('five', 'V') });
+  });
+
+  it('are refused where two of them, or one and an exact text, touch the same passage', () => {
+    expect(error(table, [cell('1', 'B', 'x'), cell('1', 'B', 'y')], table)).toContain('Edit 2');
+    expect(error(table, [{ oldText: 'two', newText: 'x' }, cell('1', 'B', 'y')], table)).toContain('same passage');
   });
 });

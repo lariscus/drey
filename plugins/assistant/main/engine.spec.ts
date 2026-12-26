@@ -545,6 +545,8 @@ describe('assistant plugin chat engine — sessions vs replay', () => {
     await h.engine.ask({ ...ASK, question: 'Comments sent: 1 thread', reply: 'The owner left comments on this note and sends them to you now.' });
     const call = h.calls[0];
     expect(call.opts).toMatchObject({ vaultTools: true, vaultToolsExclude: ['vault_comment_add'] });
+    // Nothing is written into the note for it (ADR-0174): only a question of his writes.
+    expect(call.opts).not.toHaveProperty('vaultToolsChanges');
     const system = call.messages[0].content ?? '';
     expect(system).not.toContain('review it the way a review pass does');
     expect(system).not.toContain('vault_comment_add');
@@ -552,6 +554,7 @@ describe('assistant plugin chat engine — sessions vs replay', () => {
     // A composer turn keeps both.
     await h.engine.ask(ASK);
     expect(h.calls[1].opts).not.toHaveProperty('vaultToolsExclude');
+    expect(h.calls[1].opts).toHaveProperty('vaultToolsChanges', 'write');
     expect(h.calls[1].messages[0].content).toContain('review it the way a review pass does');
   });
 
@@ -570,6 +573,7 @@ describe('assistant plugin chat engine — sessions vs replay', () => {
       vaultToolsExclude: ['vault_write', 'vault_move', 'vault_delete', 'vault_comment_reply', 'vault_comment_resolve'],
       vaultToolsAuthor: 'Architecture review',
     });
+    expect(call.opts).not.toHaveProperty('vaultToolsChanges');
     const system = call.messages[0].content ?? '';
     expect(system).toContain('You are the reviewer of one Markdown document');
     expect(system).toContain('vault_comment_add');
@@ -1291,7 +1295,7 @@ describe('assistant plugin — task evaluation fixes (57d)', () => {
     const system = String(h.calls[0]?.messages[0]?.content);
     expect(system).toMatch(/Today is \d{4}-\d{2}-\d{2} \(\w+day\)\./);
     expect(system).toContain('never from task lines seen elsewhere');
-    expect(system).toContain('ONLY when the owner explicitly asks you to modify');
+    expect(system).toContain('ONLY when the owner asks you to modify');
   });
 
   it('buildDateNote names the local date and weekday', () => {

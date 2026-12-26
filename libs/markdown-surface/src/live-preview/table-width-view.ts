@@ -16,8 +16,20 @@ export const tableWidthMessages = Facet.define<TableWidthMessages, TableWidthMes
   combine: (values) => values[0] ?? null,
 });
 
-/** Kept free between a wide table and the edge of what it may use. */
-const MARGIN_PX = 12;
+/**
+ * Kept free between a wide table and the edge of what it may use: as much as the marks of a changed note need there
+ * (`changes/margin.ts`), always, so that no table changes its width when they come or go.
+ */
+const MARGIN_PX = 28;
+
+/** Tells, on the way up from the table, that its box is another: what stands beside it is placed anew. */
+export const TABLE_WIDTH_EVENT = 'lp-table-width';
+
+/** How far a table shown wider reaches beyond the text column. */
+export function reachOf(widget: HTMLElement): { readonly left: number; readonly right: number } {
+  const px = (margin: string): number => Math.max(0, -(parseFloat(margin) || 0));
+  return { left: px(widget.style.marginLeft), right: px(widget.style.marginRight) };
+}
 
 const ICON = '<path d="M3 12h18"/><path d="m7 8-4 4 4 4"/><path d="m17 8 4 4-4 4"/>';
 
@@ -83,7 +95,8 @@ function needOf(widget: HTMLElement): number {
   const width = table.getBoundingClientRect().width;
   table.style.width = before;
   const style = getComputedStyle(widget);
-  return Math.ceil(width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight));
+  const around = [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth];
+  return Math.ceil(around.reduce((sum, value) => sum + (parseFloat(value) || 0), width));
 }
 
 function measure(view: EditorView): Measured[] {
@@ -118,6 +131,7 @@ function apply({ widget, button, pressed, width }: Measured, messages: TableWidt
   if (changed) {
     widget.style.marginLeft = left;
     widget.style.marginRight = right;
+    widget.dispatchEvent(new Event(TABLE_WIDTH_EVENT, { bubbles: true }));
   }
   const reason = width.state === 'fits' ? messages.fits : messages.noRoom;
   button.title = idle ? reason : pressed ? messages.textWidth : messages.wider;
@@ -142,7 +156,9 @@ const widthPlugin = ViewPlugin.fromClass(
 
     update(update: ViewUpdate): void {
       const toggled = update.startState.field(wideTables, false) !== update.state.field(wideTables, false);
-      if (toggled || update.docChanged || update.geometryChanged || update.viewportChanged) {
+      // A table drawn anew (the changes of the note shown another way) has no width yet.
+      const drawn = update.transactions.some((tr) => tr.effects.length > 0);
+      if (toggled || drawn || update.docChanged || update.geometryChanged || update.viewportChanged) {
         this.schedule();
       }
     }

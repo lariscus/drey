@@ -48,6 +48,7 @@ export type IconName =
   | 'grip-vertical'
   | 'minus'
   | 'pencil'
+  | 'undo'
   | 'eye'
   | 'globe'
   | 'square'
@@ -142,6 +143,10 @@ const ICONS: Record<IconName, readonly IconShape[]> = {
     { kind: 'path', d: 'M16 5h4v14h-4z' },
   ],
   'chevron-right': [{ kind: 'path', d: 'm9 18 6-6-6-6' }],
+  undo: [
+    { kind: 'path', d: 'M9 14 4 9l5-5' },
+    { kind: 'path', d: 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11' },
+  ],
   'chevron-left': [{ kind: 'path', d: 'm15 18-6-6 6-6' }],
   'chevron-down': [{ kind: 'path', d: 'm6 9 6 6 6-6' }],
   // Lucide "pilcrow" / "baseline" -- the formatting bar's paragraph-style

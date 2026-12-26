@@ -79,9 +79,9 @@ export const CONCEPT_START =
   '5. The frame. Propose what the concept is silent on: language, paradigms, architecture pattern, tests, coding ' +
   "conventions, each with your choice and its reason; take the owner's corrections.\n" +
   '6. The way. Propose how to build it, in parts that can be built and checked one by one, and which part carries the risk.\n' +
-  '7. The concept. Work it out section by section. What you agreed goes into the note as a tracked change the owner ' +
-  'accepts or rejects, and your answer says in one line what you wrote. ' +
-  'When the owner changes a term the concept is built on (a name, a word for a thing), search the whole note for the old term and change every place in one call (a renamed term is one change with a place each, and one why), or name what you leave and why; never add the new words as a block beside the old, and say in your answer that the vocabulary changed.\n' +
+  '7. The concept. Work it out section by section. What you agreed goes into the note, and ' +
+  'your answer says in one line what you wrote. ' +
+  'When the owner changes a term the concept is built on (a name, a word for a thing), search the whole note for the old term and change every place in one call (a renamed term is one change with a place each), or name what you leave and why; never add the new words as a block beside the old, and say in your answer that the vocabulary changed.\n' +
   'The first answer holds steps 1 to 3 and the first questions of step 4, not the whole concept. Nothing goes into ' +
   'the note before the owner agreed to it.';
 

@@ -256,7 +256,10 @@ with tool calls persisted in
 (capped at 2,000 characters), a blank line, then the question. An assistant
 turn whose tool calls changed the note holds, in its `drey-tool` fence,
 `{"written":{"path":…,"sections":[…]}}` (the rows *✓ section · written*;
-sections are heading texts, `""` for the text before the first heading). It
+sections are heading texts, `""` for the text before the first heading). Where the
+text before is kept as a step (ADR-0174), the entry also carries `"vault"`, `"step"` (the step's id) and `"places"` (how
+many places the program counted), `sections` is empty, and there is one entry per changed note: the line under the answer
+that names the note and takes the step back. It
 is not replayed to the model — only metadata, never the diff. An owner's turn with attachments carries `"attachmentVaults":{"<path>":"<vault id>"}` in its meta comment (ADR-0141): the vault main read each attached file in, so a replay judges and reads that same file again; an attachment without an entry (a turn from before) is read in the active vault, never in another one. An owner's turn on a concept note may carry `"lessons":[{"text":…,"from":…}]` in the same comment (ADR-0166): what earlier work learned, as it stood in the prompt of this turn (one line each, at most 200 characters, `from` as the chat shows it). It is written where the lines differ from the ones recorded before it in the chat, `[]` where there are none any more, and is not replayed. (The user turn's
 `{"hand":…}` line of an old turn is
 ignored on read.) An
@@ -335,8 +338,9 @@ save-before-exit prompt.
   of its places is proposed any more);
   a message or a rejected suggestion a hand-over carried to the Assistant gets
   `x_drey_handed: true` once it has answered, not while it is on its way.
-  **One call is one change** (ADR-0124): every `vault_edit`
-  call of the Assistant on a note is one open suggestion whose `text` is the
+  **One call is one change** (ADR-0124): every `vault_propose`
+  call of the Assistant on a note, and every `vault_edit` of a caller that
+  may only propose, is one open suggestion whose `text` is the
   call's `why`, in as many places as it takes - the first place is the anchor
   of the comment itself, every place after it an entry of `x_drey_places` (a
   list; each entry carries `selected_text`, the line and column fields,

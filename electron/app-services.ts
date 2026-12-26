@@ -8,6 +8,9 @@ import { ownerName } from './owner-name';
 import { IPC_CHANNELS, type VaultRegistration } from '../shared/ipc-api';
 import { AppConfigStore } from './app-config';
 import { DailyNoteManager } from './daily-note';
+import type { VaultToolDeps } from '../shared/vault-tools';
+import { ChangeStepStore } from './change-steps/change-step-store';
+import { ChangeSteps } from './change-steps/change-steps';
 import { NoteHistoryStore } from '../packages/workspace/src/note-history/note-history-store';
 import { NoteLocks } from '../packages/workspace/src/note-history/note-locks';
 import type { McpWriteBridge, OpenDocsBridge, ToolApprovalBridge } from './ipc';
@@ -69,6 +72,8 @@ export interface AppServicesDeps {
 export interface AppServices {
   readonly appConfig: AppConfigStore;
   readonly noteHistory: NoteHistoryStore;
+  /** What requests changed in the notes, until Done or Undo. */
+  readonly changeSteps: ChangeSteps;
   /** The save lock (ADR-0060), one per note across Drey and Drey Service. */
   readonly noteLocks: NoteLocks;
   readonly vaultManager: VaultManager;
@@ -142,6 +147,9 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     locks: noteLocks,
   });
   void noteHistory.sweep();
+  // The text before each request, beside the local versions, until he says Done or takes it back.
+  const changeStepStore = new ChangeStepStore({ root: path.join(app.getPath('userData'), 'change-steps'), replace: atomicWriteFile, locks: noteLocks, log: (message) => console.warn(message) });
+  void changeStepStore.sweep().catch((error: unknown) => console.warn('[change-steps]', error));
   // A folder rename releases the watcher's handles for the rename (D-172);
   // the watcher is built below, the closure reads it at call time.
   const vaultEntryHolds: VaultEntryHolds = {
@@ -180,7 +188,13 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     vaults: () => vaultManager.listVaults().filter((vault) => vault.exists),
     isEnabled: () => appConfig.get().vault.watch,
     ledger: ownWrites,
-    announcer: vaultAnnouncer,
+    announcer: {
+      announceFullRefresh: (vaultId) => vaultAnnouncer.announceFullRefresh(vaultId),
+      announceExternal: (changes) => {
+        vaultAnnouncer.announceExternal(changes);
+        void changeSteps.goneOutside(changes.vaultId, changes.deletedPaths).catch((error: unknown) => console.warn('[change-steps]', error));
+      },
+    },
     vaultsInside: (root) => vaultManager.vaultsInside(root),
     watchFactory: watchVaultFolder,
     log: consoleLog,
@@ -206,8 +220,26 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   const toolVault = new LinkGuardedVault(vaultManager, closedToTools);
   // The regular expressions of the Search panel and of the models: on a thread that can be stopped (ADR-0154).
   const patterns = new PatternRunner(path.join(__dirname, 'search', 'pattern-worker.js'), () => i18n.t('search.pattern_slow'));
+  const announceTexts: VaultToolDeps['announce'] = ({ vaultId, changedPaths, deletedPaths }) =>
+    vaultAnnouncer.announceExternal({
+      vaultId,
+      changedPaths: changedPaths.filter(isNote),
+      deletedPaths: deletedPaths.filter(isNote),
+      otherPaths: [...changedPaths, ...deletedPaths].filter((file) => !isNote(file)),
+    });
+  // Undo is the owner's own act: it writes through the vault manager, as his saves do.
+  const changeSteps = new ChangeSteps({
+    store: changeStepStore,
+    isGone: async ({ vaultId, path: file }) => (await vaultManager.readFileIfPresent(file, vaultId).catch(() => '')) === null,
+    vault: vaultManager,
+    openDocs: deps.openDocsBridge,
+    announce: announceTexts,
+    changed: (note) => deps.getMainWindow()?.webContents.send(IPC_CHANNELS.changeStepsChanged, { vaultId: note.vaultId, path: note.path }),
+  });
+  vaultManager.setFollower({ moved: (from, to) => changeSteps.rename(from, to), gone: (at) => changeSteps.forget(at) });
   const vaultTools = new VaultTools({
     vault: toolVault,
+    steps: changeSteps,
     matchLines: patterns.matchLines,
     closedToTools,
     documents: commentDocuments,
@@ -233,13 +265,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     // A tool write bypasses note:save -- run the same external-change
     // round the watcher uses (index events + renderer push, scoped to
     // the touched files and their vault).
-    announce: ({ vaultId, changedPaths, deletedPaths }) =>
-      vaultAnnouncer.announceExternal({
-        vaultId,
-        changedPaths: changedPaths.filter(isNote),
-        deletedPaths: deletedPaths.filter(isNote),
-        otherPaths: [...changedPaths, ...deletedPaths].filter((file) => !isNote(file)),
-      }),
+    announce: announceTexts,
     announceRefresh: (vaultId, moved) => vaultAnnouncer.announceRename(vaultId, moved),
     // A comment tool wrote a note's review sidecar: an open Comments panel reads it again (ADR-0113).
     announceReview: (vaultId, notePath) =>
@@ -509,6 +535,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   return {
     appConfig,
     noteHistory,
+    changeSteps,
     noteLocks,
     vaultManager,
     documentRoutes,

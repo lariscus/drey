@@ -46,7 +46,7 @@ describe('req-698: the hand-over of a review pass', () => {
   it('req-829: a comment only for his decision — two or three options (req-835), the recommended wording still a suggestion', () => {
     expect(REVIEW_HANDOVER_LEAD).toContain('two or three options');
     expect(REVIEW_HANDOVER_LEAD).toContain('quote that passage exactly');
-    expect(REVIEW_HANDOVER_LEAD).toContain('still put your recommended wording into the document with vault_edit');
+    expect(REVIEW_HANDOVER_LEAD).toContain('still propose your recommended wording with vault_edit');
   });
 
   it('req-829 (addendum): writes for the owner coming back cold — plain words, terms explained, no length that cuts', () => {

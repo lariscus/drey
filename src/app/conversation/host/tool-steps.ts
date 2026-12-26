@@ -24,6 +24,7 @@ const ICONS: Readonly<Record<string, string>> = {
   vault_search: 'search',
   vault_list: 'list',
   vault_edit: 'pencil',
+  vault_propose: 'pencil',
   vault_write: 'pencil',
   vault_move: 'arrow-right',
   vault_delete: 'trash',
@@ -45,6 +46,7 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
   vault_search: 'conversation.step.verb.searched',
   vault_list: 'conversation.step.verb.listed',
   vault_edit: 'conversation.step.verb.edited',
+  vault_propose: 'conversation.step.verb.suggested',
   vault_write: 'conversation.step.verb.wrote',
   vault_move: 'conversation.step.verb.moved',
   vault_delete: 'conversation.step.verb.deleted',
@@ -66,6 +68,7 @@ const SUMMARY: Readonly<Record<string, MessageKey>> = {
   vault_search: 'conversation.step.summary.vault_search',
   vault_list: 'conversation.step.summary.vault_list',
   vault_edit: 'conversation.step.summary.vault_edit',
+  vault_propose: 'conversation.step.summary.suggested',
   vault_write: 'conversation.step.summary.vault_write',
   vault_move: 'conversation.step.summary.vault_move',
   vault_delete: 'conversation.step.summary.vault_delete',
@@ -103,7 +106,7 @@ export function stepVerb(t: Translate, name: string): string {
 
 /** The name a call counts under in the summary: a suggesting edit counts as a suggestion. */
 export function stepKind(name: string, result: string | undefined): string {
-  return (name === 'vault_edit' || name === 'vault_write') && result !== undefined && SUGGESTED.test(result) ? '__suggested' : name;
+  return (name === 'vault_propose' || name === 'vault_edit' || name === 'vault_write') && result !== undefined && SUGGESTED.test(result) ? '__suggested' : name;
 }
 
 /** "Read 2 files · Searched the workspace": the calls of one turn, in first-occurrence order. */

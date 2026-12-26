@@ -22,6 +22,7 @@ import type { MenuContribution, MetaBarItem } from '../../../shared/plugin-api/r
 import { CaretMemory, EditorService, EditorViewMode, NewEntryRequest } from '../services/editor.service';
 import { HistoryService } from '../history';
 import { KeybindingService } from '../keybindings';
+import { ChangeBar } from '../changes';
 import { CommentsService, ReviewMenu } from '../comments';
 import { PagerService } from '../panes';
 import { EditorContextMenuRegistry, MenuContributionsService, MetaBarItemsService } from '../plugin-host';
@@ -92,7 +93,7 @@ const COLUMN_PARTS = ['.cm-scroller', '.cm-gutters', '.cm-lineNumbers', '.cm-con
   selector: 'app-editor',
   templateUrl: './editor.html',
   styleUrl: './editor.css',
-  imports: [EditorModeSwitch, I18nPipe, Icon, MarkdownSurface, MarkdownToolbar, NgTemplateOutlet, PlantUmlView, ReviewMenu],
+  imports: [ChangeBar, EditorModeSwitch, I18nPipe, Icon, MarkdownSurface, MarkdownToolbar, NgTemplateOutlet, PlantUmlView, ReviewMenu],
   host: {
     // Editor typeface (Settings -> Appearance). Re-points the two font vars
     // on this host only, so the document editor's body + headings follow the
@@ -906,7 +907,7 @@ export class Editor implements AfterViewInit, OnDestroy {
         // stick-to-bottom stays the right destination (the streamed
         // search summary follows the tail).
         const prevHead = view.state.selection.main.head;
-        const pinned = this.surface().pinnedToBottom();
+        const pinned = this.surface().followsTail(next);
         const memory = this.viewportMemory(view);
         this.surface().setContent(next, prevHead);
         if (!pinned) {

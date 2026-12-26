@@ -92,7 +92,7 @@ What is different for you:
 | Tools | Drey's, with your rules for asking | none |
 | Private folders | each access is checked | what Drey sends is checked, and the program reads nothing by itself |
 | Pictures | yes, in every request of the turn | yes, passed in with the prompt |
-| Changes to a note | as many single suggestions as needed | one rewritten note, turned into a suggestion |
+| Changes to a note | written at once, or suggested where you did not ask for them | one rewritten note, turned into a suggestion |
 | Effort | `output_config.effort` for Anthropic; for other servers only a level you picked | `--effort` |
 | Usage and cost | shown | not shown, because its numbers are not those of the turn |
 | Sign-in | a key that you enter in Drey | its own |

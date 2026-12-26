@@ -8,8 +8,9 @@ import { cancelledError } from '../abort';
 import type { TravelTest } from '../link-rewrite/rewriter';
 import { isCommentFile, reviewSidecarPathFor } from '../review';
 import { protectedRefusal, readOnlyRefusal } from './access-refusals';
+import type { GivenTexts } from './given';
 import type { ScopedVault, ToolScope } from './scope';
-import { refuse, type McpToolResult, type SuggestSession, type VaultCallOptions, type VaultToolDeps, type VaultWriteGrant, type VaultWriteRule } from './types';
+import { refuse, type McpToolResult, type StepSession, type SuggestSession, type VaultCallOptions, type VaultToolDeps, type VaultWriteGrant, type VaultWriteRule } from './types';
 import { landingOf } from './write-place';
 
 export interface WriteContext {
@@ -26,6 +27,12 @@ export interface WriteContext {
   grant?: VaultWriteGrant;
   /** Present: changes to existing Markdown notes become suggestions (req-404). */
   suggest?: SuggestSession;
+  /** Present: changes to existing Markdown notes are written at once, as one step of this request. */
+  steps?: StepSession;
+  /** `vault_propose`: a file that cannot carry a proposal is not written instead. */
+  onlyProposes?: true;
+  /** The texts this request gave its model. */
+  given?: GivenTexts;
 }
 
 /**

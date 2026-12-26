@@ -127,9 +127,10 @@ A rejected idea is one line here; reopening one needs the owner's word.
 
 ### Review, concepts and documents
 
-- One review model: tracked changes; no per-section suggestions, no accepted-copy comparison, no proposed-copy tab, no tracking of the owner's own typing.
+- A change asked for in a conversation is written at once and compared with the text before (ADR-0174): no waiting card for it, no setting to switch that, no proposed-copy tab, no comparison in two columns, no marks a model makes, no tracking of the owner's own typing (the *Track changes* switch is dropped).
+- What a model finds by itself is a tracked change: no per-section suggestions, no comparison with an accepted copy.
 - Comments and changes sit beside the text, not in a separate panel: no accept-all dialog tree, no author colours, no extra states.
-- One change of the model is settled whole: no ticking of single places, no grouping by distance or section, no *Original* display beside the three markup states, no cards over the text.
+- One proposed change of the model is settled whole: no ticking of single places, no grouping by distance or section, no *Original* display beside the three markup states, no cards over the text.
 - Comments to Pia are sent together with one "Send to Pia", not answered one by one.
 - Build takes the concept as it stands: it accepts Pia's open changes, ignores comments, asks no confirmation.
 - No review by a fresh session required before a Build and no automatic check of the code against its concept: only on request.

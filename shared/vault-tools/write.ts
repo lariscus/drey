@@ -9,36 +9,55 @@
  * the buffer and is saved from there. Only a file that is not open is
  * written through the vault manager (history, own-write ledger).
  */
-import { applyTextEdits, TextEdit } from '../text-edit';
+import { applyTextEdits, type AnyEdit } from '../text-edit';
 import { currentText } from './current-text';
 import type { ScopedVault } from './scope';
 import { fail, ok, plural, refuse, type McpToolResult } from './types';
 import { draftOf } from './suggest';
+import { noteLeft } from './steps';
 import { commit, ruleFor } from './write-commit';
 import { refuseCommentFile, refuseProtected, refuseReadOnly, refuseUngranted, WRITES_OFF, type WriteContext } from './write-context';
 
-function parseEdits(raw: unknown): TextEdit[] | { error: string } {
+const text = (value: unknown): string | undefined => (typeof value === 'string' ? value.replace(/\r\n/g, '\n') : undefined);
+
+/** One edit as the model wrote it: exact text, a table cell, or a passage by its first and last words; null: none of them. */
+function parseEdit(entry: Record<string, unknown> | null): AnyEdit | null {
+  if (entry === null || typeof entry !== 'object') {
+    return null;
+  }
+  const [newText, oldText, row, column] = [text(entry['new_text']), text(entry['old_text']), text(entry['row']), text(entry['column'])];
+  const [startsWith, endsWith] = [text(entry['starts_with']), text(entry['ends_with'])];
+  if (newText === undefined) {
+    return null;
+  }
+  if (oldText !== undefined && oldText !== '') {
+    return { oldText, newText, replaceAll: entry['replace_all'] === true };
+  }
+  if (row && column) {
+    return { passage: { kind: 'cell', row, column }, newText };
+  }
+  if (startsWith && endsWith) {
+    return { passage: { kind: 'words', startsWith, endsWith }, newText };
+  }
+  return oldText === undefined ? null : { oldText, newText };
+}
+
+function parseEdits(raw: unknown): AnyEdit[] | { error: string } {
   if (!Array.isArray(raw) || raw.length === 0) {
     return {
       error:
         'Error: vault_edit needs `edits`: a non-empty array of {"old_text": "…", "new_text": "…"}.',
     };
   }
-  const edits: TextEdit[] = [];
+  const edits: AnyEdit[] = [];
   for (let i = 0; i < raw.length; i++) {
-    const entry = raw[i] as Record<string, unknown> | null;
-    const oldText = entry !== null && typeof entry === 'object' ? entry['old_text'] : undefined;
-    const newText = entry !== null && typeof entry === 'object' ? entry['new_text'] : undefined;
-    if (typeof oldText !== 'string' || typeof newText !== 'string') {
+    const edit = parseEdit(raw[i] as Record<string, unknown> | null);
+    if (edit === null) {
       return {
-        error: `Error: edit ${i + 1} needs the strings "old_text" and "new_text" — e.g. {"old_text": "Fee: 10", "new_text": "Fee: 12"}.`,
+        error: `Error: edit ${i + 1} needs the strings "old_text" and "new_text" — e.g. {"old_text": "Fee: 10", "new_text": "Fee: 12"} — or, instead of "old_text", "row" and "column" for a table cell, or "starts_with" and "ends_with" for a passage.`,
       };
     }
-    edits.push({
-      oldText: oldText.replace(/\r\n/g, '\n'),
-      newText: newText.replace(/\r\n/g, '\n'),
-      replaceAll: entry?.['replace_all'] === true,
-    });
+    edits.push(edit);
   }
   return edits;
 }
@@ -84,7 +103,7 @@ export async function vaultEdit(
       `Error: there is no file "${path}" in ${vault.name} to edit. Check the path with vault_list, or create the file with vault_write (mode "create").`,
     );
   }
-  const result = applyTextEdits(draftOf(ctx, vault.id, path) ?? file.text, edits);
+  const result = applyTextEdits(draftOf(ctx, vault.id, path, file.text) ?? file.text, edits, ctx.given?.text(vault.id, path));
   if (!result.ok) {
     await ctx.scope.noteRead(vault.id, path); // the refusal quotes the file's nearest line
     return fail(result.error);
@@ -96,8 +115,19 @@ export async function vaultEdit(
     return done;
   }
   return ok(
-    `Edited ${path}: ${plural(result.replacements, 'replacement')} at line${result.lines.length === 1 ? '' : 's'} ${result.lines.join(', ')}.${done}`,
+    `Edited ${path}: ${plural(result.replacements, 'replacement')} at line${result.lines.length === 1 ? '' : 's'} ${result.lines.join(', ')}.${
+      result.passages.length === 0 ? '' : ` Replaced: ${result.passages.join('; ')}.`
+    }${done}`,
   );
+}
+
+/** The same edits as {@link vaultEdit}, but the change waits for the owner, in a call that writes what he asks for. */
+export function vaultPropose(ctx: WriteContext, args: Record<string, unknown>): Promise<McpToolResult> {
+  if (ctx.steps === undefined || ctx.suggest === undefined) {
+    return Promise.resolve(fail('Error: there is no tool "vault_propose".'));
+  }
+  const { steps: _steps, ...waiting } = ctx;
+  return vaultEdit({ ...waiting, onlyProposes: true }, args);
 }
 
 export async function vaultWrite(
@@ -147,7 +177,7 @@ export async function vaultWrite(
       `Error: ${path} already exists — nothing was written. Change it with vault_edit, add to it with mode "append", or pick another path.`,
     );
   }
-  const before = (file === null ? undefined : draftOf(ctx, vault.id, path)) ?? file?.text ?? '';
+  const before = (file === null ? undefined : draftOf(ctx, vault.id, path, file.text)) ?? file?.text ?? '';
   const after =
     mode === 'append' && before !== ''
       ? `${before}${before.endsWith('\n') ? '' : '\n'}${content}`
@@ -169,6 +199,9 @@ export async function vaultWrite(
   );
   if (typeof done !== 'string') {
     return done;
+  }
+  if (file === null) {
+    noteLeft(ctx, vault.id, path, after);
   }
   const lines = after.split('\n').length;
   return ok(

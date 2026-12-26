@@ -30,6 +30,7 @@ const ORIGIN_LABELS: Readonly<Record<string, string>> = {
 const CATALOG_ORIGINS: Readonly<Record<string, MessageKey | undefined>> = {
   device: 'history.origin.device',
   'save-as': 'history.origin.save_as',
+  undo: 'history.origin.undo',
   deleted: 'history.origin.deleted',
   discarded: 'history.origin.discarded',
   found: 'history.origin.found',

@@ -27,9 +27,9 @@ it up.
 - **MCP server.** Programs such as Claude Desktop, Claude Code or Cursor can search,
   read and change your notes. You see each change before it is made, and folders can
   be closed to them.
-- **Assistant.** A chat beside the note that proposes changes for you to accept or
-  reject. It works with a model on your own computer (LM Studio, Ollama and others)
-  or a hosted one.
+- **Assistant.** A chat beside the note. It writes the changes you ask for, each with
+  Undo and a comparison, and proposes what it finds by itself. It works with a model
+  on your own computer (LM Studio, Ollama and others) or a hosted one.
 - **Plugins.** Most of this is a plugin you can switch off, and you can
   [write your own](plugins/AUTHORING.md). A terminal and a connection to Blender are
   included and off at first.
