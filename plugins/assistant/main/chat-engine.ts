@@ -115,7 +115,7 @@ export type ChatFn = (
       /** Its text as this call's message carries it; absent: the message only names it. */
       text?: string;
     }[];
-    /** `write`: the owner asks in this conversation, so his change is written at once (SDK 1.241). */
+    /** `write`: the owner asks in this conversation, so his change is written at once (SDK 1.242). */
     vaultToolsChanges?: 'write' | 'propose';
     /** Vault tools this call leaves out (req-675: the owner's action decides). */
     vaultToolsExclude?: readonly string[];

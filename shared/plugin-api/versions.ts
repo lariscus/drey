@@ -110,9 +110,9 @@
  * 1.238 (ADR-0165): `ctx.app.registerQuitGuard` takes a second function that says what of the plugin's would end with Drey, for the notice before an installation.
  * 1.239 (ADR-0166): `CompanionLayersProvider.lessons`: what earlier work learned, for the architect of a concept and its reviewers, given as one block with a limit. A user message (`ConversationMessage.given`) and the transcript (the entry `given`) show the lines that were given.
  * 1.240 (ADR-0164): `ServicePartContext.keepFiles`: a part of Drey Service says that a process it started, and that outlives the service, runs from files of the service's own folder; they stay until it ends.
- * 1.241 (ADR-0174): `MainChatOptions.vaultToolsChanges`: a change the owner asked for in a conversation is written at once, with the text before kept as a step (`onVaultChange` names it), and `vault_propose` proposes what the model finds by itself. `vaultToolsFiles[].text` is the text the message carries, so that the model can name a passage of it.
+ * 1.242 (ADR-0174): `MainChatOptions.vaultToolsChanges`: a change the owner asked for in a conversation is written at once, with the text before kept as a step (`onVaultChange` names it), and `vault_propose` proposes what the model finds by itself. `vaultToolsFiles[].text` is the text the message carries, so that the model can name a passage of it.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 241 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 242 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;
