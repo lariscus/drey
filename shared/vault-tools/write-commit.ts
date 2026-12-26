@@ -7,24 +7,11 @@ import { currentText, type CurrentText } from './current-text';
 import { nobodyToAsk } from './foreign';
 import type { ScopedVault } from './scope';
 import { fail, NO_VAULT, refuse, type McpToolResult, type VaultWriteRule } from './types';
+import { ruleFor } from './write-rule';
 import { recordChange, recordsChange, suggestChange, suggests } from './suggest';
 import { noteLeft, ownNote, stepFor, type StepFor } from './steps';
 import { raceSignal, refuseSidecar, WRITES_OFF, type WriteContext } from './write-context';
 import { writeText, type WrittenText } from './write-text';
-
-/**
- * How a change to this file is made: `live` puts it into the open tab at
- * once, unasked and unsaved (ADR-0049); a file the call carries in its
- * scope by itself (the attached note) is never refused — a rule of `off`
- * asks first instead, a diagram with its change record included (ADR-0124).
- */
-export function ruleFor(ctx: WriteContext, vault: ScopedVault, path: string): VaultWriteRule | 'live' {
-  const own = ctx.scope.file(vault.id, path);
-  if (own?.live === true) {
-    return 'live';
-  }
-  return own !== undefined && ctx.rule === 'off' ? 'confirm' : ctx.rule;
-}
 
 /** The owner's confirm of one change; null when he approved, the refusal the model reads when he declined. */
 async function confirmChange(
@@ -90,6 +77,9 @@ async function routeOf(ctx: WriteContext, vault: ScopedVault, path: string, chan
   if (ctx.suggest?.reviewer === true || ctx.onlyProposes === true) {
     return fail(`Error: ${path} cannot carry suggestions, and a review changes nothing directly — nothing was changed. Leave a comment with vault_comment_add instead.`);
   }
+  if (ctx.errand !== undefined && ctx.atErrand !== true && file !== null) {
+    return fail(`Error: ${path} cannot carry suggestions, and an errand writes only at its own place. Nothing was changed. Tell the user what you would have changed.`);
+  }
   // req-654: a diagram is written live with a change record: the record is the owner's way back, not a dialog. With
   // writing off he is asked all the same: `commit` sees to it.
   const recorded = file !== null && rule !== 'live' && recordsChange(ctx, vault, path, true);
@@ -103,8 +93,12 @@ async function routeOf(ctx: WriteContext, vault: ScopedVault, path: string, chan
   if (ctx.steps !== undefined && file !== null && rule !== 'live' && whole && ctx.given?.knows(vault.id, path, file) !== true) {
     return fail(`Error: you have not seen all of ${path} as it is now, and overwriting it would lose what you did not see, so nothing was written. Read it with vault_read first, or change only the passage with vault_edit.`);
   }
+  const step = file === null || rule === 'live' || recorded ? null : stepFor(ctx, vault, path);
+  if (ctx.atErrand === true && step === null) {
+    return fail(`Error: the text before the change to ${path} cannot be kept, so nothing was written. Tell the user.`);
+  }
   const own = file !== null && rule !== 'live' && ownNote(ctx, vault, path, file.text);
-  return { kind: 'write', recorded, own, step: file === null || rule === 'live' || recorded || own ? null : stepFor(ctx, vault, path) };
+  return { kind: 'write', recorded, own, step: own ? null : step };
 }
 
 /**
@@ -224,8 +218,10 @@ export async function commit(
   const unasked = route.kind === 'suggest' || (wayBack && ctx.rule !== 'off');
   // ADR-0152: after text from others every change is asked. A suggestion changes nothing until he accepts it, so it is
   // that question itself, and says what was read with its reason.
-  const foreign = ctx.scope.foreignSources;
-  if (asked || (foreign.length > 0 && route.kind === 'write') || (rule === 'confirm' && !unasked)) {
+  // ADR-0176: the place of an errand is not: he pressed it. Of what else its run does, a new note is asked every time.
+  const foreign = ctx.atErrand === true ? [] : ctx.scope.foreignSources;
+  const creates = ctx.errand !== undefined && file === null;
+  if (asked || creates || (foreign.length > 0 && route.kind === 'write') || (rule === 'confirm' && !unasked)) {
     const refused = await confirmChange(ctx, vault, { path, before, after, mode }, { privateRead: asked, foreign, creates: file === null });
     if (refused !== null) {
       return refused;

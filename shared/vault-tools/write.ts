@@ -13,11 +13,11 @@ import { applyTextEdits, type AnyEdit } from '../text-edit';
 import { currentText } from './current-text';
 import type { ScopedVault } from './scope';
 import { appendElsewhere } from './namesakes';
-import { fail, ok, plural, refuse, type McpToolResult } from './types';
+import { fail, ok, plural, type McpToolResult } from './types';
 import { draftOf } from './suggest';
 import { noteLeft } from './steps';
-import { commit, ruleFor } from './write-commit';
-import { refuseCommentFile, refuseProtected, refuseReadOnly, refuseUngranted, WRITES_OFF, type WriteContext } from './write-context';
+import { commit } from './write-commit';
+import { refuseWrite, type WriteContext } from './write-context';
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value.replace(/\r\n/g, '\n') : undefined);
 
@@ -72,27 +72,9 @@ export async function vaultEdit(
     return fail(located.error);
   }
   const { vault, path } = located;
-  const ungranted = refuseUngranted(ctx, vault);
-  if (ungranted !== null) {
-    return ungranted;
-  }
-  // req-817: nothing of hers changes a folder she may not read.
-  const gated = await ctx.scope.writeRefusal(vault.id, path);
-  if (gated !== null) {
-    return refuse(gated);
-  }
-  if (ruleFor(ctx, vault, path) === 'off') {
-    return fail(WRITES_OFF);
-  }
-  if (ctx.scope.isProtected(path, vault.id)) {
-    return refuseProtected(path);
-  }
-  if (ctx.scope.isReadOnly(path)) {
-    return refuseReadOnly(path);
-  }
-  const comments = await refuseCommentFile(ctx, vault, path);
-  if (comments !== null) {
-    return comments;
+  const refused = await refuseWrite(ctx, vault, path);
+  if (refused !== null) {
+    return refused;
   }
   const edits = parseEdits(args['edits']);
   if ('error' in edits) {
@@ -140,27 +122,9 @@ export async function vaultWrite(
     return fail(located.error);
   }
   const { vault, path } = located;
-  const ungranted = refuseUngranted(ctx, vault);
-  if (ungranted !== null) {
-    return ungranted;
-  }
-  // req-817: nothing of hers changes a folder she may not read.
-  const gated = await ctx.scope.writeRefusal(vault.id, path);
-  if (gated !== null) {
-    return refuse(gated);
-  }
-  if (ruleFor(ctx, vault, path) === 'off') {
-    return fail(WRITES_OFF);
-  }
-  if (ctx.scope.isProtected(path, vault.id)) {
-    return refuseProtected(path);
-  }
-  if (ctx.scope.isReadOnly(path)) {
-    return refuseReadOnly(path);
-  }
-  const comments = await refuseCommentFile(ctx, vault, path);
-  if (comments !== null) {
-    return comments;
+  const refused = await refuseWrite(ctx, vault, path);
+  if (refused !== null) {
+    return refused;
   }
   const mode = args['mode'];
   if (mode !== 'create' && mode !== 'append' && mode !== 'overwrite') {

@@ -5,6 +5,7 @@ import type { VaultFileEntry, VaultStatus } from '../ipc-api';
 import { NO_LINKS } from '../no-links.fixture';
 import { vaultAccessOf, type AccessWorkspace } from './access';
 import { errandCall } from './errand';
+import type { PiaAccessState } from '../../packages/workspace/src/pia-access';
 import { suggestSession } from './suggest';
 import type { ToolVault, VaultCallOptions, VaultFileChange, VaultToolDeps } from './types';
 import { VaultTools } from './vault-tools';
@@ -117,7 +118,7 @@ describe('errand_write', () => {
   });
 
   it.each([
-    ['a closed folder', 'zu/a.md', [{ active: true, sources: [NOTES], pia: { default: 'open' as const, folders: { 'main/zu': 'off' as const } } }]],
+    ['a closed folder', 'zu/a.md', [{ active: true, sources: [NOTES], pia: { default: 'open' as const, folders: { 'main/zu': 'none' } satisfies Record<string, PiaAccessState> } }]],
     ['a chat', 'chats/a.md', undefined],
   ])('writes nothing into %s', async (_what, path, workspaces) => {
     const w = world({ path, ...(workspaces === undefined ? {} : { workspaces }) });
