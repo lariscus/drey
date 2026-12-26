@@ -91,7 +91,7 @@ export class ChangeSettlement {
       const at = now().toISOString();
       const running = whole ? { ...found, since: found.since ?? at } : { ...(found ?? plainSetup(drey, plugins, now())), id: `as-it-is-${now().getTime()}`, since: at, until: null };
       const left = whole && found.id === change.to.id && state.worked.id === change.from.id;
-      await home.saveState({ ...state, running, worked: left ? { ...change.from, until: at } : state.worked, problem: null, unreported: change?.id ?? (await home.waitedFor()) });
+      await home.saveState({ ...state, running, worked: left ? { ...change.from, until: at } : state.worked, problem: null });
     }
     await home.dropChange();
   }
@@ -149,12 +149,12 @@ export class ChangeSettlement {
     return rested ? null : this.deps.t('own_versions.problem.service_settings');
   }
 
-  private after({ id, kind, from, to }: VersionChange, state: VersionState, problem: string | null): VersionState {
+  private after({ kind, from, to }: VersionChange, state: VersionState, problem: string | null): VersionState {
     const at = this.deps.now().toISOString();
     const running: Setup = { ...to, since: at, until: null };
     const left = kind === 'back' && from.receipt !== null ? [...new Set([...state.left, from.receipt])] : state.left;
     const worked = kind === 'back' ? running : state.worked.id === from.id ? { ...from, until: at } : state.worked;
-    return { running, worked, left, problem, unreported: id };
+    return { running, worked, left, problem };
   }
 
   /** A package is not what it was. The program may be exchanged already: then its settings go with it, and the plugins that are there stay. */

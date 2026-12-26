@@ -71,10 +71,9 @@ describe('a change that cannot be finished', () => {
     await bench.drives().settlement.settleOrAsk((cause) => Promise.resolve(told.push(cause) > 0 ? 'as_it_is' : 'again'));
     expect(told).toEqual(['own_versions.cause.lost_settings']);
     expect(await bench.home.change()).toBeNull();
-    const { running, worked, unreported } = await bench.drives().versions.state();
+    const { running, worked } = await bench.drives().versions.state();
     expect([running.drey, running.plugins['crew']!.version, worked.label]).toEqual(['0.10.0-rc.1', '1.1.0-rc.1', 'Drey 0.10.0-rc.1']);
     expect(running.id).not.toBe(worked.id);
-    expect(unreported).not.toBeNull();
     fs.renameSync(path.join(copy, 'gone'), path.join(copy, 'copy.json'));
     expect((await bench.drives().versions.wayBack()).possible).toBe(true);
   });

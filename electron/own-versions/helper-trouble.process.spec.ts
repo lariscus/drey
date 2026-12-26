@@ -27,7 +27,7 @@ describe('an installer that broke off and left no Drey', () => {
   /** The installer deletes Drey and fails. */
   function breaksOff(): string {
     put('drey');
-    const report = order('order.json', { id: 'one', setup: 'setup' });
+    const report = order('change.json', { id: 'one', setup: 'setup' });
     writeFileSync(appFile('setup.exit'), '2');
     writeFileSync(appFile('setup.removes'), appFile('drey.exe'));
     return report;
@@ -49,7 +49,7 @@ describe('a Drey without a window', () => {
   it('does not stand for the new one, which is started beside it', async () => {
     if (!onWindows) return;
     put('drey');
-    const report = order('order.json', { id: 'one' });
+    const report = order('change.json', { id: 'one' });
     writeFileSync(appFile('drey.stays'), '');
     start(appFile('drey.exe'));
     await startedOnce('drey');
@@ -85,7 +85,7 @@ describe('what the helper cannot judge', () => {
   it('an installer another program holds is no changed one: the change stays, and he hears why', async () => {
     if (!onWindows) return;
     put('drey');
-    order('order.json', { id: 'one', setup: 'setup' });
+    order('change.json', { id: 'one', setup: 'setup' });
     const free = await hold(appFile('setup.exe'));
     expect(await helper('-Change')).toBe(1);
     await free();

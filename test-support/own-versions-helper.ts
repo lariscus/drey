@@ -115,7 +115,8 @@ export function useHelperBench() {
   }
 
   const boxes = (): string[] => (existsSync(path.join(versions, 'boxes')) ? readFileSync(path.join(versions, 'boxes'), 'utf8').replace(/^\uFEFF/, '').trimEnd().split(/\r?\n/) : []);
-  const change = (): Record<string, unknown> | null => (existsSync(path.join(versions, 'change.json')) ? (JSON.parse(readFileSync(path.join(versions, 'change.json'), 'utf8')) as Record<string, unknown>) : null);
+  /** The change that is not finished. */
+  const change = (): Record<string, unknown> | null => (existsSync(path.join(versions, 'change.json')) ? (JSON.parse(readFileSync(path.join(versions, 'change.json'), 'utf8')) as { change: Record<string, unknown> }).change : null);
 
   /** Puts the program there under this name, and answers its checksum. */
   function put(name: string): string {
@@ -124,16 +125,14 @@ export function useHelperBench() {
   }
 
 
-  /** Writes an order; `setup` is the name of its installer. */
-  function order(file: 'order.json' | 'way-back.json', { id, setup, sha256, more = {} }: Order): string {
-    const report = path.join(versions, `up-${id}.json`);
+  /** Writes an order; `setup` is the name of its installer. Answers the file of the report. */
+  function order(file: 'change.json' | 'way-back.json', { id, setup, sha256, more = {} }: Order): string {
     const installer = setup === undefined ? null : { path: appFile(`${setup}.exe`), sha256: sha256 ?? put(setup) };
     // On the way back there is no further one to offer.
     const { backTo, ...last } = WORDS;
-    const wanted = { format: 1, change: { id, kind: file === 'order.json' ? 'install' : 'back', at: '2026-12-25T13:20:00.000Z', from: { id: 'a' }, to: { id: 'b', label: 'Drey 0.10.0-rc.2', plugins: {} } }, program: appFile('drey.exe'), installer, report, log: appFile('drey.log'), words: file === 'order.json' ? { ...last, backTo } : last, ...more };
+    const wanted = { format: 1, change: { id, kind: file === 'change.json' ? 'install' : 'back', at: '2026-12-25T13:20:00.000Z', from: { id: 'a' }, to: { id: 'b', label: 'Drey 0.10.0-rc.2', plugins: {} } }, program: appFile('drey.exe'), installer, log: appFile('drey.log'), words: file === 'change.json' ? { ...last, backTo } : last, ...more };
     writeFileSync(path.join(versions, file), JSON.stringify(wanted));
-    if (file === 'order.json') writeFileSync(path.join(versions, 'change.json'), JSON.stringify({ format: 1, ...wanted.change }));
-    return report;
+    return path.join(versions, 'up.json');
   }
 
   function helper(...args: string[]): Promise<number | null> {

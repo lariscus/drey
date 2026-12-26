@@ -15,10 +15,9 @@ A change of versions can break off at any point: the power goes, the disk is ful
 | File below `.drey-engine/versions` | Says | Written by |
 |---|---|---|
 | `state.json` | which version runs, and which one worked last | Drey |
-| `change.json` | a change is not finished | Drey; the helper on the way back |
-| `order.json` | what the helper does for the change that Drey began, and its words | Drey |
-| `way-back.json` | what the entry does, and its words | Drey |
-| `up-<change>.json` | the Drey of this change is up | Drey; the helper removes it |
+| `change.json` | a change is not finished, what the helper does for it, and its words | Drey; on the way back the helper makes it a copy of `way-back.json` |
+| `way-back.json` | the same for the entry | Drey |
+| `up.json` | a Drey is up while a helper is at work | Drey; the helper removes it before it installs |
 
 ## No change is under way
 
@@ -51,7 +50,6 @@ A change of versions can break off at any point: the power goes, the disk is ful
 | `stuck-then-space` | the start after `stuck-disk-full`, with settings changed meanwhile | puts the settings of now aside, finishes the change, and reports | |
 | `change-and-notes-unreadable` | `state.json` cannot be read | asks the same. As it is: nothing is touched, and Drey reports | |
 | `change-unreadable` | `change.json` cannot be read | asks the same. As it is: the change ends, and Drey reports | says which file, and starts Drey |
-| `order-unreadable` | `order.json` cannot be read | drops the change when nothing was installed | says which file |
 
 The entry can also be chosen while a change is not finished. When a helper works, it says that a version is being installed. Otherwise it does what `way-back.json` says: ask whether to go back, or start or install the version that the change brings.
 

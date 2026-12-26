@@ -27,7 +27,7 @@ export interface Setup {
   readonly until: string | null;
 }
 
-/** A change from one setup to another. It lies in `change.json` until everything of it is done. */
+/** A change from one setup to another. It lies in `change.json`, with what the helper does for it, until everything of it is done. */
 export interface VersionChange {
   readonly id: string;
   readonly kind: 'install' | 'back';
@@ -47,8 +47,6 @@ export interface VersionState {
   readonly problem: string | null;
   /** Whether a part of that change came about. */
   readonly partly?: boolean;
-  /** The change whose helper still waits to hear that Drey is up. */
-  readonly unreported: string | null;
 }
 
 /** One that no receipt describes: it was installed another way. */

@@ -22,7 +22,7 @@ describe('the helper of an installation', () => {
   it('installs what was kept, starts Drey, and is done once Drey reports', async () => {
     if (!onWindows) return;
     put('drey');
-    const report = order('order.json', { id: 'one', setup: 'setup' });
+    const report = order('change.json', { id: 'one', setup: 'setup' });
     writeFileSync(appFile('drey.report'), report);
     expect(await helper('-Change')).toBe(0);
     expect(ran('setup')).toEqual(['--updated --force-run']);
@@ -36,7 +36,7 @@ describe('the helper of an installation', () => {
     if (!onWindows) return;
     put('drey');
     put('setup');
-    order('order.json', { id: 'one', setup: 'setup', sha256: '0'.repeat(64) });
+    order('change.json', { id: 'one', setup: 'setup', sha256: '0'.repeat(64) });
     expect(await helper('-Change')).toBe(0);
     expect(ran('setup')).toEqual([]);
     expect(boxes()).toEqual(['another checksum||Close']);
@@ -47,7 +47,7 @@ describe('the helper of an installation', () => {
   it('drops the change when the owner cancels the installer', async () => {
     if (!onWindows) return;
     put('drey');
-    order('order.json', { id: 'one', setup: 'setup' });
+    order('change.json', { id: 'one', setup: 'setup' });
     writeFileSync(appFile('setup.exit'), '1');
     expect(await helper('-Change')).toBe(0);
     expect(change()).toBeNull();
@@ -58,21 +58,21 @@ describe('the helper of an installation', () => {
   it('asks when no report comes, and goes back only on the answer', async () => {
     if (!onWindows) return;
     put('drey');
-    order('order.json', { id: 'one', setup: 'setup' });
+    order('change.json', { id: 'one', setup: 'setup' });
     const back = order('way-back.json', { id: 'two', setup: 'older' });
     writeFileSync(path.join(versions(), 'answers'), '1\n0\n'); // Wait, then Back
     writeFileSync(appFile('older.report'), back); // stands for the older Drey that comes up
     expect(await helper('-Change')).toBe(0);
     expect(boxes()).toEqual(['did not start|no report|Back,Wait,Log', 'did not start|no report|Back,Wait,Log']);
     expect(ran('older')).toEqual(['--updated --force-run']);
-    expect(change()).toMatchObject({ format: 1, id: 'two', kind: 'back', to: { label: 'Drey 0.10.0-rc.2' } });
+    expect(change()).toMatchObject({ id: 'two', kind: 'back', to: { label: 'Drey 0.10.0-rc.2' } });
   }, 60_000);
 
   it('is alone: a second one does nothing, and the first is seen while it works', async () => {
     if (!onWindows) return;
     put('drey');
     writeFileSync(appFile('drey.stays'), '');
-    order('order.json', { id: 'one' });
+    order('change.json', { id: 'one' });
     order('way-back.json', { id: 'two' });
     const ending = start(appFile('drey.exe'));
     const first = helper('-Change', '-Drey', String(ending.pid));

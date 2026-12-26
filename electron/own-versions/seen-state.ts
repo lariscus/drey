@@ -17,7 +17,7 @@ export async function seenState(noted: VersionState | null, seen: Seen): Promise
   const { drey, manifests, now } = seen;
   if (noted === null) {
     const running = plainSetup(drey, {}, now());
-    return { running, worked: running, left: [], problem: null, unreported: null };
+    return { running, worked: running, left: [], problem: null };
   }
   const { running, worked } = noted;
   for (const id of Object.keys(running.plugins)) {

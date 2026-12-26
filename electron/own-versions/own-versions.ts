@@ -16,7 +16,6 @@ import { installedAs, seenState } from './seen-state';
 import { cameAnotherWay, partsBetween, sameSetup, withReceipt, type Setup, type VersionChange, type VersionState } from './setup';
 import type { WayBack } from './version-words';
 import { isThere, onlyUnreadable, UnfinishedError } from './version-files';
-import { writeReport } from './change-report';
 import type { VersionsHome } from './versions-home';
 
 /** How long a report that could not be written waits for the next try. */
@@ -189,11 +188,9 @@ export class OwnVersions {
   async up(): Promise<void> {
     for (;;) {
       try {
-        return await this.inTurn(() => writeReport(this.deps.home, this.deps.now()));
-      } catch (error) {
-        // The disk may be full. A helper that waits would ask although Drey is there.
-        if (!(await this.deps.home.helperWorks().catch(() => false))) throw error;
-        await pause(REPORT_AGAIN_MS);
+        return await this.deps.home.report(this.deps.now());
+      } catch {
+        await pause(REPORT_AGAIN_MS); // the disk may be full, and the helper would ask although Drey is there
       }
     }
   }
@@ -210,10 +207,9 @@ export class OwnVersions {
   private async start(change: VersionChange, way: WayBack | null): Promise<boolean> {
     const { home, packages, helper } = this.deps;
     await packages.check(change.to, partsBetween(change.from, change.to));
-    await writeReport(this.deps.home, this.deps.now()); // the helper of the change before may still wait for it
+    await home.report(this.deps.now()); // the helper of the change before may still wait for it
     await helper.lay();
-    await this.lay(home.order, changeOrder(change, way, this.places));
-    await home.saveChange(change);
+    await this.lay(home.changeFile, changeOrder(change, way, this.places));
     if (await helper.start(process.pid)) {
       return true;
     }

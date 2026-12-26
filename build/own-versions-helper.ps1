@@ -6,8 +6,8 @@
 #   -Back     The owner chose the entry in the Start menu: it asks, and goes back. When the version that runs is the one
 #             that worked, it starts it, and offers to install it again when that does not help.
 #
-# What it does and every word it says stands in order.json or way-back.json, which Drey wrote. Of the plugins and the
-# settings Drey itself takes care when it starts: it finds the change in change.json.
+# What it does and every word it says stands in change.json or way-back.json, which Drey wrote; to go back it makes the
+# second the first. Of the plugins and the settings Drey itself takes care when it starts and finds change.json.
 #
 # What cannot be read is unknown: then it says so and changes nothing. Whatever happens, it never ends without a word
 # when the owner started it.
@@ -31,6 +31,8 @@ $versions = $PSScriptRoot
 $serviceHome = Split-Path -Parent $versions
 $changeFile = Join-Path $versions 'change.json'
 $wayBackFile = Join-Path $versions 'way-back.json'
+# A Drey that is up writes it as long as a helper is at work.
+$reportFile = Join-Path $versions 'up.json'
 
 # Where the rules of the computer allow only the simplest commands there is no box and no lock: a text says so instead.
 if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
@@ -125,6 +127,7 @@ function Test-Package([object]$Package) {
 
 # Runs the installer of the order; false when there is nothing new to wait for.
 function Install([object]$Order) {
+    Remove-Item -LiteralPath $reportFile -Force -ErrorAction SilentlyContinue # an older one says nothing of the Drey that comes
     if (-not $Order.installer) { return $true }
     $file = Open-Installer $Order.installer
     if (-not $file) {
@@ -154,10 +157,10 @@ function Install([object]$Order) {
 }
 
 # True once Drey reported that it is up.
-function Wait-Report([object]$Order, [int]$Seconds) {
+function Wait-Report([int]$Seconds) {
     $deadline = (Get-Date).AddSeconds($Seconds)
     while ((Get-Date) -lt $deadline) {
-        if (Test-Path -LiteralPath $Order.report) { return $true }
+        if (Test-Path -LiteralPath $reportFile) { return $true }
         Start-Sleep -Milliseconds 500
     }
     return $false
@@ -203,12 +206,12 @@ function Invoke-Order([object]$Order) {
     if ($installed) { Start-Sleep -Milliseconds 1500 } # the installer may start Drey itself
     Start-Drey $Order # always: of two only one stays, and a process without a window says nothing
     if (-not $installed) { return }
-    while (-not (Wait-Report $Order $ReportSeconds)) {
+    while (-not (Wait-Report $ReportSeconds)) {
         $words = $Order.words
         $buttons = @($(if ($words.backTo) { $words.backTo }), $words.wait, $words.showLog) | Where-Object { $_ }
         Write-Log 'no report came'
         do {
-            $place = Show-Box $words.title $words.notStarted $words.notStartedText $buttons $Order.report $Order.program
+            $place = Show-Box $words.title $words.notStarted $words.notStartedText $buttons $reportFile $Order.program
             $said = if ($place -ge 0) { $buttons[$place] } else { $words.wait }
             Write-Log "answered: $said"
             if ($said -eq $words.showLog -and (Test-Path -LiteralPath $Order.log)) { Start-Process $Editor -ArgumentList "`"$($Order.log)`"" }
@@ -219,7 +222,7 @@ function Invoke-Order([object]$Order) {
         }
     }
     Write-Log 'Drey is up'
-    Remove-Item -LiteralPath $Order.report -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $reportFile -Force -ErrorAction SilentlyContinue
 }
 
 # There is nothing to go back to: starts the version that runs, and installs it again as long as the owner wants that.
@@ -302,10 +305,8 @@ function Invoke-Back {
         return
     }
     $cutOff = Stop-Service $order.program
-    Remove-Item -LiteralPath $order.report -Force -ErrorAction SilentlyContinue
-    $text = $order.change | ConvertTo-Json -Depth 12
     $temporary = "$changeFile.$PID.tmp"
-    [IO.File]::WriteAllText($temporary, $text.Insert(1, "`"format`": 1,"), (New-Object Text.UTF8Encoding $false))
+    Copy-Item -LiteralPath $wayBackFile -Destination $temporary -Force
     Move-Item -LiteralPath $temporary -Destination $changeFile -Force
     Write-Log "going back to $($order.change.to.label)"
     if ($cutOff) { Say $order $order.words.title $order.words.cutOff }
@@ -329,15 +330,15 @@ catch {
 $failed = $false
 try {
     if ($Change) {
-        $order = Read-Json (Join-Path $versions 'order.json')
         $gone = if ($Drey -gt 0) { Get-Process -Id $Drey -ErrorAction SilentlyContinue }
         if ($gone -and -not $gone.WaitForExit($LeaveSeconds * 1000)) {
+            $order = Read-Json $changeFile
             Remove-Change 'Drey did not end'
             Say $order $order.words.stillOpen
             exit 1
         }
-        $waiting = Read-Json $changeFile
-        if (-not $order -or -not $waiting -or $waiting.id -ne $order.change.id) {
+        $order = Read-Json $changeFile
+        if (-not $order) {
             Write-Log 'there is no change any more'
             exit 0
         }
@@ -356,8 +357,10 @@ try {
     }
 }
 catch {
+    $why = $_.Exception
     Write-Log "failed: $_ $($_.ScriptStackTrace)"
-    Say-Failure $_.Exception $order
+    if (-not $order) { $order = try { Read-Json $wayBackFile } catch { $null } } # its words, and where Drey is
+    Say-Failure $why $order
     $failed = $true
 }
 finally { $only.Dispose() }

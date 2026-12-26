@@ -55,9 +55,9 @@ export class VersionsHome {
     return path.join(this.folder, 'changed-settings.json');
   }
 
-  /** What the helper does with the change that is under way. */
-  get order(): string {
-    return path.join(this.folder, 'order.json');
+  /** The change that is not finished, as an order for the helper (`HelperOrder`). It is there until Drey has settled it. */
+  get changeFile(): string {
+    return path.join(this.folder, 'change.json');
   }
 
   /** What it does when the owner asks for the way back; it lies ready all the time. */
@@ -83,18 +83,10 @@ export class VersionsHome {
     }
   }
 
-  /** The report of a Drey that is up after a change. */
-  reportOf(change: string): string {
-    return path.join(this.folder, `up-${change}.json`);
-  }
-
-  /** The change whose report a helper may wait for, when `state.json` does not tell; null when none is under way. */
-  async waitedFor(): Promise<string | null> {
-    try {
-      return (await this.change())?.id ?? null;
-    } catch {
-      const { change } = ((await readObject(this.order).catch(() => null)) ?? {}) as { change?: VersionChange | null };
-      return change !== undefined && change !== null && CHANGE_ID.test(change.id) ? change.id : null;
+  /** Tells a helper that this Drey is up. Without one that is at work nobody waits, and nothing is written. */
+  async report(now: Date): Promise<void> {
+    if (await this.helperWorks().catch(() => true)) {
+      await this.disk.write(path.join(this.folder, 'up.json'), JSON.stringify({ format: FORMAT, pid: process.pid, at: now.toISOString() }));
     }
   }
 
@@ -121,17 +113,14 @@ export class VersionsHome {
   }
 
   /** Null when none is under way. */
-  change(): Promise<VersionChange | null> {
-    return this.own<VersionChange>('change.json', ({ from, to, id }) => isSetup(from) && isSetup(to) && CHANGE_ID.test(id));
-  }
-
-  saveChange(change: VersionChange): Promise<void> {
-    return this.save('change.json', change);
+  async change(): Promise<VersionChange | null> {
+    const order = await this.own<{ readonly change?: VersionChange }>('change.json', ({ change }) => isSetup(change?.from) && isSetup(change?.to) && CHANGE_ID.test(change!.id));
+    return order?.change ?? null;
   }
 
   /** The change is done, or it does not come about. */
   dropChange(): Promise<void> {
-    return this.disk.remove(path.join(this.folder, 'change.json'));
+    return this.disk.remove(this.changeFile);
   }
 
   private save(name: string, value: object): Promise<void> {

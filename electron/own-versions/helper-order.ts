@@ -1,5 +1,4 @@
 // i18n: catalog
-import * as path from 'node:path';
 import { i18n } from '../../shared/i18n';
 import type { ChangedSettings } from './changed-settings';
 import type { KeptPackage, KeptPackages } from './kept-packages';
@@ -18,8 +17,6 @@ export interface HelperOrder {
   readonly installer: { readonly path: string; readonly sha256: string } | null;
   /** On the way back: the packages Drey will put in place, which the helper checks before it closes anything. */
   readonly packages: readonly KeptPackage[];
-  /** The file Drey writes once it is up. */
-  readonly report: string;
   /** The log that *Show the log* opens. */
   readonly log: string;
   readonly words: Readonly<Record<string, string>>;
@@ -66,7 +63,6 @@ function orderOf(change: VersionChange | null, needed: Setup['installer'], { hom
     program,
     installer: needed === null ? null : { path: packages.installerPath(needed), sha256: needed.sha256 },
     packages: [],
-    report: change === null ? path.join(home.folder, 'up.json') : home.reportOf(change.id),
     log,
     words: { ...commonWords(home), ...words },
   };

@@ -99,11 +99,10 @@ const STATES: Readonly<Record<string, readonly [lay: () => Promise<void>, Outcom
   'stuck-then-space': [async () => (await backOnFullDisk(), await start(), void (disk = versionDisk), bench.settings('third')), { settled: 'done', ...OLD_RUNS, reported: true }],
   'change-and-notes-unreadable': [async () => (await installerRan(), damage('state.json')), { settled: 'as_it_is', asked: ['own_versions.cause.unread'], ...NEW_RUNS, crew: '1.1.0-rc.1', runningWorked: null, changeStays: true, reported: true }],
   'change-unreadable': [async () => (await installerRan(), damage('change.json')), { settled: 'as_it_is', asked: ['own_versions.cause.unread'], ...NEW_RUNS, crew: '1.1.0-rc.1', reported: true }],
-  'order-unreadable': [async () => (await handOver(), damage('order.json')), { settled: 'dropped', told: 'own_versions.problem.not_installed', ...OLD_RUNS }],
 };
 
 /** Drey as `main.ts` starts it: it settles, begins when *My versions* is chosen, and is up. */
-async function start(chosen = true): Promise<{ readonly settled: string; readonly asked: readonly string[]; readonly told: string | null }> {
+async function start(chosen = true, waits = true): Promise<{ readonly settled: string; readonly asked: readonly string[]; readonly told: string | null }> {
   const asked: string[] = [];
   const settled = await bench.drives(disk).settlement.settleOrAsk((cause) => Promise.resolve(asked.push(cause) < 9 ? 'as_it_is' : 'again'));
   if (settled === 'underway') return { settled, asked, told: null };
@@ -111,11 +110,13 @@ async function start(chosen = true): Promise<{ readonly settled: string; readonl
   await versions.belonging();
   if (chosen) await versions.begin().catch(() => undefined); // told as `resting`
   const problem = await versions.takeProblem().catch(onlyUnreadable);
+  works = waits; // the helper of a change goes on until it hears that Drey is up
   await versions.up();
+  works = false;
   return { settled, asked, told: problem === false ? null : (problem?.text ?? null) };
 }
 
-const reports = (): readonly string[] => (fs.existsSync(bench.home.folder) ? fs.readdirSync(bench.home.folder).filter((name) => name.startsWith('up-')) : []);
+const reports = (): readonly string[] => (fs.existsSync(bench.home.folder) ? fs.readdirSync(bench.home.folder).filter((name) => name === 'up.json') : []);
 
 describe('a start of Drey', () => {
   it('is tested with every state the page names', () => {
@@ -127,7 +128,7 @@ describe('a start of Drey', () => {
     reports().forEach((one) => fs.rmSync(file(one)));
     const before = ['state.json', 'change.json'].map((one) => (fs.existsSync(file(one)) ? fs.readFileSync(file(one), 'utf8') : null));
     const packages = fs.existsSync(bench.home.packages) ? fs.readdirSync(bench.home.packages) : [];
-    expect(await start(name !== 'never-chosen')).toEqual({ settled: wanted.settled, asked: wanted.asked ?? [], told: wanted.told ?? null });
+    expect(await start(name !== 'never-chosen', wanted.reported === true)).toEqual({ settled: wanted.settled, asked: wanted.asked ?? [], told: wanted.told ?? null });
     const state = await bench.drives().versions.state().catch(onlyUnreadable);
     expect({ crew: bench.pluginVersion(), settings: bench.words()[0], drey: bench.drey }).toEqual({ crew: wanted.crew, settings: wanted.settings, drey: wanted.drey });
     expect(state === false ? null : state.running.id === state.worked.id).toBe(wanted.runningWorked);

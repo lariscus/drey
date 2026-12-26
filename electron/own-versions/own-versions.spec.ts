@@ -16,13 +16,14 @@ afterEach(() => bench.dispose());
 const order = (file: string): HelperOrder => JSON.parse(fs.readFileSync(file, 'utf8')) as HelperOrder;
 
 /** Installs a version all the way: offered, copied, handed to the helper, and settled by the Drey that starts. */
-async function install(made: { drey?: string; crew?: string }): Promise<void> {
+async function install(made: { drey?: string; crew?: string }, handedOver = (): unknown => undefined): Promise<void> {
   const receipt = bench.make(made);
   const { versions } = bench.drives();
   await versions.begin();
   expect((await versions.find()).receipt?.name).toBe(receipt.name);
   await versions.prepare(receipt);
   expect(await versions.install(receipt)).toBe(true);
+  handedOver();
   bench.drey = made.drey ?? bench.drey;
   expect(await bench.drives().settle()).toBe('done');
   await bench.drives().versions.begin();
@@ -40,7 +41,7 @@ describe('an own version', () => {
     expect([running.label, worked.label, possible]).toEqual(['Drey 0.10.0-rc.2', 'Drey 0.10.0-rc.1', true]);
     await versions.checkWayBack();
     expect(await versions.goBack()).toBe(true);
-    expect(fs.readFileSync(order(bench.home.order).installer!.path, 'utf8')).toBe('installer of rc.1');
+    expect(fs.readFileSync(order(bench.home.changeFile).installer!.path, 'utf8')).toBe('installer of rc.1');
 
     bench.drey = '0.10.0-rc.1';
     expect(await bench.drives().settle()).toBe('done');
@@ -57,8 +58,9 @@ describe('an own version', () => {
     bench.setupVersion = null;
     await install({ crew: '1.1.0-rc.2' });
     const wayBack = order(bench.home.wayBack);
-    expect([order(bench.home.order).installer, wayBack.installer, wayBack.change?.to.plugins['crew']?.version]).toEqual([null, null, '1.1.0-rc.1']);
+    expect([wayBack.installer, wayBack.change?.to.plugins['crew']?.version]).toEqual([null, '1.1.0-rc.1']);
     expect(await bench.drives().versions.goBack()).toBe(true);
+    expect(order(bench.home.changeFile).installer).toBeNull();
     expect(await bench.drives().settle()).toBe('done');
     expect(bench.pluginVersion()).toBe('1.1.0-rc.1');
   });
@@ -74,10 +76,11 @@ describe('an own version', () => {
 
   it('has no way back without the installer of the version that worked, and the helper is told so', async () => {
     bench.setupVersion = '0.9.0';
-    await install({ drey: '0.10.0-rc.2' });
+    let told: HelperOrder | null = null;
+    await install({ drey: '0.10.0-rc.2' }, () => (told = order(bench.home.changeFile)));
     expect((await bench.drives().versions.wayBack()).possible).toBe(false);
     expect(order(bench.home.wayBack).change).toBeNull();
-    expect(order(bench.home.order).words['backTo']).toBeUndefined();
+    expect(told!.words['backTo']).toBeUndefined();
   });
 
   it('is not taken when its file is not the one of the receipt, and nothing of it stays', async () => {
@@ -131,14 +134,15 @@ describe('an own version', () => {
     expect(kept).not.toMatch(/1717|typed/);
   });
 
-  it('is up once: the report is for the helper of its change', async () => {
+  it('reports that it is up to a helper at work, and else to nobody', async () => {
     await install({ drey: '0.10.0-rc.2' });
-    const { id } = order(bench.home.order).change!;
+    const report = path.join(bench.home.folder, 'up.json');
     await bench.drives().versions.up();
-    expect(fs.existsSync(bench.home.reportOf(id))).toBe(true);
-    fs.rmSync(bench.home.reportOf(id));
+    expect(fs.existsSync(report)).toBe(false);
+    const works = vi.spyOn(Object.getPrototypeOf(bench.home) as typeof bench.home, 'helperWorks').mockResolvedValue(true);
     await bench.drives().versions.up();
-    expect(fs.existsSync(bench.home.reportOf(id))).toBe(false);
+    works.mockRestore();
+    expect(fs.existsSync(report)).toBe(true);
   });
 
   it('is not the first version to go back to when it is an ordinary update that came after the choice was left', async () => {
