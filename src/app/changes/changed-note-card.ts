@@ -17,37 +17,39 @@ export function changedNoteCard(changes: ChangesService, i18n: I18nService): Con
   return {
     id: CHANGED_NOTE_CARD,
     version: (card) => {
-      const data = dataOf(card);
-      return changes.stepState(data, data.step);
+      const at = changes.noteOf(dataOf(card).step);
+      return at === undefined ? 'unknown' : (at?.path ?? 'closed');
     },
     draw: (card, context) => {
       const data = dataOf(card);
+      // The note may have another name since the answer was given.
+      const kept = changes.noteOf(data.step);
+      const at = kept ?? data;
       const node = document.createElement('div');
       node.className = 'changed-note';
-      const name = data.path.split('/').pop() ?? data.path;
+      const name = at.path.split('/').pop() ?? at.path;
 
       const open = document.createElement('button');
       open.type = 'button';
       open.className = 'changed-note-open';
-      open.title = `${i18n.t('changes.line.open')}: ${data.path}`;
+      open.title = `${i18n.t('changes.line.open')}: ${at.path}`;
       const [label, count] = [document.createElement('span'), document.createElement('span')];
       label.className = 'changed-note-name';
       label.textContent = name;
       count.className = 'changed-note-count';
       count.textContent = i18n.t('changes.bar.count_short', { count: data.places });
       open.append(createIconElement('pencil'), label, count);
-      open.addEventListener('click', () => changes.openNote(data));
+      open.addEventListener('click', () => changes.openNote(at));
 
       const undo = document.createElement('button');
       undo.type = 'button';
       undo.className = 'icon-btn changed-note-undo';
       const words = i18n.t('changes.line.undo', { note: name });
-      const closed = changes.stepState(data, data.step) === 'closed';
-      undo.disabled = closed;
-      undo.title = closed ? i18n.t('changes.line.closed') : words;
+      undo.disabled = kept === null;
+      undo.title = kept === null ? i18n.t('changes.line.closed') : words;
       undo.setAttribute('aria-label', words);
       undo.append(createIconElement('undo'));
-      undo.addEventListener('click', () => void changes.undo(data, { first: data.step, last: data.step }));
+      undo.addEventListener('click', () => void changes.undo(at, { first: data.step, last: data.step }));
 
       node.append(open, undo);
       return { node, destroy: changes.onChange(() => context.rerender()) };

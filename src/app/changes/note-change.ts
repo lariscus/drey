@@ -50,4 +50,18 @@ export class NoteChange {
   typed(now: string): void {
     this.text.set(now);
   }
+
+  /** Steps he took back in the tab, not saved yet: main keeps them until {@link saved} says which way it went. */
+  private undone: StepRange | null = null;
+
+  takenBack(range: StepRange): void {
+    this.undone = range;
+  }
+
+  /** The tab and the file are one again: the steps whose Undo is in the file now; null when there are none, or the tab was discarded. */
+  saved(now: string): StepRange | null {
+    const [range, change] = [this.undone, this.undone === null ? null : changeOf(this.held(), this.undone)];
+    this.undone = null;
+    return change === null || shownChange(change, now).places.length > 0 ? null : range;
+  }
 }

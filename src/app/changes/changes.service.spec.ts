@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChangeStep } from '../../../shared/change-steps';
+import type { ChangeStep, StepRange } from '../../../shared/change-steps';
 import type { ChangeStepsAt, UndoOutcome, UndoRequest } from '../../../shared/ipc/change-steps';
 import { EditorService } from '../services/editor.service';
 import type { OpenDoc } from '../services/open-doc';
@@ -15,8 +15,10 @@ const doc = (bufferContent: string): OpenDoc => ({ key: 'v::a.md', vaultId: 'v',
 describe('ChangesService', () => {
   const docs = signal<readonly OpenDoc[]>([]);
   let steps: ChangeStep[] = [];
+  let where = at;
   let outcomes: UndoOutcome[] = [];
   let asked: UndoRequest[] = [];
+  let finished: StepRange[] = [];
   let changed: (note: ChangeStepsAt) => void = () => undefined;
   let service: ChangesService;
 
@@ -26,15 +28,17 @@ describe('ChangesService', () => {
   };
 
   beforeEach(() => {
-    [steps, outcomes, asked] = [[], [], []];
+    [steps, outcomes, asked, finished] = [[], [], [], []];
+    where = at;
     docs.set([]);
     vi.stubGlobal('dreyApi', {
       listChangeSteps: async () => steps,
+      findChangeStep: async (id: string) => (steps.some((one) => one.id === id) ? where : null),
       undoChangeSteps: async (request: UndoRequest) => {
         asked.push(request);
         return outcomes.shift() ?? { kind: 'done', unsaved: false };
       },
-      finishChangeSteps: async () => undefined,
+      finishChangeSteps: async (_at: ChangeStepsAt, range: StepRange) => void finished.push(range),
       onChangeStepsChanged: (listener: typeof changed) => {
         changed = listener;
         return () => undefined;
@@ -125,6 +129,42 @@ describe('ChangesService', () => {
     await answered;
     expect(asked.at(-1)?.settled).toEqual({ clashes: ask.kind === 'ask' ? ask.clashes : [], answers: ['before'] });
     expect(TestBed.inject(ToastService).current()?.text).toBe('Undone in the open tab, which is not saved yet');
+  });
+
+  it('knows where the note of a step is after a rename, and that a step is gone', async () => {
+    steps = [step('s1', 'a\n', 'A\n')];
+    const heard = vi.fn();
+    service.onChange(heard);
+    expect(service.noteOf('s1')).toBeUndefined();
+    await service.idle();
+    expect(service.noteOf('s1')).toEqual(at);
+    where = { vaultId: 'v', path: 'b.md' };
+    changed(where);
+    await service.idle();
+    expect(service.noteOf('s1')).toEqual(where);
+    steps = [];
+    changed(where);
+    await service.idle();
+    expect(service.noteOf('s1')).toBeNull();
+    expect(heard).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['ends a request that was undone in an unsaved tab once the tab is saved', 'a\n\nmine\n', [{ first: 's1', last: 's1' }]],
+    ['keeps it when the tab is discarded', 'A\n\nb\n', []],
+  ])('%s', async (_name, end, ended) => {
+    steps = [step('s1', 'a\n\nb\n', 'A\n\nb\n')];
+    const tab = (bufferContent: string, savedContent: string): OpenDoc => ({ ...doc(bufferContent), savedContent });
+    docs.set([tab('A\n\nmine\n', 'A\n\nb\n')]);
+    await settle();
+    outcomes = [{ kind: 'done', unsaved: true }];
+    await service.undo(at, { first: 's1', last: 's1' });
+    docs.set([tab('a\n\nmine\n', 'A\n\nb\n')]);
+    await settle();
+    expect(finished).toEqual([]);
+    docs.set([doc(end)]);
+    await settle();
+    expect(finished).toEqual(ended);
   });
 
   it('says so when nothing was undone', async () => {
