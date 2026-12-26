@@ -31,7 +31,7 @@ part of the prompt that holds the lessons.
 - The user can see which lessons an answer was given, in the wording that was sent.
 - A lesson never counts more than what the user wrote himself.
 
-**Weighed**
+**Weighed**, most important first
 
 - The block stays short, whoever delivers it.
 - There is one place that builds a prompt.
@@ -55,8 +55,10 @@ nobody knows before the answer whether the model looked.
 
 ## Decision
 
-The companion's interface gets one more question, `lessons(reader)`. Drey makes one block
-of the answer, and writes down what it gave.
+Recommended: A. The companion's interface gets one more question, `lessons(reader)`. Drey
+makes one block of the answer, and writes down what it gave.
+
+*Short, whoever delivers it* decided against B, and *the core knows no memory* against C.
 
 1. The reader is `architect` or `reviewer`. Drey asks only for a note marked as a concept:
    for each question and reply in its chats, and for each review of it.
