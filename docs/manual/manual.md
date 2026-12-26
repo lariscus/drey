@@ -1042,6 +1042,23 @@ the old one, unless the old one already changed something: then it stays, and th
 new one follows below. If no search is set up, the button is **Set up web search**
 and opens this page. A conversation that has read private notes has no such button.
 
+**Pages that need a browser.** Some pages show their text only in a browser, or
+ask first whether you are a person. If the *Web browser* plugin is on, the
+Assistant opens such a page in a tab beside the chat. The toolbar there says what
+it does: *Assistant is reading*, *This page needs you* or *Read by the
+Assistant*. The square stops it.
+
+If the page wants a person, a card in the chat says so. Do in the tab what the
+page asks, then press **Continue**, in the card or in the toolbar. **Go on
+without it** leaves the page out. If you click or type in the page while the
+Assistant reads, it stops and waits for you. Under the answer stands which page
+was read, and when.
+
+These tabs know none of your sign-ins from other browser tabs, and pages in them
+reach nothing in your own network. **Clear**, in Settings under *Web fetch*, closes them and forgets what sites
+stored there. If your computer reaches the web only through a company proxy,
+these tabs stay empty and say so.
+
 ### MCP servers for the Assistant
 
 MCP is a common way to give a language model more tools. Under Settings →

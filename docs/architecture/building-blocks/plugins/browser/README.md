@@ -21,7 +21,7 @@ This page opens the block *Browser* of [Drey](../../../README.md#5-building-bloc
 - tabs, panes and the saved session as such: the [Shell](../../shell/README.md),
 - knowing when a dialog is open: the Shell, which tells the plugin,
 - what becomes of a note about an element: the plugin that takes it decides,
-- giving a model the content of a page. Nothing of a page leaves its tab except the one element the owner picks and sends. The model's `web_fetch` tool is a separate one of the [model connection](../../model-connection/README.md): it fetches an address itself, is not signed in anywhere, cannot reach the owner's own network, and runs only when the web is allowed for the question.
+- deciding when a page is read for a model: `PageReading` in the core does. Of the owner's own tabs nothing leaves except the one element he picks and sends. Of the [Assistant's tabs](#the-assistants-tabs) it is the text of the page.
 
 ### Interfaces
 
@@ -31,6 +31,7 @@ This page opens the block *Browser* of [Drey](../../../README.md#5-building-bloc
 |---|---|---|
 | Tab kind `browser` | Shell | Draw, restore and close browser tabs |
 | Command `browser.new`, File menu row, rail item | Owner | Open a new tab (`Mod+Shift+B`) |
+| `WebTabReader`, registered with `ctx.webTabs` | `PageReading` of the core | Read a page in a tab of the Assistant's |
 
 **Uses**
 
@@ -45,7 +46,7 @@ A browser tab is a document without a file. The core knows it by a key such as `
 
 ## Building block view
 
-![The Browser consists of the tab registration, BrowserStore, mountBrowserTab and PointingStore in the window, and of BrowserViewManager, isAllowedAddress and PointingSession in the main process](parts.svg)
+![The Browser consists of the tab registration, BrowserStore, mountBrowserTab, PointingStore and createAssistantBar in the window, and of BrowserViewManager, isAllowedAddress, PointingSession, AssistantTabs and NetworkGate in the main process](parts.svg)
 
 *The window knows what a tab is about; the main process holds the page.*
 
@@ -76,6 +77,12 @@ They say which addresses a tab may load: `http`, `https` and `about:` pages, and
 ### `PointingSession`: the element he picks
 
 It takes mouse and keys before the page gets them, and asks the page which element is there. It ends by itself. `readPicked` reads the answer as data of a stranger, and `pictureOf` cuts out the picture and paints over every form field. `closedPlaces` asks the debugger protocol where components stand that hide their inside from every script; it is used for nothing else. `holdMouse` keeps the page from a click that was still meant for Drey. The two scripts it runs in the page lie in `plugins/browser/page/`, and the build makes one file of each: `pointing.ts` for an isolated world, `hints.ts` for the page's own. A new detail of an element belongs in `describe` and in `readPicked`; without the second it is dropped.
+
+### The Assistant's tabs
+
+`AssistantTabs` holds the tabs in which the Assistant reads: which conversation reads in which one, and which of them the owner uses by now. Three stay open at most that he did not touch. `Reading` is the work on one page: load, wait until the page has built itself, look whether it needs the owner (`needOf`), take the text. `TabPage` is the page as `Reading` sees it, and `PageDriver` attaches playwright-core to it, only while the Assistant works. A new sign that a page wants a person belongs in `needOf`; a new action on a page belongs in `PageDriver`, which knows nothing of whose tab it is.
+
+`TabNetwork` owns the store of these tabs and its only way out, the `NetworkGate`, a proxy on this computer. `BrowserViewManager` hears of both only as a `TabStore`. In the window, `createAssistantBar` draws the sign, *Continue* and *Stop*.
 
 ## Runtime view
 
@@ -115,6 +122,31 @@ sequenceDiagram
 
 A web view is always drawn above everything the window draws, so it has to step aside. The same happens while a splitter or dock is dragged, because the view would follow too late. The right-click menu of a page needs none of this, because it is a menu of the operating system.
 
+### The Assistant reads a page
+
+```mermaid
+sequenceDiagram
+    participant C as PageReading, core
+    participant A as AssistantTabs
+    participant P as Page
+    participant G as NetworkGate
+    participant O as Owner
+    C->>A: read this address
+    A->>G: start, if no tab was open
+    A->>P: load
+    P->>G: every connection
+    G->>G: look up, check, connect to what was checked
+    A->>P: does it need somebody?
+    opt it asks for a person
+        A->>O: sign and card
+        O->>P: does it
+        O->>A: Continue
+    end
+    A-->>C: title, address, text
+```
+
+While the owner is asked, nothing of Drey is attached to the page. Pointing and the Assistant's work exclude each other in a tab: the one that comes later waits or is refused.
+
 ### Pointing at an element
 
 ```mermaid
@@ -142,6 +174,8 @@ If the page goes elsewhere, loads again, crashes or closes before the click, the
 | Data | Kept where | Lifetime or what happens if it is lost |
 |---|---|---|
 | Sign-ins, cookies and caches of web sites | A store of its own in Drey's user data folder | The owner signs in again |
+| Sign-ins and cookies of the Assistant's tabs | A second store, `persist:assistant-tabs` | *Clear* in Settings empties it |
+| Password and port of the gate | Memory | New at every start of the gate |
 | Address of each open tab | The Shell's saved session | The tab is not opened again |
 | A note that is not sent | Memory | The words are lost with the tab or with Drey |
 | Title, loading state, reason of a failed load, search in the page | Memory | Title and state come back with the page, a search does not |
@@ -158,9 +192,19 @@ If the page goes elsewhere, loads again, crashes or closes before the click, the
 
 **Held by:** `view-manager.spec.ts`, for the addresses only. No test holds the sandbox, the missing preload script, the refused permissions or the handling of new windows. Check these by hand after a change to `create`, `preparePartition` or `wireSecurity`.
 
+##### INV-BROWSER-04 A page of the Assistant's reaches nothing on this computer or in its network
+
+**The rule:** Every connection of these tabs goes through `NetworkGate`, and that connects only to an address `SiteGate` checked. Without the gate nothing is loaded.
+
+**Why:** A stranger's scripts could look around in the owner's network, and what they find would come to the model as the text of a page. Chromium's own question before a request is not enough: it asks nobody about the sockets of a service worker, WebRTC and WebTransport, and looks a name up a second time by itself.
+
+**How:** The store of the tabs has the gate as its proxy, also for this computer's own names, and otherwise a proxy that does not exist. The gate listens on `127.0.0.1` only while a tab is open, and answers only who knows the password of this start. The question before a request (`webRequest`) is the second layer.
+
+**Held by:** `network-gate.spec.ts`, and `e2e/assistant-tab-network.spec.ts` with a hostile page over http and https and with a gate that dies.
+
 ##### INV-BROWSER-03 Only the element he picks leaves a page, and never what stands in a form field
 
-**The rule:** Nothing is read from a page before the owner points. Then only the picked element is taken, without the content of a form field, in words and in the picture, and without the parameter values of the address. What comes back is data of a stranger, wherever it goes.
+**The rule:** Nothing is read from a page of the owner's own tabs before he points. Then only the picked element is taken, without the content of a form field, in words and in the picture, and without the parameter values of the address. What comes back is data of a stranger, wherever it goes.
 
 **Why:** A page can hold a password, and it can hold instructions for a model.
 
@@ -198,11 +242,13 @@ A crashed page process takes only the page with it. The tab says so and offers *
 
 **The frame is drawn by the window, the page by the main process.** The two share only a short list of messages, so the page never enters the window's document. The price is that the position lags by about one frame. ([ADR-0042](../../../../09_architecture_decisions/0042-in-editor-web-browser-tab.md))
 
-**All browser tabs share one stored session, separate from Drey's own.** A sign-in survives a restart and stays away from the vault. The price is that the data stays on the machine with no way to clear it in Drey, and a permission given would hold for every site. ([ADR-0042](../../../../09_architecture_decisions/0042-in-editor-web-browser-tab.md))
+**All browser tabs of the owner share one stored session, separate from Drey's own.** A sign-in survives a restart and stays away from the vault. The price is that the data stays on the machine with no way to clear it in Drey, and a permission given would hold for every site. ([ADR-0042](../../../../09_architecture_decisions/0042-in-editor-web-browser-tab.md))
 
 **Keys typed into a page stay with the page.** The window's keyboard shortcuts do not reach it, as in a normal browser. `Ctrl+F` is the one exception: `BrowserViewManager` catches it before the page does. The price is that Drey's other shortcuts do nothing while the page has the keyboard. ([ADR-0042](../../../../09_architecture_decisions/0042-in-editor-web-browser-tab.md))
 
 **An element is picked in an isolated world, with the mouse taken by the main process.** The page can neither forge the pick nor hear the click, and it still gets no preload script. The price is that the outline stands in the page, where the page can notice it. ([ADR-0158](../../../../09_architecture_decisions/0158-main-points-at-an-element-of-a-web-page.md))
+
+**The Assistant reads in tabs of its own, and they reach the web only through a gate.** Its pages see none of the owner's sign-ins, and none of his network. The price is a proxy inside Drey, and that these tabs stay empty behind a company proxy. ([ADR-0177](../../../../09_architecture_decisions/0177-the-assistant-reads-a-page-in-a-tab-of-its-own.md))
 
 ## Risks and technical debt
 
@@ -211,5 +257,6 @@ A crashed page process takes only the page with it. The tab says so and offers *
 
 - There is no button for the search in a page, only `Ctrl+F`.
 - An address in the owner's own network without a scheme, such as `192.168.1.5`, gets `https://`. If the device answers there without a secure connection, the tab says so and suggests `http://`. If nothing answers at the port for secure connections, as with many devices, the tab says that the connection was refused or timed out, and suggests `http://` for a private IPv4 address and for names ending in `.local`, `.lan`, `.home.arpa` or `.internal`, not for other names.
-- The sign-ins of web sites cannot be cleared from within Drey.
+- The sign-ins of the owner's own tabs cannot be cleared from within Drey.
+- Whether a page wants a person is known by the address of a check, a password field and the server's answer. An unknown check is read as an ordinary page, and the model has to notice it.
 - `BrowserViewManager` is over the limit of 300 lines per file.
