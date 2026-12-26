@@ -186,6 +186,8 @@ export function mountBrowserTab(
   const assertVisibility = (): void => {
     const visible = mounted && !store.hidden() && !notShown() && pointing.note(tabId) === null;
     ports.setVisible({ tabId, visible });
+    // The page is painted above the document: the app's tooltip keeps off it.
+    viewport.toggleAttribute('data-native-view', visible);
     if (visible) {
       measure(true);
     }
