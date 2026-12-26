@@ -8,7 +8,7 @@ import type { ConversationMessage, ConversationThread, DreyPluginApi } from '../
 import { MODEL_ACTION } from '../../../shared/conversation';
 import type { ChatAnswerMeta } from '../shared/chat-note.js';
 import { MODEL_CHAT } from './card-renderers.js';
-import type { AssistantState } from './state.js';
+import type { AskOptions, AssistantState } from './state.js';
 import { COMMENTS_CARD } from './turn-cards.js';
 import { WEB_CARD } from './web-card.js';
 import type { PanelWork } from './work.js';
@@ -48,13 +48,19 @@ export function createModelThread(api: DreyPluginApi, state: AssistantState, unp
 export const boundTo = (work: PanelWork | null): { readonly boundTo?: string } =>
   work === null || work.kind === 'day' ? {} : { boundTo: work.kind === 'note' ? work.key : work.id };
 
+/** An errand sent once more is still that errand; main looks again whether its line stands. */
+const errandOf = (state: AssistantState, question: string): [Pick<AskOptions, 'errand'>?] => {
+  const errand = state.errandOf(question);
+  return errand === undefined ? [] : [{ errand }];
+};
+
 /** The question a Replay (or a Retry whose chat was left meanwhile) gives back, and the chat it came from. */
 export type Restarted = (question: string, chat?: string) => void;
 
 /** The one place the chat's buttons and cards act: Replay, Retry, Insert, the questions' Send, a comments line's open. */
 export class ModelChatActions {
   constructor(
-    private readonly api: Pick<DreyPluginApi, 'documents'>,
+    private readonly api: Pick<DreyPluginApi, 'documents' | 'ui' | 'i18n'>,
     private readonly state: AssistantState,
     private readonly onRestarted: Restarted,
   ) {}
@@ -71,7 +77,10 @@ export class ModelChatActions {
     if (state.asking() || (actionId !== MODEL_ACTION.replay && actionId !== MODEL_ACTION.retry)) {
       return;
     }
-    await this.restart(messageId, actionId === MODEL_ACTION.replay);
+    const hand = actionId === MODEL_ACTION.replay;
+    if (hand || this.stillStands(messageId)) {
+      await this.restart(messageId, hand);
+    }
   }
 
   /** Takes the question of `messageId` and all after it out of the chat, and sends it again or (`hand`) gives it back. */
@@ -85,7 +94,7 @@ export class ModelChatActions {
     if (hand || state.activeChatPath() !== chat) {
       this.onRestarted(question, chat ?? undefined); // a Retry too, once another chat was opened meanwhile: his words wait in the one they came from
     } else {
-      await state.ask(question);
+      await state.ask(question, ...errandOf(state, question));
     }
   }
 
@@ -111,19 +120,35 @@ export class ModelChatActions {
    */
   private async askWithWeb(messageId: string, keep: boolean): Promise<void> {
     const { state } = this;
-    if (state.asking() || !(await state.turnWebOn())) {
+    if (state.asking() || !this.stillStands(messageId) || !(await state.turnWebOn())) {
       return;
     }
     if (!keep) {
       await this.restart(messageId, false);
       return;
     }
-    const messages = state.messages();
-    const at = messages.findIndex((one) => one.id === messageId);
-    const question = messages.slice(0, Math.max(at, 0)).reverse().find((one) => one.role === 'user');
+    const question = this.questionOf(messageId);
     if (question !== undefined) {
-      await state.ask(question.text, { again: true });
+      await state.ask(question, { again: true, ...errandOf(state, question)[0] });
     }
+  }
+
+  /** His message that `messageId` answers, or is. */
+  private questionOf(messageId: string): string | undefined {
+    const messages = this.state.messages();
+    const at = messages.findIndex((one) => one.id === messageId);
+    return messages.slice(0, at + 1).reverse().find((one) => one.role === 'user')?.text;
+  }
+
+  /** False, and said, when the turn did an errand whose line is another one now: the answer stays, for nothing could take its place. */
+  private stillStands(messageId: string): boolean {
+    const { api, state } = this;
+    const errand = state.errandOf(this.questionOf(messageId) ?? '');
+    if (errand === undefined || api.documents.get(errand.path, { vaultId: errand.vaultId })?.buffer.split('\n').includes(errand.line) === true) {
+      return true;
+    }
+    api.ui.toast({ text: api.i18n.t('assistant.errand.changed'), kind: 'error' });
+    return false;
   }
 
   /** req-832: the note's cards stand beside its text or in it; opening the note (`<vault>:<path>`, or a path) shows them. */

@@ -11,7 +11,7 @@ import type { AssistantShared } from './assistant-shared.js';
 import type { MessageParts } from './message-parts.js';
 import type { AskOptions, AssistantPorts, AssistantTurnDetail } from './state.js';
 
-type OwnData = Pick<AskOptions, 'selection' | 'answers' | 'again'>;
+type OwnData = Pick<AskOptions, 'selection' | 'answers' | 'again' | 'errand'>;
 
 export interface AskPreparerDeps {
   readonly ports: AssistantPorts;
@@ -38,11 +38,13 @@ export class AskPreparer {
     if (skipped.length > 0 && carried.note === null && extraFiles.length === 0 && carried.images.length === 0) {
       throw new Error('The attached files are no longer in the workspace.');
     }
-    const request = this.request(ask, { carried, extraFiles, answers: own.answers ?? [], again: own.again === true });
+    const request = this.request(ask, { carried, extraFiles, own });
     if (ask.signal.aborted) {
       throw cancelledError(); // stopped meanwhile: another message may be on its way already
     }
-    parts.sent();
+    if (own.errand === undefined) {
+      parts.sent(); // what waits in the composer is no part of an errand
+    }
     this.sentNote = carried.note;
     this.sentEffort = { chat: this.chatRef(), level: request.effort };
     const { parts: turn, notice } = await ports.turnParts(request);
@@ -79,12 +81,17 @@ export class AskPreparer {
   /** The turn the base host handed over, or the chips as they stand for a question the chat asks by itself. */
   private carried(ask: ModelAsk, own: OwnData): AskParts {
     const { parts } = this.deps;
+    if (own.errand !== undefined) {
+      // Its note, whatever the chips say; the base binds the text as the editor has it.
+      const { path, vaultId } = own.errand;
+      return { note: { path, body: '', vaultId }, files: [], scratch: [], images: [], selection: null, selectionIn: null };
+    }
     return ask.turn === undefined
       ? parts.now(own.selection)
       : partsOfTurn(ask.turn, parts.scratchFiles());
   }
 
-  private request(ask: ModelAsk, { carried, extraFiles, answers, again }: { carried: AskParts; extraFiles: AskRequest['extraFiles']; answers: NonNullable<OwnData['answers']>; again: boolean }): AskRequest {
+  private request(ask: ModelAsk, { carried, extraFiles, own }: { carried: AskParts; extraFiles: AskRequest['extraFiles']; own: OwnData }): AskRequest {
     const { ports, shared, chat, parts } = this.deps;
     const effort = ports.effort?.waiting(this.chatRef());
     const foreign = parts.foreignAmong([...carried.files, ...carried.images]);
@@ -103,8 +110,9 @@ export class AskPreparer {
       ...(foreign.length > 0 ? { foreign: [...foreign] } : {}),
       ...(carried.selection !== null ? { selection: carried.selection, ...(carried.selectionIn === null ? {} : { selectionIn: carried.selectionIn }) } : {}),
       // req-810: what he answered from Pia's cards rides his turn; the message above is composed from it.
-      ...(answers.length > 0 ? { answers: [...answers] } : {}),
-      ...(again ? { again: true as const } : {}),
+      ...(own.answers !== undefined && own.answers.length > 0 ? { answers: [...own.answers] } : {}),
+      ...(own.again === true ? { again: true as const } : {}),
+      ...(own.errand === undefined ? {} : { errand: own.errand }),
     };
   }
 }

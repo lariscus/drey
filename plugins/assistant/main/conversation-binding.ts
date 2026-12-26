@@ -10,6 +10,7 @@
 import { HAND_OVER_BOUND, decideAccess, isClosed, type VaultAccess } from '../../../shared/vault-tools';
 import type { AskRequest } from '../shared/ask';
 import type { ChatNoteAttachment, ChatNoteTurn, ChatNoteView } from '../shared/chat-note.js';
+import type { ErrandRefusalKey } from './errand-turn';
 import { foreignOf, heldRefusal, judgeOne, judgeReplay, type ReadJudge, type ReadVerdict, type ReplayAccess } from './replay-access.js';
 
 /** The catalog's sentence a bound conversation's turn on a connection without the flag fails with. */
@@ -27,7 +28,7 @@ export const UNCHECKED_KEY = 'assistant.ask.history_unchecked';
 export const CONNECTION_CHANGED_KEY = 'assistant.ask.connection_changed';
 
 /** The catalog keys a turn is refused with before anything is sent. */
-export type AskRefusalKey = typeof BOUND_KEY | typeof UNCHECKED_KEY | typeof UNRECORDED_KEY | typeof FOREIGN_UNRECORDED_KEY | typeof CONNECTION_CHANGED_KEY;
+export type AskRefusalKey = typeof BOUND_KEY | typeof UNCHECKED_KEY | typeof UNRECORDED_KEY | typeof FOREIGN_UNRECORDED_KEY | typeof CONNECTION_CHANGED_KEY | ErrandRefusalKey;
 
 /** Point 9 of the access review: the refusal of `build` in a bound conversation — to the model (Pia's too). */
 export const BUILD_BOUND = HAND_OVER_BOUND;

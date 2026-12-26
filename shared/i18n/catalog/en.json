@@ -221,7 +221,7 @@
   "settings.assistant.hint": "Name, model, tools, web & MCP servers",
   "settings.assistant.description": "Choose the Assistant’s name, model and tools.",
   "settings.assistant.section.name": "Name",
-  "settings.assistant.name.hint": "Shown in chats and comments. Empty: Assistant.",
+  "settings.assistant.name.hint": "Shown in chats and comments. In a note, !name marks an errand. Empty: Assistant.",
   "settings.assistant.name.plugin": "A plugin has set the name {pia}.",
   "settings.assistant.name.form": "Use up to 24 letters, digits, spaces or hyphens.",
   "settings.assistant.name.user": "“User” marks your own messages. Choose another name.",
