@@ -171,8 +171,7 @@ export class ChangesService implements OnDestroy {
         this.track(this.read({ vaultId: doc.vaultId!, path: doc.path }));
         continue;
       }
-      const undone = doc.bufferContent === doc.savedContent ? note.saved(doc.bufferContent) : null;
-      if (undone !== null) {
+      for (const undone of doc.bufferContent === doc.savedContent ? note.saved(doc.bufferContent) : []) {
         this.track(this.finish(note.at, undone));
       }
       if (note.steps().length > 0 && note.now() !== doc.bufferContent) {

@@ -167,6 +167,22 @@ describe('ChangesService', () => {
     expect(finished).toEqual(ended);
   });
 
+  it('ends every request undone since the last save, not the last one alone', async () => {
+    steps = [step('s1', 'a\n\nb\n', 'A\n\nb\n'), step('s2', 'A\n\nb\n', 'A\n\nB\n')];
+    const tab = (bufferContent: string): OpenDoc => ({ ...doc(bufferContent), savedContent: 'A\n\nB\n' });
+    docs.set([tab('A\n\nB\n')]);
+    await settle();
+    for (const [id, left] of [['s2', 'A\n\nb\n'], ['s1', 'a\n\nb\n']] as const) {
+      outcomes = [{ kind: 'done', unsaved: true }];
+      await service.undo(at, { first: id, last: id });
+      docs.set([tab(left)]);
+      await settle();
+    }
+    docs.set([doc('a\n\nb\n')]);
+    await settle();
+    expect(finished).toEqual([{ first: 's2', last: 's2' }, { first: 's1', last: 's1' }]);
+  });
+
   it('says so when nothing was undone', async () => {
     outcomes = [{ kind: 'not-written' }];
     await service.undo(at, { first: 's1', last: 's1' });
