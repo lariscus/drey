@@ -746,7 +746,8 @@ icon in the right dock.
 
 You can give it a **name** in Settings → Assistant → *Name*. It stands in chats and
 comments, and the Assistant answers to it. Comments it signed with another name
-remain its own. If a plugin has set the name, the field is grey and says so.
+remain its own. If a plugin has set the name, the field is grey and says so. In a note,
+`!` and this name mark an [errand](#errands).
 
 ### Asking
 
@@ -881,7 +882,41 @@ goes back to the first text.
 
 Some changes are asked first: when *Notes* is set to *Read only*, when the
 conversation has read a private folder and the note lies outside it, and after
-[text from others](#access).
+[text from others](#access). The result of an [errand](#errands) you started is not asked again.
+
+### Errands in a note {#errands}
+
+You can leave a task for the Assistant right where you need the result. Write `!assistant`
+and what it should do, at the start of a line or in the middle of it:
+
+```markdown
+- Ferry: !assistant add the departures after noon on 3 July
+- We leave at the start of the holidays (!assistant add the dates), by train.
+```
+
+The name you gave the Assistant works as well, without its spaces. Drey tints the
+name, puts a start button beside the line, and counts the errands above the note.
+
+**Nothing starts by itself.** Click the button beside the line, or click the count: the
+menu shows each errand in full, and **Start all** does them one after the other. The
+result then takes the place of the errand, the words before and after it stay, and the
+change is marked with *Undo* like [any other](#changes). What came from the web carries a
+link to its page. The chat shows how it went.
+
+If the Assistant is not sure, or cannot look something up, the errand stays and the chat
+says what is missing. If only the web was switched off, the chat has the button **Turn on
+Web and ask again**.
+
+An errand writes only at its own place. If it asks for a change elsewhere, that change
+waits as a [proposal](#suggestions), and you are asked before a new note is made. It never
+moves or deletes anything.
+
+- In code, in a quote and in the note's header, `!assistant` is plain text. Elsewhere write
+  `\!assistant` for that.
+- If the line changed since you looked at it, nothing starts, and Drey shows you the line.
+- In a folder marked as [text from others](#access), Drey shows the whole line and asks
+  before it starts, and there is no *Start all*.
+- An errand starts only in a saved note. A model that cannot use tools cannot do errands.
 
 ### Changes the Assistant proposes {#suggestions}
 

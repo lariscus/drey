@@ -301,6 +301,7 @@ This map leads from what the owner can do to the page that explains it and to th
 | **Workspaces and files** | | |
 | Work with several folders and repositories as one workspace | [`WorkspaceManager`](building-blocks/vault-layer/README.md#workspacemanager-workspaces) | Vault layer, Shell |
 | Mark a folder as private | [Private folders](capabilities/private-folders.md) | Read point |
+| Have a task done that stands in a note | [Errands](capabilities/errands.md) | Plugins (Assistant), Vault toolset, Shell |
 | Be asked before a change after foreign text was read | [Text from others](capabilities/text-from-others.md) | Vault toolset, Plugins (Assistant), MCP server |
 | Open a file from outside the vaults | [`ExternalFileGate`](building-blocks/vault-layer/README.md#externalfilegate-files-outside-vaults) | Vault layer |
 | Commit, pull, merge | [Git](building-blocks/plugins/git/README.md) | Plugins |
@@ -689,6 +690,7 @@ Rows 1 to 8 are ordered by severity; rows 9 to 14 are medium.
     - [From Enter to the answer](capabilities/conversations/from-enter-to-the-answer.md)
     - [What the model remembers](capabilities/conversations/what-the-model-remembers.md)
     - [Where a chat is stored](capabilities/conversations/where-a-chat-is-stored.md)
+  - [Errands](capabilities/errands.md)
   - [Links between notes](capabilities/links.md)
     - [Following a link](capabilities/links/following-a-link.md)
     - [Moves by the Assistant, Pia and workers](capabilities/links/moves-by-helpers.md)
