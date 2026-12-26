@@ -150,6 +150,8 @@ for (const theme of ['dark', 'light'] as const) {
       await shoot(page, `menu-${theme}`);
       await page.keyboard.press('Escape');
       await expect(button).toBeFocused();
+      // The button has the focus before the menu is gone from the page; opened again in between, it would be the same menu.
+      await expect(panel.locator('.ws-menu')).toHaveCount(0);
 
       // The switch from the panel is the switch of Files.
       await page.keyboard.press('Enter');

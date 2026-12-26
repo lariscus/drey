@@ -1,3 +1,3 @@
-/** Stands in for the drawing of *Result* and *Changes* until its branch lands: the margin bars of *Result* alone. */
+/** *Result* and *Changes* of a note in the editor: the drawing. Which changes they are comes from `../changes`. */
 export { registerChangesView } from './changes-editor';
 export { ChangesViewService, type NoteChanges } from './changes-view.service';

@@ -52,16 +52,19 @@ export class NoteChange {
   }
 
   /** Steps he took back in the tab, not saved yet: main keeps them until {@link saved} says which way it went. */
-  private undone: StepRange | null = null;
+  private undone: readonly StepRange[] = [];
 
   takenBack(range: StepRange): void {
-    this.undone = range;
+    this.undone = [...this.undone, range];
   }
 
-  /** The tab and the file are one again: the steps whose Undo is in the file now; null when there are none, or the tab was discarded. */
-  saved(now: string): StepRange | null {
-    const [range, change] = [this.undone, this.undone === null ? null : changeOf(this.held(), this.undone)];
-    this.undone = null;
-    return change === null || shownChange(change, now).places.length > 0 ? null : range;
+  /** The tab and the file are one again: the steps whose Undo is in the file now; none when the tab was discarded. */
+  saved(now: string): readonly StepRange[] {
+    const undone = this.undone;
+    this.undone = [];
+    return undone.filter((range) => {
+      const change = changeOf(this.held(), range);
+      return change !== null && shownChange(change, now).places.length === 0;
+    });
   }
 }

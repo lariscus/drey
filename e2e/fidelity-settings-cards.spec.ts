@@ -109,7 +109,7 @@ test('req-491: Settings pages are cards of rows, the nav splits Core and Plugins
 
   // LLM and Assistant tools are one page.
   await openPage(page, 'Assistant');
-  await expect(page.locator('app-settings-assistant .sc-head > span').first()).toHaveText('Model');
+  await expect(page.locator('app-settings-assistant .sc-head > span').first()).toHaveText('Name');
   await page.mouse.move(0, 0);
   await page.screenshot({ path: path.join(OUT, 'settings-cards.assistant.png') });
 

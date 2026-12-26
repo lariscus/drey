@@ -121,8 +121,13 @@ describe.runIf(windows)('the service in its own folder', () => {
 
   it('has the rights of the home and none of the place it was copied from', async () => {
     const { execPath, entry } = await install().prepare([part()]);
-    for (const file of [at('home', 'runtime'), execPath, entry]) {
-      const rights = execFileSync('icacls.exe', [file], { encoding: 'utf8' }).split('\n').filter((line) => line.includes(':('));
+    const rightsOf = (file: string): readonly string[] =>
+      execFileSync('icacls.exe', [file], { encoding: 'utf8' }).split('\n').filter((line) => line.includes(':(')).map((line) => line.replace(file, '').trim());
+    // What any new folder of the home gets: under an administrator's token Windows adds a right of the creator to it.
+    mkdirSync(at('home', 'new'));
+    expect(rightsOf(at('home', 'runtime'))).toEqual(rightsOf(at('home', 'new')));
+    for (const file of [execPath, entry]) {
+      const rights = rightsOf(file);
       expect(rights.length).toBeGreaterThan(0);
       expect(rights.filter((line) => !line.includes('(I)'))).toEqual([]);
     }

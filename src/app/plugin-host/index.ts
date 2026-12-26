@@ -16,6 +16,7 @@ export {
   moduleDefault,
   type PluginModuleLoader,
 } from './plugin-module-loader';
+export { ConversationTargetsService } from './conversation-targets.service';
 export { PluginApiFactory, type PluginApiContext } from './plugin-api-impl';
 export { EditorExtensionRegistry } from './editor-extension-registry.service';
 export { FrontmatterViewRegistry } from './frontmatter-view-registry.service';

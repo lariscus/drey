@@ -907,7 +907,7 @@ export class Editor implements AfterViewInit, OnDestroy {
         // stick-to-bottom stays the right destination (the streamed
         // search summary follows the tail).
         const prevHead = view.state.selection.main.head;
-        const pinned = this.surface().pinnedToBottom();
+        const pinned = this.surface().followsTail(next);
         const memory = this.viewportMemory(view);
         this.surface().setContent(next, prevHead);
         if (!pinned) {

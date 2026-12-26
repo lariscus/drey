@@ -183,6 +183,7 @@
   --accent-hover: color-mix(in srgb, var(--accent) 78%, white);
   --accent-press: color-mix(in srgb, var(--accent) 88%, black); /* the primary action while pressed (req-731) */
   --accent-fg: color-mix(in srgb, var(--accent) 72%, var(--text-heading)); /* accent as TEXT: clears 4.5:1 on dock, editor and field surfaces */
+  --toggle-on: var(--accent-fg); /* the lines of a button that is on */
   --accent-contrast: #121315; /* text/glyph on a filled accent surface */
   --on-workspace: #121315; /* the letter on a workspace's own colour, in every theme */
   --workspace-letter: 100%; /* how much of its colour the letter of a workspace keeps */
@@ -455,6 +456,7 @@
   --accent-hover: color-mix(in srgb, var(--accent) 82%, black);
   --accent-press: color-mix(in srgb, var(--accent) 66%, black);
   --accent-fg: color-mix(in srgb, var(--accent) 78%, var(--text-heading));
+  --toggle-on: var(--accent); /* the full accent: the text step is too near the grey of the icons beside it */
   --accent-contrast: #ffffff;
   --workspace-letter: 45%;
   --accent-text: color-mix(in srgb, var(--accent) 70%, var(--text-heading));
@@ -924,9 +926,17 @@ textarea::placeholder {
   outline-offset: 2px;
 }
 
-/* Board 9a: an active icon is grey, never accent -- several are on at once. */
+/* A button that is on shows it by its lines alone, without a fill: the same sign in every theme. The fill is the
+   pointer's, and of what is selected or has its menu open. */
 .icon-btn.on,
 .icon-btn[aria-pressed='true'],
+.icon-btn.on:hover:not(:disabled),
+.icon-btn[aria-pressed='true']:hover:not(:disabled),
+.icon-btn.on:active:not(:disabled),
+.icon-btn[aria-pressed='true']:active:not(:disabled) {
+  color: var(--toggle-on);
+}
+
 .icon-btn[aria-selected='true'] {
   background: var(--active-bg);
   color: var(--text-primary);
@@ -1041,6 +1051,18 @@ textarea::placeholder {
   width: 22px;
   height: 20px;
   border-radius: var(--radius-control);
+}
+
+/* One of several is chosen here, nothing is on: the fill of what is selected. */
+.seg .icon-btn[aria-pressed='true'],
+.seg .icon-btn[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--active-bg);
+  color: var(--text-primary);
+}
+
+.seg .icon-btn[aria-pressed='true']:active:not(:disabled) {
+  background: var(--press-bg);
+  color: var(--text-primary);
 }
 
 /* ---------------------------------------------------------------------------
@@ -1329,7 +1351,8 @@ textarea::placeholder {
    The ticket document and a plugin's Markdown document take the same column. A code tab (`.cm-code`) keeps the
    full width; a chat in a tab keeps 80ch, the same width in the chat's font within a few characters. Narrower, the text fills the width. The meta bar is outside `.cm-content`, so it keeps
    the full width, and its path starts on the column's left edge (`src/app/editor/editor.css`); a wide table
-   and a code block stay inside the column and scroll there (`.lp-table`). Off: no rule applies.
+   and a code block stay inside the column and scroll there (`.lp-table`); a table the reader asks to show wider
+   reaches beyond it on both sides (`table-width-view.ts`). Off: no rule applies.
    The comments lane (D-292, owner 2026-12-15, variant A) is the next flex item of the same
    scroller and docks to the column's right edge: the column does not move when the lane opens while the free
    space right of the centred column holds the lane; with less, the column moves left by exactly what is

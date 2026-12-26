@@ -25,3 +25,4 @@
 export * from './config/schema';
 export * from './config/defaults';
 export * from './config/normalize';
+export * from './config/assistant-name';

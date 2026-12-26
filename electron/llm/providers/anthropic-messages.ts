@@ -17,6 +17,7 @@ import { LlmEndpoint } from '../../../shared/app-config';
 import {
   CONTEXT_FULL,
   ModelRedirectError,
+  LlmCapabilities,
   LlmChatResult,
   ChatMessage,
   AnthropicBlock,
@@ -50,9 +51,13 @@ const ANTHROPIC_VERSION = '2023-06-01';
  * the OpenAI-compat provider: the user cancels explicitly.
  */
 
+const effortKey = (baseUrl: string, model: string | undefined): string => JSON.stringify([baseUrl, model ?? '']);
+
 export class AnthropicMessagesProvider implements LlmClient {
   readonly id: 'anthropic' | 'zai-glm';
   private readonly http: LoggedHttp;
+  /** The models, per endpoint, that refused an effort level. */
+  private readonly noEffort = new Set<string>();
 
   constructor(
     id: 'anthropic' | 'zai-glm',
@@ -63,13 +68,17 @@ export class AnthropicMessagesProvider implements LlmClient {
     this.http = new LoggedHttp(id, debug, 'x-api-key');
   }
 
-  capabilities() {
+  capabilities(): LlmCapabilities {
+    const { baseUrl, model } = this.config.get().llm;
+    const takesEffort = !this.noEffort.has(effortKey(baseUrl.replace(/\/+$/, ''), model ?? undefined));
     return {
       tools: true,
       streaming: true,
       sessions: false,
       modelListing: true,
       imageAttachments: true,
+      // Another vendor's endpoint of the same dialect: what it makes of a level is not known, so only a chosen one.
+      ...(takesEffort ? { effort: this.id === 'anthropic' ? ('default' as const) : ('picked' as const) } : {}),
     };
   }
 
@@ -223,6 +232,9 @@ export class AnthropicMessagesProvider implements LlmClient {
     if (options.temperature !== undefined) {
       body['temperature'] = options.temperature;
     }
+    if (options.effort !== undefined) {
+      body['output_config'] = { effort: options.effort };
+    }
     if (system !== null) {
       body['system'] = system;
     }
@@ -236,22 +248,36 @@ export class AnthropicMessagesProvider implements LlmClient {
   }
 
   /**
-   * One request, and once more without `temperature` when the endpoint answers HTTP 400 naming it (D-223: a model
-   * that takes no temperature). `sent` carries the options the call sends with; a retry that worked is kept in it,
-   * so the later rounds of the same call do not meet the 400 again.
+   * One request, and once more without `temperature` or the effort level when the endpoint answers HTTP 400 naming it
+   * (D-223: a model that takes no temperature; an older one that takes no level). `sent` carries the options the call
+   * sends with; a retry is kept in it, so the later rounds of the same call do not meet the 400 again. A refused
+   * level is remembered for the model, so that its next call starts without it.
    */
-  private async postWithoutTemperatureRetry(
+  private async postWithoutRefused(
     sent: { current: PinnedCall },
     build: (options: PinnedCall) => Record<string, unknown>,
     post: (body: string, options: PinnedCall) => Promise<{ status: number; text: string }>,
   ): Promise<{ status: number; text: string }> {
-    const first = await post(JSON.stringify(build(sent.current)), sent.current);
-    if (first.status !== 400 || sent.current.temperature === undefined || !/temperature/i.test(first.text)) {
-      return first;
+    const key = effortKey(sent.current.endpoint.baseUrl, sent.current.model);
+    if (this.noEffort.has(key)) {
+      sent.current = { ...sent.current, effort: undefined };
     }
-    const { temperature: _dropped, ...rest } = sent.current;
-    sent.current = rest;
-    return post(JSON.stringify(build(sent.current)), sent.current);
+    let effortRefused = false;
+    for (;;) {
+      const now = sent.current;
+      const reply = await post(JSON.stringify(build(now)), now);
+      if (reply.status === 400 && now.temperature !== undefined && /temperature/i.test(reply.text)) {
+        sent.current = { ...now, temperature: undefined };
+      } else if (reply.status === 400 && now.effort !== undefined && /\beffort\b|output_config/i.test(reply.text)) {
+        sent.current = { ...now, effort: undefined };
+        effortRefused = true;
+      } else {
+        if (effortRefused && reply.status >= 200 && reply.status < 300) {
+          this.noEffort.add(key);
+        }
+        return reply;
+      }
+    }
   }
 
   /** Single streamed request (no tools in play). */
@@ -260,7 +286,7 @@ export class AnthropicMessagesProvider implements LlmClient {
     options: PinnedCall,
   ): Promise<LlmChatResult> {
     const sink = createAnthropicEventSink({ onReasoning: options.onReasoning });
-    const { status, text } = await this.postWithoutTemperatureRetry(
+    const { status, text } = await this.postWithoutRefused(
       { current: options },
       (sent) => this.requestBody(messages, sent, true, null),
       (body, sent) => this.postStreamed(sent, body, sink, options.onDelta!),
@@ -308,7 +334,7 @@ export class AnthropicMessagesProvider implements LlmClient {
     const request: RequestRound = async (convo, mode, _first, emit, emitReasoning) => {
       if (streaming) {
         const sink = createAnthropicEventSink({ onReasoning: emitReasoning });
-        const { status, text } = await this.postWithoutTemperatureRetry(
+        const { status, text } = await this.postWithoutRefused(
           sent,
           (now) => this.requestBody([...convo], now, true, mode === 'plain' ? null : toolWire, mode === 'closing'),
           (body, now) => this.postStreamed(now, body, sink, emit),
@@ -324,7 +350,7 @@ export class AnthropicMessagesProvider implements LlmClient {
         }
       }
 
-      const { status, text } = await this.postWithoutTemperatureRetry(
+      const { status, text } = await this.postWithoutRefused(
         sent,
         (now) => this.requestBody([...convo], now, false, mode === 'plain' ? null : toolWire, mode === 'closing'),
         (body, now) => this.http.send(this.post(now, body)),

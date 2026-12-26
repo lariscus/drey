@@ -4,7 +4,7 @@ import { columnDrafts, type MatchedTables, rawCell } from './table-columns';
 import { alignmentOf, cellText, type TableLine, tableOf } from './table-lines';
 import { matchTables } from './table-match';
 import type { CellChange, TextSpan, WholeTableReason } from './types';
-import { type Likeness, wordPieces } from './words';
+import { type Likeness, shortCellPieces, wordPieces } from './words';
 
 /** The places inside a table that both texts have, or why it can only be shown as a whole. */
 export function tableDrafts(before: string, was: TextSpan, now: string, is: TextSpan, likeness: Likeness): Draft[] | WholeTableReason {
@@ -142,7 +142,7 @@ class RowDrafts {
         return [];
       }
       const from = line.cells[column]?.textFrom ?? line.closing;
-      return [{ column, beforeColumn, before: old, now: text, pieces: wordPieces(old, text, from), from, to: from + text.length }];
+      return [{ column, beforeColumn, before: old, now: text, pieces: wordPieces(old, text, from) ?? shortCellPieces(old, text, from), from, to: from + text.length }];
     });
   }
 

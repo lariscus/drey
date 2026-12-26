@@ -6,15 +6,19 @@ import MarkdownIt from 'markdown-it';
 import { imageExtension, pdfExtension } from '../../../../shared/asset-name';
 import { clampEmbedWidth, parseImageEmbed, setEmbedWidth } from '../../../../shared/image-embed';
 import { applyExtendedMarkdown } from '../../../../shared/markdown/markdown-it-extended';
+import { drawnBlocks, shownChanges } from '../changes/state';
+import { tableChangesAt } from '../changes/table-changes';
 import { frontmatterEnd } from '../markdown-frontmatter';
 import { highlightFence } from '../preview-highlight';
 import { extractWikilinks } from '../wikilink';
+import { blockMarkdown } from './block-markdown';
 import { focusChanged, hasEditorFocus } from './editor-focus';
 import { fenceLang, isPlantUmlLang } from './fenced-code';
 import { PlantUmlWidget, type PlantUmlSurface } from './plantuml-widget';
 import { MathWidget } from './math-widget';
 import { htmlTagBalance, sanitizeHtml } from './sanitize-html';
 import type { TableFormulaMessages } from './table-formula-dom';
+import type { TableWidthMessages } from './table-width-view';
 import { REVEAL_TARGETS } from './widget-chrome';
 import {
   HtmlBlockWidget,
@@ -77,6 +81,8 @@ export interface LivePreviewConfig {
   tableCellLabel?: string;
   /** The reasons of the cell formula errors (req-597), from the host's catalog. */
   tableFormulaMessages?: TableFormulaMessages;
+  /** The words of the table's width button, from the host's catalog; without them there is none. */
+  tableWidthMessages?: TableWidthMessages;
   /**
    * How long drawing may parse before it draws from the unfinished tree
    * (default 50 ms). A spec sets 0 to get the state a busy machine gets: a
@@ -97,17 +103,6 @@ const PARSE_BUDGET_MS = 50;
 export function completeSyntaxTree(state: EditorState, budgetMs: number = PARSE_BUDGET_MS): Tree {
   return ensureSyntaxTree(state, state.doc.length, budgetMs) ?? syntaxTree(state);
 }
-
-/**
- * Table blocks are rendered through markdown-it (`html: false`, core GFM
- * tables + inline formatting inside cells) -- reusing the exact renderer the
- * old preview mode used for full fidelity, scoped to one block. The
- * extended-Markdown rules ride along (`==mark==`, `~sub~`, `^sup^`,
- * `:emoji:`, bare-URL linkify); math renders as a styled SOURCE span —
- * the editor's KaTeX copy is widget-side, and cells stay sync-rendered.
- */
-const tableMd = new MarkdownIt({ html: false });
-applyExtendedMarkdown(tableMd, { fenceHighlight: highlightFence });
 
 /**
  * HTML regions render with `html: true`: the region may interleave raw HTML
@@ -252,7 +247,7 @@ function scanEmbeds(state: EditorState, config: LivePreviewConfig): Embed[] {
               // Trimmed: markdown-it ends its output with a newline, which
               // would render as a phantom empty line inside the widget (the
               // editor content is `pre-wrap`) and pad every table.
-              const html = tableMd.render(source).trim();
+              const html = blockMarkdown.render(source).trim();
               embeds.push({
                 kind: 'table',
                 from: node.from,
@@ -261,7 +256,7 @@ function scanEmbeds(state: EditorState, config: LivePreviewConfig): Embed[] {
                 lineTo: rowTo,
                 atom: () =>
                   Decoration.replace({
-                    widget: new TableWidget(html, source),
+                    widget: new TableWidget(html, source, tableChangesAt(state, from, rowTo)),
                     block: true,
                   }).range(from, rowTo),
                 preview: null,
@@ -278,7 +273,7 @@ function scanEmbeds(state: EditorState, config: LivePreviewConfig): Embed[] {
                   const runFrom = doc.lineAt(run[0].from).from;
                   const runTo = doc.lineAt(run[run.length - 1].to).to;
                   const runSource = state.sliceDoc(runFrom, runTo);
-                  const runHtml = tableMd.render(runSource).trim();
+                  const runHtml = blockMarkdown.render(runSource).trim();
                   if (runHtml.includes('<table')) {
                     embeds.push({
                       kind: 'table',
@@ -288,7 +283,7 @@ function scanEmbeds(state: EditorState, config: LivePreviewConfig): Embed[] {
                       lineTo: runTo,
                       atom: () =>
                         Decoration.replace({
-                          widget: new TableWidget(runHtml, runSource),
+                          widget: new TableWidget(runHtml, runSource, tableChangesAt(state, runFrom, runTo)),
                           block: true,
                         }).range(runFrom, runTo),
                       preview: null,
@@ -804,7 +799,8 @@ export function livePreviewBlocks(
       // ran out of budget: without it an image, table or diagram past that
       // point stayed raw text until the next click or keystroke.
       const parsedOn = !value.complete && syntaxTree(tr.state) !== syntaxTree(tr.startState);
-      if (!(tr.docChanged || tr.selection || focusChanged(tr) || parsedOn)) {
+      const changesShown = tr.startState.field(shownChanges, false) !== tr.state.field(shownChanges, false);
+      if (!(tr.docChanged || tr.selection || focusChanged(tr) || parsedOn || changesShown)) {
         return value;
       }
       const event = tr.annotation(Transaction.userEvent);
@@ -815,6 +811,7 @@ export function livePreviewBlocks(
     provide: (f) => [
       EditorView.decorations.from(f, (v) => v.atoms),
       EditorView.decorations.from(f, (v) => v.reveal),
+      drawnBlocks.from(f, (v) => v.atoms),
       // Only the widget layer is atomic: arrow keys step over a rendered
       // table / diagram / image in one move instead of the selection
       // snapping to offset 0 on a block widget. The reveal layer (the

@@ -31,6 +31,7 @@ import { reviewInlineRoom } from '@markdown-surface/review-inline';
 import { editorIndentation } from '@markdown-surface/editor-indent';
 import type { UndoMemory } from '../../services/caret-memory';
 import { undoFrom } from './undo-memory';
+import { wideTables } from '@markdown-surface/live-preview/table-width';
 import { updateOrRescue } from './rescued-update';
 import { imagePaste, ImagePasteConfig, insertImageFiles } from '../image-paste';
 import {
@@ -727,6 +728,8 @@ export class MarkdownSurface implements AfterViewInit, OnDestroy {
       // locks refuse it.
       surfaceHistoryKeymap,
       basicSetup,
+      // Which tables are shown wider: outside the mode compartment, so a mode switch keeps them.
+      wideTables,
       // The language grammar + (for Markdown) the `#tag` autocomplete /
       // pills / link activation / spellcheck / frontmatter fold. Seeded
       // with the Markdown bundle; `applyLanguage()` swaps in a code
@@ -927,6 +930,15 @@ export class MarkdownSurface implements AfterViewInit, OnDestroy {
   }
 
   /**
+   * Whether the view follows the end of the document when `next` replaces its text. A text that fits the window is at
+   * its bottom and at its top at once: it follows only what grows at the end (a stream), and a rewrite leaves it at the top.
+   */
+  followsTail(next: string): boolean {
+    const view = this._view;
+    return view !== undefined && this.pinnedToBottom() && (view.scrollDOM.scrollTop > 0 || next.startsWith(view.state.doc.toString()));
+  }
+
+  /**
    * Replaces the whole document as a single UNDOABLE edit, keeping the
    * caret at `anchor` (owner-driven in-place reloads: the save pipeline's
    * frontmatter rewrite, a watcher reload, each buffer push of a tool --
@@ -946,7 +958,7 @@ export class MarkdownSurface implements AfterViewInit, OnDestroy {
     // a full document replace, so a pinned view would drift off the bottom
     // as the content grows. This dispatch carries no `scrollIntoView`, so
     // CodeMirror does not re-scroll to the selection afterwards.
-    const pinned = this.pinnedToBottom();
+    const pinned = this.followsTail(text);
     view.dispatch({
       changes: { from: 0, to: view.state.doc.length, insert: text },
       selection: { anchor: resolvedAnchor },
@@ -1118,6 +1130,12 @@ export class MarkdownSurface implements AfterViewInit, OnDestroy {
       onZoomDiagram: (dataUrl: string) => this.lightbox.open(dataUrl),
       plantUml: this.plantUml.surface,
       tableCellLabel: this.i18n.lookup('editor.table.edit_cell'),
+      tableWidthMessages: {
+        wider: this.i18n.lookup('editor.table.show_wider'),
+        textWidth: this.i18n.lookup('editor.table.text_width'),
+        fits: this.i18n.lookup('editor.table.already_fits'),
+        noRoom: this.i18n.lookup('editor.table.no_room'),
+      },
       tableFormulaMessages: {
         unknown_column: this.i18n.lookup('editor.table.formula_unknown_column'),
         parse_error: this.i18n.lookup('editor.table.formula_parse_error'),

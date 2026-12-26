@@ -161,7 +161,9 @@ class ModelChatTarget implements ChatTarget {
     };
     return {
       id: MODEL_CHAT,
-      label: t('assistant.responder.label'),
+      get label() {
+        return t('assistant.speaker.assistant');
+      },
       icon: 'sparkles',
       responder: ASSISTANT_RESPONDER_ID,
       stops: true,

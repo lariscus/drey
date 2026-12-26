@@ -392,13 +392,13 @@ describe('assistant plugin chat engine — persistence (bug-10b)', () => {
       query: async () => [],
     };
     await h.engine.ask({ ...ASK, note: null });
-    expect((h.calls[0].opts['tools'] as { name: string }[]).map((t) => t.name)).toEqual(['tasks_list', 'question']); // req-810: the question card rides every composer turn
+    expect((h.calls[0].opts['tools'] as { name: string }[]).map((t) => t.name)).toEqual(['tasks_list', 'question', 'needs_web']); // req-810: the question card rides every composer turn
     expect(h.calls[0].opts['vaultTools']).toBeUndefined();
     expect(h.calls[0].opts['externalTools']).toBeUndefined();
 
     h.config.tools.tasks.enabled = false;
     await h.engine.ask({ ...ASK, note: null });
-    expect((h.calls[1].opts['tools'] as { name: string }[]).map((t) => t.name)).toEqual(['question']); // req-810: the question card still rides
+    expect((h.calls[1].opts['tools'] as { name: string }[]).map((t) => t.name)).toEqual(['question', 'needs_web']); // req-810: the question card still rides
     expect(h.calls[1].messages[0].content).not.toContain('tasks_list');
   });
 
@@ -839,7 +839,7 @@ describe('assistant plugin chat engine — tasks_list tool (SDK 1.11)', () => {
       onToolCall?: (name: string, args: string) => Promise<string>;
       vaultTools?: boolean;
     };
-    expect(opts.tools?.map((t) => t.name)).toEqual(['tasks_list', 'question']);
+    expect(opts.tools?.map((t) => t.name)).toEqual(['tasks_list', 'question', 'needs_web']);
     expect(opts.maxToolRounds).toBeUndefined(); // the user's budget, applied by the host
     expect(opts.vaultTools).toBe(true); // for the attached note only
     expect((opts as { vaultToolsScope?: string[] }).vaultToolsScope).toEqual([]);
@@ -854,7 +854,7 @@ describe('assistant plugin chat engine — tasks_list tool (SDK 1.11)', () => {
     const h = chatHarness();
     await h.engine.ask(ASK);
     const opts = h.calls[0]?.opts as { tools?: unknown };
-    expect((opts.tools as { name: string }[] | undefined)?.map((t) => t.name)).toEqual(['question']); // req-810: the question card rides every composer turn
+    expect((opts.tools as { name: string }[] | undefined)?.map((t) => t.name)).toEqual(['question', 'needs_web']); // req-810: the question card rides every composer turn
     const system = h.calls[0]?.messages[0] as { content: string };
     expect(system.content).not.toContain('tasks_list');
     // The wikilink note rides regardless (navigation is prompt-level, SDK 1.11).
@@ -1407,7 +1407,7 @@ describe('assistant plugin chat engine — vault tools follow the turn\'s vaults
     expect(system).not.toContain('Vault context in the user message');
     // The tools themselves are the host's: the engine opts in and names the scope.
     expect(call.opts).toMatchObject({ vaultTools: true, vaultToolsScope: ['v1'] });
-    expect((call.opts['tools'] as { name: string }[]).map((t) => t.name)).toEqual(['question']); // req-810: the one plugin tool of a composer turn
+    expect((call.opts['tools'] as { name: string }[]).map((t) => t.name)).toEqual(['question', 'needs_web']); // req-810: the one plugin tool of a composer turn
     expect(call.opts['maxToolRounds']).toBeUndefined();
   });
 
@@ -1417,7 +1417,7 @@ describe('assistant plugin chat engine — vault tools follow the turn\'s vaults
 
     const call = h.calls[0];
     expect(systemOf(call)).not.toContain('vault_');
-    expect((call.opts['tools'] as { name: string }[]).map((t) => t.name)).toEqual(['question']); // req-810: the one plugin tool of a composer turn
+    expect((call.opts['tools'] as { name: string }[]).map((t) => t.name)).toEqual(['question', 'needs_web']); // req-810: the one plugin tool of a composer turn
     expect(call.opts['vaultTools']).toBeUndefined();
     expect(call.opts['vaultToolsScope']).toBeUndefined();
     expect(call.opts['onToolCall']).toBeTypeOf('function');

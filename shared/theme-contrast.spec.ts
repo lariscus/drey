@@ -42,6 +42,8 @@ const modeOf = (look: Look): ThemeMode => {
 };
 
 const css = sheetText('src/styles.css');
+/** The tints of *Changes* are the drawing's own (`libs/markdown-surface/src/changes/theme.ts`). */
+const changesTheme = sheetText('libs/markdown-surface/src/changes/theme.ts');
 const block = (selector: string): Tokens => blockOf(selector, css);
 
 /** The selector of the block a look restates its colours in. */
@@ -126,6 +128,7 @@ const TEXT_PAIRS: ReadonlyArray<readonly [string, readonly string[]]> = [
  */
 const MARKS: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['--accent', ['--bg-dock', '--bg-editor']],
+  ['--toggle-on', CHROME],
   ['--success', ['--bg-dock', '--bg-editor']],
   ['--danger', ['--bg-dock', '--bg-editor']],
   ['--needs-you', ['--bg-dock', '--bg-editor']],
@@ -238,6 +241,20 @@ describe('theme contrast (req-500)', () => {
           const row = colour(look, tint, '--bg-editor');
           expect(contrastRatio(colour(look, sign), row), `${sign} on ${tint}`).toBeGreaterThanOrEqual(4.5);
           expect(contrastRatio(colour(look, '--text-2'), row), `--text-2 on ${tint}`).toBeGreaterThanOrEqual(4.5);
+        }
+      });
+
+      it('reads the old and the new text of a changed note at 4.5:1 on their tints, the signs and the labels too', () => {
+        const tints = new Map(['OLD_TINT', 'NEW_TINT'].map((name) => [`--${name}`, new RegExp(`${name} = '([^']+)'`).exec(changesTheme)![1]!]));
+        const on = (ink: string, tint: string): number => contrastRatio(colour(look, ink), colour(look, tint, '--bg-editor', tints));
+        const pairs = [
+          ['--OLD_TINT', ['--text-3', '--text-4', '--danger', '--accent-fg']],
+          ['--NEW_TINT', ['--text-primary', '--text-4', '--success', '--accent-fg']],
+        ] as const;
+        const low = pairs.flatMap(([tint, inks]) => inks.map((ink) => [`${ink} on ${tint}`, on(ink, tint)] as const)).filter(([, ratio]) => ratio < 4.5);
+        expect(low).toEqual([]);
+        for (const ink of ['--danger', '--success']) {
+          expect(contrastRatio(colour(look, ink), colour(look, '--bg-editor')), `${ink} in the line`).toBeGreaterThanOrEqual(4.5);
         }
       });
 
@@ -384,6 +401,8 @@ describe('theme contrast (req-500)', () => {
           for (const ground of CHROME) {
             const ratio = contrastRatio(colour(look, '--accent-fg', ground, extra), colour(look, ground));
             expect(ratio, `${preset.id} link on ${ground}`).toBeGreaterThanOrEqual(4.5);
+            const on = contrastRatio(colour(look, '--toggle-on', ground, extra), colour(look, ground));
+            expect(on, `${preset.id} button that is on, on ${ground}`).toBeGreaterThanOrEqual(3);
           }
         }
       });

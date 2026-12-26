@@ -47,7 +47,7 @@ export interface CellChange extends TextSpan {
   readonly beforeColumn: number | null;
   readonly before: string;
   readonly now: string;
-  /** As {@link ChangedPlace.pieces}. */
+  /** As {@link ChangedPlace.pieces}; a short cell (`SHORT_CELL_CHARS`) always has them, all old before all new. */
   readonly pieces: readonly WordPiece[] | null;
 }
 

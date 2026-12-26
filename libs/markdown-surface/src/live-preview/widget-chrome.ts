@@ -13,7 +13,7 @@ import { iconMarkup } from '../../../../shared/icon-make';
  * `shared/icon-make.ts`, so the two icons we use never drift apart or from
  * the host's set). `paths` is the inner SVG markup.
  */
-function iconButton(className: string, title: string, paths: string): HTMLButtonElement {
+export function iconButton(className: string, title: string, paths: string): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = className;

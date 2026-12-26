@@ -28,6 +28,7 @@ const ALL: Required<NonNullable<ChatCallOptions>> = {
   onToolCall: () => Promise.resolve(''),
   maxToolRounds: 3,
   promptCache: true,
+  effort: 'medium',
   onToolEvent: noop,
   vaultToolsReadPrivate: noop,
   vaultToolsBound: () => true,

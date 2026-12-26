@@ -34,7 +34,7 @@ import type {
   ChatNoteStore,
   ConversationTitles,
 } from '../../../shared/conversation';
-import { SEED_IDENTITY } from '../../../packages/companion/src';
+import { seedIdentity } from '../../../packages/companion/src';
 import { BOUND_KEY, BUILD_BOUND, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY, EXTERNAL_BOUND, FOREIGN_UNRECORDED_KEY, MEMORY_LINE_BOUND, UNRECORDED_KEY, bindTurn, isBound, recordedAttachments, type AskRefusalKey } from './conversation-binding.js';
 import { ForeignReads, type ForeignTurn } from './foreign-reads.js';
 import { PrivateReads, TurnRead } from './private-reads.js';
@@ -42,7 +42,8 @@ import { nameJudge, type ReadJudge } from './replay-access.js';
 import { pickPreviewStyle } from '../../../shared/text-diff';
 import { CREW_REQUEST_TOOL_NAME, crewRequestSpec } from './crew-tool.js';
 import { BUILD_SPEC, BUILD_TOOL_NAME, buildMetaOf, buildRequestOf, buildResultText, type BuildOutcome, type BuildRequest } from './build-tool.js';
-import { PROPOSE_VIEW_TOOL_NAME, SeenFiles, pathsIn, proposeViewSpec, viewAskOf, viewMetaOf, viewResultText } from './view-tool.js';
+import { PROPOSE_VIEW_TOOL_NAME, SeenFiles, proposeViewSpec, viewAskOf, viewMetaOf, viewResultText } from './view-tool.js';
+import { NEEDS_WEB_RESULT, NEEDS_WEB_SPEC, NEEDS_WEB_TOOL_NAME } from './needs-web-tool.js';
 import { QUESTION_SPEC, QUESTION_TOOL_NAME, questionAskOf, questionResultText } from './question-tool.js';
 import { QUESTIONS_MAX, questionsBlock, type ChatQuestionMeta } from '../shared/chat-question.js';
 import type { ViewProposal, ViewProposalVerdict } from '../../../shared/plugin-api';
@@ -55,7 +56,7 @@ import {
   validContextWindows,
   type ExternalToolSources,
 } from '../../../shared/app-config';
-import type { LlmCapabilities } from '../../../shared/llm';
+import { isEffortLevel, type EffortLevel, type EffortUse, type LlmCapabilities } from '../../../shared/llm';
 import type { AskRequest, AssistantOutcome } from '../shared/ask';
 import { quoteSelection } from '../shared/ask.js';
 import { extractDocumentFence } from '../shared/document-fence';
@@ -83,6 +84,7 @@ import { buildAskUserMessage, openCommentsBlock } from './ask-prompts';
 import { CARRIED, documentNamed, namingOf, readInTrace, VAULT_READ_TOOL, type Naming } from './naming';
 import { sectionChangesBlock } from '../../../shared/markdown/section-changes';
 import type { SeenDocument } from './document-seen-store';
+import { defaultEffort, type EffortOccasion } from '../shared/effort.js';
 import { isConceptNote } from '../../../shared/markdown/note-kind';
 import { guidesOffered } from './guide-layer';
 import { systemLayers, type SystemPromptInput } from './system-prompt';
@@ -116,7 +118,7 @@ export type ChatFn = (
       /** Its text as this call's message carries it; absent: the message only names it. */
       text?: string;
     }[];
-    /** `write`: the owner asks in this conversation, so his change is written at once (SDK 1.241). */
+    /** `write`: the owner asks in this conversation, so his change is written at once (SDK 1.242). */
     vaultToolsChanges?: 'write' | 'propose';
     /** Vault tools this call leaves out (req-675: the owner's action decides). */
     vaultToolsExclude?: readonly string[];
@@ -154,6 +156,8 @@ export type ChatFn = (
     maxToolRounds?: number;
     /** Cache this call's prompt prefix where the provider takes breakpoints (SDK 1.68, req-349). */
     promptCache?: boolean;
+    /** How much the model thinks (`turnEffort`); absent: the model's own default. */
+    effort?: EffortLevel;
     /** Progress of the tool loop, one `start` and one `end` per call. */
     onToolEvent?: (event: ToolCallEvent) => void;
     /** SDK 1.188: a vault-set or repository call of this call let through something of a *Private* folder. */
@@ -176,6 +180,8 @@ export type TurnAccess = () => Promise<VaultAccess | undefined>;
 export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts {
   /** req-874: the base's title service (`ctx.conversations.titles`); absent = the chat keeps its first-question title. */
   titles?: ConversationTitles;
+  /** The assistant's name in force; absent = the shipped one. */
+  assistantName?(): string;
   /**
    * Vault text read for attachment re-hydration, from the vault the attachment was judged in (`vaultId`; null: the
    * active one) and no other; `null` = missing/unreadable.
@@ -329,7 +335,7 @@ interface CompanionRide {
 const OWNER_LAYER = 'owner';
 
 /** No plugin brings a companion: Drey's own assistant answers, with nothing beside its identity. */
-const SEED_RIDE: CompanionRide = { layers: [{ id: 'identity', group: 'identity', text: SEED_IDENTITY }], tools: [], call: null };
+const seedRide = (name: string): CompanionRide => ({ layers: [{ id: 'identity', group: 'identity', text: seedIdentity(name) }], tools: [], call: null });
 
 /** req-581: the model's context window the budget is taken from — the per-model setting, else the provider's default (the engine's rule). */
 function contextWindowOf(config: MainAppSettings): number {
@@ -431,6 +437,18 @@ function isToolTarget(
     return !/^([a-zA-Z]:[\\/]|[\\/])/.test(note.path);
   }
   return home !== undefined && home.exists !== false;
+}
+
+/**
+ * The effort level a turn names. The one the owner picked for the chat comes first; where nobody knows what the server
+ * makes of a level (`picked`), nothing else is named. Drey changes the level of a chat by itself only with the note
+ * that is open: every change makes the provider read the whole conversation anew.
+ */
+function turnEffort(use: EffortUse | undefined, picked: string | null | undefined, turn: EffortOccasion): EffortLevel | undefined {
+  if (use === undefined) {
+    return undefined;
+  }
+  return isEffortLevel(picked) ? picked : use === 'default' ? defaultEffort(turn) : undefined;
 }
 
 /** The counters of a turn as the chat note keeps them; `undefined` when the provider reported none. */
@@ -621,7 +639,7 @@ export class ChatEngine {
       contextStatus: null,
       start: 0,
     };
-    await this.store.append(chatPath, userTurn);
+    await this.store.append(chatPath, userTurn, request.effort === undefined ? {} : { effort: request.effort });
     let discarded = false;
     const dropAsked = async (): Promise<void> => {
       discarded = created && (await this.discardNew(chatPath));
@@ -732,10 +750,16 @@ export class ChatEngine {
     const viewPort = canCall && action === 'ask' && request.views !== undefined ? this.ports.proposeView : undefined;
     const seenFiles = new SeenFiles();
     let viewProposed: ChatViewMeta | undefined;
-    const viewSpec = viewPort !== undefined && request.views !== undefined ? proposeViewSpec(request.views, seenInConversation(seenFiles, view.turns, request)) : null;
+    const viewSpec = viewPort !== undefined && request.views !== undefined ? proposeViewSpec(request.views) : null;
+    if (viewSpec !== null) {
+      seenInConversation(seenFiles, view.turns, request);
+    }
     // req-810: Pia asks on a card — in every chat on a note, on a composer turn only (a reply in a thread asks nothing).
     const questionTool = canCall && action === 'ask' ? QUESTION_SPEC : null;
     const questionsAsked: ChatQuestionMeta[] = [];
+    // A chat turn that cannot search the web can say that it would have had to. Never in a private conversation: no press opens the web there.
+    const webMissing = (): boolean => canCall && action === 'ask' && !oneNote && !(request.web && external.webSearch) && !boundNow();
+    let needsWeb = false;
     // req-581: the system message's fixed parts (ADR-0071) as layers. They are not joined here:
     // the one context assembler builds the message (`buildNotePrompt`), the companion's layers first.
     // `withTools: false` is the same question for a model that turned out to take no tools:
@@ -762,6 +786,7 @@ export class ChatEngine {
             ...(buildPort !== undefined ? { build: true } : {}),
             ...(viewSpec !== null ? { views: true } : {}),
             ...(questionTool !== null ? { question: true } : {}),
+            ...(webMissing() ? { needsWeb: true } : {}),
             // req-698: a review pass reads its document and opens threads on it — nothing else of the vault set.
             ...(action === 'review' && noteFile !== null ? { review: true } : {}),
             ...(externalNamed(offered) ? { external: offered === undefined ? external : offeredExternal(offered) } : {}),
@@ -813,9 +838,11 @@ export class ChatEngine {
 
     const images = await turnImages(this.ports, request, caps.imageAttachments);
     const clock = new TurnClock();
+    const effort = turnEffort(caps.effort, request.effort === undefined ? view.frontmatter.effort : request.effort, { review: action === 'review', concept: note !== null && isConceptNote(note.body) });
     const options = (useSession: boolean, withTools: boolean) => ({
       taskId,
       promptCache: true,
+      ...(effort === undefined ? {} : { effort }),
       // D-108: the output-limit setting rides the assistant's calls too —
       // a thinking model spends the cap on its reasoning first, and the
       // provider's own fallback (4096 on the Anthropic dialect) cut the
@@ -852,7 +879,7 @@ export class ChatEngine {
       // The round budget is the user's (`tools.maxRounds`, applied by the host).
       ...(!withTools
         ? {}
-        : tasksTool !== null || templateTools !== null || crewSentence !== undefined || buildPort !== undefined || viewSpec !== null || questionTool !== null || companionTools.length > 0
+        : tasksTool !== null || templateTools !== null || crewSentence !== undefined || buildPort !== undefined || viewSpec !== null || questionTool !== null || webMissing() || companionTools.length > 0
             ? {
                 tools: [
                   ...(templateTools !== null ? templateTools.specs : []),
@@ -861,6 +888,7 @@ export class ChatEngine {
                   ...(buildPort !== undefined ? [BUILD_SPEC] : []),
                   ...(viewSpec !== null ? [viewSpec] : []),
                   ...(questionTool !== null ? [QUESTION_SPEC] : []),
+                  ...(webMissing() ? [NEEDS_WEB_SPEC] : []),
                   ...companionTools,
                 ],
                 onToolCall: async (name: string, argsJson: string, signal?: AbortSignal) => {
@@ -913,6 +941,10 @@ export class ChatEngine {
                     }
                     questionsAsked.push(asked);
                     return Promise.resolve(questionResultText(questionsAsked.length));
+                  }
+                  if (name === NEEDS_WEB_TOOL_NAME && webMissing()) {
+                    needsWeb = true;
+                    return NEEDS_WEB_RESULT;
                   }
                   if (companion.call !== null && companionTools.some((tool) => tool.name === name)) {
                     // M2: her memory reaches every model — no memory line is proposed from a bound conversation.
@@ -1207,6 +1239,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         ...(buildStarted !== undefined ? { build: buildStarted } : {}),
         ...(viewProposed !== undefined ? { view: viewProposed } : {}),
         ...(questionsAsked.length > 0 ? { questions: questionsAsked } : {}),
+        ...(needsWeb && webMissing() ? { needsWeb: true as const } : {}),
       },
       text:
         outcome.kind === 'answer'
@@ -1368,7 +1401,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
   private async companionOf(readPrivate: () => Promise<void>): Promise<CompanionRide> {
     const provider = this.ports.companion?.() ?? null;
     if (provider === null) {
-      return SEED_RIDE;
+      return seedRide(this.ports.assistantName?.() ?? '');
     }
     // H2 (ADR-0141): a journal note of a *Private* folder it lets through binds the conversation.
     const view = { readPrivate };
@@ -1378,7 +1411,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     });
     // Null: the plugin is active without a companion to offer — the seed stands in.
     if (layers === null) {
-      return SEED_RIDE;
+      return seedRide(this.ports.assistantName?.() ?? '');
     }
     return {
       layers,
@@ -1425,10 +1458,9 @@ ${openCommentsBlock(noteFile.path, openComments)}`
 
 /**
  * req-746: seeds `seen` with what Pia has seen in this conversation — the attached note and files, the sections an
- * older turn was given (the removed Vault chip's), every tool call's arguments and every result of the turns before —
- * and returns the files among them, newest last and at most 40, for the tool's description.
+ * older turn was given (the removed Vault chip's), every tool call's arguments and every result of the turns before.
  */
-function seenInConversation(seen: SeenFiles, turns: readonly ChatNoteTurn[], request: AskRequest): string[] {
+function seenInConversation(seen: SeenFiles, turns: readonly ChatNoteTurn[], request: AskRequest): void {
   const texts: string[] = [
     ...(request.note !== null ? [request.note.path] : []),
     ...request.extraFiles.map((file) => file.path),
@@ -1446,7 +1478,6 @@ function seenInConversation(seen: SeenFiles, turns: readonly ChatNoteTurn[], req
   for (const text of texts) {
     seen.add(text);
   }
-  return seen.list(texts.flatMap((text) => pathsIn(text))).slice(-40);
 }
 
 /** The turn's vaults that the registry lists, in its order (ids of removed vaults drop out). */

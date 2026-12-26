@@ -15,6 +15,7 @@ import type { LlmConnection, LlmEndpoint } from '../../shared/app-config';
 import type { LlmProviderId } from '../../shared/app-config';
 import {
   ChatAttachment,
+  EffortLevel,
   LlmCapabilities,
   LlmChatResult,
   ChatMessage,
@@ -81,6 +82,11 @@ export interface LlmChatOptions {
   promptCache?: boolean;
   /** Hard output cap: `max_tokens`, or `max_completion_tokens` where an OpenAI-compatible model takes only that. Absent: the Anthropic preset's default, or the server's own. */
   maxOutputTokens?: number;
+  /**
+   * How much the model thinks and writes. Absent: nothing is sent and the model's own default holds. A model that
+   * refuses the level is asked once more without it, and from then on without it (`capabilities().effort` is gone).
+   */
+  effort?: EffortLevel;
   /**
    * M3 of ADR-0141's review: runs before every round of a tool loop (`tool-loop.ts`) is sent; a throw refuses that
    * round and rejects the call — a request judged on one connection never reaches another one Settings switched to.

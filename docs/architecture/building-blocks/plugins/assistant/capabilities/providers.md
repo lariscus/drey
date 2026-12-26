@@ -56,11 +56,15 @@ sequenceDiagram
 | `runToolLoop` | the rounds, for all providers with web requests | how one round is sent |
 | `LlmTaskRegistry` | which running call a Stop belongs to, even if Stop comes before the call has started | what happens after a Stop |
 
+### How much effort
+
+A model can be told how much to think (`EffortLevel`: low, medium, high). The Assistant names Medium for a chat and a change, High for a review and a concept, or the level you picked for this chat, which the chat note keeps. A caller that names none sends none, so Crew's requests stay as they are. What a connection does with a level is its `EffortUse`: `default` takes one with every call, `picked` only one you chose, because nobody knows what an unknown server makes of it.
+
 ### If a server does not take tools
 
 Many servers on your own computer can load models that know nothing of tools. Drey cannot see that beforehand. If such a server refuses the very first request, the loop sends it again without tools. The Assistant then notices that the instructions still talked about them and asks once more with fitting ones. It remembers the last server and model that refused, so that you do not wait for it at every question. After a restart, or when another one has refused in between, it has to find out again.
 
-Some models refuse a setting of the request instead, such as the name under which Drey sends the output limit, or the temperature. The provider notices this first, sends the request again without what was refused, and remembers it until Drey quits ([how](../../../model-connection/README.md#building-block-view)). Such a refusal is not taken for one of the tools.
+Some models refuse a setting of the request instead, such as the name under which Drey sends the output limit, the temperature or the effort. The provider notices this first, sends the request again without what was refused, and remembers it until Drey quits ([how](../../../model-connection/README.md#building-block-view)). Such a refusal is not taken for one of the tools.
 
 A refusal in a later round counts as an error. The tools have worked before, so the cause is something else.
 
@@ -89,6 +93,7 @@ What is different for you:
 | Private folders | each access is checked | what Drey sends is checked, and the program reads nothing by itself |
 | Pictures | yes, in every request of the turn | yes, passed in with the prompt |
 | Changes to a note | written at once, or suggested where you did not ask for them | one rewritten note, turned into a suggestion |
+| Effort | `output_config.effort` for Anthropic; for other servers only a level you picked | `--effort` |
 | Usage and cost | shown | not shown, because its numbers are not those of the turn |
 | Sign-in | a key that you enter in Drey | its own |
 

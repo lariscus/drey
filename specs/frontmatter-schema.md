@@ -243,7 +243,8 @@ another note does not change the chat that is shown; and `readPrivate: true` onc
 turn failed or was cut: the chat is then bound to connections allowed to read
 *Private* (ADR-0141), and its draft is never written to disk; and `readForeign: ["<source>", …]`, one line of quoted
 names, once a turn read text from others (ADR-0152), written and kept in the same way: every change of the chat is then
-asked. A value that cannot be read counts as one unnamed source). Body: one heading per turn, `## User` or the name of who
+asked. A value that cannot be read counts as one unnamed source); and `effort: low|medium|high`, the effort level the
+owner picked for the chat, taken away when he goes back to *Default*. Any other value counts as none). Body: one heading per turn, `## User` or the name of who
 answered: `## Assistant`, or the name of the companion a plugin brings (Crew: `## Pia`). Both
 are read in every file, also mixed in one. Any other name (letters, digits, spaces, `.`, `'`, `’`, `-`, at most 40
 characters, never `User`; else `Assistant` is written) counts as a turn only when the meta comment on the

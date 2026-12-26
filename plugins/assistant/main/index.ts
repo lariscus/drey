@@ -211,6 +211,7 @@ const plugin: MainPluginModule = {
         // req-581: Pia's layers through the SDK's companion seam (the tickets plugin's provider), the
         // tools a call offers as the host merges them, and the note turns' manifests on this machine.
         companion: () => ctx.companion.layersProvider(),
+        assistantName: () => ctx.i18n.t('assistant.speaker.assistant'),
         // req-874: the base's title service after a new chat's first exchange.
         titles: ctx.conversations.titles,
         guides: () => ctx.guides.list(),

@@ -107,6 +107,17 @@ describe('two Dreys on the same data', () => {
   });
 });
 
+describe('the name of the assistant', () => {
+  it('is kept with every one it had, also when the window writes with an older list', () => {
+    const store = new AppConfigStore(fakeCipher());
+    for (const name of ['Fennek', '  Juno  ', 'Fennek', '']) {
+      store.change({ fields: { assistant: { name } } });
+    }
+    expect(store.change({ fields: { assistant: { name: 'Mara', formerNames: [] } } }).assistant).toEqual({ name: 'Mara', formerNames: ['Juno', 'Fennek'] });
+    expect(new AppConfigStore(fakeCipher()).get().assistant).toEqual({ name: 'Mara', formerNames: ['Juno', 'Fennek'] });
+  });
+});
+
 describe('AppConfigStore settings of a newer Drey', () => {
   const stored = { canvas: { grid: 8 }, editor: { minimap: true }, llm: { model: 'm', mayAct: true } };
 

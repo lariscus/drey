@@ -102,6 +102,10 @@ export class ChangesService implements OnDestroy {
     if (outcome.kind === 'done' && outcome.unsaved && place === undefined) {
       this.notes().get(keyOf(at))?.takenBack(range);
     }
+    if (outcome.kind === 'done') {
+      // Not after the pause of typing: until then the marks of what is gone would still stand.
+      this.recount(keyOf(at));
+    }
     this.report(outcome);
   }
 
@@ -167,8 +171,7 @@ export class ChangesService implements OnDestroy {
         this.track(this.read({ vaultId: doc.vaultId!, path: doc.path }));
         continue;
       }
-      const undone = doc.bufferContent === doc.savedContent ? note.saved(doc.bufferContent) : null;
-      if (undone !== null) {
+      for (const undone of doc.bufferContent === doc.savedContent ? note.saved(doc.bufferContent) : []) {
         this.track(this.finish(note.at, undone));
       }
       if (note.steps().length > 0 && note.now() !== doc.bufferContent) {
@@ -183,12 +186,16 @@ export class ChangesService implements OnDestroy {
       key,
       setTimeout(() => {
         this.recounts.delete(key);
-        const doc = this.editor.docFor(key);
-        if (doc !== null) {
-          this.notes().get(key)?.typed(doc.bufferContent);
-        }
+        this.recount(key);
       }, RECOUNT_IDLE_MS),
     );
+  }
+
+  private recount(key: string): void {
+    const doc = this.editor.docFor(key);
+    if (doc !== null) {
+      this.notes().get(key)?.typed(doc.bufferContent);
+    }
   }
 
   private async read(at: ChangeStepsAt): Promise<void> {

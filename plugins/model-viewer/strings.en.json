@@ -7,6 +7,7 @@
   "model_viewer.fit": "Fit to view",
   "model_viewer.grid": "Grid",
   "model_viewer.bbox": "Bounding box",
+  "model_viewer.switch_on": "{label} (on)",
   "model_viewer.details": "Details",
   "model_viewer.stage": "3D view",
   "model_viewer.loading": "Loading model",

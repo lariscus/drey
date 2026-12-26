@@ -215,6 +215,11 @@ export class PaneService {
     this.editArea(areaId, (area) => ({ ...area, beside: count === null || count < 2 ? null : Math.round(count) }));
   }
 
+  /** The slider's wish for more columns than the readable width fits; it stays when a document is closed. */
+  setNarrow(count: number | null, areaId = this.currentArea().id): void {
+    this.editArea(areaId, (area) => ({ ...area, narrow: count === null || count < 2 ? null : Math.round(count) }));
+  }
+
   /** The widths `count` columns have from now on in an area; `null` -- equal. */
   setShares(count: number, shares: readonly number[] | null, areaId = this.currentArea().id): void {
     this.editArea(areaId, (area) => {

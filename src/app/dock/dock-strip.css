@@ -27,8 +27,7 @@
 }
 
 /* A button keeps its 28px (req-497): once the row no longer fits it scrolls, with ‹ › at its ends,
-   instead of squeezing the icons. Open or closed is the global grey of a pressed icon button
-   (styles.css). */
+   instead of squeezing the icons. An open panel is a button that is on (styles.css). */
 .icon-btn {
   flex: 0 0 28px;
   height: 28px;
@@ -40,11 +39,9 @@
   color: var(--ink-dim);
 }
 
-/* The open panel's mark (req-409): the open panel shows by its ink -- full, on the fill -- not by
-   the fill alone (1.2:1); the others rest dimmed and come up under the pointer. */
+/* The open panel shows by its lines; the others rest dimmed and come up under the pointer. */
 .icon-btn[aria-pressed='true'] {
-  color: var(--text-primary);
-  background: var(--fill);
+  color: var(--toggle-on);
 }
 
 /* A closed panel with news carries a peach dot, never a coloured icon. */

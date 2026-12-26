@@ -66,7 +66,7 @@ export class AreaPager {
   /** How many slots the aperture has. */
   readonly count = computed(() => {
     const held = this.held();
-    const fitting = shownColumns(this.host().wanted, this.areaWidth(), this.documents(), this.host().beside);
+    const fitting = shownColumns(this.host().wanted, this.areaWidth(), this.documents(), Math.max(this.host().beside ?? 1, this.host().narrow ?? 1));
     return Math.max(1, held === null ? fitting : Math.min(held.count, this.documents()));
   });
   /** The columns' widths, left to right: the shares he gave this number of columns, equal without. They never change the number. */
@@ -75,10 +75,10 @@ export class AreaPager {
     const count = this.count();
     return columnWidths(held?.count === count ? held.shares : this.host().shares[count], count, this.areaWidth());
   });
-  /** The slider's end: what the readable width fits, never more than the open documents (req-762) -- or what is shown, when he asked for more. */
-  readonly maxColumns = computed(() => Math.max(this.count(), sliderMax(this.areaWidth(), this.documents())));
   /** Whether the slider shows: from the width where two readable columns fit, and while two or more are shown. */
   readonly sliderShown = computed(() => sliderShown(this.areaWidth(), this.count()));
+  /** The slider's end: as many columns as keep 420 px, never more than the open documents; without a slider what is shown. */
+  readonly maxColumns = computed(() => (this.sliderShown() ? Math.max(this.count(), besideMax(this.areaWidth(), this.documents())) : this.count()));
   /** The pane id each slot shows, left to right; `null` for an empty slot past the band's first or last entry. */
   readonly slots = computed<readonly (string | null)[]>(() => {
     const band = this.band();
@@ -95,18 +95,18 @@ export class AreaPager {
   });
 
   /**
-   * The slider: the thumb at its end means *as many as fit*; anywhere else a fixed count, kept per area. Above
-   * what the readable width fits it can only take columns he asked for away, one by one; at or below, that
-   * request is over. Where only one readable column fits, leaving the pair does not touch the kept wish.
+   * The slider: at what the readable width fits it means *as many as fit*, below that a fixed count, above it narrower
+   * columns down to 420 px, as many as the width gives; kept per area. It ends an "open beside". Where only one
+   * readable column fits, going back to it does not touch the kept wish.
    */
   setColumns(count: number): void {
     const readable = sliderMax(this.areaWidth(), this.documents());
+    const asked = this.host().beside !== null || this.host().narrow !== null;
+    this.panes.setBeside(null, this.id);
+    this.panes.setNarrow(count > readable ? count : null, this.id);
     if (count > readable) {
-      this.panes.setBeside(count, this.id);
       return;
     }
-    const asked = this.host().beside !== null;
-    this.panes.setBeside(null, this.id);
     if (!asked || readable >= 2) {
       this.panes.setWanted(wishFromSlider(count, readable), this.id);
     }

@@ -3,6 +3,8 @@ import { app, type BrowserWindow } from 'electron';
 import * as path from 'node:path';
 import { CommentDocumentRegistry } from '../shared/comment-documents';
 import { companionSignature, sameAuthor } from '../shared/review';
+import { followAssistantName } from './assistant-name';
+import { ownerName } from './owner-name';
 import { IPC_CHANNELS, type VaultRegistration } from '../shared/ipc-api';
 import { AppConfigStore } from './app-config';
 import { DailyNoteManager } from './daily-note';
@@ -132,6 +134,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   // watcher can drop the app's own echoes (ADR-0045).
   const ownWrites = new OwnWriteLedger();
   const appConfig = new AppConfigStore();
+  followAssistantName(appConfig, ownerName());
   // Local note history (ADR-0060): earlier versions under the user-data
   // dir, fed by every vault write. Expired versions go once per start.
   // The save lock (ADR-0060): one per note across Drey and Drey Service, its files beside the

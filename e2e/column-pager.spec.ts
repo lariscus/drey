@@ -85,7 +85,7 @@ test('three documents in two columns: the bar holds the band, no column is empty
   await expect(page.locator('app-pane-pager app-tab-bar')).toHaveCount(0); // a band pane draws no tab strip of its own
   await expect(page.locator('app-pane-pager .column')).toHaveCount(2);
   await expect(page.locator('app-pane-pager .column.gap')).toHaveCount(0);
-  await expect(bar.locator('.slider')).toHaveAttribute('max', '2'); // three documents, but two columns fit
+  await expect(bar.locator('.slider')).toHaveAttribute('max', '3'); // two readable columns fit, a third is narrower
   await expect(bar.locator('.count')).toHaveText('2');
 
   // Each document entered right after the one before: the band is in the order they were opened.
@@ -170,6 +170,11 @@ test('the slider sets the number of columns and a narrow window shows one column
   await openAll(page);
   await resize(electronApp, page, WIDE);
   const bar = page.locator('app-band-bar');
+
+  await bar.locator('.slider').fill('3');
+  await expect(page.locator('app-pane-pager .column')).toHaveCount(3);
+  await expect(bar.locator('.count')).toHaveText('3');
+  await page.screenshot({ path: test.info().outputPath('band-three-columns.png') });
 
   await bar.locator('.slider').fill('1');
   await expect(page.locator('app-pane-pager .column')).toHaveCount(1);

@@ -30,4 +30,4 @@ export {
 export { AGEING_DAYS, ageingLines, daysBetween } from './memory/memory-ageing';
 export { lessonKeyOf, memoryEntriesOf, type MemoryEntry } from './memory/memory-entries';
 export { usedKeys } from './memory/memory-use';
-export { SEED_IDENTITY } from './identity/seed-identity';
+export { SEED_IDENTITY, seedIdentity } from './identity/seed-identity';

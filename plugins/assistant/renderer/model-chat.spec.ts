@@ -27,6 +27,36 @@ const drawn = (entry: TranscriptEntry | undefined): HTMLElement => {
 };
 const actionsOf = (entry: TranscriptEntry | undefined) => (entry !== undefined && 'actions' in entry ? (entry.actions ?? []) : []);
 
+describe('the press below an answer that lacked the web', () => {
+  const lacked = (tool: ChatToolEntry[] = []): ChatNoteTurn => chatTurn('assistant', 'Not in the notes.', { tool, meta: { needsWeb: true } });
+  const press = async (w: ReturnType<typeof modelChatWorld>): Promise<void> => {
+    const card = w.entries().map((entry) => (entry.kind === 'custom' ? entry.render() : null)).find((node) => node?.classList.contains('needs-web') || node?.querySelector('.needs-web'));
+    (card!.classList.contains('needs-web') ? card! : card!.querySelector<HTMLElement>('.needs-web')!).click();
+    await vi.waitFor(() => expect(w.calls.webOn).toBe(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+
+  it('turns the web on and has the question replace an answer that only read', async () => {
+    const w = modelChatWorld({ turns: [chatTurn('user', 'Which ferry?'), lacked([{ kind: 'call', id: 'r', name: 'vault_read', arguments: {} }])] });
+    await press(w);
+    expect(w.calls.restartFrom).toEqual(['chats/a.md#t1']);
+    expect(w.calls.ask).toEqual([['Which ferry?']]);
+  });
+
+  it('leaves an answer that changed something, and says that it stands', async () => {
+    const w = modelChatWorld({ turns: [chatTurn('user', 'Enter the ferry.'), lacked([{ kind: 'edit', path: 'a.md', applied: true }])] });
+    await press(w);
+    expect(w.calls.restartFrom).toEqual([]);
+    expect(w.calls.ask).toEqual([['Enter the ferry.', { again: true }]]);
+  });
+
+  it('sends nothing when no search is set up any more', async () => {
+    const w = modelChatWorld({ turns: [chatTurn('user', 'Which ferry?'), lacked()], noSearch: true });
+    await press(w);
+    expect([w.calls.restartFrom, w.calls.ask]).toEqual([[], []]);
+  });
+});
+
 describe('the question cards of a turn (req-810, on the seam since req-943)', () => {
   it('stand under the answer that asked, and the Send under the last card while no message of his follows', () => {
     const w = modelChatWorld({ turns: [chatTurn('user', 'Go on.'), chatTurn('assistant', 'Two things are open.', { meta: ASKED })] });

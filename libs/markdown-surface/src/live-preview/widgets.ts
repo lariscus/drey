@@ -1,6 +1,9 @@
 import { WidgetType, type EditorView } from '@codemirror/view';
+import { drawTableChanges } from '../changes/table-dom';
+import type { TableChanges } from '../changes/table-changes';
 import { attachTableCells } from './table-cell-select';
 import { applyTableFormulas, tableFormulaMessages } from './table-formula-dom';
+import { addWidthButton } from './table-width-view';
 import {
   appendTools,
   applyImageSize,
@@ -303,18 +306,20 @@ export class HtmlBlockWidget extends WidgetType {
  * markdown-it with `html: false`, so note content cannot smuggle markup in.
  * The hover `</>` reveals the raw table for editing; the table body itself
  * stays selectable for copying. A cell's formula shows its value, not its
- * source (`applyTableFormulas`, req-597).
+ * source (`applyTableFormulas`, req-597). `changes` draws what the text
+ * before had in its place (`changes/table-dom.ts`).
  */
 export class TableWidget extends WidgetType {
   constructor(
     readonly html: string,
     readonly source: string,
+    readonly changes: TableChanges | null = null,
   ) {
     super();
   }
 
   override eq(other: TableWidget): boolean {
-    return other.source === this.source;
+    return other.source === this.source && other.changes?.key === this.changes?.key;
   }
 
   toDOM(view: EditorView): HTMLElement {
@@ -323,7 +328,12 @@ export class TableWidget extends WidgetType {
     attachTableCells(div, view);
     div.innerHTML = this.html;
     applyTableFormulas(div, this.source, view.state.facet(tableFormulaMessages));
-    appendTools(div).appendChild(makeEditButton());
+    if (this.changes !== null) {
+      drawTableChanges(div, this.changes);
+    }
+    const tools = appendTools(div);
+    addWidthButton(view, div, tools);
+    tools.appendChild(makeEditButton());
     return div;
   }
 

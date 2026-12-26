@@ -5,7 +5,7 @@ import { Icon } from '../icons/icon';
 import { OverlayGuardDirective } from '../services/overlay-guard.directive';
 import { docKey } from '../services/open-doc';
 import { ChangesService } from './changes.service';
-import { scrollToSpan } from './scroll-to-place';
+import { scrollToPlace } from './scroll-to-place';
 
 /** Under this width of the note's head the path goes and the count is short. */
 const NARROW_PX = 560;
@@ -88,7 +88,7 @@ export class ChangeBar {
     const at = places.findIndex((place) => place.id === this.current);
     const next = places[at < 0 ? (by === 1 ? 0 : places.length - 1) : (at + by + places.length) % places.length]!;
     this.current = next.id;
-    scrollToSpan(view, next.shown);
+    scrollToPlace(view, next);
   }
 
   protected undo(): void {

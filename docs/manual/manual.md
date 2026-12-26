@@ -445,6 +445,12 @@ Click a cell in Live Preview to edit it. `Tab` and `Shift+Tab` go to the next
 and the previous cell, `Enter` to the cell below; `Tab` in the last cell adds a
 row. `Escape` drops the change.
 
+A table wider than the text scrolls sideways. **Show wider**, among the buttons
+that appear over the table, lets it reach into the free room on both sides, as
+far as it needs; the same button puts it back to the text width. The note itself
+does not change. The button is grey when the table already fits or there is no
+room beside the text.
+
 - Right-click a table to insert or delete rows and columns, or to copy the
   table.
 - Drag over cells to select them; `Ctrl+C` copies them so that Word or Excel
@@ -738,6 +744,10 @@ model the rest of Drey works as before. To use it, connect a model first (see
 [AI providers](#10-ai-providers)), then open the **Assistant** panel with its
 icon in the right dock.
 
+You can give it a **name** in Settings → Assistant → *Name*. It stands in chats and
+comments, and the Assistant answers to it. Comments it signed with another name
+remain its own. If a plugin has set the name, the field is grey and says so.
+
 ### Asking
 
 Type into the field at the bottom and press `Enter`; `Shift+Enter` starts a new
@@ -755,7 +765,11 @@ line.
   workspace.
 - **Prompts** you saved are listed when you type `/`; see
   [Templates and prompts](#8-templates-and-prompts).
-- **The model** can be changed in the menu under the field.
+- **The model** can be changed in the menu under the field. **Effort** in the same
+  menu says how much the model thinks and writes: *Low*, *Medium* or *High*. Drey
+  uses *Medium* for chats and changes and *High* for reviews and concepts. A level
+  you pick holds for that chat. Models without such a setting show no levels; for
+  a local or OpenAI-compatible server a level is sent only once you pick one.
 - **The microphone** starts Windows voice typing (`Win+H`). Your Windows
   settings decide where the speech is recognized. The button exists on Windows
   only.
@@ -845,11 +859,15 @@ change is saved.
 A grey bar in the margin marks each changed paragraph and table row, and the bar
 above the note says how many places changed:
 
-- **Result** shows the finished text, **Changes** compares it with the text
-  before.
+- **Result** shows the finished text. **Changes** shows old and new in place: old
+  words struck out with the new ones after them, or the old passage above the new
+  one where little of it stayed. In a table each row stands for itself; a table
+  that was rebuilt or sorted stands as a whole, old above new.
+- The button beside a place undoes that place alone.
 - The arrows go from place to place.
-- **Undo** puts the text before back. What you typed since stays. If you wrote
-  in the same place, Drey shows both texts and asks which one to keep.
+- **Undo** above the note puts the text before back. What you typed since stays.
+  If you wrote in the same place, Drey shows both texts and asks which one to
+  keep.
 - **Done** ends the comparison and leaves the text as it is.
 
 If several requests changed the note, click the count to look at the last one or
@@ -1017,7 +1035,12 @@ Once one of them is on, a **globe** appears under the message field. It decides
 for each question: off, and nothing leaves your computer through a tool; on, and
 the Assistant may search, read pages and use your MCP servers. With *Ask every
 time* you see each search before it is sent. When an answer needs the web and the
-globe is off, the Assistant says so instead of giving dates or prices from memory.
+globe is off, the Assistant says so instead of giving dates or prices from memory,
+and a button stands under the answer: **Turn on Web and ask again** switches the
+globe on and sends the same question once more. The new answer takes the place of
+the old one, unless the old one already changed something: then it stays, and the
+new one follows below. If no search is set up, the button is **Set up web search**
+and opens this page. A conversation that has read private notes has no such button.
 
 ### MCP servers for the Assistant
 
@@ -1370,8 +1393,10 @@ pair returns when there is room again.
   along the row.
 - The slider at the right end of the bar sets how many columns you see. It is
   there when the window has room for two comfortable columns, or while two or
-  more are shown. Pulled to the end it means *as many as fit*. Nothing is closed
-  when you show fewer.
+  more are shown. At the number that stands there by itself, Drey goes on fitting
+  the columns to the width of the window. Further to the right you get more and
+  narrower columns: the wider the window, the more. Nothing is closed when you
+  show fewer.
 - Drag the line between two columns to make one wider and the other narrower.
   Each keeps at least 420 pixels. Double-click the line to make the two equal.
   With the keyboard, run *Resize* from the command palette, move the line with
@@ -1574,7 +1599,7 @@ setting on any page. `Esc` closes the settings.
 | Page | What you set there |
 | --- | --- |
 | [Appearance](#settings-appearance) | theme, colors, font, text size, tabs, PlantUML |
-| Assistant | the [model](#10-ai-providers), [tools, web and MCP servers](#11-tools-and-mcp), [default prompts](#writing-rules) |
+| Assistant | its [name](#9-the-assistant), the [model](#10-ai-providers), [tools, web and MCP servers](#11-tools-and-mcp), [default prompts](#writing-rules) |
 | Daily notes | whether today's note opens at the start, the entry block |
 | [Keyboard shortcuts](#settings-keyboard-shortcuts) | the keys of every command |
 | MCP server | [access for other programs](#mcp-server) |
