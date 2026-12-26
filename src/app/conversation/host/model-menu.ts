@@ -120,7 +120,7 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
 
   const rowElOf = (row: MenuRow, index: number): HTMLElement => {
     const current = models !== null && isCurrent(models, row);
-    const rowEl = el('div', 'assistant-picker-row' + (index === activeIndex ? ' active' : '') + (current ? ' current' : ''));
+    const rowEl = el('div', 'assistant-picker-row' + (index === activeIndex ? ' active' : '') + (current ? ' current' : '') + (row.kind === 'effort' ? ' effort' : ''));
     rowEl.setAttribute('role', 'option');
     rowEl.setAttribute('aria-selected', String(current));
     rowEl.append(el('span', 'model-row-label', row.label));
