@@ -31,6 +31,8 @@ export interface UndoMemory {
   readonly text: Text;
   /** CodeMirror's own value of `historyField`. */
   readonly history: unknown;
+  /** Where the tables shown wider start (`wideTables`). */
+  readonly wideTables?: ReadonlySet<number>;
 }
 
 /** Oldest entries fall off the caret memory past this many doc keys. */

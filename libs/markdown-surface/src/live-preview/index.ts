@@ -7,6 +7,7 @@ import { tableEnter } from './table-enter';
 import { editorFocus } from './editor-focus';
 import { tableCellLabel } from './table-cell-editor';
 import { tableFormulaMessages } from './table-formula-dom';
+import { tableWidthControl, tableWidthMessages } from './table-width-view';
 
 export type { LivePreviewConfig } from './block-render';
 export type { PlantUmlJob, PlantUmlOutcome, PlantUmlSurface } from './plantuml-widget';
@@ -36,6 +37,8 @@ export function livePreview(config: LivePreviewConfig, opts: LivePreviewOptions 
     opts.revealSelection === false ? [] : tableEnter(),
     config.tableCellLabel === undefined ? [] : tableCellLabel.of(config.tableCellLabel),
     config.tableFormulaMessages === undefined ? [] : tableFormulaMessages.of(config.tableFormulaMessages),
+    config.tableWidthMessages === undefined ? [] : tableWidthMessages.of(config.tableWidthMessages),
+    tableWidthControl,
     livePreviewTheme,
   ];
 }

@@ -445,6 +445,12 @@ Click a cell in Live Preview to edit it. `Tab` and `Shift+Tab` go to the next
 and the previous cell, `Enter` to the cell below; `Tab` in the last cell adds a
 row. `Escape` drops the change.
 
+A table wider than the text scrolls sideways. **Show wider**, among the buttons
+that appear over the table, lets it reach into the free room on both sides, as
+far as it needs; the same button puts it back to the text width. The note itself
+does not change. The button is grey when the table already fits or there is no
+room beside the text.
+
 - Right-click a table to insert or delete rows and columns, or to copy the
   table.
 - Drag over cells to select them; `Ctrl+C` copies them so that Word or Excel

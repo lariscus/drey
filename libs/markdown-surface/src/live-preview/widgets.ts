@@ -1,6 +1,7 @@
 import { WidgetType, type EditorView } from '@codemirror/view';
 import { attachTableCells } from './table-cell-select';
 import { applyTableFormulas, tableFormulaMessages } from './table-formula-dom';
+import { addWidthButton } from './table-width-view';
 import {
   appendTools,
   applyImageSize,
@@ -323,7 +324,9 @@ export class TableWidget extends WidgetType {
     attachTableCells(div, view);
     div.innerHTML = this.html;
     applyTableFormulas(div, this.source, view.state.facet(tableFormulaMessages));
-    appendTools(div).appendChild(makeEditButton());
+    const tools = appendTools(div);
+    addWidthButton(view, div, tools);
+    tools.appendChild(makeEditButton());
     return div;
   }
 
