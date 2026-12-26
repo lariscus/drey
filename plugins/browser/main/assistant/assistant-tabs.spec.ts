@@ -1,0 +1,139 @@
+import type { WebContents } from 'electron';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SitePass, WebTabOrder, WebTabRead } from '../../../../shared/plugin-api/web-tabs.js';
+
+/** What the network of the tabs does here: open or not, and how often it was closed. */
+const network = { opens: true, closed: 0, cleared: 0, died: (): void => undefined };
+/** The page answers when the test says so. */
+const loads: { url: string; done: () => void }[] = [];
+
+vi.mock('./tab-network.js', () => ({
+  ASSISTANT_PARTITION: 'persist:assistant-tabs',
+  TabNetwork: class {
+    constructor(_check: unknown, died: () => void) {
+      network.died = died;
+    }
+    get isOpen(): boolean {
+      return network.opens;
+    }
+    open = (): Promise<boolean> => Promise.resolve(network.opens);
+    close = (): Promise<void> => (network.closed++, Promise.resolve());
+    clear = (): Promise<void> => (network.cleared++, Promise.resolve());
+    closedBecause = (): Promise<null> => Promise.resolve(null);
+    needsOtherProxy = (): Promise<boolean> => Promise.resolve(false);
+  },
+}));
+vi.mock('./tab-page.js', () => ({
+  TabPage: class {
+    visits = 0;
+    constructor(readonly contents: unknown) {}
+    load = (url: string): Promise<string> => new Promise((resolve) => loads.push({ url, done: () => resolve('loaded') }));
+    take = (): Promise<void> => Promise.resolve();
+    letGo = (): Promise<void> => Promise.resolve();
+    settled = (): Promise<void> => Promise.resolve();
+    facts = (): Promise<object> => Promise.resolve({ status: 200, frames: [], text: 2000, password: false });
+    html = (): Promise<object> => Promise.resolve({ url: 'https://ferries.example/', title: 'Fares', html: '<p>Fares</p>' });
+  },
+}));
+
+const { AssistantTabs } = await import('./assistant-tabs.js');
+
+type Input = (event: unknown, input: { type: string }) => void;
+let tabs: InstanceType<typeof AssistantTabs>;
+let inputs: Map<string, Input>;
+const closed: string[] = [];
+const failed: string[] = [];
+
+beforeEach(() => {
+  Object.assign(network, { opens: true, closed: 0, cleared: 0 });
+  [loads, closed, failed].forEach((list) => list.splice(0));
+  inputs = new Map();
+  tabs = new AssistantTabs(() => Promise.reject(new Error('not asked here')), {
+    openTab: (tabId) => {
+      const contents = { setAudioMuted: () => undefined, setWebRTCIPHandlingPolicy: () => undefined, stop: () => undefined, getURL: () => 'https://ferries.example/', getTitle: () => 'Fares', on: (_event: string, listener: Input) => inputs.set(tabId, listener) } as unknown as WebContents;
+      tabs.opened(tabId, contents);
+      return contents;
+    },
+    closeTab: (tabId) => {
+      closed.push(tabId);
+      tabs.closed(tabId);
+    },
+    state: () => undefined,
+    failed: (tabId, _url, reason) => failed.push(`${tabId} ${reason}`),
+    free: () => Promise.resolve(),
+  });
+});
+
+const order = (chat: string, url: string | null = 'https://ferries.example/'): WebTabOrder => ({ chat, pass: url === null ? null : ({ url, addresses: [] } as unknown as SitePass), opened: () => undefined, waits: () => undefined });
+const read = (chat: string, signal = new AbortController().signal): Promise<WebTabRead> => tabs.read(order(chat), signal);
+
+/** Reads one page to its end and says in which tab. */
+async function readIn(chat: string): Promise<string> {
+  const before = loads.length;
+  const reading = read(chat);
+  await vi.waitFor(() => expect(loads.length).toBe(before + 1));
+  const tabId = [...inputs.keys()].find((id) => tabs.isAtWork(id))!;
+  loads.at(-1)!.done();
+  expect((await reading).kind).toBe('page');
+  return tabId;
+}
+
+describe('AssistantTabs', () => {
+  it('reads the pages of one conversation in one tab, and keeps three at most', async () => {
+    const first = await readIn('a');
+    expect(await readIn('a')).toBe(first);
+    const others = [await readIn('b'), await readIn('c')];
+    expect(new Set([first, ...others]).size).toBe(3);
+    expect([first, ...others]).toContain(await readIn('d'));
+    expect(inputs.size).toBe(3);
+  });
+
+  it('leaves a tab alone that he used after the reading', async () => {
+    const first = await readIn('a');
+    inputs.get(first)!({}, { type: 'mouseDown' });
+    expect(await readIn('a')).not.toBe(first);
+  });
+
+  it('has nothing to go on in without a tab of that conversation', async () => {
+    await readIn('a');
+    expect(await tabs.read(order('b', null), new AbortController().signal)).toEqual({ kind: 'no-tab' });
+  });
+
+  it('reads nothing when the gate does not start', async () => {
+    network.opens = false;
+    expect(await read('a')).toEqual({ kind: 'failed', reason: 'gate' });
+    expect(loads).toEqual([]);
+  });
+
+  it('ends its work when the gate dies, and says so in every tab', async () => {
+    const quiet = await readIn('a');
+    const reading = read('b');
+    await vi.waitFor(() => expect(loads.length).toBe(2));
+    network.opens = false;
+    network.died();
+    expect(await reading).toEqual({ kind: 'failed', reason: 'gate' });
+    expect(failed).toHaveLength(2);
+    expect(failed).toContain(`${quiet} gate`);
+  });
+
+  it('closes the network with the last tab, and Clear closes all and forgets', async () => {
+    await readIn('a');
+    await readIn('b');
+    await tabs.clear();
+    expect(closed).toHaveLength(2);
+    expect(network.closed).toBeGreaterThan(0);
+    expect(network.cleared).toBe(1);
+  });
+
+  it('is told by Stop and by a tab that is closed', async () => {
+    const stopped = read('a');
+    await vi.waitFor(() => expect(loads.length).toBe(1));
+    const [tabId] = [...inputs.keys()];
+    tabs.stop(tabId!);
+    expect(await stopped).toEqual({ kind: 'stopped' });
+    const shut = read('a');
+    await vi.waitFor(() => expect(loads.length).toBe(2));
+    tabs.closed(tabId!);
+    expect(await shut).toEqual({ kind: 'closed' });
+  });
+});

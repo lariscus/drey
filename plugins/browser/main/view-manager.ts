@@ -18,6 +18,7 @@ import type {
 import { acceptLanguagesOf } from './accept-languages.js';
 import { isAllowedAddress, isAllowedNavigation } from './allowed-address.js';
 import { contextMenuItems, type MenuText } from './context-menu.js';
+import type { TabStore } from './tab-store.js';
 
 /**
  * Owns one `WebContentsView` per in-editor browser tab (ADR-0042; the
@@ -41,11 +42,13 @@ const PARTITION = 'persist:webtab';
 
 /** Within this time a page opens the mail program once. */
 const MAIL_PAUSE_MS = 1000;
-/** So long after a press or a key in the page a mail address counts as the owner's. */
-const MAIL_INPUT_MS = 2000;
+/** So long after a press or a key in the page what it asks for counts as the owner's: a mail address, a new tab. */
+const OWNER_INPUT_MS = 2000;
 const OWNER_INPUT = new Set(['mouseDown', 'mouseUp', 'rawKeyDown', 'keyDown', 'keyUp', 'gestureTap', 'touchEnd']);
 /** Chromium's code for a load that was stopped or replaced by another: nothing failed. */
 const ERR_ABORTED = -3;
+/** A page that was never on screen is laid out as if it had this size. */
+const UNSEEN = { x: 0, y: 0, width: 1280, height: 900 };
 
 interface Entry {
   readonly view: WebContentsView;
@@ -57,6 +60,8 @@ interface Entry {
 
 export class BrowserViewManager {
   private readonly entries = new Map<BrowserTabId, Entry>();
+  /** Tabs whose pages are not in the owner's own store. */
+  private otherStore: { readonly holds: (tabId: BrowserTabId) => boolean; readonly store: TabStore } | null = null;
   private win: BrowserWindow | null = null;
   /** True while the window is blurred / minimized / hidden -- every view is forced hidden. */
   private windowObscured = false;
@@ -66,7 +71,7 @@ export class BrowserViewManager {
   constructor(
     private readonly getMainWindow: () => BrowserWindow | null,
     private readonly send: (event: BrowserEvent) => void,
-    private readonly requestOpenTab: (url: string) => void,
+    private readonly requestOpenTab: (url: string, from: BrowserTabId) => void,
     private readonly t: MenuText,
   ) {}
 
@@ -109,21 +114,32 @@ export class BrowserViewManager {
     }
   }
 
-  create(tabId: BrowserTabId, url: string): void {
+  /** The tabs `holds` names have their pages in `store`. Said before the first tab is made. */
+  useStore(holds: (tabId: BrowserTabId) => boolean, store: TabStore): void {
+    this.otherStore = { holds, store };
+  }
+
+  /** `url` null: whoever makes the tab loads its page. */
+  create(tabId: BrowserTabId, url: string | null): void {
     if (this.entries.has(tabId)) {
       return;
     }
+    const store = this.storeOf(tabId);
     const win = this.win ?? this.getMainWindow();
     if (!win) {
       return;
     }
-    this.preparePartition();
+    if (store === null) {
+      this.preparePartition();
+    }
 
     let view: WebContentsView | null = null;
     try {
       view = new WebContentsView({
         webPreferences: {
-          partition: PARTITION,
+          partition: store?.partition ?? PARTITION,
+          // Nobody may be looking when such a page asks something of its own.
+          ...(store === null ? {} : { disableDialogs: true }),
           sandbox: true,
           contextIsolation: true,
           nodeIntegration: false,
@@ -140,16 +156,24 @@ export class BrowserViewManager {
       this.wireSecurity(tabId, view.webContents);
       this.wireEvents(tabId, view.webContents);
       this.wireFindKey(tabId, view.webContents);
-      this.wireContextMenu(view.webContents);
+      this.wireContextMenu(tabId, view.webContents);
       this.stripElectronFromUserAgent(view.webContents);
+      if (store !== null) {
+        view.setBounds(UNSEEN);
+        store.opened(tabId, view.webContents);
+      }
+      if (url === null) {
+        return;
+      }
 
+      // A tab with an address was opened by the owner or restored: what stands there is his.
+      store?.usedByOwner(tabId);
       // The address comes from the window or a saved session: one that is not allowed shows a blank page.
-      void view.webContents.loadURL(isAllowedAddress(url) ? url : 'about:blank').catch(() => {
-        /* a bad initial URL surfaces as a did-fail-load event, not a throw */
-      });
+      this.load(tabId, isAllowedAddress(url) ? url : 'about:blank');
     } catch (err) {
       // Roll back a half-created view so it can never leak.
       this.entries.delete(tabId);
+      store?.closed(tabId);
       try {
         if (view) {
           win.contentView.removeChildView(view);
@@ -170,6 +194,7 @@ export class BrowserViewManager {
       return;
     }
     this.entries.delete(tabId);
+    this.storeOf(tabId)?.closed(tabId);
     try {
       (this.win ?? this.getMainWindow())?.contentView.removeChildView(entry.view);
     } catch {
@@ -207,15 +232,16 @@ export class BrowserViewManager {
   }
 
   navigate(tabId: BrowserTabId, url: string): void {
-    const wc = this.entries.get(tabId)?.view.webContents;
-    if (wc && isAllowedAddress(url)) {
-      void wc.loadURL(url).catch(() => undefined);
+    if (this.entries.has(tabId) && isAllowedAddress(url)) {
+      this.storeOf(tabId)?.usedByOwner(tabId);
+      this.load(tabId, url);
     }
   }
 
   goBack(tabId: BrowserTabId): void {
     const wc = this.entries.get(tabId)?.view.webContents;
     if (wc?.navigationHistory.canGoBack()) {
+      this.storeOf(tabId)?.usedByOwner(tabId);
       wc.navigationHistory.goBack();
     }
   }
@@ -223,12 +249,20 @@ export class BrowserViewManager {
   goForward(tabId: BrowserTabId): void {
     const wc = this.entries.get(tabId)?.view.webContents;
     if (wc?.navigationHistory.canGoForward()) {
+      this.storeOf(tabId)?.usedByOwner(tabId);
       wc.navigationHistory.goForward();
     }
   }
 
   reload(tabId: BrowserTabId): void {
-    this.entries.get(tabId)?.view.webContents.reload();
+    const contents = this.entries.get(tabId)?.view.webContents;
+    const store = this.storeOf(tabId);
+    if (store === null) {
+      contents?.reload();
+    } else {
+      store.usedByOwner(tabId);
+      void store.ready().then(() => (contents?.isDestroyed() === false ? contents.reload() : undefined));
+    }
   }
 
   stop(tabId: BrowserTabId): void {
@@ -268,6 +302,36 @@ export class BrowserViewManager {
   }
 
   // --- internals --------------------------------------------------------
+
+  private storeOf(tabId: BrowserTabId): TabStore | null {
+    return this.otherStore?.holds(tabId) === true ? this.otherStore.store : null;
+  }
+
+  /** A bad address surfaces as a did-fail-load event, not as a throw. */
+  private load(tabId: BrowserTabId, url: string): void {
+    const contents = this.entries.get(tabId)?.view.webContents;
+    const store = this.storeOf(tabId);
+    if (store === null) {
+      void contents?.loadURL(url).catch(() => undefined);
+      return;
+    }
+    void store.ready().then((ready) => {
+      if (!ready) {
+        this.send({ tabId, kind: 'failed', url, reason: 'gate' });
+      } else if (contents?.isDestroyed() === false) {
+        void contents.loadURL(url).catch(() => undefined);
+      }
+    });
+  }
+
+  private loadFailed(tabId: BrowserTabId, url: string, reason: string): void {
+    const store = this.storeOf(tabId);
+    if (store === null) {
+      this.send({ tabId, kind: 'failed', url, reason });
+    } else {
+      void store.reasonOf(url, reason).then((better) => this.send({ tabId, kind: 'failed', url, reason: better }));
+    }
+  }
 
   private applyBounds(entry: Entry, rect: BrowserRect): void {
     const win = this.win ?? this.getMainWindow();
@@ -332,7 +396,10 @@ export class BrowserViewManager {
     wc.on('will-frame-navigate', guard);
     wc.setWindowOpenHandler(({ url }) => {
       if (/^https?:/i.test(url)) {
-        this.requestOpenTab(url);
+        // A page of the Assistant's opens another one only where the owner pressed: otherwise nobody asked for it.
+        if (this.storeOf(tabId) === null || Date.now() - inputAt <= OWNER_INPUT_MS) {
+          this.requestOpenTab(url, tabId);
+        }
       } else {
         this.openMail(url, inputAt);
       }
@@ -347,7 +414,7 @@ export class BrowserViewManager {
    */
   private openMail(url: string, inputAt: number): void {
     const now = Date.now();
-    if (!/^mailto:/i.test(url) || now - inputAt > MAIL_INPUT_MS || inputAt <= this.mailOpenedAt || now - this.mailOpenedAt < MAIL_PAUSE_MS) {
+    if (!/^mailto:/i.test(url) || now - inputAt > OWNER_INPUT_MS || inputAt <= this.mailOpenedAt || now - this.mailOpenedAt < MAIL_PAUSE_MS) {
       return;
     }
     this.mailOpenedAt = now;
@@ -374,13 +441,13 @@ export class BrowserViewManager {
    * and "search the selection" -- link and search actions open a new
    * browser tab via the same `open-tab` push as a popup.
    */
-  private wireContextMenu(wc: WebContents): void {
+  private wireContextMenu(tabId: BrowserTabId, wc: WebContents): void {
     wc.on('context-menu', (_event, params: ContextMenuParams) => {
       const win = this.win ?? this.getMainWindow();
       if (!win) {
         return;
       }
-      const items = contextMenuItems(wc, params, (url) => this.requestOpenTab(url), this.t);
+      const items = contextMenuItems(wc, params, (url) => this.requestOpenTab(url, tabId), this.t);
       Menu.buildFromTemplate(items).popup({ window: win });
     });
   }
@@ -415,7 +482,7 @@ export class BrowserViewManager {
     );
     wc.on('did-fail-load', (_e, code, reason, url, isMainFrame) => {
       if (isMainFrame && code !== ERR_ABORTED) {
-        this.send({ tabId, kind: 'failed', url, reason });
+        this.loadFailed(tabId, url, reason);
       }
     });
     wc.on('render-process-gone', (_e, details) =>

@@ -16,6 +16,7 @@ export interface PointingDeps {
 
 export class Pointing {
   private readonly sessions = new Map<BrowserTabId, PointingSession>();
+  private readonly waiting = new Set<() => void>();
 
   constructor(private readonly deps: PointingDeps) {}
 
@@ -29,6 +30,8 @@ export class Pointing {
       origin: () => this.deps.originOf(tabId),
       ended: (picked, byOwner) => {
         this.sessions.delete(tabId);
+        this.waiting.forEach((go) => go());
+        this.waiting.clear();
         if (byOwner) {
           this.deps.focusWindow();
         }
@@ -38,6 +41,13 @@ export class Pointing {
     this.sessions.set(tabId, session);
     this.deps.send({ tabId, kind: 'pointing', on: true });
     session.start();
+  }
+
+  /** Once nobody points in the tab. */
+  async over(tabId: BrowserTabId): Promise<void> {
+    while (this.sessions.has(tabId)) {
+      await new Promise<void>((resolve) => this.waiting.add(resolve));
+    }
   }
 
   stop(tabId: BrowserTabId): void {

@@ -1,0 +1,174 @@
+/**
+ * The Assistant reads one page in one tab: load, wait until the page has built itself, look whether it needs the owner,
+ * take the text. While it waits for him nothing of Drey is attached to the page. A press or a key of his in the page
+ * stops the work at once, until he says that it goes on.
+ */
+import { randomUUID } from 'node:crypto';
+import type { SitePass, WebTabAnswer, WebTabNeed, WebTabNeedKind, WebTabOrder, WebTabRead } from '../../../../shared/plugin-api/web-tabs.js';
+import { needOf } from './needs-you.js';
+import type { Loaded, TabPage } from './tab-page.js';
+
+export type ReadingState = 'reading' | 'waiting';
+/** How a reading ends before the page is read. `cancelled`: the answer in the chat was stopped. */
+export type ReadingEnd = 'stopped' | 'closed' | 'cancelled' | { readonly failed: string };
+
+export interface ReadingPorts {
+  state(state: ReadingState): void;
+  /** Once nobody points at an element in this tab any more. */
+  free(): Promise<void>;
+}
+
+class Ended extends Error {
+  constructor(readonly how: ReadingEnd) {
+    super('ended');
+  }
+}
+class Taken extends Error {}
+
+type PageOf = Pick<TabPage, 'load' | 'settled' | 'facts' | 'html' | 'take' | 'letGo' | 'visits' | 'contents'>;
+
+export class Reading {
+  private readonly over = new AbortController();
+  private taken = new AbortController();
+  private open: { readonly need: WebTabNeed; readonly answer: (answer: WebTabAnswer) => void } | null = null;
+
+  constructor(
+    private readonly page: PageOf,
+    private readonly order: WebTabOrder,
+    private readonly ports: ReadingPorts,
+  ) {}
+
+  /** The need that waits, for the card and the toolbar. */
+  get need(): WebTabNeed | null {
+    return this.open?.need ?? null;
+  }
+
+  answer(answer: WebTabAnswer): boolean {
+    const open = this.open;
+    this.open = null;
+    open?.answer(answer);
+    return open !== null;
+  }
+
+  end(how: ReadingEnd): void {
+    this.over.abort(new Ended(how));
+  }
+
+  /** The owner uses the page himself: only while the Assistant works there does that change anything. */
+  takeOver(): void {
+    if (this.open === null) {
+      this.taken.abort(new Taken());
+    }
+  }
+
+  /** Rejects only when the answer in the chat was stopped. */
+  async run(): Promise<WebTabRead> {
+    this.ports.state('reading');
+    try {
+      return await this.read(this.order.pass);
+    } catch (error) {
+      if (!(error instanceof Ended)) {
+        return { kind: 'failed', reason: error instanceof Error ? error.message : String(error) };
+      }
+      const { how } = error;
+      if (how === 'cancelled') {
+        this.page.contents.stop();
+        throw Object.assign(new Error('cancelled'), { name: 'AbortError' });
+      }
+      if (how === 'stopped') {
+        this.page.contents.stop();
+      }
+      return typeof how === 'string' ? { kind: how } : { kind: 'failed', reason: how.failed };
+    } finally {
+      this.open = null;
+      this.order.waits(null);
+      await this.page.letGo();
+    }
+  }
+
+  private async read(pass: SitePass | null): Promise<WebTabRead> {
+    await this.until(this.ports.free());
+    let need: WebTabNeedKind | null = pass === null ? 'asked' : null;
+    if (pass !== null) {
+      const loaded = await this.untilTaken(this.page.load(pass.url)).catch(takenOnly);
+      const failed = await this.failureOf(loaded);
+      if (failed !== null) {
+        return { kind: 'failed', reason: failed };
+      }
+      need = loaded === 'taken' ? 'taken' : null;
+    }
+    this.order.opened({ url: this.page.contents.getURL(), title: this.page.contents.getTitle() });
+    for (;;) {
+      const read = need === null ? await this.untilTaken(this.look()).catch(takenOnly) : need;
+      if (typeof read === 'object') {
+        return read;
+      }
+      if ((await this.wait(read)) === 'skip') {
+        return { kind: 'skipped' };
+      }
+      need = null;
+    }
+  }
+
+  /** A page that is still loading after its time is read as far as it came; with nothing on it, it did not load. */
+  private async failureOf(loaded: Loaded | 'taken' | WebTabNeedKind): Promise<string | null> {
+    if (typeof loaded === 'object') {
+      return loaded.failed;
+    }
+    return loaded === 'late' && (await this.until(this.page.facts()).catch(() => ({ text: 0 }))).text === 0 ? 'late' : null;
+  }
+
+  /** The page, or why it needs him. */
+  private async look(): Promise<Extract<WebTabRead, { kind: 'page' }> | WebTabNeedKind> {
+    await this.page.take();
+    await this.page.settled();
+    const need = needOf(await this.page.facts());
+    return need ?? { kind: 'page', ...(await this.page.html()) };
+  }
+
+  private async wait(kind: WebTabNeedKind): Promise<WebTabAnswer> {
+    await this.page.letGo();
+    const visits = this.page.visits;
+    const need = { id: randomUUID(), kind };
+    const answered = new Promise<WebTabAnswer>((resolve) => (this.open = { need, answer: resolve }));
+    this.ports.state('waiting');
+    this.order.waits(need);
+    const answer = await this.until(answered);
+    this.taken = new AbortController();
+    this.order.waits(null);
+    this.ports.state('reading');
+    if (answer === 'continue' && kind === 'refused' && visits === this.page.visits) {
+      await this.untilTaken(this.page.load(null)).catch(takenOnly); // the same refusal still stands there: ask the site again
+    }
+    return answer;
+  }
+
+  private until<T>(work: Promise<T>): Promise<T> {
+    return unless(work, this.over.signal);
+  }
+
+  private untilTaken<T>(work: Promise<T>): Promise<T> {
+    return unless(unless(work, this.taken.signal), this.over.signal);
+  }
+}
+
+function takenOnly(error: unknown): 'taken' {
+  if (error instanceof Taken) {
+    return 'taken';
+  }
+  throw error;
+}
+
+/** `work`, or the reason of `signal` as soon as there is one. */
+function unless<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  work.catch(() => undefined);
+  return new Promise((resolve, reject) => {
+    const cut = (): void => reject(signal.reason as Error);
+    if (signal.aborted) {
+      cut();
+      return;
+    }
+    signal.addEventListener('abort', cut, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', cut));
+  });
+}

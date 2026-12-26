@@ -2,7 +2,8 @@ import type {
   DreyPluginApi,
   PluginRendererModule,
 } from '../../../shared/plugin-api/renderer';
-import type { BrowserEvent, BrowserOpenTabRequest } from '../shared/browser.js';
+import type { BrowserAssistantTab, BrowserEvent, BrowserOpenTabRequest } from '../shared/browser.js';
+import { SIGN_TITLE, SIGN_TONE } from './assistant-bar.js';
 import { mountBrowserTab, type BrowserTabHandle } from './browser-tab.js';
 import { PointingStore } from './pointing.js';
 import { createBrowserStore, type BrowserPorts, type BrowserStore } from './state.js';
@@ -15,6 +16,8 @@ import { createBrowserStore, type BrowserPorts, type BrowserStore } from './stat
  * pushes arrive over `backend.on`, "an overlay is up / a layout gesture is
  * running" over `env.onNativeSurfaceVisibility`.
  */
+const writesInNote = (): boolean => document.activeElement?.closest('.cm-editor') != null;
+
 const plugin: PluginRendererModule = {
   activate(api: DreyPluginApi) {
     const ports: BrowserPorts = {
@@ -27,13 +30,16 @@ const plugin: PluginRendererModule = {
       goForward: (args) => void api.backend.invoke('go-forward', args),
       reload: (args) => void api.backend.invoke('reload', args),
       stop: (args) => void api.backend.invoke('stop', args),
+      assistant: (args) => void api.backend.invoke('assistant', args),
       point: (args) => void api.backend.invoke('point', args),
       find: (args) => void api.backend.invoke('find', args),
       stopFind: (args) => void api.backend.invoke('stop-find', args),
     };
 
     const store: BrowserStore = createBrowserStore(ports, {
-      openDoc: (tabId) => api.documents.addDoc('browser', tabId, api.i18n.t('browser.new_tab')),
+      // While he writes in a note, a tab he did not ask for opens behind it.
+      openDoc: (tabId, quietly) => api.documents.addDoc('browser', tabId, api.i18n.t('browser.new_tab'), quietly ? { stayInView: true, behind: writesInNote() } : {}),
+      closeDoc: (tabId) => void api.documents.close(tabId),
       renameDoc: (tabId, title) => api.documents.rename(tabId, title),
       newTabTitle: api.i18n.t('browser.new_tab'),
     });
@@ -51,11 +57,17 @@ const plugin: PluginRendererModule = {
       }
     });
     api.backend.on('open-tab', (data) => {
-      const url = (data as BrowserOpenTabRequest | null)?.url;
+      const { url, assistant } = (data ?? {}) as Partial<BrowserOpenTabRequest>;
       if (typeof url === 'string') {
-        store.openTab(url);
+        if (assistant === true) {
+          store.openAssistantTab(url);
+        } else {
+          store.openTab(url);
+        }
       }
     });
+    api.backend.on('assistant-tab', (data) => store.showAssistantTab((data as BrowserAssistantTab).tabId));
+    api.backend.on('close-tab', (data) => store.closeTab((data as BrowserAssistantTab).tabId));
 
     // An Angular overlay is up or a layout drag runs -- every view hides
     // (it paints above all DOM); each mounted chrome re-asserts visibility
@@ -90,6 +102,10 @@ const plugin: PluginRendererModule = {
       restore: (path, data) => {
         const kept = (data ?? {}) as { url?: unknown; title?: unknown };
         store.restoreTab(path, typeof kept.url === 'string' ? kept.url : '', typeof kept.title === 'string' ? kept.title : '');
+      },
+      tabSign: (path) => {
+        const state = store.tabState(path)?.assistant ?? null;
+        return state === null ? null : { icon: 'sparkles', label: api.i18n.t(state === 'quiet' ? 'browser.assistant.tab' : SIGN_TITLE[state]), tone: SIGN_TONE[state] };
       },
       favicon: (path) => store.tabState(path)?.favicon ?? null,
       statusText: (path) => {

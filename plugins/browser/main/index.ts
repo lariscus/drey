@@ -1,5 +1,6 @@
 import type { MainPluginContext, MainPluginModule } from '../../../shared/plugin-api';
 import type {
+  BrowserAssistantArgs,
   BrowserCreateArgs,
   BrowserFindArgs,
   BrowserNavigateArgs,
@@ -9,6 +10,8 @@ import type {
   BrowserStopFindArgs,
   BrowserTabRef,
 } from '../shared/browser.js';
+import { isAssistantTab } from '../shared/browser.js';
+import { AssistantTabs } from './assistant/assistant-tabs.js';
 import { pageScripts } from './pointing/page-scripts.js';
 import { Pointing } from './pointing/pointing.js';
 import { BrowserViewManager } from './view-manager.js';
@@ -41,7 +44,7 @@ const plugin: MainPluginModule = {
     const manager = new BrowserViewManager(
       () => ctx.app.getMainWindow(),
       (event) => ctx.ipc.emit('event', event),
-      (url) => ctx.ipc.emit('open-tab', { url }),
+      (url, from) => ctx.ipc.emit('open-tab', { url, assistant: isAssistantTab(from) }),
       (key, params) => ctx.i18n.t(key, params),
     );
 
@@ -51,6 +54,29 @@ const plugin: MainPluginModule = {
       scripts: pageScripts,
       send: (event) => ctx.ipc.emit('event', event),
       focusWindow: () => ctx.app.getMainWindow()?.webContents.focus(),
+    });
+
+    let assistant: AssistantTabs | null = null;
+    ctx.webTabs.registerReader((sites) => {
+      assistant = new AssistantTabs(sites, {
+        openTab: (tabId) => {
+          manager.create(tabId, null);
+          const page = manager.pageOf(tabId);
+          if (page !== undefined) {
+            ctx.ipc.emit('assistant-tab', { tabId });
+          }
+          return page;
+        },
+        closeTab: (tabId) => {
+          manager.destroy(tabId);
+          ctx.ipc.emit('close-tab', { tabId });
+        },
+        state: (tabId, state) => ctx.ipc.emit('event', { tabId, kind: 'assistant', state }),
+        failed: (tabId, url, reason) => ctx.ipc.emit('event', { tabId, kind: 'failed', url, reason }),
+        free: (tabId) => pointing.over(tabId),
+      });
+      manager.useStore(isAssistantTab, assistant);
+      return assistant;
     });
 
     // The window arrives after activation (plugins activate first) -- bind
@@ -104,9 +130,21 @@ const plugin: MainPluginModule = {
     ctx.ipc.handle('point', (payload) => {
       const tabId = str(payload as BrowserPointArgs, 'tabId');
       if (bool(payload, 'on')) {
-        pointing.start(tabId);
+        // One of the two at a time: the Assistant's work and pointing.
+        if (assistant?.isAtWork(tabId) !== true) {
+          assistant?.usedByOwner(tabId);
+          pointing.start(tabId);
+        }
       } else {
         pointing.stop(tabId);
+      }
+    });
+    ctx.ipc.handle('assistant', (payload) => {
+      const tabId = str(payload as BrowserAssistantArgs, 'tabId');
+      if (str(payload, 'action') === 'continue') {
+        assistant?.goOn(tabId);
+      } else if (str(payload, 'action') === 'stop') {
+        assistant?.stop(tabId);
       }
     });
     ctx.ipc.handle('find', (payload) => {

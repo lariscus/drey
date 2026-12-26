@@ -1,6 +1,7 @@
 import type { BrowserRect } from '../shared/browser.js';
 import type { PluginI18nApi } from '../../../shared/plugin-api/renderer';
 import type { MessageKey } from '../../../shared/i18n';
+import { createAssistantBar } from './assistant-bar.js';
 import { iconSvg } from './icons.js';
 import { loadFailureText } from './load-failure.js';
 import { createNoteBox } from './note-box.js';
@@ -64,6 +65,9 @@ export function mountBrowserTab(
   address.placeholder = i18n.t('browser.address');
   toolbar.appendChild(address);
 
+  const assistantBar = createAssistantBar(navButton, i18n, (action) => store.assistantDo(tabId, action));
+  toolbar.append(...assistantBar.nodes);
+
   const pointBtn = navButton('square-mouse-pointer', i18n.t('browser.point'));
   toolbar.appendChild(pointBtn);
 
@@ -118,6 +122,9 @@ export function mountBrowserTab(
     if (s === undefined || s.url === '' || s.url === 'about:blank' || notShown()) {
       return 'browser.point.no_page';
     }
+    if (s.assistant === 'reading' || s.assistant === 'waiting') {
+      return 'browser.point.assistant';
+    }
     return s.loading ? 'browser.point.loading' : null;
   };
 
@@ -138,19 +145,24 @@ export function mountBrowserTab(
     if (s === undefined) {
       return;
     }
+    assistantBar.render(s.assistant);
+    const reading = s.assistant === 'reading';
+    toolbar.classList.toggle('drey-browser-worked', reading);
+    address.readOnly = reading;
     // Words he wrote are not lost to a click in the toolbar.
     const held = pointing.hasWords(tabId);
-    backBtn.disabled = held || !s.canGoBack;
-    forwardBtn.disabled = held || !s.canGoForward;
-    reloadBtn.disabled = held && !s.loading;
+    backBtn.disabled = reading || held || !s.canGoBack;
+    forwardBtn.disabled = reading || held || !s.canGoForward;
+    reloadBtn.disabled = reading || (held && !s.loading);
     backBtn.title = i18n.t(held ? 'browser.note.first' : 'browser.nav.back');
     forwardBtn.title = i18n.t(held ? 'browser.note.first' : 'browser.nav.forward');
-    const wantIcon = s.loading ? 'x' : 'refresh-cw';
+    // While the Assistant works, its own Stop is the one that ends a load.
+    const wantIcon = s.loading && !reading ? 'x' : 'refresh-cw';
     if (reloadBtn.dataset['icon'] !== wantIcon) {
       reloadBtn.dataset['icon'] = wantIcon;
       reloadBtn.replaceChildren(iconSvg(wantIcon));
     }
-    reloadBtn.title = i18n.t(reloadBtn.disabled ? 'browser.note.first' : s.loading ? 'browser.nav.stop' : 'browser.reload');
+    reloadBtn.title = i18n.t(reading ? 'browser.reload' : reloadBtn.disabled ? 'browser.note.first' : s.loading ? 'browser.nav.stop' : 'browser.reload');
     reloadBtn.setAttribute('aria-label', reloadBtn.title);
     if (!editingAddress) {
       address.value = s.url === 'about:blank' ? '' : s.url;
@@ -231,6 +243,9 @@ export function mountBrowserTab(
     address.value = s?.url === 'about:blank' ? '' : (s?.url ?? '');
   };
   const submitAddress = (): void => {
+    if (address.readOnly) {
+      return;
+    }
     if (pointing.hasWords(tabId)) {
       noteBox.focus();
       return;

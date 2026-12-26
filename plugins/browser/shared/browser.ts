@@ -11,8 +11,26 @@
 
 import type { PointingEvent } from './pointing.js';
 
-/** The doc key of a browser tab, always `browser://<n>`. */
+/** The doc key of a browser tab: `browser://<n>`, or for a tab of the Assistant's {@link ASSISTANT_TAB} and a name of its own. */
 export type BrowserTabId = string;
+
+/** How the id of a tab of the Assistant's begins (ADR-0177): such a tab has another store and another way to the web. */
+export const ASSISTANT_TAB = 'browser://assistant-';
+export const isAssistantTab = (tabId: BrowserTabId): boolean => tabId.startsWith(ASSISTANT_TAB);
+
+/** What the Assistant does in a tab of its own: it reads, it waits for the owner, or nothing. */
+export type AssistantTabState = 'reading' | 'waiting' | 'quiet';
+
+/** Renderer -> main (`assistant-tab`): the owner's press in the toolbar. */
+export interface BrowserAssistantArgs {
+  tabId: BrowserTabId;
+  action: 'continue' | 'stop';
+}
+
+/** Main -> renderer (`ctx.ipc.emit('assistant-tab', …)`): the Assistant has a new tab; its page exists already. */
+export interface BrowserAssistantTab {
+  tabId: BrowserTabId;
+}
 
 /**
  * A rectangle in renderer CSS pixels (what `getBoundingClientRect()`
@@ -91,6 +109,7 @@ export type BrowserEvent =
   | { tabId: BrowserTabId; kind: 'crashed'; reason: string }
   /** The page itself (no frame in it) did not load. */
   | ({ tabId: BrowserTabId; kind: 'failed' } & BrowserLoadFailure)
+  | { tabId: BrowserTabId; kind: 'assistant'; state: AssistantTabState }
   | PointingEvent
   /** Ctrl+F was pressed inside the page, where the window's own keys do not reach. */
   | { tabId: BrowserTabId; kind: 'find-requested' };
@@ -108,6 +127,8 @@ export interface BrowserLoadFailure {
  */
 export interface BrowserOpenTabRequest {
   url: string;
+  /** From a tab of the Assistant's: the new one is of its store too. */
+  assistant?: boolean;
 }
 
 /** Per-tab UI state the renderer holds (`createBrowserStore`). */
@@ -121,6 +142,8 @@ export interface BrowserTabState {
   loading: boolean;
   crashed: boolean;
   failure: BrowserLoadFailure | null;
+  /** Null: a tab of the owner's. */
+  assistant: AssistantTabState | null;
   find: {
     open: boolean;
     query: string;

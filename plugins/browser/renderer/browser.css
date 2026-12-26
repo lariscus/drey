@@ -10,6 +10,7 @@
   flex-direction: column;
   min-height: 0;
   height: 100%;
+  container-type: inline-size;
 }
 
 .drey-browser-toolbar {
@@ -69,6 +70,52 @@
 .drey-browser-address:focus {
   outline: none;
   border-color: var(--accent, var(--text-6));
+}
+
+/* The Assistant's own tab: what it does there, and his two buttons for it. */
+.drey-browser-sign {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 178px;
+  flex: none;
+  padding: 0 6px;
+  box-sizing: border-box;
+  color: var(--text-4);
+  font-size: var(--fs-text);
+  white-space: nowrap;
+}
+
+.drey-browser-sign[hidden] {
+  display: none;
+}
+
+.drey-browser-sign[data-tone='working'] {
+  color: var(--toggle-on);
+}
+
+.drey-browser-sign[data-tone='working'] span {
+  color: var(--text-2);
+}
+
+.drey-browser-sign[data-tone='needs-you'],
+.drey-browser-nav[data-tone='needs-you'],
+.drey-browser-nav[data-tone='needs-you']:hover:not(:disabled) {
+  color: var(--needs-you);
+}
+
+.drey-browser-worked .drey-browser-address {
+  color: var(--text-4);
+}
+
+@container (max-width: 560px) {
+  .drey-browser-sign {
+    width: 28px;
+  }
+
+  .drey-browser-sign span {
+    display: none;
+  }
 }
 
 .drey-browser-findbar {
