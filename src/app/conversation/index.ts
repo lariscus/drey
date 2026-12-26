@@ -10,6 +10,7 @@ export { ModelConversations, type ModelConversationsDeps } from './model/model-c
 export { ConversationPartsService, type ConversationHostParts } from './conversation-parts.service';
 export { ComposerRegistryService } from './composer-registry.service';
 export { CardRenderersService } from './card-renderers.service';
+export { CHANGED_NOTE_CARD, type ChangedNoteData } from './model/changed-notes';
 export { CONVERSATION_PANEL, activateConversationHost } from './host';
 export { TurnVaultsService, type TurnVaultsPorts } from './turn-vaults.service';
 export { BASE_DOCUMENT, BASE_SELECTION, ConversationContextService, type BaseContextSources } from './conversation-context.service';

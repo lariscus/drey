@@ -3,6 +3,9 @@ import { warnInLog } from '../services/log.service';
 import { Injectable } from '@angular/core';
 import type { ConversationCardRenderer, Unsubscribe } from '../../../shared/plugin-api/renderer';
 
+/** The base's own namespace: its cards stand in every conversation. */
+const CORE = 'core';
+
 /**
  * The card renderers (req-942, ADR-0133, SDK 1.167): a plugin draws its own cards in the base transcript
  * (`api.conversations.registerCardRenderer`). Each plugin registers in its own namespace — `<plugin id>.<name>` — so
@@ -43,7 +46,7 @@ export class CardRenderersService {
     if (registration === undefined) {
       return null;
     }
-    const own = targetOwner !== null && targetOwner === registration.pluginId;
+    const own = registration.pluginId === CORE || (targetOwner !== null && targetOwner === registration.pluginId);
     return own || registration.renderer.targets?.includes(targetId) === true ? registration.renderer : null;
   }
 

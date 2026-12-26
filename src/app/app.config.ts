@@ -9,6 +9,8 @@ import {
 import { LoggingErrorHandler } from './services/log.service';
 import { PluginHostService } from './plugin-host';
 import { registerCommentsEditor } from './comments';
+import { registerChanges } from './changes';
+import { registerChangesView } from './changes-view';
 import { WorkspaceService } from './workspace';
 
 /**
@@ -33,5 +35,9 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(loadPlugins),
     // Comment highlights on every document surface (ADR-0113, a base editor extension).
     provideAppInitializer(() => registerCommentsEditor()),
+    // What the assistant changed in a note, drawn in place.
+    provideAppInitializer(() => registerChangesView()),
+    // Which changes those are, and the line in the chat.
+    provideAppInitializer(() => registerChanges()),
   ],
 };

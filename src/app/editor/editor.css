@@ -44,6 +44,10 @@
   line-height: 20px;
   color: var(--text-4);
 }
+/* Too narrow for both: what was changed is said, the tab names the note. */
+.chrome:has(app-change-bar.shown.narrow) .path {
+  display: none;
+}
 /* Beside the formatting toolbar a long path takes at most 40 %: the rest is the toolbar's (req-468). */
 .path.capped {
   max-width: 40%;

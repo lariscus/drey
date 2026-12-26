@@ -1,0 +1,63 @@
+<!-- i18n: catalog -->
+@if (note(); as shown) {
+  <div class="bar" role="group" [attr.aria-label]="'changes.bar.label' | t">
+    @if (several()) {
+      <button #count type="button" class="btn quiet count" aria-haspopup="menu" [attr.aria-expanded]="menuAt() !== null" [title]="'changes.bar.menu' | t" (click)="toggleMenu()">
+        <app-icon name="pencil" />
+        <span role="status">{{ (narrow() ? 'changes.bar.count_short' : 'changes.bar.count') | t: { count: places().length } }}</span>
+        <app-icon name="chevron-down" />
+      </button>
+    } @else {
+      <span class="count">
+        <app-icon name="pencil" />
+        <span role="status">{{ (narrow() ? 'changes.bar.count_short' : 'changes.bar.count') | t: { count: places().length } }}</span>
+      </span>
+    }
+    @if (unsaved()) {
+      <span class="unsaved">{{ 'changes.bar.unsaved' | t }}</span>
+    }
+    <div class="view" role="group" [attr.aria-label]="'changes.bar.view' | t">
+      <button type="button" class="view-seg" [class.on]="shown.view() === 'result'" [attr.aria-pressed]="shown.view() === 'result'" (click)="shown.view.set('result')">
+        {{ 'changes.bar.result' | t }}
+      </button>
+      <button type="button" class="view-seg" [class.on]="shown.view() === 'changes'" [attr.aria-pressed]="shown.view() === 'changes'" (click)="shown.view.set('changes')">
+        {{ 'changes.bar.changes' | t }}
+      </button>
+    </div>
+    <button type="button" class="icon-btn" [title]="'changes.bar.previous' | t" [attr.aria-label]="'changes.bar.previous' | t" (click)="go(-1)">
+      <app-icon name="chevron-left" />
+    </button>
+    <button type="button" class="icon-btn" [title]="'changes.bar.next' | t" [attr.aria-label]="'changes.bar.next' | t" (click)="go(1)">
+      <app-icon name="chevron-right" />
+    </button>
+    <button type="button" class="icon-btn" data-change="undo" [title]="undoLabel()" [attr.aria-label]="undoLabel()" (click)="undo()">
+      <app-icon name="undo" />
+    </button>
+    <button type="button" class="icon-btn" data-change="done" [title]="'changes.bar.done' | t" [attr.aria-label]="'changes.bar.done' | t" (click)="done()">
+      <app-icon name="check" />
+    </button>
+    <span class="sep" aria-hidden="true"></span>
+  </div>
+
+  @if (menuAt(); as at) {
+    <div class="backdrop" appOverlayGuard (click)="menuAt.set(null)" (contextmenu)="$event.preventDefault(); menuAt.set(null)"></div>
+    <nav class="menu" role="menu" [attr.aria-label]="'changes.bar.menu' | t" [style.left.px]="at.x" [style.top.px]="at.y">
+      <button type="button" role="menuitemradio" [attr.aria-checked]="!shown.all()" (click)="choose(false)">
+        <span class="ck">
+          @if (!shown.all()) {
+            <app-icon name="check" />
+          }
+        </span>
+        {{ 'changes.bar.last' | t: { time: last() } }}
+      </button>
+      <button type="button" role="menuitemradio" [attr.aria-checked]="shown.all()" (click)="choose(true)">
+        <span class="ck">
+          @if (shown.all()) {
+            <app-icon name="check" />
+          }
+        </span>
+        {{ 'changes.bar.all_since' | t: { time: since() } }}
+      </button>
+    </nav>
+  }
+}

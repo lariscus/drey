@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { formatDate } from '../../shared/timestamp';
 import { ImageLightbox } from './image-viewer';
+import { ClashDialog } from './changes';
 import { ConfirmationDialog } from './confirmation-dialog/confirmation-dialog';
 import { ConfirmDialog } from './confirm-dialog/confirm-dialog';
 import { ConflictDialog } from './conflict';
@@ -101,6 +102,7 @@ function reportStartupReady(): void {
     Dock,
     StatusBar,
     AreaRow,
+    ClashDialog,
     ConfirmationDialog,
     LinkUpdateDialog,
     ConflictDialog,
