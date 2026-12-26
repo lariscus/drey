@@ -959,6 +959,11 @@ export class WorkspaceManager {
     return { vaultId: main.vaultId, root: main.path, daily: daily ?? device?.daily ?? DEFAULT_DAILY_DIR, templates: templates ?? device?.templates ?? DEFAULT_TEMPLATES_CONFIG.dir };
   }
 
+  /** The prompts folder of the workspace whose main folder `vaultId` is, as its file names it; undefined: it names none. */
+  promptsDirOf(vaultId: string): string | undefined {
+    return this.catalog?.views.find((view) => view.sources[0]?.vaultId === vaultId)?.noteFolders.prompts;
+  }
+
   private activeNoteFolders(): NoteFoldersOfActive {
     return this.catalog?.views.find((view) => view.active)?.noteFolders ?? null;
   }

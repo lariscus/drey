@@ -34,6 +34,7 @@ import type { CompanionLayersProvider } from './companion';
 import type { CommandRunner } from './command-runner';
 import type { ConversationToolProvider } from './conversation-tools';
 import type { GuideEntry, PluginGuide } from './guides';
+import type { PluginSkills } from './skills';
 import type { AskOptions, PickFileOptions } from './dialogs';
 import type {
   SectionSearchPage,
@@ -1205,6 +1206,9 @@ export interface MainPluginContext {
     register(guide: PluginGuide): Unsubscribe;
     list(): readonly GuideEntry[];
   };
+
+  /** SDK 1.250 (ADR-0181): the owner's skills, as far as a model may have them. */
+  readonly skills: PluginSkills;
 
   /**
    * The companion-layers seam (SDK 1.96, req-581; ADR-0118, ADR-0044): the

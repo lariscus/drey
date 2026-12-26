@@ -1,0 +1,49 @@
+import type { GivenSkill, PluginSkills, SkillReader } from '../../shared/plugin-api/skills';
+import { nameKey, offerLine, parseSkill } from '../../shared/skills';
+import { offeredOf, sourcesOf, type ShelvedSkill, type SkillHome, type SkillShelf } from './skill-shelf';
+
+export interface SkillReaderDeps {
+  readonly shelf: SkillShelf;
+  /** Where a new skill goes. */
+  readonly home: () => SkillHome | null;
+  /** The text of an open tab with what is not saved yet; null: no tab has the file. */
+  readonly openText?: (vaultId: string, path: string) => Promise<string | null>;
+}
+
+/** `ctx.skills` (SDK 1.250): what a model may have of the skills. It reads and never puts anything into use. */
+export function skillReader({ shelf, home, openText }: SkillReaderDeps): PluginSkills {
+  /** Every skill that goes along for this reader, its folder judged now. */
+  const inReach = async ({ mayReadPrivate }: SkillReader): Promise<readonly ShelvedSkill[]> => {
+    const open: ShelvedSkill[] = [];
+    for (const skill of await shelf.shelved()) {
+      if (skill.version !== null && skill.byItself && (await shelf.verdict(skill, mayReadPrivate)).closed === null) {
+        open.push(skill);
+      }
+    }
+    return offeredOf(open).flatMap(({ skill, left }) => (left === undefined ? [skill] : []));
+  };
+  const give = async (skill: ShelvedSkill, { mayReadPrivate, draft }: SkillReader & { readonly draft?: boolean }): Promise<GivenSkill | null> => {
+    const verdict = await shelf.verdict(skill, mayReadPrivate);
+    const text = draft === true ? parseSkill(skill.path, (await openText?.(skill.vaultId, skill.path)) ?? skill.fileText) : skill.version;
+    if (verdict.closed !== null || text === null) {
+      return null;
+    }
+    const { vaultId, path } = skill;
+    // What others wrote into a draft he saw before he put it into use; the mark of a folder stands for all it holds.
+    const foreign = draft === true ? sourcesOf(skill, verdict) : sourcesOf({ ...skill, foreign: [] }, verdict);
+    return { vaultId, path, name: text.name, text: text.body, ...(draft === true ? { draft: true as const } : {}), private: verdict.private, foreign };
+  };
+  return {
+    home,
+    offered: async (reader) => (await inReach(reader)).map((skill) => offerLine(skill.version!)),
+    read: async (name, reader) => {
+      const skill = (await inReach(reader)).find(({ version }) => nameKey(version!.name) === nameKey(name));
+      return skill === undefined ? null : give(skill, reader);
+    },
+    pick: async (at, reader) => {
+      const skill = await shelf.find(at);
+      return skill === null ? null : give(skill, reader);
+    },
+    noteForeign: (at, sources) => shelf.noteForeign(at, sources),
+  };
+}

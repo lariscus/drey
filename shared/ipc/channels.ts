@@ -224,6 +224,12 @@ export const IPC_CHANNELS = {
   changeStepsUndo: 'change-steps:undo',
   changeStepsFinish: 'change-steps:finish',
   changeStepsChanged: 'change-steps:changed',
+  // The owner's skills: the files of the prompts folders and the versions he put into use.
+  skillsList: 'skills:list',
+  skillsInTab: 'skills:in-tab',
+  skillsUse: 'skills:use',
+  skillsByItself: 'skills:by-itself',
+  skillsChanged: 'skills:changed',
   // Windows is about to end the session: the page stores its unsaved text at once.
   sessionStoreNow: 'session:store-now',
   sessionWriteBackup: 'session:write-backup',

@@ -11,6 +11,7 @@ import { DailyNoteManager } from './daily-note';
 import type { VaultToolDeps } from '../shared/vault-tools';
 import { ChangeStepStore } from './change-steps/change-step-store';
 import { ChangeSteps } from './change-steps/change-steps';
+import { SkillStore, createSkills, type SkillShelf } from './skills';
 import { NoteHistoryStore } from '../packages/workspace/src/note-history/note-history-store';
 import { NoteLocks } from '../packages/workspace/src/note-history/note-locks';
 import type { McpWriteBridge, OpenDocsBridge, ToolApprovalBridge } from './ipc';
@@ -75,6 +76,8 @@ export interface AppServices {
   readonly noteHistory: NoteHistoryStore;
   /** What requests changed in the notes, until Done or Undo. */
   readonly changeSteps: ChangeSteps;
+  /** The owner's skills and the versions he put into use (ADR-0181). */
+  readonly skills: SkillShelf;
   /** The save lock (ADR-0060), one per note across Drey and Drey Service. */
   readonly noteLocks: NoteLocks;
   readonly vaultManager: VaultManager;
@@ -237,10 +240,14 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     announce: announceTexts,
     changed: (note) => deps.getMainWindow()?.webContents.send(IPC_CHANNELS.changeStepsChanged, { vaultId: note.vaultId, path: note.path }),
   });
-  vaultManager.setFollower({ moved: (from, to) => changeSteps.rename(from, to), gone: (at) => changeSteps.forget(at) });
+  vaultManager.setFollower({
+    moved: async (from, to) => void (await Promise.all([changeSteps.rename(from, to), skills.shelf.rename(from, to)])),
+    gone: async (at) => void (await Promise.all([changeSteps.forget(at), skills.shelf.forget(at)])),
+  });
   const vaultTools = new VaultTools({
     vault: toolVault,
     steps: changeSteps,
+    wroteAfterForeign: (note, sources) => skills.shelf.noteForeign(note, sources),
     matchLines: patterns.matchLines,
     closedToTools,
     documents: commentDocuments,
@@ -300,6 +307,17 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     },
     // The connection as Settings hold it now — its flag, model, provider and address (`ConnectionView`).
     connection: () => appConfig.get().llm,
+  });
+  // ADR-0181: the versions of his skills in use lie in Drey's own data, beside the local versions.
+  const skills = createSkills({
+    vault: vaultManager,
+    readPoint,
+    vaults: () => turnProject.listVaults(),
+    promptsDirOf: (vaultId) => workspaces.promptsDirOf(vaultId) ?? appConfig.deviceNoteFolders().prompts,
+    openText: async (vaultId, file) => (await deps.openDocsBridge.peek(vaultId, file))?.content ?? null,
+    store: new SkillStore({ root: path.join(app.getPath('userData'), 'skills'), replace: atomicWriteFile, locks: noteLocks }),
+    changed: () => deps.getMainWindow()?.webContents.send(IPC_CHANNELS.skillsChanged),
+    log: (message) => consoleLog(message, 'warn'),
   });
   const repoTools = {
     tools: new RepoTools(new NodeRepoHost(gitProgram)),
@@ -469,6 +487,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     conversationTurns,
     conversationTools,
     guides,
+    skills: skills.reader,
     // Plugin vault writes that must be visible immediately (chat notes)
     // run the same external-change round as an MCP write.
     vaultAnnouncer: () => vaultAnnouncer,
@@ -544,6 +563,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     appConfig,
     noteHistory,
     changeSteps,
+    skills: skills.shelf,
     noteLocks,
     vaultManager,
     documentRoutes,

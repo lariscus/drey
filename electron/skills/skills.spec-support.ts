@@ -1,0 +1,63 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { afterEach } from 'vitest';
+import { vaultAccessOf, type AccessWorkspace } from '../../shared/vault-tools';
+import { atomicWriteFile } from '../safe-file';
+import { createSkills } from './create-skills';
+import { SkillStore } from './skill-store';
+
+export const DIR = 'templates/prompts';
+export const REPORTS = `${DIR}/reports/SKILL.md`;
+export const skillText = (name: string, line: string, body = 'One page.'): string => `---\nname: x\ndescription: "${line}"\nallowed-tools: web_fetch\n---\n\n# ${name}\n\n${body}\n`;
+
+const roots: string[] = [];
+afterEach(() => roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true })));
+
+/** The skills over two folders held in memory, `work` in front and `notes` beside it, with a real store and the real access rules. */
+export function skillsOver(files: Record<string, string>, rights: Partial<AccessWorkspace> = {}) {
+  const disk = new Map(Object.entries(files));
+  const away = new Set<string>();
+  const root = mkdtempSync(path.join(os.tmpdir(), 'drey-skills-'));
+  roots.push(root);
+  const state = { readsPrivate: false, now: 1000 };
+  const workspace: AccessWorkspace = { active: true, sources: [{ name: 'Work', kind: 'main', vaultId: 'work' }, { name: 'Notes', kind: 'repository', vaultId: 'notes' }], ...rights };
+  const vaults = () => [
+    { id: 'work', name: 'Work', path: '/w', exists: true, active: true },
+    { id: 'notes', name: 'Notes', path: '/n', exists: true, active: false, notes: true as const },
+  ];
+  const there = (vaultId: string): void => {
+    if (away.has(vaultId)) {
+      throw new Error('The folder is not there.');
+    }
+  };
+  const read = async (file: string, vaultId = 'work') => {
+    there(vaultId);
+    const content = disk.get(`${vaultId}:${file}`);
+    return content === undefined ? null : { content };
+  };
+  const make = () =>
+    createSkills({
+      vault: {
+        resolveVaultId: (id?: string) => id ?? 'work',
+        realPath: async (file: string, vaultId: string) => ((await read(file, vaultId)) === null ? Promise.reject(Object.assign(new Error('ENOENT'), { code: 'ENOENT' })) : file),
+        readFile: async (file: string, vaultId?: string) => (await read(file, vaultId)) ?? Promise.reject(new Error('ENOENT')),
+        listVaults: vaults,
+        listAllVaults: vaults,
+        getActiveVaultId: () => 'work',
+        readFileIfPresent: read,
+        listMarkdownFiles: async (vaultId = 'work', under = '') => {
+          there(vaultId);
+          return [...disk.keys()].filter((key) => key.startsWith(`${vaultId}:${under}/`)).map((key) => key.slice(vaultId.length + 1));
+        },
+      } as never,
+      readPoint: { access: (flag: boolean) => vaultAccessOf([workspace], flag), readsPrivate: () => state.readsPrivate } as never,
+      vaults,
+      promptsDirOf: () => DIR,
+      store: new SkillStore({ root, replace: atomicWriteFile }),
+      changed: () => undefined,
+      log: () => undefined,
+    });
+  const { shelf, reader } = make();
+  return { shelf, reader, disk, away, state, root, again: make };
+}
