@@ -169,7 +169,7 @@ export interface ServicePartContext {
    * when that is the service's own) and every script.
    *
    * Ask right after its start, and again when the part meets such a process at a later start of the service: the process
-   * belongs to the Drey that asked last. Asked again, other files are added and the same ones are noted once. False: the
+   * belongs to the Drey that asked last with these files. Asked again, other files are added and the same ones are noted once. False: the
    * files lie where an update replaces them (the service runs from Drey's own folder), one of them or the process is
    * gone, or it could not be noted. This call keeps nothing then, and the part does without such a process. Never rejects.
    *

@@ -11,6 +11,7 @@ import { clockOf, el, elapsedClock, type TranscriptDeps } from './transcript-dom
 import { noteCard } from './transcript-note';
 import { attachmentsNode, chevron, imagesNode, toolRow } from './transcript-parts';
 import { activityNode } from './transcript-activity-node';
+import { givenNode } from './transcript-given';
 import type { ActivityGroup } from './transcript-activity';
 
 type Entry = TranscriptEntry;
@@ -351,6 +352,8 @@ export function createEntryNodes(ctx: EntryNodeContext): EntryNodes {
         return toolNode(entry);
       case 'fold':
         return foldNode(entry);
+      case 'given':
+        return givenNode({ deps, markdown, fold }, entry);
       case 'turn-end':
         return turnEndNode(entry);
       case 'notice':

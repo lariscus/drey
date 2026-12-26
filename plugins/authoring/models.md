@@ -147,6 +147,7 @@ The companion is the character the Assistant speaks with; the `tickets` plugin p
 
 - A layer that names a `tool` goes into the prompt only when the call offers this tool.
 - The layer `owner` holds what the owner wrote for whoever writes for him. It says nothing about the companion: a turn with another role (the architect of a concept, a reviewer) takes this layer alone.
+- `lessons(reader)` (optional) says what earlier work learned, for the `architect` of a concept or a `reviewer` of one. Return only what this reader may have, and nothing from a folder closed to a model. The Assistant sorts and cuts the lines, gives them as one block and shows them in the chat ([ADR-0166](../../docs/09_architecture_decisions/0166-the-architect-gets-lessons-through-one-named-block.md)).
 - `propose` puts a line for the memory in front of the user. It never writes the memory.
 - Pass the turn's model and a `readPrivate` in the `CompanionTurnView`; the journal is judged for that model.
 

@@ -17,3 +17,4 @@ export * from './write';
 export * from './stored';
 export * from './paths';
 export * from './chat-question';
+export * from './chat-lesson';

@@ -1539,6 +1539,7 @@
   "conversation.thread.copied": "Copied",
   "conversation.turn.build_note": "Analyzing {note}",
   "conversation.turn.build_order": "Analyzing your order",
+  "conversation.turn.given": "{count, plural, =0 {Given no memories} one {Given # memory} other {Given # memories}}",
   "conversation.turn.insert": "Insert into note",
   "conversation.turn.replay": "Replay from here",
   "conversation.turn.applied": "Applied change",

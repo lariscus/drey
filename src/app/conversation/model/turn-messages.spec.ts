@@ -31,6 +31,11 @@ describe('the turns of a chat note as messages (req-943, req-962)', () => {
     expect(built[2]!.cards?.map((one) => one.id)).toEqual(['c#t0.usage']);
   });
 
+  it('his message carries what the answer to it was given (ADR-0166)', () => {
+    const lessons = [{ text: 'A folder can be missing.', from: 'Revisit · T-0018' }];
+    expect(messages([turn('user', 'Hi.', { meta: { lessons } }), turn('user', 'And?')]).map((one) => one.given)).toEqual([lessons, undefined]);
+  });
+
   it('an answer that only announces its edit has no text and no buttons; the edit is a row, what came of it its detail', () => {
     const tool: ChatToolEntry[] = [{ kind: 'edit', path: 'a.md', applied: true, after: 'the new text' }, { kind: 'edit', path: 'b.md', applied: false }];
     const [message] = messages([turn('assistant', '[Proposed a change to `a.md`]', { tool })]);

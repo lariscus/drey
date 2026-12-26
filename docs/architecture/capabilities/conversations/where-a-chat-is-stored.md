@@ -39,7 +39,7 @@ flowchart TB
 
 - **The place** is the chats folder of the active vault, by year and month. An answer that is still being written when you open another project is stored in the project it began in. The workspace names this folder. Without a name it is `chats`. The name belongs to the workspace and not to this computer, so your laptop looks in the same place. If you change it, existing chats stay where they are and no longer appear in the list.
 - **The header** says `kind: chat`, the title, the provider and model that answered last, and the note the chat is about. If a private folder was read, it says `readPrivate: true`, and this never goes away again.
-- **Each turn** is a heading with its text: `## User`, or the name of who answered, `## Assistant` or with Crew `## Pia`. One chat may hold both, and older chats do. Another name is read only where the line below the heading repeats it (`turnHeading`), so a heading inside an answer stays text. Attachments are links. Tool calls with their results and the thinking of the model are in blocks of code, so that any Markdown program shows them.
+- **Each turn** is a heading with its text: `## User`, or the name of who answered, `## Assistant` or with Crew `## Pia`. One chat may hold both, and older chats do. Another name is read only where the line below the heading repeats it (`turnHeading`), so a heading inside an answer stays text. Attachments are links. On a concept note your question also keeps what earlier work had taught, in the wording the model got (`lessonsToRecord`). It is written again only when it changed. Tool calls with their results and the thinking of the model are in blocks of code, so that any Markdown program shows them.
 - **What is not in it:** the text of the attached files and of your note. The chat has only their paths.
 
 A line that `parseChatNote` does not understand is skipped. A file in the chats folder without `kind: chat` is a note of yours. It does not appear in the list, and nothing is ever written into it.
@@ -117,5 +117,6 @@ There is one thread (`PiaThread`), and it is in memory. It ends with Drey or wit
 ## Architecture decisions
 
 - [Chats as notes](../../../09_architecture_decisions/0048-chats-as-vault-notes.md)
+- [Lessons for the architect and the reviewers](../../../09_architecture_decisions/0166-the-architect-gets-lessons-through-one-named-block.md)
 - [One conversation core](../../../09_architecture_decisions/0133-one-conversation-core-in-the-base.md)
 - [One chat per person and topic](../../../09_architecture_decisions/0111-one-chat-per-person-and-topic.md)

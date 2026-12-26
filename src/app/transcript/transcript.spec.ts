@@ -583,6 +583,21 @@ describe('req-809: a message shows its clock in the line under it; the time colu
   });
 });
 
+describe('what an answer was given (ADR-0166)', () => {
+  it('is one closed line that opens to the lines as they were sent, each with where it comes from', () => {
+    const handle = createTranscript(deps, { look: 'chat' });
+    const items = [{ text: '`npm run try` copies the notes.', from: 'Revisit · T-0015' }, { text: 'A folder can be missing.', from: 'All workspaces · You' }];
+    handle.update([{ kind: 'given', key: 'g', label: 'Given 2 memories', items }, { kind: 'given', key: 'none', label: 'Given no memories', items: [] }]);
+    const line = handle.element.querySelector<HTMLDetailsElement>('details.tx-turn')!;
+    expect([line.open, line.textContent]).toEqual([false, 'Given 2 memories']);
+    line.querySelector('summary')!.click();
+    expect([...line.querySelectorAll('.tx-given-text')].map((node) => node.textContent)).toEqual(items.map((item) => item.text.replaceAll('`', '')));
+    expect(line.querySelector('.tx-given-text code')?.textContent).toBe('npm run try');
+    expect([...line.querySelectorAll('.tx-given-from')].map((node) => node.textContent)).toEqual(items.map((item) => item.from));
+    expect(handle.element.querySelector('.tx-given-none')?.textContent).toBe('Given no memories');
+  });
+});
+
 describe('req-417: steps as quiet rows', () => {
   it('ends a row that opens with a chevron, and opens a note in the read-only editor only while open', () => {
     const view = createTranscript(deps, { look: 'chat' });
