@@ -30,15 +30,16 @@ describe('normalizeAppConfig', () => {
     expect(normalizeAppConfig({}).updates).toEqual({
       channel: 'stable',
       checkOnStartup: true,
+      ownFolder: '',
       skippedVersion: null,
     });
     expect(
       normalizeAppConfig({ updates: { channel: 'development', checkOnStartup: false, skippedVersion: '0.7.0' } }).updates,
-    ).toEqual({ channel: 'development', checkOnStartup: false, skippedVersion: '0.7.0' });
+    ).toEqual({ channel: 'development', checkOnStartup: false, ownFolder: '', skippedVersion: '0.7.0' });
     // Malformed values fall back, not crash: a hand-edited file with a
     // blank skip and a non-boolean switch.
     expect(normalizeAppConfig({ updates: { channel: 'nightly', checkOnStartup: 'yes', skippedVersion: '  ' } }).updates)
-      .toEqual({ channel: 'stable', checkOnStartup: true, skippedVersion: null });
+      .toEqual({ channel: 'stable', checkOnStartup: true, ownFolder: '', skippedVersion: null });
   });
 
   it('keeps assignable chord overrides canonical, drops invalid ones', () => {

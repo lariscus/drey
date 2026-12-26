@@ -18,6 +18,7 @@ import { PlantUmlWidget, type PlantUmlSurface } from './plantuml-widget';
 import { MathWidget } from './math-widget';
 import { htmlTagBalance, sanitizeHtml } from './sanitize-html';
 import type { TableFormulaMessages } from './table-formula-dom';
+import type { TableWidthMessages } from './table-width-view';
 import { REVEAL_TARGETS } from './widget-chrome';
 import {
   HtmlBlockWidget,
@@ -80,6 +81,8 @@ export interface LivePreviewConfig {
   tableCellLabel?: string;
   /** The reasons of the cell formula errors (req-597), from the host's catalog. */
   tableFormulaMessages?: TableFormulaMessages;
+  /** The words of the table's width button, from the host's catalog; without them there is none. */
+  tableWidthMessages?: TableWidthMessages;
   /**
    * How long drawing may parse before it draws from the unfinished tree
    * (default 50 ms). A spec sets 0 to get the state a busy machine gets: a

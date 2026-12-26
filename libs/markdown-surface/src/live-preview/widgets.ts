@@ -3,6 +3,7 @@ import { drawTableChanges } from '../changes/table-dom';
 import type { TableChanges } from '../changes/table-changes';
 import { attachTableCells } from './table-cell-select';
 import { applyTableFormulas, tableFormulaMessages } from './table-formula-dom';
+import { addWidthButton } from './table-width-view';
 import {
   appendTools,
   applyImageSize,
@@ -330,7 +331,9 @@ export class TableWidget extends WidgetType {
     if (this.changes !== null) {
       drawTableChanges(div, this.changes);
     }
-    appendTools(div).appendChild(makeEditButton());
+    const tools = appendTools(div);
+    addWidthButton(view, div, tools);
+    tools.appendChild(makeEditButton());
     return div;
   }
 

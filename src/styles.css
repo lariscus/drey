@@ -1351,7 +1351,8 @@ textarea::placeholder {
    The ticket document and a plugin's Markdown document take the same column. A code tab (`.cm-code`) keeps the
    full width; a chat in a tab keeps 80ch, the same width in the chat's font within a few characters. Narrower, the text fills the width. The meta bar is outside `.cm-content`, so it keeps
    the full width, and its path starts on the column's left edge (`src/app/editor/editor.css`); a wide table
-   and a code block stay inside the column and scroll there (`.lp-table`). Off: no rule applies.
+   and a code block stay inside the column and scroll there (`.lp-table`); a table the reader asks to show wider
+   reaches beyond it on both sides (`table-width-view.ts`). Off: no rule applies.
    The comments lane (D-292, owner 2026-12-15, variant A) is the next flex item of the same
    scroller and docks to the column's right edge: the column does not move when the lane opens while the free
    space right of the centred column holds the lane; with less, the column moves left by exactly what is

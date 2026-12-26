@@ -31,6 +31,7 @@ import { reviewInlineRoom } from '@markdown-surface/review-inline';
 import { editorIndentation } from '@markdown-surface/editor-indent';
 import type { UndoMemory } from '../../services/caret-memory';
 import { undoFrom } from './undo-memory';
+import { wideTables } from '@markdown-surface/live-preview/table-width';
 import { updateOrRescue } from './rescued-update';
 import { imagePaste, ImagePasteConfig, insertImageFiles } from '../image-paste';
 import {
@@ -727,6 +728,8 @@ export class MarkdownSurface implements AfterViewInit, OnDestroy {
       // locks refuse it.
       surfaceHistoryKeymap,
       basicSetup,
+      // Which tables are shown wider: outside the mode compartment, so a mode switch keeps them.
+      wideTables,
       // The language grammar + (for Markdown) the `#tag` autocomplete /
       // pills / link activation / spellcheck / frontmatter fold. Seeded
       // with the Markdown bundle; `applyLanguage()` swaps in a code
@@ -1127,6 +1130,12 @@ export class MarkdownSurface implements AfterViewInit, OnDestroy {
       onZoomDiagram: (dataUrl: string) => this.lightbox.open(dataUrl),
       plantUml: this.plantUml.surface,
       tableCellLabel: this.i18n.lookup('editor.table.edit_cell'),
+      tableWidthMessages: {
+        wider: this.i18n.lookup('editor.table.show_wider'),
+        textWidth: this.i18n.lookup('editor.table.text_width'),
+        fits: this.i18n.lookup('editor.table.already_fits'),
+        noRoom: this.i18n.lookup('editor.table.no_room'),
+      },
       tableFormulaMessages: {
         unknown_column: this.i18n.lookup('editor.table.formula_unknown_column'),
         parse_error: this.i18n.lookup('editor.table.formula_parse_error'),
