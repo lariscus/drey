@@ -26,7 +26,7 @@ flowchart LR
 
 Why a second file? If proposed words stood in the note, the search, the indexes, a git commit and every other program would read them as true, although nobody has approved them. A word processor keeps such changes inside the document and has its own program to read it. A note is plain Markdown that any program may read. The price is that two files belong together, and Drey has to keep them together.
 
-The Assistant signs its comments with the name it has in the window: **Assistant**, or the name of the companion while Crew runs, which is Pia. Files from before hold both names, often mixed. Drey reads all of them as one author (`sameAuthor`), so an old change signed Pia is still the Assistant's own. On these pages *Crew's Pia* is the companion where she writes by a way of her own.
+The Assistant signs its comments with the name it has in the window: **Assistant**, the name you gave it in Settings, or the name of the companion while Crew runs, which is Pia. A file can hold several of them. Drey keeps the names you gave it before (`rememberCompanionNames`) and reads all of them as one author (`sameAuthor`), so an old change signed Pia is still the Assistant's own. On these pages *Crew's Pia* is the companion where she writes by a way of her own.
 
 ## The parts
 
