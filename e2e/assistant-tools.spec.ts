@@ -422,7 +422,8 @@ test.describe('Assistant tool loop', () => {
     const thread = page.locator('.assistant-panel .assistant-thread').first();
 
     await expect(thread).toContainText('IN USE: tide-table', { timeout: 30_000 });
-    await expect(thread.locator('.tx-turn-label').last()).toContainText('Read a guide');
+    await thread.locator('summary.tx-turn-head').last().click();
+    await expect(thread.locator('.tx-step').last()).toContainText('Read a guide');
   });
 
   test('the open note is changed in its tab, which stays unsaved; Undo keeps what he typed', async ({

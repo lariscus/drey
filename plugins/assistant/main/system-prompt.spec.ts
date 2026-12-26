@@ -35,7 +35,7 @@ const joined = (input: SystemPromptInput): string =>
 const prompt = (over: Partial<SystemPromptInput>): string => joined({ ...BASE, ...over });
 
 describe('systemLayers — the assistant’s parts of a note turn’s system message', () => {
-  it('names its parts for the turn manifest: the architect, role, note voice, environment, tools, web, tool rules, guides, links — a blank one is there to be left out', () => {
+  it('names its parts for the turn manifest: the architect, role, note voice, environment, tools, web, tool rules, guides, links; a blank one is there to be left out', () => {
     expect(systemLayers(BASE).map((layer) => [layer.id, layer.group])).toEqual([
       ['concept-architect', 'identity'],
       ['role', 'identity'],
