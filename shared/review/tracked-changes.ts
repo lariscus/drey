@@ -11,6 +11,7 @@
 import { hunksOf, sectionAt, type ProposedChange } from './suggestions';
 import { lineAt, lineStarts } from './text-positions';
 import { wholeSentences, type Cut } from './sentence-units';
+import { tokenOps, type Token } from '../word-ops';
 
 /** Above this many token pairs a hunk is not split by words (the LCS table would be too large). */
 const WORD_DIFF_LIMIT = 250_000;
@@ -18,40 +19,8 @@ const WORD_DIFF_LIMIT = 250_000;
 const TOKEN = /[\p{L}\p{N}_]+|\s+|[^\p{L}\p{N}_\s]/gu;
 const WORDLIKE = /[\p{L}\p{N}_]/u;
 
-interface Token {
-  readonly text: string;
-  readonly at: number;
-}
-
 function tokensOf(text: string, offset: number): Token[] {
   return [...text.matchAll(TOKEN)].map((m) => ({ text: m[0], at: offset + (m.index ?? 0) }));
-}
-
-type Op = { readonly kind: 'same'; readonly a: Token } | { readonly kind: 'del'; readonly a: Token } | { readonly kind: 'add'; readonly b: Token };
-
-function tokenOps(a: readonly Token[], b: readonly Token[]): Op[] {
-  const n = a.length;
-  const m = b.length;
-  const lcs: Uint32Array[] = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) {
-      lcs[i][j] = a[i].text === b[j].text ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
-    }
-  }
-  const ops: Op[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < n || j < m) {
-    if (i < n && j < m && a[i].text === b[j].text) {
-      ops.push({ kind: 'same', a: a[i++] });
-      j++;
-    } else if (j < m && (i === n || lcs[i][j + 1] >= lcs[i + 1][j])) {
-      ops.push({ kind: 'add', b: b[j++] });
-    } else {
-      ops.push({ kind: 'del', a: a[i++] });
-    }
-  }
-  return ops;
 }
 
 /**
