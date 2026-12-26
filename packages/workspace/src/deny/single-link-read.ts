@@ -32,6 +32,24 @@ async function textThrough(absolute: string): Promise<SingleLinkText> {
   }
 }
 
+/** The whole file as bytes, null when it has more than `maxBytes`; rejects with {@link LinkedFileRefusal} when it has more than one name. */
+export function readSingleLinkBytes(absolute: string, maxBytes: number): Promise<Uint8Array | null> {
+  return readInPlace(absolute, () => bytesThrough(absolute, maxBytes));
+}
+
+async function bytesThrough(absolute: string, maxBytes: number): Promise<Uint8Array | null> {
+  const handle = await open(absolute, 'r');
+  try {
+    const stat = await handle.stat();
+    if (hasOtherNames(stat)) {
+      throw new LinkedFileRefusal();
+    }
+    return stat.size > maxBytes ? null : await handle.readFile();
+  } finally {
+    await handle.close();
+  }
+}
+
 /** At most `maxBytes` from the file's start; rejects with {@link LinkedFileRefusal} when it has more than one name. */
 export function readSingleLinkHead(absolute: string, maxBytes: number): Promise<Uint8Array> {
   return readInPlace(absolute, () => headThrough(absolute, maxBytes));

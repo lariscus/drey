@@ -34,6 +34,7 @@ import {
   READ_TOOLS,
   TASKS_LIST,
   UNTAGGED_READ_TOOLS,
+  forPdf,
   VAULT_EDIT,
   VAULT_READ,
   VAULT_WRITE,
@@ -60,6 +61,7 @@ import {
   VaultToolDeps,
   VaultWriteRule,
 } from './types';
+import { pdfPort } from './read-pdf';
 import { vaultDelete, vaultMove } from './move';
 import { checkMove, type MoveCheck } from './move-check';
 import { vaultEdit, vaultPropose, vaultWrite, type WriteContext } from './write';
@@ -104,7 +106,7 @@ export class VaultTools {
     const scope = new ToolScope(this.deps.vault, options ?? {});
     const ownFiles = scope.files.length > 0;
     if (scope.inScope.length === 0 && ownFiles) {
-      return [VAULT_READ, ...editToolsFor([VAULT_EDIT, VAULT_WRITE], options), VAULT_COMMENTS, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE].filter(
+      return [this.told(VAULT_READ), ...editToolsFor([VAULT_EDIT, VAULT_WRITE], options), VAULT_COMMENTS, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE].filter(
         (tool) => !(options?.exclude ?? []).includes(tool.name),
       );
     }
@@ -118,7 +120,13 @@ export class VaultTools {
       ...(include.tasks ? [TASKS_LIST] : []),
     ]
       .filter((tool) => !excluded.has(tool.name))
-      .map((tool) => (this.deps.documents === undefined ? tool : forDocuments(tool)));
+      .map((tool) => this.told(tool));
+  }
+
+  /** A tool with what it does besides on this host. */
+  private told(tool: McpToolDef): McpToolDef {
+    const read = pdfPort(this.deps) === null ? tool : forPdf(tool);
+    return this.deps.documents === undefined ? read : forDocuments(read);
   }
 
   /**
@@ -258,7 +266,7 @@ export class VaultTools {
       case 'vault_search':
         return await vaultSearch(deps, scope, args, write.signal);
       case 'vault_read':
-        return await vaultRead(deps, scope, args, write.given);
+        return await vaultRead(deps, scope, args, { ...(write.given === undefined ? {} : { given: write.given }), ...(write.signal === undefined ? {} : { signal: write.signal }) });
       case 'vault_edit':
         return await vaultEdit(write, args);
       case 'vault_propose':

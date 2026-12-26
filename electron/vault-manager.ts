@@ -29,7 +29,7 @@ import type { NoteHistoryStore } from '../packages/workspace/src/note-history/no
 import { NoteChangedError } from '../shared/note-changed';
 import { GuardedNoteWriter, type NoteWriteOutcome } from '../packages/workspace/src/note-history/guarded-note-writer';
 import { assertUtf8File, isOtherEncoding } from '../packages/workspace/src/note-history/other-encoding';
-import { readSingleLinkText } from '../packages/workspace/src/deny/single-link-read';
+import { readSingleLinkBytes, readSingleLinkText } from '../packages/workspace/src/deny/single-link-read';
 import type { NoteLocks } from '../packages/workspace/src/note-history/note-locks';
 import { copyWhole, putInFolder, removeMadeFolders } from '../packages/workspace/src/undo-made';
 import { OwnWriteLedger } from './own-write-ledger';
@@ -918,6 +918,11 @@ export class VaultManager {
     }
     const title = this.documentTitles?.(this.resolveVaultId(vaultId), relativePath, content) ?? null;
     return { content, modifiedMs, ...(title === null ? {} : { title }), ...(otherEncoding ? { otherEncoding: true as const } : {}) };
+  }
+
+  /** One file's bytes for the model's tools, null when it has more than `maxBytes`; like {@link readFile} with `singleLink`. */
+  readBytes(relativePath: string, vaultId: string, maxBytes: number): Promise<Uint8Array | null> {
+    return readSingleLinkBytes(this.resolveInVault(relativePath, vaultId), maxBytes);
   }
 
   /** Whether the file exists and is not UTF-8, so every text write of it is refused ({@link writeGuarded}). */

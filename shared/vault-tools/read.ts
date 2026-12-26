@@ -2,13 +2,15 @@
  * `vault_read` (ADR-0071): one file as numbered lines — whole when it is
  * short, otherwise a range, with a last line that says how to continue.
  * A file that is open in the editor is read as its tab shows it, unsaved
- * changes included.
+ * changes included. A PDF is read by its pages (`read-pdf.ts`).
  */
 import { isReadAsText } from '../external-document';
 import { splitSections } from '../heading-sections';
 import { isLinkedFileRefusal } from '../../packages/workspace/src/deny/linked-file';
 import { currentText } from './current-text';
 import type { GivenTexts } from './given';
+import { isPdfPath } from '../pdf-text';
+import { pdfPort, readPdf } from './read-pdf';
 import { ToolScope } from './scope';
 import { fail, McpToolResult, ok, refuse, VaultToolDeps } from './types';
 
@@ -54,10 +56,10 @@ export function sectionRange(
 }
 
 export async function vaultRead(
-  deps: Pick<VaultToolDeps, 'vault' | 'openDocs'>,
+  deps: Pick<VaultToolDeps, 'vault' | 'openDocs' | 'pdf'>,
   scope: ToolScope,
   args: Record<string, unknown>,
-  given?: GivenTexts,
+  { given, signal }: { readonly given?: GivenTexts; readonly signal?: AbortSignal } = {},
 ): Promise<McpToolResult> {
   const located = scope.locate(args['path'], args['vault']);
   if ('error' in located) {
@@ -67,6 +69,10 @@ export async function vaultRead(
   const refused = await scope.readRefusal(target.id, path);
   if (refused !== null) {
     return refuse(refused);
+  }
+  const pdf = isPdfPath(path) ? pdfPort(deps) : null;
+  if (pdf !== null) {
+    return readPdf(pdf, scope, { vault: target, path, chars: READ_MAX_CHARS }, args, signal);
   }
   if (!isReadAsText(path)) {
     return fail(`Error: ${path} is not a text file and cannot be read as one.`);
