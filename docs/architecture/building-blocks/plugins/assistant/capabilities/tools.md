@@ -105,9 +105,12 @@ Each of them has a file of its own that describes the tool for the model and for
 
 1. **A report never replaces a note.** A taken name is an error for the model, which then finds another one. If you type the name of a note, the text goes to its end, as an ordinary change with *Undo*.
 2. **It asks whatever the write rule says.** A new note that you asked for by its name follows the rule.
-3. **The text stands once in the chat note:** in the report's line while it waits, in the answer if you keep it there, in the vault once it is filed. The record of the call holds a mark in its place.
-4. **A turn that is stopped after the call keeps the report.** If Drey itself ends between the call and the end of the turn, the report is lost, since the chat note is written with the answer.
-5. **Whether a request means a report is up to the model.** Nothing checks it. *Save as note* files any answer without a model, over the same card.
+3. **No report is filed where a file acts later.** A page the model read could have written a prompt or an instruction, and the card does not show the text. So hidden folders, the folders of templates and prompts, and files such as `AGENTS.md` and `SKILL.md` are closed, also when you type the name yourself and also through a link (`filingState` in `shared/vault-tools/filing.ts`). `noteFiling` looks again when it writes.
+4. **The chat keeps the text until the note holds it on disk.** A note with typing you have not saved takes no report: the card asks you to save it first.
+5. **A closed place is not named.** A later model that may not read the folder hears only that you filed the report (`judgeReplay`).
+6. **The text stands once in the chat note:** in the report's line while it waits, in the answer if you keep it there, in the vault once it is filed. The record of the call holds a mark in its place.
+7. **A turn that is stopped after the call keeps the report.** If Drey itself ends between the call and the end of the turn, the report is lost, since the chat note is written with the answer.
+8. **Whether a request means a report is up to the model.** Nothing checks it. *Save as note* files any answer without a model, over the same card.
 
 ### Guides
 

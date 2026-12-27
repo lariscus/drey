@@ -87,7 +87,12 @@ export class ReportFiling {
       return { kind: 'moved', state };
     }
     const done = add ? await this.deps.filing.append(place, report.text, reads) : await this.deps.filing.create(place, report.text, reads);
-    return done.ok ? this.record({ chat, at }, { vaultId: place.vaultId, path: done.path }, add, done) : done.declined === true ? { kind: 'declined' } : { kind: 'failed', error: done.error };
+    if (!done.ok) {
+      return done.unsaved === true ? { kind: 'unsaved' } : done.declined === true ? { kind: 'declined' } : { kind: 'failed', error: done.error };
+    }
+    const there = { vaultId: place.vaultId, path: done.path };
+    // In the tab alone, the text could still be lost with it: the chat keeps its own.
+    return done.unsaved === true ? { kind: 'filed', place: there, added: add, unrecorded: true } : this.record({ chat, at }, there, add, done);
   }
 
   /** The note is written; a chat that cannot be told keeps the text, and the card says so. */

@@ -4,14 +4,14 @@
  * question ADR-0141 and ADR-0152 ask for. A section at the end of a note is mode `append`, a step he can take back, and
  * asked with the comparison where those rules say so. Mode `overwrite` is not reachable from here.
  */
-import type { FilingPlace, FilingReads, FilingResult, FilingStep, NoteFilingApi } from '../shared/plugin-api';
+import type { FilingPlace, FilingReads, FilingResult, FilingState, FilingStep, NoteFilingApi } from '../shared/plugin-api';
 import type { VaultStatus } from '../shared/ipc-api';
 import type { VaultAccess, VaultCallOptions, VaultTools } from '../shared/vault-tools';
 import { cleanPath } from '../shared/vault-tools';
 import { assistantVaultOptions } from './plugin-host';
 
 export interface NoteFilingDeps {
-  readonly tools: Pick<VaultTools, 'call' | 'filingFolders' | 'filingState'>;
+  readonly tools: Pick<VaultTools, 'call' | 'filingFolders' | 'filingState' | 'filingUnsaved'>;
   /** The rights of the workspaces as a reader with or without the flag reads them. */
   readonly access: (mayReadPrivate: boolean) => VaultAccess | undefined;
   readonly vaults: () => readonly VaultStatus[];
@@ -19,6 +19,14 @@ export interface NoteFilingDeps {
 
 /** How the vault tools begin what a model reads after the owner's no (`write-commit.ts`). */
 const DECLINED = 'the user declined';
+
+/** Why a place takes no text, in the words of the vault tools. */
+const REFUSED: Readonly<Record<FilingState, string>> = {
+  free: 'there is no note at this place',
+  taken: 'a note already exists at this place',
+  closed: 'no text is filed at this place',
+  invalid: 'this is no path of a note',
+};
 
 type Reader = Pick<FilingReads, 'mayReadPrivate'>;
 
@@ -47,6 +55,13 @@ export function noteFiling(deps: NoteFilingDeps): NoteFilingApi {
     return { ...assistantVaultOptions(scope, 'auto', { direct: true, ...(access === undefined ? {} : { access }) }), ...extra };
   };
   const write = async (place: FilingPlace, mode: 'create' | 'append', content: string, call: VaultCallOptions): Promise<FilingResult> => {
+    const state = await deps.tools.filingState(place, call);
+    if (state !== (mode === 'create' ? 'free' : 'taken')) {
+      return { ok: false, error: REFUSED[state] };
+    }
+    if (mode === 'append' && (await deps.tools.filingUnsaved(place))) {
+      return { ok: false, error: 'the note has changes that are not saved', unsaved: true };
+    }
     const steps: FilingStep[] = [];
     const path = cleanPath(place.path);
     const result = await deps.tools.call('vault_write', { vault: place.vaultId, path, mode, content }, {
@@ -58,7 +73,9 @@ export function noteFiling(deps: NoteFilingDeps): NoteFilingApi {
       return { ok: false, error, ...(error.startsWith(DECLINED) ? { declined: true as const } : {}) };
     }
     const step = steps.at(-1);
-    return { ok: true, path, ...(step === undefined ? {} : { step }) };
+    // He may have typed while the comparison stood: then the text joined the tab and is not saved.
+    const unsaved = mode === 'append' && (await deps.tools.filingUnsaved(place));
+    return { ok: true, path, ...(step === undefined ? {} : { step }), ...(unsaved ? { unsaved: true as const } : {}) };
   };
   return {
     folders: (reader) => deps.tools.filingFolders(options(reader, deps.vaults().map((vault) => vault.id))),

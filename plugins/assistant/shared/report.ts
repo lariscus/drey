@@ -32,6 +32,8 @@ export type ReportFiled =
   | { readonly kind: 'told'; readonly reads: ReportReads }
   /** He said no in the comparison that asks before a note is changed. */
   | { readonly kind: 'declined' }
+  /** The note's tab holds typing he has not saved: nothing was added. */
+  | { readonly kind: 'unsaved' }
   | { readonly kind: 'failed'; readonly error: string }
   | { readonly kind: 'gone' };
 

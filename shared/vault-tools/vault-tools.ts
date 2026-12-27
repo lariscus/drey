@@ -62,7 +62,7 @@ import {
 } from './types';
 import { vaultDelete, vaultMove } from './move';
 import { checkMove, type MoveCheck } from './move-check';
-import { filingFolders, filingState } from './filing';
+import { filingFolders, filingState, filingUnsaved, type FilingContext } from './filing';
 import type { FilingFolder, FilingPlace, FilingState } from '../plugin-api/note-filing';
 import { vaultEdit, vaultPropose, vaultWrite, type WriteContext } from './write';
 
@@ -156,12 +156,22 @@ export class VaultTools {
 
   /** The folders a call with `options` may write a new note into (`ctx.vault.filing`). */
   filingFolders(options: VaultCallOptions): Promise<FilingFolder[]> {
-    return filingFolders(this.deps.vault, this.writeContext(options).scope);
+    return filingFolders(this.filing(options));
   }
 
   /** What stands where a call with `options` would file a note. */
   filingState(place: FilingPlace, options: VaultCallOptions): Promise<FilingState> {
-    return filingState(this.deps.vault, this.writeContext(options).scope, place);
+    return filingState(this.filing(options), place);
+  }
+
+  /** Whether the note's open tab holds typing that is not saved. */
+  filingUnsaved(place: FilingPlace): Promise<boolean> {
+    return filingUnsaved(this.deps, place);
+  }
+
+  private filing(options: VaultCallOptions): FilingContext {
+    const { templates } = this.deps.getConfig();
+    return { vault: this.deps.vault, scope: this.writeContext(options).scope, patterns: templates === undefined ? [] : [templates.dir, templates.promptsDir] };
   }
 
   /**

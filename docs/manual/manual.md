@@ -921,6 +921,11 @@ private folder went into it, the card says so.
 **Save as note** under any other answer opens the same card for that answer. A long
 answer with headings shows the button below its text.
 
+No report goes where a file would act as an instruction later: into the folders of your
+templates and prompts, into a folder whose name begins with a dot, or into a file named `AGENTS.md`,
+`CLAUDE.md` or `SKILL.md`. The folder list leaves those folders out. If the note you add to has text you
+have not saved, save it first.
+
 Whether a request is one for a report is the model's judgment. If a report
 stands in the chat after all, use *Save as note*, or say *put it into a note*.
 

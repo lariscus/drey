@@ -1028,6 +1028,7 @@ export class ChatEngine {
                 ...(note !== null ? { documentPath: note.path } : {}),
                 closed: held.closed,
                 quoteClosed: held.quoteClosed,
+                filedOpen: held.filedOpen,
                 named: (turn, path) => label(path, held.vaultOf(turn, path)),
               },
             )

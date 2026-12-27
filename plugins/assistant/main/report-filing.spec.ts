@@ -39,7 +39,7 @@ async function world(notes: Record<string, string> = {}) {
   };
   const desk = (): ReportFiling => new ReportFiling({ store, filing, readsOf: async () => reads.now, activeVaultId: async () => 'v', untitled: () => 'Report', log: () => undefined });
   const at = { chat, at: { id: 'r-1' } };
-  return { vault, broken, reads, at, chat, desk, file: (path: string, extra = {}) => desk().file({ ...at, place: { vaultId: 'v', path }, add: false, told: NOTHING, ...extra }), turns: () => parseChatNote(files.get(chat)!).turns };
+  return { filing, vault, broken, reads, at, chat, desk, file: (path: string, extra = {}) => desk().file({ ...at, place: { vaultId: 'v', path }, add: false, told: NOTHING, ...extra }), turns: () => parseChatNote(files.get(chat)!).turns };
 }
 
 describe('filing a report from its card', () => {
@@ -73,6 +73,16 @@ describe('filing a report from its card', () => {
     expect(await w.file('a.md', { add: true })).toMatchObject({ kind: 'filed', added: true });
     expect(w.vault.get('a.md')).toBe(`His.\n${TEXT}`);
     expect(w.turns()[1]!.tool[1]).toMatchObject({ kind: 'written', path: 'a.md', vault: 'v', step: 's1', places: 2 });
+  });
+
+  it.each<[string, Partial<NoteFilingApi>, string]>([
+    ['refused because the note has unsaved typing', { append: async () => ({ ok: false, error: 'x', unsaved: true }) }, 'unsaved'],
+    ['added to the open tab alone', { append: async ({ path }) => ({ ok: true, path, unsaved: true }) }, 'filed'],
+  ])('the chat keeps the text while the note does not hold it on disk: %s', async (_what, api, kind) => {
+    const w = await world({ 'a.md': 'His.' });
+    Object.assign(w.filing, api);
+    expect(await w.file('a.md', { add: true })).toMatchObject({ kind });
+    expect(w.turns()[1]!.tool[0]).toMatchObject({ state: 'open', text: TEXT });
   });
 
   it('a closed folder he names is told', async () => {

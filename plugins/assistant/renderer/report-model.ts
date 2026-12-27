@@ -184,6 +184,9 @@ export class ReportModel {
       case 'declined':
         this.problem = t('assistant.report.declined');
         return;
+      case 'unsaved':
+        this.problem = t('assistant.report.unsaved');
+        return;
       case 'failed':
         this.problem = t('assistant.report.failed', { reason: done.error });
     }

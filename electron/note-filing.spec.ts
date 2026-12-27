@@ -62,6 +62,29 @@ describe('filing a text as a note', () => {
     }
   });
 
+  it.each(['.drey/prompts/owner-writing.md', '.DREY/memory/x.md', 'templates/prompts/x.md', 'Templates/x.md', '.claude/skills/x/SKILL.md', 'a/.git/x.md', 'AGENTS.md', 'docs/claude.md', 'x/Skill.md'])('files nothing where a file acts later: %s', async (path) => {
+    const { drey, api } = filing({ 'a.md': 'A\n' });
+    expect(await api.check({ vaultId: 'v', path }, READER)).toBe('closed');
+    expect(await api.create({ vaultId: 'v', path }, REPORT, READER)).toMatchObject({ ok: false });
+    expect(drey.onDisk(path)).toBeUndefined();
+  });
+
+  it('takes no path the look at the place calls invalid', async () => {
+    const { drey, api } = filing({ 'a.md': 'A\n' });
+    expect(await api.create({ vaultId: 'v', path: 'x./a.md' }, REPORT, READER)).toMatchObject({ ok: false });
+    expect(drey.onDisk('x./a.md')).toBeUndefined();
+  });
+
+  it('adds nothing to a note whose tab holds typing that is not saved', async () => {
+    const { drey, api } = filing({ 'a.md': 'His.\n' });
+    drey.tab('a.md', 'His.\ntyping');
+    for (const path of ['a.md', 'A.md']) {
+      drey.putOnDisk(path, 'His.\n');
+      expect(await api.append({ vaultId: 'v', path }, REPORT, PLAIN), path).toMatchObject({ ok: false, unsaved: true });
+    }
+    expect([drey.text('a.md'), drey.onDisk('a.md')]).toEqual(['His.\ntyping', 'His.\n']);
+  });
+
   it('says what stands at a place', async () => {
     const { api } = filing({ 'a.md': 'A\n' });
     const at = (path: string) => api.check({ vaultId: 'v', path }, READER);

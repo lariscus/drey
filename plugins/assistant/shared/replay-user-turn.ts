@@ -26,6 +26,8 @@ export interface UserTurnOptions {
   readonly closed?: (turn: number, path: string) => string | null;
   /** ADR-0141: whether the file the selection quoted into turn `turn` came from is refused to this turn's reader. */
   readonly quoteClosed?: (turn: number) => boolean;
+  /** ADR-0141: whether this turn's reader may read the note a report became; without an answer its place is not named. */
+  readonly filedOpen?: (vaultId: string, path: string) => boolean;
   /** The name the model reads a file of turn `turn` by in this call; null (or no option): its text is sent again whatever its length. */
   readonly named?: (turn: number, path: string) => string | null;
 }

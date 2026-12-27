@@ -18,8 +18,8 @@ export interface FilingPlace {
 }
 
 /**
- * What stands at a place: nothing (`free`), a note (`taken`), a folder no model may change or one of the app's own
- * (`closed`), or the path is no name a file can have (`invalid`).
+ * What stands at a place: nothing (`free`), a note (`taken`), a place no model may change, one of the app's own, or one whose
+ * files act later: hidden folders, templates, prompts, an agent's instruction files (`closed`), or the path is no name a file can have (`invalid`).
  */
 export type FilingState = 'free' | 'taken' | 'closed' | 'invalid';
 
@@ -40,8 +40,12 @@ export interface FilingStep {
   readonly after: string;
 }
 
-/** `error`: the refusal in the words of the vault tools; `declined`: it was the owner's no in the comparison. */
-export type FilingResult = { readonly ok: true; readonly path: string; readonly step?: FilingStep } | { readonly ok: false; readonly error: string; readonly declined?: true };
+/**
+ * `error`: the refusal in the words of the vault tools; `declined`: it was the owner's no in the comparison. `unsaved`: the
+ * note's tab holds typing that is not saved. On a refusal nothing was added; on `ok` the text may be in the tab alone, so
+ * whoever holds it keeps it.
+ */
+export type FilingResult = { readonly ok: true; readonly path: string; readonly step?: FilingStep; readonly unsaved?: true } | { readonly ok: false; readonly error: string; readonly declined?: true; readonly unsaved?: true };
 
 export interface NoteFilingApi {
   /** The folders of the workspace's vaults a note can be filed in, by vault and name. */

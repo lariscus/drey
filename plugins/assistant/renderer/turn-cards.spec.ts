@@ -34,7 +34,7 @@ describe("the Assistant's cards of a turn", () => {
     expect(web(chatTurn('user', 'When?'), chatTurn('assistant', 'At noon.'))).toEqual([]);
     const keep = (turn: ChatNoteTurn): unknown => web(chatTurn('user', 'When?'), turn)[0]?.render?.data;
     expect(keep(lacked([call('vault_read'), call('needs_web')]))).toEqual({ keep: false });
-    for (const did of [lacked([call('vault_edit')]), lacked([call('a_new_tool')]), lacked([{ kind: 'edit', path: 'a.md', applied: true }]), lacked([], { build: { ticket: 'T-1' } })]) {
+    for (const did of [lacked([call('vault_edit')]), lacked([call('a_new_tool')]), lacked([{ kind: 'edit', path: 'a.md', applied: true }]), lacked([{ kind: 'report', id: 'r', vault: 'v', path: 'a.md', text: 'T', state: 'open' }]), lacked([], { build: { ticket: 'T-1' } })]) {
       expect(keep(did)).toEqual({ keep: true });
     }
   });
