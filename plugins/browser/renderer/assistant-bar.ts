@@ -1,22 +1,26 @@
-/** The part of the toolbar that only a tab of the Assistant's has: what it does there, Continue and Stop. */
+/** The part of the toolbar that a tab has only where the Assistant may work: what it does there, Continue and Stop. */
 import type { MessageKey } from '../../../shared/i18n';
 import type { PluginI18nApi } from '../../../shared/plugin-api/renderer';
 import type { AssistantTabState, BrowserAssistantArgs } from '../shared/browser.js';
 import { iconSvg } from './icons.js';
 
-export const SIGN_TONE = { reading: 'working', waiting: 'needs-you', asking: 'needs-you', quiet: 'quiet' } as const satisfies Record<AssistantTabState, string>;
+export const SIGN_TONE = { reading: 'working', waiting: 'needs-you', asking: 'needs-you', quiet: 'quiet', using: 'working', released: 'quiet' } as const satisfies Record<AssistantTabState, string>;
 /** The tooltip of the sign, for the icon alone in a narrow pane too. */
 export const SIGN_TITLE = {
   reading: 'browser.assistant.uses',
   waiting: 'browser.assistant.waiting',
   asking: 'browser.assistant.asking',
   quiet: 'browser.assistant.quiet',
+  using: 'browser.assistant.uses_tab',
+  released: 'browser.assistant.may_use_tab',
 } as const satisfies Record<AssistantTabState, MessageKey>;
 const SIGN_TEXT = {
   reading: 'browser.assistant.reading',
   waiting: 'browser.assistant.waiting',
   asking: 'browser.assistant.asking',
   quiet: 'browser.assistant.quiet',
+  using: 'browser.assistant.uses_tab',
+  released: 'browser.assistant.may_use_tab',
 } as const satisfies Record<AssistantTabState, MessageKey>;
 
 const CONTINUE_TITLE = {
@@ -24,6 +28,8 @@ const CONTINUE_TITLE = {
   waiting: 'browser.assistant.continue',
   asking: 'browser.assistant.continue_asking',
   quiet: 'browser.assistant.continue_off',
+  using: 'browser.assistant.continue_off',
+  released: 'browser.assistant.continue_off',
 } as const satisfies Record<AssistantTabState, MessageKey>;
 
 export interface AssistantBar {
@@ -60,7 +66,7 @@ export function createAssistantBar(button: (icon: 'play' | 'square', title: stri
       goOn.dataset['tone'] = state === 'waiting' ? 'needs-you' : '';
       say(goOn, CONTINUE_TITLE[state]);
       stop.disabled = state === 'quiet';
-      say(stop, state === 'quiet' ? 'browser.assistant.stop_off' : 'browser.assistant.stop');
+      say(stop, state === 'quiet' ? 'browser.assistant.stop_off' : state === 'released' ? 'browser.assistant.end_release' : 'browser.assistant.stop');
     },
   };
 }

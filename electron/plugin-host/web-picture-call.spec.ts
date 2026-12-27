@@ -28,7 +28,7 @@ function call(options: ChatOptions = {}, enabled = true) {
   const web: WebPages = {
     pages: { fetch: async () => 'a page', open: async () => 'page', use: async () => 'used', askOwner: async () => '', hasTabs: false },
     own: { list: async () => ({ text: '', sent: false }), read: async () => ({ text: '', sent: false }) },
-    known: new KnownAddresses(),
+    use: { use: async () => ({ text: '', sent: false }) }, reads: { begin: () => undefined, answered: () => undefined, bring: () => undefined }, known: new KnownAddresses(),
     pictures: { find: () => 'Error: none', show: async () => '', fetched: (chat) => (chat === 'chats/a.md' ? picture : null) },
   };
   const vaultManager = { listVaults: () => [{ id: 'v', name: 'Notes', path: '/v', exists: true, active: true }], getActiveVaultId: () => 'v' };

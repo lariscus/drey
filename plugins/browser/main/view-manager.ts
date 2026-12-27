@@ -18,7 +18,7 @@ import type {
 import { acceptLanguagesOf } from './accept-languages.js';
 import { isAllowedAddress, isAllowedNavigation } from './allowed-address.js';
 import { contextMenuItems, type MenuText } from './context-menu.js';
-import type { TabStore } from './tab-store.js';
+import type { OwnTabsWork, TabStore } from './tab-store.js';
 
 /**
  * Owns one `WebContentsView` per in-editor browser tab (ADR-0042; the
@@ -62,6 +62,8 @@ export class BrowserViewManager {
   private readonly entries = new Map<BrowserTabId, Entry>();
   /** Tabs whose pages are not in the owner's own store. */
   private otherStore: { readonly holds: (tabId: BrowserTabId) => boolean; readonly store: TabStore } | null = null;
+  /** The Assistant's work in the owner's own tabs. */
+  private ownWork: OwnTabsWork | null = null;
   private win: BrowserWindow | null = null;
   /** True while the window is blurred / minimized / hidden -- every view is forced hidden. */
   private windowObscured = false;
@@ -119,6 +121,11 @@ export class BrowserViewManager {
     this.otherStore = { holds, store };
   }
 
+  /** Said before the first tab is made. */
+  useOwnWork(work: OwnTabsWork): void {
+    this.ownWork = work;
+  }
+
   /** `url` null: whoever makes the tab loads its page. */
   create(tabId: BrowserTabId, url: string | null): void {
     if (this.entries.has(tabId)) {
@@ -161,6 +168,8 @@ export class BrowserViewManager {
       if (store !== null) {
         view.setBounds(UNSEEN);
         store.opened(tabId, view.webContents);
+      } else {
+        this.ownWork?.opened(tabId, view.webContents);
       }
       if (url === null) {
         return;
@@ -173,7 +182,7 @@ export class BrowserViewManager {
     } catch (err) {
       // Roll back a half-created view so it can never leak.
       this.entries.delete(tabId);
-      store?.closed(tabId);
+      (store ?? this.ownWork)?.closed(tabId);
       try {
         if (view) {
           win.contentView.removeChildView(view);
@@ -194,7 +203,7 @@ export class BrowserViewManager {
       return;
     }
     this.entries.delete(tabId);
-    this.storeOf(tabId)?.closed(tabId);
+    this.workOf(tabId)?.closed(tabId);
     try {
       (this.win ?? this.getMainWindow())?.contentView.removeChildView(entry.view);
     } catch {
@@ -233,7 +242,7 @@ export class BrowserViewManager {
 
   navigate(tabId: BrowserTabId, url: string): void {
     if (this.entries.has(tabId) && isAllowedAddress(url)) {
-      this.storeOf(tabId)?.usedByOwner(tabId);
+      this.workOf(tabId)?.usedByOwner(tabId);
       this.load(tabId, url);
     }
   }
@@ -241,7 +250,7 @@ export class BrowserViewManager {
   goBack(tabId: BrowserTabId): void {
     const wc = this.entries.get(tabId)?.view.webContents;
     if (wc?.navigationHistory.canGoBack()) {
-      this.storeOf(tabId)?.usedByOwner(tabId);
+      this.workOf(tabId)?.usedByOwner(tabId);
       wc.navigationHistory.goBack();
     }
   }
@@ -249,7 +258,7 @@ export class BrowserViewManager {
   goForward(tabId: BrowserTabId): void {
     const wc = this.entries.get(tabId)?.view.webContents;
     if (wc?.navigationHistory.canGoForward()) {
-      this.storeOf(tabId)?.usedByOwner(tabId);
+      this.workOf(tabId)?.usedByOwner(tabId);
       wc.navigationHistory.goForward();
     }
   }
@@ -258,6 +267,7 @@ export class BrowserViewManager {
     const contents = this.entries.get(tabId)?.view.webContents;
     const store = this.storeOf(tabId);
     if (store === null) {
+      this.ownWork?.pausedByOwner(tabId);
       contents?.reload();
     } else {
       store.usedByOwner(tabId);
@@ -310,6 +320,11 @@ export class BrowserViewManager {
 
   private storeOf(tabId: BrowserTabId): TabStore | null {
     return this.otherStore?.holds(tabId) === true ? this.otherStore.store : null;
+  }
+
+  /** Who works in the tab beside the owner. */
+  private workOf(tabId: BrowserTabId): Pick<TabStore, 'closed' | 'usedByOwner' | 'worksIn'> | null {
+    return this.storeOf(tabId) ?? this.ownWork;
   }
 
   /** A bad address surfaces as a did-fail-load event, not as a throw. */
@@ -386,7 +401,7 @@ export class BrowserViewManager {
   private wireSecurity(tabId: BrowserTabId, wc: WebContents): void {
     let inputAt = -Infinity;
     wc.on('input-event', (_event, input) => {
-      if (OWNER_INPUT.has(input.type) && this.storeOf(tabId)?.worksIn(tabId) !== true) {
+      if (OWNER_INPUT.has(input.type) && this.workOf(tabId)?.worksIn(tabId) !== true) {
         inputAt = Date.now();
       }
     });
@@ -400,6 +415,9 @@ export class BrowserViewManager {
     wc.on('will-redirect', guard);
     wc.on('will-frame-navigate', guard);
     wc.setWindowOpenHandler(({ url, postBody }) => {
+      if (this.storeOf(tabId) === null && this.ownWork?.takesWindow(tabId, { url, posts: postBody !== undefined }) === true) {
+        return { action: 'deny' }; // the Assistant's press asked for it: no tab he did not release
+      }
       if (/^https?:/i.test(url) && postBody === undefined && this.storeOf(tabId)?.leadsHere(tabId) === true) {
         void wc.loadURL(url).catch(() => undefined);
       } else if (/^https?:/i.test(url)) {

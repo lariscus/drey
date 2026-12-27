@@ -2,15 +2,18 @@
  * The fields and buttons of a page, for a model that works with it. Each gets a name, and this world keeps which element
  * it is: a page that is gone takes its names along, and none ever comes to mean another element. No frame is entered.
  */
-import type { Control, ControlKind, Listed } from '../../shared/controls.js';
+import type { Control, ControlKind, LinksAs, Listed, PageLink } from '../../shared/controls.js';
 import { visible } from '../../shared/plain-text.js';
 import { BesidesOf } from './besides.js';
 import { attribute, childrenOf, collapsed, elementAbove, findIn, htmlOf, matches, rootOf, shadowOf, tagOf } from './dom.js';
 import { isShown, textBelow } from './words.js';
+import { withLines } from './same-words.js';
 import { isSecret } from './secret.js';
+import { hearTyping, isWritten } from './written.js';
 import { Typed } from './typed.js';
 
 const MOST_CONTROLS = 200;
+const MOST_LINKS = 200;
 const MOST_OPTIONS = 1000;
 /** What is longer is never shown to him cut: it is not used then. */
 const LABEL = 500;
@@ -135,8 +138,8 @@ function formIn(seen: Seen, element: Element): number | null {
   return form === null ? null : seen.forms.indexOf(form);
 }
 
-function facts(id: string, element: Element, seen: Seen): Control | null {
-  const kind = kindOf(element);
+function facts(id: string, element: Element, seen: Seen, pressable: boolean): Control | null {
+  const kind = kindOf(element) ?? (pressable ? 'button' : null);
   const drawn = kind !== null && shownPart(element) !== null;
   if (!drawn && (kind === null || kind === 'button') && !BesidesOf.isOne(element)) {
     return null;
@@ -160,6 +163,7 @@ function facts(id: string, element: Element, seen: Seen): Control | null {
     ...(names.length === 0 ? {} : { names }),
     ...(shown === undefined ? {} : { shown }),
     now,
+    ...(kind !== 'button' && isWritten(element, textIn(element)) ? { touched: true as const } : {}),
     ...(long || (kind === 'choice' && now.length > LABEL) ? { long: true as const } : {}),
     ...(kind === 'choice' ? { options: optionsOf(element).slice(0, MOST_OPTIONS).map(labelOfOption) } : {}),
     ...(group === null ? {} : { group }),
@@ -192,8 +196,22 @@ export function controlOf(id: string): Element | null {
   return element !== undefined && element.isConnected ? element : null;
 }
 
+/** Where a link leads on this site; 'here' for one that only a script of the page gives a meaning; null: none, or to elsewhere. */
+function leadsTo(element: Element): string | null {
+  const href = matches(element, 'a[href], area[href]') && kindOf(element) === null ? attribute(element, 'href') : null;
+  if (href === null || !URL.canParse(href, document.baseURI)) {
+    return null;
+  }
+  const url = new URL(href, document.baseURI);
+  if (url.protocol === 'javascript:' || (href.includes('#') && url.href.split('#')[0] === location.href.split('#')[0])) {
+    return 'here';
+  }
+  return url.origin === location.origin && url.username === '' && url.password === '' ? url.href : null;
+}
+
 /** The page's controls as they are now; a new one is named by the next number from `next`, one that has a name keeps it. */
-export function listControls(next: number): Listed {
+export function listControls(next: number, linksAs?: LinksAs): Listed {
+  hearTyping(textIn);
   const typed = Typed.of();
   if (typed === null) {
     return { controls: [], besides: [], cut: [] };
@@ -201,10 +219,28 @@ export function listControls(next: number): Listed {
   const names = new Map([...known()].map(([id, element]) => [element, id]));
   const seen: Seen = { typed, forms: [], besides: new BesidesOf() };
   const controls: Control[] = [];
+  const links: PageLink[] = [];
+  const listed = new Set<string>();
+  const name = (id: string, element: Element): void => {
+    if (!names.has(element)) {
+      known().set(id, element);
+      next += 1;
+    }
+  };
   const left = new Set<number | null>();
   for (const element of below(childrenOf(htmlOf()))) {
     const id = names.get(element) ?? `c${next}`;
-    const control = facts(id, element, seen);
+    const leads = linksAs === undefined ? null : leadsTo(element);
+    if (leads !== null && leads !== 'here' && linksAs === 'opened') {
+      // Of an address that is listed every link is: one of them may say what the others do not.
+      if ((links.length < MOST_LINKS || listed.has(leads)) && shownPart(element) !== null) {
+        listed.add(leads);
+        links.push({ id, label: wordsOf(element, 'button', typed).label, address: leads });
+        name(id, element);
+      }
+      continue;
+    }
+    const control = facts(id, element, seen, leads !== null);
     if (control === null || (control.kind === 'button' && elementAbove(element) !== null && isInButton(element))) {
       continue;
     }
@@ -214,13 +250,10 @@ export function listControls(next: number): Listed {
       }
       continue;
     }
-    if (!names.has(element)) {
-      known().set(id, element);
-      next += 1;
-    }
+    name(id, element);
     controls.push(control);
   }
-  return { controls, besides: seen.besides.all(seen.forms.map(goesOut)), cut: [...left] };
+  return { controls: withLines(controls, controlOf, typed), besides: seen.besides.all(seen.forms.map(goesOut)), cut: [...left], ...(linksAs === 'opened' ? { links } : {}) };
 }
 
 /** A page often nests one button in another: the outer one is meant. */

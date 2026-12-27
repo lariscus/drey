@@ -8,7 +8,7 @@
  * `src/app/conversation/`), handed in as `t`.
  */
 import type { MessageKey, MessageParams } from '../../../../shared/i18n';
-import { readsOwnTabs, WEB_PAGE_OPEN_TOOL_NAME, WEB_PAGE_USE_TOOL_NAME, WEB_TAB_READ_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../../../shared/web-tab-tools';
+import { readsOwnTabs, WEB_PAGE_OPEN_TOOL_NAME, WEB_PAGE_USE_TOOL_NAME, WEB_TAB_READ_TOOL_NAME, WEB_TAB_USE_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../../../shared/web-tab-tools';
 import { PICTURE_NOT_SHOWN, WEB_PICTURE_TOOL_NAME } from '../../../../shared/web-picture-tool';
 import { pagesShown } from '../../../../shared/pdf-text';
 import { summarizeArguments } from '../../../../shared/conversation';
@@ -54,6 +54,7 @@ const ICONS: Readonly<Record<string, string>> = {
   [WEB_PAGE_USE_TOOL_NAME]: 'globe',
   [WEB_TABS_LIST_TOOL_NAME]: 'globe',
   [WEB_TAB_READ_TOOL_NAME]: 'globe',
+  [WEB_TAB_USE_TOOL_NAME]: 'globe',
   question: 'message-square',
   guide_read: 'book-open',
   owner_skill_read: 'book-open',
@@ -94,6 +95,7 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
   [WEB_PAGE_USE_TOOL_NAME]: 'conversation.step.verb.used_page',
   [WEB_TABS_LIST_TOOL_NAME]: 'conversation.step.verb.listed_tabs',
   [WEB_TAB_READ_TOOL_NAME]: 'conversation.step.verb.read_tab',
+  [WEB_TAB_USE_TOOL_NAME]: 'conversation.step.verb.used_tab',
   question: 'conversation.step.verb.asked',
   guide_read: 'conversation.step.verb.read_guide',
   owner_skill_read: 'conversation.step.verb.read_skill',
@@ -134,6 +136,7 @@ const SUMMARY: Readonly<Record<string, MessageKey>> = {
   [WEB_PAGE_USE_TOOL_NAME]: 'conversation.step.summary.web_page_use',
   [WEB_TABS_LIST_TOOL_NAME]: 'conversation.step.summary.web_tabs_list',
   [WEB_TAB_READ_TOOL_NAME]: 'conversation.step.summary.web_tab_read',
+  [WEB_TAB_USE_TOOL_NAME]: 'conversation.step.summary.web_tab_use',
   question: 'conversation.step.summary.question',
   guide_read: 'conversation.step.summary.guide_read',
   owner_skill_read: 'conversation.step.summary.skill_read',

@@ -1,5 +1,5 @@
 import * as fs from 'node:fs';
-import { app, type BrowserWindow } from 'electron';
+import { app, type BrowserWindow, powerMonitor } from 'electron';
 import * as path from 'node:path';
 import { CommentDocumentRegistry } from '../shared/comment-documents';
 import { companionSignature, sameAuthor } from '../shared/review';
@@ -30,9 +30,12 @@ import type { ClientCertificateDoor } from './client-certificates';
 import { KnownAddresses } from './web-tabs/known-addresses';
 import { OwnTabs } from './web-tabs/own-tabs';
 import { OpenedPages } from './web-tabs/opened-pages';
+import { OwnTabsUse } from './web-tabs/own-tabs-use';
 import { PageReading, plainReading } from './web-tabs/page-reading';
+import { ReadTabs } from './web-tabs/read-tabs';
 import { WebPictures } from './web-tabs/web-pictures';
 import { siteGate } from './web-tabs/sites';
+import { TabReleases } from './web-tabs/tab-releases';
 import { WebTabs } from './web-tabs/web-tabs';
 import { NoteManager } from './note-manager';
 import { OwnWriteLedger } from './own-write-ledger';
@@ -373,7 +376,11 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     blocked: () => blockedSites.list(),
     dreyPorts: () => dreyPorts(serviceHomeOf(), [mcpHttp.activePort]),
   });
-  const webTabs = new WebTabs((address) => sites.check(address), (address) => sites.checkTab(address));
+  const releases = new TabReleases();
+  powerMonitor.on('resume', () => releases.networkOver());
+  const webTabs = new WebTabs((address) => sites.check(address), (address) => sites.checkTab(address), releases);
+  const reads = new ReadTabs();
+  const ownTabs = new OwnTabs({ check: (address) => sites.checkTab(address), tabs: webTabs, reads });
   const known = new KnownAddresses();
   const opened = new OpenedPages();
   const assistantToolbox = new AssistantToolbox(
@@ -382,7 +389,9 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     (request, signal) => deps.toolApprovalBridge.request(request, signal),
     {
       pages: new PageReading({ check: (address) => sites.check(address), tabs: webTabs, plain: plainReading(sites, pdfs), known, opened }),
-      own: new OwnTabs({ check: (address) => sites.checkTab(address), tabs: webTabs }),
+      own: ownTabs,
+      use: new OwnTabsUse({ check: (address) => sites.checkTab(address), tabs: webTabs, own: ownTabs, releases, reads }),
+      reads,
       known,
       pictures: new WebPictures({ sites, opened, maker: pictures.maker }),
     },

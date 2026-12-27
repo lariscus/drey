@@ -73,6 +73,48 @@ describe('the card of a page that needs him', () => {
     vi.unstubAllGlobals();
   });
 
+  it('asks for a release with what it means, and the reason is the only text of the model', () => {
+    const release = (more: object, site: string): Element => {
+      const [card] = liveCards({ id: 'a#t1', tools: [tool({ ...waiting, site, need: { id: 'n1', kind: 'release', release: { title: '<b>My trip</b>', reason: 'I have to open "Change booking".', ...more } } })] });
+      return pageCardRenderer({ i18n } as unknown as DreyPluginApi, []).draw(card!, {} as ConversationCardContext).node;
+    };
+    const foreign = release({}, 'ferries.example');
+    expect(foreign.querySelector('.target-card-title')?.textContent).toBe('Let the Assistant use this tab?ferries.example');
+    expect(textsOf(foreign)).toEqual(['Tab', '<b>My trip</b>', 'Its reason', 'I have to open "Change booking".', 'Does then', 'Opens pages of this site', 'Still asks', 'Before it fills in or presses', 'Ends', 'When the tab leaves this site or closes, with Stop, and with this chat']);
+    expect([...foreign.querySelectorAll('button')].map((one) => one.textContent)).toEqual(['Deny', 'Allow']);
+    const app = release({ port: 4300 }, 'localhost:4300');
+    expect(app.querySelector('.target-card-title')?.textContent).toBe('Let the Assistant do everything in this app?localhost:4300');
+    expect(textsOf(app).slice(0, 4)).toEqual(['Runs on', 'This computer, port 4300', 'Does then', 'Everything in this app without asking, also send, change and delete']);
+    expect([...app.querySelectorAll('button')].map((one) => one.textContent)).toEqual(['Deny', 'Allow everything here']);
+  });
+
+  it('lets him say that an address in his network is his own app, off at first, and says what that means before he allows it', () => {
+    const invoke = vi.fn(async () => true);
+    const [card] = liveCards({ id: 'a#t1', tools: [tool({ ...waiting, site: '192.168.1.20:8080', need: { id: 'n1', kind: 'release', release: { title: 'Planner', reason: 'x', network: true } } })] });
+    const { node } = pageCardRenderer({ i18n, backend: { invoke } } as unknown as DreyPluginApi, []).draw(card!, {} as ConversationCardContext);
+    document.body.append(node); // a tick tells of its change only where it stands in the page
+    const tick = node.querySelector('input')!;
+    const allow = node.querySelectorAll('button')[1]!;
+    expect([node.querySelector('label')?.textContent, tick.checked, allow.textContent]).toEqual(['This is my own app', false, 'Allow']);
+    expect(textsOf(node).slice(0, 4)).toEqual(['Runs on', 'Your network', 'Tab', 'Planner']);
+    tick.click();
+    expect([node.querySelector('b')?.textContent, allow.textContent]).toEqual(['Let the Assistant do everything in this app?', 'Allow everything here']);
+    expect(textsOf(node).slice(0, 4)).toEqual(['Runs on', 'Your network', 'Does then', 'Everything in this app without asking, also send, change and delete']);
+    expect(textsOf(node)).toContain('When the tab leaves this site or closes, with Stop, and with this chat');
+    tick.click();
+    expect(textsOf(node)).toContain('Before it fills in or presses');
+    tick.click();
+    allow.click();
+    expect(invoke.mock.calls).toEqual([['chat:pageAnswer', { need: 'n1', answer: 'own-app' }]]);
+    node.remove();
+  });
+
+  it('shows the whole address before a page opens', () => {
+    const node = draw({ fields: [], button: null, opens: { address: 'https://ferries.example/x?d=4812', label: 'Delete' } });
+    expect(node.querySelector('b')?.textContent).toBe('Open this page?');
+    expect(textsOf(node)).toEqual(['Link', 'Delete', 'Address', 'https://ferries.example/x?d=4812']);
+  });
+
   it('hands his press to the main side once', () => {
     const invoke = vi.fn(async () => true);
     const api = { backend: { invoke }, i18n: { t: (key: string) => (strings as Record<string, string>)[key] } } as unknown as DreyPluginApi;

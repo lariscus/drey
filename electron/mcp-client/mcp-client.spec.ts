@@ -19,7 +19,7 @@ import { KnownAddresses } from '../web-tabs/known-addresses';
 import type { PageReading } from '../web-tabs/page-reading';
 
 /** Pages without a browser: only how they are asked for matters here. */
-const pagesFrom = (fetch: PageReading['fetch']): WebPages => ({ pages: { fetch, open: fetch, use: async () => 'used', askOwner: async () => 'asked', hasTabs: false }, own: { list: async () => ({ text: '', sent: false }), read: async () => ({ text: '', sent: false }) }, known: new KnownAddresses(), pictures: { find: () => 'Error: none', show: async () => '', fetched: () => null } });
+const pagesFrom = (fetch: PageReading['fetch']): WebPages => ({ pages: { fetch, open: fetch, use: async () => 'used', askOwner: async () => 'asked', hasTabs: false }, own: { list: async () => ({ text: '', sent: false }), read: async () => ({ text: '', sent: false }) }, use: { use: async () => ({ text: '', sent: false }) }, reads: { begin: () => undefined, answered: () => undefined, bring: () => undefined }, known: new KnownAddresses(), pictures: { find: () => 'Error: none', show: async () => '', fetched: () => null } });
 
 /**
  * The assistant's external tools (milestone 63, ADR-0063): the MCP client

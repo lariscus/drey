@@ -5,7 +5,7 @@
  * guard; a view's layout is checked and clamped again by the host when it is kept (`viewProposals.keep`).
  */
 import type { ConversationCard, SdkTaskRecord } from '../../../shared/plugin-api/renderer';
-import type { PageBeside, PageSend, WebTabNeedKind } from '../../../shared/plugin-api/web-tabs';
+import type { PageBeside, PageSend, TabReleaseAsk, WebTabNeedKind } from '../../../shared/plugin-api/web-tabs';
 import type { WaitingPicture } from '../../../shared/conversation';
 import type { ChatAnswerMeta, ChatContextEntry, ChatContextStatus, ChatQuestionMeta, ChatViewMeta } from '../shared/chat-note.js';
 import type { CardState } from './chat-questions.js';
@@ -55,6 +55,8 @@ export interface PageCardData {
   readonly site: string;
   /** With `send`. */
   readonly send?: PageSend;
+  /** With `release`. */
+  readonly release?: TabReleaseAsk;
 }
 /** `error`: why the model failed; absent: the tool rounds were used up. */
 export interface GoOnData {
@@ -80,12 +82,13 @@ const isQuestion = (value: unknown): value is ChatQuestionMeta =>
   isObject(value) && isString(value['q']) && isStrings(value['options']) && (value['recommended'] === undefined || isIndex(value['recommended']));
 const isAnswer = (value: unknown): value is ChatAnswerMeta =>
   isObject(value) && isString(value['q']) && Array.isArray(value['ticks']) && value['ticks'].every(isIndex) && (value['own'] === undefined || isString(value['own']));
-const NEEDS = new Set(['check', 'sign-in', 'refused', 'taken', 'asked', 'signed-in', 'send']);
+const NEEDS = new Set(['check', 'sign-in', 'refused', 'taken', 'asked', 'signed-in', 'send', 'release']);
 const isField = (value: unknown): value is PageSend['fields'][number] => isObject(value) && isString(value['label']) && isString(value['value']) && typeof value['typed'] === 'boolean';
 const isBeside = (value: unknown): value is PageBeside => isObject(value) && isString(value['label']) && isString(value['value']);
 const isTextOrNone = (value: unknown): boolean => value === undefined || isString(value);
 const isSend = (value: unknown): value is PageSend =>
-  isObject(value) && listOf(value['fields'], isField) && (value['button'] === null || isString(value['button'])) && isTextOrNone(value['buttonName']) && isTextOrNone(value['to']) && (value['also'] === undefined || listOf(value['also'], isBeside));
+  isObject(value) && listOf(value['fields'], isField) && (value['button'] === null || isString(value['button'])) && isTextOrNone(value['buttonName']) && isTextOrNone(value['to']) && (value['opens'] === undefined || (isObject(value['opens']) && isString(value['opens']['address']) && isTextOrNone(value['opens']['label']))) && (value['also'] === undefined || listOf(value['also'], isBeside));
+const isRelease = (value: unknown): value is TabReleaseAsk => isObject(value) && isString(value['title']) && isString(value['reason']) && (value['port'] === undefined || isIndex(value['port'])) && (value['network'] === undefined || value['network'] === true);
 const CARD_STATES = new Set(['open', 'answered', 'closed']);
 
 /** Each renderer's check: the data as its shape, or null where it is not. */
@@ -98,7 +101,7 @@ const CHECKS = {
   question: (d: Fields): d is Fields & QuestionData =>
     isString(d['group']) && listOf(d['questions'], isQuestion) && isIndex(d['qi']) && d['qi'] < (d['questions'] as unknown[]).length && CARD_STATES.has(String(d['state'])) && (d['answer'] === undefined || isAnswer(d['answer'])),
   web: (d: Fields): d is Fields & WebCardData => typeof d['keep'] === 'boolean',
-  page: (d: Fields): d is Fields & PageCardData => isString(d['need']) && NEEDS.has(String(d['kind'])) && isString(d['site']) && (d['kind'] === 'send' ? isSend(d['send']) : true),
+  page: (d: Fields): d is Fields & PageCardData => isString(d['need']) && NEEDS.has(String(d['kind'])) && isString(d['site']) && (d['kind'] !== 'send' || isSend(d['send'])) && (d['kind'] !== 'release' || isRelease(d['release'])),
   picture: (d: Fields): d is Fields & PictureCardData =>
     ['id', 'picture', 'page', 'site', 'caption', 'note'].every((name) => isString(d[name])) && ['author', 'licence', 'heading'].every((name) => d[name] === undefined || isString(d[name])),
   goOn: (d: Fields): d is Fields & GoOnData => d['error'] === undefined || isString(d['error']),

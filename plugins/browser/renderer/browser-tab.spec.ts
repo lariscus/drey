@@ -241,6 +241,18 @@ describe("the toolbar of the Assistant's tab", () => {
     expect([button('Nothing here waits for you').disabled, button('The Assistant is not working here').disabled, button('Point at an element').disabled]).toEqual([true, true, false]);
   });
 
+  it('says in a tab he released that the Assistant uses it or may, takes nothing from him, and ends the release', () => {
+    const own = (value: string | null): void => store.reduce({ tabId: AT, kind: 'assistant', state: value } as BrowserEvent);
+    own('using');
+    expect([bar.querySelector('.drey-browser-sign')?.textContent, button('Back').disabled, button('Reload').disabled]).toEqual(['Assistant uses this tab', true, true]);
+    own('released');
+    expect([bar.querySelector('.drey-browser-sign')?.textContent, button('Back').disabled, button('Point at an element').disabled]).toEqual(['Assistant may use this tab', false, false]);
+    button('End the release of this tab').click();
+    expect(asked).toEqual([{ tabId: AT, action: 'stop' }]);
+    own(null);
+    expect(bar.querySelector<HTMLElement>('.drey-browser-sign')?.hidden).toBe(true);
+  });
+
   it('has no such part in a tab of his own', () => {
     expect([...host.querySelectorAll<HTMLElement>('.drey-browser-sign, button[title="Stop the Assistant"]')].every((node) => node.hidden)).toBe(true);
   });

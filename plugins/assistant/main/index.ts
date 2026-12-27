@@ -422,7 +422,7 @@ const plugin: MainPluginModule = {
     // ADR-0177: what the owner said on the card of a page that waits; false: it waits no more.
     ctx.ipc.handle('chat:pageAnswer', (payload) => {
       const { need, answer } = (payload ?? {}) as { need?: unknown; answer?: unknown };
-      return typeof need === 'string' && (answer === 'continue' || answer === 'skip') && ctx.webTabs.answer(need, answer);
+      return typeof need === 'string' && (answer === 'continue' || answer === 'skip' || answer === 'own-app') && ctx.webTabs.answer(need, answer);
     });
     // ADR-0190: an answer as it may stand in a note; null: it would load something from the web.
     ctx.ipc.handle('chat:noteText', (payload) => {

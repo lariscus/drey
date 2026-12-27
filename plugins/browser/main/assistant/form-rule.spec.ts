@@ -15,6 +15,17 @@ const beside = (kind: Beside['kind'], label: string, value = '', more: Partial<B
 const besides = (items: readonly Beside[], more: Partial<Besides> = {}): Partial<Listed> => ({ besides: [{ form: 0, to: SITE, posts: false, items, ...more }] });
 const unasked = (one: UsePlan, own: (text: string) => boolean = () => false): boolean => isSearch(one, { own }, SITE);
 
+it('a button in a list is named with its line, and is another one once the line is', () => {
+  const button = (row: string): Control => control('c1', 'button', 'Delete', { row });
+  const before = plan([button('Bicycle lock')], {}, 'c1');
+  expect(sendOf(before, SITE).button).toBe('Delete, Bicycle lock');
+  expect([isFilled(before, before), isFilled(before, plan([button('Sun cream')], {}, 'c1'))]).toEqual([true, false]);
+  const sum = (row: string): UsePlan => plan([ADULTS, { ...button(row), label: 'Update' }], { c2: '2' }, 'c1');
+  expect(isFilled(sum('1 euro'), { ...sum('2 euro'), form: [{ ...ADULTS, now: '2' }] })).toBe(true);
+  // Filling it in marks it as filled in here.
+  expect(isFilled(sum('1 euro'), { ...sum('2 euro'), form: [{ ...ADULTS, now: '2', touched: true }] })).toBe(true);
+});
+
 describe('what a call may name', () => {
   const faultIn = (list: Listed, fill: readonly (readonly [string, string])[], press: string | null = null): string | undefined => {
     const made = planIn(list, fill, press);

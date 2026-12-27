@@ -9,7 +9,7 @@ Element.prototype.getBoundingClientRect = () => new DOMRect(10, 10, 100, 20);
 };
 (globalThis as { CSS?: unknown }).CSS ??= { escape: (text: string) => text };
 
-let page: { list(next: number): Listed; fill(id: string, value: string): Filling };
+let page: { list(next: number, linksAs?: 'opened' | 'pressed'): Listed; fill(id: string, value: string): Filling; holds(id: string, value: string): boolean };
 beforeAll(async () => {
   await import('./using.js');
   page = (globalThis as unknown as { dreyUsing: typeof page }).dreyUsing;
@@ -33,10 +33,29 @@ describe('the fields and buttons of a page', () => {
     '<input type="password">', '<input autocomplete="cc-number">', '<input aria-label="Card number">', '<input name="card_number">', '<input name="cvc">', '<label>IBAN <input></label>',
     '<input autocomplete="one-time-code">', '<input placeholder="Passwort">', '<label>Kreditkarte <input type="number"></label>',
     ...['Verification code', 'Bestätigungscode', 'SMS code', 'Authenticator code', 'Code from your app', '2FA', 'Access code', 'Zugangscode', 'Freischaltcode', 'Geheimzahl', 'Kontonummer', 'Account number', 'Card no.', 'Kartennr.',
-      'Expiry date', 'Gültig bis', 'BIC', 'Pаssword', 'Passw\u00adord', 'Mot de passe', 'Social security number', 'Sort code', 'Name on card'].map((label) => `<label>${label} <input></label>`),
+      'Expiry date', 'Gültig bis', 'BIC', 'Pаssword', 'Passw\u00adord', 'Mot de passe', 'Social security number', 'Sort code', 'Name on card',
+      'API key', 'Client secret', 'Recovery code', 'Access token', 'Token', 'Backup codes', 'Wiederherstellungsschlüssel', 'Security question answer', 'Zahlungsmittel', 'Payment method', 'Private key', 'Geheimer Schlüssel', 'Zugangsdaten', 'Seed phrase', 'Sicherheitsfrage', 'License key', 'Clave'].map((label) => `<label>${label} <input></label>`),
   ])('tells that %s is his alone, and never what stands in it', (html) => {
     const [field] = listOf(html.replace('<input', '<input value="4711"'));
     expect([field?.secret, field?.now]).toEqual([true, '***']);
+  });
+
+  it.each(['Keywords', 'Item', 'Postcode', 'Note to the crew', 'Booking reference', 'Zahl der Personen'])('are not his alone for a plain word: %s', (label) => {
+    expect(listOf(`<label>${label} <input value="x"></label>`)[0]?.secret).toBe(false);
+  });
+
+  it('say what the Assistant wrote as long as it stands there, and nothing the page put in its place', () => {
+    const [name, date] = listOf('<input aria-label="Name" value="Robin"><input type="date" value="2027-07-03">', 300);
+    const written = (): unknown[] => page.list(310).controls.map(({ touched }) => touched);
+    const input = document.querySelector('input')!;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    page.fill(name!.id, 'Kim');
+    expect([written(), page.holds(name!.id, 'Kim'), written()]).toEqual([[undefined, undefined], false, [undefined, undefined]]);
+    input.value = 'Kim';
+    page.fill(date!.id, '2027-07-04');
+    expect([page.holds(name!.id, 'Kim'), written()]).toEqual([true, [true, true]]);
+    input.value = 'Robin';
+    expect(written()).toEqual([undefined, true]);
   });
 
   it('keep their names, and no name ever comes to mean another one', () => {
@@ -104,6 +123,35 @@ describe('a button', () => {
 it('a page with more fields than the list holds says which form is cut', () => {
   listOf(`<form>${'<input>'.repeat(200)}</form><form><input></form>`, 2000);
   expect(page.list(3000).cut).toEqual([1]);
+});
+
+it('buttons with one name are told apart by their line', () => {
+  const list = listOf('<ul><li>Rain jackets <button>Delete</button></li><li>Bicycle lock <button>Delete</button></li></ul><button>Add</button>', 4300);
+  expect(list.map(({ label, row }) => [label, row])).toEqual([['Delete', 'Rain jackets'], ['Delete', 'Bicycle lock'], ['Add', undefined]]);
+});
+
+describe('the links of a released tab', () => {
+  const html = '<a href="/change?b=1">Change booking</a><a href="https://evil.example/">Elsewhere</a><a href="//me:x@localhost/">Named</a><a href="javascript:pay()">Pay</a><a href="#more">More</a><a href="/hidden" data-none>Hidden</a><button>Go</button>';
+  const listed = (next: number, linksAs?: 'opened' | 'pressed') => {
+    document.body.innerHTML = html;
+    const { controls, links } = page.list(next, linksAs);
+    return { controls: controls.map(({ label }) => label), links: links?.map(({ label, address }) => [label, address]) };
+  };
+
+  it('come with their address where they are opened by it, and what a script gives a meaning is a button', () => {
+    expect(listed(4000, 'opened')).toEqual({ controls: ['Pay', 'More', 'Go'], links: [['Change booking', `${location.origin}/change?b=1`]] });
+  });
+
+  it('are all there for an address that is listed, however many the page has', () => {
+    document.body.innerHTML = `<a href="/e?m=3">Details</a>${Array.from({ length: 250 }, (_none, at) => `<a href="/p${at}">Page</a>`).join('')}<a href="/e?m=3">Delete</a>`;
+    const links = page.list(5000, 'opened').links!;
+    expect([links.length, links.at(-1)!.label]).toEqual([201, 'Delete']);
+  });
+
+  it('are buttons where they are pressed, and are not told elsewhere', () => {
+    expect(listed(4100, 'pressed').controls).toEqual(['Change booking', 'Pay', 'More', 'Go']);
+    expect(listed(4200).controls).toEqual(['Pay', 'More', 'Go']);
+  });
 });
 
 describe('filling in', () => {

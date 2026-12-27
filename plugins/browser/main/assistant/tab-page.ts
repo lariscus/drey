@@ -44,14 +44,17 @@ export class TabPage {
   /** Goes up with every page the tab shows: whether it is still the one a question was about. */
   private visit = 0;
 
-  constructor(readonly contents: WebContents) {
+  /** `keepsAsking`: a page of his may keep him from leaving what he typed. */
+  constructor(readonly contents: WebContents, { keepsAsking = false } = {}) {
     this.use = new PageUse(contents, () => this.attached());
     contents.on('did-navigate', (_event, _url, status) => {
       this.status = status;
       this.visit += 1;
     });
-    // No page keeps the tab by asking whether it may be left.
-    contents.on('will-prevent-unload', (event) => event.preventDefault());
+    if (!keepsAsking) {
+      // No page keeps the tab by asking whether it may be left.
+      contents.on('will-prevent-unload', (event) => event.preventDefault());
+    }
   }
 
   get visits(): number {

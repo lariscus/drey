@@ -46,7 +46,7 @@ beforeEach(() => {
   const own = { list: async () => ({ text: '', sent: false }), read: async () => ({ text: '', sent: false }) };
   const maker = { kept: async (source: () => Promise<Uint8Array | null>) => (await source(), made), picture: async () => ({ kind: 'made' as const, picture: picture(2) }), pages: async () => ({ kind: 'failed' as const, fault: 'no-picture' as const }), show: (one: MadePicture) => void shown.push(one) };
   pictures = new WebPictures({ sites, opened, maker, now: () => new Date('2026-12-27T10:00:00Z') });
-  box = new AssistantToolbox(() => config, { toolSpecs: () => [] } as unknown as McpClientManager, async (request) => (asked.push(request), agrees), { pages, own, known, pictures });
+  box = new AssistantToolbox(() => config, { toolSpecs: () => [] } as unknown as McpClientManager, async (request) => (asked.push(request), agrees), { pages, own, use: { use: async () => ({ text: '', sent: false }) }, reads: { begin: () => undefined, answered: () => undefined, bring: () => undefined }, known, pictures });
 });
 afterEach(() => vi.unstubAllGlobals());
 

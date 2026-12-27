@@ -38,7 +38,7 @@ interface Tab {
   reading: Reading | null;
 }
 
-export class AssistantTabs implements Omit<WebTabReader, 'ownTabs' | 'readOwn'>, TabStore {
+export class AssistantTabs implements Omit<WebTabReader, 'ownTabs' | 'readOwn' | 'useOwn'>, TabStore {
   readonly partition = ASSISTANT_PARTITION;
   private readonly tabs = new Map<BrowserTabId, Tab>();
   private readonly network: TabNetwork;
@@ -69,15 +69,16 @@ export class AssistantTabs implements Omit<WebTabReader, 'ownTabs' | 'readOwn'>,
     // A page nobody looks at makes no sound, and reaches nobody round the gate.
     contents.setAudioMuted(true);
     contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
-    contents.on('input-event', (_event, { type }) => {
-      if (tab.page.use.isWorking) {
-        return; // its own press
-      }
-      if (OWNER_INPUT.has(type)) {
-        this.used(tab);
-        void this.sites.used(contents.getURL(), null); // a sign-in can be one press: a passkey, a kept password
+    const his = (): void => {
+      this.used(tab);
+      void this.sites.used(contents.getURL(), null); // a sign-in can be one press: a passkey, a kept password
+    };
+    contents.on('input-event', (_event, input) => {
+      if (OWNER_INPUT.has(input.type) && !(input.type === 'mouseDown' && tab.page.use.isOwnPress(input))) {
+        his();
       }
     });
+    tab.page.use.usedInFrame = (how) => (how === 'press' ? his() : tab.reading?.takeOver());
   }
 
   closed(tabId: BrowserTabId): void {

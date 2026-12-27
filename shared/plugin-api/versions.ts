@@ -128,6 +128,7 @@
  * 1.257 (ADR-0141): `MainChatOptions.vaultToolsWorkedIn` names the vault a call worked in, for the caller's record. `ctx.vault.judgeRead` takes `of`: a name or a folder is judged where the caller holds no text of one file.
  * 1.258 (ADR-0190): a picture of a web page goes into a note: `MainChatOptions.askForPicture` shows it to the owner first (`WebPictureQuestion`), and `TurnStep` with the phase `picture` and `RunningTool.picture` bring the question to the window.
  * 1.259 (ADR-0191): `ElementNoteReceiver.offered` and `onChange`: a receiver that is there only at times, such as the chat that is open.
+ * 1.260 (ADR-0193): the Assistant uses a tab the owner released on a card: `WebTabReader.useOwn` with a `TabRelease`, the need `release` (`TabReleaseAsk`), links among the `PageControl`s, `PageSend.opens`, `PageDid.opened`, `PageControl.filled`, `WebTabPage.released` and `WebTabChat.broughtTabs`. `ctx.webTabs.answer` is the Assistant's alone.
  * 1.261: `ToolSpec.again`: the same call brings a tool's answer again and does nothing else, so a line may stand in place of an old answer once a long conversation fills the model's window; `later`: only in a later answer.
  * 1.262: `api.drafts`: text typed into something of a plugin's and not saved is kept over a quit, a reload and a workspace switch, and nothing is asked.
  * 1.263 (ADR-0175): `ctx.guides.read` answers a call of `guide_read` in a tool loop the plugin runs itself.

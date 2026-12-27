@@ -5,6 +5,8 @@
 import type { UnaskedSearches, WebTabChat } from '../../shared/plugin-api/web-tabs';
 
 const SEARCHES_MOST = 3;
+/** Two dates: digits he did not write can say something of what the model read. */
+const DIGITS_MOST = 16;
 
 const WORD = String.raw`[\p{L}\p{M}\p{N}]+`;
 /** Words with one space between two of them: any other sign can stand for something else. */
@@ -26,8 +28,16 @@ export function wroteHimself(typed: readonly string[]): (text: string) => boolea
   return (text) => text === text.normalize('NFC') && PLAIN.test(text) && all.some((message) => standIn(message, wordsOf(text)));
 }
 
+const numbersOf = (text: string): readonly string[] => text.match(/\d+/g) ?? [];
+
+/** The digits of these values that stand as no number in his messages. A date he wrote in words has them too. */
+function digitsOver(values: readonly string[], typed: readonly string[]): number {
+  const his = new Set(typed.flatMap(numbersOf));
+  return values.flatMap(numbersOf).reduce((sum, number) => sum + (his.has(number) ? 0 : number.length), 0);
+}
+
 export class UnaskedCount {
-  private readonly chats = new Map<string, { message: string; used: number }>();
+  private readonly chats = new Map<string, { message: string; used: number; digits: number }>();
 
   /** What one call of this conversation may do unasked. */
   for({ chat, typed }: Pick<WebTabChat, 'chat' | 'typed'>): UnaskedSearches {
@@ -35,11 +45,13 @@ export class UnaskedCount {
     const message = `${his.length} ${his.at(-1) ?? ''}`;
     return {
       own: wroteHimself(his),
-      take: () => {
+      take: (values) => {
         const last = this.chats.get(chat);
-        const used = last?.message === message ? last.used : 0;
-        this.chats.set(chat, { message, used: used + 1 });
-        return used < SEARCHES_MOST;
+        const { used, digits } = last?.message === message ? last : { used: 0, digits: 0 };
+        const sent = digits + digitsOver(values, his);
+        const goes = used < SEARCHES_MOST && sent <= DIGITS_MOST;
+        this.chats.set(chat, { message, used: used + 1, digits: goes ? sent : digits });
+        return goes;
       },
     };
   }

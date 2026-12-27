@@ -4,6 +4,22 @@ import type { PageControl, PageDid, PageFault, WebTabUse } from '../../shared/pl
 import { WEB_PAGE_OPEN_TOOL_NAME, WEB_PAGE_USE_TOOL_NAME } from '../../shared/web-tab-tools';
 import { oneLine } from './shown-page';
 
+/** What can be filled in and pressed, by the names the last answer gave. */
+export const USE_PARAMETERS = {
+  fill: {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        field: { type: 'string', description: 'The name of the field, such as c3.' },
+        value: { type: 'string', description: 'A date as 2027-07-03, a time as 12:30, a choice by its words, a tick as yes or no.' },
+      },
+      required: ['field', 'value'],
+    },
+  },
+  press: { type: 'string', description: 'The name of the button to press after that.' },
+};
+
 export const PAGE_TOOLS_SPECS: readonly ToolSpec[] = [
   {
     name: WEB_PAGE_OPEN_TOOL_NAME,
@@ -20,20 +36,7 @@ export const PAGE_TOOLS_SPECS: readonly ToolSpec[] = [
       'Passwords, codes, payment details, cookie choices and checks whether a person is there are his: use web_needs_you.',
     parameters: {
       type: 'object',
-      properties: {
-        fill: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              field: { type: 'string', description: 'The name of the field, such as c3.' },
-              value: { type: 'string', description: 'A date as 2027-07-03, a time as 12:30, a choice by its words, a tick as yes or no.' },
-            },
-            required: ['field', 'value'],
-          },
-        },
-        press: { type: 'string', description: 'The name of the button to press after that.' },
-      },
+      properties: USE_PARAMETERS,
     },
   },
 ];
@@ -74,16 +77,20 @@ const FAULTS: Readonly<Record<PageFault, string>> = {
   twice: 'the call names it twice, or two choices of which only one can be on. Name each once.',
   unseen: 'the value holds characters nobody can see, or a line break where one line fits. Write it without them.',
   'too-long': 'the form is too long to be shown to the owner in full, so it is not used. Say so in the answer.',
+  elsewhere: 'the address lies on another site than the tab, or is none. Open it with web_page_open.',
+  'one-thing': 'a page is opened by itself. Fill in and press in a call of their own.',
+  'not-opened': 'the page did not open.',
   held: 'the press would have sent a form, so it was stopped, and the page was loaded anew. If you try it again, the owner is asked first.',
   taken: 'the owner used the page himself then.',
 };
 
 /** What was done, before the text of the page. */
-export function didWords({ filled, pressed, fault }: PageDid): string {
+export function didWords({ filled, pressed, opened, fault }: PageDid): string {
   const said = (text: string): string => `"${oneLine(text)}"`;
   const done = [
     ...(filled.length === 0 ? [] : [`Filled in: ${filled.map(({ label, value }) => `${said(label)} ${said(value)}`).join(', ')}.`]),
     ...(pressed === undefined ? [] : [`Pressed: ${said(pressed)}.`]),
+    ...(opened === undefined ? [] : [`Opened: ${said(opened)}.`]),
   ];
   if (fault === undefined) {
     return done.join(' ');
@@ -95,14 +102,14 @@ export function didWords({ filled, pressed, fault }: PageDid): string {
 const LIST_MOST = 6000;
 const OPTIONS_MOST = 30;
 
-function lineOf({ id, kind, label, now, options = [], off }: PageControl): string {
+function lineOf({ id, kind, label, now, filled, options = [], off }: PageControl): string {
   const more = options.length > OPTIONS_MOST ? `, and ${options.length - OPTIONS_MOST} more` : '';
   const choices = options.length === 0 ? '' : ` of: ${options.slice(0, OPTIONS_MOST).map(oneLine).join(' | ')}${more}`;
-  return `- ${id} ${kind} "${oneLine(label)}"${now === undefined ? '' : `, now "${oneLine(now)}"`}${choices}${off === true ? ' (not usable now)' : ''}`;
+  return `- ${id} ${kind} "${oneLine(label)}"${now === undefined ? (filled === true ? ', filled in' : '') : `, now "${oneLine(now)}"`}${choices}${off === true ? ' (not usable now)' : ''}`;
 }
 
 /** The fields and buttons; '' for a page without. */
-export function controlsWords(controls: readonly PageControl[]): string {
+export function controlsWords(controls: readonly PageControl[], tool = WEB_PAGE_USE_TOOL_NAME): string {
   const lines: string[] = [];
   let room = LIST_MOST;
   for (const control of controls) {
@@ -114,5 +121,5 @@ export function controlsWords(controls: readonly PageControl[]): string {
     }
     lines.push(line);
   }
-  return lines.length === 0 ? '' : `Its fields and buttons, for ${WEB_PAGE_USE_TOOL_NAME}:\n${lines.join('\n')}`;
+  return lines.length === 0 ? '' : `Its fields and buttons, for ${tool}:\n${lines.join('\n')}`;
 }

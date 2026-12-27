@@ -827,8 +827,12 @@
   background: var(--press-bg);
 }
 
+.page-needs-you .target-card-title {
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+
 .page-needs-you-site {
-  margin-left: var(--space-2);
   color: var(--text-4);
   font-weight: normal;
 }
@@ -857,6 +861,18 @@
 
 .page-send .page-send-given {
   color: var(--text-primary);
+}
+
+.page-release-own {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-primary);
+}
+
+.page-send .page-send-strong {
+  color: var(--text-heading);
+  font-weight: 600;
 }
 
 .page-send-rest,

@@ -18,9 +18,20 @@ describe('searches without a question', () => {
   it('are three for each message of his', () => {
     const typed = ['Ferries?'];
     const count = new UnaskedCount();
-    const take = (chat = 'a'): boolean => count.for({ chat, typed: () => typed }).take();
+    const take = (chat = 'a'): boolean => count.for({ chat, typed: () => typed }).take([]);
     expect([take(), take(), take(), take(), take('b')]).toEqual([true, true, true, false, true]);
     typed.push('And back?');
     expect(take()).toBe(true);
+  });
+
+  it('hold 16 digits he did not write, over all of one message', () => {
+    const typed = ['Two rooms from 3 July 2027, booking 471147114711'];
+    const count = new UnaskedCount();
+    const take = (chat: string, ...values: string[]): boolean => count.for({ chat, typed: () => typed }).take(values);
+    expect([take('a', '2027-07-03', '2027-07-10'), take('a', '1234', '5678'), take('a', '1')]).toEqual([true, true, false]);
+    expect([take('b', '1234', '5678', '9012', '3456', '7'), take('b', '1234', '5678', '9012', '3456')]).toEqual([false, true]);
+    expect(take('c', '471147114711', '2027')).toBe(true);
+    typed.push('And in 2028?');
+    expect(take('a', '1')).toBe(true);
   });
 });

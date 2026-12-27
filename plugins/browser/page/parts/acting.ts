@@ -6,6 +6,7 @@ import type { Filling, Place } from '../../shared/controls.js';
 import { collapsed, elementAbove, matches, rectOf, shadowOf } from './dom.js';
 import { controlOf, isTicked, kindOf, labelOfOption, optionsOf, shownPart, textIn } from './controls.js';
 import { Outline } from './outline.js';
+import { wrote } from './written.js';
 
 const PRESSES = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'] as const;
 const DRAWN_MS = 200;
@@ -47,7 +48,11 @@ export function fill(id: string, value: string): Filling {
   }
   if (kind === 'date' || kind === 'number' || matches(element, 'input[type=color i]')) {
     put(element, 'value', value);
-    return textIn(element) === value ? 'done' : 'bad-value';
+    const isSet = textIn(element) === value;
+    if (isSet) {
+      wrote(element, value);
+    }
+    return isSet ? 'done' : 'bad-value';
   }
   HTMLElement.prototype.focus.call(element);
   if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
@@ -61,7 +66,12 @@ export function fill(id: string, value: string): Filling {
 /** Whether the letters arrived. */
 export const holds = (id: string, value: string): boolean => {
   const element = controlOf(id);
-  return element !== null && collapsed(textIn(element)) === collapsed(value);
+  const now = element === null ? null : textIn(element);
+  const isThere = now !== null && collapsed(now) === collapsed(value);
+  if (isThere) {
+    wrote(element!, now);
+  }
+  return isThere;
 };
 
 function innermostAt(x: number, y: number): Element | null {

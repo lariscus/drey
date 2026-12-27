@@ -7,6 +7,7 @@ type Listener = (...args: unknown[]) => void;
 class FakeContents {
   readonly loaded: string[] = [];
   readonly listeners = new Map<string, Listener>();
+  reload = (): void => undefined;
   loadURL(url: string): Promise<void> {
     this.loaded.push(url);
     return Promise.resolve();
@@ -222,6 +223,28 @@ describe('BrowserViewManager and tabs with a store of their own', () => {
     expect([used.mock.calls.length, contents.loaded]).toEqual([0, []]);
     manager.navigate('browser://assistant-1', 'https://ferries.example/times');
     expect(used).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens no tab of his where the window came from a press of the Assistant', () => {
+    const { manager, opened } = assistantTab(true, null);
+    let takes = true;
+    manager.useOwnWork({ opened: () => undefined, closed: () => undefined, usedByOwner: () => undefined, pausedByOwner: () => undefined, worksIn: () => false, takesWindow: () => takes });
+    manager.create('browser://own', null);
+    views[1]!.openWindow({ url: 'https://ferries.example/print' });
+    expect(opened).toEqual([]);
+    takes = false;
+    views[1]!.openWindow({ url: 'https://ferries.example/print' });
+    expect(opened).toHaveLength(1);
+  });
+
+  it('a reload of a tab of his only pauses the Assistant there, an address he enters is his own way', () => {
+    const { manager } = assistantTab(true, null);
+    const told: string[] = [];
+    manager.useOwnWork({ opened: () => undefined, closed: () => undefined, usedByOwner: () => told.push('used'), pausedByOwner: () => told.push('paused'), worksIn: () => false, takesWindow: () => false });
+    manager.create('browser://own', null);
+    manager.reload('browser://own');
+    manager.navigate('browser://own', 'https://ferries.example/times');
+    expect(told).toEqual(['paused', 'used']);
   });
 
   it('gives the reason the store knows for a page that did not load', async () => {

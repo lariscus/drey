@@ -18,8 +18,9 @@ export type BrowserTabId = string;
 export const ASSISTANT_TAB = 'browser://assistant-';
 export const isAssistantTab = (tabId: BrowserTabId): boolean => tabId.startsWith(ASSISTANT_TAB);
 
-/** What the Assistant does in a tab of its own: it works, it waits for the owner in the page, it waits for his answer in the chat, or nothing. */
-export type AssistantTabState = 'reading' | 'waiting' | 'asking' | 'quiet';
+/** What the Assistant does in a tab of its own: it works, it waits for the owner in the page, it waits for his answer in the chat, or nothing. `using` and
+ * `released` are of a tab of the owner's: it works there, or it may. */
+export type AssistantTabState = 'reading' | 'waiting' | 'asking' | 'quiet' | 'using' | 'released';
 
 /** Renderer -> main (`assistant-tab`): the owner's press in the toolbar. */
 export interface BrowserAssistantArgs {
@@ -109,7 +110,7 @@ export type BrowserEvent =
   | { tabId: BrowserTabId; kind: 'crashed'; reason: string }
   /** The page itself (no frame in it) did not load. */
   | ({ tabId: BrowserTabId; kind: 'failed' } & BrowserLoadFailure)
-  | { tabId: BrowserTabId; kind: 'assistant'; state: AssistantTabState; /** The page that waits for his word before it is loaded. */ awaited?: string }
+  | { tabId: BrowserTabId; kind: 'assistant'; /** Null: the tab is the owner's alone again. */ state: AssistantTabState | null; /** The page that waits for his word before it is loaded. */ awaited?: string }
   | PointingEvent
   /** Ctrl+F was pressed inside the page, where the window's own keys do not reach. */
   | { tabId: BrowserTabId; kind: 'find-requested' };

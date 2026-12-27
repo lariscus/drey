@@ -1,8 +1,8 @@
 /** Works the fields and buttons of one page: what is there, one value, one press. Whether it may is decided before (`using.ts`). */
-import type { WebContents } from 'electron';
-import type { Filling, Listed, Place } from '../../shared/controls.js';
+import type { InputEvent, WebContents } from 'electron';
+import type { Filling, LinksAs, Listed, Place } from '../../shared/controls.js';
 import type { PageDriver } from '../driver/page-driver.js';
-import { askUsing } from './reading-script.js';
+import { askUsing, hearUsing } from './reading-script.js';
 
 /** So long a button may be covered or on the move, for example while a menu closes. */
 const PLACE_MS = 5000;
@@ -25,9 +25,15 @@ const FRAMES_OFF = 'iframe, frame, fencedframe, object, embed { pointer-events: 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class PageUse {
+  /** Links are listed in a tab the owner released only. */
+  linksAs: LinksAs | null = null;
+  /** The owner is in a page inside this one; `focus`: perhaps only a script of the page is (`page/parts/frame-use.ts`). */
+  usedInFrame: (how: 'focus' | 'press') => void = () => undefined;
   private next = 1;
   private working = false;
   private leading = false;
+  /** Where its own press is about to arrive. */
+  private expected: { readonly x: number; readonly y: number } | null = null;
 
   constructor(
     private readonly contents: WebContents,
@@ -44,11 +50,33 @@ export class PageUse {
     return this.leading;
   }
 
+  /** Whether this is the one press it makes now; asked once per press the page gets. */
+  isOwnPress({ x, y }: InputEvent & { readonly x?: number; readonly y?: number }): boolean {
+    const own = this.expected;
+    // The event counts in points of the screen, the page in its own.
+    const zoom = this.contents.getZoomFactor();
+    const isAt = (at: number | undefined, wanted: number): boolean => at === undefined || Math.abs(at - wanted * zoom) <= 1;
+    if (own === null || !isAt(x, own.x) || !isAt(y, own.y)) {
+      return false;
+    }
+    this.expected = null;
+    return true;
+  }
+
   async controls(): Promise<Listed> {
-    const list = (await this.ask(`list(${this.next})`)) as Listed;
-    const numbers = list.controls.map(({ id }) => Number(id.slice(1)));
+    this.hearFrames();
+    const list = (await this.ask(`list(${this.next}${this.linksAs === null ? '' : `, '${this.linksAs}'`})`)) as Listed;
+    const numbers = [...list.controls, ...(list.links ?? [])].map(({ id }) => Number(id.slice(1)));
     this.next = Math.max(this.next, ...numbers.map((number) => number + 1));
     return list;
+  }
+
+  /** Until he is in a frame, or the page is gone; asked for anew before each step. */
+  private hearFrames(): void {
+    void hearUsing(this.contents, 'dreyUsing.frameUse()').then(
+      (how) => (how === 'focus' || how === 'press') && this.usedInFrame(how),
+      () => undefined,
+    );
   }
 
   /** The outline around the button that would be pressed; null takes it away. */
@@ -88,6 +116,7 @@ export class PageUse {
       }
       await this.work(going, (driver) => {
         this.leading = true;
+        this.expected = place;
         return driver.press();
       });
       // A page that the press led elsewhere is gone, and with it who could say so.
@@ -95,6 +124,7 @@ export class PageUse {
       const reached = await this.ask('pressed()').catch(() => null);
       return reached === false ? 'missed' : null;
     } finally {
+      this.expected = null;
       if (guarded) {
         await this.ask('pressed()').catch(() => undefined); // else it would swallow his own clicks
       }

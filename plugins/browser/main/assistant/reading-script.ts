@@ -25,12 +25,15 @@ export async function within<T>(work: Promise<T>, most: number): Promise<T> {
 
 type PageOf = Pick<WebContents, 'executeJavaScriptInIsolatedWorld'>;
 
-async function ask(contents: PageOf, name: 'reading' | 'using', code: string): Promise<unknown> {
-  const script = await scriptOf(name);
-  return within(contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: `${script}\n;${code}` }]), ANSWER_MS);
+async function run(contents: PageOf, name: 'reading' | 'using', code: string): Promise<unknown> {
+  return contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: `${await scriptOf(name)}\n;${code}` }]);
 }
+const ask = (contents: PageOf, name: 'reading' | 'using', code: string): Promise<unknown> => within(run(contents, name, code), ANSWER_MS);
 
 export const askReading = (contents: PageOf, code: string): Promise<unknown> => ask(contents, 'reading', code);
 
 /** The half that types and presses (`page/using.ts`), in the same world. */
 export const askUsing = (contents: PageOf, code: string): Promise<unknown> => ask(contents, 'using', code);
+
+/** Something that happens in the page some time, or never. */
+export const hearUsing = (contents: PageOf, code: string): Promise<unknown> => run(contents, 'using', code);

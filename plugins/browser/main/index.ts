@@ -17,6 +17,7 @@ import { pageScripts } from './pointing/page-scripts.js';
 import type { CertificateAnswer } from '../shared/certificate.js';
 import { ClientCertificates } from './client-certificates.js';
 import { OwnPages } from './own-pages.js';
+import { OwnWorkTabs } from './assistant/own-work.js';
 import { Pointing } from './pointing/pointing.js';
 import { BrowserViewManager } from './view-manager.js';
 
@@ -83,6 +84,7 @@ const plugin: MainPluginModule = {
     });
 
     let assistant: AssistantTabs | null = null;
+    let work: OwnWorkTabs | null = null;
     const own = new OwnPages({ pages: () => manager.ownPages() });
     ctx.webTabs.registerReader((sites, tabs) => {
       mayUse = tabs;
@@ -105,12 +107,16 @@ const plugin: MainPluginModule = {
       }, { get: () => ctx.config.get(USED_SITES), set: (used) => ctx.config.set(USED_SITES, used) });
       assistant = its;
       manager.useStore(isAssistantTab, its);
+      const ownWork = new OwnWorkTabs(tabs, { state: (tabId, state) => ctx.ipc.emit('event', { tabId, kind: 'assistant', state }), free: (tabId) => pointing.over(tabId) });
+      work = ownWork;
+      manager.useOwnWork(ownWork);
       return {
         read: (order, signal) => its.read(order, signal),
-        answer: (needId, answer) => its.answer(needId, answer),
+        answer: (needId, answer) => its.answer(needId, answer) || ownWork.answer(needId, answer),
         clear: () => its.clear(),
         ownTabs: () => own.ownTabs(),
         readOwn: (id, pass) => own.readOwn(id, pass),
+        useOwn: (order, signal) => ownWork.use(order, signal),
       };
     });
 
@@ -166,7 +172,7 @@ const plugin: MainPluginModule = {
       const tabId = str(payload as BrowserPointArgs, 'tabId');
       if (bool(payload, 'on')) {
         // One of the two at a time: the Assistant's work and pointing.
-        if (assistant?.isAtWork(tabId) !== true) {
+        if (assistant?.isAtWork(tabId) !== true && work?.isAtWork(tabId) !== true) {
           assistant?.usedByOwner(tabId);
           void pointing.start(tabId);
         }
@@ -176,10 +182,11 @@ const plugin: MainPluginModule = {
     });
     ctx.ipc.handle('assistant', (payload) => {
       const tabId = str(payload as BrowserAssistantArgs, 'tabId');
+      const at = isAssistantTab(tabId) ? assistant : work;
       if (str(payload, 'action') === 'continue') {
-        assistant?.goOn(tabId);
+        at?.goOn(tabId);
       } else if (str(payload, 'action') === 'stop') {
-        assistant?.stop(tabId);
+        at?.stop(tabId);
       }
     });
     ctx.ipc.handle('find', (payload) => {

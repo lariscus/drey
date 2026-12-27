@@ -76,6 +76,8 @@ export function errandChat({ path = 'reise.md', caps = {}, agrees = false, skill
   const web: WebPages = {
     pages: { fetch: page, open: page, use: async () => 'a page', askOwner: async () => 'a page', hasTabs: true },
     own: { list: async () => ({ text: 'My trip', sent: true }), read: async () => ({ text: 'My trip', sent: true }) },
+    use: { use: async () => ({ text: 'My trip', sent: true }) },
+    reads: { begin: () => undefined, answered: () => undefined, bring: () => undefined },
     known: new KnownAddresses(),
     pictures: { find: () => 'Error: none', show: async () => '', fetched: () => null },
   };

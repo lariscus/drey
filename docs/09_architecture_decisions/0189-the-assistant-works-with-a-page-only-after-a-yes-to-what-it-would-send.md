@@ -60,7 +60,7 @@ A.
 6. A search goes without a question only where he switched that on in Settings, which is off at first. Code decides, by what is certainly a search and never by a list of bad words alone: the form holds
    dates, numbers, choices and search words only, is not posted, goes to the site of the page and sends nothing ticked, no file and no hidden value that changed;
    its button shows a known phrase, such as *Show sailings*, in English or German. At most eight fields are filled in, no tick is changed, and no label or choice asks for something of his or costs.
-   Search words, in one field only, and numbers of more than four digits must stand in one message of his own, in its order, with one space between two words. Anything else is asked, and so is the fourth search after one message of his.
+   Search words, in one field only, and numbers of more than four digits must stand in one message of his own, in its order, with one space between two words. Anything else is asked, so is the fourth search after one message of his, and so is what brings the digits he did not write over 16.
 7. Even then there is a question on a site where he may be signed in, in a tab he used himself, and in a chat that read one of his own tabs.
 8. If the page posts a form while Drey works there without a question, or in the seconds until the page is quiet, that request is stopped, and in this tab he is asked from then on. The stop ends when he takes the page.
 9. *Stop*, or his own press or key in the page, ends the work before the next letter or press.
@@ -73,7 +73,7 @@ A.
 - A value written in code looks like a mark and can hold an amount. It may change after his yes, and the card shows it, with its name, only in the fold. Nothing in Drey can read it.
 - A script of the page that listens to the mouse button can still swap a value between the last look and the sending. No check from outside closes that.
 - **What still leaks with the switch on:** a page with orders for the model can learn from the dates, numbers, choices and the pick of his own words, in up to three searches
-  of eight fields for each message of his. Eight numbers of four digits, three times, are about a hundred digits: enough for an account number or a short sentence. A script that sends without posting a form is not recognised.
+  of eight fields for each message of his. Digits that stand as no number in his messages are 16 at most, two dates, over all searches of one message. A script that sends without posting a form is not recognised.
 - Buttons in other languages are asked about.
 - What he typed into the page himself stands on the card but is not told to the model.
 - Extends [ADR-0177](0177-the-assistant-reads-a-page-in-a-tab-of-its-own.md).

@@ -10,8 +10,12 @@ export interface Control {
   readonly names?: readonly string[];
   /** What a button shows, where that is not its label. */
   readonly shown?: string;
+  /** The words of the line it stands in, of a button that is not the only one with its label. */
+  readonly row?: string;
   /** What stands in it now; of a secret one only whether anything does. */
   readonly now: string;
+  /** What stands in it is what the owner or the Assistant wrote there, since the page was first looked at. */
+  readonly touched?: true;
   readonly options?: readonly string[];
   /** Its words are too long to be shown in full. */
   readonly long?: true;
@@ -52,7 +56,20 @@ export interface Besides {
   readonly items: readonly Beside[];
 }
 
+/** A link that stays on the site of the page. */
+export interface PageLink {
+  readonly id: string;
+  readonly label: string;
+  /** Its whole address, which no model is told. */
+  readonly address: string;
+}
+
+/** What becomes of links in a list: they are opened by their address, or pressed like buttons. Else they are left out. */
+export type LinksAs = 'opened' | 'pressed';
+
 export interface Listed {
+  /** Only where links are opened. */
+  readonly links?: readonly PageLink[];
   readonly controls: readonly Control[];
   readonly besides: readonly Besides[];
   /** The forms with fields that are not in the list, because the page has too many; null: fields without a form. */
