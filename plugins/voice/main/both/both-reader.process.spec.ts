@@ -2,7 +2,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BothComputer, card, spk } from '../../../../test-support/both-computer';
+import { BothComputer, card } from '../../../../test-support/both-computer';
+import { spk } from '../../../../test-support/both-files';
 import type { BothSaid } from './both-reader';
 
 let root: string;
@@ -61,22 +62,34 @@ describe('a failure', () => {
 
   it('while it loads ahead is told with the first sentence', async () => {
     setUp({ model: 'unable' });
+    await computer.measured();
     await computer.both.prepare(false);
     expect(await computer.both.voices({ model: null })).toHaveLength(1);
     expect([await say('Eins.'), await say('Zwei.')]).toEqual(['ended', 'others']);
   });
 
   it('of a sentence is tried once more, and then ends this answer, not the next one', async () => {
-    expect([await say('Das ist shy hier.'), await say('mute eins'), await say('Weiter.')]).toEqual(['said', 'ended', 'others']);
+    expect([await say('Das ist shy hier.'), await say('mute eins'), await say('Weiter.')]).toEqual(['said', 'unsaid', 'others']);
     computer.both.begin();
     expect([await say('Neu.'), computer.both.ended]).toEqual(['said', false]);
   });
 
-  it('of a sentence in three answers in a row is a failure of the voice', async () => {
-    for (const ended of [false, false, true]) {
+  it.each([false, true])('of a sentence in three answers in a row is a failure of the voice; nobody else reads: %s', async (alone) => {
+    for (const said of ['unsaid', 'unsaid', 'ended'] as const) {
       computer.both.begin();
-      expect([await say('mute'), computer.both.ended]).toEqual(['ended', ended]);
+      expect([await say('mute', { alone }), computer.both.ended]).toEqual([said, said === 'ended']);
     }
+  });
+
+  it('of one sentence does not silence the next answer where nobody else can read', async () => {
+    expect([await say('Eins.', { alone: true }), await say('mute', { alone: true })]).toEqual(['said', 'unsaid']);
+    computer.both.begin();
+    expect([await say('Zwei.', { alone: true }), computer.both.ended]).toEqual(['said', false]);
+  });
+
+  it('of a sentence that was heard already is not said a second time by this voice', async () => {
+    expect(await say('Das ist runaway hier.')).toBe('unsaid');
+    expect(computer.said()).toEqual(['Das ist runaway hier.']);
   });
 
   it('of a program somebody exchanged is seen before it starts', async () => {
@@ -123,6 +136,67 @@ describe('an answer it began', () => {
   });
 });
 
+describe('a voice that falls behind while it reads', () => {
+  const answer = async (texts: string[], alone = false): Promise<BothSaid[]> => {
+    computer.both.begin();
+    const said: BothSaid[] = [];
+    for (const text of texts) {
+      said.push(await say(text, { alone }));
+    }
+    return said;
+  };
+  const behind = ['slowly eins', 'slowly zwei', 'slowly drei'];
+
+  it('ends the answer, leaves the next ones to others with one word about it, and is tried again later', async () => {
+    expect(await answer([...behind, 'slowly vier'])).toEqual(['said', 'said', 'said', 'said']);
+    expect([await answer(['Eins.', 'Zwei.']), await answer(['Drei.']), computer.both.ended]).toEqual([['behind', 'others'], ['others'], false]);
+    computer.now += 5 * 60_000;
+    expect(await answer(['Vier.'])).toEqual(['said']);
+  });
+
+  it('is not loaded meanwhile, and reads at once when the user tries it', async () => {
+    await answer(behind);
+    computer.both.begin();
+    await computer.idle();
+    await computer.both.prepare(false);
+    expect(computer.fake.children).toHaveLength(1);
+    computer.both.tryAgain();
+    expect(await say('Eins.')).toBe('said');
+  });
+
+  it('reads on where nobody else can, and after one sentence that took long', async () => {
+    expect(await answer(['slowly eins', 'Zwei.', 'slowly drei', 'slowly vier'])).toHaveLength(4);
+    expect(await answer(behind)).toEqual(['said', 'said', 'said']);
+    expect(await answer(['Eins.'], true)).toEqual(['said']);
+  });
+});
+
+describe('a computer that goes to sleep', () => {
+  it('ends the sentence and the program, which is no failure', async () => {
+    const stop = new AbortController();
+    const said = say('Das ist endless hier.', { signal: stop.signal });
+    await vi.waitFor(() => expect(computer.said()).toHaveLength(1), { timeout: 10_000 });
+    stop.abort();
+    await computer.both.sleep();
+    expect([await said, computer.fake.children.map(({ exitCode, signalCode }) => exitCode ?? signalCode).includes(null)]).toEqual(['stopped', false]);
+    computer.both.begin();
+    expect([await say('Weiter.'), computer.both.ended]).toEqual(['said', false]);
+  });
+
+  it('while it loads starts nothing any more and has not failed', async () => {
+    await computer.measured();
+    let list: (() => void) | null = null;
+    computer.listing = () => new Promise((resolve) => (list = resolve));
+    const loads = computer.both.prepare(false);
+    await vi.waitFor(() => expect(list).not.toBeNull());
+    await computer.both.sleep();
+    computer.devices = null; // what a program answers that slept
+    list!();
+    await loads;
+    expect([computer.fake.children.length, computer.both.ended, (await computer.both.setup())?.unfit]).toEqual([0, false, null]);
+  });
+});
+
 describe('the graphics card', () => {
   it('is the one with the most memory of its own, and is known by its name after that', async () => {
     computer.devices = [{ ...card('Chip', 30e9, 32e9), type: 'shared' }, card('Small card', 7e9, 8e9), card('Big card')];
@@ -145,7 +219,7 @@ describe('the graphics card', () => {
   it('that is too slow reads nothing, and says how slow it is', async () => {
     setUp({ model: 'tired' });
     expect(await say('Eins.')).toBe('ended');
-    expect((await computer.both.setup())?.fault).toMatchObject({ kind: 'slow', card: 'Big card' });
+    expect((await computer.both.setup())?.unfit).toMatchObject({ kind: 'slow', card: 'Big card' });
     expect(await computer.both.voices({ model: null })).toEqual([]);
     expect(computer.said()).toEqual([]);
   });
@@ -153,23 +227,21 @@ describe('the graphics card', () => {
   it.each([['blocked', null], ['no_card', []]] as const)('%s', async (kind, devices) => {
     computer.devices = devices;
     expect(await say('Eins.')).toBe('ended');
-    expect((await computer.both.setup())?.fault).toEqual({ kind });
+    expect((await computer.both.setup())?.unfit).toEqual({ kind });
     computer.devices = [card('Big card')];
-    await computer.both.measureAgain();
-    expect([await say('Zwei.'), (await computer.both.setup())?.fault]).toEqual(['said', null]);
+    expect(await computer.both.install()).toBe('installed'); // *Try again*
+    expect([await say('Zwei.'), (await computer.both.setup())?.unfit]).toEqual(['said', null]);
   });
 });
 
 describe('what is there', () => {
-  it('is nothing while Drey has none to offer, and what Windows knows of the card before the download', async () => {
+  it('is nothing while Drey has none to offer', async () => {
     setUp({ placed: false });
     expect([await computer.both.setup(), await computer.both.voices({ model: root })]).toEqual([null, []]);
-    setUp({ placed: false, offered: true });
-    computer.check = { kind: 'none' };
-    expect(await computer.both.setup()).toMatchObject({ state: 'none', check: { kind: 'none' } });
   });
 
   it('are Anna and the voices in the model folder, by the names of their files, and no file that is none', async () => {
+    await computer.measured();
     const wrong = spk();
     wrong.writeFloatLE(Number.NaN, 400);
     const files = { 'jo.spk': spk(2), 'Zwei Worte.SPK': spk(), 'short.spk': Buffer.alloc(8_188), 'nan.spk': wrong, 'jo.safetensors': spk() };
@@ -194,7 +266,7 @@ describe('what is there', () => {
 
   it('is gone after Remove, the program first', async () => {
     await say('Eins.');
-    expect([await computer.both.remove(), await computer.both.setup()]).toEqual(['ended', null]);
+    expect([await computer.both.remove(), (await computer.both.setup())?.state]).toEqual(['ended', 'none']);
     expect(computer.fake.children.every(({ exitCode, signalCode }) => exitCode !== null || signalCode !== null)).toBe(true);
   });
 });

@@ -188,6 +188,8 @@ export const FINDERS: ReadonlyMap<string, Finder> = new Map<string, Finder>([
   // The picture itself was never kept, and lies in no vault.
   ['web_picture', none],
   ['web_needs_you', none],
+  ['web_page_open', none],
+  ['web_page_use', none],
   // Text of a page too. The entry never holds what the owner's own tabs showed (`withoutTabTexts`), so nothing of a site he blocks later is sent again.
   ['web_tabs_list', none],
   ['web_tab_read', none],

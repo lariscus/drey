@@ -137,7 +137,7 @@ describe('a turn while another project is opened', () => {
 
 describe('the external tools a prompt names', () => {
   const server = { id: 's', name: 'Tickets', enabled: true, transport: 'stdio' as const, command: 'x', args: [] };
-  const tools = { webFetch: { enabled: true, approval: 'ask' as const }, webSearch: { ...DEFAULT_APP_CONFIG.tools.webSearch, enabled: false }, servers: [server as never] };
+  const tools = { webFetch: { enabled: true, approval: 'ask' as const, searchForms: false }, webSearch: { ...DEFAULT_APP_CONFIG.tools.webSearch, enabled: false }, servers: [server as never] };
 
   it('leave out a server that is enabled and offers nothing, because it is not connected', async () => {
     const { prompt } = await harness({ tools, offered: ['vault_read', 'web_fetch'] }).ask({ web: true });

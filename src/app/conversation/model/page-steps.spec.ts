@@ -52,6 +52,39 @@ describe('the rows of the owner’s own tabs', () => {
   });
 });
 
+describe('the rows of a page the Assistant worked with', () => {
+  const turn = (pages: readonly object[]): ChatNoteTurn => ({
+    role: 'assistant', at: '2026-12-26T14:33:00', text: 'It costs 128 euro.', attachments: [], context: [], contextStatus: null, start: 0,
+    meta: { pages: pages.map((one, index) => ({ call: index * 2, site: 'ferries.example', address: 'https://ferries.example/fares', title: 'Norderwiek Ferries', state: 'read', at: '2026-12-26T13:32:00.000Z', lines: 38, ...one })) as never },
+    tool: pages.flatMap((one, index) => [{ kind: 'call' as const, id: `c${index}`, name: 'via' in one && one.via === 'use' ? 'web_page_use' : 'web_page_open', arguments: {} }, { kind: 'result' as const, id: `c${index}`, content: 'text' }]),
+  });
+  const shown = (pages: readonly object[]) => {
+    const [message] = turnMessages(t, 'chats/a.md', { turns: [turn(pages)] });
+    return { rows: message?.steps?.tools.map((tool) => [tool.name, tool.target, tool.result]), sources: message?.cards?.filter((card) => card.icon === 'globe').map((card) => card.title?.replace(/, \d\d:/, ', hh:')) };
+  };
+  const did = { filled: [{ label: 'Date', value: '2027-07-03' }, { label: 'Adults', value: '2' }], pressed: 'Show sailings' };
+
+  it('say what was typed and pressed, and name the page once', () => {
+    expect(shown([{ via: 'open' }, { via: 'use', did }, { via: 'use', did: { filled: [], pressed: 'Show more' }, lines: 60 }])).toEqual({
+      rows: [
+        ['Opened in a tab', 'Norderwiek Ferries', undefined],
+        ['Filled in', 'Date Jul 3, 2027, Adults 2', undefined], ['Pressed', 'Show sailings', undefined], ['Read in the tab', 'Norderwiek Ferries', '38 lines'],
+        ['Pressed', 'Show more', undefined], ['Read in the tab', 'Norderwiek Ferries', '60 lines'],
+      ],
+      sources: ['Norderwiek Ferries · read Dec 26, 2026, hh:32'],
+    });
+  });
+
+  it('say that he is asked first', () => {
+    const need = { id: 'n', kind: 'send', send: { fields: [], button: 'Pay' } } as const;
+    expect(live({ ...page, plain: undefined, via: 'use', state: 'waiting', need })).toMatchObject({ rows: [['Asks you first', 'Norderwiek Ferries', undefined, 'running']] });
+  });
+
+  it('say that he said no', () => {
+    expect(shown([{ via: 'use', state: 'denied' }]).rows).toEqual([['Used the page', 'Norderwiek Ferries', 'you said no']]);
+  });
+});
+
 describe('the rows of a page read in a tab', () => {
   it('say while it runs how plain reading ended, that the tab is open, and why it waits', () => {
     const plain = ['Fetched', 'ferries.example', 'no text without scripts', 'done'];

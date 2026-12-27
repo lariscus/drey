@@ -60,7 +60,7 @@ test.use({
       vault: { write: 'auto' },
       tasks: { enabled: false },
       templates: { enabled: false, write: 'auto' },
-      webFetch: { enabled: true, approval: 'allow' },
+      webFetch: { enabled: true, approval: 'allow', searchForms: false },
       webSearch: { enabled: true, provider: 'searxng', apiKey: '', baseUrl: `http://127.0.0.1:${SEARCH_PORT}`, approval: 'allow' },
       servers: [],
     },
@@ -105,12 +105,15 @@ async function press(app: ElectronApplication, selector: string): Promise<void> 
 /** In a pane under 560 px the sign is its icon alone, and says the rest in its tooltip. Which panel a small window folds is another matter. */
 async function narrow(page: Page, app: ElectronApplication, says: string, name: string): Promise<void> {
   const pane = page.locator('.drey-browser').filter({ visible: true });
+  const wide = await inTab<number>(app, 'innerWidth');
   await pane.evaluate((one) => (one.style.maxWidth = '480px'));
   await expect(sign(page).locator('span')).toBeHidden();
   await expect(sign(page)).toHaveAttribute('title', says);
   await shoot(app, name);
   await pane.evaluate((one) => (one.style.maxWidth = ''));
   await expect(sign(page).locator('span')).toBeVisible();
+  // The page follows its frame a moment later, and until then its lines break elsewhere: a press would miss its button.
+  await expect.poll(() => inTab(app, 'innerWidth')).toBe(wide);
 }
 
 async function askForTheFare(page: Page, app: ElectronApplication): Promise<void> {

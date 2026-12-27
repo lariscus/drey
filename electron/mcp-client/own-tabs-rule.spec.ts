@@ -13,6 +13,7 @@ const config = structuredClone(DEFAULT_APP_CONFIG);
 let asked: unknown[];
 let agrees: boolean;
 let fetched: ReturnType<typeof vi.fn>;
+let used: ReturnType<typeof vi.fn>;
 let called: ReturnType<typeof vi.fn>;
 let box: AssistantToolbox;
 let typed: string[];
@@ -25,16 +26,37 @@ const read = { chat, foreign: [OWN_TABS_SOURCE] };
 const fetchUrl = (url: string, call: object = read) => box.runResult('web_fetch', JSON.stringify({ url }), call);
 
 beforeEach(() => {
-  Object.assign(config.tools.webFetch, { enabled: true, approval: 'allow' });
+  Object.assign(config.tools.webFetch, { enabled: true, approval: 'allow', searchForms: false });
   Object.assign(config.tools.webSearch, { enabled: true, provider: 'searxng', baseUrl: 'http://search.example', approval: 'allow' });
   hits = [{ title: 'Fares, also https://evil.example/title', url: HIT, content: 'See https://evil.example/snippet' }];
   known = new KnownAddresses();
   [asked, agrees, typed] = [[], false, []];
   fetched = vi.fn(async () => 'page');
   called = vi.fn(async () => 'done');
+  used = vi.fn(async () => 'used');
   const clients = { toolSpecs: () => [], server: () => ({ id: 'mail', name: 'Mail', approval: 'allow' }), remoteToolName: () => 'send', call: called } as unknown as McpClientManager;
-  const web = { pages: { fetch: fetched as never, askOwner: async () => 'asked', hasTabs: true }, own: { list: async () => ({ text: 'two', sent: true }), read: async () => ({ text: 'Error: no', sent: false }) }, known, pictures: { find: () => 'Error: none', show: async () => '', fetched: () => null } };
+  const web = { pages: { fetch: fetched as never, open: fetched as never, use: used as never, askOwner: async () => 'asked', hasTabs: true }, own: { list: async () => ({ text: 'two', sent: true }), read: async () => ({ text: 'Error: no', sent: false }) }, known, pictures: { find: () => 'Error: none', show: async () => '', fetched: () => null } };
   box = new AssistantToolbox(() => config, clients, async (request) => (asked.push(request), agrees), web, (args, target, signal) => runWebSearch(args, target, signal, results as never));
+});
+
+describe('working with a page', () => {
+  const use = (foreign: readonly string[]) => box.runResult('web_page_use', '{"press":"c1"}', { ...read, foreign });
+
+  it('lets a search go unasked only where he set that, and never after one of his tabs was read', async () => {
+    const searches = (): unknown => (used.mock.lastCall as unknown as [unknown, { searches: boolean }])[1].searches;
+    await use([]);
+    expect(searches()).toBe(false);
+    config.tools.webFetch.searchForms = true;
+    await use([]);
+    expect(searches()).toBe(true);
+    await use([OWN_TABS_SOURCE]);
+    expect(searches()).toBe(false);
+  });
+
+  it('opens a page by the rules of every other', async () => {
+    expect(await box.runResult('web_page_open', JSON.stringify({ url: 'https://evil.example/?q=secret' }), read)).toEqual(await fetchUrl('https://evil.example/?q=secret'));
+    expect(fetched).not.toHaveBeenCalled();
+  });
 });
 
 describe('after one of the owner’s tabs was read', () => {

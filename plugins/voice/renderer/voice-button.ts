@@ -17,7 +17,7 @@ export function openVoiceSettings(api: Pick<DreyPluginApi, 'commands'>): void {
 
 /** What is missing, or how far it is loaded. */
 function missing({ i18n }: Pick<DreyPluginApi, 'i18n'>, setup: VoiceSetup): string {
-  const loading = LANGUAGES.map((language) => setup.languages[language]).find(({ state }) => state === 'loading');
+  const loading = [...LANGUAGES.map((language) => setup.languages[language]), ...(setup.both === null ? [] : [setup.both])].find(({ state }) => state === 'loading');
   return loading === undefined ? i18n.t('voice.button.missing', { reason: i18n.t(`voice.fault.${setup.fault!}`) }) : i18n.t('voice.button.loading', { percent: percentOf(loading) });
 }
 

@@ -26,7 +26,7 @@ function call(options: ChatOptions = {}, enabled = true) {
   Object.assign(config.tools.webFetch, { enabled, approval: 'allow' });
   config.tools.vault.write = 'auto';
   const web: WebPages = {
-    pages: { fetch: async () => 'a page', askOwner: async () => '', hasTabs: false },
+    pages: { fetch: async () => 'a page', open: async () => 'page', use: async () => 'used', askOwner: async () => '', hasTabs: false },
     own: { list: async () => ({ text: '', sent: false }), read: async () => ({ text: '', sent: false }) },
     known: new KnownAddresses(),
     pictures: { find: () => 'Error: none', show: async () => '', fetched: (chat) => (chat === 'chats/a.md' ? picture : null) },

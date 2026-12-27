@@ -19,7 +19,7 @@ import { KnownAddresses } from '../web-tabs/known-addresses';
 import type { PageReading } from '../web-tabs/page-reading';
 
 /** Pages without a browser: only how they are asked for matters here. */
-const pagesFrom = (fetch: PageReading['fetch']): WebPages => ({ pages: { fetch, askOwner: async () => 'asked', hasTabs: false }, own: { list: async () => ({ text: '', sent: false }), read: async () => ({ text: '', sent: false }) }, known: new KnownAddresses(), pictures: { find: () => 'Error: none', show: async () => '', fetched: () => null } });
+const pagesFrom = (fetch: PageReading['fetch']): WebPages => ({ pages: { fetch, open: fetch, use: async () => 'used', askOwner: async () => 'asked', hasTabs: false }, own: { list: async () => ({ text: '', sent: false }), read: async () => ({ text: '', sent: false }) }, known: new KnownAddresses(), pictures: { find: () => 'Error: none', show: async () => '', fetched: () => null } });
 
 /**
  * The assistant's external tools (milestone 63, ADR-0063): the MCP client
@@ -292,7 +292,7 @@ describe('AssistantToolbox', () => {
   it('Stop ends the question of a web search, a page and a server tool, and nothing runs', async () => {
     const config = structuredClone(DEFAULT_APP_CONFIG);
     Object.assign(config.tools.webSearch, { enabled: true, provider: 'brave', apiKeys: { brave: 'k' }, approval: 'ask' });
-    config.tools.webFetch = { enabled: true, approval: 'ask' };
+    config.tools.webFetch = { enabled: true, approval: 'ask', searchForms: false };
     config.tools.servers = [server('brave')];
     const client = fakeClient(['t']);
     const { manager } = managerWith([client]);
@@ -315,7 +315,7 @@ describe('AssistantToolbox', () => {
 
   it('"allow" runs without asking; an approval runs after asking', async () => {
     const allowed = toolbox((t) => {
-      t.webFetch = { enabled: true, approval: 'allow' };
+      t.webFetch = { enabled: true, approval: 'allow', searchForms: false };
       t.servers = [server('brave', { approval: 'allow' })];
     }, false);
     await allowed.ready();

@@ -209,6 +209,23 @@
     </app-set-row>
     <app-set-row
       [sub]="true"
+      key="tools.search-forms"
+      for="tools-search-forms"
+      [label]="'settings.tools.search_forms' | t"
+      [description]="'settings.tools.search_forms_hint' | t"
+    >
+      <input
+        id="tools-search-forms"
+        type="checkbox"
+        role="switch"
+        class="sc-switch"
+        [checked]="tools.webFetch.searchForms"
+        [disabled]="!tools.webFetch.enabled"
+        (change)="setSearchForms($any($event.target).checked)"
+      />
+    </app-set-row>
+    <app-set-row
+      [sub]="true"
       key="tools.web-tabs"
       for="tools-web-tabs-clear"
       [label]="'settings.tools.web_tabs' | t"

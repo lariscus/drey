@@ -9,6 +9,11 @@ import type { CardCheck } from '../../shared/voice-setup';
 const CLASS = 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}';
 const VALUES = ['DriverDesc', 'MatchingDeviceId', 'HardwareInformation.qwMemorySize'] as const;
 const NVIDIA_OR_AMD = /ven_(?:10de|1002)\b/i;
+/**
+ * A chip of AMD beside the processor, which tells the memory of the computer it was given as its own. Cards of AMD can end
+ * in *Graphics* too, such as the *RX 480*, but have another number.
+ */
+const CHIP = /^AMD Radeon(?:\(TM\))? (?:(?:RX )?Vega (?:\d|1[01]) |R\d |\d{3,4}[MS] )?Graphics$/i;
 /** A card that is sold with 6 GB tells a little less. */
 const ENOUGH = 6_000_000_000;
 const ASK_MS = 10_000;
@@ -47,7 +52,7 @@ export async function checkCards(ask: AskRegistry = askRegistry): Promise<CardCh
   if (names == null || makers == null) {
     return { kind: 'unknown' };
   }
-  const cards = [...makers].filter(([, maker]) => NVIDIA_OR_AMD.test(maker)).map(([key]) => ({ card: names.get(key) ?? '', memory: bytesIn(sizes?.get(key)) }));
+  const cards = [...makers].filter(([, maker]) => NVIDIA_OR_AMD.test(maker)).map(([key]) => ({ card: names.get(key) ?? '', memory: bytesIn(sizes?.get(key)) })).filter(({ card }) => !CHIP.test(card));
   if (cards.length === 0) {
     return { kind: 'none' };
   }

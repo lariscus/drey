@@ -33,7 +33,7 @@ export type {
 
 export type { ConversationToolProvider } from './conversation-tools';
 // SDK 1.246 (ADR-0177): a page the Assistant reads in a tab.
-export type { ClosedReason, MainWebTabsApi, OwnTab, OwnTabText, PlainResult, SitePass, SiteRefusal, SiteRuling, SitesCheck, TabPass, TabRuling, TabsCheck, WebTabAnswer, WebTabChat, WebTabNeed, WebTabNeedKind, WebTabOrder, WebTabPage, WebTabRead, WebTabReader } from './web-tabs';
+export type { ClosedReason, MainWebTabsApi, OwnTab, OwnTabText, PageBeside, PageControl, PageDid, PageFault, PageSend, PlainResult, SitePass, SiteRefusal, SiteRuling, SitesCheck, TabPass, TabRuling, TabsCheck, UnaskedSearches, WebTabAnswer, WebTabChat, WebTabNeed, WebTabNeedKind, WebTabOrder, WebTabPage, WebTabRead, WebTabReader, WebTabUse } from './web-tabs';
 // SDK 1.258 (ADR-0190): a picture of a web page on its way into a note.
 export type { WaitingPicture } from '../conversation';
 export type { AskForPicture, WebPictureQuestion } from './web-pictures';

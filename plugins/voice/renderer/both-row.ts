@@ -1,7 +1,7 @@
 // i18n: catalog
 /** Settings → Voice → Languages: the row of the voice for both languages, its buttons, and whose work it is. */
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
-import type { InstallEnd, VoiceSetup } from '../shared/voice-setup.js';
+import { LANGUAGES, type InstallEnd, type VoiceSetup } from '../shared/voice-setup.js';
 import { bothLine, giga } from './both-line.js';
 import { creditLine, installRow, type Card } from './install-row.js';
 import type { LanguageAct } from './language-line.js';
@@ -30,7 +30,8 @@ export function bothRow(api: DreyPluginApi, card: Card, act: (act: LanguageAct) 
   };
 }
 
-export async function actOnBoth(api: DreyPluginApi, voice: Voice, what: LanguageAct): Promise<void> {
+/** `looked`: whether the page is open. */
+export async function actOnBoth(api: DreyPluginApi, voice: Voice, what: LanguageAct, looked: () => boolean): Promise<void> {
   const { t } = api.i18n;
   if (what === 'remove') {
     const message = t('voice.both.remove.ask', { size: giga(voice.setup?.both?.takes ?? 0) });
@@ -39,7 +40,26 @@ export async function actOnBoth(api: DreyPluginApi, voice: Voice, what: Language
     }
     voice.stop();
   }
-  if (((await api.backend.invoke(`both-${what}`)) as InstallEnd | undefined) === 'busy') {
+  const act = what === 'continue' || what === 'again' ? 'install' : what;
+  const end = (await api.backend.invoke(`both-${act}`)) as InstallEnd | undefined;
+  if (end === 'busy') {
     api.ui.toast({ text: t('voice.languages.busy') });
+  } else if (end === 'installed') {
+    await voice.look();
+    speaks(api, voice, looked());
+  }
+}
+
+/** A sentence of it where one looks at the page and nothing else is read, else a word. The row says it when the card is too slow. */
+function speaks(api: DreyPluginApi, voice: Voice, looked: boolean): void {
+  const { setup } = voice;
+  if (setup?.both?.state !== 'installed' || setup.both.unfit !== null) {
+    return;
+  }
+  const language = LANGUAGES.find((one) => setup.languages[one].choices.some(({ id, both }) => both && id === setup.languages[one].voice));
+  if (looked && !voice.reading && language !== undefined) {
+    voice.tryIt(language);
+  } else {
+    api.ui.toast({ text: api.i18n.t('voice.languages.done', { language: api.i18n.t('voice.both') }) });
   }
 }

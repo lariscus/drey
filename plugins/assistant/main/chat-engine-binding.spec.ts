@@ -23,7 +23,7 @@ const SENTENCE = 'catalog: assistant.ask.bound';
 const config = (mayReadPrivate: boolean): AppConfig => ({
   ...DEFAULT_APP_CONFIG,
   llm: { ...DEFAULT_APP_CONFIG.llm, enabled: true, provider: 'openai-compat', model: 'm1', baseUrl: 'https://models.example.com/v1', mayReadPrivate },
-  tools: { ...DEFAULT_APP_CONFIG.tools, webFetch: { enabled: false, approval: 'ask' }, servers: [] },
+  tools: { ...DEFAULT_APP_CONFIG.tools, webFetch: { enabled: false, approval: 'ask', searchForms: false }, servers: [] },
 });
 const FLAGGED = config(true);
 const UNFLAGGED = config(false);

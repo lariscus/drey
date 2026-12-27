@@ -62,6 +62,7 @@ export const CORE_ENTRIES: Readonly<Record<string, readonly SettingsSearchEntry[
     s('web', 'tools.web-search', i18n.t('settings.tools.web_search'), 'DuckDuckGo, SearXNG, search provider'),
     s('web', 'tools.web-fetch', i18n.t('settings.tools.web_fetch'), 'Read a page'),
     s('web', 'tools.blocked-sites', i18n.t('settings.tools.blocked_sites'), 'Bank, private pages, never read, block list'),
+    s('web', 'tools.search-forms', i18n.t('settings.tools.search_forms'), 'Fill in, press, form, without a question'),
     s('web', 'tools.web-tabs', i18n.t('settings.tools.web_tabs'), 'Cookies, sign-in, browser tab'),
     s('mcp-servers', 'tools.mcp', i18n.t('settings.assistant.section.mcp_servers'), 'Model Context Protocol, external servers'),
     s('skills', 'assistant.skills', i18n.t('settings.skills.title'), 'Skill, prompt files, SKILL.md, by itself, the / menu'),

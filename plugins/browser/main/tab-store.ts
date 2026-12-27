@@ -13,6 +13,10 @@ export interface TabStore {
   opened(tabId: BrowserTabId, contents: WebContents): void;
   closed(tabId: BrowserTabId): void;
   reasonOf(url: string, reason: string): Promise<string>;
+  /** Whether a press that reaches the page now is Drey's own and not the owner's. */
+  worksIn(tabId: BrowserTabId): boolean;
+  /** Whether a page that would open in a new tab now opens in this one. */
+  leadsHere(tabId: BrowserTabId): boolean;
   /** The owner used the tab's toolbar. */
   usedByOwner(tabId: BrowserTabId): void;
 }

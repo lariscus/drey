@@ -2,22 +2,30 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { bothArguments } from '../plugins/voice/main/both/both-files';
-import { BothPlaces } from '../plugins/voice/main/both/both-places';
+import { BOTH_LIST, type BothList } from '../plugins/voice/main/both/both-list';
 import { BothReader } from '../plugins/voice/main/both/both-reader';
 import { BothVoice } from '../plugins/voice/main/both/both-voice';
 import type { VoiceDevice } from '../plugins/voice/main/both/devices';
 import { ChoiceStore } from '../plugins/voice/main/choice-store';
+import { FileLoader } from '../plugins/voice/main/file-loader';
+import { unpack } from '../plugins/voice/main/unpack/unpack';
 import type { CardCheck } from '../plugins/voice/shared/voice-setup';
+import { bothFiles, bothListOf } from './both-files';
 import { FakeBothVoice } from './fake-both-voice';
-import { sha256 } from './voice-hosts';
-
-export const spk = (first = 1): Buffer => {
-  const voice = Buffer.alloc(8_192);
-  voice.writeFloatLE(first, 0);
-  return voice;
-};
+import type { VoiceHosts } from './voice-hosts';
 
 export const card = (description: string, free = 11e9, total = 12e9): VoiceDevice => ({ name: 'Vulkan0', description, type: 'gpu', total, free });
+
+export interface BothComputerSetUp {
+  /** How the stand-in starts. */
+  readonly model?: string;
+  /** Without it nothing is there, and only `hosts` have something to offer. */
+  readonly placed?: boolean;
+  readonly hosts?: VoiceHosts;
+  /** Free bytes on the disk. */
+  free?(): number;
+  readonly waitMs?: number;
+}
 
 export class BothComputer {
   readonly store: ChoiceStore;
@@ -28,32 +36,45 @@ export class BothComputer {
   listing: () => Promise<void> = () => Promise.resolve();
   check: CardCheck = { kind: 'fits' };
   changes = 0;
+  /** Milliseconds by the clock of this computer. */
+  now = 0;
   readonly folder: string;
+  readonly list: BothList;
+  /** What is there after an installation. */
+  readonly files: Readonly<Record<string, Buffer>>;
   private readonly voice: BothVoice;
 
-  /** `model`: how the stand-in starts. Without `placed` nothing is there. */
-  constructor(root: string, { model = 'talker', placed = true, offered = false, waitMs }: { readonly model?: string; readonly placed?: boolean; readonly offered?: boolean; readonly waitMs?: number } = {}) {
+  constructor(root: string, { model = 'talker', placed = true, hosts, free, waitMs }: BothComputerSetUp = {}) {
     this.store = new ChoiceStore(root);
     this.folder = path.join(root, 'local', 'both', '1');
-    rmSync(this.folder, { recursive: true, force: true });
-    mkdirSync(this.folder, { recursive: true });
-    const files = { 'drey-voice.exe': Buffer.from('program'), [model]: Buffer.from('talks'), 'codec': Buffer.from('sounds'), 'anna.spk': spk() };
-    const listed = (name: string) => ({ name, bytes: files[name]!.length, sha256: sha256(files[name]!) });
+    this.files = bothFiles(model);
     if (placed) {
-      Object.entries(files).forEach(([name, data]) => writeFileSync(path.join(this.folder, name), data));
+      rmSync(this.folder, { recursive: true, force: true });
+      mkdirSync(this.folder, { recursive: true });
+      Object.entries(this.files).forEach(([name, data]) => writeFileSync(path.join(this.folder, name), data));
     }
     this.fake = new FakeBothVoice(root);
-    const list = { version: '1', program: listed('drey-voice.exe'), talker: listed(model), codec: listed('codec'), anna: listed('anna.spk'), offered };
+    this.list = placed || hosts !== undefined ? bothListOf(this.files, model, hosts) : BOTH_LIST;
     this.voice = new BothVoice((asked) => this.fake.startWith(process.execPath, bothArguments(asked)));
     this.both = new BothReader({
       store: this.store,
-      places: new BothPlaces(path.join(root, 'local'), list),
+      list: this.list,
+      root: path.join(root, 'local'),
+      loader: hosts === undefined ? { load: () => Promise.reject(new Error('nothing is loaded here')) } : new FileLoader(hosts.ask, this.list.hosts, { again: [1], silence: 5_000 }),
+      unpack: ({ archive, from, folder }, wrote) => unpack(archive, from, folder, wrote),
       voice: this.voice,
       devices: async () => (await this.listing(), this.devices),
       cards: () => Promise.resolve(this.check),
       changed: () => void (this.changes += 1),
+      now: () => this.now,
       ...(waitMs === undefined ? {} : { waitMs }),
+      ...(free === undefined ? {} : { free: () => Promise.resolve(free()) }),
     });
+  }
+
+  /** As after an installation: the card is known. */
+  measured(): Promise<void> {
+    return this.store.set({ card: { name: 'Big card', factor: 0.3 } });
   }
 
   /** As five minutes after the last sentence: the model is unloaded. */

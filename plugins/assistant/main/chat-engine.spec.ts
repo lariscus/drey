@@ -53,7 +53,7 @@ const CONFIG: AppConfig = {
     vault: { write: 'confirm' },
     tasks: { enabled: true },
     templates: { enabled: true, write: 'confirm' },
-    webFetch: { enabled: false, approval: 'ask' },
+    webFetch: { enabled: false, approval: 'ask', searchForms: false },
     webSearch: { ...DEFAULT_APP_CONFIG.tools.webSearch },
     servers: [],
   },

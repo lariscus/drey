@@ -2,6 +2,10 @@
 export const WEB_TABS_LIST_TOOL_NAME = 'web_tabs_list';
 export const WEB_TAB_READ_TOOL_NAME = 'web_tab_read';
 
+/** They open a page in a tab of the Assistant's, and work with it (ADR-0189). */
+export const WEB_PAGE_OPEN_TOOL_NAME = 'web_page_open';
+export const WEB_PAGE_USE_TOOL_NAME = 'web_page_use';
+
 const OWN_TABS_TOOLS: ReadonlySet<string> = new Set([WEB_TABS_LIST_TOOL_NAME, WEB_TAB_READ_TOOL_NAME]);
 
 export const readsOwnTabs = (tool: string): boolean => OWN_TABS_TOOLS.has(tool);

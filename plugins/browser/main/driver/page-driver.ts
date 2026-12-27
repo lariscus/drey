@@ -8,20 +8,30 @@
  * did not happen, or hangs on a page that is not on screen.
  */
 import type { WebContents } from 'electron';
-import type { Browser, Page } from 'playwright-core';
+import type { Browser, Page, Request } from 'playwright-core';
 import { mouseIsFree } from '../pointing/mouse-hold.js';
 import { unless } from '../unless.js';
 import { DebuggerTransport } from './debugger-transport.js';
 
 /** A page that does not let the driver in within this time hangs. */
 const ATTACH_MS = 10_000;
+/** A page that asks for nothing for so long has done what it does. */
+const QUIET_MS = 600;
+const STEP_MS = 50;
 
 export class PageDriver {
+  /** What the page asked for and has not got yet. */
+  private readonly asking = new Set<Request>();
+
   private constructor(
     private readonly transport: DebuggerTransport,
     private readonly browser: Browser,
     private readonly page: Page,
-  ) {}
+  ) {
+    page.on('request', (request) => this.asking.add(request));
+    page.on('requestfinished', (request) => this.asking.delete(request));
+    page.on('requestfailed', (request) => this.asking.delete(request));
+  }
 
   /** The library is large, so it is loaded here, at the first page. Rejects while something else is attached, and at once when `leave` ends it. */
   static async attach(contents: WebContents, leave: AbortSignal): Promise<PageDriver> {
@@ -46,9 +56,29 @@ export class PageDriver {
     await this.page.waitForLoadState('networkidle', { timeout: most }).catch(() => undefined);
   }
 
-  /** The page's fields, buttons and headings in short, with names by which they can be found again. */
-  outline(): Promise<string> {
-    return this.page.locator('body').ariaSnapshot({ mode: 'ai' });
+  /** Letters into the field that has the focus. */
+  type(text: string): Promise<void> {
+    return this.page.keyboard.insertText(text);
+  }
+
+  /** The mouse to a place of the page. */
+  point(x: number, y: number): Promise<void> {
+    return this.page.mouse.move(x, y);
+  }
+
+  /** The left button where the mouse is. */
+  async press(): Promise<void> {
+    await this.page.mouse.down();
+    await this.page.mouse.up();
+  }
+
+  /** Until the page has asked for nothing new for a moment, but no longer than `most`. */
+  async quiet(most: number): Promise<void> {
+    const until = Date.now() + most;
+    for (let still = 0; still < QUIET_MS && Date.now() < until; ) {
+      await new Promise((resolve) => setTimeout(resolve, STEP_MS));
+      still = this.asking.size === 0 ? still + STEP_MS : 0;
+    }
   }
 
   /** The page is free at once; what the library still puts away does not touch it. */

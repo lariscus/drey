@@ -24,7 +24,7 @@ const WORKSPACES: AccessWorkspace[] = [{ active: true, pia: { default: 'open', f
 const LOCAL: AppConfig = {
   ...DEFAULT_APP_CONFIG,
   llm: { ...DEFAULT_APP_CONFIG.llm, enabled: true, provider: 'openai-compat', model: 'm1', baseUrl: 'http://127.0.0.1:1234/v1', mayReadPrivate: true },
-  tools: { ...DEFAULT_APP_CONFIG.tools, webFetch: { enabled: true, approval: 'ask' }, servers: [] },
+  tools: { ...DEFAULT_APP_CONFIG.tools, webFetch: { enabled: true, approval: 'ask', searchForms: false }, servers: [] },
 };
 const CAPS: LlmCapabilities = { tools: true, streaming: false, sessions: true, modelListing: false, imageAttachments: false };
 const SEARCH = JSON.stringify({ query: 'plan' });

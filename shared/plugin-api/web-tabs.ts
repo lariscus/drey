@@ -52,17 +52,79 @@ export type TabsCheck = (address: string) => Promise<TabRuling>;
 
 /**
  * Why a page waits for the owner: it asks whether he is a person, it asks him to sign in, the site refused it, he used
- * the page himself, the model says that it cannot go on, or he may be signed in there and has not said yet that this
- * conversation may use that.
+ * the page himself, the model says that it cannot go on, he may be signed in there and has not said yet that this
+ * conversation may use that, or something is to be typed or pressed there (`send`).
  */
-export type WebTabNeedKind = 'check' | 'sign-in' | 'refused' | 'taken' | 'asked' | 'signed-in';
+export type WebTabNeedKind = 'check' | 'sign-in' | 'refused' | 'taken' | 'asked' | 'signed-in' | 'send';
+
+/** Something a form sends that is no field to see. `ticked`: a box; else `value` is what is sent. `mark`: it says nothing to a person, and a long one is cut. */
+export interface PageBeside {
+  readonly label: string;
+  readonly value: string;
+  readonly ticked?: true;
+  readonly mark?: true;
+}
+
+/** What would be typed and pressed, before anything of it is (SDK 1.255, ADR-0189). */
+export interface PageSend {
+  /** Every field of the form. `typed`: the Assistant fills it in; else `value` is what stands there now, '' for nothing. */
+  readonly fields: readonly { readonly label: string; readonly value: string; readonly typed: boolean }[];
+  /** The button that would be pressed, as the page shows it. */
+  readonly button: string | null;
+  /** What the button calls itself, where it shows something else. */
+  readonly buttonName?: string;
+  /** Where the form goes, when that is not the site of the page. */
+  readonly to?: string;
+  /** What the form sends besides those fields. */
+  readonly also?: readonly PageBeside[];
+}
+
+/** A field or button of a page, as a model sees it. What stands in a field for text is not told. */
+export interface PageControl {
+  readonly id: string;
+  readonly kind: 'text' | 'search' | 'date' | 'number' | 'choice' | 'tick' | 'button';
+  readonly label: string;
+  readonly now?: string;
+  readonly options?: readonly string[];
+  /** The page does not let it be used now. */
+  readonly off?: true;
+}
+
+export interface UnaskedSearches {
+  /** Whether the owner wrote these words himself, in this order. */
+  own(words: string): boolean;
+  /** Takes one of the few that his message allows; false: they are used up. */
+  take(): boolean;
+}
+
+export interface WebTabUse {
+  readonly fill: readonly { readonly control: string; readonly value: string }[];
+  readonly press: string | null;
+  /** Whether a search may go out unasked; null: the owner is asked about everything. */
+  readonly free: UnaskedSearches | null;
+}
+
+/** Why something was not done. */
+export type PageFault =
+  | 'nothing' | 'no-control' | 'no-field' | 'no-button' | 'secret' | 'off'
+  | 'gone' | 'covered' | 'missed' | 'no-option' | 'bad-value' | 'not-taken'
+  | 'changed' | 'held' | 'taken' | 'twice' | 'unseen' | 'too-long';
+
+/** What was done in a page, in the order it was. */
+export interface PageDid {
+  readonly filled: { readonly label: string; readonly value: string }[];
+  pressed?: string;
+  fault?: { readonly why: PageFault; readonly at?: string };
+}
 
 export interface WebTabNeed {
   readonly id: string;
   readonly kind: WebTabNeedKind;
+  /** With `send`. */
+  readonly send?: PageSend;
 }
 
-/** What the owner said to a page that waits for him. */
+/** What the owner said to a page that waits for him; to `send`, `skip` is his no. */
 export type WebTabAnswer = 'continue' | 'skip';
 
 /** Why plain reading was not enough: almost no text came, the site refused, or nobody answered. */
@@ -73,8 +135,12 @@ export interface WebTabPage {
   readonly site: string;
   readonly address: string;
   readonly title: string;
-  /** `thin`: almost no text came. `closed`: he closed the tab. `no-list`: the owner's list of blocked sites cannot be used. */
-  readonly state: 'opened' | 'waiting' | 'read' | 'thin' | 'skipped' | 'stopped' | 'closed' | 'failed' | 'listed' | 'no-list';
+  /** `thin`: almost no text came. `denied`: he did not allow what was to be sent. `closed`: he closed the tab. `no-list`: the owner's list of blocked sites cannot be used. */
+  readonly state: 'opened' | 'waiting' | 'read' | 'thin' | 'skipped' | 'denied' | 'stopped' | 'closed' | 'failed' | 'listed' | 'no-list';
+  /** The model opened it to work with it, or worked with it; absent where it only wanted the text. */
+  readonly via?: 'open' | 'use';
+  /** With `via: 'use'`: what was typed and pressed. */
+  readonly did?: Pick<PageDid, 'filled' | 'pressed'>;
   /** A tab the owner opened himself, or the list of them (`listed`). Such a page says its site and no address. */
   readonly own?: true;
   /** With `listed`: how many tabs. */
@@ -121,6 +187,10 @@ export interface WebTabOrder {
   readonly chat: string;
   /** Null: the page the conversation's tab shows, for a model that cannot go on there. */
   readonly pass: SitePass | null;
+  /** Work with the page that stands there, and hand it over as it is afterwards. */
+  readonly use?: WebTabUse;
+  /** The page's fields and buttons are wanted too. */
+  readonly controls?: true;
   /** Before the page loads, with an empty title, and again when it is there. */
   opened(page: { readonly url: string; readonly title: string }): void;
   /** Null: it waits no more. */
@@ -128,8 +198,8 @@ export interface WebTabOrder {
 }
 
 export type WebTabRead =
-  | { readonly kind: 'page'; readonly url: string; readonly title: string; readonly html: string }
-  | { readonly kind: 'skipped' | 'stopped' | 'closed' }
+  | { readonly kind: 'page'; readonly url: string; readonly title: string; readonly html: string; readonly controls?: readonly PageControl[]; readonly did?: PageDid }
+  | { readonly kind: 'skipped' | 'denied' | 'stopped' | 'closed' }
   | { readonly kind: 'no-tab' }
   | { readonly kind: 'failed'; readonly reason: string };
 
