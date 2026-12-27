@@ -33,6 +33,7 @@ function activate(): { mount: PluginDocKindContrib['mount']; rows: (target: Edit
     commands: { register: () => undefined },
     editor: {
       registerToolbarButtons: () => undefined,
+      registerMermaidActions: () => undefined,
       registerExtension: () => undefined,
       registerContextMenuItems: (given: typeof rows) => (rows = given),
     },
@@ -42,6 +43,7 @@ function activate(): { mount: PluginDocKindContrib['mount']; rows: (target: Edit
       writeFile: () => Promise.resolve({}),
       listFiles: () => Promise.resolve([{ relativePath: 'notes', children: [{ relativePath: 'notes/a.drawio.svg' }] }]),
     },
+    backend: { invoke: async () => true },
     i18n: { t: (key: string) => key },
   } as unknown as DreyPluginApi;
   void plugin.activate(api);

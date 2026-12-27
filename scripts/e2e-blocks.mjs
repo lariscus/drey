@@ -57,6 +57,7 @@ export const E2E_BLOCKS = {
   'dock-bottom-toggle.spec.ts': ['base'],
   'dock-fold.spec.ts': ['base'],
   'dock-free-resize.spec.ts': ['base'],
+  'drawing.spec.ts': ['plugin:drawio', 'plugin:assistant', 'base'],
   'drawio.spec.ts': ['plugin:drawio'],
   'drop-guard.spec.ts': ['base'],
   'editor-chrome.spec.ts': ['base'],

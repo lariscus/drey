@@ -26,6 +26,7 @@ Notes, web pages and comments are texts that others may have written. One of the
 | Tools | What for | They go along when |
 |---|---|---|
 | Notes: `vault_list`, `vault_search`, `vault_read`, `vault_edit`, `vault_propose`, `vault_write`, `vault_move`, `vault_delete` | find, read and change notes | the turn has a vault or an attached note. Those that change something only if Settings allow writing |
+| Drawings: `vault_drawing`, `vault_drawing_change`, `vault_drawing_create` | read a draw.io drawing as a list of names, change it by names, make one from Mermaid text ([Vault toolset](../../../vault-toolset/README.md)) | as the notes, while the plugin Diagrams is on |
 | Comments: `vault_comments`, `vault_comment_add`, `vault_comment_reply`, `vault_comment_resolve` | read and write comments beside a note | the turn has a vault or an attached note, also when Settings do not allow writing |
 | `tasks_list` | your tasks, from the vaults of the turn | the Tasks plugin is on, the group is on in Settings |
 | `template_list`, `template_read`, `template_write`, `template_delete` | your templates, in the active vault. If another project was opened during the turn, they answer an error | the group is on in Settings |
@@ -48,7 +49,9 @@ Notes, web pages and comments are texts that others may have written. One of the
 
 Other plugins can add groups of tools (`ConversationTools`). None of the plugins that come with Drey does so today for the Assistant, apart from what Crew brings with Pia.
 
-**A reply and a review get less.** When you answer in a comment, the model can answer in that thread but cannot open new ones. In a review it reads, comments and suggests. It cannot create, move or delete a file or settle someone else's comment. Neither of them gets tasks, templates, `question`, `file_report`, `needs_web`, `propose_view`, `build`, `crew_request` or the web.
+**An open drawing goes along by its name.** When the draw.io editor is in front, its file is what your message is about, as an open note is. Its text never goes along where the model can read it with a tool, and a rewrite of that text in an answer is not offered as a change. A drawing in a `.png` is not attached this way, because a picture is no text.
+
+**A reply and a review get less.** When you answer in a comment, the model can answer in that thread but cannot open new ones. In a review it reads, comments and suggests. It cannot create, move or delete a file or settle someone else's comment. Neither of them changes or makes a drawing. Neither of them gets tasks, templates, `question`, `file_report`, `needs_web`, `propose_view`, `build`, `crew_request` or the web.
 
 Both reach one note only: `ChatEngine` hands over that note and an empty list of vaults, and the host then opens no other vault, whatever the workspace allows. A reply can read the guides, because you may ask there for a tag or a task; a review cannot. They get no repository and nothing of Pia's journal or memory (`chat-engine-one-note.spec.ts`, `one-note-call.spec.ts`).
 

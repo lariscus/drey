@@ -74,6 +74,11 @@ interface VaultRegistryFile {
 
 const REGISTRY_KEYS: ReadonlySet<string> = new Set<keyof VaultRegistryFile>(['version', 'vaults', 'activeVaultId']);
 
+export interface BinaryWriteOptions {
+  /** The bytes the file must still hold for this write. */
+  readonly replaces?: Uint8Array;
+}
+
 /** How a text write names itself and, for a guarded save, the mtime its tab last saw (ADR-0060). */
 export interface VaultWriteOptions {
   readonly origin?: string;
@@ -91,6 +96,20 @@ type StampedNote = SweptNote['stamp'] & { readonly path: string };
 const MAX_ASSET_BYTES = 25 * 1024 * 1024;
 
 const configFilePath = (): string => path.join(app.getPath('userData'), 'vault-config.json');
+
+/** Writes a file only where nothing stands yet; false: something does. A failed write leaves nothing behind. */
+async function writeNewFile(file: string, bytes: Uint8Array): Promise<boolean> {
+  try {
+    await fsp.writeFile(file, bytes, { flag: 'wx' });
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+      return false;
+    }
+    await fsp.rm(file, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
 
 function mintVaultId(): string {
   // 10 hex chars -- URL/filesystem-safe, no `:` (the docKey and ledger key
@@ -1052,6 +1071,11 @@ export class VaultManager {
     return outcome;
   }
 
+  /** How long one vault file is, in bytes; null when there is none. */
+  async fileSize(relativePath: string, vaultId?: string): Promise<number | null> {
+    return fsp.stat(this.resolveInVault(relativePath, this.registrationFor(vaultId).id)).then((stat) => (stat.isFile() ? stat.size : null), () => null);
+  }
+
   /** The raw bytes of one vault file (milestone 64: a `.drawio.png` diagram). */
   async readBinaryFile(relativePath: string, vaultId?: string): Promise<Uint8Array> {
     const resolvedVault = this.registrationFor(vaultId);
@@ -1062,13 +1086,19 @@ export class VaultManager {
    * Overwrites (or creates) one binary file at an exact vault-relative
    * path (milestone 64: a `.drawio.png` diagram saved in place). Unlike
    * `saveAsset` the caller names the file. No history -- that is for notes.
+   * With `replaces` the file must still hold those bytes, else it rejects with `NoteChangedError`.
    */
-  async writeBinaryFile(relativePath: string, bytes: Uint8Array, vaultId?: string): Promise<number> {
+  async writeBinaryFile(relativePath: string, bytes: Uint8Array, vaultId?: string, opts: BinaryWriteOptions = {}): Promise<number> {
     const resolvedVault = this.registrationFor(vaultId);
     this.assertMutable(resolvedVault.id, relativePath);
     const filePath = this.resolveInVault(relativePath, resolvedVault.id);
     await fsp.mkdir(path.dirname(filePath), { recursive: true });
-    await this.making(resolvedVault.id, relativePath, () => atomicWriteFile(filePath, bytes));
+    const { replaces } = opts;
+    if (replaces === undefined) {
+      await this.making(resolvedVault.id, relativePath, () => atomicWriteFile(filePath, bytes));
+    } else if (!(await this.noteWriter.whileHolding(filePath, replaces, () => atomicWriteFile(filePath, bytes)))) {
+      throw new NoteChangedError();
+    }
     const stat = await fsp.stat(filePath);
     this.ownWrites?.recordWrite(resolvedVault.id, relativePath, stat.mtimeMs);
     return stat.mtimeMs;
@@ -1111,12 +1141,12 @@ export class VaultManager {
     const absDir = this.resolveInVault(dirRelToVault, resolvedVault.id);
     await fsp.mkdir(absDir, { recursive: true });
 
+    // Of `.drawio.svg` both parts are the extension.
+    const dot = baseName.length - ext.replace(/^\.+/, '').length - 1;
     let name = baseName;
-    const dot = baseName.lastIndexOf('.');
-    for (let i = 2; fs.existsSync(path.join(absDir, name)); i++) {
+    for (let i = 2; !(await writeNewFile(path.join(absDir, name), bytes)); i++) {
       name = `${baseName.slice(0, dot)}-${i}${baseName.slice(dot)}`;
     }
-    await fsp.writeFile(path.join(absDir, name), bytes);
     // Record the attachments folder: its own `addDir` echo (first paste
     // ever) and every file event under it both match it -- the file via
     // the ledger's directory-prefix rule.

@@ -14,6 +14,10 @@ export interface TurnChange {
   readonly before: string;
   readonly after: string;
   readonly step?: string;
+  /** Of a drawing: the change record that keeps the version before. */
+  readonly record?: string;
+  /** Of a drawing, counted by the tool: its texts are no lines. */
+  readonly places?: number;
   /** The Assistant made the note with this change. */
   readonly created?: true;
 }
@@ -22,6 +26,8 @@ interface NoteChanges {
   readonly changes: TurnChange[];
   /** The changes of one step as one text before and after. */
   readonly steps: Map<string, readonly ChangeStep[]>;
+  /** Parts of a drawing changed, by its record. */
+  readonly drawn: Map<string, number>;
 }
 
 export class TurnChanges {
@@ -29,10 +35,12 @@ export class TurnChanges {
 
   add(change: TurnChange): void {
     const key = `${change.vaultId}\n${change.path}`;
-    const note = this.notes.get(key) ?? { changes: [], steps: new Map<string, readonly ChangeStep[]>() };
+    const note = this.notes.get(key) ?? { changes: [], steps: new Map<string, readonly ChangeStep[]>(), drawn: new Map<string, number>() };
     this.notes.set(key, note);
     note.changes.push(change);
-    if (change.step !== undefined) {
+    if (change.record !== undefined && change.places !== undefined) {
+      note.drawn.set(change.record, (note.drawn.get(change.record) ?? 0) + change.places);
+    } else if (change.step !== undefined) {
       const { step, before, after } = change;
       note.steps.set(step, withWrite(note.steps.get(step) ?? [], { request: step, origin: '', at: 0, before, after }, () => step));
     }
@@ -45,18 +53,19 @@ export class TurnChanges {
 
   /** The turn's record: each step of a note, and the sections of the attached note where its change is in no step. */
   written(attached: { readonly vaultId: string; readonly path: string } | null): ChatToolEntry[] {
-    return [...this.notes.values()].flatMap(({ changes, steps }): ChatToolEntry[] => {
+    return [...this.notes.values()].flatMap(({ changes, steps, drawn }): ChatToolEntry[] => {
       const { vaultId, path, created } = changes[0]!;
       const named = nameIn(changes[changes.length - 1]!);
       if (created === true) {
         return [{ kind: 'written', path, sections: [], vault: vaultId, created: true, ...named }];
       }
+      const drawings = [...drawn].map(([record, places]) => ({ kind: 'written' as const, path, sections: [], vault: vaultId, record, places }));
       const kept = [...steps].flatMap(([step, parts]) => {
         const places = parts.reduce((sum, part) => sum + shownChange(part, part.after).places.length, 0);
         return places === 0 ? [] : [{ kind: 'written' as const, path, sections: [], vault: vaultId, step, places, ...named }];
       });
-      const rest = changes.filter((change) => change.step === undefined);
-      return attached?.vaultId === vaultId && attached.path === path && rest.length > 0 ? [...kept, { kind: 'written', path, sections: sectionsChanged(rest) }] : kept;
+      const rest = changes.filter((change) => change.step === undefined && change.record === undefined);
+      return attached?.vaultId === vaultId && attached.path === path && rest.length > 0 ? [...drawings, ...kept, { kind: 'written', path, sections: sectionsChanged(rest) }] : [...drawings, ...kept];
     });
   }
 }

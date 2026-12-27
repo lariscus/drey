@@ -121,6 +121,8 @@ export type OpenDocsRequest = { id: number } & (
     } & OpenTabChange)
   /** Links exchanged in the tab's text as it is now; unsaved, like typing (ADR-0059). */
   | { kind: 'relink'; vaultId: string; path: string; replacements: LinkReplacement[] }
+  /** Tabs that save by themselves write what waits of this file (`PluginDocKindContrib.settle`). */
+  | { kind: 'settle'; vaultId: string; path: string }
   | { kind: 'moved'; vaultId: string; from: string; to: string }
   | { kind: 'closed'; vaultId: string; path: string }
 );
@@ -131,6 +133,8 @@ export interface OpenDocsReply {
   buffers?: OpenDocBuffer[];
   /** `dirty`: the absolute paths of unsaved files opened from outside any vault; absent when there are none. */
   external?: string[];
+  /** `settle`: whether the file on disk holds everything. */
+  settled?: boolean;
   /** `relink`: whether the tab took the change. */
   applied?: boolean;
   /** `apply`: what became of the change. */

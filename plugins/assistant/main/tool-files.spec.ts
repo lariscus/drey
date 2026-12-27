@@ -37,6 +37,14 @@ describe('what a tool entry holds of files', () => {
     expect(written).toEqual(expect.arrayContaining(['vault_read', 'vault_propose', 'errand_write', 'repo_grep', 'tasks_list', 'template_list', 'guide_read', 'web_fetch', 'web_needs_you', 'web_tabs_list', 'web_tab_read', 'question', 'propose_view', 'skill_draft', 'build']));
   });
 
+  it('a drawing holds the text of its file, and a new one also that of the note it was made for', () => {
+    const files = (name: string, args: object, answer: string) => toolSteps({ tool: entries(name, args, answer) }).flatMap((step) => step.files);
+    expect(files('vault_drawing', { path: 'a.drawio' }, 'a.drawio.\nBoxes (1):')).toEqual([{ path: 'a.drawio' }]);
+    expect(files('vault_drawing_change', { path: 'a.drawio', changes: [] }, 'Error: the drawing has no box "9".')).toEqual([{ path: 'a.drawio' }]);
+    const made = 'Created p/attachments/b.drawio.svg. This line shows it in p/a.md:\n![diagram](attachments/b.drawio.svg)';
+    expect(files('vault_drawing_create', { note: 'p/a.md', name: 'b', mermaid: 'graph LR' }, made)).toEqual([{ path: 'p/a.md' }, { path: 'p/attachments/b.drawio.svg' }]);
+  });
+
   it('a listing is asked about by folder, whatever it holds', () => {
     const files = Array.from({ length: 200 }, (_, at) => `notes/day ${at}.md`);
     const [step] = toolSteps({ tool: entries('vault_list', {}, `203 files in Work:\n${files.join('\n')}\nother/a.md\nREADME.md\nLICENSE\nDenied \u2014 do not read, do not ask: secret/`) });

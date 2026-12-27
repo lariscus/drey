@@ -101,6 +101,8 @@ export interface OpenDocumentInfo {
   readonly readOnly?: boolean;
   /** SDK 1.226: the file is not UTF-8 text, so nothing may change it (`setBuffer` answers false). Absent = false. */
   readonly otherEncoding?: boolean;
+  /** SDK 1.253: the vault file a contributed tab shows (`addDoc`'s `file`). Absent: it names none, or the document is text. */
+  readonly file?: { readonly vaultId: string; readonly path: string };
 }
 
 /** Which open tab a bare path means (SDK 1.195). */
@@ -642,6 +644,11 @@ export interface PluginDocKindContrib {
    * starts over, and resolves how many tabs still hold unsaved changes; the owner is then asked. The tabs stay usable.
    */
   flush?(): Promise<number>;
+  /**
+   * SDK 1.253: for a kind that saves by itself. A tool is about to change this file: write what waits of it, and answer
+   * whether the file holds everything the tabs show. False keeps the tool from writing; so does a throw.
+   */
+  settle?(file: { readonly vaultId: string; readonly path: string }): Promise<boolean>;
 }
 
 /**
@@ -1917,6 +1924,37 @@ export interface MenuContribution {
   run?(): void;
 }
 
+/** SDK 1.253: a ```mermaid block of a document in the editor, as it is when a button at it is asked or used. */
+export interface MermaidBlock {
+  /** The text between the fence lines. */
+  readonly source: string;
+  /** What Mermaid says is wrong with it; null when it is drawn. */
+  readonly mistake: string | null;
+  /** False in a document that cannot be changed now. */
+  readonly isEditable: boolean;
+  /** The heading the block stands under. */
+  readonly heading: string | null;
+  /** Null for a document that is no file of a vault: a tab never saved, a file from elsewhere. */
+  readonly note: { readonly path: string; readonly vaultId: string } | null;
+  /** A file outside every vault. */
+  readonly isOutside: boolean;
+  /**
+   * Puts `markdown` where the whole block stands, as one step the owner can undo. Also later: false when the block was
+   * changed meanwhile or its document is closed, and nothing happened.
+   */
+  replace(markdown: string): boolean;
+}
+
+/** SDK 1.253: a button at a drawn Mermaid block, after *View source* and *Open full view*. */
+export interface MermaidAction {
+  /** An icon name from the host's vendored set. */
+  readonly icon: string;
+  readonly title: string;
+  /** Why it cannot be used here, as its title; the button is then greyed. Null when it can. Asked often: cheap. */
+  refusal(block: MermaidBlock): string | null;
+  run(block: MermaidBlock): Promise<void>;
+}
+
 /**
  * One icon button in the editor's formatting bar (SDK 1.16), shown after
  * the built-in buttons. Either run a registered command or pass a closure.
@@ -2832,11 +2870,13 @@ export interface DreyPluginApi {
     /**
      * `opts.announce` (SDK 1.16) also runs the change round for the path:
      * the file tree shows a new file and pictures of the file reload.
+     * With `opts.baseModifiedMs` (SDK 1.253), the `modifiedMs` of a read, it
+     * rejects, nothing written, when the file changed since.
      */
     writeFile(
       path: string,
       content: string,
-      opts?: VaultOpOptions & { readonly announce?: boolean },
+      opts?: VaultOpOptions & { readonly announce?: boolean; readonly baseModifiedMs?: number },
     ): Promise<number>;
     /** The raw bytes of a vault file (SDK 1.16). */
     readBinary(path: string, opts?: VaultOpOptions): Promise<Uint8Array>;
@@ -2844,20 +2884,22 @@ export interface DreyPluginApi {
      * Overwrite (or create) a binary file at an exact vault-relative path
      * (SDK 1.16) -- for a file the plugin owns and saves in place;
      * `saveAsset` is for staging new attachments. `announce` as in
-     * `writeFile`.
+     * `writeFile`. With `replaces` (SDK 1.253) it rejects, nothing written,
+     * when the file does not hold those bytes any more.
      */
     writeBinary(
       path: string,
       bytes: Uint8Array,
-      opts?: VaultOpOptions & { readonly announce?: boolean },
+      opts?: VaultOpOptions & { readonly announce?: boolean; readonly replaces?: Uint8Array },
     ): Promise<number>;
     /**
      * Stage binary bytes as a vault asset: saved under
      * `attachments/` beside `noteRelPath`, hash-named, collisions
      * suffixed. Returns the vault-relative path to reference. Structured
-     * clone carries the bytes over the IPC bridge.
+     * clone carries the bytes over the IPC bridge. With `name` (SDK 1.253) the
+     * file is called so instead, without the characters a file name cannot have.
      */
-    saveAsset(bytes: Uint8Array, ext: string, noteRelPath: string, opts?: VaultOpOptions): Promise<string>;
+    saveAsset(bytes: Uint8Array, ext: string, noteRelPath: string, opts?: VaultOpOptions & { readonly name?: string }): Promise<string>;
     listFiles(opts?: VaultOpOptions): Promise<readonly VaultFileEntry[]>;
     /** Vault content changed (refresh/external write/MCP write) — re-read anything cached. */
     onChanged(listener: () => void): Unsubscribe;
@@ -3368,6 +3410,8 @@ export interface DreyPluginApi {
      * ones (`documents.insertAtCursor`).
      */
     registerToolbarButtons(buttons: readonly ToolbarButtonContrib[]): Unsubscribe;
+    /** SDK 1.253: buttons at every drawn Mermaid block of a document. */
+    registerMermaidActions(actions: readonly MermaidAction[]): Unsubscribe;
     /** Present a document's frontmatter in place of the folded pill (SDK 1.34) — see `FrontmatterViewContrib`. */
     registerFrontmatterView(view: FrontmatterViewContrib): Unsubscribe;
     /**

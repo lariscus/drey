@@ -96,6 +96,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0181](09_architecture_decisions/0181-a-skill-in-use-is-a-copy-only-the-owners-press-makes.md) | A skill in use is a copy that only the owner's press makes | Proposed |
 | [0182](09_architecture_decisions/0182-drey-listens-with-a-recognition-program-of-its-own.md) | Drey listens with a recognition program in a process of its own, and the window gets the microphone only while somebody dictates | Proposed |
 | [0183](09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md) | The Assistant reads the web tabs the owner has open without asking, and a list in a file of his closes sites | Proposed |
+| [0184](09_architecture_decisions/0184-the-assistant-changes-drawings-by-names.md) | The Assistant changes a drawing by naming what changes, and Drey writes the file | Proposed |
 | [0185](09_architecture_decisions/0185-a-pause-sends-in-a-conversation-by-voice.md) | In a conversation by voice a plugin sends what stands in the message field, and never answers a card | Proposed |
 | [0186](09_architecture_decisions/0186-the-assistant-may-send-a-model-a-picture.md) | The Assistant may send a model a picture, drawn anew by a window of its own | Proposed |
 | [0187](09_architecture_decisions/0187-one-voice-for-both-languages-runs-in-a-program-of-dreys-own.md) | One voice reads German and English with a program of Drey's own, over pipes and on the graphics card | Proposed |

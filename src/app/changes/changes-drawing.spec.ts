@@ -55,7 +55,7 @@ describe('the drawing after an Undo that is not saved', () => {
     vi.useFakeTimers();
     vi.stubGlobal('dreyApi', { listChangeSteps: async () => [STEP], undoChangeSteps: undo, finishChangeSteps: async () => undefined, findChangeStep: async () => null });
     TestBed.configureTestingModule({
-      providers: [{ provide: EditorService, useValue: { openDocs: docs, docFor: () => docs()[0] ?? null, openFile: vi.fn() } }],
+      providers: [{ provide: EditorService, useValue: { openDocs: docs, activePath: () => null, docFor: () => docs()[0] ?? null, openFile: vi.fn() } }],
     });
     changes = TestBed.inject(ChangesService);
     runInInjectionContext(TestBed.inject(Injector), () => {

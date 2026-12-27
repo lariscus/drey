@@ -4,6 +4,8 @@ Drey / Plugins / Diagrams
   --
   DiagramTab: reads file, hosts editor frame, watches changes
   --
+  DrawingMaker: from Mermaid, hidden window, no network
+  --
   EmbedSession > capabilities/editing-a-diagram.md: when to ask, write and reload
   draw.io editor: foreign app in a frame, does all drawing
   --

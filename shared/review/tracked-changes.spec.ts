@@ -83,16 +83,16 @@ describe('diagram change records', () => {
   const WRITTEN = '<mxfile><diagram>b</diagram></mxfile>';
 
   it('names the files Pia writes live', () => {
-    expect(['flow.drawio', 'flow.drawio.svg', 'seq.puml', 'seq.plantuml'].map(canRecordChange)).toEqual([true, true, true, true]);
-    expect(['flow.drawio.png', 'note.md'].map(canRecordChange)).toEqual([false, false]);
+    expect(['flow.drawio', 'flow.drawio.svg', 'flow.drawio.png', 'seq.puml', 'seq.plantuml'].map(canRecordChange)).toEqual([true, true, true, true, true]);
+    expect(['photo.png', 'note.md'].map(canRecordChange)).toEqual([false, false]);
     expect(isReviewSidecar('flow.drawio.review.yaml')).toBe(true);
   });
 
   it('keeps the version before her first unsettled write, one record per diagram', () => {
     const sidecar = MrsfSidecar.create('flow.drawio');
-    const id = recordDiagramChange(sidecar, { author: 'Pia', previous: BEFORE, after: WRITTEN });
+    const { id } = recordDiagramChange(sidecar, { author: 'Pia', previous: BEFORE, after: WRITTEN });
     const again = recordDiagramChange(sidecar, { author: 'Pia', previous: WRITTEN, after: '<mxfile>c</mxfile>' });
-    expect(again).toBe(id);
+    expect(again.id).toBe(id);
     const record = sidecar.comments()[0];
     expect(isDiagramChange(record)).toBe(true);
     expect(record.x_drey_previous).toBe(BEFORE);

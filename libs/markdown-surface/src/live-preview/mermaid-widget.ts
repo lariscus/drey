@@ -1,7 +1,8 @@
-import { WidgetType } from '@codemirror/view';
+import { WidgetType, type EditorView } from '@codemirror/view';
 import type { MermaidConfig } from 'mermaid';
 import { lazyLibrary } from './lazy-library';
 import { onPageMode, pageMode, type PageMode } from './page-mode';
+import { addMermaidButtons, type MermaidButton } from './mermaid-buttons';
 import { appendTools, ignoreWidgetEvent, makeEditButton, makeLensButton } from './widget-chrome';
 
 /**
@@ -136,6 +137,7 @@ export class MermaidWidget extends WidgetType {
   constructor(
     readonly source: string,
     readonly onZoom?: (dataUrl: string) => void,
+    readonly buttons?: () => readonly MermaidButton[],
   ) {
     super();
   }
@@ -144,7 +146,7 @@ export class MermaidWidget extends WidgetType {
     return other.source === this.source;
   }
 
-  toDOM(): HTMLElement {
+  toDOM(view?: EditorView): HTMLElement {
     const wrap = document.createElement('div');
     wrap.className = 'lp-mermaid';
     const pending = document.createElement('span');
@@ -157,7 +159,7 @@ export class MermaidWidget extends WidgetType {
       const mine = ++turn;
       void renderMermaid(this.source, wrap).then((drawn) => {
         if (mine === turn) {
-          this.show(wrap, drawn);
+          this.show(wrap, drawn, view);
         }
       });
     };
@@ -166,7 +168,7 @@ export class MermaidWidget extends WidgetType {
     return wrap;
   }
 
-  private show(wrap: HTMLElement, drawn: MermaidRender): void {
+  private show(wrap: HTMLElement, drawn: MermaidRender, view: EditorView | undefined): void {
     let result: HTMLElement;
     const renderedSvg = 'svg' in drawn ? drawn.svg : null;
     if ('svg' in drawn) {
@@ -190,6 +192,9 @@ export class MermaidWidget extends WidgetType {
       wrap
         .querySelector('.lp-tools')
         ?.appendChild(makeLensButton(() => zoom(svgToDataUrl(svg)), 'lp-mermaid-lens'));
+    }
+    if (view !== undefined && this.buttons !== undefined) {
+      addMermaidButtons(wrap.querySelector('.lp-tools')!, wrap, view, { source: this.source, mistake: 'error' in drawn ? drawn.error : null, buttons: this.buttons });
     }
   }
 

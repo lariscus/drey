@@ -213,7 +213,7 @@ const dreyApi: DreyApi = {
     relativePath: string,
     bytes: Uint8Array,
     vaultId?: string,
-    opts?: { announce?: boolean },
+    opts?: { announce?: boolean; replaces?: Uint8Array },
   ): Promise<number> =>
     ipcRenderer.invoke(IPC_CHANNELS.vaultWriteBinary, relativePath, bytes, vaultId, opts),
   saveVaultAsset: (
