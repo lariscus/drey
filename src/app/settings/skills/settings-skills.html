@@ -1,0 +1,53 @@
+<!-- i18n: catalog -->
+<app-set-card [title]="'settings.skills.title' | t" section="skills">
+  <span sc-head [title]="list.canCreate() ? '' : ('skills.try.off' | t)">
+    <button type="button" class="outlined" data-action="new-skill" [disabled]="!list.canCreate()" (click)="list.create()">
+      <app-icon name="plus" />
+      {{ 'settings.skills.new' | t }}
+    </button>
+  </span>
+  @if (rows().length > 0) {
+    <table class="skills">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'settings.skills.column.skill' | t }}</th>
+          <th scope="col" class="version">{{ 'settings.skills.column.version' | t }}</th>
+          <th scope="col">{{ 'settings.skills.column.by_itself' | t }}</th>
+          <td></td>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.key) {
+          <tr [attr.data-skill]="row.skill.path">
+            <th scope="row">
+              <span class="name">{{ row.skill.name }}</span>
+              @if (row.skill.line) {
+                <span class="line">{{ row.skill.line }}</span>
+              }
+            </th>
+            <td class="version">
+              {{ row.version }}
+              @if (row.left) {
+                <span class="left">{{ row.left }}</span>
+              }
+            </td>
+            <td>
+              <!-- The wrapper carries the reason: a disabled switch shows no tooltip. -->
+              <span class="switch" [title]="row.inUse ? '' : ('settings.skills.by_itself.press_first' | t)">
+                <input type="checkbox" role="switch" class="sc-switch" [disabled]="!row.inUse" [checked]="row.inUse && row.skill.byItself" [attr.aria-label]="'settings.skills.by_itself.of' | t: { name: row.skill.name }" (change)="list.setByItself(row.skill, $any($event.target).checked)" />
+              </span>
+            </td>
+            <td class="acts">
+              <button type="button" class="outlined" data-action="open" [attr.aria-label]="'settings.skills.open_of' | t: { name: row.skill.name }" (click)="list.open(row.skill)">{{ 'settings.skills.open' | t }}</button>
+              <button type="button" class="icon-btn" data-action="delete" [title]="'settings.skills.delete_of' | t: { name: row.skill.name }" [attr.aria-label]="'settings.skills.delete_of' | t: { name: row.skill.name }" (click)="remove(row.skill)">
+                <app-icon name="trash" />
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else if (list.read()) {
+    <div class="sc-block"><p class="sc-desc">{{ 'settings.skills.none' | t }}</p></div>
+  }
+</app-set-card>
