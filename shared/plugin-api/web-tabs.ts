@@ -93,8 +93,8 @@ export interface PageControl {
 export interface UnaskedSearches {
   /** Whether the owner wrote these words himself, in this order. */
   own(words: string): boolean;
-  /** Takes one of the few that his message allows; false: they are used up. */
-  take(): boolean;
+  /** Takes one of the few that his message allows, with what it fills in; false: they are used up, or it holds too many digits he did not write. */
+  take(values: readonly string[]): boolean;
 }
 
 export interface WebTabUse {

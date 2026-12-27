@@ -33,7 +33,7 @@ export async function useControls(use: WebTabUse, did: PageDid, ports: UsingPort
   }
   const { free } = use;
   const address = page.contents.getURL();
-  const unasked = free !== null && !page.forms.wasHeld && isSearch(plan, free, siteOf(address)) && free.take();
+  const unasked = free !== null && !page.forms.wasHeld && isSearch(plan, free, siteOf(address)) && free.take(plan.fill.map(({ value }) => value));
   if (!unasked) {
     const agreed = await askAbout(plan, use, ports);
     if (agreed === 'no') {
