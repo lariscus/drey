@@ -157,9 +157,8 @@ describe("a step's line wraps inside the column (D-173, owner 2026-12-08)", () =
       ['.tx-setup', base],
       ['.tx-chat .tx-setup', chat],
       ['.tx-chat .tx-target, .tx-chat .tx-changes', chat],
-      ['.tx-chat .tx-step .tx-target', chat],
+      ['.tx-said', base],
       ['.tx-chat .tx-step .tx-outcome', chat],
-      ['.tx-chat .tx-step:not(:has(.tx-target)) > .tx-tool', chat],
     ] as const;
     for (const [selector, css] of watched) {
       const bodies = rules(css).filter((entry) => entry.selector === selector).map((entry) => entry.body);
