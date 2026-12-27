@@ -18,17 +18,19 @@
  * a DOM or plugin host.
  */
 
+import { foldText } from '../../../shared/section-search/fold.js';
+
 /** The prompts folder when the config names none (`DEFAULT_TEMPLATES_CONFIG.promptsDir`). */
 export const DEFAULT_PROMPTS_DIR = 'templates/prompts';
 
 /** The prompts whose title, description or path contains `query` (case-blind); all for a blank one. */
 export function filterPrompts(prompts: readonly PromptEntry[], query: string): readonly PromptEntry[] {
-  const q = query.trim().toLowerCase();
+  const q = foldText(query.trim());
   if (q === '') {
     return prompts;
   }
   return prompts.filter((prompt) =>
-    [prompt.title, prompt.description, prompt.path].some((part) => part.toLowerCase().includes(q)),
+    [prompt.title, prompt.description, prompt.path].some((part) => foldText(part).includes(q)),
   );
 }
 

@@ -11,19 +11,20 @@ import { ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
 import type { AssistantShared } from './assistant-shared.js';
 import { baseName, dirName } from './dom.js';
 import type { VaultFileCache } from './vault-files.js';
+import { foldText } from '../../../shared/section-search/fold.js';
 
 /** The rows the `@` source lists at most. */
 const MENTION_ROWS = 50;
 
 /** The vault's notes for the word after `@`: names that start with it first, then paths that hold it. */
 export function fileMentions(files: readonly string[], query: string): readonly MentionItem[] {
-  const word = query.toLowerCase();
+  const word = foldText(query);
   const byName: string[] = [];
   const byPath: string[] = [];
   for (const path of files) {
-    if (word === '' || baseName(path).toLowerCase().startsWith(word)) {
+    if (word === '' || foldText(baseName(path)).startsWith(word)) {
       byName.push(path);
-    } else if (path.toLowerCase().includes(word)) {
+    } else if (foldText(path).includes(word)) {
       byPath.push(path);
     }
   }

@@ -677,7 +677,8 @@ In the row below the field you choose:
 - **Replace**, the last icon.
 
 Accents make no difference: `cafe` also finds *Café*. Only a regular expression
-tells them apart.
+tells them apart. The quick switcher, the filter fields, the lists that open
+while you type and the search in a terminal compare the same way.
 
 `⋯` in the header has *Include chats*, to find conversations with the Assistant
 too, and *Export results to a note*.

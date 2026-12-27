@@ -1,6 +1,7 @@
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete';
 import type { EditorView } from '@codemirror/view';
 import type { ComposerContext, SlashItem, SlashSection, SlashSource } from '../../../../shared/plugin-api/renderer';
+import { foldText } from '../../../../shared/section-search';
 
 /**
  * The composer's `/` menu (req-537): `/` at the start of the composer lists what the registered slash sources offer
@@ -24,8 +25,8 @@ const SLASH_TOKEN = /\/[^\s/]*/;
 
 /** req-784: the commands a `/word` lists — all for an empty word, else those whose name or detail holds it. */
 export function commandsForQuery(commands: readonly SlashCommand[], query: string): readonly SlashCommand[] {
-  const q = query.toLowerCase();
-  return commands.filter((command) => q === '' || command.label.toLowerCase().includes(q) || (command.description ?? '').toLowerCase().includes(q));
+  const q = foldText(query);
+  return commands.filter((command) => q === '' || foldText(command.label).includes(q) || foldText(command.description ?? '').includes(q));
 }
 
 /** The commands of the chat the menu asks about (req-784) as a slash source; `commands` reads them for that context. */

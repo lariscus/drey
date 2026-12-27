@@ -4,6 +4,7 @@ import { formatDate, formatDateTime, formatTime } from '../../../shared/timestam
 import { ENTRY_TEMPLATE_FILE } from '../../../shared/config/schema';
 import { stripFrontmatter } from './pure.js';
 import { readRecent, renamedPaths, writeRecent } from './recents.js';
+import { foldText } from '../../../shared/section-search/fold.js';
 
 /**
  * The template library, plugin-side: the configured vault folder
@@ -191,12 +192,12 @@ export class TemplateLibrary {
   }
 
   filter(query: string): TemplateEntry[] {
-    const q = query.trim().toLowerCase();
+    const q = foldText(query.trim());
     if (q === '') {
       return this.orderedForPicker();
     }
     return this.noteTemplates.filter(
-      (t) => t.name.toLowerCase().includes(q) || t.relativePath.toLowerCase().includes(q),
+      (t) => foldText(t.name).includes(q) || foldText(t.relativePath).includes(q),
     );
   }
 

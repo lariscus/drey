@@ -6,6 +6,7 @@ import { frontmatterEnd } from './markdown-frontmatter';
 import { inCompletableText, insideCode, markdownContextAt } from './markdown-context';
 import { extractWikilinks } from '../../../shared/wikilinks';
 import type { WikilinkOccurrence } from '../../../shared/wikilinks';
+import { foldedRange, foldText } from '../../../shared/section-search/fold';
 
 /**
  * Obsidian-style `[[wikilinks]]` (req-20), built the same way as the `#tag`
@@ -212,7 +213,7 @@ export interface WikilinkCandidate {
 
 /**
  * `[[` completion over the vault's note list -- the tag-completion twin
- * (`makeTagCompletionSource`). Filters case-insensitively by basename
+ * (`makeTagCompletionSource`). Filters, case and accents aside, by basename
  * prefix, falling back to a substring match on the vault path (so
  * `proj/` narrows to notes under folders). Inserts `[[<target>]]`, closing
  * the brackets the user already opened only in text, not in the token --
@@ -236,7 +237,7 @@ export function makeWikilinkCompletionSource(
     }
     // A bare `[[` offers nothing until completion is explicitly requested
     // (Mod-Space) -- the tag source's rule.
-    const query = token.text.slice(2).toLowerCase();
+    const query = foldText(token.text.slice(2));
     if (query === '' && !context.explicit) {
       return null;
     }
@@ -244,9 +245,9 @@ export function makeWikilinkCompletionSource(
     const byName: WikilinkCandidate[] = [];
     const byPath: WikilinkCandidate[] = [];
     for (const note of getNotes()) {
-      if (note.name.toLowerCase().startsWith(query)) {
+      if (foldText(note.name).startsWith(query)) {
         byName.push(note);
-      } else if (note.path.toLowerCase().includes(query)) {
+      } else if (foldText(note.path).includes(query)) {
         byPath.push(note);
       }
     }
@@ -263,8 +264,8 @@ export function makeWikilinkCompletionSource(
       boost: nameSet.has(note) ? 0 : -10,
     }));
 
-    // `#`/`|` end the note-name query (anchor / alias follow) -- let the
-    // popup close by re-running the source on those keystrokes.
-    return { from: token.from, options, validFor: /^\[\[[^\[\]\n|#]*$/u };
+    // `filter: false`: CodeMirror would look for the `[[` in the names and drop every one, and it knows no accents.
+    // No `validFor` either, so every letter typed asks again.
+    return { from: token.from, options, filter: false, getMatch: (option) => foldedRange(option.label, query) ?? [] };
   };
 }
