@@ -3,12 +3,14 @@
  * hold instructions, so this is checked here and not asked of the model. The refusals are for the model to act on.
  */
 import { markdownTree } from '../markdown/tree';
-import type { FoundErrand } from './find';
+import { withoutParts } from './addresses';
+import { bodyTree, type FoundErrand } from './find';
+import { problemInPlace } from './in-place';
 import { findErrands } from './in-text';
 
 export interface ErrandRun {
   readonly names: readonly string[];
-  /** The pages the run opened, by {@link pageKey}. */
+  /** The pages the run opened, by `openedBy`. */
   readonly opened: ReadonlySet<string>;
   /** Whether it searched or read the web: then the result names its source. */
   readonly lookedUp: boolean;
@@ -16,56 +18,7 @@ export interface ErrandRun {
 
 export const RESULT_MAX_CHARS = 20_000;
 
-/** One address as it is compared: without the part of the page; null when it is none of the web. */
-export function pageKey(address: string): string | null {
-  try {
-    const url = new URL(address);
-    url.hash = '';
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-
 const refuse = (why: string): { readonly problem: string } => ({ problem: `Error: ${why} Nothing was written.` });
-
-/** Whether the run opened this address, or it with fewer of the signs a sentence puts behind it. */
-function opened(address: string, pages: ReadonlySet<string>): boolean {
-  for (let text = address; text !== ''; text = text.slice(0, -1)) {
-    const key = pageKey(text);
-    if (key !== null && pages.has(key)) {
-      return true;
-    }
-    if (!/[)\]>.,;:!?"'*_|\\]$/.test(text)) {
-      return false;
-    }
-  }
-  return false;
-}
-
-/** A target without a scheme that stays among the notes: no share, no root, nothing in disguise. */
-function isNote(target: string): boolean {
-  let plain: string;
-  try {
-    plain = decodeURIComponent(target);
-  } catch {
-    return false;
-  }
-  return !/^[/\\]|\\|&[#a-z0-9]+;|[\u0000-\u001f]/i.test(plain) && !/^[a-z][a-z0-9+.-]*:/i.test(plain.trim());
-}
-
-/** The targets of links as the grammar sees them, and every address that stands in the text. */
-function targetsOf(text: string): string[] {
-  const targets = [...text.matchAll(/(?:[a-z][a-z0-9+.-]*:\/\/|www\.)[^\s<>|]*/gi)].map(([address]) => address);
-  markdownTree(text).iterate({
-    enter: ({ name, from, to, node }) => {
-      if (name === 'URL' && node.parent?.name === 'Link') {
-        targets.push(text.slice(from, to).replace(/^<|>$/g, ''));
-      }
-    },
-  });
-  return targets;
-}
 
 const UNWANTED: readonly (readonly [RegExp, string])[] = [
   [/!\[/, 'the result holds an image or an embedded note, and an errand writes text only.'],
@@ -75,29 +28,18 @@ const UNWANTED: readonly (readonly [RegExp, string])[] = [
   [/^---[ \t]*(?:\n|$)/, 'the result begins with a line of dashes.'],
 ];
 
-function problemOf(result: string, run: ErrandRun): string | null {
+function problemOf(result: string): string | null {
   if (result.length > RESULT_MAX_CHARS) {
     return `the result is longer than ${RESULT_MAX_CHARS} characters.`;
   }
-  const unwanted = UNWANTED.find(([pattern]) => pattern.test(result));
-  if (unwanted !== undefined) {
-    return unwanted[1];
-  }
-  const targets = targetsOf(result);
-  const strange = targets.find((target) => !opened(target, run.opened) && !(isNote(target) && !/^www\./i.test(target)));
-  if (strange !== undefined) {
-    return `the result links to ${strange.slice(0, 200)}, which was not opened in this errand. Link only to pages you read with web_fetch, or to notes.`;
-  }
-  if (run.lookedUp && !targets.some((target) => opened(target, run.opened))) {
-    return 'you looked on the web, and the result names no source. Add a link to the page it stands on, as [words](address). It must be a page you read with web_fetch; if you could read none, do not write the result, and tell the owner what you found and why it is not certain.';
-  }
-  return null;
+  return UNWANTED.find(([pattern]) => pattern.test(result))?.[1] ?? null;
 }
 
 /** The result as it goes into its place: later lines stay in the list item, a table keeps its cells. */
-function fitted(text: string, errand: FoundErrand, result: string): string {
+function fitted(errand: FoundErrand, result: string): string {
   if (errand.cell) {
-    return result.replace(/(?<!\\)\|/g, '\\|');
+    // A pipe behind an even number of backslashes parts the row.
+    return result.replace(/(\\*)\|/g, (whole, before: string) => (before.length % 2 === 0 ? `${before}\\|` : whole));
   }
   const indent = ' '.repeat(errand.line.slice(0, errand.at).replace(/\[[ xX]\]\s+$/, '').length);
   return result.split('\n').map((line, index) => (index === 0 || line === '' ? line : indent + line)).join('\n');
@@ -112,14 +54,24 @@ export function withResult(text: string, errand: FoundErrand, raw: string, run: 
   if (!errand.whole && result.includes('\n')) {
     return refuse('other text stands in the same line, so the result has to be one line.');
   }
-  const problem = problemOf(result, run);
+  const problem = problemOf(result);
   if (problem !== null) {
     return refuse(problem);
   }
-  const put = fitted(text, errand, result);
+  const put = fitted(errand, withoutParts(result, markdownTree(result), run.opened));
   const after = text.slice(0, errand.from) + put + text.slice(errand.to);
   if (findErrands(after, run.names).some(({ from }) => from >= errand.from && from < errand.from + put.length) || findErrands(result, run.names).length > 0) {
     return refuse('the result holds an errand itself (an exclamation mark before your name). Leave it out.');
   }
-  return { text: after };
+  const inPlace = problemInPlace({
+    text: after,
+    tree: bodyTree(after, markdownTree),
+    from: errand.from,
+    to: errand.from + put.length,
+    before: { text, tree: bodyTree(text, markdownTree) },
+    cell: errand.cell,
+    opened: run.opened,
+    lookedUp: run.lookedUp,
+  });
+  return inPlace === null ? { text: after } : refuse(inPlace);
 }

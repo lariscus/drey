@@ -12,7 +12,7 @@ import { refuseWrite, type WriteContext } from './write-context';
 
 /** What the run read of the web; whoever runs the web tools fills it. */
 export interface ErrandPages {
-  /** The pages it opened, by `pageKey`. */
+  /** The pages it opened, by `openedBy`. */
   readonly opened: Set<string>;
   /** Whether a search or a page was asked for at all. */
   lookedUp: boolean;
@@ -31,8 +31,8 @@ export function errandCall(place: ErrandPlace, names: readonly string[]): Errand
   return { place, names, steps: stepSession(), pages: { opened: new Set(), lookedUp: false }, done: false };
 }
 
-/** The tools an errand is neither offered nor may call: nothing is moved, deleted or written into comments. */
-export const NOT_IN_AN_ERRAND: readonly string[] = ['vault_move', 'vault_delete', 'vault_comment_add', 'vault_comment_reply', 'vault_comment_resolve'];
+/** The tools of the vault set an errand is offered and may call, by name: one that is new here is none of them until it is written down. */
+export const IN_AN_ERRAND: ReadonlySet<string> = new Set(['errand_write', 'vault_list', 'vault_search', 'vault_read', 'vault_comments', 'vault_edit', 'vault_write', 'tasks_list']);
 
 export const ERRAND_WRITE: McpToolDef = {
   name: 'errand_write',

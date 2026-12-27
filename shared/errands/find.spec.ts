@@ -10,6 +10,12 @@ describe('errandNames', () => {
     expect(errandNames('Pia', 'Karl Otto')).toEqual(['assistant', 'karlotto', 'pia']);
     expect(errandNames('Assistant', '')).toEqual(['assistant']);
   });
+
+  it.each([...'!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~'].map((sign) => `Dr${sign}Fox`).concat('Dr-Fox-2', '-', 'İnci', 'Straße', 'ΣΟΦΟΣ', '\u{1F98A}', 'a\\'))('finds the errand of any name a setting or a plugin can give: %s', (name) => {
+    const names = errandNames(name, '');
+    expect(wordsIn(`!${name} do it`, names)).toEqual(['do it']);
+    expect(wordsIn('A note without one! And another.', names)).toEqual([]);
+  });
 });
 
 describe('findErrands', () => {
@@ -94,6 +100,30 @@ describe('findErrands', () => {
       ['trag die Abfahrten ein', false],
       ['such den Tag', false],
     ]);
+  });
+
+  it.each([
+    ['**!fennek trag ein** Rest', '**|** Rest'],
+    ['**Fähre: !fennek trag ein**', '**Fähre: |**'],
+    ['*~~!fennek trag ein~~*', '*~~|~~*'],
+    ['==!fennek trag ein== Rest', '==|== Rest'],
+    ['[!fennek trag ein]{.red} Rest', '[|]{.red} Rest'],
+    ['[!fennek trag ein](https://a.example) Rest', '[|](https://a.example) Rest'],
+    ['![Bild !fennek trag ein](p.png)', '![Bild |](p.png)'],
+    ['[[!fennek trag ein]]', '[[|]]'],
+    ['!fennek trag ein <!-- bleibt -->', '| <!-- bleibt -->'],
+    ['<span>!fennek trag ein</span>', '<span>|</span>'],
+    ['!fennek trag ein ^block-1', '| ^block-1'],
+    ['# !fennek trag ein #', '# | #'],
+  ])('ends before what closes something opened before it, or a comment: %s', (text, kept) => {
+    const [errand] = findErrands(text, NAMES);
+    expect(text.slice(0, errand!.from) + '|' + text.slice(errand!.to)).toBe(kept);
+    expect(errand!.words).toBe('trag ein');
+  });
+
+  it('keeps marks that open and close among its own words', () => {
+    expect(wordsIn('!fennek trag **alle** Tage [[Reise]] ein, a == b')).toEqual(['trag **alle** Tage [[Reise]] ein, a == b']);
+    expect(wordsIn('**!fennek trag *alle* Tage ein** Rest')).toEqual(['trag *alle* Tage ein']);
   });
 
   it('finds one errand in a line, the first', () => {

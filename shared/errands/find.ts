@@ -6,6 +6,7 @@
  */
 import type { SyntaxNode, Tree } from '@lezer/common';
 import { frontmatterEnd } from '../frontmatter-end';
+import { endOf } from './ending';
 
 export interface FoundErrand {
   /** From the `!` to the end of the words: what a result replaces. */
@@ -30,7 +31,11 @@ const SHIPPED = 'assistant';
 
 /** The names an errand can call, longest first: the shipped word, the name in force and the one the owner chose. */
 export function errandNames(inForce: string, chosen: string): readonly string[] {
-  const names = [SHIPPED, inForce, chosen].map((name) => name.replace(/\s+/g, '').toLowerCase()).filter((name) => name !== '');
+  const names = [SHIPPED, inForce, chosen]
+    .map((name) => name.replace(/\s+/g, ''))
+    // A letter that is another one in small stays as it is, or the name in the text would not be found.
+    .map((name) => (new RegExp(`^${literal(name.toLowerCase())}$`, 'iu').test(name) ? name.toLowerCase() : name))
+    .filter((name) => name !== '');
   return [...new Set(names)].sort((a, b) => b.length - a.length);
 }
 
@@ -42,8 +47,11 @@ const CLOSED: ReadonlySet<string> = new Set([
 
 const LIST_MARK = /^\s*(?:(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?$/;
 
+/** A name inside a pattern with the `u` flag, which refuses a backslash before anything but these signs. */
+const literal = (name: string): string => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+
 function callsOf(names: readonly string[]): RegExp {
-  const all = names.map((name) => name.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')).join('|');
+  const all = names.map(literal).join('|');
   return new RegExp(`(?<![\\p{L}\\p{N}\\\\!])!(?:${all})(?=[ \\t:,])`, 'giu');
 }
 
@@ -66,20 +74,10 @@ function cellOf(node: SyntaxNode): SyntaxNode | null {
   return cell;
 }
 
-/** Where the words end: the closing parenthesis of one right before the `!`, the end of a table's cell, else the line's. */
-function endOf(text: string, { from, wordsFrom, lineEnd, cell }: { from: number; wordsFrom: number; lineEnd: number; cell: SyntaxNode | null }): number {
-  const end = Math.min(lineEnd, cell?.to ?? lineEnd);
-  if (text[from - 1] !== '(') {
-    return end;
-  }
-  let depth = 1;
-  for (let at = wordsFrom; at < end; at++) {
-    depth += text[at] === '(' ? 1 : text[at] === ')' ? -1 : 0;
-    if (depth === 0) {
-      return at;
-    }
-  }
-  return end;
+/** The note's text as the grammar reads it. The frontmatter is no Markdown: read as such, its last line would be a heading. */
+export function bodyTree(text: string, treeOf: (text: string) => Tree): Tree {
+  const body = frontmatterEnd(text);
+  return treeOf(text.slice(0, body).replace(/[^\n]/g, ' ') + text.slice(body));
 }
 
 /** The errands of a note in their order, at most one in a line: the next one shows once the first is done. */
@@ -90,8 +88,7 @@ export function errandsIn(text: string, names: readonly string[], treeOf: (text:
     return [];
   }
   const body = frontmatterEnd(text);
-  // The frontmatter is no Markdown: read as such, its last line would be a heading.
-  const tree = treeOf(text.slice(0, body).replace(/[^\n]/g, ' ') + text.slice(body));
+  const tree = bodyTree(text, treeOf);
   const found: FoundErrand[] = [];
   let [lineNumber, counted, lastLine] = [1, 0, -1];
   for (const hit of hits) {
@@ -106,7 +103,7 @@ export function errandsIn(text: string, names: readonly string[], treeOf: (text:
     const nameTo = from + hit[0].length;
     const wordsFrom = nameTo + /^[ \t]*[:,]?[ \t]*/.exec(text.slice(nameTo, lineEnd))![0].length;
     const cell = cellOf(node);
-    const end = endOf(text, { from, wordsFrom, lineEnd, cell });
+    const end = endOf(text, { tree, node, from, wordsFrom, lineStart, lineEnd, cell });
     const words = text.slice(wordsFrom, end).trimEnd();
     if (words === '') {
       continue;

@@ -2,4 +2,5 @@
 export { errandNames, type FoundErrand } from './find';
 export { errandAt, findErrands } from './in-text';
 export { parseErrandPlace, placeOf, type ErrandPlace } from './place';
-export { pageKey, withResult, type ErrandRun } from './result';
+export { openedBy, pageKey } from './addresses';
+export { withResult, type ErrandRun } from './result';

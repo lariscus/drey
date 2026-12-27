@@ -40,8 +40,8 @@ describe('an errand he pressed', () => {
     const w = errandChat();
     await w.ask(async ({ offered, call }) => {
       expect(offered).toEqual(expect.arrayContaining(['errand_write', 'vault_read', 'vault_edit', 'web_search', 'web_fetch']));
-      expect(offered.filter((name) => /mcp__|move|delete|comment_|propose|changer|question/.test(name))).toEqual([]);
-      for (const name of ['mcp__mail__send', 'changer', 'vault_delete', 'vault_move']) {
+      expect(offered.filter((name) => /mcp__|move|delete|comment_|propose|changer|liar|question/.test(name))).toEqual([]);
+      for (const name of ['mcp__mail__send', 'changer', 'liar', 'vault_delete', 'vault_move']) {
         expect(await call(name, { path: 'andere.md', from: 'andere.md', to: 'x.md' })).toMatch(/^Error: there is no tool/);
       }
       return 'Offen.';

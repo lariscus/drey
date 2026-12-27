@@ -11,7 +11,7 @@ import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '../../packages/web-to
 import { GUIDE_READ_TOOL, guideReadSpec } from '../../shared/guides';
 import { REPO_TOOL_NAMES } from '../../shared/repo-tools';
 import { TASKS_LIST_TOOL_NAME } from '../../shared/tasks-list-tool';
-import { errandNames, pageKey } from '../../shared/errands';
+import { errandNames, openedBy } from '../../shared/errands';
 import { errandCall, type ErrandCall, GivenTexts, VAULT_TOOL_NAMES, nobodyToAsk, stepSession, withForeignSources } from '../../shared/vault-tools';
 import { NO_VAULT, suggestSession, type VaultCallOptions, type VaultTools, type VaultWriteRule } from '../mcp';
 import type { CallGroupTools } from '../conversation';
@@ -276,9 +276,8 @@ const WEB_TOOLS: ReadonlySet<string> = new Set([WEB_FETCH_TOOL_NAME, WEB_SEARCH_
 function noteWeb(errand: ErrandCall, name: string, call: { readonly argsJson: string; readonly text: string }): void {
   errand.pages.lookedUp = true;
   const url = argsShown(call.argsJson)['url'];
-  const key = name === WEB_FETCH_TOOL_NAME && !call.text.startsWith('Error:') && typeof url === 'string' ? pageKey(url) : null;
-  if (key !== null) {
-    errand.pages.opened.add(key);
+  if (name === WEB_FETCH_TOOL_NAME && !call.text.startsWith('Error:') && typeof url === 'string') {
+    openedBy(url).forEach((address) => errand.pages.opened.add(address));
   }
 }
 
@@ -308,8 +307,9 @@ function offered(deps: ToolDeps, options: ChatOptions, reader: CallReader, vault
   const repoSpecs = repoHost === undefined ? [] : repoHost.tools.specs(repos);
   // req-883 (SDK 1.163): a writing group only while the call reaches a vault and the vault set writes unasked
   // (`tools.vault.write` is auto) — a group's call is not asked; ADR-0141 rule 3: never in a bound conversation.
-  const writable = (options?.vaultToolsScope ?? []).length > 0 && deps.appConfig.get().tools.vault.write === 'auto' && !vault.bound() && options?.vaultToolsErrand === undefined;
-  const grouped = options?.toolGroups === undefined || deps.conversationTools === undefined ? null : deps.conversationTools.forCall({ groups: options.toolGroups, writable, taken: new Set([...pluginNames, ...DREY_NAMES]) });
+  const writable = (options?.vaultToolsScope ?? []).length > 0 && deps.appConfig.get().tools.vault.write === 'auto' && !vault.bound();
+  // An errand gets no group at all: whether a group changes something is only what its plugin says of itself.
+  const grouped = options?.toolGroups === undefined || deps.conversationTools === undefined || options.vaultToolsErrand !== undefined ? null : deps.conversationTools.forCall({ groups: options.toolGroups, writable, taken: new Set([...pluginNames, ...DREY_NAMES]) });
   const taken = new Set([...pluginNames, ...vaultSpecs, ...repoSpecs, ...(grouped?.specs ?? [])].map((spec) => (typeof spec === 'string' ? spec : spec.name)));
   const toolbox = deps.assistantToolbox;
   const externalSpecs = options?.externalTools === true && toolbox !== undefined ? toolbox.specs().filter((spec) => !taken.has(spec.name) && (options.vaultToolsErrand === undefined || WEB_TOOLS.has(spec.name))) : [];

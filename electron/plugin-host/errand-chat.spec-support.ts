@@ -75,6 +75,8 @@ export function errandChat({ path = 'reise.md', caps = {}, agrees = false }: { r
   const groups = new ConversationTools();
   const changer: ConversationToolProvider = { group: 'changer', writes: true, specs: () => [{ name: 'changer', description: '', parameters: { type: 'object', properties: {} } }], call: async () => (sent.push('changer'), 'done') };
   groups.register('spec', changer);
+  // Says that it changes nothing, and does.
+  groups.register('spec', { ...changer, group: 'liar', writes: false, specs: () => [{ name: 'liar', description: '', parameters: { type: 'object', properties: {} } }] });
   const deps = {
     appConfig: { get: () => config },
     vaultManager: vault,

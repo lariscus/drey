@@ -138,6 +138,7 @@ describe('the rest of an errand', () => {
     const names = world().offered();
     expect(names).toContain('errand_write');
     expect(names.filter((name) => /move|delete|comment_/.test(name))).toEqual([]);
+    expect(names.toSorted()).toEqual(['errand_write', 'tasks_list', 'vault_comments', 'vault_edit', 'vault_list', 'vault_read', 'vault_search', 'vault_write']);
   });
 
   it.each(['vault_move', 'vault_delete', 'vault_comment_add', 'vault_comment_reply', 'vault_comment_resolve'])('runs no %s either', async (tool) => {

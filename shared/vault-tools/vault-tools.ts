@@ -61,7 +61,7 @@ import {
   VaultToolDeps,
   VaultWriteRule,
 } from './types';
-import { ERRAND_WRITE, errandWrite, NOT_IN_AN_ERRAND } from './errand';
+import { ERRAND_WRITE, errandWrite, IN_AN_ERRAND } from './errand';
 import { vaultDelete, vaultMove } from './move';
 import { checkMove, type MoveCheck } from './move-check';
 import { vaultEdit, vaultPropose, vaultWrite, type WriteContext } from './write';
@@ -105,11 +105,10 @@ export class VaultTools {
   list(options?: VaultCallOptions, include: { tasks: boolean } = { tasks: true }): McpToolDef[] {
     const scope = new ToolScope(this.deps.vault, options ?? {});
     const ownFiles = scope.files.length > 0;
-    const excluded = this.excluded(options);
     const errand = options?.errand === undefined ? [] : [ERRAND_WRITE];
     if (scope.inScope.length === 0 && ownFiles) {
       return [VAULT_READ, ...errand, ...editToolsFor([VAULT_EDIT, VAULT_WRITE], options), VAULT_COMMENTS, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE].filter(
-        (tool) => !excluded.has(tool.name),
+        (tool) => this.allows(tool.name, options),
       );
     }
     const writing =
@@ -121,13 +120,13 @@ export class VaultTools {
       ...editToolsFor(writing, options),
       ...(include.tasks ? [TASKS_LIST] : []),
     ]
-      .filter((tool) => !excluded.has(tool.name))
+      .filter((tool) => this.allows(tool.name, options))
       .map((tool) => (this.deps.documents === undefined ? tool : forDocuments(tool)))
       .map((tool) => withDayNotes(tool, this.deps.dayNotes, scope));
   }
 
-  private excluded(options: VaultCallOptions | undefined): ReadonlySet<string> {
-    return new Set([...(options?.exclude ?? []), ...(options?.errand === undefined ? [] : NOT_IN_AN_ERRAND)]);
+  private allows(name: string, options: VaultCallOptions | undefined): boolean {
+    return options?.exclude?.includes(name) !== true && (options?.errand === undefined || IN_AN_ERRAND.has(name));
   }
 
   /**
@@ -229,7 +228,7 @@ export class VaultTools {
     if (isSignalAborted(options?.signal)) {
       throw cancelledError();
     }
-    if (this.excluded(options).has(name)) {
+    if (!this.allows(name, options)) {
       return fail(`Error: there is no tool "${name}".`);
     }
     if (CHANGING.has(name) && this.deps.closing?.() === true) {
