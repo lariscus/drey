@@ -1,0 +1,110 @@
+# Builds drey-voice for Windows: the program behind the voice that speaks German and English, from
+# plugins/voice/native/ over qwentts.cpp (MIT). The result stays on the run page; nothing is released here.
+#
+# Everything it takes in is pinned: qwentts.cpp and with it ggml by commit, the actions by commit, the Vulkan SDK by
+# checksum. While VULKAN_SHA256 is empty the run prints the checksum and warns: enter it before anything is released.
+name: Voice program
+
+on:
+  push:
+    branches: ['qwentts-build*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SOURCE: f7e9ad57e01b2fb6a3f55785d683e09a19cc0153
+  GGML: 9b044a1dabb929ba14444fab3fdff5ddebe067ee
+  VULKAN: 1.4.313.2
+  VULKAN_SHA256: ''
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Vulkan SDK
+        shell: pwsh
+        run: |
+          $file = "$env:RUNNER_TEMP/vulkan.exe"
+          curl.exe -fL --retry 3 -o $file "https://sdk.lunarg.com/sdk/download/$env:VULKAN/windows/vulkansdk-windows-X64-$env:VULKAN.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'The Vulkan SDK could not be loaded.' }
+          $found = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+          "Vulkan SDK $env:VULKAN sha256 $found"
+          "Signature: $((Get-AuthenticodeSignature $file).Status) $((Get-AuthenticodeSignature $file).SignerCertificate.Subject)"
+          if (-not $env:VULKAN_SHA256) {
+            "::warning::The Vulkan SDK is not pinned yet: VULKAN_SHA256 = $found"
+          } elseif ($found -ne $env:VULKAN_SHA256) {
+            throw 'The Vulkan SDK is another file than the pinned one.'
+          }
+          & $file --accept-licenses --default-answer --confirm-command install | Out-Host
+          "VULKAN_SDK=C:\VulkanSDK\$env:VULKAN" >> $env:GITHUB_ENV
+          "C:\VulkanSDK\$env:VULKAN\bin" >> $env:GITHUB_PATH
+
+      - name: Source
+        shell: bash
+        run: |
+          git clone https://github.com/ServeurpersoCom/qwentts.cpp /d/q
+          cd /d/q
+          git checkout --detach "$SOURCE"
+          git submodule update --init --recursive
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(git -C ggml rev-parse HEAD)" = "$GGML"
+          mkdir /d/drey-voice
+          cp "$GITHUB_WORKSPACE"/plugins/voice/native/* /d/drey-voice/
+          printf '\ninclude("D:/drey-voice/drey-voice.cmake")\n' >> CMakeLists.txt
+
+      # One file: ggml inside, the C and C++ runtime inside, threads of its own instead of OpenMP. So nothing of
+      # Microsoft's has to be installed, and there is no library beside it that could be exchanged.
+      - name: Build
+        shell: pwsh
+        working-directory: D:\q
+        run: |
+          cmake -B build -G "Visual Studio 17 2022" -A x64 -DGGML_VULKAN=ON -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          if ($LASTEXITCODE -ne 0) { throw 'cmake could not configure.' }
+          cmake --build build --config Release -j 4 --target drey-voice drey-voice-requests-test
+          if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
+
+      - name: Check
+        shell: pwsh
+        working-directory: D:\q\build\Release
+        run: |
+          .\drey-voice-requests-test.exe
+          if ($LASTEXITCODE -ne 0) { throw 'It reads requests wrongly.' }
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products * -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          $needs = & $dumpbin /nologo /dependents drey-voice.exe
+          $needs | Out-Host
+          if ($needs -match '(?i)vcruntime|msvcp|vcomp|libomp|ucrtbase|api-ms-win-crt|ggml') { throw 'It needs a file that not every Windows has.' }
+          # This computer has no graphics card, so the list has the processor alone, and a start ends with "no device".
+          $list = .\drey-voice.exe --list
+          if ($LASTEXITCODE -ne 0) { throw "The list ended with $LASTEXITCODE." }
+          $list
+          if (($list | ConvertFrom-Json).devices.Count -lt 1) { throw 'The list is empty.' }
+          $none = Start-Process .\drey-voice.exe -ArgumentList '--model D:\none --codec D:\none --device none' -PassThru -Wait -NoNewWindow
+          if ($none.ExitCode -notin 0, 3) { throw "Without a device it ended with $($none.ExitCode)." }
+          .\drey-voice.exe
+          if ($LASTEXITCODE -ne 2) { throw "Without arguments it ended with $LASTEXITCODE." }
+          exit 0
+
+      - name: Collect
+        shell: bash
+        run: |
+          mkdir /d/out
+          cp /d/q/build/Release/drey-voice.exe /d/out/
+          cp /d/q/LICENSE /d/out/LICENSE-qwentts.txt
+          cp /d/q/ggml/LICENSE /d/out/LICENSE-ggml.txt
+          sed -n '2,20p' /d/q/vendor/yyjson/yyjson.h > /d/out/LICENSE-yyjson.txt
+          cd /d/out && ls -l && sha256sum *
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: drey-voice-win-x64
+          path: D:\out
+          if-no-files-found: error
+          retention-days: 14
