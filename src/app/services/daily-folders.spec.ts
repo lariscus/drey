@@ -12,12 +12,21 @@ describe('daily notes beside a project', () => {
   const PROJECT_DAY = 'daily/2026/12/2026-12-10.md';
   const trees: Record<string, VaultFileEntry[]> = { notes: [file(NOTES_DAY), file('journal/2026/12/2026-12-23.md')], main: [file(PROJECT_DAY), file('daily/2026/12/2026-12-24.md')] };
   const written = vi.fn();
+  /** Chooses the notes folder while Drey runs. */
+  let choose: () => Promise<void>;
 
-  async function start(notes: boolean): Promise<EditorService> {
-    const vaults: VaultStatus[] = [
-      { id: 'main', name: 'main', path: 'E:/main', exists: true, active: true },
-      ...(notes ? [{ id: 'notes', name: 'notes', path: 'E:/notes', exists: true, active: false, notes: true as const, dailyDir: 'journal', templatesDir: 'patterns' }] : []),
-    ];
+  const listed = (notes: boolean): VaultStatus[] => [
+    { id: 'main', name: 'main', path: 'E:/main', exists: true, active: true },
+    ...(notes ? [{ id: 'notes', name: 'notes', path: 'E:/notes', exists: true, active: false, notes: true as const, dailyDir: 'journal', templatesDir: 'patterns' }] : []),
+  ];
+  const saveNote = vi.fn((note: { body: string }) => Promise.resolve({ content: note.body, modifiedMs: 2 }));
+
+  async function start(notes: boolean, known = true): Promise<EditorService> {
+    let vaults = listed(notes);
+    choose = async () => {
+      vaults = listed(true);
+      await TestBed.inject(VaultService).refresh();
+    };
     window.dreyApi = {
       getActiveVault: () => Promise.resolve('E:/main'),
       getActiveVaultId: () => Promise.resolve('main'),
@@ -27,8 +36,11 @@ describe('daily notes beside a project', () => {
       readVaultFile: (path: string, id: string) => Promise.resolve({ content: `${id} ${path}`, modifiedMs: 1 }),
       buildDailyNoteContent: () => Promise.resolve('# draft\n'),
       writeVaultFile: written,
+      saveNote,
     } as unknown as DreyApi;
-    await TestBed.inject(VaultService).refresh();
+    if (known) {
+      await TestBed.inject(VaultService).refresh();
+    }
     return TestBed.inject(EditorService);
   }
   const dots = (): string[] => {
@@ -37,7 +49,10 @@ describe('daily notes beside a project', () => {
     return calendar.weeks().flat().filter((day) => day.hasNote).map((day) => day.iso);
   };
 
-  beforeEach(() => void written.mockReset());
+  beforeEach(() => {
+    written.mockReset();
+    saveNote.mockClear();
+  });
   afterEach(() => delete (window as { dreyApi?: unknown }).dreyApi);
 
   it('opens the note of the notes folder first, then the one the project has', async () => {
@@ -55,6 +70,38 @@ describe('daily notes beside a project', () => {
     expect(editor.activePath()).toBe('notes::journal/2026/12/2026-12-11.md');
     expect(editor.activeIsDraft()).toBe(true);
     expect(written).not.toHaveBeenCalled();
+  });
+
+  it('drafts it there too when the folders are not known yet', async () => {
+    const editor = await start(true, false);
+    await editor.openDailyNote('2026-12-11');
+    expect(editor.activePath()).toBe('notes::journal/2026/12/2026-12-11.md');
+  });
+
+  it('writes a draft from before the notes folder was chosen into the notes folder', async () => {
+    const editor = await start(false);
+    await editor.openDailyNote('2026-12-11');
+    editor.updateBuffer(editor.activePath()!, 'typed');
+    await choose();
+    await editor.save();
+    expect(saveNote).toHaveBeenCalledWith(expect.objectContaining({ vaultId: 'notes', path: 'journal/2026/12/2026-12-11.md', body: 'typed' }));
+    expect(editor.openDocs().map((doc) => doc.key)).toEqual(['notes::journal/2026/12/2026-12-11.md']);
+  });
+
+  it('opens a day in the notes folder though its untouched draft stands in the project', async () => {
+    const editor = await start(false);
+    await editor.openDailyNote('2026-12-11');
+    await choose();
+    await editor.openDailyNote('2026-12-11');
+    expect(editor.openDocs().map((doc) => doc.key)).toEqual(['notes::journal/2026/12/2026-12-11.md']);
+  });
+
+  it('saves a note the project has where it is', async () => {
+    const editor = await start(true);
+    await editor.openDailyNote('2026-12-10');
+    editor.updateBuffer(editor.activePath()!, 'typed');
+    await editor.save();
+    expect(saveNote).toHaveBeenCalledWith(expect.objectContaining({ vaultId: 'main', path: PROJECT_DAY }));
   });
 
   it('opens the entry block of the notes folder, made from the one in effect', async () => {

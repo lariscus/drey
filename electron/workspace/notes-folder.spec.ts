@@ -195,6 +195,20 @@ describe('daily notes', () => {
     expect(fs.existsSync(at('A/journal'))).toBe(false);
   });
 
+  it('go there from the daily folder of any project; the notes folder and other folders keep theirs', async () => {
+    workspaces.update(await project('A'), { dailyFolder: 'log' });
+    await project('B');
+    fs.mkdirSync(at('N'));
+    const elsewhere = (folder: string, file: string) => workspaces.dayNoteElsewhere({ vaultId: idOf(folder), path: file });
+    expect(elsewhere('B', 'daily/2026/09/2026-09-05.md')).toBeNull();
+    workspaces.setNotesFolder(at('N'));
+    const there = { vaultId: idOf('N'), path: 'daily/2026/09/2026-09-05.md' };
+    expect(elsewhere('B', 'daily/2026/09/2026-09-05.md')).toEqual(there);
+    expect(elsewhere('A', 'log/2026-09-05.md')).toEqual(there);
+    expect(elsewhere('A', 'daily/2026-09-05.md')).toBeNull();
+    expect(elsewhere('N', 'daily/2026-09-05.md')).toBeNull();
+  });
+
   it('stay in the open project while none is chosen', async () => {
     await project('A');
     await expect(daily().ensureNote('2026-09-05')).resolves.toMatchObject({ vaultId: idOf('A'), path: 'journal/2026/09/2026-09-05.md' });
