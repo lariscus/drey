@@ -582,6 +582,7 @@ Only decisions in force, grouped by topic. An ADR is closed: a new decision gets
 - [ADR-0178](../09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md): the speech program and its voices from a fixed list, on a press.
 - [ADR-0182](../09_architecture_decisions/0182-drey-listens-with-a-recognition-program-of-its-own.md): the speech recognition in a process of its own, the microphone only while somebody dictates.
 - [ADR-0185](../09_architecture_decisions/0185-a-pause-sends-in-a-conversation-by-voice.md): in a conversation by voice a plugin sends what stands in the message field, and never answers a card.
+- [ADR-0187](../09_architecture_decisions/0187-one-voice-for-both-languages-runs-in-a-program-of-dreys-own.md): one voice for German and English, in a program of Drey's own over pipes.
 
 **Notes and workspace**
 - [ADR-0017](../09_architecture_decisions/0017-tags-as-labels-and-section-index.md): topics are inline tags over a rebuildable index.

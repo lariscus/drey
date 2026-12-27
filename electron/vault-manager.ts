@@ -74,12 +74,12 @@ interface VaultRegistryFile {
 
 const REGISTRY_KEYS: ReadonlySet<string> = new Set<keyof VaultRegistryFile>(['version', 'vaults', 'activeVaultId']);
 
-/** How a text write names itself and, for a guarded save, the mtime its tab last saw (ADR-0060). */
 export interface BinaryWriteOptions {
   /** The bytes the file must still hold for this write. */
   readonly replaces?: Uint8Array;
 }
 
+/** How a text write names itself and, for a guarded save, the mtime its tab last saw (ADR-0060). */
 export interface VaultWriteOptions {
   readonly origin?: string;
   readonly throttled?: boolean;

@@ -3,6 +3,7 @@
  * that start with what is typed, by use, then by name. The rest reads a plain text field, as the slip has one. Pure.
  */
 import { blankCode } from './tag-grammar.js';
+import { foldText } from './section-search/index.js';
 
 export interface RankedTag {
   readonly tag: string;
@@ -31,7 +32,8 @@ const TYPED = /(?:^|\s)#(\p{L}[\p{L}\p{N}_/-]*)$/u;
 const GOES_ON = /^[\p{L}\p{N}_/-]/u;
 
 export function rankTags<T extends RankedTag>(tags: readonly T[], query: string): T[] {
-  return tags.filter((entry) => entry.tag.startsWith(query)).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+  const typed = foldText(query);
+  return tags.filter((entry) => foldText(entry.tag).startsWith(typed)).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
 /** The first rows of {@link rankTags}; a tag that is written out already stands first, as in the editor. */

@@ -1,5 +1,5 @@
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import type { CompletionContext } from '@codemirror/autocomplete';
+import { acceptCompletion, autocompletion, currentCompletions, startCompletion, type CompletionContext } from '@codemirror/autocomplete';
 import { EditorState } from '@codemirror/state';
 import { EditorView, type DecorationSet } from '@codemirror/view';
 import {
@@ -194,14 +194,6 @@ describe('makeWikilinkCompletionSource', () => {
     expect(source(ctx(fm, 14, { from: 10, to: 14, text: '[[pl' }))).toBeNull();
   });
 
-  it('keeps the popup open while typing inside the brackets', () => {
-    const result = source(ctx('[[pl', 4, { from: 0, to: 4, text: '[[pl' }));
-    expect(result?.validFor?.test('[[plan')).toBe(true);
-    expect(result?.validFor?.test('[[pl an')).toBe(true); // spaces are legal in targets
-    // `#` (anchor) / `|` (alias) end the name query -- the popup closes.
-    expect(result?.validFor?.test('[[pl#Head')).toBe(false);
-    expect(result?.validFor?.test('[[pl|x')).toBe(false);
-  });
 });
 
 describe('wikilinkDecorations: cross-vault hints (E13-4)', () => {
@@ -235,6 +227,32 @@ describe('wikilinks: a change of the notes', () => {
     view.dispatch({ effects: wikilinkRefresh.of(null) });
     expect(parent.querySelector('.cm-wikilink')).not.toBeNull();
     expect(parent.querySelector('.cm-wikilink-unresolved')).toBeNull();
+    view.destroy();
+  });
+});
+
+describe('the [[ list in an editor', () => {
+  it('lists a note typed without its accent and marks its letters', async () => {
+    const source = makeWikilinkCompletionSource(() => [{ name: '\u00dcberweisung', path: 'bank/\u00dcberweisung.md', dir: 'bank', target: 'x' }]);
+    const view = new EditorView({
+      parent: document.body,
+      // The editor closes brackets as typed: the text is a link around `[uber]` to the parser.
+      state: EditorState.create({ doc: '[[uber]]', selection: { anchor: 6 }, extensions: [markdown({ base: markdownLanguage }), autocompletion({ override: [source], interactionDelay: 0 })] }),
+    });
+    view.focus();
+    startCompletion(view);
+    await vi.waitFor(() => expect(currentCompletions(view.state).map((option) => option.label)).toEqual(['\u00dcberweisung']));
+    await vi.waitFor(() => expect(view.dom.querySelector('.cm-completionMatchedText')?.textContent).toBe('\u00dcber'));
+    // It follows the typing, and closes where an anchor begins.
+    view.dispatch({ changes: { from: 6, insert: 'w' }, selection: { anchor: 7 }, userEvent: 'input.type' });
+    await vi.waitFor(() => expect(view.dom.querySelector('.cm-completionMatchedText')?.textContent).toBe('\u00dcberw'));
+    view.dispatch({ changes: { from: 7, insert: '#' }, selection: { anchor: 8 }, userEvent: 'input.type' });
+    await vi.waitFor(() => expect(currentCompletions(view.state)).toEqual([]));
+    // A pick takes the closing brackets along.
+    view.dispatch({ changes: { from: 7, to: 8 }, selection: { anchor: 7 }, userEvent: 'delete.backward' });
+    startCompletion(view);
+    await vi.waitFor(() => expect(acceptCompletion(view)).toBe(true));
+    expect(view.state.doc.toString()).toBe('[[x]]');
     view.destroy();
   });
 });
