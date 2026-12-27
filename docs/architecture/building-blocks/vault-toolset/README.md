@@ -122,7 +122,7 @@ sequenceDiagram
     W-->>C: result text
 ```
 
-A suggestion needs an existing Markdown file, and either the tool `vault_propose` or a session that may only suggest. A plugin's session may only suggest unless it asks for direct writing; the Assistant asks for it in a conversation, and not for a review or an answer to a comment. Without that the change takes one of the other two routes. There are two exceptions: a review pass is refused, because it may only suggest, and an existing diagram is written at once with a record of the change. It is asked first if writing is switched off and it is attached, or if the conversation has read text from others. A declined change writes nothing and tells the model so. If the file changed while the owner was thinking, nothing is written and the model is asked to read again.
+A suggestion needs an existing Markdown file, and either the tool `vault_propose` or a session that may only suggest. A plugin's session may only suggest unless it asks for direct writing; the Assistant asks for it in a conversation, and not for a review or an answer to a comment. Without that the change takes one of the other two routes. There are two exceptions: a review pass is refused, because it may only suggest, and an existing diagram is written at once, after a record with the version before it. It is asked first if writing is switched off and it is attached, or if the conversation has read text from others. A declined change writes nothing and tells the model so. If the file changed while the owner was thinking, nothing is written and the model is asked to read again.
 
 ## Crosscutting concepts
 

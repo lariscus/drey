@@ -182,11 +182,11 @@ sequenceDiagram
 
 ### Diagrams
 
-A diagram is a picture. Nobody can show a proposal inside its source text. So the Assistant writes it at once instead of proposing it, and the **way back** is kept. (You are asked first if writing is switched off, which can happen only with a diagram you attached, and if the conversation has read something private.) A draw.io drawing is changed by names ([Vault toolset](../../building-blocks/vault-toolset/README.md)), and `DiagramSketch` shows it as boxes and arrows with the difference in green and pale red, also when the file holds the page packed. `recordDiagramChange` stores the version from before in the diagram's own comment file. If the Assistant writes several times before you decide, the oldest version stays, so there is one card and one way back.
+A diagram is a picture. Nobody can show a proposal inside its source text. So a model writes it at once instead of proposing it, and the **way back** is kept, also when a program on the MCP server changed it. (You are asked first if writing is switched off, which can happen only with a diagram you attached, and if the conversation has read something private.) A draw.io drawing is changed by names ([Vault toolset](../../building-blocks/vault-toolset/README.md)), and `DiagramSketch` shows it as boxes and arrows with the difference in green and pale red, also when the file holds the page packed. `recordDiagramChange` stores the version from before in the diagram's own comment file. If the Assistant writes several times before you decide, the oldest version stays, so there is one card and one way back. If you drew in between, a new record starts with what you drew, so your work is what comes back.
 
 You keep the change, or you restore the old version. Restoring works only while the file is exactly what the Assistant wrote (compared by a hash). If you or somebody else has drawn since, Drey shows both versions side by side, because restoring would erase that work.
 
-The diagram is written before its record. If Drey crashes in between, there is no card. If only the record fails, the model is told, and it can tell you.
+The record is written before the diagram, and taken back if the diagram cannot be written. If the record fails, the diagram stays as it is and the model is told. If Drey crashes in between, there is a card for a change that did not happen.
 
 ## What a model sees of open changes
 

@@ -89,7 +89,7 @@ flowchart TB
 
 **Your own work wins.** If somebody else writes the file while you have an unwritten change, for example a sync program, you keep yours, and it overwrites the file a second later. There is no question as with notes. A change counts as unwritten until the core has confirmed the write. `EmbedSession` also counts your changes and its writes: if the count has moved while the file was being read, what was read is older than your drawing and is dropped.
 
-**A write that fails is tried again** every five seconds, and the tab says so until it has worked. This goes on after you close the tab, and a message tells you once. If you open the diagram again, the new tab shows your unsaved change, not the older file.
+**A write that fails is tried again** every five seconds, and the tab says so until it has worked. This goes on after you close the tab, and a message tells you once. If the file has changed by then, a closed tab does not write over it: your drawing goes into a new file beside it, and a message names that file. If you open the diagram again, the new tab shows your unsaved change, not the older file.
 
 **When you quit or switch the workspace**, the window (`UnsavedTabsService`) asks every diagram first to write what is waiting (`flush` of the tab kind). It gives each kind five seconds. If something is still unwritten then, the workspace is not switched. At the exit the question about unsaved documents counts it, and you decide.
 
@@ -117,6 +117,7 @@ The editor takes light or dark only when it loads. So `followTheme` watches the 
 | **Give up waiting content only when its write has worked.** | A file held for a moment would cost the change. | `drawio.spec.ts`, `diagram-saving.spec.ts` |
 | **Fill the tabs of one diagram one after the other.** | The second would read the file before the first has written, and later write the old diagram over the new one. | `diagram-saving.spec.ts` |
 | **Load the frame anew for a theme only if nothing was changed in this tab.** | Your undo steps would go with the old frame. | `diagram-tab.spec.ts` |
+| **A closed tab never writes over a file that has changed since.** | You no longer see the drawing, so nobody would notice what was lost. | `diagram-saving.spec.ts` |
 | **After "file gone" write nothing.** | See above. | `drawio.spec.ts`, `diagram-saving.spec.ts` |
 | **Listen only to the tab's own frame, and send only to the plugin's own page** ([INV-DRAW-02](../README.md#inv-draw-02-the-editor-opens-no-connection)). | Another page could write into your file or read your diagram. | `diagram-tab.spec.ts` for sending. *No test for listening.* |
 | **Write with `announce`.** | Notes would go on showing the old picture. | `/e2e/drawio.spec.ts` |

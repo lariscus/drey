@@ -68,17 +68,22 @@ only in its file.
 3. For the Assistant the text tools are closed for drawings. Programs on the MCP server get the
    three tools as well and may still write such a file as text, as before.
 4. The tools are there only while a plugin offers an *engine* that draws the picture of a drawing.
-   Today that is Diagrams. Without it a changed file would go on showing its old picture.
+   Today that is Diagrams, when the draw.io editor is in the build. Without it a changed file would go on showing its old picture.
 5. The engine works in a hidden window of its own: no Node, no file, no network, only the files of
-   the plugin, one job at a time and with a time limit. Mermaid checks the text there before
+   the plugin, one job at a time and with a time limit. Every other connection of the window is led
+   nowhere, and web addresses of fonts are taken out of the picture. Mermaid checks the text there before
    draw.io gets it.
 6. A drawing that is open in the editor saves by itself. So the tool first asks the tab to write what
    it holds, and asks again right before its own write. If the tab cannot do that, nothing is
-   changed.
+   changed. A closed tab that still holds work does not write over a file that has changed since: it
+   puts the work beside it as a file of its own and says so.
 7. A drawing is unpacked only up to a fixed size. A larger or damaged file is refused with a
    sentence. Names out of a drawing are shown as text everywhere, never as HTML.
 8. The change itself is kept as [ADR-0124](0124-pia-s-changes-are-tracked-changes.md) says for
-   diagrams: written at once, with the version before it beside the file.
+   diagrams: written at once, with the version before it beside the file. The version before is
+   written first; if it cannot be kept, nothing is changed. This holds for programs on the MCP
+   server too, and the record carries the name of the program. Changes that follow each other share
+   one record. Once the user has drawn in between, a new one begins with what he drew.
 
 ## Consequences
 
@@ -90,5 +95,7 @@ only in its file.
   what, not every colour and shape of draw.io.
 - A new version of draw.io can change how it converts Mermaid. The trial over the built app has to
   be run then.
+- The picture shows the page that was changed. In a file with several pages that can be another
+  page than before.
 - If the picture cannot be drawn, the change is saved all the same and the file keeps its old
   picture until the drawing is opened. The model is told.
