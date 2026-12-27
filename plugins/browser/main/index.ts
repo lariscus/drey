@@ -1,4 +1,5 @@
 import type { MainPluginContext, MainPluginModule } from '../../../shared/plugin-api';
+import type { TabsCheck } from '../../../shared/plugin-api/web-tabs.js';
 import type {
   BrowserAssistantArgs,
   BrowserCreateArgs,
@@ -13,6 +14,7 @@ import type {
 import { isAssistantTab } from '../shared/browser.js';
 import { AssistantTabs } from './assistant/assistant-tabs.js';
 import { pageScripts } from './pointing/page-scripts.js';
+import { OwnPages } from './own-pages.js';
 import { Pointing } from './pointing/pointing.js';
 import { BrowserViewManager } from './view-manager.js';
 
@@ -51,7 +53,15 @@ const plugin: MainPluginModule = {
       (key, params) => ctx.i18n.t(key, params),
     );
 
+    // Set by the registration below; until then nothing is let through.
+    let mayUse: TabsCheck = () => Promise.resolve({ refused: '', why: 'list' });
     const pointing = new Pointing({
+      closed: async (address) => {
+        // A page made by another belongs to that one's site.
+        const ruling = await mayUse(/^blob:/i.test(address) ? new URL(address).origin : address);
+        const why = 'refused' in ruling ? ruling.why : null;
+        return why === 'blocked' || why === 'list' || why === 'drey' ? why : null;
+      },
       pageOf: (tabId) => manager.pageOf(tabId),
       originOf: (tabId) => manager.originOf(tabId),
       scripts: pageScripts,
@@ -60,8 +70,10 @@ const plugin: MainPluginModule = {
     });
 
     let assistant: AssistantTabs | null = null;
-    ctx.webTabs.registerReader((sites) => {
-      assistant = new AssistantTabs(sites, {
+    const own = new OwnPages({ pages: () => manager.ownPages() });
+    ctx.webTabs.registerReader((sites, tabs) => {
+      mayUse = tabs;
+      const its = new AssistantTabs(sites, {
         openTab: (tabId) => {
           manager.create(tabId, null);
           const page = manager.pageOf(tabId);
@@ -74,12 +86,19 @@ const plugin: MainPluginModule = {
           manager.destroy(tabId);
           ctx.ipc.emit('close-tab', { tabId });
         },
-        state: (tabId, state) => ctx.ipc.emit('event', { tabId, kind: 'assistant', state }),
+        state: (tabId, state, awaited) => ctx.ipc.emit('event', { tabId, kind: 'assistant', state, ...(awaited === undefined ? {} : { awaited }) }),
         failed: (tabId, url, reason) => ctx.ipc.emit('event', { tabId, kind: 'failed', url, reason }),
         free: (tabId) => pointing.over(tabId),
       }, { get: () => ctx.config.get(USED_SITES), set: (used) => ctx.config.set(USED_SITES, used) });
-      manager.useStore(isAssistantTab, assistant);
-      return assistant;
+      assistant = its;
+      manager.useStore(isAssistantTab, its);
+      return {
+        read: (order, signal) => its.read(order, signal),
+        answer: (needId, answer) => its.answer(needId, answer),
+        clear: () => its.clear(),
+        ownTabs: () => own.ownTabs(),
+        readOwn: (id, pass) => own.readOwn(id, pass),
+      };
     });
 
     // The window arrives after activation (plugins activate first) -- bind
@@ -136,7 +155,7 @@ const plugin: MainPluginModule = {
         // One of the two at a time: the Assistant's work and pointing.
         if (assistant?.isAtWork(tabId) !== true) {
           assistant?.usedByOwner(tabId);
-          pointing.start(tabId);
+          void pointing.start(tabId);
         }
       } else {
         pointing.stop(tabId);

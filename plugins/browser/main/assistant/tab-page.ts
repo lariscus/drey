@@ -1,14 +1,9 @@
 /** One page of the Assistant as its reader uses it: load, wait, look, take the text. Everything it says is foreign. */
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import type { WebContents } from 'electron';
 import { PageDriver } from '../driver/page-driver.js';
 import type { PageFacts } from './needs-you.js';
+import { askReading, within } from './reading-script.js';
 
-/** Any number but 0, the page's world, 999, Electron's own, and pointing's. */
-const WORLD = 1177;
-/** A page that does not answer in this time is stuck. */
-const ANSWER_MS = 10_000;
 /** After it loaded, a page builds itself; one that never stops asking is read as it stands then. */
 const SETTLE_MS = 6000;
 /** Every page loads within this time or counts as not loaded. */
@@ -16,18 +11,7 @@ const LOAD_MS = 30_000;
 /** Text the page put together in the moment it went elsewhere is thrown away and taken again, this often. */
 const TRIES = 3;
 
-let script: Promise<string> | null = null;
-const readingScript = (): Promise<string> => (script ??= readFile(path.join(__dirname, '..', '..', 'page', 'reading.js'), 'utf8'));
-
 export type Loaded = 'loaded' | 'late' | { readonly failed: string };
-
-async function within<T>(work: Promise<T>, most: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('no-answer')), most);
-  });
-  return Promise.race([work, late]).finally(() => clearTimeout(timer));
-}
 
 export class TabPage {
   private driver: Promise<PageDriver> | null = null;
@@ -131,9 +115,8 @@ export class TabPage {
     throw new Error('kept-changing');
   }
 
-  private async ask(code: string): Promise<unknown> {
-    const reading = await readingScript();
-    return within(this.contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: `${reading}\n;${code}` }]), ANSWER_MS);
+  private ask(code: string): Promise<unknown> {
+    return askReading(this.contents, code);
   }
 
   private nextEnd(isThere: () => boolean): Promise<Loaded> {

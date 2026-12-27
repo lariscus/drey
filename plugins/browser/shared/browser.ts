@@ -109,7 +109,7 @@ export type BrowserEvent =
   | { tabId: BrowserTabId; kind: 'crashed'; reason: string }
   /** The page itself (no frame in it) did not load. */
   | ({ tabId: BrowserTabId; kind: 'failed' } & BrowserLoadFailure)
-  | { tabId: BrowserTabId; kind: 'assistant'; state: AssistantTabState }
+  | { tabId: BrowserTabId; kind: 'assistant'; state: AssistantTabState; /** The page that waits for his word before it is loaded. */ awaited?: string }
   | PointingEvent
   /** Ctrl+F was pressed inside the page, where the window's own keys do not reach. */
   | { tabId: BrowserTabId; kind: 'find-requested' };
@@ -144,6 +144,8 @@ export interface BrowserTabState {
   failure: BrowserLoadFailure | null;
   /** Null: a tab of the owner's. */
   assistant: AssistantTabState | null;
+  /** The address the Assistant wants to open here once he says so; nothing of it is loaded. */
+  awaited: string | null;
   find: {
     open: boolean;
     query: string;

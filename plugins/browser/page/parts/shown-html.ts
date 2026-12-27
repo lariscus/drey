@@ -26,10 +26,10 @@ const nodesOf = (node: Node): readonly Node[] => {
 /** A box that only lays out its content has no box of its own to be shown. */
 const isThere = (element: Element): boolean => isShown(element, { opacityProperty: false }) || getComputedStyle(element).display === 'contents';
 
-function attributesOf(element: Element, tag: string): string {
+function attributesOf(element: Element, tag: string, links: boolean): string {
   if (tag === 'a') {
     const { href } = element as HTMLAnchorElement;
-    return typeof href === 'string' && /^https?:/i.test(href) ? ` href="${escaped(href)}"` : '';
+    return links && typeof href === 'string' && /^https?:/i.test(href) ? ` href="${escaped(href)}"` : '';
   }
   return ['alt', 'colspan', 'rowspan'].map((name) => ({ name, value: attribute(element, name) })).flatMap(({ name, value }) => (value === null ? [] : [` ${name}="${escaped(value)}"`])).join('');
 }
@@ -44,7 +44,7 @@ function contentOf(element: Element): readonly Node[] {
   return given.length > 0 ? given : nodesOf(element);
 }
 
-export function shownHtml(from: Element, typed: Typed | null): string {
+export function shownHtml(from: Element, typed: Typed | null, { links }: { readonly links: boolean }): string {
   const parts: string[] = [];
   let length = 0;
   const write = (part: string): void => {
@@ -62,7 +62,7 @@ export function shownHtml(from: Element, typed: Typed | null): string {
     } else if (at instanceof Element && !matches(at, LEFT_OUT) && typed?.elements.has(at) !== true && isThere(at)) {
       const tag = tagOf(at);
       const bare = matches(at, ONLY_ITS_CONTENT);
-      write(bare ? '' : `<${tag}${attributesOf(at, tag)}>`);
+      write(bare ? '' : `<${tag}${attributesOf(at, tag, links)}>`);
       if (!VOID.has(tag)) {
         open.push(bare ? ' ' : `</${tag}>`, ...[...contentOf(at)].reverse());
       }

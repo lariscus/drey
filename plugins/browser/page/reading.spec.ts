@@ -8,7 +8,7 @@ Element.prototype.getBoundingClientRect = () => new DOMRect(10, 10, 100, 20);
   return this.closest('[data-none]') === null;
 };
 
-let page: { look(): PageLook; html(): string };
+let page: { look(): PageLook; html(): string; own(): { at: string; html: string } };
 beforeAll(async () => {
   await import('./reading.js');
   page = (globalThis as unknown as { dreyReading: typeof page }).dreyReading;
@@ -42,6 +42,11 @@ describe('the text of the finished page', () => {
   it('keeps links to web pages with their whole address, and no other', () => {
     const html = htmlOf('<a href="https://ferries.example/timetable">Times</a><a href="javascript:go()">Go</a><a href="mailto:a@ferries.example">Mail</a>');
     expect(html).toBe('<body><a href="https://ferries.example/timetable">Times</a><a>Go</a><a>Mail</a></body>');
+  });
+
+  it('of the owner says where it stands, and no address of a link', () => {
+    document.body.innerHTML = '<a href="https://ferries.example/out?key=1">Sign out</a><input value="typed name"><iframe src="https://harborbank.example/"></iframe>';
+    expect(page.own()).toEqual({ at: location.href, html: '<body><a>Sign out</a></body>' });
   });
 
   it('goes into open shadow roots, with what was put into their slots', () => {

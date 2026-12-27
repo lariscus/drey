@@ -3,6 +3,8 @@ import type {
   PluginRendererModule,
 } from '../../../shared/plugin-api/renderer';
 import type { BrowserAssistantTab, BrowserEvent, BrowserOpenTabRequest } from '../shared/browser.js';
+import type { MessageKey } from '../../../shared/i18n';
+import type { PointingClosed } from '../shared/pointing.js';
 import { SIGN_TITLE, SIGN_TONE } from './assistant-bar.js';
 import { mountBrowserTab, type BrowserTabHandle } from './browser-tab.js';
 import { PointingStore } from './pointing.js';
@@ -16,6 +18,8 @@ import { createBrowserStore, type BrowserPorts, type BrowserStore } from './stat
  * pushes arrive over `backend.on`, "an overlay is up / a layout gesture is
  * running" over `env.onNativeSurfaceVisibility`.
  */
+const POINTING_CLOSED: Readonly<Record<PointingClosed, MessageKey>> = { blocked: 'browser.point.blocked', list: 'browser.point.list', drey: 'browser.point.drey' };
+
 /** The message field of a conversation is an editor too, but it stands beside the tab and loses nothing. */
 const writesInNote = (): boolean => document.activeElement?.closest('.cm-editor') != null && document.activeElement.closest('.composer-input') === null;
 
@@ -53,6 +57,9 @@ const plugin: PluginRendererModule = {
       const event = data as BrowserEvent;
       if (event.kind === 'pointing' || event.kind === 'picked') {
         pointing.reduce(event);
+        if (event.kind === 'pointing' && event.closed !== undefined) {
+          api.ui.toast({ text: api.i18n.t(POINTING_CLOSED[event.closed]) });
+        }
       } else {
         store.reduce(event);
       }

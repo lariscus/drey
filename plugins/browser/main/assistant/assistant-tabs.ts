@@ -22,7 +22,8 @@ export interface AssistantTabsPorts {
   /** Makes the page and its tab in the window; undefined without a window. */
   openTab(tabId: BrowserTabId): WebContents | undefined;
   closeTab(tabId: BrowserTabId): void;
-  state(tabId: BrowserTabId, state: AssistantTabState): void;
+  /** `awaited`: the page that is loaded once he says so. */
+  state(tabId: BrowserTabId, state: AssistantTabState, awaited?: string): void;
   failed(tabId: BrowserTabId, url: string, reason: string): void;
   /** Once nobody points at an element in the tab. */
   free(tabId: BrowserTabId): Promise<void>;
@@ -38,7 +39,7 @@ interface Tab {
   reading: Reading | null;
 }
 
-export class AssistantTabs implements WebTabReader, TabStore {
+export class AssistantTabs implements Omit<WebTabReader, 'ownTabs' | 'readOwn'>, TabStore {
   readonly partition = ASSISTANT_PARTITION;
   private readonly tabs = new Map<BrowserTabId, Tab>();
   private readonly network: TabNetwork;
@@ -90,8 +91,8 @@ export class AssistantTabs implements WebTabReader, TabStore {
       return 'gate';
     }
     const closed = /^https?:/i.test(url) ? await this.network.closedBecause(url) : null;
-    if (closed === 'local') {
-      return 'local';
+    if (closed === 'local' || closed === 'blocked' || closed === 'list') {
+      return closed;
     }
     if (await this.network.needsOtherProxy(url)) {
       return 'proxy';
@@ -107,7 +108,7 @@ export class AssistantTabs implements WebTabReader, TabStore {
       return { kind: 'no-tab' };
     }
     const reading = new Reading(tab.page, order, {
-      state: (state) => this.ports.state(tab.id, state),
+      state: (state, awaited) => this.ports.state(tab.id, state, awaited),
       free: () => this.ports.free(tab.id),
       mustAsk: (address) => this.sites.mustAsk(order.chat, address),
       allow: (address) => this.sites.allow(order.chat, address),

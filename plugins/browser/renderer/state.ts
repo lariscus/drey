@@ -8,6 +8,7 @@ import {
   type BrowserStopFindArgs,
   type BrowserTabState,
 } from '../shared/browser.js';
+import { hostOf } from './load-failure.js';
 import { normalizeAddress } from './normalize-address.js';
 
 /**
@@ -59,6 +60,7 @@ const DEFAULT_STATE = (tabId: string, title: string): BrowserTabState => ({
   crashed: false,
   failure: null,
   assistant: isAssistantTab(tabId) ? 'quiet' : null,
+  awaited: null,
   find: { open: false, query: '', activeMatch: 0, matches: 0 },
 });
 
@@ -284,7 +286,8 @@ export function createBrowserStore(ports: BrowserPorts, links: BrowserStoreLinks
           patch(tabId, { url: event.url, failure: { url: event.url, reason: event.reason } });
           break;
         case 'assistant':
-          patch(tabId, { assistant: event.state });
+          patch(tabId, { assistant: event.state, awaited: event.awaited ?? null });
+          links.renameDoc(tabId, event.awaited === undefined ? (state[tabId]?.title ?? '') : hostOf(event.awaited));
           break;
         case 'find-requested':
           patchFind(tabId, { open: true });

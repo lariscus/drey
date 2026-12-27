@@ -3,7 +3,7 @@ import type { PluginI18nApi } from '../../../shared/plugin-api/renderer';
 import type { BrowserLoadFailure } from '../shared/browser.js';
 
 /** The host of an address, or the address itself when it has none. */
-function hostOf(url: string): string {
+export function hostOf(url: string): string {
   try {
     return new URL(url).host || url;
   } catch {
@@ -27,6 +27,8 @@ function mayServeHttpOnly(url: string): boolean {
 /** Why a page of the Assistant's tabs did not load: Drey's own words for it (`main/assistant/`). */
 const OWN_REASONS: Readonly<Record<string, MessageKey>> = {
   local: 'browser.failed.local',
+  blocked: 'browser.failed.blocked',
+  list: 'browser.failed.list',
   gate: 'browser.failed.gate',
   proxy: 'browser.failed.proxy',
 };

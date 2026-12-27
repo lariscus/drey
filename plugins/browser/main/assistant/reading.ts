@@ -14,7 +14,8 @@ export type ReadingState = 'reading' | 'waiting';
 export type ReadingEnd = 'stopped' | 'closed' | 'cancelled' | { readonly failed: string };
 
 export interface ReadingPorts {
-  state(state: ReadingState): void;
+  /** `awaited`: it waits before this page is loaded, so the tab shows nothing of it yet. */
+  state(state: ReadingState, awaited?: string): void;
   /** Once nobody points at an element in this tab any more. */
   free(): Promise<void>;
   /** Whether he may be signed in there, and this conversation has not asked him yet (`used-sites.ts`). */
@@ -97,7 +98,7 @@ export class Reading {
     let need: WebTabNeedKind | null = pass === null ? 'asked' : null;
     if (pass !== null) {
       this.order.opened({ url: pass.url, title: '' }); // a page can take half a minute to load
-      if ((await this.until(this.ports.mustAsk(pass.url))) && (await this.mayUse(pass.url)) === 'skip') {
+      if ((await this.until(this.ports.mustAsk(pass.url))) && (await this.mayUse(pass.url, pass.url)) === 'skip') {
         return { kind: 'skipped' };
       }
       const arrived = await this.arrive(pass.url);
@@ -157,8 +158,8 @@ export class Reading {
     return need ?? { kind: 'page', ...(await this.page.html()) };
   }
 
-  private async mayUse(address: string): Promise<WebTabAnswer> {
-    const answer = await this.wait('signed-in');
+  private async mayUse(address: string, awaited?: string): Promise<WebTabAnswer> {
+    const answer = await this.wait('signed-in', awaited);
     if (answer === 'continue') {
       await this.ports.allow(address);
     }
@@ -180,11 +181,11 @@ export class Reading {
     return answer;
   }
 
-  private async wait(kind: WebTabNeedKind): Promise<WebTabAnswer> {
+  private async wait(kind: WebTabNeedKind, awaited?: string): Promise<WebTabAnswer> {
     await this.page.letGo();
     const need = { id: randomUUID(), kind };
     const answered = new Promise<WebTabAnswer>((resolve) => (this.open = { need, answer: resolve }));
-    this.ports.state('waiting');
+    this.ports.state('waiting', awaited);
     this.order.waits(need);
     const answer = await this.until(answered);
     this.taken = new AbortController();

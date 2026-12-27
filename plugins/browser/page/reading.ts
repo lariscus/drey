@@ -28,7 +28,15 @@ const dreyReading = {
       password: findIn(document, 'input[type="password" i]').some((field) => isShown(field)),
     };
   },
-  html: (): string => shownHtml(bodyOf(), Typed.of()),
+  html: (): string => shownHtml(bodyOf(), Typed.of(), { links: true }),
+  /**
+   * The same of a page the owner has open, with the address the text stands at: a link's address can hold a key of his.
+   * Nothing where nobody can be sure what he typed.
+   */
+  own: (): { readonly at: string; readonly html: string } => {
+    const typed = Typed.of();
+    return { at: location.href, html: typed === null ? '' : shownHtml(bodyOf(), typed, { links: false }) };
+  },
 };
 
 (globalThis as unknown as { dreyReading: typeof dreyReading }).dreyReading = dreyReading;

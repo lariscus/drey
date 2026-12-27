@@ -110,6 +110,11 @@ export function mountBrowserTab(
   /** Local address-bar buffer; true while the user is editing it (don't clobber). */
   let editingAddress = false;
 
+  const shownAddress = (): string => {
+    const s = store.tabState(tabId);
+    return s?.awaited ?? (s === undefined || s.url === 'about:blank' ? '' : s.url);
+  };
+
   /** The page crashed or did not load: the tab says so, and the native view, painted above all of it, makes room. */
   const notShown = (): boolean => {
     const s = store.tabState(tabId);
@@ -165,7 +170,7 @@ export function mountBrowserTab(
     reloadBtn.title = i18n.t(reading ? 'browser.reload' : reloadBtn.disabled ? 'browser.note.first' : s.loading ? 'browser.nav.stop' : 'browser.reload');
     reloadBtn.setAttribute('aria-label', reloadBtn.title);
     if (!editingAddress) {
-      address.value = s.url === 'about:blank' ? '' : s.url;
+      address.value = shownAddress();
     }
 
     findbar.hidden = !s.find.open;
@@ -239,8 +244,7 @@ export function mountBrowserTab(
   };
   const onAddressBlur = (): void => {
     editingAddress = false;
-    const s = store.tabState(tabId);
-    address.value = s?.url === 'about:blank' ? '' : (s?.url ?? '');
+    address.value = shownAddress();
   };
   const submitAddress = (): void => {
     if (address.readOnly) {

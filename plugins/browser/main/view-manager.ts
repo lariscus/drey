@@ -294,6 +294,11 @@ export class BrowserViewManager {
     return this.entries.get(tabId)?.view.webContents;
   }
 
+  /** The pages of the owner's own store. */
+  ownPages(): readonly (readonly [BrowserTabId, WebContents])[] {
+    return [...this.entries].flatMap(([tabId, { view }]) => (this.storeOf(tabId) === null ? [[tabId, view.webContents] as const] : []));
+  }
+
   /** The upper left corner of a tab's page on the screen. */
   originOf(tabId: BrowserTabId): { readonly x: number; readonly y: number } {
     const window = (this.win ?? this.getMainWindow())?.getContentBounds();
