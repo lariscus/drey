@@ -31,7 +31,7 @@ const ASKS_OF_FILES =
   'The owner asks questions, gives orders, or does both in one message; an order can also be about another file. Further files may be attached below the document: they are for reference, and you change one only when he orders it.';
 
 const WRITTEN =
-  'Your change is written into the document at once. Drey shows the owner which places differ and lets him take back each of them. So when the changes are made, say so in one sentence and answer what he asked besides; reasons when he asks for them.';
+  'Your change is written into the document at once. Drey shows the owner which places differ and lets him take back each of them, so the document holds its text alone, without marks of what changed. When the changes are made, say so in one sentence and answer what he asked besides; give reasons when he asks for them.';
 
 const WAITS =
   'Each call waits as one change beside the document, with your why (which part it is about, what is wrong, why it matters, what your wording changes), that the owner accepts or rejects as a whole. Everything that changes for the same reason goes into one call; another reason is another call. Make every change the owner asked for; a later edit builds on your earlier ones. When the changes are made, say in one or two sentences what you changed.';
