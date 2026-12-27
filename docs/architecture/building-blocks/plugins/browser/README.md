@@ -194,13 +194,13 @@ If the page goes elsewhere, loads again, crashes or closes before the click, the
 
 ##### INV-BROWSER-04 A page of the Assistant's reaches nothing on this computer or in its network
 
-**The rule:** Every connection of these tabs goes through `NetworkGate`, and that connects only to an address `SiteGate` checked. Without the gate nothing is loaded.
+**The rule:** Every connection of these tabs goes through `NetworkGate`, and that connects only to an address `SiteGate` checked. Closed are the private ranges, this computer's own addresses, public ones too, and the network each of them is in. Without the gate nothing is loaded. Not covered is what this computer cannot know: the outer address of the router, and other networks of the home with public addresses.
 
 **Why:** A stranger's scripts could look around in the owner's network, and what they find would come to the model as the text of a page. Chromium's own question before a request is not enough: it asks nobody about the sockets of a service worker, WebRTC and WebTransport, and looks a name up a second time by itself.
 
 **How:** The store of the tabs has the gate as its proxy, also for this computer's own names, and otherwise a proxy that does not exist. The gate listens on `127.0.0.1` only while a tab is open, and answers only who knows the password of this start. The question before a request (`webRequest`) is the second layer.
 
-**Held by:** `network-gate.spec.ts`, and `e2e/assistant-tab-network.spec.ts` with a hostile page over http and https and with a gate that dies.
+**Held by:** `network-gate.spec.ts`, `site-gate.spec.ts`, and `e2e/assistant-tab-network.spec.ts` with a hostile page over http and https and with a gate that dies.
 
 ##### INV-BROWSER-03 Only the element he picks leaves a page, and never what stands in a form field
 

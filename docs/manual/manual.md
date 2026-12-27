@@ -1055,8 +1055,11 @@ Assistant reads, it stops and waits for you. Under the answer stands which page
 was read, and when.
 
 These tabs know none of your sign-ins from other browser tabs, and pages in them
-reach nothing in your own network. **Clear**, in Settings under *Web fetch*, closes them and forgets what sites
-stored there. If your computer reaches the web only through a company proxy,
+do not reach your computer or the network it is in. A sign-in you do there stays
+until you press **Clear**, in Settings under *Web fetch*, which closes the tabs
+and forgets what sites stored there. Before another chat uses a site where you
+typed or pressed **Continue**, it asks you once. A site that wants the sign-in in
+a window of the browser itself cannot be opened there. If your computer reaches the web only through a company proxy,
 these tabs stay empty and say so.
 
 ### MCP servers for the Assistant
