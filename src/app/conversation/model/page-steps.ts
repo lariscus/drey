@@ -67,7 +67,7 @@ function ownRow(t: Translate, page: Page, call: { readonly state: TranscriptTool
 const DAY = /^\d{4}-\d\d-\d\d$/;
 
 /** "Date Jul 3, 2027, Adults 2": what was typed into a page. */
-export const filledWords = (t: Translate, filled: PageDid['filled']): string =>
+const filledWords = (t: Translate, filled: PageDid['filled']): string =>
   filled.map(({ label, value }) => `${label} ${DAY.test(value) ? t('conversation.turn.page_day', { day: new Date(`${value}T12:00:00`) }) : value}`).join(', ');
 
 const linesOf = (t: Translate, page: Page): string => (page.state === 'thin' ? t('conversation.step.page.thin') : t('conversation.step.page.lines', { count: page.lines ?? 0 }));

@@ -58,14 +58,14 @@ describe('the rows of a page the Assistant worked with', () => {
   };
   const did = { filled: [{ label: 'Date', value: '2027-07-03' }, { label: 'Adults', value: '2' }], pressed: 'Show sailings' };
 
-  it('say what was typed and pressed, and name the page once with what was typed for it', () => {
+  it('say what was typed and pressed, and name the page once', () => {
     expect(shown([{ via: 'open' }, { via: 'use', did }, { via: 'use', did: { filled: [], pressed: 'Show more' }, lines: 60 }])).toEqual({
       rows: [
         ['Opened in a tab', 'Norderwiek Ferries', undefined],
         ['Filled in', 'Date Jul 3, 2027, Adults 2', undefined], ['Pressed', 'Show sailings', undefined], ['Read in the tab', 'Norderwiek Ferries', '38 lines'],
         ['Pressed', 'Show more', undefined], ['Read in the tab', 'Norderwiek Ferries', '60 lines'],
       ],
-      sources: ['Norderwiek Ferries · read Dec 26, 2026, hh:32\nDate Jul 3, 2027, Adults 2'],
+      sources: ['Norderwiek Ferries · read Dec 26, 2026, hh:32'],
     });
   });
 

@@ -15,7 +15,6 @@ import { OWN_TABS_SOURCE, readsOwnTabs } from '../../../../shared/web-tab-tools'
 import type { Translate } from '../host';
 import { changedNoteCards } from './changed-notes';
 import { lookCards } from './look-cards';
-import { filledWords } from './page-steps';
 import { cardsOf, liveCardsOf, type CardsHook, type DrawnCards, type LiveCardsHook } from './turn-cards';
 import { streamSteps, turnSteps } from './turn-steps';
 
@@ -92,27 +91,25 @@ function cutLine(t: Translate, id: string, contextFull: boolean): ConversationCa
   return { id: `${id}.cut`, kind: 'card', text: '', line: true, icon: 'triangle-alert', title };
 }
 
-/** A page that was worked with is named once, as it stood at the end, with what was typed for it. */
+/** A page that was worked with is named once, as it stood at the end. */
 function latestOf(pages: readonly ChatPageMeta[]): readonly ChatPageMeta[] {
   return pages.reduce<readonly ChatPageMeta[]>((kept, page) => {
     const before = kept.at(-1);
     if (page.via !== 'use' || page.state !== 'read' || before?.via === undefined || before.site !== page.site) {
       return [...kept, page];
     }
-    const filled = page.did?.filled.length ? page.did.filled : (before.did?.filled ?? []);
-    return [...kept.slice(0, -1), { ...page, did: { ...page.did, filled } }];
+    return [...kept.slice(0, -1), page];
   }, []);
 }
 
 /** Which pages the answer read in a tab, and when: said by the program, for the model's own words prove nothing. */
 function sourceLines(t: Translate, { id, turn }: ModelTurn): ConversationCard[] {
-  return latestOf(turn.meta.pages ?? []).flatMap(({ state, at, title, site, own, did }, index) => {
+  return latestOf(turn.meta.pages ?? []).flatMap(({ state, at, title, site, own }, index) => {
     if (state !== 'read' || at === undefined) {
       return [];
     }
     const said = t(own === true ? 'conversation.turn.own_tab_source' : 'conversation.turn.page_source', { title: title === '' ? site : title, when: new Date(at) });
-    const more = own === true && title !== '' ? site : filledWords(t, did?.filled ?? []);
-    const line = more === '' ? said : `${said}\n${more}`;
+    const line = own === true && title !== '' ? `${said}\n${site}` : said;
     return [{ id: `${id}.page${index}`, kind: 'card' as const, text: '', line: true, icon: 'globe', title: line }];
   });
 }
