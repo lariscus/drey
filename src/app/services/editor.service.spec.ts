@@ -1373,6 +1373,19 @@ describe('EditorService', () => {
     });
   });
 
+  // A terminal's output can name any file: opening one must never start it.
+  it('reads a program, a script and a shortcut as text and hands none to Windows', async () => {
+    const opened: string[] = [];
+    (window.dreyApi as unknown as { openVaultFileExternally: unknown }).openVaultFileExternally = (path: string) => (opened.push(path), Promise.resolve());
+
+    for (const path of ['tool.exe', 'setup.bat', 'x.lnk', 'run.cmd', 'run.ps1']) {
+      await service.openFile(path);
+      expect(service.bufferContent()).toBe(`content of ${path}`);
+    }
+
+    expect(opened).toEqual([]);
+  });
+
   describe('pdf tabs (kind: pdf)', () => {
     it('opens a pdf without reading it as text and never dirty', async () => {
       let reads = 0;

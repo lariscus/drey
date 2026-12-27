@@ -1,5 +1,6 @@
 import type { ChannelEnd, MemberRef, MemberUse, TreeFacts } from '../../../packages/code-facts/src/facts';
 import { PartMap } from '../../../packages/code-facts/src/part-map';
+import { foldText } from '../../../shared/section-search/fold';
 import { folderOf, type How, type Way } from './picture';
 
 /** A component of the code, or a file whose code belongs to none. */
@@ -90,9 +91,9 @@ export class CodeMap {
 
   /** The components whose name on screen or in the code has these letters, the closest first. */
   search(letters: string, most: number): readonly Known[] {
-    const wanted = letters.toLowerCase();
-    const rank = ({ name, kind }: Known): number => (name.toLowerCase() === wanted ? 0 : name.toLowerCase().startsWith(wanted) ? 1 : 2) * 10 + (kind === 'class' ? 0 : kind === 'function' ? 1 : 2);
-    return [...this.known.values()].filter(({ id, name }) => name.toLowerCase().includes(wanted) || this.labelOf(id).toLowerCase().includes(wanted)).sort((a, b) => rank(a) - rank(b) || a.name.length - b.name.length || a.id.localeCompare(b.id)).slice(0, most);
+    const wanted = foldText(letters);
+    const rank = ({ name, kind }: Known): number => (foldText(name) === wanted ? 0 : foldText(name).startsWith(wanted) ? 1 : 2) * 10 + (kind === 'class' ? 0 : kind === 'function' ? 1 : 2);
+    return [...this.known.values()].filter(({ id, name }) => foldText(name).includes(wanted) || foldText(this.labelOf(id)).includes(wanted)).sort((a, b) => rank(a) - rank(b) || a.name.length - b.name.length || a.id.localeCompare(b.id)).slice(0, most);
   }
 
   linksOf(id: string): readonly FoundLink[] {

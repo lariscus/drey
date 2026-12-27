@@ -120,7 +120,7 @@ What a program prints is not trusted. A log file or a server at the other end of
 
 **A link** a program made can carry any text. So its real target shows at the pointer, with the host first. Only `http` and `https` open, with Ctrl and a click.
 
-**A file and a line** (`path:12`, `path(12,5):`) open as a tab with Ctrl and a click. The core finds the places in a line (`filePlaces`, `fileLinkProvider`), the plugin asks its main process whether there is such a file (`locateFile`). Only a file in a folder of the open workspace is one, and only such a file is underlined. Nothing outside these folders is even looked at, so a printed address of another computer is never visited. A relative path is read against the folder the shell started in. The terminal does not learn of a later `cd`.
+**A file and a line** (`path:12`, `path(12,5):`) open as a tab with Ctrl and a click. The core finds the places in a line (`filePlaces`, `fileLinkProvider`), the plugin asks its main process whether there is such a file (`locateFile`). Only a file in a folder of the open workspace is one, and only such a file is underlined. A document that Drey would hand to another program, such as a Word file, is none: a printed line starts nothing through Windows. Nothing outside these folders is even looked at, so a printed address of another computer is never visited. A relative path is read against the folder the shell started in. The terminal does not learn of a later `cd`.
 
 ## The end
 

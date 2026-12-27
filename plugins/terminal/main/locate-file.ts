@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { externalDocumentExtension } from '../../../shared/external-document';
 import type { LocatedFile, LocatePayload } from '../shared/protocol';
 
 export interface LocateFs {
@@ -48,7 +49,8 @@ export async function locateFile(
     return null;
   }
   const file = await fsApi.realpath(full).catch(() => null);
-  if (file === null || !(await fsApi.isFile(file).catch(() => false))) {
+  // What Drey would hand to another program through Windows is no link: a program's output never starts one.
+  if (file === null || externalDocumentExtension(file) !== null || !(await fsApi.isFile(file).catch(() => false))) {
     return null;
   }
   // The innermost folder that holds it: a repository inside the main folder names the file itself.

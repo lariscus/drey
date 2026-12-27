@@ -14,6 +14,9 @@ beforeAll(() => {
   mkdirSync(path.join(base, 'other'));
   writeFileSync(path.join(vault, 'src dir', 'a b.ts'), '');
   writeFileSync(path.join(base, 'other', 'secret.txt'), '');
+  for (const name of ['report.DOCX', 'macro.xlsm', 'mail.eml', 'tool.exe']) {
+    writeFileSync(path.join(vault, name), '');
+  }
   symlinkSync(path.join(base, 'other'), path.join(vault, 'way-out'), 'junction');
 });
 
@@ -40,6 +43,13 @@ describe('the file a terminal names', () => {
     await expect(locate('way-out/secret.txt')).resolves.toBeNull();
     await expect(locate('src dir')).resolves.toBeNull();
     await expect(locate('src dir/none.ts')).resolves.toBeNull();
+  });
+
+  it('is no document Drey would open in another program; a program file is read as text like any other', async () => {
+    for (const name of ['report.DOCX', 'macro.xlsm', 'mail.eml']) {
+      await expect(locate(name)).resolves.toBeNull();
+    }
+    await expect(locate('tool.exe')).resolves.toEqual({ vaultId: 'v', path: 'tool.exe' });
   });
 
   it.runIf(process.platform === 'win32')('never touches a path to another computer or one without its drive', async () => {

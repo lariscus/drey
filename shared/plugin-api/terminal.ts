@@ -46,13 +46,13 @@ export interface TerminalOptions extends TerminalAppearance {
    */
   onClipboardWrite?(text: string): boolean | Promise<boolean>;
   /**
-   * SDK 1.252: the output names a file and a line in it (`path:12`, `path(12,5):`). Resolves to what a Ctrl+click on it
+   * SDK 1.256: the output names a file and a line in it (`path:12`, `path(12,5):`). Resolves to what a Ctrl+click on it
    * does, or null: then it is no link. Asked when the pointer comes over the line. Absent: no such links.
    */
   onFileLink?(link: TerminalFileLink): Promise<(() => void) | null>;
 }
 
-/** A file named in the output (SDK 1.252): the path as it stands there, the line and the column from 1. */
+/** A file named in the output (SDK 1.256): the path as it stands there, the line and the column from 1. */
 export interface TerminalFileLink {
   readonly path: string;
   readonly line: number;
