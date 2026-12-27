@@ -1,0 +1,117 @@
+/**
+ * Has the program of the voice for both languages ready to speak: checked, on the right graphics card, with its model
+ * loaded. The card is measured before the first sentence it ever says.
+ */
+import { SAMPLE_RATE } from '../../shared/voice';
+import { wordsIn } from '../../shared/spoken-words';
+import type { BothFault } from '../../shared/voice-setup';
+import type { ChoiceStore, MeasuredCard } from '../choice-store';
+import { cardAmong, slowFault } from './both-card';
+import type { BothFiles } from './both-files';
+import type { BothPlaces, PlacedFiles } from './both-places';
+import type { BothVoice } from './both-voice';
+import type { VoiceDevice } from './devices';
+import { readSpk } from './spk';
+
+/** `full`: another program has the memory of the card. */
+export type Loaded = 'ready' | 'full' | 'failed';
+
+export interface BothLoaderDeps {
+  readonly store: Pick<ChoiceStore, 'get' | 'set'>;
+  readonly places: BothPlaces;
+  readonly voice: BothVoice;
+  devices(program: string): Promise<readonly VoiceDevice[] | null>;
+  /** What is known of the card, or wrong with it, is another. */
+  changed(): void;
+}
+
+export const TELLING = { temperature: 0.9, seed: 42 } as const;
+
+export class BothLoader {
+  /** With what the program was started last. */
+  files: BothFiles | null = null;
+  private loading: Promise<Loaded> | null = null;
+  private wrong: BothFault | null = null;
+
+  constructor(private readonly deps: BothLoaderDeps) {}
+
+  /** Why it cannot speak on this computer. */
+  async fault(): Promise<BothFault | null> {
+    return this.wrong ?? slowFault((await this.deps.store.get()).card);
+  }
+
+  /** `crowded`: also where little memory is free. Never rejects. */
+  load(crowded: boolean): Promise<Loaded> {
+    this.loading ??= this.open(crowded)
+      .catch((): Loaded => 'failed')
+      .finally(() => (this.loading = null));
+    return this.loading;
+  }
+
+  /** Looks at the program and the card anew. */
+  async again(): Promise<void> {
+    await this.deps.voice.end();
+    this.wrong = this.files = null;
+    this.deps.places.forget();
+    await this.deps.store.set({ card: null });
+  }
+
+  private async open(crowded: boolean): Promise<Loaded> {
+    const { voice, places, store } = this.deps;
+    if (voice.alive && this.files !== null) {
+      return (await voice.load(this.files)) ? 'ready' : 'failed';
+    }
+    const placed = await places.ready();
+    if (typeof placed === 'string') {
+      return placed === 'missing' ? 'failed' : this.refuse({ kind: 'exchanged' });
+    }
+    const { card } = await store.get();
+    const found = cardAmong(await this.deps.devices(placed.program), card, crowded);
+    if (found.kind !== 'card') {
+      return found.kind === 'full' ? 'full' : this.refuse(found.fault);
+    }
+    return this.start(placed, found.name, found.measured ? card : null);
+  }
+
+  private async start(placed: PlacedFiles, device: string, known: MeasuredCard | null): Promise<Loaded> {
+    const { voice, store } = this.deps;
+    const files = { ...placed, device };
+    if (slowFault(known) !== null || !(await voice.load(files))) {
+      return 'failed';
+    }
+    this.files = files;
+    if (known !== null) {
+      return 'ready';
+    }
+    const factor = await this.measure(files);
+    if (factor === null) {
+      return 'failed';
+    }
+    const card = { name: device, factor };
+    await store.set({ card });
+    this.deps.changed();
+    if (slowFault(card) === null) {
+      return 'ready';
+    }
+    await voice.end();
+    return 'failed';
+  }
+
+  /** The seconds it needs for one second of speech; null: it did not say the sentence. */
+  private async measure(files: BothFiles): Promise<number | null> {
+    const voice = await readSpk(this.deps.places.anna);
+    if (voice === null) {
+      return null;
+    }
+    let bytes = 0;
+    const begun = performance.now();
+    const result = await this.deps.voice.speak(files, { ...TELLING, text: wordsIn('de').sample, language: 'german', voice }, (samples) => (bytes += samples.length), new AbortController().signal);
+    return result.kind === 'said' && bytes > 0 ? (performance.now() - begun) / 1000 / (bytes / 2 / SAMPLE_RATE) : null;
+  }
+
+  private refuse(fault: BothFault): Loaded {
+    this.wrong = fault;
+    this.deps.changed();
+    return 'failed';
+  }
+}

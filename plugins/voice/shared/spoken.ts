@@ -3,7 +3,6 @@
  * answer; a piece it gave once stays where it is, so the caller only takes the ones that are new.
  */
 import { inlineWords } from './inline-words';
-import { forGermanVoice } from './respell';
 import { sentencesOf } from './sentences';
 import { wordsIn, type SpokenLanguage, type SpokenWords } from './spoken-words';
 
@@ -113,12 +112,11 @@ class SpokenAnswer {
 
 /**
  * `done`: the answer is complete, so its last words count without anything behind them. `language` chooses the words put
- * in, and how English words are written for a German voice; where the pieces end does not depend on it.
+ * in; where the pieces end does not depend on it.
  */
 export function spokenPieces(markdown: string, done: boolean, language: SpokenLanguage): readonly SpokenPiece[] {
   const text = markdown.replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?(?:-->|$)/g, '');
-  const pieces = piecesOf(text, done, wordsIn(language));
-  return language === 'de' ? pieces.map((piece) => ({ ...piece, text: forGermanVoice(piece.text) })) : pieces;
+  return piecesOf(text, done, wordsIn(language));
 }
 
 function piecesOf(text: string, done: boolean, words: SpokenWords): readonly SpokenPiece[] {

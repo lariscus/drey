@@ -3,6 +3,7 @@
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import type { SpokenLanguage } from '../shared/spoken-words.js';
 import { programFaultOf, readsOwn, type InstallEnd, type VoiceSetup } from '../shared/voice-setup.js';
+import { actOnBoth } from './both-row.js';
 import type { LanguageAct } from './language-line.js';
 import { installRecognition } from './listening-acts.js';
 import { listeningCard } from './listening-card.js';
@@ -61,6 +62,7 @@ export function registerVoiceSettings(api: DreyPluginApi, voice: Voice): void {
     entries: [
       { key: 'voice.de', label: t('voice.language.de') },
       { key: 'voice.en', label: t('voice.language.en') },
+      { key: 'voice.both', label: t('voice.both') },
       { key: 'voice.voice.de', label: t('voice.reading.de') },
       { key: 'voice.voice.en', label: t('voice.reading.en') },
       { key: 'voice.speed', label: t('voice.settings.speed') },
@@ -70,7 +72,7 @@ export function registerVoiceSettings(api: DreyPluginApi, voice: Voice): void {
     ],
     mount: (body) => {
       open += 1;
-      const close = mountPage(api, voice, body, { ask, act, listen: (what) => void installRecognition(api, voice, what).catch(failed) });
+      const close = mountPage(api, voice, body, { ask, act, actBoth: (what) => void actOnBoth(api, voice, what).catch(failed), listen: (what) => void installRecognition(api, voice, what).catch(failed) });
       return () => {
         open -= 1;
         close();
@@ -82,17 +84,18 @@ export function registerVoiceSettings(api: DreyPluginApi, voice: Voice): void {
 interface Acts {
   ask(method: string, payload?: unknown): void;
   act(what: LanguageAct, language: SpokenLanguage): void;
+  actBoth(what: LanguageAct): void;
   listen(what: LanguageAct): void;
 }
 
 /** Draws a card anew only when what it shows is another: a list that is open stays open while the other card counts. */
-function mountPage(api: DreyPluginApi, voice: Voice, body: HTMLElement, { ask, act, listen }: Acts): () => void {
+function mountPage(api: DreyPluginApi, voice: Voice, body: HTMLElement, { ask, act, actBoth, listen }: Acts): () => void {
   const page = document.createElement('div');
   page.className = 'voice-page';
   page.hidden = true;
   const reading = document.createElement('div');
   const own = document.createElement('div');
-  const languages = languagesCard(api, act);
+  const languages = languagesCard(api, act, actBoth);
   const listening = listeningCard(api, ask, listen);
   let unfolded: boolean | null = null;
   const fold = ownFilesFold(api, () => {

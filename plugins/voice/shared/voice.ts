@@ -16,7 +16,8 @@ export type VoiceFault =
   | 'model_no_description'
   | 'model_incomplete'
   | 'model_remote'
-  | 'model_no_voice';
+  | 'model_no_voice'
+  | 'both_ended';
 
 export interface SpeakRequest {
   readonly id: number;

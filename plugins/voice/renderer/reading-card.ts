@@ -11,6 +11,11 @@ export type Ask = (method: string, payload?: unknown) => void;
 export function readingCard(api: DreyPluginApi, voice: Voice, setup: VoiceSetup, ask: Ask): { readonly element: HTMLElement; follow(): void } {
   const t = api.i18n.t.bind(api.i18n);
   const card = api.ui.settings.card({ title: t('voice.reading') });
+  /** A voice for both languages that failed is given another try with it. */
+  const tryIt = (language: SpokenLanguage): void => {
+    ask('both-try');
+    voice.tryIt(language);
+  };
   const tries = LANGUAGES.map((language) => {
     const { choices, voice: speaks } = setup.languages[language];
     const row = card.row({ label: t(`voice.reading.${language}`), key: `voice.voice.${language}` });
@@ -18,11 +23,11 @@ export function readingCard(api: DreyPluginApi, voice: Voice, setup: VoiceSetup,
     const fault = off ? faultIn(setup, language) : null;
     const select = row.select({
       value: speaks ?? '',
-      options: off ? [{ value: '', label: t(fault === null ? 'voice.reading.none' : 'voice.reading.refused') }] : choices.map(({ id, label }) => ({ value: id, label })),
+      options: off ? [{ value: '', label: t(fault === null ? 'voice.reading.none' : 'voice.reading.refused') }] : choices.map(({ id, label, both }) => ({ value: id, label: both ? t('voice.reading.both', { voice: label }) : label })),
       disabled: off,
       onChange: (name) => ask('choose-voice', { language, voice: name }),
     });
-    const button = row.button({ label: t('voice.settings.try'), disabled: off, onClick: () => (voice.trying === language ? voice.stop() : voice.tryIt(language)) });
+    const button = row.button({ label: t('voice.settings.try'), disabled: off, onClick: () => (voice.trying === language ? voice.stop() : tryIt(language)) });
     button.classList.add('voice-try');
     select.title = button.title = off ? t(fault === null ? 'voice.reading.first' : `voice.fault.${fault}`, { language: t(`voice.language.${language}`) }) : '';
     return { language, button };

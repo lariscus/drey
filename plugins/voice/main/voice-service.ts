@@ -2,10 +2,12 @@
  * The voice of the main side: which files read which language, whether they can speak, and the sentence that is said.
  * One sentence at a time.
  */
+import { forGermanVoice } from '../shared/respell';
 import type { SpokenLanguage } from '../shared/spoken-words';
 import type { ListeningLanguage, ListeningSetup } from '../shared/listening';
 import { SPEEDS, type SpeakResult, type VoiceFault } from '../shared/voice';
 import { LANGUAGES, programFaultOf, readsOwn, type InstallEnd, type LanguageSetup, type LanguageState, type OwnUse, type VoiceChoice, type VoiceSetup } from '../shared/voice-setup';
+import { isBothVoice, type BothReader, type BothSaid } from './both/both-reader';
 import { briskSound } from './brisk-sound';
 import type { Choice, ChoiceStore } from './choice-store';
 import type { Languages } from './languages';
@@ -21,6 +23,7 @@ export interface VoiceServiceDeps {
   readonly languages: Languages;
   readonly list: VoiceList;
   readonly recognition: { state(): Promise<Omit<ListeningSetup, 'language'>> };
+  readonly both: BothReader;
   /** Whether Drey can install a language on this system. */
   readonly installable: boolean;
 }
@@ -42,6 +45,9 @@ const unread = (states: readonly LanguageState[]): VoiceFault => states.map(prog
 const chosen = (choices: readonly VoiceChoice[], wanted: string | null): string | null =>
   (choices.find(({ id }) => id === wanted) ?? choices.find(({ id }) => /anna/i.test(id)) ?? choices[0])?.id ?? null;
 
+/** What reads a language: the voice for both where it was chosen or nothing else is there. */
+const readingVoice = (alone: string | null, both: readonly VoiceChoice[], wanted: string | null): string | null => both.find(({ id }) => id === wanted)?.id ?? alone ?? both[0]?.id ?? null;
+
 export class VoiceService {
   /** Kept while the own files are ready; what is missing is looked at again each time. */
   private ready: Promise<OwnFiles> | null = null;
@@ -59,9 +65,13 @@ export class VoiceService {
     const { store, list, installable } = this.deps;
     const choice = await store.get();
     const own = (again ? null : this.seen) ?? (await this.look(choice));
-    const [de, en] = await Promise.all(LANGUAGES.map((language) => this.language(language, choice, own)));
-    const asked = choice.own !== 'none' || choice.program !== null || choice.model !== null;
-    const reads = [de!, en!].some(({ voice }) => voice !== null);
+    const { both } = this.deps;
+    const voices = await both.voices(choice);
+    const alone = await Promise.all(LANGUAGES.map((language) => this.language(language, choice, own)));
+    const [de, en] = alone.map((one, index) => ({ ...one, choices: [...one.choices, ...voices], voice: readingVoice(one.voice, voices, choice.both[LANGUAGES[index]!]) }));
+    // A folder that holds voices for both languages alone lacks nothing.
+    const asked = choice.own !== 'none' || choice.program !== null || (choice.model !== null && voices.length < 2);
+    const reads = alone.some(({ voice }) => voice !== null) || (voices.length > 0 && !both.ended);
     return {
       installable,
       languages: { de: de!, en: en! },
@@ -72,7 +82,8 @@ export class VoiceService {
       takes: { de: bytesOf(list.languages.de.files), en: bytesOf(list.languages.en.files), program: list.program.bytes },
       speed: choice.speed,
       listening: { ...(await this.deps.recognition.state()), language: choice.listens },
-      fault: reads ? null : asked && own.fault !== null ? own.fault : unread([de!, en!]),
+      both: await both.setup(),
+      fault: reads ? null : both.ended ? 'both_ended' : asked && own.fault !== null ? own.fault : unread([de!, en!]),
     };
   }
 
@@ -93,8 +104,9 @@ export class VoiceService {
     this.stop();
     const { languages } = await this.setup();
     if (languages[language].choices.some(({ id }) => id === voice)) {
-      const { voices } = await this.deps.store.get();
-      await this.deps.store.set({ voices: { ...voices, [language]: voice } });
+      const { voices, both } = await this.deps.store.get();
+      const forBoth = isBothVoice(voice);
+      await this.deps.store.set({ both: { ...both, [language]: forBoth ? voice : null }, ...(forBoth ? {} : { voices: { ...voices, [language]: voice } }) });
     }
     return this.setup();
   }
@@ -110,20 +122,43 @@ export class VoiceService {
     return this.deps.languages.remove(language);
   }
 
-  /** Says `text`; a sentence that is still said ends. A failure is looked into: its reason may be a missing file. */
-  async speak(text: string, language: SpokenLanguage, onSound: (samples: Buffer) => void): Promise<SpeakResult | Fault> {
+  /** An answer is on its way that will be read. `begins`: its first words are there, and what is said now belongs to it. */
+  async prepare(begins: boolean): Promise<void> {
+    const { both, store } = this.deps;
+    if (begins) {
+      both.begin();
+    }
+    const choice = await store.get();
+    const reads = await Promise.all(LANGUAGES.map((language) => this.bothVoice(language, choice)));
+    if (reads.some((voice) => voice !== null)) {
+      await both.prepare(reads.some((voice) => voice?.alone === true));
+    }
+  }
+
+  /**
+   * Says `text`; a sentence that is still said ends. A failure is looked into: its reason may be a missing file.
+   * `passedOn`: the voice for both languages failed, and another one goes on with this sentence.
+   */
+  async speak(text: string, language: SpokenLanguage, onSound: (samples: Buffer) => void, passedOn: () => void = () => undefined): Promise<SpeakResult | Fault> {
     this.stop();
     const saying = (this.saying = new AbortController());
     const choice = await this.deps.store.get();
+    const said = await this.sayBoth(text, language, choice, { onSound, signal: saying.signal });
+    if (said === 'said' || said === 'stopped') {
+      return { kind: said };
+    }
     const reader = await this.reader(language, choice);
     if (saying.signal.aborted) {
       return stopped;
     }
     if ('fault' in reader) {
-      return { kind: 'fault', fault: reader.fault };
+      return { kind: 'fault', fault: this.deps.both.ended ? 'both_ended' : reader.fault };
+    }
+    if (said === 'ended') {
+      passedOn();
     }
     const shape = briskSound(choice.speed, onSound);
-    const result = await this.deps.program.speak(reader.files, text, shape.take, saying.signal);
+    const result = await this.deps.program.speak(reader.files, language === 'de' ? forGermanVoice(text) : text, shape.take, saying.signal);
     if (result.kind === 'said') {
       shape.end();
     }
@@ -138,7 +173,34 @@ export class VoiceService {
   async end(): Promise<void> {
     this.stop();
     await this.deps.languages.cancel();
-    await this.deps.program.end();
+    await Promise.all([this.deps.program.end(), this.deps.both.close()]);
+  }
+
+  /** Says it with the voice for both languages, where that one reads this language; `others`: it does not. */
+  private async sayBoth(text: string, language: SpokenLanguage, choice: Choice, { onSound, signal }: { onSound(samples: Buffer): void; readonly signal: AbortSignal }): Promise<BothSaid> {
+    const { both } = this.deps;
+    const reads = await this.bothVoice(language, choice);
+    const voice = reads === null ? null : await both.voice(reads.id, choice);
+    if (reads === null || voice === null) {
+      return signal.aborted ? 'stopped' : 'others';
+    }
+    const shape = briskSound(choice.speed, onSound);
+    const said = await both.say({ text, answer: language, voice, alone: reads.alone }, shape.take, signal);
+    if (said === 'said') {
+      shape.end();
+    }
+    return said;
+  }
+
+  /** The voice for both languages that reads this language, and whether nothing else could; null: another voice reads it. */
+  private async bothVoice(language: SpokenLanguage, choice: Choice): Promise<{ readonly id: string; readonly alone: boolean } | null> {
+    const voices = await this.deps.both.voices(choice);
+    if (voices.length === 0) {
+      return null;
+    }
+    const own = await this.readerOf(language, choice);
+    const id = readingVoice(own === null || 'fault' in own ? null : '', voices, choice.both[language]);
+    return id === null || id === '' ? null : { id, alone: 'fault' in (await this.reader(language, choice)) };
   }
 
   /** Own files read everything as soon as they fit, where nothing else can read. */

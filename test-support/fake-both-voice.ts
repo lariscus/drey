@@ -1,7 +1,7 @@
 /**
  * A stand-in for drey-voice: Node with a script that speaks its protocol (`plugins/voice/native/README.md`) and behaves
- * badly when it is told to. A word in the text says how; `slow`, `unable` and `deaf` in the model's name say how it
- * starts. It writes what it was asked, and its process number, into `calls.jsonl` beside the script.
+ * badly when it is told to. A word in the text says how; `slow`, `unable`, `deaf` and `tired` in the model's name say how
+ * it starts, or that it takes long for little. It writes what it was asked, and its process number, into `calls.jsonl` beside the script.
  */
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -31,6 +31,8 @@ let voice = null;
 let open = null;
 const last = (id) => out(frame(end, id));
 const ways = {
+  // The sample a graphics card is measured with; first, as *die* is a word of it.
+  klingen: (id) => { const tired = model.includes('tired'); setTimeout(() => { out(frame(sound, id, samples(tired ? 24 : 72000, 8000))); last(id); }, tired ? 20 : 0); },
   die: (id) => { out(frame(sound, id, samples(10, 1))); setTimeout(() => process.exit(1), 20); },
   hang: (id) => { out(frame(sound, id, samples(10, 1))); open = { id, stop: () => undefined }; },
   half: (id) => out(frame(sound, id, samples(10, 1)).subarray(0, 21)),
@@ -40,6 +42,7 @@ const ways = {
   odd: (id) => out(frame(sound, id, Buffer.alloc(3))),
   other: (id) => { out(frame(sound, id + 1, samples(10, 1))); last(id); },
   mute: (id) => last(id),
+  loud: (id) => { out(frame(sound, id, samples(24000, 8000))); last(id); },
   refuse: (id) => out(frame(failed, id, Buffer.from('speech'))),
   endless: (id) => { const t = setInterval(() => out(frame(sound, id, samples(10, 1))), 5); open = { id, stop: () => { clearInterval(t); out(frame(stopped, id)); } }; },
   // Goes on for a while after the word to stop, as a program does that is in the middle of a step.
@@ -74,6 +77,8 @@ export interface Call {
   readonly env?: string[];
   readonly cwd?: string;
   readonly text?: string;
+  readonly language?: string;
+  readonly temperature?: number;
   readonly stop?: number;
   readonly voice?: number;
   /** The first byte of the voice a sentence was said with. */

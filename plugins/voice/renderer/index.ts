@@ -3,6 +3,7 @@ import type { DreyPluginApi, PluginRendererModule } from '../../../shared/plugin
 import type { SoundChunk, SpeakResult } from '../shared/voice.js';
 import { SAMPLE_RATE } from '../shared/voice.js';
 import type { VoiceSetup } from '../shared/voice-setup.js';
+import { Awaited } from './awaited.js';
 import { offerDictation } from './dictation.js';
 import { registerVoiceSettings } from './settings-page.js';
 import { SoundQueue } from './sound-queue.js';
@@ -34,7 +35,9 @@ const plugin: PluginRendererModule = {
     });
     voice = here;
     api.backend.on('setup', (setup) => here.know(setup as VoiceSetup));
-    api.conversations.registerStrip(voiceButton(api, here), 'composer');
+    api.backend.on('both-ended', () => api.ui.toast({ text: api.i18n.t('voice.both.ended'), kind: 'error' }));
+    const awaited = new Awaited(here, (begins) => void api.backend.invoke('prepare', begins).catch(() => undefined));
+    api.conversations.registerStrip(voiceButton(api, here, awaited), 'composer');
     endDictation = offerDictation(api, here);
     registerVoiceSettings(api, here);
     api.commands.register({

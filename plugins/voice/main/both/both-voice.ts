@@ -25,6 +25,11 @@ export class BothVoice {
     private readonly keptMs = KEPT_MS,
   ) {}
 
+  /** Whether the program runs; it may still load. */
+  get alive(): boolean {
+    return this.running?.voice.alive === true;
+  }
+
   /** Loads the model ahead of the first sentence; whether it is there now. */
   load(files: BothFiles): Promise<boolean> {
     return this.inTurn(async (round) => (await this.open(files, round)) !== null);
