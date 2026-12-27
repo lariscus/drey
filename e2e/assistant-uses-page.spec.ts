@@ -151,6 +151,21 @@ test('a search is asked about too, as long as he has not allowed searches', asyn
   await expect(rowsOf(page)).toContainText('€ 128.00', { timeout: 30_000 });
 });
 
+test('searches without a question are a switch in Settings, off at first', async ({ page, electronApp }) => {
+  await sizeWindow(electronApp);
+  await expect(async () => {
+    await page.keyboard.press('Control+,');
+    await expect(page.locator('app-settings')).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await page.locator('app-settings .category', { hasText: 'Assistant' }).first().click();
+  const toggle = page.locator('[data-setting-key="tools.search-forms"]').getByRole('switch');
+  await toggle.scrollIntoViewIfNeeded();
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await expect(toggle).toBeChecked();
+  await shoot(electronApp, 'use-page-settings');
+});
+
 test.describe('with searches allowed', () => {
   test.use({ appConfig: config(true) });
 

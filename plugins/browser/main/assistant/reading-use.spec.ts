@@ -53,7 +53,7 @@ describe('working with the page that stands there', () => {
     await all.needed('send');
     expect(all.states.at(-1)).toBe('asking');
     all.reading.answer('continue');
-    const { controls } = (await read) as { controls: { label: string; now?: string }[] };
+    const { controls } = (await read) as unknown as { controls: { label: string; now?: string }[] };
     expect(controls.map(({ label, now }) => [label, now])).toEqual([['Name', undefined], ['Date', '2027-07-03'], ['Show sailings', undefined]]);
   });
 
