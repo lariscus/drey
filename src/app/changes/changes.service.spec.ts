@@ -112,6 +112,24 @@ describe('ChangesService', () => {
     expect(service.of('v::a.md')).toBeNull();
   });
 
+  it('compares a skill with the version in use, his own typing too, and puts a place or all of it back', async () => {
+    const updateBuffer = vi.fn((_key: string, text: string) => docs.set([doc(text)]));
+    Object.assign(TestBed.inject(EditorService), { updateBuffer });
+    steps = [step('s1', 'a\n\nb\n', 'A\n\nb\n')];
+    docs.set([doc('A\n\nb mine\n')]);
+    await settle();
+    service.compareWith('v::a.md', { text: 'a\n\nb\n', pressedAt: 1 });
+    const note = service.of('v::a.md')!;
+    expect([note.base(), note.shown()?.places.length]).toEqual(['version', 2]);
+    note.choose('last');
+    expect([note.base(), note.shown()?.places.length]).toEqual(['last', 1]);
+    note.choose('version');
+    service.backToVersion(at, note.shown()!.places[0]!.id);
+    expect(updateBuffer).toHaveBeenLastCalledWith('v::a.md', 'a\n\nb mine\n');
+    service.backToVersion(at);
+    expect(updateBuffer).toHaveBeenLastCalledWith('v::a.md', 'a\n\nb\n');
+  });
+
   it('asks him where he wrote in the same place, and sends nothing when he cancels', async () => {
     const ask: UndoOutcome = { kind: 'ask', clashes: [{ from: 0, to: 2, now: 'A mine\n', before: 'a\n' }] };
     outcomes = [ask];

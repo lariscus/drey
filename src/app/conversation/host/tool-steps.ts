@@ -37,6 +37,7 @@ const ICONS: Readonly<Record<string, string>> = {
   question: 'message-square',
   guide_read: 'book-open',
   owner_skill_read: 'book-open',
+  skill_draft: 'file-text',
   // The companion's tools (SDK `CompanionLayers.tools`).
   journal_read: 'book-open',
   propose: 'sparkles',
@@ -61,6 +62,7 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
   question: 'conversation.step.verb.asked',
   guide_read: 'conversation.step.verb.read_guide',
   owner_skill_read: 'conversation.step.verb.read_skill',
+  skill_draft: 'conversation.step.verb.wrote_skill',
   __suggested: 'conversation.step.verb.suggested',
   journal_read: 'conversation.step.verb.read_journal',
   propose: 'conversation.step.verb.proposed',
@@ -85,6 +87,7 @@ const SUMMARY: Readonly<Record<string, MessageKey>> = {
   question: 'conversation.step.summary.question',
   guide_read: 'conversation.step.summary.guide_read',
   owner_skill_read: 'conversation.step.summary.skill_read',
+  skill_draft: 'conversation.step.summary.skill_draft',
   __suggested: 'conversation.step.summary.suggested',
   __applied: 'conversation.step.summary.applied',
   __discarded: 'conversation.step.summary.discarded',

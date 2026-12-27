@@ -113,9 +113,10 @@ export type ChatToolEntry =
   | { kind: 'edit'; path: string; applied: boolean; after?: string }
   /**
    * An ASSISTANT turn: the sections its tool calls changed in the note — the row *written*. With `step` the text before
-   * is kept: the line under the answer names the note and its `places`, and takes the step back.
+   * is kept: the line under the answer names the note and its `places`, and takes the step back. `created`: the note is
+   * new with this turn. `name`: what the line calls it where the file name says nothing (a skill's `SKILL.md`).
    */
-  | { kind: 'written'; path: string; sections: string[]; vault?: string; step?: string; places?: number };
+  | { kind: 'written'; path: string; sections: string[]; vault?: string; step?: string; places?: number; created?: true; name?: string };
 
 /** One turn: `## User`, or an answer under the assistant's name (`speaker.ts`). Identity is the turn INDEX in the note. */
 export interface ChatNoteTurn {

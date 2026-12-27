@@ -36,7 +36,8 @@ import type {
 } from '../../../shared/conversation';
 import { seedIdentity } from '../../../packages/companion/src';
 import { BOUND_KEY, BUILD_BOUND, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY, EXTERNAL_BOUND, FOREIGN_UNRECORDED_KEY, MEMORY_LINE_BOUND, SKILL_AWAY_KEY, UNRECORDED_KEY, bindTurn, isBound, recordedAttachments, type AskRefusalKey } from './conversation-binding.js';
-import { SKILL_READ_TOOL, TurnSkills, pickedSkills, skillsBlock, skillsOfLastQuestion, turnsWithoutTheirSkill } from './turn-skills.js';
+import { SKILL_DRAFT_TOOL, type SkillDraftTool } from './skill-draft-tool.js';
+import { SKILL_READ_TOOL, TurnSkills, isSkillNote, pickedSkills, skillsBlock, skillsOfLastQuestion, turnsWithoutTheirSkill } from './turn-skills.js';
 import { ForeignReads, type ForeignTurn } from './foreign-reads.js';
 import { PrivateReads, TurnRead } from './private-reads.js';
 import { nameJudge, type ReadJudge } from './replay-access.js';
@@ -262,6 +263,8 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts {
   guides?(): readonly GuideEntry[];
   /** ADR-0181: the owner's skills (`ctx.skills`). Absent: there are none. */
   skills?: PluginSkills;
+  /** ADR-0181: the tool that makes the draft of a new skill, under this turn's reader; null, or absent: no folder takes one. */
+  skillDraft?(access: TurnAccess, mayReadPrivate: boolean, read: { readonly bound: () => boolean; readonly foreign: ForeignTurn }): SkillDraftTool | null;
   /**
    * req-581: where a note turn's manifest is kept, one line per turn beside its chat note's
    * record. Absent: no manifest is written.
@@ -749,6 +752,8 @@ export class ChatEngine {
     // Same scope rule as the tasks tool: they read the active vault only.
     const templateTools =
       oneNote || !groups.templates.enabled || !activeInScope ? null : this.ports.templateTools(turnAccess, notePrivate, local, { bound: boundNow, foreign });
+    const skillDraft = !canCall || oneNote || unreadable || groups.vault.write === 'off' ? null : (this.ports.skillDraft?.(turnAccess, local, { bound: boundNow, foreign }) ?? null);
+    const skillOpen = action === 'ask' && note !== null && (await isSkillNote(this.ports.skills, note, local));
     // req-551: a request for a ticket, a run or an errand reaches crew_request, whose answer is the crew's own
     // sentence for it. Without a crew plugin there is no sentence, and neither the tool nor its line.
     // req-684: where a crew exists, "build it" reaches the `build` tool, which starts the analysis at once
@@ -800,6 +805,7 @@ export class ChatEngine {
             ...(viewSpec !== null ? { views: true } : {}),
             ...(questionTool !== null ? { question: true } : {}),
             ...(webMissing() ? { needsWeb: true } : {}),
+            ...(skillDraft !== null ? { skillDraft: true } : {}),
             // req-698: a review pass reads its document and opens threads on it — nothing else of the vault set.
             ...(action === 'review' && noteFile !== null ? { review: true } : {}),
             ...(externalNamed(offered) ? { external: offered === undefined ? external : offeredExternal(offered) } : {}),
@@ -818,6 +824,7 @@ export class ChatEngine {
       web: { ready: external, closed: webClosed(withTools) },
       guides: withTools ? guidesOffered(offered, this.ports.guides) : [],
       skills: withTools ? skills.lines : [],
+      ...(skillOpen ? { skillOpen: true } : {}),
       ...(reach !== undefined ? { reach } : {}),
       now: new Date(),
     });
@@ -893,7 +900,7 @@ export class ChatEngine {
       // The round budget is the user's (`tools.maxRounds`, applied by the host).
       ...(!withTools
         ? {}
-        : tasksTool !== null || templateTools !== null || crewSentence !== undefined || buildPort !== undefined || viewSpec !== null || questionTool !== null || webMissing() || skills.lines.length > 0 || companionTools.length > 0
+        : tasksTool !== null || templateTools !== null || crewSentence !== undefined || buildPort !== undefined || viewSpec !== null || questionTool !== null || webMissing() || skills.lines.length > 0 || skillDraft !== null || companionTools.length > 0
             ? {
                 tools: [
                   ...(templateTools !== null ? templateTools.specs : []),
@@ -904,6 +911,7 @@ export class ChatEngine {
                   ...(questionTool !== null ? [QUESTION_SPEC] : []),
                   ...(webMissing() ? [NEEDS_WEB_SPEC] : []),
                   ...(skills.lines.length > 0 ? [skills.spec] : []),
+                  ...(skillDraft !== null ? [skillDraft.spec] : []),
                   ...companionTools,
                 ],
                 onToolCall: async (name: string, argsJson: string, signal?: AbortSignal) => {
@@ -959,6 +967,9 @@ export class ChatEngine {
                   }
                   if (name === SKILL_READ_TOOL && skills.lines.length > 0) {
                     return skills.read(argsJson);
+                  }
+                  if (skillDraft !== null && name === SKILL_DRAFT_TOOL) {
+                    return skillDraft.run(argsJson, ({ vaultId, path, after }) => changed.add({ vaultId, path, before: '', after, created: true }));
                   }
                   if (name === NEEDS_WEB_TOOL_NAME && webMissing()) {
                     needsWeb = true;

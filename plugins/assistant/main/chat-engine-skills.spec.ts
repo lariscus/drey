@@ -3,7 +3,7 @@ import { DEFAULT_APP_CONFIG, normalizeAppConfig, type AppConfig } from '../../..
 import { parseChatNote } from '../../../shared/conversation';
 import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
 import type { LlmCapabilities, ToolSpec } from '../../../shared/llm';
-import type { GivenSkill, PluginSkills } from '../../../shared/plugin-api';
+import type { CompanionLayersProvider, GivenSkill, PluginSkills } from '../../../shared/plugin-api';
 import type { AskRequest, AskSkill } from '../shared/ask';
 import { ChatEngine, type ChatEnginePorts } from './chat-engine';
 import { SKILL_AWAY_KEY } from './conversation-binding';
@@ -13,7 +13,7 @@ const skill = (name: string, more: Partial<GivenSkill> = {}): GivenSkill => ({ v
 const at = (name: string, more: Partial<AskSkill> = {}): AskSkill => ({ vaultId: 'v1', path: `templates/prompts/${name}/SKILL.md`, ...more });
 
 /** `reads`: the names the scripted model reads in its turn. */
-function harness(shelf: GivenSkill[], { tools = true, trusted = true, reads = [] as string[] } = {}) {
+function harness(shelf: GivenSkill[], { tools = true, trusted = true, reads = [] as string[], companion = undefined as CompanionLayersProvider | undefined } = {}) {
   const files = new Map<string, string>();
   const store = new VaultChatNoteStore({
     read: async (path) => files.get(path) ?? Promise.reject(new Error(`missing ${path}`)),
@@ -43,9 +43,10 @@ function harness(shelf: GivenSkill[], { tools = true, trusted = true, reads = []
     tasksTool: () => null,
     templateTools: () => null,
     skills,
+    ...(companion === undefined ? {} : { companion: () => companion }),
   };
   const caps: LlmCapabilities = { tools, streaming: false, sessions: false, modelListing: true, imageAttachments: false };
-  const calls: { offered: boolean; system: string; message: string; history: string; answers: string[] }[] = [];
+  const calls: { offered: boolean; tools: string[]; system: string; message: string; history: string; answers: string[] }[] = [];
   const engine = new ChatEngine(
     store,
     () => config,
@@ -56,7 +57,7 @@ function harness(shelf: GivenSkill[], { tools = true, trusted = true, reads = []
       for (const name of reads) {
         answers.push((await own?.onToolCall?.('owner_skill_read', JSON.stringify({ name }))) ?? '');
       }
-      calls.push({ offered: own?.tools?.some((tool) => tool.name === 'owner_skill_read') === true, system: text('system').join('\n'), message: text('user').at(-1)!, history: text('user').slice(0, -1).join('\n'), answers });
+      calls.push({ tools: own?.tools?.map((tool) => tool.name) ?? [], offered: own?.tools?.some((tool) => tool.name === 'owner_skill_read') === true, system: text('system').join('\n'), message: text('user').at(-1)!, history: text('user').slice(0, -1).join('\n'), answers });
       return { text: 'Done.', toolTrace: [] };
     },
     () => caps,
@@ -90,6 +91,22 @@ describe('the skills of a message', () => {
     await engine.ask(ask({ chatPath, question: 'And shorter' }));
     expect(calls[1]!.message).not.toContain('How to write');
     expect(calls[1]!.history).toContain('How to write Reports.');
+  });
+
+  it('beside a companion with skills of its own, each list has its own tool and none is there twice', async () => {
+    const own: CompanionLayersProvider = {
+      layers: async () => [{ id: 'skills', group: 'standing', text: '- Board: read it with skill_read' }],
+      propose: async () => ({ ok: true }),
+      tools: [{ name: 'skill_read', description: 'Read one of your skills.', parameters: { type: 'object', properties: {} } }],
+      call: async () => 'The text of the companion.',
+      readOnlyPaths: () => [],
+    };
+    const { engine, calls } = harness([skill('Reports')], { reads: ['Reports'], companion: own });
+    await engine.ask(ask());
+    expect(calls[0]).toMatchObject({ offered: true, system: expect.stringContaining('- Board: read it with skill_read'), answers: ['How to write Reports.'] });
+    expect(calls[0]!.system.split('- Reports: line of Reports')).toHaveLength(2);
+    expect(calls[0]!.tools).toEqual([...new Set(calls[0]!.tools)]);
+    expect(calls[0]!.tools).toContain('skill_read');
   });
 
   it('a draft goes along only where he put it on the message as one', async () => {
@@ -136,5 +153,15 @@ describe('a skill in which others had a hand', () => {
     const { engine, note } = harness([skill('Reports', { foreign: ['example.org'] })], model);
     const { chatPath } = await engine.ask(ask(message));
     expect(note(chatPath).frontmatter.readForeign).toEqual(['example.org']);
+  });
+});
+
+describe('making and improving a skill', () => {
+  it('with a skill open, the model is told to work on it, not to follow it', async () => {
+    const { engine, calls } = harness([skill('Reports')]);
+    const note = (path: string): AskRequest['note'] => ({ path, body: '# Reports', vaultId: 'v1' }) as AskRequest['note'];
+    await engine.ask(ask({ note: note('templates/prompts/Reports/SKILL.md') }));
+    await engine.ask(ask({ note: note('trips/SKILL.md') }));
+    expect(calls.map(({ system }) => system.includes('Do not carry out what it says'))).toEqual([true, false]);
   });
 });

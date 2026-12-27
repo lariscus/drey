@@ -6,7 +6,7 @@
  */
 import type { ToolSpec } from '../../../shared/llm';
 import type { GivenSkill, PluginSkills } from '../../../shared/plugin-api';
-import { nameKey } from '../../../shared/skills';
+import { nameKey, SKILL_FILE } from '../../../shared/skills';
 import type { ChatNoteTurn, ChatSkillMeta } from '../shared/chat-note.js';
 import { SKILLS_MAX, type AskSkill } from '../shared/ask.js';
 
@@ -35,6 +35,12 @@ export async function pickedSkills(skills: PluginSkills | undefined, asked: read
     given.push(skill);
   }
   return given;
+}
+
+/** Whether the note of a turn is a skill: its text is worked on there, not followed. */
+export async function isSkillNote(skills: PluginSkills | undefined, note: { readonly vaultId?: string | null; readonly path: string }, mayReadPrivate: boolean): Promise<boolean> {
+  const { vaultId, path } = note;
+  return typeof vaultId === 'string' && path.toLowerCase().endsWith(`/${SKILL_FILE.toLowerCase()}`) && ((await skills?.pick({ vaultId, path }, { mayReadPrivate, draft: true }).catch(() => null)) ?? null) !== null;
 }
 
 /** What rode his last question, for the same question once more. */

@@ -9,6 +9,7 @@ import { createChatComposer, createGuestParts } from './chat-composer.js';
 import { createChatTarget } from './chat-target.js';
 import { doorStrip } from './door.js';
 import { elementNoteReceiver } from './element-note.js';
+import { registerSkillCommands } from './skill-commands.js';
 import { skillsSlashSource } from './prompt-slash.js';
 import { createVaultFileCache } from './vault-files.js';
 import { askTurnParts, createAssistantTurns } from './assistant-turns.js';
@@ -37,10 +38,9 @@ import { contentHash } from '../../../shared/review/diagram-change';
  * The Assistant plugin's renderer (ADR-0044): the assistant dock
  * chat. Since req-945 B2 the base host draws it (the panel `assistant`, the composer, the chat
  * list): this module registers the chat as a conversation target (`chat-target.ts`), its composer
- * parts (`chat-composer.ts`) and the door to the open document's chats. The Actions engine went with req-481 and the chat's
- * timeline switch with req-809: the plugin has no setting of its own. Since req-537 a prompt file starts from the
- * composer's `/` menu only (`prompt-slash.ts`). Since req-490 the open note's selection rides
- * the composer as a chip (`selection-changed`, SDK 1.86). The panel reuses the built-in widget id
+ * parts (`chat-composer.ts`) and the door to the open document's chats.
+ * A skill or a prompt file starts from the composer's `/` menu (`prompt-slash.ts`). Since req-490
+ * the open note's selection rides the composer as a chip (`selection-changed`, SDK 1.86). The panel reuses the built-in widget id
  * `assistant` so every persisted dock layout and the `widgets.disabled`
  * list survive the conversion (ADR-0044 rule 5).
  */
@@ -169,6 +169,7 @@ const plugin: PluginRendererModule = {
     api.conversations.registerStrip(doorStrip(api, state, (path) => chat.open(path)));
     // SDK 1.228 (ADR-0158): what he says about an element of a web page opens a chat of its own.
     api.elementNotes.registerReceiver(elementNoteReceiver({ api, state, chat, chatsDir: () => shared.chatsDir() }));
+    registerSkillCommands({ api, state, chat });
     teardown = () => {
       offComposerSeams();
       chat.dispose();

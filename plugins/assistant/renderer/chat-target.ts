@@ -8,6 +8,7 @@ import type { ConversationComposer, ConversationTarget, ConversationThread, Conv
 import { ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
 import type { ChatSummary } from '../shared/chat-note.js';
 import { headOnDocumentKey } from './head-speaker.js';
+import { Listeners } from './listeners.js';
 import { boundTo, createModelThread, MODEL_CHAT, ModelChatActions } from './model-chat.js';
 import type { AssistantState } from './state.js';
 import { uid } from './uid.js';
@@ -27,7 +28,9 @@ export interface ChatTarget {
    * caller's.
    */
   startOn(work: PanelWork, opening?: string, attachments?: readonly TurnAttachment[]): Promise<boolean>;
-  /** Puts words that could not go out into the composer. */
+  /** A new chat about nothing yet, shown in the panel; false, and nothing happens, while a turn runs. */
+  startFresh(): Promise<boolean>;
+  /** Puts words into the composer: those that could not go out, or the beginning of a message. */
   giveBack(words: string): void;
   dispose(): void;
 }
@@ -38,20 +41,6 @@ export interface ChatTargetDeps {
   readonly composer: ConversationComposer;
   /** Today, `YYYY-MM-DD`; absent = the clock's. */
   today?(): string;
-}
-
-/** Listeners of one kind, as the target's `on…` members hand them out. */
-class Listeners<T extends unknown[]> {
-  private readonly all = new Set<(...args: T) => void>();
-  add(listener: (...args: T) => void): () => void {
-    this.all.add(listener);
-    return () => this.all.delete(listener);
-  }
-  fire(...args: T): void {
-    for (const listener of [...this.all]) {
-      listener(...args);
-    }
-  }
 }
 
 /** The chats as the one list draws them: the open document's under its title, the others with the note they are about. */
@@ -81,8 +70,8 @@ class ModelChatTarget implements ChatTarget {
   private placedAs: ConversationThread | null = null;
   /** Counts the chats begun and opened: an answer that comes after the next one still names its own chat. */
   private moves = 0;
-  /** The work the next new chat binds to, and that chat's start. */
-  private next: PanelWork | null = null;
+  /** A new chat is asked for here, with the work it binds to (null: none), and that chat's start. */
+  private next: { readonly work: PanelWork | null } | null = null;
   private started: Promise<void> = Promise.resolve();
 
   constructor(private readonly deps: ChatTargetDeps) {
@@ -115,14 +104,7 @@ class ModelChatTarget implements ChatTarget {
       }
       return false;
     }
-    this.next = work;
-    this.deps.api.conversations.select(MODEL_CHAT, undefined, null);
-    if (this.next !== null) {
-      // No host took it (none is up yet): the chat is begun all the same, and shows once one draws it.
-      this.next = null;
-      this.started = this.begin(work);
-    }
-    await this.started;
+    await this.startAnew(work);
     if (opening === undefined) {
       return true;
     }
@@ -139,6 +121,14 @@ class ModelChatTarget implements ChatTarget {
       return false;
     }
     return true;
+  }
+
+  async startFresh(): Promise<boolean> {
+    if (this.deps.state.asking()) {
+      return false;
+    }
+    await this.startAnew(null);
+    return !this.deps.state.asking() && this.deps.state.activeChatPath() === null;
   }
 
   giveBack(words: string): void {
@@ -208,6 +198,17 @@ class ModelChatTarget implements ChatTarget {
     };
   }
 
+  private async startAnew(work: PanelWork | null): Promise<void> {
+    this.next = { work };
+    this.deps.api.conversations.select(MODEL_CHAT, undefined, null);
+    if (this.next !== null) {
+      // No host took it (none is up yet): the chat is begun all the same, and shows once one draws it.
+      this.next = null;
+      this.started = this.begin(work);
+    }
+    await this.started;
+  }
+
   /** The chat on screen; the first read places today's newest chat (req-697), unless one is open or under way. */
   private async thread(): Promise<ConversationThread> {
     const { state, today } = this.deps;
@@ -224,7 +225,7 @@ class ModelChatTarget implements ChatTarget {
   }
 
   private async newThread(): Promise<ConversationThread> {
-    const work = this.next;
+    const work = this.next?.work ?? null;
     this.next = null;
     this.started = this.begin(work);
     const move = this.moves;

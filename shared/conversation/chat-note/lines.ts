@@ -89,7 +89,9 @@ export function parseToolLine(line: string): ChatToolEntry | null {
       return null;
     }
     const kept = typeof w['vault'] === 'string' && typeof w['step'] === 'string' && typeof w['places'] === 'number' ? { vault: w['vault'], step: w['step'], places: w['places'] } : {};
-    return { kind: 'written', path: w['path'], sections: stringList(w['sections']), ...kept };
+    const made = typeof w['vault'] === 'string' && w['created'] === true ? { vault: w['vault'], created: true as const } : {};
+    const name = typeof w['name'] === 'string' && w['name'] !== '' ? { name: w['name'] } : {};
+    return { kind: 'written', path: w['path'], sections: stringList(w['sections']), ...kept, ...made, ...name };
   }
   if (call && typeof call === 'object' && !Array.isArray(call)) {
     const c = call as Record<string, unknown>;

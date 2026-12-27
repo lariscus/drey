@@ -39,7 +39,7 @@ export function toolEntryLine(entry: ChatToolEntry): string {
         edit: { path: entry.path, applied: entry.applied, ...(entry.after !== undefined ? { after: entry.after } : {}) },
       });
     case 'written':
-      return JSON.stringify({ written: { path: entry.path, sections: entry.sections, ...(entry.step === undefined ? {} : { vault: entry.vault, step: entry.step, places: entry.places }) } });
+      return JSON.stringify({ written: { path: entry.path, sections: entry.sections, ...(entry.step === undefined ? {} : { vault: entry.vault, step: entry.step, places: entry.places }), ...(entry.created === true ? { vault: entry.vault, created: true } : {}), ...(entry.name === undefined ? {} : { name: entry.name }) } });
   }
 }
 

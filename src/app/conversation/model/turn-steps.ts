@@ -51,7 +51,7 @@ export function turnSteps(t: Translate, turn: ChatNoteTurn, cards: Readonly<Reco
   const kinds: string[] = [];
   const written = turn.tool.some((entry) => entry.kind === 'written');
   // A change kept as a step has its line under the answer: its calls stay steps like any other.
-  const hidden = turn.tool.some((entry) => entry.kind === 'written' && entry.step === undefined) ? hiddenWriteEntries(turn.tool) : new Set<number>();
+  const hidden = turn.tool.some((entry) => entry.kind === 'written' && entry.step === undefined && entry.created !== true) ? hiddenWriteEntries(turn.tool) : new Set<number>();
   const paired = new Set<number>();
   turn.tool.forEach((entry, i) => {
     if (entry.kind === 'call') {

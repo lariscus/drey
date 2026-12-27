@@ -35,6 +35,7 @@ import { foreignFolderOf, foreignLabel, fromPrivate, gatedTasks, heldTask } from
 import { MODEL_CHAT } from '../shared/ask';
 import { chatPrivacy } from './chat-privacy';
 import { hostReadJudge } from './replay-access';
+import { skillDraftOf } from './skill-draft-wiring';
 import { templateJudging } from './template-judge';
 import { DEFAULT_CHATS_DIR } from '../../../shared/structural-folders';
 import { formatDateTime } from '../../../shared/timestamp';
@@ -320,6 +321,7 @@ const plugin: MainPluginModule = {
         // req-684: the `build` tool's work is the desk's — the renderer's hand-over seam runs the bar's Build.
         build: (request, signal) => buildRelay.request(request, signal),
         proposeView: (proposal, signal) => viewRelay.check(proposal, signal),
+        skillDraft: (access, mayReadPrivate, read) => skillDraftOf(ctx, { access, mayReadPrivate, ...read }),
         templateTools: (access, onPrivate, mayReadPrivate, { bound, foreign }) => {
           // The library of the turn's project, also for a change whose question is answered after a switch.
           const home = ctx.conversations.turnProject()?.vaults.find((vault) => vault.active);
