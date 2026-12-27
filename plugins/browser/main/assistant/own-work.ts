@@ -8,6 +8,7 @@ import type { OwnTabOrder, PageSend, TabRelease, TabsCheck, WebTabAnswer, WebTab
 import type { AssistantTabState, BrowserTabId } from '../../shared/browser.js';
 import { placeOf } from '../own-pages.js';
 import type { OwnTabsWork } from '../tab-store.js';
+import { Leash } from './leash.js';
 import { openPage, pageAsked } from './own-open.js';
 import { OwnPage } from './own-page.js';
 import { goesUnasked, type Released } from './own-rule.js';
@@ -32,10 +33,9 @@ interface Tab {
   turn: string;
   /** He used the page himself since. */
   paused: boolean;
-  /** Since the Assistant's last step he did nothing here: where the page goes now, it was led by that step. */
-  led: boolean;
-  /** Another site he said yes to, for the form that is sent now. */
-  mayLeaveTo: string | null;
+  /** What the reading works with. */
+  release: TabRelease | null;
+  readonly leash: Leash;
   sign: AssistantTabState | null;
 }
 
@@ -57,20 +57,18 @@ export class OwnWorkTabs implements OwnTabsWork {
   // -- the owner's tabs --------------------------------------------------------
 
   opened(id: BrowserTabId, contents: WebContents): void {
-    const tab: Tab = { id, contents, page: null, reading: null, turn: '', paused: false, led: false, mayLeaveTo: null, sign: null };
+    const tab: Tab = { id, contents, page: null, reading: null, turn: '', paused: false, release: null, leash: new Leash(), sign: null };
     this.tabs.set(id, tab);
-    contents.on('input-event', (_event, { type }) => {
+    contents.on('input-event', (_event, input) => {
       // Of its own work only the mouse button comes this way; letters are put in without a key.
-      if (HIS_INPUT.has(type) && !(type === 'mouseDown' && this.worksIn(id))) {
+      if (HIS_INPUT.has(input.type) && !(input.type === 'mouseDown' && tab.page?.use.isOwnPress(input) === true)) {
         this.usedByOwner(id);
       }
     });
     const going = (details: Going): void => {
-      const release = this.releaseOf(tab);
-      const site = siteOf(details.url);
-      if (details.isMainFrame && release !== undefined && tab.led && site !== release.site && site !== tab.mayLeaveTo) {
+      if (details.isMainFrame && tab.leash.keepsFrom(siteOf(details.url))) {
         details.preventDefault();
-        this.leave(tab, release);
+        this.leave(tab);
       }
     };
     contents.on('will-navigate', going);
@@ -88,7 +86,7 @@ export class OwnWorkTabs implements OwnTabsWork {
   usedByOwner(id: BrowserTabId): void {
     const tab = this.tabs.get(id);
     if (tab !== undefined) {
-      tab.led = false;
+      tab.leash.letGo();
       tab.paused = tab.reading === null;
       tab.reading?.takeOver();
     }
@@ -100,12 +98,11 @@ export class OwnWorkTabs implements OwnTabsWork {
 
   takesWindow(id: BrowserTabId, { url, posts }: { readonly url: string; readonly posts: boolean }): boolean {
     const tab = this.tabs.get(id);
-    const release = tab === undefined ? undefined : this.releaseOf(tab);
-    if (tab === undefined || release === undefined || !tab.led) {
+    if (tab === undefined || !tab.leash.holds) {
       return false;
     }
-    if (siteOf(url) !== release.site) {
-      this.leave(tab, release);
+    if (tab.leash.keepsFrom(siteOf(url))) {
+      this.leave(tab);
     } else if (!posts) {
       void tab.contents.loadURL(url).catch(() => undefined);
     }
@@ -130,7 +127,7 @@ export class OwnWorkTabs implements OwnTabsWork {
     const tab = this.tabs.get(id);
     tab?.reading?.end('stopped');
     if (tab !== undefined) {
-      this.releaseOf(tab)?.end();
+      this.releasesOf(tab).forEach((release) => release.end());
     }
   }
 
@@ -152,7 +149,7 @@ export class OwnWorkTabs implements OwnTabsWork {
     const reading = this.readingOf(tab, page, order);
     const cancel = (): void => reading.end('cancelled');
     const over = (): void => reading.end('stopped');
-    tab.reading = reading;
+    [tab.reading, tab.release] = [reading, order.release];
     [tab.turn, tab.paused] = [order.turn, false];
     signal.addEventListener('abort', cancel, { once: true });
     order.release.over.addEventListener('abort', over, { once: true });
@@ -160,11 +157,14 @@ export class OwnWorkTabs implements OwnTabsWork {
       cancel();
     }
     try {
-      return await reading.run();
+      const read = await reading.run();
+      // A page can find a way nobody stops: then it is not said that it was stopped.
+      return read.kind === 'failed' && read.reason === 'left' && this.siteOf(tab) !== order.release.site ? { ...read, reason: 'went' } : read;
     } finally {
       signal.removeEventListener('abort', cancel);
       order.release.over.removeEventListener('abort', over);
-      [tab.reading, tab.mayLeaveTo] = [null, null];
+      [tab.reading, tab.release] = [null, null];
+      tab.leash.allow(null);
       this.show(tab);
     }
   }
@@ -177,7 +177,7 @@ export class OwnWorkTabs implements OwnTabsWork {
         ...ports,
         ask: async (send: PageSend): Promise<boolean> => {
           const yes = await ports.ask(send);
-          tab.mayLeaveTo = yes && send.to !== undefined ? originOf(send.to) : null;
+          tab.leash.allow(yes && send.to !== undefined ? originOf(send.to) : null);
           return yes;
         },
         going: (): void => {
@@ -185,7 +185,7 @@ export class OwnWorkTabs implements OwnTabsWork {
           if (!this.mayUse(tab, release)) {
             throw new Error('went');
           }
-          tab.led = true;
+          tab.leash.step(release.site);
         },
       };
       await page.take();
@@ -234,32 +234,39 @@ export class OwnWorkTabs implements OwnTabsWork {
     this.showAll();
   }
 
-  private releaseOf(tab: Tab): TabRelease | undefined {
-    return [...this.releases].find((release) => this.mayUse(tab, release));
+  private releasesOf(tab: Tab): readonly TabRelease[] {
+    return [...this.releases].filter((release) => this.mayUse(tab, release));
   }
 
   /** Whether it holds for this tab where the tab stands now. */
-  private mayUse({ id, contents }: Tab, release: TabRelease): boolean {
+  private mayUse(tab: Tab, release: TabRelease): boolean {
+    return !release.over.aborted && (release.tab === null || release.tab === tab.id) && this.siteOf(tab) === release.site;
+  }
+
+  private siteOf({ contents }: Tab): string | null {
     const at = contents.isDestroyed() ? null : placeOf(contents);
-    return !release.over.aborted && (release.tab === null || release.tab === id) && at !== null && new URL(at).origin === release.site;
+    return at === null ? null : new URL(at).origin;
   }
 
-  private endOf(id: BrowserTabId): void {
-    [...this.releases].filter(({ tab }) => tab === id).forEach((release) => release.end());
+  /** The releases of this one tab, but not one for `site`. */
+  private endOf(id: BrowserTabId, site: string | null = null): void {
+    [...this.releases].filter((release) => release.tab === id && release.site !== site).forEach((release) => release.end());
   }
 
-  /** Its own step leads to another site: that is stopped, and the release is over. */
-  private leave(tab: Tab, release: TabRelease): void {
+  /** Its own step leads to another site: that is stopped, and every release that holds here is over. */
+  private leave(tab: Tab): void {
     tab.reading?.end({ failed: 'left' } satisfies ReadingEnd);
-    release.end();
+    this.releasesOf(tab).forEach((release) => release.end());
   }
 
   /** The tab shows another page. */
   private moved(tab: Tab): void {
-    if (this.releaseOf(tab) === undefined) {
+    const site = this.siteOf(tab);
+    tab.leash.arrived(site ?? '');
+    if (tab.release !== null && !this.mayUse(tab, tab.release)) {
       tab.reading?.end({ failed: 'went' } satisfies ReadingEnd);
-      this.endOf(tab.id);
     }
+    this.endOf(tab.id, site);
     this.show(tab);
   }
 
@@ -271,7 +278,7 @@ export class OwnWorkTabs implements OwnTabsWork {
 
   private show(tab: Tab): void {
     if (tab.reading === null) {
-      this.sign(tab, this.releaseOf(tab) === undefined ? null : 'released');
+      this.sign(tab, this.releasesOf(tab).length === 0 ? null : 'released');
     }
   }
 

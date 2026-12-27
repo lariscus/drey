@@ -16,6 +16,8 @@ vi.mock('./own-page.js', () => ({
     forms = { wasHeld: false, hold: () => undefined };
     use = {
       linksAs: null, isWorking: false,
+      /** Its press arrives at 5, 6. */
+      isOwnPress: ({ x }: { x?: number }) => x === 5,
       controls: async () => ({ controls, besides: [], cut: [], links: [{ id: 'c5', label: 'Change', address: `${SITE}/change` }] }),
       mark: async () => undefined,
       quiet: async () => undefined,
@@ -59,8 +61,8 @@ class Tab extends EventEmitter {
     this.url = url;
     this.emit('did-navigate');
   }
-  input(type: string): void {
-    this.emit('input-event', {}, { type });
+  input(type: string, more: object = {}): void {
+    this.emit('input-event', {}, { type, ...more });
   }
 }
 
@@ -166,6 +168,27 @@ describe('with a release', () => {
   });
 });
 
+describe('a tab with a release that goes to an app he released too', () => {
+  it('loses its own one, and does not find it again on the way back', async () => {
+    const [first, app] = [releaseFor(), releaseFor({ tab: null, site: 'http://localhost:4300' })];
+    other.url = 'http://localhost:4300/';
+    await use(app, null, { tab: '2' });
+    await use(first, null);
+    tab.stands('http://localhost:4300/');
+    expect([first.over.aborted, app.over.aborted]).toEqual([true, false]);
+    tab.stands(`${SITE}/my-trip`);
+    expect(signs.at(-1)).toBe('1 null');
+  });
+
+  it('ends the work there', async () => {
+    const app = releaseFor({ tab: null, site: 'http://localhost:4300' });
+    other.url = 'http://localhost:4300/';
+    await use(app, null, { tab: '2' });
+    during = () => tab.stands('http://localhost:4300/');
+    expect(await use(releaseFor(), { press: 'c1' })).toMatchObject({ kind: 'failed', reason: 'went' });
+  });
+});
+
 describe('his own press, key or scroll', () => {
   it.each(['mouseDown', 'rawKeyDown', 'mouseWheel'])('pauses it before the next step: %s', async (type) => {
     during = () => {
@@ -189,6 +212,21 @@ describe('his own press, key or scroll', () => {
     expect(kinds()).toEqual(['taken']);
     tab.input('mouseWheel');
     await use(release, { press: 'c1' }, { turn: '2' });
+    expect(kinds()).toEqual(['taken']);
+  });
+
+  it('counts while its own press is under way, and that press does not', async () => {
+    const release = releaseFor({ tab: null });
+    during = () => {
+      during = () => undefined;
+      tab.input('mouseDown', { x: 5, y: 6 });
+    };
+    expect(await use(release, { press: 'c1' })).toMatchObject({ kind: 'page', did: { pressed: 'Reserve' } });
+    during = () => {
+      during = () => undefined;
+      tab.input('mouseDown', { x: 700, y: 500 });
+    };
+    await use(release, { press: 'c1' });
     expect(kinds()).toEqual(['taken']);
   });
 
@@ -243,6 +281,45 @@ describe('a step that leads to another site', () => {
     expect([work.takesWindow('1', { url: `${SITE}/print`, posts: false }), tab.loaded]).toEqual([true, [`${SITE}/print`]]);
     expect(work.takesWindow('1', { url: 'https://evil.example/', posts: false })).toBe(true);
     expect(tab.loaded).toHaveLength(1);
-    expect(work.takesWindow('1', { url: 'https://evil.example/', posts: false })).toBe(false); // the release is over: the tab is his alone
+    // The release is over, and still what the page does is the doing of that step, until he does something there.
+    expect([work.takesWindow('1', { url: 'https://evil.example/?typed', posts: false }), work.takesWindow('1', { url: `${SITE}/print`, posts: false }), tab.loaded.length]).toEqual([true, true, 2]);
+    tab.input('mouseDown');
+    expect(work.takesWindow('1', { url: 'https://tides.example/', posts: false })).toBe(false);
+  });
+
+  it('is stopped however often the page tries, also when the release is long over', async () => {
+    const release = releaseFor();
+    const went: boolean[] = [];
+    during = () => void went.push(tab.goes('will-navigate', 'https://evil.example/?1'), tab.goes('will-navigate', 'https://evil.example/?2'));
+    expect(await use(release, { press: 'c1' })).toMatchObject({ kind: 'failed', reason: 'left' });
+    went.push(tab.goes('will-redirect', 'https://evil.example/?3'));
+    work.stop('1');
+    went.push(tab.goes('will-navigate', 'https://evil.example/?4'));
+    expect([release.over.aborted, went]).toEqual([true, [false, false, false, false]]);
+    work.usedByOwner('1'); // the toolbar
+    expect(tab.goes('will-navigate', 'https://tides.example/')).toBe(true);
+  });
+
+  it('ends every release that holds there', async () => {
+    const [app, release] = [releaseFor({ tab: null }), releaseFor()];
+    await use(app, null);
+    during = () => void tab.goes('will-navigate', 'https://evil.example/');
+    await use(release, { press: 'c1' });
+    expect([app.over.aborted, release.over.aborted]).toEqual([true, true]);
+  });
+
+  it('is not said to be stopped where the page got there all the same', async () => {
+    during = () => {
+      tab.goes('will-navigate', 'https://evil.example/');
+      tab.stands('https://evil.example/');
+    };
+    expect(await use(releaseFor(), { press: 'c1' })).toMatchObject({ kind: 'failed', reason: 'went' });
+  });
+
+  it('is free again once it stands where he said yes to', async () => {
+    controls = [{ ...button, form: 0, posts: true, to: 'https://partner.example' }];
+    during = () => tab.stands('https://partner.example/pay');
+    expect(await use(releaseFor(), { press: 'c1' })).toMatchObject({ kind: 'failed', reason: 'went' });
+    expect(tab.goes('will-navigate', 'https://bank.example/')).toBe(true);
   });
 });

@@ -7,10 +7,10 @@ vi.mock('./reading-script', () => ({ askUsing: async (_contents: unknown, code: 
 
 function world() {
   const steps: string[] = [];
-  const state = { covered: false, driver: true };
+  const state = { covered: false, driver: true, pressing: () => undefined as void };
   asking.ask.mockImplementation((code) => (steps.push(code.replace(/^dreyUsing\./, '')), code.includes('place(') ? (state.covered ? 'covered' : { x: 5, y: 6 }) : code.includes('pressed(') ? true : undefined));
-  const contents = { insertCSS: async (css: string, options: object) => (steps.push(`css ${css.includes('iframe')} ${JSON.stringify(options)}`), 'k'), removeInsertedCSS: async () => void steps.push('css away') };
-  const driver = { point: async () => void steps.push('point'), press: async () => void steps.push('press'), type: async () => undefined, quiet: async () => undefined };
+  const contents = { insertCSS: async (css: string, options: object) => (steps.push(`css ${css.includes('iframe')} ${JSON.stringify(options)}`), 'k'), removeInsertedCSS: async () => void steps.push('css away'), getZoomFactor: () => 1.5 };
+  const driver = { point: async () => void steps.push('point'), press: async () => (steps.push('press'), state.pressing()), type: async () => undefined, quiet: async () => undefined };
   const use = new PageUse(contents as never, async () => {
     if (!state.driver) {
       throw new Error('no-driver');
@@ -27,6 +27,19 @@ describe('a press', () => {
     expect(await use.press('c1', { going: () => undefined, isSame })).toBeNull();
     expect(steps.slice(-8)).toEqual(['css true {"cssOrigin":"user"}', 'drawn()', 'guard("c1")', 'point', 'look', 'press', 'pressed()', 'css away']);
     expect(steps.filter((one) => one === 'pressed()')).toHaveLength(1);
+  });
+
+  it('is its own once and only where it arrives, also on a page that is made larger', async () => {
+    const { use, state } = world();
+    const at = (x: number, y: number): boolean => use.isOwnPress({ type: 'mouseDown', x, y } as never);
+    const heard: boolean[] = [];
+    state.pressing = () => void heard.push(at(700, 500), at(8, 9), at(8, 9));
+    expect(at(5, 6)).toBe(false);
+    await use.press('c1', { going: () => undefined, isSame: async () => true });
+    expect(heard).toEqual([false, true, false]);
+    state.pressing = () => undefined;
+    await use.press('c1', { going: () => undefined, isSame: async () => true });
+    expect(at(5, 6)).toBe(false);
   });
 
   it('does not happen on a page that is not the same', async () => {

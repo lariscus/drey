@@ -69,11 +69,8 @@ export class AssistantTabs implements Omit<WebTabReader, 'ownTabs' | 'readOwn' |
     // A page nobody looks at makes no sound, and reaches nobody round the gate.
     contents.setAudioMuted(true);
     contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
-    contents.on('input-event', (_event, { type }) => {
-      if (tab.page.use.isWorking) {
-        return; // its own press
-      }
-      if (OWNER_INPUT.has(type)) {
+    contents.on('input-event', (_event, input) => {
+      if (OWNER_INPUT.has(input.type) && !(input.type === 'mouseDown' && tab.page.use.isOwnPress(input))) {
         this.used(tab);
         void this.sites.used(contents.getURL(), null); // a sign-in can be one press: a passkey, a kept password
       }

@@ -178,6 +178,16 @@ test('a redirect to another port is stopped before it goes out, and the release 
   await expect(sign(page)).toHaveCount(0);
   await openSteps(page);
   await expect(rowsOf(page)).toContainText('led to another site');
+
+  // The page tries again on its own, long after: it is still held, until he does something there.
+  const goes = (): Promise<unknown> => electronApp.evaluate(({ webContents }, [port, to]) => webContents.getAllWebContents().find((one) => one.getURL().includes(`:${port}/`))!.executeJavaScript(`void (location.href = ${JSON.stringify(to)})`), [app.port, other.address] as const);
+  await goes();
+  await page.waitForTimeout(1000);
+  expect(await at(electronApp, other.port)).toEqual([]);
+  await electronApp.evaluate(({ webContents }, port) => webContents.getAllWebContents().find((one) => one.getURL().includes(`:${port}/`))!.sendInputEvent({ type: 'mouseDown', x: 300, y: 80, button: 'left', clickCount: 1 }), app.port);
+  await page.waitForTimeout(200);
+  await goes();
+  await expect.poll(() => at(electronApp, other.port), { timeout: 10_000 }).toHaveLength(1);
 });
 
 test('his no, and his own click in the page, keep everything as it is', async ({ page, electronApp }) => {

@@ -1,5 +1,5 @@
 /** Works the fields and buttons of one page: what is there, one value, one press. Whether it may is decided before (`using.ts`). */
-import type { WebContents } from 'electron';
+import type { InputEvent, WebContents } from 'electron';
 import type { Filling, LinksAs, Listed, Place } from '../../shared/controls.js';
 import type { PageDriver } from '../driver/page-driver.js';
 import { askUsing } from './reading-script.js';
@@ -30,6 +30,8 @@ export class PageUse {
   private next = 1;
   private working = false;
   private leading = false;
+  /** Where its own press is about to arrive. */
+  private expected: { readonly x: number; readonly y: number } | null = null;
 
   constructor(
     private readonly contents: WebContents,
@@ -44,6 +46,19 @@ export class PageUse {
   /** From its press until the page has done what that made it do. */
   get isLeading(): boolean {
     return this.leading;
+  }
+
+  /** Whether this is the one press it makes now; asked once per press the page gets. */
+  isOwnPress({ x, y }: InputEvent & { readonly x?: number; readonly y?: number }): boolean {
+    const own = this.expected;
+    // The event counts in points of the screen, the page in its own.
+    const zoom = this.contents.getZoomFactor();
+    const isAt = (at: number | undefined, wanted: number): boolean => at === undefined || Math.abs(at - wanted * zoom) <= 1;
+    if (own === null || !isAt(x, own.x) || !isAt(y, own.y)) {
+      return false;
+    }
+    this.expected = null;
+    return true;
   }
 
   async controls(): Promise<Listed> {
@@ -90,6 +105,7 @@ export class PageUse {
       }
       await this.work(going, (driver) => {
         this.leading = true;
+        this.expected = place;
         return driver.press();
       });
       // A page that the press led elsewhere is gone, and with it who could say so.
@@ -97,6 +113,7 @@ export class PageUse {
       const reached = await this.ask('pressed()').catch(() => null);
       return reached === false ? 'missed' : null;
     } finally {
+      this.expected = null;
       if (guarded) {
         await this.ask('pressed()').catch(() => undefined); // else it would swallow his own clicks
       }
