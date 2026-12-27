@@ -87,7 +87,7 @@ The message box of a chat has a microphone button on Windows.
 
 If the key press cannot be made, a line in the message box says so. On other systems the button is not shown. A plugin can offer the same button (`api.dictation`). In a note you press `Win+H` yourself, with the same result.
 
-**With the plugin Voice.** A press opens the microphone as soon as the recognition is loaded. The words appear where the caret stood while you speak. Another press, `Esc` or typing gives the microphone back; the last words still arrive. `Enter` sends the message once the last word is there.
+**With the plugin Voice.** A press opens the microphone as soon as the recognition is loaded. The words appear where the caret stood while you speak. Another press, `Esc` anywhere in the chat, or typing gives the microphone back; the last words still arrive. `Enter` sends the message once the last word is there.
 
 ```mermaid
 sequenceDiagram

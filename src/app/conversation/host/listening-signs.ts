@@ -2,7 +2,8 @@
 import type { ConversationPanelApi } from '../panel-api';
 import { el } from './dom';
 
-export type ListeningLook = 'off' | 'loading' | 'on' | 'refused';
+/** `closing`: the microphone is off, the last words are still to come. */
+export type ListeningLook = 'off' | 'loading' | 'on' | 'closing' | 'refused';
 
 /** How much each bar takes of the loudness, so that they look like a voice. */
 const BARS = [0.35, 0.75, 1, 0.6, 0.3];
@@ -20,6 +21,9 @@ export interface SignParts {
 
 export class ListeningSigns {
   private readonly bars = el('span', 'listen-level');
+  /** The state in words, for who does not see it. */
+  private readonly status = el('span', 'listen-status');
+  private look: ListeningLook = 'off';
   /** The field's own words, which come back. */
   private own = '';
   private said: string | null = null;
@@ -28,6 +32,7 @@ export class ListeningSigns {
     private readonly api: Pick<ConversationPanelApi, 'i18n'>,
     private readonly parts: SignParts,
   ) {
+    this.status.setAttribute('role', 'status');
     this.bars.hidden = true;
     this.bars.setAttribute('aria-hidden', 'true');
     this.bars.append(
@@ -45,19 +50,24 @@ export class ListeningSigns {
     const { box, button, spacer } = this.parts;
     const on = state?.look === 'on';
     const runs = on || state?.look === 'loading';
+    const waits = state?.look === 'closing';
     box.classList.toggle('listens', on);
     spacer.classList.toggle('has-level', state !== null);
     this.bars.hidden = !on;
     if (state === null) {
       this.bars.remove();
-    } else if (this.bars.parentElement === null) {
-      spacer.append(this.bars);
+      this.status.remove();
+    } else {
+      if (this.bars.parentElement === null) {
+        spacer.append(this.bars, this.status);
+      }
+      this.tell(state, placeholder);
     }
     button.hidden = state === null && !this.parts.system;
     button.classList.toggle('on', on);
-    button.classList.toggle('missing', state?.look === 'refused');
-    button.title = state === null ? t('conversation.composer.dictate_title') : runs ? t('conversation.composer.listen_stop') : state.refused === null ? t('conversation.composer.dictate') : t('conversation.composer.listen_refused', { reason: state.refused });
-    button.setAttribute('aria-label', state?.look === 'refused' ? button.title : t('conversation.composer.dictate'));
+    button.classList.toggle('missing', state?.look === 'refused' || waits);
+    button.title = state === null ? t('conversation.composer.dictate_title') : waits ? t('conversation.composer.listen_closing') : runs ? t('conversation.composer.listen_stop') : state.refused === null ? t('conversation.composer.dictate') : t('conversation.composer.listen_refused', { reason: state.refused });
+    button.setAttribute('aria-label', state?.look === 'refused' || waits ? button.title : t('conversation.composer.dictate'));
     if (state === null) {
       button.removeAttribute('aria-pressed');
     } else {
@@ -65,6 +75,16 @@ export class ListeningSigns {
     }
     this.said = placeholder;
     this.write();
+  }
+
+  private tell({ look, refused }: { readonly look: ListeningLook; readonly refused: string | null }, words: string | null): void {
+    const { t } = this.api.i18n;
+    const ended = this.look !== 'off' && look === 'off' ? t('conversation.composer.listen_ended') : null;
+    const text = words ?? refused ?? (look === 'closing' ? t('conversation.composer.listen_closing') : ended);
+    this.look = look;
+    if (text !== null && this.status.textContent !== text) {
+      this.status.textContent = text;
+    }
   }
 
   /** What stands in the empty field while nobody dictates. */

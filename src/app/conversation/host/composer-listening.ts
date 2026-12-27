@@ -12,7 +12,7 @@ import type { DraftStore } from './drafts';
 import type { ListeningLook, ListeningSigns } from './listening-signs';
 
 export interface ListeningDeps {
-  readonly api: Pick<ConversationPanelApi, 'i18n'>;
+  readonly api: Pick<ConversationPanelApi, 'i18n' | 'ui'>;
   readonly parts: Pick<ConversationHostParts, 'dictation' | 'microphone'>;
   readonly signs: ListeningSigns;
   readonly drafts: DraftStore;
@@ -83,7 +83,7 @@ export class ComposerListening {
   /** Enter: true when the message goes out later, with the last word. */
   holdSend(): boolean {
     const { run } = this;
-    if (run === null) {
+    if (run === null || run.away) {
       return false;
     }
     if (run.handle === null) {
@@ -122,6 +122,7 @@ export class ComposerListening {
     if (run !== null && this.deps.parts.dictation() !== run.source) {
       run.handle?.finish();
       this.end(run);
+      this.unsent(run);
     }
     this.paint();
   }
@@ -132,9 +133,10 @@ export class ComposerListening {
   }
 
   private leave(): void {
-    if (this.run !== null) {
-      this.run.away = true;
-      this.run.send = false;
+    const { run } = this;
+    if (run !== null) {
+      this.unsent(run);
+      run.away = true;
       this.finish();
     }
   }
@@ -176,6 +178,16 @@ export class ComposerListening {
     this.end(run);
     if (run.send && end.kind === 'finished') {
       this.deps.send();
+    } else {
+      this.unsent(run);
+    }
+  }
+
+  /** Enter was pressed and the message does not go out after all: the user is told. */
+  private unsent(run: Run): void {
+    if (run.send) {
+      run.send = false;
+      this.deps.api.ui.toast({ text: this.deps.api.i18n.t('conversation.composer.listen_unsent') });
     }
   }
 
@@ -219,7 +231,7 @@ export class ComposerListening {
 
   private paint(): void {
     const { run, refused } = this;
-    const look: ListeningLook = run === null ? (refused === null ? 'off' : 'refused') : run.state === 'loading' ? 'loading' : run.state === 'closing' ? 'off' : 'on';
+    const look: ListeningLook = run === null ? (refused === null ? 'off' : 'refused') : run.state === 'loading' ? 'loading' : run.state === 'closing' ? 'closing' : 'on';
     this.deps.signs.show(this.offered ? { look, refused } : null, this.placeholder());
   }
 }

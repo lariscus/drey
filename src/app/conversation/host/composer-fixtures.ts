@@ -35,6 +35,7 @@ export function withResizeObserver(hooks: { beforeAll(run: () => void): void; af
 export interface ApiParts {
   readonly dictation?: ConversationPanelApi['dictation'];
   readonly conversations?: Partial<ConversationPanelApi['conversations']>;
+  readonly toast?: ConversationPanelApi['ui']['toast'];
 }
 
 function api(more: ApiParts): ConversationPanelApi {
@@ -53,7 +54,7 @@ function api(more: ApiParts): ConversationPanelApi {
       mentions: () => Promise.resolve([]),
       ...more.conversations,
     },
-    ui: { holdOverlay: () => () => undefined },
+    ui: { holdOverlay: () => () => undefined, toast: more.toast ?? (() => () => undefined) },
   } as unknown as ConversationPanelApi;
   return value;
 }

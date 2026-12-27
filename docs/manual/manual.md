@@ -853,8 +853,9 @@ Then the microphone in the message field is Drey's:
 - The command *Dictate into the chat, or stop dictating* does the same from
   anywhere in the window; you can give it a key.
 
-What you say stays on your computer and is not saved. The words are an ordinary
-message: with a model on the web they go there when you send them. While it
+The sound stays on your computer and is not saved. The words are like typed ones:
+until you send them they are kept as a draft, and with a model on the web they go
+there when you send them. While it
 listens, and for five minutes after, the recognition takes about 1 GB of memory.
 
 ### What the Assistant can read

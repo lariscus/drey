@@ -20,6 +20,7 @@ import { ComposerSender } from './composer-send';
 import { sideSections, SideWatch, stageFromEvent } from './composer-side';
 import { el } from './dom';
 import type { DraftStore } from './drafts';
+import { escapeIn } from './listening-escape';
 import { ListeningSigns } from './listening-signs';
 import { homeOf } from './place';
 import { applySendButton } from './send-button';
@@ -70,6 +71,7 @@ class HostComposer implements Composer {
   private readonly frame: ComposerFrame;
   private readonly signs: ListeningSigns;
   private readonly listening: ComposerListening;
+  private readonly offEscape: () => void;
   private readonly resize: ResizeObserver;
   private readonly offDrafts: () => void;
 
@@ -96,6 +98,7 @@ class HostComposer implements Composer {
     this.frame = composerFrame(api, { chips: this.chips, model: this.model.node, strips: conversation.strips }, () => this.dictate());
     this.signs = new ListeningSigns(api, { box: this.frame.box, button: this.frame.dictation.button, spacer: this.frame.spacer, placeholder: this.placeholder, system: api.dictation.available, written: () => this.view?.requestMeasure({ read: () => undefined, write: () => this.size() }) });
     this.listening = this.listeningOf();
+    this.offEscape = escapeIn(panel, () => this.listening.finish());
     panel.appendChild(this.frame.composer);
     this.resize = new ResizeObserver(() => this.sized());
     this.resize.observe(panel);
@@ -149,6 +152,7 @@ class HostComposer implements Composer {
   }
 
   destroy(): void {
+    this.offEscape();
     this.listening.destroy();
     this.offDrafts();
     this.sender.destroy();

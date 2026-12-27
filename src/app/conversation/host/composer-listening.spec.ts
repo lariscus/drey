@@ -5,6 +5,7 @@ import { mount as mountOver, pia, settle, withResizeObserver } from './composer-
 import { DraftStore } from './drafts';
 
 /** Dictating with a plugin's recognition (SDK 1.251). */
+const UNSENT = 'The message was not sent. It is kept in the field of its chat.';
 
 withResizeObserver({ beforeAll, afterAll });
 let destroy: () => void = () => undefined;
@@ -31,7 +32,8 @@ async function mount(draft = '', access: 'allowed' | 'forbidden' = 'allowed') {
     microphone: (open: boolean) => (allowed.push(open), Promise.resolve(access)),
   };
   const drafts = new DraftStore();
-  const made = mountOver(pia, { draft, drafts, dictation: parts, api: { dictation: { available: true, start: voiceTyping } } });
+  const toasts: string[] = [];
+  const made = mountOver(pia, { draft, drafts, dictation: parts, api: { toast: ({ text: said }) => (toasts.push(said), () => undefined), dictation: { available: true, start: voiceTyping } } });
   destroy = () => made.composer.destroy();
   const mic = made.panel.querySelector<HTMLButtonElement>('.mic')!;
   const press = async (): Promise<DictationListener> => {
@@ -42,7 +44,7 @@ async function mount(draft = '', access: 'allowed' | 'forbidden' = 'allowed') {
   const text = (): string => made.editor.state.doc.toString();
   const caret = (at: number): void => made.editor.dispatch({ selection: { anchor: at } });
   const key = (name: string): boolean => made.panel.querySelector('.cm-content')!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
-  return { ...made, mic, press, runs, allowed, voiceTyping, text, caret, key, box: made.panel.querySelector('.composer-box')!, empty: () => made.panel.querySelector('.composer-placeholder')!.textContent };
+  return { ...made, mic, press, runs, allowed, voiceTyping, text, caret, key, toasts, status: () => made.panel.querySelector('[role="status"]')!.textContent, box: made.panel.querySelector('.composer-box')!, empty: () => made.panel.querySelector('.composer-placeholder')!.textContent };
 }
 
 describe('dictating into the field', () => {
@@ -98,14 +100,14 @@ describe('dictating into the field', () => {
     expect([sends.map((sent) => sent.text), text()]).toEqual([['Write the page.'], '']);
   });
 
-  it('does not send what a broken recognition left', async () => {
-    const { press, key, sends, text } = await mount();
+  it('does not send what a broken recognition left, and says so', async () => {
+    const { press, key, sends, text, toasts } = await mount();
     const on = await press();
     on.state('listening');
     on.words('Delete');
     key('Enter');
     on.ended({ kind: 'broken' });
-    expect([sends.length, text()]).toEqual([0, 'Delete']);
+    expect([sends.length, text(), toasts]).toEqual([0, 'Delete', [UNSENT]]);
   });
 
   it('ends with Escape before a second one stops the turn', async () => {
@@ -131,6 +133,93 @@ describe('dictating into the field', () => {
     on.words('For the first chat.');
     on.ended({ kind: 'finished' });
     expect([text(), drafts.text('t.mc|c1'), drafts.text('t.mc|c2')]).toEqual(['', 'For the first chat.', '']);
+  });
+
+  it('does not hold the message of one chat for the last words of another', async () => {
+    const { press, show, key, sends, editor } = await mount();
+    const on = await press();
+    on.state('listening');
+    on.words('For the first');
+    show({ chat: 'c2' });
+    editor.dispatch({ changes: { from: 0, insert: 'For the second' } });
+    key('Enter');
+    expect(sends.map((sent) => sent.text)).toEqual(['For the second']);
+  });
+
+  it('says that a message waiting for its last word is not sent when its chat goes', async () => {
+    const { press, show, key, sends, toasts } = await mount();
+    const on = await press();
+    on.state('listening');
+    on.words('For the first');
+    key('Enter');
+    show({ chat: 'c2' });
+    on.ended({ kind: 'finished' });
+    expect([sends, toasts]).toEqual([[], [UNSENT]]);
+  });
+
+  it('shows at the microphone that the last words are still to come', async () => {
+    const { press, mic } = await mount();
+    const on = await press();
+    on.state('listening');
+    mic.click();
+    expect([mic.classList.contains('missing'), mic.title]).toEqual([true, 'Writing down the last words…']);
+    on.ended({ kind: 'finished' });
+    expect([mic.classList.contains('missing'), mic.title]).toEqual([false, 'Dictate']);
+  });
+
+  it('writes nothing more after the user took the words away', async () => {
+    const { press, text, editor } = await mount('Keep this.');
+    const on = await press();
+    on.state('listening');
+    on.words('Recog');
+    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length } });
+    on.words('Recognition of');
+    on.ended({ kind: 'finished' });
+    expect(text()).toBe('');
+  });
+
+  it('does not write the rest of a word whose beginning is gone', async () => {
+    const { press, text, editor } = await mount();
+    const on = await press();
+    on.state('listening');
+    on.words('Write recog');
+    editor.dispatch({ changes: { from: 5, to: editor.state.doc.length } });
+    on.words('Write recognition now');
+    expect(text()).toBe('Write now');
+  });
+
+  it('ends with Escape anywhere in the chat, unless a menu or something else has a use for the key', async () => {
+    const { press, panel, runs } = await mount();
+    const on = await press();
+    on.state('listening');
+    const escape = (at: Element): boolean => at.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    escape(document.body);
+    const card = panel.appendChild(document.createElement('div'));
+    card.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+    escape(card);
+    const menu = document.body.appendChild(document.createElement('div'));
+    menu.setAttribute('role', 'menu');
+    escape(card);
+    expect(runs[0]!.finish).not.toHaveBeenCalled();
+    menu.remove();
+    card.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    escape(document.body);
+    expect(runs[0]!.finish).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells a screen reader each state', async () => {
+    const { press, status, mic } = await mount();
+    const on = await press();
+    const said = [status()];
+    on.state('listening');
+    said.push(status());
+    on.state('unheard');
+    said.push(status());
+    mic.click();
+    said.push(status());
+    on.ended({ kind: 'finished' });
+    said.push(status());
+    expect(said).toEqual(['Getting ready to listen…', 'Listening…', 'Nothing understood. Say it again, or type.', 'Writing down the last words…', 'The microphone is off.']);
   });
 
   it('keeps the words when the panel closes', async () => {

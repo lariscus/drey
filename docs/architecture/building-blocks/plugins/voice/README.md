@@ -101,11 +101,13 @@ The model puts about a second of silence around each sentence and speaks slowly,
 
 ### `ListeningService` and `Recognizer`
 
-`ListeningService` connects the run of a window with the recognizer. `Recognizer` starts the process with the first run, keeps it for five minutes after the last sound and then ends it. A run that begins ends the one before, whose last words still reach their window. In the process `RecognizerCore` hands the sound to sherpa-onnx, whose words only ever grow. When a run is finished, a second of silence goes behind the sound, because the model hears in stretches of 0.56 seconds and would keep the last word.
+`ListeningService` connects the run of a window with the recognizer. `Recognizer` starts the process with the first run, keeps it for five minutes after the last sound and then ends it. A run that begins ends the one before, whose last words still reach their window. A finished run that gives no sign for ten seconds is stuck: the process ends and the window is told. After the plugin is switched off, no run starts the process any more. In the process `RecognizerCore` hands the sound to sherpa-onnx, whose words only ever grow. When a run is finished, a second of silence goes behind the sound, because the model hears in stretches of 0.56 seconds and would keep the last word.
 
 ### `Recognition`: installing the program and the model
 
 It follows the same steps as `Languages`, for two archives: load, check, unpack, start once. `unpack` runs in a thread of its own and takes about a minute. It writes only the listed files, under Drey's names, and ends when one is another file than the listed one. One thing is loaded at a time, a language or the recognition.
+
+Windows lets a folder be renamed while another Drey runs a program from it, and only refuses to delete it. So before the files of the recognition or the last language are removed or replaced, `assertFree` asks whether each one can be written. If not, nothing moves and the owner is told that another Drey uses them.
 
 ## Runtime view
 
@@ -192,7 +194,8 @@ Nothing goes on by itself: only a press leaves *Stopped*. A refused program read
 | The recognition: `listening/` | The same folder | The same |
 | Own files and what they read, the voice of each language, speed, the language of the recognition | `voice/choice.json` in Drey's data folder, written only by the main process | The owner chooses again |
 | The descriptions of the models with local places | `.yaml` files beside it | Written again when it is needed |
-| Sentences and sound, spoken or heard, and recognized words | Memory, until they are heard or in the field | Never written to disk or into a log |
+| Sentences to read, and sound, spoken or heard | Memory, until they are heard or recognized | Never written to disk or into a log |
+| Recognized words | The message field. Not sent yet, they are a draft like typed ones, which the conversation core keeps in the window's `localStorage` | Never written into a log |
 
 ### Rules
 
