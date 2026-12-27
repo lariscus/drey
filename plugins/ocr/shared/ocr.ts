@@ -27,15 +27,6 @@ export type OcrOutcome =
   | { readonly kind: 'ok'; readonly text: string; readonly cut?: true }
   | { readonly kind: 'cancelled' };
 
-/** Image extension -> media type (the ChatAttachment dialect). */
-export const IMAGE_MEDIA_TYPES: Record<string, string> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  webp: 'image/webp',
-  gif: 'image/gif',
-};
-
 /**
  * Strict payload validation for the `ocr` backend method — a malformed
  * payload must fail VISIBLY with a clear message, never coerce.

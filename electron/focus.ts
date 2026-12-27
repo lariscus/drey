@@ -1,5 +1,9 @@
 import { BrowserWindow } from 'electron';
 import { CAPTURE_HOST } from '../shared/ipc-api';
+import { DESK_HOST } from './pictures';
+
+/** Windows no dialog of Drey belongs to: the slip of quick capture, and the desk nobody sees. */
+const APART = [CAPTURE_HOST, DESK_HOST].map((host) => `app://${host}/`);
 
 /**
  * Hands keyboard focus back to the renderer after a native surface closed
@@ -11,8 +15,7 @@ import { CAPTURE_HOST } from '../shared/ipc-api';
  * when focus never left.
  */
 export function refocusRenderer(win?: BrowserWindow | null): void {
-  // The quick capture slip is a window too, and so is one nobody sees, where a plugin draws: no dialog of Drey belongs to them.
-  const target = win ?? BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && (w.isVisible() || w.isMinimized()) && !w.webContents.getURL().startsWith(`app://${CAPTURE_HOST}/`));
+  const target = win ?? BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && (w.isVisible() || w.isMinimized()) && !APART.some((own) => w.webContents.getURL().startsWith(own)));
   if (!target) {
     return;
   }

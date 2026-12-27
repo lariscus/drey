@@ -153,6 +153,7 @@ const none: Finder = () => [];
 /** Every tool a chat may be offered by name. */
 export const FINDERS: ReadonlyMap<string, Finder> = new Map<string, Finder>([
   ['vault_read', reads],
+  ['vault_look', reads],
   ['vault_comments', reads],
   ...['vault_comment_reply', 'vault_comment_resolve', 'vault_comment_add', 'vault_edit', 'vault_propose', 'vault_write'].map((name): [string, Finder] => [name, changes]),
   ['vault_drawing', reads],

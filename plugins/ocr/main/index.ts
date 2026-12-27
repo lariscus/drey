@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import type {
   ChatAttachment,
   MainPluginContext,
@@ -6,8 +5,8 @@ import type {
 } from '../../../shared/plugin-api';
 import { DEFAULT_MAX_OUTPUT_TOKENS } from '../../../shared/app-config';
 import { connectionKey } from '../../../shared/config/connection-key';
+import { isPicturePath } from '../../../shared/pictures';
 import {
-  IMAGE_MEDIA_TYPES,
   parseOcrPayload,
   stripCutFence,
   stripOuterFence,
@@ -19,7 +18,7 @@ import { ocrRefusal, vaultOfRequest } from './ocr-gate';
 
 /**
  * The ocr plugin's main entry: one backend method, `ocr`, that
- * resolves a vault image, base64s it, and asks the ACTIVE provider to
+ * resolves a vault image, has it drawn anew (`ctx.llm.picturesFor`), and asks the ACTIVE provider to
  * transcribe it (`ctx.llm.chat` with `attachments` — the renderer-side LLM
  * facade cannot carry images, so this side owns the call).
  *
@@ -35,6 +34,19 @@ import { ocrRefusal, vaultOfRequest } from './ocr-gate';
 /** `electron/llm` is not importable from a plugin — the local copy. */
 function isAbortError(error: unknown): boolean {
   return error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError');
+}
+
+/** The image as every picture goes to a model: drawn anew, and only to one that sees (ADR-0186). */
+async function pictureOf(ctx: MainPluginContext, file: string, { imageVaultPath, taskId }: OcrRequest): Promise<ChatAttachment> {
+  const made = await ctx.llm.picturesFor([file], taskId === undefined ? {} : { taskId });
+  if (made === null) {
+    throw new Error(ctx.i18n.t('ocr.main.blind'));
+  }
+  const picture = made[0];
+  if (picture === null || picture === undefined) {
+    throw new Error(ctx.i18n.t('ocr.main.no_picture', { path: imageVaultPath }));
+  }
+  return picture;
 }
 
 /** One OCR run; throws user-facing Errors, resolves `{kind:'cancelled'}` on abort. */
@@ -60,23 +72,14 @@ export async function runOcr(ctx: MainPluginContext, request: OcrRequest): Promi
   if (absolute === null) {
     throw new Error(`Image not found in the vault: ${imageVaultPath}`);
   }
-  const ext = imageVaultPath.slice(imageVaultPath.lastIndexOf('.') + 1).toLowerCase();
-  const mediaType = IMAGE_MEDIA_TYPES[ext];
-  if (mediaType === undefined) {
-    throw new Error(`Unsupported image type: .${ext}`);
+  if (!isPicturePath(imageVaultPath)) {
+    throw new Error(`Unsupported image type: ${imageVaultPath.slice(imageVaultPath.lastIndexOf('.'))}`);
   }
-  let base64: string;
   try {
-    base64 = Buffer.from(await readFile(absolute)).toString('base64');
-  } catch {
-    throw new Error(`Image could not be read: ${imageVaultPath}`);
-  }
-
-  if (connectionKey(ctx.appConfig.get().llm) !== judged) {
-    throw new Error(ctx.i18n.t('ocr.main.connection_changed'));
-  }
-  const attachment: ChatAttachment = { kind: 'image', mediaType, base64 };
-  try {
+    const attachment = await pictureOf(ctx, absolute, request);
+    if (connectionKey(ctx.appConfig.get().llm) !== judged) {
+      throw new Error(ctx.i18n.t('ocr.main.connection_changed'));
+    }
     const result = await ctx.llm.chat(
       [
         { role: 'system', content: OCR_SYSTEM },

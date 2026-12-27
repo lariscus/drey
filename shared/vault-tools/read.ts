@@ -11,6 +11,7 @@ import { currentText } from './current-text';
 import { errandsSeen } from './errand';
 import type { GivenTexts } from './given';
 import { isPdfPath } from '../pdf-text';
+import { isPicturePath } from '../pictures';
 import { pdfPort, readPdf } from './read-pdf';
 import { ToolScope } from './scope';
 import { fail, McpToolResult, ok, refuse, VaultToolDeps } from './types';
@@ -75,6 +76,9 @@ export async function vaultRead(
   const pdf = isPdfPath(path) ? pdfPort(deps) : null;
   if (pdf !== null) {
     return readPdf(pdf, scope, { vault: target, path, chars: READ_MAX_CHARS }, args, signal);
+  }
+  if (scope.looks && isPicturePath(path)) {
+    return fail(`Error: ${path} is a picture. Look at it with vault_look.`);
   }
   if (!isReadAsText(path)) {
     return fail(`Error: ${path} is not a text file and cannot be read as one.`);

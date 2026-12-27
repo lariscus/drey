@@ -10,6 +10,7 @@ import { LoggingErrorHandler } from './services/log.service';
 import { PluginHostService } from './plugin-host';
 import { registerCommentsEditor } from './comments';
 import { registerChanges } from './changes';
+import { registerLookCard } from './conversation';
 import { FileOperationsService } from './dock';
 import { SkillRemover } from './skill-list';
 import { registerSkills } from './skills';
@@ -42,6 +43,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => registerChangesView()),
     // Which changes those are, and the line in the chat.
     provideAppInitializer(() => registerChanges()),
+    provideAppInitializer(() => registerLookCard()),
     // What waits in the comment files for his word, in the text.
     provideAppInitializer(() => registerProposals()),
     // The owner's skills among the open notes.

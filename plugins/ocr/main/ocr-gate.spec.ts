@@ -19,9 +19,14 @@ interface FakeSetup {
   readonly baseUrl?: string;
   readonly mayReadPrivate?: boolean;
   readonly workspaces?: () => Promise<unknown[]>;
+  /** What the host makes of the file; absent = {@link DRAWN}. */
+  readonly made?: () => Promise<readonly (ChatAttachment | null)[] | null>;
   /** The host's read point where the image really lies (SDK 1.189); absent = an older host. */
   readonly judgeRead?: (path: string, opts: { vaultId?: string; mayReadPrivate: boolean }) => Promise<{ closed: string | null; private: boolean }>;
 }
+
+/** The image as the host draws it anew: other bytes than the file's. */
+const DRAWN: ChatAttachment = { kind: 'image', mediaType: 'image/jpeg', base64: 'ZHJhd24=' };
 
 let dir = '';
 
@@ -44,6 +49,7 @@ function fakeCtx(setup: FakeSetup): { ctx: MainPluginContext; sent: Sent[] } {
     llm: {
       enabled: () => true,
       capabilities: () => ({ imageAttachments: true }),
+      picturesFor: setup.made ?? (() => Promise.resolve([DRAWN])),
       chat: (_messages: unknown, options: { attachments: readonly ChatAttachment[] }) => {
         sent.push({ attachments: options.attachments });
         return Promise.resolve({ text: 'Total 12.40' });
@@ -94,6 +100,31 @@ describe('OCR behind the access lists (milestone 896)', () => {
     });
     await expect(runOcr(ctx, { imageVaultPath: IMAGE })).rejects.toThrow(/connection changed/);
     expect(sent).toEqual([]);
+  });
+
+  it('sends the picture the host drew anew, never the file with its place and camera', async () => {
+    const { ctx, sent } = fakeCtx({});
+    await runOcr(ctx, { imageVaultPath: IMAGE });
+    expect(sent).toEqual([{ attachments: [DRAWN] }]);
+  });
+
+  it('sends nothing to a model that sees no pictures, nor of a file that holds none', async () => {
+    const blind = fakeCtx({ made: () => Promise.resolve(null) });
+    await expect(runOcr(blind.ctx, { imageVaultPath: IMAGE })).rejects.toThrow(t('ocr.main.blind'));
+    const broken = fakeCtx({ made: () => Promise.resolve([null]) });
+    await expect(runOcr(broken.ctx, { imageVaultPath: IMAGE })).rejects.toThrow(t('ocr.main.no_picture', { path: IMAGE }));
+    expect([...blind.sent, ...broken.sent]).toEqual([]);
+  });
+
+  it('a stop while the picture is drawn cancels the run, and a connection changed meanwhile gets nothing', async () => {
+    const stopped = fakeCtx({ made: () => Promise.reject(new DOMException('stopped', 'AbortError')) });
+    expect(await runOcr(stopped.ctx, { imageVaultPath: IMAGE })).toEqual({ kind: 'cancelled' });
+    const moved = fakeCtx({ state: 'local', mayReadPrivate: true });
+    const config = moved.ctx.appConfig.get();
+    Object.assign(moved.ctx.appConfig, { get: () => config });
+    Object.assign(moved.ctx.llm, { picturesFor: () => (Object.assign(config.llm, { mayReadPrivate: false }), Promise.resolve([DRAWN])) });
+    await expect(runOcr(moved.ctx, { imageVaultPath: IMAGE })).rejects.toThrow(/connection changed/);
+    expect([...stopped.sent, ...moved.sent]).toEqual([]);
   });
 
   it('asks for as much text as a chat answer may have, and says when that was not enough', async () => {

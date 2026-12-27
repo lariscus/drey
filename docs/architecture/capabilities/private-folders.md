@@ -23,7 +23,7 @@ flowchart TB
 
 Two thoughts carry the rest.
 
-**The question is asked in one place.** There are many ways from a folder to a model: a tool call, an attached file, a search, an open note, a picture for text recognition. If each of them judged for itself, the one that forgot would leak the folder. So they all ask the same rules, which are called the **read point**.
+**The question is asked in one place.** There are many ways from a folder to a model: a tool call, an attached file, a search, an open note, a picture for text recognition or to look at. If each of them judged for itself, the one that forgot would leak the folder. So they all ask the same rules, which are called the **read point**.
 
 **What a model has read stays in the conversation.** The whole conversation is sent again with every message. If you ask a trusted model about the nut stores and then switch to a fast hosted one, the next message would carry everything along. A conversation that has read something private is therefore **bound**: only trusted connections may continue it.
 

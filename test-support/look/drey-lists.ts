@@ -5,6 +5,7 @@ import { addLook } from './lists';
 addLook({
   folders: {
     src: 45,
+    'apps/picture-desk': 0,
     'apps/quick-capture': 1,
     'apps/service-window': 11,
     'libs/angular-text': 0,

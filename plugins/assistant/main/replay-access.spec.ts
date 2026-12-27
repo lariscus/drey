@@ -62,6 +62,15 @@ describe('the replay at the read point', () => {
     expect([...access.stepsClosed(0)]).toEqual([0, 4]);
   });
 
+  it('judges a picture a model looked at, shown or not; one that was not opened holds nothing', async () => {
+    const judge: ReadJudge = async (path) => ({ closed: path === 'Health/letter.png' ? 'closed' : null, private: path === 'Health/letter.png' });
+    const look = (at: number, path: string, content: string) => [{ kind: 'call' as const, id: `c${at}`, name: 'vault_look', arguments: { path } }, { kind: 'result' as const, id: `c${at}`, content }];
+    const tool = [...look(0, 'Health/letter.png', 'Health/letter.png: shown to you'), ...look(1, 'a.png', 'a.png: shown to you'), ...look(2, 'Health/letter.png', 'Error: Health/letter.png is private')];
+    const access = await judgeReplay([turn({ role: 'assistant', tool })], judge, { activeVaultId: 'v1', mayReadPrivate: false });
+    expect([...access.stepsClosed(0)]).toEqual([0]);
+    expect(heldRefusal(access, false, false)).toBe('bound');
+  });
+
   it('a read point that fails closes the file', async () => {
     const failing = hostReadJudge({ judgeRead: () => Promise.reject(new Error('down')) });
     await expect(failing('a.md', { mayReadPrivate: true })).resolves.toEqual({ closed: NOT_JUDGED, private: false });

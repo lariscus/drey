@@ -7,6 +7,8 @@
   "ocr.main.denied": "{path} lies in a folder on Deny in this workspace's access lists, so it is not sent to a model.",
   "ocr.main.local_only": "{path} lies in a folder on Private in this workspace's access lists, and the active model's connection may not read private folders, so the image is not sent.",
   "ocr.main.connection_changed": "The model connection changed in Settings while the image was being read, so it was not sent. Run it again.",
+  "ocr.main.blind": "The chosen model cannot see pictures.",
+  "ocr.main.no_picture": "{path} holds no picture Drey can read.",
   "ocr.main.access_unreadable": "The workspace's access lists could not be read, so no image is sent to a model.",
   "ocr.main.not_readable": "{path} is not sent to a model: it is missing, a key or credential file, or a link to a file this connection may not read."
 }

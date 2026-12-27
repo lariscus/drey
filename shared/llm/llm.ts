@@ -41,6 +41,8 @@ export interface ChatMessage {
    * loop on a round that asked for the thinking, kept in memory for the loop's rounds, never persisted.
    */
   replay_content?: readonly AnthropicReplayBlock[];
+  /** Only on the message the tool loop adds after a round whose tools showed pictures (`tool-pictures.ts`); never persisted. */
+  pictures?: readonly ChatAttachment[];
 }
 
 /** req-947: one block of an Anthropic assistant reply, in its wire shape, as it is sent back unchanged. */

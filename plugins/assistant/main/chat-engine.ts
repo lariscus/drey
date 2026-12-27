@@ -65,7 +65,7 @@ import {
 } from '../../../shared/app-config';
 import { isEffortLevel, type EffortLevel, type EffortUse, type LlmCapabilities } from '../../../shared/llm';
 import type { AskRequest, AssistantOutcome } from '../shared/ask';
-import { quoteSelection } from '../shared/ask.js';
+import { MAX_IMAGES, quoteSelection } from '../shared/ask.js';
 import { extractDocumentFence } from '../shared/document-fence';
 import {
   ChatBuildMeta,
@@ -89,7 +89,7 @@ import { lessonsBlock, type GivenLessons } from './lessons';
 import { buildNotePrompt, historyTurnsOf } from './note-prompt';
 import { TurnClock } from './turn-clock';
 import { buildAskUserMessage, openCommentsBlock } from './ask-prompts';
-import { CARRIED, documentNamed, namingOf, readInTrace, VAULT_READ_TOOL, withoutUnread, type Naming } from './naming';
+import { CARRIED, documentNamed, namingOf, readInTrace, VAULT_LOOK_TOOL, VAULT_READ_TOOL, withoutUnread, type Naming } from './naming';
 import { drawingFormat } from '../../../shared/drawing/drawing-file';
 import { sectionChangesBlock } from '../../../shared/markdown/section-changes';
 import type { SeenDocument } from './document-seen-store';
@@ -109,7 +109,8 @@ import {
 import { DEFAULT_CHATS_DIR, isAutoSavePath } from '../../../shared/structural-folders';
 import { isAbort, normalizeDoc } from './doc-reply';
 import { afterWrite } from './after-write';
-import { turnImages, type ImagePorts } from './turn-images';
+import { NO_IMAGES, turnImages, type ImagePorts } from './turn-images';
+import { NO_SCANS, turnScans, type ScanPorts } from './turn-scans';
 import { CallVaults } from './call-vaults';
 import { TurnChanges, type TurnChange } from './turn-changes';
 import { TurnPages } from './turn-pages';
@@ -139,6 +140,8 @@ export type ChatFn = (
     vaultToolsExclude?: readonly string[];
     /** req-698 (SDK 1.127): who the call's comments and suggestions are signed by — a review pass's profile. */
     vaultToolsAuthor?: string;
+    /** SDK 1.252: the model may look at pictures of the vault. */
+    vaultToolsPictures?: true;
     /** One change a vault tool of this call made. */
     onVaultChange?: (change: { vaultId: string; path: string; before: string; after: string; step?: string; record?: string; places?: number }) => void;
     /** web_search, web_fetch + the user's MCP servers (SDK 1.15, ADR-0063). */
@@ -196,7 +199,7 @@ export type ChatCallOptions = Parameters<ChatFn>[1];
 /** H3 (review round 4): the right of the turn's own model, read when it is asked; undefined = no workspace, no gate. */
 export type TurnAccess = () => Promise<VaultAccess | undefined>;
 
-export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, WaitingBesidePorts {
+export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, WaitingBesidePorts {
   /** req-874: the base's title service (`ctx.conversations.titles`); absent = the chat keeps its first-question title. */
   titles?: ConversationTitles;
   /** The assistant's name in force; absent = the shipped one. */
@@ -841,7 +844,7 @@ export class ChatEngine {
       tools: withTools
         ? {
             ...(vaultOn || (access !== undefined && (offered === undefined || offered.some((tool) => tool.name === VAULT_LIST_TOOL)))
-              ? { vault: { write: groups.vault.write } }
+              ? { vault: { write: groups.vault.write, ...(offered?.some((tool) => tool.name === VAULT_LOOK_TOOL) === true ? { look: true as const } : {}) } }
               : {}),
             ...(tasksTool !== null ? { tasks: true } : {}),
             ...(templateTools !== null ? { templates: { write: groups.templates.write } } : {}),
@@ -907,7 +910,10 @@ export class ChatEngine {
     // The journal and her memory lie outside the note, so a run for one note has none of them.
     const companionTools = companion.call !== null && !oneNote && errand === null ? companion.tools : [];
 
-    const images = await turnImages(this.ports, request, caps.imageAttachments);
+    let images = NO_IMAGES;
+    let imagesMade = false;
+    /** The pages of attached scans, for the calls that take no tools. */
+    let scans = NO_SCANS;
     const clock = new TurnClock();
     const effort = turnEffort(caps.effort, request.effort === undefined ? view.frontmatter.effort : request.effort, { review: action === 'review', concept: errand === null && note !== null && isConceptNote(note.body) });
     const options = (useSession: boolean, withTools: boolean) => ({
@@ -926,6 +932,8 @@ export class ChatEngine {
         : {}),
       ...(withTools && (vaultReach || noteFile !== null) && action === 'reply' ? { vaultToolsExclude: REPLY_EXCLUDED_TOOLS } : {}),
       ...(withTools && (vaultReach || noteFile !== null) && action === 'review' ? { vaultToolsExclude: REVIEW_EXCLUDED_TOOLS } : {}),
+      // ADR-0186: he sees every picture that went out under its step; a review pass has no steps to show it.
+      ...(withTools && action !== 'review' ? { vaultToolsPictures: true as const } : {}),
       // req-698: a review pass signs its threads with its profile.
       ...(request.author !== undefined ? { vaultToolsAuthor: request.author } : {}),
       ...(withTools && noteFile !== null && note !== null ? { vaultToolsFiles: [naming.document ? noteFile : { ...noteFile, text: note.body }] } : {}),
@@ -1086,7 +1094,7 @@ export class ChatEngine {
       ...(useSession && view.frontmatter.session !== null
         ? { sessionRef: view.frontmatter.session }
         : {}),
-      ...(images.attachments.length > 0 ? { attachments: [...images.attachments] } : {}),
+      ...(images.attachments.length + scans.attachments.length > 0 ? { attachments: [...images.attachments, ...scans.attachments] } : {}),
       ...(taskId !== undefined ? { onDelta: (text: string) => this.ports.onDelta(taskId, text) } : {}),
       onReasoning: (text: string) => {
         clock.reasoning();
@@ -1106,7 +1114,7 @@ export class ChatEngine {
       const offered = merged ?? ((callOptions as { tools?: readonly ToolSpec[] }).tools ?? []);
       const prompt = systemInput(withTools, merged);
       naming = action === 'review' ? CARRIED : namingOf({ withTools, offered: merged, document: prompt.document, request: outgoing, vaults: vaultOn ? targets : Object.keys(access?.vaults ?? {}) });
-      ({ request: sent, naming, refused: unread } = withoutUnread(outgoing, naming));
+      ({ request: sent, naming, refused: unread } = withoutUnread(outgoing, naming, scans));
       const { label } = naming;
       const asks = errand !== null && note !== null ? errandBlock(note, errand, names) : action === 'ask' ? openErrands([...(note === null ? [] : [note]), ...sent.extraFiles], names) : '';
       const userBody = [`${buildAskUserMessage(sent, { changes, questions: questionsLine, naming, skills: skillsBlock(picked) })}${waiting}`, ...(asks === '' ? [] : [asks])].join('\n\n');
@@ -1164,6 +1172,14 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       }
     };
     const send = async (useSession: boolean, withTools: boolean): Promise<LlmChatResult> => {
+      // Here, where a stop ends the turn like one during the answer: a model never shown a picture is asked first.
+      if (!imagesMade) {
+        images = await turnImages(this.ports, request, caps.imageAttachments, taskId);
+        imagesMade = true;
+      }
+      if (!withTools && caps.imageAttachments && scans === NO_SCANS) {
+        scans = await turnScans(this.ports, outgoing.extraFiles, MAX_IMAGES - images.attachments.length, taskId);
+      }
       const messages = await buildMessages(useSession, withTools);
       if (connectionKey(this.getConfig().llm) !== judged) {
         throw new Error(this.sentence(CONNECTION_CHANGED_KEY));

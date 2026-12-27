@@ -66,6 +66,7 @@ files:
   - 'dist-electron/plugins/drawio/webapp/**'
   # The quick capture slip: its page beside the main process that serves it.
   - 'dist-electron/quick-capture/**'
+  - 'dist-electron/picture-desk/**'
   - 'dist/drey/browser/**'
   # Drey Service's window (req-165): the page the service window process
   # (`Drey.exe --drey-service-window`, electron/boot.ts) loads from disk.

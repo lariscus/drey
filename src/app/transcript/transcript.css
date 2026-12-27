@@ -235,14 +235,34 @@
   /* D-173 (owner 2026-12-08): a step's line wraps inside the column -- what does not fit after the name goes on
      under it, never past the panel's edge and never cut. A fold's head (`.tx-group-head`) stays one line. */
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   row-gap: 0;
   min-width: 0;
-  min-height: 24px;
-  padding: 0 6px;
+  --tx-row: 24px;
+  min-height: var(--tx-row);
+  /* The row's mark hangs in the padding, so that a line that wraps begins under the words. */
+  --tx-mark: 6px;
+  --tx-pad: 6px;
+  padding: max(0px, (var(--tx-row) - 1lh) / 2) var(--tx-pad) max(0px, (var(--tx-row) - 1lh) / 2) calc(var(--tx-pad) + var(--tx-mark) + var(--space-2));
   border-radius: var(--radius-chip);
   font-size: var(--tx-s);
+}
+
+.tx-step > :first-child {
+  margin-left: calc(-1 * (var(--tx-mark) + var(--space-2)));
+}
+
+.tx-step[data-state='locked'] {
+  --tx-mark: 14px;
+}
+
+/* What the step did and to what: one run of words, broken like a sentence and never cut. */
+.tx-said {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .tx-step:hover {
@@ -257,6 +277,7 @@
   flex: none;
   width: 6px;
   height: 6px;
+  margin-top: calc((1lh - 6px) / 2); /* guard: in the middle of the first line, by the dot's own height */
   border-radius: 50%;
   background: var(--text-faint);
 }
@@ -291,7 +312,6 @@
 }
 
 .tx-tool {
-  flex: none;
   font-weight: 400;
   color: var(--text-heading);
 }
@@ -301,9 +321,6 @@
 }
 
 .tx-target {
-  min-width: 0;
-  flex: 0 1 auto;
-  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: var(--tx-s);
   color: var(--text-2);
@@ -330,7 +347,8 @@
   display: inline-flex;
   align-items: center;
   width: auto;
-  height: auto;
+  height: 1lh;
+  margin-top: 0;
   border-radius: 0;
   background: none;
   color: var(--text-4);
@@ -514,6 +532,25 @@ details[open] > summary > .tx-think-preview {
   justify-content: flex-end;
   gap: 6px;
   max-width: 75%;
+}
+
+/* What a model was shown, under the step that showed it; it starts where the step's words do. */
+.tx-shown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 var(--space-2) calc(var(--space-1) + var(--space-4) + var(--space-2));
+}
+
+.tx-shown:empty {
+  display: none;
+}
+
+.tx-shown-picture {
+  display: block;
+  max-width: 118px;
+  max-height: 168px;
+  border-radius: var(--radius-chip);
 }
 
 .tx-image {

@@ -15,6 +15,7 @@ import {
 import {
   extensionOf,
   externalFileKind,
+  stagedAsset,
   stagedAttachmentsDir,
   uniqueStagedName,
 } from '../shared/stage.js';
@@ -276,13 +277,8 @@ const plugin: MainPluginModule = {
         openCommentCount: (path, vaultId) => ctx.vault.openCommentCount(path, { vaultId }),
         waitingProposals: (path, vaultId, text) => ctx.vault.waitingProposals(path, { vaultId, text }),
         resolveAssetPath: (path, vaultId) => ctx.vault.resolveAssetPath(path, vaultId === undefined ? undefined : { vaultId }),
-        readAssetBase64: async (abs) => {
-          try {
-            return Buffer.from(await readFile(abs)).toString('base64');
-          } catch {
-            return null;
-          }
-        },
+        picturesOf: (files, taskId) => ctx.llm.picturesFor(files, taskId === undefined ? {} : { taskId }),
+        pagesOf: (file, count, taskId) => ctx.llm.pagesFor(file, count, taskId === undefined ? {} : { taskId }),
         onDelta: (taskId, text) => responder.delta(taskId, text),
         onReasoning: (taskId, text) => responder.reasoning(taskId, text),
         onToolEvent: (taskId, event) =>
@@ -551,15 +547,16 @@ async function stageExternalFiles(
           extensionOf(name),
           referenceNote,
         );
-        staged.push({ path: assetPath, kind });
-        existing.add(assetPath);
+        const kept = stagedAsset(referenceNote, assetPath);
+        staged.push({ path: kept, kind });
+        existing.add(kept);
         continue;
       }
       const unique = uniqueStagedName(name, [...existing].map((p) => p.split('/').pop() ?? p));
       const target = `${targetDir}/${unique}`;
       if (kind === 'pdf') {
         const saved = await ctx.vault.saveAsset(new Uint8Array(await readFile(absolute)), 'pdf', referenceNote, { name: unique });
-        const kept = `${targetDir}/${path.basename(saved)}`;
+        const kept = stagedAsset(referenceNote, saved);
         ctx.vault.announceChanges({ vaultId, changedPaths: [kept] });
         staged.push({ path: kept, kind: 'file' });
         existing.add(kept);
