@@ -37,6 +37,8 @@ export interface ReadingPorts {
 export interface OwnWork {
   /** He used the page himself since the last step, so it begins with his Continue. */
   readonly paused: boolean;
+  /** An app on this computer that he released with everything. */
+  readonly isApp: boolean;
   /** Null: only a look at the page. */
   readonly work: typeof useControls | null;
 }
@@ -235,8 +237,9 @@ export class Reading {
       return page;
     }
     const { controls, links = [] } = await this.page.use.controls();
-    const isOwn = this.ports.own !== undefined;
-    return { ...page, controls: [...controls.map((one) => shownControl(one, isOwn)), ...links.map(({ id, label }) => ({ id, kind: 'link' as const, label }))] };
+    const { own } = this.ports;
+    const of = own === undefined ? 'theirs' : own.isApp ? 'app' : 'released';
+    return { ...page, controls: [...controls.map((one) => shownControl(one, of)), ...links.map(({ id, label }) => ({ id, kind: 'link' as const, label }))] };
   }
 
   private async mayUse(address: string, awaited?: string): Promise<WebTabAnswer> {

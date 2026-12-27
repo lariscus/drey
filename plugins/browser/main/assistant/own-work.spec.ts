@@ -5,6 +5,8 @@ import type { OwnTabOrder, PageSend, TabPass, TabRelease, WebTabNeed, WebTabRead
 
 const SITE = 'https://ferries.example';
 const steps: string[] = [];
+/** He is in a page inside this one. */
+let inFrame: () => void = () => undefined;
 /** What happens while a step is under way. */
 let during: () => void | Promise<void> = () => undefined;
 const button = { id: 'c1', kind: 'button', label: 'Reserve', now: '', form: null, off: false, secret: false, posts: false };
@@ -16,6 +18,7 @@ vi.mock('./own-page.js', () => ({
     forms = { wasHeld: false, hold: () => undefined };
     use = {
       linksAs: null, isWorking: false,
+      set usedInFrame(tell: () => void) { inFrame = tell; },
       /** Its press arrives at 5, 6. */
       isOwnPress: ({ x }: { x?: number }) => x === 5,
       controls: async () => ({ controls, besides: [], cut: [], links: [{ id: 'c5', label: 'Change', address: `${SITE}/change` }] }),
@@ -198,12 +201,24 @@ describe('a tab with a release that goes to an app he released too', () => {
   });
 });
 
+describe('what the model hears of a text that stood in a field', () => {
+  it('is the text only in an app on this computer', async () => {
+    controls = [{ ...button, kind: 'text', label: 'Item', now: 'Sun cream' }];
+    const shown = async (release: TabRelease): Promise<unknown> => (await use(release, null) as { controls?: { now?: string }[] }).controls?.[0]?.now;
+    expect([await shown(releaseFor({ tab: null })), await shown(releaseFor({ app: true })), await shown(releaseFor())]).toEqual(['Sun cream', undefined, undefined]);
+  });
+});
+
 describe('his own press, key or scroll', () => {
-  it.each(['mouseDown', 'rawKeyDown', 'mouseWheel'])('pauses it before the next step: %s', async (type) => {
+  it.each(['mouseDown', 'rawKeyDown', 'mouseWheel', 'in a frame'])('pauses it before the next step: %s', async (type) => {
     during = () => {
       during = () => undefined;
       says = null;
-      tab.input(type);
+      if (type === 'in a frame') {
+        inFrame();
+      } else {
+        tab.input(type);
+      }
     };
     const release = releaseFor({ tab: null });
     const done = use(release, { press: 'c1' });
@@ -221,6 +236,14 @@ describe('his own press, key or scroll', () => {
     expect(kinds()).toEqual(['taken']);
     tab.input('mouseWheel');
     await use(release, { press: 'c1' }, { turn: '2' });
+    expect(kinds()).toEqual(['taken']);
+  });
+
+  it.each<[string, () => void]>([['in a frame', () => inFrame()], ['reload in the toolbar', () => work.pausedByOwner('1')]])('counts there too: %s', async (_name, does) => {
+    const release = releaseFor({ tab: null });
+    await use(release, null);
+    does();
+    await use(release, { press: 'c1' });
     expect(kinds()).toEqual(['taken']);
   });
 
@@ -267,6 +290,17 @@ describe('a step that leads to another site', () => {
     expect(tab.goes('will-navigate', 'https://evil.example/')).toBe(false);
     await use(releaseFor(), { open: 'c5' });
     tab.input('mouseDown');
+    expect(tab.goes('will-navigate', 'https://tides.example/')).toBe(true);
+  });
+
+  it.each<[string, () => void]>([
+    ['mouseWheel', () => tab.input('mouseWheel')], ['gestureScrollBegin', () => tab.input('gestureScrollBegin')], ['touchStart', () => tab.input('touchStart')],
+    ['a reload', () => work.pausedByOwner('1')], ['his press in a frame', () => inFrame()],
+  ])('is not free after %s, only after a press or a key', async (_name, does) => {
+    await use(releaseFor(), { open: 'c5' });
+    does();
+    expect(tab.goes('will-navigate', 'https://evil.example/')).toBe(false);
+    tab.input('rawKeyDown');
     expect(tab.goes('will-navigate', 'https://tides.example/')).toBe(true);
   });
 

@@ -23,6 +23,8 @@ export interface TabStore {
 
 /** The Assistant in the owner's own tabs, as far as he released them (`assistant/own-work.ts`). */
 export interface OwnTabsWork extends Pick<TabStore, 'opened' | 'closed' | 'usedByOwner' | 'worksIn'> {
+  /** He scrolled or loaded the page again: the work waits, and the page may still not leave its site. */
+  pausedByOwner(tabId: BrowserTabId): void;
   /** Whether a window the page asks for comes from a press of the Assistant's; then it is dealt with here. */
   takesWindow(tabId: BrowserTabId, window: { readonly url: string; readonly posts: boolean }): boolean;
 }

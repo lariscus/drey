@@ -1,6 +1,13 @@
+/** What of his in the page pauses the Assistant, and whether it is a press or a key: only then the page may leave. */
+const HIS_INPUT: ReadonlyMap<string, 'acts' | 'moves'> = new Map([
+  ...(['mouseDown', 'gestureTap', 'rawKeyDown', 'keyDown'] as const).map((type) => [type, 'acts'] as const),
+  ...(['mouseWheel', 'gestureScrollBegin', 'touchStart'] as const).map((type) => [type, 'moves'] as const),
+]);
+export const hisInput = (type: string): 'acts' | 'moves' | undefined => HIS_INPUT.get(type);
+
 /**
  * Where the Assistant's last step led a page of the owner's from. What the page does then is the doing of that step, and
- * it can carry off what was typed: so it stays on its site until the owner himself does something there, also when the
+ * it can carry off what was typed: so it stays on its site until the owner himself presses or types there, also when the
  * release is long over, and however often the page tries.
  */
 export class Leash {
@@ -17,7 +24,7 @@ export class Leash {
     this.to = site;
   }
 
-  /** He did something there himself: where the page goes now is his. */
+  /** He pressed or typed there himself: where the page goes now is his. */
   letGo(): void {
     this.from = null;
   }

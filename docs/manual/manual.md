@@ -1219,13 +1219,16 @@ tick *This is my own app* on the card if you want the same in that tab; a name s
 as `intranet` it can only read. If the chat read a tab of another site, it asks there
 too before it fills in or presses anything. It never enters passwords, keys or
 payment details. Of other fields the provider gets choices, dates, short numbers and
-what you or the Assistant filled in since your release. An app that signs you in at
+what you or the Assistant filled in since your release; of an app on this computer all
+texts, but nothing that looks like a key or a card number. An app that signs you in at
 another address, or uses two ports, asks for a new release each time.
 
 The toolbar shows *Assistant may use this tab* while the release holds. If you
 click, type or scroll in the page, it stops until you press **Continue** or write
 the next message. The square ends the release, and so does **Stop** in the chat or a
-page of another site.
+page of another site. For a number in your network it also ends when the computer
+wakes up or is in another network. After you click or type in a page yourself, it can
+send what was typed there, also what the Assistant typed.
 
 After that, this chat opens only addresses that a search found or you wrote. It asks
 before it opens a linked page, calls an MCP tool or changes a note. Links in its

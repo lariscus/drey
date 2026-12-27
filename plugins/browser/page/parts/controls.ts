@@ -9,7 +9,7 @@ import { attribute, childrenOf, collapsed, elementAbove, findIn, htmlOf, matches
 import { isShown, textBelow } from './words.js';
 import { withLines } from './same-words.js';
 import { isSecret } from './secret.js';
-import { hearTyping, isTouched } from './touched.js';
+import { hearTyping, isWritten } from './written.js';
 import { Typed } from './typed.js';
 
 const MOST_CONTROLS = 200;
@@ -163,7 +163,7 @@ function facts(id: string, element: Element, seen: Seen, pressable: boolean): Co
     ...(names.length === 0 ? {} : { names }),
     ...(shown === undefined ? {} : { shown }),
     now,
-    ...(isTouched(element) ? { touched: true as const } : {}),
+    ...(kind !== 'button' && isWritten(element, textIn(element)) ? { touched: true as const } : {}),
     ...(long || (kind === 'choice' && now.length > LABEL) ? { long: true as const } : {}),
     ...(kind === 'choice' ? { options: optionsOf(element).slice(0, MOST_OPTIONS).map(labelOfOption) } : {}),
     ...(group === null ? {} : { group }),
@@ -211,7 +211,7 @@ function leadsTo(element: Element): string | null {
 
 /** The page's controls as they are now; a new one is named by the next number from `next`, one that has a name keeps it. */
 export function listControls(next: number, linksAs?: LinksAs): Listed {
-  hearTyping();
+  hearTyping(textIn);
   const typed = Typed.of();
   if (typed === null) {
     return { controls: [], besides: [], cut: [] };

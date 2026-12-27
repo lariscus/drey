@@ -1,7 +1,8 @@
 /**
  * What a model hears of a field. What stands in one can be the owner's: a key on a page of settings, his address. So of
  * a tab he released only a choice, a date and a short number are told, and a text that he or the Assistant filled in
- * while it was released; of every other field, only that something stands in it.
+ * while it was released; of every other field, only that something stands in it. An app on this computer that he
+ * released with everything is his to try out, so its texts are told. What looks like a secret never is.
  */
 import type { PageControl } from '../../../../shared/plugin-api/web-tabs.js';
 import type { Control } from '../../shared/controls.js';
@@ -15,29 +16,32 @@ const KEY = /(?=[^\s]*\d)(?=[^\s]*[a-z])[^\s]{16,}/i;
 /** Whatever the field calls itself. */
 export const looksSecret = (value: string): boolean => [CARD, IBAN, KEY].some((one) => one.test(value));
 
-function isTold({ kind, now, secret, touched }: Control, isOwn: boolean): boolean {
+/** Whose page it is: a tab of the Assistant's, one the owner released, or an app on this computer he released with everything. */
+export type PageOf = 'theirs' | 'released' | 'app';
+
+function isTold({ kind, now, secret, touched }: Control, of: PageOf): boolean {
   if (kind === 'button' || secret) {
     return false;
   }
-  if (!isOwn) {
+  if (of === 'theirs') {
     return kind !== 'text' && kind !== 'search';
   }
-  if (now === '' || kind === 'tick' || kind === 'choice' || kind === 'date') {
+  if (now === '' || kind === 'tick' || kind === 'date') {
     return true;
   }
-  return (touched === true || (kind === 'number' && NUMBER_SHORT.test(now))) && !looksSecret(now);
+  return (of === 'app' || kind === 'choice' || touched === true || (kind === 'number' && NUMBER_SHORT.test(now))) && !looksSecret(now);
 }
 
-export function shownControl(control: Control, isOwn: boolean): PageControl {
+export function shownControl(control: Control, of: PageOf): PageControl {
   const { id, kind, label, row, now, options, off, secret } = control;
-  const told = isTold(control, isOwn);
+  const told = isTold(control, of);
   return {
     id,
     kind,
     label: row === undefined ? label : `${label}, ${row}`,
     ...(told ? { now } : {}),
-    ...(isOwn && !told && now !== '' ? { filled: true as const } : {}),
-    ...(options === undefined ? {} : { options }),
+    ...(of !== 'theirs' && !told && now !== '' ? { filled: true as const } : {}),
+    ...(options === undefined || secret ? {} : { options: options.filter((one) => !looksSecret(one)) }),
     ...(off || secret ? { off: true as const } : {}),
   };
 }

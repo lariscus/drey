@@ -2,7 +2,7 @@
 import type { InputEvent, WebContents } from 'electron';
 import type { Filling, LinksAs, Listed, Place } from '../../shared/controls.js';
 import type { PageDriver } from '../driver/page-driver.js';
-import { askUsing } from './reading-script.js';
+import { askUsing, hearUsing } from './reading-script.js';
 
 /** So long a button may be covered or on the move, for example while a menu closes. */
 const PLACE_MS = 5000;
@@ -27,6 +27,8 @@ const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 export class PageUse {
   /** Links are listed in a tab the owner released only. */
   linksAs: LinksAs | null = null;
+  /** The owner is in a page inside this one; `focus`: perhaps only a script of the page is (`page/parts/frame-use.ts`). */
+  usedInFrame: (how: 'focus' | 'press') => void = () => undefined;
   private next = 1;
   private working = false;
   private leading = false;
@@ -62,10 +64,19 @@ export class PageUse {
   }
 
   async controls(): Promise<Listed> {
+    this.hearFrames();
     const list = (await this.ask(`list(${this.next}${this.linksAs === null ? '' : `, '${this.linksAs}'`})`)) as Listed;
     const numbers = [...list.controls, ...(list.links ?? [])].map(({ id }) => Number(id.slice(1)));
     this.next = Math.max(this.next, ...numbers.map((number) => number + 1));
     return list;
+  }
+
+  /** Until he is in a frame, or the page is gone; asked for anew before each step. */
+  private hearFrames(): void {
+    void hearUsing(this.contents, 'dreyUsing.frameUse()').then(
+      (how) => (how === 'focus' || how === 'press') && this.usedInFrame(how),
+      () => undefined,
+    );
   }
 
   /** The outline around the button that would be pressed; null takes it away. */

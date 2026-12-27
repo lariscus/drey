@@ -9,7 +9,7 @@ Element.prototype.getBoundingClientRect = () => new DOMRect(10, 10, 100, 20);
 };
 (globalThis as { CSS?: unknown }).CSS ??= { escape: (text: string) => text };
 
-let page: { list(next: number, linksAs?: 'opened' | 'pressed'): Listed; fill(id: string, value: string): Filling };
+let page: { list(next: number, linksAs?: 'opened' | 'pressed'): Listed; fill(id: string, value: string): Filling; holds(id: string, value: string): boolean };
 beforeAll(async () => {
   await import('./using.js');
   page = (globalThis as unknown as { dreyUsing: typeof page }).dreyUsing;
@@ -44,14 +44,18 @@ describe('the fields and buttons of a page', () => {
     expect(listOf(`<label>${label} <input value="x"></label>`)[0]?.secret).toBe(false);
   });
 
-  it('say which of them were filled in here, and a script of the page cannot', () => {
+  it('say what the Assistant wrote as long as it stands there, and nothing the page put in its place', () => {
     const [name, date] = listOf('<input aria-label="Name" value="Robin"><input type="date" value="2027-07-03">', 300);
-    document.querySelector('input')!.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(page.list(310).controls.map(({ touched }) => touched)).toEqual([undefined, undefined]);
-    page.fill(date!.id, '2027-07-04');
-    expect(page.list(310).controls.map(({ touched }) => touched)).toEqual([undefined, true]);
+    const written = (): unknown[] => page.list(310).controls.map(({ touched }) => touched);
+    const input = document.querySelector('input')!;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     page.fill(name!.id, 'Kim');
-    expect(page.list(310).controls.map(({ touched }) => touched)).toEqual([true, true]);
+    expect([written(), page.holds(name!.id, 'Kim'), written()]).toEqual([[undefined, undefined], false, [undefined, undefined]]);
+    input.value = 'Kim';
+    page.fill(date!.id, '2027-07-04');
+    expect([page.holds(name!.id, 'Kim'), written()]).toEqual([true, [true, true]]);
+    input.value = 'Robin';
+    expect(written()).toEqual([undefined, true]);
   });
 
   it('keep their names, and no name ever comes to mean another one', () => {

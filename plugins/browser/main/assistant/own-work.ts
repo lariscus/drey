@@ -8,14 +8,12 @@ import type { OwnTabOrder, PageSend, TabRelease, TabsCheck, WebTabAnswer, WebTab
 import type { AssistantTabState, BrowserTabId } from '../../shared/browser.js';
 import { placeOf } from '../own-pages.js';
 import type { OwnTabsWork } from '../tab-store.js';
-import { Leash } from './leash.js';
+import { hisInput, Leash } from './leash.js';
 import { openPage, pageAsked } from './own-open.js';
 import { OwnPage } from './own-page.js';
 import { goesUnasked, type Released } from './own-rule.js';
 import { Reading, type ReadingEnd } from './reading.js';
 import { siteOf, useControls } from './using.js';
-
-const HIS_INPUT = new Set(['mouseDown', 'touchStart', 'rawKeyDown', 'keyDown', 'mouseWheel', 'gestureScrollBegin']);
 
 export interface OwnWorkPorts {
   /** Null: nothing of the Assistant is there. */
@@ -61,8 +59,9 @@ export class OwnWorkTabs implements OwnTabsWork {
     this.tabs.set(id, tab);
     contents.on('input-event', (_event, input) => {
       // Of its own work only the mouse button comes this way; letters are put in without a key.
-      if (HIS_INPUT.has(input.type) && !(input.type === 'mouseDown' && tab.page?.use.isOwnPress(input) === true)) {
-        this.usedByOwner(id);
+      const how = hisInput(input.type);
+      if (how !== undefined && !(input.type === 'mouseDown' && tab.page?.use.isOwnPress(input) === true)) {
+        this[how === 'acts' ? 'usedByOwner' : 'pausedByOwner'](id);
       }
     });
     const going = (details: Going): void => {
@@ -84,9 +83,13 @@ export class OwnWorkTabs implements OwnTabsWork {
   }
 
   usedByOwner(id: BrowserTabId): void {
+    this.tabs.get(id)?.leash.letGo();
+    this.pausedByOwner(id);
+  }
+
+  pausedByOwner(id: BrowserTabId): void {
     const tab = this.tabs.get(id);
     if (tab !== undefined) {
-      tab.leash.letGo();
       tab.paused = tab.reading === null;
       tab.reading?.takeOver();
     }
@@ -145,6 +148,7 @@ export class OwnWorkTabs implements OwnTabsWork {
       return { kind: 'no-tab' };
     }
     const page = (tab.page ??= new OwnPage(tab.contents));
+    page.use.usedInFrame = () => this.pausedByOwner(tab.id);
     page.use.linksAs = order.release.app ? 'pressed' : 'opened';
     const reading = this.readingOf(tab, page, order);
     const cancel = (): void => reading.end('cancelled');
@@ -215,7 +219,7 @@ export class OwnWorkTabs implements OwnTabsWork {
         mustAsk: async () => false,
         allow: async () => undefined,
         used: async () => undefined,
-        own: { paused: tab.paused && tab.turn === order.turn, work: use === undefined ? null : work },
+        own: { paused: tab.paused && tab.turn === order.turn, isApp: release.app && release.tab === null, work: use === undefined ? null : work },
       },
     );
   }

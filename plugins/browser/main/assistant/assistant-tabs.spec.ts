@@ -27,7 +27,7 @@ vi.mock('./tab-network.js', () => ({
 vi.mock('./tab-page.js', () => ({
   TabPage: class {
     visits = 0;
-    use = { isWorking: false, isOwnPress: () => false, isLeading: false, controls: () => Promise.resolve({ controls: [{ id: 'c1', kind: 'button', label: 'Pay', now: '', form: null, off: false, secret: false, posts: false }], besides: [], cut: [] }), mark: () => Promise.resolve(), press: () => Promise.reject(new Error('pressed')) };
+    use = { usedInFrame: () => undefined, isWorking: false, isOwnPress: () => false, isLeading: false, controls: () => Promise.resolve({ controls: [{ id: 'c1', kind: 'button', label: 'Pay', now: '', form: null, off: false, secret: false, posts: false }], besides: [], cut: [] }), mark: () => Promise.resolve(), press: () => Promise.reject(new Error('pressed')) };
     forms = { stops: () => false };
     constructor(readonly contents: unknown) {}
     load = (url: string): Promise<string> => new Promise((resolve) => loads.push({ url, done: () => resolve('loaded') }));

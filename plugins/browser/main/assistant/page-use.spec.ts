@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PageDriver } from '../driver/page-driver';
 import { PageUse } from './page-use';
 
-const asking = vi.hoisted(() => ({ ask: vi.fn<(code: string) => unknown>() }));
-vi.mock('./reading-script', () => ({ askUsing: async (_contents: unknown, code: string) => asking.ask(code) }));
+const asking = vi.hoisted(() => ({ ask: vi.fn<(code: string) => unknown>(), hear: vi.fn<(code: string) => Promise<unknown>>() }));
+vi.mock('./reading-script', () => ({ askUsing: async (_contents: unknown, code: string) => asking.ask(code), hearUsing: async (_contents: unknown, code: string) => asking.hear(code) }));
 
 function world() {
   const steps: string[] = [];
@@ -19,6 +19,20 @@ function world() {
   });
   return { use, steps, state };
 }
+
+describe('the owner in a page inside this one', () => {
+  it('is listened for with each look at the page', async () => {
+    const { use } = world();
+    const heard: string[] = [];
+    use.usedInFrame = (how) => void heard.push(how);
+    asking.ask.mockReturnValue({ controls: [] });
+    asking.hear.mockResolvedValueOnce('focus').mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('gone')).mockResolvedValueOnce('press');
+    for (let look = 0; look < 4; look += 1) {
+      await use.controls();
+    }
+    await vi.waitFor(() => expect(heard).toEqual(['focus', 'press']));
+  });
+});
 
 describe('a press', () => {
   it('looks once more with the mouse in place and the frames of the page out of the way', async () => {

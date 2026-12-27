@@ -267,7 +267,7 @@ export class BrowserViewManager {
     const contents = this.entries.get(tabId)?.view.webContents;
     const store = this.storeOf(tabId);
     if (store === null) {
-      this.ownWork?.usedByOwner(tabId);
+      this.ownWork?.pausedByOwner(tabId);
       contents?.reload();
     } else {
       store.usedByOwner(tabId);

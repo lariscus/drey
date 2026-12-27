@@ -240,7 +240,7 @@ If the page goes elsewhere, loads again, crashes or closes before the click, the
 
 ##### INV-BROWSER-07 A tab of the owner's is used only while his release holds there
 
-**The rule:** The Assistant opens, fills in and presses in a tab of his only with a release for this chat, this tab and this origin, or for an app of his own on this computer. On a foreign site everything but a link that names no action is asked first. A step that leads to another origin is stopped before the request goes out, however often the page tries, and ends the release. His own press, key or scroll pauses the work.
+**The rule:** The Assistant opens, fills in and presses in a tab of his only with a release for this chat, this tab and this origin, or for an app of his own on this computer. On a foreign site everything but a link that names no action is asked first. A step that leads to another origin is stopped before the request goes out, however often the page tries, and ends the release. His own press, key or scroll pauses the work, also in a page inside that one; only a press or a key in the page itself lets it leave its site.
 
 **Why:** He is signed in there, so a press acts in his name, and a page can hold orders for the model.
 
