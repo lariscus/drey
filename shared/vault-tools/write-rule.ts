@@ -5,7 +5,7 @@ import type { WriteContext } from './write-context';
 /**
  * How a change to this file is made: `live` puts it into the open tab at
  * once, unasked and unsaved (ADR-0049); a file the call carries in its
- * scope by itself (the attached note) is never refused — a rule of `off`
+ * scope by itself (the attached note) is never refused: a rule of `off`
  * asks first instead, a diagram with its change record included (ADR-0124).
  */
 export function ruleFor(ctx: WriteContext, vault: ScopedVault, path: string): VaultWriteRule | 'live' {
