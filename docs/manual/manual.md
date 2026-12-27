@@ -773,8 +773,7 @@ line.
   a local or OpenAI-compatible server a level is sent only once you pick one.
 - **The microphone** starts Windows voice typing (`Win+H`). Your Windows
   settings decide where the speech is recognized. The button exists on Windows
-  only. With the speech recognition of the plugin Voice installed, Drey listens
-  itself: see [Dictating](#dictating).
+  only. With the plugin Voice, Drey can [listen itself](#dictating).
 
 While the answer is written, the send button becomes **Stop**; `Esc` in the
 field does the same. What you type and send meanwhile waits for its turn.
@@ -816,50 +815,22 @@ The **Voice** plugin reads an answer aloud while it is written, in German or
 English. It is off at first: switch it on in Settings → *Panels and plugins* and
 restart Drey.
 
-Then install German, English or both on its page in the settings: see
-[Voice](#settings-voice).
+Then [install](#settings-voice) German, English or both.
 
 - The loudspeaker in the message field switches reading on and off; crossed out,
   it is off. Switched on in the middle of an answer, it reads that one from its
-  start. While an answer is read, the loudspeaker shows a small square: a click
-  silences this answer, the next one is read again. The command *Read answers
+  start. While it reads, it shows a small square: a click silences this
+  answer, not the next one. The command *Read answers
   aloud, or stop reading* does the same; you can give it a key.
-- A grey loudspeaker says that something is missing. Point at it to see what; a
-  click opens the settings.
+- Point at a grey loudspeaker to see what is missing; a click opens the settings.
 - A new message, *Stop*, another chat or closing the chat ends the voice at once.
 - Code is announced, not read. Of a table you hear the columns and the number
   of rows, of an address only the site.
-- In a German answer, common English words such as *Merge* or *Release* are put so
-  that a German voice says them right.
+- In a German answer, common English words such as *Merge* are put so that
+  a German voice says them right.
 
-The program runs only while it speaks. Nothing that is spoken leaves your
-computer, and the program gets no access to the network.
-
-### Dictating {#dictating}
-
-The **Voice** plugin can also write down what you say, in German or English, on
-your computer. It needs the speech recognition from its page in the settings: see
-[Voice](#settings-voice).
-
-Then the microphone in the message field is Drey's:
-
-- Press it and wait for *Listening…*. The first time that takes a few seconds.
-  A blue edge, a blue microphone and moving bars say that the microphone is on.
-- Your words appear where the caret stood while you speak. Nothing is sent by
-  itself.
-- Press the microphone again, press `Esc`, or type: the microphone goes off and
-  the last words still arrive. `Enter` sends the message with the last word.
-- The microphone also goes off after 60 seconds without a word, when you open
-  another chat or close the chat, minimize the window or lock the computer.
-- A grey microphone says why it cannot listen: point at it. A press tries again.
-- While you dictate, no answer is read aloud.
-- The command *Dictate into the chat, or stop dictating* does the same from
-  anywhere in the window; you can give it a key.
-
-The sound stays on your computer and is not saved. The words are like typed ones:
-until you send them they are kept as a draft, and with a model on the web they go
-there when you send them. While it
-listens, and for five minutes after, the recognition takes about 1 GB of memory.
+The program runs only while it speaks, and without access to the network. Nothing
+that is spoken leaves your computer.
 
 ### What the Assistant can read
 
@@ -1770,6 +1741,30 @@ registry.npmjs.org and github.com, checks and unpacks them, and starts the
 recognition once. It takes 707 MB on the disk. *Cancel*, *Continue*, *Discard* and
 *Remove* work as for a voice. *Spoken language* is *Automatic*; if words come out
 in the wrong language, choose German or English.
+
+### Dictating {#dictating}
+
+The **Voice** plugin can also write down what you say, in German or English, on
+your computer. Once the speech recognition is [installed](#settings-voice), the microphone
+in the message field is Drey's:
+
+- Press it and wait for *Listening…*. The first time that takes a few seconds.
+  A blue edge, a blue microphone and moving bars say that the microphone is on.
+- Your words appear where the caret stood while you speak. Nothing is sent by
+  itself.
+- Press the microphone again, press `Esc`, or type: the microphone goes off and
+  the last words still arrive. `Enter` sends the message with the last word.
+- The microphone also goes off after 60 seconds without a word, when you open
+  another chat or close the chat, minimize the window or lock the computer.
+- A grey microphone says why it cannot listen: point at it. A press tries again.
+- While you dictate, no answer is read aloud.
+- The command *Dictate into the chat, or stop dictating* does the same from
+  anywhere in the window; you can give it a key.
+
+The sound stays on your computer and is not saved. The words are like typed ones:
+until you send them they are kept as a draft, and with a model on the web they go
+there when you send them. While it listens, and for five minutes after, the
+recognition takes about 1 GB of memory.
 
 ### About and updates {#settings-about}
 
