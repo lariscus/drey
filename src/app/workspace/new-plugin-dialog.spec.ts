@@ -99,6 +99,22 @@ describe('NewPluginDialog', () => {
     expect(plugin.open()).toBe(false);
   });
 
+  it('does not open the workspace when Cancel met the answer', async () => {
+    await type('Revisit');
+    await press('create');
+    await press('cancel');
+    end({ status: 'made', workspaceId: 'revisit' });
+    await settle();
+    expect(TestBed.inject(WorkspaceService).switchTo).not.toHaveBeenCalled();
+    expect(plugin.open()).toBe(false);
+  });
+
+  it('says why when the question itself fails', async () => {
+    api.lookAtNewPlugin.mockRejectedValue(new Error("Error invoking remote method 'new-plugin:look': Error: The kit cannot be read."));
+    await type('Revisit');
+    expect([line(), disabled()]).toEqual(['The kit cannot be read.', true]);
+  });
+
   it('says why it failed and keeps the name for another try', async () => {
     await type('Revisit');
     await press('create');

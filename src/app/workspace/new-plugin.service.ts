@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { NewPluginLook, NewPluginProgress } from '../../../shared/ipc-api';
+import { ipcErrorMessage } from '../../../shared/ipc-error';
 import { WorkspaceService } from './workspace.service';
 
 /** *New plugin…*: what the name would become, and the project while it is made (ADR-0197). */
@@ -21,12 +22,18 @@ export class NewPluginService {
 
   private asked = 0;
 
-  /** Asks main about the name and the folder as they stand; an answer that a later question overtook is dropped. */
+  /** Asks main about the name and the folder as they stand; an answer that a later question overtook is dropped. Without one the dialog says why. */
   async refresh(): Promise<void> {
     const mine = ++this.asked;
-    const look = await window.dreyApi.lookAtNewPlugin(this.name(), this.parent());
-    if (mine === this.asked) {
-      this.look.set(look);
+    try {
+      const look = await window.dreyApi.lookAtNewPlugin(this.name(), this.parent());
+      if (mine === this.asked) {
+        this.look.set(look);
+      }
+    } catch (error) {
+      if (mine === this.asked) {
+        this.error.set(ipcErrorMessage(error));
+      }
     }
   }
 
@@ -51,14 +58,19 @@ export class NewPluginService {
     try {
       const result = await window.dreyApi.createPlugin(this.name(), this.parent());
       if (result.status === 'made') {
+        const stopped = this.stopping(); // pressed when the answer was on its way
         this.close();
-        await this.ws.switchTo(result.workspaceId, true);
+        if (!stopped) {
+          await this.ws.switchTo(result.workspaceId, true);
+        }
       } else if (result.status === 'stopped') {
         this.close();
       } else {
         this.error.set(result.message);
         await this.refresh();
       }
+    } catch (error) {
+      this.error.set(ipcErrorMessage(error));
     } finally {
       off();
       this.progress.set(null);
