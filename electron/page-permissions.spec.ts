@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { WebContents } from 'electron';
-import { PagePermissions, type PermissionAsk } from './page-permissions';
+import { PagePermissions, refuseAll, type PermissionAsk } from './page-permissions';
 
 const APP = 'app://app';
 const ask = (over: Partial<PermissionAsk>): PermissionAsk => ({ permission: 'media', from: `${APP}/index.html`, mainPage: true, media: ['audio'], address: '', ...over });
@@ -48,5 +48,37 @@ describe('everything else', () => {
   it('opens a letter in another program and nothing else', () => {
     expect(rules.allows(ask({ permission: 'openExternal', address: 'mailto:a@example.org' }))).toBe(true);
     expect(rules.allows(ask({ permission: 'openExternal', address: 'ms-settings:privacy' }))).toBe(false);
+  });
+});
+
+/** What Chromium asks of a session, by the two ways it has. */
+function asked(guard: (session: Parameters<PagePermissions['guard']>[0]) => void) {
+  type Request = (contents: unknown, permission: string, answer: (yes: boolean) => void, details: object) => void;
+  type Check = (contents: unknown, permission: string, origin: string, details: object) => boolean;
+  let [request, check] = [null, null] as [Request | null, Check | null];
+  guard({ setPermissionRequestHandler: (handler: unknown) => void (request = handler as Request), setPermissionCheckHandler: (handler: unknown) => void (check = handler as Check) } as never);
+  return (contents: unknown, permission: string, isMainFrame = true, from = `${APP}/index.html`): boolean[] => {
+    const answer = vi.fn();
+    request!(contents, permission, answer, { requestingUrl: from, isMainFrame, mediaTypes: ['audio'] });
+    return [answer.mock.calls[0]![0] as boolean, check!(contents, permission, from, { isMainFrame, mediaType: 'audio' })];
+  };
+}
+
+describe('the session', () => {
+  it('lets only the main window’s own page at the microphone, not another window and not a frame in it', () => {
+    const [main, other] = [{}, {}] as [WebContents, WebContents];
+    const rules = new PagePermissions(APP, () => main);
+    const ask = asked((session) => rules.guard(session));
+    expect(ask(main, 'media')).toEqual([false, false]);
+    rules.listen(true);
+    expect(ask(main, 'media')).toEqual([true, true]);
+    expect(ask(main, 'media', false)).toEqual([false, false]);
+    expect(ask(other, 'media')).toEqual([false, false]);
+    expect(ask(null, 'media')).toEqual([false, false]);
+  });
+
+  it('of the window of Drey Service refuses everything', () => {
+    const ask = asked(refuseAll);
+    expect(['media', 'notifications', 'clipboard-read'].map((permission) => ask({}, permission, true, 'file:///index.html'))).toEqual([[false, false], [false, false], [false, false]]);
   });
 });

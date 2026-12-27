@@ -24,6 +24,8 @@ export interface PermissionAsk {
   readonly address: string;
 }
 
+type Guarded = Pick<Session, 'setPermissionRequestHandler' | 'setPermissionCheckHandler'>;
+
 export class PagePermissions {
   private listening = false;
 
@@ -51,7 +53,7 @@ export class PagePermissions {
     }
   }
 
-  guard(session: Pick<Session, 'setPermissionRequestHandler' | 'setPermissionCheckHandler'>): void {
+  guard(session: Guarded): void {
     session.setPermissionRequestHandler((contents, permission, answer, details) => {
       const { mediaTypes, externalURL } = details as { mediaTypes?: readonly string[]; externalURL?: string };
       answer(this.allows({ permission, from: details.requestingUrl, mainPage: details.isMainFrame && contents === this.mainPage(), media: mediaTypes ?? [], address: externalURL ?? '' }));
@@ -72,6 +74,12 @@ export class PagePermissions {
   private isOwnPage(from: string): boolean {
     return isUnder(from, this.own);
   }
+}
+
+/** For a window whose page needs nothing of the kind: that of Drey Service. */
+export function refuseAll(session: Guarded): void {
+  session.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
+  session.setPermissionCheckHandler(() => false);
 }
 
 const isUnder = (address: string, origin: string): boolean => address === origin || address.startsWith(`${origin}/`);
