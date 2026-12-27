@@ -815,29 +815,7 @@ The **Voice** plugin reads an answer aloud while it is written, in German or
 English. It is off at first: switch it on in Settings → *Panels and plugins* and
 restart Drey.
 
-Then open Settings → *Voice* and press *Install* beside German, English or both,
-one after the other. Drey fetches the speech program Pocket TTS and the voice
-from github.com and huggingface.co, checks every file and speaks a sentence. The
-line of the language says how much is fetched and how far it is. You can close
-the page meanwhile.
-
-- *Cancel*, a lost connection or closing Drey keeps what is loaded. Nothing goes
-  on by itself: press *Continue* or *Try again*, or *Discard* to delete it.
-- *Remove* deletes a language, and the program with the last one. Uninstalling
-  Drey deletes both.
-- The language of an answer decides which voice reads it. With one language
-  installed, that one reads everything.
-- *Speed* makes the voice faster than the model speaks, without raising it, and
-  *Try it* lets you hear a sentence.
-- *Install* works on Windows with an ordinary (x64) processor. On other systems
-  you can use own files.
-
-**Own files.** Under *Own files* you can choose a speech program and a voice of
-your own: the program (`pocket-tts`; on Windows an `.exe`) and a model folder with
-the model, its tokenizer, its `.yaml` description (in the folder or beside it) and
-at least one voice, a `.safetensors` file. *Use own files for* says which answers
-they read. Drey changes nothing in these folders. If something is missing or does
-not fit, the page says what.
+Then [install](#settings-voice) German, English or both.
 
 - The loudspeaker in the message field switches reading on and off; crossed out,
   it is off. Switched on in the middle of an answer, it reads that one from its
@@ -1730,6 +1708,32 @@ asks you to restart. If a plugin could not be loaded, its row says why.
 rights: install only what you trust.
 
 Below the list are the settings of *Architecture*, *Diagrams*, *Git* and *Tasks*.
+
+### Voice {#settings-voice}
+
+This page sets up [reading aloud](#voice). Press *Install* beside German, English or both,
+one after the other. Drey fetches the speech program Pocket TTS and the voice
+from github.com and huggingface.co, checks every file and speaks a sentence. The
+line of the language says how much is fetched and how far it is. You can close
+the page meanwhile.
+
+- *Cancel*, a lost connection or closing Drey keeps what is loaded. Nothing goes
+  on by itself: press *Continue* or *Try again*, or *Discard* to delete it.
+- *Remove* deletes a language, and the program with the last one. Uninstalling
+  Drey deletes both.
+- The language of an answer decides which voice reads it. With one language
+  installed, that one reads everything.
+- *Speed* makes the voice faster than the model speaks, without raising it, and
+  *Try it* lets you hear a sentence.
+- *Install* works on Windows with an ordinary (x64) processor. On other systems
+  you can use own files.
+
+**Own files.** Under *Own files* you can choose a speech program and a voice of
+your own: the program (`pocket-tts`; on Windows an `.exe`) and a model folder with
+the model, its tokenizer, its `.yaml` description (in the folder or beside it) and
+at least one voice, a `.safetensors` file. *Use own files for* says which answers
+they read. Drey changes nothing in these folders. If something is missing or does
+not fit, the page says what.
 
 ### About and updates {#settings-about}
 
