@@ -4,6 +4,7 @@
  */
 import { fencedLineFlags } from '../../shared/markdown/fences';
 import type { PluginGuide } from '../../shared/plugin-api';
+import { GUIDE_TEXT_MAX_CHARS } from './guide-registry';
 
 interface Part {
   /** 2: a chapter, 3: a section of one. */
@@ -41,6 +42,18 @@ export function partsOf(manual: string): readonly Part[] {
   });
 }
 
+/** What one reading gives of a part: all of it, or of a chapter too long for that its beginning and the names of its sections. */
+export function readingOf(parts: readonly Part[], part: Part): string {
+  if (part.text.length <= GUIDE_TEXT_MAX_CHARS || part.level > 2) {
+    return part.text;
+  }
+  const after = parts.slice(parts.indexOf(part) + 1);
+  const next = after.findIndex(({ level }) => level === 2);
+  const sections = next < 0 ? after : after.slice(0, next);
+  const beginning = part.text.split(`\n### ${sections[0]?.title ?? ''}`)[0]!.trimEnd();
+  return `${beginning}\n\nThis chapter is read section by section, with guide_read and a heading as \`chapter\`:\n${sections.map(({ title }) => `- ${title}`).join('\n')}`;
+}
+
 function contentsOf(parts: readonly Part[]): string {
   const lines = parts.map(({ level, title }) => (level === 2 ? title : `   - ${title}`));
   return `The user manual of Drey, written for the owner. Read a chapter or a section with guide_read, the id "manual" and its number or heading as \`chapter\`. Answer from what stands there.\n\n${lines.join('\n')}`;
@@ -64,7 +77,7 @@ export function manualGuide(readManual: () => Promise<string>): PluginGuide {
       }
       const found = find(parts, chapter);
       if (found.length === 1) {
-        return found[0]!.text;
+        return readingOf(parts, found[0]!);
       }
       return found.length === 0
         ? `Error: the manual has no chapter "${chapter.slice(0, 60)}".\n\n${contentsOf(parts)}`
