@@ -2,10 +2,11 @@
  * What the Assistant says about a drawing, carried out in its XML: rename, add, connect, remove. Only the text of the
  * named parts is exchanged; places, styles, layers and whatever Drey does not know stay as they are written.
  */
-import { arrowName, originOf, parentsOf, readPage, styleOf, type Cell, type Page } from './drawing-cells';
+import { arrowName, cellOf, originOf, parentsOf, readPage, styleOf, type Cell, type Page } from './drawing-cells';
+import { idText, quotedText } from './drawing-list';
 import { freePlace } from './free-place';
 import { newLabel } from './label-text';
-import { applyEdits, encodeAttribute, withoutControls, type TextEdit } from './xml-scan';
+import { applyEdits, encodeAttribute, scanXml, withoutControls, type TextEdit } from './xml-scan';
 
 export type DrawingChange =
   | { readonly do: 'rename'; readonly id: string; readonly name: string }
@@ -24,14 +25,40 @@ const NOT_PLAIN = ['shape', 'rhombus', 'ellipse', 'image', 'text', 'swimlane', '
 /** Where an arrow leaves and enters is its own; what is copied is its look. */
 const OWN_OF_ARROW = /^(?:exit|entry)(?:X|Y|Dx|Dy|Perimeter)$/;
 
+/** The cells as they stand after the changes so far. */
+interface ChangedPage extends Page {
+  readonly cells: Map<string, Cell>;
+}
+
+const changeable = (page: Page): ChangedPage => ({ ...page, cells: new Map(page.cells) });
+
+/** What stands in a layer that is hidden or locked is not to be seen, or not to be moved. */
+const isOpenLayer = ({ cell, style }: Cell): boolean => cell.attributes.get('visible')?.value !== '0' && style.get('locked') !== '1';
+
 class Changing {
   private readonly names = new Map<string, string>();
   readonly done: string[] = [];
+  private page: ChangedPage;
+  /** Changes that are not in the page's text yet, and the cells whose place in it they move. */
+  private edits: TextEdit[] = [];
+  private readonly touched = new Set<string>();
 
-  constructor(private page: Page) {}
+  constructor(page: Page) {
+    this.page = changeable(page);
+  }
 
   get model(): string {
+    this.settle();
     return this.page.model;
+  }
+
+  /** Writes the changes so far into the text and reads it again: not after each, a large page takes its time. */
+  private settle(): void {
+    if (this.edits.length > 0) {
+      this.page = changeable(readPage(applyEdits(this.page.model, this.edits)));
+      this.edits = [];
+      this.touched.clear();
+    }
   }
 
   carryOut(change: DrawingChange): void {
@@ -63,19 +90,24 @@ class Changing {
     return cell;
   }
 
-  private edit(edits: readonly TextEdit[]): void {
-    this.page = readPage(applyEdits(this.page.model, edits));
-  }
-
   private rename(named: Cell, name: string): void {
     // The text on an arrow may be a cell of its own.
-    const cell = named.kind === 'arrow' && named.name === '' ? (this.page.labels.get(named.id) ?? named) : named;
+    const cell = named.kind === 'arrow' && named.name === '' ? (this.page.labels.get(named.id)?.[0] ?? named) : named;
+    if (this.touched.has(cell.id)) {
+      this.settle();
+      return this.rename(this.page.cells.get(named.id)!, name);
+    }
     const key = cell.shell === cell.cell ? 'value' : 'label';
     const old = cell.shell.attributes.get(key);
     const written = encodeAttribute(newLabel(old?.value ?? '', name, cell.style));
     const { named: at } = cell.shell;
-    this.done.push(`Renamed ${named.id}: ${JSON.stringify(named.kind === 'arrow' ? arrowName(this.page, named) : named.name)} is now ${JSON.stringify(name)}.`);
-    this.edit([old === undefined ? { from: at, to: at, text: ` ${key}="${written}"` } : { from: old.from, to: old.to, text: written }]);
+    this.done.push(`Renamed ${idText(named.id)}: ${quotedText(named.kind === 'arrow' ? arrowName(this.page, named) : named.name)} is now ${quotedText(name)}.`);
+    this.edits.push(old === undefined ? { from: at, to: at, text: ` ${key}="${written}"` } : { from: old.from, to: old.to, text: written });
+    this.touched.add(cell.id);
+    this.page.cells.set(cell.id, { ...cell, name });
+    if (cell.kind === 'label') {
+      this.settle();
+    }
   }
 
   private add(change: Extract<DrawingChange, { do: 'add' }>): void {
@@ -86,18 +118,22 @@ class Changing {
     const like = this.plainBox(near);
     const size = boxSize(like, change.name);
     const place = freePlace(this.page, near, size);
-    const parent = place.parent ?? this.layerOf(near);
+    const layer = this.layerOf(near);
+    // The frame around `near` takes the box in, unless its layer is closed.
+    const isWithin = near !== null && parentsOf(this.page, near).some(({ id }) => id === layer);
+    const parent = isWithin ? (place.parent ?? layer) : layer;
     const around = this.page.cells.get(parent);
     const origin = around?.kind === 'box' ? originOf(this.page, around) : { x: 0, y: 0 };
     const style = like?.styleText ?? DEFAULT_BOX;
     const id = this.newId();
     const [x, y] = [Math.round(place.x - origin.x), Math.round(place.y - origin.y)];
     this.insert(
+      'box',
       `<mxCell id="${id}" value="${encodeAttribute(newLabel('', change.name, styleOf(style)))}" style="${encodeAttribute(style)}" vertex="1" parent="${encodeAttribute(parent)}">` +
         `<mxGeometry x="${x}" y="${y}" width="${size.w}" height="${size.h}" as="geometry"/></mxCell>`,
     );
     this.names.set(change.as ?? id, id);
-    this.done.push(`Added the box ${id} ${JSON.stringify(change.name)}${near === null ? '' : ` beside ${near.id}`}.`);
+    this.done.push(`Added the box ${id} ${quotedText(change.name)}${near === null ? '' : ` beside ${idText(near.id)}`}.`);
   }
 
   private connect(from: Cell, to: Cell, name: string): void {
@@ -109,39 +145,50 @@ class Changing {
     const id = this.newId();
     const parent = from.parent === to.parent ? from.parent : this.layerOf(from);
     this.insert(
+      'arrow',
       `<mxCell id="${id}" value="${encodeAttribute(newLabel('', name, styleOf(style)))}" style="${encodeAttribute(style)}" edge="1" parent="${encodeAttribute(parent)}" source="${encodeAttribute(from.id)}" target="${encodeAttribute(to.id)}">` +
         '<mxGeometry relative="1" as="geometry"/></mxCell>',
     );
-    this.done.push(`Connected ${from.id} -> ${to.id} with the arrow ${id}${name === '' ? '' : ` ${JSON.stringify(name)}`}.`);
+    this.done.push(`Connected ${idText(from.id)} -> ${idText(to.id)} with the arrow ${id}${name === '' ? '' : ` ${quotedText(name)}`}.`);
   }
 
   /** Whatever lies in the part goes with it, and every arrow that ends at something that goes. */
   private remove(cell: Cell): void {
-    const gone = new Set([cell.id]);
-    for (let before = 0; before !== gone.size; ) {
-      before = gone.size;
-      for (const { id, kind, parent, source, target } of this.page.cells.values()) {
-        if (gone.has(parent) || (kind === 'arrow' && (gone.has(source) || gone.has(target)))) {
-          gone.add(id);
-        }
+    this.settle();
+    const hanging = new Map<string, string[]>();
+    for (const { id, kind, parent, source, target } of this.page.cells.values()) {
+      for (const at of kind === 'arrow' ? [parent, source, target] : [parent]) {
+        hanging.set(at, hanging.get(at) ?? []);
+        hanging.get(at)!.push(id);
       }
+    }
+    const gone = new Set([cell.id]);
+    // A set is walked to its end, also through what is added on the way.
+    for (const id of gone) {
+      hanging.get(id)?.forEach((one) => gone.add(one));
     }
     const cells = [...gone].map((id) => this.page.cells.get(id)!);
     const with_ = cells.filter(({ id, kind }) => id !== cell.id && kind !== 'label');
-    this.done.push(`Removed ${cell.id}${with_.length === 0 ? '' : `, and with it ${with_.map(({ id, kind }) => `the ${kind} ${id}`).join(', ')}`}.`);
-    this.edit(cells.map(({ shell }) => ({ from: shell.from, to: shell.to, text: '' })));
+    this.done.push(`Removed ${idText(cell.id)}${with_.length === 0 ? '' : `, and with it ${with_.map(({ id, kind }) => `the ${kind} ${idText(id)}`).join(', ')}`}.`);
+    this.edits = cells.map(({ shell }) => ({ from: shell.from, to: shell.to, text: '' }));
+    this.settle();
   }
 
   private plainBox(near: Cell | null): Cell | null {
-    const plain = (cell: Cell): boolean => cell.kind === 'box' && !NOT_PLAIN.some((key) => cell.style.has(key)) && ![...this.page.cells.values()].some(({ parent, kind }) => parent === cell.id && kind === 'box');
+    const plain = (cell: Cell): boolean => cell.kind === 'box' && !NOT_PLAIN.some((key) => cell.style.has(key)) && !this.page.holders.has(cell.id);
     return near !== null && plain(near) ? near : ([...this.page.cells.values()].find(plain) ?? null);
   }
 
+  /** The cell's own layer, else the first; one that is hidden or locked only where there is no other. */
   private layerOf(cell: Cell | null): string {
-    const layer = cell === null ? undefined : parentsOf(this.page, cell).find(({ kind }) => kind === 'other');
-    const { cells } = this.page;
-    const root = [...cells.values()].find(({ kind, parent }) => kind === 'other' && parent === '');
-    return layer?.id ?? [...cells.values()].find(({ kind, parent }) => kind === 'other' && parent === root?.id)?.id ?? '1';
+    const own = cell === null ? undefined : parentsOf(this.page, cell).find(({ kind }) => kind === 'other');
+    if (own !== undefined && isOpenLayer(own)) {
+      return own.id;
+    }
+    const others = [...this.page.cells.values()].filter(({ kind }) => kind === 'other');
+    const root = others.find(({ parent }) => parent === '');
+    const layers = others.filter(({ parent }) => parent === root?.id);
+    return (layers.find(isOpenLayer) ?? own ?? layers[0])?.id ?? '1';
   }
 
   private newId(): string {
@@ -152,12 +199,15 @@ class Changing {
     }
   }
 
-  private insert(xml: string): void {
+  private insert(kind: 'box' | 'arrow', xml: string): void {
     const { inner } = this.page.root;
     if (inner === null || this.page.root.name !== 'root') {
       throw new ChangeRefused('this page has no place for a box; open it in the editor and save it once');
     }
-    this.edit([{ from: inner.to, to: inner.to, text: xml }]);
+    this.edits.push({ from: inner.to, to: inner.to, text: xml });
+    const cell = { ...cellOf(scanXml(xml))!, kind };
+    this.page.cells.set(cell.id, cell);
+    this.touched.add(cell.id);
   }
 }
 

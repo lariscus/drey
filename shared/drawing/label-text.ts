@@ -13,6 +13,7 @@ interface Run {
 /** Where the text between the tags of a label stands; the content of `<script>` and `<style>` is no text. */
 function textRuns(html: string): Run[] {
   const runs: Run[] = [];
+  const silentEnd = endsOfSilent(html);
   let at = 0;
   while (at < html.length) {
     const tag = nextTag(html, at);
@@ -23,10 +24,25 @@ function textRuns(html: string): Run[] {
       break;
     }
     const silent = /^<(script|style)\b/i.exec(html.slice(tag, tag + 8))?.[1];
-    const end = html.indexOf('>', silent === undefined ? tag : Math.max(tag, html.toLowerCase().indexOf(`</${silent.toLowerCase()}`, tag)));
+    const end = html.indexOf('>', silent === undefined ? tag : silentEnd(silent.toLowerCase(), tag));
     at = end === -1 ? html.length : end + 1;
   }
   return runs;
+}
+
+/** Where `<script>` or `<style>` closes after a place; that place itself when it never does. Each is searched once over the text. */
+function endsOfSilent(html: string): (name: string, from: number) => number {
+  const found = new Map<string, number>();
+  return (name, from) => {
+    let end = found.get(name) ?? -1;
+    if (end < from) {
+      const closing = new RegExp(`</${name}`, 'gi');
+      closing.lastIndex = from;
+      end = closing.exec(html)?.index ?? Infinity;
+      found.set(name, end);
+    }
+    return end === Infinity ? from : end;
+  };
 }
 
 /** A `<` opens a tag only before a letter, `/` or `!`: "a < b" is text. */

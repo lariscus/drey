@@ -33,8 +33,10 @@ export interface Page {
   readonly model: string;
   readonly root: XmlElement;
   readonly cells: ReadonlyMap<string, Cell>;
-  /** By an arrow's id: the first text that lies on it. */
-  readonly labels: ReadonlyMap<string, Cell>;
+  /** By an arrow's id: the texts that lie on it as cells of their own. */
+  readonly labels: ReadonlyMap<string, readonly Cell[]>;
+  /** The ids of all cells a box lies in. */
+  readonly holders: ReadonlySet<string>;
 }
 
 const number = (element: XmlElement | null, name: string): number => {
@@ -54,7 +56,7 @@ export function styleOf(text: string): Map<string, string> {
   return style;
 }
 
-function cellOf(shell: XmlElement): Omit<Cell, 'kind'> | null {
+export function cellOf(shell: XmlElement): Omit<Cell, 'kind'> | null {
   const cell = shell.name === 'mxCell' ? shell : shell.children.find(({ name }) => name === 'mxCell');
   const id = shell.attributes.get('id')?.value ?? cell?.attributes.get('id')?.value;
   if (cell === undefined || id === undefined) {
@@ -87,17 +89,27 @@ export function readPage(model: string): Page {
     const box = cell.cell.attributes.get('vertex')?.value === '1';
     cells.set(cell.id, { ...cell, kind: arrows.has(cell.id) ? 'arrow' : !box ? 'other' : arrows.has(cell.parent) ? 'label' : 'box' });
   }
-  const labels = new Map([...cells.values()].reverse().filter(({ kind, name }) => kind === 'label' && name !== '').map((label) => [label.parent, label]));
-  return { model, root: root ?? top, cells, labels };
+  const labels = new Map<string, Cell[]>();
+  const holders = new Set<string>();
+  for (const cell of cells.values()) {
+    if (cell.kind === 'box') {
+      holders.add(cell.parent);
+    } else if (cell.kind === 'label' && cell.name !== '') {
+      const on = labels.get(cell.parent) ?? [];
+      labels.set(cell.parent, on);
+      on.push(cell);
+    }
+  }
+  return { model, root: root ?? top, cells, labels, holders };
 }
 
 /** The cells around a cell, the nearest first. A file whose cells lie in a circle ends the way. */
 export function parentsOf(page: Page, cell: Cell): Cell[] {
-  const found: Cell[] = [];
-  for (let next = page.cells.get(cell.parent); next !== undefined && next !== cell && !found.includes(next) && found.length < 100; next = page.cells.get(next.parent)) {
-    found.push(next);
+  const found = new Set<Cell>();
+  for (let next = page.cells.get(cell.parent); next !== undefined && next !== cell && !found.has(next) && found.size < 100; next = page.cells.get(next.parent)) {
+    found.add(next);
   }
-  return found;
+  return [...found];
 }
 
 function size(cell: Cell): { readonly w: number; readonly h: number } {
@@ -138,5 +150,5 @@ export function arrowPoints(page: Page, arrow: Cell): { readonly way: Point[]; r
 
 /** An arrow's name: its own, else that of the text on it. */
 export function arrowName(page: Page, arrow: Cell): string {
-  return arrow.name !== '' ? arrow.name : (page.labels.get(arrow.id)?.name ?? '');
+  return arrow.name !== '' ? arrow.name : (page.labels.get(arrow.id)?.[0]?.name ?? '');
 }

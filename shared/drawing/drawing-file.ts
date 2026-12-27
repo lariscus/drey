@@ -141,10 +141,13 @@ export class DrawingFile {
   async withPage(index: number, model: string): Promise<string> {
     const place = this.places[index]!;
     const written = place.packed ? await packPage(model) : model;
-    const text = place.element === undefined ? written : `${place.element.replace(/\s*\/>$/, '>')}${written}</diagram>`;
+    const text = place.element === undefined ? written : `${place.element.slice(0, place.element.lastIndexOf('/')).trimEnd()}>${written}</diagram>`;
     return applyEdits(this.xml, [{ from: place.from, to: place.to, text }]);
   }
 }
+
+/** One page as a file of its own: draw.io draws the first page of what it is given. */
+export const pageAlone = (model: string): string => `<mxfile><diagram name="Page-1">${model}</diagram></mxfile>`;
 
 async function readPage(xml: string, diagram: XmlElement, left: number): Promise<DrawingPage> {
   const name = diagram.attributes.get('name')?.value ?? '';

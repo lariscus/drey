@@ -71,7 +71,7 @@ function isShown(page: Page, cell: Cell): boolean {
 function viewBoxOf(page: Page, cell: Cell, state: PartState): ViewBox {
   const box = boxOf(page, cell);
   const font = fontOf(cell, 12);
-  const holds = cell.style.has('swimlane') || [...page.cells.values()].some(({ parent, kind }) => parent === cell.id && kind === 'box');
+  const holds = cell.style.has('swimlane') || page.holders.has(cell.id);
   const lines = wrapped(cell.name, Math.max(1, Math.floor((box.w - 6) / (font * LETTER))));
   const middle = centre(box);
   const top = holds ? box.y + font : middle.y - ((lines.length - 1) * font * LINE) / 2;
@@ -147,7 +147,7 @@ function viewArrowOf(page: Page, arrow: Cell, state: PartState): ViewArrow | nul
     return null;
   }
   const text = arrowName(page, arrow);
-  const font = fontOf(page.labels.get(arrow.id) ?? arrow, 11);
+  const font = fontOf(page.labels.get(arrow.id)?.[0] ?? arrow, 11);
   return {
     id: arrow.id,
     points: line.map(({ x, y }) => `${x},${y}`).join(' '),
