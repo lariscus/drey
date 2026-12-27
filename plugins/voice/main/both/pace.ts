@@ -3,12 +3,13 @@
  * down long after it was measured. It rests then and is tried again later: the card may be free by that time.
  */
 
-/** So many sentences in a row that took longer than they sound. */
+/** So many sentences in a row that took longer than they sound. The first one of an answer is none of them: the card slept before it. */
 const BEHIND = 3;
 const REST_MS = 5 * 60_000;
 
 export class Pace {
   private behind = 0;
+  private first = true;
   private until = 0;
   private told = true;
 
@@ -16,11 +17,16 @@ export class Pace {
 
   /** Seconds a sentence took to make, and seconds it is heard. */
   said(took: number, heard: number): void {
-    this.behind = took > heard ? this.behind + 1 : 0;
+    const late = took > heard;
+    if (!late || !this.first) {
+      this.behind = late ? this.behind + 1 : 0;
+    }
+    this.first = false;
   }
 
   /** Another answer begins: one that was begun is read to its end. */
   next(): void {
+    this.first = true;
     if (this.behind >= BEHIND) {
       this.behind = 0;
       this.until = this.now() + REST_MS;

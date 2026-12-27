@@ -27,7 +27,7 @@ describe('a sentence', () => {
     expect(await say('Das ist gut.', { sound })).toBe('said');
     await say('Der Build ist rot.');
     await say('This is fine.');
-    const asked = computer.fake.calls().filter(({ text }) => text !== undefined).slice(1); // the first one measures the card
+    const asked = computer.fake.calls().filter(({ text }) => text !== undefined).slice(2); // the first two measure the card
     expect(asked.map(({ language, temperature }) => [language, temperature])).toEqual([['german', 0.9], ['auto', 0.6], ['english', 0.9]]);
     expect(Buffer.concat(sound).length).toBe(2 * 5003);
     expect(computer.cards()).toEqual(['Big card']);
@@ -145,10 +145,10 @@ describe('a voice that falls behind while it reads', () => {
     }
     return said;
   };
-  const behind = ['slowly eins', 'slowly zwei', 'slowly drei'];
+  const behind = ['slowly eins', 'slowly zwei', 'slowly drei', 'slowly vier'];
 
   it('ends the answer, leaves the next ones to others with one word about it, and is tried again later', async () => {
-    expect(await answer([...behind, 'slowly vier'])).toEqual(['said', 'said', 'said', 'said']);
+    expect(await answer([...behind, 'slowly fünf'])).toEqual(Array(5).fill('said'));
     expect([await answer(['Eins.', 'Zwei.']), await answer(['Drei.']), computer.both.ended]).toEqual([['behind', 'others'], ['others'], false]);
     computer.now += 5 * 60_000;
     expect(await answer(['Vier.'])).toEqual(['said']);
@@ -164,9 +164,14 @@ describe('a voice that falls behind while it reads', () => {
     expect(await say('Eins.')).toBe('said');
   });
 
+  it('has not when the first sentence of each answer takes long: the card wakes up with it', async () => {
+    const short = ['slowly eins'];
+    expect([await answer(short), await answer(short), await answer(short), await answer(['Zwei.'])]).toEqual([['said'], ['said'], ['said'], ['said']]);
+  });
+
   it('reads on where nobody else can, and after one sentence that took long', async () => {
     expect(await answer(['slowly eins', 'Zwei.', 'slowly drei', 'slowly vier'])).toHaveLength(4);
-    expect(await answer(behind)).toEqual(['said', 'said', 'said']);
+    expect(await answer(behind)).toEqual(['said', 'said', 'said', 'said']);
     expect(await answer(['Eins.'], true)).toEqual(['said']);
   });
 });
