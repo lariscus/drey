@@ -1,0 +1,46 @@
+# Builds the speech program qwentts.cpp (MIT) for Windows. A trial: nothing of it is part of Drey.
+name: qwentts for Windows
+on:
+  push:
+    branches: [qwentts-build]
+permissions:
+  contents: read
+env:
+  SOURCE: f7e9ad57e01b2fb6a3f55785d683e09a19cc0153
+  VULKAN: 1.4.313.2
+jobs:
+  vulkan:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Vulkan SDK
+        shell: pwsh
+        run: |
+          curl.exe -fL -o "$env:RUNNER_TEMP/vulkan.exe" "https://sdk.lunarg.com/sdk/download/$env:VULKAN/windows/vulkansdk-windows-X64-$env:VULKAN.exe"
+          & "$env:RUNNER_TEMP/vulkan.exe" --accept-licenses --default-answer --confirm-command install | Out-Host
+          "VULKAN_SDK=C:\VulkanSDK\$env:VULKAN" >> $env:GITHUB_ENV
+          "C:\VulkanSDK\$env:VULKAN\bin" >> $env:GITHUB_PATH
+      - name: Source
+        shell: bash
+        run: |
+          git clone https://github.com/ServeurpersoCom/qwentts.cpp /d/q
+          cd /d/q && git checkout "$SOURCE" && git submodule update --init --recursive
+      - name: Build
+        shell: pwsh
+        working-directory: D:\q
+        run: |
+          cmake -B build -G "Visual Studio 17 2022" -A x64 -DGGML_VULKAN=ON -DGGML_NATIVE=OFF
+          cmake --build build --config Release -j 4 --target tts-server qwen-tts qwen-codec
+      - name: Collect
+        shell: bash
+        run: |
+          mkdir -p /d/out
+          find /d/q/build \( -name 'tts-server.exe' -o -name 'qwen-*.exe' -o -name 'ggml*.dll' \) -exec cp {} /d/out/ \;
+          cp /d/q/LICENSE /d/out/LICENSE-qwentts.txt; cp /d/q/ggml/LICENSE /d/out/LICENSE-ggml.txt
+          ls -l /d/out; cd /d/out && sha256sum *
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qwentts-vulkan-win-x64
+          path: D:\out
+          if-no-files-found: error
+          retention-days: 14
