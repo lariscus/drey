@@ -43,7 +43,7 @@ test.describe('Assistant plugin', () => {
     // LLM features are off in the e2e profile: the panel says so quietly.
     // req-390: the thread is the base transcript; a notice is a `.tx-system` line with its tone.
     await expect(panel.locator('.assistant-thread .tx-system[data-tone="info"] .tx-system-text')).toHaveText(
-      'Enable LLM features in Settings to get a reply.', // req-901 (milestone 801)
+      'Language models are off. Turn them on in Settings.', // req-901 (milestone 801)
     );
   });
 });

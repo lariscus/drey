@@ -147,7 +147,7 @@ describe('a conversation over the base\'s chat notes (req-962)', () => {
     c.say({});
     expect(c.error()).toBeNull();
     w.on.llm = false;
-    expect([await c.ask('Hi'), c.error()]).toEqual([false, 'LLM features are disabled.']);
+    expect([await c.ask('Hi'), c.error()]).toEqual([false, 'Language models are off.']);
   });
 
   it('says what was left out: the preparing\'s words, or the landing\'s in their place, then what main refused', async () => {

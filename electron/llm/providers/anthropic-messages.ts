@@ -193,8 +193,8 @@ export class AnthropicMessagesProvider implements LlmClient {
     const call = pinnedCall(messages, options, llm);
     const url = `${call.endpoint.baseUrl}/v1/messages`;
     if (!llm.enabled) {
-      this.http.notSent('POST', url, 'LLM features are disabled in settings.');
-      throw new LlmError('disabled', 'LLM features are disabled in settings.');
+      this.http.notSent('POST', url, 'Language models are off.');
+      throw new LlmError('disabled', 'Language models are off.');
     }
     if (call.model === undefined) {
       this.http.notSent('POST', url, 'no model is selected in settings.');

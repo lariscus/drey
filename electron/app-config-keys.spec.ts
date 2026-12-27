@@ -104,7 +104,7 @@ describe('a provider key that cannot be decrypted', () => {
     write(stored());
     const store = open();
     expect(store.get().llm.apiKeys).toEqual({});
-    expect(store.lostSecrets).toEqual({ labels: ['LLM API key (Anthropic API)'], backupPath: null });
+    expect(store.lostSecrets).toEqual({ labels: ['Model API key (Anthropic API)'], backupPath: null });
     saveOther(store);
     patchLlm(store, { provider: 'openrouter', apiKeys: { 'openrouter https://openrouter.ai/api/v1': 'key-o' } });
     expect(onDisk().llm['apiKeys']['anthropic https://api.anthropic.com']).toBe(FOREIGN);

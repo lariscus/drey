@@ -32,7 +32,7 @@ export class LlmDebugService {
   /** Loads the backlog and starts appending live entries. Safe to call repeatedly. */
   async start(): Promise<void> {
     if (!this.api) {
-      this.error.set('Not running inside Electron — no LLM bridge available.');
+      this.error.set('There is no request log outside the desktop app.');
       return;
     }
     if (!this.unsubscribe) {

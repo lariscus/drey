@@ -38,7 +38,7 @@ function llmKeyLabel(name: string): string {
   const { provider, address } = keyNameParts(name);
   const preset = PROVIDER_PRESETS[provider as LlmProviderId];
   const usual = address === null || address === UNKNOWN_ADDRESS || address === keyAddress(preset?.defaultBaseUrl ?? '');
-  return `LLM API key (${preset?.label ?? provider}${usual ? '' : `, ${address}`})`;
+  return `Model API key (${preset?.label ?? provider}${usual ? '' : `, ${address}`})`;
 }
 
 /**

@@ -123,7 +123,7 @@ export class ClaudeCodeCliProvider extends CliProviderBase {
   protected buildArgs(options: LlmChatOptions): string[] {
     const { llm } = this.config.get();
     if (!llm.enabled) {
-      throw new LlmError('disabled', 'LLM features are disabled in settings.');
+      throw new LlmError('disabled', 'Language models are off.');
     }
     const args = ['-p', '--output-format', 'stream-json', '--verbose', ...CLOSED_START, '--settings', SETTINGS_FILE];
     if (hasPictures(options)) {

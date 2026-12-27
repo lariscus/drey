@@ -1087,7 +1087,7 @@ Drey uses and opens these files for you.
 
 Settings → Assistant → **Model** connects one model.
 
-1. Switch on **Enable LLM features**.
+1. Switch on **Use language models**.
 2. Choose a **Provider**.
 3. For a server, check the **Base URL**. For a hosted service, enter your **API
    key**.
@@ -2133,8 +2133,8 @@ workspace…* there. API keys have to be entered again.
 
 ## 22. Troubleshooting
 
-- **The Assistant does not answer.** Check in Settings → Assistant that *Enable
-  LLM features* is on and a model is chosen, then *Test connection*. The *Request
+- **The Assistant does not answer.** Check in Settings → Assistant that *Use
+  language models* is on and a model is chosen, then *Test connection*. The *Request
   log* on that page shows the exact error. 401 or 403 means the API key is wrong.
 - **The Assistant says it cannot read or change a note.** Look at *Notes* in
   Settings → Assistant → *Tools* and at the workspace's [access card](#access).

@@ -149,7 +149,7 @@ describe('openConfigSecrets', () => {
     const opened = openConfigSecrets(foreign, fakeCipher());
 
     expect(opened.config.llm.apiKeys).toEqual({ 'lmstudio http://box.test/v1': 'sk-cloud-123' });
-    expect(opened.lost).toEqual(['LLM API key (Anthropic API)']);
+    expect(opened.lost).toEqual(['Model API key (Anthropic API)']);
     expect(opened.unopened).toEqual({ llm: { 'anthropic https://api.anthropic.com': value }, webSearch: {} });
     expect(sealConfigSecrets(opened.config, fakeCipher(), opened.unopened).llm.apiKeys['anthropic https://api.anthropic.com']).toBe(value);
     const files = opened.config.tools.servers[0];
@@ -160,8 +160,8 @@ describe('openConfigSecrets', () => {
     const sealed = sealConfigSecrets(configWithSecrets(), fakeCipher());
     const opened = openConfigSecrets(sealed, fakeCipher(false));
     expect(opened.lost).toEqual([
-      'LLM API key (LM Studio (local), http://box.test/v1)',
-      'LLM API key (Anthropic API)',
+      'Model API key (LM Studio (local), http://box.test/v1)',
+      'Model API key (Anthropic API)',
       'Web search API key (Brave Search)',
       'Web search API key (Tavily)',
       'MCP server "Files": environment variable TOKEN',

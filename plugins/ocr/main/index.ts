@@ -53,10 +53,10 @@ async function pictureOf(ctx: MainPluginContext, file: string, { imageVaultPath,
 export async function runOcr(ctx: MainPluginContext, request: OcrRequest): Promise<OcrOutcome> {
   const { imageVaultPath, taskId } = request;
   if (!ctx.llm.enabled()) {
-    throw new Error('LLM features are disabled (Settings → Assistant).');
+    throw new Error('Language models are off (Settings → Assistant).');
   }
   if (!ctx.llm.capabilities().imageAttachments) {
-    throw new Error('The active LLM provider cannot read images.');
+    throw new Error('The chosen model cannot see pictures.');
   }
 
   // The image is judged for this connection: it goes there or nowhere.
@@ -103,7 +103,7 @@ export async function runOcr(ctx: MainPluginContext, request: OcrRequest): Promi
     if (err instanceof TypeError && /^fetch failed/i.test(err.message)) {
       // undici's opaque transport failure — the endpoint is unreachable.
       throw new Error(
-        `Could not reach the LLM endpoint — is the provider server running? ` +
+        `Could not reach the model provider. Is its server running? ` +
           `(Settings → Assistant; ${String(err)})`,
       );
     }
