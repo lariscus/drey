@@ -9,7 +9,8 @@
 import { turnAttachments, type RefusedAttachment, type TurnAttachment } from './attachments';
 import { scopedTurn } from './remote-turn';
 import { BASE_SELECTION_CONTEXT, flattenContext } from './context';
-import { namedOnly, readableByName, readablePath, ridesAlong } from './named-file';
+import { namedOnly, readableByName, ridesAlong } from './named-file';
+import { readablePath } from './readable-path';
 import type { ConversationModels, ConversationRef, ConversationResponder, ModelChoice, TurnRequest, TurnResult } from './responder';
 
 /**

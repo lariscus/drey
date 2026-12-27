@@ -7,7 +7,7 @@
 import { EXTERNAL_KEY_PREFIX } from '../external-open';
 import type { ConversationRef } from './responder';
 import type { ContextChipId } from './context-chips';
-import { readablePath } from './named-file';
+import { readablePath } from './readable-path';
 
 /** The base's provider of the document a conversation is about: named, never pasted (req-813). */
 export const BASE_DOCUMENT_CONTEXT = 'base.document';

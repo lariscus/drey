@@ -115,6 +115,7 @@ export {
   runWholeTurn,
 } from './target-responder';
 export { firstLine, formatArguments, hiddenWriteEntries, summarizeArguments } from './tool-text';
-export { namedOnly, readableByName, readablePath, ridesAlong } from './named-file';
+export { namedOnly, readableByName, ridesAlong } from './named-file';
+export { readablePath } from './readable-path';
 export { isAbsoluteNotePath, parseTurnNote, type TurnNote } from './turn-note';
 export { unreadCard } from './unread-card';
