@@ -50,11 +50,11 @@ A.
    chat with the Assistant, under the switch *Web fetch* and while the **Web** button is on. An address is opened by the rules of `web_fetch`.
 2. The card is the truth. Before the first letter it shows every field of the form, those that stay as they are too, the button as the page shows it, and
    the site the form goes to where that is another one. What a form sends besides stands under *Also sent*, each with its name: ticks and fields that are not drawn, files, and
-   hidden values. Five lines stand there, the rest unfolds, and so do the page's own marks: values that are long and certainly random. The button is outlined in the page.
+   hidden values. The page's own marks, values that are long and random in every piece, fold away behind their number. The button is outlined in the page.
    What the card cannot show in full is not used: a form with more fields than Drey lists, words that are too long, a value with characters nobody can see.
    It is answered with *Deny* or *Allow once*, the latter only once the end of a long form was in sight. There is no lasting yes, and *Continue* in the toolbar does not answer it.
 3. After the yes the page is read again. If the page, a field, a value, the button or its site differs, nothing is done. The same is asked before each field
-   and, with the mouse in place, right before the press: then every field must hold what the card said, and what goes along unseen must be what it was. A hidden value may follow the one field it is named after and was a copy of; a mark may become another mark.
+   and, with the mouse in place, right before the press: then every field must hold what the card said, and what goes along unseen must be what it was. A hidden value may follow the one field it is named after, if it was a copy of it or empty; a mark may become another mark.
 4. A press lands only on the button he saw: if another element comes under the mouse, the press is swallowed. Frames take no press meanwhile.
 5. A field for a password, a code or a payment is never filled in, and what stands in it is not told. Frames and file fields are not touched. A field is named once in a call, and a choice by the words he reads.
 6. A search goes without a question only where he switched that on in Settings, which is off at first. Code decides, by what is certainly a search and never by a list of bad words alone: the form holds
@@ -70,6 +70,7 @@ A.
 - The Assistant can look up a price for a date, and send a reservation he approved.
 - What is a password or a payment is told by the kind of the field and its words, mostly in English and German. A field that is named otherwise is shown on the card like any other.
 - A page's script can send more than the form shows, and to another address. The card shows what is typed and what the form holds, not what a script makes of it.
+- A value written in code looks like a mark and can hold an amount. It may change after his yes, and the card shows it, with its name, only in the fold. Nothing in Drey can read it.
 - A script of the page that listens to the mouse button can still swap a value between the last look and the sending. No check from outside closes that.
 - **What still leaks with the switch on:** a page with orders for the model can learn from the dates, numbers, choices and the pick of his own words, in up to three searches
   of eight fields for each message of his. Eight numbers of four digits, three times, are about a hundred digits: enough for an account number or a short sentence. A script that sends without posting a form is not recognised.

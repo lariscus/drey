@@ -8,15 +8,18 @@ import { attribute, matches } from './dom.js';
 
 const FILE = 'input[type=file i]';
 const HIDDEN = 'input[type=hidden i]';
-const MARK = /^[\w\-+/=.:~]{16,}$/;
-/** So long a value is random by its mix alone; a shorter one must not hold anything like a word either. */
-const LONG = 64;
+const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
+const LONG = 16;
+const PIECE = 8;
 
-/** Letters and digits change all the time, as nobody writes. In doubt it is none, and is read like everything else. */
-export function isMark(value: string): boolean {
-  const changes = value.match(/[A-Za-z](?=\d)|\d(?=[A-Za-z])/g)?.length ?? 0;
-  return MARK.test(value) && changes >= value.length / 8 && (value.length >= LONG || !/[a-z]{6}|[A-Z]{6}/.test(value));
+/** Letters and digits change all the time, as nobody writes. */
+function isRandom(piece: string): boolean {
+  const changes = piece.match(/[A-Za-z](?=\d)|\d(?=[A-Za-z])/g)?.length ?? 0;
+  return piece.length >= PIECE && changes >= piece.length / 8 && !/[a-z]{6}|[A-Z]{6}/.test(piece);
 }
+
+/** Each piece between two signs must be random by itself. In doubt it is no mark, and is read like everything else. */
+export const isMark = (value: string): boolean => UUID.test(value) || (value.length >= LONG && /^[!-~]+$/.test(value) && value.replace(/=+$/, '').split(/[^A-Za-z\d]+/).every(isRandom));
 
 /** What stood in a hidden value when this page was first looked at; it is kept in the isolated world. */
 const world = globalThis as { dreyHidden?: { first: boolean; readonly was: WeakMap<Element, string> } };
@@ -49,10 +52,7 @@ export class BesidesOf {
     }
     const told = { id: this.idOf(form, name), changed: false, mark: false };
     if (matches(element, HIDDEN)) {
-      const changed = this.isChanged(element, now);
-      if (now !== '' || changed) {
-        this.put(form, { ...told, kind: 'hidden', label: visible(name), value: now, changed, mark: isMark(now) });
-      }
+      this.put(form, { ...told, kind: 'hidden', label: visible(name), value: now, changed: this.isChanged(element, now), mark: isMark(now) });
     } else if (matches(element, FILE)) {
       this.putFilled(form, { ...told, kind: 'file', label, value: now.replace(/^.*[\\/]/, '') });
     } else if (kind !== 'tick') {

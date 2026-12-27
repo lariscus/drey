@@ -128,6 +128,8 @@ export function isSearch({ fill, press, form, besides }: UsePlan, { own }: Pick<
 const placeOf = (to: string): string => to.replace(/^https:\/\//, '');
 
 const MARK_MOST = 100;
+/** An empty hidden value says nothing, but it can be filled later. */
+const isEmpty = ({ kind, value, changed }: Beside): boolean => kind === 'hidden' && value === '' && !changed;
 /** What he would mind most stands first. */
 const ORDER: readonly Beside['kind'][] = ['tick', 'file', 'field', 'hidden'];
 const besideOf = ({ kind, label, value, mark }: Beside): PageBeside => ({
@@ -141,7 +143,7 @@ const besideOf = ({ kind, label, value, mark }: Beside): PageBeside => ({
 export function sendOf(plan: UsePlan, site: string): PageSend {
   const { press, form, besides } = plan;
   const wanted = wantedIn(plan);
-  const also = ORDER.flatMap((kind) => besides.flatMap(({ items }) => items.filter((one) => one.kind === kind).map(besideOf)));
+  const also = ORDER.flatMap((kind) => besides.flatMap(({ items }) => items.filter((one) => one.kind === kind && !isEmpty(one)).map(besideOf)));
   // Without a button of its own a form still has an address, which a script or the Enter key can use.
   const targets = press?.to === undefined ? besides.map(({ to }) => to) : [press.to];
   const to = [...new Set(targets)].filter((one) => one !== site && one !== 'javascript:').map(placeOf);
@@ -171,11 +173,11 @@ function isNamedLike(hidden: string, { label, names = [] }: Control): boolean {
   return [label, ...names].map(letters).some((one) => one.length >= 3 && name.length >= 3 && (name.includes(one) || one.includes(name)));
 }
 
-/** Whether a hidden value only follows the one field it was a copy of already when he was asked. */
+/** Whether a hidden value only follows the one field it is named after, and was a copy of it, or empty, when he was asked. */
 function isCopy(before: Beside, value: string, plan: UsePlan, form: number): boolean {
   const wanted = wantedIn(plan);
   const fields = plan.form.filter((field) => field.form === form && isNamedLike(before.id.replace(/ \d+$/, ''), field));
-  return before.kind === 'hidden' && fields.length === 1 && fields[0]!.now === before.value && wanted.get(fields[0]!.id) === value;
+  return before.kind === 'hidden' && fields.length === 1 && (before.value === '' || fields[0]!.now === before.value) && wanted.get(fields[0]!.id) === value;
 }
 
 /** What goes along unseen is what he read; only a mark may have become another mark. */
