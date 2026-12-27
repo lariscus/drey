@@ -83,9 +83,7 @@ async function setUp(page: Page): Promise<void> {
 }
 
 test('a pause sends, the answer is read, and the microphone goes on again', async ({ page, electronApp }, testInfo) => {
-  if (process.platform !== 'win32') {
-    return; // no recognition there
-  }
+  test.skip(process.platform !== 'win32', 'the speech recognition is for Windows');
   const [recognizer, model] = [testInfo.outputPath('recognizer.cjs'), testInfo.outputPath('model')];
   fs.writeFileSync(recognizer, FAKE_RECOGNIZER);
   await writeFakeModel(model);
