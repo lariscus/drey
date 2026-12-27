@@ -57,7 +57,6 @@ test.afterAll(async () => {
   await new Promise((resolve) => site.close(resolve));
 });
 test.use({ launchEnv: { DREY_E2E_WEB_SITES: `fjord-pictures.example:${SITE_PORT}` }, seedVault: { [NOTE]: TEXT }, appConfig: config('dark') });
-test.afterEach(() => { if (OUT !== '') fs.writeFileSync(path.join(OUT, 'requests.json'), JSON.stringify(model.requests.map(({ messages }) => messages.at(-1)), null, 1)); });
 test.beforeEach(({ userDataDir }) => {
   fs.writeFileSync(path.join(userDataDir, 'model-sight.json'), JSON.stringify({ [`openai-compat|${BASE}|qwen3-8b:cloud`]: { sees: true, at: Date.now() } }));
   visited.length = 0;

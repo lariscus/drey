@@ -146,7 +146,8 @@ export async function insertPicture(ctx: WriteContext, port: PictureInsert, args
   return written(ctx, { vault, path }, { picture, question, heading: args['heading'] });
 }
 
-const attachmentOf = (note: string): string => `${note.slice(0, note.lastIndexOf('/') + 1)}attachments/picture.jpg`;
+/** Whether the folder takes a file. Without an ending: the deny list keeps a model's text out of picture files, and this one is drawn by Drey. */
+const attachmentOf = (note: string): string => `${note.slice(0, note.lastIndexOf('/') + 1)}attachments/picture`;
 
 /** The picture beside the note, then the note: he may have typed since he was asked, so its place is looked up again. */
 async function written(

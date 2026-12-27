@@ -21,7 +21,7 @@ function nextHop(response: Response, current: URL, origin: URL, redirects: numbe
   } catch {
     return `Error: ${current.href} redirected to an invalid URL.`;
   }
-  return next.protocol === 'http:' || next.protocol === 'https:' ? next : `Error: the redirect to ${location} is not an http(s) URL — nothing was fetched.`;
+  return next.protocol === 'http:' || next.protocol === 'https:' ? next : `Error: the redirect to ${location} is not an http(s) URL, so nothing was fetched.`;
 }
 
 export interface FollowRun {

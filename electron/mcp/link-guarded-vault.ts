@@ -144,7 +144,7 @@ export class LinkGuardedVault implements ToolVault, RenameVault {
   }
 
   async saveAsset(bytes: Uint8Array, ext: string, noteRelPath: string, vaultId?: string): Promise<string> {
-    await assertLandsInside(this.vault, `${noteRelPath.slice(0, noteRelPath.lastIndexOf('/') + 1)}attachments/picture.${ext}`, vaultId);
+    await this.assertMayWrite(`${noteRelPath.slice(0, noteRelPath.lastIndexOf('/') + 1)}attachments/picture.${ext}`, vaultId);
     return this.vault.saveAsset(bytes, ext, noteRelPath, vaultId);
   }
 
