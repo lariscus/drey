@@ -41,12 +41,14 @@ Three 32 bit little endian numbers, *kind*, *id*, *length*, then *length* bytes.
 | 2 sound | 16 bit little endian samples, mono, 24,000 a second |
 | 3 end | None. Everything of this sentence has been sent |
 | 4 stopped | None. No more sound of this sentence comes |
-| 5 failed | One word: `device` or `model` with id 0, and the program ends; `request`, `voice`, `busy` or `speech` for one sentence |
+| 5 failed | One word: `device` or `model` with id 0, and the program ends; `request`, `voice`, `busy`, `speech` or `endless` for one sentence |
 
-Every sentence gets exactly one of 3, 4 and 5.
+Every sentence gets exactly one of 3, 4 and 5. `endless` comes behind its sound: the model may take 75 steps and 3 more
+for each byte of the text, 2,048 at most, a step being 80 ms of sound, and found no end within them.
 
 ## How it is built
 
 `.github/workflows/voice-program.yml` builds it on GitHub: by hand (*Run workflow*), or by a push to a branch whose
 name begins with `qwentts-build`. It clones qwentts.cpp at a fixed commit, adds one line to its `CMakeLists.txt` that
-takes in `drey-voice.cmake`, builds one file without a runtime of Microsoft's and without OpenMP, and checks it.
+takes in `drey-voice.cmake`, builds one file without a runtime of Microsoft's and without OpenMP, and checks it. The
+file needs a processor with AVX2, FMA, F16C and BMI2, which is what ggml builds for when it is not told otherwise.
