@@ -48,15 +48,24 @@ interface Run {
 }
 
 export class Listening {
-  private run: Run | null = null;
-  private last = 0;
+  /** The one that listens, and those whose last words are still to come. */
+  private readonly runs = new Map<number, Run>();
 
-  constructor(private readonly deps: ListeningDeps) {}
+  /** `last`: the numbers go on from there. Those of a page that was loaded again are others than before. */
+  constructor(
+    private readonly deps: ListeningDeps,
+    private last = Date.now(),
+  ) {}
+
+  /** Whether a run waits for words. */
+  get open(): boolean {
+    return this.runs.size > 0;
+  }
 
   start(on: DictationListener): { finish(): void } {
     this.finish();
     const run: Run = { no: ++this.last, on, microphone: null, closing: false, reason: null, text: '', loud: 0, silence: null };
-    this.run = run;
+    this.runs.set(run.no, run);
     void this.deps.listen(run.no).then(
       (answer) => (answer.kind === 'refused' ? this.refuse(run, this.deps.words.fault(answer.fault)) : undefined),
       () => this.refuse(run, this.deps.words.fault('blocked')),
@@ -66,20 +75,18 @@ export class Listening {
 
   /** Ends the microphone, whoever dictates. */
   finish(): void {
-    if (this.run !== null) {
-      this.close(this.run);
-    }
+    this.runs.forEach((run) => this.close(run));
   }
 
   /** The main side tells of the run. */
   heard(word: HeardWord): void {
-    const { run } = this;
-    if (run === null || run.no !== word.run) {
+    const run = this.runs.get(word.run);
+    if (run === undefined) {
       return;
     }
     switch (word.kind) {
       case 'ready':
-        void this.open(run);
+        void this.record(run);
         return;
       case 'words':
         this.write(run, word.text);
@@ -93,13 +100,13 @@ export class Listening {
     }
   }
 
-  private async open(run: Run): Promise<void> {
+  private async record(run: Run): Promise<void> {
     if (run.closing) {
       return;
     }
     try {
       const microphone = await this.deps.open({ heard: (samples) => this.sound(run, samples), lost: () => this.lose(run) });
-      if (this.run !== run || run.closing || !this.deps.visible()) {
+      if (!this.runs.has(run.no) || run.closing || !this.deps.visible()) {
         microphone.close();
         this.close(run);
         return;
@@ -159,7 +166,7 @@ export class Listening {
 
   /** The microphone goes off now; what was heard is still written down. */
   private close(run: Run): void {
-    if (this.run !== run || run.closing) {
+    if (!this.runs.has(run.no) || run.closing) {
       return;
     }
     run.closing = true;
@@ -188,8 +195,7 @@ export class Listening {
   }
 
   private end(run: Run, end: DictationEnd): void {
-    if (this.run === run) {
-      this.run = null;
+    if (this.runs.delete(run.no)) {
       this.release(run);
       run.on.ended(end);
     }

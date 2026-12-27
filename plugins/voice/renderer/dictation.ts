@@ -41,7 +41,7 @@ export function offerDictation(api: DreyPluginApi, voice: Voice): () => void {
     start: (on) => {
       // The microphone would hear the voice.
       voice.hush(true);
-      return listening.start({ ...on, ended: (end) => (voice.hush(false), on.ended(end)) });
+      return listening.start({ ...on, ended: (end) => (voice.hush(listening.open), on.ended(end)) });
     },
   };
   api.conversations.registerDictation(source);

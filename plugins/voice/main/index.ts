@@ -167,15 +167,15 @@ const plugin: MainPluginModule = {
     ctx.app.onWillQuit(() => {
       voice.stop();
       void languages.cancel();
+      void recognizer.close();
       void recognition.cancel();
-      void recognizer.end();
     });
   },
   async deactivate() {
     forget?.();
     const closing = opened;
     opened = forget = null;
-    await Promise.all([closing?.voice.end(), closing?.recognition.cancel(), closing?.recognizer.end()]);
+    await Promise.all([closing?.recognizer.close(), closing?.voice.end(), closing?.recognition.cancel()]);
   },
 };
 

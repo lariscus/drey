@@ -24,7 +24,7 @@ function listens(open: 'opens' | 'missing' = 'opens') {
     finish,
     visible: () => visible,
     words: { fault: (fault) => fault, noMicrophone: 'no microphone', notOpened: 'not opened', silence: () => void said.push('silence'), broken: () => void said.push('broken'), failed: (reason) => void said.push(reason) },
-  });
+  }, 0);
   const run = listening.start({ state: (state) => void told.push(state), level: () => undefined, words: (text) => void told.push({ text }), ended: (end: DictationEnd) => void told.push(end) });
   const settled = (): Promise<unknown> => vi.advanceTimersByTimeAsync(0);
   const ready = async (): Promise<void> => {
@@ -80,6 +80,16 @@ describe('the microphone', () => {
   });
 });
 
+it('gives the run before its last words and its end when the next one begins', async () => {
+  const { listening, ready, told } = listens();
+  await ready();
+  const next: unknown[] = [];
+  listening.start({ state: () => undefined, level: () => undefined, words: () => undefined, ended: (end) => void next.push(end) });
+  listening.heard({ run: 1, kind: 'finished', text: 'Hello.' });
+  expect(told.slice(-3)).toEqual(['closing', { text: 'Hello.' }, { kind: 'finished' }]);
+  expect([next, listening.open]).toEqual([[], true]);
+});
+
 it('writes the last words down after the press', async () => {
   const { listening, run, ready, told, finish } = listens();
   await ready();
@@ -117,4 +127,16 @@ it('says when there was sound and no word', async () => {
   expect(told).toEqual(['listening', 'unheard']);
   listening.heard({ run: 1, kind: 'words', text: 'Yes' });
   expect(told.slice(2)).toEqual(['listening', { text: 'Yes' }]);
+});
+
+it('gives its runs other numbers than the page had before it was loaded again', async () => {
+  vi.setSystemTime(1_000_000);
+  const numbers: number[] = [];
+  const page = (): Listening =>
+    new Listening({ open: () => Promise.reject(new Error()), listen: (run) => (numbers.push(run), Promise.resolve({ kind: 'ok' })), hear: vi.fn(), finish: vi.fn(), visible: () => true, words: { fault: (fault) => fault, noMicrophone: '', notOpened: '', silence: vi.fn(), broken: vi.fn(), failed: vi.fn() } });
+  const on = { state: vi.fn(), level: vi.fn(), words: vi.fn(), ended: vi.fn() };
+  page().start(on);
+  await vi.advanceTimersByTimeAsync(1_000);
+  page().start(on);
+  expect(new Set(numbers).size).toBe(2);
 });

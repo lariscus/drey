@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -84,4 +84,59 @@ it('says so when there is no room for the unpacked files too', async () => {
   expect(await recognition.install()).toBe('ended');
   expect(await recognition.state()).toMatchObject({ fault: { kind: 'space' } });
   expect(hosts.asked).toEqual([]);
+});
+
+/** As Windows does for a library another program has loaded: it can be renamed, not opened for writing and not deleted. */
+const loaded = vi.hoisted(() => ({ name: null as string | null }));
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof import('node:fs/promises')>();
+  const refuse = (file: unknown): void => {
+    if (loaded.name !== null && String(file).endsWith(loaded.name)) {
+      throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+    }
+  };
+  return {
+    ...real,
+    open: async (file: string, flags?: string) => (refuse(flags === 'r+' ? file : ''), real.open(file, flags)),
+    rm: async (file: string, options?: object) => {
+      const inside = await real.readdir(file, { recursive: true }).catch(() => []);
+      [file, ...inside].forEach(refuse);
+      return real.rm(file, options);
+    },
+  };
+});
+afterEach(() => void (loaded.name = null));
+
+it('is removed or replaced whole or not at all while another Drey listens with it', async () => {
+  const recognition = open();
+  await recognition.install();
+  loaded.name = 'onnxruntime.dll';
+  expect(await recognition.remove()).toBe('busy');
+  expect([await tree(), await recognition.ready()]).toEqual([NAMES, { folder: path.join(root, 'listening', '1') }]);
+  await writeFile(path.join(root, 'listening', '1', 'tokens.txt'), 'cut');
+  const unpacks = vi.fn(() => Promise.resolve());
+  expect(await open({ unpack: unpacks }).install()).toBe('busy');
+  expect(unpacks).not.toHaveBeenCalled();
+});
+
+it('says so when another Drey still uses what an earlier try left behind', async () => {
+  await open().install();
+  await rename(path.join(root, 'listening'), path.join(root, 'listening.leaving'));
+  loaded.name = 'onnxruntime.dll';
+  const recognition = open();
+  expect(await recognition.install()).toBe('busy');
+  expect(await recognition.state()).toMatchObject({ state: 'none', fault: null });
+});
+
+it('starts nothing when it is cancelled while the files get their place', async () => {
+  const recognition = open();
+  const steps = recognition as unknown as { place(...args: unknown[]): Promise<void> };
+  const place = steps.place.bind(recognition);
+  steps.place = async (...args) => {
+    await place(...args);
+    void recognition.cancel();
+  };
+  expect(await recognition.install()).toBe('ended');
+  expect(await tree()).toEqual(NAMES);
+  expect(starts).not.toHaveBeenCalled();
 });

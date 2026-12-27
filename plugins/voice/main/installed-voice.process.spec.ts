@@ -61,6 +61,21 @@ it('ends the voice before a language is removed', async () => {
   expect(await service.setup()).toMatchObject({ fault: 'no_voice', languages: { de: { state: 'none' } } });
 });
 
+it('removes nothing while another Drey speaks with it', async () => {
+  await service.install('de');
+  const other = new SpeechProgram();
+  const languages = new Languages({ list, places, loader: new FileLoader(hosts.ask, list.hosts), starts: () => Promise.resolve(true), changed: () => undefined });
+  const another = new VoiceService({ store: new ChoiceStore(root), program: other, languages, list, recognition: noRecognition, installable: true });
+  const { said } = await new Promise<{ said: Promise<unknown> }>((resolve) => {
+    const said = another.speak('hang', 'de', () => resolve({ said }));
+  });
+  expect(await service.remove('de')).toBe('busy');
+  expect(await service.setup()).toMatchObject({ fault: null, languages: { de: { state: 'installed' } } });
+  await another.end();
+  await said;
+  expect(await service.remove('de')).toBe('ended');
+});
+
 it('does not end the first start of the program when the other language is removed', async () => {
   await service.install('de');
   const { fits } = SpeechProgram.prototype;

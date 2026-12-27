@@ -13,7 +13,7 @@ import { faultOf, NoRoom, ofProgram, Refused, SPARE } from './install-faults';
 import { OneDrey } from './one-drey';
 import { unpackProgram } from './program-file';
 import { bytesOf, type ListedFile, type VoiceList } from './voice-list';
-import type { VoicePlaces } from './voice-places';
+import { busyOr, InUse, type VoicePlaces } from './voice-places';
 
 export interface LanguagesDeps {
   readonly list: VoiceList;
@@ -127,13 +127,19 @@ export class Languages {
     await this.work?.ended.catch(() => undefined);
   }
 
-  async discard(language: SpokenLanguage): Promise<InstallEnd> {
+  discard(language: SpokenLanguage): Promise<InstallEnd> {
     return this.clear(language, () => this.deps.places.discard(language));
   }
 
   /** The caller has ended every sentence before. The program goes with the last language. */
   async remove(language: SpokenLanguage): Promise<InstallEnd> {
-    return this.clear(language, () => this.deps.places.removeLanguage(language));
+    const { places } = this.deps;
+    return this.clear(language, async () => {
+      if (this.work === null && !(await places.holdsLanguages(language))) {
+        await places.assertProgramFree();
+      }
+      await places.removeLanguage(language);
+    });
   }
 
   private async clear(language: SpokenLanguage, drop: () => Promise<void>): Promise<InstallEnd> {
@@ -147,6 +153,8 @@ export class Languages {
         await this.dropUnusedProgram();
         return 'ended';
       });
+    } catch (error) {
+      return busyOr(error);
     } finally {
       this.deps.changed();
     }
@@ -165,8 +173,8 @@ export class Languages {
       await this.place(work, signal);
       return 'installed';
     } catch (error) {
-      if (signal.aborted) {
-        return 'ended';
+      if (signal.aborted || error instanceof InUse) {
+        return signal.aborted ? 'ended' : 'busy';
       }
       const fault = await faultOf(error, this.deps.places.root, async () => ({ free: await this.free(), needed: bytesOf(work.files) - (await this.have(work.language, work.files)) + SPARE }));
       if (fault === null) {

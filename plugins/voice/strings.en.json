@@ -60,7 +60,7 @@
   "voice.languages.blocked": "The files are right, but the program could not be started.",
   "voice.languages.exchanged": "The speech program is no longer the file Drey installed and was not started. Try again downloads {program} MB from github.com.",
   "voice.languages.missing": "The speech program is missing. Try again downloads {program} MB from github.com.",
-  "voice.languages.busy": "Another Drey on this computer is changing the voices. Try again when it is done.",
+  "voice.languages.busy": "Another Drey on this computer is using the voices. Try again when it is done.",
   "voice.languages.unavailable": "Not available on this system yet",
   "voice.languages.wait": "Wait until {language} is downloaded.",
   "voice.languages.remove.ask": "Remove {language}? Its {size} MB are deleted from this computer.",

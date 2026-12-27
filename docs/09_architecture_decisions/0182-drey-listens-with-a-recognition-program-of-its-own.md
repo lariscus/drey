@@ -23,8 +23,8 @@ its model it takes 0.8 to 1.1 GB of memory there.
 
 **Must**
 
-- The sound stays in the memory of this computer. No file, no log and no other program gets it, nor the
-  words that were recognized.
+- The sound stays in the memory of this computer. No file, no log and no other program gets it. The
+  recognized words go into the message field and no log.
 - The microphone is open only after a press and only while a sign in the window says so.
 - Nothing from a file that was not checked is ever started.
 
@@ -59,14 +59,17 @@ Recommended: A. The recognition is loaded in a process of its own, as the shells
 2. The library is loaded in the recognizer's process and nowhere else. That process gets a small
    environment, and what it writes to its outputs is not read. It ends five minutes after the last sound.
 3. The window opens the microphone, and hands the sound to the main process, which hands it on to the
-   recognizer. It lies in memory until it is recognized. Neither sound nor words are logged.
-4. The base answers every request of its pages for a permission. The microphone is granted to the main
+   recognizer. It lies in memory until it is recognized. Neither sound nor words are logged. Words that
+   were not sent yet are a draft like typed ones, which the window keeps in its own store on the disk.
+4. Drey answers every request of its pages for a permission. The microphone is granted to the main
    window's own page alone, without a camera, and only between the press and the end of a dictation. The
    clipboard, the notices of the system and a video over the whole screen stay granted to Drey's own pages.
-   Everything else is refused. The pages of the Browser panel keep the rules of their own.
+   Everything else is refused. The window of Drey Service, a program of its own, gets nothing at all. The
+   pages of the Browser panel keep the rules of their own.
 5. When a dictation ends, however it ends, the microphone is given back to the system and not only muted.
    It ends by a press, `Esc`, typing, another chat, a hidden window, a locked computer, a minute without a
-   word, a lost microphone, or the end of the recognition or of the plugin.
+   word, a lost microphone, or the end of the recognition or of the plugin. A recognition that gives no
+   sign for ten seconds after that is ended, so that a stuck one does not hold the next dictation.
 6. A plugin offers a recognition (`conversations.registerDictation`), and the message field draws its state
    and writes its words. The plugin never sees the field. Without an installed recognition the microphone
    presses `Win+H` as before.

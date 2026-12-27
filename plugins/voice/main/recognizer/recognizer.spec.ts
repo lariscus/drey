@@ -4,7 +4,7 @@ import { RecognizerCore } from './recognizer-core';
 import type { RecognizerNotice } from './recognizer-words';
 
 /** A recognizer whose process lives here and "hears" a word per sample. */
-function scripted() {
+function scripted(stuck: 'load' | 'finish' | null = null) {
   const processes: { killed: boolean; exit(): void }[] = [];
   const start = () => {
     let tell = (_notice: RecognizerNotice): void => undefined;
@@ -22,7 +22,7 @@ function scripted() {
     const process = { killed: false, exit: () => gone() };
     processes.push(process);
     return {
-      post: (command: Parameters<RecognizerCore['handle']>[0]) => queueMicrotask(() => (process.killed ? undefined : core.handle(command))),
+      post: (command: Parameters<RecognizerCore['handle']>[0]) => queueMicrotask(() => (process.killed || stuck === 'load' || command.type === stuck ? undefined : core.handle(command))),
       onNotice: (listener: (notice: RecognizerNotice) => void) => (tell = listener),
       onExit: (listener: () => void) => (gone = listener),
       kill: () => ((process.killed = true), queueMicrotask(() => gone())),
@@ -88,4 +88,39 @@ it('gives the memory back five minutes after the last sound', async () => {
   expect(processes[0]!.killed).toBe(false);
   await vi.advanceTimersByTimeAsync(61_000);
   expect(processes[0]!.killed).toBe(true);
+});
+
+it('ends as broken when the last words do not come, and not while words still do', async () => {
+  const { start, processes } = scripted('finish');
+  const recognizer = new Recognizer(start);
+  const one = listener();
+  const run = recognizer.begin('folder', 'auto', one);
+  await settled();
+  recognizer.finish(run);
+  await vi.advanceTimersByTimeAsync(9_000);
+  recognizer.hear(run, Float32Array.of(1));
+  await vi.advanceTimersByTimeAsync(9_000);
+  expect([one.heard, processes[0]!.killed]).toEqual([['ready', 'w1'], false]);
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect([one.heard.at(-1), processes[0]!.killed]).toEqual([{ failed: true }, true]);
+});
+
+it('gives up a program that does not load within ninety seconds', async () => {
+  const { start, processes } = scripted('load');
+  const one = listener();
+  new Recognizer(start).begin('folder', 'auto', one);
+  await vi.advanceTimersByTimeAsync(89_000);
+  expect(one.heard).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect([one.heard, processes[0]!.killed]).toEqual([[{ failed: false }], true]);
+});
+
+it('starts no program after it was closed', async () => {
+  const { start, processes } = scripted();
+  const recognizer = new Recognizer(start);
+  await recognizer.close();
+  const one = listener();
+  recognizer.begin('folder', 'auto', one);
+  expect(await recognizer.starts('folder')).toBe(false);
+  expect([one.heard, processes]).toEqual([[{ failed: true }], []]);
 });

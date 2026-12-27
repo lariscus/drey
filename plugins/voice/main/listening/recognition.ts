@@ -12,7 +12,7 @@ import { faultOf, NoRoom, ofProgram, Refused, SPARE, type ProgramFault } from '.
 import { OneDrey } from '../one-drey';
 import type { UnpackTask } from '../unpack/unpack-thread';
 import { bytesOf } from '../voice-list';
-import { away, drop, make, sweep } from '../voice-places';
+import { assertFree, away, busyOr, drop, InUse, make, sweep } from '../voice-places';
 import type { ListedArchive, RecognitionList } from './recognition-list';
 
 export interface RecognitionDeps {
@@ -45,8 +45,6 @@ const freeIn = async (folder: string): Promise<number> => {
   const { bavail, bsize } = await statfs(folder);
   return bavail * bsize;
 };
-/** Another program still has a file of the folder. */
-const HELD: readonly unknown[] = ['EPERM', 'EBUSY', 'EACCES'];
 
 export class Recognition {
   private work: Work | null = null;
@@ -157,10 +155,7 @@ export class Recognition {
         return 'ended';
       });
     } catch (error) {
-      if (HELD.includes((error as NodeJS.ErrnoException).code)) {
-        return 'busy'; // another Drey listens with it
-      }
-      throw error;
+      return busyOr(error);
     } finally {
       this.deps.changed();
     }
@@ -176,11 +171,12 @@ export class Recognition {
         await this.load(work, signal);
         await this.place(work, signal);
       }
+      signal.throwIfAborted();
       await this.start();
       return 'installed';
     } catch (error) {
-      if (signal.aborted) {
-        return 'ended';
+      if (signal.aborted || error instanceof InUse) {
+        return signal.aborted ? 'ended' : 'busy';
       }
       const fault = await faultOf(error, this.deps.root, async () => ({ free: await this.free(), needed: await this.needed() }));
       if (fault === null) {
@@ -206,6 +202,7 @@ export class Recognition {
     Object.assign(work, { step: 'unpacking', total: bytesOf(this.entries()) });
     this.heard(work, 0);
     await this.deps.halt();
+    await assertFree(this.folder);
     await make(this.folder, async (folder) => {
       for (const archive of this.archives()) {
         await this.deps.unpack({ archive, from: this.part(archive), folder }, (bytes) => this.heard(work, work.have + bytes), signal).catch((error: NodeJS.ErrnoException) => {
