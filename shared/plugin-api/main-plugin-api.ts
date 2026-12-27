@@ -53,6 +53,7 @@ import type { PluginManifest } from './manifest';
 import type { I18n, StandingNames } from '../i18n';
 import type { PluginServiceApi } from './plugin-service';
 import type { NotesAccess, NotesFolderReader, NotesFolders } from './service-part';
+import type { AskForPicture } from './web-pictures';
 import type { MainWebTabsApi, WebTabChat } from './web-tabs';
 import type { NoteHistoryPlace, RegisteredWorkspace } from './workspace-types';
 
@@ -573,6 +574,12 @@ export interface MainChatOptions {
    * wrote, for only addresses in them are open to it after that. `page` hears what becomes of each; the page of a call is told between the call's `start` and `end`.
    */
   readonly webTabs?: WebTabChat;
+  /**
+   * SDK 1.258 (ADR-0190): shows the owner a picture of the web before it goes into a note, and answers what he pressed. With
+   * `webTabs` and `vaultToolsChanges: 'write'` the call then offers `vault_insert_picture`. Told between the call's `start`
+   * and `end`; a true lets Drey write what the question shows, and nothing asks him again.
+   */
+  readonly askForPicture?: AskForPicture;
   /**
    * SDK 1.182 (milestone 937, M3): asked before each call of an EXTERNAL tool (`web_search`,
    * `web_fetch`, an MCP server's tool) runs; a string is the refusal the model reads in place of the call's result,

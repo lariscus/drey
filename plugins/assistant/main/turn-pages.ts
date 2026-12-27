@@ -12,6 +12,11 @@ export class TurnPages {
     }
   }
 
+  /** The call that runs; null before the first one. */
+  running(): ToolCallEvent | null {
+    return this.calls.at(-1)?.event ?? null;
+  }
+
   /** The call that runs has this page now; null before the first call. */
   at(page: WebTabPage): ToolCallEvent | null {
     const call = this.calls.at(-1);

@@ -77,6 +77,7 @@ const WEB: WebPages = {
   pages: { fetch: async () => 'a page', open: async () => 'a page', use: async () => 'a page', askOwner: async () => 'a page', hasTabs: true },
   own: { list: async (chat) => (chat === undefined ? { text: 'Error: none', sent: false } : { text: 'My trip', sent: true }), read: async () => ({ text: '', sent: false }) },
   known: new KnownAddresses(),
+  pictures: { find: () => 'Error: none', show: async () => '', fetched: () => null },
 };
 
 describe('a conversation that read one of the owner’s own tabs', () => {

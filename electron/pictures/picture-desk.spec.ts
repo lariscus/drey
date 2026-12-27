@@ -100,6 +100,7 @@ describe('the pictures a model was shown', () => {
   };
   const maker: PictureMaker = {
     picture: async (source) => ({ kind: 'made', picture: pictureOf(...((await source()) ?? [])) }),
+    kept: async (source) => ({ kind: 'made', picture: pictureOf(...((await source()) ?? []), 0) }),
     pages: async (source, { from, count }) => {
       const bytes = [...((await source()) ?? [])];
       return { kind: 'made', count: 9, pictures: Array.from({ length: count }, (_, at) => pictureOf(...bytes, from + at)) };
@@ -114,8 +115,8 @@ describe('the pictures a model was shown', () => {
     const looked = again();
     const made = await looked.picture(from(1));
     const hash = made.kind === 'made' ? made.picture.hash : '';
-    expect([[...(await looked.bytes(hash, at))!], read]).toEqual([[1], []]);
-    expect([[...(await again().bytes(hash, at))!], read]).toEqual([[1], ['a.png']]);
+    expect([[...(await looked.bytes(hash, at))!.bytes], read]).toEqual([[1], []]);
+    expect([[...(await again().bytes(hash, at))!.bytes], read]).toEqual([[1], ['a.png']]);
     onDisk = new Uint8Array([2]);
     expect(await again().bytes(hash, at)).toBeNull();
   });
@@ -124,8 +125,17 @@ describe('the pictures a model was shown', () => {
     const made = await new LookedPictures(maker, async () => null).pages(from(1), { from: 3, count: 2 });
     const hash = made.kind === 'made' ? made.pictures[1]!.hash : '';
     const later = new LookedPictures(maker, async () => new Uint8Array([1]));
-    expect([...(await later.bytes(hash, { vaultId: 'v', path: 'a.pdf', page: 4 }))!]).toEqual([1, 4]);
+    expect([...(await later.bytes(hash, { vaultId: 'v', path: 'a.pdf', page: 4 }))!.bytes]).toEqual([1, 4]);
     expect(await later.bytes('0'.repeat(32), { vaultId: 'v', path: 'a.pdf', page: 3 })).toBeNull();
+  });
+
+  it('hold one to be kept only once the window has to show it, with what it is', async () => {
+    const looked = new LookedPictures(maker, async () => null);
+    const made = await looked.kept(from(1));
+    const picture = made.kind === 'made' ? { ...made.picture, attachment: { ...made.picture.attachment, mediaType: 'image/png' } } : null;
+    expect(await looked.bytes(picture!.hash, at)).toBeNull();
+    looked.show(picture!);
+    expect(await looked.bytes(picture!.hash, at)).toMatchObject({ mediaType: 'image/png' });
   });
 
   it('say nothing where the file is gone', async () => {

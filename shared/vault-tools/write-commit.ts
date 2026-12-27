@@ -2,7 +2,8 @@
  * One change of `vault_edit` / `vault_write` (ADR-0071): refuses what is refused anyway, then asks where the write
  * rule, ADR-0141's rule 3 or text from others (ADR-0152) says so — never twice, never before a refusal — applies and announces.
  */
-import { reviewSidecarPathFor } from '../review';
+import { linkedPictures } from '../drawn-pictures';
+import { canCarryReview, reviewSidecarPathFor } from '../review';
 import { currentText, type CurrentText } from './current-text';
 import { keepRecord, recordsChange, type KeptRecord } from './diagram-record';
 import { nobodyToAsk } from './foreign';
@@ -44,6 +45,9 @@ async function confirmChange(
 function whyAfter(why: string | undefined, foreign: readonly string[]): string | undefined {
   return foreign.length === 0 || (why ?? '').trim() === '' ? why : `${why!.trim()}\n\n(Read before this: text from others, ${foreign.join(', ')}.)`;
 }
+
+/** The model reads it, or its next edit looks for an image that is none. */
+const LINKED = ' A picture of the web was written as a plain link, for the note would fetch it from its site whenever it is opened.';
 
 type FileNow = CurrentText | null;
 
@@ -219,13 +223,19 @@ export async function commit(
   vault: ScopedVault,
   path: string,
   read: FileNow,
-  after: string,
+  wanted: string,
   mode: 'overwrite' | 'append',
   wholeFile = false,
   why?: string,
 ): Promise<McpToolResult | string> {
   let file = read;
   const before = file?.text ?? '';
+  const allowed = ctx.origin === 'assistant' && canCarryReview(path) ? linkedPictures(before, wanted) : { text: wanted };
+  if ('refused' in allowed) {
+    return fail(`Error: nothing was written into ${path}: ${allowed.refused}`);
+  }
+  const after = allowed.text;
+  const linked = after === wanted ? '' : LINKED;
   const rule = ruleFor(ctx, vault, path);
   if (rule === 'off') {
     return fail(WRITES_OFF);
@@ -246,7 +256,8 @@ export async function commit(
   // ADR-0176: the place of an errand is not: he pressed it. Of what else its run does, a new note is asked every time.
   const foreign = ctx.atErrand === true ? [] : ctx.scope.foreignSources;
   const creates = ctx.errand !== undefined && file === null;
-  if (asked || creates || (foreign.length > 0 && route.kind === 'write') || (rule === 'confirm' && !unasked)) {
+  const agreed = ctx.agreed === true;
+  if (asked || creates || (foreign.length > 0 && route.kind === 'write' && !agreed) || (rule === 'confirm' && !unasked && !agreed)) {
     const refused = await confirmChange(ctx, vault, { path, before, after, mode }, { privateRead: asked, foreign, creates: file === null });
     if (refused !== null) {
       return refused;
@@ -259,7 +270,8 @@ export async function commit(
     file = now;
   }
   if (route.kind === 'suggest') {
-    return suggestChange(ctx, vault, { path, before, after, why: whyAfter(why, ctx.scope.sourcesForFile) });
+    const waits = await suggestChange(ctx, vault, { path, before, after, why: whyAfter(why, ctx.scope.sourcesForFile) });
+    return typeof waits === 'string' ? waits + linked : waits;
   }
   const done = await apply(ctx, vault, { path, file, after, live: rule === 'live', step: route.step, recorded: route.recorded });
   if ('content' in done) {
@@ -281,5 +293,5 @@ export async function commit(
   }
   const drawn = done.record === undefined || ctx.shown?.places === undefined ? {} : { record: done.record, places: ctx.shown.places };
   ctx.onChange?.({ vaultId: vault.id, path, before, after, ...(done.step === undefined ? drawn : { step: done.step }) });
-  return done.note;
+  return done.note + linked;
 }

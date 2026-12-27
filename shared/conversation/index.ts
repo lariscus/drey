@@ -104,6 +104,7 @@ export type {
   TurnSink,
   TurnSinkEvent,
   TurnStep,
+  WaitingPicture,
 } from './responder';
 export {
   type AdaptedTarget,

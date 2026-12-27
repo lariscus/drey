@@ -1,7 +1,7 @@
 import TurndownService from 'turndown';
 import { TOOL_RESULT_MAX_CHARS, type ToolSpec } from '../../../shared/llm';
 import type { PlainResult, SiteRefusal } from '../../../shared/plugin-api/web-tabs';
-import { fetchBound } from './bound-fetch';
+import { followSites } from './follow-sites';
 import type { PdfReader } from '../../../shared/pdf-text';
 import { addressesIn, linksOf } from './page-links';
 import { pdfPage, type PdfPageRun } from './pdf-page';
@@ -36,11 +36,8 @@ export const WEB_FETCH_SPEC: ToolSpec = {
   },
 };
 
-const FETCH_TIMEOUT_MS = 20_000;
+export const FETCH_TIMEOUT_MS = 20_000;
 const MAX_BYTES = 2 * 1024 * 1024;
-
-/** A manual redirect loop follows at most this many hops before giving up. */
-const MAX_REDIRECTS = 5;
 
 /** The URL a call may fetch, or the reason it may not. */
 export function parseFetchUrl(raw: unknown): URL | { error: string } {
@@ -122,6 +119,8 @@ export interface FetchedPage {
   readonly lacking: PlainResult | null;
   /** The addresses the page names, its own first; absent where none was read. */
   readonly links?: readonly string[];
+  /** The page as it came, and where it was read; absent where it is no HTML. */
+  readonly page?: { readonly address: string; readonly html: string };
   /** Why the decision about sites kept a hop closed. */
   readonly refusal?: SiteRefusal;
 }
@@ -132,24 +131,6 @@ const enough = (text: string): FetchedPage => ({ text, lacking: null });
 export const LITTLE_TEXT = 200;
 /** The page is not there: a browser finds no other. */
 const GONE = new Set([404, 410]);
-
-/** One hop's answer: the next URL to follow, an error text, or `null` when it is no redirect. */
-function nextHop(response: Response, current: URL, origin: URL, redirects: number): URL | string | null {
-  const location = response.status >= 300 && response.status < 400 ? response.headers.get('location') : null;
-  if (location === null) {
-    return null;
-  }
-  if (redirects >= MAX_REDIRECTS) {
-    return `Error: too many redirects from ${origin.href}.`;
-  }
-  let next: URL;
-  try {
-    next = new URL(location, current);
-  } catch {
-    return `Error: ${current.href} redirected to an invalid URL.`;
-  }
-  return next.protocol === 'http:' || next.protocol === 'https:' ? next : `Error: the redirect to ${location} is not an http(s) URL — nothing was fetched.`;
-}
 
 /** The final response as the text the model reads. */
 async function pageText(response: Response, current: URL, maxChars: unknown): Promise<FetchedPage> {
@@ -162,8 +143,9 @@ async function pageText(response: Response, current: URL, maxChars: unknown): Pr
   if (text === null) {
     return enough(`Error: ${current.href} is not a text resource (${type}).`);
   }
-  const little = /html/i.test(type) && text.replace(/^# .*/, '').trim().length < LITTLE_TEXT;
-  return { text: capText(text === '' ? '(empty page)' : text, maxChars), lacking: little ? 'no-text' : null, links: [current.href, ...(/<a\s/i.test(body) ? linksOf(body, current.href) : []), ...addressesIn(text)] };
+  const isPage = /html/i.test(type);
+  const little = isPage && text.replace(/^# .*/, '').trim().length < LITTLE_TEXT;
+  return { text: capText(text === '' ? '(empty page)' : text, maxChars), lacking: little ? 'no-text' : null, links: [current.href, ...(/<a\s/i.test(body) ? linksOf(body, current.href) : []), ...addressesIn(text)], ...(isPage ? { page: { address: current.href, html: body } } : {}) };
 }
 
 /** What one fetch runs with. */
@@ -176,34 +158,15 @@ interface FetchRun {
   readonly pdf?: PdfPageRun;
 }
 
-/** The redirect loop: every hop's address is guarded before anything is fetched from it, and the hop connects to that address. */
+/** The page behind an address, after what redirects to it. */
 async function fetchFollowing(url: URL, run: FetchRun): Promise<FetchedPage> {
-  const { deadline, fetchFn, sites, maxChars } = run;
-  let current = url;
-  for (let redirects = 0; ; redirects++) {
-    const ruling = await sites.check(current.href);
-    if ('refused' in ruling) {
-      return { ...enough(`Error: ${ruling.refused}`), refusal: ruling };
-    }
-    const init: RequestInit = {
-      redirect: 'manual',
-      headers: { Accept: 'text/html,text/plain,application/json;q=0.9,*/*;q=0.5', 'User-Agent': 'Drey' },
-      signal: deadline,
-    };
-    const response = await fetchBound(fetchFn, ruling.pass, init);
-    const hop = nextHop(response, current, url, redirects);
-    if (hop === null) {
-      const pdf = response.ok && run.pdf !== undefined ? await pdfPage(response, current, run.pdf) : null;
-      if (pdf !== null) {
-        return { ...enough(pdf), links: [current.href, ...addressesIn(pdf)] };
-      }
-      return pageText(response, current, maxChars);
-    }
-    if (typeof hop === 'string') {
-      return enough(hop);
-    }
-    current = hop;
+  const followed = await followSites(url, { ...run, accept: 'text/html,text/plain,application/json;q=0.9,*/*;q=0.5' });
+  if ('error' in followed) {
+    return { ...enough(followed.error), ...(followed.refusal === undefined ? {} : { refusal: followed.refusal }) };
   }
+  const { response, at } = followed;
+  const pdf = response.ok && run.pdf !== undefined ? await pdfPage(response, at, run.pdf) : null;
+  return pdf === null ? pageText(response, at, run.maxChars) : { ...enough(pdf), links: [at.href, ...addressesIn(pdf)] };
 }
 
 export interface FetchWith {

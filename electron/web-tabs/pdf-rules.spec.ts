@@ -6,6 +6,7 @@ import type { WebTabChat } from '../../shared/plugin-api/web-tabs';
 import { OWN_TABS_SOURCE } from '../../shared/vault-tools';
 import { AssistantToolbox, type McpClientManager } from '../mcp-client';
 import { KnownAddresses } from './known-addresses';
+import { OpenedPages } from './opened-pages';
 import { PageReading, plainReading } from './page-reading';
 
 /** A PDF of the web is read under the rules of the page it stands for: the list, the mark, and what opens after one of his tabs was read (ADR-0183). */
@@ -32,9 +33,9 @@ beforeEach(() => {
   const list = parseBlockedSites('bank.example');
   const sites = new SiteGate({ lookup: async () => [{ address: '93.184.216.34' }], blocked: async () => list });
   const known = new KnownAddresses();
-  const pages = new PageReading({ check: (address) => sites.check(address), tabs: { reader: null }, plain: plainReading(sites, { read }), known });
+  const pages = new PageReading({ check: (address) => sites.check(address), tabs: { reader: null }, plain: plainReading(sites, { read }), known, opened: new OpenedPages() });
   const own = { list: async () => ({ text: '', sent: false }), read: async () => ({ text: '', sent: false }) };
-  box = new AssistantToolbox(() => config, { toolSpecs: () => [] } as unknown as McpClientManager, async (request) => (asked.push(request), false), { pages, own, known });
+  box = new AssistantToolbox(() => config, { toolSpecs: () => [] } as unknown as McpClientManager, async (request) => (asked.push(request), false), { pages, own, known, pictures: { find: () => 'Error: none', show: async () => '', fetched: () => null } });
 });
 afterEach(() => vi.unstubAllGlobals());
 

@@ -31,6 +31,12 @@ describe('the draft of a new skill', () => {
     expect(ports.made).toHaveBeenCalledWith({ vaultId: 'notes', path: PATH }, []);
   });
 
+  it('holds a picture of the web as a link', async () => {
+    const { files, run } = tool();
+    await run(args({ text: '![a](https://x.example/a.png)' }));
+    expect(files.get(PATH)).toContain('\n[a](https://x.example/a.png)\n');
+  });
+
   it('is asked for after text from others, with the sources, and these stay with the draft', async () => {
     const { ports, run } = tool({ foreign: () => ['example.org'] });
     await run();

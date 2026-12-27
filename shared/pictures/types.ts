@@ -5,6 +5,9 @@ import type { LookRoom } from './look-room';
 /** The long side of a picture on its way to a model: more, and the common models shrink it themselves. */
 export const PICTURE_LONG_SIDE = 1568;
 
+/** The long side of a picture of the web that comes into the vault. */
+export const KEPT_LONG_SIDE = 2560;
+
 /** So many pictures one look shows at most. */
 export const PICTURES_AT_ONCE = 4;
 
@@ -35,6 +38,8 @@ export type PictureMade = { readonly kind: 'made'; readonly picture: MadePicture
 /** Makes the picture of a file. `source` is asked for the bytes when its turn comes; null: the file is too large. */
 export interface PictureMaker {
   picture(source: () => Promise<Uint8Array | null>, signal?: AbortSignal): Promise<PictureMade>;
+  /** The picture as it may stay in the vault: larger, and a PNG where the file is one or a GIF. */
+  kept(source: () => Promise<Uint8Array | null>, signal?: AbortSignal): Promise<PictureMade>;
   /** Pages of a PDF, `count` of them from `from` on (counted from 1); none where it ends before. */
   pages(source: () => Promise<Uint8Array | null>, asked: { readonly from: number; readonly count: number }, signal?: AbortSignal): Promise<PagesMade>;
 }

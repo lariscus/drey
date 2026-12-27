@@ -17,6 +17,7 @@ const ALL: Required<NonNullable<ChatCallOptions>> = {
   vaultToolsErrand: { vaultId: 'v', path: 'a.md', line: '!fennek x', at: 0, nth: 0, of: 1 },
   onVaultChange: noop,
   externalTools: true,
+  askForPicture: async () => false,
   webTabs: { chat: 'chats/a.md', page: noop, typed: () => [] },
   repoTools: true,
   finalTools: ['build'],

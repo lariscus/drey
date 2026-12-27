@@ -98,6 +98,13 @@ describe('accepting a proposal', () => {
     expect(await w.steps.list(at)).toHaveLength(3);
   });
 
+  it('writes a picture of the web as a link, also where one part of a proposal lays it open', async () => {
+    const hidden = NOTE.replace('Our trips.', '`![a](https://x.example/a.png)`');
+    const w = opened(hidden);
+    await w.steps.accept({ ...at, before: hidden, edits: [edit('`!', '!', hidden), edit(')`', ')', hidden)] });
+    expect(w.onDisk('trips.md')).toBe(NOTE.replace('Our trips.', '[a](https://x.example/a.png)'));
+  });
+
   it('refuses edits that do not fit the text: out of range, no whole numbers, out of order, one over the other', async () => {
     const w = opened();
     const one = { from: 2, to: 7, insert: 'ONE' };

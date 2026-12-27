@@ -143,6 +143,15 @@ export class LinkGuardedVault implements ToolVault, RenameVault {
     }
   }
 
+  async saveAsset(bytes: Uint8Array, ext: string, noteRelPath: string, vaultId?: string): Promise<string> {
+    await this.assertMayWrite(`${noteRelPath.slice(0, noteRelPath.lastIndexOf('/') + 1)}attachments/picture.${ext}`, vaultId);
+    return this.vault.saveAsset(bytes, ext, noteRelPath, vaultId);
+  }
+
+  dropAsset(stored: string, noteRelPath: string, vaultId?: string): Promise<void> {
+    return this.vault.dropAsset(stored, noteRelPath, vaultId);
+  }
+
   async deleteEntry(relativePath: string, vaultId?: string): Promise<{ trashed: boolean }> {
     await assertLandsInside(this.vault, relativePath, vaultId);
     return this.vault.deleteEntry(relativePath, vaultId);

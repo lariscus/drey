@@ -1573,6 +1573,21 @@ larger than 50 MB or 64 million points is not opened.
 - It looks again when a later question needs the picture.
 - Compare numbers and names with the picture: a model can misread them.
 
+**A picture of a web page.** With the globe on, the Assistant can put a picture of a page it
+opened into a note: *Put the evening photo from that page under Monday.* A card shows the
+picture, its page, its author and its licence as far as the page names them, the day and the place.
+*Insert* writes it; *Cancel* leaves the note as it is.
+
+- The picture is saved in `attachments` beside the note, at most 2,560 points long. Under it
+  stand the caption, the author, the page, the licence and the day.
+- Whether you may use a picture, Drey cannot say. *Licence not stated on the page* means that
+  the page names none, or that the Assistant found none.
+- PNG, JPEG, GIF (its first picture) and WebP can be inserted, SVG and AVIF cannot.
+- Undo in the note takes the picture out; its file stays in `attachments`.
+- An image that lies in the web and that the Assistant writes into a note becomes a link, so
+  that no site hears of it when you open the note. A Mermaid diagram that
+  would load something from the web is not written.
+
 ### 3D models
 
 `.glb`, `.gltf`, `.obj`, `.stl` and `.fbx` files open in a 3D view: drag to turn,

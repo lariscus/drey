@@ -29,7 +29,9 @@ import { dreyPorts } from './web-tabs/drey-ports';
 import type { ClientCertificateDoor } from './client-certificates';
 import { KnownAddresses } from './web-tabs/known-addresses';
 import { OwnTabs } from './web-tabs/own-tabs';
+import { OpenedPages } from './web-tabs/opened-pages';
 import { PageReading, plainReading } from './web-tabs/page-reading';
+import { WebPictures } from './web-tabs/web-pictures';
 import { siteGate } from './web-tabs/sites';
 import { WebTabs } from './web-tabs/web-tabs';
 import { NoteManager } from './note-manager';
@@ -373,14 +375,16 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   });
   const webTabs = new WebTabs((address) => sites.check(address), (address) => sites.checkTab(address));
   const known = new KnownAddresses();
+  const opened = new OpenedPages();
   const assistantToolbox = new AssistantToolbox(
     () => appConfig.get(),
     mcpClients,
     (request, signal) => deps.toolApprovalBridge.request(request, signal),
     {
-      pages: new PageReading({ check: (address) => sites.check(address), tabs: webTabs, plain: plainReading(sites, pdfs), known }),
+      pages: new PageReading({ check: (address) => sites.check(address), tabs: webTabs, plain: plainReading(sites, pdfs), known, opened }),
       own: new OwnTabs({ check: (address) => sites.checkTab(address), tabs: webTabs }),
       known,
+      pictures: new WebPictures({ sites, opened, maker: pictures.maker }),
     },
   );
   // The plugin-tool seam on the MCP server (SDK 1.29, M85): plugins

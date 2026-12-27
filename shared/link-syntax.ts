@@ -1,5 +1,7 @@
 import { GFM, Subscript, Superscript, parser, type MarkdownConfig, type MarkdownParser } from '@lezer/markdown';
+import type { Tree } from '@lezer/common';
 import { linkGrammar } from './markdown/link-grammar';
+import { linkTarget } from './markdown/link-target';
 import { parseLongInline } from './markdown/long-inline';
 import { extractWikilinks, type WikilinkOccurrence } from './wikilinks';
 import { frontmatterEnd } from './frontmatter-end';
@@ -55,6 +57,9 @@ function readingGrammar(): MarkdownParser {
 
 const grammar = readingGrammar();
 
+/** The note as the grammar of links reads it: every block, and what is written like a link or an image in it. */
+export const noteTree = (content: string): Tree => grammar.parse(content);
+
 const NONE: Omit<LinkSyntax, 'text'> = { wikilinks: [], targets: [], html: [] };
 
 /** `text` with the spans blanked, at its own length. Spans come in document order. */
@@ -109,7 +114,7 @@ function walk(source: string, bodyFrom: number, wikis: readonly WikilinkOccurren
       const embed = name === 'Image';
       const link = name === 'Link' || name === 'LinkReference';
       const hidden = embed ? source.startsWith('![[', from) : link && inWiki(from);
-      const url = (embed || link) && !hidden ? node.getChild('URL') : null;
+      const url = (embed || link) && !hidden ? linkTarget(node, (start, end) => source.slice(start, end)) : null;
       if (url !== null) {
         found.targets.push({ from: url.from, to: url.to, embed });
       }
@@ -117,6 +122,26 @@ function walk(source: string, bodyFrom: number, wikis: readonly WikilinkOccurren
     },
   });
   return found;
+}
+
+/** Every image with a target of its own, and that target as written; `closed`: code and comments, which hold none. */
+export function imagesOf(content: string): { readonly images: readonly (Span & { readonly target: string })[]; readonly closed: readonly Span[] } {
+  const closed: Span[] = [];
+  const images: (Span & { target: string })[] = [];
+  grammar.parse(content.replace(/\r(?=\n)/g, ' ')).iterate({
+    enter: ({ name, from, to, node }) => {
+      if (/Code|Comment/.test(name)) {
+        closed.push({ from, to });
+        return false;
+      }
+      const url = name === 'Image' ? linkTarget(node, (start, end) => content.slice(start, end)) : null;
+      if (url !== null) {
+        images.push({ from, to, target: content.slice(url.from, url.to) });
+      }
+      return true;
+    },
+  });
+  return { images, closed };
 }
 
 export function linkSyntaxOf(content: string): LinkSyntax {

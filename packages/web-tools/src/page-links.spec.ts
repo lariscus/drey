@@ -13,8 +13,9 @@ describe('the links of a page', () => {
 
   it('cost little on a page of unclosed tags', () => {
     const before = performance.now();
-    linksOf('<a '.repeat(200_000), 'https://ferries.example/');
-    expect(performance.now() - before).toBeLessThan(5000);
+    linksOf('<a '.repeat(700_000), 'https://ferries.example/');
+    linksOf('<a href="'.repeat(250_000), 'https://ferries.example/');
+    expect(performance.now() - before).toBeLessThan(3000);
   });
 });
 

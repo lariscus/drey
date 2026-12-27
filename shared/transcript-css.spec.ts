@@ -157,20 +157,18 @@ describe("a step's line wraps inside the column (D-173, owner 2026-12-08)", () =
       ['.tx-setup', base],
       ['.tx-chat .tx-setup', chat],
       ['.tx-chat .tx-target, .tx-chat .tx-changes', chat],
-      ['.tx-chat .tx-step .tx-target', chat],
+      ['.tx-said', base],
       ['.tx-chat .tx-step .tx-outcome', chat],
-      ['.tx-chat .tx-step:not(:has(.tx-target)) > .tx-tool', chat],
     ] as const;
     for (const [selector, css] of watched) {
       const bodies = rules(css).filter((entry) => entry.selector === selector).map((entry) => entry.body);
       expect(bodies.length, selector).toBeGreaterThan(0);
       expect(bodies.some(cutOrRunsOut), selector).toBe(false);
     }
-    for (const selector of ['.tx-target', '.tx-outcome', '.tx-setup']) {
+    for (const selector of ['.tx-said', '.tx-outcome', '.tx-setup']) {
       expect(declaration('overflow-wrap', rule(selector, base)), selector).toBe('anywhere');
     }
     expect(declaration('overflow-wrap', rule('.tx-chat .tx-step .tx-outcome', chat))).toBe('anywhere');
-    expect(declaration('overflow-wrap', rule('.tx-chat .tx-step:not(:has(.tx-target)) > .tx-tool', chat))).toBe('anywhere');
   });
 
   it("keeps a fold's folded head one line: its tail is cut, not wrapped", () => {

@@ -1,16 +1,19 @@
 import { webSearchReady, type AppConfig } from '../../shared/app-config';
 import { webSearchTarget } from '../../shared/config/provider-keys';
 import type { ToolApprovalRequest } from '../../shared/ipc-api';
-import type { ToolSpec } from '../../shared/llm';
+import type { ToolAnswer, ToolSpec } from '../../shared/llm';
 import type { WebTabChat } from '../../shared/plugin-api/web-tabs';
 import { i18n } from '../../shared/i18n';
 import { type McpClientManager, serverIdOfTool } from './mcp-client-manager';
+import type { LookSession } from '../../shared/pictures';
 import { OWN_TABS_SOURCE, raceSignal } from '../../shared/vault-tools';
+import { WEB_PICTURE_TOOL_NAME } from '../../shared/web-picture-tool';
 import { readsOwnTabs, WEB_PAGE_OPEN_TOOL_NAME, WEB_PAGE_USE_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../shared/web-tab-tools';
 import { WEB_FETCH_SPEC, WEB_FETCH_TOOL_NAME, WEB_SEARCH_SPEC, WEB_SEARCH_TOOL_NAME, parseFetchUrl, runWebSearch, withPdf } from '../../packages/web-tools/src/index';
 import type { KnownAddresses } from '../web-tabs/known-addresses';
 import { OWN_TABS_SPECS, type OwnTabs } from '../web-tabs/own-tabs';
 import { PAGE_TOOLS_SPECS } from '../web-tabs/page-tools';
+import { WEB_PICTURE_SPEC, type WebPictures } from '../web-tabs/web-pictures';
 import { type PageReading, WEB_NEEDS_YOU_SPEC, WEB_NEEDS_YOU_TOOL_NAME } from '../web-tabs/page-reading';
 
 /**
@@ -41,6 +44,7 @@ export interface WebPages {
   readonly pages: Pick<PageReading, 'fetch' | 'open' | 'use' | 'askOwner' | 'hasTabs'>;
   readonly own: Pick<OwnTabs, 'list' | 'read'>;
   readonly known: Pick<KnownAddresses, 'addFound' | 'standing'>;
+  readonly pictures: Pick<WebPictures, 'find' | 'show' | 'fetched'>;
 }
 
 /** The call one tool runs in. `foreign`: what the conversation read from others, and one of the owner's own tabs among it. */
@@ -48,6 +52,8 @@ interface ToolCall {
   readonly signal?: AbortSignal;
   readonly chat?: WebTabChat;
   readonly foreign?: readonly string[];
+  /** The model may be shown pictures. */
+  readonly look?: LookSession;
 }
 
 /** Asks the user about one external call; resolves `true` to run it. `signal` takes the question back. */
@@ -64,7 +70,7 @@ export class AssistantToolbox {
     private readonly getConfig: () => AppConfig,
     private readonly clients: McpClientManager,
     private readonly approve: ApproveToolCall,
-    private readonly web: WebPages,
+    readonly web: WebPages,
     private readonly search: typeof runWebSearch = runWebSearch,
   ) {}
 
@@ -79,7 +85,7 @@ export class AssistantToolbox {
       // Offered only when it can be asked: a provider without its key
       // would answer every call with the same error.
       ...(webSearchReady(tools.webSearch) ? [WEB_SEARCH_SPEC] : []),
-      ...(tools.webFetch.enabled ? [withPdf(WEB_FETCH_SPEC)] : []),
+      ...(tools.webFetch.enabled ? [withPdf(WEB_FETCH_SPEC), ...(tabs ? [WEB_PICTURE_SPEC] : [])] : []),
       ...(tools.webFetch.enabled && inTabs ? [WEB_NEEDS_YOU_SPEC, ...PAGE_TOOLS_SPECS, ...(ownTabs ? OWN_TABS_SPECS : [])] : []),
       ...this.clients.toolSpecs(),
     ];
@@ -87,7 +93,7 @@ export class AssistantToolbox {
 
   owns(name: string): boolean {
     return (
-      name === WEB_SEARCH_TOOL_NAME || PAGE_TOOLS.has(name) || readsOwnTabs(name) || serverIdOfTool(name) !== null
+      name === WEB_SEARCH_TOOL_NAME || PAGE_TOOLS.has(name) || name === WEB_PICTURE_TOOL_NAME || readsOwnTabs(name) || serverIdOfTool(name) !== null
     );
   }
 
@@ -101,17 +107,17 @@ export class AssistantToolbox {
    * failure too, was written by others (ADR-0152). A refusal of Drey's own names none. `chat`: the conversation a page
    * may open a tab for. `foreign`: what the conversation read from others before.
    */
-  async runResult(name: string, argsJson: string, { signal, chat, foreign }: ToolCall = {}): Promise<{ readonly text: string; readonly source?: string }> {
+  async runResult(name: string, argsJson: string, { signal, chat, foreign, look }: ToolCall = {}): Promise<Exclude<ToolAnswer, string> & { readonly source?: string }> {
     let source: string | undefined;
-    const text = await this.answer(name, argsJson, { signal, chat, foreign, sent: (to) => (source = to) });
-    return source === undefined ? { text } : { text, source };
+    const answer = await this.answer(name, argsJson, { signal, chat, foreign, look, sent: (to) => (source = to) });
+    return { ...(typeof answer === 'string' ? { text: answer } : answer), ...(source === undefined ? {} : { source }) };
   }
 
   async run(name: string, argsJson: string, signal?: AbortSignal): Promise<string> {
     return (await this.runResult(name, argsJson, { signal })).text;
   }
 
-  private async answer(name: string, argsJson: string, { signal, chat, foreign = [], sent }: ToolCall & { sent(source: string): void }): Promise<string> {
+  private async answer(name: string, argsJson: string, { signal, chat, foreign = [], look, sent }: ToolCall & { sent(source: string): void }): Promise<ToolAnswer> {
     const readTabs = foreign.includes(OWN_TABS_SOURCE);
     let args: Record<string, unknown> = {};
     try {
@@ -183,6 +189,10 @@ export class AssistantToolbox {
       return name === WEB_PAGE_OPEN_TOOL_NAME ? this.web.pages.open(opened, signal, chat) : this.web.pages.fetch(opened, signal, chat);
     }
 
+    if (name === WEB_PICTURE_TOOL_NAME) {
+      return tools.webFetch.enabled ? this.picture(args, { signal, chat, look, sent }, readTabs) : 'Error: web_fetch is turned off.';
+    }
+
     const serverId = serverIdOfTool(name);
     const server = serverId === null ? null : this.clients.server(serverId);
     if (server === null) {
@@ -196,5 +206,26 @@ export class AssistantToolbox {
     }
     sent(server.name);
     return this.clients.call(name, args, signal);
+  }
+
+  /** A picture of an opened page. The rules are those of a page: after one of the owner's own tabs was read, a picture that only a page names is asked for. */
+  private async picture(args: Record<string, unknown>, { signal, chat, look, sent }: ToolCall & { sent(source: string): void }, readTabs: boolean): Promise<ToolAnswer> {
+    if (chat === undefined) {
+      return 'Error: a picture is taken only from a page this conversation opened.';
+    }
+    const found = this.web.pictures.find(chat.chat, args);
+    if (typeof found === 'string') {
+      return found;
+    }
+    const { address } = found.picture;
+    const linked = readTabs && this.web.known.standing(chat.chat, address, chat.typed()) !== 'open';
+    if (
+      (linked || this.getConfig().tools.webFetch.approval === 'ask') &&
+      !(await this.asked({ source: 'web', sourceName: 'Web fetch', tool: WEB_PICTURE_TOOL_NAME, args: { url: address }, ...(linked ? { once: true, opens: address } : {}) }, signal))
+    ) {
+      return 'The user declined this call.';
+    }
+    sent(siteOf(found.page.address));
+    return this.web.pictures.show(chat.chat, found, { look, signal });
   }
 }

@@ -8,6 +8,7 @@ import type { ConversationCard, ConversationCardRenderer, DreyPluginApi, ModelRu
 import type { PageBeside, PageSend, WebTabNeedKind } from '../../../shared/plugin-api/web-tabs';
 import { cardData, type PageCardData } from './card-data.js';
 import { el } from './dom.js';
+import { pictureCard } from './picture-card.js';
 
 export const PAGE_RENDERER = 'assistant.page-needs-you';
 
@@ -20,9 +21,13 @@ const WORDS: Readonly<Record<Exclude<WebTabNeedKind, 'send'>, MessageKey>> = {
   'signed-in': 'assistant.page.signed_in',
 };
 
-/** The card under the running turn's steps while a page waits; at most one does. */
+/** The card under the running turn's steps while a page or a picture waits; at most one does. */
 export function liveCards({ id, tools }: ModelRunningTurn): readonly ConversationCard[] {
-  const page = tools.filter((tool) => tool.state === 'running').at(-1)?.page;
+  const running = tools.filter((tool) => tool.state === 'running').at(-1);
+  if (running?.picture !== undefined) {
+    return [pictureCard(id, running.picture)];
+  }
+  const page = running?.page;
   if (page?.state !== 'waiting' || page.need === undefined) {
     return [];
   }

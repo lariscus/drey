@@ -1,18 +1,11 @@
+import { readCssEscapes, withoutCssComments } from '../../../shared/css-text';
+
 /**
  * Whether the drawing of an answer's diagram would load an address once it stands in the app's page. An answer loads
  * nothing from the network: the address may carry what the model read. While Mermaid draws, nothing can load
  * (`diagram-frame.ts`); this looks at what comes out of it, which the page would load. A link to click loads nothing
  * by itself and stays. Only places that load are looked at, never a label, whatever it says.
  */
-
-/** `\75 rl(` as CSS reads it: up to six digits and one space, or the escaped character itself. */
-const readCssEscapes = (text: string): string =>
-  text.replace(/\\(?:([0-9a-f]{1,6})\s?|([^\n0-9a-f]))/gi, (_all, hex: string | undefined, plain: string | undefined) => {
-    const code = hex === undefined ? 0 : parseInt(hex, 16);
-    return hex === undefined ? (plain ?? '') : code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
-  });
-
-const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** What a style loads an address with; `url(#marker)` stays inside the drawing, `data:` holds its picture itself. */
 const CSS_LOADS = /url\s*\(\s*["']?\s*(?!["'\s#]|data:)|image-set\s*\(|\bimage\s*\(|\bsrc\s*\(|@import|@font-face/i;
@@ -28,7 +21,7 @@ const STYLE_ATTRIBUTES = new Set(['style', 'fill', 'stroke', 'filter', 'mask', '
 const ANIMATED = new Set(['to', 'from', 'by', 'values']);
 
 const isAddress = (value: string): boolean => !/^\s*(?:$|#|data:)/i.test(value);
-const styleLoads = (css: string): boolean => [css, readCssEscapes(css), readCssEscapes(withoutComments(css))].some((text) => CSS_LOADS.test(withoutComments(text)));
+const styleLoads = (css: string): boolean => [css, readCssEscapes(css), readCssEscapes(withoutCssComments(css))].some((text) => CSS_LOADS.test(withoutCssComments(text)));
 
 function attributeLoads(node: Element, name: string, value: string): boolean {
   if (LOADING_LISTS.has(name)) {

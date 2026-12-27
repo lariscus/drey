@@ -6,6 +6,7 @@
  */
 import type { ConversationCard, SdkTaskRecord } from '../../../shared/plugin-api/renderer';
 import type { PageBeside, PageSend, WebTabNeedKind } from '../../../shared/plugin-api/web-tabs';
+import type { WaitingPicture } from '../../../shared/conversation';
 import type { ChatAnswerMeta, ChatContextEntry, ChatContextStatus, ChatQuestionMeta, ChatViewMeta } from '../shared/chat-note.js';
 import type { CardState } from './chat-questions.js';
 import type { LeftBeside } from './comment-count.js';
@@ -45,6 +46,8 @@ export interface WebCardData {
   /** The answer did more than read: it stays when the question goes out again. */
   readonly keep: boolean;
 }
+/** The picture that waits, and the id its answer names. */
+export type PictureCardData = WaitingPicture;
 export interface PageCardData {
   /** The id of what waits. */
   readonly need: string;
@@ -96,6 +99,8 @@ const CHECKS = {
     isString(d['group']) && listOf(d['questions'], isQuestion) && isIndex(d['qi']) && d['qi'] < (d['questions'] as unknown[]).length && CARD_STATES.has(String(d['state'])) && (d['answer'] === undefined || isAnswer(d['answer'])),
   web: (d: Fields): d is Fields & WebCardData => typeof d['keep'] === 'boolean',
   page: (d: Fields): d is Fields & PageCardData => isString(d['need']) && NEEDS.has(String(d['kind'])) && isString(d['site']) && (d['kind'] === 'send' ? isSend(d['send']) : true),
+  picture: (d: Fields): d is Fields & PictureCardData =>
+    ['id', 'picture', 'page', 'site', 'caption', 'note'].every((name) => isString(d[name])) && ['author', 'licence', 'heading'].every((name) => d[name] === undefined || isString(d[name])),
   goOn: (d: Fields): d is Fields & GoOnData => d['error'] === undefined || isString(d['error']),
   left: (d: Fields): d is Fields & LeftCardData => isString(d['path']) && isIndex(d['proposals']) && isIndex(d['questions']) && isIndex(d['comments']),
   report: (d: Fields): d is Fields & ReportCardData =>
@@ -114,6 +119,7 @@ type DataOf = {
   send: QuestionSendData;
   web: WebCardData;
   page: PageCardData;
+  picture: PictureCardData;
   goOn: GoOnData;
   left: LeftCardData;
   report: ReportCardData;

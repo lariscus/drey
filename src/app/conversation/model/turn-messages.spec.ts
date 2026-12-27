@@ -65,6 +65,8 @@ describe('the turns of a chat note as messages (req-943, req-962)', () => {
     const [seen] = messages([turn('assistant', 'It says 4.', { tool: call('1', 'vault_look', 'in/a b.png', `in/a b.png is shown.\n${lookedLine({ vaultId: 'v', path: 'in/a b.png', hashes: [hash] })}`) })]);
     expect(seen!.steps?.tools[0]).toMatchObject({ name: 'Looked at', state: 'done', target: 'a b.png', pictures: [{ src: `drey-asset://v/looked/${hash}/in/a%20b.png`, alt: 'in/a b.png' }] });
     expect(seen!.steps?.tools[0]).not.toHaveProperty('result');
+    const web: ChatToolEntry[] = [{ kind: 'call', id: '1', name: 'web_picture', arguments: { page: 'https://a.example/p', picture: 'https://b.example/c.jpg' } }, { kind: 'result', id: '1', content: `x\n${lookedLine({ vaultId: 'web', path: 'b.example/c.jpg', hashes: [hash] })}` }];
+    expect(messages([turn('assistant', 'A harbour.', { tool: web })])[0]!.steps?.tools[0]).toMatchObject({ name: 'Looked at', target: 'b.example/c.jpg', pictures: [{ src: `drey-asset://web/looked/${hash}/b.example/c.jpg` }] });
 
     const closed = 'Error: "Health/" in "Notes" is private: only a model trusted with private folders reads it, and you are not one.';
     const kept = messages([turn('assistant', 'I cannot see it.', { tool: [...call('1', 'vault_look', 'in/a.png', blindRefusal('qwen3-8b', 'in/a.png')), ...call('2', 'vault_look', 'in/a.png', blindRefusal('qwen3-8b', 'in/a.png')), ...call('3', 'vault_read', 'Health/letter.pdf', closed), ...call('4', 'vault_read', 'Health/diary.md', closed)] })]);

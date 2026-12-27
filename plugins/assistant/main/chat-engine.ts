@@ -54,7 +54,7 @@ import { QUESTION_SPEC, QUESTION_TOOL_NAME, questionAskOf, questionResultText } 
 import { QUESTIONS_MAX, questionsBlock, type ChatQuestionMeta } from '../shared/chat-question.js';
 import type { ViewProposal, ViewProposalVerdict } from '../../../shared/plugin-api';
 import { formatDateTime } from '../../../shared/timestamp';
-import type { CompanionLayer, CompanionLayersProvider, GuideEntry, FilingReads, MainAppSettings, NoteFilingApi, PluginSkills, SdkTaskRecord, WebTabChat, WebTabPage } from '../../../shared/plugin-api';
+import type { AskForPicture, CompanionLayer, CompanionLayersProvider, GuideEntry, FilingReads, MainAppSettings, NoteFilingApi, PluginSkills, SdkTaskRecord, WebPictureQuestion, WebTabChat, WebTabPage } from '../../../shared/plugin-api';
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   defaultContextWindow,
@@ -148,6 +148,8 @@ export type ChatFn = (
     externalTools?: boolean;
     /** ADR-0177: a page may open in a tab for this chat (SDK 1.246). */
     webTabs?: WebTabChat;
+    /** ADR-0190: shows the owner a picture before it goes into a note (SDK 1.258). */
+    askForPicture?: AskForPicture;
     /** req-611: the read-only repository tools over the open workspace's repositories (SDK 1.111). */
     repoTools?: boolean;
     /** req-677: tools whose answer ends the call as its text (SDK 1.112). */
@@ -230,6 +232,8 @@ export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, 
   onToolEvent(taskId: string, event: ToolCallEvent): void;
   /** What became of the page the running call reads in a tab. */
   onPage?(taskId: string, call: ToolCallEvent, page: WebTabPage): void;
+  /** The running call asks the owner about a picture; true: he wants it in the note. */
+  askForPicture?(asked: { readonly taskId: string; readonly call: ToolCallEvent }, question: WebPictureQuestion, signal?: AbortSignal): Promise<boolean>;
   /**
    * The `tasks_list` tool (SDK 1.11): the spec rides the
    * call's tool set and `run` executes one call against the base task
@@ -955,6 +959,14 @@ export class ChatEngine {
                 }
               },
             },
+            ...(action === 'ask' && this.ports.askForPicture !== undefined
+              ? {
+                  askForPicture: async (question: WebPictureQuestion, stop?: AbortSignal): Promise<boolean> => {
+                    const call = pages.running();
+                    return call !== null && (await this.ports.askForPicture!({ taskId, call }, question, stop));
+                  },
+                }
+              : {}),
           }
         : {}),
       // The conversation binding: the host reports a vault-set or repository call that let through a *Private* folder.

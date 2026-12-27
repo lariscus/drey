@@ -62,7 +62,7 @@ export type Restarted = (question: string, chat?: string) => void;
 /** The one place the chat's buttons and cards act: Replay, Retry, Insert, the questions' Send, a comments line's open. */
 export class ModelChatActions {
   constructor(
-    private readonly api: Pick<DreyPluginApi, 'documents' | 'ui' | 'i18n'>,
+    private readonly api: Pick<DreyPluginApi, 'documents' | 'ui' | 'i18n' | 'backend'>,
     private readonly state: AssistantState,
     private readonly onRestarted: Restarted,
     private readonly reports: Pick<ReportCards, 'save'>,
@@ -73,7 +73,7 @@ export class ModelChatActions {
     if (actionId === MODEL_ACTION.insert) {
       const message = state.messages().find((one) => one.id === messageId);
       if (message !== undefined) {
-        api.documents.insertAtCursor(message.text);
+        await this.insert(message.text);
       }
       return;
     }
@@ -88,6 +88,16 @@ export class ModelChatActions {
     if (hand || this.stillStands(messageId)) {
       await this.restart(messageId, hand);
     }
+  }
+
+  /** Into the open note, without a picture its note would fetch from the web. */
+  private async insert(answer: string): Promise<void> {
+    const text = await this.api.backend.invoke('chat:noteText', answer);
+    if (typeof text !== 'string') {
+      this.api.ui.toast({ text: this.api.i18n.t('assistant.loads_web'), kind: 'error' });
+      return;
+    }
+    this.api.documents.insertAtCursor(text);
   }
 
   /** Takes the question of `messageId` and all after it out of the chat, and sends it again or (`hand`) gives it back. */

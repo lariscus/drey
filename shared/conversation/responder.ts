@@ -8,6 +8,7 @@
 import type { RefusedAttachment, TurnAttachment } from './attachments';
 import type { ContextBlock } from './context';
 import type { TurnNote } from './turn-note';
+import type { WebPictureQuestion } from '../plugin-api/web-pictures';
 import type { WebTabPage } from '../plugin-api/web-tabs';
 
 /** The conversation a turn belongs to: the store's id of it (null = the turn starts a new one) and the store. */
@@ -63,7 +64,8 @@ export interface TurnRequest {
 /** One step of a running turn (a tool call), as the transcript draws it. */
 export interface TurnStep {
   /** SDK 1.246: `page`, between the two, whenever something becomes of the page the call reads in a tab. */
-  readonly phase: 'start' | 'page' | 'end';
+  /** SDK 1.258: `picture`, a picture of the web that waits for the owner, and once more without it when he answered. */
+  readonly phase: 'start' | 'page' | 'picture' | 'end';
   /** The call's id, the same on its start and its end. */
   readonly id: string;
   readonly name: string;
@@ -72,6 +74,13 @@ export interface TurnStep {
   readonly ok?: boolean;
   /** On `page`. */
   readonly page?: WebTabPage;
+  /** On `picture`. */
+  readonly picture?: WaitingPicture;
+}
+
+/** A question about a picture, with the id its answer names. */
+export interface WaitingPicture extends WebPictureQuestion {
+  readonly id: string;
 }
 
 /** Where a responder reports what streams in while its turn runs. Every call is optional for the responder. */

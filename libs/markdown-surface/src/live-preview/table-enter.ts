@@ -5,7 +5,7 @@ import { EditorView, keymap } from '@codemirror/view';
 import type { SyntaxNode, Tree } from '@lezer/common';
 import { splitRow } from '../table-edit';
 import { newRowCells, newRowStartCol } from '../table-id';
-import { absorbedTableRunAt, realTableExtent } from './block-render';
+import { absorbedTableRunAt, realTableExtent } from '../../../../shared/markdown/drawn-blocks';
 
 /**
  * Enter on a revealed table's raw source inserts a formatted row

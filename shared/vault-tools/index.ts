@@ -29,6 +29,7 @@ export type {
 } from './types';
 export { READ_TOOLS, UNTAGGED_READ_TOOLS, WRITE_TOOLS } from './defs';
 export { COMMENT_WRITE_TOOLS } from './comment-defs';
+export type { PictureInsert, WebPicture } from './insert-picture';
 export { stepSession } from './steps';
 export { currentText } from './current-text';
 export { GivenTexts } from './given';

@@ -31,6 +31,12 @@ describe('filing a text as a note', () => {
     expect(drey.asks).toEqual([]);
   });
 
+  it('a picture of the web stands in it as a link', async () => {
+    const { drey, api } = filing({});
+    await api.create({ vaultId: 'v', path: 'b.md' }, '# A\n\n![a](https://x.example/a.png)', READER);
+    expect(drey.text('b.md')).toBe('# A\n\n[a](https://x.example/a.png)\n');
+  });
+
   it('never replaces a note that is there, also one that came after the card was drawn', async () => {
     const { drey, api } = filing({ 'a.md': 'His words.\n' });
     expect(await api.create({ vaultId: 'v', path: 'a.md' }, REPORT, READER)).toMatchObject({ ok: false, error: expect.stringContaining('already exists') as string });
