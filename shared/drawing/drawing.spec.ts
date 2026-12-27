@@ -4,6 +4,7 @@ import { boxOf, readPage } from './drawing-cells';
 import { changePage, type DrawingChange } from './drawing-change';
 import { DrawingFile, pngToText, withCarriedXml } from './drawing-file';
 import { listPage } from './drawing-list';
+import { drawingView } from './drawing-view';
 import { packPage, unpackPage } from './packed-page';
 import { placeholderDiagramPng } from './png-drawing';
 import { encodeAttribute } from './xml-scan';
@@ -84,6 +85,20 @@ describe('the list of a page', () => {
   it('gives no markup or script of a label away', () => {
     const page = readPage(MODEL.replace('Radiators stay', encodeAttribute('<img src=x onerror="top.x=1"><script>top.x=2</script>a &lt;b&gt; c')));
     expect(page.cells.get('2')!.name).toBe('a <b> c');
+  });
+});
+
+describe('the picture of a page', () => {
+  it('draws a tied arrow from the outline of its box, not from the corner of the rectangle around it', () => {
+    const start = (style: string): string | undefined => {
+      const page = readPage(MODEL.replace('exitX=1;exitY=0.5;', style));
+      return drawingView(page).arrows.find(({ id }) => id === '5')?.points.split(' ')[0];
+    };
+    // Box 3 is a rhombus from 8 to 173 both ways; its middle is 90.5.
+    expect(start('exitX=1;exitY=0.5;')).toBe('173,90.5');
+    expect(start('exitX=1;exitY=0;')).toBe('131.75,49.25');
+    expect(start('exitX=0.75;exitY=0.5;')).toBe('173,90.5');
+    expect(start('exitX=1;exitY=0;exitPerimeter=0;')).toBe('173,8');
   });
 });
 

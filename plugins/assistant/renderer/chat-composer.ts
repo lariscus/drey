@@ -71,10 +71,7 @@ function commonParts(deps: ChatComposerDeps): Pick<ConversationComposer, 'note' 
   const stage = createFileStager(api, state);
   return {
     note: () => (state.parts.noteIncluded() ? state.parts.notePath() : null),
-    noteVault: () => {
-      const path = state.parts.notePath();
-      return path === null ? null : (api.documents.get(path)?.vaultId ?? null);
-    },
+    noteVault: () => state.parts.noteVault(),
     dropNote: () => state.parts.setNoteIncluded(false),
     attachments: () => [
       ...state.parts.extraFiles().map((path): TurnAttachment => ({ kind: 'file', path })),

@@ -85,6 +85,7 @@ import { buildNotePrompt, historyTurnsOf } from './note-prompt';
 import { TurnClock } from './turn-clock';
 import { buildAskUserMessage, openCommentsBlock } from './ask-prompts';
 import { CARRIED, documentNamed, namingOf, readInTrace, VAULT_READ_TOOL, type Naming } from './naming';
+import { drawingFormat } from '../../../shared/drawing/drawing-file';
 import { sectionChangesBlock } from '../../../shared/markdown/section-changes';
 import type { SeenDocument } from './document-seen-store';
 import { defaultEffort, type EffortOccasion } from '../shared/effort.js';
@@ -829,7 +830,8 @@ export class ChatEngine {
     const seen = seenVaultId !== null ? await this.ports.seenDocuments?.read(seenVaultId, chatPath).catch(() => null) ?? null : null;
     // A chat cut back since no longer holds the turn that saw it: nothing to compare with.
     const seenHere = seen !== null && seen.turns !== undefined && seen.turns > view.turns.length ? null : seen;
-    const changes = note !== null && seenHere !== null && seenHere.path === note.path ? sectionChangesBlock(note.path, seenHere.text, note.body) : null;
+    const isDrawing = note !== null && drawingFormat(note.path) !== null;
+    const changes = note !== null && !isDrawing && seenHere !== null && seenHere.path === note.path ? sectionChangesBlock(note.path, seenHere.text, note.body) : null;
     // The user message (req-349).
     // req-810: what she asked on cards last time and what he answered from them rides this call's message — never the history,
     // which holds the questions in her turn and the answers in his.
@@ -1147,9 +1149,9 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     if (action === 'review') {
       // req-698, req-829: a review pass leaves suggestions and comments; its words are the overview of its findings, never a proposal.
       outcome = { kind: 'answer', text: proseOutsideFences(result.text) || result.text.trim() };
-    } else if (noteChanges().length > 0) {
+    } else if (noteChanges().length > 0 || isDrawing) {
       // The note was changed through the tools: whatever the reply fences
-      // is no proposal against a text that is already gone.
+      // is no proposal against a text that is already gone. Nor against a drawing, whose text no model writes (ADR-0184).
       outcome = { kind: 'answer', text: proseOutsideFences(result.text) || result.text.trim() };
     } else {
       // A change arrives as a `document` fence; a question (and

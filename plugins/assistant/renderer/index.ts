@@ -20,7 +20,7 @@ import { latestDocChat } from './doc-chat.js';
 import { docKeyOf, noteTitleOf } from './work.js';
 import { answerBuildCall } from './build-call.js';
 import { answerViewCall } from './view-call.js';
-import { followFocus } from './follow-focus.js';
+import { drawingShown, followFocus } from './follow-focus.js';
 import { turnCards } from './turn-cards.js';
 import { EffortPicks } from './effort-picks.js';
 import { defaultEffort } from '../shared/effort.js';
@@ -122,7 +122,12 @@ const plugin: PluginRendererModule = {
       },
       noteDoc: (path, vaultId) => {
         const open = api.documents.get(path, vaultId === undefined ? undefined : { vaultId });
-        return open !== null && open.kind === 'text' ? { path: open.path, body: open.buffer, vaultId: open.vaultId, ...(open.readOnly === true ? { readOnly: true } : {}) } : null;
+        if (open === null) {
+          // An open drawing goes by its name: main reads the file, the model its boxes and arrows.
+          const drawing = api.documents.list().flatMap((doc) => drawingShown(doc) ?? []).find((file) => file.path === path && (vaultId === undefined || file.vaultId === vaultId));
+          return drawing === undefined ? null : { path, body: '', vaultId: drawing.vaultId };
+        }
+        return open.kind === 'text' ? { path: open.path, body: open.buffer, vaultId: open.vaultId, ...(open.readOnly === true ? { readOnly: true } : {}) } : null;
       },
       // req-404: a proposed rewrite becomes suggestions in the Comments panel (ADR-0113), not a dialog.
       suggestChange: (request) => api.comments.suggest({ vaultId: request.vaultId, path: request.path, after: request.after, why: request.why }),

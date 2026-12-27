@@ -7,7 +7,7 @@ import { sendFromComposer } from './fixtures/composer-send';
 import { test, expect, type ElectronApplication, type Page } from './fixtures/drey';
 import { ensureOut, OUT, sizeWindow } from './fixtures/fidelity-desk';
 import { lastOf, ScriptedModel, type ModelRequest } from './fixtures/scripted-model';
-import { stripSelector } from './fixtures/tabs';
+import { tabSelector } from './fixtures/tabs';
 import { workerPort } from './fixtures/worker-port';
 
 /**
@@ -65,7 +65,7 @@ test.use({
   },
 });
 
-const tab = (page: Page, name: string): Locator => page.locator(stripSelector(), { hasText: name });
+const tab = (page: Page, name: string): Locator => page.locator(tabSelector(), { hasText: name });
 const button = (page: Page): Locator => page.locator('app-editor .lp-mermaid-action');
 const panel = (page: Page): Locator => page.locator('.assistant-panel').first();
 
@@ -136,13 +136,16 @@ test.describe('drawings', () => {
     await tab(page, 'what-decides.drawio.svg').click();
     await expect(canvas).toContainText('Heat pump', { timeout: 60_000 });
     const before = fs.readFileSync(svg, 'utf8');
+    // The drawing in front is what the message is about.
+    await expect(panel(page).locator('.chip.note .chip-name')).toHaveText('what-decides.drawio.svg');
     await sendFromComposer(panel(page), ASK, model);
     const view = page.locator('app-diagram-change');
     await expect(view.locator('.who')).toHaveText('Assistant changed this diagram', { timeout: 60_000 });
-    await expect(view.locator('.part.changed')).toHaveText('Keep the radiators');
+    await expect(view.locator('.part.changed')).toHaveText(/^\s*Keep the\s*radiators\s*$/);
     await expect(view.locator('.part.added')).toHaveText('Buffer tank');
     await expect(view.locator('.arrow.added')).toHaveCount(1);
     await expect(panel(page).locator('.changed-note')).toHaveText('what-decides.drawio.svg2 changes');
+    await expect(panel(page).locator('.chip.note.refused')).toHaveCount(0);
     await shot(page, 'drawing-changed');
     await view.locator('.before').click();
     await expect(view.locator('.sketch')).toContainText('Radiators stay');
@@ -171,7 +174,7 @@ test.describe('drawings', () => {
     await openNote(page, 'broken.md');
     await page.locator('app-editor .lp-mermaid').hover();
     await expect(button(page)).toHaveAttribute('aria-disabled', 'true');
-    await expect(button(page)).toHaveAttribute('title', 'The Mermaid text has a mistake. Correct it first.');
+    await expect(button(page)).toHaveAttribute('title', 'The Mermaid text has a mistake.');
     await button(page).click({ force: true });
     expect(fs.existsSync(path.join(vaultDir, FOLDER, 'attachments'))).toBe(false);
   });

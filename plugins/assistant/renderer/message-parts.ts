@@ -36,6 +36,11 @@ export class MessageParts {
     return this.activePath;
   }
 
+  /** The vault of the active note; null: none, or a tab of no vault. */
+  noteVault(): string | null {
+    return this.activePath === null ? null : (this.noteDoc(this.activePath)?.vaultId ?? null);
+  }
+
   /** Whether the open note itself rides along (default on). */
   noteIncluded(): boolean {
     return this.activePath !== null && !this.excluded.has(this.activePath);

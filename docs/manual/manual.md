@@ -1355,11 +1355,13 @@ you changed in draw.io cannot be turned into Mermaid again. The button is grey
 when the text has a mistake or the note cannot be changed; its tooltip says why.
 
 **The Assistant and drawings.** Ask for a drawing "as draw.io" and the Assistant
-makes the file at once. In a drawing you have, it can rename, add, connect and
-remove boxes and arrows. Everything else stays where you put it. It cannot move
-boxes or change colors and shapes. The change is shown above the drawing: new
-and changed parts are green, removed ones pale red. *Before* shows the drawing
-as it was, the tick keeps the change, the cross brings the old drawing back.
+makes the file at once. The drawing in front goes with your message, as a note
+does (one in a `.png` does not: name it). In it the Assistant can rename, add,
+connect and remove boxes and arrows. Everything else stays where you put it. It
+cannot move boxes or change colors and shapes. The change is shown above the
+drawing: new and changed parts are green, removed ones pale red. *Before* shows
+the drawing as it was, the tick keeps the change, the cross brings the old
+drawing back.
 
 ![The draw.io editor tab](img/tab-drawio.png)
 

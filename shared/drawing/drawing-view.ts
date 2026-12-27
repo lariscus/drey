@@ -87,25 +87,40 @@ function leaves(box: Box, shape: ViewBox['shape'], to: Point): Point {
   return reach <= 1 ? from : { x: from.x + dx / reach, y: from.y + dy / reach };
 }
 
-/** The place an arrow is tied to, `exitX=1;exitY=0.5`; null: it may leave anywhere. */
-function tied(box: Box, arrow: Cell, side: 'exit' | 'entry'): Point | null {
+/**
+ * The place an arrow is tied to, `exitX=1;exitY=0.5`; null: it may leave anywhere. The numbers name a place of the
+ * rectangle around the box; draw.io puts it on the outline, unless `exitPerimeter=0` says it is meant as it stands.
+ */
+function tied({ box, shape }: Shown, arrow: Cell, side: 'exit' | 'entry'): Point | null {
   const [x, y] = [Number.parseFloat(arrow.style.get(`${side}X`) ?? ''), Number.parseFloat(arrow.style.get(`${side}Y`) ?? '')];
-  return Number.isFinite(x) && Number.isFinite(y) ? { x: box.x + x * box.w, y: box.y + y * box.h } : null;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return null;
+  }
+  const [dx, dy] = [(x - 0.5) * box.w, (y - 0.5) * box.h];
+  const stands = arrow.style.get(`${side}Perimeter`) === '0' || (dx === 0 && dy === 0);
+  const from = centre(box);
+  // Far along the same way, so that a place inside the box comes out at its outline too.
+  return stands ? { x: from.x + dx, y: from.y + dy } : leaves(box, shape, { x: from.x + dx * 1e6, y: from.y + dy * 1e6 });
+}
+
+interface Shown {
+  readonly box: Box;
+  readonly shape: ViewBox['shape'];
 }
 
 function lineOf(page: Page, arrow: Cell): Point[] | null {
   const { way, start, end } = arrowPoints(page, arrow);
-  const at = (id: string): { box: Box; shape: ViewBox['shape'] } | null => {
+  const at = (id: string): Shown | null => {
     const cell = page.cells.get(id);
     return cell === undefined || cell.kind !== 'box' ? null : { box: boxOf(page, cell), shape: shapeOf(cell) };
   };
   const [from, to] = [at(arrow.source), at(arrow.target)];
-  const first = from === null ? start : (tied(from.box, arrow, 'exit') ?? centre(from.box));
-  const last = to === null ? end : (tied(to.box, arrow, 'entry') ?? centre(to.box));
+  const first = from === null ? start : (tied(from, arrow, 'exit') ?? centre(from.box));
+  const last = to === null ? end : (tied(to, arrow, 'entry') ?? centre(to.box));
   if (first === null || last === null) {
     return null;
   }
-  const isFree = (box: { box: Box } | null, side: 'exit' | 'entry'): boolean => box !== null && tied(box.box, arrow, side) === null;
+  const isFree = (box: Shown | null, side: 'exit' | 'entry'): boolean => box !== null && tied(box, arrow, side) === null;
   return [
     isFree(from, 'exit') ? leaves(from!.box, from!.shape, way[0] ?? last) : first,
     ...way,

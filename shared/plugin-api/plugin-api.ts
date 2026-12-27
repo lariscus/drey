@@ -100,6 +100,8 @@ export interface OpenDocumentInfo {
   readonly readOnly?: boolean;
   /** SDK 1.226: the file is not UTF-8 text, so nothing may change it (`setBuffer` answers false). Absent = false. */
   readonly otherEncoding?: boolean;
+  /** SDK 1.253: the vault file a contributed tab shows (`addDoc`'s `file`). Absent: it names none, or the document is text. */
+  readonly file?: { readonly vaultId: string; readonly path: string };
 }
 
 /** Which open tab a bare path means (SDK 1.195). */

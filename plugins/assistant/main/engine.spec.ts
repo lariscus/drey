@@ -720,6 +720,13 @@ describe('assistant plugin chat engine — edit proposals', () => {
     expect(String(user.content).match(/FILE \(/g)).toHaveLength(MAX_EXTRA_FILES);
   });
 
+  it('a drawing is only named, and a rewrite of its text is no proposal (ADR-0184)', async () => {
+    const h = chatHarness(() => ({ text: 'Here it is.\n````document\n<mxfile/>\n````' }));
+    const { outcome } = await h.engine.ask({ ...ASK, note: { path: 'heating.drawio', body: '<mxfile>secret-cell</mxfile>', vaultId: 'v1' } });
+    expect(outcome).toEqual({ kind: 'answer', text: 'Here it is.' });
+    expect(JSON.stringify(h.calls.map((call) => call.messages))).not.toContain('secret-cell');
+  });
+
   it('note chip off uses the answer-only prompt and ignores a document fence', async () => {
     const h = chatHarness(() => ({ text: '````document\n# Anders\n````' }));
     const { outcome } = await h.engine.ask({ ...ASK, note: null, question: 'Was steht in b.md?' });
