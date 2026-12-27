@@ -50,13 +50,13 @@ The Assistant sends the whole chat, but not everything in the form it once had:
 | An attached file | its text, or its name if it is long and the model reads files itself. The text is that of then, as long as Drey still has the message in memory, and after that the file as it is now, or a remark that it is gone |
 | A picture | its path |
 | The answer | unchanged, from the note. If it was a change to a note, a line that says so, with the whole new text only if no tool was used |
-| The result of a tool | the first 2,000 characters, and a remark that the tool can be called again. In a long chat less ([below](#when-it-gets-too-long)). If it holds the text or the name of a file that is closed to this model now, or the text of one that is gone, only a line that says so. Of the web tabs you have open yourself the note keeps no text. The text of any other web page is sent again, also when you blocked its site since |
+| The result of a tool | unchanged, until the window fills up ([below](#when-it-gets-too-long)). Where the window is not known, the first 2,000 characters and a remark that the tool can be called again. If it holds the text or the name of a file that is closed to this model now, or the text of one that is gone, only a line that says so. Of the web tabs you have open yourself the note keeps no text. The text of any other web page is sent again, also when you blocked its site since |
 | The thinking of the model | nothing |
 | A question at the end that never got an answer | nothing. As soon as a later turn follows, it is part of the conversation again |
 
 Messages in memory exist for the 24 chats used last, until Drey ends. After a restart everything comes from the note.
 
-Pia gets the last 20 messages. Cards and steps do not count and are not sent. Your last message is among them even if it never got an answer, unless you send the same words again. Then it stands there once.
+Pia gets the whole chat too. Cards and steps are not sent, nor what her tools answered. Your last message is among them even if it never got an answer, unless you send the same words again. Then it stands there once.
 
 Blender keeps its thread in memory, with the tool calls, and shortens it in the same way as described next.
 
@@ -86,14 +86,14 @@ The size of the window comes from Settings. Without an entry, Drey assumes one f
 - It begins when three quarters of the room are full, and frees a quarter at a time. So the beginning of the conversation stays the same for many questions, and the provider can reuse its work. Each clearing costs one request without that.
 - Only a tool that says of itself that it reads and does nothing else (`ToolSpec.again`) is replaced by such a line. Of any other the first 500 characters stay, and nothing tells the model to call it again: the call may have sent something. A web page counts among these, for fetching it leaves your computer again and may ask you again.
 - Results up to 800 characters stay. Those of the last turn stay while the whole fits, those of the round that runs always. A skill or a guide the model read stays whole until the answer that follows it is done.
-- Within one answer nothing is cleared for a result that does not fit even then. And when the model asks again for something that was cleared, it needs more at once than fits: nothing more is cleared, and the window ends the rounds. Otherwise two notes would push each other out until the rounds are used up.
+- A single result may take about a quarter of the window. One that does not fit even after the clearing is cut to what does, and the model is told. When too little of it would fit, the rounds end. And when the model asks again for something that was cleared, it needs more at once than fits: nothing more is cleared, and the window ends the rounds. Otherwise two notes would push each other out until the rounds are used up.
 - What was cleared counts as not seen: a note is overwritten only after it was read again, and cleared pictures leave their places to others.
 - It happens only where the window is known: from your entry in Settings, or for Anthropic's models.
 - Where the thinking of the model goes back with its signature, nothing is shortened. The signature holds only while everything before it is unchanged, and the provider would refuse the request. Drey's own providers send no thinking back, Crew's engine does.
 
 The chat note keeps every result. What a conversation read of others or of a *Private* folder stands in the note too, not in the text that is sent, so it holds although the text is gone.
 
-**Drey does not summarise.** A turn that was left out is unknown to the model, and the chat does not tell you. You see it only in the answer's *Details*. The note keeps everything. If something from the beginning matters, say it again or start a new chat with it.
+**Drey does not summarise.** A turn that was left out is unknown to the model. In a chat with Pia a line stands at that place: *Pia no longer reads what is above.* In a chat with the Assistant you see it only in the answer's *Details*. The note keeps everything. If something from the beginning matters, say it again or start a new chat with it.
 
 ## Programs that remember by themselves
 
@@ -116,7 +116,7 @@ sequenceDiagram
 
 **Claude Code as a provider of the Assistant** keeps the conversation in a session. Its id is in the header of the chat note. Four things end it. Another provider answers in between, you cut the chat, a file that the session has seen is closed now, or Claude Code no longer knows the session. Then the whole chat is sent again. As long as the session goes on, a change you make by hand in an earlier turn does not reach the model.
 
-**Agent programs that carry Pia** differ. OpenCode can continue a session. Drey Service keeps beside the chat which session it was and a fingerprint of everything it was given (`HarnessSessionStore`). If the chat was changed by hand, if an answer failed or if a message came from the phone, the fingerprint no longer fits, and a new session begins. The same happens when the session fills three quarters of the window (`HarnessWindow`). In the menu of the chat you can also start a fresh one. Claude Code, Kimi Code and Copilot begin a new session with each message and get the last 20 messages.
+**Agent programs that carry Pia** differ. OpenCode can continue a session. Drey Service keeps beside the chat which session it was and a fingerprint of everything it was given (`HarnessSessionStore`). If the chat was changed by hand, if an answer failed or if a message came from the phone, the fingerprint no longer fits, and a new session begins. The same happens when the session fills three quarters of the window (`HarnessWindow`). In the menu of the chat you can also start a fresh one. Claude Code, Kimi Code and Copilot begin a new session with each message and get the whole chat, as far as the window reaches.
 
 ## Your note between two questions
 
@@ -141,7 +141,7 @@ You ask, get an answer, change three sentences and ask again. The model can read
 | **Shorten old results before you leave out words, and only in what is sent.** | The chat would forget what you said to keep a page it can read again. | `context-assembler-results.spec.ts`, `loop-room-clearing.spec.ts`, `chat-engine-old-results.spec.ts` |
 | **Never tell the model to repeat a call that does something.** | It would send or change it twice. | `short-results.spec.ts`; `tool-files.spec.ts` names every tool that may be repeated |
 | **What the model no longer has, the tools must not take as given.** | It would overwrite a note it cannot see. | `direct-write.spec.ts`, `plugin-context.spec.ts` |
-| **Leave out whole turns, oldest first.** | Half a turn is refused by some providers and misleads the others. | `context-assembler.spec.ts` |
+| **Leave out whole turns, oldest first, about a quarter of the room at a time.** | Half a turn is refused by some providers and misleads the others. In steps the beginning stays the same for the next turns, and the cache holds. | `context-assembler.spec.ts`, `context-assembler-steps.spec.ts` |
 | **A session goes on only if it has seen nothing that is closed now.** | It cannot forget. | `chat-engine-binding.spec.ts` |
 | **Never cut your last message.** | An answer to half a question is worse than none. | `context-assembler.spec.ts` |
 

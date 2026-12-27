@@ -73,7 +73,7 @@ The stdio bridge is a small script that a client starts itself. It passes each l
 
 ### `McpWriteBridge` and `ToolApprovalBridge`: asking the owner
 
-`McpWriteBridge` asks the owner before a change, with the text before and after and the name of the program's key. If no window is open, or nobody answers within two minutes, the change is refused. A deletion and a move that needs an answer go through `ToolApprovalBridge`, which shows the tool and its arguments; the [model connection](../model-connection/README.md) uses the same bridge for its external tools. The setting "write without asking" skips the question for changes until a program has read [text from others](../../capabilities/text-from-others.md) through Drey (`ForeignReads`, for all programs until Drey ends), but not for deletions, nor for a move whose target cannot be told.
+`McpWriteBridge` asks the owner before a change, with the text before and after and the name of the program's key. If no window is open, or a program gets no answer within two minutes, the change is not made, and the program is told why. A question of the Assistant waits until it is answered or stopped. *Declined* is said only after a no (`OwnerQuestions`). A deletion and a move that needs an answer go through `ToolApprovalBridge`, which shows the tool and its arguments; the [model connection](../model-connection/README.md) uses the same bridge for its external tools. The setting "write without asking" skips the question for changes until a program has read [text from others](../../capabilities/text-from-others.md) through Drey (`ForeignReads`, for all programs until Drey ends), but not for deletions, nor for a move whose target cannot be told.
 
 ### `syncMcpHttpTransport`: on or off
 
@@ -113,7 +113,7 @@ A closed path is refused before anyone is asked. No window and no answer count a
 | Switches, port, write without asking | Settings | Missing values mean off. |
 | Keys, each with its name and the day of its last use | Settings, the key encrypted by the operating system; readable in the configuration of its client | Never written in plain text by Drey: where a key cannot be encrypted, it is not made. A lost key refuses its program until the owner makes a new one. |
 | Registered plugin tools | Memory | Gone at quit, plugins register again. |
-| Open questions to the owner | Memory | Refused after two minutes or when no window exists. |
+| Open questions to the owner | Memory | Ended without an answer when the turn stops or the window goes, and for a program after two minutes. |
 
 The server keeps no sessions and no log of calls.
 

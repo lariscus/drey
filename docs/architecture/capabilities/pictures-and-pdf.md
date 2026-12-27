@@ -133,7 +133,7 @@ A scan is a PDF without text: `vault_read` finds nothing and says that `vault_lo
 
 The answer to the model names the pages it did not see, and tells it to say so and to ask before it goes on. The line in the chat note holds one hash for each page and the pages they are, so that a page can be drawn again from the file.
 
-What you attach takes the same way: pictures through `ctx.llm.picturesFor`, and, for a model without tools, the first pages of a scan through `ctx.llm.pagesFor`. A message carries four pictures at most. A model with tools gets only the line that names the scan and looks at the pages itself.
+What you attach takes the same way: pictures through `ctx.llm.picturesFor`, and, for a model without tools, the first pages of a scan through `ctx.llm.pagesFor`. A message carries 84 pictures at most: Anthropic takes 100 in one request, and the tools may add 16. A model with tools gets only the line that names the scan and looks at the pages itself.
 
 A scan from a web address is not looked at: its file is not in a vault.
 

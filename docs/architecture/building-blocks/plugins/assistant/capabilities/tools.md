@@ -155,7 +155,7 @@ A review, an answer to a comment and Pia's turns get no tab, because nobody ther
 
 You want every report with a list of sources, and you do not want to say so each time. A **skill** is a text of yours that says it once. It lies in the prompts folder as an ordinary note, and it has no effect until you press *Use this version* above it. That press copies the text into Drey's own data, and only this copy ever reaches a model as a skill. No tool can press ([ADR-0181](../../../../../09_architecture_decisions/0181-a-skill-in-use-is-a-copy-only-the-owners-press-makes.md)).
 
-The instructions hold the name and one line of each skill in use (`skillLayer`): 200 characters a line, 2,400 in all (`offerOf`). The model compares them with your message and reads a text that fits. `TurnSkills` counts, so a fourth is refused whatever the model wants. A skill you put on the message with `/` counts too, and its text stands in the message, so a model without tools has it as well. A text of more than 20,000 characters, the length of one tool result, cannot be put into use, so a model never reads half a skill.
+The instructions hold the name and one line of each skill in use (`skillLayer`): 200 characters a line, 2,400 in all (`offerOf`). The model compares them with your message and reads a text that fits. A skill you put on the message with `/` stands there with its text, so a model without tools has it as well. A text of more than 20,000 characters, the length one tool result always has, cannot be put into use, so a model never reads half a skill.
 
 | The skill | What follows from reading it |
 |---|---|
@@ -201,7 +201,7 @@ sequenceDiagram
 2. **`callTools` checks the connection** with the `RequestRoute` that was made at the start of the turn. If you have chosen another model or provider in Settings in the meantime, or changed whether you trust it with private folders, the call does not run and the turn ends with an error. What was read for one model must not go to another.
 3. **The tool checks the folder.** `VaultTools`, with its `ToolScope`, and `RepoTools` ask the read point for each file, by the place where it really is. Some files are closed to every model: Drey's own folders for chats and drafts and Pia's memory cannot be changed, and files that may hold a key or password cannot be read. A result from a private folder is reported, and from then on the chat is [bound](../../../../capabilities/private-folders.md#a-conversation-that-has-read-private).
 4. **A change is written, suggested or asked**, see below.
-5. **The result goes back** to the model, at most 20,000 characters of it, and the next round begins.
+5. **The result goes back** to the model, whole up to about a quarter of its window, or 20,000 characters where the window is not known, and the next round begins.
 
 The rounds are limited: 50, unless you set another number in Settings. After the last one the model is asked once more, without tools, to answer with what it has. Where the model's context window is known, from your entry in Settings or for Anthropic's models, `LoopRoom` watches it: from three quarters on, old results are sent as a line ([how](../../../../capabilities/conversations/what-the-model-remembers.md#when-it-gets-too-long)), and only when that is not enough the model is asked for its answer in the same way. The chat note keeps that the rounds were used up, or that the model failed after a tool had run (`brokeOff`), and **Continue** stands under the last answer. It sends a new question that tells the model to go on, with a budget of its own and all checks of a new turn.
 
@@ -217,7 +217,7 @@ The rounds are limited: 50, unless you set another number in Settings. After the
 | A deletion | You are always asked. The file goes to the recycle bin where there is one. |
 | The draft of a new skill | Written at once: it has no effect before you put it into use. After private notes or text from others you are asked |
 | A template | Written at once, unless you have set it to ask. A deletion is always asked |
-| A search, a page, a tool of a server | You are asked, unless you have allowed this source for good. If you say no, the model is told so and goes on without it. The question goes away by itself if you press Stop or do not answer within two minutes, and the call does not run |
+| A search, a page, a tool of a server | You are asked, unless you have allowed this source for good. If you say no, the model is told so and goes on without it. The question waits until you answer. Stop takes it away, and the call does not run |
 | The attached note, when writing is switched off | A suggestion is still possible. A direct change is asked |
 
 How the text before is kept, and how suggestions are stored and accepted, is described in [Comments and suggested changes](../../../../capabilities/comments/suggested-changes.md).

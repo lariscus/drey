@@ -167,7 +167,7 @@ The two files under `assistant/` move with the chat when it is renamed or moved 
 | **Once the answer is written, nothing may turn the turn into a failure.** Later steps go through `afterWrite`. | You would get your question back although the answer is in the note, and send it twice. | `chat-engine-after-write.spec.ts` |
 | **One turn at a time in a chat.** | Two answers would be mixed, and the wrong question could be cut out. | `engine.spec.ts`; `chat-engine-turns.spec.ts` for a chat that is just being started |
 | **A new chat is removed only if its note is still exactly what the store wrote.** | Somebody else's words in the note would be lost. | `chat-engine-turns.spec.ts` |
-| **Every wait ends with Stop.** A call to the window goes through `WindowCalls`, which also ends it when the window starts anew. | The turn would hang, and every later question in this chat would wait behind it. | `window-calls.spec.ts`, `chat-engine-turns.spec.ts` for `build`, `tool-approval-bridge.spec.ts` for a permission |
+| **Every wait ends with Stop.** A call to the window goes through `WindowCalls`, which also ends it when the window starts anew. | The turn would hang, and every later question in this chat would wait behind it. | `window-calls.spec.ts`, `chat-engine-turns.spec.ts` for `build`, `owner-questions.spec.ts` for a permission |
 
 ## Where a change goes
 
