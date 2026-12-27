@@ -15,11 +15,11 @@ export function usedForView(skills: SkillsService, i18n: I18nService): Frontmatt
       const box = document.createElement('button');
       box.type = 'button';
       box.className = 'skill-used-for';
-      box.title = i18n.t('skills.used_for.change');
+      box.title = i18n.t('skill_tab.used_for.change');
       const [label, line] = [document.createElement('span'), document.createElement('span')];
       label.className = 'skill-used-for-label';
-      label.textContent = i18n.t('skills.used_for');
-      line.textContent = parseSkill(path ?? '', frontmatter).line || i18n.t('skills.used_for.none');
+      label.textContent = i18n.t('skill_tab.used_for');
+      line.textContent = parseSkill(path ?? '', frontmatter).line || i18n.t('skill_tab.used_for.none');
       box.append(label, line);
       box.addEventListener('click', () => expandRaw());
       outer.append(box);

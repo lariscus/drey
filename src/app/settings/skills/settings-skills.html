@@ -1,6 +1,6 @@
 <!-- i18n: catalog -->
 <app-set-card [title]="'settings.skills.title' | t" section="skills">
-  <span sc-head [title]="list.canCreate() ? '' : ('skills.try.off' | t)">
+  <span sc-head [title]="list.canCreate() ? '' : ('skill_tab.try.off' | t)">
     <button type="button" class="outlined" data-action="new-skill" [disabled]="!list.canCreate()" (click)="list.create()">
       <app-icon name="plus" />
       {{ 'settings.skills.new' | t }}

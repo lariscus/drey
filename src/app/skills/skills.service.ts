@@ -91,11 +91,11 @@ export class SkillsService {
         await this.editor.reloadFromVaultChange(at.vaultId, [at.path]);
       }
       if (outcome.kind !== 'done') {
-        this.toasts.show({ text: this.i18n.t(outcome.kind === 'changed' ? 'skills.use.changed' : 'skills.use.gone'), kind: 'error' });
+        this.toasts.show({ text: this.i18n.t(outcome.kind === 'changed' ? 'skill_tab.use.changed' : 'skill_tab.use.gone'), kind: 'error' });
       }
       await this.read(key, at);
     } catch (error) {
-      this.toasts.show({ text: this.i18n.t('skills.use.failed', { reason: error instanceof Error ? error.message : String(error) }), kind: 'error' });
+      this.toasts.show({ text: this.i18n.t('skill_tab.use.failed', { reason: error instanceof Error ? error.message : String(error) }), kind: 'error' });
     } finally {
       this.pressing.set(false);
     }

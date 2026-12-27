@@ -4,6 +4,38 @@
  * out, is his press in the window: there is no member for it, here or anywhere else.
  */
 
+export interface SkillPlace {
+  readonly vaultId: string;
+  /** Vault-relative. */
+  readonly path: string;
+}
+
+/** Why a skill in use does not go along with a message: another one has its name, the list is full, or its folder is closed to the connection. */
+export type SkillLeftOut = 'same-name' | 'no-room' | 'private' | 'closed';
+
+/** One file of a prompts folder as the list shows it. */
+export interface SkillView extends SkillPlace {
+  /** `skill`: a folder with `SKILL.md`. `prompt`: any other Markdown file of the prompts folder. */
+  readonly kind: 'skill' | 'prompt';
+  /** Of the version in use; of the file while none is. */
+  readonly name: string;
+  readonly line: string;
+  /** The text a model gets: of the version in use; of the file while none is, and of a prompt file always. */
+  readonly body: string;
+  /** `changed`: a version is in use, and the file says something else by now. */
+  readonly state: 'draft' | 'in-use' | 'changed';
+  /** When the version in use was put into use; absent on a draft. */
+  readonly pressedAt?: number;
+  /** The model may take it by itself, once a version is in use. */
+  readonly byItself: boolean;
+  /** The sources of text from others that went into the draft, or the marked folder it lies in. */
+  readonly foreign: readonly string[];
+  /** It lies in a *Private* folder. */
+  readonly private: boolean;
+  /** It does not go along with a message, and why; absent: it does, or it would not anyway. */
+  readonly left?: SkillLeftOut;
+}
+
 /** Who the text is for. */
 export interface SkillReader {
   /** Whether the connection that gets the text may read *Private* folders. */

@@ -1255,6 +1255,14 @@ input.assistant-picker-input {
   cursor: pointer;
 }
 
+.usage-record .usage-skill:hover {
+  color: var(--accent-hover);
+}
+
+.usage-record .usage-skill:active {
+  color: var(--accent-press);
+}
+
 .usage-record .usage-skill > span {
   text-decoration: underline;
 }

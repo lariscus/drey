@@ -60,6 +60,8 @@ describe('systemLayers — the assistant’s parts of a note turn’s system mes
       ['tool-rules', true],
       ['orders', false],
       ['guides', false],
+      ['skills', false],
+      ['skill-open', false],
       ['links', true],
     ]);
   });

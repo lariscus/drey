@@ -1,8 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { SkillView } from '../../../../shared/ipc/skills';
-import { FileOperationsService } from '../../dock';
-import { SkillListService } from '../../skills';
+import { SkillListService, SkillRemover } from '../../skill-list';
 import { SettingsSkills } from './settings-skills';
 
 const day = new Date(new Date().getFullYear(), 11, 27).getTime();
@@ -12,7 +11,7 @@ describe('Settings, Assistant, Skills', () => {
   function draw(skills: readonly SkillView[]) {
     const list = { skills: signal(skills), read: signal(true), load: async () => undefined, canCreate: () => true, create: vi.fn(), open: vi.fn(), setByItself: vi.fn() };
     const files = { deleteEntries: vi.fn(async () => true) };
-    TestBed.configureTestingModule({ providers: [{ provide: SkillListService, useValue: list }, { provide: FileOperationsService, useValue: files }] });
+    TestBed.configureTestingModule({ providers: [{ provide: SkillListService, useValue: list }, { provide: SkillRemover, useValue: files }] });
     const fixture = TestBed.createComponent(SettingsSkills);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;

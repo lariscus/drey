@@ -154,7 +154,7 @@ describe('the chrome has two sizes, and 12 px for a named list (req-462, req-726
   it('--fs-small is only ever the whole value of a font-size, and every listed role is still there', () => {
     const bad: string[] = [];
     for (const [file, selectors] of Object.entries(SMALL)) {
-      const css = uncommented(textOf(file));
+      const css = uncommented(textOf(file)).replace(/--fs-small\s*:/, '');
       const mentions = css.match(/--fs-small/g)?.length ?? 0;
       const declarations = css.match(new RegExp(SMALL_SIZE.source, 'g'))?.length ?? 0;
       // Not in a shorthand, a calc() or another property; the token itself is defined once, in the base sheet.

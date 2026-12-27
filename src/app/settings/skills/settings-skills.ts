@@ -2,10 +2,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import type { MessageKey } from '../../../../shared/i18n';
 import type { SkillLeftOut, SkillView } from '../../../../shared/ipc/skills';
-import { FileOperationsService } from '../../dock';
 import { I18nPipe, I18nService } from '../../i18n';
 import { Icon } from '../../icons/icon';
-import { pressDay, SkillListService } from '../../skills';
+import { pressDay, SkillListService, SkillRemover } from '../../skill-list';
 import { SettingsCard } from '../settings-card/settings-card';
 
 const LEFT: Readonly<Record<SkillLeftOut, MessageKey>> = {
@@ -37,7 +36,7 @@ interface SkillRow {
 })
 export class SettingsSkills {
   protected readonly list = inject(SkillListService);
-  private readonly files = inject(FileOperationsService);
+  private readonly files = inject(SkillRemover);
   private readonly i18n = inject(I18nService);
 
   protected readonly rows = computed(() =>
@@ -62,7 +61,7 @@ export class SettingsSkills {
 
   private versionOf({ kind, state, pressedAt }: SkillView): string {
     if (state === 'draft' || pressedAt === undefined) {
-      return this.i18n.t(kind === 'prompt' ? 'skills.line.only_slash' : 'settings.skills.version.draft');
+      return this.i18n.t(kind === 'prompt' ? 'skill_tab.line.only_slash' : 'settings.skills.version.draft');
     }
     return this.i18n.t(state === 'in-use' ? 'settings.skills.version.in_use' : 'settings.skills.version.changed', { day: pressDay(this.i18n.locale, pressedAt) });
   }

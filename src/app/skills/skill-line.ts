@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { I18nPipe, I18nService } from '../i18n';
 import { Icon } from '../icons/icon';
-import { onlyFromTheWeb, pressDay, pressMoment } from './skill-words';
+import { onlyFromTheWeb, pressDay, pressMoment } from '../skill-list';
 import { SkillsService } from './skills.service';
 
 /**
@@ -26,9 +26,9 @@ export class SkillLine {
   protected readonly state = computed(() => {
     const skill = this.skill();
     if (skill === null || skill.version === null) {
-      return this.i18n.t(skill?.kind === 'prompt' ? 'skills.line.only_slash' : 'skills.line.draft');
+      return this.i18n.t(skill?.kind === 'prompt' ? 'skill_tab.line.only_slash' : 'skill_tab.line.draft');
     }
-    return skill.state === 'in-use' ? this.i18n.t('skills.line.in_use') : this.i18n.t('skills.line.in_use_version', { day: pressDay(this.i18n.locale, skill.version.pressedAt) });
+    return skill.state === 'in-use' ? this.i18n.t('skill_tab.line.in_use') : this.i18n.t('skill_tab.line.in_use_version', { day: pressDay(this.i18n.locale, skill.version.pressedAt) });
   });
 
   protected readonly more = computed(() => {
@@ -37,15 +37,15 @@ export class SkillLine {
       return '';
     }
     if (skill.state === 'in-use' && skill.version !== null) {
-      return this.i18n.t('skills.line.since', { when: pressMoment(this.i18n.locale, skill.version.pressedAt) });
+      return this.i18n.t('skill_tab.line.since', { when: pressMoment(this.i18n.locale, skill.version.pressedAt) });
     }
     if (skill.foreign.length > 0) {
-      return this.i18n.t(onlyFromTheWeb(skill.foreign, this.i18n.t('confirm.foreign_web_search')) ? 'skills.line.from_web' : 'skills.line.from_others');
+      return this.i18n.t(onlyFromTheWeb(skill.foreign, this.i18n.t('confirm.foreign_web_search')) ? 'skill_tab.line.from_web' : 'skill_tab.line.from_others');
     }
     if (skill.state === 'draft') {
-      return skill.kind === 'prompt' ? '' : this.i18n.t('skills.line.not_yet');
+      return skill.kind === 'prompt' ? '' : this.i18n.t('skill_tab.line.not_yet');
     }
-    return this.i18n.t('skills.line.changed');
+    return this.i18n.t('skill_tab.line.changed');
   });
 
   /** Whose text it is, by name, where the line only says that there is some. */

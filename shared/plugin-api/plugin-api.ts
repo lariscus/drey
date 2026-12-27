@@ -60,7 +60,7 @@ import type { ViewProposalsApi } from './view-proposal';
 import type { WorkspaceStateReports } from './workspace-states';
 import type { BranchTitleSource, FilesRootItem, RepositoryRef } from './files-root';
 import type { PluginManifest } from './manifest';
-import type { SkillView } from '../ipc/skills';
+import type { SkillView } from './skills';
 import type { PluginI18nApi, Unsubscribe } from './main-plugin-api';
 
 // The Files-seam shapes live in main-plugin-api.ts (DOM-free, so a
