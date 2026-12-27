@@ -224,6 +224,18 @@ describe('BrowserViewManager and tabs with a store of their own', () => {
     expect(used).toHaveBeenCalledTimes(1);
   });
 
+  it('opens no tab of his where the window came from a press of the Assistant', () => {
+    const { manager, opened } = assistantTab(true, null);
+    let takes = true;
+    manager.useOwnWork({ opened: () => undefined, closed: () => undefined, usedByOwner: () => undefined, worksIn: () => false, takesWindow: () => takes });
+    manager.create('browser://own', null);
+    views[1]!.openWindow({ url: 'https://ferries.example/print' });
+    expect(opened).toEqual([]);
+    takes = false;
+    views[1]!.openWindow({ url: 'https://ferries.example/print' });
+    expect(opened).toHaveLength(1);
+  });
+
   it('gives the reason the store knows for a page that did not load', async () => {
     const { contents, sent } = assistantTab(true);
     contents.listeners.get('did-fail-load')!({}, -20, 'ERR_BLOCKED_BY_CLIENT', 'http://192.0.2.1/', true);

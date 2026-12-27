@@ -859,6 +859,11 @@
   color: var(--text-primary);
 }
 
+.page-send .page-send-strong {
+  color: var(--text-heading);
+  font-weight: 600;
+}
+
 .page-send-rest,
 .page-send-rest > summary {
   color: var(--text-3);

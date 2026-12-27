@@ -38,7 +38,7 @@ interface Tab {
   reading: Reading | null;
 }
 
-export class AssistantTabs implements Omit<WebTabReader, 'ownTabs' | 'readOwn'>, TabStore {
+export class AssistantTabs implements Omit<WebTabReader, 'ownTabs' | 'readOwn' | 'useOwn'>, TabStore {
   readonly partition = ASSISTANT_PARTITION;
   private readonly tabs = new Map<BrowserTabId, Tab>();
   private readonly network: TabNetwork;

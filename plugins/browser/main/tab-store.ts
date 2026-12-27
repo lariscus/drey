@@ -20,3 +20,9 @@ export interface TabStore {
   /** The owner used the tab's toolbar. */
   usedByOwner(tabId: BrowserTabId): void;
 }
+
+/** The Assistant in the owner's own tabs, as far as he released them (`assistant/own-work.ts`). */
+export interface OwnTabsWork extends Pick<TabStore, 'opened' | 'closed' | 'usedByOwner' | 'worksIn'> {
+  /** Whether a window the page asks for comes from a press of the Assistant's; then it is dealt with here. */
+  takesWindow(tabId: BrowserTabId, window: { readonly url: string; readonly posts: boolean }): boolean;
+}

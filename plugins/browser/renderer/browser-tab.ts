@@ -127,7 +127,7 @@ export function mountBrowserTab(
     if (s === undefined || s.url === '' || s.url === 'about:blank' || notShown()) {
       return 'browser.point.no_page';
     }
-    if (s.assistant !== null && s.assistant !== 'quiet') {
+    if (s.assistant !== null && s.assistant !== 'quiet' && s.assistant !== 'released') {
       return 'browser.point.assistant';
     }
     return s.loading ? 'browser.point.loading' : null;
@@ -151,7 +151,7 @@ export function mountBrowserTab(
       return;
     }
     assistantBar.render(s.assistant);
-    const reading = s.assistant === 'reading';
+    const reading = s.assistant === 'reading' || s.assistant === 'using';
     toolbar.classList.toggle('drey-browser-worked', reading);
     address.readOnly = reading;
     // Words he wrote are not lost to a click in the toolbar.

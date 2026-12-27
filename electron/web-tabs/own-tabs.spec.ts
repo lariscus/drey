@@ -33,7 +33,7 @@ beforeEach(() => {
   blocked = new Set(['online.harborbank.example']);
   [line, told, checked, hands] = [null, [], [], honest];
   const reader = { ownTabs: () => open, readOwn: vi.fn(async (id: string, pass: TabPass) => hands(id, pass)) } as unknown as WebTabReader;
-  tabs = new OwnTabs({ check, tabs: { reader }, now: () => new Date('2026-12-26T13:32:00Z') });
+  tabs = new OwnTabs({ check, tabs: { reader }, reads: { read: () => undefined }, now: () => new Date('2026-12-26T13:32:00Z') });
 });
 
 describe('the list of the owner’s own tabs', () => {

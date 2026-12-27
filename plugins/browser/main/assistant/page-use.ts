@@ -1,6 +1,6 @@
 /** Works the fields and buttons of one page: what is there, one value, one press. Whether it may is decided before (`using.ts`). */
 import type { WebContents } from 'electron';
-import type { Filling, Listed, Place } from '../../shared/controls.js';
+import type { Filling, LinksAs, Listed, Place } from '../../shared/controls.js';
 import type { PageDriver } from '../driver/page-driver.js';
 import { askUsing } from './reading-script.js';
 
@@ -25,6 +25,8 @@ const FRAMES_OFF = 'iframe, frame, fencedframe, object, embed { pointer-events: 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class PageUse {
+  /** Links are listed in a tab the owner released only. */
+  linksAs: LinksAs | null = null;
   private next = 1;
   private working = false;
   private leading = false;
@@ -45,8 +47,8 @@ export class PageUse {
   }
 
   async controls(): Promise<Listed> {
-    const list = (await this.ask(`list(${this.next})`)) as Listed;
-    const numbers = list.controls.map(({ id }) => Number(id.slice(1)));
+    const list = (await this.ask(`list(${this.next}${this.linksAs === null ? '' : `, '${this.linksAs}'`})`)) as Listed;
+    const numbers = [...list.controls, ...(list.links ?? [])].map(({ id }) => Number(id.slice(1)));
     this.next = Math.max(this.next, ...numbers.map((number) => number + 1));
     return list;
   }

@@ -1,3 +1,4 @@
+import type { TabReleases } from './tab-releases';
 import type { MainWebTabsApi, SitesCheck, TabsCheck, WebTabAnswer, WebTabReader } from '../../shared/plugin-api/web-tabs';
 
 /** The one plugin whose tabs show web pages. */
@@ -10,6 +11,7 @@ export class WebTabs {
   constructor(
     private readonly check: SitesCheck,
     private readonly checkTab: TabsCheck,
+    private readonly releases: Pick<TabReleases, 'answer'> = { answer: () => false },
   ) {}
 
   get reader(): WebTabReader | null {
@@ -31,7 +33,8 @@ export class WebTabs {
   }
 
   answer(needId: string, answer: WebTabAnswer): boolean {
-    return this.current?.answer(needId, answer) ?? false;
+    // The card of a release is the core's own: no plugin can answer for him there.
+    return this.releases.answer(needId, answer) || (this.current?.answer(needId, answer) ?? false);
   }
 
   /** False: the plugin is off, so there is nothing it could clear. */

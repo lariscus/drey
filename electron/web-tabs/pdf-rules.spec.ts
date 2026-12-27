@@ -34,7 +34,7 @@ beforeEach(() => {
   const known = new KnownAddresses();
   const pages = new PageReading({ check: (address) => sites.check(address), tabs: { reader: null }, plain: plainReading(sites, { read }), known });
   const own = { list: async () => ({ text: '', sent: false }), read: async () => ({ text: '', sent: false }) };
-  box = new AssistantToolbox(() => config, { toolSpecs: () => [] } as unknown as McpClientManager, async (request) => (asked.push(request), false), { pages, own, known });
+  box = new AssistantToolbox(() => config, { toolSpecs: () => [] } as unknown as McpClientManager, async (request) => (asked.push(request), false), { pages, own, use: { use: async () => ({ text: '', sent: false }) }, reads: { begin: () => undefined }, known });
 });
 afterEach(() => vi.unstubAllGlobals());
 

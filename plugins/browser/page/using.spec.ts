@@ -9,7 +9,7 @@ Element.prototype.getBoundingClientRect = () => new DOMRect(10, 10, 100, 20);
 };
 (globalThis as { CSS?: unknown }).CSS ??= { escape: (text: string) => text };
 
-let page: { list(next: number): Listed; fill(id: string, value: string): Filling };
+let page: { list(next: number, linksAs?: 'opened' | 'pressed'): Listed; fill(id: string, value: string): Filling };
 beforeAll(async () => {
   await import('./using.js');
   page = (globalThis as unknown as { dreyUsing: typeof page }).dreyUsing;
@@ -104,6 +104,29 @@ describe('a button', () => {
 it('a page with more fields than the list holds says which form is cut', () => {
   listOf(`<form>${'<input>'.repeat(200)}</form><form><input></form>`, 2000);
   expect(page.list(3000).cut).toEqual([1]);
+});
+
+it('buttons with one name are told apart by their line', () => {
+  const list = listOf('<ul><li>Rain jackets <button>Delete</button></li><li>Bicycle lock <button>Delete</button></li></ul><button>Add</button>', 4300);
+  expect(list.map(({ label, row }) => [label, row])).toEqual([['Delete', 'Rain jackets'], ['Delete', 'Bicycle lock'], ['Add', undefined]]);
+});
+
+describe('the links of a released tab', () => {
+  const html = '<a href="/change?b=1">Change booking</a><a href="https://evil.example/">Elsewhere</a><a href="//me:x@localhost/">Named</a><a href="javascript:pay()">Pay</a><a href="#more">More</a><a href="/hidden" data-none>Hidden</a><button>Go</button>';
+  const listed = (next: number, linksAs?: 'opened' | 'pressed') => {
+    document.body.innerHTML = html;
+    const { controls, links } = page.list(next, linksAs);
+    return { controls: controls.map(({ label }) => label), links: links?.map(({ label, address }) => [label, address]) };
+  };
+
+  it('come with their address where they are opened by it, and what a script gives a meaning is a button', () => {
+    expect(listed(4000, 'opened')).toEqual({ controls: ['Pay', 'More', 'Go'], links: [['Change booking', `${location.origin}/change?b=1`]] });
+  });
+
+  it('are buttons where they are pressed, and are not told elsewhere', () => {
+    expect(listed(4100, 'pressed').controls).toEqual(['Change booking', 'Pay', 'More', 'Go']);
+    expect(listed(4200).controls).toEqual(['Pay', 'More', 'Go']);
+  });
 });
 
 describe('filling in', () => {

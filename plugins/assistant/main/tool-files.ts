@@ -191,6 +191,7 @@ export const FINDERS: ReadonlyMap<string, Finder> = new Map<string, Finder>([
   // Text of a page too. The entry never holds what the owner's own tabs showed (`withoutTabTexts`), so nothing of a site he blocks later is sent again.
   ['web_tabs_list', none],
   ['web_tab_read', none],
+  ['web_tab_use', none],
   ['question', none],
   ['needs_web', none],
   ['crew_request', none],

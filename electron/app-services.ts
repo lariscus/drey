@@ -29,8 +29,11 @@ import { dreyPorts } from './web-tabs/drey-ports';
 import type { ClientCertificateDoor } from './client-certificates';
 import { KnownAddresses } from './web-tabs/known-addresses';
 import { OwnTabs } from './web-tabs/own-tabs';
+import { OwnTabsUse } from './web-tabs/own-tabs-use';
 import { PageReading, plainReading } from './web-tabs/page-reading';
+import { ReadTabs } from './web-tabs/read-tabs';
 import { siteGate } from './web-tabs/sites';
+import { TabReleases } from './web-tabs/tab-releases';
 import { WebTabs } from './web-tabs/web-tabs';
 import { NoteManager } from './note-manager';
 import { OwnWriteLedger } from './own-write-ledger';
@@ -371,7 +374,10 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     blocked: () => blockedSites.list(),
     dreyPorts: () => dreyPorts(serviceHomeOf(), [mcpHttp.activePort]),
   });
-  const webTabs = new WebTabs((address) => sites.check(address), (address) => sites.checkTab(address));
+  const releases = new TabReleases();
+  const webTabs = new WebTabs((address) => sites.check(address), (address) => sites.checkTab(address), releases);
+  const reads = new ReadTabs();
+  const ownTabs = new OwnTabs({ check: (address) => sites.checkTab(address), tabs: webTabs, reads });
   const known = new KnownAddresses();
   const assistantToolbox = new AssistantToolbox(
     () => appConfig.get(),
@@ -379,7 +385,9 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     (request, signal) => deps.toolApprovalBridge.request(request, signal),
     {
       pages: new PageReading({ check: (address) => sites.check(address), tabs: webTabs, plain: plainReading(sites, pdfs), known }),
-      own: new OwnTabs({ check: (address) => sites.checkTab(address), tabs: webTabs }),
+      own: ownTabs,
+      use: new OwnTabsUse({ check: (address) => sites.checkTab(address), tabs: webTabs, own: ownTabs, releases, reads }),
+      reads,
       known,
     },
   );

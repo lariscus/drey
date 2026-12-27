@@ -137,6 +137,9 @@ const besideOf = ({ kind, label, value, mark }: Beside): PageBeside => ({
   ...(mark ? { mark: true as const } : {}),
 });
 
+/** A button as he sees it, and the line it stands in where others are called the same. */
+export const buttonName = ({ label, shown, row }: Control): string => (row === undefined ? (shown ?? label) : `${shown ?? label}, ${visible(row)}`);
+
 /** What the card shows him: all the form sends, with what it would hold, and the button. */
 export function sendOf(plan: UsePlan, site: string): PageSend {
   const { press, form, besides } = plan;
@@ -150,7 +153,7 @@ export function sendOf(plan: UsePlan, site: string): PageSend {
       const value = wanted.get(id);
       return value === undefined || (value === '' && now === '') ? { label, value: seenLines(now), typed: false } : { label, value, typed: true };
     }),
-    button: press === null ? null : (press.shown ?? press.label),
+    button: press === null ? null : buttonName(press),
     ...(press?.shown === undefined ? {} : { buttonName: press.label }),
     ...(to.length === 0 ? {} : { to: to.join(', ') }),
     ...(also.length === 0 ? {} : { also }),
@@ -196,8 +199,10 @@ export function isFilled(plan: UsePlan, now: UsePlan): boolean {
     const before = plan.form.find(({ id }) => id === control.id);
     return before !== undefined && bare(before) === bare(control) && visible(control.now) === visible(wanted.get(control.id) ?? before.now);
   };
+  // What is filled in can change the line too, such as a sum.
+  const button = ({ press }: UsePlan): string => JSON.stringify(plan.fill.length === 0 || press === null ? press : { ...press, row: undefined });
   return (
-    JSON.stringify(plan.press) === JSON.stringify(now.press) && plan.form.length === now.form.length && now.form.every(holds) &&
+    button(plan) === button(now) && plan.form.length === now.form.length && now.form.every(holds) &&
     plan.besides.length === now.besides.length && plan.besides.every((one) => isSameBeside(plan, one, now.besides.find(({ form }) => form === one.form)))
   );
 }

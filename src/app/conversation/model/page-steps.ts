@@ -2,7 +2,7 @@ import type { ChatPageMeta } from '../../../../shared/conversation';
 import type { MessageKey } from '../../../../shared/i18n';
 import type { TranscriptTool } from '../../../../shared/plugin-api/renderer';
 import type { PageDid, WebTabPage } from '../../../../shared/plugin-api/web-tabs';
-import { WEB_PAGE_USE_TOOL_NAME, WEB_TAB_READ_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../../../shared/web-tab-tools';
+import { WEB_PAGE_USE_TOOL_NAME, WEB_TAB_READ_TOOL_NAME, WEB_TAB_USE_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../../../shared/web-tab-tools';
 import { stepIcon, stepVerb, type Translate } from '../host';
 
 /** What plain reading came to. */
@@ -27,6 +27,7 @@ const ENDED: Partial<Readonly<Record<WebTabPage['state'], MessageKey>>> = {
   closed: 'conversation.step.page.closed',
   denied: 'conversation.step.page.denied',
   failed: 'conversation.step.page.failed',
+  left: 'conversation.step.page.left',
 };
 
 type Page = Omit<WebTabPage, 'need'> & Pick<WebTabPage, 'need'>;
@@ -72,13 +73,39 @@ const filledWords = (t: Translate, filled: PageDid['filled']): string =>
 
 const linesOf = (t: Translate, page: Page): string => (page.state === 'thin' ? t('conversation.step.page.thin') : t('conversation.step.page.lines', { count: page.lines ?? 0 }));
 
+function didRows(t: Translate, { did }: Page): TranscriptTool[] {
+  const { filled = [], pressed, opened } = did ?? {};
+  const row = (verb: MessageKey, icon: string, target: string): TranscriptTool => ({ name: t(verb), icon, state: 'done', target });
+  return [
+    ...(filled.length === 0 ? [] : [row('conversation.step.verb.filled_in', 'pencil', filledWords(t, filled))]),
+    ...(pressed === undefined ? [] : [row('conversation.step.verb.pressed', 'square-mouse-pointer', pressed)]),
+    ...(opened === undefined ? [] : [row('conversation.step.verb.opened', 'globe', opened)]),
+  ];
+}
+
+/** The rows of a call that worked in a tab of his: his release, each step, and how it ended where that is no page to read. */
+function ownUseRows(t: Translate, page: Page, call: { readonly state: TranscriptTool['state']; readonly detail?: string }): TranscriptTool[] {
+  const { released } = page;
+  const allowed: TranscriptTool[] =
+    released === undefined
+      ? []
+      : [{ name: t(released.app === true ? 'conversation.step.verb.may_use_app' : 'conversation.step.verb.may_use_tab'), icon: 'sparkles', state: 'done', target: page.site, result: t('conversation.step.page.allowed', { when: new Date(released.at) }) }];
+  const rows = [...allowed, ...didRows(t, page)];
+  const detail = call.detail === undefined ? {} : { detail: call.detail };
+  if (page.state === 'read' && rows.length > 0) {
+    return [...rows.slice(0, -1), { ...rows.at(-1)!, state: call.state, ...detail }];
+  }
+  if (page.state === 'read') {
+    return [ownRow(t, page, call)];
+  }
+  const asks = page.state === 'waiting' && (page.need?.kind === 'send' || page.need?.kind === 'release');
+  const meta = page.state === 'failed' ? t('conversation.step.page.tab_failed') : openedMeta(t, page);
+  return [...rows, { name: asks ? t('conversation.step.verb.asks_first') : stepVerb(t, WEB_TAB_USE_TOOL_NAME), icon: stepIcon(WEB_TAB_USE_TOOL_NAME), state: call.state, target: page.title === '' ? page.site : page.title, ...(meta === null ? {} : { result: meta }), ...detail }];
+}
+
 /** The rows of a call that worked with the page: what was typed, what was pressed, and the page after that. */
 function useRows(t: Translate, page: Page, call: { readonly state: TranscriptTool['state']; readonly detail?: string }): TranscriptTool[] {
-  const { filled = [], pressed } = page.did ?? {};
-  const rows: TranscriptTool[] = [
-    ...(filled.length === 0 ? [] : [{ name: t('conversation.step.verb.filled_in'), icon: 'pencil', state: 'done' as const, target: filledWords(t, filled) }]),
-    ...(pressed === undefined ? [] : [{ name: t('conversation.step.verb.pressed'), icon: 'square-mouse-pointer', state: 'done' as const, target: pressed }]),
-  ];
+  const rows = didRows(t, page);
   const read = page.state === 'read' || page.state === 'thin';
   const meta = read ? linesOf(t, page) : openedMeta(t, page);
   const detail = call.detail === undefined ? {} : { detail: call.detail };
@@ -90,6 +117,9 @@ function useRows(t: Translate, page: Page, call: { readonly state: TranscriptToo
 
 /** The rows of a call that read a page in a tab: how plain reading ended, the tab, what came of it. */
 export function pageRows(t: Translate, page: Page | ChatPageMeta, call: { readonly args: unknown; readonly state: TranscriptTool['state']; readonly detail?: string }): TranscriptTool[] {
+  if (page.own === true && page.via === 'use') {
+    return ownUseRows(t, page, call);
+  }
   if (page.own === true) {
     return [ownRow(t, page, call)];
   }

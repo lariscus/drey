@@ -41,6 +41,19 @@ describe('the rows of the owner’s own tabs', () => {
     expect(read.sources).toEqual([expect.stringMatching(/^My trip · your tab, read Dec 26, 2026, \d\d:32\nferries\.example$/)]);
   });
 
+  it('say what he allowed, and each step in a tab he released', () => {
+    const released = { at: '2026-12-26T13:36:00.000Z' };
+    const base = { via: 'use', site: 'ferries.example', title: 'My trip', lines: 9 };
+    const rows = (meta: object) => kept({ state: 'read', ...base, ...meta }, 'web_tab_use', 'text').rows ?? [];
+    const allowed = ['May use this tab', 'ferries.example', expect.stringMatching(/^allowed by you, \d\d:36$/), undefined];
+    expect(rows({ released })).toEqual([allowed]);
+    expect(rows({ released: { ...released, app: true }, site: 'localhost:4300' })[0]?.slice(0, 2)).toEqual(['May use this app', 'localhost:4300']);
+    expect(rows({ did: { filled: [{ label: 'Item', value: 'Binoculars' }], pressed: 'Add' } }).map((row) => row.slice(0, 2))).toEqual([['Filled in', 'Item Binoculars'], ['Pressed', 'Add']]);
+    expect(rows({ did: { filled: [], opened: 'Change booking' } })).toEqual([['Opened', 'Change booking', undefined, undefined]]);
+    expect(rows({ state: 'denied' })).toEqual([['Used your tab', 'My trip', 'you said no', undefined]]);
+    expect(rows({ state: 'left', did: { filled: [], pressed: 'Pay' } })).toEqual([['Pressed', 'Pay', undefined, undefined], ['Used your tab', 'My trip', 'led to another site', undefined]]);
+  });
+
   it('open the list of blocked sites where it cannot be used', () => {
     expect(kept({ state: 'no-list', line: 7 }, 'web_tabs_list', 'Error: closed').rows).toEqual([['Read no web tab', 'Blocked sites, line 7', 'press to open the file', 'blocked-sites']]);
   });

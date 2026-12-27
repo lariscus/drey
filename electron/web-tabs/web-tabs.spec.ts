@@ -3,7 +3,7 @@ import { siteGate } from './sites';
 import { testSites } from './test-sites';
 import { WebTabs } from './web-tabs';
 
-const reader = () => ({ read: vi.fn(), answer: vi.fn(() => true), ownTabs: () => [], readOwn: async () => null, clear: vi.fn(async () => undefined) });
+const reader = () => ({ read: vi.fn(), answer: vi.fn(() => true), ownTabs: () => [], readOwn: async () => null, useOwn: async () => ({ kind: 'no-tab' as const }), clear: vi.fn(async () => undefined) });
 
 describe('WebTabs', () => {
   it('takes a reader from the browser plugin and from no other, and lets go of it', async () => {

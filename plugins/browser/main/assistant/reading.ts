@@ -8,6 +8,7 @@ import type { ClosedReason, PageControl, PageDid, PageSend, SitePass, WebTabAnsw
 import type { Control } from '../../shared/controls.js';
 import { unless } from '../unless.js';
 import { needOf } from './needs-you.js';
+import { within } from './reading-script.js';
 import type { Loaded, TabPage } from './tab-page.js';
 import { useControls } from './using.js';
 
@@ -29,6 +30,15 @@ export interface ReadingPorts {
   allow(address: string): Promise<void>;
   /** He pressed Continue where this page stands. */
   used(address: string): Promise<void>;
+  /** The work in a tab of his own, which is there already (`own-work.ts`). */
+  readonly own?: OwnWork;
+}
+
+export interface OwnWork {
+  /** He used the page himself since the last step, so it begins with his Continue. */
+  readonly paused: boolean;
+  /** Null: only a look at the page. */
+  readonly work: typeof useControls | null;
 }
 
 class Ended extends Error {
@@ -38,11 +48,16 @@ class Ended extends Error {
 }
 class Taken extends Error {}
 
+/** So long a step that is under way is waited for once the work is over. */
+const LAST_STEP_MS = 1500;
+
 type PageOf = Pick<TabPage, 'load' | 'settled' | 'facts' | 'html' | 'take' | 'letGo' | 'visits' | 'contents' | 'use' | 'forms'>;
 
 export class Reading {
   private readonly over = new AbortController();
   private taken = new AbortController();
+  /** What is done in a tab of his, and the step that is under way: he hears of it also where the work ended. */
+  private did: { readonly said: PageDid; working: Promise<unknown> } | null = null;
   private open: { readonly need: WebTabNeed; readonly answer: (answer: WebTabAnswer) => void } | null = null;
 
   constructor(
@@ -92,7 +107,8 @@ export class Reading {
       if (how === 'stopped') {
         this.page.contents.stop();
       }
-      return typeof how === 'string' ? { kind: how } : { kind: 'failed', reason: how.failed };
+      const did = await this.doneSoFar();
+      return typeof how === 'string' ? { kind: how, ...did } : { kind: 'failed', reason: how.failed, ...did };
     } finally {
       this.open = null;
       this.order.waits(null);
@@ -100,11 +116,23 @@ export class Reading {
     }
   }
 
+  private async doneSoFar(): Promise<{ readonly did?: PageDid }> {
+    if (this.did === null || this.ports.own === undefined) {
+      return {};
+    }
+    await within(this.did.working, LAST_STEP_MS).catch(() => undefined);
+    return { did: structuredClone(this.did.said) };
+  }
+
   private async read(pass: SitePass | null): Promise<WebTabRead> {
     await this.until(this.ports.free());
     const { use } = this.order;
-    let need: WebTabNeedKind | null = pass === null && use === undefined ? 'asked' : null;
+    const { own } = this.ports;
+    let need: WebTabNeedKind | null = pass === null && use === undefined && own === undefined ? 'asked' : null;
     const did: PageDid | undefined = use === undefined ? undefined : { filled: [] };
+    if (own?.paused === true && (await this.goneOn('taken')) === 'skip') {
+      return { kind: 'skipped' };
+    }
     if (pass !== null) {
       this.order.opened({ url: pass.url, title: '' }); // a page can take half a minute to load
       if ((await this.until(this.ports.mustAsk(pass.url))) && (await this.mayUse(pass.url, pass.url)) === 'skip') {
@@ -156,7 +184,9 @@ export class Reading {
       this.over.signal.throwIfAborted();
     };
     const use = (await this.until(this.ports.isHis(contents.getURL()))) ? { ...order, free: null } : order;
-    const worked = await this.untilTaken(useControls(use, did, { page: this.page, open, ask, going })).catch(takenOnly);
+    const working = (this.ports.own?.work ?? useControls)(use, did, { page: this.page, open, ask, going });
+    this.did = { said: did, working };
+    const worked = await this.untilTaken(working).catch(takenOnly);
     if (worked === 'taken') {
       did.fault = { why: 'taken' };
     }
@@ -201,7 +231,12 @@ export class Reading {
       return need;
     }
     const page = { kind: 'page' as const, ...(await this.page.html()) };
-    return this.order.controls === true ? { ...page, controls: (await this.page.use.controls()).controls.map(shownControl) } : page;
+    if (this.order.controls !== true) {
+      return page;
+    }
+    const { controls, links = [] } = await this.page.use.controls();
+    const isOwn = this.ports.own !== undefined;
+    return { ...page, controls: [...controls.map((one) => shownControl(one, isOwn)), ...links.map(({ id, label }) => ({ id, kind: 'link' as const, label }))] };
   }
 
   private async mayUse(address: string, awaited?: string): Promise<WebTabAnswer> {
@@ -251,10 +286,10 @@ export class Reading {
   }
 }
 
-/** For a model: what stands in a field for text can be the owner's. */
-function shownControl({ id, kind, label, now, options, off, secret }: Control): PageControl {
-  const told = kind !== 'text' && kind !== 'search' && kind !== 'button' && !secret;
-  return { id, kind, label, ...(told ? { now } : {}), ...(options === undefined ? {} : { options }), ...(off || secret ? { off: true as const } : {}) };
+/** For a model: what stands in a field for text can be the owner's, so it is told only of a tab he released. */
+function shownControl({ id, kind, label, row, now, options, off, secret }: Control, isOwn: boolean): PageControl {
+  const told = (isOwn || (kind !== 'text' && kind !== 'search')) && kind !== 'button' && !secret;
+  return { id, kind, label: row === undefined ? label : `${label}, ${row}`, ...(told ? { now } : {}), ...(options === undefined ? {} : { options }), ...(off || secret ? { off: true as const } : {}) };
 }
 
 function takenOnly(error: unknown): 'taken' {

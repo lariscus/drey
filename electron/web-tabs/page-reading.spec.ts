@@ -22,6 +22,7 @@ function world(plain: FetchedPage, read: WebTabRead | null = null, more: { close
     clear: async () => undefined,
     ownTabs: () => [],
     readOwn: async () => null,
+    useOwn: async () => ({ kind: 'no-tab' as const }),
   };
   const known = new KnownAddresses();
   const reading = new PageReading({

@@ -76,6 +76,8 @@ function world(options: ChatOptions = {}, access?: VaultAccess) {
 const WEB: WebPages = {
   pages: { fetch: async () => 'a page', open: async () => 'a page', use: async () => 'a page', askOwner: async () => 'a page', hasTabs: true },
   own: { list: async (chat) => (chat === undefined ? { text: 'Error: none', sent: false } : { text: 'My trip', sent: true }), read: async () => ({ text: '', sent: false }) },
+  use: { use: async () => ({ text: '', sent: false }) },
+  reads: { begin: () => undefined },
   known: new KnownAddresses(),
 };
 

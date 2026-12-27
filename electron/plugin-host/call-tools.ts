@@ -9,7 +9,7 @@ import { LookRoom } from '../../shared/pictures';
 import { companionSignature } from '../../shared/review';
 import { i18n } from '../../shared/i18n';
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '../../packages/web-tools/src';
-import { WEB_PAGE_OPEN_TOOL_NAME, WEB_PAGE_USE_TOOL_NAME, WEB_TAB_READ_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../shared/web-tab-tools';
+import { WEB_PAGE_OPEN_TOOL_NAME, WEB_PAGE_USE_TOOL_NAME, WEB_TAB_READ_TOOL_NAME, WEB_TAB_USE_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../shared/web-tab-tools';
 import { WEB_NEEDS_YOU_TOOL_NAME } from '../web-tabs/page-reading';
 import { GUIDE_READ_TOOL, guideReadSpec } from '../../shared/guides';
 import { REPO_TOOL_NAMES } from '../../shared/repo-tools';
@@ -294,6 +294,7 @@ const DREY_NAMES: ReadonlySet<string> = new Set([
   WEB_PAGE_USE_TOOL_NAME,
   WEB_TABS_LIST_TOOL_NAME,
   WEB_TAB_READ_TOOL_NAME,
+  WEB_TAB_USE_TOOL_NAME,
   GUIDE_READ_TOOL,
 ]);
 

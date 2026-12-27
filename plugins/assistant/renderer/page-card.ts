@@ -8,10 +8,11 @@ import type { ConversationCard, ConversationCardRenderer, DreyPluginApi, ModelRu
 import type { PageBeside, PageSend, WebTabNeedKind } from '../../../shared/plugin-api/web-tabs';
 import { cardData, type PageCardData } from './card-data.js';
 import { el } from './dom.js';
+import { releaseRows, releaseTitle } from './release-card.js';
 
 export const PAGE_RENDERER = 'assistant.page-needs-you';
 
-const WORDS: Readonly<Record<Exclude<WebTabNeedKind, 'send'>, MessageKey>> = {
+const WORDS: Readonly<Record<Exclude<WebTabNeedKind, 'send' | 'release'>, MessageKey>> = {
   check: 'assistant.page.check',
   'sign-in': 'assistant.page.sign_in',
   refused: 'assistant.page.refused',
@@ -26,14 +27,14 @@ export function liveCards({ id, tools }: ModelRunningTurn): readonly Conversatio
   if (page?.state !== 'waiting' || page.need === undefined) {
     return [];
   }
-  const data: PageCardData = { need: page.need.id, kind: page.need.kind, site: page.site, ...(page.need.send === undefined ? {} : { send: page.need.send }) };
+  const data: PageCardData = { need: page.need.id, kind: page.need.kind, site: page.site, ...(page.need.send === undefined ? {} : { send: page.need.send }), ...(page.need.release === undefined ? {} : { release: page.need.release }) };
   return [{ id: `${id}.page`, kind: 'card', text: page.site, asks: true, render: { renderer: PAGE_RENDERER, data } }];
 }
 
 type Translate = DreyPluginApi['i18n']['t'];
 
-function sendTitle({ fields, button }: PageSend): MessageKey {
-  return button === null ? 'assistant.page.fill' : fields.some((field) => field.typed) ? 'assistant.page.send' : 'assistant.page.press';
+function sendTitle({ fields, button, opens }: PageSend): MessageKey {
+  return opens !== undefined ? 'assistant.page.open' : button === null ? 'assistant.page.fill' : fields.some((field) => field.typed) ? 'assistant.page.send' : 'assistant.page.press';
 }
 
 /** So many lines stand on the card; the rest, and what says nothing to a person, unfold. */
@@ -61,11 +62,17 @@ function valueOf(t: Translate, { value, typed }: PageSend['fields'][number]): st
 }
 
 /** What would be typed, what the form holds and sends besides, the button, and where it goes. */
-function sendRows(t: Translate, { fields, button, buttonName, also, to }: PageSend): HTMLElement {
+function sendRows(t: Translate, { fields, button, buttonName, also, to, opens }: PageSend): HTMLElement {
   const list = el('dl', 'page-send');
   const row = (label: string, value: string, given: boolean): void => {
     list.append(el('dt', '', label), el('dd', given ? 'page-send-given' : '', value));
   };
+  if (opens !== undefined) {
+    if (opens.label !== undefined) {
+      row(t('assistant.page.link'), opens.label, true);
+    }
+    row(t('assistant.page.address'), opens.address, true);
+  }
   for (const field of fields) {
     row(nameOf(t, field.label), valueOf(t, field), field.typed);
   }
@@ -102,24 +109,31 @@ function onlyOnceSeen(t: Translate, list: HTMLElement, allow: HTMLButtonElement)
   list.addEventListener('scroll', look);
 }
 
-function bodyOf(t: Translate, { kind, send }: PageCardData): readonly HTMLElement[] {
-  if (kind !== 'send' || send === undefined) {
-    return kind === 'send' ? [] : [el('p', 'target-card-text', t(WORDS[kind]))];
+function bodyOf(t: Translate, { kind, send, release }: PageCardData): readonly HTMLElement[] {
+  if (release !== undefined) {
+    return [releaseRows(t, release)];
   }
+  if (kind === 'send' || kind === 'release') {
+    return send === undefined ? [] : sendBody(t, send);
+  }
+  return [el('p', 'target-card-text', t(WORDS[kind]))];
+}
+
+function sendBody(t: Translate, send: PageSend): readonly HTMLElement[] {
   const typed = send.fields.some((field) => field.typed);
   return [sendRows(t, send), ...(typed ? [el('p', 'target-card-text', t('assistant.page.nothing_typed'))] : [])];
 }
 
-const titleOf = ({ kind, send }: PageCardData): MessageKey => (send !== undefined ? sendTitle(send) : kind === 'signed-in' ? 'assistant.page.may_use' : 'assistant.page.title');
+const titleOf = ({ kind, send, release }: PageCardData): MessageKey => (release !== undefined ? releaseTitle(release) : send !== undefined ? sendTitle(send) : kind === 'signed-in' ? 'assistant.page.may_use' : 'assistant.page.title');
 
-const answerWords = (kind: WebTabNeedKind, answer: 'skip' | 'continue'): MessageKey =>
-  kind === 'send' ? (answer === 'continue' ? 'assistant.page.allow_once' : 'assistant.page.deny') : answer === 'continue' ? 'assistant.page.continue' : 'assistant.page.skip';
+const answerWords = ({ kind, release }: PageCardData, answer: 'skip' | 'continue'): MessageKey =>
+  release !== undefined ? (answer === 'skip' ? 'assistant.page.deny' : release.port === undefined ? 'assistant.release.allow' : 'assistant.release.allow_app') : kind === 'send' ? (answer === 'continue' ? 'assistant.page.allow_once' : 'assistant.page.deny') : answer === 'continue' ? 'assistant.page.continue' : 'assistant.page.skip';
 
 export function pageCardRenderer(api: Pick<DreyPluginApi, 'i18n' | 'backend'>, targets: readonly string[]): ConversationCardRenderer {
   const t = api.i18n.t.bind(api.i18n);
   const draw: ConversationCardRenderer['draw'] = (card) => {
     const data = cardData('page', card);
-    const { need, kind, site } = data;
+    const { need, site } = data;
     const box = el('div', 'target-card target-card-rich page-needs-you');
     box.dataset['cardId'] = card.id;
     const title = el('div', 'target-card-title');
@@ -127,7 +141,7 @@ export function pageCardRenderer(api: Pick<DreyPluginApi, 'i18n' | 'backend'>, t
     const actions = el('div', 'target-card-actions');
     const buttons = (['skip', 'continue'] as const).map((answer) => {
       const primary = answer === 'continue' ? ' primary' : '';
-      const button = el('button', `target-card-btn${primary}`, t(answerWords(kind, answer))) as HTMLButtonElement;
+      const button = el('button', `target-card-btn${primary}`, t(answerWords(data, answer))) as HTMLButtonElement;
       button.type = 'button';
       button.addEventListener('click', () => {
         buttons.forEach((one) => (one.disabled = true));
@@ -138,7 +152,7 @@ export function pageCardRenderer(api: Pick<DreyPluginApi, 'i18n' | 'backend'>, t
     actions.append(...buttons);
     const body = bodyOf(t, data);
     box.append(title, ...body, actions);
-    if (data.send !== undefined) {
+    if (data.send !== undefined || data.release !== undefined) {
       body[0]!.tabIndex = 0; // the arrow keys scroll it
       onlyOnceSeen(t, body[0]!, buttons[1]!);
     }

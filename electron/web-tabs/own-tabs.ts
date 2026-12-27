@@ -9,6 +9,7 @@ import { capText, htmlToMarkdown, parseFetchUrl } from '../../packages/web-tools
 import type { ToolSpec } from '../../shared/llm';
 import type { OwnTab, OwnTabText, TabRuling, TabsCheck, WebTabChat, WebTabPage } from '../../shared/plugin-api/web-tabs';
 import { WEB_TAB_READ_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../shared/web-tab-tools';
+import type { ReadTabs } from './read-tabs';
 import { oneLine, shownAddress } from './shown-page';
 import type { WebTabs } from './web-tabs';
 
@@ -22,7 +23,7 @@ export const OWN_TABS_SPECS: readonly ToolSpec[] = [
   },
   {
     name: WEB_TAB_READ_TOOL_NAME,
-    description: "Read one web page the owner has open, by its name from web_tabs_list, as Markdown. Read only the tab the question needs. It changes nothing in the owner's tab.",
+    description: "Read one web page the owner has open, by its name from web_tabs_list, as Markdown. Read only the tab the question needs. It changes nothing in the owner's tab; web_tab_use does.",
     parameters: {
       type: 'object',
       properties: { tab: { type: 'string', description: 'The name of the tab from web_tabs_list.' }, maxChars: { type: 'number', description: 'Cap on returned characters.' } },
@@ -48,10 +49,11 @@ export interface OwnTabsAnswer {
 export interface OwnTabsDeps {
   readonly check: TabsCheck;
   readonly tabs: Pick<WebTabs, 'reader'>;
+  readonly reads: Pick<ReadTabs, 'read'>;
   readonly now?: () => Date;
 }
 
-const refused = (text: string): OwnTabsAnswer => ({ text, sent: false });
+export const refused = (text: string): OwnTabsAnswer => ({ text, sent: false });
 
 export class OwnTabs {
   /** Per conversation the names of its last list. */
@@ -87,9 +89,14 @@ export class OwnTabs {
     return lines.length === 0 ? refused('The owner has no web page open that can be read.') : { text: `Web pages the owner has open:\n\n${lines.join('\n')}`, sent: true };
   }
 
+  /** The tab a name of this conversation's last list stands for. */
+  idOf(name: unknown, chat: WebTabChat | undefined): string | undefined {
+    return typeof name === 'string' ? this.names.get(chat?.chat ?? '')?.get(name) : undefined;
+  }
+
   async read(args: Record<string, unknown>, chat: WebTabChat | undefined): Promise<OwnTabsAnswer> {
     const { reader } = this.deps.tabs;
-    const id = typeof args['tab'] === 'string' ? this.names.get(chat?.chat ?? '')?.get(args['tab']) : undefined;
+    const id = this.idOf(args['tab'], chat);
     if (chat === undefined || reader === null || id === undefined) {
       return refused(await this.unnamed(args['tab'], chat));
     }
@@ -105,6 +112,7 @@ export class OwnTabs {
         return this.closed(after, chat);
       }
       if (page !== null && page.url === before.pass.url) {
+        this.deps.reads.read(chat.chat, page.url);
         return { text: this.textOf(page, args['maxChars'], chat), sent: true };
       }
     }
@@ -113,13 +121,13 @@ export class OwnTabs {
   }
 
   /** The model named no tab of its list: perhaps an address, and a closed one answers as such everywhere. */
-  private async unnamed(tab: unknown, chat: WebTabChat | undefined): Promise<string> {
+  async unnamed(tab: unknown, chat: WebTabChat | undefined): Promise<string> {
     const url = parseFetchUrl(tab);
     const ruling = chat === undefined || !(url instanceof URL) ? null : await this.deps.check(url.href);
     return ruling !== null && 'refused' in ruling && ruling.why === 'blocked' ? `Error: ${ruling.refused}` : NO_TAB;
   }
 
-  private closed(ruling: TabRuling | null, chat: WebTabChat): OwnTabsAnswer {
+  closed(ruling: TabRuling | null, chat: WebTabChat): OwnTabsAnswer {
     if (isListFault(ruling)) {
       return this.withoutList(ruling, chat);
     }
@@ -151,13 +159,13 @@ export class OwnTabs {
 }
 
 /** What the chat keeps of one of his tabs: never its address, which can say more than the site. */
-const EMPTY: Pick<WebTabPage, 'own' | 'site' | 'address' | 'title'> = { own: true, site: '', address: '', title: '' };
+export const EMPTY: Pick<WebTabPage, 'own' | 'site' | 'address' | 'title'> = { own: true, site: '', address: '', title: '' };
 
 type ListRefusal = Extract<TabRuling, { readonly refused: string }>;
 const isListFault = (ruling: TabRuling | null): ruling is ListRefusal => ruling !== null && 'refused' in ruling && ruling.why === 'list';
 
 /** The browser says a page without a title by its address, and that can hold a key. */
-function titleOf({ title, url }: Pick<OwnTab, 'title' | 'url'>): string {
+export function titleOf({ title, url }: Pick<OwnTab, 'title' | 'url'>): string {
   const said = oneLine(title);
   const { host, pathname, search } = new URL(url);
   const isAddress = /^[a-z]+:\/\//i.test(said) || said === host || said.startsWith(`${host}/`) || (search !== '' && said.includes(`${pathname}${search}`));
