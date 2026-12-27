@@ -150,3 +150,24 @@ describe('the line under a cut answer', () => {
     expect(JSON.stringify(full)).toContain(t('conversation.turn.context_full'));
   });
 });
+
+describe('the line above what the model still reads', () => {
+  const turns = ['1', '2', '3', '4'].flatMap((at) => [turn('user', `Q${at}`), turn('assistant', `A${at}`, { at })]);
+  const shown = (manifests: Record<string, { conversationTurns: number; droppedTurns: number }>, of = turns) => turnMessages(t, 'c', { turns: of, manifests: manifests as never }).map(({ id, cards }) => (id === 'c.unread' ? cards?.[0]?.title : id));
+  const LINE = t('conversation.turn.unread_above');
+
+  it('stands before the first message that went along with the newest answer', () => {
+    expect(shown({ 4: { conversationTurns: 2, droppedTurns: 4 } })).toEqual(['c#t0', 'c#t1', 'c#t2', 'c#t3', LINE, 'c#t4', 'c#t5', 'c#t6', 'c#t7']);
+    expect(LINE).toContain('no longer reads what is above');
+  });
+
+  it('is not there while the newest answer had everything, whatever an earlier one had', () => {
+    expect(shown({ 3: { conversationTurns: 2, droppedTurns: 2 }, 4: { conversationTurns: 6, droppedTurns: 0 } })).not.toContain(LINE);
+  });
+
+  it('counts past a question that never got an answer, and stands above his own where nothing else went along', () => {
+    const failed = [...turns.slice(0, 6), turn('user', 'Lost'), ...turns.slice(6)];
+    expect(shown({ 4: { conversationTurns: 2, droppedTurns: 4 } }, failed).indexOf(LINE)).toBe(4);
+    expect(shown({ 4: { conversationTurns: 0, droppedTurns: 6 } }).indexOf(LINE)).toBe(6);
+  });
+});

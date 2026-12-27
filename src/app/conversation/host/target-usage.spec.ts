@@ -171,7 +171,7 @@ describe('the card of an answer', () => {
       'Context',
       'Identity4,610',
       'Saved context1,380',
-      'Conversation1,840 · 12 turns',
+      'Chat1,840 · 12 turns',
       '6 older exchanges left out',
       'This turn1,310',
       'Window9,140 of 15,360 tokens',

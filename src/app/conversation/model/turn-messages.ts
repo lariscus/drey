@@ -8,6 +8,7 @@ import {
   MODEL_ACTION,
   type ModelTurn,
   type StreamingTurn,
+  unreadCard,
 } from '../../../../shared/conversation';
 import type { ManifestView } from '../../../../shared/llm';
 import type { ConversationCard, ConversationMessage, ConversationMessageAction, ConversationUsage } from '../../../../shared/plugin-api/renderer';
@@ -17,6 +18,7 @@ import { changedNoteCards } from './changed-notes';
 import { lookCards } from './look-cards';
 import { cardsOf, liveCardsOf, type CardsHook, type DrawnCards, type LiveCardsHook } from './turn-cards';
 import { streamSteps, turnSteps } from './turn-steps';
+import { firstReadTurn } from './unread-above';
 
 /*
  * A chat note's turns as conversation messages (req-943, in the base since req-962). A turn is one message, its id
@@ -173,18 +175,25 @@ interface NamedChat {
   readonly ids: string;
 }
 
+/** Above the first message the model still reads; the name is the assistant's. */
+function unreadLine(t: Translate, ids: string): ConversationMessage {
+  return { id: `${ids}.unread`, role: 'agent', text: '', cards: [unreadCard(t('conversation.turn.unread_above'))] };
+}
+
 /** The chat note's turns as messages; one broken turn stands as an error message, never blanks the thread. */
 export function turnMessages(t: Translate, named: string | NamedChat, view: Pick<ChatNoteView, 'turns' | 'manifests'>, hook?: CardsHook): ConversationMessage[] {
   const { chat, ids } = typeof named === 'string' ? { chat: named, ids: named } : named;
+  const firstRead = firstReadTurn(view);
   return view.turns.flatMap((turn, index): ConversationMessage[] => {
+    const line = index === firstRead ? [unreadLine(t, ids)] : [];
     const id = `${ids}#t${index}`;
     try {
       if (turn.role === 'user') {
-        return [userMessage(t, turn, id)];
+        return [...line, userMessage(t, turn, id)];
       }
       const next = view.turns[index + 1];
       const manifest = turn.at !== null ? view.manifests?.[turn.at] : undefined;
-      return answerMessages(t, { id, chat, turn, ...(next === undefined ? {} : { next }) }, manifest, hook);
+      return [...line, ...answerMessages(t, { id, chat, turn, ...(next === undefined ? {} : { next }) }, manifest, hook)];
     } catch (error) {
       console.warn(`turn ${index} of "${chat}" failed to render:`, error);
       return [{ id, role: 'agent', text: '', error: { title: t('conversation.turn.failed'), lines: [] } }];

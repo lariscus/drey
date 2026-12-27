@@ -79,7 +79,7 @@ flowchart TD
 
 `assemble` does this for all partners. It keeps room for the answer and the descriptions of the tools, at most half of the window. A question and its answer go together. If the rest is still too long, it is sent all the same, and the provider may refuse it.
 
-The size of the window comes from Settings. Without an entry, Drey assumes one for each kind of provider ([the numbers](../../building-blocks/plugins/assistant/capabilities/the-prompt.md#the-flow)). The length is an estimate, and it is measured once, before the model begins. The rounds of one answer are watched for themselves, with the same rule (`LoopRoom`).
+The size of the window comes from Settings. Without an entry, Drey assumes one for each kind of provider ([the numbers](../../building-blocks/plugins/assistant/capabilities/the-prompt.md#the-flow)). If the provider then refuses a request because it is too long, the assumption was wrong: Drey sends it once more with about half the chat, and counts on the smaller size for that model until it ends (`LearnedWindows`). The length is an estimate, pictures included, and it is measured once, before the model begins. The rounds of one answer are watched for themselves, with the same rule (`LoopRoom`).
 
 **Old results of tools go first.** They are most of a long chat, and most of them can be had again. A note you asked about this morning is then only a line: `[Left out to save room: what vault_read {"path":"crane.md"} answered. Call it again if you need it.]` The words of both sides stay.
 
@@ -93,7 +93,7 @@ The size of the window comes from Settings. Without an entry, Drey assumes one f
 
 The chat note keeps every result. What a conversation read of others or of a *Private* folder stands in the note too, not in the text that is sent, so it holds although the text is gone.
 
-**Drey does not summarise.** A turn that was left out is unknown to the model. In a chat with Pia a line stands at that place: *Pia no longer reads what is above.* In a chat with the Assistant you see it only in the answer's *Details*. The note keeps everything. If something from the beginning matters, say it again or start a new chat with it.
+**Drey does not summarise.** A turn that was left out is unknown to the model. A line stands at that place, with the name of the assistant: *Pia no longer reads what is above.* The note keeps everything. If something from the beginning matters, say it again or start a new chat with it.
 
 ## Programs that remember by themselves
 
