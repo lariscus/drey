@@ -1564,7 +1564,7 @@ larger than 50 MB or 64 million points is not opened.
 
 **A picture of a web page.** With the globe on, the Assistant can put a picture of a page it
 opened into a note: *Put the evening photo from that page under Monday.* A card shows the
-picture, its page, its author and its licence as far as the page names them, and the place.
+picture, its page, its author and its licence as far as the page names them, the day and the place.
 *Insert* writes it; *Cancel* leaves the note as it is.
 
 - The picture is saved in `attachments` beside the note, at most 2,560 points long. Under it
@@ -1574,7 +1574,8 @@ picture, its page, its author and its licence as far as the page names them, and
 - PNG, JPEG, GIF (its first picture) and WebP can be inserted, SVG and AVIF cannot.
 - Undo in the note takes the picture out; its file stays in `attachments`.
 - An image that lies in the web and that the Assistant writes into a note becomes a link, so
-  that no site hears of it when you open the note.
+  that no site hears of it when you open the note. A Mermaid diagram that
+  would load something from the web is not written.
 
 ### 3D models
 

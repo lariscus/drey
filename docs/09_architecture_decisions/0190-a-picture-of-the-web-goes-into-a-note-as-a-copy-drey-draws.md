@@ -55,9 +55,13 @@ Recommended: A.
 3. What is stored is drawn by `PictureDesk`, at most 2,560 points long: a PNG where the file
    was a PNG or a GIF of moderate size, else a JPEG. It lies in `attachments` beside the note.
 4. Drey writes the page and the date under the picture. An author and a licence are taken
-   over only when these very words stand on the page.
-5. An image of the web that the Assistant writes into a note any other way becomes a plain
-   link. Images you have there already stay.
+   over only when these very words stand on the page. The caption is words: no address, no
+   call of the Assistant and no tag comes out of it.
+5. For every text the Assistant writes into a note, a template or a suggestion, Drey asks what
+   the note would load before and after, by the grammar and in the pieces Live Preview draws in.
+   A picture that is new becomes a plain link, and the same is asked again; what still loads is
+   refused. So is a Mermaid diagram that would load something new. What your note loads
+   already stays. A suggestion you accept is asked once more, for you may take only a part.
 
 ## Consequences
 
@@ -66,4 +70,7 @@ Recommended: A.
 - An SVG or AVIF picture cannot be inserted.
 - After a restart the page has to be opened again before a picture of it can be fetched.
 - Undo takes the picture out of the note; its file stays in `attachments`.
-- Your own notes with images of the web still ask their servers when you open them.
+- Your own notes with images and diagrams of the web still ask their servers when you open them.
+- *Export as PDF* loads the images of the web a note has.
+- A Mermaid diagram is judged by its source, for it is drawn in the editor's page and loads
+  while it is drawn. A label with a picture tag in it is refused although it is meant as text.
