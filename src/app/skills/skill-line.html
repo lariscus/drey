@@ -12,7 +12,7 @@
     </button>
     <!-- Grey and in its place once this text is in use; the wrapper carries the reason, a disabled button shows no tooltip. -->
     <span [title]="shown.state === 'in-use' ? ('skill_tab.use.is' | t) : ''">
-      <button type="button" class="btn primary use" [disabled]="shown.state === 'in-use' || skills.pressing()" [attr.aria-label]="shown.state === 'in-use' ? ('skill_tab.use.is' | t) : null" (click)="skill_tab.use(docKey())">
+      <button type="button" class="btn primary use" [disabled]="shown.state === 'in-use' || skills.pressing()" [attr.aria-label]="shown.state === 'in-use' ? ('skill_tab.use.is' | t) : null" (click)="skills.use(docKey())">
         {{ 'skill_tab.use' | t }}
       </button>
     </span>
