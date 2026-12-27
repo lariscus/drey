@@ -15,6 +15,7 @@ import {
 import {
   extensionOf,
   externalFileKind,
+  stagedAsset,
   stagedAttachmentsDir,
   uniqueStagedName,
 } from '../shared/stage.js';
@@ -533,15 +534,16 @@ async function stageExternalFiles(
           extensionOf(name),
           referenceNote,
         );
-        staged.push({ path: assetPath, kind });
-        existing.add(assetPath);
+        const kept = stagedAsset(referenceNote, assetPath);
+        staged.push({ path: kept, kind });
+        existing.add(kept);
         continue;
       }
       const unique = uniqueStagedName(name, [...existing].map((p) => p.split('/').pop() ?? p));
       const target = `${targetDir}/${unique}`;
       if (kind === 'pdf') {
         const saved = await ctx.vault.saveAsset(new Uint8Array(await readFile(absolute)), 'pdf', referenceNote, { name: unique });
-        const kept = `${targetDir}/${path.basename(saved)}`;
+        const kept = stagedAsset(referenceNote, saved);
         ctx.vault.announceChanges({ vaultId, changedPaths: [kept] });
         staged.push({ path: kept, kind: 'file' });
         existing.add(kept);

@@ -1,6 +1,7 @@
 import {
   extensionOf,
   externalFileKind,
+  stagedAsset,
   stagedAttachmentsDir,
   uniqueStagedName,
 } from './stage';
@@ -22,6 +23,11 @@ describe('assistant plugin staging rules (plugins/assistant/shared/stage)', () =
     expect(externalFileKind('virus.exe')).toBeNull();
     expect(externalFileKind('archive.zip')).toBeNull();
     expect(externalFileKind('noextension')).toBeNull();
+  });
+
+  it('names a stored picture by its path in the vault, not as the note beside it does', () => {
+    expect(stagedAsset('trips/limfjord/costs.md', 'attachments/2026-x.png')).toBe('trips/limfjord/attachments/2026-x.png');
+    expect(stagedAsset('costs.md', 'attachments/2026-x.png')).toBe('attachments/2026-x.png');
   });
 
   it('reads the extension from the basename only', () => {

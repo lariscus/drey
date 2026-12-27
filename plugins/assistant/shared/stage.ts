@@ -86,3 +86,6 @@ export function stagedAttachmentsDir(referenceNote: string): string {
   const dir = slash === -1 ? '' : referenceNote.slice(0, slash);
   return dir === '' ? 'attachments' : `${dir}/attachments`;
 }
+
+/** The vault path of what `saveAsset` stored for `referenceNote`: it answers with the path as that note would name it. */
+export const stagedAsset = (referenceNote: string, stored: string): string => `${stagedAttachmentsDir(referenceNote)}/${stored.slice(stored.lastIndexOf('/') + 1)}`;
