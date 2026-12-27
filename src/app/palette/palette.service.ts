@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { VaultFileEntry } from '../../../shared/ipc-api';
 import { formatChord, KeybindingService } from '../keybindings';
 import { DocHistoryService } from '../services/doc-history.service';
+import { DayDraftsService } from '../services/day-drafts.service';
 import { EditorService, docKey } from '../services/editor.service';
 import { MissingNoteService } from '../services/missing-note.service';
 import { VaultService } from '../vault';
@@ -54,6 +55,7 @@ export class PaletteService {
   private readonly keys = inject(KeybindingService);
   private readonly vault = inject(VaultService);
   private readonly editor = inject(EditorService);
+  private readonly dayDrafts = inject(DayDraftsService);
   private readonly history = inject(DocHistoryService);
   private readonly missing = inject(MissingNoteService);
 
@@ -202,6 +204,11 @@ export class PaletteService {
       return;
     }
     const path = /\.[^/]+$/.test(clean) ? clean : `${clean}.md`;
+    const day = this.dayDrafts.dayElsewhere(vaultId, path);
+    if (day !== null) {
+      await this.editor.openDailyNote(day);
+      return;
+    }
     try {
       await this.vault.createEntry('file', path, vaultId);
     } catch (err) {

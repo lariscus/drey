@@ -7,6 +7,7 @@ import { linkAnchor, linkPathPart } from '../../../../shared/vault-link';
 import { NOTE_FILE, type LinkLocation } from '../../../../shared/wikilinks';
 import { I18nService } from '../../i18n';
 import { PdfPageRequests } from '../../pdf-viewer';
+import { DayDraftsService } from '../../services/day-drafts.service';
 import { EditorService, docKey } from '../../services/editor.service';
 import { FileOpenerRegistry } from '../../services/file-opener-registry.service';
 import { LinkTargetRegistry } from '../../services/link-target-registry.service';
@@ -21,7 +22,7 @@ import { LinkLocator } from './link-locator.service';
  * order: the note of that name, another file of that name, a target a plugin
  * claims (a ticket, also one it cannot open now). What nobody knows becomes a new note in the LINKING
  * NOTE'S vault (one made in another vault would leave the link unresolved
- * for good) -- unless it names a file that is no note (`paper.pdf`), or the
+ * for good), but a day's note goes where new daily notes go -- unless it names a file that is no note (`paper.pdf`), or the
  * document has no vault: then the owner is told, and nothing is created.
  * While something could not be read, the note may be there: the owner is asked.
  */
@@ -29,6 +30,7 @@ import { LinkLocator } from './link-locator.service';
 export class WikilinkService {
   private readonly vault = inject(VaultService);
   private readonly editor = inject(EditorService);
+  private readonly dayDrafts = inject(DayDraftsService);
   private readonly fileOpeners = inject(FileOpenerRegistry);
   private readonly claims = inject(LinkTargetRegistry);
   private readonly locator = inject(LinkLocator);
@@ -222,6 +224,11 @@ export class WikilinkService {
       return;
     }
     const path = NOTE_FILE.test(clean) ? clean : `${clean}.md`;
+    const day = this.dayDrafts.dayElsewhere(vaultId, path);
+    if (day !== null) {
+      await this.editor.openDailyNote(day);
+      return;
+    }
     try {
       await this.vault.createEntry('file', path, vaultId);
     } catch (err) {

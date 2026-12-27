@@ -41,6 +41,7 @@ export const E2E_BLOCKS = {
   'comments-suggestions.spec.ts': ['base', 'plugin:assistant'],
   'csp.spec.ts': ['base'],
   'daily-dir.spec.ts': ['base'],
+  'daily-notes-folder.spec.ts': ['base', 'plugin:assistant'],
   'divider-hairline.spec.ts': ['base'],
   'document-comments.spec.ts': ['base', 'plugin:sample'],
   'dock-bottom-row.spec.ts': ['base', 'plugin:outline'],

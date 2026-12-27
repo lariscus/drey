@@ -41,10 +41,8 @@ import type {
   WorkspaceState,
   WorkspaceView,
 } from '../../shared/ipc/workspace';
-import { DEFAULT_TEMPLATES_CONFIG } from '../../shared/app-config';
-import { DEFAULT_DAILY_DIR } from '../../shared/daily';
 import { openFile } from '../../shared/node/open-file';
-import type { DailyNotesHome } from '../daily-note';
+import type { DailyNotePlace, DailyNotesHome } from '../daily-note';
 import { cloneFolderOf, workspaceFolderName } from '../../shared/workspace-location';
 import { refocusRenderer } from '../focus';
 import { assertUtf8FileSync } from '../other-encoding';
@@ -58,6 +56,7 @@ import type { VaultManager } from '../vault-manager';
 import { definitionFileOf, readCatalog, readEntry, sourceFolder, type CatalogRead } from './workspace-catalog';
 import { closingOrMarksUnreadable, definitionNow, keepUnreadable, listsUnreadable, marksUnreadable, readDefinitionText } from './definition-guard';
 import { gitHead } from './local-git-state';
+import { dayNoteElsewhere, notesHomeOf } from './day-notes';
 import { AccessMarks, allMarks, type MarksHost } from './access-marks';
 import { remembering } from './last-read';
 import { asProject, notesFolderRefusal, projectsOf, readOnlyRefusal, withNotes, withoutNotes, withoutProject } from './notes-folder';
@@ -949,14 +948,12 @@ export class WorkspaceManager {
 
   /** Where the notes folder takes daily notes: its own workspace file names the folders, else this device (ADR-0149). Null = none is chosen. */
   dailyNotesHome(): DailyNotesHome | null {
-    const notes = this.catalog?.views.find((view) => view.notes !== undefined);
-    const device = this.deviceFolders?.();
-    const main = notes?.sources[0];
-    if (notes === undefined || main === undefined) {
-      return null;
-    }
-    const { daily, templates } = notes.noteFolders;
-    return { vaultId: main.vaultId, root: main.path, daily: daily ?? device?.daily ?? DEFAULT_DAILY_DIR, templates: templates ?? device?.templates ?? DEFAULT_TEMPLATES_CONFIG.dir };
+    return notesHomeOf(this.catalog?.views ?? [], this.deviceFolders?.());
+  }
+
+  /** Where a new note of a day goes instead of `at`, which a tool named in a project's daily folder; null: it may be made there. */
+  dayNoteElsewhere(at: DailyNotePlace): DailyNotePlace | null {
+    return dayNoteElsewhere(this.catalog?.views ?? [], this.deviceFolders?.(), at);
   }
 
   private activeNoteFolders(): NoteFoldersOfActive {
