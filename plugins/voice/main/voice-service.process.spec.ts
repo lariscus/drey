@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { writeFakeModel } from '../../../test-support/fake-speech';
 import { NORMAL_SPEED } from '../shared/voice';
 import { ChoiceStore } from './choice-store';
+import { BothComputer } from '../../../test-support/both-computer';
 import { noRecognition } from '../../../test-support/voice-setup';
 import { Languages } from './languages';
 import { SpeechProgram } from './speech-program';
@@ -21,7 +22,7 @@ const calls = async (): Promise<{ text: string; args: string[]; env: Record<stri
   (await readFile(path.join(model, 'calls.jsonl'), 'utf8').catch(() => '')).split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as never);
 /** A service with own files alone, unless `languages` says otherwise. */
 const open = (silenceMs?: number, languages = none): VoiceService =>
-  new VoiceService({ store: new ChoiceStore(root), program: new SpeechProgram(silenceMs), languages, list: VOICE_LIST, recognition: noRecognition, installable: true });
+  new VoiceService({ store: new ChoiceStore(root), program: new SpeechProgram(silenceMs), languages, list: VOICE_LIST, recognition: noRecognition, both: new BothComputer(root, { placed: false }).both, installable: true });
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'drey-voice-'));

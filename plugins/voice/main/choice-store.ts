@@ -9,12 +9,21 @@ import type { SpokenLanguage } from '../shared/spoken-words';
 import { NORMAL_SPEED, SPEEDS } from '../shared/voice';
 import { OWN_USES, type OwnUse } from '../shared/voice-setup';
 
+export interface MeasuredCard {
+  readonly name: string;
+  readonly factor: number;
+}
+
 export interface Choice {
   readonly program: string | null;
   readonly model: string | null;
   /** Which answers the own program and model read. */
   readonly own: OwnUse;
   readonly voices: Readonly<Record<SpokenLanguage, string | null>>;
+  /** The voice for both languages where it reads one; `voices` stays, for when it cannot. */
+  readonly both: Readonly<Record<SpokenLanguage, string | null>>;
+  /** The graphics card it was measured on, and the seconds it needs for one second of speech. */
+  readonly card: MeasuredCard | null;
   readonly speed: number;
   /** The program that showed it is a speech program, so it is not started only to ask. */
   readonly checked: string | null;
@@ -23,7 +32,7 @@ export interface Choice {
   readonly pause: SendPause;
 }
 
-const NONE: Choice = { program: null, model: null, own: 'none', voices: { de: null, en: null }, speed: NORMAL_SPEED, checked: null, listens: 'auto', pause: 2 };
+const NONE: Choice = { program: null, model: null, own: 'none', voices: { de: null, en: null }, both: { de: null, en: null }, card: null, speed: NORMAL_SPEED, checked: null, listens: 'auto', pause: 2 };
 
 export class ChoiceStore {
   readonly folder: string;
@@ -70,15 +79,23 @@ export class ChoiceStore {
 
 const word = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
+function cardOf(raw: unknown): MeasuredCard | null {
+  const { name, factor } = (raw ?? {}) as Partial<Record<keyof MeasuredCard, unknown>>;
+  return typeof name === 'string' && typeof factor === 'number' ? { name, factor } : null;
+}
+
 /** A file without `own` names own files that read everything, with one voice. */
 function choiceOf(raw: Record<string, unknown>): Choice {
   const [program, model] = [word(raw['program']), word(raw['model'])];
+  const both = (raw['both'] ?? {}) as Partial<Record<SpokenLanguage, unknown>>;
   const voices = (raw['voices'] ?? { de: raw['voice'], en: raw['voice'] }) as Record<SpokenLanguage, unknown>;
   return {
     program,
     model,
     own: OWN_USES.find((use) => use === raw['own']) ?? (program !== null && model !== null ? 'all' : 'none'),
     voices: { de: word(voices.de), en: word(voices.en) },
+    both: { de: word(both.de), en: word(both.en) },
+    card: cardOf(raw['card']),
     speed: SPEEDS.find((speed) => speed === raw['speed']) ?? NORMAL_SPEED,
     checked: word(raw['checked']),
     listens: LISTENING_LANGUAGES.find((language) => language === raw['listens']) ?? 'auto',

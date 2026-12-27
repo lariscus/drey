@@ -41,7 +41,7 @@ export function listeningCard(api: DreyPluginApi, ask: Ask, act: (act: LanguageA
   return {
     element: card.element,
     show: (setup) => {
-      install(listeningLine(api.i18n, setup));
+      install.show(listeningLine(api.i18n, setup));
       const off = setup.listening.state !== 'installed';
       for (const choice of [select, pause]) {
         choice.disabled = off;

@@ -5,6 +5,7 @@ Drey / Plugins / Voice
     Settings page: languages, voices, recognition, own files
     --
     Voice: what is read, in which language, how far
+    Awaited: an answer is coming
     spokenPieces: Markdown as sentences
     --
     Speaker: one sentence after the other
@@ -18,6 +19,10 @@ Drey / Plugins / Voice
     Languages: installs and removes a language
     Recognition: installs and removes the recognition
     --
+    BothReader: one voice for both, or others go on
+    BothLoader [guard]: checked program, measured card
+    BothVoice [guard]: one process, pipes alone
+    --
     FileLoader [guard]: listed files, hosts and checksums
     SpeechProgram [guard]: one run per sentence, no network
     TrimSilence, Faster: no silence, said faster
@@ -26,4 +31,4 @@ Drey / Plugins / Voice
     --
     ListeningService: sound of a window, words for it
     Recognizer [guard]: the recognition in its own process
-below: Speech program: Pocket TTS | Speech recognition: sherpa-onnx, Nemotron | Installed files, own files: models and voices | GitHub, Hugging Face, npm: the listed files
+below: Speech programs: Pocket TTS, drey-voice | Speech recognition: sherpa-onnx, Nemotron | Installed files, own files: models and voices | GitHub, Hugging Face, npm: the listed files
