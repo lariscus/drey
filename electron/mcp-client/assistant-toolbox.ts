@@ -43,7 +43,7 @@ export interface WebPages {
   readonly pages: Pick<PageReading, 'fetch' | 'open' | 'use' | 'askOwner' | 'hasTabs'>;
   readonly own: Pick<OwnTabs, 'list' | 'read'>;
   readonly use: Pick<OwnTabsUse, 'use'>;
-  readonly reads: Pick<ReadTabs, 'begin'>;
+  readonly reads: Pick<ReadTabs, 'begin' | 'answered' | 'bring'>;
   readonly known: Pick<KnownAddresses, 'addFound' | 'standing'>;
 }
 
@@ -115,6 +115,11 @@ export class AssistantToolbox {
     return (await this.runResult(name, argsJson, { signal })).text;
   }
 
+  /** Another tool brought text of the owner's tabs into the conversation. */
+  tabsBrought(chat: string): void {
+    this.web.reads.bring(chat);
+  }
+
   private async answer(name: string, argsJson: string, { signal, chat, foreign = [], sent }: ToolCall & { sent(source: string): void }): Promise<string> {
     const readTabs = foreign.includes(OWN_TABS_SOURCE);
     let args: Record<string, unknown> = {};
@@ -151,11 +156,12 @@ export class AssistantToolbox {
         return 'Error: web_fetch is turned off.';
       }
       if (chat !== undefined) {
-        this.web.reads.begin(chat.chat, readTabs);
+        this.web.reads.begin(chat.chat, { marked: readTabs, brought: chat.broughtTabs?.() === true });
       }
       const answer = name === WEB_TABS_LIST_TOOL_NAME ? this.web.own.list(chat) : name === WEB_TAB_USE_TOOL_NAME ? this.web.use.use(args, chat, signal) : this.web.own.read(args, chat);
       const { text, sent: hasOwn } = await answer;
       if (hasOwn) {
+        this.web.reads.answered(chat?.chat ?? '');
         sent(OWN_TABS_SOURCE);
       }
       return text;

@@ -16,6 +16,7 @@ let fetched: ReturnType<typeof vi.fn>;
 let used: ReturnType<typeof vi.fn>;
 let worked: ReturnType<typeof vi.fn>;
 let begun: ReturnType<typeof vi.fn>;
+let answered: ReturnType<typeof vi.fn>;
 let called: ReturnType<typeof vi.fn>;
 let box: AssistantToolbox;
 let typed: string[];
@@ -37,9 +38,9 @@ beforeEach(() => {
   called = vi.fn(async () => 'done');
   used = vi.fn(async () => 'used');
   worked = vi.fn(async () => ({ text: 'My trip', sent: true }));
-  begun = vi.fn();
+  [begun, answered] = [vi.fn(), vi.fn()];
   const clients = { toolSpecs: () => [], server: () => ({ id: 'mail', name: 'Mail', approval: 'allow' }), remoteToolName: () => 'send', call: called } as unknown as McpClientManager;
-  const web = { pages: { fetch: fetched as never, open: fetched as never, use: used as never, askOwner: async () => 'asked', hasTabs: true }, own: { list: async () => ({ text: 'two', sent: true }), read: async () => ({ text: 'Error: no', sent: false }) }, use: { use: worked as never }, reads: { begin: begun as never }, known };
+  const web = { pages: { fetch: fetched as never, open: fetched as never, use: used as never, askOwner: async () => 'asked', hasTabs: true }, own: { list: async () => ({ text: 'two', sent: true }), read: async () => ({ text: 'Error: no', sent: false }) }, use: { use: worked as never }, reads: { begin: begun as never, answered: answered as never, bring: () => undefined }, known };
   box = new AssistantToolbox(() => config, clients, async (request) => (asked.push(request), agrees), web, (args, target, signal) => runWebSearch(args, target, signal, results as never));
 });
 
@@ -133,15 +134,19 @@ describe('the tools for his tabs', () => {
 
   it('know whether the conversation read one before Drey started, and mark it after use too', async () => {
     expect(await box.runResult('web_tab_use', '{"tab":"t"}', read)).toEqual({ text: 'My trip', source: OWN_TABS_SOURCE });
-    expect(begun.mock.calls).toEqual([[chat.chat, true]]);
+    expect(begun.mock.calls).toEqual([[chat.chat, { marked: true, brought: false }]]);
+    expect(answered.mock.calls).toEqual([[chat.chat]]);
+    await box.runResult('web_tab_use', '{}', { chat: { ...chat, broughtTabs: () => true } });
+    expect(begun.mock.lastCall).toEqual([chat.chat, { marked: false, brought: true }]);
     config.tools.webFetch.enabled = false;
     expect(await box.runResult('web_tab_use', '{}', { chat })).toEqual({ text: 'Error: web_fetch is turned off.' });
-    expect(worked).toHaveBeenCalledTimes(1);
+    expect(worked).toHaveBeenCalledTimes(2);
   });
 
   it('answer nothing with web fetch off, and mark the conversation only when something of them went out', async () => {
     expect(await box.runResult('web_tabs_list', '{}', { chat })).toEqual({ text: 'two', source: OWN_TABS_SOURCE });
     expect(await box.runResult('web_tab_read', '{}', { chat })).toEqual({ text: 'Error: no' });
+    expect(answered).toHaveBeenCalledTimes(1);
     config.tools.webFetch.enabled = false;
     expect(await box.runResult('web_tabs_list', '{}', { chat })).toEqual({ text: 'Error: web_fetch is turned off.' });
   });

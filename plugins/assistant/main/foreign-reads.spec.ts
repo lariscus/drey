@@ -3,6 +3,8 @@ import { DEFAULT_APP_CONFIG } from '../../../shared/config/defaults';
 import { readChatNoteFrontmatter } from '../../../shared/conversation';
 import { VaultChatNoteStore } from '../../../shared/conversation/vault-store';
 import { parseAskPayload, type AskRequest } from '../shared/ask';
+import { OWN_TABS_SOURCE } from '../../../shared/vault-tools';
+import { ForeignReads } from './foreign-reads';
 import { ChatEngine, type ChatCallOptions, type ChatEnginePorts } from './chat-engine';
 import { createTemplateTools, type TemplateChange, type TemplateToolsPort } from './template-tools';
 
@@ -55,6 +57,18 @@ function world(files = new Map<string, string>()) {
   const ask = (chatPath: string | null, more: Partial<AskRequest> = {}) => engine.ask({ question: 'Hello.', note: null, extraFiles: [], images: [], chatPath, noteKey: null, vaultIds: [], web: false, ...more });
   return { files, state, told, asked, built, ports, engine, ask, recorded: (path: string) => readChatNoteFrontmatter(files.get(path)!).readForeign };
 }
+
+describe('text of his open web tabs', () => {
+  it('counts as brought by a note, and not where the tools of the host read it, for the rest of the chat', async () => {
+    const reads = new ForeignReads({ markForeign: async () => true }, () => undefined);
+    const turn = await reads.turn('chats/a.md', []);
+    await turn.heard([OWN_TABS_SOURCE]);
+    await turn.note(['example.org']);
+    expect([turn.broughtTabs(), turn.sources()]).toEqual([false, [OWN_TABS_SOURCE, 'example.org']]);
+    await turn.note([OWN_TABS_SOURCE]);
+    expect([turn.broughtTabs(), (await reads.turn('chats/a.md', [])).broughtTabs(), (await reads.turn('chats/b.md', [])).broughtTabs()]).toEqual([true, true, false]);
+  });
+});
 
 describe('what a chat read of text from others', () => {
   it('counts what the message itself brings from a web page, before the model is asked', async () => {

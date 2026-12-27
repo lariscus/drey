@@ -127,7 +127,7 @@
  * 1.256: `TerminalOptions.onFileLink` (`TerminalFileLink`): a file and line named in a terminal's output is a link.
  * 1.257 (ADR-0141): `MainChatOptions.vaultToolsWorkedIn` names the vault a call worked in, for the caller's record. `ctx.vault.judgeRead` takes `of`: a name or a folder is judged where the caller holds no text of one file.
  * 1.259 (ADR-0191): `ElementNoteReceiver.offered` and `onChange`: a receiver that is there only at times, such as the chat that is open.
- * 1.260 (ADR-0193): the Assistant uses a tab the owner released on a card: `WebTabReader.useOwn` with a `TabRelease`, the need `release` (`TabReleaseAsk`), links among the `PageControl`s, `PageSend.opens`, `PageDid.opened` and `WebTabPage.released`.
+ * 1.260 (ADR-0193): the Assistant uses a tab the owner released on a card: `WebTabReader.useOwn` with a `TabRelease`, the need `release` (`TabReleaseAsk`), links among the `PageControl`s, `PageSend.opens`, `PageDid.opened`, `PageControl.filled`, `WebTabPage.released` and `WebTabChat.broughtTabs`. `ctx.webTabs.answer` is the Assistant's alone.
  */
 export const PLUGIN_API_VERSION = { major: 1, minor: 260 } as const;
 

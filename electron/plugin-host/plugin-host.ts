@@ -824,6 +824,10 @@ export class PluginHost {
   /** Stage-2 seam: vault lifecycle (open/refresh/write/delete/rename) fan-out. */
   emitVaultChange(event: VaultChangeEvent): void {
     perfTrace.span('host', `vaultChange ${event.kind}`)();
+    const gone = event.kind === 'delete' ? event.path : event.kind === 'rename' ? event.from?.path : undefined;
+    if (gone !== undefined) {
+      this.deps.webTabs?.chatOver(gone);
+    }
     for (const cb of [...this.vaultChangeCallbacks]) {
       this.runGuarded(() => cb(event), 'onVaultChanged');
     }
@@ -1159,7 +1163,7 @@ export class PluginHost {
       // SDK 1.246 (ADR-0177): the browser plugin's tabs read pages for the Assistant.
       webTabs: {
         registerReader: (make) => (this.deps.webTabs === undefined ? () => undefined : track(this.deps.webTabs.register(id, make))),
-        answer: (needId, answer) => this.deps.webTabs?.answer(needId, answer) ?? false,
+        answer: (needId, answer) => this.deps.webTabs?.answer(id, needId, answer) ?? false,
       },
       // The host's one catalog instance (SDK 1.46, ADR-0091) -- shared with
       // the base's own main-side strings, so the missing-key reporter main

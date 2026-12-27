@@ -51,6 +51,15 @@ describe('a release', () => {
     expect(['http://127.0.0.1:4300', 'http://localhost:4301', 'https://localhost:4300'].map((site) => releases.find({ ...app, site }))).toEqual([undefined, undefined, undefined]);
   });
 
+  it('ends with its chat, or with the folder of chats, and with no other', () => {
+    const releases = new TabReleases();
+    const given = ['chats/a.md', 'chats/old/b.md', 'chats/a.md2'].map((chat, at) => releases.give({ ...one, chat, tab: String(at) }));
+    releases.chatOver('chats/a.md');
+    expect(given.map(({ over }) => over.aborted)).toEqual([true, false, false]);
+    releases.chatOver('chats/old');
+    expect(given.map(({ over }) => over.aborted)).toEqual([true, true, false]);
+  });
+
   it('ends when another conversation gets the tab, and when the site is closed', () => {
     const releases = new TabReleases();
     const [first, his] = [releases.give(one), releases.give(app)];

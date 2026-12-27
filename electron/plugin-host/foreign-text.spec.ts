@@ -21,19 +21,20 @@ const REMOTE = 'mcp__mail__read';
 
 const PICTURE = { attachment: { kind: 'image', mediaType: 'image/jpeg', base64: 'QUJD' }, width: 1, height: 1, hash: 'a'.repeat(32) } as const;
 
-function world(options: ChatOptions = {}, access?: VaultAccess) {
+function world(options: ChatOptions = {}, access?: VaultAccess, note?: string) {
   const config = structuredClone(DEFAULT_APP_CONFIG);
   config.tools.webFetch = { ...config.tools.webFetch, enabled: true, approval: 'allow' };
   config.tools.vault.write = 'auto';
   const written: string[] = [];
   const asked: (readonly string[] | undefined)[] = [];
   const groupRan: string[] = [];
+  const brought: string[] = [];
   const vault = {
     listVaults: () => [{ id: 'v', name: 'Notes', path: '/v', exists: true, active: true }],
     getActiveVaultId: () => 'v',
     listFiles: async () => [],
     listMarkdownFiles: async () => [],
-    readFile: () => Promise.reject(Object.assign(new Error('missing'), { code: 'ENOENT' })),
+    readFile: () => (note === undefined ? Promise.reject(Object.assign(new Error('missing'), { code: 'ENOENT' })) : Promise.resolve({ content: note, eol: '\n', mtimeMs: 1 })),
     writeFile: async (path: string) => (written.push(path), 1),
     readBytes: async () => new Uint8Array([1]),
     ...NO_LINKS,
@@ -62,7 +63,7 @@ function world(options: ChatOptions = {}, access?: VaultAccess) {
     pictures: { modelName: () => 'm', sight: async () => ({ kind: 'sees' }), maker: {} },
     repoTools: { tools: new RepoTools(host as unknown as RepoHost), repositories: () => [{ name: 'game', root: 'C:/game', foreign: marks }] },
     conversationTools,
-    assistantToolbox: new AssistantToolbox(() => config, clients as never, async () => false, WEB),
+    assistantToolbox: new AssistantToolbox(() => config, clients as never, async () => false, { ...WEB, reads: { ...WEB.reads, bring: (chat) => void brought.push(chat) } }),
     log: () => undefined,
   } as unknown as ToolDeps;
   const reads: (readonly string[])[] = [];
@@ -70,14 +71,14 @@ function world(options: ChatOptions = {}, access?: VaultAccess) {
   const { run, merged } = callTools(deps, all, { companion: { readOnlyPaths: () => [] }, reader: { readsPrivate: true } });
   const answer = (name: string, args: object): Promise<ToolAnswer> => run!(name, JSON.stringify(args));
   const call = (name: string, args: object = {}): Promise<string> => run!(name, JSON.stringify(args)).then(answerText);
-  return { call, answer, names: () => merged.map(({ name }) => name), write: () => call('vault_write', { path: 'new.md', content: 'x', mode: 'create' }), written, asked, reads, groupRan };
+  return { call, answer, names: () => merged.map(({ name }) => name), write: () => call('vault_write', { path: 'new.md', content: 'x', mode: 'create' }), written, asked, reads, brought, groupRan };
 }
 
 const WEB: WebPages = {
   pages: { fetch: async () => 'a page', open: async () => 'a page', use: async () => 'a page', askOwner: async () => 'a page', hasTabs: true },
   own: { list: async (chat) => (chat === undefined ? { text: 'Error: none', sent: false } : { text: 'My trip', sent: true }), read: async () => ({ text: '', sent: false }) },
   use: { use: async () => ({ text: '', sent: false }) },
-  reads: { begin: () => undefined },
+  reads: { begin: () => undefined, answered: () => undefined, bring: () => undefined },
   known: new KnownAddresses(),
 };
 
@@ -96,6 +97,14 @@ describe('a conversation that read one of the owner’s own tabs', () => {
   it('is still held in a later turn, and one that reads its record is too', async () => {
     const later = world({ webTabs: chat, vaultToolsForeign: () => [OWN_TABS_SOURCE] });
     expect(await later.call('web_fetch', { url: 'https://example.org/a' })).toMatch(/^Error: this conversation read/);
+  });
+
+  it('is told apart from one that got the record of such a conversation', async () => {
+    const w = world({ webTabs: chat, vaultToolsForeign: () => [] }, undefined, `---\nreadForeign:\n  - ${OWN_TABS_SOURCE}\n---\n\nMy trip`);
+    await w.call('web_tabs_list');
+    expect(w.brought).toEqual([]);
+    await w.call('vault_read', { path: 'chats/old.md' });
+    expect([w.brought, w.reads.at(-1)?.includes(OWN_TABS_SOURCE)]).toEqual([[chat.chat], true]);
   });
 
   it.each([['vaultToolsForeign'], ['vaultToolsReadForeign']])('has no tools for them where the caller gives no %s', (missing) => {

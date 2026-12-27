@@ -948,6 +948,7 @@ export class ChatEngine {
             webTabs: {
               chat: chatPath,
               typed: () => typedMessages(view.turns, request),
+              broughtTabs: foreign.broughtTabs,
               page: (page: WebTabPage): void => {
                 const call = pages.at(page);
                 if (call !== null) {
@@ -958,7 +959,7 @@ export class ChatEngine {
           }
         : {}),
       // The conversation binding: the host reports a vault-set or repository call that let through a *Private* folder.
-      ...(withTools ? { vaultToolsReadPrivate: notePrivate, vaultToolsWorkedIn: callVaults.workedIn, vaultToolsBound: boundNow, vaultToolsReadForeign: foreign.note, vaultToolsForeign: foreign.sources } : {}),
+      ...(withTools ? { vaultToolsReadPrivate: notePrivate, vaultToolsWorkedIn: callVaults.workedIn, vaultToolsBound: boundNow, vaultToolsReadForeign: foreign.heard, vaultToolsForeign: foreign.sources } : {}),
       // M3: the web and the MCP servers take no call in a bound conversation.
       ...(withTools && externalOn ? { vetExternalCall: () => (boundNow() ? EXTERNAL_BOUND : null) } : {}),
       // req-611: the repository tools ride every call that takes tools; the host attaches them only

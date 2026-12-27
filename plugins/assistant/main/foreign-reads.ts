@@ -5,7 +5,7 @@
  * after a restart too; a text whose record cannot be written is kept back. A new chat starts with nothing.
  */
 import { FOREIGN_UNRECORDED, type ChatNoteStore } from '../../../shared/conversation';
-import { withForeignSources } from '../../../shared/vault-tools';
+import { OWN_TABS_SOURCE, withForeignSources } from '../../../shared/vault-tools';
 
 /** The reads of the chat one turn belongs to. */
 export interface ForeignTurn {
@@ -13,6 +13,10 @@ export interface ForeignTurn {
   readonly sources: () => readonly string[];
   /** Adds what was read; rejects while the chat's note does not say it, and then what was read must not go on. */
   readonly note: (sources: readonly string[]) => Promise<void>;
+  /** The same for what the host's tools read, which the host knows of itself. */
+  readonly heard: (sources: readonly string[]) => Promise<void>;
+  /** Whether something other than the host's tools brought text of the owner's web tabs, such as a chat he attached. */
+  readonly broughtTabs: () => boolean;
 }
 
 /** One chat while Drey runs: a turn holds it, so it keeps its reads although the chat is renamed or deleted meanwhile. */
@@ -21,6 +25,7 @@ interface Chat {
   sources: readonly string[];
   /** The note does not say all of it yet. */
   unwritten: boolean;
+  broughtTabs: boolean;
 }
 
 export class ForeignReads {
@@ -33,13 +38,21 @@ export class ForeignReads {
 
   /** The reads of `chatPath`, with what its note says (`written`). A record that failed before is tried again. */
   async turn(chatPath: string, written: readonly string[]): Promise<ForeignTurn> {
-    const chat = this.chats.get(chatPath) ?? { path: chatPath, sources: [], unwritten: false };
+    const chat = this.chats.get(chatPath) ?? { path: chatPath, sources: [], unwritten: false, broughtTabs: false };
     this.chats.set(chatPath, chat);
     chat.sources = withForeignSources(chat.sources, written);
     if (chat.unwritten) {
       await this.record(chat);
     }
-    return { sources: () => chat.sources, note: (sources) => this.add(chat, sources) };
+    return {
+      sources: () => chat.sources,
+      heard: (sources) => this.add(chat, sources),
+      note: (sources) => {
+        chat.broughtTabs ||= sources.includes(OWN_TABS_SOURCE);
+        return this.add(chat, sources);
+      },
+      broughtTabs: () => chat.broughtTabs,
+    };
   }
 
   /** The chat, or the folder of chats, is gone: another one under its path starts with nothing. */

@@ -3,6 +3,8 @@ import type { MainWebTabsApi, SitesCheck, TabsCheck, WebTabAnswer, WebTabReader 
 
 /** The one plugin whose tabs show web pages. */
 const OWNER = 'browser';
+/** The one plugin that shows him the cards. */
+const CHAT = 'assistant';
 
 /** The door between the core and the plugin that owns web tabs (`ctx.webTabs`, ADR-0177): one reader, or none. */
 export class WebTabs {
@@ -11,7 +13,7 @@ export class WebTabs {
   constructor(
     private readonly check: SitesCheck,
     private readonly checkTab: TabsCheck,
-    private readonly releases: Pick<TabReleases, 'answer'> = { answer: () => false },
+    private readonly releases: Pick<TabReleases, 'answer' | 'chatOver'> = { answer: () => false, chatOver: () => undefined },
   ) {}
 
   get reader(): WebTabReader | null {
@@ -32,9 +34,17 @@ export class WebTabs {
     };
   }
 
-  answer(needId: string, answer: WebTabAnswer): boolean {
-    // The card of a release is the core's own: no plugin can answer for him there.
+  /** His press on a card. What another plugin says is no answer of his. */
+  answer(pluginId: string, needId: string, answer: WebTabAnswer): boolean {
+    if (pluginId !== CHAT) {
+      return false;
+    }
     return this.releases.answer(needId, answer) || (this.current?.answer(needId, answer) ?? false);
+  }
+
+  /** The chat, or the folder of chats, at `place` was stopped, deleted, renamed or moved. */
+  chatOver(place: string): void {
+    this.releases.chatOver(place);
   }
 
   /** False: the plugin is off, so there is nothing it could clear. */

@@ -129,6 +129,7 @@ export class OwnTabsUse {
       return DENIED;
     }
     const now = await this.placeOf(tab.id, { ...chat, page: () => undefined });
+    signal.throwIfAborted();
     if ('text' in now || now.site !== site) {
       tell({ state: 'text' in now ? 'failed' : 'left' });
       return 'text' in now ? now.text : MOVED;

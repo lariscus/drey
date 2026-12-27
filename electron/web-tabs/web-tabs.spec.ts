@@ -9,12 +9,22 @@ describe('WebTabs', () => {
   it('takes a reader from the browser plugin and from no other, and lets go of it', async () => {
     const tabs = new WebTabs(vi.fn(), vi.fn());
     expect(() => tabs.register('stranger', () => reader())).toThrow('only the plugin "browser"');
-    expect([tabs.reader, tabs.answer('n', 'continue'), await tabs.clear()]).toEqual([null, false, false]);
+    expect([tabs.reader, tabs.answer('assistant', 'n', 'continue'), await tabs.clear()]).toEqual([null, false, false]);
     const mine = reader();
     const off = tabs.register('browser', () => mine);
-    expect([tabs.answer('n', 'continue'), await tabs.clear()]).toEqual([true, true]);
+    expect([tabs.answer('assistant', 'n', 'continue'), await tabs.clear()]).toEqual([true, true]);
     off();
     expect(tabs.reader).toBeNull();
+  });
+
+  it('takes his answer to a card from the plugin that shows it and from no other', () => {
+    const answer = vi.fn(() => true);
+    const tabs = new WebTabs(vi.fn(), vi.fn(), { answer, chatOver: () => undefined });
+    const mine = reader();
+    tabs.register('browser', () => mine);
+    expect([tabs.answer('stranger', 'n', 'continue'), tabs.answer('browser', 'n', 'continue')]).toEqual([false, false]);
+    expect([answer.mock.calls, mine.answer.mock.calls]).toEqual([[], []]);
+    expect(tabs.answer('assistant', 'n', 'continue')).toBe(true);
   });
 });
 

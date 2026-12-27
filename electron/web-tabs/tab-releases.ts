@@ -54,6 +54,11 @@ export class TabReleases {
     [...this.held].filter((one) => one.tab === tab || one.site === site).forEach((one) => one.end());
   }
 
+  /** The chat, or the folder of chats, at `place` is no more, or he stopped its answer. */
+  chatOver(place: string): void {
+    [...this.held].filter(({ chat }) => chat === place || chat.startsWith(`${place}/`)).forEach((one) => one.end());
+  }
+
   /** After his yes. What another conversation held of the same tab ends. */
   give({ chat, tab, site, app }: ReleaseFor): TabRelease {
     for (const one of [...this.held]) {

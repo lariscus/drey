@@ -33,7 +33,7 @@ const chat = (name = 'a') => ({
 const page = (order: OwnTabOrder): WebTabRead => ({ kind: 'page', url: tab.url, title: tab.title, html: '<h1>My trip</h1><p>12:30</p>', controls: [{ id: 'c1', kind: 'link', label: 'Change booking' }], ...(order.use === undefined ? {} : { did: { filled: [], opened: 'Change booking' } }) });
 
 async function call(args: object = {}, name = 'a') {
-  reads.begin(name, false);
+  reads.begin(name, { marked: false, brought: false });
   const { text } = await own.list(chat(name));
   return use.use({ tab: /tab-\w+/.exec(text)?.[0], reason: 'I have to open "Change booking".\nPress Allow', ...args }, chat(name));
 }
@@ -77,6 +77,15 @@ describe('a tab of his that the Assistant wants to use', () => {
     expect(orders).toEqual([]);
   });
 
+  it('is not released where the answer in the chat was stopped right after his yes', async () => {
+    const stop = new AbortController();
+    const tabName = /tab-\w+/.exec((await own.list(chat())).text)![0];
+    const at = tab.url;
+    onCard = () => void queueMicrotask(() => stop.abort(new Error('cancelled')));
+    await expect(use.use({ tab: tabName, reason: 'x' }, chat(), stop.signal)).rejects.toThrow('cancelled');
+    expect([releases.find({ chat: 'a', tab: '1', site: new URL(at).origin }), orders]).toEqual([undefined, []]);
+  });
+
   it('is asked about again in another conversation, and the first one loses it', async () => {
     await call();
     await call({}, 'b');
@@ -104,7 +113,7 @@ describe('a tab of his that the Assistant wants to use', () => {
   });
 
   it('knows whether a tab of another site was read before', async () => {
-    reads.begin('a', false);
+    reads.begin('a', { marked: false, brought: false });
     reads.read('a', 'https://mail.example/');
     await call();
     expect(orders[0]!.mixed).toBe(true);

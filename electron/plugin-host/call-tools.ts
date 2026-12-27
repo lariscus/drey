@@ -15,7 +15,7 @@ import { GUIDE_READ_TOOL, guideReadSpec } from '../../shared/guides';
 import { REPO_TOOL_NAMES } from '../../shared/repo-tools';
 import { TASKS_LIST_TOOL_NAME } from '../../shared/tasks-list-tool';
 import { errandNames, openedBy } from '../../shared/errands';
-import { errandCall, type ErrandCall, GivenTexts, VAULT_TOOL_NAMES, nobodyToAsk, stepSession, withForeignSources } from '../../shared/vault-tools';
+import { errandCall, type ErrandCall, GivenTexts, OWN_TABS_SOURCE, VAULT_TOOL_NAMES, nobodyToAsk, stepSession, withForeignSources } from '../../shared/vault-tools';
 import { NO_VAULT, suggestSession, type VaultCallOptions, type VaultTools, type VaultWriteRule } from '../mcp';
 import type { CallGroupTools } from '../conversation';
 import type { PluginHostDeps } from './plugin-host';
@@ -129,7 +129,7 @@ async function reporting(call: { readonly name: string; readonly argsJson: strin
   if (done.vault !== undefined) {
     call.workedIn?.(done.vault, done.folders);
   }
-  await call.reads.add(done.foreign ?? []);
+  await call.reads.addRead(done.foreign ?? []);
   if (done.private === true) {
     await call.readPrivate({ name: call.name, argsJson: call.argsJson });
   }
@@ -140,9 +140,20 @@ async function reporting(call: { readonly name: string; readonly argsJson: strin
 class ForeignInCall {
   private here: readonly string[] = [];
 
-  constructor(private readonly options: ChatOptions) {}
+  constructor(
+    private readonly options: ChatOptions,
+    private readonly tabsBrought: (chat: string) => void = () => undefined,
+  ) {}
 
   readonly sources = (): readonly string[] => withForeignSources(this.options?.vaultToolsForeign?.() ?? [], this.here);
+
+  /** What the record of another chat says is among it. */
+  async addRead(sources: readonly string[]): Promise<void> {
+    if (sources.includes(OWN_TABS_SOURCE) && this.options?.webTabs !== undefined) {
+      this.tabsBrought(this.options.webTabs.chat);
+    }
+    await this.add(sources);
+  }
 
   /** Rejects while the caller cannot record it: the text then stays here, and the next read tries again. */
   async add(sources: readonly string[]): Promise<void> {
@@ -162,7 +173,7 @@ export const NO_COMPANION: CompanionGuard = { readOnlyPaths: () => [] };
 
 /** What `ctx.llm.chat` and `ctx.llm.toolSpecs` both read of a call's options (SDK 1.96). */
 export type ChatOptions = Parameters<MainPluginContext['llm']['chat']>[1];
-export type ToolDeps = Pick<PluginHostDeps, 'appConfig' | 'vaultManager' | 'vaultTools' | 'assistantToolbox' | 'repoTools' | 'readPoint' | 'conversationTools' | 'guides' | 'turnProject' | 'pictures' | 'log'>;
+export type ToolDeps = Pick<PluginHostDeps, 'appConfig' | 'vaultManager' | 'vaultTools' | 'assistantToolbox' | 'repoTools' | 'readPoint' | 'conversationTools' | 'guides' | 'turnProject' | 'pictures' | 'webTabs' | 'log'>;
 
 /** A call's tools: the merged definitions, and the dispatcher that runs each name where it was offered from. */
 export interface CallTools {
@@ -389,6 +400,15 @@ const offers = (specs: readonly ToolSpec[], name: string): boolean => specs.some
  */
 export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContext): CallTools {
   const { signal, reader } = call;
+  // ADR-0193: what he let the Assistant do in his tabs ends with his Stop.
+  const chat = options?.webTabs?.chat;
+  if (chat !== undefined && signal !== undefined) {
+    const stopped = (): void => deps.webTabs?.chatOver(chat);
+    signal.addEventListener('abort', stopped, { once: true });
+    if (signal.aborted) {
+      stopped();
+    }
+  }
   // ADR-0141 rule 3: the conversation read *Private* before (the caller says so) or a call of this request did.
   let readHere = false;
   const readPrivate: ReadPrivate = async (done) => {
@@ -397,7 +417,7 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
   };
   const bound = (): boolean => readHere || options?.vaultToolsBound?.() === true;
   // ADR-0152: the same for text from others, whichever tool brought it.
-  const reads = new ForeignInCall(options);
+  const reads = new ForeignInCall(options, (chat) => deps.assistantToolbox?.tabsBrought(chat));
   const room = new LookRoom();
   const nextRound = (): void => room.nextRound();
   const vaultOptions = callVaultOptions(deps, options, call, { bound, foreign: reads.sources, room });
