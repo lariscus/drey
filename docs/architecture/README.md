@@ -312,7 +312,7 @@ This map leads from what the owner can do to the page that explains it and to th
 | **Working with AI** | | |
 | Talk to a model, find the chat again | [Conversations](capabilities/conversations.md) | Conversation core, Plugins |
 | Have answers read aloud | [Voice](building-blocks/plugins/voice/README.md) | Plugins, Conversation core |
-| Use and write prompts for the `/` menu | [Assistant](building-blocks/plugins/assistant/README.md#promptsslashsource-your-prompts-in-the-message-box) | Plugins |
+| Use and write skills and prompts | [Assistant](building-blocks/plugins/assistant/README.md#skillsslashsource-and-turnskills-your-skills-and-prompts) | Plugins |
 | Ask the Assistant about notes and code | [Assistant](building-blocks/plugins/assistant/README.md) | Plugins, Vault toolset, Model connection |
 | Connect a model, set a budget, use web search and outside tools | [Model connection](building-blocks/model-connection/README.md) | Model connection |
 | Let another program use your notes | [MCP server](building-blocks/mcp-server/README.md) | MCP server, Vault toolset |

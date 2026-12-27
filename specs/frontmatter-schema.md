@@ -459,12 +459,19 @@ git-ignored. Its format is specified with Crew.
   `templates/daily.md`).
   Excluded from the tag index and tag search.
 - The prompts folder (`templates.promptsDir`, a field in Settings → Workspace;
-  default `templates/prompts/`) — the Assistant's prompts:
+  default `templates/prompts/`): the owner's skills and the Assistant's prompt files, of the notes folder and of the
+  open workspace's main folder. A prompt file is any `.md` that is no skill and lies in no skill's folder:
   `# Titel`, `> Beschreibung`, then the prompt body (no placeholder
   substitution). `/` at the start of the Assistant's composer lists them; a pick puts
   the body in the composer, sent only when the owner sends. It may sit inside the templates
   folder or anywhere else; it is never listed as templates and, wherever
   it lives, excluded from the tag and task indexes.
+- `<prompts folder>/<slug>/SKILL.md`, exactly one folder deep, is a **skill** (ADR-0181). Frontmatter: `description:` says
+  for which requests it is used (one line; with the name at most 200 characters go to a model), `name:` is the slug. The
+  skill is called by the first `# ` heading, else `name:`, else its folder. The text below the frontmatter is what a
+  model gets. Every other key, `allowed-tools` included, is kept and never read, and other files in the folder have no
+  effect. The file is the draft: what is in use is a copy in Drey's own data on this computer (`skills/` in its data
+  folder), which no vault holds. Read by `shared/skills/skill-text.ts`, written by `shared/skills/new-skill.ts`.
 - Neither folder is created up front: a folder appears when its first
   file is written (`daily.md` on the first daily note, `entry.md` from
   Settings → Daily notes, or by the user).

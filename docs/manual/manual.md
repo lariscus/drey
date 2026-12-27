@@ -114,7 +114,7 @@ Settings → [Workspace](#settings-workspace):
 | --- | --- |
 | `daily/` | daily notes, in a folder per year and month |
 | `templates/` | your templates, `daily.md` for new daily notes, `entry.md` for the entry block |
-| `templates/prompts/` | prompts for the Assistant |
+| `templates/prompts/` | skills and prompts for the Assistant |
 | `chats/` | conversations with the Assistant, one Markdown note each |
 | `attachments/` | pictures and files you paste or drop into a note; the folder is beside that note |
 | `.drafts/` | hidden: untitled tabs that were unsaved when Drey closed |
@@ -726,6 +726,9 @@ with the person who takes care of them.
 Type `/` at the start of the Assistant's message field to choose one. Drey puts
 the text into the field; you can change it before you send it.
 
+**Skills** are texts the Assistant may also use by itself; see
+[Your skills](#your-skills).
+
 If a workspace has no prompts folder when Drey starts, Drey writes two files
 into its main folder: `templates/prompts/structure-note.md` and
 `templates/prompts/autotag.md`. *Structure note (lossless)* brings order into a
@@ -763,8 +766,9 @@ line.
 - **Attach more** with `@` and the name of a note, with the paperclip, or by
   pasting or dropping a picture. Files from your computer are copied into the
   workspace.
-- **Prompts** you saved are listed when you type `/`; see
-  [Templates and prompts](#8-templates-and-prompts).
+- **Skills and prompts** are listed when you type `/`. A skill becomes a chip on the
+  message, and you write only what it is about; see [Your skills](#your-skills). The text
+  of a [prompt](#8-templates-and-prompts) goes into the field.
 - **The model** can be changed in the menu under the field. **Effort** in the same
   menu says how much the model thinks and writes: *Low*, *Medium* or *High*. Drey
   uses *Medium* for chats and changes and *High* for reviews and concepts. A level
@@ -942,6 +946,58 @@ If the Assistant needs a decision from you, it may ask with a card: tick the
 answers that fit or write your own, then *Send answers*. Ask for a
 [view](#views), for example *a view with the plan beside the open tasks*, and it
 shows a sketch of the arrangement with *Keep as view* and *Discard*.
+
+### Your skills {#your-skills}
+
+A *skill* is a text that says once how you want a kind of request answered: a
+report with a list of sources, the plan for a trip. When a request fits, the
+Assistant reads the skill by itself and answers that way.
+
+**Making one.** Say so in a chat, for example *Create a skill for reports, with a
+list of sources and one drawing*, or press **New skill** in Settings → Assistant →
+*Skills*. A first draft opens beside the chat. Go on talking for as long as you
+like, or type into it; each change can be compared and undone as in every note.
+The draft has no effect yet. Make a skill in a chat without the web: after
+[text from others](#access) Drey asks before each change.
+
+**Putting it into use.** The line above the text has two buttons:
+
+- **Try in a new chat** opens a chat that uses the draft, and only that chat.
+- **Use this version** puts the text you see into use. From then on it stays in
+  use, whatever happens to the file, until you press the button again. The line
+  then says *changed since*, and the bar compares with the version in use.
+
+No model and no program can press this button. If someone else's text went into the
+draft, or its folder is marked as text from others, the line says so before you
+press. A skill that comes to another computer by sync is a draft there and needs
+the press once more.
+
+**Which skill is taken.** With each message the Assistant sees the name and the
+line *Used for* of each skill in use, 200 characters at most. That line decides:
+say in your own words for which requests the skill is meant, also when you do not
+name it, and what it is not for. The Assistant writes the line for you and helps
+to sharpen it. Often one skill fits, sometimes two, never more than three. The
+folded line above the answer names those it was given, and in the details of the
+answer a click opens them. If none fits, it answers as always.
+
+**Choosing one yourself.** Type `/` and the name. The skill becomes a chip on the
+message, and its text goes along for certain, also with a model without tools.
+
+**All your skills** are in Settings → Assistant → *Skills*, together with your
+[prompts](#8-templates-and-prompts). Switch *By itself* off, and a skill is used
+only with `/`. The list also says when one does not go along, for example because
+there are too many: about 2,400 characters fit in all.
+
+A skill is a file `templates/prompts/reports/SKILL.md` in the notes folder, or in
+the workspace's main folder if you have no notes folder. Drey reads both; of two
+with one name the workspace's is used. If you delete the file, or its folder
+cannot be reached, the skill is out of use. One in a [private](#access) folder is
+shown only to models that may read private notes, and a chat that reads it becomes
+private.
+
+A skill gives no permission. Whether the web is on, what is asked first and which
+folders are open stays as you set it. Scripts beside the file and a line
+`allowed-tools` have no effect.
 
 ### How the Assistant writes {#writing-rules}
 
@@ -1599,7 +1655,7 @@ setting on any page. `Esc` closes the settings.
 | Page | What you set there |
 | --- | --- |
 | [Appearance](#settings-appearance) | theme, colors, font, text size, tabs, PlantUML |
-| Assistant | its [name](#9-the-assistant), the [model](#10-ai-providers), [tools, web and MCP servers](#11-tools-and-mcp), [default prompts](#writing-rules) |
+| Assistant | its [name](#9-the-assistant), the [model](#10-ai-providers), [tools, web and MCP servers](#11-tools-and-mcp), [skills](#your-skills), [default prompts](#writing-rules) |
 | Daily notes | whether today's note opens at the start, the entry block |
 | [Keyboard shortcuts](#settings-keyboard-shortcuts) | the keys of every command |
 | MCP server | [access for other programs](#mcp-server) |

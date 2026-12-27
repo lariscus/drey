@@ -74,7 +74,7 @@ When an answer brings a whole rewritten note, `AskPreparer` compares it with the
 These are the parts that the Assistant docks onto the chat panel of the core:
 
 - the **Web** button and the notes behind `@` (`registerComposerSeams`),
-- the prompt files in the `/` menu (`promptsSlashSource`),
+- the skills and prompt files in the `/` menu (`skillsSlashSource`),
 - the line that names the chats of the open note (`doorStrip`),
 - the cards under an answer (`assistantCardRenderers`).
 
@@ -107,35 +107,39 @@ It puts the prompt together from three sources: `systemLayers` composes the inst
 
 ### `createTemplateTools` and its neighbours: the Assistant's own tools
 
-These are the tools that belong to the Assistant and not to the vault toolset: tasks (`runTasksListTool`), templates (`createTemplateTools`), a question card (`questionAskOf`), a proposed view (`ViewRelay`), building (`BuildRelay`) and the request about tickets (`crewRequestSpec`). Each decides its own input and answer, except the last: it answers with a sentence that Crew brings, and it is there only with Crew. Those that need the window wait for it through `WindowCalls`. A new ability to work with notes belongs in the vault toolset instead. ([Tools](capabilities/tools.md))
+These are the tools that belong to the Assistant and not to the vault toolset: tasks (`runTasksListTool`), templates (`createTemplateTools`), the draft of a skill (`createSkillDraftTool`), a question card (`questionAskOf`), a proposed view (`ViewRelay`), building (`BuildRelay`) and the request about tickets (`crewRequestSpec`). Each decides its own input and answer, except the last: it answers with a sentence that Crew brings, and it is there only with Crew. Those that need the window wait for it through `WindowCalls`. A new ability to work with notes belongs in the vault toolset instead. ([Tools](capabilities/tools.md))
 
 ### `TurnManifestStore` and `DocumentSeenStore`: what a turn was made of
 
 `TurnManifestStore` keeps, per turn, what the prompt was made of, the tools and the usage. `DocumentSeenStore` keeps the note as the model saw it, so that the next turn can say what changed. The cost of a hosted turn is reported to the monthly budget. Both records stay in Drey's user data folder, never in the vault.
 
-### `promptsSlashSource`: your prompts in the message box
+### `skillsSlashSource` and `TurnSkills`: your skills and prompts
 
-A **prompt** is a note with a text that you send often. You type `/` at the start of the message box, choose *Summarise*, and its text stands in the box. You change what you like and send it. Nothing is sent by choosing, and no placeholders are filled in.
+A **skill** is a text that says once how you want a kind of request answered. A **prompt** is a text that you send often. Both lie in the prompts folder, `templates/prompts` unless Settings or the workspace name another, of the workspace's main folder and of the notes folder. The core reads them (`SkillShelf`) and keeps the version of each that you put into use; the Assistant asks it through `ctx.skills` and never reads the files itself ([ADR-0181](../../../../09_architecture_decisions/0181-a-skill-in-use-is-a-copy-only-the-owners-press-makes.md)).
 
-A prompt is a Markdown file in the prompts folder of the active vault, `templates/prompts` unless Settings or the workspace name another. Its `# ` heading is the name in the menu, a `> ` line below it the description, and the rest the text. Without a heading the file name is the name.
+You type `/` at the start of the message box and choose *Reports*: the skill stands on the message as a chip (`SkillChips`), you write only what it is about, and its text goes along. Choose a prompt such as *Autotag*, and its text stands in the box for you to change. Nothing is sent by choosing.
+
+`TurnSkills` also puts one line for each skill in use into the instructions, and the model reads the text of one that fits with `owner_skill_read`. `createSkillDraftTool` makes the draft of a new one ([Tools](capabilities/tools.md#skills)).
 
 ```mermaid
 sequenceDiagram
     participant Y as You
     participant C as Message box
-    participant R as ComposerRegistryService
-    participant P as promptsSlashSource
-    Y->>C: types /sum
-    C->>R: menu for "sum"
-    R->>P: items
-    P->>P: list the folder, read the files
-    P-->>R: names and texts
-    R-->>C: the menu
-    Y->>C: choose
-    C->>C: the text replaces /sum
+    participant P as skillsSlashSource
+    participant S as SkillShelf (core)
+    participant T as TurnSkills
+    Y->>C: types /rep
+    C->>P: menu for "rep"
+    P->>S: list
+    S-->>P: names, lines, texts
+    P-->>C: the menu
+    Y->>C: chooses, writes, sends
+    C->>T: the message with the skill's place
+    T->>S: the version in use
+    S-->>T: its text, private or not, from whom
 ```
 
-The list of files is kept until something in the vault changes. The files themselves are read each time the menu asks, so an edited prompt is current at once. The menu belongs to the conversation core: it also lists the commands that the open chat offers, above the prompts, and choosing a command runs it. A source that is slow is added when it answers, and one that fails lists nothing.
+The menu belongs to the conversation core: it also lists the commands that the open chat offers, above the skills, and choosing a command runs it. A source that is slow is added when it answers, and one that fails lists nothing.
 
 When Drey starts and the active vault has no prompts folder yet, the Assistant writes two prompts into it, *Structure note (lossless)* and *Autotag*, and remembers the vault. It does not write them again after you deleted them, and never over your folder. A vault that had a prompts folder of its own is not remembered: if that folder is gone at a later start, the two prompts are written.
 
