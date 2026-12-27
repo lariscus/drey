@@ -12,6 +12,7 @@ const ALL: Required<NonNullable<ChatCallOptions>> = {
   vaultToolsFiles: [{ vaultId: 'v1', path: 'concepts/a.md' }],
   vaultToolsExclude: ['vault_comment_reply'],
   vaultToolsAuthor: 'Architect review',
+  vaultToolsPictures: true,
   vaultToolsChanges: 'write',
   vaultToolsErrand: { vaultId: 'v', path: 'a.md', line: '!fennek x', at: 0, nth: 0, of: 1 },
   onVaultChange: noop,

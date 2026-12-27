@@ -144,6 +144,7 @@ if (fs.existsSync(asarPath)) {
     check(`asar: page dist/${page}/browser/index.html`, listed.includes(`dist/${page}/browser/index.html`));
   }
   check('asar: the quick capture slip', ['index.html', 'page.js', 'page.css'].every((file) => listed.includes(`dist-electron/quick-capture/${file}`)));
+  check('asar: the picture desk', ['index.html', 'page.js', 'pdf.js', 'pdf.worker.js', 'wasm/jbig2.wasm', 'wasm/openjpeg.wasm', 'wasm/qcms_bg.wasm', 'cmaps/UniJIS-UCS2-H.bcmap', 'cmaps/Adobe-Japan1-UCS2.bcmap', 'fonts/FoxitSymbol.pfb', 'fonts/FoxitDingbats.pfb'].every((file) => listed.includes(`dist-electron/picture-desk/${file}`)));
   // Sources, caches and test output beside the app: a file list that lost its meaning took them all.
   const strays = [...new Set(listed.map((p) => p.split('/')[0]))].filter((top) => top !== '' && !SHIPPED_TOPS.has(top));
   check('asar: nothing of the project beside the built app', strays.length === 0, strays.slice(0, 8).join(', '));

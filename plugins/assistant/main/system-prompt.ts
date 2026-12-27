@@ -67,7 +67,7 @@ export interface PromptTools {
    * The vault tools, limited to the turn's vaults: the reading ones
    * always, the changing ones unless the vault group's rule is `off`.
    */
-  vault?: { write: 'off' | 'confirm' | 'auto' };
+  vault?: { write: 'off' | 'confirm' | 'auto'; /** `vault_look` rides the call. */ look?: true };
   tasks?: boolean;
   templates?: { write: 'confirm' | 'auto' };
   /**
@@ -247,9 +247,14 @@ function environment(input: SystemPromptInput): string {
 const PROPOSE_LINE =
   '- vault_propose: a change to an existing note that nobody asked for, such as a finding of a review: it waits with your why until the owner accepts or rejects it. What he asked you to change goes in with vault_edit.';
 
+/** Prompt text. */
+const LOOK_LINE =
+  '- vault_look: look at a picture of the vault yourself. Do it when the answer is in a picture, instead of guessing from its name. A picture a note shows is given there by a path that starts at the folder of the note. Say of what you read off a picture that you read it off a picture.';
+
 function vaultLines(input: SystemPromptInput, vault: NonNullable<PromptTools['vault']>): string[] {
   const lines = [
     '- vault_list, vault_search, vault_read: look through the vault: list what exists, search for exact words (also inside one file), read a file or part of one. Search first, then read what you found before you answer. A file the message only names is not in the message: read it before you say anything about it.',
+    ...(vault.look === true ? [LOOK_LINE] : []),
   ];
   if (input.action === 'errand') {
     return [...lines, ...ERRAND_TOOL_LINES];

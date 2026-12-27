@@ -101,7 +101,7 @@ export function truncateAttachmentText(text: string): string {
  * change: a folder named as a file (`folder`), a file that could not be read (`unreadable`), an entry that does not
  * parse (`malformed`), an image over the turn's budget (`over-budget`), and a check that did not answer (`unchecked`).
  * D-337: a file with a second name on disk, a hard link, whose other names the deny list cannot judge
- * (`linked`).
+ * (`linked`). ADR-0186: a picture for a model that sees none (`blind`).
  */
 export type AttachmentRefusal =
   | 'missing'
@@ -111,6 +111,7 @@ export type AttachmentRefusal =
   | 'closed'
   | 'no-vault'
   | 'unsupported'
+  | 'blind'
   | 'folder'
   | 'unreadable'
   | 'malformed'
@@ -156,6 +157,7 @@ export const REFUSAL_KEYS = {
   closed: 'conversation.attachment.refused.closed',
   'no-vault': 'conversation.attachment.refused.no_vault',
   unsupported: 'conversation.attachment.refused.unsupported',
+  blind: 'conversation.attachment.refused.blind',
   folder: 'conversation.attachment.refused.folder',
   unreadable: 'conversation.attachment.refused.unreadable',
   malformed: 'conversation.attachment.refused.malformed',

@@ -8,7 +8,17 @@ import { PDF_MAX_BYTES, PDF_MAX_PAGES, type PdfFault, type PdfPage, type PdfRead
 export interface PdfArguments {
   readonly page: string;
   readonly line: string;
+  /** The tool that shows the pages as pictures, where the call has one. */
+  readonly look?: string;
 }
+
+/** What is left to do about pages without text. */
+const instead = ({ look }: PdfArguments): string => (look === undefined ? SAY_SO : `Look at the pages with ${look}.`);
+
+const NO_TEXT = ') has no text Drey can read: ';
+
+/** Whether an answer of {@link pdfAnswer} says that the whole PDF has no text. */
+export const saysNoText = (answer: string): boolean => answer.startsWith('Error: ') && answer.includes(NO_TEXT);
 
 const FAULTS: Readonly<Record<PdfFault, string>> = {
   password: 'is protected with a password, so its text cannot be read',
@@ -26,7 +36,7 @@ const SAY_SO = 'Say so in your answer; do not guess what it says.';
 export const whyNoText = ({ unreadCharacters }: Pages): string =>
   unreadCharacters === true
     ? 'it is written in characters Drey has no table for, as some Japanese, Chinese and Korean files are'
-    : 'its pages are pictures (a scan) or empty, and pictures of a PDF are not read';
+    : 'its pages are pictures (a scan) or empty';
 
 /** Why nothing of the PDF was read, as the end of a sentence that begins with its name. */
 export const faultWords = (fault: PdfFault): string => FAULTS[fault];
@@ -107,11 +117,11 @@ export function pdfAnswer(name: string, reading: PdfReading, window: PdfWindow, 
     return { text: `Error: page ${window.from} of ${name} has only ${first.lines.length} lines, so ${by.line} ${window.line} is past its end.`, error: true };
   }
   if (withoutText(reading) && read.length === count) {
-    return { text: `Error: ${name} (${count === 1 ? '1 page' : `${count} pages`}) has no text Drey can read: ${whyNoText(reading)}. ${SAY_SO}`, error: true };
+    return { text: `Error: ${name} (${count === 1 ? '1 page' : `${count} pages`}${NO_TEXT}${whyNoText(reading)}. ${instead(by)}`, error: true };
   }
   const { parts, last, next } = shownPages(read, window);
   const more = next !== null ? ` Page ${last} goes on: continue with ${by.page}=${last} and ${by.line}=${next}.` : last < count ? ` Continue with ${by.page}=${last + 1}.` : '';
-  const none = withoutText(reading) ? ` No text could be read on these pages: ${whyNoText(reading)}. ${SAY_SO}` : reading.unreadCharacters === true ? ' Some of the text is missing here: it is in characters Drey has no table for. Say so in your answer.' : '';
+  const none = withoutText(reading) ? ` No text could be read on these pages: ${whyNoText(reading)}. ${instead(by)}` : reading.unreadCharacters === true ? ' Some of the text is missing here: it is in characters Drey has no table for. Say so in your answer.' : '';
   return { text: `${parts.join('\n\n')}\n[${name}${title === undefined ? '' : `, "${title}"`}: ${pagesWord(window.from, last)} of ${count}.${more}${none}]` };
 }
 

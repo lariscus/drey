@@ -5,7 +5,7 @@ import type { AppConfig } from '../../shared/app-config';
 import { DEFAULT_APP_CONFIG } from '../../shared/config/defaults';
 import { VaultChatNoteStore } from '../../shared/conversation/vault-store';
 import { errandNames, findErrands, placeOf, type ErrandPlace } from '../../shared/errands';
-import type { ChatMessage, LlmCapabilities } from '../../shared/llm';
+import { answerText, type ChatMessage, type LlmCapabilities } from '../../shared/llm';
 import { NO_LINKS } from '../../shared/no-links.fixture';
 import type { ConversationToolProvider, PluginSkills } from '../../shared/plugin-api';
 import { VaultTools, vaultAccessOf, type AccessWorkspace, type ToolVault, type VaultToolDeps } from '../../shared/vault-tools';
@@ -101,7 +101,8 @@ export function errandChat({ path = 'reise.md', caps = {}, agrees = false, skill
     workspaces: async () => [WORKSPACE],
     activeVaultId: async () => 'v1',
     resolveAssetPath: () => null,
-    readAssetBase64: async () => null,
+    picturesOf: async () => [],
+    pagesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
@@ -128,7 +129,7 @@ export function errandChat({ path = 'reise.md', caps = {}, agrees = false, skill
         prompt: String(messages[0]?.content),
         message: String(messages.at(-1)?.content),
         offered: merged.map(({ name }) => name),
-        call: (name, args) => (run === null ? Promise.reject(new Error('no tools')) : run(name, JSON.stringify(args))),
+        call: (name, args) => (run === null ? Promise.reject(new Error('no tools')) : run(name, JSON.stringify(args)).then(answerText)),
       });
       return { text };
     },

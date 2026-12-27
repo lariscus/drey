@@ -109,7 +109,7 @@ A call that you declined or that Drey refused brought nothing and names no sourc
 - A program on the MCP server can read the web by itself. Drey does not learn of it.
 - What a foreign tool server does on its side is outside Drey. The approval of its calls is a question of its own ([tools](../building-blocks/plugins/assistant/capabilities/tools.md)).
 - A plugin with conversations of its own must keep the sources itself (`vaultToolsForeign`, `vaultToolsReadForeign`).
-- A picture that Blender renders is saved without this question. A picture, and the names and properties of the open Blender scene, can hold text from others and do not count.
+- A picture that Blender renders is saved without this question. That picture, and the names and properties of the open Blender scene, can hold text from others and do not count.
 
 ## Architecture decisions
 

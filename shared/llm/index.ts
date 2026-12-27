@@ -76,6 +76,8 @@ export type { AssembledPrompt, Assembly, AssemblyManifest, ContextBudget, Contex
 export { assemble, budgetOf } from './context-assembler';
 export { CHARS_PER_TOKEN, estimateTokens } from './context-tokens';
 export type { ContextRoom } from './loop-room';
+export type { ToolAnswer } from './tool-pictures';
+export { PICTURE_TOKENS, answerPictures, answerText } from './tool-pictures';
 export { partialOf } from './partial-result';
 export type { UntrustedSource } from './untrusted-block';
 export { cutWithBlocks, untrustedBlock, untrustedResult } from './untrusted-block';

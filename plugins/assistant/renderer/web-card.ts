@@ -14,7 +14,7 @@ export const WEB_RENDERER = 'assistant.needs-web';
 
 /** The tools that change nothing. Any other call counts as a change, so a new tool can never be run twice unnoticed. */
 const READS: ReadonlySet<string> = new Set([
-  'vault_list', 'vault_search', 'vault_read', 'vault_comments', 'tasks_list', 'template_list', 'template_read',
+  'vault_list', 'vault_search', 'vault_read', 'vault_look', 'vault_comments', 'tasks_list', 'template_list', 'template_read',
   'repo_list', 'repo_grep', 'repo_read', 'git_log', 'journal_read', 'question', 'needs_web',
 ]);
 

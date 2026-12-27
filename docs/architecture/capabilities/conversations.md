@@ -61,7 +61,7 @@ Pia takes the connection of the Assistant with a model of her own, or an agent p
 
 If you change the connection while the Assistant is preparing an answer, the turn ends with an error. What goes along was judged for the old connection, and Drey does not send it to another.
 
-Not every connection can do everything. One without tools gets instructions that name none, and Blender does not start at all with it. One that takes no pictures gets none, and the chat says which were left out. [Providers](../building-blocks/plugins/assistant/capabilities/providers.md) has the details.
+Not every connection can do everything. One without tools gets instructions that name none, and Blender does not start at all with it. A model that sees no pictures gets none, and the chat says which were left out; Drey finds that out by [four digits](pictures-and-pdf.md#a-model-looks-at-a-picture). [Providers](../building-blocks/plugins/assistant/capabilities/providers.md) has the details.
 
 ## A ticket's chat
 

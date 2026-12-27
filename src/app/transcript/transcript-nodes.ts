@@ -9,7 +9,7 @@
 import type { TranscriptAction, TranscriptEntry } from '../../../shared/plugin-api/renderer';
 import { clockOf, el, elapsedClock, type TranscriptDeps } from './transcript-dom';
 import { noteCard } from './transcript-note';
-import { attachmentsNode, chevron, imagesNode, toolRow } from './transcript-parts';
+import { attachmentsNode, chevron, imagesNode, shownNode, toolRow } from './transcript-parts';
 import { activityNode } from './transcript-activity-node';
 import { givenNode } from './transcript-given';
 import type { ActivityGroup } from './transcript-activity';
@@ -353,7 +353,7 @@ export function createEntryNodes(ctx: EntryNodeContext): EntryNodes {
       case 'thinking':
         return thinkingNode(entry);
       case 'tool':
-        return toolNode(entry);
+        return shownNode(toolNode(entry), entry.tool.pictures);
       case 'fold':
         return foldNode(entry);
       case 'given':
