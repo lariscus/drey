@@ -33,7 +33,7 @@ export class MermaidToDrawing implements MermaidAction {
       return t('drawio.from_mermaid.mistake');
     }
     if (block.note === null) {
-      return t('drawio.from_mermaid.unsaved');
+      return t(block.isOutside ? 'drawio.from_mermaid.outside' : 'drawio.from_mermaid.unsaved');
     }
     if (!block.isEditable) {
       return t('drawio.from_mermaid.read_only');

@@ -17,7 +17,7 @@ import {
   type DiagramRef,
   type PictureFormat,
 } from './diagram-file.js';
-import { vaultOpts } from './diagram-tab.js';
+import { vaultOpts } from './diagram-store.js';
 import { DiagramTabs } from './diagram-tabs.js';
 import { embedBehind, embedSpot, isInFront, type EmbedSpot } from './embed-spot.js';
 import { MermaidToDrawing } from './mermaid-action.js';

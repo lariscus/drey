@@ -28,13 +28,24 @@
 export interface EmbedSessionPorts {
   /** Send one protocol message to the editor frame. */
   post(message: Record<string, unknown>): void;
-  /** Write the file (bytes for a PNG). Rejections are reported through `onError`. */
-  write(content: string | Uint8Array): Promise<void>;
+  /**
+   * Write the file (bytes for a PNG). With `base` only while the file holds that diagram; else it stays, and the
+   * content goes into a file of its own. Rejections are reported through `onError`.
+   */
+  write(content: string | Uint8Array, base: string | null): Promise<void>;
+  /** The diagram XML in a file's content. */
+  diagramOf(content: string | Uint8Array): string;
   setTimer(run: () => void, ms: number): unknown;
   clearTimer(handle: unknown): void;
   onError(message: string): void;
   /** The file holds everything again. */
   onSaved(): void;
+}
+
+/** What a closed tab could not write, and the diagram its file held before. */
+export interface Unsaved {
+  readonly content: string | Uint8Array;
+  readonly base: string;
 }
 
 export interface EmbedSessionOptions {
@@ -48,6 +59,8 @@ export interface EmbedSessionOptions {
    */
   readonly original?: string | Uint8Array;
   readonly withDiagram?: (picture: string | Uint8Array, xml: string) => string | Uint8Array | null;
+  /** The diagram the file held when `xml` was drawn, where that is not `xml` itself: content of an earlier tab. */
+  readonly base?: string;
   /** Quiet time after the last change before the file is written. */
   readonly debounceMs?: number;
   /** Time until a failed write is tried again. */
@@ -130,6 +143,10 @@ export class EmbedSession {
   /** Whether the editor has reported an edit of the owner's. */
   private edited = false;
   /** A change of the file from before the editor had taken the diagram, and the `revision` it was read at. */
+  /** The diagram the file is known to hold. */
+  private base: string;
+  /** Content of an earlier tab is on its way: the file may be another one since. */
+  private carried = false;
   private early: { readonly xml: string; readonly read: number } | null = null;
 
   constructor(
@@ -139,6 +156,7 @@ export class EmbedSession {
     this.debounceMs = options.debounceMs ?? AUTOSAVE_DEBOUNCE_MS;
     this.retryMs = options.retryMs ?? RETRY_MS;
     this.lastPicture = options.original ?? null;
+    this.base = options.base ?? options.xml;
   }
 
   /** Counts what the editor reported and what reached the file: a read of the file begun at another count is old. */
@@ -199,7 +217,11 @@ export class EmbedSession {
       this.early = { xml, read };
       return false;
     }
-    if (read !== this.changes || this.stopped || this.pending !== null || this.writing || this.exporting || xml === this.shownXml) {
+    if (read !== this.changes || this.stopped || this.pending !== null || this.writing || this.exporting) {
+      return false;
+    }
+    this.base = xml;
+    if (xml === this.shownXml) {
       return false;
     }
     this.latestXml = xml;
@@ -241,6 +263,7 @@ export class EmbedSession {
 
   /** Content no file has yet, carried over from a session of this diagram that could not write it: written at once. */
   adopt(content: string | Uint8Array): void {
+    this.carried = true;
     this.schedule(content, true);
   }
 
@@ -248,12 +271,12 @@ export class EmbedSession {
    * The content this closed session could not write, for the one that follows it; this one stops trying. A try under
    * way is waited for: it may still fail.
    */
-  async takeUnsaved(): Promise<string | Uint8Array | null> {
+  async takeUnsaved(): Promise<Unsaved | null> {
     this.cancelTimer();
     await this.writeChain;
-    const content = this.pending;
+    const { pending, base } = this;
     this.abandon();
-    return content;
+    return pending === null ? null : { content: pending, base };
   }
 
   /** Writes what waits now, the tab stays open. Resolves whether the file holds everything. */
@@ -384,7 +407,10 @@ export class EmbedSession {
     this.pending = null;
     this.writing = true;
     try {
-      await this.ports.write(content);
+      // Nobody sees what a closed tab writes over.
+      await this.ports.write(content, this.stopped || this.carried ? this.base : null);
+      this.base = this.ports.diagramOf(content);
+      this.carried = false;
       this.changes += 1;
       if (this.pending === null) {
         this.ports.onSaved();

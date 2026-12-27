@@ -47,6 +47,7 @@ export class MermaidActionsService {
       isEditable: place.isEditable,
       heading: splitSections(place.text).filter((section) => section.level > 0 && section.line <= line).at(-1)?.heading.replace(/^#+\s*/, '') ?? null,
       note: inVault ? { path, vaultId } : null,
+      isOutside: !inVault && this.editor.openDocs().some((doc) => doc.external === true && doc.path === path),
       replace: (markdown) => {
         const now = shown();
         return now.path === path && now.vaultId === vaultId ? place.replace(markdown) : inVault && this.replaceBehind(docKey(vaultId, path), place, markdown);

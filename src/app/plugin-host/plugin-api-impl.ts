@@ -422,7 +422,7 @@ export class PluginApiFactory {
             path,
             content,
             opts?.vaultId,
-            opts?.announce === true ? { announce: true } : undefined,
+            writeOptions(opts, opts?.baseModifiedMs === undefined ? {} : { baseModifiedMs: opts.baseModifiedMs }),
           ),
         readBinary: (path, opts) => window.dreyApi.readVaultBinary(path, opts?.vaultId),
         writeBinary: (path, bytes, opts) =>
@@ -430,7 +430,7 @@ export class PluginApiFactory {
             path,
             bytes,
             opts?.vaultId,
-            opts?.announce === true ? { announce: true } : undefined,
+            writeOptions(opts, opts?.replaces === undefined ? {} : { replaces: opts.replaces }),
           ),
         saveAsset: (bytes, ext, noteRelPath, opts) =>
           invokeBackend('drey.vault.saveAsset', {
@@ -887,4 +887,10 @@ function boardStorage(): Storage | null {
   } catch {
     return null;
   }
+}
+
+/** The options of one write; undefined when there are none. */
+function writeOptions<T extends object>(opts: { readonly announce?: boolean } | undefined, guard: T): (T & { announce?: boolean }) | undefined {
+  const all = { ...(opts?.announce === true ? { announce: true } : {}), ...guard };
+  return Object.keys(all).length === 0 ? undefined : all;
 }

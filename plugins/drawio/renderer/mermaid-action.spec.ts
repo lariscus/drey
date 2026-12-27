@@ -14,7 +14,7 @@ function setUp(answer: unknown = { svg: '<svg/>' }) {
     ui: { toast: ({ text }: { text: string }) => said.push(text), showMessage: async (text: string) => void said.push(text) },
   } as unknown as DreyPluginApi;
   const replace = vi.fn(() => true);
-  const block: MermaidBlock = { source: 'graph LR', mistake: null, isEditable: true, heading: 'What decides', note: { path: 'Heating/a.md', vaultId: 'v' }, replace };
+  const block: MermaidBlock = { source: 'graph LR', mistake: null, isEditable: true, heading: 'What decides', note: { path: 'Heating/a.md', vaultId: 'v' }, isOutside: false, replace };
   return { action: new MermaidToDrawing(api, open), block, replace, open, saved, said };
 }
 
@@ -42,6 +42,7 @@ describe('Edit as draw.io drawing', () => {
     expect(action.refusal(block)).toBeNull();
     expect(action.refusal({ ...block, mistake: 'x' })).toBe('drawio.from_mermaid.mistake');
     expect(action.refusal({ ...block, note: null })).toBe('drawio.from_mermaid.unsaved');
+    expect(action.refusal({ ...block, note: null, isOutside: true })).toBe('drawio.from_mermaid.outside');
     expect(action.refusal({ ...block, isEditable: false })).toBe('drawio.from_mermaid.read_only');
   });
 });

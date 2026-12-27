@@ -1,7 +1,7 @@
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import { parseDocKey } from './diagram-file.js';
 import { DiagramTab } from './diagram-tab.js';
-import type { EmbedSession } from './embed-session.js';
+import type { EmbedSession, Unsaved } from './embed-session.js';
 
 /** A closed tab's session until its last content is in the file. */
 interface Leaving {
@@ -70,7 +70,7 @@ export class DiagramTabs {
   }
 
   /** Waits for the last write of every tab closed before on this diagram; the content when one failed. */
-  private async takeOver(key: string): Promise<string | Uint8Array | null> {
+  private async takeOver(key: string): Promise<Unsaved | null> {
     for (let left = this.leaving.get(key); left !== undefined; left = this.leaving.get(key)) {
       const written = await left.written;
       const unsaved = written ? null : await left.session.takeUnsaved();
