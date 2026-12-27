@@ -223,7 +223,7 @@ export class VaultTools {
     if (this.deps.mayAsk?.() === false) {
       return nobodyToAsk(sources);
     }
-    const agreed = await raceSignal(this.deps.approve({ ...action, foreign: sources, outside: true }), signal);
+    const agreed = await raceSignal(this.deps.approve({ ...action, foreign: sources, outside: true }, signal), signal);
     return agreed ? null : 'Error: the user declined this call, so nothing was changed. Do not try again unless they ask.';
   }
 
@@ -358,7 +358,7 @@ export class VaultTools {
       case 'vault_search':
         return await vaultSearch(deps, scope, args, write.signal);
       case 'vault_read':
-        return await vaultRead(deps, scope, args, { ...(options?.errandNames === undefined ? {} : { errandNames: options.errandNames }), ...(write.given === undefined ? {} : { given: write.given }), ...(write.signal === undefined ? {} : { signal: write.signal }) });
+        return await vaultRead(deps, scope, args, { ...(options?.resultChars === undefined ? {} : { resultChars: options.resultChars }), ...(options?.errandNames === undefined ? {} : { errandNames: options.errandNames }), ...(write.given === undefined ? {} : { given: write.given }), ...(write.signal === undefined ? {} : { signal: write.signal }) });
       case 'errand_write':
         return await errandWrite(write, args);
       case 'vault_look': {

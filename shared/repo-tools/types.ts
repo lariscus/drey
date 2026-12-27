@@ -48,6 +48,13 @@ export interface RepoHost {
   readHead(absPath: string, maxBytes: number): Promise<Uint8Array>;
 }
 
+/** What a call brings besides its arguments. */
+export interface RepoCall {
+  readonly signal?: AbortSignal | undefined;
+  /** How many characters one answer may have, where the caller knows the model's window. */
+  readonly resultChars?: number | undefined;
+}
+
 /** The caps of one call — what keeps a tool result from filling a small model's context. */
 export const REPO_LIMITS = {
   /** Paths a listing shows before it folds into folders. */
@@ -56,7 +63,7 @@ export const REPO_LIMITS = {
   grepLines: 100,
   /** Characters of one matching line. */
   lineChars: 240,
-  /** Lines one read shows by default, and at most. */
+  /** Lines one read shows by default, and at most, where the model's window is not known. */
   readLines: 400,
   /** Bytes of a file the tool reads at all; a bigger file is read up to here. */
   readBytes: 512 * 1024,

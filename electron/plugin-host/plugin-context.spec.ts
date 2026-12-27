@@ -603,7 +603,7 @@ describe('buildVaultContext - the ctx.vault of a plugin', () => {
   it('confirmWrite marks the request as an assistant overwrite', async () => {
     const h = vaultHarness();
     await expect(h.ctx.confirmWrite({ path: 'ok.md' } as never)).resolves.toBe(true);
-    expect(h.confirmWrite).toHaveBeenCalledWith({ path: 'ok.md', mode: 'overwrite', origin: 'assistant' });
+    expect(h.confirmWrite).toHaveBeenCalledWith({ path: 'ok.md', mode: 'overwrite', origin: 'assistant' }, undefined);
     await expect(h.ctx.confirmWrite({ path: 'no.md' } as never)).resolves.toBe(false);
   });
 

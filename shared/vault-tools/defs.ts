@@ -88,7 +88,7 @@ export const VAULT_READ: McpToolDef = {
     properties: {
       path: { type: 'string', description: 'Vault-relative path, e.g. "daily/2026/10/2026-10-13.md".' },
       start_line: { type: 'integer', description: 'First line to return, 1-based. Default 1.' },
-      line_count: { type: 'integer', description: 'How many lines to return. Default 400, at most 1000.' },
+      line_count: { type: 'integer', description: 'How many lines to return. Default as many as fit into one answer.' },
       heading: { type: 'string', description: 'Return only the section under this heading (without the # signs).' },
       vault: VAULT_ONE,
     },

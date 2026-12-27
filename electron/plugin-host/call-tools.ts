@@ -3,7 +3,8 @@
  * options, the merge of every tool set a call opts into, and the dispatcher that runs a name where it was offered
  * from. The reader of the call is its {@link CallReader} — decided once when the request starts (ADR-0141, M3).
  */
-import { type ChatAttachment, type ClearedAnswer, type ToolAnswer, type ToolSpec } from '../../shared/llm';
+import { knownContextWindow } from '../../shared/app-config';
+import { resultCharsFor, type ChatAttachment, type ClearedAnswer, type ToolAnswer, type ToolSpec } from '../../shared/llm';
 import type { MainPluginContext } from '../../shared/plugin-api';
 import { LookRoom } from '../../shared/pictures';
 import { companionSignature } from '../../shared/review';
@@ -36,7 +37,7 @@ import type { PluginHostDeps } from './plugin-host';
 export function assistantVaultOptions(
   scope: readonly string[] | undefined,
   write: VaultWriteRule,
-  extra: { readonly direct?: boolean; readonly given?: GivenTexts } & Pick<VaultCallOptions, 'files' | 'onChange' | 'signal' | 'readOnlyPaths' | 'exclude' | 'author' | 'look' | 'insert' | 'access' | 'bound' | 'foreign' | 'reach' | 'errand' | 'errandNames'> = {},
+  extra: { readonly direct?: boolean; readonly given?: GivenTexts } & Pick<VaultCallOptions, 'files' | 'onChange' | 'signal' | 'readOnlyPaths' | 'exclude' | 'author' | 'look' | 'insert' | 'access' | 'bound' | 'foreign' | 'reach' | 'errand' | 'errandNames' | 'resultChars'> = {},
 ): VaultCallOptions {
   return {
     ...(scope !== undefined ? { scope } : {}),
@@ -50,6 +51,7 @@ export function assistantVaultOptions(
     ...(extra.bound !== undefined ? { bound: extra.bound } : {}),
     ...(extra.foreign !== undefined ? { foreign: extra.foreign } : {}),
     ...(extra.reach !== undefined ? { reach: extra.reach } : {}),
+    ...(extra.resultChars !== undefined ? { resultChars: extra.resultChars } : {}),
     // ADR-0113 (req-404), ADR-0124 (req-675): the built-in assistant's change to an existing note waits as
     // tracked changes, one suggestion per change — one session per call.
     // req-829: a review pass signed by a profile never proposes over another author's open suggestion.
@@ -277,6 +279,7 @@ function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContex
   // `tasks_list` is not part of the set — the assistant brings its own and leaves it out on purpose where the task
   // index would answer for the wrong vault.
   const config = deps.appConfig.get();
+  const contextTokens = knownContextWindow(config.llm, options?.model?.trim() || config.llm.model);
   const names = errandNames(i18n.names()['pia'] ?? '', config.assistant.name);
   const vaultOptions = assistantVaultOptions(options?.vaultToolsScope, config.tools.vault.write, {
     files: callFiles(options, reach.activeVaultId),
@@ -295,6 +298,7 @@ function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContex
     ...insertOf(deps, options),
     reach,
     ...read,
+    ...(contextTokens === null ? {} : { resultChars: resultCharsFor(contextTokens) }),
   });
   // An empty scope is a call for its files alone, also where the rights name vaults.
   return options?.vaultToolsScope?.length === 0 ? { ...vaultOptions, filesOnly: true } : vaultOptions;
@@ -445,6 +449,7 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
   const room = new LookRoom();
   const nextRound = (): void => room.nextRound();
   const vaultOptions = callVaultOptions(deps, options, call, { bound, foreign: reads.sources, room });
+  const sized = vaultOptions.resultChars === undefined ? {} : { resultChars: vaultOptions.resultChars };
   const cleared = (answer: ClearedAnswer): void => forget(answer, vaultOptions.given, room);
   const tools = offered(deps, options, reader, { options: vaultOptions, bound });
   const maxRounds = deps.appConfig.get().tools.maxRounds;
@@ -466,7 +471,7 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
       if (refusal !== null) {
         return refusal;
       }
-      const { source, ...answer } = await deps.assistantToolbox.runResult(name, argsJson, { signal: callSignal, chat: options?.webTabs, foreign: reads.sources(), look: vaultOptions.look });
+      const { source, ...answer } = await deps.assistantToolbox.runResult(name, argsJson, { signal: callSignal, chat: options?.webTabs, foreign: reads.sources(), look: vaultOptions.look, ...sized });
       await reads.add(source === undefined ? [] : [source]);
       if (vaultOptions.errand !== undefined && source !== undefined) {
         noteWeb(vaultOptions.errand, name, { argsJson, text: answer.text });
@@ -480,7 +485,7 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
       return reporting({ name, argsJson, readPrivate, workedIn: options?.vaultToolsWorkedIn, reads }, runVaultToolResult(deps.vaultTools, name, argsJson, vaultOptions));
     }
     if (deps.repoTools !== undefined && offers(tools.repoSpecs, name)) {
-      return reporting({ name, argsJson, readPrivate, workedIn: options?.vaultToolsWorkedIn, reads }, deps.repoTools.tools.runResult(name, argsJson, tools.repos, callSignal ?? signal));
+      return reporting({ name, argsJson, readPrivate, workedIn: options?.vaultToolsWorkedIn, reads }, deps.repoTools.tools.runResult(name, argsJson, tools.repos, { signal: callSignal ?? signal, ...sized }));
     }
     if (tools.grouped !== null && offers(tools.grouped.specs, name)) {
       const refusal = tools.grouped.writes(name) ? await groupRefusal(deps, { name, argsJson, signal: callSignal ?? signal }, { bound: bound(), foreign: reads.sources() }) : null;

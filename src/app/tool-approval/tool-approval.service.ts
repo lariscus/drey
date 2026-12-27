@@ -38,7 +38,7 @@ export class ToolApprovalService {
     this.queue.update((queue) => [...queue, request]);
   }
 
-  /** Main waits for this answer no longer (the turn was stopped, or it took too long). */
+  /** Main waits for this answer no longer (the turn was stopped, or a program waited long enough). */
   withdraw(id: number): void {
     this.queue.update((queue) => queue.filter((request) => request.id !== id));
   }

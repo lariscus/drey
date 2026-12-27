@@ -80,7 +80,7 @@ export async function askedToComment(
     return refuse(nobodyToAsk(foreign));
   }
   const why = { ...(privateRead ? { reason: 'private-read' as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) };
-  const approved = await raceSignal(call.deps.approve({ tool, args, ...why }), call.signal);
+  const approved = await raceSignal(call.deps.approve({ tool, args, ...why }, call.signal), call.signal);
   return approved ? null : fail('Error: the user declined this comment change — nothing was written. Do not try again unless they ask.');
 }
 

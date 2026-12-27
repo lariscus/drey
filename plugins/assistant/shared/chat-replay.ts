@@ -76,8 +76,8 @@ function safelyParseJson(text: string): unknown {
 
 /**
  * The text note a post-hoc pair replays as: what the user was shown,
- * after the answer it followed, through the same 2 000-character cap as
- * a replayed tool result.
+ * after the answer it followed, cut like a replayed tool result of a model
+ * whose window is not known: nothing clears it later.
  */
 function posthocNote(records: string): string {
   return `[After your answer, the app showed the owner this task list; you did not call a tool for it: ${replayedResult(records)}]`;
@@ -106,7 +106,10 @@ export interface ReplayResult {
 export type { AttachmentReader } from './replay-user-turn.js';
 
 /** What the replay takes besides the turns (the owner's turns' half: `replay-user-turn.ts`). */
-export type ReplayOptions = UserTurnOptions;
+export interface ReplayOptions extends UserTurnOptions {
+  /** The model's window is known, so old results are cleared only once it fills up; until then each goes back whole, as it stood in its answer. */
+  readonly wholeResults?: boolean;
+}
 
 export async function buildReplayMessages(
   turns: readonly ChatNoteTurn[],
@@ -161,7 +164,7 @@ interface AssistantTurnOptions extends ReplayOptions {
 }
 
 /** Maps one persisted assistant turn onto messages, in the provider loop's order. */
-function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentPath, filedOpen, closedAt, leftOut }: AssistantTurnOptions): void {
+function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentPath, filedOpen, closedAt, leftOut, wholeResults }: AssistantTurnOptions): void {
   if (turn.tool.length === 0) {
     if (turn.text !== '') {
       out.push({ role: 'assistant', content: withContextLine(turn.text, turn) });
@@ -209,7 +212,7 @@ function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentP
           continue;
         }
         flushCalls();
-        out.push({ role: 'tool', tool_call_id: entry.id, content: leftOut.get(entry.id) ?? replayedResult(entry.content) });
+        out.push({ role: 'tool', tool_call_id: entry.id, content: leftOut.get(entry.id) ?? (wholeResults === true ? entry.content : replayedResult(entry.content)) });
         break;
       case 'edit':
         flushCalls();
@@ -237,14 +240,12 @@ function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentP
   }
 }
 
-/** What a tool result of an earlier turn may take up in the replay. */
+/** What a tool result of an earlier turn may take up in the replay where the model's window is not known. */
 export const REPLAY_RESULT_MAX_CHARS = 2000;
 
 /**
- * A tool result of an EARLIER turn, as the model sees it again (ADR-0071).
- * The note keeps every result in full, and the model read it in full when
- * it answered; resending all of it with every later question is what
- * fills a small model's context. The cut says how to get the rest.
+ * A tool result of an EARLIER turn, as a model whose window is not known sees it again (ADR-0198). The note keeps
+ * every result in full; nobody could say when all of them together are too much. The cut says how to get the rest.
  */
 function replayedResult(content: string): string {
   if (content.length <= REPLAY_RESULT_MAX_CHARS) {

@@ -132,8 +132,9 @@
  * 1.261: `ToolSpec.again`: the same call brings a tool's answer again and does nothing else, so a line may stand in place of an old answer once a long conversation fills the model's window; `later`: only in a later answer.
  * 1.262: `api.drafts`: text typed into something of a plugin's and not saved is kept over a quit, a reload and a workspace switch, and nothing is asked.
  * 1.263 (ADR-0175): `ctx.guides.read` answers a call of `guide_read` in a tool loop the plugin runs itself.
+ * 1.265: `ctx.vault.confirmWrite` takes a `signal` that takes the question back, and rejects when the user was not asked or gave no answer.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 263 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 265 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

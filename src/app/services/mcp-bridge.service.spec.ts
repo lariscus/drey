@@ -68,3 +68,22 @@ describe('McpBridgeService — the reason of a rule-3 confirm', () => {
     expect(shown.map(({ title }) => title)).toEqual(['Apply a change from Claude Desktop\\u202e', 'Apply a change from a connected program']);
   });
 });
+
+/** A turn he stopped leaves no dialog behind. */
+it('McpBridgeService takes the dialog away when main waits no longer', async () => {
+  let push: ((request: McpWriteRequest) => void) | undefined;
+  let withdraw: ((id: number) => void) | undefined;
+  (window as unknown as { dreyApi: unknown }).dreyApi = {
+    onMcpWriteRequest: (listener: typeof push) => (push = listener),
+    onMcpWriteWithdrawn: (listener: typeof withdraw) => (withdraw = listener),
+    resolveMcpWrite: async () => undefined,
+  };
+  TestBed.resetTestingModule();
+  TestBed.inject(McpBridgeService).start();
+  push?.({ id: 7, path: 'open/a.md', before: 'a', after: 'b', mode: 'overwrite', origin: 'assistant' });
+  const confirm = TestBed.inject(ConfirmationService);
+  expect(confirm.pending()).not.toBeNull();
+  withdraw?.(7);
+  expect(confirm.pending()).toBeNull();
+  delete (window as unknown as { dreyApi?: unknown }).dreyApi;
+});

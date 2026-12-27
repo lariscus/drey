@@ -303,14 +303,14 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
       },
       elsewhere: (at) => workspaces.dayNoteElsewhere(at),
     },
-    confirmWrite: ({ creates, ...request }) =>
-      askForCaller((named) => deps.mcpWriteBridge.requestConfirmation({ ...request, ...(creates === true ? { mode: 'create' as const } : {}), ...named })),
+    confirmWrite: ({ creates, ...request }, signal) =>
+      askForCaller((named) => deps.mcpWriteBridge.requestConfirmation({ ...request, ...(creates === true ? { mode: 'create' as const } : {}), ...named }, signal)),
     // A move or a delete has no diff to show: the approval dialog asks,
     // without its "Always allow".
     // `outside`: a plugin's own tool, which may change something else than the vault.
-    approve: ({ tool, args, reason, foreign, outside }) =>
+    approve: ({ tool, args, reason, foreign, outside }, signal) =>
       askForCaller((named) =>
-        deps.toolApprovalBridge.request({ source: outside === true ? 'plugin' : 'vault', sourceName: outside === true ? 'Plugin' : 'Vault', tool, args, once: true, ...(reason !== undefined ? { reason } : {}), ...(foreign !== undefined ? { foreign } : {}), ...named }),
+        deps.toolApprovalBridge.request({ source: outside === true ? 'plugin' : 'vault', sourceName: outside === true ? 'Plugin' : 'Vault', tool, args, once: true, ...(reason !== undefined ? { reason } : {}), ...(foreign !== undefined ? { foreign } : {}), ...named }, signal),
       ),
     mayAsk: () => deps.getMainWindow() !== null,
     // D-274: the move runs its own link rewriter over the guard -- the plan is judged before anything moves.
@@ -539,7 +539,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
       ),
     noteFiling: noteFiling({ tools: vaultTools, access: (mayReadPrivate) => readPoint.access(mayReadPrivate), vaults: () => vaultManager.listVaults() }),
     mcpTools: pluginMcpTools,
-    confirmWrite: (request) => askForCaller((named) => deps.mcpWriteBridge.requestConfirmation({ ...request, ...named })),
+    confirmWrite: (request, signal) => askForCaller((named) => deps.mcpWriteBridge.requestConfirmation({ ...request, ...named }, signal)),
     peekOpenDoc: (vaultId, path) => deps.openDocsBridge.peek(vaultId, path),
     applyOpenDoc: (vaultId, path, change, origin) => deps.openDocsBridge.apply(vaultId, path, change, { save: true, origin, reveal: false }),
     unsavedOpenDocs: () => deps.openDocsBridge.unsaved(),

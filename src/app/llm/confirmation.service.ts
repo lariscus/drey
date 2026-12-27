@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 import type { ActionResultKind } from '../../../shared/llm';
 
 /**
@@ -19,42 +19,56 @@ export interface ConfirmationRequest {
   after: string;
 }
 
+/** One question and who waits for its answer. */
+interface Question {
+  readonly shown: ConfirmationRequest;
+  answer(confirmed: boolean): void;
+}
+
 /**
  * The single confirmation mechanism for a proposed rewrite --
  * one dialog, no parallel implementations. `request()` shows the dialog and resolves to
  * the user's choice; callers `await` it and apply the change (or not).
- * Requests are handled one at a time: a caller with several just awaits
- * them in a loop.
+ * One dialog at a time: a question that comes while another is open waits behind it, and the open one keeps its place.
  */
 @Injectable({ providedIn: 'root' })
 export class ConfirmationService {
-  private readonly _pending = signal<ConfirmationRequest | null>(null);
-  readonly pending = this._pending.asReadonly();
+  private readonly queue = signal<readonly Question[]>([]);
+  readonly pending = computed(() => this.queue()[0]?.shown ?? null);
 
-  private resolver: ((confirmed: boolean) => void) | null = null;
-
-  request(req: ConfirmationRequest): Promise<boolean> {
-    // An earlier unresolved request should never be silently dropped.
-    this.resolver?.(false);
-    this._pending.set(req);
+  /** `withdrawn`: nobody waits for the answer any more, so the question goes; it resolves to no. */
+  request(req: ConfirmationRequest, withdrawn?: AbortSignal): Promise<boolean> {
+    if (withdrawn?.aborted === true) {
+      return Promise.resolve(false);
+    }
     return new Promise<boolean>((resolve) => {
-      this.resolver = resolve;
+      const back = (): void => this.settle(question, false);
+      const question: Question = {
+        shown: req,
+        answer: (confirmed) => {
+          withdrawn?.removeEventListener('abort', back);
+          resolve(confirmed);
+        },
+      };
+      withdrawn?.addEventListener('abort', back, { once: true });
+      this.queue.update((queue) => [...queue, question]);
     });
   }
 
   /** Accept. */
   confirm(): void {
-    this.settle(true);
+    this.settle(this.queue()[0], true);
   }
 
   cancel(): void {
-    this.settle(false);
+    this.settle(this.queue()[0], false);
   }
 
-  private settle(confirmed: boolean): void {
-    this._pending.set(null);
-    const resolve = this.resolver;
-    this.resolver = null;
-    resolve?.(confirmed);
+  private settle(question: Question | undefined, confirmed: boolean): void {
+    if (question === undefined) {
+      return;
+    }
+    this.queue.update((queue) => queue.filter((other) => other !== question));
+    question.answer(confirmed);
   }
 }

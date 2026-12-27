@@ -65,7 +65,7 @@ import {
 } from '../../../shared/app-config';
 import { isEffortLevel, type EffortLevel, type EffortUse, type LlmCapabilities } from '../../../shared/llm';
 import type { AskRequest, AssistantOutcome } from '../shared/ask';
-import { MAX_IMAGES, quoteSelection } from '../shared/ask.js';
+import { MAX_WITH_SCANS, quoteSelection } from '../shared/ask.js';
 import { extractDocumentFence } from '../shared/document-fence';
 import {
   ChatBuildMeta,
@@ -1063,7 +1063,7 @@ export class ChatEngine {
                     return skills.read(argsJson);
                   }
                   if (skillDraft !== null && name === SKILL_DRAFT_TOOL) {
-                    return skillDraft.run(argsJson, ({ vaultId, path, after }) => {
+                    return skillDraft.run(argsJson, signal, ({ vaultId, path, after }) => {
                       callVaults.workedIn(vaultId);
                       changed.add({ vaultId, path, before: '', after, created: true });
                     });
@@ -1139,6 +1139,7 @@ export class ChatEngine {
               (path, turn) => (isPdfPath(path) ? Promise.resolve(PDF_NAMED) : this.ports.readVaultText(path, held.vaultOf(turn, path))),
               {
                 sent: this.sessions.sentMessages(chatPath, withTools),
+                wholeResults: knownContextWindow(config.llm, config.llm.model) !== null,
                 skillsClosed: held.skillsClosed,
                 stepsClosed: held.stepsClosed,
                 ...(note !== null ? { documentPath: note.path } : {}),
@@ -1192,7 +1193,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         imagesMade = true;
       }
       if (!withTools && caps.imageAttachments && scans === NO_SCANS) {
-        scans = await turnScans(this.ports, outgoing.extraFiles, MAX_IMAGES - images.attachments.length, taskId);
+        scans = await turnScans(this.ports, outgoing.extraFiles, Math.max(0, MAX_WITH_SCANS - images.attachments.length), taskId);
       }
       const messages = await buildMessages(useSession, withTools);
       if (connectionKey(this.getConfig().llm) !== judged) {

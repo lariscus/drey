@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatMessage } from './llm';
 import { shortResults, tokensToClear } from './short-results';
-import { capResult } from './tool-loop';
+import { capResult } from './result-cap';
 import { untrustedBlock } from './untrusted-block';
 
 const AGAIN = new Set(['vault_read', 'web_fetch', 'vault_look']);

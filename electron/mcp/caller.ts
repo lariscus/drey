@@ -21,10 +21,13 @@ export const mcpCaller = (): McpCaller | undefined => callers.getStore();
 
 /**
  * Asks the owner, naming the program if one asks. A yes does not count for a program that lost its access while the
- * question was open.
+ * question was open, and the program reads why.
  */
 export async function askForCaller(ask: (named: { program?: string | null }) => Promise<boolean>): Promise<boolean> {
   const caller = mcpCaller();
   const yes = await ask(caller === undefined ? {} : { program: caller.program });
-  return yes && (caller?.admitted() ?? true);
+  if (yes && caller?.admitted() === false) {
+    throw new Error('this program lost its access to Drey while the user was asked, so nothing was done');
+  }
+  return yes;
 }

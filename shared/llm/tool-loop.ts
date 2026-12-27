@@ -10,7 +10,7 @@
  * - only a tool that was offered runs; an unknown name, broken or
  *   mistyped arguments and a tool that throws all come back to the model
  *   as an `Error: …` result it can act on — none of them fails the call;
- * - a result is capped, with a hint how to narrow the call;
+ * - a result is capped by the model's window (`result-cap.ts`), with a hint how to narrow the call;
  * - a reply cut off by the output limit never runs its (half-written)
  *   calls;
  * - a call written into the reply text instead of the native field is
@@ -28,8 +28,8 @@
  */
 import { cancelledError, isAbortError, isSignalAborted } from '../abort';
 import { TOOL_RESULT_HEAD_MAX, type AnthropicReplayBlock, type ChatAttachment, type ChatMessage, type ChatToolCall, type LlmChatResult, type LlmUsage, type ToolCallEvent, type ToolSpec } from './llm';
-import { cutText } from './cut-with-blocks';
 import { type ClearedAnswer, LoopRoom, NO_ROOM, type ContextRoom } from './loop-room';
+import { capResult, resultCharsFor } from './result-cap';
 import { withPartial } from './partial-result';
 import { parseTextToolCalls } from './text-tool-calls';
 import { answerPictures, answerText, picturesTurn, type ToolAnswer } from './tool-pictures';
@@ -74,14 +74,6 @@ export interface ToolLoopOptions {
 
 /** Round budget when the caller names none. */
 export const DEFAULT_TOOL_ROUNDS = 12;
-
-/**
- * The one limit of a tool result, its cut line included. A tool that cuts by itself (web fetch) stays below it, so
- * its own line is never cut off again.
- */
-export const TOOL_RESULT_MAX_CHARS = 20_000;
-/** The room {@link capResult} keeps for the line that says the cut. */
-const CUT_LINE_ROOM = 200;
 
 /**
  * How a request treats the tools: `tools` offers them, `closing` still
@@ -171,15 +163,6 @@ export function resultHeadOf(result: string): string {
   return trimmed.length > TOOL_RESULT_HEAD_MAX ? `${trimmed.slice(0, TOOL_RESULT_HEAD_MAX - 1)}…` : trimmed;
 }
 
-/** A tool result as the model receives it: past {@link TOOL_RESULT_MAX_CHARS} its head and the cut line (req-781: the harness endpoint caps the same way). */
-export function capResult(result: string, around = 0): string {
-  if (result.length + around <= TOOL_RESULT_MAX_CHARS) {
-    return result;
-  }
-  const kept = Math.max(0, TOOL_RESULT_MAX_CHARS - CUT_LINE_ROOM - around);
-  return `${cutText(result, kept)}\n[… cut after ${kept} of ${result.length} characters — narrow the call (a smaller range, a more specific query) to see the rest]`;
-}
-
 function isValidJson(text: string): boolean {
   try {
     JSON.parse(text);
@@ -238,7 +221,7 @@ async function runCall(
   let pictures: readonly ChatAttachment[] = [];
   try {
     const answer = await options.onToolCall!(name, argsJson, options.signal);
-    result = capResult(answerText(answer));
+    result = capResult(answerText(answer), 0, resultCharsFor(options.room?.contextTokens));
     pictures = answerPictures(answer);
   } catch (err) {
     if (isAbortError(err) || isSignalAborted(options.signal)) {

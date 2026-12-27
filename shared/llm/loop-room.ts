@@ -1,11 +1,13 @@
 /**
  * Keeps a tool loop inside the context window of its model, where that is known. Each round sends everything again and
  * what the tools answered besides, so a long loop outgrows any window, and the endpoint then refuses the whole call.
- * Before that, the oldest answers are sent as a line (`short-results.ts`); where that is not enough the loop ends, and
- * what stood stays. It ends too once the model asks again for an answer that was cleared: it needs more at once than fits.
+ * Before that, the oldest answers are sent as a line (`short-results.ts`). Where that is not enough a long answer is cut
+ * to what fits, and once not even a useful part does the loop ends, and what stood stays. It ends too once the model asks again for an answer that was cleared: it needs more at once than fits.
  */
 import { MESSAGE_OVERHEAD_TOKENS } from './context-tokens';
+import { cutWithBlocks } from './cut-with-blocks';
 import type { ChatMessage, ChatToolCall, LlmUsage, ToolSpec } from './llm';
+import { TOOL_RESULT_MAX_CHARS, cutLine } from './result-cap';
 import { againOf, keptOf, shortResults, tokensToClear } from './short-results';
 import { PICTURE_TOKENS } from './tool-pictures';
 
@@ -46,6 +48,8 @@ function keyOf({ function: { name, arguments: json } }: ChatToolCall): string {
 }
 
 const LEFT_OUT = "This tool ran, but its answer is left out: the model's context window is full.";
+/** The room kept for the closing tag of a cut block and the line that says the cut. */
+const CUT_ROOM = 300;
 /** What a call gets that is not run any more. */
 export const NO_ROOM = "Error: not run, because the model's context window is full.";
 
@@ -93,7 +97,7 @@ export class LoopRoom {
     }
   }
 
-  /** A tool's answer as it goes back to the model: whole, or a line in its place once it does not fit with its pictures. */
+  /** A tool's answer as it goes back to the model: whole, as much as fits, or a line in its place once too little fits with its pictures. */
   take(call: ChatToolCall, result: string, pictures = 0): string {
     const needed = tokensOf(result) + pictures * PICTURE_TOKENS;
     const key = keyOf(call);
@@ -104,8 +108,27 @@ export class LoopRoom {
       this.whole.set(key, (this.whole.get(key) ?? 0) + 1);
       return result;
     }
+    const part = pictures === 0 ? this.partOf(result) : null;
+    if (part !== null) {
+      this.used += tokensOf(part);
+      // The call did not bring everything, so nothing may count as read whole.
+      this.options.onCleared?.({ call, pictures: 0 });
+      return part;
+    }
     this.spent = true;
     return result.startsWith('Error:') ? result.slice(0, 300) : LEFT_OUT;
+  }
+
+  /** The head of an answer longer than all the room left; null where too little fits to be of use. */
+  private partOf(result: string): string | null {
+    const old = this.spent || this.repeated ? { short: [], freed: 0 } : this.plan(Infinity);
+    const fits = Math.floor((this.most - this.used + old.freed - MESSAGE_OVERHEAD_TOKENS) * CHARS_PER_TOKEN) - CUT_ROOM;
+    if (fits < TOOL_RESULT_MAX_CHARS || result.startsWith('Error:')) {
+      return null;
+    }
+    old.short.forEach(([at, message]) => this.clear(at, message));
+    this.used -= old.freed;
+    return `${cutWithBlocks(result, fits)}${cutLine(fits, result.length)}`;
   }
 
   private estimate(): number {

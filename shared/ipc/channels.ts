@@ -190,6 +190,7 @@ export const IPC_CHANNELS = {
   mcpKey: 'mcp:key',
   mcpWriteRequest: 'mcp:write-request',
   mcpWriteDecision: 'mcp:write-decision',
+  mcpWriteWithdrawn: 'mcp:write-withdrawn',
   // The assistant's external tools (milestone 63, ADR-0063).
   toolsStatus: 'tools:status',
   toolsReconnect: 'tools:reconnect',

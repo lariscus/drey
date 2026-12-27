@@ -1,49 +1,25 @@
-import { BrowserWindow } from 'electron';
-import { IPC_CHANNELS, ToolApprovalRequest } from '../../shared/ipc-api';
+import type { BrowserWindow } from 'electron';
+import { IPC_CHANNELS, type ToolApprovalRequest } from '../../shared/ipc-api';
+import { OwnerQuestions } from './owner-questions';
+
+const CHANNELS = { ask: IPC_CHANNELS.toolsApprovalRequest, withdraw: IPC_CHANNELS.toolsApprovalWithdrawn };
 
 /**
- * The main<->renderer bridge for approving one external tool call
- * (milestone 63, ADR-0063), built like `McpWriteBridge`: the toolbox calls
- * `request`, which pushes `tools:approval-request` and parks a promise;
- * the renderer's `tools:approval-decision` resolves it. No renderer or no
- * answer in time means the call does not run. A question nobody waits for any more (Stop, or no answer in time) is
- * taken back from the window (`tools:approval-withdrawn`).
+ * Asks the owner about one external tool call (ADR-0063), a move or a deletion. How long it waits, and what ends it:
+ * {@link OwnerQuestions}.
  */
 export class ToolApprovalBridge {
-  private readonly pending = new Map<number, (approved: boolean) => void>();
-  private seq = 0;
-  private static readonly TIMEOUT_MS = 120_000;
+  private readonly questions: OwnerQuestions;
 
-  constructor(private readonly getMainWindow: () => BrowserWindow | null) {}
+  constructor(getMainWindow: () => BrowserWindow | null) {
+    this.questions = new OwnerQuestions(() => getMainWindow()?.webContents ?? null);
+  }
 
   request(request: Omit<ToolApprovalRequest, 'id'>, signal?: AbortSignal): Promise<boolean> {
-    const wc = this.getMainWindow()?.webContents;
-    if (!wc) {
-      return Promise.resolve(false);
-    }
-    const id = ++this.seq;
-    return new Promise<boolean>((resolve) => {
-      const done = (approved: boolean): void => {
-        if (this.pending.delete(id)) {
-          clearTimeout(timer);
-          signal?.removeEventListener('abort', withdraw);
-          resolve(approved);
-        }
-      };
-      const withdraw = (): void => {
-        done(false);
-        if (!wc.isDestroyed()) {
-          wc.send(IPC_CHANNELS.toolsApprovalWithdrawn, id);
-        }
-      };
-      const timer = setTimeout(withdraw, ToolApprovalBridge.TIMEOUT_MS);
-      signal?.addEventListener('abort', withdraw, { once: true });
-      this.pending.set(id, done);
-      wc.send(IPC_CHANNELS.toolsApprovalRequest, { id, ...request });
-    });
+    return this.questions.ask({ channels: CHANNELS, payload: request, ofProgram: request.program !== undefined, signal });
   }
 
   resolveDecision(id: number, approved: boolean): void {
-    this.pending.get(id)?.(approved);
+    this.questions.answer(id, approved);
   }
 }

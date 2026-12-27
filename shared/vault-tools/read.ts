@@ -19,8 +19,17 @@ import { waitingBeside } from './waiting';
 
 export const READ_DEFAULT_LINES = 400;
 export const READ_MAX_LINES = 1000;
-/** A range stops early at this size — below the tool loop's own cap, so the continuation line survives. */
+/** Where the model's window is not known a range stops early at this size — below the tool loop's own cap, so the continuation line survives. */
 export const READ_MAX_CHARS = 12_000;
+/** What the last lines of an answer may take besides the text. */
+const FOOTER_ROOM = 2_000;
+
+/** How much one read may return: up to the window's share where it is known, all lines asked for among them. */
+function readRoom(resultChars: number | undefined): { readonly chars: number; readonly lines: number; readonly unasked: number } {
+  return resultChars === undefined
+    ? { chars: READ_MAX_CHARS, lines: READ_MAX_LINES, unasked: READ_DEFAULT_LINES }
+    : { chars: Math.max(READ_MAX_CHARS, resultChars - FOOTER_ROOM), lines: Infinity, unasked: Infinity };
+}
 
 function positiveInt(raw: unknown): number | null {
   return typeof raw === 'number' && Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : null;
@@ -62,8 +71,9 @@ export async function vaultRead(
   deps: Pick<VaultToolDeps, 'vault' | 'openDocs' | 'pdf'>,
   scope: ToolScope,
   args: Record<string, unknown>,
-  { given, errandNames, signal }: { readonly given?: GivenTexts; readonly errandNames?: readonly string[]; readonly signal?: AbortSignal } = {},
+  { given, errandNames, signal, resultChars }: { readonly resultChars?: number; readonly given?: GivenTexts; readonly errandNames?: readonly string[]; readonly signal?: AbortSignal } = {},
 ): Promise<McpToolResult> {
+  const room = readRoom(resultChars);
   const located = scope.locate(args['path'], args['vault']);
   if ('error' in located) {
     return fail(located.error);
@@ -75,7 +85,7 @@ export async function vaultRead(
   }
   const pdf = isPdfPath(path) ? pdfPort(deps) : null;
   if (pdf !== null) {
-    return readPdf(pdf, scope, { vault: target, path, chars: READ_MAX_CHARS }, args, signal);
+    return readPdf(pdf, scope, { vault: target, path, chars: room.chars }, args, signal);
   }
   if (scope.looks && isPicturePath(path)) {
     return fail(`Error: ${path} is a picture. Look at it with vault_look.`);
@@ -112,7 +122,7 @@ export async function vaultRead(
   }
 
   let from = positiveInt(args['start_line']) ?? 1;
-  let count = Math.min(READ_MAX_LINES, positiveInt(args['line_count']) ?? READ_DEFAULT_LINES);
+  let count = Math.min(room.lines, positiveInt(args['line_count']) ?? room.unasked);
   let section = '';
   if (typeof args['heading'] === 'string' && args['heading'].trim() !== '') {
     const range = sectionRange(content, args['heading']);
@@ -126,7 +136,7 @@ export async function vaultRead(
       );
     }
     from = range.from;
-    count = Math.min(READ_MAX_LINES, range.to - range.from + 1);
+    count = Math.min(room.lines, range.to - range.from + 1);
     section = ` — section "${args['heading'].trim()}"`;
     if (range.others.length > 0) {
       section += ` (also at line${range.others.length > 1 ? 's' : ''} ${range.others.join(', ')} — read one with start_line)`;
@@ -142,7 +152,7 @@ export async function vaultRead(
   const end = Math.min(total, from + count - 1);
   for (let line = from; line <= end; line++) {
     const row = `${line}: ${lines[line - 1]}`;
-    if (chars + row.length > READ_MAX_CHARS && out.length > 0) {
+    if (chars + row.length > room.chars && out.length > 0) {
       break;
     }
     out.push(row);

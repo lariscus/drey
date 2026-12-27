@@ -57,7 +57,7 @@ export async function vaultMove(
       return unasked;
     }
     const reason = { ...(asked ? { reason: 'private-read' as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) };
-    const approved = await raceSignal(ctx.deps.approve({ tool: 'vault_move', args: { from, to, vault: vault.name, ...takes }, ...reason }), ctx.signal);
+    const approved = await raceSignal(ctx.deps.approve({ tool: 'vault_move', args: { from, to, vault: vault.name, ...takes }, ...reason }, ctx.signal), ctx.signal);
     if (!approved) {
       return fail(
         'Error: the user declined the move — nothing was changed. Do not try again unless they ask.',
@@ -175,7 +175,7 @@ export async function vaultDelete(
     return unasked;
   }
   const approved = await raceSignal(
-    ctx.deps.approve({ tool: 'vault_delete', args: { path, vault: vault.name, ...unsaved }, ...(ctx.scope.bound ? { reason: 'private-read' as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) }),
+    ctx.deps.approve({ tool: 'vault_delete', args: { path, vault: vault.name, ...unsaved }, ...(ctx.scope.bound ? { reason: 'private-read' as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) }, ctx.signal),
     ctx.signal,
   );
   if (!approved) {

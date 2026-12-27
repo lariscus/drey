@@ -35,7 +35,7 @@ async function confirmChange(
       ...(because.creates ? { creates: true as const } : {}),
       ...(because.privateRead ? { reason: 'private-read' as const } : {}),
       ...(because.foreign.length > 0 ? { foreign: because.foreign } : {}),
-    }),
+    }, ctx.signal),
     ctx.signal,
   );
   return approved ? null : fail('Error: the user declined this change — nothing was written. Do not try again unless they ask.');

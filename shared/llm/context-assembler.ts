@@ -14,7 +14,8 @@
  * those of the last turn only as far as the prompt would not fit otherwise.
  * Over budget it drops in this order: the oldest conversation turns first
  * (a leading reply of the companion goes with the turn before it, so the
- * history still opens with the owner), then the layers that carry a
+ * history still opens with the owner), a quarter of the budget at a time, so the
+ * beginning stays the same for the next turns, then the layers that carry a
  * `dropRank`, lowest first. The identity layers and the layers without a
  * rank (the owner's words) are never dropped; a prompt that still does not
  * fit goes out whole, and the manifest says `overBudget`.
@@ -164,18 +165,21 @@ function totalOf(system: readonly Sized<ContextLayer>[], history: readonly Sized
   return layers + past + 2 * MESSAGE_OVERHEAD_TOKENS;
 }
 
-/** Drops the oldest conversation turns until the prompt fits; a reply left at the front goes too. */
-function dropHistory(history: SizedTurn[], fits: () => boolean): number {
-  let dropped = 0;
-  while (history.length > 0 && !fits()) {
-    history.shift();
-    dropped++;
+/** Drops the oldest conversation turns until the prompt fits and `amount` tokens are free, the last exchange only for the fit; a reply left at the front goes too. */
+function dropHistory(history: SizedTurn[], amount: number, fits: () => boolean): number {
+  const before = history.length;
+  let left = amount;
+  const drop = (): void => {
+    const { tokens, framing } = history.shift()!;
+    left -= tokens + framing * MESSAGE_OVERHEAD_TOKENS;
+  };
+  while (history.length > 0 && (!fits() || (left > 0 && history.length > 2))) {
+    drop();
     while (history[0]?.item.role === 'assistant') {
-      history.shift();
-      dropped++;
+      drop();
     }
   }
-  return dropped;
+  return before - history.length;
 }
 
 /** The messages a history turn is sent as: its host's, or its own text. */
@@ -223,7 +227,7 @@ export function assemble(layers: ContextLayers, budget: ContextBudget, again?: R
     const over = stepsOver(totalOf(system, history, turn, gone) - budgetTokens, budgetTokens / 4);
     clearResults(history, again, Math.max(tokensToClear(standing, budgetTokens), over), fits);
   }
-  const droppedTurns = dropHistory(history, fits);
+  const droppedTurns = dropHistory(history, stepsOver(totalOf(system, history, turn, gone) - budgetTokens, budgetTokens / 4), fits);
   const ranked = [...system, ...turn].filter((entry) => droppable(entry.item)).sort((a, b) => (a.item.dropRank ?? 0) - (b.item.dropRank ?? 0));
   for (const entry of ranked) {
     if (fits()) {

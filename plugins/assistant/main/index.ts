@@ -373,10 +373,10 @@ const plugin: MainPluginModule = {
             // change in the shared diff first.
             confirm:
               ctx.appConfig.get().tools.templates.write === 'confirm'
-                ? (request) => ctx.vault.confirmWrite(request)
+                ? (request, signal) => ctx.vault.confirmWrite(request, signal)
                 : null,
             // ADR-0071: a model's deletion is always asked.
-            confirmDelete: (request) => ctx.vault.confirmWrite(request),
+            confirmDelete: (request, signal) => ctx.vault.confirmWrite(request, signal),
             // ADR-0152: and every change after text from others.
             foreign: foreign.sources,
             // ADR-0141: the template library is judged by the one read point, under the turn's reader.

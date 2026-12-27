@@ -174,6 +174,9 @@ export interface McpIpc {
    */
   onMcpWriteRequest(listener: (request: McpWriteRequest) => void): () => void;
 
+  /** A question nobody waits for any more (Stop, or a program that waited long enough): its dialog goes. */
+  onMcpWriteWithdrawn(listener: (id: number) => void): () => void;
+
   /** Answers an `onMcpWriteRequest` (approve / reject the write). */
   resolveMcpWrite(id: number, approved: boolean): Promise<void>;
 
@@ -195,7 +198,7 @@ export interface McpIpc {
    */
   onToolApprovalRequest(listener: (request: ToolApprovalRequest) => void): () => void;
 
-  /** A question nobody waits for any more (Stop, or no answer in time): its dialog goes. */
+  /** A question nobody waits for any more (Stop, or a program that waited long enough): its dialog goes. */
   onToolApprovalWithdrawn(listener: (id: number) => void): () => void;
 
   resolveToolApproval(id: number, approved: boolean): Promise<void>;

@@ -67,7 +67,7 @@ interface Place {
 export class OwnTabsUse {
   constructor(private readonly deps: OwnTabsUseDeps) {}
 
-  async use(args: Record<string, unknown>, chat: WebTabChat | undefined, signal = new AbortController().signal): Promise<OwnTabsAnswer> {
+  async use(args: Record<string, unknown>, chat: WebTabChat | undefined, signal = new AbortController().signal, most?: number): Promise<OwnTabsAnswer> {
     const asked = useOf(args);
     if (typeof asked === 'string') {
       return refused(asked);
@@ -101,7 +101,7 @@ export class OwnTabsUse {
       },
       signal,
     );
-    return this.answer(read, release, { chat, tell });
+    return this.answer(read, release, { chat, tell, most });
   }
 
   /** The tab as it stands, if it is open to the Assistant now. */
@@ -142,7 +142,7 @@ export class OwnTabsUse {
   }
 
   /** The site is asked for again here, and the text goes on only from where the release holds. */
-  private async answer(read: WebTabRead, release: TabRelease, { chat, tell }: { readonly chat: WebTabChat; readonly tell: Tell }): Promise<OwnTabsAnswer> {
+  private async answer(read: WebTabRead, release: TabRelease, { chat, tell, most }: { readonly chat: WebTabChat; readonly tell: Tell; readonly most: number | undefined }): Promise<OwnTabsAnswer> {
     const did = read.kind === 'no-tab' ? undefined : read.did;
     if (did !== undefined) {
       const { fault: _fault, ...done } = did;
@@ -167,7 +167,7 @@ export class OwnTabsUse {
     const lines = body.split('\n').filter((line) => line.trim() !== '').length;
     tell({ title, state: 'read', at: (this.deps.now?.() ?? new Date()).toISOString(), lines });
     const text = title === '' || body.startsWith('# ') ? body : `# ${title}\n\n${body}`;
-    const parts = [did === undefined ? '' : didWords(did), `The owner's tab ${shownAddress(read.url).address}`, controlsWords(controls, WEB_TAB_USE_TOOL_NAME), capText(text === '' ? '(no text)' : text, undefined)];
+    const parts = [did === undefined ? '' : didWords(did), `The owner's tab ${shownAddress(read.url).address}`, controlsWords(controls, WEB_TAB_USE_TOOL_NAME), capText(text === '' ? '(no text)' : text, undefined, most)];
     return { text: parts.filter((part) => part !== '').join('\n\n'), sent: true };
   }
 }

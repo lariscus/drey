@@ -37,7 +37,7 @@ export function skillDraftOf(ctx: MainPluginContext, turn: Turn): SkillDraftTool
     }),
     landingRefusal: (path) => ctx.vault.landingRefusal(path, at),
     foreign: turn.foreign.sources,
-    confirm: (ask) => ctx.vault.confirmWrite(ask),
+    confirm: (ask, signal) => ctx.vault.confirmWrite(ask, signal),
     write: (path, content) => ctx.vault.writeAnnounced(path, content, { ...at, insideOnly: true }),
     made: async (place, foreign) => {
       await ctx.skills.noteForeign(place, foreign);

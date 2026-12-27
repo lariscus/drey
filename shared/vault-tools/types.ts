@@ -88,10 +88,10 @@ export type ConfirmWrite = (request: {
   reason?: 'private-read';
   /** Asked because the conversation read text from others (ADR-0152): the sources, which the dialog names. */
   foreign?: readonly string[];
-}) => Promise<boolean>;
+}, signal?: AbortSignal) => Promise<boolean>;
 
 /** Asked before a move or a delete — a change a diff cannot show. */
-export type ApproveAction = (request: { tool: string; args: Record<string, unknown>; reason?: 'private-read'; foreign?: readonly string[]; outside?: true }) => Promise<boolean>;
+export type ApproveAction = (request: { tool: string; args: Record<string, unknown>; reason?: 'private-read'; foreign?: readonly string[]; outside?: true }, signal?: AbortSignal) => Promise<boolean>;
 
 /** The slice of `VaultManager` the tools use. */
 export interface ToolVault {
@@ -353,6 +353,8 @@ export interface VaultCallOptions {
    * every registered vault. A `vault` argument outside it is refused.
    */
   scope?: readonly string[];
+  /** How many characters one answer may have, where the caller knows the model's window; absent: the cautious number. */
+  resultChars?: number;
   /**
    * The vaults and the active one as they were when the request started: a request that still runs when another
    * project is opened keeps its own and never gets that one's. Absent: read at every call (a connected program).
