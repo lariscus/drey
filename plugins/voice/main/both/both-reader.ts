@@ -153,6 +153,7 @@ export class BothReader {
     this.failure = 'none';
     this.refused = 0;
     this.answer = 'tried';
+    this.deps.changed();
   }
 
   /** Loads the model, so that it is there with the first sentence. */
