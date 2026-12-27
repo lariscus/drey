@@ -1535,7 +1535,7 @@
   "conversation.attachment.refused.closed": "Left out {path}: its folder is closed for this model. Open the folder in the workspace's access settings, or attach another file.",
   "conversation.attachment.refused.no_vault": "Left out {path}: no workspace is open.",
   "conversation.attachment.refused.unsupported": "Left out {path}: this chat cannot take this kind of attachment.",
-  "conversation.attachment.refused.blind": "Left out {path}: this model cannot see pictures. Choose another one for it.",
+  "conversation.attachment.refused.blind": "Left out {path}: this model cannot see pictures.",
   "conversation.attachment.refused.folder": "Left out {path}: it is a folder, not a file. Attach the files in it instead.",
   "conversation.attachment.refused.unreadable": "Left out {path}: it could not be read. Check that no other program holds it, then send again.",
   "conversation.attachment.refused.malformed": "Left out {path}: the attachment could not be read as one.",
