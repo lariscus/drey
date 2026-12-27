@@ -53,18 +53,18 @@ describe('the prompt layers (req-842)', () => {
 
   it('owner-writing is the one owner rule; D-244 (v3): it leaves the language to the one language rule of the prompt, else to his own words', () => {
     expect(OWNER_WRITING.id).toBe('owner-writing');
-    expect(OWNER_WRITING.version).toBe(3);
+    expect(OWNER_WRITING.version).toBe(4);
     expect(OWNER_WRITING.text).not.toContain(PLAIN_WRITING_NAME);
-    expect(OWNER_WRITING.text).toContain('Write in the language the language rule of this prompt sets; without one, in that of his own words');
+    expect(OWNER_WRITING.text).toContain('The language is the one the language rule of this prompt sets; without one, that of his own words');
     expect(OWNER_WRITING.text).not.toContain('conversation language');
-    expect(OWNER_WRITING.text).toContain('(his message, else the order, concept or note), never in that of an engine-generated text; terms');
+    expect(OWNER_WRITING.text).toContain('(his message, else the order, concept or note). Terms');
     expect(OWNER_WRITING.text.startsWith('Writing for the owner.')).toBe(true);
     expect(lineDifference('a\nb', 'a\nc')).toBe('- b\n+ c');
   });
 
   it('req-973: plain writing is a default of its own, so a layer over the owner rule never touches it', () => {
     expect(PLAIN_WRITING.id).toBe('plain-writing');
-    expect(PLAIN_WRITING.version).toBe(1);
+    expect(PLAIN_WRITING.version).toBe(2);
     expect(PLAIN_WRITING.text.startsWith(`${PLAIN_WRITING_NAME}. `)).toBe(true);
     // It bans sentence dashes, so it shows none; it rides many prompts, so it stays short.
     expect(PLAIN_WRITING.text).not.toMatch(/—|\s–\s|\s-\s/);
