@@ -37,19 +37,15 @@ function sendTitle({ fields, button, opens }: PageSend): MessageKey {
   return opens !== undefined ? 'assistant.page.open' : button === null ? 'assistant.page.fill' : fields.some((field) => field.typed) ? 'assistant.page.send' : 'assistant.page.press';
 }
 
-/** So many lines stand on the card; the rest, and what says nothing to a person, unfold. */
-const BESIDES_MOST = 5;
-
-/** What the form sends that is no field to see, a line each. */
+/** What the form sends that is no field to see, a line each; only the page's own marks fold away. */
 function alsoList(t: Translate, also: readonly PageBeside[]): HTMLElement {
-  const read = also.filter(({ mark }) => mark !== true);
   const lineOf = ({ label, value, ticked }: PageBeside): HTMLElement => el('div', '', ticked === true ? t('assistant.page.ticked', { label: nameOf(t, label) }) : `${nameOf(t, label)}: ${value}`);
   const box = el('dd', 'page-send-given');
-  box.append(...read.slice(0, BESIDES_MOST).map(lineOf));
-  const rest = [...read.slice(BESIDES_MOST), ...also.filter(({ mark }) => mark === true)];
-  if (rest.length > 0) {
+  box.append(...also.filter(({ mark }) => mark !== true).map(lineOf));
+  const marks = also.filter(({ mark }) => mark === true);
+  if (marks.length > 0) {
     const fold = el('details', 'page-send-rest');
-    fold.append(el('summary', '', t('assistant.page.hidden', { count: rest.length })), ...rest.map(lineOf));
+    fold.append(el('summary', '', t('assistant.page.hidden', { count: marks.length })), ...marks.map(lineOf));
     box.append(fold);
   }
   return box;

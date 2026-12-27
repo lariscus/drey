@@ -50,10 +50,10 @@ describe('the card of a page that needs him', () => {
     expect(textsOf(draw({ fields: [], button: '' }))).toEqual(['Button', 'no name']);
   });
 
-  it('unfolds what the form sends besides from the sixth on', () => {
+  it('folds away nothing that says something', () => {
     const node = draw({ fields: [], button: 'Send', also: Array.from({ length: 7 }, (_, at) => ({ label: `v${at}`, value: 'x' })) });
-    expect([...node.querySelectorAll('details > *')].map((one) => one.textContent)).toEqual(['2 hidden values', 'v5: x', 'v6: x']);
-    expect(node.querySelector('details')?.open).toBe(false);
+    expect(node.querySelector('details')).toBeNull();
+    expect(node.querySelector('.page-send-given')?.childElementCount).toBe(7);
   });
 
   it('is allowed only once its end was in sight', () => {

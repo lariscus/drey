@@ -69,11 +69,11 @@ describe('what a form sends besides', () => {
   it('is told with its name, whatever stands in the fields to see', () => {
     const of = besidesOf(`<form method="post" action="https://pay.example/x"><input name="a" type="number" value="2" aria-label="Adults"><input type="hidden" name="donation" value="2"><input type="hidden" name="none">
       <span data-none><input type="checkbox" name="i" checked aria-label="Insurance 49 euro"><input type="checkbox" name="n" aria-label="News"><select name="s" aria-label="Plan"><option>Premium</select></span><button>Send</button></form>`);
-    expect(of?.items.map(({ kind, label, value }) => [kind, label, value])).toEqual([['hidden', 'donation', '2'], ['tick', 'Insurance 49 euro', ''], ['field', 'Plan', 'Premium']]);
+    expect(of?.items.map(({ kind, label, value }) => [kind, label, value])).toEqual([['hidden', 'donation', '2'], ['hidden', 'none', ''], ['tick', 'Insurance 49 euro', ''], ['field', 'Plan', 'Premium']]);
     expect([of?.to, of?.posts]).toEqual(['https://pay.example', true]);
   });
 
-  it.each(['€499', '499EUR', '1.499,00', '-499', 'RobinKeller', "O'Brien", 'acceptAll', 'premium2027', '4711471147114711', 'DonationOf499EuroForRobinKeller', 'pin 4711'])('reads "%s" like anything else', (value) => {
+  it.each(['€499', '499EUR', '1.499,00', '-499', 'RobinKeller', "O'Brien", 'acceptAll', 'premium2027', '4711471147114711', 'DonationOf499EuroForRobinKeller', 'pin 4711', 'fee-499eur-a1b2c3', 'Robin-Keller-1a2b3c', 'donation-499-euro-every-month-a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6', `${'a1b2c3d4'.repeat(16)}-499-euro`])('reads "%s" like anything else', (value) => {
     expect(besidesOf(`<form><input type="hidden" name="pin" value="${value}"></form>`)?.items[0]).toMatchObject({ value, mark: false });
   });
 

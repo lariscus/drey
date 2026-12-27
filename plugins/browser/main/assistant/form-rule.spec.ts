@@ -152,7 +152,7 @@ describe('what he is asked about', () => {
 
   it('is what the form sends besides, where it goes, and what the button calls itself', () => {
     const button = { ...SHOW, shown: 'Buy now for 99 euro', to: 'https://pay.example' };
-    const send: PageSend = sendOf(plan([DATE, button], {}, 'c3', besides([beside('hidden', 'plan', 'premium'), beside('hidden', 'key', 'x9'.repeat(100), { mark: true }), beside('tick', 'Insurance 49 euro')])), SITE);
+    const send: PageSend = sendOf(plan([DATE, button], {}, 'c3', besides([beside('hidden', 'plan', 'premium'), beside('hidden', 'none'), beside('hidden', 'key', 'x9'.repeat(100), { mark: true }), beside('tick', 'Insurance 49 euro')])), SITE);
     expect(send).toMatchObject({ button: 'Buy now for 99 euro', buttonName: 'Show sailings', to: 'pay.example', also: [{ label: 'Insurance 49 euro', ticked: true }, { label: 'plan', value: 'premium' }, { label: 'key', value: `${'x9'.repeat(50)} …`, mark: true }] });
   });
 
@@ -202,8 +202,8 @@ describe('the form right before the press', () => {
   };
 
   it('sends no other hidden value than the one he read, except the copy of the field it is named after', () => {
-    expect([changes('donation', '0', '0'), changes('page', '2', '2'), changes('pax', '2', '3'), changes('adults_value', '2', '3')]).toEqual([true, true, true, true]);
-    expect([changes('donation', '0', '499'), changes('donation', '0', '3'), changes('donation', '2', '3'), changes('pax', '2', '4'), changes('pax', '0', '3')]).toEqual([false, false, false, false, false]);
+    expect([changes('donation', '0', '0'), changes('page', '2', '2'), changes('pax', '2', '3'), changes('adults_value', '2', '3'), changes('adults_value', '', '3'), changes('none', '', '')]).toEqual([true, true, true, true, true, true]);
+    expect([changes('donation', '0', '499'), changes('donation', '0', '3'), changes('donation', '2', '3'), changes('pax', '2', '4'), changes('pax', '0', '3'), changes('date', '', '3'), changes('pax', '', '4')]).toEqual([false, false, false, false, false, false, false]);
   });
 
   it('is asked about again where two fields could be the one a value is a copy of', () => {
