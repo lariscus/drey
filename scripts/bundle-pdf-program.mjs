@@ -14,13 +14,14 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Builds the program of the checkout at `root` as `outfile`. */
-export async function bundlePdfProgram(root, outfile) {
+/** Builds the program of the checkout at `root` as `outfile`. `instead`: other files for some of its packages, for the spec that looks around from where PDF.js runs. */
+export async function bundlePdfProgram(root, outfile, instead = {}) {
   await build({
     absWorkingDir: root,
     preserveSymlinks: true,
     entryPoints: ['electron/pdf-text/pdf-program.ts'],
     outfile,
+    alias: instead,
     bundle: true,
     platform: 'node',
     format: 'cjs',

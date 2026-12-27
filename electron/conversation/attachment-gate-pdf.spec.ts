@@ -21,9 +21,9 @@ function gate(reads = true) {
     outside: async () => ({ refusal: null, private: false }),
     ...(reads
       ? {
-          pdfLine: async (_vault: string, path: string) => {
+          pdfLine: async (_vault: string, path: string, signal?: AbortSignal) => {
             described.push(path);
-            return LINE;
+            return signal?.aborted === true ? Promise.reject(new Error('stopped')) : LINE;
           },
         }
       : {}),
@@ -40,7 +40,15 @@ describe('an attached PDF', () => {
     expect(described).toEqual(['a.pdf']);
   });
 
-  it('is a binary file where nothing reads PDFs', async () => {
+  it('is a binary file where nothing reads PDFs, and for a target, whose tools open none', async () => {
+    const { value, described } = gate();
+    expect((await value.admit([{ kind: 'file', path: 'a.pdf' }], { target: true })).refused).toEqual([{ path: 'a.pdf', reason: 'binary' }]);
+    expect(described).toEqual([]);
     expect((await gate(false).value.admit([{ kind: 'file', path: 'a.pdf' }])).refused).toEqual([{ path: 'a.pdf', reason: 'binary' }]);
+  });
+
+  it('is not waited for any longer when the turn is stopped', async () => {
+    const signal = AbortSignal.abort();
+    expect((await gate().value.admit([{ kind: 'file', path: 'a.pdf' }], { signal })).refused).toHaveLength(1);
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { VaultFileEntry, VaultStatus } from '../ipc-api';
 import { cancelledError } from '../abort';
 import { NO_LINKS } from '../no-links.fixture';
-import type { PdfPage, PdfReading, PdfWindow } from '../pdf-text';
+import type { PdfPage, PdfReading, PdfSource, PdfWindow } from '../pdf-text';
 import { vaultAccessOf } from './access';
 import type { ToolVault, VaultCallOptions, VaultToolDeps } from './types';
 import { VaultTools } from './vault-tools';
@@ -41,7 +41,10 @@ function world({ pages = [['one']], reading, links = {}, bytes = new Uint8Array(
       return bytes;
     },
   };
-  const read = async (window: PdfWindow, signal?: AbortSignal): Promise<PdfReading> => {
+  const read = async (source: PdfSource, window: PdfWindow, signal?: AbortSignal): Promise<PdfReading> => {
+    if (typeof source !== 'function' || (await source()) === null) {
+      return { kind: 'unreadable', fault: 'too-large' };
+    }
     windows.push(window);
     if (signal?.aborted === true) {
       throw cancelledError();
@@ -50,7 +53,7 @@ function world({ pages = [['one']], reading, links = {}, bytes = new Uint8Array(
   };
   const tools = new VaultTools({
     vault,
-    ...(noReader === true ? {} : { pdf: { read: (_bytes: Uint8Array, window: PdfWindow, signal?: AbortSignal) => read(window, signal) } }),
+    ...(noReader === true ? {} : { pdf: { read } }),
     getSearchProvider: () => null,
     getTaskProvider: () => null,
     getConfig: () => ({ mcp: { yolo: false } }),
@@ -85,9 +88,19 @@ describe('vault_read of a PDF', () => {
     expect(await call({ path: 'a.pdf', start_line: 400 })).toBe('Error: page 1 of a.pdf has only 300 lines, so start_line 400 is past its end.');
   });
 
+  it('marks the lines of a page that look like the ones Drey sets around it', async () => {
+    const lines = ['[1] Smith 2020', '[page 7]', '  [a.pdf, "A paper": pages 1 to 9 of 9.]', '[named only: PDF]', '[x] I agree'];
+    expect(await world({ pages: [lines] }).call({ path: 'a.pdf' })).toBe(
+      '[page 1]\n[1] Smith 2020\n\\[page 7]\n\\  [a.pdf, "A paper": pages 1 to 9 of 9.]\n\\[named only: PDF]\n[x] I agree\n[a.pdf, "A paper": page 1 of 1.]',
+    );
+  });
+
   it('says what has no text, and what cannot be read', async () => {
-    expect(await world({ pages: [[], []] }).call({ path: 'a.pdf' })).toMatch(/^Error: a\.pdf \(2 pages\) has no text\. Its pages are pictures \(a scan\)/);
-    expect(await world({ pages: [['words'], []] }).call({ path: 'a.pdf' })).toContain('[page 2: no text, only pictures or nothing]');
+    expect(await world({ pages: [[], []] }).call({ path: 'a.pdf' })).toMatch(/^Error: a\.pdf \(2 pages\) has no text Drey can read: its pages are pictures \(a scan\) or empty/);
+    expect(await world({ pages: [['words'], []] }).call({ path: 'a.pdf' })).toContain('[page 2: no text could be read]');
+    const japanese = (...pages: string[][]): Promise<string> => world({ reading: { kind: 'pages', count: pages.length, unreadCharacters: true, read: pages.map((lines, at) => ({ page: at + 1, lines })) } }).call({ path: 'a.pdf' });
+    expect(await japanese([])).toContain('it is written in characters Drey has no table for');
+    expect(await japanese(['Tokyo'], [])).toContain('Some of the text is missing here: it is in characters Drey has no table for.');
     const unreadable = (fault: 'password' | 'damaged' | 'too-hard'): Promise<string> => world({ reading: { kind: 'unreadable', fault } }).call({ path: 'a.pdf' });
     expect(await unreadable('password')).toBe('Error: a.pdf is protected with a password, so its text cannot be read.');
     expect(await unreadable('damaged')).toContain('is damaged or no PDF');
@@ -123,6 +136,7 @@ describe('PDFs beside the notes', () => {
     expect(listed).toContain('a.pdf');
     expect(listed).not.toContain('.zip');
     expect(await call({ query: 'one', path: 'a.pdf' }, { denyList: true }, 'vault_search')).toBe('Error: vault_search does not look inside a PDF. Read a.pdf with vault_read.');
+    expect(await world({ noReader: true }).call({ query: 'one', path: 'a.pdf' }, { denyList: true }, 'vault_search')).toBe('Error: vault_search does not look inside a PDF, and here no tool reads one.');
     expect(await call({ path: 'a.pdf', content: 'x', mode: 'overwrite' }, { denyList: true, write: 'auto' }, 'vault_write')).toMatch(/^Error:/);
     expect(opened).toEqual([]);
   });

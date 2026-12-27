@@ -3,11 +3,19 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PdfReading, PdfWindow } from '../../shared/pdf-text';
-import { lockedPdf, smallPdf, textAt } from '../../test-support/small-pdf';
+import { fieldAt, lockedPdf, smallPdf, textAt } from '../../test-support/small-pdf';
 import { PdfProcess } from './pdf-process';
 
 const ALL: PdfWindow = { from: 1, pages: 50, chars: 100_000 };
 const PROSE = 'a line of prose that is long enough';
+
+const repoRoot = path.resolve(__dirname, '../..');
+
+/** A dynamic import: this spec is CommonJS, the build script an ES module. */
+async function bundle(outfile: string, instead?: Readonly<Record<string, string>>): Promise<void> {
+  const { bundlePdfProgram } = await import('../../scripts/bundle-pdf-program.mjs');
+  await bundlePdfProgram(repoRoot, outfile, instead);
+}
 
 let folder = '';
 let script = '';
@@ -16,9 +24,7 @@ let pdfs: PdfProcess;
 beforeAll(async () => {
   folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'drey-pdf-')));
   script = path.join(folder, 'pdf-program.js');
-  // A dynamic import: this spec is CommonJS, the build script an ES module.
-  const { bundlePdfProgram } = await import('../../scripts/bundle-pdf-program.mjs');
-  await bundlePdfProgram(path.resolve(__dirname, '../..'), script);
+  await bundle(script);
   pdfs = new PdfProcess(script);
 });
 
@@ -33,11 +39,11 @@ const faultOf = (reading: PdfReading): string => (reading.kind === 'unreadable' 
 
 describe('the text of a PDF', () => {
   it('comes page by page, with the title and the number of pages, and only the pages asked for', async () => {
-    const book = smallPdf([['Äpfel für Straßen'], ['two'], ['three']], { title: 'Ein  Büchlein' });
+    const book = smallPdf([['Äpfel für Straßen'], ['two'], ['three']], { title: 'Ein  "Büch[lein]"\n' });
     expect(await pdfs.read(book, ALL)).toEqual({
       kind: 'pages',
       count: 3,
-      title: 'Ein Büchlein',
+      title: 'Ein Büch lein',
       read: [{ page: 1, lines: ['Äpfel für Straßen'] }, { page: 2, lines: ['two'] }, { page: 3, lines: ['three'] }],
     });
     expect(await pdfs.read(book, { from: 2, pages: 1, chars: 100 })).toMatchObject({ count: 3, read: [{ page: 2 }] });
@@ -58,6 +64,33 @@ describe('the text of a PDF', () => {
     const lines = (await linesOf(smallPdf([{ draws: across.join('\n') }]))).filter((line) => line !== '');
     expect(lines[0]).toContain('A heading');
     expect(lines.slice(1)).toEqual([...rows.map((at) => `left ${at} ${PROSE}`), ...rows.map((at) => `right ${at} ${PROSE}`)]);
+  });
+
+  it('has what was filled into a form behind the words it belongs to, ticks and choices too', async () => {
+    const draws = [
+      textAt(60, 780, 'Amount due:'), textAt(300, 780, 'Date:'), textAt(60, 750, 'I agree'), textAt(160, 750, 'I do not'), textAt(60, 720, 'Room'),
+      textAt(60, 690, 'Remarks'), textAt(60, 600, 'Thank you.'),
+    ].join('\n');
+    const laid = [
+      fieldAt([60, 640, 400, 684], '/FT /Tx /Ff 4096 /V (late arrival\\nno pets)'),
+      fieldAt([130, 775, 260, 791], '/FT /Tx /V (1200 EUR)'),
+      fieldAt([340, 775, 460, 791], '/FT /Tx /V (2027-01-05)'),
+      fieldAt([44, 748, 56, 760], '/FT /Btn /V /Yes /AS /Yes /AP << /N << /Yes null /Off null >> >>'),
+      fieldAt([144, 748, 156, 760], '/FT /Btn /AS /Off /AP << /N << /Yes null /Off null >> >>'),
+      fieldAt([130, 715, 260, 731], '/FT /Ch /Ff 131072 /V (d) /Opt [[(s) (Single room)] [(d) (Double room)]]'),
+      fieldAt([400, 20, 500, 36], '/FT /Tx /F 2 /V (hidden)'),
+      '<< /Type /Annot /Subtype /FreeText /F 4 /Rect [60 560 300 580] /DA (/Helv 11 Tf 0 g) /Contents (typed over the page) >>',
+    ];
+    expect((await linesOf(smallPdf([{ draws, laid }]))).filter((line) => line !== '')).toEqual([
+      'Amount due:   1200 EUR   Date:   2027-01-05', '[x]   I agree   [ ]   I do not', 'Room   Double room', 'Remarks', 'late arrival', 'no pets', 'Thank you.', 'typed over the page',
+    ]);
+  });
+
+  it('says that a font needs a table of characters Drey does not have, on a page beside readable text too', async () => {
+    const fonts = '/F9 << /Type /Font /Subtype /Type0 /BaseFont /Ryumin-Light /Encoding /UniJIS-UTF16-H /DescendantFonts [<< /Type /Font /Subtype /CIDFontType0 /BaseFont /Ryumin-Light /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 4 >> /DW 1000 >>] >>';
+    const japanese = 'BT /F9 12 Tf 60 700 Td <65E5672C8A9E> Tj ET';
+    expect(await pdfs.read(smallPdf([{ draws: japanese, fonts }]), ALL)).toMatchObject({ unreadCharacters: true, read: [{ lines: [] }] });
+    expect(await pdfs.read(smallPdf([{ draws: `${textAt(60, 740, 'Tokyo')} ${japanese}`, fonts }]), ALL)).toMatchObject({ unreadCharacters: true, read: [{ lines: ['Tokyo'] }] });
   });
 
   it('a page without text has no lines; its pictures are not read', async () => {
@@ -84,12 +117,16 @@ describe('a file that is no friend', () => {
     expect(await linesOf(smallPdf([['calm']], { catalog }))).toEqual(['calm']);
   });
 
-  it('ends one that takes too much time or memory', async () => {
+  it('ends one that takes too much time or memory, in a buffer or in the heap', async () => {
     const heavy = smallPdf([{ draws: Buffer.alloc(900 * 1024 * 1024, ' '), deflated: true }]);
     expect(heavy.length).toBeLessThan(2_000_000);
     expect(faultOf(await new PdfProcess(script, { ms: 30_000, megabytes: 400 }).read(heavy, ALL))).toBe('too-hard');
+    // Unpacked by PDF.js itself in one go, so that no timer runs meanwhile: 1.5 GB of spaces, 128 for each two bytes.
+    const runs = smallPdf([{ draws: Buffer.alloc(24 * 1024 * 1024, Buffer.from([129, 32])), deflated: 'over-runs' }]);
+    expect(faultOf(await new PdfProcess(script, { ms: 60_000, megabytes: 400 }).read(runs, ALL))).toBe('too-hard');
     const slow = smallPdf([{ draws: Buffer.from(`${textAt(60, 700, 'x')}\n`.repeat(2_000_000)), deflated: true }]);
     expect(faultOf(await new PdfProcess(script, { ms: 700, megabytes: 4096 }).read(slow, ALL))).toBe('too-hard');
+    expect(faultOf(await new PdfProcess(script, { ms: 60_000, megabytes: 250 }).read(slow, ALL))).toBe('too-hard');
   });
 
   it('is not opened when it is too large', async () => {
@@ -108,17 +145,21 @@ describe('the program that reads', () => {
     expect(await linesOf(smallPdf([['next']]))).toEqual(['next']);
   });
 
-  it('may read no file but its own, start nothing and knows nothing of what starts it', async () => {
+  it('may read no file but its own, start nothing and knows nothing of what starts it, asked from the place of PDF.js itself', async () => {
     vi.stubEnv('DREY_PDF_SECRET', 'x');
-    const probe = path.join(folder, 'pdf-program-probe.js');
-    fs.writeFileSync(
-      probe,
-      `const t = (f) => { try { return String(f()); } catch (e) { return e.code ?? e.name; } };
-       const lines = [t(() => require('fs').readFileSync(${JSON.stringify(path.resolve('package.json'))})), t(() => require('fs').writeFileSync(${JSON.stringify(path.join(folder, 'x'))}, '')), t(() => require('child_process').spawnSync('node')), t(() => new Function('return 1')()), Object.keys(process.env).filter((name) => /^(APPDATA|DREY_PDF_SECRET)/i.test(name)).length + ' names'];
-       process.stdout.write(JSON.stringify({ kind: 'pages', count: 1, read: [{ page: 1, lines }] }), () => process.exit(0));`,
-    );
-    expect(await new PdfProcess(probe).read(smallPdf([['x']]), ALL)).toMatchObject({ read: [{ lines: ['ERR_ACCESS_DENIED', 'ERR_ACCESS_DENIED', 'ERR_ACCESS_DENIED', 'EvalError', '0 names'] }] });
+    // In a folder of its own: the program may read what lies beside it.
+    const away = fs.mkdtempSync(path.join(os.tmpdir(), 'drey-pdf-probe-'));
+    const probe = path.join(away, 'probe.mjs');
+    fs.copyFileSync(path.join(repoRoot, 'test-support', 'pdf-probe.mjs'), probe);
+    fs.writeFileSync(path.join(away, 'note.md'), 'his own words');
+    const probed = path.join(folder, 'probed.js');
+    await bundle(probed, { 'pdfjs-dist/legacy/build/pdf.mjs': probe });
+    const reading = await new PdfProcess(probed).read(Buffer.from(path.join(away, 'note.md')), ALL);
+    fs.rmSync(away, { recursive: true, force: true });
     vi.unstubAllEnvs();
+    expect(reading).toMatchObject({
+      read: [{ lines: ['read: ERR_ACCESS_DENIED', 'write: ERR_ACCESS_DENIED', 'program: ERR_ACCESS_DENIED', 'code: EvalError', 'thread: ERR_ACCESS_DENIED', 'thread without its rights: ERR_ACCESS_DENIED', 'names: 0', 'way out: undefined'] }],
+    });
   });
 
   it('that is not there, or says something else, is a failed reading', async () => {

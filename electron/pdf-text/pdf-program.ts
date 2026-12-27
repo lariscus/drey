@@ -1,28 +1,23 @@
 /**
  * The program that reads one PDF: the bytes come in on its input, the answer goes out as JSON, then it ends.
- * `PdfProgram` starts it with no right to a file but its own and no environment, so a file that breaks out of PDF.js
- * finds nothing. The reading runs on a thread, because a broken file can keep it busy without a pause; the main thread
- * watches time and memory and ends the program when either runs out.
+ * `PdfProcess` starts it with no right to a file but those of its own folder, to another program or to a thread, and
+ * with no environment. Code that breaks out of PDF.js therefore finds this one PDF and nothing else of the user's. The
+ * network is not closed to it: Node has no such right to take away here, so it could send that PDF somewhere, or ask an
+ * address of the computer or its network. Everything runs on one thread, because a second one could be started without
+ * these limits. `PdfProcess` holds the clock; what it cannot see from outside, the memory, is watched here
+ * (`memory-watch.ts`).
  */
-import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import type { PdfReading, PdfWindow } from '../../shared/pdf-text';
-import { TOO_HARD, type PdfLimits } from './pdf-limits';
+import type { PdfWindow } from '../../shared/pdf-text';
+import { watchMemory } from './memory-watch';
+import { TOO_HARD } from './pdf-limits';
 import { readPdf } from './read-pdf';
 
 interface Job {
   readonly window: PdfWindow;
-  readonly limits: PdfLimits;
+  readonly megabytes: number;
 }
 
-interface Work {
-  readonly bytes: Uint8Array;
-  readonly window: PdfWindow;
-}
-
-const LOOK_MS = 50;
-const MEGABYTE = 1024 * 1024;
-
-/** A file gets no way out: the program needs none, and what PDF.js has to say is not for its output. */
+/** What asks for an address by itself goes, and what PDF.js has to say is not for the output. Tidiness, no lock. */
 function shutOff(): void {
   for (const name of ['fetch', 'WebSocket', 'EventSource', 'XMLHttpRequest']) {
     Object.defineProperty(globalThis, name, { value: undefined });
@@ -40,24 +35,11 @@ async function input(): Promise<Uint8Array<ArrayBuffer>> {
   return new Uint8Array(Buffer.concat(chunks));
 }
 
-async function watch({ window, limits }: Job): Promise<void> {
-  const giveUp = (): never => process.exit(TOO_HARD);
-  const bytes = await input();
-  const worker = new Worker(__filename, {
-    workerData: { bytes, window } satisfies Work,
-    transferList: [bytes.buffer],
-    resourceLimits: { maxOldGenerationSizeMb: Math.floor(limits.megabytes / 2) },
-  });
-  setTimeout(giveUp, limits.ms);
-  setInterval(() => process.memoryUsage.rss() > limits.megabytes * MEGABYTE && giveUp(), LOOK_MS);
-  worker.on('error', (error: NodeJS.ErrnoException) => (error.code === 'ERR_WORKER_OUT_OF_MEMORY' ? giveUp() : process.exit(1)));
-  worker.on('message', (reading: PdfReading) => process.stdout.write(JSON.stringify(reading), () => process.exit(0)));
+async function answer({ window, megabytes }: Job): Promise<void> {
+  watchMemory(megabytes, () => process.exit(TOO_HARD));
+  const reading = await readPdf(await input(), window);
+  process.stdout.write(JSON.stringify(reading), () => process.exit(0));
 }
 
 shutOff();
-if (isMainThread) {
-  void watch(JSON.parse(process.argv[2] ?? '') as Job);
-} else {
-  const { bytes, window } = workerData as Work;
-  void readPdf(bytes, window).then((reading) => parentPort?.postMessage(reading));
-}
+void answer(JSON.parse(process.argv[2] ?? '') as Job);

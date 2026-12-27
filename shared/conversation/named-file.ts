@@ -22,15 +22,16 @@ export const RIDE_TOGETHER_MAX = 10_000;
 /**
  * Which of a message's texts ride along, in the order they stand: every one up to `RIDES_ALONG_MAX`, until one no
  * longer fits into `RIDE_TOGETHER_MAX`; that one and all after it are named. Null is a file no tool reads: it rides
- * whatever its length, and takes no room from the others. A PDF has only its line, and is always named.
+ * whatever its length, and takes no room from the others. A PDF has only its line, and is always named: `paths` tells
+ * one from a note that begins like that line.
  */
-export function ridesAlong(texts: readonly (string | null)[]): readonly boolean[] {
+export function ridesAlong(texts: readonly (string | null)[], paths: readonly string[] = []): readonly boolean[] {
   let room = RIDE_TOGETHER_MAX;
-  return texts.map((text) => {
+  return texts.map((text, at) => {
     if (text === null) {
       return true;
     }
-    if (text.length > RIDES_ALONG_MAX || isPdfLine(text)) {
+    if (text.length > RIDES_ALONG_MAX || isPdfLine(paths[at] ?? '', text)) {
       return false;
     }
     room = text.length > room ? -1 : room - text.length;
@@ -50,7 +51,7 @@ export function readablePath(path: string, vaultId?: string | null): string {
 
 /** What stands behind a file's name in place of its text; `edited`: the text is a tab's, not saved yet. */
 export function namedOnly(path: string, text: string, edited = false): string {
-  if (isPdfLine(text)) {
+  if (isPdfLine(path, text)) {
     return text; // main said it all when it admitted the file
   }
   const kind = /\.(md|markdown)$/i.test(path) ? 'Markdown note' : 'text file';

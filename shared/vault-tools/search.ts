@@ -16,6 +16,7 @@ import { cleanPath, isUnder, ResolvedVaults, ToolScope } from './scope';
 import { goneNotes, openGaps } from './search-gaps';
 import { clip, describeQuery, heldNotes, searchByWords } from './search-words';
 import { isPdfPath } from '../pdf-text';
+import { pdfPort } from './read-pdf';
 import { fail, McpToolResult, ok, plural, VaultToolDeps } from './types';
 import { gatedSummary } from './gated-summary';
 import { compileSearchPattern } from '../search-pattern';
@@ -168,7 +169,7 @@ export async function vaultSearch(
   }
   const folder = cleanPath(args['path']);
   if (isPdfPath(folder)) {
-    return fail(`Error: vault_search does not look inside a PDF. Read ${folder} with vault_read.`);
+    return fail(`Error: vault_search does not look inside a PDF${pdfPort(deps) === null ? ', and here no tool reads one' : `. Read ${folder} with vault_read`}.`);
   }
   const limit = clampInt(args['max_results'], DEFAULT_MAX_RESULTS, 1, HARD_MAX_RESULTS);
   const context = clampInt(args['context_lines'], 0, 0, MAX_CONTEXT_LINES);

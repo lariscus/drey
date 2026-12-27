@@ -16,6 +16,8 @@ export interface PdfPage {
   readonly lines: readonly string[];
   /** The page is broken, where the others are not. */
   readonly damaged?: true;
+  /** It holds more than a million characters, and the rest is left out. */
+  readonly cut?: true;
 }
 
 /** Why nothing of a PDF can be read. `too-hard`: it took more time or memory than a file may. */
@@ -27,13 +29,18 @@ export type PdfReading =
       /** How many pages the file has. */
       readonly count: number;
       readonly title?: string;
+      /** A font needs a table of characters Drey does not have, so its text is missing. */
+      readonly unreadCharacters?: true;
       readonly read: readonly PdfPage[];
     }
   | { readonly kind: 'unreadable'; readonly fault: PdfFault };
 
-/** Reads the text of a PDF. The bytes are hostile. Rejects only when `signal` ended it. */
+/** The file, or how to load it: asked for only when its turn has come. Null: it is larger than {@link PDF_MAX_BYTES}. */
+export type PdfSource = Uint8Array | (() => Promise<Uint8Array | null>);
+
+/** Reads the text of a PDF. The bytes are hostile. Rejects only when `signal` ended it, or as the source does. */
 export interface PdfReader {
-  read(bytes: Uint8Array, window: PdfWindow, signal?: AbortSignal): Promise<PdfReading>;
+  read(source: PdfSource, window: PdfWindow, signal?: AbortSignal): Promise<PdfReading>;
 }
 
 /** The largest PDF that is opened. */

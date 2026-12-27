@@ -3,6 +3,7 @@
  * order they are drawn in is nearly always the order one reads in, columns included, so it is kept. It is given up only
  * where it plainly is none: two columns drawn line by line across both, or pieces drawn up and down the page.
  */
+import { withFields, type Field } from './page-fields';
 
 /** One piece of text; `y` grows downwards. */
 export interface Piece {
@@ -16,7 +17,7 @@ export interface Piece {
 }
 
 /** Pieces that stand together on one line, without a gap wider than between two words. */
-interface Run {
+export interface Run {
   text: string;
   readonly x: number;
   end: number;
@@ -177,9 +178,9 @@ function begins(line: Line, before: Line, usual: number): boolean {
   return step < 0 ? /[.!?:]$/.test(before.text) : step > Math.max(1.35 * usual, 1.3 * line.size);
 }
 
-/** The lines of a page as text, an empty one between two paragraphs. */
-export function pageLines(pieces: readonly Piece[]): string[] {
-  const lines = linesOf(inReadingOrder(runsOf(pieces)));
+/** The lines of a page as text, an empty one between two paragraphs; `cut`: the rest is left out. */
+export function pageLines(pieces: readonly Piece[], fields: readonly Field[] = []): { readonly lines: string[]; readonly cut?: true } {
+  const lines = linesOf(withFields(inReadingOrder(runsOf(pieces)), fields));
   const steps = lines.flatMap((line, at) => (at > 0 && line.y > lines[at - 1]!.y ? [line.y - lines[at - 1]!.y] : [])).sort((a, b) => a - b);
   // A page of short paragraphs has more wide steps than narrow ones.
   const usual = steps[Math.floor(steps.length / 3)] ?? 0;
@@ -198,8 +199,8 @@ export function pageLines(pieces: readonly Piece[]): string[] {
     }
     chars += text.length;
     if (chars > PAGE_MAX) {
-      return [...out, '[the rest of this page is left out: it holds more than a million characters]'];
+      return { lines: out, cut: true };
     }
   }
-  return out;
+  return { lines: out };
 }

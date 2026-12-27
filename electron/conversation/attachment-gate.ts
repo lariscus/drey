@@ -170,7 +170,12 @@ export class AttachmentGate {
   }
 
   private judgeOf(vaultId: string | null, options: AdmitOptions): Judge | null {
-    return vaultId === null ? null : judgeIn(vaultId, this.ports.access(this.reads(options)), this.ports.chatsDirOf?.(vaultId));
+    const { ports } = this;
+    if (vaultId === null) {
+      return null;
+    }
+    const pdfLine = ports.pdfLine === undefined || options.target === true ? null : (path: string) => ports.pdfLine!(vaultId, path, options.signal);
+    return judgeIn(vaultId, ports.access(this.reads(options)), ports.chatsDirOf?.(vaultId), pdfLine);
   }
 
   private async one(attachment: TurnAttachment, judge: Judge | null): Promise<Verdict> {
@@ -242,15 +247,15 @@ export class AttachmentGate {
       return refused(place.path, 'no-vault');
     }
     try {
-      return marked(judge, place.private, wrap(bound(await this.textOf(judge.vaultId, place))));
+      return marked(judge, place.private, wrap(bound(await this.textOf(judge, place))));
     } catch (error) {
       return refused(place.path, failure(error));
     }
   }
 
   /** A file's text, or a PDF's line: the model reads its pages itself. */
-  private textOf(vaultId: string, { path, real }: Place): Promise<string> {
-    return isPdfPath(path) && this.ports.pdfLine !== undefined ? this.ports.pdfLine(vaultId, real) : this.ports.readFile(vaultId, real);
+  private textOf({ vaultId, pdfLine }: Judge, { path, real }: Place): Promise<string> {
+    return isPdfPath(path) && pdfLine !== null ? pdfLine(real) : this.ports.readFile(vaultId, real);
   }
 
   /**
@@ -272,7 +277,7 @@ export class AttachmentGate {
     } catch (error) {
       return refused(path, failure(error));
     }
-    const reason = as === 'image' ? imageRefusal(path, real) : (this.ports.pdfLine === undefined ? resolvedRefusal : resolvedTextRefusal)(path, real)?.reason;
+    const reason = as === 'image' ? imageRefusal(path, real) : (judge.pdfLine === null ? resolvedRefusal : resolvedTextRefusal)(path, real)?.reason;
     if (reason !== undefined) {
       return refused(path, reason);
     }

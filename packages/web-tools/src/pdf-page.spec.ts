@@ -9,8 +9,8 @@ const lookup = async (): Promise<{ address: string }[]> => [{ address: '93.184.2
 function fetching(body: BodyInit, headers: Record<string, string>, status = 200) {
   const read: { bytes: string; window: PdfWindow }[] = [];
   const reader: PdfReader = {
-    read: async (bytes, window) => {
-      read.push({ bytes: Buffer.from(bytes).toString(), window });
+    read: async (source, window) => {
+      read.push({ bytes: Buffer.from(typeof source === 'function' ? ((await source()) ?? []) : source).toString(), window });
       return { kind: 'pages', count: 9, read: [{ page: window.from, lines: ['the text'] }] };
     },
   };

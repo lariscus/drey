@@ -18,13 +18,21 @@ const FAULTS: Readonly<Record<PdfFault, string>> = {
   failed: 'could not be read: the program that reads PDFs did not answer',
 };
 
-const NO_TEXT = 'Its pages are pictures (a scan) or empty, and only the text of a PDF is read, never its pictures. Say so in your answer; do not guess what it says.';
+type Pages = Extract<PdfReading, { kind: 'pages' }>;
+
+const SAY_SO = 'Say so in your answer; do not guess what it says.';
+
+/** Why nothing was found on the pages that were read, as far as it is known. */
+export const whyNoText = ({ unreadCharacters }: Pages): string =>
+  unreadCharacters === true
+    ? 'it is written in characters Drey has no table for, as some Japanese, Chinese and Korean files are'
+    : 'its pages are pictures (a scan) or empty, and pictures of a PDF are not read';
 
 /** Why nothing of the PDF was read, as the end of a sentence that begins with its name. */
 export const faultWords = (fault: PdfFault): string => FAULTS[fault];
 
 /** Whether pages were read and none of them holds text. */
-export const withoutText = (reading: Extract<PdfReading, { kind: 'pages' }>): boolean =>
+export const withoutText = (reading: Pages): boolean =>
   reading.read.length > 0 && reading.read.every((page) => page.lines.length === 0 && page.damaged !== true);
 
 const whole = (raw: unknown, otherwise: number): number => (typeof raw === 'number' && Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : otherwise);
@@ -49,10 +57,10 @@ function shownPages(read: readonly PdfPage[], window: PdfWindow): Shown {
   const parts: string[] = [];
   let room = window.chars;
   let last = window.from;
-  for (const [index, { page, lines, damaged }] of read.entries()) {
+  for (const [index, { page, lines, damaged, cut }] of read.entries()) {
     const start = index === 0 ? (window.line ?? 1) : 1;
     if (lines.length === 0) {
-      parts.push(damaged === true ? `[page ${page}: it is damaged and could not be read]` : `[page ${page}: no text, only pictures or nothing]`);
+      parts.push(damaged === true ? `[page ${page}: it is damaged and could not be read]` : `[page ${page}: no text could be read]`);
       last = page;
       continue;
     }
@@ -69,14 +77,21 @@ function shownPages(read: readonly PdfPage[], window: PdfWindow): Shown {
       kept.push(line);
       room -= line.length + 1;
     }
-    parts.push(`[page ${page}${start > 1 ? `, from line ${start}` : ''}]\n${kept.join('\n')}`);
+    parts.push(`[page ${page}${start > 1 ? `, from line ${start}` : ''}]\n${kept.map(ofThePage).join('\n')}`);
     last = page;
     if (kept.length < wanted.length) {
       return { parts, last, next: start + kept.length };
     }
+    if (cut === true) {
+      parts.push('[the rest of this page is left out: it holds more than a million characters]');
+    }
   }
   return { parts, last, next: null };
 }
+
+/** Lines of a page that look like the ones Drey sets around it get a sign in front, so that none passes for Drey's. */
+const LIKE_OURS = /^\s*\[(?:page \d|the rest of this page|named only)|^\s*\[.*: pages? \d+(?: to \d+)? of \d+\./i;
+const ofThePage = (line: string): string => (LIKE_OURS.test(line) ? `\\${line}` : line);
 
 /** The answer about `name`; `error`: nothing was read, and why. */
 export function pdfAnswer(name: string, reading: PdfReading, window: PdfWindow, by: PdfArguments): { readonly text: string; readonly error?: true } {
@@ -92,11 +107,11 @@ export function pdfAnswer(name: string, reading: PdfReading, window: PdfWindow, 
     return { text: `Error: page ${window.from} of ${name} has only ${first.lines.length} lines, so ${by.line} ${window.line} is past its end.`, error: true };
   }
   if (withoutText(reading) && read.length === count) {
-    return { text: `Error: ${name} (${count === 1 ? '1 page' : `${count} pages`}) has no text. ${NO_TEXT}`, error: true };
+    return { text: `Error: ${name} (${count === 1 ? '1 page' : `${count} pages`}) has no text Drey can read: ${whyNoText(reading)}. ${SAY_SO}`, error: true };
   }
   const { parts, last, next } = shownPages(read, window);
   const more = next !== null ? ` Page ${last} goes on: continue with ${by.page}=${last} and ${by.line}=${next}.` : last < count ? ` Continue with ${by.page}=${last + 1}.` : '';
-  const none = withoutText(reading) ? ` None of these pages has text. ${NO_TEXT}` : '';
+  const none = withoutText(reading) ? ` No text could be read on these pages: ${whyNoText(reading)}. ${SAY_SO}` : reading.unreadCharacters === true ? ' Some of the text is missing here: it is in characters Drey has no table for. Say so in your answer.' : '';
   return { text: `${parts.join('\n\n')}\n[${name}${title === undefined ? '' : `, "${title}"`}: ${pagesWord(window.from, last)} of ${count}.${more}${none}]` };
 }
 

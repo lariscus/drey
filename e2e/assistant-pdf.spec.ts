@@ -21,7 +21,7 @@ const scan = smallPdf([{ draws: '100 100 300 400 re S' }, { draws: '100 100 300 
 
 const model = new ScriptedModel([
   { name: 'title', when: { noTools: true }, reply: { content: 'Tides' } },
-  { name: 'told', when: { afterTool: 'vault_read' }, reply: (request) => ({ content: lastOf(request, 'tool').includes('has no text') ? 'The scan holds only pictures of its pages, so I cannot read it.' : 'The paper measures the tides at the pier, a table for each chapter.' }) },
+  { name: 'told', when: { afterTool: 'vault_read' }, reply: (request) => ({ content: lastOf(request, 'tool').includes('has no text Drey can read') ? 'The scan holds only pictures of its pages, so I cannot read it.' : 'The paper measures the tides at the pier, a table for each chapter.' }) },
   { name: 'scan', when: { user: /scan/, offers: 'vault_read' }, reply: { toolCalls: [{ name: 'vault_read', args: { path: 'papers/scan.pdf' } }] } },
   { name: 'read', when: { user: /tides/, offers: 'vault_read' }, reply: { toolCalls: [{ name: 'vault_read', args: { path: 'papers/tides.pdf' } }] } },
 ]);
@@ -68,7 +68,7 @@ test('an attached PDF is read by its pages, and a scan is told as one', async ({
   await page.keyboard.type('And the scan?');
   await page.keyboard.press('Enter');
   await expect(thread).toContainText('only pictures of its pages', { timeout: 30_000 });
-  expect(lastOf(model.answersOf('told')[1]!, 'tool')).toContain('papers/scan.pdf (2 pages) has no text');
+  expect(lastOf(model.answersOf('told')[1]!, 'tool')).toContain('papers/scan.pdf (2 pages) has no text Drey can read');
   await thread.locator('summary.tx-turn-head').last().click();
   await expect(thread.locator('.tx-step').last()).toHaveAttribute('data-state', 'failed');
   await shot(page, 'pdf-scan');

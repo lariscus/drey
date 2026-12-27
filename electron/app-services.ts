@@ -8,7 +8,7 @@ import { ownerName } from './owner-name';
 import { IPC_CHANNELS, type VaultRegistration } from '../shared/ipc-api';
 import { AppConfigStore } from './app-config';
 import { DailyNoteManager } from './daily-note';
-import { FIRST_TEXT, PDF_MAX_BYTES, pdfLine } from '../shared/pdf-text';
+import { attachedPdfLine, PDF_MAX_BYTES } from '../shared/pdf-text';
 import type { VaultToolDeps } from '../shared/vault-tools';
 import { ChangeStepStore } from './change-steps/change-step-store';
 import { ChangeSteps } from './change-steps/change-steps';
@@ -387,10 +387,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     access: (mayReadPrivate) => readPoint.access(mayReadPrivate),
     realPath: (vaultId, path) => vaultManager.realPath(path, vaultId),
     readFile: async (vaultId, path) => (await vaultManager.readFile(path, vaultId, { singleLink: true })).content,
-    pdfLine: async (vaultId, path) => {
-      const bytes = await vaultManager.readBytes(path, vaultId, PDF_MAX_BYTES);
-      return pdfLine(bytes?.byteLength ?? null, bytes === null ? { kind: 'unreadable', fault: 'too-large' } : await pdfs.read(bytes, FIRST_TEXT));
-    },
+    pdfLine: (vaultId, path, signal) => attachedPdfLine(pdfs, () => vaultManager.readBytes(path, vaultId, PDF_MAX_BYTES), signal),
     otherNames: async (vaultId, path) => {
       const absolute = vaultManager.resolveAssetPath(path, vaultId);
       return absolute === null || isLinked(absolute);

@@ -82,7 +82,7 @@ async function fileLines(
   for (const { at, path } of files.filter((file) => file.path !== options.documentPath)) {
     found.push({ at, path, name: options.named?.(index, path) ?? null, body: await read(path, index) });
   }
-  const rides = ridesAlong(found.map(({ name, body }) => (name === null ? null : body)));
+  const rides = ridesAlong(found.map(({ name, body }) => (name === null ? null : body)), found.map(({ path }) => path));
   const lines = found.map(({ at, path, name, body }, place): [number, string] => {
     if (body === null) {
       options.warnings.push(`attachment not found: ${path}`);

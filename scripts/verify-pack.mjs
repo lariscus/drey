@@ -165,8 +165,8 @@ if (fs.existsSync(asarPath)) {
 // -- 1c. The program that reads a PDF: it reads one with nothing else of the package, and PDF.js is in it, not beside it.
 {
   const program = path.join(path.dirname(exePath), 'resources', 'app.asar.unpacked', 'dist-electron', 'electron', 'pdf-text', 'pdf-program.js');
-  const job = JSON.stringify({ window: { from: 1, pages: 1, chars: 100 }, limits: { ms: 30_000, megabytes: 1024 } });
-  const rights = ['--permission', '--allow-worker', `--allow-fs-read=${path.dirname(program)}`, '--disallow-code-generation-from-strings'];
+  const job = JSON.stringify({ window: { from: 1, pages: 1, chars: 100 }, megabytes: 1024 });
+  const rights = ['--permission', `--allow-fs-read=${path.dirname(program)}`, '--disallow-code-generation-from-strings'];
   const read = spawnSync(exePath, [...rights, program, job], { input: PDF, env: { ELECTRON_RUN_AS_NODE: '1', SystemRoot: process.env['SystemRoot'] }, encoding: 'utf8', timeout: 60_000 });
   check('unpacked: the program that reads a PDF', read.stdout.includes('"lines":["packed"]'), read.stdout.slice(0, 200) || read.stderr.slice(0, 200));
   const parts = path.join(path.dirname(exePath), 'resources', 'app.asar.unpacked', 'node_modules');
