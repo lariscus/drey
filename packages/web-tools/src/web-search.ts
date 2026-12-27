@@ -73,6 +73,17 @@ function guarded(transport: typeof fetch): typeof fetch {
   };
 }
 
+/** What a search came to. `found`: the addresses of its results, taken from the results and never from a text: that repeats the words searched for. */
+export interface WebSearchAnswer {
+  readonly text: string;
+  readonly found: readonly string[];
+}
+
+const failed = (text: string): WebSearchAnswer => ({ text, found: [] });
+
+const addressesOf = (hits: readonly SearchHit[]): readonly string[] =>
+  hits.flatMap(({ url }) => (/^https?:/i.test(url) && URL.canParse(url) ? [new URL(url).href] : []));
+
 /**
  * The built-in `web_search` tool (milestone 79, ADR-0063):
  * one query to the provider chosen in Settings. Failures come back as
@@ -83,29 +94,30 @@ export async function runWebSearch(
   config: WebSearchTarget,
   signal?: AbortSignal,
   fetchFn: typeof fetch = fetch,
-): Promise<string> {
+): Promise<WebSearchAnswer> {
   const query = typeof args['query'] === 'string' ? args['query'].replace(/\s+/g, ' ').trim() : '';
   if (query === '') {
-    return 'Error: query is required — pass the search words, e.g. {"query": "electron safeStorage linux"}.';
+    return failed('Error: query is required — pass the search words, e.g. {"query": "electron safeStorage linux"}.');
   }
   if (query.length > MAX_QUERY_CHARS) {
-    return `Error: the query is too long (${query.length} characters, at most ${MAX_QUERY_CHARS}). Search for a few key words.`;
+    return failed(`Error: the query is too long (${query.length} characters, at most ${MAX_QUERY_CHARS}). Search for a few key words.`);
   }
   const provider = PROVIDERS[config.provider];
   const timeout = AbortSignal.timeout(SEARCH_TIMEOUT_MS);
   try {
-    const hits = await provider.search({
+    const found = await provider.search({
       query,
       count: resultCount(args['max_results']),
       config,
       fetch: guarded(fetchFn),
       signal: signal !== undefined ? AbortSignal.any([signal, timeout]) : timeout,
     });
-    return formatSearchHits(query, hits.slice(0, MAX_RESULTS));
+    const hits = found.slice(0, MAX_RESULTS);
+    return { text: formatSearchHits(query, hits), found: addressesOf(hits) };
   } catch (err) {
     if (signal?.aborted) {
       throw err;
     }
-    return `Error: the web search failed (${provider.label}): ${err instanceof Error ? err.message : String(err)}`;
+    return failed(`Error: the web search failed (${provider.label}): ${err instanceof Error ? err.message : String(err)}`);
   }
 }

@@ -11,6 +11,8 @@ export interface ToastSpec {
   readonly action?: ToastAction;
   /** D-211: `error` — a refusal or a failure, drawn as an alert; absent = a finished step (the check). */
   readonly kind?: 'done' | 'error';
+  /** Drawn quietly instead of the check. */
+  readonly icon?: string;
 }
 
 export interface ToastEntry extends ToastSpec {

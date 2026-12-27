@@ -6,7 +6,8 @@ import { LANGUAGES, readsOwn, type InstallFault, type LanguageState, type VoiceS
 
 export type LanguageAct = 'install' | 'continue' | 'again' | 'cancel' | 'discard' | 'remove';
 
-export interface LanguageLine {
+/** What a row says of something Drey installs. */
+export interface InstallLine {
   readonly text: string;
   readonly error: boolean;
   /** How far the bar is; `stands`: nothing is loaded now. null = no bar. */
@@ -20,13 +21,13 @@ export interface LanguageLine {
 type I18n = Pick<DreyPluginApi, 'i18n'>['i18n'];
 
 const MEGA = 1_000_000;
-const mega = (bytes: number): number => Math.round(bytes / MEGA);
+export const mega = (bytes: number): number => Math.round(bytes / MEGA);
 export const percentOf = ({ have, total }: Pick<LanguageState, 'have' | 'total'>): number => (total === 0 ? 0 : Math.floor((100 * have) / total));
 
 /** The acts that load something. */
 export const loads = (act: LanguageAct): boolean => act === 'install' || act === 'continue' || act === 'again';
 
-export function languageLine(i18n: I18n, setup: VoiceSetup, language: SpokenLanguage): LanguageLine {
+export function languageLine(i18n: I18n, setup: VoiceSetup, language: SpokenLanguage): InstallLine {
   const state = setup.languages[language];
   const bar = state.state !== 'installed' && state.have > 0 ? { percent: percentOf(state), stands: state.state !== 'loading' } : null;
   return { text: textOf(i18n, setup, language), error: state.fault !== null, bar, acts: actsOf(state), blocked: blockedBy(i18n, setup, language) };
@@ -36,11 +37,14 @@ function blockedBy(i18n: I18n, setup: VoiceSetup, language: SpokenLanguage): str
   if (!setup.installable) {
     return i18n.t('voice.languages.unavailable');
   }
+  if (setup.listening.state === 'loading' || setup.listening.state === 'unpacking') {
+    return i18n.t('voice.listening.wait');
+  }
   const other = LANGUAGES.find((one) => one !== language && setup.languages[one].state === 'loading');
   return other === undefined ? null : i18n.t('voice.languages.wait', { language: i18n.t(`voice.language.${other}`) });
 }
 
-function actsOf({ state, fault, have }: LanguageState): readonly LanguageAct[] {
+export function actsOf({ state, fault, have }: Pick<LanguageState, 'state' | 'fault' | 'have'>): readonly LanguageAct[] {
   if (state === 'installed') {
     return fault === null ? ['remove'] : ['remove', 'again'];
   }
@@ -75,7 +79,7 @@ function textOf(i18n: I18n, { languages, own, takes }: VoiceSetup, language: Spo
   }
 }
 
-function faultText(i18n: I18n, fault: InstallFault, { have, total, program }: LanguageState): string {
+export function faultText(i18n: I18n, fault: InstallFault, { have, total, program }: Pick<LanguageState, 'have' | 'total' | 'program'>): string {
   switch (fault.kind) {
     case 'unreachable':
       return have > 0 ? i18n.t('voice.languages.unreachable_kept', { host: fault.host, have: mega(have), total: mega(total) }) : i18n.t('voice.languages.unreachable', { host: fault.host });

@@ -7,9 +7,9 @@ import { changedNoteCard } from './changed-note-card';
 import type { ChangesService } from './changes.service';
 
 const data = { vaultId: 'v', path: 'trips/reisen.md', step: 's1', places: 6 };
-const card: ConversationCard = { id: 'n0', kind: 'card', text: data.path, render: { renderer: 'core.changed-note', data } };
+const changed: ConversationCard = { id: 'n0', kind: 'card', text: data.path, render: { renderer: 'core.changed-note', data } };
 
-function drawn(at: { vaultId: string; path: string } | null) {
+function drawn(at: { vaultId: string; path: string } | null, card = changed) {
   const changes = { noteOf: () => at, onChange: () => () => undefined, undo: vi.fn(async () => undefined), openNote: vi.fn() };
   const renderer = changedNoteCard(changes as unknown as ChangesService, { isOpen: () => false, partsOf: () => undefined, undo: vi.fn(), onDecided: () => () => undefined }, { t: i18n.t.bind(i18n) } as unknown as I18nService);
   const { node } = renderer.draw(card, { rerender: () => undefined } as never) as { node: HTMLElement };
@@ -43,12 +43,20 @@ describe('the line of a changed note in the chat', () => {
     expect(undo.title).toBe('The text before is not kept any more');
     expect(changes.undo).not.toHaveBeenCalled();
   });
+
+  it('a note the answer made is called new and by its own name, and has nothing to take back', () => {
+    const made = { vaultId: 'v', path: 'templates/prompts/reports/SKILL.md', name: 'Reports' };
+    const { changes, node, undo } = drawn(null, { ...changed, render: { renderer: 'core.changed-note', data: made } });
+    expect([node.textContent, undo]).toEqual(['Reportsnew', null]);
+    node.querySelector<HTMLButtonElement>('.changed-note-open')!.click();
+    expect(changes.openNote).toHaveBeenCalledWith(made);
+  });
 });
 
 describe('the line of a changed drawing in the chat', () => {
   it('counts changes and takes them back through the drawing\u2019s own record, while that is open', () => {
     const at = { vaultId: 'v', path: 'heating/attachments/what-decides.drawio.svg' };
-    const drawing: ConversationCard = { ...card, render: { renderer: 'core.changed-note', data: { ...at, record: 'r1', places: 2 } } };
+    const drawing: ConversationCard = { ...changed, render: { renderer: 'core.changed-note', data: { ...at, record: 'r1', places: 2 } } };
     const undo = vi.fn(async () => undefined);
     const notes = { onChange: () => () => undefined };
     const drawn = (open: boolean, parts = 2): HTMLElement =>

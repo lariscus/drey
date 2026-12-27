@@ -5,10 +5,11 @@ import {
   firstLine,
   formatArguments,
   hiddenWriteEntries,
-  summarizeArguments,
 } from '../../../../shared/conversation';
 import type { ConversationCard, ConversationStepEntry, ConversationSteps, TranscriptTool } from '../../../../shared/plugin-api/renderer';
-import { readNote, stepIcon, stepKind, stepMeta, stepSummary, stepTarget, stepVerb, type Translate } from '../host';
+import { readsOwnTabs } from '../../../../shared/web-tab-tools';
+import { pageRows } from './page-steps';
+import { readNote, stepIcon, stepKind, stepMeta, stepSummary, stepSubject, stepVerb, type Translate } from '../host';
 
 /** A failed vault tool call goes back to the model as `Error: …` (ADR-0071). */
 const ERROR_RESULT = /^Error:\s*/;
@@ -17,7 +18,7 @@ const ERROR_RESULT = /^Error:\s*/;
 function callTool(t: Translate, entry: Extract<ChatToolEntry, { kind: 'call' }>, result: string | undefined): TranscriptTool {
   const failed = result !== undefined && ERROR_RESULT.test(result);
   const said = result === undefined ? undefined : firstLine(result.replace(ERROR_RESULT, ''));
-  const target = stepTarget(entry.arguments) ?? summarizeArguments(entry.arguments);
+  const target = stepSubject(entry.name, entry.arguments);
   const read = failed ? null : readNote(entry.name, entry.arguments, result);
   const meta = read?.meta ?? (failed ? null : stepMeta(t, entry.name, result)) ?? said;
   return {
@@ -51,7 +52,7 @@ export function turnSteps(t: Translate, turn: ChatNoteTurn, cards: Readonly<Reco
   const kinds: string[] = [];
   const written = turn.tool.some((entry) => entry.kind === 'written');
   // A change kept as a step has its line under the answer: its calls stay steps like any other.
-  const hidden = turn.tool.some((entry) => entry.kind === 'written' && entry.step === undefined && entry.record === undefined) ? hiddenWriteEntries(turn.tool) : new Set<number>();
+  const hidden = turn.tool.some((entry) => entry.kind === 'written' && entry.step === undefined && entry.record === undefined && entry.created !== true) ? hiddenWriteEntries(turn.tool) : new Set<number>();
   const paired = new Set<number>();
   turn.tool.forEach((entry, i) => {
     if (entry.kind === 'call') {
@@ -78,6 +79,12 @@ export function turnSteps(t: Translate, turn: ChatNoteTurn, cards: Readonly<Reco
     if (result?.kind === 'result') {
       paired.add(resultIndex);
     }
+    const page = turn.meta.pages?.find((one) => one.call === i);
+    if (page !== undefined) {
+      const last = callTool(t, entry, result?.kind === 'result' ? result.content : undefined);
+      inside.push(...pageRows(t, page, { args: entry.arguments, state: last.state, detail: last.detail }).map((tool) => ({ tool })));
+      return;
+    }
     const card = cards[i];
     inside.push(card !== undefined ? { card } : { tool: callTool(t, entry, result?.kind === 'result' ? result.content : undefined) });
   });
@@ -93,9 +100,12 @@ export function streamSteps(t: Translate, streaming: StreamingTurn): Conversatio
   if (streaming.tools.length === 0) {
     return null;
   }
-  const tools = streaming.tools.map((tool): TranscriptTool => {
-    const target = stepTarget(tool.argsJson) ?? summarizeArguments(tool.argsJson);
-    return { name: stepVerb(t, tool.name), icon: stepIcon(tool.name), state: tool.state, ...(target !== '' ? { target } : {}) };
+  const tools = streaming.tools.flatMap((tool): TranscriptTool[] => {
+    if (tool.page !== undefined) {
+      return pageRows(t, tool.page, { args: tool.argsJson, state: tool.state });
+    }
+    const target = stepSubject(tool.name, tool.argsJson);
+    return [{ name: stepVerb(t, tool.name), icon: stepIcon(tool.name), state: tool.state, ...(target !== '' ? { target } : {}) }];
   });
   return { label: stepSummary(t, streaming.tools.map((tool) => tool.name)), tools };
 }

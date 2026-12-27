@@ -20,20 +20,25 @@ interface Kept {
 
 type Drawings = Pick<DiagramChangesService, 'isOpen' | 'partsOf' | 'undo' | 'onDecided'>;
 
-function keptOf(data: ChangedNoteData, changes: ChangesService, drawings: Drawings, i18n: I18nService): Kept {
-  if (data.record === undefined) {
-    const range = { first: data.step, last: data.step };
-    return { icon: 'pencil', count: i18n.t('changes.bar.count_short', { count: data.places }), open: i18n.t('changes.line.open'), at: changes.noteOf(data.step), undo: (at) => changes.undo(at, range) };
+/** Null: the note is new, and there is no text before. */
+function keptOf(data: ChangedNoteData, changes: ChangesService, drawings: Drawings, i18n: I18nService): Kept | null {
+  if (data.step !== undefined) {
+    const { step, places } = data;
+    const range = { first: step, last: step };
+    return { icon: 'pencil', count: i18n.t('changes.bar.count_short', { count: places }), open: i18n.t('changes.line.open'), at: changes.noteOf(step), undo: (at) => changes.undo(at, range) };
   }
-  const { record } = data;
+  if (data.record === undefined) {
+    return null;
+  }
+  const { record, places } = data;
   const at = { vaultId: data.vaultId, path: data.path };
   const isOpen = drawings.isOpen(at, record);
   return {
     icon: 'shapes',
-    count: i18n.t('changes.line.drawing_count', { count: data.places }),
+    count: i18n.t('changes.line.drawing_count', { count: places }),
     open: i18n.t('changes.line.drawing'),
     // One record holds the changes of several answers.
-    ...((drawings.partsOf(at, record) ?? 0) > data.places ? { wider: i18n.t('changes.line.undo_wider') } : {}),
+    ...((drawings.partsOf(at, record) ?? 0) > places ? { wider: i18n.t('changes.line.undo_wider') } : {}),
     at: isOpen === undefined ? undefined : isOpen ? at : null,
     undo: () => drawings.undo(at, record),
   };
@@ -41,41 +46,55 @@ function keptOf(data: ChangedNoteData, changes: ChangesService, drawings: Drawin
 
 function dataOf(card: ConversationCard): ChangedNoteData {
   const data = card.render?.data as Partial<ChangedNoteData> | undefined;
-  if (typeof data?.vaultId !== 'string' || typeof data.path !== 'string' || typeof (data.step ?? data.record) !== 'string' || typeof data.places !== 'number') {
+  if (typeof data?.vaultId !== 'string' || typeof data.path !== 'string' || ((data.step ?? data.record) !== undefined && typeof data.places !== 'number')) {
     throw new Error(`card "${card.id}" names no changed note`);
   }
   return data as ChangedNoteData;
 }
 
-/** The line under an answer for one note it changed: a click opens the note, the arrow takes the change back. */
+function noteName(data: ChangedNoteData, path: string): string {
+  return data.name ?? path.split('/').pop() ?? path;
+}
+
+/** The part of the line that opens the note: its mark, its name and what became of it. */
+function openButton(note: { readonly mark: 'pencil' | 'shapes' | 'file-text'; readonly name: string; readonly title: string; readonly told: string }, open: () => void): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'changed-note-open';
+  button.title = note.title;
+  const [label, told] = [document.createElement('span'), document.createElement('span')];
+  label.className = 'changed-note-name';
+  label.textContent = note.name;
+  told.className = 'changed-note-count';
+  told.textContent = note.told;
+  button.append(createIconElement(note.mark), label, told);
+  button.addEventListener('click', open);
+  return button;
+}
+
+/** The line under an answer for one note it changed or made: a click opens the note, the arrow takes a change back. */
 export function changedNoteCard(changes: ChangesService, drawings: Drawings, i18n: I18nService): ConversationCardRenderer {
   return {
     id: CHANGED_NOTE_CARD,
     version: (card) => {
-      const { at, wider } = keptOf(dataOf(card), changes, drawings, i18n);
-      return at === undefined ? 'unknown' : at === null ? 'closed' : `${at.path}${wider ?? ''}`;
+      const kept = keptOf(dataOf(card), changes, drawings, i18n);
+      return kept?.at === undefined ? 'unknown' : kept.at === null ? 'closed' : `${kept.at.path}${kept.wider ?? ''}`;
     },
     draw: (card, context) => {
       const data = dataOf(card);
-      // The note may have another name since the answer was given.
-      const change = keptOf(data, changes, drawings, i18n);
-      const kept = change.at;
-      const at = kept ?? data;
       const node = document.createElement('div');
       node.className = 'changed-note';
-      const name = at.path.split('/').pop() ?? at.path;
-
-      const open = document.createElement('button');
-      open.type = 'button';
-      open.className = 'changed-note-open';
-      open.title = `${change.open}: ${at.path}`;
-      const [label, count] = [document.createElement('span'), document.createElement('span')];
-      label.className = 'changed-note-name';
-      label.textContent = name;
-      count.className = 'changed-note-count';
-      count.textContent = change.count;
-      open.append(createIconElement(change.icon), label, count);
-      open.addEventListener('click', () => changes.openNote(at));
+      // The note may have another name since the answer was given.
+      const change = keptOf(data, changes, drawings, i18n);
+      if (change === null) {
+        const { path } = data;
+        node.append(openButton({ mark: 'file-text', name: noteName(data, path), title: `${i18n.t('changes.line.open')}: ${path}`, told: i18n.t('changes.line.new') }, () => changes.openNote(data)));
+        return { node };
+      }
+      const kept = change.at;
+      const at = kept ?? data;
+      const name = noteName(data, at.path);
+      const open = openButton({ mark: change.icon, name, title: `${change.open}: ${at.path}`, told: change.count }, () => changes.openNote(at));
 
       const undo = document.createElement('button');
       undo.type = 'button';

@@ -19,7 +19,7 @@ const NO_TEXT = {
 
 /** @param {string} root the repository root */
 export function vendoredLicenses(root) {
-  return [drawio(root), conpty(root), three(root), fflate(root), gemoji(root), lucide(root), typescript(root)];
+  return [drawio(root), conpty(root), three(root), fflate(root), gemoji(root), lucide(root), typescript(root), pdfjs(root), insidePlaywright(root)];
 }
 
 /**
@@ -153,9 +153,22 @@ function lucide(root) {
   return entry('Lucide (icon path data)', 'vendored', 'ISC AND MIT', 'https://github.com/lucide-icons/lucide', null, textOf(root, 'scripts/licences/lucide.LICENSE.txt'));
 }
 
+/** Inside the program that reads PDFs (`scripts/bundle-pdf-program.mjs`); for the checkout itself it is only a tool. */
+function pdfjs(root) {
+  const { version, license } = jsonOf(root, 'node_modules/pdfjs-dist/package.json');
+  return entry('PDF.js (reads the text of PDFs)', version, license, 'https://github.com/mozilla/pdf.js', 'Mozilla Foundation', textOf(root, 'node_modules/pdfjs-dist/LICENSE').replace(/^\n+/, ''));
+}
+
 /** The compiler beside the reader of code (`scripts/bundle-code-facts.mjs`); for the checkout itself it is only a tool. */
 function typescript(root) {
   const { version, license } = jsonOf(root, 'node_modules/typescript/package.json');
   const texts = ['LICENSE.txt', 'ThirdPartyNoticeText.txt'].map((file) => textOf(root, `node_modules/typescript/${file}`).trim());
   return entry('TypeScript (reads code for the architecture facts)', version, license, 'https://github.com/microsoft/TypeScript', 'Microsoft Corporation', `${texts.join('\n\n')}\n`);
+}
+
+/** The packages whose code playwright-core carries inside its own files; it names them beside those files. */
+function insidePlaywright(root) {
+  const { version, license } = jsonOf(root, 'node_modules/playwright-core/package.json');
+  const texts = ['NOTICE', 'lib/utilsBundle.js.LICENSE', 'lib/serverRegistry.js.LICENSE'].map((file) => textOf(root, `node_modules/playwright-core/${file}`).trim());
+  return entry('Playwright notices (packages inside playwright-core)', version, license, 'https://github.com/microsoft/playwright', 'Microsoft Corporation', `${texts.join('\n\n')}\n`);
 }

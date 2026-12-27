@@ -46,6 +46,27 @@ function widgets(set: DecorationSet): { from: number; to: number; deco: Decorati
 
 const passThrough: LivePreviewConfig = { resolveImage: (url) => [url] };
 
+describe('the record of a chat that read text from others', () => {
+  const REMOTE = 'https://evil.example/?d=4812';
+  const BODY = `![a](${REMOTE})\n\n![b](plan.png)\n\n<p><img src="${REMOTE}"></p>\n\n${MERMAID}\n\nend`;
+  const drawn = (doc: string) => widgets(blockDecorations(state(doc), passThrough)).map(({ deco }) => deco.spec['widget'] as unknown);
+
+  it('loads no picture of the network and draws no diagram, and says why; a picture of the vault stays', () => {
+    const marked = drawn(`---\nkind: drey-chat\nreadForeign: ["x"]\n---\n\n${BODY}`);
+    const pictures = marked.filter((one) => one instanceof ImageWidget);
+    expect(pictures.map(({ srcs }) => srcs)).toEqual([[], ['plan.png']]);
+    expect(pictures[0]!.toDOM().textContent).toBe(`picture not loaded, chat with text from others: ${REMOTE}`);
+    expect(marked.some((one) => one instanceof MermaidWidget)).toBe(false);
+    expect(marked.filter((one) => one instanceof HtmlBlockWidget).map(({ html }) => html).join('')).not.toContain('evil.example');
+  });
+
+  it('and any other note is drawn as before', () => {
+    const others = drawn(`---\nkind: drey-chat\n---\n\n${BODY}`);
+    expect(others.filter((one) => one instanceof ImageWidget).map(({ srcs }) => srcs)).toEqual([[REMOTE], ['plan.png']]);
+    expect(others.some((one) => one instanceof MermaidWidget)).toBe(true);
+  });
+});
+
 describe('blockDecorations', () => {
   it('replaces a table the cursor is outside of with a rendered block widget', () => {
     const doc = `intro\n\n${TABLE}\n\nend`;

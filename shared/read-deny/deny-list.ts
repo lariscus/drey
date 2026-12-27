@@ -12,6 +12,7 @@
  * module keeps its answer's shape and the sentences the tools return.
  */
 import { ReadGate } from '../../packages/workspace/src/deny/read-gate';
+import { isPdfPath } from '../pdf-text';
 
 /** Why a path is refused: `secret` (a key or credential file), `binary`, or `outside` (a link that leaves its root). */
 export type DenyReason = 'secret' | 'binary' | 'outside';
@@ -36,20 +37,37 @@ export function deniedPath(path: string): DenyRefusal | null {
   }
 }
 
+/** {@link deniedPath} for a reader that takes the text out of a PDF: to it a PDF is no binary file. Every other rule stays. */
+export function deniedText(path: string): DenyRefusal | null {
+  const denied = deniedPath(path);
+  return denied?.reason === 'binary' && isPdfPath(path) ? null : denied;
+}
+
 /**
  * The refusal for a file whose real location was resolved: `resolved` is its
  * path relative to the same root after following every link, or null when it
  * lies outside the root. The link's own name and its target are both judged.
  */
 export function resolvedRefusal(path: string, resolved: string | null): DenyRefusal | null {
-  const own = deniedPath(path);
+  return linkRefusal(path, resolved, { own: deniedPath, target: deniedPath });
+}
+
+/** {@link resolvedRefusal} for the reader of {@link deniedText}; under another name than a PDF's a link to one stays a binary file. */
+export function resolvedTextRefusal(path: string, resolved: string | null): DenyRefusal | null {
+  return linkRefusal(path, resolved, { own: deniedText, target: isPdfPath(path) ? deniedText : deniedPath });
+}
+
+type Judge = (path: string) => DenyRefusal | null;
+
+function linkRefusal(path: string, resolved: string | null, judge: { readonly own: Judge; readonly target: Judge }): DenyRefusal | null {
+  const own = judge.own(path);
   if (own !== null) {
     return own;
   }
   if (resolved === null) {
     return { reason: 'outside', message: `Error: ${path} links to a place outside its folder and is never read.` };
   }
-  const target = deniedPath(resolved);
+  const target = judge.target(resolved);
   return target === null ? null : { reason: target.reason, message: `Error: ${path} links to ${resolved}, which is on the read deny list, and is never read.` };
 }
 

@@ -71,6 +71,17 @@
   opacity: 0.85;
 }
 
+/* What a program does in the tab: the one glyph with a colour of its own. */
+.favicon[data-tone='working'] {
+  color: var(--toggle-on);
+  opacity: 1;
+}
+
+.favicon[data-tone='needs-you'] {
+  color: var(--needs-you);
+  opacity: 1;
+}
+
 .pin {
   flex: none;
   margin-right: -2px;

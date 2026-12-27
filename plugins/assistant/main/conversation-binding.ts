@@ -7,10 +7,11 @@
  * failed or was cut from the note leaves it.
  * What a turn carries and what its earlier turns carried is judged at the read point by real path (`ReadJudge`).
  */
-import { HAND_OVER_BOUND, decideAccess, isClosed, type VaultAccess } from '../../../shared/vault-tools';
+import { HAND_OVER_BOUND, OWN_TABS_SOURCE, decideAccess, isClosed, type VaultAccess } from '../../../shared/vault-tools';
 import type { AskRequest } from '../shared/ask';
 import type { ChatNoteAttachment, ChatNoteTurn, ChatNoteView } from '../shared/chat-note.js';
-import { foreignOf, heldRefusal, judgeOne, judgeReplay, type ReadJudge, type ReadVerdict, type ReplayAccess } from './replay-access.js';
+import type { ErrandRefusalKey } from './errand-turn';
+import { foreignOf, heldRefusal, judgeOne, judgeReplay, type ReadJudge, type ReadVerdict, type ReplayAccess, type ReplayJudging } from './replay-access.js';
 
 /** The catalog's sentence a bound conversation's turn on a connection without the flag fails with. */
 export const BOUND_KEY = 'assistant.ask.bound';
@@ -26,8 +27,11 @@ export const UNCHECKED_KEY = 'assistant.ask.history_unchecked';
 /** Settings changed the connection while the turn was prepared: what it carries was judged for the one before. */
 export const CONNECTION_CHANGED_KEY = 'assistant.ask.connection_changed';
 
+/** A skill on the message is not there any more, not in use, or its folder is closed to the connection. */
+export const SKILL_AWAY_KEY = 'assistant.ask.skill_away';
+
 /** The catalog keys a turn is refused with before anything is sent. */
-export type AskRefusalKey = typeof BOUND_KEY | typeof UNCHECKED_KEY | typeof UNRECORDED_KEY | typeof FOREIGN_UNRECORDED_KEY | typeof CONNECTION_CHANGED_KEY;
+export type AskRefusalKey = typeof BOUND_KEY | typeof UNCHECKED_KEY | typeof UNRECORDED_KEY | typeof FOREIGN_UNRECORDED_KEY | typeof CONNECTION_CHANGED_KEY | typeof SKILL_AWAY_KEY | ErrandRefusalKey;
 
 /** Point 9 of the access review: the refusal of `build` in a bound conversation — to the model (Pia's too). */
 export const BUILD_BOUND = HAND_OVER_BOUND;
@@ -107,7 +111,7 @@ export interface TurnBinding {
   readonly foreign: readonly string[];
 }
 
-export interface BindTurnInput {
+export interface BindTurnInput extends Pick<ReplayJudging, 'vaults' | 'templateAt'> {
   readonly asked: AskRequest;
   readonly earlier: readonly ChatNoteTurn[];
   readonly mayReadPrivate: boolean;
@@ -127,7 +131,7 @@ export interface BindTurnInput {
  */
 export async function bindTurn(input: BindTurnInput): Promise<TurnBinding> {
   const { asked, mayReadPrivate, unreadable, activeVaultId } = input;
-  const held = await judgeReplay(input.earlier, input.judge, { activeVaultId, mayReadPrivate });
+  const held = await judgeReplay(input.earlier, input.judge, { activeVaultId, mayReadPrivate, vaults: input.vaults, templateAt: input.templateAt });
   const refusal = heldRefusal(held, mayReadPrivate, unreadable);
   const refused = refusal === 'bound' ? BOUND_KEY : refusal === 'unchecked' ? UNCHECKED_KEY : null;
   const excluding = unreadable && !mayReadPrivate ? 'all' : input.gate;
@@ -138,9 +142,12 @@ export async function bindTurn(input: BindTurnInput): Promise<TurnBinding> {
   const carried = await judgeCarried(request, input.judge, activeVaultId, mayReadPrivate);
   const readPrivate = unreadable && mayReadPrivate ? carriesVaultFile(request) : carried.some((verdict) => verdict.private);
   // Marks that cannot be read say nothing about a file, so what is carried then counts by its own name.
-  const foreign = unreadable ? carriedFiles(request, activeVaultId).map(({ path }) => path) : foreignOf(carried);
+  const foreign = unreadable ? withOwnTabs(carriedFiles(request, activeVaultId).map(({ path }) => path)) : foreignOf(carried);
   return { refusal: null, request, held, readPrivate: held.private || readPrivate, foreign: [...held.foreign, ...foreign, ...(request.foreign ?? [])] };
 }
+
+/** Nor whether one of them is the record of a conversation that read the owner's tabs. */
+const withOwnTabs = (paths: readonly string[]): readonly string[] => (paths.length === 0 ? paths : [...paths, OWN_TABS_SOURCE]);
 
 /**
  * req-817 (decision 8): the ask without the files the lists close to this reader — the attached note, the

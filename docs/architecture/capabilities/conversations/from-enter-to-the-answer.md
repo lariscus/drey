@@ -89,7 +89,7 @@ The Assistant is shown in the panel through a target as well. But this target ta
 
 ### The model calls tools
 
-The Assistant, Pia over a model connection and Blender share one loop, `runToolLoop`. (Claude Code runs its own loop, inside its own program.) It works like this: the model asks for a tool, Drey runs it, the result goes back, and the model goes on until it answers. Only tools that were offered for this turn run, one after the other. An error comes back to the model as text, so it can try something else. If a model has worked with tools and then says nothing, it is asked once for its answer. You can limit the rounds of the Assistant in Settings. After the last one it has to answer with what it has. Pia has no such limit. Drey only refuses a call that has already brought the same result twice.
+The Assistant, Pia over a model connection and Blender share one loop, `runToolLoop`. (Claude Code runs its own loop, inside its own program.) It works like this: the model asks for a tool, Drey runs it, the result goes back, and the model goes on until it answers. Only tools that were offered for this turn run, one after the other. An error comes back to the model as text, so it can try something else. If a model has worked with tools and then says nothing, it is asked once for its answer. You can limit the rounds of the Assistant in Settings. After the last one it has to answer with what it has, and *Continue* under the answer goes on. Pia has no such limit. Drey only refuses a call that has already brought the same result twice.
 
 ## You type on, or press Stop
 

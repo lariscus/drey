@@ -30,12 +30,12 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe(): void { return; } disconnect(): void { return; } });
   const none = (): void => undefined;
   const ports = {
-    create: none, destroy: none, setBounds: none, navigate: none, goBack: none, goForward: none, reload: none, stop: none, find: none, stopFind: none, point: none,
+    create: none, destroy: none, setBounds: none, navigate: none, goBack: none, goForward: none, reload: none, stop: none, find: none, stopFind: none, point: none, assistant: none,
     setVisible: ({ visible }) => (shown = visible),
   } as BrowserPorts;
   receivers = [];
   pointing = new PointingStore(ports, { receivers: () => receivers, onReceiversChange: () => none, send: () => Promise.resolve({ taken: false, reason: '' }) }, i18n);
-  store = createBrowserStore(ports, { openDoc: none, renameDoc: none, newTabTitle: 'New tab' });
+  store = createBrowserStore(ports, { openDoc: none, closeDoc: none, renameDoc: none, newTabTitle: 'New tab' });
   store.openTab('https://nowhere.invalid');
   host = document.createElement('div');
   document.body.append(host);
@@ -52,10 +52,10 @@ describe('a restored tab', () => {
     const calls: string[] = [];
     const none = (): void => undefined;
     const ports = {
-      create: ({ url }) => calls.push(`create ${url}`), destroy: none, setBounds: none, navigate: none, goBack: none, goForward: none, reload: none, stop: none, find: none, stopFind: none, point: none,
+      create: ({ url }) => calls.push(`create ${url}`), destroy: none, setBounds: none, navigate: none, goBack: none, goForward: none, reload: none, stop: none, find: none, stopFind: none, point: none, assistant: none,
       setVisible: ({ visible }) => calls.push(`visible ${visible}`),
     } as BrowserPorts;
-    const restored = createBrowserStore(ports, { openDoc: none, renameDoc: none, newTabTitle: 'New tab' });
+    const restored = createBrowserStore(ports, { openDoc: none, closeDoc: none, renameDoc: none, newTabTitle: 'New tab' });
     restored.restoreTab('browser://7', 'https://example.com/');
     expect(calls).toEqual([]);
 
@@ -167,5 +167,70 @@ describe('a tab without a page to show', () => {
     say({ kind: 'find-requested' });
     expect(host.querySelector<HTMLElement>('.drey-browser-findbar')!.hidden).toBe(false);
     expect(document.activeElement).toBe(host.querySelector('.drey-browser-find-input'));
+  });
+});
+
+describe("the toolbar of the Assistant's tab", () => {
+  const AT = 'browser://assistant-a1';
+  const asked: unknown[] = [];
+  let bar: HTMLElement;
+  let close: () => void;
+  const button = (title: string): HTMLButtonElement => bar.querySelector<HTMLButtonElement>(`button[title="${title}"]`)!;
+  const state = (value: string): void => store.reduce({ tabId: AT, kind: 'assistant', state: value } as BrowserEvent);
+  const visit = (): void => store.reduce({ tabId: AT, kind: 'did-navigate', url: 'https://ferries.example/fares', canGoBack: true, canGoForward: false } as BrowserEvent);
+
+  beforeEach(() => {
+    asked.length = 0;
+    const none = (): void => undefined;
+    const ports = {
+      create: none, destroy: none, setBounds: none, navigate: (args) => asked.push(args), goBack: none, goForward: none, reload: none, stop: none, find: none, stopFind: none, point: none, setVisible: none,
+      assistant: (args) => asked.push(args),
+    } as BrowserPorts;
+    receivers = [{ id: 'a', label: 'A' }];
+    store = createBrowserStore(ports, { openDoc: none, closeDoc: none, renameDoc: none, newTabTitle: 'New tab' });
+    store.showAssistantTab(AT);
+    bar = document.createElement('div');
+    document.body.append(bar);
+    close = mountBrowserTab(bar, AT, store, ports, i18n, pointing).cleanup;
+    visit();
+  });
+  afterEach(() => {
+    close();
+    bar.remove();
+  });
+
+  it('only lets him stop it while it reads', () => {
+    state('reading');
+    expect(bar.querySelector('.drey-browser-sign')?.textContent).toBe('Assistant is reading');
+    expect([button('Back').disabled, button('Reload').disabled, button('Nothing here waits for you').disabled, button('The Assistant is using this page').disabled]).toEqual([true, true, true, true]);
+    const address = bar.querySelector<HTMLInputElement>('.drey-browser-address')!;
+    address.value = 'elsewhere.example';
+    address.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(asked).toEqual([]);
+    button('Stop the Assistant').click();
+    expect(asked).toEqual([{ tabId: AT, action: 'stop' }]);
+  });
+
+  it('waits for his press once the page needs him, and gives him the page', () => {
+    state('waiting');
+    expect(bar.querySelector('.drey-browser-sign')?.textContent).toBe('This page needs you');
+    expect([button('Back').disabled, button('Reload').disabled]).toEqual([false, false]);
+    button('Done, let the Assistant continue').click();
+    expect(asked).toEqual([{ tabId: AT, action: 'continue' }]);
+  });
+
+  it('is his to use when the work is over', () => {
+    state('reading');
+    state('quiet');
+    expect([button('Nothing here waits for you').disabled, button('The Assistant is not working here').disabled, button('Point at an element').disabled]).toEqual([true, true, false]);
+  });
+
+  it('has no such part in a tab of his own', () => {
+    expect([...host.querySelectorAll<HTMLElement>('.drey-browser-sign, button[title="Stop the Assistant"]')].every((node) => node.hidden)).toBe(true);
+  });
+
+  it.each([['local', 'on this computer or its network'], ['gate', 'nothing was loaded'], ['proxy', 'through a proxy']])('says why nothing was loaded: %s', (reason, words) => {
+    store.reduce({ tabId: AT, kind: 'failed', url: 'http://router/', reason });
+    expect(bar.querySelector('.drey-browser-crashed')?.textContent).toContain(words);
   });
 });

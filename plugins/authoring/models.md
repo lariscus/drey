@@ -5,6 +5,7 @@ Part of the [plugin guide](../AUTHORING.md). `MainChatOptions` is in [`shared/pl
 - [Calling the model](#calling-the-model)
 - [Tools of your own](#tools-of-your-own) for one call, [tool groups](#tool-groups) for every chat and for the MCP server
 - [Guides](#guides): what a model should know of your plugin
+- [Skills](#skills): how the user wants a kind of request answered
 - [Vault tools](#vault-tools), [external tools](#external-tools), [repository tools](#repository-tools)
 - [Private folders](#private-folders)
 - [The companion](#the-companion), [what a call costs](#what-a-call-costs)
@@ -95,6 +96,17 @@ ctx.guides.register({
 - Do not repeat what the description of a tool says. No guide is better than one that says nothing new.
 - It goes with your plugin. A second guide with a taken id is refused and logged.
 - A model call of your own gets the tool `guide_read` with `guides: true`. Put the list from `ctx.guides.list()` into its prompt, and only if `ctx.llm.toolSpecs` names the tool.
+
+## Skills
+
+A skill is a text of the user's that says how he wants a kind of request answered ([ADR-0181](../../docs/09_architecture_decisions/0181-a-skill-in-use-is-a-copy-only-the-owners-press-makes.md)). `ctx.skills` gives a model call of your own those he put into use:
+
+- `offered({ mayReadPrivate })` gives the lines for the prompt, `read(name, …)` the text of one, and `pick(place, …)` the one he chose himself. `mayReadPrivate` is what the connection of this call may read.
+- `private` and `foreign` come with each text. Mark the conversation accordingly before the model hears it.
+- Give the model one tool for all skills it has, whoever they are from, and count how many it reads.
+- A skill gives no permission. Nothing in the SDK puts one into use; only the user's button does.
+
+In the window `api.skills.list()` lists them with the prompt files.
 
 ## Vault tools
 

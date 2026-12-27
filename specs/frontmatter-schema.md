@@ -260,12 +260,13 @@ sections are heading texts, `""` for the text before the first heading). Where t
 text before is kept as a step (ADR-0174), the entry also carries `"vault"`, `"step"` (the step's id) and `"places"` (how
 many places the program counted), `sections` is empty, and there is one entry per changed note: the line under the answer
 that names the note and takes the step back. For a draw.io drawing `"record"` stands in place of `"step"`: the id of the
-change record beside the drawing. A report the model handed over with `file_report` is
+change record beside the drawing. For a note that is new with the turn the entry carries `"vault"` and `"created":true`; `"name"` is what the line calls the file where its
+file name says nothing (a skill's `SKILL.md`). A report the model handed over with `file_report` is
 `{"report":{"id":…,"vault":…,"path":…,"state":"open","text":…}}`: `path` is the place the model suggests, `text` the
 report, which is nowhere else until the owner says where it goes. Filed, the line is rewritten to `"state":"filed"` with the
 note's `vault` and `path` and without `text`; kept in the chat, to `"state":"kept"`, and the text stands in the answer.
 An answer the owner saved as a note carries such a filed line too. The written entry
-is not replayed to the model — only metadata, never the diff. An owner's turn with attachments carries `"attachmentVaults":{"<path>":"<vault id>"}` in its meta comment (ADR-0141): the vault main read each attached file in, so a replay judges and reads that same file again; an attachment without an entry (a turn from before) is read in the active vault, never in another one. An owner's turn on a concept note may carry `"lessons":[{"text":…,"from":…}]` in the same comment (ADR-0166): what earlier work learned, as it stood in the prompt of this turn (one line each, at most 200 characters, `from` as the chat shows it). It is written where the lines differ from the ones recorded before it in the chat, `[]` where there are none any more, and is not replayed. (The user turn's
+is not replayed to the model — only metadata, never the diff. An owner's turn with attachments carries `"attachmentVaults":{"<path>":"<vault id>"}` in its meta comment (ADR-0141): the vault main read each attached file in, so a replay judges and reads that same file again; an attachment without an entry (a turn from before) is read in the active vault, never in another one. A turn with skills (ADR-0181) carries `"skills":[{"name":…,"vaultId":…,"path":…}]` in the same comment: on an owner's turn those he put on the message, on an answer every one whose text the model was given; `"draft":true` marks one tried before it was in use. The text of a skill he put on a message is not in the chat; one the model read stands in the answer's tool entry, like every tool result. Both are judged again where the file lies now before anything of them is sent again, and so is every tool entry that holds text of a vault's file (`vault_read`, `vault_search`, a listing with headings, comments, changes, tasks, templates). An owner's turn on a concept note may carry `"lessons":[{"text":…,"from":…}]` in the same comment (ADR-0166): what earlier work learned, as it stood in the prompt of this turn (one line each, at most 200 characters, `from` as the chat shows it). It is written where the lines differ from the ones recorded before it in the chat, `[]` where there are none any more, and is not replayed. (The user turn's
 `{"hand":…}` line of an old turn is
 ignored on read.) An
 assistant turn whose model reasoned openly holds that reasoning
@@ -477,12 +478,19 @@ git-ignored. Its format is specified with Crew.
   `templates/daily.md`).
   Excluded from the tag index and tag search.
 - The prompts folder (`templates.promptsDir`, a field in Settings → Workspace;
-  default `templates/prompts/`) — the Assistant's prompts:
+  default `templates/prompts/`): the owner's skills and the Assistant's prompt files, of the notes folder and of the
+  open workspace's main folder. A prompt file is any `.md` that is no skill and lies in no skill's folder:
   `# Titel`, `> Beschreibung`, then the prompt body (no placeholder
   substitution). `/` at the start of the Assistant's composer lists them; a pick puts
   the body in the composer, sent only when the owner sends. It may sit inside the templates
   folder or anywhere else; it is never listed as templates and, wherever
   it lives, excluded from the tag and task indexes.
+- `<prompts folder>/<slug>/SKILL.md`, exactly one folder deep, is a **skill** (ADR-0181). Frontmatter: `description:` says
+  for which requests it is used (one line; with the name at most 200 characters go to a model), `name:` is the slug. The
+  skill is called by the first `# ` heading, else `name:`, else its folder. The text below the frontmatter is what a
+  model gets. Every other key, `allowed-tools` included, is kept and never read, and other files in the folder have no
+  effect. The file is the draft: what is in use is a copy in Drey's own data on this computer (`skills/` in its data
+  folder), which no vault holds. Read by `shared/skills/skill-text.ts`, written by `shared/skills/new-skill.ts`.
 - Neither folder is created up front: a folder appears when its first
   file is written (`daily.md` on the first daily note, `entry.md` from
   Settings → Daily notes, or by the user).

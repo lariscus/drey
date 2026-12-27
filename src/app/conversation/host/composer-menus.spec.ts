@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import * as autocomplete from '@codemirror/autocomplete';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import type { ComposerContext, ConversationTarget } from '../../../../shared/plugin-api/renderer';
+import type { ComposerContext, ConversationTarget, SlashSection } from '../../../../shared/plugin-api/renderer';
 import { mount, settle, withResizeObserver } from './composer-fixtures';
 
 /** The composer's `+`, `/` and model menus ask about the conversation on screen (req-880, req-881), from the Assistant's spec (req-940). */
@@ -33,6 +33,24 @@ describe("the composer's menus and the conversation on screen", () => {
     autocomplete.startCompletion(c.editor);
     await first; // CodeMirror asks its sources after its own short delay
     expect(asked[0]).toEqual({ query: 'fi', context: onScreen });
+  });
+
+  it('Enter on a /word whose list is still on its way takes its entry when it is there, and sends nothing', async () => {
+    let answer: (sections: SlashSection[]) => void = () => undefined;
+    let heard: () => void = () => undefined;
+    const asked = new Promise<void>((resolve) => (heard = resolve));
+    const slash = (): Promise<SlashSection[]> => (heard(), new Promise((resolve) => (answer = resolve)));
+    const c = mount(chat, { api: { conversations: { slash } } });
+    destroy = () => c.composer.destroy();
+    c.editor.dispatch({ changes: { from: 0, insert: '/holi' }, selection: { anchor: 5 }, userEvent: 'input.type' });
+    const enter = (): void => void c.editor.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, cancelable: true }));
+    enter(); // before the list was even asked for
+    await asked;
+    enter();
+    const taken = new Promise<void>((resolve) => answer([{ source: 's', label: 'Skills', items: [{ label: 'Holiday planning', run: resolve }] }]));
+    await taken;
+    expect(c.sends).toEqual([]);
+    expect(c.editor.state.doc.toString()).toBe('');
   });
 
   it('the model menu is read for it, and for the next chat once he moves there', () => {

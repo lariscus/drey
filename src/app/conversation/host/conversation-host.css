@@ -110,6 +110,13 @@
   cursor: pointer;
 }
 
+/* A link can carry what the chat read; its label would hide that. */
+.assistant-thread .is-full-addresses .chat-link-address::before {
+  color: var(--text-4);
+  content: ' (' attr(data-address) ')';
+  overflow-wrap: anywhere;
+}
+
 .assistant-thread .chat-link:hover {
   color: var(--accent-hover);
   text-decoration: underline;
@@ -1123,7 +1130,7 @@ input.assistant-picker-input {
 
 .target-card-decided {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   font-size: var(--fs-text);
   line-height: 20px;
@@ -1132,6 +1139,13 @@ input.assistant-picker-input {
 
 .target-card-decided > svg {
   flex: none;
+  height: 20px;
+}
+
+/* A second line, such as the site under the title of a page. */
+.target-card-decided-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .target-card-decided[data-icon='check'] > svg {
@@ -1232,6 +1246,31 @@ input.assistant-picker-input {
 
 .usage-record .usage-key {
   color: var(--text-4);
+}
+
+.usage-record .usage-skill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: var(--space-2);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.usage-record .usage-skill:hover {
+  color: var(--accent-hover);
+}
+
+.usage-record .usage-skill:active {
+  color: var(--accent-press);
+}
+
+.usage-record .usage-skill > span {
+  text-decoration: underline;
 }
 
 .usage-record.turn-record {
@@ -1458,6 +1497,57 @@ input.assistant-picker-input {
   border: 0;
   border-radius: var(--radius-card);
   background: var(--fill);
+}
+
+/* Somebody dictates (ADR-0182): the edge, the microphone and the bars, only while the microphone is on. */
+.assistant-composer .composer-box.listens {
+  box-shadow: 0 0 0 1px var(--toggle-on) inset;
+}
+
+.assistant-composer .composer-meta .icon-btn.mic.on {
+  color: var(--toggle-on);
+}
+
+.assistant-composer .composer-meta .icon-btn.mic.missing {
+  opacity: 0.4;
+}
+
+.assistant-composer .meta-spacer.has-level {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 26px;
+  padding-right: var(--space-1);
+  box-sizing: border-box;
+}
+
+/* Read out, not seen. */
+.assistant-composer .listen-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.assistant-composer .listen-level {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 18px;
+  height: 18px;
+}
+
+.assistant-composer .listen-level[hidden] {
+  display: none;
+}
+
+.assistant-composer .listen-level i {
+  width: 2px;
+  height: calc(2px + 15px * var(--level, 0) * var(--share));
+  border-radius: 999px;
+  background: var(--toggle-on);
+  transition: height 100ms linear;
 }
 
 .assistant-composer .composer-box.is-accent,

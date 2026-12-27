@@ -48,6 +48,7 @@ import type { BudgetIpc } from './ipc/budget';
 import type { ServiceIpc } from './ipc/service';
 import type { ConversationIpc } from './ipc/conversation';
 import type { ChangeStepsIpc } from './ipc/change-steps';
+import type { SkillsIpc } from './ipc/skills';
 import type { NotesIpc } from './ipc/notes';
 import type { PluginsIpc } from './ipc/plugins';
 import type { ReviewIpc } from './ipc/review';
@@ -65,6 +66,7 @@ export type * from './ipc/app';
 export type * from './ipc/vault';
 export type * from './ipc/notes';
 export type * from './ipc/change-steps';
+export type * from './ipc/skills';
 export type * from './ipc/llm';
 export type * from './ipc/tags';
 export type * from './ipc/topic-page';
@@ -98,6 +100,7 @@ export interface DreyApi
     VaultIpc,
     NotesIpc,
     ChangeStepsIpc,
+    SkillsIpc,
     LlmIpc,
     TagsIpc,
     TopicIpc,

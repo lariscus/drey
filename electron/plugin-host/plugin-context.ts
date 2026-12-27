@@ -6,9 +6,11 @@
  * registries (`app`, `save`, `search`, `tasks`, `ipc`, `config`) stay in
  * `PluginHost.buildContext`.
  */
-import type { MainPluginContext, MarkdownListOptions, Unsubscribe, VaultChangeEvent } from '../../shared/plugin-api';
+import type { MainChatOptions, MainPluginContext, MarkdownListOptions, Unsubscribe, VaultChangeEvent } from '../../shared/plugin-api';
 import { canCarryReview, companionSignature, countThreadsAwaiting, MrsfSidecar, waitingProposals } from '../../shared/review';
 import { NoteSweeper } from '../note-sweeper';
+import { DEFAULT_MAX_OUTPUT_TOKENS, knownContextWindow, type LlmConfig } from '../../shared/app-config';
+import type { ContextRoom } from '../../shared/llm';
 import { i18n } from '../../shared/i18n';
 import { perfTrace } from '../perf-trace';
 import { entryExistsIn, guardInsideOnly, landingRefusal, linkedIn } from '../mcp';
@@ -175,7 +177,7 @@ export function buildVaultContext(
     announceFileChanges: (changes) =>
       deps.vaultAnnouncer()?.announceOutsideVaults({ changedPaths: changes.changedPaths, deletedPaths: changes.deletedPaths ?? [] }),
     saveAsset: (bytes, ext, noteRelPath, opts) =>
-      vaultManager.saveAsset(bytes, ext, noteRelPath, opts?.vaultId),
+      vaultManager.saveAsset(bytes, ext, noteRelPath, opts?.vaultId, opts?.name),
     list: (opts) => perfTrace.trace(`plugin:${pluginId}`, 'vault.list', () => vaultManager.listFiles(opts?.vaultId)),
     listMarkdownFiles: (opts) =>
       perfTrace.trace(`plugin:${pluginId}`, 'vault.listMarkdownFiles', async () =>
@@ -222,6 +224,12 @@ export function buildVaultContext(
 }
 
 
+/** The model's context window for the call's tool loop, where it is known. */
+function loopRoom(llm: LlmConfig, options: MainChatOptions | undefined): { readonly room?: ContextRoom } {
+  const contextTokens = knownContextWindow(llm, options?.model?.trim() || llm.model);
+  return contextTokens === null ? {} : { room: { contextTokens, replyTokens: options?.maxOutputTokens ?? llm.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS } };
+}
+
 /** `ctx.llm`: the provider router, with the tool sets a call opts into merged in. */
 export function buildLlmContext(
   deps: Pick<
@@ -264,6 +272,7 @@ export function buildLlmContext(
                 tools: [...tools.merged],
                 onToolCall: tools.run,
                 maxToolRounds: tools.maxToolRounds,
+                ...loopRoom(appConfig.get().llm, options),
                 ...(options?.finalTools !== undefined ? { finalTools: options.finalTools } : {}),
                 ...(options?.onToolEvent !== undefined ? { onToolEvent: options.onToolEvent } : {}),
               }),

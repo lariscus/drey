@@ -17,8 +17,9 @@ import { drawingChanges } from './drawing-args';
 import { assertReadableSize, drawingVault } from './drawing-vault';
 import type { ScopedVault } from './scope';
 import { fail, ok, refuse, type McpToolResult } from './types';
-import { commit, ruleFor } from './write-commit';
+import { commit } from './write-commit';
 import { refuseCommentFile, refuseProtected, refuseReadOnly, refuseUngranted, WRITES_OFF, type WriteContext } from './write-context';
+import { ruleFor } from './write-rule';
 
 type Args = Record<string, unknown>;
 interface At {

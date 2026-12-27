@@ -133,6 +133,8 @@ export interface AskMessageParts {
    * her last turn asked none. Rides this call's message only.
    */
   readonly questions?: string | null;
+  /** ADR-0181: the texts of the skills he put on the message (`skillsBlock`); the history keeps them. */
+  readonly skills?: string;
 }
 
 /**
@@ -143,6 +145,10 @@ export interface AskMessageParts {
 const ASKED_AGAIN =
   'SENT AGAIN: the owner turned the web on and sent the question above a second time. What your last answer already did (a change in a note, a comment, a build) stands: do not do it again, do only what was missing.';
 
+/** *Continue* below an answer that ran out of tool rounds. */
+const GO_ON =
+  'GO ON: the tool rounds of your last answer were used up before the work was done, and the owner pressed Continue. Go on from there with a new budget: do what is still open and finish the answer. What you already changed stands: do not do it again. Older tool results are shortened in the history; read again what you need. Answer in the language of the conversation.';
+
 export function buildAskUserMessage(request: AskRequest, extras: AskMessageParts = {}): string {
   const naming = extras.naming ?? CARRIED;
   const parts = [`INSTRUCTION / QUESTION:\n${request.question.trim()}`];
@@ -152,6 +158,12 @@ export function buildAskUserMessage(request: AskRequest, extras: AskMessageParts
   }
   if (request.again === true) {
     parts.push(ASKED_AGAIN);
+  }
+  if (extras.skills !== undefined && extras.skills !== '') {
+    parts.push(extras.skills);
+  }
+  if (request.goOn === true) {
+    parts.push(GO_ON);
   }
   // req-699: the owner's reply in a comment thread — the thread and what he rejected, placed right after the question.
   // An answer in that thread, not a review (prompt review F-2): the review rule does not ride this call.

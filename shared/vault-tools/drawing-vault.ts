@@ -25,7 +25,10 @@ export function drawingVault(vault: ToolVault, settle: OpenDocs['settle']): Tool
       if (!isPng(path) || vault.readBytes === undefined) {
         return vault.readFile(path, vaultId);
       }
-      read = await vault.readBytes(path, active(vaultId));
+      read = await vault.readBytes(path, active(vaultId), MAX_FILE_CHARS);
+      if (read === null) {
+        throw new DrawingError('too-large');
+      }
       // No time: the write asks for the very bytes that were read.
       return { content: pngToText(read), modifiedMs: 0 };
     },

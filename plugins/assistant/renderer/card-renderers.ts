@@ -15,12 +15,14 @@
 import type { ConversationCard, ConversationCardContext, ConversationCardDrawn, ConversationCardRenderer, DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import type { ChatNoteTurn } from '../shared/chat-note.js';
 import { cardData } from './card-data.js';
+import { pageCardRenderer, PAGE_RENDERER } from './page-card.js';
 import { createCardRows } from './card-rows.js';
 import { createQuestionCards, type QuestionSink } from './chat-questions.js';
 import { leftCardRenderer, LEFT_RENDERER } from './left-card.js';
 import { taskListNode } from './task-block.js';
 import { REPORT_RENDERER, type ReportCards } from './report-card.js';
 import { createViewCards } from './view-card.js';
+import { GO_ON_RENDERER, goOnCardRenderer } from './go-on-card.js';
 import { webCardRenderer, WEB_RENDERER, type WebSwitch } from './web-card.js';
 import { MODEL_CHAT } from '../shared/ask.js';
 
@@ -39,6 +41,8 @@ export const CARD_RENDERER = {
   question: 'assistant.question',
   send: 'assistant.question-send',
   web: WEB_RENDERER,
+  page: PAGE_RENDERER,
+  goOn: GO_ON_RENDERER,
   left: LEFT_RENDERER,
   report: REPORT_RENDERER,
 } as const;
@@ -186,6 +190,8 @@ export function assistantCardRenderers(api: DreyPluginApi, web: WebSwitch, repor
       },
     },
     webCardRenderer(api, DRAWN_TARGETS, web),
+    pageCardRenderer(api, DRAWN_TARGETS),
+    goOnCardRenderer(api, DRAWN_TARGETS),
     leftCardRenderer(api, DRAWN_TARGETS),
     reports.renderer(DRAWN_TARGETS),
   ];

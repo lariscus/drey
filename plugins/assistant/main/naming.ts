@@ -4,8 +4,9 @@
  * included. Everything else rides with its text: a short one, a call without tools, a tab that was never saved, a file outside the vaults or of a vault out of reach, and the
  * document of a review pass, whose order is about all of it. Decided per call, for a model may turn out to take no tools.
  */
-import { readableByName, readablePath, ridesAlong } from '../../../shared/conversation';
+import { readableByName, readablePath, ridesAlong, type RefusedAttachment } from '../../../shared/conversation';
 import { drawingFormat } from '../../../shared/drawing/drawing-file';
+import { isPdfPath } from '../../../shared/pdf-text';
 import type { LlmChatResult, ToolSpec } from '../../../shared/llm';
 import type { AskFile, AskRequest } from '../shared/ask';
 import type { SystemPromptInput } from './system-prompt';
@@ -42,13 +43,24 @@ export function namingOf({ withTools, offered, document, request, vaults }: Nami
     typeof vaultId === 'string' && vaults.includes(vaultId) && readableByName(path) ? readablePath(path, vaults.length > 1 ? vaultId : null) : null;
   const names = request.extraFiles.map((file) => label(file.path, file.vaultId));
   // The document stands first; whether it is named itself is said with the system prompt, which words it.
-  const [, ...rides] = ridesAlong([request.note?.body ?? null, ...request.extraFiles.map((file, index) => (names[index] === null ? null : file.body))]);
+  const [, ...rides] = ridesAlong([request.note?.body ?? null, ...request.extraFiles.map((file, index) => (names[index] === null ? null : file.body))], [request.note?.path ?? '', ...request.extraFiles.map((file) => file.path)]);
   return { document: document?.named === true, files: names.map((name, index) => (rides[index] === true ? null : name)), label };
+}
+
+/** The request as its model gets it: without the PDFs it has no tool to open, which only their line would name. */
+export function withoutUnread<R extends Pick<AskRequest, 'extraFiles'>>(request: R, naming: Naming): { readonly request: R; readonly naming: Naming; readonly refused: readonly RefusedAttachment[] } {
+  const kept = request.extraFiles.map((file, index) => !isPdfPath(file.path) || typeof naming.files[index] === 'string');
+  const extraFiles = request.extraFiles.filter((_, index) => kept[index]);
+  return {
+    request: extraFiles.length === request.extraFiles.length ? request : { ...request, extraFiles },
+    naming: { ...naming, files: naming.files.filter((_, index) => kept[index]) },
+    refused: request.extraFiles.flatMap(({ path }, index) => (kept[index] === true ? [] : [{ path, reason: 'unsupported' }])),
+  };
 }
 
 /** Whether a call that offers `vault_read` names the open document: a note of a vault, too long to ride along, or a drawing. */
 export function documentNamed(note: AskFile, inVault: boolean): boolean {
-  return inVault && readableByName(note.path) && (drawingFormat(note.path) !== null || ridesAlong([note.body])[0] === false);
+  return inVault && readableByName(note.path) && (drawingFormat(note.path) !== null || ridesAlong([note.body], [note.path])[0] === false);
 }
 
 /** Whether the model read the file in this turn: a `vault_read` of its path that was answered with text. */

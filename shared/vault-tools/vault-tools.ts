@@ -34,6 +34,7 @@ import {
   READ_TOOLS,
   TASKS_LIST,
   UNTAGGED_READ_TOOLS,
+  forPdf,
   VAULT_EDIT,
   VAULT_READ,
   VAULT_WRITE,
@@ -64,6 +65,8 @@ import {
   VaultToolDeps,
   VaultWriteRule,
 } from './types';
+import { pdfPort } from './read-pdf';
+import { ERRAND_WRITE, errandWrite, IN_AN_ERRAND } from './errand';
 import { vaultDelete, vaultMove } from './move';
 import { checkMove, type MoveCheck } from './move-check';
 import { filingFolders, filingState, filingUnsaved, type FilingContext } from './filing';
@@ -88,12 +91,12 @@ function bound(result: McpToolResult, scope: ToolScope): McpToolResult {
 }
 
 /** Every name the vault set uses, offered to a caller or not: no plugin's tool may take one of them. */
-export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_TOOLS, VAULT_PROPOSE, TASKS_LIST].map((tool) => tool.name));
+export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_TOOLS, VAULT_PROPOSE, ERRAND_WRITE, TASKS_LIST].map((tool) => tool.name));
 
 /** The tools that read and write a file as text. */
 const TEXT_TOOLS: ReadonlySet<string> = new Set(['vault_read', 'vault_edit', 'vault_write', 'vault_propose']);
 
-const CHANGING: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_WRITE_TOOLS, VAULT_PROPOSE].map((tool) => tool.name));
+const CHANGING: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_WRITE_TOOLS, VAULT_PROPOSE, ERRAND_WRITE].map((tool) => tool.name));
 
 export class VaultTools {
   constructor(private readonly deps: VaultToolDeps) {}
@@ -118,24 +121,35 @@ export class VaultTools {
     const ownFiles = scope.files.length > 0;
     // Without the draw.io editor a changed drawing would keep its old picture (ADR-0184). An attached drawing may be changed also with writing off.
     const ownDrawing = this.engine() !== null && scope.files.some(({ path }) => drawingFormat(path) !== null) ? [VAULT_DRAWING, VAULT_DRAWING_CHANGE] : [];
+    const errand = options?.errand === undefined ? [] : [ERRAND_WRITE];
     if (scope.inScope.length === 0 && ownFiles) {
-      return [VAULT_READ, ...editToolsFor([VAULT_EDIT, VAULT_WRITE], options), ...ownDrawing, VAULT_COMMENTS, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE].filter(
-        (tool) => !(options?.exclude ?? []).includes(tool.name),
+      return [this.told(VAULT_READ), ...errand, ...editToolsFor([VAULT_EDIT, VAULT_WRITE], options), ...ownDrawing, VAULT_COMMENTS, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE].filter(
+        (tool) => this.allows(tool.name, options),
       );
     }
     const writing =
       this.rule(options) !== 'off' ? WRITE_TOOLS : ownFiles ? [VAULT_EDIT, VAULT_WRITE] : [];
-    const excluded = new Set(options?.exclude ?? []);
     return [
       ...(this.deps.getSearchProvider === undefined ? UNTAGGED_READ_TOOLS : READ_TOOLS),
       ...COMMENT_WRITE_TOOLS,
+      ...errand,
       ...editToolsFor(writing, options),
       ...(this.engine() === null ? [] : writing === WRITE_TOOLS ? DRAWING_TOOLS : ownDrawing.length > 0 ? ownDrawing : [VAULT_DRAWING]),
       ...(include.tasks ? [TASKS_LIST] : []),
     ]
-      .filter((tool) => !excluded.has(tool.name))
-      .map((tool) => (this.deps.documents === undefined ? tool : forDocuments(tool)))
+      .filter((tool) => this.allows(tool.name, options))
+      .map((tool) => this.told(tool))
       .map((tool) => withDayNotes(tool, this.deps.dayNotes, scope));
+  }
+
+  /** A tool with what it does besides on this host. */
+  private told(tool: McpToolDef): McpToolDef {
+    const read = pdfPort(this.deps) === null ? tool : forPdf(tool);
+    return this.deps.documents === undefined ? read : forDocuments(read);
+  }
+
+  private allows(name: string, options: VaultCallOptions | undefined): boolean {
+    return options?.exclude?.includes(name) !== true && (options?.errand === undefined || IN_AN_ERRAND.has(name));
   }
 
   /**
@@ -216,6 +230,7 @@ export class VaultTools {
       ...(options?.suggest !== undefined ? { suggest: options.suggest } : {}),
       ...(options?.steps !== undefined ? { steps: options.steps } : {}),
       ...(options?.given !== undefined ? { given: options.given } : {}),
+      ...(options?.errand !== undefined ? { errand: options.errand } : {}),
     };
   }
 
@@ -257,7 +272,7 @@ export class VaultTools {
     if (isSignalAborted(options?.signal)) {
       throw cancelledError();
     }
-    if (options?.exclude?.includes(name) === true) {
+    if (!this.allows(name, options)) {
       return fail(`Error: there is no tool "${name}".`);
     }
     if (CHANGING.has(name) && this.deps.closing?.() === true) {
@@ -331,7 +346,9 @@ export class VaultTools {
       case 'vault_search':
         return await vaultSearch(deps, scope, args, write.signal);
       case 'vault_read':
-        return await vaultRead(deps, scope, args, write.given);
+        return await vaultRead(deps, scope, args, { ...(options?.errandNames === undefined ? {} : { errandNames: options.errandNames }), ...(write.given === undefined ? {} : { given: write.given }), ...(write.signal === undefined ? {} : { signal: write.signal }) });
+      case 'errand_write':
+        return await errandWrite(write, args);
       case 'vault_edit':
         return await vaultEdit(write, args);
       case 'vault_propose':

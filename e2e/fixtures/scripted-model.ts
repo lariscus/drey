@@ -42,6 +42,8 @@ export interface ScriptedToolCall {
 export interface ScriptedReply {
   readonly content?: string;
   readonly toolCalls?: readonly ScriptedToolCall[];
+  /** The endpoint fails with this message (HTTP 500) instead. */
+  readonly fails?: string;
 }
 
 /** When a rule answers. Every given field must match. */
@@ -247,6 +249,11 @@ export class ScriptedModel {
       const { name, reply } = this.pick(request);
       this.requests.push(request);
       this.answered.push(name);
+      if (reply.fails !== undefined) {
+        res.writeHead(500, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: reply.fails } }));
+        return;
+      }
       send(res, reply, request.stream);
     });
   }

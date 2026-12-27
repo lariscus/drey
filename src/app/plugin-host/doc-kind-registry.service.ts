@@ -4,6 +4,8 @@ import type { PluginDocKindContrib, Unsubscribe } from '../../../shared/plugin-a
 import { LogService } from '../services/log.service';
 import { UnsavedTabsService } from '../services/unsaved-tabs.service';
 
+export type DocTabSign = NonNullable<ReturnType<NonNullable<PluginDocKindContrib['tabSign']>>>;
+
 /**
  * The doc-kind seam (ADR-0044): every open tab that is neither a
  * text buffer nor an image viewer resolves through this registry — every
@@ -85,6 +87,16 @@ export class DocKindRegistry {
     } catch (error) {
       this.log.record('error', `doc kind "${kind}" glyph failed: ${String(error)}`);
       return contrib.icon ?? null;
+    }
+  }
+
+  /** The sign one tab carries instead of its favicon (SDK 1.246); null when it has none or the call fails. */
+  signFor(kind: string, path: string): DocTabSign | null {
+    try {
+      return this.get(kind)?.tabSign?.(path) ?? null;
+    } catch (error) {
+      this.log.record('error', `doc kind "${kind}" tab sign failed: ${String(error)}`);
+      return null;
     }
   }
 

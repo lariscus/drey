@@ -12,7 +12,6 @@
  * Only the tool route is guarded: the owner's own saves (`note:save`), renames and deletes go to
  * `VaultManager` directly, so a folder link he set up himself keeps working for him.
  */
-import { LinkedFileRefusal } from '../../packages/workspace/src/deny/linked-file';
 import type { RenameLinksRequest, RenameLinksResult, VaultFileEntry, VaultStatus } from '../../shared/ipc-api';
 import { reviewSidecarPathFor, type SidecarChange } from '../../shared/review';
 import { closedRefusal, type ClosedToTools, type ToolVault } from '../../shared/vault-tools';
@@ -21,11 +20,10 @@ import { assertLandsInside, entryExistsIn, landingRefusal, linkedIn } from './la
 
 /** What the guard wraps: the tool port and the rename port with every optional method present (`VaultManager`). */
 export type GuardedVault = Required<Omit<ToolVault, 'entryExists' | 'linked' | 'otherEncoding' | 'fileSize' | 'readBytes' | 'replaceBytes'>> &
-  Pick<ToolVault, 'otherEncoding' | 'fileSize'> &
+  Pick<ToolVault, 'otherEncoding' | 'fileSize' | 'readBytes'> &
   Required<Omit<RenameVault, 'takeCommentsLeft' | 'ignoreTest'>> &
   Pick<RenameVault, 'ignoreTest'> & {
     listAllVaults?(): VaultStatus[];
-    readBinaryFile?(relativePath: string, vaultId?: string): Promise<Uint8Array>;
     writeBinaryFile?(relativePath: string, bytes: Uint8Array, vaultId: string | undefined, opts: { readonly replaces: Uint8Array }): Promise<number>;
     readFile(relativePath: string, vaultId: string | undefined, options: { readonly singleLink: true }): Promise<{ content: string; modifiedMs: number }>;
   };
@@ -89,6 +87,13 @@ export class LinkGuardedVault implements ToolVault, RenameVault {
     return this.vault.readFile(relativePath, vaultId, { singleLink: true });
   }
 
+  async readBytes(relativePath: string, vaultId: string, maxBytes: number): Promise<Uint8Array | null> {
+    if (this.vault.readBytes === undefined) {
+      throw new Error('this vault gives no bytes');
+    }
+    return this.vault.readBytes(relativePath, vaultId, maxBytes);
+  }
+
   readReviewSidecar(notePath: string, vaultId?: string): Promise<string | null> {
     return this.vault.readReviewSidecar(notePath, vaultId);
   }
@@ -116,13 +121,6 @@ export class LinkGuardedVault implements ToolVault, RenameVault {
 
   fileSize(relativePath: string, vaultId: string): Promise<number | null> {
     return this.vault.fileSize?.(relativePath, vaultId) ?? Promise.resolve(null);
-  }
-
-  async readBytes(relativePath: string, vaultId: string): Promise<Uint8Array> {
-    if (await this.linked(relativePath, vaultId)) {
-      throw new LinkedFileRefusal();
-    }
-    return this.vault.readBinaryFile!(relativePath, vaultId);
   }
 
   async replaceBytes(relativePath: string, vaultId: string, bytes: Uint8Array, replaces: Uint8Array): Promise<void> {

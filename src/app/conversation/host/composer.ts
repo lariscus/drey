@@ -1,23 +1,28 @@
 /**
  * The base host's composer (req-938, req-945): the draft of each conversation, the input with the `/` menu over the
- * base's slash sources, the chips and attachments, the `+` menu, the model menu, Windows voice typing, Send and Stop.
+ * base's slash sources, the chips and attachments, the `+` menu, the model menu, the microphone, Send and Stop.
  * What a conversation keeps of it itself — its note and selection, what it attached, staging, its attach rows, the
  * queue of a message sent while it answers (req-464) — is `ConversationTarget.composer` (SDK 1.172), or a guest's parts
  * where it takes them (SDK 1.174); without either the attachments are kept here and the rest is not drawn.
  *
  * What it sends and queues: `composer-send.ts`; its DOM: `composer-parts.ts`; the input: `composer-input.ts`; the model
- * button: `composer-model.ts`.
+ * button: `composer-model.ts`; dictating with a plugin: `composer-listening.ts`.
  */
 import type { CompletionContext } from '@codemirror/autocomplete';
+import type { ConversationHostParts } from '../conversation-parts.service';
 import type { ComposerChipsHandle, ConversationPanelApi } from '../panel-api';
 import { openAttachMenu, type AttachSection } from './attach-menu';
 import { mountInput, type ComposerView } from './composer-input';
 import { mountModelButton, type ModelButton } from './composer-model';
+import { ComposerListening } from './composer-listening';
 import { composerFrame, leadChips, responderOnScreen, senderChips, type ComposerFrame } from './composer-parts';
 import { ComposerSender } from './composer-send';
 import { sideSections, SideWatch, stageFromEvent } from './composer-side';
 import { el } from './dom';
 import type { DraftStore } from './drafts';
+import { escapeIn } from './listening-escape';
+import { ListeningSigns } from './listening-signs';
+import { homeOf } from './place';
 import { applySendButton } from './send-button';
 import { slashCompletionSource } from './slash';
 import type { TargetController } from './targets';
@@ -32,13 +37,19 @@ export interface ComposerConversation {
   left?(): void;
   /** The plugins' strips of the place `composer` (SDK 1.234), for the tool row. */
   readonly strips?: HTMLElement;
+  /** What a plugin dictates with (SDK 1.251). */
+  readonly dictation?: Pick<ConversationHostParts, 'dictation' | 'microphone'>;
 }
+
+const NO_DICTATION: Pick<ConversationHostParts, 'dictation' | 'microphone'> = { dictation: () => null, microphone: () => Promise.resolve('allowed') };
 
 export interface Composer {
   /** Re-reads the send button's state, the chips and the model. */
   render(): void;
   setText(text: string): void;
   focus(): void;
+  /** The microphone, pressed from elsewhere. */
+  dictate(): void;
   destroy(): void;
 }
 
@@ -58,6 +69,9 @@ class HostComposer implements Composer {
   private readonly model: ModelButton;
   private readonly sideWatch: SideWatch;
   private readonly frame: ComposerFrame;
+  private readonly signs: ListeningSigns;
+  private readonly listening: ComposerListening;
+  private readonly offEscape: () => void;
   private readonly resize: ResizeObserver;
   private readonly offDrafts: () => void;
 
@@ -78,12 +92,15 @@ class HostComposer implements Composer {
       changed: () => (this.chips.render(), this.paintSend()),
     });
     const onScreen = (): ReturnType<typeof responderOnScreen> => responderOnScreen(targets);
-    this.chips = senderChips(api, this.sender, { panel, onScreen, lead: () => leadChips(targets) });
+    this.chips = senderChips(api, this.sender, { panel, onScreen, lead: () => leadChips(targets, this.sender.side()?.leads?.()) });
     this.sideWatch = new SideWatch(() => this.chips.render());
     this.model = mountModelButton(api, onScreen);
-    this.frame = composerFrame(api, { chips: this.chips, model: this.model.node, strips: conversation.strips }, () => this.focus());
+    this.frame = composerFrame(api, { chips: this.chips, model: this.model.node, strips: conversation.strips }, () => this.dictate());
+    this.signs = new ListeningSigns(api, { box: this.frame.box, button: this.frame.dictation.button, spacer: this.frame.spacer, placeholder: this.placeholder, system: api.dictation.available, written: () => this.view?.requestMeasure({ read: () => undefined, write: () => this.size() }) });
+    this.listening = this.listeningOf();
+    this.offEscape = escapeIn(panel, () => this.listening.finish());
     panel.appendChild(this.frame.composer);
-    this.resize = new ResizeObserver(() => this.size());
+    this.resize = new ResizeObserver(() => this.sized());
     this.resize.observe(panel);
     this.listen();
     this.model.show();
@@ -100,7 +117,8 @@ class HostComposer implements Composer {
     this.model.show();
     this.sideWatch.follow(this.sender.side());
     const target = this.targets.active();
-    this.placeholder.textContent = target === null ? '' : target.placeholder || this.api.i18n.t('conversation.composer.placeholder_target', { target: target.label });
+    this.signs.placeholder(target === null ? '' : target.placeholder || this.api.i18n.t('conversation.composer.placeholder_target', { target: target.label }));
+    this.listening.render();
     this.frame.plus.hidden = this.attachRows().length === 0;
     this.frame.box.classList.toggle('is-accent', this.targets.thread()?.reference?.emphasis === 'accent');
     this.paintSend();
@@ -124,7 +142,18 @@ class HostComposer implements Composer {
     this.view?.focus();
   }
 
+  dictate(): void {
+    this.focus();
+    if (this.listening.offered) {
+      this.listening.press();
+    } else {
+      this.frame.dictation.system();
+    }
+  }
+
   destroy(): void {
+    this.offEscape();
+    this.listening.destroy();
     this.offDrafts();
     this.sender.destroy();
     this.resize.disconnect();
@@ -135,6 +164,19 @@ class HostComposer implements Composer {
     this.view = null;
   }
 
+  private listeningOf(): ComposerListening {
+    return new ComposerListening({
+      api: this.api,
+      parts: this.conversation.dictation ?? NO_DICTATION,
+      signs: this.signs,
+      drafts: this.conversation.drafts,
+      view: () => this.view,
+      key: () => this.conversation.key(),
+      homeOf: (key) => homeOf(this.targets, key),
+      send: () => this.send(),
+    });
+  }
+
   private typed(): string {
     return this.view?.state.doc.toString() ?? '';
   }
@@ -142,11 +184,20 @@ class HostComposer implements Composer {
   /** The input shows the draft of the conversation on screen, also when that one changed or its words went elsewhere. */
   private followDraft(): void {
     const { drafts, key } = this.conversation;
+    this.listening.follow();
     this.shownKey = key();
     const text = drafts.text(this.shownKey);
     if (text !== this.typed()) {
       this.setText(text);
     }
+  }
+
+  /** A panel that is no longer to be seen does not listen: nothing on screen would say so. */
+  private sized(): void {
+    if (this.panel.clientHeight === 0) {
+      this.listening.finish();
+    }
+    this.size();
   }
 
   /** Auto-grow: one line tall, growing with its content up to a share of the panel, then scrolling inside. */
@@ -166,6 +217,9 @@ class HostComposer implements Composer {
   }
 
   private send(): void {
+    if (this.listening.holdSend()) {
+      return;
+    }
     const message = this.typed().trim();
     if (this.view === null || this.targets.active() === null || message === '') {
       return;
@@ -218,14 +272,15 @@ class HostComposer implements Composer {
       completions: [slash, this.chips.mentions],
       // req-945 B1: files pasted or dropped go to the conversation that stages them; without one, as before.
       stage: (event) => stageFromEvent(this.sender.side(), event),
-      changed: (text) => {
+      changed: (text, place) => {
+        this.listening.changed(place);
         this.conversation.drafts.set(this.shownKey, text);
         this.frame.dictation.line.hidden = true;
         this.size();
         this.paintSend();
       },
       send: () => this.send(),
-      stop: () => this.stop(),
+      stop: () => this.listening.finish() || this.stop(),
     });
   }
 }

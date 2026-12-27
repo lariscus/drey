@@ -206,5 +206,28 @@ export const UNTAGGED_READ_TOOLS: readonly McpToolDef[] = READ_TOOLS.map((tool) 
     : tool,
 );
 
+/** What the reading tools say besides on a host that reads PDFs. */
+const PDF_WORDS: Readonly<Record<string, string>> = {
+  [VAULT_READ.name]:
+    ' A PDF is read as the text of its pages, each under its `[page N]`: the last line says how many pages it has and which ' +
+    '`start_page` continues it. Its pictures are not read, so a scan has no text.',
+  [VAULT_SEARCH.name]: ' The text inside PDF files is not searched: find a PDF by its name with vault_list and read it with vault_read.',
+};
+
+/** `tool` for a host that reads PDFs. */
+export function forPdf(tool: McpToolDef): McpToolDef {
+  const words = PDF_WORDS[tool.name];
+  if (words === undefined) {
+    return tool;
+  }
+  const pages = {
+    start_page: { type: 'integer', description: 'Only for a PDF: first page to return, 1-based. Default 1.' },
+    page_count: { type: 'integer', description: 'Only for a PDF: how many pages to return. Default as many as fit into one answer.' },
+  };
+  const { properties: all } = tool.inputSchema;
+  const properties = tool.name === VAULT_READ.name ? { ...all, start_line: { type: 'integer', description: 'First line to return, 1-based. Default 1. In a PDF: a line of `start_page`.' }, ...pages } : all;
+  return { ...tool, description: `${tool.description}${words}`, inputSchema: { ...tool.inputSchema, properties } };
+}
+
 /** The tools that change the vault. */
 export const WRITE_TOOLS: readonly McpToolDef[] = [VAULT_EDIT, VAULT_WRITE, VAULT_MOVE, VAULT_DELETE];

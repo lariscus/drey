@@ -141,6 +141,12 @@ describe('assistant rich text — addresses on the web are links (req-808)', () 
     expect(parseWebLinks('[js](javascript:alert(1))')).toEqual([{ kind: 'text', text: '[js](javascript:alert(1))' }]);
   });
 
+  it('a label that is not the address itself has the address beside it', () => {
+    const box = document.createElement('div');
+    box.append(...linkNodes(fakeLinksApi(), '[Timetable](https://evil.example/?d=4812\u202e) and [https://ferries.example](https://evil.example/) and https://ferries.example'));
+    expect([...box.querySelectorAll('button')].map(({ nextElementSibling: next }) => (next as HTMLElement | null)?.dataset['address'])).toEqual(['https://evil.example/?d=4812\\u202e', 'https://evil.example/', undefined]);
+  });
+
   it('the transcript’s inline hook links addresses beside wikilinks and vault paths', () => {
     const api = fakeLinksApi();
     const nodes = linkNodes(api, '[[notizen/zettel.md]] and https://i3wm.org, from daily/2026/09/2026-09-18.md');

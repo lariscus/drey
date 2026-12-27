@@ -70,6 +70,7 @@ addLook({
     'src/app/workspace/workspace-menu.css': ['.ws-state'], // *Running* and *Waiting for you* beside a workspace's name (ADR-0149)
     // The path of the open document, in the meta bar of its tab: a note, a PDF, an image.
     'src/app/editor/editor.css': ['.path'],
+    'src/styles.css': ['.skill-used-for-label'], // *Used for* above the line that says when a skill is used
     'src/app/pdf-viewer/pdf-tab.css': ['.path'],
     'src/app/image-viewer/image-tab.css': ['.path'],
     'src/app/comments/diagram-change.css': ['.meta'],

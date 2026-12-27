@@ -14,7 +14,6 @@ import { workerPort } from './fixtures/worker-port';
  * From text to a drawing (ADR-0184): the button at a Mermaid block makes a draw.io drawing with the shipped editor, and
  * the Assistant changes a drawing by names. The model is scripted. With `DREY_FIDELITY_SHOTS=1` it writes the pictures.
  */
-const webapp = path.resolve(__dirname, '..', 'dist-electron', 'plugins', 'drawio', 'webapp', 'index.html');
 const FOLDER = 'Heating';
 const NOTE = 'Heat pumps.md';
 const BLOCK = '```mermaid\ngraph LR\n  A[Heat loss of the house] --> B{Flow below 55 °C?}\n  B -->|yes| C[Radiators stay]\n  B -->|no| D[Larger radiators]\n  C --> E[Heat pump]\n  D --> E\n```';
@@ -91,8 +90,6 @@ async function shot(page: Page, name: string): Promise<void> {
 const hiddenWindows = (app: ElectronApplication): Promise<number> => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((one) => !one.webContents.getURL().startsWith('app://')).length);
 
 test.describe('drawings', () => {
-  test.skip(!fs.existsSync(webapp), 'draw.io web app not fetched (npm run fetch:drawio)');
-
   test('a Mermaid block becomes a drawing, one Undo brings it back, and the Assistant changes the drawing', async ({ page, electronApp, vaultDir }) => {
     test.setTimeout(240_000);
     const at = (file: string): string => path.join(vaultDir, FOLDER, file);

@@ -10,7 +10,8 @@
 import { ALL_FOREIGN, FOREIGN_MARK, marksOf } from '../../packages/workspace/src/foreign-marks';
 import { PIA_ACCESS_DEFAULT, isPiaAccessInitial, piaAccessOf, piaFolderPath, piaFolderRules, type PiaAccess } from '../../packages/workspace/src/pia-access';
 import { placesOf } from '../../packages/workspace/src/pia-places';
-import { frontmatterBlock } from '../frontmatter-end';
+export { FOREIGN_RECORD_KEY, recordsForeign, recordsOwnTabs } from '../foreign-record';
+import { OWN_TABS_SOURCE } from '../web-tab-tools';
 import type { AccessWorkspace, VaultAccess, VaultRight } from './access';
 import { saidAbout } from './notes-region';
 import { placedSources, ruleKeyOf } from './shut-folders';
@@ -97,16 +98,13 @@ export const foreignSourceName = (raw: string): string => {
 /** `before` with the sources of `more`, each once, at most {@link FOREIGN_SOURCES_MAX}; `before` itself when nothing is new. */
 export function withForeignSources(before: readonly string[], more: readonly string[]): readonly string[] {
   const names = more.map(foreignSourceName).filter((name) => name !== '');
-  const all = [...new Set([...before, ...names])].slice(0, FOREIGN_SOURCES_MAX);
+  const every = [...new Set([...before, ...names])];
+  const all = every.slice(0, FOREIGN_SOURCES_MAX);
+  if (every.includes(OWN_TABS_SOURCE) && !all.includes(OWN_TABS_SOURCE)) {
+    return [...all.slice(0, FOREIGN_SOURCES_MAX - 1), OWN_TABS_SOURCE];
+  }
   return all.length === before.length ? before : all;
 }
-
-/** The frontmatter key of a chat note whose conversation read text from others. */
-export const FOREIGN_RECORD_KEY = 'readForeign';
-
-/** Whether the text of a conversation's record says that the conversation read text from others: its answers may repeat it. */
-export const recordsForeign = (text: string): boolean =>
-  (frontmatterBlock(text)?.yaml ?? '').split(/\r?\n/).some((line) => line.startsWith(`${FOREIGN_RECORD_KEY}:`));
 
 /** What a model reads when the owner would have to be asked and nobody can be. */
 export function nobodyToAsk(sources: readonly string[]): string {

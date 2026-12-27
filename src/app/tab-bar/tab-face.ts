@@ -6,12 +6,19 @@ import type { EditorService, OpenDoc } from '../services/editor.service';
 export interface TabIcon {
   readonly url: string | null;
   readonly glyph: IconName;
+  /** What a program does in the tab (SDK 1.246): the colour of the glyph, and its tooltip. */
+  readonly tone?: 'working' | 'needs-you' | 'quiet';
+  readonly label?: string;
 }
 
 /** The favicon slot of `doc` (ADR-0044): none for the base kinds, Settings (board 7g) and a topic page, whose name is its sign. */
 export function tabIconOf(doc: OpenDoc, docKinds: DocKindRegistry): TabIcon | null {
   if (doc.kind === 'text' || doc.kind === 'image' || doc.kind === 'pdf' || doc.kind === 'settings' || doc.kind === 'topic') {
     return null;
+  }
+  const sign = docKinds.signFor(doc.kind, doc.path);
+  if (sign !== null) {
+    return { url: null, glyph: sign.icon as IconName, tone: sign.tone, label: sign.label };
   }
   return {
     url: docKinds.faviconFor(doc.kind, doc.path),

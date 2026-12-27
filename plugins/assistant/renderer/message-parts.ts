@@ -5,6 +5,7 @@
  */
 import type { AskRequest, SelectionFile } from '../shared/ask.js';
 import type { AskParts } from './ask-parts.js';
+import type { SkillChips } from './skill-chips.js';
 import { AttachedFiles, type Attached, type ScratchChip } from './attached-files.js';
 
 /** The open text document at a path — its buffer and owning vault — or null when no tab shows it. */
@@ -27,6 +28,7 @@ export class MessageParts {
   constructor(
     private readonly noteDoc: NoteDoc,
     private readonly changed: () => void,
+    readonly skills: SkillChips,
   ) {
     this.attached = new AttachedFiles(() => this.activePath ?? '', changed);
   }
@@ -41,9 +43,9 @@ export class MessageParts {
     return this.activePath === null ? null : (this.noteDoc(this.activePath)?.vaultId ?? null);
   }
 
-  /** Whether the open note itself rides along (default on). */
+  /** Whether the open note itself rides along (default on); not the file of a skill the message carries: its text goes along already. */
   noteIncluded(): boolean {
-    return this.activePath !== null && !this.excluded.has(this.activePath);
+    return this.activePath !== null && !this.excluded.has(this.activePath) && !this.skills.all().some(({ vaultId, path }) => path === this.activePath && (this.noteDoc(path)?.vaultId ?? vaultId) === vaultId);
   }
 
   /** Review of 95f3e3f18: why main left the open note out of the last turn (a catalog sentence), or null. */

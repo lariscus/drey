@@ -3,6 +3,7 @@ import { EditorState, Extension, Range, StateField, Transaction } from '@codemir
 import { Decoration, DecorationSet, EditorView } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import MarkdownIt from 'markdown-it';
+import { recordsForeign } from '../../../../shared/foreign-record';
 import { imageExtension, pdfExtension } from '../../../../shared/asset-name';
 import { clampEmbedWidth, parseImageEmbed, setEmbedWidth } from '../../../../shared/image-embed';
 import { applyExtendedMarkdown } from '../../../../shared/markdown/markdown-it-extended';
@@ -199,14 +200,23 @@ export function absorbedTableRunAt(
   return flush();
 }
 
+/** A picture of the vault is drawn, one of the network is not. */
+const withoutNetwork = (config: LivePreviewConfig): LivePreviewConfig => ({
+  ...config,
+  resolveImage: (url) => config.resolveImage(url).filter((src) => !/^https?:/i.test(src)),
+});
+
 /**
  * Walks the tree once and collects every rendered embed (tables, `mermaid`
  * fences, images, merged HTML regions), past the frontmatter. Whether an
  * embed is currently revealed is decided later, in `buildBlockState`.
  */
-function scanEmbeds(state: EditorState, config: LivePreviewConfig): Embed[] {
+function scanEmbeds(state: EditorState, given: LivePreviewConfig): Embed[] {
   const doc = state.doc;
   const fmEnd = frontmatterEnd(state.sliceDoc());
+  // Its text may carry what the conversation read into an address, and a picture would open that without a click.
+  const offline = recordsForeign(state.sliceDoc(0, fmEnd));
+  const config = offline ? withoutNetwork(given) : given;
   const embeds: Embed[] = [];
   const htmlBlocks: { from: number; to: number }[] = [];
 
@@ -304,7 +314,7 @@ function scanEmbeds(state: EditorState, config: LivePreviewConfig): Embed[] {
         const infoNode = node.node.getChild('CodeInfo');
         const lang = fenceLang(infoNode ? state.sliceDoc(infoNode.from, infoNode.to) : '');
         const plantUml = isPlantUmlLang(lang) ? config.plantUml : undefined;
-        if ((lang === 'mermaid' || plantUml !== undefined) && node.from >= fmEnd) {
+        if (!offline && (lang === 'mermaid' || plantUml !== undefined) && node.from >= fmEnd) {
           const textNode = node.node.getChild('CodeText');
           const body = textNode ? state.sliceDoc(textNode.from, textNode.to) : '';
           const from = doc.lineAt(node.from).from;

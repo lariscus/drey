@@ -8,9 +8,11 @@ import { ownerName } from './owner-name';
 import { IPC_CHANNELS, type VaultRegistration } from '../shared/ipc-api';
 import { AppConfigStore } from './app-config';
 import { DailyNoteManager } from './daily-note';
+import { attachedPdfLine, PDF_MAX_BYTES } from '../shared/pdf-text';
 import type { VaultToolDeps } from '../shared/vault-tools';
 import { ChangeStepStore } from './change-steps/change-step-store';
 import { ChangeSteps } from './change-steps/change-steps';
+import { SkillStore, createSkills, type SkillShelf } from './skills';
 import { NoteHistoryStore } from '../packages/workspace/src/note-history/note-history-store';
 import { NoteLocks } from '../packages/workspace/src/note-history/note-locks';
 import type { McpWriteBridge, OpenDocsBridge, ToolApprovalBridge } from './ipc';
@@ -19,8 +21,17 @@ import { ForeignReads, LinkGuardedVault, McpHttpTransport, PluginMcpTools, Vault
 import { noteMcpKeyUse } from './mcp-keys';
 import type { ClosedToTools } from '../shared/vault-tools';
 import { isLinked, judgeOutside } from './access/outside-path';
+import { PdfProcess } from './pdf-text/pdf-process';
 import { ReadPoint } from './access/read-point';
 import { AssistantToolbox, McpClientManager, createMcpClientManager } from './mcp-client';
+import { BlockedSitesFile } from './web-tabs/blocked-sites-file';
+import { dreyPorts } from './web-tabs/drey-ports';
+import type { ClientCertificateDoor } from './client-certificates';
+import { KnownAddresses } from './web-tabs/known-addresses';
+import { OwnTabs } from './web-tabs/own-tabs';
+import { PageReading, plainReading } from './web-tabs/page-reading';
+import { siteGate } from './web-tabs/sites';
+import { WebTabs } from './web-tabs/web-tabs';
 import { NoteManager } from './note-manager';
 import { OwnWriteLedger } from './own-write-ledger';
 import { DocumentRoutes, ManagedVaults, PluginConfigStore, PluginHost, PluginInstaller, type PluginHostDeps } from './plugin-host';
@@ -47,7 +58,7 @@ import { logLine } from './logger';
 import { i18n } from '../shared/i18n';
 import { createSearchPart, PatternRunner, type SectionIndex } from './search';
 import { TopicPages } from './topic-page';
-import { DreyService } from './service';
+import { DreyService, serviceHomeOf } from './service';
 import { BudgetLedger, BudgetService } from './budget';
 import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, TurnProject } from './conversation';
 import { createGuides } from './guides';
@@ -68,6 +79,8 @@ export interface AppServicesDeps {
   readonly onPluginActivated: NonNullable<PluginHostDeps['onPluginActivated']>;
   /** SDK 1.179: whether the external-file gate served the file read-only this session (no turn takes it). */
   readonly servedReadOnly: (absolutePath: string) => boolean;
+  /** Who answers a site that asks for a certificate of the owner's. */
+  readonly certificates: Pick<ClientCertificateDoor, 'register'>;
 }
 
 /** Every long-lived object of the main process, built once at startup. */
@@ -76,6 +89,8 @@ export interface AppServices {
   readonly noteHistory: NoteHistoryStore;
   /** What requests changed in the notes, until Done or Undo. */
   readonly changeSteps: ChangeSteps;
+  /** The owner's skills and the versions he put into use (ADR-0181). */
+  readonly skills: SkillShelf;
   /** The save lock (ADR-0060), one per note across Drey and Drey Service. */
   readonly noteLocks: NoteLocks;
   readonly vaultManager: VaultManager;
@@ -94,6 +109,8 @@ export interface AppServices {
   readonly vaultTools: VaultTools;
   readonly mcpHttp: McpHttpTransport;
   readonly mcpClients: McpClientManager;
+  readonly webTabs: WebTabs;
+  readonly blockedSites: BlockedSitesFile;
   readonly pluginHost: PluginHost;
   readonly pluginInstaller: PluginInstaller;
   readonly spellcheck: SpellcheckService;
@@ -238,10 +255,17 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     announce: announceTexts,
     changed: (note) => deps.getMainWindow()?.webContents.send(IPC_CHANNELS.changeStepsChanged, { vaultId: note.vaultId, path: note.path }),
   });
-  vaultManager.setFollower({ moved: (from, to) => changeSteps.rename(from, to), gone: (at) => changeSteps.forget(at) });
+  vaultManager.setFollower({
+    moved: async (from, to) => void (await Promise.all([changeSteps.rename(from, to), skills.shelf.rename(from, to)])),
+    gone: async (at) => void (await Promise.all([changeSteps.forget(at), skills.shelf.forget(at)])),
+  });
+  // A PDF is read in a program of its own, never here: it may be anybody's.
+  const pdfs = new PdfProcess(path.join(__dirname, 'pdf-text', 'pdf-program.js').replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked'));
   const vaultTools = new VaultTools({
     vault: toolVault,
+    pdf: pdfs,
     steps: changeSteps,
+    wroteAfterForeign: (note, sources) => skills.shelf.noteForeign(note, sources),
     matchLines: patterns.matchLines,
     closedToTools,
     documents: commentDocuments,
@@ -310,16 +334,40 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     // The connection as Settings hold it now — its flag, model, provider and address (`ConnectionView`).
     connection: () => appConfig.get().llm,
   });
+  // ADR-0181: the versions of his skills in use lie in Drey's own data, beside the local versions.
+  const skills = createSkills({
+    vault: vaultManager,
+    readPoint,
+    vaults: () => turnProject.listVaults(),
+    promptsDirOf: (vaultId) => workspaces.promptsDirOf(vaultId) ?? appConfig.deviceNoteFolders().prompts,
+    openText: async (vaultId, file) => (await deps.openDocsBridge.peek(vaultId, file))?.content ?? null,
+    store: new SkillStore({ root: path.join(app.getPath('userData'), 'skills'), replace: atomicWriteFile, locks: noteLocks }),
+    changed: () => deps.getMainWindow()?.webContents.send(IPC_CHANNELS.skillsChanged),
+    log: (message) => consoleLog(message, 'warn'),
+  });
   const repoTools = {
     tools: new RepoTools(new NodeRepoHost(gitProgram)),
     // req-676: each repository carries the workspace's deny list (built-in patterns + `deny:`), and the read point's
     // right as the call's reader reads it.
     repositories: (mayReadPrivate = false): RepoRef[] => readPoint.repositories(mayReadPrivate),
   };
+  // The one decision about sites, for plain reading and for the Assistant's tabs.
+  const blockedSites = new BlockedSitesFile(app.getPath('userData'));
+  const sites = siteGate(app.isPackaged, {
+    blocked: () => blockedSites.list(),
+    dreyPorts: () => dreyPorts(serviceHomeOf(), [mcpHttp.activePort]),
+  });
+  const webTabs = new WebTabs((address) => sites.check(address), (address) => sites.checkTab(address));
+  const known = new KnownAddresses();
   const assistantToolbox = new AssistantToolbox(
     () => appConfig.get(),
     mcpClients,
     (request, signal) => deps.toolApprovalBridge.request(request, signal),
+    {
+      pages: new PageReading({ check: (address) => sites.check(address), tabs: webTabs, plain: plainReading(sites, pdfs), known }),
+      own: new OwnTabs({ check: (address) => sites.checkTab(address), tabs: webTabs }),
+      known,
+    },
   );
   // The plugin-tool seam on the MCP server (SDK 1.29, M85): plugins
   // register providers at activation; the server lists and routes them
@@ -382,6 +430,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     access: (mayReadPrivate) => readPoint.access(mayReadPrivate),
     realPath: (vaultId, path) => vaultManager.realPath(path, vaultId),
     readFile: async (vaultId, path) => (await vaultManager.readFile(path, vaultId, { singleLink: true })).content,
+    pdfLine: (vaultId, path, signal) => attachedPdfLine(pdfs, () => vaultManager.readBytes(path, vaultId, PDF_MAX_BYTES), signal),
     otherNames: async (vaultId, path) => {
       const absolute = vaultManager.resolveAssetPath(path, vaultId);
       return absolute === null || isLinked(absolute);
@@ -439,6 +488,8 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     commentDocuments,
     registerVaultAt,
     assistantToolbox,
+    webTabs,
+    certificates: deps.certificates,
     repoTools,
     readPoint,
     // req-812: the owner's Confirm on Pia's *Rename note* card — the base's vault_move, his click its approval.
@@ -479,6 +530,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     conversationTurns,
     conversationTools,
     guides,
+    skills: skills.reader,
     // Plugin vault writes that must be visible immediately (chat notes)
     // run the same external-change round as an MCP write.
     vaultAnnouncer: () => vaultAnnouncer,
@@ -554,6 +606,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     appConfig,
     noteHistory,
     changeSteps,
+    skills: skills.shelf,
     noteLocks,
     vaultManager,
     documentRoutes,
@@ -569,6 +622,8 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     vaultTools,
     mcpHttp,
     mcpClients,
+    webTabs,
+    blockedSites,
     pluginHost: host,
     pluginInstaller,
     spellcheck,
