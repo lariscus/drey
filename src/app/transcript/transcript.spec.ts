@@ -160,7 +160,9 @@ describe('createTranscript', () => {
     view.update([tool('a'), { kind: 'tool', key: 'b', tool: { name: 'Edit', state: 'failed', glyph: 'edit', target: 'x.ts', result: 'no match', changes: { added: 4, removed: 1 } } }]);
     const [row, failed] = [...view.element.querySelectorAll('.tx-step')];
     expect(row?.getAttribute('data-state')).toBe('done');
-    expect([...(row?.children ?? [])].map((c) => c.className)).toEqual(['tx-time', 'tx-dot', 'tx-step-icon', 'tx-tool', 'tx-target', 'tx-outcome']);
+    expect([...(row?.children ?? [])].map((c) => c.className)).toEqual(['tx-time', 'tx-dot', 'tx-step-icon', 'tx-said', 'tx-outcome']);
+    // One run of words, so that a line breaks between two of them.
+    expect(row?.querySelector('.tx-said')?.innerHTML).toMatch(/^<span class="tx-tool">.*<\/span> <span class="tx-target"/);
     expect(row?.querySelector('.tx-outcome')?.textContent).toBe('42 lines');
     expect(failed?.querySelector('.tx-tool')?.textContent).toBe('✎ Edit');
     expect(failed?.querySelector('.tx-changes')?.textContent).toBe('+4 −1');
