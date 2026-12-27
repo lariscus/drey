@@ -78,7 +78,7 @@ export interface PluginsIpc {
   /**
    * Local plugin packages. `pickPluginPackage` opens the native
    * .zip dialog (null when cancelled); `installPluginPackage` validates and
-   * installs a picked path; `uninstallPlugin` removes a user-installed id.
+   * installs the path that was picked, once and no other; `uninstallPlugin` removes a user-installed id.
    * All three apply on the next start — the UI offers `relaunchApp`.
    */
   pickPluginPackage(): Promise<string | null>;

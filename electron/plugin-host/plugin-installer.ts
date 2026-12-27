@@ -46,6 +46,9 @@ export interface PluginInstallerDeps {
 export class PluginInstaller {
   /** The plugins that changed since Drey started: the change applies at the next start. */
   private readonly changed = new Set<string>();
+  /** What the user picked last, until it is installed. */
+  private picked: string | null = null;
+  private last: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly deps: PluginInstallerDeps) {}
 
@@ -65,7 +68,16 @@ export class PluginInstaller {
     if (result.canceled || result.filePaths.length === 0) {
       return null;
     }
-    return result.filePaths[0]!;
+    return (this.picked = result.filePaths[0]!);
+  }
+
+  /** For the window, where any plugin can call: only the package the user picked, and once for each pick. */
+  installPicked(zipPath: string): Promise<PluginInstallResult> {
+    if (zipPath !== this.picked) {
+      return Promise.reject(new Error('The user did not pick this package.'));
+    }
+    this.picked = null;
+    return this.install(zipPath);
   }
 
   /**
@@ -101,7 +113,11 @@ export class PluginInstaller {
   }
 
   /** Moves validated entries into the user root, with what an earlier version saved there. */
-  async put({ manifest, entries }: ReadPackage): Promise<PluginInstallResult> {
+  put(read: ReadPackage): Promise<PluginInstallResult> {
+    return this.inTurn(() => this.exchanged(read));
+  }
+
+  private async exchanged({ manifest, entries }: ReadPackage): Promise<PluginInstallResult> {
     const { userRoot, log } = this.deps;
     const target = path.join(userRoot, manifest.id);
     const staging = stagingFolder(userRoot, manifest.id);
@@ -146,7 +162,11 @@ export class PluginInstaller {
    * `config.json` lives in the same tree and their code is not here to
    * remove. A folder that holds only settings is no installed plugin.
    */
-  async uninstall(pluginId: string): Promise<PluginUninstallResult> {
+  uninstall(pluginId: string): Promise<PluginUninstallResult> {
+    return this.inTurn(() => this.removed(pluginId));
+  }
+
+  private async removed(pluginId: string): Promise<PluginUninstallResult> {
     const discovered = this.deps.pluginHost.pluginById(pluginId);
     if (discovered?.builtin === true) {
       return {
@@ -182,6 +202,13 @@ export class PluginInstaller {
     this.changed.add(pluginId);
     log(`plugin "${pluginId}" removed from ${target}`);
     return { status: 'removed', pluginId };
+  }
+
+  /** One change of the plugins' folder at a time: two of one plugin would share the folder they unpack in. */
+  private inTurn<T>(change: () => Promise<T>): Promise<T> {
+    const next = this.last.then(change);
+    this.last = next.catch(() => undefined);
+    return next;
   }
 }
 
