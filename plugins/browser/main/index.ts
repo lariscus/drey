@@ -14,6 +14,8 @@ import type {
 import { isAssistantTab } from '../shared/browser.js';
 import { AssistantTabs } from './assistant/assistant-tabs.js';
 import { pageScripts } from './pointing/page-scripts.js';
+import type { CertificateAnswer } from '../shared/certificate.js';
+import { ClientCertificates } from './client-certificates.js';
 import { OwnPages } from './own-pages.js';
 import { Pointing } from './pointing/pointing.js';
 import { BrowserViewManager } from './view-manager.js';
@@ -67,6 +69,17 @@ const plugin: MainPluginModule = {
       scripts: pageScripts,
       send: (event) => ctx.ipc.emit('event', event),
       focusWindow: () => ctx.app.getMainWindow()?.webContents.focus(),
+    });
+
+    const certificates = new ClientCertificates({
+      isOwn: (page) => manager.ownPages().some(([, own]) => own === page),
+      show: (question) => ctx.ipc.emit('certificate', question),
+    });
+    certificates.listen();
+    ctx.ipc.handle('certificate-open', () => certificates.open);
+    ctx.ipc.handle('certificate-answer', (payload) => {
+      const { id, choice } = (payload ?? {}) as Partial<CertificateAnswer>;
+      certificates.answer({ id: String(id), choice: typeof choice === 'number' ? choice : null });
     });
 
     let assistant: AssistantTabs | null = null;

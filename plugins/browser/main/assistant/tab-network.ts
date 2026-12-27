@@ -6,7 +6,7 @@
  * Under it lies a second check, on every request Chromium tells of: it stops a request before it leaves the page, and
  * names the reason, which the gate cannot.
  */
-import { app, net, session, type Session, type WebContents } from 'electron';
+import { app, net, session, type Session } from 'electron';
 import type { ClosedReason, SitesCheck } from '../../../../shared/plugin-api/web-tabs.js';
 import { acceptLanguagesOf } from '../accept-languages.js';
 import { isAllowedInside } from '../allowed-address.js';
@@ -124,13 +124,6 @@ export class TabNetwork {
     store.setPermissionRequestHandler((_page, _permission, answer) => answer(false));
     store.setPermissionCheckHandler(() => false);
     store.on('will-download', (event) => event.preventDefault());
-    // A certificate names its owner. Unasked, Electron would send the first one there is. A worker's request has no page.
-    app.on('select-client-certificate', (event, page: WebContents | null, _url, _list, answer) => {
-      if (page === null || page.session === store) {
-        event.preventDefault();
-        answer();
-      }
-    });
     store.webRequest.onBeforeRequest((request, answer) => {
       void this.mayAsk(request.url).then(
         (may) => answer({ cancel: !may }),

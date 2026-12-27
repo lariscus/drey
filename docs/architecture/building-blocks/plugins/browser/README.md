@@ -242,6 +242,7 @@ If the page goes elsewhere, loads again, crashes or closes before the click, the
 | open a new window | `http` and `https` become a new browser tab, an e-mail address is treated as in the next row, the rest is dropped |
 | open an e-mail address | goes to the mail program, but only within two seconds after the owner pressed a key or the mouse in that page, and once for each press. A script of the page alone starts nothing |
 | use camera, microphone or location, or send notifications | refused without asking |
+| ask for a certificate of the owner's | he chooses one or none in a dialog that names the site; the answer holds until Drey closes and is not stored. The Assistant's tabs, workers and Drey's own window send none |
 | remember a sign-in | allowed, in the one store of the browser tabs |
 
 A crashed page process takes only the page with it. The tab says so and offers **Reload**. A page that could not be loaded is reported in the same place, with the reason: no connection, an unknown host, no answer, or a certificate that is not valid.

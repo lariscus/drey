@@ -159,7 +159,7 @@ test('no certificate of the owner goes to a site in these tabs', async ({ page, 
     const all = webContents.getAllWebContents();
     return [ask(all.find((one) => one.session === store)), ask(null), ask(all.find((one) => one.session !== store))];
   });
-  expect(answers).toEqual([{ prevented: true, given: 'none' }, { prevented: true, given: 'none' }, { prevented: false, given: 'nothing' }]);
+  expect(answers).toEqual([{ prevented: true, given: 'none' }, { prevented: true, given: 'none' }, { prevented: true, given: 'none' }]);
 });
 
 test('when the gate dies, the tab loads nothing and says so', async ({ page, electronApp }) => {

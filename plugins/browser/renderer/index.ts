@@ -6,6 +6,8 @@ import type { BrowserAssistantTab, BrowserEvent, BrowserOpenTabRequest } from '.
 import type { MessageKey } from '../../../shared/i18n';
 import type { PointingClosed } from '../shared/pointing.js';
 import { SIGN_TITLE, SIGN_TONE } from './assistant-bar.js';
+import type { CertificateQuestion } from '../shared/certificate.js';
+import { CertificateAsk } from './certificate-ask.js';
 import { mountBrowserTab, type BrowserTabHandle } from './browser-tab.js';
 import { PointingStore } from './pointing.js';
 import { createBrowserStore, type BrowserPorts, type BrowserStore } from './state.js';
@@ -50,6 +52,11 @@ const plugin: PluginRendererModule = {
     });
 
     const pointing = new PointingStore(ports, api.elementNotes, api.i18n);
+
+    const certificates = new CertificateAsk(api, (answer) => void api.backend.invoke('certificate-answer', answer));
+    api.backend.on('certificate', (data) => certificates.show(data as CertificateQuestion | null));
+    // One may stand open since before the window was loaded anew.
+    void api.backend.invoke('certificate-open').then((data) => certificates.show((data ?? null) as CertificateQuestion | null), () => undefined);
 
     // Native-view events + a page's target="_blank" (the old fixed
     // `browser:*` push channels, now generic plugin pushes).

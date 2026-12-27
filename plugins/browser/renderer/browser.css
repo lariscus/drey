@@ -307,3 +307,72 @@
 .drey-browser-note-receiver:active:not(:disabled) {
   background: var(--press-bg);
 }
+
+/* The question which certificate a site gets: the host's .plugin-modal box. */
+.plugin-modal.drey-browser-certificate {
+  width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  color: var(--text-2);
+  font-size: var(--fs-text);
+}
+
+.drey-browser-certificate h2 {
+  margin: 0;
+  color: var(--text-heading);
+  font-size: var(--fs-text);
+  font-weight: 600;
+}
+
+.drey-browser-certificate p {
+  margin: 0;
+}
+
+.drey-browser-certificate-site {
+  color: var(--text-primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.drey-browser-certificate-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.drey-browser-certificate-list label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+}
+
+.drey-browser-certificate-list label:hover {
+  background: var(--hover-bg);
+}
+
+.drey-browser-certificate-list label:active {
+  background: var(--press-bg);
+}
+
+.drey-browser-certificate-list span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.drey-browser-certificate-list small {
+  color: var(--text-4);
+  font-size: var(--fs-text);
+}
+
+.drey-browser-certificate-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

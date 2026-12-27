@@ -1586,6 +1586,9 @@ holds your own profiles, the font, the cursor, and these questions.
 beside your notes. Type an address or words to search for. `Ctrl+F` searches in
 the page. Links in notes open in your normal browser.
 
+If a site asks for a certificate of yours, Drey asks which one to send, or none. Your
+answer holds for that site until you close Drey.
+
 **Point at an element** in the toolbar is for the app or page you are building.
 The element under the mouse gets an outline, and a click picks it without
 pressing anything in the page. Use the mouse or the keys for it: a finger on a
