@@ -75,13 +75,27 @@ export const VAULT_COMMENT_ADD: McpToolDef = {
     'the note itself is not changed. `quote` is the passage, copied exactly from the note as ' +
     'vault_read shows it (a phrase or a sentence, not a whole section); when it occurs more ' +
     'than once, quote more of it. `text` is your remark, plain text, no Markdown: one point per ' +
-    'thread, said so the owner can act on it.',
+    'thread, said so the owner can act on it. When it asks him to choose between wordings, give them as `wordings`: ' +
+    'each one stands under the question with a button that writes it into the note.',
   inputSchema: {
     type: 'object',
     properties: {
       path: PATH,
       quote: { type: 'string', description: 'The passage the comment is about, exactly as it stands in the note.' },
       text: { type: 'string', description: 'The comment, plain text: a blank line and a line starting with "- " show as written; Markdown does not render.' },
+      wordings: {
+        type: 'array',
+        description: 'The answers he can take with one click, two to four; leave it out when the answer is no wording.',
+        items: {
+          type: 'object',
+          properties: {
+            label: { type: 'string', description: 'What this answer is, in two to four words, in the language of the note (e.g. "In the table").' },
+            old_text: { type: 'string', description: 'The passage it replaces, exactly as it stands in the note, long enough to occur once.' },
+            new_text: { type: 'string', description: 'What stands there instead.' },
+          },
+          required: ['label', 'old_text', 'new_text'],
+        },
+      },
       vault: VAULT,
     },
     required: ['path', 'quote', 'text'],

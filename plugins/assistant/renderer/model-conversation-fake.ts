@@ -46,7 +46,7 @@ export function conversationsOver(main: FakeMain): Pick<AssistantPorts, 'openCon
     sinks,
     // The request itself rides the parts, so a spec reads what the state asked for; the real parts have a spec of their own.
     turnParts: (request) => Promise.resolve({ parts: { vaults: [], blocks: [{ source: 'spec', text: '', data: request as unknown as BlockData }] } }),
-    turnCards: (turn) => turnCards(i18n.t.bind(i18n), turn),
+    turnCards,
     openConversation: (spec: Omit<ModelConversationSpec, 'responder'>) => {
       const made = new BaseModelConversation(
         { ...spec, responder: ASSISTANT_RESPONDER_ID },

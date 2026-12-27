@@ -4,8 +4,8 @@
  */
 import type { ScreenAnswer } from '../../../shared/plugin-api/renderer';
 import { spokenPieces } from '../shared/spoken.js';
-import { wordsIn } from '../shared/spoken-words.js';
-import type { VoiceSetup } from '../shared/voice.js';
+import { languageOf, wordsIn, type SpokenLanguage } from '../shared/spoken-words.js';
+import { LANGUAGES, type VoiceSetup } from '../shared/voice-setup.js';
 import type { Speaker } from './speaker.js';
 
 export interface VoiceDeps {
@@ -28,6 +28,12 @@ export class Voice {
   private current: object | null = null;
   /** How many pieces of its answer were handed on. */
   private said = 0;
+  /** The language of its answer, from its first finished sentence on; null before. */
+  private language: SpokenLanguage | null = null;
+  /** The language of the answer that was read last. */
+  private last: SpokenLanguage | null = null;
+  /** The language whose sample is spoken. */
+  private tried: SpokenLanguage | null = null;
   /** What `reading` was when it was last told. */
   private told = false;
 
@@ -60,7 +66,12 @@ export class Voice {
   }
 
   async look(setup: () => Promise<VoiceSetup> = () => this.deps.setup()): Promise<void> {
-    this.found = await setup();
+    this.know(await setup());
+  }
+
+  /** The main side tells of a change. */
+  know(setup: VoiceSetup): void {
+    this.found = setup;
     this.changed();
   }
 
@@ -89,6 +100,7 @@ export class Voice {
     if (other && (answer !== null || screen === this.current)) {
       this.current = screen;
       this.said = 0;
+      this.language = null;
       this.speaker.stop();
     }
     if (answer?.state === 'left' && before?.state !== 'left') {
@@ -116,10 +128,15 @@ export class Voice {
     this.follow();
   }
 
-  tryIt(): void {
+  /** The language whose sample is heard now. */
+  get trying(): SpokenLanguage | null {
+    return this.speaking ? this.tried : null;
+  }
+
+  tryIt(language: SpokenLanguage): void {
     this.speaker.stop();
-    const german = /german|deutsch/i.test(this.found?.model ?? '');
-    this.speaker.say(spokenPieces(wordsIn(german ? 'de' : 'en').sample, true));
+    this.tried = language;
+    this.speaker.say(spokenPieces(wordsIn(language).sample, true, language), language);
   }
 
   subscribe(listener: () => void): () => void {
@@ -135,9 +152,19 @@ export class Voice {
     if (answer.state === 'left' || this.said === Infinity || this.found?.fault != null) {
       return;
     }
-    const pieces = spokenPieces(answer.text, answer.state === 'done');
-    this.speaker.say(pieces.slice(this.said));
-    this.said = Math.max(this.said, pieces.length);
+    const language = this.language ?? this.languageFor(answer.text);
+    const pieces = spokenPieces(answer.text, answer.state === 'done', language);
+    if (pieces.length > this.said) {
+      this.language = this.last = language;
+      this.tried = null;
+      this.speaker.say(pieces.slice(this.said), language);
+      this.said = pieces.length;
+    }
+  }
+
+  /** Where the words do not tell: the language of the answer before, at the first one a language that can be read. */
+  private languageFor(text: string): SpokenLanguage {
+    return languageOf(text) ?? this.last ?? LANGUAGES.find((language) => this.found?.languages[language].voice != null) ?? 'en';
   }
 
   /** Told once: the rest of the answer is not tried. What is missing now turns the button grey. */

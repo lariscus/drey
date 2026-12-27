@@ -85,7 +85,7 @@ The Assistant brings profiles for the views of a concept. Crew adds more.
 | Tool | What it does | Limit |
 |---|---|---|
 | `vault_comments` | reads the threads of a note or of a [plugin's document](../comments.md#documents-that-are-no-notes); without a path it lists such documents | only if the model may read the note, or the folder the document belongs to |
-| `vault_comment_add` | opens a thread at a quoted passage | the quotation must occur exactly once |
+| `vault_comment_add` | opens a thread at a quoted passage. A question can bring up to four wordings, each to be taken with one click | the quotation and the passage of each wording must occur exactly once |
 | `vault_comment_reply` | replies in a thread | |
 | `vault_comment_resolve` | resolves or reopens a thread | see below |
 

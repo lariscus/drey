@@ -2,6 +2,7 @@ import type { EditorState, Range, Text } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
 import type { ChangedPlace, TextSpan } from '../../../../shared/change-blocks';
 import { tableFormulaMessages } from '../live-preview/table-formula-dom';
+import { meetsProposal, shownProposals } from './proposal-state';
 import { changesConfig, type ChangesLabels, drawnAsWidget, drawnBlocks, shownChanges, visiblePlaces, type ShownChanges } from './state';
 import { blockInto, box, cameAfter, goneWords, OLD } from './text';
 
@@ -113,7 +114,7 @@ class Drawing {
   }
 
   place(place: ChangedPlace): void {
-    const both = this.shown.mode === 'changes';
+    const both = this.shown.mode === 'changes' && !(place.change === 'changed' && meetsProposal(this.state, place));
     if (both && place.table?.type === 'column' && !drawnAsWidget(this.state, place.shown)) {
       this.column(place);
     }
@@ -244,4 +245,4 @@ function drawingOf(state: EditorState): DecorationSet {
   return Decoration.set(drawing.ranges, true);
 }
 
-export const changeDecorations = EditorView.decorations.compute(['doc', shownChanges, drawnBlocks, changesConfig], drawingOf);
+export const changeDecorations = EditorView.decorations.compute(['doc', shownChanges, shownProposals, drawnBlocks, changesConfig], drawingOf);
