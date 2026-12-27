@@ -52,10 +52,10 @@ describe('the file a terminal names', () => {
     await expect(locate('tool.exe')).resolves.toEqual({ vaultId: 'v', path: 'tool.exe' });
   });
 
-  it.runIf(process.platform === 'win32')('never touches a path to another computer or one without its drive', async () => {
+  it('never touches, as Windows reads it, a path to another computer or one without its drive', async () => {
     const fsApi = { realpath: vi.fn(nodeLocateFs.realpath), isFile: vi.fn(nodeLocateFs.isFile) };
     for (const named of ['\\\\host\\share\\a.ts', '//host/share/a.ts', '\\src dir\\a b.ts', 'C:a.ts']) {
-      await expect(locateFile({ path: named, folder: vault }, roots(), fsApi)).resolves.toBeNull();
+      await expect(locateFile({ path: named, folder: vault }, roots(), fsApi, 'win32')).resolves.toBeNull();
     }
     // Only the folders themselves were looked at.
     expect(fsApi.realpath.mock.calls.every(([asked]) => asked === vault)).toBe(true);
