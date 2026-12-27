@@ -94,7 +94,7 @@ const attachmentsOf = (vault: string): string[] => fs.readdirSync(path.join(vaul
 
 test('a picture of a page stands in the note after his press, drawn anew, with where it is from', async ({ page, electronApp, vaultDir }) => {
   const card = await offered(page, electronApp);
-  await expect(card.locator('dd')).toHaveText([`fjord-pictures.example:${SITE_PORT}/thisted`, 'M. Holm', 'CC BY 4.0, as the page says', 'Limfjord, the plan.md, Monday']);
+  await expect(card.locator('dd')).toHaveText([`fjord-pictures.example:${SITE_PORT}/thisted`, 'M. Holm', 'CC BY 4.0, as the page says', /^\d{1,2} \w+ \d{4}$/, 'Limfjord, the plan.md, Monday']);
   await shot(page, 'web-picture-card-dark');
   expect([noteIn(vaultDir), attachmentsOf(vaultDir)]).toEqual([TEXT, []]);
   await card.getByRole('button', { name: 'Insert' }).click();
