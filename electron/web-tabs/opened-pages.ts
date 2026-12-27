@@ -26,23 +26,32 @@ export function remember<T>(all: Map<string, T>, key: string, value: T, most: nu
   }
 }
 
+interface Opened {
+  readonly content: PageContent;
+  /** Every address that led to it. */
+  readonly asked: ReadonlySet<string>;
+}
+
 export class OpenedPages {
-  private readonly chats = new Map<string, Map<string, PageContent>>();
+  private readonly chats = new Map<string, Map<string, Opened>>();
 
   /** `asked`: the address the page was asked for under, which can have led elsewhere. */
   add(chat: string, page: { readonly address: string; readonly html: string }, asked: unknown): void {
-    const pages = this.chats.get(chat) ?? new Map<string, PageContent>();
+    const pages = this.chats.get(chat) ?? new Map<string, Opened>();
     remember(this.chats, chat, pages, MOST_CHATS);
-    const content = contentOf(page.html, page.address);
-    for (const address of new Set([whole(asked), whole(page.address)])) {
-      if (address !== null) {
-        remember(pages, address, content, MOST_PAGES);
-      }
+    const [at, from] = [whole(page.address), whole(asked)];
+    if (at !== null) {
+      remember(pages, at, { content: contentOf(page.html, page.address), asked: new Set([...(pages.get(at)?.asked ?? []), ...(from === null ? [] : [from])]) }, MOST_PAGES);
     }
   }
 
   of(chat: string, address: unknown): PageContent | null {
     const asked = whole(address);
-    return asked === null ? null : (this.chats.get(chat)?.get(asked) ?? null);
+    const pages = this.chats.get(chat);
+    if (asked === null || pages === undefined) {
+      return null;
+    }
+    // The last one: an address may lead somewhere else today.
+    return ([...pages.values()].reverse().find((page) => page.asked.has(asked)) ?? pages.get(asked))?.content ?? null;
   }
 }

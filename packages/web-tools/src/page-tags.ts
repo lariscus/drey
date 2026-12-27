@@ -24,27 +24,32 @@ export interface PageTag {
   readonly inside: string;
 }
 
-/** The end of the tag that opens at `from`, past what stands in quotes; -1: it has none. */
-function endOf(html: string, from: number): number {
+/** Where the tag that opens at `from` ends, past what stands in quotes, or how far was looked for its end. */
+function endOf(html: string, from: number): { readonly at: number; readonly found: boolean } {
   let quote = '';
-  for (let at = from; at < html.length && at < from + MOST_TAG; at++) {
+  const last = Math.min(html.length, from + MOST_TAG);
+  for (let at = from; at < last; at++) {
     const one = html[at]!;
     if (quote !== '') {
       quote = one === quote ? '' : quote;
     } else if (one === '>') {
-      return at;
+      return { at, found: true };
     } else if ((one === '"' || one === "'") && html[at - 1] === '=') {
       quote = one;
     }
   }
-  return -1;
+  return { at: last, found: false };
 }
 
-/** The tag that opens at `open`, and where it ends; null: there is none. */
-function tagAt(html: string, open: number): { readonly tag: PageTag; readonly end: number } | null {
+/** The tag that opens at `open`, null where there is none, and where to read on: nothing is looked at twice. */
+function tagAt(html: string, open: number): { readonly tag: PageTag | null; readonly next: number } {
   const name = /^<(\/?)([a-z][a-z0-9-]{0,40})/i.exec(html.slice(open, open + 45));
-  const end = name === null ? -1 : endOf(html, open + name[0].length);
-  return name === null || end < 0 ? null : { tag: { name: name[2]!.toLowerCase(), closes: name[1] === '/', inside: html.slice(open + name[0].length, end) }, end };
+  if (name === null) {
+    return { tag: null, next: open + 1 };
+  }
+  const start = open + name[0].length;
+  const { at, found } = endOf(html, start);
+  return found ? { tag: { name: name[2]!.toLowerCase(), closes: name[1] === '/', inside: html.slice(start, at) }, next: at + 1 } : { tag: null, next: at };
 }
 
 /** Every tag of a page and the text between them, in their order; the text of scripts and the like is left out. */
@@ -64,21 +69,28 @@ export function* partsOf(html: string): Generator<PageTag | string> {
       from = end < 0 ? html.length : end + 3;
       continue;
     }
-    const found = tagAt(html, open);
-    if (found === null) {
-      from = open + 1;
+    const { tag, next } = tagAt(html, open);
+    from = next;
+    if (tag === null) {
       continue;
     }
-    const { tag, end } = found;
-    from = end + 1;
-    if (!NO_PAGE.has(hidden)) {
-      yield tag;
-    }
+    yield tag;
     hidden = hiddenAfter(hidden, tag);
+    if (NO_PAGE.has(hidden)) {
+      from = behind(html, hidden, from);
+      hidden = '';
+    }
   }
   if (from < html.length && hidden === '') {
     yield html.slice(from);
   }
+}
+
+/** Where the page goes on behind the end of a script and the like: what looks like a tag in it is none. */
+function behind(html: string, name: string, from: number): number {
+  const end = new RegExp(`</${name}(?=[\\s/>])[^>]{0,100}>?`, 'gi');
+  end.lastIndex = from;
+  return end.exec(html) === null ? html.length : end.lastIndex;
 }
 
 /** Which of {@link HIDDEN} the page is in after the tag. A page may leave out the end of its head. */

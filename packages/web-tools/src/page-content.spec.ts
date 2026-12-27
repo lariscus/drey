@@ -24,10 +24,29 @@ describe('the pictures of a page', () => {
     expect(pictures('<base href="/img/"><script>"<img src=s.jpg>"</script><!-- <img src=c.jpg> --><img src="javascript:x"><img src="file:///c:/a.png"><img src=ok.png>').map(({ address }) => address)).toEqual(['https://fjord.example/img/ok.png']);
   });
 
-  it('are read in a time that grows with the page', () => {
+  it('are taken out of a list of sizes however it is spaced', () => {
+    expect(pictures('<img srcset="a.jpg 1x,b,c.jpg 2x">')[0]).toMatchObject({ address: 'https://fjord.example/trips/b,c.jpg', addresses: ['https://fjord.example/trips/a.jpg', 'https://fjord.example/trips/b,c.jpg'] });
+    expect(pictures('<img srcset="a.jpg, b.jpg 2x">')[0]?.address).toBe('https://fjord.example/trips/b.jpg');
+  });
+
+  const many = (piece: string): string => piece.repeat(Math.ceil((2 * 1024 * 1024) / piece.length));
+
+  // Each of them took 7 to 14 seconds as long as something was looked at again and again.
+  it.each([
+    ['tags without an end', many('<a')],
+    ['tags with an odd quote', many('<a b="')],
+    ['pictures with an odd quote', many('<img src="')],
+    ['brackets', many('<')],
+    ['captions of one figure', `<figure>${'<img src=/a.png>'.repeat(500)}${many('<figcaption>word</figcaption>')}`],
+    ['captions behind much text', `<p>${'w '.repeat(190_000)}<figure>${many('<figcaption>w</figcaption>')}`],
+    ['figures', many('<figure><img src=a><figcaption>w</figcaption></figure>')],
+    ['sources', `<picture>${'<source srcset="/a.png 1w">'.repeat(40_000)}${'<img src=a>'.repeat(40_000)}`],
+    ['long lists of sizes', many(`<img srcset="${'a 1w, '.repeat(1200)}">`)],
+    ['scripts', many('<script><a </script>')],
+    ['comments', many('<!-- ')],
+  ])('are read in a time that grows with the page: %s', (_name, html) => {
     const started = performance.now();
-    pictures('<img src="'.repeat(60_000));
-    pictures('<'.repeat(600_000));
+    pictures(html);
     expect(performance.now() - started).toBeLessThan(3000);
   });
 });
