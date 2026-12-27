@@ -1,20 +1,12 @@
 /** What the two sides of the plugin tell each other about listening (`ctx.ipc` / `api.backend`). */
 import type { SpokenLanguage } from './spoken-words';
-import type { InstallFault } from './voice-setup';
+import type { InstallState } from './voice-setup';
 
 /** The language the recognition expects; `auto`: it tells German from English by itself. */
 export type ListeningLanguage = 'auto' | SpokenLanguage;
 export const LISTENING_LANGUAGES: readonly ListeningLanguage[] = ['auto', 'de', 'en'];
 
-export interface ListeningSetup {
-  /** `unpacking`: everything is loaded and gets its place. */
-  readonly state: 'none' | 'loading' | 'unpacking' | 'stopped' | 'installed';
-  readonly fault: InstallFault | null;
-  /** Bytes: here already, and to do in all; of the packed files, or of the unpacked ones while they get their place. */
-  readonly have: number;
-  readonly total: number;
-  /** What it takes on the disk, bytes. */
-  readonly takes: number;
+export interface ListeningSetup extends InstallState {
   readonly language: ListeningLanguage;
   readonly pause: SendPause;
 }

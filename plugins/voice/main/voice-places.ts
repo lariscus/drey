@@ -18,7 +18,8 @@ export function voiceRoot(env: NodeJS.ProcessEnv, platform: string = process.pla
 }
 
 export const drop = (folder: string): Promise<void> => rm(folder, { recursive: true, force: true, maxRetries: 5 });
-const comingTo = (folder: string): string => `${folder}.coming`;
+/** Where a folder is filled. */
+export const comingTo = (folder: string): string => `${folder}.coming`;
 const leavingFrom = (folder: string): string => `${folder}.leaving`;
 
 /** Another program, such as a second Drey, uses a file that has to go. */

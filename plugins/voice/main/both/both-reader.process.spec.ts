@@ -2,7 +2,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BothComputer, card, spk } from '../../../../test-support/both-computer';
+import { BothComputer, card } from '../../../../test-support/both-computer';
+import { spk } from '../../../../test-support/both-files';
 import type { BothSaid } from './both-reader';
 
 let root: string;
@@ -61,6 +62,7 @@ describe('a failure', () => {
 
   it('while it loads ahead is told with the first sentence', async () => {
     setUp({ model: 'unable' });
+    await computer.measured();
     await computer.both.prepare(false);
     expect(await computer.both.voices({ model: null })).toHaveLength(1);
     expect([await say('Eins.'), await say('Zwei.')]).toEqual(['ended', 'others']);
@@ -145,7 +147,7 @@ describe('the graphics card', () => {
   it('that is too slow reads nothing, and says how slow it is', async () => {
     setUp({ model: 'tired' });
     expect(await say('Eins.')).toBe('ended');
-    expect((await computer.both.setup())?.fault).toMatchObject({ kind: 'slow', card: 'Big card' });
+    expect((await computer.both.setup())?.unfit).toMatchObject({ kind: 'slow', card: 'Big card' });
     expect(await computer.both.voices({ model: null })).toEqual([]);
     expect(computer.said()).toEqual([]);
   });
@@ -153,23 +155,21 @@ describe('the graphics card', () => {
   it.each([['blocked', null], ['no_card', []]] as const)('%s', async (kind, devices) => {
     computer.devices = devices;
     expect(await say('Eins.')).toBe('ended');
-    expect((await computer.both.setup())?.fault).toEqual({ kind });
+    expect((await computer.both.setup())?.unfit).toEqual({ kind });
     computer.devices = [card('Big card')];
-    await computer.both.measureAgain();
-    expect([await say('Zwei.'), (await computer.both.setup())?.fault]).toEqual(['said', null]);
+    expect(await computer.both.install()).toBe('installed'); // *Try again*
+    expect([await say('Zwei.'), (await computer.both.setup())?.unfit]).toEqual(['said', null]);
   });
 });
 
 describe('what is there', () => {
-  it('is nothing while Drey has none to offer, and what Windows knows of the card before the download', async () => {
+  it('is nothing while Drey has none to offer', async () => {
     setUp({ placed: false });
     expect([await computer.both.setup(), await computer.both.voices({ model: root })]).toEqual([null, []]);
-    setUp({ placed: false, offered: true });
-    computer.check = { kind: 'none' };
-    expect(await computer.both.setup()).toMatchObject({ state: 'none', check: { kind: 'none' } });
   });
 
   it('are Anna and the voices in the model folder, by the names of their files, and no file that is none', async () => {
+    await computer.measured();
     const wrong = spk();
     wrong.writeFloatLE(Number.NaN, 400);
     const files = { 'jo.spk': spk(2), 'Zwei Worte.SPK': spk(), 'short.spk': Buffer.alloc(8_188), 'nan.spk': wrong, 'jo.safetensors': spk() };
@@ -194,7 +194,7 @@ describe('what is there', () => {
 
   it('is gone after Remove, the program first', async () => {
     await say('Eins.');
-    expect([await computer.both.remove(), await computer.both.setup()]).toEqual(['ended', null]);
+    expect([await computer.both.remove(), (await computer.both.setup())?.state]).toEqual(['ended', 'none']);
     expect(computer.fake.children.every(({ exitCode, signalCode }) => exitCode !== null || signalCode !== null)).toBe(true);
   });
 });

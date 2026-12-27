@@ -27,6 +27,18 @@ export type InstallFault =
   | { readonly kind: 'exchanged' }
   | { readonly kind: 'missing' };
 
+/** Something that is installed as a whole. */
+export interface InstallState {
+  /** `unpacking`: everything is loaded and gets its place. */
+  readonly state: 'none' | 'loading' | 'unpacking' | 'stopped' | 'installed';
+  readonly fault: InstallFault | null;
+  /** Bytes: here already, and to do in all; of the packed files, or of the unpacked ones while they get their place. */
+  readonly have: number;
+  readonly total: number;
+  /** What it takes on the disk, bytes. */
+  readonly takes: number;
+}
+
 export interface LanguageState {
   readonly state: 'none' | 'loading' | 'stopped' | 'installed';
   readonly fault: InstallFault | null;
@@ -47,21 +59,21 @@ export interface VoiceChoice {
 /** What is known of the graphics card before the voice for both languages is there. Memory in bytes. */
 export type CardCheck = { readonly kind: 'fits' | 'none' | 'unknown' } | { readonly kind: 'small'; readonly card: string; readonly memory: number };
 
-/** Why the voice for both languages, though it is there, reads nothing. */
+/** Why the voice for both languages reads nothing on this computer. */
 export type BothFault =
-  | { readonly kind: 'blocked' | 'exchanged' | 'no_card' }
+  | { readonly kind: 'blocked' | 'no_card' }
   /** `factor`: the seconds it needs for one second of speech. */
   | { readonly kind: 'slow'; readonly card: string; readonly factor: number };
 
-export interface BothSetup {
-  readonly state: 'none' | 'installed';
-  readonly fault: BothFault | null;
+export interface BothSetup extends InstallState {
+  /** Why it reads nothing on this computer, though it is there. */
+  readonly unfit: BothFault | null;
+  /** Of `total` for the program. */
+  readonly program: number;
   /** Before it is there. */
   readonly check: CardCheck;
-  /** The graphics card it runs on, once it was measured. */
+  /** The graphics card it runs on. */
   readonly card: string | null;
-  /** Bytes on the disk, and about as many to download. */
-  readonly takes: number;
 }
 
 export interface LanguageSetup extends LanguageState {

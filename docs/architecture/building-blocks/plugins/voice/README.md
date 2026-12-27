@@ -86,6 +86,8 @@ It says a sentence, or answers that others have to. One voice reads an answer: w
 
 `readingOf` tells for each sentence whether it is German, English or both, by small words that belong to one language and a list of English words that stand in German sentences. The voices are Anna and every `.spk` file in the owner's model folder that holds 2,048 finite numbers. A file is read for each sentence and kept nowhere.
 
+Its installation follows `Installation` below, with an archive for the program and two files for the model. A program that is gone or was exchanged comes back without the model being loaded again. The last step is the measurement of the graphics card: an installation that ends before it is not through, and *Continue* measures. Too slow a card is no failed installation: the files are there, and the page says why nothing is read. After it the voice reads both languages, but a voice of the owner's own for both that he chose before stays.
+
 ### `BothLoader` and `BothVoice`: its program and its card
 
 `BothLoader` checks the program, picks the graphics card with the most memory of its own and measures it once with a sentence. The name of the card and the result are kept; another card is measured anew. While another program holds the memory, the model is not loaded. `checkCards` reads from the registry whether a card fits, before anything is downloaded. `BothVoice` keeps the program with its model for five minutes after the last sentence and ends it when a sentence goes wrong. The program ends itself when its input closes.
@@ -133,9 +135,9 @@ It knows of the voice only what `Voice` offers: that it reads, and one sentence 
 
 `ListeningService` connects the run of a window with the recognizer. `Recognizer` starts the process with the first run, keeps it for five minutes after the last sound and then ends it. A run that begins ends the one before, whose last words still reach their window. A finished run that gives no sign for ten seconds is stuck: the process ends and the window is told. After the plugin is switched off, no run starts the process any more. In the process `RecognizerCore` hands the sound to sherpa-onnx, whose words only ever grow. When a run is finished, a second of silence goes behind the sound, because the model hears in stretches of 0.56 seconds and would keep the last word.
 
-### `Recognition`: installing the program and the model
+### `Installation`: the recognition and the voice for both languages
 
-It follows the same steps as `Languages`, for two archives: load, check, unpack, start once. `unpack` runs in a thread of its own and takes about a minute. It writes only the listed files, under Drey's names, and ends when one is another file than the listed one. One thing is loaded at a time, a language or the recognition.
+It follows the same steps as `Languages`, for a set that belongs together: load, check, unpack, start once. `Recognition` is the set of two archives; `BothReader` has another. `SetFiles` knows what of a set lies on the disk. `unpack` runs in a thread of its own and takes about a minute. It writes only the listed files, under Drey's names, and ends when one is another file than the listed one. One thing is loaded at a time: a language, the voice for both or the recognition.
 
 Windows lets a folder be renamed while another Drey runs a program from it, and only refuses to delete it. So before the files of the recognition or the last language are removed or replaced, `assertFree` asks whether each one can be written. If not, nothing moves and the owner is told that another Drey uses them.
 
@@ -259,7 +261,8 @@ Nothing goes on by itself: only a press leaves *Stopped*. A refused program read
 | The voice for both languages has no port, a small environment and no log, and does not outlive Drey. | Whoever could reach it could speak in the owner's voice. | `both-voice.process.spec.ts`; the port: *nothing* |
 | The window never names the program to start, nor an address or a file to load. | A mistake in the window could otherwise start anything. | *nothing* |
 | Only listed files from listed hosts are loaded, over `https`, and a file with another checksum is deleted. | A server, a redirect or a proxy could otherwise choose what runs here. | `file-loader.spec.ts` |
-| No installed program starts before every file is checked, and its checksum is checked again in each run of Drey. | Half an installation, or a program somebody exchanged, would run. | `languages.spec.ts` |
+| The voice for both languages is offered only with a complete list: fixed addresses, sizes and checksums. | A list with a gap would load a file nobody looked at. | `both-installation.process.spec.ts` |
+| No installed program starts before every file is checked, and its checksum is checked again in each run of Drey. | Half an installation, or a program somebody exchanged, would run. | `languages.spec.ts`, `both-installation.process.spec.ts` |
 | The microphone is closed at every end of a dictation, and never opened before the recognition is ready. | An open microphone nobody knows of is the worst this plugin could do. | `listening.spec.ts` |
 | While a card or a dialog waits, a conversation keeps the microphone off, and what was about to go out does not. | Nothing that approves or changes something is answered by voice. | `conversation-in-field.spec.ts`, `composer-talk.spec.ts` |
 | Nothing of the recognition is loaded outside its process, or before its files are checked. | A crash of the library would take Drey along; an exchanged file would run. | `recognition.spec.ts`; the process: *nothing* |
@@ -291,7 +294,8 @@ Nothing goes on by itself: only a press leaves *Stopped*. A refused program read
 - A newer list is not offered as an update of what is installed. There is only one list so far.
 - *Install* works on Windows with an ordinary processor alone. Elsewhere it is grey, and own files work.
 - Voices of other programs cannot be used.
-- `drey-voice` is not built yet, and `BOTH_LIST` names no checksum for it. Until it does, the voice for both languages is neither offered nor started.
+- `drey-voice` is not released yet, and `BOTH_LIST` names no address and no checksum for it. Until it does, the voice for both languages is neither offered nor started.
+- A new version of a set is loaded whole, 2.4 GB for the voice for both languages also when only its program is new, and the folder of the version before stays until *Remove*.
 - An English answer read by a German voice, because English is not installed, sounds German: the list helps single words, not whole sentences.
 - The recognition takes 0.8 to 1.1 GB of memory while it is loaded. On a computer that cannot keep up, the words come later; none is lost.
 - It writes down wrong words where German and English mix, and mostly leaves out the last mark of a sentence. In a conversation they go out with the pause.

@@ -1,25 +1,16 @@
 // i18n: catalog
 /** What the row of the speech recognition says and offers. */
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
-import { LANGUAGES, type InstallFault, type VoiceSetup } from '../shared/voice-setup.js';
-import { actsOf, faultText, mega, percentOf, type InstallLine } from './language-line.js';
+import type { InstallFault, VoiceSetup } from '../shared/voice-setup.js';
+import { actsOf, blockedBy, faultText, mega, percentOf, works, type InstallLine } from './language-line.js';
 
 type I18n = DreyPluginApi['i18n'];
 
 export function listeningLine(i18n: I18n, setup: VoiceSetup): InstallLine {
   const { listening } = setup;
-  const works = listening.state === 'loading' || listening.state === 'unpacking';
-  const bar = listening.state !== 'installed' && listening.have > 0 ? { percent: percentOf(listening), stands: !works } : null;
+  const bar = listening.state !== 'installed' && listening.have > 0 ? { percent: percentOf(listening), stands: !works(listening) } : null;
   const error = listening.fault !== null;
-  return { text: listening.fault === null ? stateText(i18n, setup) : whyNot(i18n, listening.fault, setup), error, bar, acts: actsOf({ ...listening, state: works ? 'loading' : listening.state }), blocked: blockedBy(i18n, setup) };
-}
-
-function blockedBy(i18n: I18n, setup: VoiceSetup): string | null {
-  if (!setup.installable) {
-    return i18n.t('voice.languages.unavailable');
-  }
-  const other = LANGUAGES.find((one) => setup.languages[one].state === 'loading');
-  return other === undefined ? null : i18n.t('voice.languages.wait', { language: i18n.t(`voice.language.${other}`) });
+  return { text: listening.fault === null ? stateText(i18n, setup) : whyNot(i18n, listening.fault, setup), error, bar, acts: actsOf(listening), blocked: blockedBy(i18n, setup, 'listening') };
 }
 
 function stateText(i18n: I18n, { listening }: VoiceSetup): string {

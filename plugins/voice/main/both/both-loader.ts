@@ -40,12 +40,12 @@ export class BothLoader {
     return this.wrong ?? slowFault((await this.deps.store.get()).card);
   }
 
-  /** `crowded`: also where little memory is free. Never rejects. */
-  load(crowded: boolean): Promise<Loaded> {
+  /** `crowded`: also where little memory is free. Aborted, it starts nothing any more. Never rejects. */
+  load(crowded: boolean, signal?: AbortSignal): Promise<Loaded> {
     if (this.loading !== null) {
-      return crowded ? this.loading.then((loaded) => (loaded === 'full' ? this.load(true) : loaded)) : this.loading;
+      return crowded ? this.loading.then((loaded) => (loaded === 'full' ? this.load(true, signal) : loaded)) : this.loading;
     }
-    this.loading = this.open(crowded)
+    this.loading = this.open(crowded, signal)
       .catch((): Loaded => 'failed')
       .finally(() => (this.loading = null));
     return this.loading;
@@ -59,21 +59,23 @@ export class BothLoader {
       await this.deps.voice.end();
     }
     this.wrong = this.files = null;
-    this.deps.places.forget();
     await this.deps.store.set({ card: null });
   }
 
-  private async open(crowded: boolean): Promise<Loaded> {
+  private async open(crowded: boolean, signal?: AbortSignal): Promise<Loaded> {
     const { voice, places, store } = this.deps;
     if (voice.alive && this.files !== null) {
       return (await voice.load(this.files)) ? 'ready' : 'failed';
     }
     const placed = await places.ready();
-    if (typeof placed === 'string') {
-      return placed === 'missing' ? 'failed' : this.refuse({ kind: 'exchanged' });
+    if (placed === null) {
+      return 'failed';
     }
     const { card } = await store.get();
     const found = cardAmong(await this.deps.devices(placed.program), card, crowded);
+    if (signal?.aborted) {
+      return 'failed';
+    }
     if (found.kind !== 'card') {
       return found.kind === 'full' ? 'full' : this.refuse(found.fault);
     }

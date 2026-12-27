@@ -4,7 +4,6 @@ import { LISTENING_LANGUAGES, SEND_PAUSES, type ListenAnswer } from '../shared/l
 import { MAX_SPOKEN, type SoundChunk, type SpeakRequest, type SpeakResult } from '../shared/voice';
 import { isLanguage, OWN_USES, type InstallEnd, type VoiceSetup } from '../shared/voice-setup';
 import { BOTH_LIST } from './both/both-list';
-import { BothPlaces } from './both/both-places';
 import { BothReader } from './both/both-reader';
 import { BothVoice } from './both/both-voice';
 import { listDevices } from './both/devices';
@@ -83,7 +82,7 @@ function openVoice(ctx: MainPluginContext): OpenVoice {
     language: async () => (await store.get()).listens,
     tell: (windowId, word) => ctx.ipc.emitTo(windowId, 'heard', word),
   });
-  const both = new BothReader({ store, places: new BothPlaces(root, BOTH_LIST), voice: new BothVoice(), devices: (file) => listDevices(file), cards: () => checkCards(), changed });
+  const both = new BothReader({ store, list: BOTH_LIST, root, loader: new FileLoader(askWeb, BOTH_LIST.hosts), unpack: unpackInThread, voice: new BothVoice(), devices: (file) => listDevices(file), cards: () => checkCards(), changed });
   const voice = new VoiceService({ store, program, languages, list: VOICE_LIST, recognition, both, installable: installableOn(process.platform, process.arch) });
   const floor = new Floor((windowId) => ctx.ipc.emitTo(windowId, 'away', null));
   return { voice, languages, recognition, recognizer, listening, both, floor, tell: changed };
@@ -124,30 +123,33 @@ function handleChoices(ctx: MainPluginContext, voice: VoiceService, tell: () => 
   ctx.ipc.handle('choose-speed', (payload) => (typeof payload === 'number' ? told(voice.choose({ speed: payload })) : voice.setup()));
 }
 
-function handleLanguages(ctx: MainPluginContext, { voice, languages, recognition }: OpenVoice): void {
-  ctx.ipc.handle('install', async (payload): Promise<InstallEnd> => (isLanguage(payload) && !recognition.working ? voice.install(payload) : 'ended'));
+/** One installation at a time, of a language, the voice for both or the recognition: the page offers no second one. */
+const mayInstall = ({ languages, recognition, both }: OpenVoice): boolean => installableOn(process.platform, process.arch) && !languages.working && !recognition.working && !both.working;
+
+function handleLanguages(ctx: MainPluginContext, open: OpenVoice): void {
+  const { voice, languages } = open;
+  ctx.ipc.handle('install', async (payload): Promise<InstallEnd> => (isLanguage(payload) && mayInstall(open) ? voice.install(payload) : 'ended'));
   ctx.ipc.handle('cancel', () => languages.cancel());
   ctx.ipc.handle('discard', async (payload): Promise<InstallEnd> => (isLanguage(payload) ? languages.discard(payload) : 'ended'));
   ctx.ipc.handle('remove', async (payload): Promise<InstallEnd> => (isLanguage(payload) ? voice.remove(payload) : 'ended'));
 }
 
-function handleBoth(ctx: MainPluginContext, { voice, both }: OpenVoice): void {
+function handleBoth(ctx: MainPluginContext, open: OpenVoice): void {
+  const { voice, both } = open;
   ctx.ipc.handle('prepare', (begins) => voice.prepare(begins === true));
   ctx.ipc.handle('both-try', () => both.tryAgain());
+  ctx.ipc.handle('both-install', async (): Promise<InstallEnd> => (mayInstall(open) ? both.install() : 'ended'));
+  ctx.ipc.handle('both-cancel', () => both.cancel());
+  ctx.ipc.handle('both-discard', (): Promise<InstallEnd> => both.discard());
   ctx.ipc.handle('both-remove', (): Promise<InstallEnd> => {
     voice.stop();
     return both.remove();
   });
-  ctx.ipc.handle('both-again', () => {
-    voice.stop();
-    return both.measureAgain();
-  });
 }
 
-/** One installation at a time, of a language or of the recognition: the page offers no second one. */
-function handleListening(ctx: MainPluginContext, { recognition, listening, languages, floor }: OpenVoice): void {
-  const installable = installableOn(process.platform, process.arch);
-  ctx.ipc.handle('listening-install', async (): Promise<InstallEnd> => (installable && !languages.working ? recognition.install() : 'ended'));
+function handleListening(ctx: MainPluginContext, open: OpenVoice): void {
+  const { recognition, listening, floor } = open;
+  ctx.ipc.handle('listening-install', async (): Promise<InstallEnd> => (mayInstall(open) ? recognition.install() : 'ended'));
   ctx.ipc.handle('listening-cancel', () => recognition.cancel());
   ctx.ipc.handle('listening-discard', (): Promise<InstallEnd> => recognition.discard());
   ctx.ipc.handle('listening-remove', (): Promise<InstallEnd> => recognition.remove());

@@ -3,7 +3,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { BothComputer, card, spk } from '../../../test-support/both-computer';
+import { BothComputer, card } from '../../../test-support/both-computer';
+import { spk } from '../../../test-support/both-files';
 import { writeFakeModel } from '../../../test-support/fake-speech';
 import { noRecognition } from '../../../test-support/voice-setup';
 import { Languages } from './languages';
@@ -34,6 +35,7 @@ beforeEach(async () => {
   await writeFakeModel(model);
   await writeFile(path.join(model, 'jo.spk'), spk(2));
   service = open();
+  await computer.measured();
   await service.choose({ program: process.execPath });
   await service.choose({ model });
 });

@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, createReadStream, openSync, readSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { createGunzip } from 'node:zlib';
-import type { ListedArchive, ListedEntry } from '../listening/recognition-list';
+import type { ListedArchive, ListedEntry } from '../voice-list';
 import { bunzip } from './bunzip';
 import { Tar, type TarFile } from './tar';
 
