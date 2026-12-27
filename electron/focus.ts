@@ -11,8 +11,8 @@ import { CAPTURE_HOST } from '../shared/ipc-api';
  * when focus never left.
  */
 export function refocusRenderer(win?: BrowserWindow | null): void {
-  // The quick capture slip is a window too, and no dialog of Drey belongs to it.
-  const target = win ?? BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && !w.webContents.getURL().startsWith(`app://${CAPTURE_HOST}/`));
+  // The quick capture slip is a window too, and so is one nobody sees, where a plugin draws: no dialog of Drey belongs to them.
+  const target = win ?? BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && (w.isVisible() || w.isMinimized()) && !w.webContents.getURL().startsWith(`app://${CAPTURE_HOST}/`));
   if (!target) {
     return;
   }
