@@ -24,7 +24,7 @@ import type {
   LlmUsage,
   TurnManifest,
 } from '../../../shared/llm';
-import { calledToolsOf, manifestFor, manifestUsageOf, partialOf } from '../../../shared/llm';
+import { againOf, calledToolsOf, manifestFor, manifestUsageOf, partialOf } from '../../../shared/llm';
 import { accessReach, nobodyToAsk, readsPrivate, vaultAccessOf, type AccessWorkspace, type VaultAccess } from '../../../shared/vault-tools';
 import { connectionKey } from '../../../shared/config/connection-key';
 import { isLocalEndpoint } from '../../../shared/config/local-endpoint';
@@ -1168,6 +1168,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
           maxOutputTokens: (config.llm.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS) + toolRoomOf(config, withTools),
           tools: offered,
         },
+        ...(knownContextWindow(config.llm, config.llm.model) === null ? {} : { again: againOf(offered) }),
       });
       built = { assembly: assembly.manifest, offered: offered.map((tool) => tool.name) };
       return withLayers(assembly.prompt.messages, composed);

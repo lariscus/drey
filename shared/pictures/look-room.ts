@@ -28,6 +28,11 @@ export class LookRoom {
     return taken;
   }
 
+  /** So many pictures of earlier rounds no longer go to the model: others may be shown in their place. */
+  cleared(count: number): void {
+    this.answer -= count;
+  }
+
   giveBack(count: number): void {
     this.round = Math.max(0, this.round - count);
     this.answer -= count;

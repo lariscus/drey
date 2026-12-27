@@ -303,6 +303,7 @@ export function buildLlmContext(
             : {
                 tools: [...tools.merged],
                 onToolCall: tools.run,
+                onCleared: tools.cleared,
                 maxToolRounds: tools.maxToolRounds,
                 ...loopRoom(appConfig.get().llm, options),
                 ...(options?.finalTools !== undefined ? { finalTools: options.finalTools } : {}),

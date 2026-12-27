@@ -9,6 +9,9 @@
  * the conversation follows, and every per-turn block rides the owner's turn
  * at the end, so two turns of one conversation share their system prefix.
  *
+ * Where the caller names the tools whose answers can be fetched again, old tool
+ * results give way first, from three quarters of the budget on (`short-results.ts`);
+ * those of the last turn only as far as the prompt would not fit otherwise.
  * Over budget it drops in this order: the oldest conversation turns first
  * (a leading reply of the companion goes with the turn before it, so the
  * history still opens with the owner), then the layers that carry a
@@ -21,8 +24,9 @@
  * assistant turn's tool calls and their results). Either way it is measured
  * and dropped as one.
  */
-import { estimateTokens, MESSAGE_OVERHEAD_TOKENS } from './context-tokens';
+import { CHARS_PER_TOKEN, estimateTokens, MESSAGE_OVERHEAD_TOKENS } from './context-tokens';
 import type { ChatMessage } from './llm';
+import { shortResults, stepsOver, tokensToClear } from './short-results';
 
 /** Where a layer sits in the manifest: who the companion is, what she knows, what this turn brings. */
 export type LayerGroup = 'identity' | 'standing' | 'turn';
@@ -179,8 +183,33 @@ function turnMessages(entry: HistoryTurn): readonly ChatMessage[] {
   return entry.messages ?? [{ role: entry.role, content: entry.text }];
 }
 
-/** Builds the prompt from `layers` within `budget`; see the file comment for the drop order. */
-export function assemble(layers: ContextLayers, budget: ContextBudget): Assembly {
+/** `entry` with the message at `at` sent shorter. */
+function withShort({ item, tokens, framing }: SizedTurn, at: number, message: ChatMessage): SizedTurn {
+  const messages = turnMessages(item);
+  const saved = (messages[at]!.content ?? '').length - (message.content ?? '').length;
+  return { item: { ...item, messages: messages.map((one, index) => (index === at ? message : one)) }, tokens: tokens - Math.floor(saved / CHARS_PER_TOKEN), framing };
+}
+
+/** Sends old tool results of `history` shorter, oldest first: the last turn's only while the prompt does not fit, the others until `amount` tokens are free. */
+function clearResults(history: SizedTurn[], again: ReadonlySet<string>, amount: number, fits: () => boolean): void {
+  const places = history.flatMap(({ item }, turn) => turnMessages(item).map((_message, at) => ({ turn, at })));
+  let left = amount;
+  for (const [index, message] of shortResults(history.flatMap(({ item }) => turnMessages(item)), again)) {
+    const { turn, at } = places[index]!;
+    if (turn === history.length - 1 ? fits() : left <= 0) {
+      continue;
+    }
+    const before = history[turn]!;
+    history[turn] = withShort(before, at, message);
+    left -= before.tokens - history[turn].tokens;
+  }
+}
+
+/**
+ * Builds the prompt from `layers` within `budget`; see the file comment for the drop order. `again`: the tools whose
+ * answers the model can fetch again (`againOf`); absent, every result is sent as it stands.
+ */
+export function assemble(layers: ContextLayers, budget: ContextBudget, again?: ReadonlySet<string>): Assembly {
   const system = sizedLayers(layers.system);
   const turn = sizedLayers(layers.turn);
   const history: SizedTurn[] = layers.history.map(sizedTurn);
@@ -188,6 +217,12 @@ export function assemble(layers: ContextLayers, budget: ContextBudget): Assembly
   const budgetTokens = Math.max(0, budget.contextTokens - budget.reserveTokens);
   const fits = (): boolean => totalOf(system, history, turn, gone) <= budgetTokens;
 
+  if (again !== undefined && history.length > 0) {
+    // Measured without the owner's message: it differs from turn to turn, and the beginning would with it.
+    const standing = totalOf(system, history, [], gone);
+    const over = stepsOver(totalOf(system, history, turn, gone) - budgetTokens, budgetTokens / 4);
+    clearResults(history, again, Math.max(tokensToClear(standing, budgetTokens), over), fits);
+  }
   const droppedTurns = dropHistory(history, fits);
   const ranked = [...system, ...turn].filter((entry) => droppable(entry.item)).sort((a, b) => (a.item.dropRank ?? 0) - (b.item.dropRank ?? 0));
   for (const entry of ranked) {

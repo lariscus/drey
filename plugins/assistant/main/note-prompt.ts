@@ -29,6 +29,8 @@ export interface NotePromptInput {
   /** The owner's message: his words, the note, the files, the vault context. */
   readonly userBody: string;
   readonly budget: PromptBudget;
+  /** The tools whose answers the model can fetch again, where its window is known: old ones give way before words do. */
+  readonly again?: ReadonlySet<string>;
 }
 
 /**
@@ -60,5 +62,5 @@ export function buildNotePrompt(input: NotePromptInput): Assembly {
   const turn: ContextLayer[] = [{ id: 'message', group: 'turn', text: input.userBody }];
   const [role, ...rest] = systemLayers(input.prompt).filter((layer) => layer.text.trim() !== '');
   const own = [...(role === undefined ? [] : [role]), ...(input.instructions ?? []), ...(input.lessons === undefined ? [] : [input.lessons]), ...rest];
-  return assemble({ system: [...input.companion, ...own], history: input.history, turn }, budgetOf(input.budget));
+  return assemble({ system: [...input.companion, ...own], history: input.history, turn }, budgetOf(input.budget), input.again);
 }

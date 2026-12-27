@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { TARGET_ID } from '../shared/thread';
-import { defaultContextWindow, validContextWindows } from '../../../shared/config/schema';
+import { defaultContextWindow, knownContextWindow, validContextWindows } from '../../../shared/config/schema';
 import { isLocalEndpoint } from '../../../shared/config/local-endpoint';
 import { TurnManifestStore } from '../../../shared/node/turn-manifest-store';
 import { readsPrivate } from '../../../shared/vault-tools/access';
@@ -95,6 +95,10 @@ const plugin: MainPluginModule = {
         contextWindow: async () => {
           const config = await ctx.appConfig.get();
           return validContextWindows(config.llm.contextWindows)[config.llm.model ?? ''] ?? defaultContextWindow(config.llm.provider);
+        },
+        windowKnown: async () => {
+          const { llm } = await ctx.appConfig.get();
+          return knownContextWindow(llm, llm.model) !== null;
         },
         scenePrivate: () => bridge.blender.holdsPrivate(),
         runBlenderTool: (name, args, caller) => bridge.runner.run(name, args, caller),

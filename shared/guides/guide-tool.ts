@@ -10,6 +10,7 @@ export function guideReadSpec(list?: string): ToolSpec {
     description:
       'Reads one guide: instructions about Drey and its plugins as they are set up now, such as how the owner writes tags. It changes nothing.' +
       (list === undefined ? '' : ` Read the matching one before you write a #tag or a task into a note, or answer a question about Drey.\n${list}`),
+    again: 'later',
     parameters: {
       type: 'object',
       properties: {
