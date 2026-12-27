@@ -11,7 +11,7 @@ flowchart LR
     W["Web page, web search,<br/>foreign tool server"] --> C["The conversation<br/>remembers the source"]
     F["A folder you marked"] --> C
     C --> Q{"A note is to<br/>be changed"}
-    Q --> A["You see the change<br/>and what was read"]
+    Q --> A["You are asked,<br/>and told what was read"]
     classDef you fill:#ffe2b8,stroke:#b86e00,color:#222
     class A you
 ```
@@ -73,8 +73,9 @@ sequenceDiagram
 
 1. **What is refused anyway is refused first.** You are not asked for a change that a closed folder stops.
 2. **One change, one question.** If the write rule, a private read and foreign text all ask, one dialog says it.
-3. **A suggestion is not asked.** It waits beside the note until you accept it, and its reason names the source. The name of a private folder is left out there, for the reason lies in a file beside the note.
-4. **Nobody to ask means no.** Without a window the change is refused, with a reason that the model can pass on.
+3. **A report asks with its own card.** The card says where the new note goes and which sources were read, and your click is the answer (`ReportFiling`). It does not show the text. If the conversation read more since the card was drawn, the click files nothing and the card names the new source. Adding the report to a note that exists is a change like any other: you see it and are asked.
+4. **A suggestion is not asked.** It waits beside the note until you accept it, and its reason names the source. The name of a private folder is left out there, for the reason lies in a file beside the note.
+5. **Nobody to ask means no.** Without a window the change is refused, with a reason that the model can pass on.
 
 **Work for others is asked like a change.** An order to Crew, from the Assistant or from the Blender panel, and a property changed in Blender wait for your answer too. The dialog shows the whole text that would be handed on. The plugin asks with `ctx.llm.confirmCall`.
 
@@ -92,6 +93,7 @@ A call that you declined or that Drey refused brought nothing and names no sourc
 | **No text goes on before its source is recorded.** | After a restart nobody would ask any more. | `foreign-reads.spec.ts`, `foreign-text.spec.ts` |
 | **A tool of a plugin that acts outside the vault asks too.** | A page could have written the order. | `foreign-reads.spec.ts` for `build`, `tool-runner.spec.ts` for Blender. No test finds a new one |
 | **After the answer the file is compared again.** | What you typed while the question stood would be lost. | `vault-tools.spec.ts`, `foreign-reads.spec.ts` for templates |
+| **A report's card holds only for the sources it named.** | A click would allow text the card did not speak of. | `report-filing.spec.ts`, `note-filing.spec.ts` |
 | **No note tool changes the marks.** | A page could have its own mark taken off. | `foreign-asks.spec.ts` |
 | **A list that cannot be read marks the whole workspace.** | A skipped entry may have been the one that mattered. | `foreign-marks.spec.ts` |
 | **A mark follows its folder.** | A renamed mail folder would count as your own text. | `access-marks.spec.ts` |

@@ -19,6 +19,7 @@ import {
   uniqueStagedName,
 } from '../shared/stage.js';
 import { ChatEngine } from './chat-engine';
+import { handleReports, ReportFiling } from './report-filing';
 import { sdkChatOptions } from './sdk-chat-options';
 import { AssistantResponder } from './assistant-responder';
 import { AssistantPromptLayers } from './assistant-prompt-layers';
@@ -162,6 +163,18 @@ const plugin: MainPluginModule = {
       }
     });
 
+    if (ctx.vault.filing !== undefined) {
+      const reports = new ReportFiling({
+        store: chatStore,
+        filing: ctx.vault.filing,
+        readsOf: (chat, view) => chatEngine.readsOf(chat, view),
+        activeVaultId: async () => (await vaultInfos()).find((vault) => vault.active)?.id ?? null,
+        untitled: () => ctx.i18n.t('assistant.report.untitled'),
+        log: (message) => ctx.log(message, 'warn'),
+      });
+      handleReports((channel, run) => ctx.ipc.handle(channel, run), reports);
+    }
+
     // req-684: a `build` call goes to the renderer (`chat:build`), its outcome comes back (`chat:buildResult`).
     const buildRelay = new BuildRelay((call) => ctx.ipc.emit('chat:build', call));
     // req-746: a `propose_view` call goes to the renderer, where the host checks it (`chat:view`); the verdict comes back (`chat:viewResult`).
@@ -264,6 +277,7 @@ const plugin: MainPluginModule = {
         onToolEvent: (taskId, event) =>
           responder.step(taskId, { phase: event.phase, id: event.id, name: event.name, argsJson: event.argsJson, ...(event.ok === undefined ? {} : { ok: event.ok }) }),
         onPage: (taskId, call, page) => responder.step(taskId, { phase: 'page', id: call.id, name: call.name, argsJson: call.argsJson, page }),
+        filing: () => ctx.vault.filing,
         tasksTool: (access, onPrivate, ownVaults, foreign) => {
           // Live at call time: the tasks plugin can (de)activate between
           // asks only via an app restart, but the getter keeps the engine

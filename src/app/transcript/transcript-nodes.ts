@@ -233,19 +233,23 @@ export function createEntryNodes(ctx: EntryNodeContext): EntryNodes {
     }
     // req-809: the clock leads the model line (req-423), the muted tail of the reply's button row.
     const tail = [clockOf(deps, entry), entry.meta].filter((part) => part !== undefined && part !== '').join(' · ');
-    const meta = tail !== '' ? el('span', 'tx-meta', tail) : null;
-    if (meta !== null && entry.metaNode !== undefined) {
-      // req-848 (SDK 1.143): the host's own tail (a usage line with its record) after the clock, in the same hover row.
+    const own = tail !== '' ? entry.metaNode?.() : undefined;
+    // The conversation host's Details button ends the row itself: clock and words stand in its card.
+    const details = own?.classList.contains('tx-details') === true;
+    const meta = tail !== '' && !details ? el('span', 'tx-meta', tail) : null;
+    if (meta !== null && own !== undefined) {
+      // req-848 (SDK 1.143): a host's own tail after the clock, in the same hover row.
       const clock = clockOf(deps, entry);
-      meta.replaceChildren(...(clock !== undefined ? [document.createTextNode(`${clock} · `)] : []), entry.metaNode());
+      meta.replaceChildren(...(clock !== undefined ? [document.createTextNode(`${clock} · `)] : []), own);
     }
-    const actions = actionRow(entry.key, entry.actions, 'tx-actions tx-actions-start') ?? (meta !== null ? el('div', 'tx-actions tx-actions-start') : null);
+    const actions = actionRow(entry.key, entry.actions, 'tx-actions tx-actions-start') ?? (meta !== null || details ? el('div', 'tx-actions tx-actions-start') : null);
     if (actions === null) {
       return reply;
     }
     // req-423: the model line is a muted tail of the button row, shown on hover in the chat look.
-    if (meta !== null) {
-      actions.append(meta);
+    const last = details ? own : meta;
+    if (last !== undefined && last !== null) {
+      actions.append(last);
     }
     const answer = el('div', 'tx-answer');
     answer.append(reply, actions);

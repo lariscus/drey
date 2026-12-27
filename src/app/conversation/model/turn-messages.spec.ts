@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatNoteTurn, ChatToolEntry } from '../../../../shared/conversation';
 import { i18n } from '../../../../shared/i18n';
 import type { ConversationCard, ModelTurn, ModelTurnCards } from '../../../../shared/plugin-api/renderer';
-import { USAGE_CARD } from '../host';
 import { questionAt, turnMessages } from './turn-messages';
 
 const t = i18n.t.bind(i18n);
@@ -28,7 +27,7 @@ describe('the turns of a chat note as messages (req-943, req-962)', () => {
     expect([hers?.id, hers?.actions?.map((one) => one.id), hers?.model, hers?.durationMs]).toEqual(['c#t1', ['copy', 'retry', 'insert'], 'm', 5]);
     const built = messages([turn('assistant', 'Started.', { meta: { build: { ticket: 'T-0031' }, usage } })]);
     expect(built.map((one) => [one.id, one.text])).toEqual([['c#t0', ''], ['c#t0.build', 'Analyzing your order · T-0031'], ['c#t0.a', 'Started.']]);
-    expect(built[2]!.cards?.map((one) => one.id)).toEqual(['c#t0.usage']);
+    expect([built[2]!.cards, built[2]!.usage]).toEqual([[], { input: 1, output: 2 }]);
   });
 
   it('his message carries what the answer to it was given (ADR-0166)', () => {
@@ -57,7 +56,7 @@ describe('the turns of a chat note as messages (req-943, req-962)', () => {
 
   it('an answer the output limit ended says so first under its words', () => {
     const [cut, whole] = messages([turn('assistant', 'The first ha', { meta: { truncated: true, usage } }), turn('assistant', 'Done.')], ({ id }) => ({ under: [card(`${id}.mine`)] }));
-    expect(cut!.cards?.map((one) => one.id)).toEqual(['c#t0.cut', 'c#t0.mine', 'c#t0.usage']);
+    expect(cut!.cards?.map((one) => one.id)).toEqual(['c#t0.cut', 'c#t0.mine']);
     expect(cut!.cards![0]).toMatchObject({ line: true, title: 'Cut off at the model’s output limit.' });
     expect(whole!.cards?.map((one) => one.id)).toEqual(['c#t1.mine']);
   });
@@ -80,7 +79,7 @@ describe("the responder's cards of a turn (req-962, `cards`)", () => {
   beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => undefined));
   afterEach(() => vi.restoreAllMocks());
 
-  it('are asked for answers only, with what follows; each stands in its place, the usage line last', () => {
+  it('are asked for answers only, with what follows; each stands in its place, the tokens on the message', () => {
     const asked: ModelTurn[] = [];
     const all = messages([turn('user', 'Q'), turn('assistant', 'Done.', { tool: READ, meta: { usage } }), turn('user', 'Next')], (at) => {
       asked.push(at);
@@ -89,7 +88,8 @@ describe("the responder's cards of a turn (req-962, `cards`)", () => {
     expect(asked.map((at) => [at.id, at.chat, at.turn.text, at.next?.text])).toEqual([['c#t1', 'c', 'Done.', 'Next']]);
     expect(all.map((one) => one.id)).toEqual(['c#t0', 'c#t1.ctx', 'c#t1', 'c#t2']);
     expect(all[2]!.steps?.entries).toEqual([{ card: card('c#t1.s') }]);
-    expect(all[2]!.cards?.map((one) => one.render?.renderer ?? one.id)).toEqual(['c#t1.u', USAGE_CARD]);
+    expect(all[2]!.cards?.map((one) => one.render?.renderer ?? one.id)).toEqual(['c#t1.u']);
+    expect(all[2]!.usage).toEqual({ input: usage.inputTokens, output: usage.outputTokens });
   });
 
   it('a written card stands between the steps and the answer in place of the writing calls; without one the calls stay out of the steps', () => {
@@ -100,16 +100,23 @@ describe("the responder's cards of a turn (req-962, `cards`)", () => {
     expect([plain!.text, plain!.steps?.tools.length, none]).toEqual(['Wrote it.', 1, undefined]);
   });
 
+  it('its own buttons stand after Copy, Retry and Insert, and none takes the name of one of them', () => {
+    const save = { id: 'save', label: 'Save', icon: 'save' };
+    const [answer] = messages([turn('assistant', 'Done.')], () => ({ actions: [{ id: 'retry', label: 'Mine' }, save] }));
+    expect(answer!.actions?.map((one) => one.id)).toEqual(['copy', 'retry', 'insert', 'save']);
+    expect(answer!.actions?.filter((one) => one.label === 'Mine')).toEqual([]);
+  });
+
   it.each<[string, unknown]>([
     ['throws', () => { throw new Error('broke'); }],
     ['returns a promise', () => Promise.resolve({ under: [card('c#t0.u')] })],
     ['returns a promise that fails', () => Promise.reject(new Error('late'))],
     ['returns nothing', () => undefined],
-    ['returns no lists', () => ({ before: 'x', steps: 7, written: {}, under: [null, 3, { id: 'elsewhere' }] })],
-  ])('a hook that %s leaves the words, the steps and the usage line as they are', (_what, hook) => {
+    ['returns no lists', () => ({ before: 'x', steps: 7, written: {}, under: [null, 3, { id: 'elsewhere' }], actions: [null, 'x', { id: 'y' }] })],
+  ])('a hook that %s leaves the words, the steps and the tokens as they are', (_what, hook) => {
     for (const tool of [READ, [...READ, ...WRITE]]) {
       const [answer] = messages([turn('assistant', 'Done.', { tool, meta: { usage } })], hook as never);
-      expect([answer!.text, answer!.steps?.tools.map((row) => row.target), answer!.cards?.map((one) => one.id)]).toEqual(['Done.', ['a.md'], ['c#t0.usage']]);
+      expect([answer!.text, answer!.steps?.tools.map((row) => row.target), answer!.cards, answer!.usage]).toEqual(['Done.', ['a.md'], [], { input: 1, output: 2 }]);
     }
   });
 });

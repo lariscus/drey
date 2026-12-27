@@ -31,6 +31,7 @@ import {
   type PluginIpcEventPayload,
   type PluginIpcInvokePayload,
   type PluginManifest,
+  type NoteFilingApi,
   type NoteSavedEvent,
   type SaveHook,
   type SaveHookResult,
@@ -208,6 +209,8 @@ export interface PluginHostDeps {
   readonly noteHistoryPlace?: () => NoteHistoryPlace;
   /** `ctx.vault.moveNote` (SDK 1.140, req-812): the owner's confirmed rename of Pia's card, through the base's `vault_move`. */
   readonly moveNote?: (input: { readonly vaultId: string; readonly from: string; readonly to: string }) => Promise<{ readonly ok: true; readonly path: string; readonly text: string } | { readonly ok: false; readonly error: string }>;
+  /** `ctx.vault.filing` (SDK 1.248): a text becomes a note where the owner says. */
+  readonly noteFiling?: NoteFilingApi;
   readonly peekOpenDoc?: (vaultId: string, path: string) => Promise<{ readonly content: string; readonly dirty: boolean } | null>;
   /** Makes a change in an open tab and saves it from there, the tab left where it is (`ctx.vault.writeOpenTab`, SDK 1.207). */
   readonly applyOpenDoc?: (vaultId: string, path: string, change: OpenTabChange, origin: string) => Promise<OpenTabOutcome>;

@@ -528,6 +528,13 @@
   font-weight: 400;
 }
 
+/* A head that is one sentence goes on under itself, never past the panel's edge. */
+.tx-chat .tx-group-head:not(:has(> .tx-group-last)) > .tx-group-count {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .tx-chat .tx-group-last {
   font-family: inherit;
   color: var(--text-7);
@@ -728,7 +735,7 @@ app-dock .tx-chat .tx-codeblock {
 /* ---- req-423: the Assistant panel as board Transcript A ----
    A 6 px rhythm between blocks under an 8 px top padding; the owner's words a right-aligned
    bubble at most 85 % wide with its hover buttons beside it; a step row cuts its target, never
-   its verb or meta; the fill of a row is hover only. A message's buttons and usage line come on
+   its verb or meta; the fill of a row is hover only. A message's buttons come on
    hover only (req-736): the last finished reply no longer keeps its buttons in view. */
 
 /* req-736: the column starts close to the panel's left edge -- 8 px, 16 before. The right keeps its 16 px
@@ -776,11 +783,11 @@ app-dock .tx-chat .tx-codeblock {
   margin: 2px 0 0 -4px;
 }
 
-/* req-736: the copy button and the usage line of every answer, the last one included, rest invisible and cannot
+/* req-736: the buttons of every answer, the last one included, rest invisible and cannot
    be clicked there; they fade in under the pointer over the message and on keyboard focus inside it, and out again
    when it leaves -- the base's rules (transcript.css, `.tx-actions`), 140 ms in the motion tokens. This reverses
    Transcript A's rule that the last finished reply keeps its buttons in view (owner 2026-12-06,
-   specs/decisions.md). The usage line has no visibility of its own: it rides its row's fade. */
+   specs/decisions.md). A row's tail has no visibility of its own: it rides its row's fade. */
 .tx-chat .tx-actions > .tx-meta {
   color: var(--text-7);
 }

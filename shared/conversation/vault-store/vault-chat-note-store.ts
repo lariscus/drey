@@ -17,11 +17,14 @@ import {
   isChatNotePath,
   parseChatNote,
   readChatNoteFrontmatter,
+  settleReport as settleReportText,
   slugifyChatTitle,
   truncateFrom as truncateFromText,
   uniqueChatPath,
   type ChatNoteTurn,
   type ChatNoteView,
+  type ReportAt,
+  type ReportOutcome,
 } from '../chat-note';
 import { attachmentPath } from '../attachments';
 import {
@@ -173,6 +176,19 @@ export class VaultChatNoteStore implements ChatNoteStore {
         return all === before || !marked ? null : next;
       });
       return marked;
+    });
+  }
+
+  settleReport(id: string, at: ReportAt, outcome: ReportOutcome): Promise<boolean> {
+    return this.enqueue(id, async () => {
+      await this.hold(id);
+      let settled = false;
+      await this.change(id, (raw) => {
+        const next = settleReportText(raw, at, outcome);
+        settled = next !== null;
+        return next === null ? null : patchChatFrontmatter(raw, next, { updated: toTimestamp(this.now()) });
+      });
+      return settled;
     });
   }
 

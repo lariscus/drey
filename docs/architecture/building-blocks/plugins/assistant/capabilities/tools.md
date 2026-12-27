@@ -34,6 +34,7 @@ Notes, web pages and comments are texts that others may have written. One of the
 | `web_needs_you` | asks you to do something in the page that `web_fetch` opened in a tab last, and waits | with `web_fetch`, in the chat panel, while the Web browser plugin is on |
 | `web_tabs_list`, `web_tab_read` | list the web pages you have open, and read one. Sites on your list of blocked sites are left out | with `web_fetch`, in the chat panel, while the Web browser plugin is on |
 | `question` | puts a question to you as a card with answers to tick | in the chat panel |
+| `file_report` | hands over a finished [report](#reports), which becomes a note where you say | in the chat panel with a vault, while Settings allow writing |
 | `needs_web` | says that an answer lacks the web. It searches nothing: it only makes the window show a button under the answer, and only your press turns the web on | in the chat panel, while the web cannot be searched and no private note was read |
 | `propose_view` | proposes an arrangement of panels as a card | in the chat panel |
 | `build` | hands a note or an order to Crew | in the chat panel, while somebody takes orders. Crew says whether it does (`editor.takesOrders`); another conversation in the panel, such as Blender's, does not count |
@@ -43,7 +44,7 @@ Notes, web pages and comments are texts that others may have written. One of the
 
 Other plugins can add groups of tools (`ConversationTools`). None of the plugins that come with Drey does so today for the Assistant, apart from what Crew brings with Pia.
 
-**A reply and a review get less.** When you answer in a comment, the model can answer in that thread but cannot open new ones. In a review it reads, comments and suggests. It cannot create, move or delete a file or settle someone else's comment. Neither of them gets tasks, templates, `question`, `needs_web`, `propose_view`, `build`, `crew_request` or the web.
+**A reply and a review get less.** When you answer in a comment, the model can answer in that thread but cannot open new ones. In a review it reads, comments and suggests. It cannot create, move or delete a file or settle someone else's comment. Neither of them gets tasks, templates, `question`, `file_report`, `needs_web`, `propose_view`, `build`, `crew_request` or the web.
 
 Both reach one note only: `ChatEngine` hands over that note and an empty list of vaults, and the host then opens no other vault, whatever the workspace allows. A reply can read the guides, because you may ask there for a tag or a task; a review cannot. They get no repository and nothing of Pia's journal or memory (`chat-engine-one-note.spec.ts`, `one-note-call.spec.ts`).
 
@@ -90,6 +91,28 @@ Each of them has a file of its own that describes the tool for the model and for
 - **Question card.** `questionAskOf` checks the question. The window draws it with `createQuestionCards`, and your answer goes along with your next message.
 - **Proposed view and build.** Both can be carried out only by the window. `ViewRelay` and `BuildRelay` send the call there and bring the outcome back. Both wait through `WindowCalls`, so that Stop, or a window that starts anew, ends the wait. A proposed view may contain only files that the model has seen in this conversation; `ChatEngine` keeps them in `SeenFiles`.
 - **The sentence about tickets.** `crewRequestSpec` describes a tool that does nothing but answer with a fixed text.
+
+### Reports
+
+"Write me a report on local models" means a text to keep. In the chat it would be lost after a week. The model could write it with `vault_write`, but then it would choose the place alone, or you would have to approve a long text in a dialog.
+
+`file_report` separates the two. The model hands over the text with a folder and a name. The call writes nothing into the vault. `ReportDesk` keeps the report in the chat note, and a card under the answer asks you for the place. After your click `ReportFiling` takes the text from the chat note and has it written. That can be hours later, or after a restart: nothing waits in memory.
+
+| Component | Decides | Does not decide |
+|---|---|---|
+| `ReportDesk` | whether the suggested place is free, and how many reports one answer hands over | where the note goes |
+| `ReportFiling` | which text is meant, and whether your click still holds: the place as the card said, no source it did not name | what may be written |
+| `noteFiling` in `electron/note-filing.ts` (`ctx.vault.filing`) | which folders there are and what stands at a place, by the rules of `VaultTools` | what the card shows |
+| `ReportCards` in the window | what the card shows | whether a click counts |
+
+1. **A report never replaces a note.** A taken name is an error for the model, which then finds another one. If you type the name of a note, the text goes to its end, as an ordinary change with *Undo*.
+2. **It asks whatever the write rule says.** A new note that you asked for by its name follows the rule.
+3. **No report is filed where a file acts later.** A page the model read could have written a prompt or an instruction, and the card does not show the text. So hidden folders, the folders of templates and prompts, and files such as `AGENTS.md` and `SKILL.md` are closed, also when you type the name yourself and also through a link (`filingState` in `shared/vault-tools/filing.ts`). `noteFiling` looks again when it writes.
+4. **The chat keeps the text until the note holds it on disk.** A note with typing you have not saved takes no report: the card asks you to save it first.
+5. **A closed place is not named.** A later model that may not read the folder hears only that you filed the report (`judgeReplay`).
+6. **The text stands once in the chat note:** in the report's line while it waits, in the answer if you keep it there, in the vault once it is filed. The record of the call holds a mark in its place.
+7. **A turn that is stopped after the call keeps the report.** If Drey itself ends between the call and the end of the turn, the report is lost, since the chat note is written with the answer.
+8. **Whether a request means a report is up to the model.** Nothing checks it. *Save as note* files any answer without a model, over the same card.
 
 ### Guides
 

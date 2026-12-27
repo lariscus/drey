@@ -30,10 +30,11 @@ A tag counts for the section it stands in, from one heading to the next, not for
 
 const WHICH = `## Which tag
 
-1. Take one that is in use before you make a new one: the same thing under two names is found only by half. Look at the list below, and search with vault_search, if you have it, for a tag you suspect.
+1. Choose in this order. Take one that is in use: the same thing under two names is found only by half. Look at the list below, and search with vault_search, if you have it, for a tag you suspect. If the detail really helps to find it, add a level below one in use, such as #harbour/night below #harbour. Make a wholly new one only when nothing in use fits.
 2. Is it a meeting, a person or a topic, use the prefix for it.
 3. Few and telling: one to three for a section. A tag has to help to find it again later.
-4. Tag only when the owner asks for it, or when you write a new note where his other notes plainly bear tags. Never add tags to text that is there without being asked. Never rename a tag through many notes: the owner does that in Settings, Tags, which changes all of them at once.`;
+4. Look for tags whenever you write a text into a note or rework one, and set them in the sections you work on. None for a single correction, none in a section the request does not touch, none that says again what its note or section already bears.
+5. Keep the tags that are there when you rework a text: never drop, rename or respell one. Never rename a tag through many notes: the owner does that in Settings, Tags, which changes all of them at once.`;
 
 const SHAPES: Readonly<Record<TagRoleId, (prefix: string) => string>> = {
   meeting: (p) => `- Meeting: #${p}/<meeting>, such as #${p}/weekly. Deeper is allowed: #${p}/website/weekly.`,

@@ -1112,8 +1112,10 @@ export interface ModelTurnCards {
   readonly steps?: Readonly<Record<number, ConversationCard>>;
   /** Between the steps and the answer: what the turn wrote (the note's `written` entries); the steps never list those calls. */
   readonly written?: readonly ConversationCard[];
-  /** Under the answer, above the usage line. */
+  /** Under the answer, above its buttons. */
   readonly under?: readonly ConversationCard[];
+  /** SDK 1.248: the responder's own buttons beside *Copy*, *Retry* and *Insert*; a click is its target's `actOnMessage`. */
+  readonly actions?: readonly ConversationMessageAction[];
 }
 
 /** What the responder brings. All are called for this conversation's own turns only. */
