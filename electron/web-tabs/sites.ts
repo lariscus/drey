@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { extname } from 'node:path';
 import { SiteGate, type SiteGateDeps } from '../../packages/web-tools/src/index';
 import type { testSites, TEST_SITES_VARIABLE } from './test-sites';
 
@@ -14,4 +15,5 @@ export function siteGate(packaged: boolean, deps: Omit<SiteGateDeps, 'testSite'>
   return new SiteGate(testSite === undefined ? deps : { ...deps, testSite });
 }
 
-const loadTestSites = (): TestSites => createRequire(__filename)('./test-sites.js') as TestSites;
+/** Beside this file, compiled as it is: a spec runs the source. */
+const loadTestSites = (): TestSites => createRequire(__filename)(`./test-sites${extname(__filename)}`) as TestSites;
