@@ -24,12 +24,14 @@
         {{ 'changes.bar.changes' | t }}
       </button>
     </div>
-    <button type="button" class="icon-btn" [title]="'changes.bar.previous' | t" [attr.aria-label]="'changes.bar.previous' | t" (click)="go(-1)">
-      <app-icon name="chevron-left" />
-    </button>
-    <button type="button" class="icon-btn" [title]="'changes.bar.next' | t" [attr.aria-label]="'changes.bar.next' | t" (click)="go(1)">
-      <app-icon name="chevron-right" />
-    </button>
+    @if (!tight()) {
+      <button type="button" class="icon-btn" [title]="'changes.bar.previous' | t" [attr.aria-label]="'changes.bar.previous' | t" (click)="go(-1)">
+        <app-icon name="chevron-left" />
+      </button>
+      <button type="button" class="icon-btn" [title]="'changes.bar.next' | t" [attr.aria-label]="'changes.bar.next' | t" (click)="go(1)">
+        <app-icon name="chevron-right" />
+      </button>
+    }
     <button type="button" class="icon-btn" data-change="undo" [title]="undoLabel()" [attr.aria-label]="undoLabel()" (click)="undo()">
       <app-icon name="undo" />
     </button>

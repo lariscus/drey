@@ -6,8 +6,8 @@ import { OverlayGuardDirective } from '../../services/overlay-guard.directive';
 
 /** Beside the bar of a changed note the button needs this much head for its words; under it, its number alone. */
 const WORDS_PX = 760;
-/** What the button takes without its words. */
-export const MENU_SHORT_PX = 48;
+/** What the bar of a changed note gives up beside the button: the button's own width, and what its long count then lacks. */
+export const MENU_SHORT_PX = 100;
 const WIDTH = 360;
 /** What stays free between the menu and the window's edge. */
 const EDGE = 8;

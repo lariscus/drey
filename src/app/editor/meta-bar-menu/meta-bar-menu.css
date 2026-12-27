@@ -15,6 +15,11 @@
   white-space: nowrap;
 }
 
+/* The note's head clips what stands out of it: the ring goes inside. */
+.head:focus-visible {
+  outline-offset: -2px;
+}
+
 /* On: its lines, no fill. */
 .head.on {
   color: var(--toggle-on);

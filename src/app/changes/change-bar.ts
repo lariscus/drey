@@ -11,6 +11,8 @@ import { scrollToPlace } from './scroll-to-place';
 const NARROW_PX = 560;
 /** Under this one the path goes too while the bar has more to say: several requests, or text not saved yet. */
 const CROWDED_PX = 760;
+/** Under this one the arrows go: Undo and Done stay within reach. */
+const TIGHT_PX = 380;
 /** The menu's width, as its style has it. */
 const MENU_WIDTH = 248;
 
@@ -41,6 +43,7 @@ export class ChangeBar {
   private readonly width = signal(Number.POSITIVE_INFINITY);
   private readonly room = computed(() => this.width() - this.beside());
   protected readonly narrow = computed(() => this.room() < NARROW_PX);
+  protected readonly tight = computed(() => this.room() < TIGHT_PX);
   /** The head has no room for the path beside the bar. */
   protected readonly alone = computed(() => this.room() < (this.several() || this.unsaved() ? CROWDED_PX : NARROW_PX));
   protected readonly menuAt = signal<{ readonly x: number; readonly y: number } | null>(null);

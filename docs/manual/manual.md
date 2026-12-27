@@ -865,7 +865,7 @@ above the note says how many places changed:
   one where little of it stayed. In a table each row stands for itself; a table
   that was rebuilt or sorted stands as a whole, old above new.
 - The button beside a place undoes that place alone.
-- The arrows go from place to place.
+- The arrows go from place to place. In a very narrow window they are left out.
 - **Undo** above the note puts the text before back. What you typed since stays.
   If you wrote in the same place, Drey shows both texts and asks which one to
   keep.

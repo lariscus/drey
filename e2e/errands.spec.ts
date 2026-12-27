@@ -44,6 +44,18 @@ test.use({
 
 const head = (page: Page): Locator => page.locator('app-meta-bar-menu .head');
 
+/** The buttons that the head of the editor cuts off at this width, by name. */
+const cut = (page: Page, width: number, buttons: string): Promise<string[]> =>
+  page.evaluate(
+    ([px, wanted]) => {
+      const editor = document.querySelector<HTMLElement>('app-editor')!;
+      editor.style.cssText = `width: ${px}px; flex: none;`;
+      const edge = editor.querySelector('.chrome')!.getBoundingClientRect().right;
+      return [...editor.querySelectorAll(wanted as string)].filter((one) => one.getBoundingClientRect().right > edge).map((one) => one.getAttribute('aria-label') ?? one.textContent!.trim());
+    },
+    [width, buttons] as const,
+  );
+
 test('an errand starts by a press alone; its result takes the place of the marker and can be taken back', async ({ page, vaultDir }) => {
   const saved = (): string => fs.readFileSync(path.join(vaultDir, 'urlaub.md'), 'utf8');
   await openAssistant(page);
@@ -64,6 +76,10 @@ test('an errand starts by a press alone; its result takes the place of the marke
   expect(run!.tools.filter((name) => /move|delete|comment_|template|build|mcp__/.test(name))).toEqual([]);
   await expect(page.locator('app-change-bar .count [role="status"]')).toHaveText(/^1 place/);
   await expect(head(page)).toHaveAccessibleName('1 errand');
+  // Beside the bar of the change the head keeps every button; on a phone's width Undo and Done stay.
+  await expect.poll(() => cut(page, 640, '.chrome button')).toEqual([]);
+  await expect.poll(() => cut(page, 420, 'app-meta-bar-menu button, app-change-bar button')).toEqual([]);
+  await page.evaluate(() => (document.querySelector<HTMLElement>('app-editor')!.style.cssText = ''));
 
   // A line of its own, from the menu in the head.
   await head(page).click();
