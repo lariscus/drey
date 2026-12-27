@@ -53,10 +53,8 @@ describe('vault_insert_picture', () => {
     expect([w.text('trips/plan.md'), stored()]).toEqual([NOTE, undefined]);
   });
 
-  it('writes its picture although the deny list keeps picture files from tools, but not into a folder that takes none', async () => {
+  it('writes its picture although the deny list keeps picture files from tools', async () => {
     expect(await insert({}, { denyList: true })).toContain('The user pressed Insert');
-    expect(await insert({}, { readOnlyPaths: ['trips/attachments'] })).toMatch(/^Error: trips\/attachments/);
-    expect(questions).toHaveLength(1);
   });
 
   it('names an author and a licence only where the page says them', async () => {

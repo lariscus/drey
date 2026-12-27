@@ -1732,7 +1732,7 @@
   "conversation.step.looked_page": "{file}, page 1",
   "conversation.step.looked_pages": "{file}, {shown, plural, one {page {from, number}} other {pages {from, number} to {to, number}}} of {count, number}",
   "conversation.step.verb.looked_at": "Looked at",
-  "conversation.step.verb.inserted_picture": "Inserted a picture into",
+  "conversation.step.verb.inserted_picture": "Picture for",
   "conversation.step.verb.looked_for": "Looked for",
   "conversation.step.summary.vault_look": "{count, plural, one {Looked at # file} other {Looked at # files}}",
   "conversation.step.summary.looked_for": "{count, plural, one {Looked for # file} other {Looked for # files}}",

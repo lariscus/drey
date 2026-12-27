@@ -34,7 +34,7 @@ describe('tool steps (req-417)', () => {
     const args = { page: 'https://fjord.example/trips/thisted?k=1', picture: '/img/evening.jpg?w=1600' };
     expect([stepSubject('web_picture', args), stepSubject('web_picture', { page: args.page })]).toEqual(['fjord.example/evening.jpg', 'fjord.example']);
     expect(stepMeta(t, 'web_picture', 'Not shown to you: m cannot see pictures.')).toBe('not sent');
-    expect([stepVerb(t, 'vault_insert_picture'), stepSubject('vault_insert_picture', { ...args, path: 'trips/plan.md' })]).toEqual(['Inserted a picture into', 'plan.md']);
+    expect([stepVerb(t, 'vault_insert_picture'), stepSubject('vault_insert_picture', { ...args, path: 'trips/plan.md' })]).toEqual(['Picture for', 'plan.md']);
     expect(stepSummary(t, ['web_picture', 'vault_insert_picture'])).toBe('Looked at 1 picture of the web · Inserted 1 picture');
   });
 
