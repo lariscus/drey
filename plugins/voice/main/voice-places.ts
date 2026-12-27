@@ -17,12 +17,12 @@ export function voiceRoot(env: NodeJS.ProcessEnv, platform: string = process.pla
     : path.join(env['XDG_DATA_HOME'] || path.join(home, '.local', 'share'), 'drey', 'voice');
 }
 
-const drop = (folder: string): Promise<void> => rm(folder, { recursive: true, force: true, maxRetries: 5 });
+export const drop = (folder: string): Promise<void> => rm(folder, { recursive: true, force: true, maxRetries: 5 });
 const comingTo = (folder: string): string => `${folder}.coming`;
 const leavingFrom = (folder: string): string => `${folder}.leaving`;
 
 /** Gone at once under its name, so that half of it never counts as there; then deleted. */
-async function away(folder: string): Promise<void> {
+export async function away(folder: string): Promise<void> {
   const leaving = leavingFrom(folder);
   await drop(leaving);
   await renameWithRetry(folder, leaving).catch((error: NodeJS.ErrnoException) => {
@@ -34,10 +34,20 @@ async function away(folder: string): Promise<void> {
 }
 
 /** What a crash left while a folder with this name came or went, and the folder above it where nothing else is in it. */
-async function sweep(folder: string): Promise<void> {
+export async function sweep(folder: string): Promise<void> {
   const above = path.dirname(folder);
   await Promise.all([comingTo(folder), leavingFrom(folder), leavingFrom(above)].map(drop));
   await rmdir(above).catch(() => undefined);
+}
+
+/** Fills a folder under another name; it has its own when `fill` is through. */
+export async function make(folder: string, fill: (folder: string) => Promise<void>): Promise<void> {
+  const coming = comingTo(folder);
+  await drop(coming);
+  await mkdir(coming, { recursive: true });
+  await fill(coming);
+  await away(folder);
+  await renameWithRetry(coming, folder);
 }
 
 export class VoicePlaces {
@@ -68,14 +78,8 @@ export class VoicePlaces {
     return path.join(this.loading(language), `${file.sha256}.part`);
   }
 
-  /** Fills a folder under another name; it has its own when `fill` is through. */
-  async make(folder: string, fill: (folder: string) => Promise<void>): Promise<void> {
-    const coming = comingTo(folder);
-    await drop(coming);
-    await mkdir(coming, { recursive: true });
-    await fill(coming);
-    await away(folder);
-    await renameWithRetry(coming, folder);
+  make(folder: string, fill: (folder: string) => Promise<void>): Promise<void> {
+    return make(folder, fill);
   }
 
   /** Clears away what a crash left half done. Not while something is put in place. */

@@ -52,6 +52,10 @@ export class Languages {
     this.one = new OneDrey(deps.places.root);
   }
 
+  get working(): boolean {
+    return this.work !== null;
+  }
+
   async state(language: SpokenLanguage): Promise<LanguageState> {
     const { work } = this;
     if (work?.language === language) {

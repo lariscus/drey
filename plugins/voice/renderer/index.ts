@@ -3,15 +3,17 @@ import type { DreyPluginApi, PluginRendererModule } from '../../../shared/plugin
 import type { SoundChunk, SpeakResult } from '../shared/voice.js';
 import { SAMPLE_RATE } from '../shared/voice.js';
 import type { VoiceSetup } from '../shared/voice-setup.js';
+import { offerDictation } from './dictation.js';
 import { registerVoiceSettings } from './settings-page.js';
 import { SoundQueue } from './sound-queue.js';
 import { Speaker } from './speaker.js';
 import { Voice } from './voice.js';
 import { openVoiceSettings, voiceButton } from './voice-button.js';
 
-/** Reads answers aloud: the window's side plays the sound; the speech program belongs to the main side. */
+/** Reads answers aloud and writes down what is said: the window's side has the sound; the programs belong to the main side. */
 
 let voice: Voice | null = null;
+let endDictation: (() => void) | null = null;
 
 const plugin: PluginRendererModule = {
   activate(api: DreyPluginApi) {
@@ -33,6 +35,7 @@ const plugin: PluginRendererModule = {
     voice = here;
     api.backend.on('setup', (setup) => here.know(setup as VoiceSetup));
     api.conversations.registerStrip(voiceButton(api, here), 'composer');
+    endDictation = offerDictation(api, here);
     registerVoiceSettings(api, here);
     api.commands.register({
       id: 'voice.readAnswers',
@@ -45,8 +48,9 @@ const plugin: PluginRendererModule = {
       .catch((error: unknown) => console.warn('the voice cannot be set up:', error));
   },
   deactivate() {
+    endDictation?.();
     voice?.stop();
-    voice = null;
+    voice = endDictation = null;
   },
 };
 

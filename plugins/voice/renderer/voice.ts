@@ -34,6 +34,8 @@ export class Voice {
   private last: SpokenLanguage | null = null;
   /** The language whose sample is spoken. */
   private tried: SpokenLanguage | null = null;
+  /** Somebody dictates: an answer that comes meanwhile is not read. */
+  private hushed = false;
   /** What `reading` was when it was last told. */
   private told = false;
 
@@ -128,6 +130,14 @@ export class Voice {
     this.follow();
   }
 
+  /** Silent while somebody dictates; the answer on screen is not read afterwards either. */
+  hush(on: boolean): void {
+    this.hushed = on;
+    if (on) {
+      this.stop();
+    }
+  }
+
   /** The language whose sample is heard now. */
   get trying(): SpokenLanguage | null {
     return this.speaking ? this.tried : null;
@@ -149,6 +159,9 @@ export class Voice {
   }
 
   private read(answer: ScreenAnswer): void {
+    if (this.hushed) {
+      this.said = Infinity;
+    }
     if (answer.state === 'left' || this.said === Infinity || this.found?.fault != null) {
       return;
     }

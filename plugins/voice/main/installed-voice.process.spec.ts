@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fakeInstall, VoiceHosts } from '../../../test-support/voice-hosts';
 import { ChoiceStore } from './choice-store';
+import { noRecognition } from '../../../test-support/voice-setup';
 import { FileLoader } from './file-loader';
 import { Languages } from './languages';
 import { SpeechProgram } from './speech-program';
@@ -25,7 +26,7 @@ beforeEach(async () => {
   places = new VoicePlaces(path.join(root, 'local'), list);
   const program = new SpeechProgram();
   const languages = new Languages({ list, places, loader: new FileLoader(hosts.ask, list.hosts), starts: (file, folder) => program.fits(file, folder), changed: () => undefined });
-  service = new VoiceService({ store: new ChoiceStore(root), program, languages, list, installable: true });
+  service = new VoiceService({ store: new ChoiceStore(root), program, languages, list, recognition: noRecognition, installable: true });
 });
 
 afterEach(async () => {
