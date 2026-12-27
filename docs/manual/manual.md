@@ -626,7 +626,8 @@ plugins* → *Tasks*.
 
 Write `#tag` anywhere in a note. A tag belongs to the section it stands in, so
 one note can hold several topics. Slashes group tags: `#project/relaunch`. Drey
-suggests tags you already use.
+suggests tags you already use. The Assistant sets tags too, in what it
+[writes for you](#changes).
 
 ### The page of a topic
 
@@ -781,7 +782,9 @@ A code block in an answer has its own copy button. Characters you could not see,
 such as marks that turn the reading direction, are shown there as codes
 (`\u202e`) and copied like that.
 
-Under an answer you find *Copy*, *Retry* and *Insert into note*. **Replay from
+Under an answer you find *Copy*, *Retry*, *Insert into note*,
+[*Save as note*](#reports) and *Details* (the three dots), which opens the time, the
+model, the duration and the token counts. **Replay from
 here** under a question of yours removes that question and everything after it
 from the chat and puts the question back into the field, so that you can change
 it.
@@ -812,29 +815,7 @@ The **Voice** plugin reads an answer aloud while it is written, in German or
 English. It is off at first: switch it on in Settings → *Panels and plugins* and
 restart Drey.
 
-Then open Settings → *Voice* and press *Install* beside German, English or both,
-one after the other. Drey fetches the speech program Pocket TTS and the voice
-from github.com and huggingface.co, checks every file and speaks a sentence. The
-line of the language says how much is fetched and how far it is. You can close
-the page meanwhile.
-
-- *Cancel*, a lost connection or closing Drey keeps what is loaded. Nothing goes
-  on by itself: press *Continue* or *Try again*, or *Discard* to delete it.
-- *Remove* deletes a language, and the program with the last one. Uninstalling
-  Drey deletes both.
-- The language of an answer decides which voice reads it. With one language
-  installed, that one reads everything.
-- *Speed* makes the voice faster than the model speaks, without raising it, and
-  *Try it* lets you hear a sentence.
-- *Install* works on Windows with an ordinary (x64) processor. On other systems
-  you can use own files.
-
-**Own files.** Under *Own files* you can choose a speech program and a voice of
-your own: the program (`pocket-tts`; on Windows an `.exe`) and a model folder with
-the model, its tokenizer, its `.yaml` description (in the folder or beside it) and
-at least one voice, a `.safetensors` file. *Use own files for* says which answers
-they read. Drey changes nothing in these folders. If something is missing or does
-not fit, the page says what.
+Then [install](#settings-voice) German, English or both.
 
 - The loudspeaker in the message field switches reading on and off; crossed out,
   it is off. Switched on in the middle of an answer, it reads that one from its
@@ -898,6 +879,12 @@ above the note says how many places changed:
   keep.
 - **Done** ends the comparison and leaves the text as it is.
 
+When the Assistant writes a text or reworks one of yours, it also looks for tags
+that help you find the subject again: first one you already use, then a level
+below it, and a new one only when nothing fits. It keeps the tags that are there.
+Its tags are part of the change, so *Changes* shows them and *Undo* takes them
+back. For a corrected word it sets none.
+
 If several requests changed the note, click the count to look at the last one or
 at all of them. In the chat a line names each changed note: click it to open the
 note, or undo the change there.
@@ -906,6 +893,38 @@ Drey keeps the text before on this computer until you click *Done*, or until an
 *Undo* is saved, for 30 days at most, also when you close it. For one note it
 tells the last 19 requests apart. Older ones count as one, so *All since* still
 goes back to the first text.
+
+### Reports become notes {#reports}
+
+Ask for a report, an overview, a comparison or research, and the Assistant puts it
+into a note of its own. In the chat stands a short summary, and below it a small card asks where the
+note goes:
+
+- **Folder** holds the Assistant's suggestion. Click it for the other folders of
+  your workspace; the field at the top of the list filters them. *new folder* marks one that is
+  made with the note.
+- **Name** is yours to change. If a note of that name exists, the card says so, and the button becomes
+  **Add to that note**: the report then stands as a section at its end. It never
+  replaces a note.
+- **Create note** writes it, and a line in the chat opens it. **Keep in the chat**
+  puts the text into the answer instead.
+
+The card asks each time, also when the Assistant may create notes freely. You can answer later:
+the report waits in the chat, also after you closed Drey. If text from the web or a
+private folder went into it, the card says so.
+
+**Save as note** under any other answer opens the same card for that answer. A long
+answer with headings shows the button below its text.
+
+No report goes where a file would act as an instruction later: into the folders of your
+templates and prompts, into a folder whose name begins with a dot, or into a file named `AGENTS.md`,
+`CLAUDE.md` or `SKILL.md`. The folder list leaves those folders out. If the note you add to has text you
+have not saved, save it first.
+
+Whether a request is one for a report is the model's judgment. If a report
+stands in the chat after all, use *Save as note*, or say *put it into a note*.
+
+### What is asked first {#asked-first}
 
 Some changes are asked first: when *Notes* is set to *Read only*, when the
 conversation has read a private folder and the note lies outside it, and after
@@ -1709,6 +1728,32 @@ asks you to restart. If a plugin could not be loaded, its row says why.
 rights: install only what you trust.
 
 Below the list are the settings of *Architecture*, *Diagrams*, *Git* and *Tasks*.
+
+### Voice {#settings-voice}
+
+This page sets up [reading aloud](#voice). Press *Install* beside German, English or both,
+one after the other. Drey fetches the speech program Pocket TTS and the voice
+from github.com and huggingface.co, checks every file and speaks a sentence. The
+line of the language says how much is fetched and how far it is. You can close
+the page meanwhile.
+
+- *Cancel*, a lost connection or closing Drey keeps what is loaded. Nothing goes
+  on by itself: press *Continue* or *Try again*, or *Discard* to delete it.
+- *Remove* deletes a language, and the program with the last one. Uninstalling
+  Drey deletes both.
+- The language of an answer decides which voice reads it. With one language
+  installed, that one reads everything.
+- *Speed* makes the voice faster than the model speaks, without raising it, and
+  *Try it* lets you hear a sentence.
+- *Install* works on Windows with an ordinary (x64) processor. On other systems
+  you can use own files.
+
+**Own files.** Under *Own files* you can choose a speech program and a voice of
+your own: the program (`pocket-tts`; on Windows an `.exe`) and a model folder with
+the model, its tokenizer, its `.yaml` description (in the folder or beside it) and
+at least one voice, a `.safetensors` file. *Use own files for* says which answers
+they read. Drey changes nothing in these folders. If something is missing or does
+not fit, the page says what.
 
 ### About and updates {#settings-about}
 

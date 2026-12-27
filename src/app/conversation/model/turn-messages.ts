@@ -3,13 +3,14 @@ import {
   type ChatBuildMeta,
   type ChatNoteTurn,
   type ChatNoteView,
+  type ChatTurnUsage,
   MODEL_ACTION,
   type ModelTurn,
   type StreamingTurn,
 } from '../../../../shared/conversation';
 import type { ManifestView } from '../../../../shared/llm';
-import type { ConversationCard, ConversationMessage, ConversationMessageAction } from '../../../../shared/plugin-api/renderer';
-import { type Translate, usageCard } from '../host';
+import type { ConversationCard, ConversationMessage, ConversationMessageAction, ConversationUsage } from '../../../../shared/plugin-api/renderer';
+import type { Translate } from '../host';
 import { changedNoteCards } from './changed-notes';
 import { cardsOf, type CardsHook, type DrawnCards } from './turn-cards';
 import { streamSteps, turnSteps } from './turn-steps';
@@ -86,7 +87,21 @@ function cutLine(t: Translate, id: string, contextFull: boolean): ConversationCa
   return { id: `${id}.cut`, kind: 'card', text: '', line: true, icon: 'triangle-alert', title };
 }
 
-/** The answer itself: its words with their buttons, the responder's cards under them, the usage line. */
+/** The turn's tokens as a message carries them: each number only where the provider reported it. */
+function usageOf(usage: ChatTurnUsage, model: string | undefined, manifest: ManifestView | undefined): ConversationUsage {
+  const { inputTokens: input, outputTokens: output, cacheReadTokens: cacheRead, cacheCreationTokens: cacheWrite, rounds } = usage;
+  return {
+    input,
+    output,
+    ...(cacheRead === undefined ? {} : { cacheRead }),
+    ...(cacheWrite === undefined ? {} : { cacheWrite }),
+    ...(rounds === undefined ? {} : { rounds }),
+    ...(model === undefined ? {} : { model }),
+    ...(manifest === undefined ? {} : { manifest }),
+  };
+}
+
+/** The answer itself: its words with their buttons, the responder's cards under them, its tokens. */
 function replyOf(t: Translate, { id, turn }: ModelTurn, cards: DrawnCards, manifest: ManifestView | undefined): Omit<ConversationMessage, 'id'> {
   const { model, durationMs, usage } = turn.meta;
   // An answer that only announces its edit chip says nothing the chip does not.
@@ -95,10 +110,11 @@ function replyOf(t: Translate, { id, turn }: ModelTurn, cards: DrawnCards, manif
   return {
     role: 'agent',
     text,
-    ...(text !== '' ? { actions: [action(t, MODEL_ACTION.copy, 'copy'), action(t, MODEL_ACTION.retry, 'rotate-ccw'), action(t, MODEL_ACTION.insert, 'corner-down-left', { needs: 'open-note' })] } : {}),
+    ...(text !== '' ? { actions: [action(t, MODEL_ACTION.copy, 'copy'), action(t, MODEL_ACTION.retry, 'rotate-ccw'), action(t, MODEL_ACTION.insert, 'corner-down-left', { needs: 'open-note' }), ...cards.actions] } : {}),
     ...(model !== undefined ? { model } : {}),
     ...(durationMs !== undefined ? { durationMs } : {}),
-    cards: [...(turn.meta.truncated === true ? [cutLine(t, id, turn.meta.contextFull === true)] : []), ...changedNoteCards({ id, chat: '', turn }), ...cards.under, ...(usage === undefined ? [] : [usageCard(id, { usage, model, manifest })])],
+    cards: [...(turn.meta.truncated === true ? [cutLine(t, id, turn.meta.contextFull === true)] : []), ...changedNoteCards({ id, chat: '', turn }), ...cards.under],
+    ...(usage === undefined ? {} : { usage: usageOf(usage, model, manifest) }),
     ...stampOf(turn),
   };
 }

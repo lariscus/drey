@@ -73,8 +73,9 @@ flowchart TB
 | Surroundings (`buildDateNote` and the vaults) | The date, the vaults and what is open to the model there |
 | Tools, and rules for them | One line for each kind of tool in this request, and when it asks you first |
 | Orders (`ordersRule`) | Only when this request can change something, and not in a comment thread or a review: every order in the message is carried out before the answer ends, and *add this* with a file named beside it goes into that file. Without it a model takes such an order for a remark. |
+| Reports (`REPORT_RULE`) | Only with `file_report`: what counts as a report, that the folders are looked at when one is ready, and that the answer then holds the main findings and not the text. |
 | The web (`webReachText`) | Only when this request cannot search the web: why (the **Web** button is off, nothing is set up, private notes were read, a comment thread or a review, a connection without tools) and how you get there. It names no tool but `needs_web`, where that one goes along. Without it a model says that Drey cannot search at all, and answers with dates from memory. |
-| Guides (`guideLayer`) | One line for each [guide](tools.md#guides) the model can read, and when to read one before it answers. Only when `guide_read` goes along |
+| Guides (`guideLayer`) | One line for each [guide](tools.md#guides) the model can read, and when to read one before it answers. With the guide of the tags also the rule when to set some: in every text the model writes into a note or reworks, but not for a single correction. Only when `guide_read` goes along |
 | Links | How to write a link to a note |
 
 **3. The conversation is read from the chat note** and turned back into messages. If Drey still has a message of yours in memory (`ChatSessions`), it sends the same text again, with one line in place of the note. Otherwise, or if one of its files is now closed to this model, `replayUserTurn` builds the message again. It reads the files anew, and names the long ones that the model can read itself. A model without tools never gets a message that only names a file: it is built again with the text. The model's answers always come from the chat note. Long results of tools are cut to 2,000 characters, with a remark that the tool can be called again. The model's own thinking is not sent again, and an old picture is only mentioned. The full list is on [Conversations](../../../../capabilities/conversations/what-the-model-remembers.md#what-is-sent-again).
@@ -96,7 +97,7 @@ flowchart TD
 
 *Instructions and your message are never cut. If they alone are too long, the provider may refuse the request, and you see its reason.*
 
-A question and its answer always go together, so the conversation never begins with an answer to nothing. Drey does not summarise what it leaves out. The model doesn't know it, and you see it only in the details behind the usage line.
+A question and its answer always go together, so the conversation never begins with an answer to nothing. Drey does not summarise what it leaves out. The model doesn't know it, and you see it only in the answer's *Details*.
 
 If no size is set for a model in Settings, Drey assumes (`defaultContextWindow`) 32,768 tokens (pieces of words) for a server on your own computer, 200,000 for Anthropic and 400,000 for other hosted providers.
 

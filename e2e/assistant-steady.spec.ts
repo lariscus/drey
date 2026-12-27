@@ -2,7 +2,7 @@ import { test, expect, type Page } from './fixtures/drey';
 import { expectActiveNote } from './fixtures/active-note';
 
 /**
- * req-443 in the running app: hovering a finished turn shows its details card without moving or
+ * req-443 in the running app: the Details of a finished turn open without moving or
  * clipping anything; the composer's icons keep their place while the model picker is missing (a
  * persona's models load late); the readable column is 720 px in the editor (req-728) and 80
  * characters in the transcript.
@@ -48,22 +48,24 @@ async function openAssistant(page: Page): Promise<void> {
 const boxOf = (page: Page, selector: string): Promise<{ x: number; y: number; width: number; height: number } | null> =>
   page.locator(selector).last().boundingBox();
 
-test('hovering a finished turn shows its details over the transcript — nothing moves, nothing is cut', async ({ page }) => {
+test('the Details of a finished turn open over the transcript by a click: nothing moves, nothing is cut', async ({ page }) => {
   await openNote(page);
   await openAssistant(page);
   await page.locator('.chat-switch').click();
   await page.locator('.assistant-panel .assistant-chatlist-row', { hasText: 'Steady chat' }).click();
-  const usage = page.locator('.assistant-thread .usage-line').last();
-  await expect(usage).toBeVisible();
-  // Measure where hover() will find it: Playwright scrolls a target into view before hovering.
-  await usage.scrollIntoViewIfNeeded();
+  const details = page.locator('.assistant-thread .tx-details').last();
+  await expect(details).toBeAttached();
+  // Measure where click() will find it: Playwright scrolls a target into view first.
+  await details.scrollIntoViewIfNeeded();
+  await page.locator('.assistant-thread .tx-answer .tx-reply').last().hover();
   await page.waitForTimeout(200);
   const reply = '.assistant-thread .tx-answer';
   // The reply's buttons (req-452: no rule between turns any more).
   const rule = '.assistant-thread .tx-answer .tx-actions';
   const before = { reply: await boxOf(page, reply), rule: await boxOf(page, rule) };
 
-  await usage.hover();
+  await details.click();
+  await expect(details).toHaveAttribute('aria-expanded', 'true');
   const card = page.locator('body > .usage-record');
   await expect(card).toBeVisible();
   await expect(card).toContainText('glm-5.3-flash');
@@ -77,8 +79,11 @@ test('hovering a finished turn shows its details over the transcript — nothing
   expect(shown.y + shown.height).toBeLessThanOrEqual(view.height);
   expect(shown.x + shown.width).toBeLessThanOrEqual(view.width);
 
-  await page.mouse.move(5, 5);
+  await expect(card).toBeFocused();
+  await page.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
+  await expect(details).toBeFocused();
+  await expect(details).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('the composer icons keep their x while the model picker is missing', async ({ page }) => {

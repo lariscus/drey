@@ -6,6 +6,7 @@ import type {
   ChatContextEntry,
   ChatContextStatus,
   ChatNoteAttachment,
+  ChatReportEntry,
   ChatToolEntry,
   ChatTurnUsage,
   ChatViewMeta,
@@ -67,6 +68,24 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }
 
+const REPORT_STATES: ReadonlySet<unknown> = new Set<ChatReportEntry['state']>(['open', 'filed', 'kept']);
+
+/** The report a line holds; null for anything mangled, and for a waiting one without its text. */
+function parseReport(raw: unknown): ChatReportEntry | null {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return null;
+  }
+  const { id, vault, path, state, text } = raw as Record<string, unknown>;
+  if (typeof id !== 'string' || id === '' || typeof vault !== 'string' || typeof path !== 'string' || !REPORT_STATES.has(state)) {
+    return null;
+  }
+  const open = state === 'open';
+  if (open && (typeof text !== 'string' || text === '')) {
+    return null;
+  }
+  return { kind: 'report', id, vault, path, state: state as ChatReportEntry['state'], ...(open ? { text: text as string } : {}) };
+}
+
 /** Parses one ```drey-tool fence body line; null when it is not a tool line. */
 export function parseToolLine(line: string): ChatToolEntry | null {
   let obj: Record<string, unknown>;
@@ -83,6 +102,9 @@ export function parseToolLine(line: string): ChatToolEntry | null {
   const result = obj['result'];
   const edit = obj['edit'];
   const written = obj['written'];
+  if (obj['report'] !== undefined) {
+    return parseReport(obj['report']);
+  }
   if (written && typeof written === 'object' && !Array.isArray(written)) {
     const w = written as Record<string, unknown>;
     if (typeof w['path'] !== 'string' || w['path'] === '') {

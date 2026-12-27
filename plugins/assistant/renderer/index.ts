@@ -31,6 +31,7 @@ import { createAssistantShared } from './assistant-shared.js';
 import { STAGE_IMAGE_EXTENSIONS } from '../shared/stage.js';
 import { registerDefaultPrompts } from './default-prompt-source.js';
 import { assistantCardRenderers } from './card-renderers.js';
+import { ReportCards } from './report-card.js';
 import { refusedNotice, afterWriteLine } from '../../../shared/conversation';
 import { contentHash } from '../../../shared/review/diagram-change';
 
@@ -67,7 +68,7 @@ const plugin: PluginRendererModule = {
       effort,
       // req-962 (SDK 1.175): the chat note, its turns and their state are the base's; `state.ts` keeps what rides them.
       openConversation: (spec) => api.conversations.openModelConversation({ ...spec, responder: ASSISTANT_RESPONDER_ID }),
-      turnCards,
+      turnCards: (turn) => turnCards(api.i18n.t.bind(api.i18n), turn),
       turnParts: (request) => {
         // req-551, D-155: a crew request in the model's chat gets the sentence that says where the crew is. The plugin
         // that takes orders brings the sentence; without such a plugin there is no crew and nothing to say of it.
@@ -141,7 +142,8 @@ const plugin: PluginRendererModule = {
     // mounts).
     const shared = createAssistantShared(ports);
     // req-942 (SDK 1.167): its own rows as card renderers, drawn wherever a conversation's card names one.
-    for (const renderer of assistantCardRenderers(api, shared)) {
+    const reports = new ReportCards(api);
+    for (const renderer of assistantCardRenderers(api, shared, reports)) {
       api.conversations.registerCardRenderer(renderer);
     }
     // req-881 (SDK 1.164): the prompts folder in the `/` menu, the active vault's; a chat's commands are the base host's.
@@ -161,7 +163,7 @@ const plugin: PluginRendererModule = {
     const state = new AssistantState(ports, shared);
     // req-945 B2 (SDK 1.174): the chat, its composer parts (a guest's over Pia's day) and the door, for the base host.
     const lists = { files, images: createVaultFileCache(api, ...STAGE_IMAGE_EXTENSIONS) };
-    const chat = createChatTarget({ api, state, composer: createChatComposer({ api, state, shared, lists }) });
+    const chat = createChatTarget({ api, state, reports, composer: createChatComposer({ api, state, shared, lists }) });
     api.conversations.registerTargets({ targets: () => [chat.target], onChange: () => () => undefined });
     api.conversations.registerComposerParts(createGuestParts({ api, state, shared, lists }));
     api.conversations.registerStrip(doorStrip(api, state, (path) => chat.open(path)));

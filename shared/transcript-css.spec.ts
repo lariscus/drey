@@ -1,5 +1,5 @@
 /**
- * The transcript's actions (req-736, owner 2026-12-06): the buttons and the usage line of every message rest invisible and
+ * The transcript's actions (req-736, owner 2026-12-06): the buttons of every message rest invisible and
  * cannot be clicked there, they fade in the motion tokens under the pointer over the message and on keyboard focus inside
  * it, and nothing marks the last answer out. The chat look's column starts 8 px from the panel's left edge. Reads the
  * stylesheets from disk, in the manner of the tickets plugin's transcript-css.spec.ts; a base stylesheet is read from
@@ -58,7 +58,7 @@ describe('a chat keeps a readable width and stands in the middle of its panel (r
   });
 });
 
-describe("a message's buttons and usage line come on hover only (req-736)", () => {
+describe("a message's buttons come on hover only (req-736)", () => {
   it('rest invisible, and cannot be clicked there', () => {
     const rest = rule('.tx-actions', base);
     expect(declaration('opacity', rest)).toBe('0');
@@ -74,16 +74,16 @@ describe("a message's buttons and usage line come on hover only (req-736)", () =
     expect([...rules(base), ...rules(chat)].filter((entry) => entry.selector.includes('tx-actions') && /transition:[^;]*\d/.test(entry.body))).toEqual([]);
   });
 
-  it('come back under the pointer over the message and on keyboard focus inside it', () => {
+  it('come back under the pointer over the message, on keyboard focus inside it and while a card it opened is up', () => {
     const shown = rules(base).filter((entry) => entry.selector.includes('tx-actions') && declaration('opacity', entry.body) === '1');
-    expect(shown.map((entry) => entry.selector)).toEqual(['.tx-you:hover .tx-actions, .tx-answer:hover .tx-actions, .tx-actions:focus-within']);
+    expect(shown.map((entry) => entry.selector)).toEqual(['.tx-you:hover .tx-actions, .tx-answer:hover .tx-actions, .tx-actions:focus-within, .tx-actions:has([aria-expanded=\'true\'])']);
     expect(shown[0] && declaration('pointer-events', shown[0].body)).toBe('auto');
   });
 
-  it('mark no answer out: the last one rests like the others, and the usage line has no visibility of its own', () => {
+  it('mark no answer out: the last one rests like the others, and the tail of a row has no visibility of its own', () => {
     expect(chat).not.toMatch(/:not\(:has\(~ \.tx-answer\)\)/);
     // In the chat look no rule gives a row of actions or a usage line an opacity, a visibility or a transition of its own:
-    // the usage line rides its row's fade.
+    // the row's tail rides its fade.
     const own = rules(chat).filter((entry) => /tx-actions|tx-meta/.test(entry.selector) && /opacity|visibility|transition|pointer-events/.test(entry.body));
     expect(own).toEqual([]);
     expect(declaration('color', rule('.tx-chat .tx-actions > .tx-meta', chat))).toBe('var(--text-7)');

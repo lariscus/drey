@@ -3,13 +3,14 @@
  * line are the base's): what it was given from the vault, a task list among the steps, the sections it wrote, the view
  * it proposed, its questions, what it left beside a note. Pure; the cards are drawn by `card-renderers.ts`.
  */
-import type { ConversationCard, ModelTurn, ModelTurnCards } from '../../../shared/plugin-api/renderer';
+import type { ConversationCard, DreyPluginApi, ModelTurn, ModelTurnCards } from '../../../shared/plugin-api/renderer';
 import { firstLine } from '../../../shared/conversation';
 import type { ChatNoteTurn } from '../shared/chat-note.js';
 import { CARD_RENDERER, type ContextChipData, type QuestionData, type QuestionSendData, type TaskBlockData, type ViewProposalData, type WrittenData } from './card-renderers.js';
 import type { CardState } from './chat-questions.js';
 import { baseName } from './dom.js';
 import { leftCards } from './left-card.js';
+import { reportCards, savable, saveCards, SAVE_ACTION } from './report-card.js';
 import { webCard } from './web-card.js';
 import { goOnCard } from './go-on-card.js';
 import { TASKS_LIST_TOOL, parseTasksResult, taskFilterLabelParts } from './tool-format.js';
@@ -107,6 +108,6 @@ function goOnCards({ id, turn, next }: ModelTurn): ConversationCard[] {
 }
 
 /** The Assistant's cards of one answer. */
-export function turnCards(at: ModelTurn): ModelTurnCards {
-  return { before: contextCards(at), steps: taskCards(at), written: writtenCards(at), under: [...viewCards(at), ...questionCards(at), ...webCards(at), ...goOnCards(at), ...leftCards(at)] };
+export function turnCards(t: DreyPluginApi['i18n']['t'], at: ModelTurn): ModelTurnCards {
+  return { before: contextCards(at), steps: taskCards(at), written: writtenCards(at), under: [...reportCards(at), ...viewCards(at), ...questionCards(at), ...webCards(at), ...goOnCards(at), ...leftCards(at), ...saveCards(at)], actions: savable(at) ? [{ id: SAVE_ACTION, label: t('assistant.report.save'), icon: 'save' }] : [] };
 }

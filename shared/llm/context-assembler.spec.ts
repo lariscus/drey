@@ -269,7 +269,7 @@ describe('the turn manifest lines', () => {
     expect(manifestViewOf(old).local).toBe(false);
   });
 
-  it('has a view for the usage line’s record: the kept layers summed by group', () => {
+  it('has a view for the record in an answer’s Details: the kept layers summed by group', () => {
     const { manifest } = assemble(layers(4), { contextTokens: estimateTokens(words(200)) + 25, reserveTokens: 0 });
 
     expect(manifestViewOf(manifestFor({ at: new Date(0), turnAt: new Date(0), conversation: 'c', provider: 'p', model: 'm', local: false, contextWindow: 9, assembly: manifest, tools: { offered: ['a', 'b'], called: ['b'] }, usage: null }))).toEqual({

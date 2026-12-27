@@ -519,6 +519,242 @@
   margin-top: 10px;
 }
 
+/* A report that waits for its place: folder, name, two buttons; and the line of the note it became. */
+.report-slot[hidden],
+.report-card [hidden] {
+  display: none;
+}
+
+.report-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--divider-faint);
+  border-radius: var(--radius-card);
+  background: var(--card-fill);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  line-height: 20px;
+}
+
+.report-title {
+  font-weight: 600;
+}
+
+.report-row {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.report-label {
+  flex: none;
+  width: 48px;
+  padding-top: var(--space-1);
+  color: var(--text-3);
+}
+
+.report-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.report-folder,
+.report-name {
+  width: 100%;
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+}
+
+.report-folder {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: left;
+  cursor: pointer;
+}
+
+.report-folder:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.report-folder:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
+.report-folder > svg {
+  flex: none;
+}
+
+.report-folder > svg:last-child {
+  margin-left: auto;
+}
+
+.report-folder-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-folder-new {
+  flex: none;
+  color: var(--text-4);
+}
+
+.report-name:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.report-note,
+.report-reads,
+.report-problem {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.report-note,
+.report-reads {
+  color: var(--text-3);
+}
+
+.report-field .report-note {
+  margin-top: var(--space-1);
+}
+
+.report-card .view-card-actions {
+  margin-top: 0;
+}
+
+.report-card .target-card-btn {
+  height: 28px;
+  color: var(--text-primary);
+}
+
+.report-card .target-card-btn.primary {
+  color: var(--accent-contrast);
+  font-weight: 600;
+}
+
+.report-save {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+
+.report-filed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--fs-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.report-filed:hover {
+  background: var(--hover-bg);
+}
+
+.report-filed:active {
+  background: var(--press-bg);
+}
+
+.report-filed > svg {
+  flex: none;
+}
+
+.report-filed-name,
+.report-filed-folder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-filed-name {
+  flex: 0 1 auto;
+}
+
+.report-filed-folder {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--text-4);
+}
+
+/* The list of folders at its field, as wide as the field. */
+.assistant-picker.assistant-anchored.report-folders {
+  min-width: 0;
+  max-width: none;
+}
+
+.report-folders-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--divider-faint);
+  color: var(--text-4);
+}
+
+.report-folders-filter input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-text);
+  outline: none;
+}
+
+.report-folders .assistant-picker-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.report-folders .assistant-picker-row > svg {
+  flex: none;
+}
+
+.report-folders .row-title {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+.report-folders .assistant-picker-detail {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-4);
+}
+
+.report-folders .assistant-picker-row:hover:not(:disabled),
+.report-folders .assistant-picker-row.active {
+  background: var(--hover-bg-strong);
+}
+
+.report-folders .assistant-picker-row:active:not(:disabled) {
+  background: var(--press-bg);
+}
+
 /* req-698 (D11): the pick of Review — one check row per review profile, one Review button below. */
 .assistant-review-row {
   display: flex;
