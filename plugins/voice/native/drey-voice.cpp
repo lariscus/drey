@@ -31,6 +31,8 @@ constexpr size_t kWaiting = 16;
 constexpr int kFramesFirst   = 75;
 constexpr int kFramesPerByte = 3;
 constexpr int kFramesMost    = 2048;
+// One step of the model is 80 ms of sound.
+constexpr int64_t kSamplesPerFrame = 1920;
 
 HANDLE g_out = INVALID_HANDLE_VALUE;
 
@@ -163,6 +165,7 @@ struct Saying {
     const Requests *     requests;
     uint32_t             id;
     std::vector<int16_t> samples;
+    int64_t              said;  // samples in all
 };
 
 bool on_sound(const float * samples, int count, void * user_data) {
@@ -179,14 +182,16 @@ bool on_sound(const float * samples, int count, void * user_data) {
         const float held  = s > 1.0f ? 1.0f : s < -1.0f ? -1.0f : s;
         saying.samples[i] = (int16_t) std::lround(held * 32767.0f);
     }
+    saying.said += count;
     send(kSound, saying.id, saying.samples.data(), saying.samples.size() * sizeof(int16_t));
     return true;
 }
 
 void say(qt_context * model, Requests & requests, const Requests::Sentence & sentence) {
     const drey::Request & request = sentence.request;
-    Saying                saying  = { &requests, request.id, {} };
-    const int             frames  = kFramesFirst + kFramesPerByte * (int) request.text.size();
+    Saying                saying  = { &requests, request.id, {}, 0 };
+    const int             wanted  = kFramesFirst + kFramesPerByte * (int) request.text.size();
+    const int             frames  = wanted < kFramesMost ? wanted : kFramesMost;
     qt_tts_params         params;
     qt_tts_default_params(&params);
     params.text                  = request.text.c_str();
@@ -194,7 +199,7 @@ void say(qt_context * model, Requests & requests, const Requests::Sentence & sen
     params.seed                  = request.seed;
     params.temperature           = request.temperature;
     params.subtalker_temperature = request.temperature;
-    params.max_new_tokens        = frames < kFramesMost ? frames : kFramesMost;
+    params.max_new_tokens        = frames;
     params.ref_spk_emb           = sentence.voice->data();
     params.ref_spk_dim           = (int) sentence.voice->size();
     params.cancel                = is_stopped;
@@ -202,7 +207,11 @@ void say(qt_context * model, Requests & requests, const Requests::Sentence & sen
     params.on_chunk              = on_sound;
     params.on_chunk_user_data    = &saying;
     const qt_status status       = qt_synthesize(model, &params, nullptr);
-    if (status == QT_STATUS_OK) {
+    // The library calls it a success when the model found no end: it was cut off, or went on with noise.
+    const bool endless = saying.said >= (frames - 1) * kSamplesPerFrame;
+    if (status == QT_STATUS_OK && endless) {
+        send(kFailed, request.id, "endless");
+    } else if (status == QT_STATUS_OK) {
         send(kEnd, request.id);
     } else if (status == QT_STATUS_CANCELLED) {
         send(kStopped, request.id);
