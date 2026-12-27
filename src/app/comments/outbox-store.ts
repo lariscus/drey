@@ -1,5 +1,5 @@
 import type { SidecarOp } from '../../../shared/review';
-import { COMMENTS_BACKUP_ID } from '../services/comments-backup-id';
+import { COMMENTS_BACKUP_ID } from '../services/fixed-backup-ids';
 
 /** Changes of one note's comments that are not in its comments file yet. */
 export interface KeptOps {

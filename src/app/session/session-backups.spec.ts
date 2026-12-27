@@ -5,7 +5,7 @@ import { ConfirmDialogService } from '../services/confirm-dialog.service';
 import { EditorService } from '../services/editor.service';
 import { VaultService } from '../vault';
 import { WorkspaceService } from '../workspace';
-import { COMMENTS_BACKUP_ID } from '../services/comments-backup-id';
+import { COMMENTS_BACKUP_ID, PLUGIN_DRAFTS_BACKUP_ID } from '../services/fixed-backup-ids';
 import { SessionService } from './session.service';
 import type { SessionSnapshot, SessionTab } from './session-snapshot';
 
@@ -144,13 +144,13 @@ describe('SessionService: backups of unsaved text', () => {
       store([dirty('a.md', 'b1'), { vaultId: null, path: 'untitled.md', kind: 'text', onDisk: false, backupId: 'b2' }, { vaultId: 'v1', path: 'b.md', kind: 'text', onDisk: true }], ['v1::a.md', 'untitled.md', 'v1::b.md']);
     });
 
-    it('never takes the comments that wait for the text of a tab', async () => {
-      backups.set(COMMENTS_BACKUP_ID, '[]');
+    it.each([['the comments that wait', COMMENTS_BACKUP_ID], ['the drafts of the plugins', PLUGIN_DRAFTS_BACKUP_ID]])('never takes %s for the text of a tab', async (_what, id) => {
+      backups.set(id, '[]');
       localStorage.setItem(KEY, '{');
       await start();
       expect(texts()).toEqual(['typed text', 'untitled text']);
       await session.flushNow();
-      expect(backups.has(COMMENTS_BACKUP_ID)).toBe(true);
+      expect(backups.has(id)).toBe(true);
     });
 
     /** Starts over what `change` made of the list: a copy is kept, the owner told, and no text gone, also after a save. */

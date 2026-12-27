@@ -13,7 +13,7 @@ import { ipcErrorMessage } from '../../../shared/ipc-error';
 import { externalDocKey } from '../../../shared/external-open';
 import { i18n } from '../../../shared/i18n';
 import { type OpenDoc, baseName, holdsUnsavedText, isDirty } from '../services/open-doc';
-import { DebouncedTask } from './debounced-task';
+import { DebouncedTask } from '../services/debounced-task';
 import { InputHold } from './input-hold';
 import { keptMeta, keptOver } from './kept-text';
 import { ReleasedBackups } from './released-backups';

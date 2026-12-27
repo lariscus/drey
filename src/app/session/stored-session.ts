@@ -1,7 +1,7 @@
 import type { PaneLayoutSnapshot } from '../panes';
 import { externalDocKey } from '../../../shared/external-open';
 import { backupsNamedIn } from '../workspace';
-import { COMMENTS_BACKUP_ID } from '../services/comments-backup-id';
+import { FIXED_BACKUP_IDS } from '../services/fixed-backup-ids';
 import { docKey } from '../services/open-doc';
 import { isExternalTab, type SessionSnapshot, type SessionTab } from './session-snapshot';
 
@@ -159,5 +159,5 @@ export function unnamedBackups(ids: readonly string[], except: string): string[]
     .filter((key) => key.startsWith('drey.session') && key !== except)
     .map((key) => localStorage.getItem(key) ?? '')
     .join('\n');
-  return ids.filter((id) => id !== COMMENTS_BACKUP_ID && !lists.includes(id));
+  return ids.filter((id) => !FIXED_BACKUP_IDS.includes(id) && !lists.includes(id));
 }

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { AppliedOps, MrsfComment, MrsfSidecar, SidecarOp } from '../../../shared/review';
-import { COMMENTS_BACKUP_ID } from '../services/comments-backup-id';
+import { COMMENTS_BACKUP_ID } from '../services/fixed-backup-ids';
 import { LogService } from '../services/log.service';
 import { OpenDocsStore } from '../services/open-docs.store';
 import { UnsavedTabsService } from '../services/unsaved-tabs.service';

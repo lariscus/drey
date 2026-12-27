@@ -16,6 +16,7 @@ The second idea is about leaving. **Closing the window, quitting and switching t
 |---|---|---|
 | Unsaved text of a note, also outside the vaults | back, without the last three seconds or so | back, even if you chose *Exit without saving* |
 | An untitled tab | back | back as a draft file, or still untitled if you chose *Exit without saving* or no vault is active |
+| A half-written field of a plugin, if the plugin hands it to Drey (`drafts`) | back, without the last three seconds or so | back, nothing is asked |
 | Open tabs, each in the mode it was shown in (live, view or source), panes and widths | back | back |
 | A clean tab of a file outside the vaults | not back, except for tickets | not back, except for tickets |
 | Cursor, scroll position, undo steps | gone | gone |
@@ -194,6 +195,7 @@ The question before a delete in the Files panel names the notes that have unsave
 | `localStorage`, `drey.session.released` | copies that may be removed | the next start |
 | `session-backups/<id>.txt` in the user data folder | the unsaved text | the next start |
 | `session-backups/<id>.base.json` | time and text of the file it was typed over; the path, for a file outside the vaults | the next start, and the main process before it opens such a path |
+| `session-backups/`, one file with a fixed name | what plugins keep of typed and unsaved text, such as a half-written field (`PluginDraftsService`) | the plugin that kept it, when it draws the field again |
 | `<vault>/.drafts/unnamed-N.md` | a draft | you, through its tab |
 
 The message you have typed into a chat but not sent is not part of all this. [Conversations](../conversations.md) and [Private folders](../private-folders.md) say when it is kept.
@@ -221,7 +223,7 @@ The message you have typed into a chat but not sent is not part of all this. [Co
 
 **Something else about a tab shall survive**, such as the scroll position: add it to the stored tab in `session-snapshot.ts` and to both directions in `SessionService`. An older list without the field must still be read.
 
-**Something else must be finished before the exit:** in the window, `ExitConfirmService`, before `flushNow`. A plugin has two places: `flush` of its kind of tab, and a guard in its main part that can hold the exit back ([Drey quits](../../building-blocks/plugin-host/README.md#drey-quits)).
+**Something else must be finished before the exit:** in the window, `ExitConfirmService`, before `flushNow`. A plugin has three places: `flush` of its kind of tab, `drafts` for text that the user has not saved, and a guard in its main part that can hold the exit back ([Drey quits](../../building-blocks/plugin-host/README.md#drey-quits)).
 
 **A list of forgotten drafts or of texts from removed workspaces:** nothing of the kind exists. The files are where the table says. `SessionBackupStore.list` gives the ids of all copies, but not the workspace they belong to. That is only in the lists of tabs in `localStorage`.
 
