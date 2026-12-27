@@ -813,29 +813,8 @@ The **Voice** plugin reads an answer aloud while it is written, in German or
 English. It is off at first: switch it on in Settings → *Panels and plugins* and
 restart Drey.
 
-Then open Settings → *Voice* and press *Install* beside German, English or both,
-one after the other. Drey fetches the speech program Pocket TTS and the voice
-from github.com and huggingface.co, checks every file and speaks a sentence. The
-line of the language says how much is fetched and how far it is. You can close
-the page meanwhile.
-
-- *Cancel*, a lost connection or closing Drey keeps what is loaded. Nothing goes
-  on by itself: press *Continue* or *Try again*, or *Discard* to delete it.
-- *Remove* deletes a language, and the program with the last one. Uninstalling
-  Drey deletes both.
-- The language of an answer decides which voice reads it. With one language
-  installed, that one reads everything.
-- *Speed* makes the voice faster than the model speaks, without raising it, and
-  *Try it* lets you hear a sentence.
-- *Install* works on Windows with an ordinary (x64) processor. On other systems
-  you can use own files.
-
-**Own files.** Under *Own files* you can choose a speech program and a voice of
-your own: the program (`pocket-tts`; on Windows an `.exe`) and a model folder with
-the model, its tokenizer, its `.yaml` description (in the folder or beside it) and
-at least one voice, a `.safetensors` file. *Use own files for* says which answers
-they read. Drey changes nothing in these folders. If something is missing or does
-not fit, the page says what.
+Then install German, English or both on its page in the settings: see
+[Voice](#settings-voice).
 
 - The loudspeaker in the message field switches reading on and off; crossed out,
   it is off. Switched on in the middle of an answer, it reads that one from its
@@ -856,10 +835,8 @@ computer, and the program gets no access to the network.
 ### Dictating {#dictating}
 
 The **Voice** plugin can also write down what you say, in German or English, on
-your computer. Open Settings → *Voice* and press *Install* beside *Speech
-recognition*. Drey fetches 485 MB from registry.npmjs.org and github.com, checks
-and unpacks them, and starts the recognition once. It takes 707 MB on the disk.
-*Cancel*, *Continue*, *Discard* and *Remove* work as for a voice.
+your computer. It needs the speech recognition from its page in the settings: see
+[Voice](#settings-voice).
 
 Then the microphone in the message field is Drey's:
 
@@ -875,9 +852,6 @@ Then the microphone in the message field is Drey's:
 - While you dictate, no answer is read aloud.
 - The command *Dictate into the chat, or stop dictating* does the same from
   anywhere in the window; you can give it a key.
-
-*Spoken language* is *Automatic*. If words come out in the wrong language, choose
-German or English there.
 
 What you say stays on your computer and is not saved. The words are an ordinary
 message: with a model on the web they go there when you send them. While it
@@ -1720,6 +1694,40 @@ asks you to restart. If a plugin could not be loaded, its row says why.
 rights: install only what you trust.
 
 Below the list are the settings of *Architecture*, *Diagrams*, *Git* and *Tasks*.
+
+### Voice {#settings-voice}
+
+The page is there while the plugin *Voice* is on.
+
+**Reading aloud.** Press *Install* beside German, English or both, one after the
+other. Drey fetches the speech program Pocket TTS and the voice
+from github.com and huggingface.co, checks every file and speaks a sentence. The
+line of the language says how much is fetched and how far it is. You can close
+the page meanwhile.
+
+- *Cancel*, a lost connection or closing Drey keeps what is loaded. Nothing goes
+  on by itself: press *Continue* or *Try again*, or *Discard* to delete it.
+- *Remove* deletes a language, and the program with the last one. Uninstalling
+  Drey deletes both.
+- The language of an answer decides which voice reads it. With one language
+  installed, that one reads everything.
+- *Speed* makes the voice faster than the model speaks, without raising it, and
+  *Try it* lets you hear a sentence.
+- *Install* works on Windows with an ordinary (x64) processor. On other systems
+  you can use own files.
+
+**Own files.** Under *Own files* you can choose a speech program and a voice of
+your own: the program (`pocket-tts`; on Windows an `.exe`) and a model folder with
+the model, its tokenizer, its `.yaml` description (in the folder or beside it) and
+at least one voice, a `.safetensors` file. *Use own files for* says which answers
+they read. Drey changes nothing in these folders. If something is missing or does
+not fit, the page says what.
+
+**Speech recognition.** Press *Install* under *Listening*. Drey fetches 485 MB from
+registry.npmjs.org and github.com, checks and unpacks them, and starts the
+recognition once. It takes 707 MB on the disk. *Cancel*, *Continue*, *Discard* and
+*Remove* work as for a voice. *Spoken language* is *Automatic*; if words come out
+in the wrong language, choose German or English.
 
 ### About and updates {#settings-about}
 
