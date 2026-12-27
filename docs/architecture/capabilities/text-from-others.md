@@ -40,7 +40,7 @@ Nobody judges the text. A model cannot reliably tell an instruction in a page fr
 
 The whole conversation. Its text is sent again with each message, and an answer built on it stays even when the original was cut. The binding to [private folders](private-folders/private-in-a-conversation.md) follows the same thought. The chat note keeps the sources in `readForeign`, written before the model gets the text. If it cannot be written, the text is kept back, and the next read or message tries again. The sources stay after a restart, after a failed turn and after the folder was unmarked. They go along when the chat is renamed. A new chat starts free, also under the name of a deleted one.
 
-**One of your own web tabs counts for more.** It can hold what nobody else sees. After it was listed or read, the conversation opens only addresses from a search result, from a page the Assistant opened or from your messages, and every call of a tool server is asked, also of one set to *Allow* ([ADR-0183](../../09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md)).
+**One of your own web tabs counts for more.** It can hold what nobody else sees. After it was listed or read, the conversation opens on its own only addresses from a search result or from your messages. An address that only a page names is asked for each time, and so is every call of a tool server, also of one set to *Allow*. Links in its answers show the whole address ([ADR-0183](../../09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md)).
 
 ## Who takes part
 

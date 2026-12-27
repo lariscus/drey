@@ -1083,10 +1083,9 @@ it does: *Assistant is reading*, *This page needs you* or *Read by the
 Assistant*. The square stops it.
 
 If the page wants a person, a card in the chat says so. Do in the tab what the
-page asks, then press **Continue**, in the card or in the toolbar. **Go on
-without it** leaves the page out. If you click or type in the page while the
-Assistant reads, it stops and waits for you. Under the answer stands which page
-was read, and when.
+page asks, then press **Continue**. **Go on without it** leaves the page out. If
+you click or type in the page while the Assistant reads, it stops and waits for
+you. Under the answer stands which page was read, and when.
 
 These tabs know none of your sign-ins from other browser tabs, and pages in them
 do not reach your computer or the network it is in. A sign-in you do there stays
@@ -1099,22 +1098,20 @@ these tabs stay empty and say so.
 **Your own web tabs.** While the globe is on, the Assistant can also read web
 pages you have open in Drey, when your question is about one: *I have our booking
 open, when do we have to be there?* It lists your tabs and reads the one it needs;
-the chat shows both, and under the answer stands which tab was read. The text goes
-to the provider of your model. It changes nothing in your tab, and sees neither what
-you typed there nor passwords.
+the chat shows both. The text goes to the provider of your model. It changes
+nothing in your tab, and sees neither what you typed there nor passwords.
 
-After that, this chat opens only addresses that came from a search, from a page the
-Assistant opened, or from you. Tools of MCP servers ask you before each call, and
-so does every change of a note.
+After that, this chat opens only addresses that a search found or you wrote. It asks
+before it opens a linked page, calls an MCP tool or changes a note. Links in its
+answers show the whole address.
 
 **Blocked sites.** Enter here what the Assistant must never read, such as your bank:
 Settings → Assistant → **Blocked sites** → **Open file** opens a text file with one
 site per line. `harborbank.example` closes `online.harborbank.example` too. Save the
-file, and it holds at once. The list
-is the only lock: a site that is not in it can be read. It holds for *Point at an
-element* and for the Assistant's own pages as well. If a line is not a site, or the
-file is gone, the Assistant reads no page and no tab until that is corrected;
-Settings names the line.
+file, and it holds at once. The list is the only lock: a site that is not in it
+can be read. It holds for *Point at an element* and for the Assistant's own pages
+as well. If a line is not a site, or the file is gone or empty, the Assistant reads
+no page and no tab until you correct it; Settings names the line.
 
 ### MCP servers for the Assistant
 

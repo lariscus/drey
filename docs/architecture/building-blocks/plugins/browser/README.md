@@ -204,7 +204,7 @@ If the page goes elsewhere, loads again, crashes or closes before the click, the
 
 ##### INV-BROWSER-05 A blocked site is never read
 
-**The rule:** From a tab of the owner's a text goes on only if `SiteGate` let its address through before and after, and the text itself comes from that address. A site on his list, a list that cannot be used and Drey's own pages are closed.
+**The rule:** From a tab of the owner's a text goes on only if `SiteGate` let its address through before and after, and the text itself comes from that address. A site on his list, a list that cannot be used, an empty file and Drey's own pages are closed.
 
 **Why:** His tabs hold his bank and his mail, and a page can move at any moment, also between a check and the read.
 
@@ -242,7 +242,7 @@ If the page goes elsewhere, loads again, crashes or closes before the click, the
 | open a new window | `http` and `https` become a new browser tab, an e-mail address is treated as in the next row, the rest is dropped |
 | open an e-mail address | goes to the mail program, but only within two seconds after the owner pressed a key or the mouse in that page, and once for each press. A script of the page alone starts nothing |
 | use camera, microphone or location, or send notifications | refused without asking |
-| ask for a certificate of the owner's | he chooses one or none in a dialog that names the site; the answer holds until Drey closes and is not stored. The Assistant's tabs, workers and Drey's own window send none |
+| ask for a certificate of the owner's | he chooses one or none in a dialog that names the site, and the page in the tab when another site asks. The question goes with the page. The answer holds until Drey closes and is not stored. For every other page and worker, and while this plugin is off, the core sends none (`ClientCertificateDoor`) |
 | remember a sign-in | allowed, in the one store of the browser tabs |
 
 A crashed page process takes only the page with it. The tab says so and offers **Reload**. A page that could not be loaded is reported in the same place, with the reason: no connection, an unknown host, no answer, or a certificate that is not valid.
