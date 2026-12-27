@@ -865,15 +865,18 @@ and what you attach as text, and sees nothing else.
 It reads the text of a **PDF** too: one that lies in an open folder, one you attach with
 the paperclip or `@`, and one behind a web address when the globe is on. A long PDF is
 read part by part, and the line of the step says which pages were read, for example
-*paper.pdf · pages 1 to 6*. Four things it cannot do:
+*paper.pdf · pages 1 to 6*. What was filled into a form is read with it. Five things it cannot do:
 
 - see the pictures and drawings in a PDF. A scan has no text, only pictures of pages, and the
   Assistant then says so;
+- read some Japanese, Chinese and Korean PDFs, whose characters Drey has no table for. The
+  Assistant says that too;
 - open a PDF with a password, or one larger than 50 MB (25 MB from the web);
 - search inside PDFs. It finds one by its name, or you name it;
 - change a PDF.
 
-A PDF that is only open in a tab does not go along by itself: attach it.
+A PDF that is only open in a tab does not go along by itself: attach it. A model that cannot
+use tools cannot read a PDF; Drey then says that it left the file out.
 
 ### Changes you ask for {#changes}
 
@@ -1051,7 +1054,9 @@ A deletion is always asked, and the file goes to the recycle bin.
 lets it read and write templates. **Tool rounds per question** limits how often
 it may look something up or change something before it must answer: 50 times, or up to 200.
 When they are used up, it answers with what it has, and **Continue** stands under the
-answer. It goes on from there with as many rounds again.
+answer. It goes on from there with as many rounds again. The same button stands there
+when the context window you entered for the model is nearly full, and when the model
+fails after it has already used tools; then the error stands beside it.
 
 ### Web search
 

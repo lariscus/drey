@@ -75,6 +75,8 @@ export { DEFAULT_TOOL_ROUNDS, TOOL_RESULT_MAX_CHARS, capResult, resultHeadOf, ru
 export type { AssembledPrompt, Assembly, AssemblyManifest, ContextBudget, ContextLayer, ContextLayers, HistoryTurn, LayerFigure, LayerGroup, PromptBudget } from './context-assembler';
 export { assemble, budgetOf } from './context-assembler';
 export { CHARS_PER_TOKEN, estimateTokens } from './context-tokens';
+export type { ContextRoom } from './loop-room';
+export { partialOf } from './partial-result';
 export type { UntrustedSource } from './untrusted-block';
 export { cutWithBlocks, untrustedBlock, untrustedResult } from './untrusted-block';
 export type { ManifestUsage, ManifestView, TurnManifest } from './turn-manifest';

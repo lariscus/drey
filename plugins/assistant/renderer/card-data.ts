@@ -43,6 +43,10 @@ export interface WebCardData {
   /** The answer did more than read: it stays when the question goes out again. */
   readonly keep: boolean;
 }
+/** `error`: why the model failed; absent: the tool rounds were used up. */
+export interface GoOnData {
+  readonly error?: string;
+}
 export type LeftCardData = LeftBeside;
 type Fields = Record<string, unknown>;
 
@@ -75,6 +79,7 @@ const CHECKS = {
   question: (d: Fields): d is Fields & QuestionData =>
     isString(d['group']) && listOf(d['questions'], isQuestion) && isIndex(d['qi']) && d['qi'] < (d['questions'] as unknown[]).length && CARD_STATES.has(String(d['state'])) && (d['answer'] === undefined || isAnswer(d['answer'])),
   web: (d: Fields): d is Fields & WebCardData => typeof d['keep'] === 'boolean',
+  goOn: (d: Fields): d is Fields & GoOnData => d['error'] === undefined || isString(d['error']),
   left: (d: Fields): d is Fields & LeftCardData => isString(d['path']) && isIndex(d['proposals']) && isIndex(d['questions']) && isIndex(d['comments']),
   send: (d: Fields): d is Fields & QuestionSendData => isString(d['group']) && listOf(d['questions'], isQuestion) && (d['questions'] as unknown[]).length > 0,
 } as const;
@@ -88,6 +93,7 @@ type DataOf = {
   question: QuestionData;
   send: QuestionSendData;
   web: WebCardData;
+  goOn: GoOnData;
   left: LeftCardData;
 };
 

@@ -102,7 +102,8 @@ function webCards({ id, turn, next }: ModelTurn): ConversationCard[] {
 
 /** Below the last answer only: an older one was already followed by something else. */
 function goOnCards({ id, turn, next }: ModelTurn): ConversationCard[] {
-  return turn.meta.roundsUsedUp === true && next === undefined ? [goOnCard(id)] : [];
+  const { roundsUsedUp, brokeOff } = turn.meta;
+  return (roundsUsedUp === true || brokeOff !== undefined) && next === undefined ? [goOnCard(id, brokeOff)] : [];
 }
 
 /** The Assistant's cards of one answer. */

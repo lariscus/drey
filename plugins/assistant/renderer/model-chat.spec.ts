@@ -65,6 +65,8 @@ describe('Continue below an answer whose tool rounds were used up', () => {
     row!.querySelector('button')!.click();
     await vi.waitFor(() => expect(w.calls.ask).toEqual([['Continue', { goOn: true }]]));
     expect(w.calls.restartFrom).toEqual([]);
+    const broken = modelChatWorld({ turns: [chatTurn('user', 'Compare the papers.'), chatTurn('assistant', 'It broke off.', { meta: { brokeOff: 'HTTP 500' } })] });
+    expect(broken.entries().map((entry) => (entry.kind === 'custom' ? entry.render().outerHTML : '')).join('')).toContain('The answer broke off: HTTP 500');
     const older = modelChatWorld({ turns: [chatTurn('user', 'Compare the papers.'), spent, chatTurn('user', 'Later.')] });
     expect(older.entries().some((entry) => entry.kind === 'custom' && entry.render().outerHTML.includes('go-on'))).toBe(false);
   });

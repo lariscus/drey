@@ -83,6 +83,7 @@
   "assistant.web.ask_again": "Turn on Web and ask again",
   "assistant.web.set_up": "Set up web search",
   "assistant.go_on.why": "The tool rounds are used up.",
+  "assistant.go_on.broke_off": "The answer broke off: {error}",
   "assistant.go_on.button": "Continue",
   "assistant.thread.written": "{section} · written",
   "assistant.thread.left.proposals": "{count, plural, one {# proposal} other {# proposals}}",

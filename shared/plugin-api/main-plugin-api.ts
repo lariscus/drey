@@ -627,7 +627,8 @@ export interface MainChatOptions {
    * How many rounds of tool calls this call may take. Absent: the user's
    * setting (`tools.maxRounds`, SDK 1.23). When the budget is used up the
    * model is asked once for its answer without tools and the result
-   * carries `toolBudgetExhausted`.
+   * carries `toolBudgetExhausted`; the same where the next round would
+   * outgrow the model's context window, if the user entered it.
    */
   readonly maxToolRounds?: number;
   /**

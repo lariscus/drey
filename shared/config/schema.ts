@@ -138,6 +138,14 @@ export function defaultContextWindow(provider: string): number {
   return provider === 'anthropic' ? DEFAULT_CONTEXT_WINDOW_ANTHROPIC : DEFAULT_CONTEXT_WINDOW_HOSTED;
 }
 
+/**
+ * The window of a model where it is known, so that a call may be ended by it: the user's entry for the model, or that of
+ * Anthropic's models. The other defaults are careful guesses, and a guess ends no work.
+ */
+export function knownContextWindow(llm: { readonly provider: string; readonly contextWindows: Readonly<Record<string, number>> }, model: string | null | undefined): number | null {
+  return validContextWindows(llm.contextWindows)[model ?? ''] ?? (llm.provider === 'anthropic' ? DEFAULT_CONTEXT_WINDOW_ANTHROPIC : null);
+}
+
 /** req-540: a stored window when it is a whole number in range, else `null` (the provider's default applies). */
 export function validContextWindow(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= MIN_CONTEXT_WINDOW && value <= MAX_CONTEXT_WINDOW ? value : null;
