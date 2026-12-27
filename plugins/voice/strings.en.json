@@ -96,7 +96,7 @@
   "voice.listening.no_microphone": "No microphone is connected.",
   "voice.listening.not_opened": "The microphone could not be opened. Another program may be using it.",
   "voice.listening.silence": "The microphone is off: no word for 60 seconds.",
-  "voice.listening.broken": "Listening ended unexpectedly. Your words so far are in the field. Press the microphone to go on.",
+  "voice.listening.broken": "Listening ended unexpectedly. Your words so far are in the field.",
   "voice.talk": "Talk",
   "voice.talk.stop": "End the conversation (Esc)",
   "voice.talk.missing": "Talk: {reason} Click to open the settings.",

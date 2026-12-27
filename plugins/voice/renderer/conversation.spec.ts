@@ -24,7 +24,7 @@ function talks(pause: SendPause = 2) {
     announce: (said: string) => void did.push(`says after "${said}"`),
     subscribe: (listener: () => void) => ((told = listener), () => undefined),
   };
-  const conversation = new Conversation({ voice, words: WORDS });
+  const conversation = new Conversation({ voice, words: WORDS, hand: () => 0 });
   const screen = {
     state: () => state,
     refused: () => null,
@@ -149,8 +149,9 @@ describe('a round', () => {
   });
 
   it('listens again when there was nothing to send', () => {
-    const { on, ended, runs } = talks();
+    const { on, ended, look, runs } = talks();
     on.sending();
+    expect(look().ring).toBe(1); // closed until the last words are there
     ended({ kind: 'finished' });
     expect(runs()).toBe(2);
   });
@@ -177,6 +178,18 @@ describe('a card or a dialog', () => {
     now('approval');
     says('Yes', 2);
     expect(did.slice(-1)).toEqual(['hears no more']);
+  });
+
+  it.each<ScreenState>(['choosing', 'question'])('begun beside one of the kind %s, does not listen before it is gone', async (state) => {
+    const { conversation, screen, now, rests, runs } = talks();
+    conversation.end();
+    now(state);
+    conversation.press(screen);
+    await rests();
+    expect(runs()).toBe(1);
+    now('idle');
+    await rests();
+    expect(runs()).toBe(2);
   });
 
   it('that he opened himself is not announced', () => {

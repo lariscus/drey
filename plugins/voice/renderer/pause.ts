@@ -1,6 +1,7 @@
 /**
  * How long nobody has spoken, counted in the sound itself: words arrive late, on a busy computer seconds later, and must
- * not make the pause longer. The end of a sentence is often quieter than its beginning, so little is loud enough.
+ * not make the pause longer. The end of a sentence is often quieter than its beginning, so little is loud enough. A voice
+ * that is quieter still is known by its words alone: it is counted in the sound the recognition has worked through.
  */
 
 /** Quieter than this is no voice (the root mean square of a tenth of a second). */
@@ -31,12 +32,9 @@ export class Pause {
     }
   }
 
-  /**
-   * Seconds. A voice too quiet to be loud is known by its words. Something else that is loud, a fan or a keyboard, is
-   * known by the words that do not come.
-   */
+  /** Seconds. Something else that is loud, a fan or a keyboard, is known by the words that do not come. */
   get length(): number {
-    const spoken = Math.max(this.loud, this.word - TOLD_LATE);
-    return Math.max(0, this.now - spoken, this.heard - this.word - TOLD_LATE) / 10;
+    const quiet = this.loud < this.word - TOLD_LATE;
+    return Math.max(0, quiet ? this.heard - this.word : Math.max(this.now - this.loud, this.heard - this.word - TOLD_LATE)) / 10;
   }
 }

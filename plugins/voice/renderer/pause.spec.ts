@@ -31,9 +31,11 @@ it('counts from the quiet end of a sentence, and begins anew when he speaks on',
 
 it('knows a voice too quiet to be loud by its words', () => {
   const pause = new Pause();
-  sound(pause, 5, 0.005);
+  sound(pause, 8, 0.005);
   pause.told(5, true);
-  expect(pause.length).toBeCloseTo(1.1);
+  expect(pause.length).toBe(0); // the computer is busy: he may have spoken all the time since
+  pause.told(7, false);
+  expect(pause.length).toBe(2);
 });
 
 it('is not held up by a fan: no word comes for so long', () => {

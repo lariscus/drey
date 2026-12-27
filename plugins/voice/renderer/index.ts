@@ -4,6 +4,7 @@ import type { SoundChunk, SpeakResult } from '../shared/voice.js';
 import { SAMPLE_RATE } from '../shared/voice.js';
 import type { VoiceSetup } from '../shared/voice-setup.js';
 import { offerDictation } from './dictation.js';
+import { Hand } from './hand.js';
 import { registerVoiceSettings } from './settings-page.js';
 import { SoundQueue } from './sound-queue.js';
 import { Speaker } from './speaker.js';
@@ -34,13 +35,15 @@ const plugin: PluginRendererModule = {
       tell: (words) => api.ui.toast({ text: words === '' ? api.i18n.t('voice.failed') : api.i18n.t('voice.failed_why', { words }), kind: 'error' }),
       silent: () => conversation.end(),
     });
-    const conversation = conversationOf(api, here);
+    const hand = new Hand();
+    const conversation = conversationOf(api, here, () => hand.last);
     const talk = new TalkButtons(api, here, conversation);
     voice = here;
     api.backend.on('setup', (setup) => here.know(setup as VoiceSetup));
     api.conversations.registerStrip(voiceButton(api, here), 'composer');
     api.conversations.registerStrip(talk.strip, 'composer');
-    endDictation = offerDictation(api, here, conversation);
+    const offered = offerDictation(api, here, conversation);
+    endDictation = () => (offered(), hand.off());
     registerVoiceSettings(api, here);
     api.commands.register({
       id: 'voice.readAnswers',

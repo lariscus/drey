@@ -109,7 +109,7 @@ sequenceDiagram
 
 `ComposerListening` draws the state and writes the words. It keeps the place of the words while you type around them. When you go to another chat in the middle, late words go into the draft of the chat you said them in. `PagePermissions` lets the page of the main window open the microphone only between the two messages. The sound goes to a process on your computer that recognizes it, and is kept nowhere ([ADR-0182](../../09_architecture_decisions/0182-drey-listens-with-a-recognition-program-of-its-own.md)).
 
-**In a conversation** by voice the plugin presses for you: `ComposerTalk` lets it turn the microphone on and off, send what stands in the field after a pause, and say what the empty field shows. It tells the plugin when you press the microphone, type or send, and whether the chat rests, works or waits for you. The plugin sees neither the field nor a card ([ADR-0185](../../09_architecture_decisions/0185-a-pause-sends-in-a-conversation-by-voice.md)).
+**In a conversation** by voice the plugin presses for you: `ComposerTalk` lets it turn the microphone on and off, send what stands in the field after a pause, and say what the empty field shows. It tells the plugin when you press the microphone, type, select or send, and whether the chat rests, works or waits for you. The plugin sees neither the field nor a card ([ADR-0185](../../09_architecture_decisions/0185-a-pause-sends-in-a-conversation-by-voice.md)).
 
 The chat of Mission Control, Crew's web page, is different: it uses the speech recognition of your browser.
 

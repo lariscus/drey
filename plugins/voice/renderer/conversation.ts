@@ -3,7 +3,7 @@
  * when; the field is the host's (`ScreenTalk`), the sound the recognition's, the voice whatever `Voice` speaks with. A
  * card or a dialog is never answered here: while one waits, the microphone is off.
  */
-import type { DictationEnd, ScreenTalk, Talk } from '../../../shared/plugin-api/renderer';
+import type { DictationEnd, ScreenState, ScreenTalk, Talk } from '../../../shared/plugin-api/renderer';
 import type { Voice } from './voice.js';
 
 export interface ConversationWords {
@@ -17,6 +17,10 @@ export interface ConversationWords {
 export interface ConversationDeps {
   readonly voice: Pick<Voice, 'converse' | 'announce' | 'reading' | 'setup' | 'subscribe'>;
   readonly words: ConversationWords;
+  /** When he last pressed a key or a button in this window. */
+  hand(): number;
+  /** A conversation begins: one in another window is over. */
+  begins?(): void;
 }
 
 /** What one run of the recognition tells the conversation. */
@@ -52,6 +56,9 @@ export class Conversation {
   /** What he said last, for the language. */
   private said = '';
   private busy = false;
+  /** Since when something waits for his hand, and whether it is a menu he opened. */
+  private waits = 0;
+  private choosing = false;
   /** When the work began, and when it was done. */
   private since = 0;
   private done: number | null = null;
@@ -96,14 +103,14 @@ export class Conversation {
       return;
     }
     const state = screen.state();
-    if (state === 'question' || state === 'approval') {
+    if (state !== 'idle' && state !== 'working') {
       this.wait(state);
       return;
     }
     this.busy = state === 'working';
     this.done = this.busy ? null : (this.done ?? Date.now());
     if (this.phase === 'waiting' || (this.phase === 'resting' && this.busy)) {
-      this.work(); // he was here
+      this.goOnFrom(this.phase === 'waiting' ? this.seen() : Date.now());
     } else if (this.phase === 'working') {
       this.goOn();
     }
@@ -115,7 +122,7 @@ export class Conversation {
       this.end();
       return null;
     }
-    this.asked = false;
+    this.become('listening');
     const no = ++this.run;
     const mine = (act: () => void): void => {
       if (this.talk !== null && no === this.run) {
@@ -137,12 +144,14 @@ export class Conversation {
   private begin(screen: ScreenTalk): void {
     this.screen = screen;
     this.busy = false;
+    this.since = Date.now();
     this.said = '';
+    this.deps.begins?.();
     this.deps.voice.converse(true);
     this.talk = screen.begin({
       pressed: () => this.pressed(),
       typing: () => this.become('correcting'),
-      sending: () => void (this.phase = 'sending'),
+      sending: () => this.send(),
       sent: () => this.work(),
       over: () => this.over(),
     });
@@ -168,10 +177,25 @@ export class Conversation {
     }
   }
 
+  /** Never beside something that waits for his hand. */
   private listen(): void {
+    const state = this.screen?.state() ?? 'idle';
+    if (state !== 'idle' && state !== 'working') {
+      this.phase = 'waiting';
+      this.waits = Date.now();
+      this.wait(state);
+      return;
+    }
     this.become('listening');
+    this.run += 1; // one that is still closing is of no interest any more
     this.asked = true;
     this.talk?.listen(true);
+  }
+
+  /** The message goes with its last words; until then the ring stays closed. */
+  private send(): void {
+    this.phase = 'sending';
+    this.talk?.show({ words: null, ring: 1 });
   }
 
   private pause(seconds: number): void {
@@ -180,10 +204,11 @@ export class Conversation {
       return;
     }
     const ring = Math.max(0, (seconds - RING_S) / (wanted - RING_S));
-    this.talk?.show({ words: null, ring });
     if (ring >= 1) {
-      this.phase = 'sending';
+      this.send();
       this.talk?.send();
+    } else {
+      this.talk?.show({ words: null, ring });
     }
   }
 
@@ -195,27 +220,35 @@ export class Conversation {
     }
   }
 
-  /** A message is on its way, or he decided something. */
+  /** A message is on its way. */
   private work(): void {
-    this.since = Date.now();
+    if (this.asked) {
+      this.talk?.listen(false); // it was to go on again
+    }
+    this.goOnFrom(Date.now());
+  }
+
+  private goOnFrom(since: number): void {
+    this.since = since;
     this.done = null;
     this.become('working');
     this.follow();
   }
 
-  private wait(state: 'question' | 'approval'): void {
+  private wait(state: Exclude<ScreenState, 'idle' | 'working'>): void {
     if (this.phase === 'correcting') {
       return;
     }
     const { words, voice } = this.deps;
     const before = this.phase;
-    this.become('waiting', state === 'question' ? words.answer : words.decide);
+    this.choosing = state === 'choosing';
+    this.waits = before === 'waiting' ? this.waits : Date.now();
+    this.become('waiting', state === 'question' ? words.answer : state === 'approval' ? words.decide : null);
     if (before === 'listening' || before === 'sending') {
-      this.asked = false;
       this.talk?.listen(false);
     }
-    // What he opened himself while the chat rests needs no word.
-    if (before !== 'waiting' && this.busy && Date.now() - this.announced >= AGAIN_MS) {
+    // What he opened himself needs no word.
+    if (before !== 'waiting' && state !== 'choosing' && this.busy && Date.now() - this.announced >= AGAIN_MS) {
       this.announced = Date.now();
       voice.announce(this.said);
     }
@@ -230,9 +263,16 @@ export class Conversation {
     }
   }
 
+  /** What he waited at is gone: when he was seen last. A card can go by itself, with nobody in the room. */
+  private seen(): number {
+    const hand = this.deps.hand();
+    return this.choosing ? Date.now() : hand >= this.waits ? hand : this.since;
+  }
+
   private become(phase: Phase, words: string | null = null): void {
     this.settle(null);
     this.phase = phase;
+    this.asked = false;
     this.talk?.show({ words, ring: 0 });
   }
 

@@ -22,7 +22,7 @@ This page opens the block *Voice* of [Drey](../../../README.md#5-building-block-
 
 - the answer: the [conversation core](../../conversation-core/README.md) says what stands on screen, whichever plugin owns the conversation,
 - own files: a program and a model folder the owner brings are read, never changed,
-- the message field: the conversation core draws the state of a dictation or a conversation, writes the words and sends them; cards and dialogs are not seen here, only that one waits; without an installed recognition its microphone starts the [dictation of Windows](../../../capabilities/spelling-and-dictation.md#dictation).
+- the message field: the conversation core draws the state of a dictation or a conversation, writes the words and sends them; cards and dialogs are not seen here, only that one waits, or that a menu of the field is open; without an installed recognition its microphone starts the [dictation of Windows](../../../capabilities/spelling-and-dictation.md#dictation).
 
 ### Interfaces
 
@@ -103,7 +103,7 @@ The model puts about a second of silence around each sentence and speaks slowly,
 
 ### `Conversation`: when it listens and when it sends
 
-It knows one conversation in the window and what it is doing: listening, sending, waiting for the chat and the voice, waiting for the owner's hand, being corrected, or resting after long work. The [conversation core](../../conversation-core/README.md) owns the field; `Conversation` asks it to listen, to send and to show (`ScreenTalk`), and hears whether the chat rests, works or waits for him.
+It knows one conversation in the window and what it is doing: listening, sending, waiting for the chat and the voice, waiting for the owner's hand, being corrected, or resting after long work. The [conversation core](../../conversation-core/README.md) owns the field; `Conversation` asks it to listen, to send and to show (`ScreenTalk`), and hears whether the chat rests, works or waits for him. The main process tells it when another window begins to listen: then it is over here.
 
 - After one second of silence it closes the ring around *Send*, after the chosen pause it sends. The message goes out with its last word.
 - When the chat rests and the voice is silent, the microphone goes on again. Not after more than two minutes of work: he may have left the room.
@@ -112,7 +112,7 @@ It knows one conversation in the window and what it is doing: listening, sending
 
 It knows of the voice only what `Voice` offers: that it reads, and one sentence to say. During a conversation answers are read whatever the switch says, and the switch stays as it was.
 
-`Pause` counts the silence in the sound itself. Words come up to a second after they were spoken, on a busy computer later still; the pause would become longer by that. So it counts from the last tenth of a second that was loud. A voice too quiet for that is known by its words, and a fan or a keyboard by the words that do not come.
+`Pause` counts the silence in the sound itself. Words come up to a second after they were spoken, on a busy computer later still; the pause would become longer by that. So it counts from the last tenth of a second that was loud. A voice too quiet for that is known by its words and counted as far as the recognition has come, so that a slow computer does not cut it off. A fan or a keyboard is known by the words that do not come.
 
 ### `ListeningService` and `Recognizer`
 
@@ -243,7 +243,7 @@ Nothing goes on by itself: only a press leaves *Stopped*. A refused program read
 | Only listed files from listed hosts are loaded, over `https`, and a file with another checksum is deleted. | A server, a redirect or a proxy could otherwise choose what runs here. | `file-loader.spec.ts` |
 | No installed program starts before every file is checked, and its checksum is checked again in each run of Drey. | Half an installation, or a program somebody exchanged, would run. | `languages.spec.ts` |
 | The microphone is closed at every end of a dictation, and never opened before the recognition is ready. | An open microphone nobody knows of is the worst this plugin could do. | `listening.spec.ts` |
-| While a card or a dialog waits, a conversation keeps the microphone off, and what was about to go out does not. | Nothing that approves or changes something is answered by voice. | `conversation.spec.ts`, `composer-talk.spec.ts` |
+| While a card or a dialog waits, a conversation keeps the microphone off, and what was about to go out does not. | Nothing that approves or changes something is answered by voice. | `conversation-in-field.spec.ts`, `composer-talk.spec.ts` |
 | Nothing of the recognition is loaded outside its process, or before its files are checked. | A crash of the library would take Drey along; an exchanged file would run. | `recognition.spec.ts`; the process: *nothing* |
 | Stopping silences the window first and then ends the program. | The voice must not talk on while a process is being ended. | `voice.spec.ts`, `sound-queue.spec.ts` |
 | Name no conversation and no plugin that owns one. | Every conversation is read the same way. | *nothing* |

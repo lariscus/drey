@@ -51,16 +51,19 @@ against B.
    says when the microphone goes on, when what stands in the field is sent, and which words and how much of
    the ring the field shows. The core does each of these as if the user did it, and ends the conversation
    with `Esc`, a press on the microphone while it is on, another chat or the end of the chat.
-2. The plugin hears one of four states: the chat rests, works, a card waits, or a dialog waits. It hears no
-   word of a card and has no call that answers one. While one waits, the plugin keeps the microphone off.
-   A dialog is every one that holds the keyboard; a card counts until the user sends another message.
-3. A message whose last words are still to come goes out with them. Typing, a click into the text, a card
-   and the end of the conversation take that back.
-4. A pause is counted in the sound, from the last loud tenth of a second or the last word, whichever is
-   later, and not from when words arrive. Where something else stays loud, it is counted from the last word.
-   Without a word nothing is sent.
+2. The plugin hears one of five states: the chat rests, works, a card waits, a dialog waits, or the user
+   chooses in a menu of the field or in what it opened, such as the system's file dialog. It hears no word
+   of a card and has no call that answers one. While one of the last three lasts, the plugin keeps the
+   microphone off. A dialog is every one that holds the keyboard; a card counts until the user sends another
+   message.
+3. A message whose last words are still to come goes out with them. Typing, a click or a selection in the
+   text, a card and the end of the conversation take that back.
+4. A pause is counted in the sound, from the last loud tenth of a second, and not from when words arrive.
+   Where something else stays loud, or the voice is too quiet, it is counted from the last word, in the sound
+   the recognition has worked through. Without a word nothing is sent.
 5. The microphone is off while the chat works and while the voice reads. To interrupt, the user presses it.
    After more than two minutes of work it does not go on by itself.
+   One window listens at a time: a conversation or a dictation in another window ends the one before.
 6. The conversation knows of the voice only that it reads, when it is done and that it failed.
 
 ## Consequences
@@ -70,6 +73,6 @@ against B.
 - A plugin with a recognition can send any text in the user's name while a conversation runs. The field
   shows it before, and the user can end it at any time.
 - A dialog the user opens himself, such as the palette, turns the microphone off as well.
-- A plugin that draws its own cards has to say that one asks (`ConversationCard.asks`); a card that does not
-  is not seen, and the microphone goes on beside it.
+- The core cannot see into a card a plugin draws, so it counts as one that asks. A quiet one has to say so
+  (`ConversationCard.asks: false`); until it does, the microphone stays off beside it.
 - Interrupting by speaking is another decision. It needs a microphone that does not hear the voice.

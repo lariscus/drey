@@ -11,9 +11,11 @@ type TalkApi = Pick<DreyPluginApi, 'i18n' | 'ui' | 'commands'>;
 const CHAT = 'assistant';
 const REVEAL_MS = 2_000;
 
-export function conversationOf({ i18n: { t } }: Pick<DreyPluginApi, 'i18n'>, voice: Voice): Conversation {
+export function conversationOf({ i18n: { t }, backend }: Pick<DreyPluginApi, 'i18n' | 'backend'>, voice: Voice, hand: () => number): Conversation {
   return new Conversation({
     voice,
+    hand,
+    begins: () => void backend.invoke('converse').catch(() => undefined),
     words: { works: t('voice.talk.works'), speaks: t('voice.talk.speaks'), decide: t('voice.talk.decide'), answer: t('voice.talk.answer'), goOn: t('voice.talk.go_on') },
   });
 }

@@ -1781,14 +1781,16 @@ microphone:
 
 - **Interrupt:** press the microphone. The voice is silent and you speak. While the
   model still works, your message waits until it is done.
-- **Correct:** type or click into the text. Nothing is sent by itself and the
+- **Correct:** type, click into the text or select some of it. Nothing is sent by itself and the
   microphone goes off. `Enter` sends, and the conversation goes on.
 - **Cards and dialogs** are never answered by voice. While one waits for you, the
-  microphone is off, and the voice says once that it needs your decision.
+  microphone is off, and the voice says once that it needs your decision. It is off as
+  well while you attach a file or choose a model.
 - After more than two minutes of work the answer is read, but the microphone stays off
   until you press it.
 - **End it** with `Esc`, the button or a press on the blue microphone. What was
-  recognized stays in the field. It also ends where [dictating](#dictating) ends by itself.
+  recognized stays in the field. It also ends where [dictating](#dictating) ends by itself,
+  and when you talk or dictate in another window.
 - **The pause** is set under *Listening*: 1.5 to 5 seconds, or *Only when I press
   Send*.
 - A grey button says what is missing: point at it.
