@@ -12,5 +12,7 @@ export { WorkspaceMark } from './workspace-mark';
 export { workspaceInitial, DEFAULT_WORKSPACE_COLOR } from './workspace-initials';
 export { WorkspaceStatesService, markOf, type WorkspaceMarkKind } from './workspace-states.service';
 export { NewWorkspaceDialog } from './new-workspace-dialog';
+export { NewPluginDialog } from './new-plugin-dialog';
+export { NewPluginService } from './new-plugin.service';
 export { NoDocument } from './no-document';
 export { piaRuleKeyFor, piaSourceKey } from './pia-rule-key';

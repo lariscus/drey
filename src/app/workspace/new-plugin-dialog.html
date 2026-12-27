@@ -1,0 +1,35 @@
+@if (plugin.open()) {
+  <div class="backdrop" appOverlayGuard (click)="onBeside()"></div>
+  <div class="dialog" role="dialog" appModalFocus aria-modal="true" aria-labelledby="new-plugin-title" (keydown.escape)="onEscape($event)">
+    <h2 id="new-plugin-title">{{ 'new_plugin.title' | t }}</h2>
+
+    <div class="body">
+      <div class="field">
+        <label class="label" for="np-name">{{ 'workspace.name' | t }}</label>
+        <input id="np-name" type="text" class="input" data-field="name" [value]="plugin.name()" [disabled]="plugin.making()" (input)="plugin.setName($any($event.target).value)" (keydown.enter)="onEnter($event)" />
+      </div>
+
+      <div class="field">
+        <span class="label" id="np-folder-label">{{ 'workspace.location' | t }}</span>
+        <div class="row">
+          <div class="input path" data-field="location" role="textbox" aria-readonly="true" aria-labelledby="np-folder-label" [title]="plugin.look()?.folder ?? ''">{{ plugin.look()?.folder }}</div>
+          <button type="button" class="btn change" data-action="change-location" [disabled]="plugin.making()" (click)="changeFolder()">{{ 'workspace.location.change' | t }}</button>
+        </div>
+      </div>
+
+      <div class="hint error" role="status" data-hint="state">
+        @if (line(); as l) {
+          @if (l.bad) {
+            <app-icon name="circle-alert" class="bad" />
+          }
+          <span>{{ l.text }}</span>
+        }
+      </div>
+    </div>
+
+    <div class="foot">
+      <button type="button" class="btn quiet" data-action="cancel" [disabled]="plugin.stopping()" (click)="plugin.cancel()">{{ 'workspace.cancel' | t }}</button>
+      <button type="button" class="btn primary" data-action="create" [attr.aria-disabled]="!plugin.canCreate()" (click)="plugin.create()">{{ 'new_plugin.create' | t }}</button>
+    </div>
+  </div>
+}

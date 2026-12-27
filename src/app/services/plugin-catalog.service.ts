@@ -49,6 +49,13 @@ export class PluginCatalogService {
     await this.stopHandler?.(pluginId);
   }
 
+  /** A plugin can have Drey install another one, so Settings asks main too. */
+  async lookForChanges(): Promise<void> {
+    if ((await window.dreyApi?.isPluginChangePending?.()) === true) {
+      this.pluginChangePending.set(true);
+    }
+  }
+
   /** Looks anew; the last answer stands until then, and when there is none. */
   async lookInService(): Promise<void> {
     try {
