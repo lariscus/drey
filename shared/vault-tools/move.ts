@@ -156,36 +156,68 @@ export async function vaultDelete(
   if (comments !== null) {
     return comments;
   }
-  try {
-    // Files only: a folder cannot be read, and deleting one is not offered.
-    await ctx.deps.vault.readFile(path, vault.id);
-  } catch (error) {
-    // A file refused only for its second name on disk is there (D-337).
-    if (!isLinkedFileRefusal(error)) {
-      return fail(
-        `Error: there is no file "${path}" in ${vault.name}. vault_delete removes single files — check the path with vault_list.`,
-      );
-    }
+  const before = await binnedText(ctx, vault, path);
+  if (before === null) {
+    return noSuchFile(vault, path);
   }
-  // Asked every time, whatever the write rule: a diff cannot show it. The bin gets the file, not what its tab holds.
-  const unsaved = (await ctx.deps.openDocs?.peek(vault.id, path))?.dirty === true ? { unsaved_changes: 'The open tab has changes that are not saved. The recycle bin gets the last saved text only.' } : {};
   const foreign = ctx.scope.foreignSources;
   const unasked = unaskable(ctx, foreign);
   if (unasked !== null) {
     return unasked;
   }
-  const approved = await raceSignal(
-    ctx.deps.approve({ tool: 'vault_delete', args: { path, vault: vault.name, ...unsaved }, ...(ctx.scope.bound ? { reason: 'private-read' as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) }, ctx.signal),
-    ctx.signal,
-  );
-  if (!approved) {
-    return fail(
-      'Error: the user declined the deletion — nothing was changed. Do not try again unless they ask.',
-    );
+  const refused = await askDeletion(ctx, vault, path, before);
+  if (refused !== null) {
+    return refused;
   }
   const { trashed } = await ctx.deps.vault.deleteEntry(path, vault.id);
   // Its tab goes with it, as after a delete in the Files panel.
   await ctx.deps.openDocs?.closed(vault.id, path);
   ctx.deps.announce({ vaultId: vault.id, changedPaths: [], deletedPaths: [path] });
   return ok(trashed ? `Moved ${path} to the recycle bin.` : `Deleted ${path}.`);
+}
+
+interface NamedVault {
+  readonly id: string;
+  readonly name: string;
+}
+
+const noSuchFile = (vault: NamedVault, path: string): McpToolResult =>
+  fail(`Error: there is no file "${path}" in ${vault.name}. vault_delete removes single files — check the path with vault_list.`);
+
+/** What the bin would get: the text on disk, '' for a file refused only for its second name there (D-337); null: no such file (a folder cannot be read, and deleting one is not offered). */
+async function binnedText(ctx: WriteContext, vault: NamedVault, path: string): Promise<string | null> {
+  try {
+    return (await ctx.deps.vault.readFile(path, vault.id)).content;
+  } catch (error) {
+    return isLinkedFileRefusal(error) ? '' : null;
+  }
+}
+
+/**
+ * Asked every time, whatever the write rule: a diff cannot show it. The bin gets the file, not what its tab holds. His
+ * yes may come hours later and is for the file he was asked about: one that changed meanwhile is asked anew.
+ */
+async function askDeletion(ctx: WriteContext, vault: NamedVault, path: string, first: string): Promise<McpToolResult | null> {
+  const foreign = ctx.scope.foreignSources;
+  let asked = first;
+  let changed = {};
+  for (;;) {
+    const unsaved = (await ctx.deps.openDocs?.peek(vault.id, path))?.dirty === true ? { unsaved_changes: 'The open tab has changes that are not saved. The recycle bin gets the last saved text only.' } : {};
+    const approved = await raceSignal(
+      ctx.deps.approve({ tool: 'vault_delete', args: { path, vault: vault.name, ...unsaved, ...changed }, ...(ctx.scope.bound ? { reason: 'private-read' as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) }, ctx.signal),
+      ctx.signal,
+    );
+    if (!approved) {
+      return fail('Error: the user declined the deletion — nothing was changed. Do not try again unless they ask.');
+    }
+    const now = await binnedText(ctx, vault, path);
+    if (now === null) {
+      return noSuchFile(vault, path);
+    }
+    if (now === asked) {
+      return null;
+    }
+    asked = now;
+    changed = { changed: 'The file was changed while you were asked, so it is asked again.' };
+  }
 }
