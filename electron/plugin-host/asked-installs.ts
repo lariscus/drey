@@ -32,7 +32,7 @@ export class AskedInstalls {
   contextFor(askedBy: string): MainPluginContext['plugins'] {
     return {
       install: (zip, options) => {
-        // One question at a time, and one change of the plugins' folder.
+        // One question at a time.
         const next = this.last.then(() => this.install(askedBy, zip, options?.windowId));
         this.last = next.catch(() => undefined);
         return next;
@@ -53,6 +53,7 @@ export class AskedInstalls {
     const pressed = await dialogs.ask({
       message: i18n.t('plugins.ask.message', { name: shown(manifest.name), version: shown(manifest.version) }),
       detail: [
+        i18n.t('plugins.ask.id', { id: manifest.id }),
         i18n.t('plugins.ask.by', { name: shown(askedBy) }),
         ...(before === null ? [] : [i18n.t('plugins.ask.replaces', { name: shown(before.name), version: shown(before.version) })]),
         i18n.t('plugins.ask.rights'),

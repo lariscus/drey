@@ -45,8 +45,8 @@ describe('a plugin that hands Drey a package', () => {
     expect(await ctx.install(zip('1.0.0'), { windowId: 7 })).toEqual({ status: 'installed', id: 'revisit', name: 'Revisit', version: '1.0.0', replaced: null });
     expect(await ctx.install(zip('1.1.0'))).toMatchObject({ status: 'installed', version: '1.1.0', replaced: '1.0.0' });
     expect(asked.map(({ message, detail }) => `${message}\n${detail}`)).toEqual([
-      'Install Revisit 1.0.0?\nHelper wants to install it.\nA plugin can do everything you can do on this computer.',
-      'Install Revisit 1.1.0?\nHelper wants to install it.\nReplaces Revisit 1.0.0. Settings and data stay.\nA plugin can do everything you can do on this computer.',
+      'Install Revisit 1.0.0?\nIts ID is revisit.\nHelper wants to install it.\nA plugin can do everything you can do on this computer.',
+      'Install Revisit 1.1.0?\nIts ID is revisit.\nHelper wants to install it.\nReplaces Revisit 1.0.0. Settings and data stay.\nA plugin can do everything you can do on this computer.',
     ]);
     expect(asked[0]).toMatchObject({ buttons: ['Install', 'Cancel'], cancel: 1, windowId: 7 });
     running = '1.0.0';

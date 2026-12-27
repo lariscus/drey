@@ -108,7 +108,7 @@ test.describe('a plugin that hands Drey a package', () => {
     expect(await helper('installed', 'revisit')).toEqual({ name: 'Revisit', version: '0.2.0', running: null, restartWaiting: true });
     const [question] = await electronApp.evaluate(() => (globalThis as unknown as { seen: { message: string; detail: string }[] }).seen);
     expect(question).toMatchObject({ message: 'Install Revisit 0.2.0?' });
-    expect(question!.detail).toContain('Helper wants to install it.');
+    expect(question!.detail).toContain('Its ID is revisit.\nHelper wants to install it.');
 
     await page.keyboard.press('Control+,');
     await page.locator('.category', { hasText: 'Panels and plugins' }).click();

@@ -391,6 +391,7 @@
   "settings.widgets.development_replaces": "Development folder, replaces the built-in one",
   "plugins.in_use": "{name} is in use: a program from its folder is still running. Stop it and try again.",
   "plugins.ask.message": "Install {name} {version}?",
+  "plugins.ask.id": "Its ID is {id}.",
   "plugins.ask.by": "{name} wants to install it.",
   "plugins.ask.replaces": "Replaces {name} {version}. Settings and data stay.",
   "plugins.ask.rights": "A plugin can do everything you can do on this computer.",
