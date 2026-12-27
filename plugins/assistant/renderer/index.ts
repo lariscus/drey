@@ -29,6 +29,7 @@ import { uid } from './uid.js';
 import { AssistantState, type AssistantPorts } from './state.js';
 import { createAssistantShared } from './assistant-shared.js';
 import { STAGE_IMAGE_EXTENSIONS } from '../shared/stage.js';
+import { registerErrands } from './errands/index.js';
 import { registerDefaultPrompts } from './default-prompt-source.js';
 import { assistantCardRenderers } from './card-renderers.js';
 import { ReportCards } from './report-card.js';
@@ -111,10 +112,7 @@ const plugin: PluginRendererModule = {
       writeScratchSnapshot: async (docPath, body) => {
         const open = api.documents.get(docPath);
         const base = docPath.split(/[\\/]/).pop() ?? 'untitled';
-        const safe = (base.replace(/[^A-Za-z0-9._-]/g, '_') || 'untitled').replace(
-          /\.md$/i,
-          '',
-        );
+        const safe = (base.replace(/[^A-Za-z0-9._-]/g, '_') || 'untitled').replace(/\.md$/i, '');
         // Milestone 857's second later change: one file per tab's full path, so two tabs of one name never share it.
         const path = `.drafts/assistant/${open?.vaultId ?? 'scratch'}-${safe}-${contentHash(`${open?.vaultId ?? ''}::${docPath}`)}.md`;
         await api.vault.writeFile(path, body);
@@ -147,26 +145,27 @@ const plugin: PluginRendererModule = {
       api.conversations.registerCardRenderer(renderer);
     }
     // req-881 (SDK 1.164): the prompts folder in the `/` menu, the active vault's; a chat's commands are the base host's.
-    const promptFiles = createVaultFileCache(api, '.md');
+    const files = createVaultFileCache(api, '.md', '.pdf');
     api.conversations.registerSlashSource(
       promptsSlashSource(api.i18n.t('assistant.prompt.section_prompts'), {
         load: async () => {
           const dir = (await api.appConfig.get()).templates.promptsDir;
           const read = (path: string): Promise<string> => api.vault.readFile(path).then((file) => file.content);
-          return { dir, prompts: await promptEntriesFrom(await promptFiles.ensureLoaded(), read, dir) };
+          return { dir, prompts: await promptEntriesFrom(await files.ensureLoaded(), read, dir) };
         },
         emptyLabel: (dir) => api.i18n.t('assistant.prompt.empty', { dir }),
       }),
     );
-    // req-944 (SDK 1.169): the Web chip and the vault's notes for `@`, on the base's composer seams.
-    const offComposerSeams = registerComposerSeams(api, shared, promptFiles);
+    // req-944 (SDK 1.169): the Web chip and the vault's notes and PDFs for `@`, on the base's composer seams.
+    const offComposerSeams = registerComposerSeams(api, shared, files);
     const state = new AssistantState(ports, shared);
     // req-945 B2 (SDK 1.174): the chat, its composer parts (a guest's over Pia's day) and the door, for the base host.
-    const lists = { files: promptFiles, images: createVaultFileCache(api, ...STAGE_IMAGE_EXTENSIONS) };
+    const lists = { files, images: createVaultFileCache(api, ...STAGE_IMAGE_EXTENSIONS) };
     const chat = createChatTarget({ api, state, reports, composer: createChatComposer({ api, state, shared, lists }) });
     api.conversations.registerTargets({ targets: () => [chat.target], onChange: () => () => undefined });
     api.conversations.registerComposerParts(createGuestParts({ api, state, shared, lists }));
     api.conversations.registerStrip(doorStrip(api, state, (path) => chat.open(path)));
+    registerErrands({ api, chat, chatsDir: () => shared.chatsDir() });
     // SDK 1.228 (ADR-0158): what he says about an element of a web page opens a chat of its own.
     api.elementNotes.registerReceiver(elementNoteReceiver({ api, state, chat, chatsDir: () => shared.chatsDir() }));
     teardown = () => {
@@ -273,9 +272,7 @@ const plugin: PluginRendererModule = {
     // req-698 (D11): Review on a concept's bar — fresh passes by the profiles the owner picks; the panel stays.
     registerReview(
       api,
-      () => {
-        void state.refreshChats();
-      },
+      () => void state.refreshChats(),
       uid,
       {
         count: (vaultId, path) => state.chats().filter((chat) => chat.note === docKeyOf(vaultId, path)).length,

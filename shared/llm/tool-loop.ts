@@ -16,7 +16,9 @@
  * - a call written into the reply text instead of the native field is
  *   read (`parseTextToolCalls`);
  * - when the round budget is used up the model gets one closing round
- *   that asks for the answer without tools, instead of an empty reply;
+ *   that asks for the answer without tools, instead of an empty reply; the same before the model's context window is
+ *   outgrown, where the caller names it (`LoopRoom`);
+ * - a round that fails after tools have run says what they did (`withPartial`);
  * - an endpoint that refuses the very first request with tools attached
  *   is retried without them, and the result says so;
  * - the loop owns delta forwarding: a provider that streams a round
@@ -26,6 +28,8 @@
  */
 import { cancelledError, isAbortError, isSignalAborted } from '../abort';
 import { TOOL_RESULT_HEAD_MAX, type AnthropicReplayBlock, type ChatMessage, type ChatToolCall, type LlmChatResult, type LlmUsage, type ToolCallEvent, type ToolSpec } from './llm';
+import { LoopRoom, NO_ROOM, type ContextRoom } from './loop-room';
+import { withPartial } from './partial-result';
 import { parseTextToolCalls } from './text-tool-calls';
 import { checkToolArgs } from './tool-args';
 
@@ -42,6 +46,8 @@ export interface ToolLoopOptions {
   onToolCall?: (name: string, argsJson: string, signal?: AbortSignal) => Promise<string>;
   /** Round budget (`DEFAULT_TOOL_ROUNDS` when absent). */
   maxToolRounds?: number;
+  /** The model's context window, where it is known; absent: the loop does not look. */
+  room?: ContextRoom;
   /**
    * Tools whose answer ends the turn (req-677): when one of them answers without `Error:`, its result
    * is the turn's text, word for word — the model gets no round to add to it. For a tool whose answer
@@ -264,6 +270,7 @@ export async function runToolLoop(
   const convo: ChatMessage[] = [...messages];
   const toolTrace: ChatMessage[] = [];
   const usage: LlmUsage = {};
+  const room = new LoopRoom(options.room, messages, options.tools ?? []);
   let mode: ToolMode = specs.size > 0 && options.onToolCall !== undefined ? 'tools' : 'plain';
   let toolsDropped = false;
   let budgetExhausted = false;
@@ -287,6 +294,14 @@ export async function runToolLoop(
     }
   };
 
+  const soFar = (text: string): LlmChatResult => ({
+    text,
+    ...(reasoning !== '' ? { reasoning } : {}),
+    ...(Object.keys(usage).length > 0 ? { usage } : {}),
+    ...(toolTrace.length > 0 ? { toolTrace } : {}),
+    ...(toolsDropped ? { toolsDropped } : {}),
+    ...(budgetExhausted ? { toolBudgetExhausted: budgetExhausted } : {}),
+  });
   const finish = (text: string, cut?: Pick<ModelReply, 'truncated' | 'contextFull'>): LlmChatResult => {
     // A final round that streamed has already delivered its text delta
     // by delta; a non-streamed one forwards the whole text exactly once,
@@ -295,12 +310,7 @@ export async function runToolLoop(
       options.onDelta?.(text);
     }
     return {
-      text,
-      ...(reasoning !== '' ? { reasoning } : {}),
-      ...(Object.keys(usage).length > 0 ? { usage } : {}),
-      ...(toolTrace.length > 0 ? { toolTrace } : {}),
-      ...(toolsDropped ? { toolsDropped } : {}),
-      ...(budgetExhausted ? { toolBudgetExhausted: budgetExhausted } : {}),
+      ...soFar(text),
       ...(cut?.truncated ? { truncated: true } : {}),
       ...(cut?.contextFull ? { contextFull: true as const } : {}),
     };
@@ -312,13 +322,16 @@ export async function runToolLoop(
 
   for (;;) {
     roundEmitted = false;
-    const reply = await port.request(convo, mode, toolTrace.length === 0, emit, emitReasoning);
+    const reply = await port.request(convo, mode, toolTrace.length === 0, emit, emitReasoning).catch((error: unknown) => {
+      throw withPartial(error, soFar(''));
+    });
     if (reply === 'tools-rejected') {
       mode = 'plain';
       toolsDropped = true;
       continue;
     }
     addUsage(usage, reply.usage);
+    room.counted(reply.usage);
     if (reply.reasoning !== undefined && reply.reasoning !== '') {
       reasoning = reasoning === '' ? reply.reasoning : `${reasoning}\n\n${reply.reasoning}`;
     }
@@ -358,8 +371,8 @@ export async function runToolLoop(
       toolTrace.push(assistantTurn);
       let final: string | null = null;
       for (const call of toolCalls) {
-        const result = reply.truncated ? refused(call, options, CUT_OFF_ERROR) : await runCall(call, specs, options);
-        const toolTurn: ChatMessage = { role: 'tool', tool_call_id: call.id, content: result };
+        const result = room.full ? NO_ROOM : reply.truncated ? refused(call, options, CUT_OFF_ERROR) : await runCall(call, specs, options);
+        const toolTurn: ChatMessage = { role: 'tool', tool_call_id: call.id, content: room.full ? result : room.take(result) };
         convo.push(toolTurn);
         toolTrace.push(toolTurn);
         if (final === null && (options.finalTools ?? []).includes(call.function.name) && !result.startsWith('Error:')) {
@@ -370,6 +383,10 @@ export async function runToolLoop(
         // req-677: the tool's answer is the turn's text; a lead-in the round streamed is superseded.
         roundEmitted = false;
         return finish(final);
+      }
+      if (room.full) {
+        budgetExhausted = true;
+        close();
       }
       continue;
     }

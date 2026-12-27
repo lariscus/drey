@@ -1,0 +1,54 @@
+/**
+ * Keeps a tool loop inside the context window of its model, where that is known. Each round sends everything again and
+ * what the tools answered besides, so a long loop outgrows any window, and the endpoint then refuses the whole call.
+ */
+import { MESSAGE_OVERHEAD_TOKENS } from './context-tokens';
+import type { ChatMessage, LlmUsage, ToolSpec } from './llm';
+
+export interface ContextRoom {
+  /** The model's context window. */
+  readonly contextTokens: number;
+  /** Kept free for the answer. */
+  readonly replyTokens: number;
+}
+
+/** Fewer than the usual four: tool answers are code, JSON and tables, and one token too many ends the call. */
+const CHARS_PER_TOKEN = 3;
+const tokensOf = (text: string): number => Math.ceil(text.length / CHARS_PER_TOKEN) + MESSAGE_OVERHEAD_TOKENS;
+
+const LEFT_OUT = "This tool ran, but its answer is left out: the model's context window is full.";
+/** What a call gets that is not run any more. */
+export const NO_ROOM = "Error: not run, because the model's context window is full.";
+
+export class LoopRoom {
+  private readonly most: number;
+  private used: number;
+  private spent = false;
+
+  constructor(room: ContextRoom | undefined, messages: readonly ChatMessage[], tools: readonly ToolSpec[]) {
+    this.most = room === undefined ? Infinity : room.contextTokens - Math.min(room.replyTokens, Math.floor(room.contextTokens / 2));
+    this.used = room === undefined ? 0 : tokensOf(JSON.stringify(tools)) + messages.reduce((sum, message) => sum + tokensOf(JSON.stringify(message)), 0);
+  }
+
+  /** Nothing more fits: the loop asks for the answer now. */
+  get full(): boolean {
+    return this.spent;
+  }
+
+  /** The endpoint's own count of a round, better than the estimate: what it was sent and what it wrote. */
+  counted({ inputTokens, outputTokens = 0, cacheReadTokens = 0, cacheCreationTokens = 0 }: LlmUsage = {}): void {
+    if (inputTokens !== undefined) {
+      this.used = inputTokens + cacheReadTokens + cacheCreationTokens + outputTokens;
+    }
+  }
+
+  /** A tool's answer as it goes back to the model: whole, or a line in its place once it does not fit. */
+  take(result: string): string {
+    if (this.used + tokensOf(result) <= this.most) {
+      this.used += tokensOf(result);
+      return result;
+    }
+    this.spent = true;
+    return result.startsWith('Error:') ? result.slice(0, 300) : LEFT_OUT;
+  }
+}

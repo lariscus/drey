@@ -3,8 +3,9 @@
  * almost no text, in a tab. The program says here what was read, from where and when; no word of it comes from the page
  * or from the model. Everything a page says goes to the model as text from others (ADR-0152).
  */
-import { capText, fetchWebPage, htmlToMarkdown, linksOf, LITTLE_TEXT, parseFetchUrl, type FetchedPage } from '../../packages/web-tools/src/index';
+import { capText, fetchWebPage, htmlToMarkdown, linksOf, LITTLE_TEXT, parseFetchUrl, type FetchedPage, type SiteGate } from '../../packages/web-tools/src/index';
 import type { ToolSpec } from '../../shared/llm';
+import type { PdfReader } from '../../shared/pdf-text';
 import type { PlainResult, SitePass, SitesCheck, WebTabChat, WebTabPage, WebTabRead } from '../../shared/plugin-api/web-tabs';
 import { failureWords } from './failure-words';
 import type { KnownAddresses } from './known-addresses';
@@ -131,5 +132,5 @@ export class PageReading {
   }
 }
 
-/** Plain reading over the one decision about sites. */
-export const plainReading = (sites: Parameters<typeof fetchWebPage>[3]): PageReadingDeps['plain'] => (args, signal) => fetchWebPage(args, signal, fetch, sites);
+/** Plain reading over the one decision about sites; a PDF is read by `pdfs`. */
+export const plainReading = (sites: SiteGate, pdfs?: PdfReader): PageReadingDeps['plain'] => (args, signal) => fetchWebPage(args, signal, { sites, ...(pdfs === undefined ? {} : { pdfs }) });

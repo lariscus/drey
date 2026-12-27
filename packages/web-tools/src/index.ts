@@ -9,4 +9,5 @@ export { WEB_FETCH_SPEC, WEB_FETCH_TOOL_NAME, capText, fetchWebPage, htmlToMarkd
 export { isBlocked, parseBlockedSites, siteOf, type BlockedList, type ListFault } from './blocked-sites';
 export { addressesIn, addressesTyped, linksOf } from './page-links';
 export { SiteGate, type SiteGateDeps } from './site-gate';
+export { withPdf } from './pdf-page';
 export type { AddressLookup } from './web-fetch';

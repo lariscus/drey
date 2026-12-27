@@ -13,6 +13,7 @@
  * imports).
  */
 import { ATTACHMENT_TEXT_LIMIT, truncateAttachmentText } from '../../../shared/conversation';
+import { parseErrandPlace, type ErrandPlace } from '../../../shared/errands/place';
 import { isEffortLevel, type AskOutcome, type EffortLevel } from '../../../shared/llm';
 import type { ViewProposalFacts } from '../../../shared/plugin-api';
 import { parseAnswers, type ChatAnswerMeta } from './chat-question.js';
@@ -155,7 +156,16 @@ export interface AskRequest {
   answers?: ChatAnswerMeta[];
   /** The question of the last answer once more, now with the web, while that answer stays: what it did must not be done twice. */
   again?: true;
+  /** The tool rounds of the last answer were used up, and the owner pressed *Continue*: the work goes on from there. */
+  goOn?: true;
+  /**
+   * ADR-0176: the errand of the attached note he pressed. The turn does this one thing and may write its result at that
+   * place. `seen`: he read the whole line in the dialog a folder with text from others asks for.
+   */
+  errand?: ErrandStarted;
 }
+
+export type ErrandStarted = ErrandPlace & { readonly seen?: true };
 
 /** req-878 (ADR-0133): the Assistant's model as a responder — the id its turn is registered under in main. */
 export const ASSISTANT_RESPONDER_ID = 'assistant';
@@ -225,6 +235,10 @@ export function parseAskPayload(payload: unknown): {
   const answers = isAnswers(shape['answers']) ? parseAnswers(shape['answers']) : undefined;
   const foreign = Array.isArray(shape['foreign']) ? shape['foreign'].filter((source): source is string => typeof source === 'string' && source !== '') : [];
   const views = parseViewFacts(shape['views']);
+  const errand = parseErrandPlace(shape['errand']);
+  if (shape['errand'] !== undefined && errand === null) {
+    throw new Error('malformed ask payload: errand must name a line of a note');
+  }
   if (typeof question !== 'string') {
     throw new Error('malformed ask payload');
   }
@@ -270,7 +284,9 @@ export function parseAskPayload(payload: unknown): {
       ...(foreign.length > 0 ? { foreign } : {}),
       ...(answers !== undefined ? { answers } : {}),
       ...(shape['again'] === true ? { again: true as const } : {}),
+      ...(shape['goOn'] === true ? { goOn: true as const } : {}),
       ...(views !== undefined ? { views } : {}),
+      ...(errand === null ? {} : { errand: { ...errand, ...((shape['errand'] as { seen?: unknown }).seen === true ? { seen: true as const } : {}) } }),
     },
     ...(typeof taskId === 'string' ? { taskId } : {}),
   };

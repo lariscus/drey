@@ -16,7 +16,7 @@ Three things are not obvious.
 
 **What stays the same comes first, what is new comes last.** Many providers keep the beginning of a prompt ready and charge less for it when the next one starts in the same way. So nothing that changes from question to question may be in the instructions, nor in the descriptions of the tools, which stand even before them. The date is there without the time, and the number of open comments is in your message, not above.
 
-**A long note is named, not sent.** Your message says that `winter-mode.md` is open, that it is a Markdown note of 400 lines, and whether it has changes you have not saved. The model reads what it needs with `vault_read`, and that tool gives it the text you see in the tab. Attached files are named in the same way. So a long note does not fill the prompt when the question is about one paragraph.
+**A long note is named, not sent.** Your message says that `winter-mode.md` is open, that it is a Markdown note of 400 lines, and whether it has changes you have not saved. The model reads what it needs with `vault_read`, and that tool gives it the text you see in the tab. Attached files are named in the same way. A PDF is always named, with its size, its number of pages and its title. So a long note does not fill the prompt when the question is about one paragraph.
 
 A short text goes along (`ridesAlong`): a file of up to 6,000 characters, and up to 10,000 for the note and all files together, in their order. Whatever no longer fits is named, and so is everything after it. Reading a file costs a further round, in which the whole prompt is sent again, about 12,000 characters before anything is attached, and you wait for it. For a short file that saves nothing.
 

@@ -7,6 +7,7 @@
  */
 import { writeAsks, type VaultAccess } from '../../../shared/vault-tools';
 import type { AssistantOutcome } from '../shared/ask';
+import type { PromptAction } from './system-prompt';
 
 /** One change the owner is shown before Drey writes it. */
 export interface OutsideChange {
@@ -32,7 +33,7 @@ export interface WordsOnlyPorts {
 export interface WordsOnlyTurn {
   /** The note as the turn carried it; null: none, so nothing is written into one. */
   readonly note: { readonly path: string; readonly vaultId?: string | null; readonly body: string } | null;
-  readonly action: 'ask' | 'reply' | 'review';
+  readonly action: PromptAction;
   /** The model answered with its tools: they asked for what they wrote, and its words are for the chat. */
   readonly tools: boolean;
   /** The conversation read *Private*. */

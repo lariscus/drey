@@ -13,6 +13,7 @@ const ALL: Required<NonNullable<ChatCallOptions>> = {
   vaultToolsExclude: ['vault_comment_reply'],
   vaultToolsAuthor: 'Architect review',
   vaultToolsChanges: 'write',
+  vaultToolsErrand: { vaultId: 'v', path: 'a.md', line: '!fennek x', at: 0, nth: 0, of: 1 },
   onVaultChange: noop,
   externalTools: true,
   webTabs: { chat: 'chats/a.md', page: noop, typed: () => [] },

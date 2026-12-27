@@ -1,4 +1,5 @@
 /** What the page shows of the two languages and of the user's own files, as the main side tells it. */
+import type { ListeningSetup } from './listening';
 import type { SpokenLanguage } from './spoken-words';
 import type { VoiceFault } from './voice';
 
@@ -61,6 +62,7 @@ export interface VoiceSetup {
   readonly takes: Readonly<Record<SpokenLanguage | 'program', number>>;
   /** One of `SPEEDS`. */
   readonly speed: number;
+  readonly listening: ListeningSetup;
   /** null = ready to speak. */
   readonly fault: VoiceFault | null;
 }

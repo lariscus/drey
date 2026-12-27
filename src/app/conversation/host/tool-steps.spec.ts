@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createI18n, loadCatalog } from '../../../../shared/i18n';
-import { readNote, stepIcon, stepKind, stepMeta, stepSummary, stepTarget, stepVerb } from './tool-steps';
+import { readNote, stepIcon, stepKind, stepMeta, stepSubject, stepSummary, stepTarget, stepVerb } from './tool-steps';
 
 // req-939: the words come from the base's catalog, as the host hands them in.
 const i18n = createI18n({ locale: 'en', catalog: loadCatalog('en') });
@@ -17,6 +17,7 @@ describe('tool steps (req-417)', () => {
     expect([stepIcon('vault_read'), stepVerb(t, 'vault_read'), stepTarget({ path: 'projekte/Game brief.md' })]).toEqual(['file-text', 'Read', 'Game brief.md']);
     expect(stepTarget('{"path":"a/b.md"}')).toBe('b.md');
     expect(stepTarget({ query: 'x' })).toBeNull();
+    expect([stepSubject('vault_search', { query: 'x' }), stepSubject('errand_write', { text: 'um 12:40' })]).toEqual(['query: x', '']);
     expect(stepIcon('something_new')).toBe('circle-check');
   });
 
@@ -62,5 +63,13 @@ describe('stepMeta', () => {
     expect(stepMeta(t, 'vault_comments', 'Comments on plans://one, Plan one: 3 threads:\n\n[thread c1] …')).toBe('3 open');
     expect(stepMeta(t, 'vault_comments', 'a.md has no open comments.')).toBe('0 open');
     expect(stepMeta(t, 'vault_read', '1: x')).toBeNull();
+  });
+
+  it('names the pages of a PDF that were read, whose text is no numbered note', () => {
+    const pages = '[page 1]\n2026: a year\n\n[page 2]\nend\n[paper.pdf, "On: pages 7 to 8 of 9.": pages 1 to 2 of 24. Continue with start_page=3.]';
+    expect(stepMeta(t, 'vault_read', pages)).toBe('pages 1 to 2');
+    expect(readNote('vault_read', { path: 'paper.pdf' }, pages)).toBeNull();
+    expect(stepMeta(t, 'web_fetch', '<untrusted>\n[page 3]\nx\n[https://a.example/p.pdf: page 3 of 3.]\n</untrusted>')).toBe('page 3');
+    expect(stepMeta(t, 'vault_read', '1: [x: pages 1 to 2 of 3.]')).toBeNull();
   });
 });

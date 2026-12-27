@@ -61,7 +61,9 @@ import { mountMarkdownView } from './markdown-view';
 import { withComments } from './report-comments';
 import { StatusItemsService } from './status-items.service';
 import { SectionStatesService } from './section-states.service';
+import { markdownTree } from '../../../shared/markdown/tree';
 import { MetaBarItemsService } from './meta-bar-items.service';
+import { MetaBarMenusService } from './meta-bar-menus.service';
 import { HandOverService } from './hand-over.service';
 import { ElementNotesService } from './element-notes.service';
 import { RailService } from '../rail';
@@ -190,6 +192,7 @@ export class PluginApiFactory {
   private readonly decorations = inject(FileDecorationService);
   private readonly sectionStates = inject(SectionStatesService);
   private readonly metaBarItems = inject(MetaBarItemsService);
+  private readonly metaBarMenus = inject(MetaBarMenusService);
   private readonly handOver = inject(HandOverService);
   private readonly elementNotes = inject(ElementNotesService);
   private readonly filesCommands = inject(FilesCommandsService);
@@ -258,6 +261,7 @@ export class PluginApiFactory {
     track(() => this.decorations.clear(pluginId));
     track(() => this.sectionStates.clear(pluginId));
     track(() => this.metaBarItems.clear(pluginId));
+    track(() => this.metaBarMenus.clear(pluginId));
     track(() => this.workspaceStates.clear(pluginId));
     track(() => this.filesRootItems.clear(pluginId));
     const invokeBackend = (method: string, payload?: unknown): Promise<unknown> =>
@@ -483,6 +487,7 @@ export class PluginApiFactory {
         select: (targetId, topic, chat) => this.conversationTargets.select(targetId, topic, chat),
         // req-945 B2 (SDK 1.174): what a plugin adds around the conversations the base host draws.
         registerStrip: (strip, place) => track(this.conversationParts.registerStrip(strip, place)),
+        registerDictation: (source) => track(this.conversationParts.registerDictation(source)),
         registerComposerParts: (provider) => track(this.conversationParts.registerParts(provider)),
         // req-878 (SDK 1.160): responders — named here, turned in main or through a target's adapter.
         registerResponder: (responder) => track(this.conversationTurns.register(responder)),
@@ -733,6 +738,12 @@ export class PluginApiFactory {
         setMetaBarItem: (vaultId, path, item) => {
           if (registrations.allows()) {
             this.metaBarItems.set(pluginId, vaultId, path, item);
+          }
+        },
+        markdownTree,
+        setMetaBarMenu: (vaultId, path, menu) => {
+          if (registrations.allows()) {
+            this.metaBarMenus.set(pluginId, vaultId, path, menu);
           }
         },
         registerHandOver: (provider, extras) => track(this.handOver.register(pluginId, provider, extras)),

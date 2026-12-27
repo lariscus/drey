@@ -268,4 +268,6 @@ export const IPC_CHANNELS = {
   clipboardCopyEntries: 'clipboard:copy-entries',
   // Windows voice typing into the focused field (req-876).
   dictationStart: 'dictation:start',
+  // The microphone for the main window's own page, while somebody dictates (ADR-0182).
+  dictationMicrophone: 'dictation:microphone',
 } as const;

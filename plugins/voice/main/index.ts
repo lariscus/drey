@@ -1,11 +1,19 @@
+import { powerMonitor } from 'electron';
 import type { MainPluginContext, MainPluginModule } from '../../../shared/plugin-api';
+import { LISTENING_LANGUAGES, type ListenAnswer } from '../shared/listening';
 import { MAX_SPOKEN, type SoundChunk, type SpeakRequest, type SpeakResult } from '../shared/voice';
 import { isLanguage, OWN_USES, type InstallEnd, type VoiceSetup } from '../shared/voice-setup';
 import { ChoiceStore } from './choice-store';
 import { FileLoader } from './file-loader';
 import { Languages } from './languages';
+import { heardSound, ListeningService } from './listening/listening-service';
+import { Recognition } from './listening/recognition';
+import { RECOGNITION_LIST } from './listening/recognition-list';
+import { Recognizer } from './recognizer/recognizer';
+import { startRecognizer } from './recognizer/recognizer-process';
 import { FIRST_START_MS, SpeechProgram } from './speech-program';
 import { Teller } from './teller';
+import { unpackInThread } from './unpack/unpack-thread';
 import { installableOn, VOICE_LIST } from './voice-list';
 import { VoicePlaces, voiceRoot } from './voice-places';
 import { VoiceService } from './voice-service';
@@ -28,18 +36,46 @@ const programDialog = (ctx: MainPluginContext, windowId: number) => ({
   windowId,
 });
 
-function openVoice(ctx: MainPluginContext): { readonly voice: VoiceService; readonly languages: Languages; tell(): void } {
+interface OpenVoice {
+  readonly voice: VoiceService;
+  readonly languages: Languages;
+  readonly recognition: Recognition;
+  readonly recognizer: Recognizer;
+  readonly listening: ListeningService;
+  tell(): void;
+}
+
+function openVoice(ctx: MainPluginContext): OpenVoice {
   const program = new SpeechProgram();
+  const recognizer = new Recognizer(startRecognizer);
   const teller = new Teller(async () => ctx.ipc.emit('setup', await voice.setup(false)));
+  const changed = (): void => teller.tell();
+  const root = voiceRoot(process.env);
   const languages = new Languages({
     list: VOICE_LIST,
-    places: new VoicePlaces(voiceRoot(process.env), VOICE_LIST),
+    places: new VoicePlaces(root, VOICE_LIST),
     loader: new FileLoader(askWeb, VOICE_LIST.hosts),
     starts: (file, folder) => program.fits(file, folder, FIRST_START_MS),
-    changed: () => teller.tell(),
+    changed,
   });
-  const voice = new VoiceService({ store: new ChoiceStore(ctx.app.userRoot), program, languages, list: VOICE_LIST, installable: installableOn(process.platform, process.arch) });
-  return { voice, languages, tell: () => teller.tell() };
+  const recognition = new Recognition({
+    list: RECOGNITION_LIST,
+    root,
+    loader: new FileLoader(askWeb, RECOGNITION_LIST.hosts),
+    unpack: unpackInThread,
+    starts: (folder) => recognizer.starts(folder),
+    halt: () => recognizer.end(),
+    changed,
+  });
+  const store = new ChoiceStore(ctx.app.userRoot);
+  const listening = new ListeningService({
+    recognition,
+    recognizer,
+    language: async () => (await store.get()).listens,
+    tell: (windowId, word) => ctx.ipc.emitTo(windowId, 'heard', word),
+  });
+  const voice = new VoiceService({ store, program, languages, list: VOICE_LIST, recognition, installable: installableOn(process.platform, process.arch) });
+  return { voice, languages, recognition, recognizer, listening, tell: changed };
 }
 
 function handleChoices(ctx: MainPluginContext, voice: VoiceService, tell: () => void): void {
@@ -66,24 +102,59 @@ function handleChoices(ctx: MainPluginContext, voice: VoiceService, tell: () => 
     const { language, voice: name } = (payload ?? {}) as { language?: unknown; voice?: unknown };
     return isLanguage(language) && typeof name === 'string' ? told(voice.chooseVoice(language, name)) : voice.setup();
   });
+  ctx.ipc.handle('choose-listening', (payload) => {
+    const listens = LISTENING_LANGUAGES.find((language) => language === payload);
+    return listens === undefined ? voice.setup() : told(voice.choose({ listens }));
+  });
   ctx.ipc.handle('choose-speed', (payload) => (typeof payload === 'number' ? told(voice.choose({ speed: payload })) : voice.setup()));
 }
 
-function handleLanguages(ctx: MainPluginContext, voice: VoiceService, languages: Languages): void {
-  ctx.ipc.handle('install', async (payload): Promise<InstallEnd> => (isLanguage(payload) ? voice.install(payload) : 'ended'));
+function handleLanguages(ctx: MainPluginContext, { voice, languages, recognition }: OpenVoice): void {
+  ctx.ipc.handle('install', async (payload): Promise<InstallEnd> => (isLanguage(payload) && !recognition.working ? voice.install(payload) : 'ended'));
   ctx.ipc.handle('cancel', () => languages.cancel());
   ctx.ipc.handle('discard', async (payload): Promise<InstallEnd> => (isLanguage(payload) ? languages.discard(payload) : 'ended'));
   ctx.ipc.handle('remove', async (payload): Promise<InstallEnd> => (isLanguage(payload) ? voice.remove(payload) : 'ended'));
 }
 
-let service: VoiceService | null = null;
+/** One installation at a time, of a language or of the recognition: the page offers no second one. */
+function handleListening(ctx: MainPluginContext, { recognition, listening, languages }: OpenVoice): void {
+  const installable = installableOn(process.platform, process.arch);
+  ctx.ipc.handle('listening-install', async (): Promise<InstallEnd> => (installable && !languages.working ? recognition.install() : 'ended'));
+  ctx.ipc.handle('listening-cancel', () => recognition.cancel());
+  ctx.ipc.handle('listening-discard', (): Promise<InstallEnd> => recognition.discard());
+  ctx.ipc.handle('listening-remove', (): Promise<InstallEnd> => recognition.remove());
+  ctx.ipc.handle('listen', async (payload, windowId): Promise<ListenAnswer> => (typeof payload === 'number' ? listening.listen(payload, windowId) : { kind: 'refused', fault: 'none' }));
+  ctx.ipc.handle('hear', (payload, windowId) => {
+    const sound = heardSound(payload);
+    if (sound !== null) {
+      listening.hear(sound, windowId);
+    }
+  });
+  ctx.ipc.handle('listen-finish', (payload, windowId) => (typeof payload === 'number' ? listening.finish(payload, windowId) : undefined));
+}
+
+let opened: OpenVoice | null = null;
+let forget: (() => void) | null = null;
+
+/** A locked or sleeping computer listens to nobody. */
+function watchLock(ctx: MainPluginContext): () => void {
+  const away = (): void => ctx.ipc.emit('away', null);
+  powerMonitor.on('lock-screen', away);
+  powerMonitor.on('suspend', away);
+  return () => {
+    powerMonitor.off('lock-screen', away);
+    powerMonitor.off('suspend', away);
+  };
+}
 
 const plugin: MainPluginModule = {
   activate(ctx: MainPluginContext) {
-    const { voice, languages, tell } = openVoice(ctx);
-    service = voice;
+    opened = openVoice(ctx);
+    const { voice, languages, recognition, recognizer, tell } = opened;
     handleChoices(ctx, voice, tell);
-    handleLanguages(ctx, voice, languages);
+    handleLanguages(ctx, opened);
+    handleListening(ctx, opened);
+    forget = watchLock(ctx);
     ctx.ipc.handle('speak', async (payload, windowId): Promise<SpeakResult> => {
       const request = speakRequest(payload);
       if (request === null) {
@@ -96,11 +167,15 @@ const plugin: MainPluginModule = {
     ctx.app.onWillQuit(() => {
       voice.stop();
       void languages.cancel();
+      void recognizer.close();
+      void recognition.cancel();
     });
   },
   async deactivate() {
-    await service?.end();
-    service = null;
+    forget?.();
+    const closing = opened;
+    opened = forget = null;
+    await Promise.all([closing?.recognizer.close(), closing?.voice.end(), closing?.recognition.cancel()]);
   },
 };
 

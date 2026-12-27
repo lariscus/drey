@@ -164,6 +164,12 @@ export function parseChatNote(noteText: string): ChatNoteView {
           if (pages !== undefined) {
             turn.meta.pages = pages;
           }
+          if (meta['roundsUsedUp'] === true) {
+            turn.meta.roundsUsedUp = true;
+          }
+          if (typeof meta['brokeOff'] === 'string') {
+            turn.meta.brokeOff = meta['brokeOff'];
+          }
           const answers = parseAnswers(meta['answers']);
           if (answers !== undefined) {
             turn.meta.answers = answers;

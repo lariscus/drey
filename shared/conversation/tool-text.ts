@@ -62,8 +62,8 @@ export function formatArguments(args: unknown): string {
   }
 }
 
-/** The two tools that change a note (ADR-0071). */
-const NOTE_WRITE_TOOLS: ReadonlySet<string> = new Set(['vault_edit', 'vault_write']);
+/** The tools that change a note (ADR-0071, ADR-0176). */
+const NOTE_WRITE_TOOLS: ReadonlySet<string> = new Set(['vault_edit', 'vault_write', 'errand_write']);
 
 /**
  * The entries of a persisted turn that the row *✓ section · written* stands for: the calls of the

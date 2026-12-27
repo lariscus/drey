@@ -19,7 +19,7 @@ const NO_TEXT = {
 
 /** @param {string} root the repository root */
 export function vendoredLicenses(root) {
-  return [drawio(root), conpty(root), three(root), fflate(root), gemoji(root), lucide(root), typescript(root), insidePlaywright(root)];
+  return [drawio(root), conpty(root), three(root), fflate(root), gemoji(root), lucide(root), typescript(root), pdfjs(root), insidePlaywright(root)];
 }
 
 /**
@@ -151,6 +151,12 @@ function gemoji(root) {
 /** The icon path data copied into the app and the plugins (`src/app/icons/icon.ts`). */
 function lucide(root) {
   return entry('Lucide (icon path data)', 'vendored', 'ISC AND MIT', 'https://github.com/lucide-icons/lucide', null, textOf(root, 'scripts/licences/lucide.LICENSE.txt'));
+}
+
+/** Inside the program that reads PDFs (`scripts/bundle-pdf-program.mjs`); for the checkout itself it is only a tool. */
+function pdfjs(root) {
+  const { version, license } = jsonOf(root, 'node_modules/pdfjs-dist/package.json');
+  return entry('PDF.js (reads the text of PDFs)', version, license, 'https://github.com/mozilla/pdf.js', 'Mozilla Foundation', textOf(root, 'node_modules/pdfjs-dist/LICENSE').replace(/^\n+/, ''));
 }
 
 /** The compiler beside the reader of code (`scripts/bundle-code-facts.mjs`); for the checkout itself it is only a tool. */

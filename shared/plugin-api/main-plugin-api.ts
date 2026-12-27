@@ -11,6 +11,7 @@
  * - no Angular types (main has none, and plugins are framework-agnostic).
  */
 import type { SpendReport } from '../budget';
+import type { ErrandPlace } from '../errands';
 /* eslint-disable drey/module-barrel -- the SDK names types only; through the barrel they would lead to Drey's inside (scripts/packages/guards.mjs) */
 import type { ChatNoteStore } from '../conversation/chat-note-store';
 import type { ConversationPrivacy } from '../conversation/conversation-privacy';
@@ -507,6 +508,12 @@ export interface MainChatOptions {
    */
   readonly vaultToolsChanges?: 'write' | 'propose';
   /**
+   * The run of one errand (SDK 1.245, ADR-0176): the owner pressed a line of a note that calls the Assistant. The call gets
+   * `errand_write`, which puts its text at that place at once, also after the web was read, as a step he can undo. Every
+   * other change waits for him, a new note is asked, nothing is moved or deleted, and no MCP server is offered.
+   */
+  readonly vaultToolsErrand?: ErrandPlace;
+  /**
    * Vault tools this ONE call leaves out (SDK 1.110, req-675): the caller decides by what the owner
    * did which tools the model gets — the assistant's answer to a reply in a comment thread leaves `vault_comment_add`
    * out — instead of a prompt paragraph asking the model to leave them alone. A name left out is
@@ -636,7 +643,8 @@ export interface MainChatOptions {
    * How many rounds of tool calls this call may take. Absent: the user's
    * setting (`tools.maxRounds`, SDK 1.23). When the budget is used up the
    * model is asked once for its answer without tools and the result
-   * carries `toolBudgetExhausted`.
+   * carries `toolBudgetExhausted`; the same where the next round would
+   * outgrow the model's context window, if the user entered it.
    */
   readonly maxToolRounds?: number;
   /**
@@ -970,9 +978,10 @@ export interface MainPluginContext {
     /**
      * Stage binary bytes as a vault asset (the path of the editor's paste):
      * hash-named under `attachments/` beside `noteRelPath`, collisions
-     * suffixed. Returns the vault-relative path to reference.
+     * suffixed. `name` (SDK 1.249): the file keeps this name instead. Returns the path to reference, as the note
+     * names it.
      */
-    saveAsset(bytes: Uint8Array, ext: string, noteRelPath: string, opts?: VaultOpOptions): Promise<string>;
+    saveAsset(bytes: Uint8Array, ext: string, noteRelPath: string, opts?: VaultOpOptions & { readonly name?: string }): Promise<string>;
     list(opts?: VaultOpOptions): Promise<readonly VaultFileEntry[]>;
     /**
      * Flat walk of the vault's `.md` files, vault-relative and

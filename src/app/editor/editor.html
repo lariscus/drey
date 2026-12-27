@@ -44,8 +44,12 @@
     (moreOpened)="moreOpenings.update((n) => n + 1)"
   >
     <div class="actions">
-      <app-change-bar [vaultId]="shownDoc()?.vaultId ?? null" [path]="shownDoc()?.path ?? ''" [unsaved]="shownDoc() !== null && shownDoc()!.bufferContent !== shownDoc()!.savedContent" [beside]="proposals.of(shownDoc()?.key ?? null) !== null" />
-      <app-proposal-bar [vaultId]="shownDoc()?.vaultId ?? null" [path]="shownDoc()?.path ?? ''" />
+      @let waits = proposals.of(shownDoc()?.key ?? null) !== null;
+      @for (one of metaBarMenus(); track one.owner) {
+        <app-meta-bar-menu [menu]="one.value" [wordsFrom]="menuWordsPx(changes.note() !== null, waits)" />
+      }
+      <app-change-bar #changes [vaultId]="shownDoc()?.vaultId ?? null" [path]="shownDoc()?.path ?? ''" [unsaved]="shownDoc() !== null && shownDoc()!.bufferContent !== shownDoc()!.savedContent" [beside]="waits" [taken]="metaBarMenus().length * menuShortPx" />
+      <app-proposal-bar [vaultId]="shownDoc()?.vaultId ?? null" [path]="shownDoc()?.path ?? ''" [taken]="metaBarMenus().length * menuShortPx" />
       @for (action of metaBarActions(); track action.id) {
         <!-- req-679: the bar's actions (a plugin's button), before Save and the view switch;
              icon-only, the label as tooltip and name; the one primary action carries the accent. -->

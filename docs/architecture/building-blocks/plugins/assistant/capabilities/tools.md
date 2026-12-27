@@ -34,6 +34,7 @@ Notes, web pages and comments are texts that others may have written. One of the
 | `web_needs_you` | asks you to do something in the page that `web_fetch` opened in a tab last, and waits | with `web_fetch`, in the chat panel, while the Web browser plugin is on |
 | `web_tabs_list`, `web_tab_read` | list the web pages you have open, and read one. Sites on your list of blocked sites are left out | with `web_fetch`, in the chat panel, while the Web browser plugin is on |
 | `question` | puts a question to you as a card with answers to tick | in the chat panel |
+| `errand_write` | puts the result of an [errand](../../../../capabilities/errands.md) in place of its marker, once | only in the turn of an errand you started |
 | `file_report` | hands over a finished [report](#reports), which becomes a note where you say | in the chat panel with a vault, while Settings allow writing |
 | `needs_web` | says that an answer lacks the web. It searches nothing: it only makes the window show a button under the answer, and only your press turns the web on | in the chat panel, while the web cannot be searched and no private note was read |
 | `propose_view` | proposes an arrangement of panels as a card | in the chat panel |
@@ -47,6 +48,8 @@ Other plugins can add groups of tools (`ConversationTools`). None of the plugins
 **A reply and a review get less.** When you answer in a comment, the model can answer in that thread but cannot open new ones. In a review it reads, comments and suggests. It cannot create, move or delete a file or settle someone else's comment. Neither of them gets tasks, templates, `question`, `file_report`, `needs_web`, `propose_view`, `build`, `crew_request` or the web.
 
 Both reach one note only: `ChatEngine` hands over that note and an empty list of vaults, and the host then opens no other vault, whatever the workspace allows. A reply can read the guides, because you may ask there for a tag or a task; a review cannot. They get no repository and nothing of Pia's journal or memory (`chat-engine-one-note.spec.ts`, `one-note-call.spec.ts`).
+
+**An errand gets less too.** It reads notes and code, searches the web if the **Web** button is on, and writes at its one place. A change anywhere else waits as a suggestion, a new note is asked. It gets nothing that moves, deletes or comments, no templates, no cards, no connected servers and nothing of Crew.
 
 **A model that cannot use tools gets none.** That is Claude Code, and a server that has just refused them. It can still [change the note you attached](providers.md#how-a-model-without-tools-changes-a-note).
 
@@ -174,7 +177,7 @@ sequenceDiagram
 4. **A change is written, suggested or asked**, see below.
 5. **The result goes back** to the model, at most 20,000 characters of it, and the next round begins.
 
-The rounds are limited: 12, unless you set another number in Settings. After the last one the model is asked once more, without tools, to answer with what it has.
+The rounds are limited: 50, unless you set another number in Settings. After the last one the model is asked once more, without tools, to answer with what it has. The same happens before the model's context window is full, where it is known: from your entry in Settings, or for Anthropic's models (`LoopRoom`). The chat note keeps that the rounds were used up, or that the model failed after a tool had run (`brokeOff`), and **Continue** stands under the last answer. It sends a new question that tells the model to go on, with a budget of its own and all checks of a new turn.
 
 ### When you are asked
 
@@ -203,7 +206,7 @@ What the model has read, it can write somewhere else. So a bound chat gets less,
 
 ### After it has read text from others
 
-A web page, a foreign server's answer or a file in a folder you marked can contain instructions. From the next call on, for the rest of the chat, every change is asked, templates and answers written into a comment thread included, and so is an order to Crew (`build`), which you see as a whole. A suggestion is not, because it waits for you anyway. The web and the servers stay open. [Text from others](../../../../capabilities/text-from-others.md) explains it.
+A web page, a foreign server's answer or a file in a folder you marked can contain instructions. From the next call on, for the rest of the chat, every change except the result of an [errand](../../../../capabilities/errands.md) at its own place is asked, templates and answers written into a comment thread included, and so is an order to Crew (`build`), which you see as a whole. A suggestion is not, because it waits for you anyway. The web and the servers stay open. [Text from others](../../../../capabilities/text-from-others.md) explains it.
 
 ## Rules for changes
 

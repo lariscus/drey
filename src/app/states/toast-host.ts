@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
-import { Icon } from '../icons/icon';
+import { Icon, type IconName } from '../icons/icon';
 import { ToastService } from './toast.service';
 
 /** Mounts the app's one toast (`ToastService`) bottom left above the status bar; D-211: an `error` toast draws an alert, not the check. */
@@ -12,6 +12,8 @@ import { ToastService } from './toast.service';
       <div class="toast" [attr.role]="toast.kind === 'error' ? 'alert' : 'status'">
         @if (toast.kind === 'error') {
           <app-icon class="toast-alert" name="circle-alert" />
+        } @else if (toast.icon; as icon) {
+          <app-icon class="toast-quiet" [name]="glyph(icon)" />
         } @else {
           <app-icon class="toast-tick" name="check" />
         }
@@ -26,6 +28,11 @@ import { ToastService } from './toast.service';
 })
 export class ToastHost {
   protected readonly toasts = inject(ToastService);
+
+  /** As for every icon a plugin names: one that does not exist draws nothing. */
+  protected glyph(name: string): IconName {
+    return name as IconName;
+  }
 
   @HostListener('document:keydown.escape')
   protected onEscape(): void {

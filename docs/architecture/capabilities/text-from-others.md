@@ -81,13 +81,15 @@ sequenceDiagram
 
 **What the dialog shows is what is there.** Characters that turn the reading direction or have no shape are written out, such as `\u202e`, in names, paths and texts.
 
+**One place is not asked.** When you start an [errand](errands.md) in a note, its result goes to the place of the marker without a second question. Your press was the yes, and it holds for that place alone. `VaultTools` decides it from the place the program recorded, not from what the model says.
+
 A call that you declined or that Drey refused brought nothing and names no source. What one call reads counts from the next call on.
 
 ## Rules for changes
 
 | Rule | Why | Held by |
 |---|---|---|
-| **After foreign text every change is asked, whatever the write rule.** | A page could otherwise change your notes. | `foreign-asks.spec.ts`, `foreign-text.spec.ts` |
+| **After foreign text every change is asked, whatever the write rule.** The place of a started errand is the one exception. | A page could otherwise change your notes. | `foreign-asks.spec.ts`, `foreign-text.spec.ts` |
 | **Every new tool that brings text from outside names its source.** | The change after it would not be asked. | `foreign-text.spec.ts` for today's kinds. No test finds a new one |
 | **The caller keeps the sources beyond the request.** | The page is sent again with the next message. | `foreign-reads.spec.ts` for the Assistant |
 | **No text goes on before its source is recorded.** | After a restart nobody would ask any more. | `foreign-reads.spec.ts`, `foreign-text.spec.ts` |

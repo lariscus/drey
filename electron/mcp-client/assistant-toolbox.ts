@@ -7,7 +7,7 @@ import { i18n } from '../../shared/i18n';
 import { type McpClientManager, serverIdOfTool } from './mcp-client-manager';
 import { OWN_TABS_SOURCE, raceSignal } from '../../shared/vault-tools';
 import { readsOwnTabs, WEB_TABS_LIST_TOOL_NAME } from '../../shared/web-tab-tools';
-import { WEB_FETCH_SPEC, WEB_FETCH_TOOL_NAME, WEB_SEARCH_SPEC, WEB_SEARCH_TOOL_NAME, parseFetchUrl, runWebSearch } from '../../packages/web-tools/src/index';
+import { WEB_FETCH_SPEC, WEB_FETCH_TOOL_NAME, WEB_SEARCH_SPEC, WEB_SEARCH_TOOL_NAME, parseFetchUrl, runWebSearch, withPdf } from '../../packages/web-tools/src/index';
 import type { KnownAddresses } from '../web-tabs/known-addresses';
 import { OWN_TABS_SPECS, type OwnTabs } from '../web-tabs/own-tabs';
 import { type PageReading, WEB_NEEDS_YOU_SPEC, WEB_NEEDS_YOU_TOOL_NAME } from '../web-tabs/page-reading';
@@ -75,7 +75,7 @@ export class AssistantToolbox {
       // Offered only when it can be asked: a provider without its key
       // would answer every call with the same error.
       ...(webSearchReady(tools.webSearch) ? [WEB_SEARCH_SPEC] : []),
-      ...(tools.webFetch.enabled ? [WEB_FETCH_SPEC] : []),
+      ...(tools.webFetch.enabled ? [withPdf(WEB_FETCH_SPEC)] : []),
       ...(tools.webFetch.enabled && inTabs ? [WEB_NEEDS_YOU_SPEC, ...(ownTabs ? OWN_TABS_SPECS : [])] : []),
       ...this.clients.toolSpecs(),
     ];

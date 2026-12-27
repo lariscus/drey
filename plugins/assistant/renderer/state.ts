@@ -5,7 +5,7 @@
  * becomes a turn and what its result means (`ask-preparer.ts`). Its ports are injected; no DOM.
  */
 import { liveCards } from './page-card.js';
-import type { AskRequest, AssistantOutcome } from '../shared/ask';
+import type { AskRequest, AssistantOutcome, ErrandStarted } from '../shared/ask';
 import type { ChatAnswerMeta } from '../shared/chat-question.js';
 import type { CommentSuggestResult, ConversationMessage, ModelConversation, ModelConversationSpec, ModelTurnParts, TurnRequest } from '../../../shared/plugin-api/renderer';
 import type { FileReader } from './ask-parts.js';
@@ -61,6 +61,10 @@ export interface AskOptions {
   readonly answers?: readonly ChatAnswerMeta[];
   /** The last question once more while its answer stays (`AskRequest.again`). */
   readonly again?: true;
+  /** On from an answer whose tool rounds were used up (`AskRequest.goOn`). */
+  readonly goOn?: true;
+  /** The errand of a note this question starts (ADR-0176). */
+  readonly errand?: ErrandStarted;
   /** req-945 B2 (SDK 1.174): the turn the base host handed over; its parts ride instead of the state's chips. */
   readonly turn?: TurnRequest;
   readonly signal?: AbortSignal;
@@ -76,6 +80,8 @@ export class AssistantState {
   private readonly listeners = new Set<() => void>();
   private readonly offs: (() => void)[];
   private bound: PanelWork | null = null;
+  /** The errands started in this window, by the chat and the message each stands in: a Retry starts the errand again. */
+  private readonly errands = new Map<string, { readonly errand: ErrandStarted; readonly words: string }>();
 
   constructor(
     private readonly ports: AssistantPorts,
@@ -204,11 +210,40 @@ export class AssistantState {
     return this.shared.searchReady();
   }
 
+  /** The errand that his message `messageId`, or the one it answers, started; undefined for an ordinary question. */
+  errandOf(messageId: string): ErrandStarted | undefined {
+    const messages = this.messages();
+    const asked = messages.slice(0, messages.findIndex(({ id }) => id === messageId) + 1).filter(({ role }) => role === 'user').at(-1);
+    const kept = asked === undefined ? undefined : this.errands.get(this.errandKey(asked.id));
+    return kept?.words === asked?.text ? kept?.errand : undefined;
+  }
+
+  private errandKey(messageId: string): string {
+    return `${this.activeChatPath()}\u0000${messageId}`;
+  }
+
+  /** Keeps with his last message what it started; a message that never reached the chat has none. */
+  private noteErrand(words: string, errand: ErrandStarted | undefined): void {
+    const last = this.messages().filter(({ role }) => role === 'user').at(-1);
+    if (last === undefined || last.text !== words) {
+      return;
+    }
+    if (errand === undefined) {
+      this.errands.delete(this.errandKey(last.id));
+    } else {
+      this.errands.set(this.errandKey(last.id), { errand, words });
+    }
+  }
+
   /** Sends a question; false when it was not sent (so the composer can keep the text). */
-  ask(question: string, options: AskOptions = {}): Promise<boolean> {
+  async ask(question: string, options: AskOptions = {}): Promise<boolean> {
     const { turn, signal, ...data } = options;
     // A card's answer is of the chat it stands in; a Retry asks for the chat it cut.
-    return this.conversation.ask(question, { data, onScreen: options.answers !== undefined || options.again === true, ...(turn === undefined ? {} : { turn }), ...(signal === undefined ? {} : { signal }) });
+    const sent = await this.conversation.ask(question, { data, onScreen: options.answers !== undefined || options.again === true || options.goOn === true, ...(turn === undefined ? {} : { turn }), ...(signal === undefined ? {} : { signal }) });
+    if (sent) {
+      this.noteErrand(question.trim(), options.errand);
+    }
+    return sent;
   }
 
   /**
@@ -216,10 +251,12 @@ export class AssistantState {
    * images back as chips, and returns its text for the composer; null when nothing was rewound.
    */
   async restartFrom(messageId: string): Promise<string | null> {
+    const errand = this.errandOf(messageId);
     const removed = await this.conversation.rewind(messageId);
     // What rode the question rides again. The note chip is the open note (addFile re-includes it if it was left
     // out); a `.drafts/` snapshot belongs to a scratch chip that is still there, so it is not attached twice.
-    for (const attachment of removed?.attachments ?? []) {
+    // An errand names its note itself.
+    for (const attachment of removed === null || errand !== undefined ? [] : removed.attachments) {
       if (attachment.kind === 'image') {
         this.parts.addImage(attachment.path);
       } else if (!isAutoSavePath(attachment.path, this.shared.chatsDir())) {

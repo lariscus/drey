@@ -51,6 +51,10 @@ export interface PageCardData {
   readonly kind: WebTabNeedKind;
   readonly site: string;
 }
+/** `error`: why the model failed; absent: the tool rounds were used up. */
+export interface GoOnData {
+  readonly error?: string;
+}
 export type LeftCardData = LeftBeside;
 type Fields = Record<string, unknown>;
 
@@ -85,6 +89,7 @@ const CHECKS = {
     isString(d['group']) && listOf(d['questions'], isQuestion) && isIndex(d['qi']) && d['qi'] < (d['questions'] as unknown[]).length && CARD_STATES.has(String(d['state'])) && (d['answer'] === undefined || isAnswer(d['answer'])),
   web: (d: Fields): d is Fields & WebCardData => typeof d['keep'] === 'boolean',
   page: (d: Fields): d is Fields & PageCardData => isString(d['need']) && NEEDS.has(String(d['kind'])) && isString(d['site']),
+  goOn: (d: Fields): d is Fields & GoOnData => d['error'] === undefined || isString(d['error']),
   left: (d: Fields): d is Fields & LeftCardData => isString(d['path']) && isIndex(d['proposals']) && isIndex(d['questions']) && isIndex(d['comments']),
   report: (d: Fields): d is Fields & ReportCardData =>
     isString(d['chat']) && typeof d['offered'] === 'boolean' && isObject(d['at']) && (isString(d['at']['id']) || (isIndex(d['at']['turn']) && isString(d['at']['text']))) &&
@@ -102,6 +107,7 @@ type DataOf = {
   send: QuestionSendData;
   web: WebCardData;
   page: PageCardData;
+  goOn: GoOnData;
   left: LeftCardData;
   report: ReportCardData;
 };

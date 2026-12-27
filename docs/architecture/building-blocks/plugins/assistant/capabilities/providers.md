@@ -114,7 +114,9 @@ This works only for the note that you attached, and only while it is open in a t
 | Claude Code is not installed | A sentence that says so. On Windows the program is started through a shell, which reports a missing program only as an error in the language of the system. So Drey looks itself whether `claude` is on the search path (`isOnPath`). |
 | Claude Code ends with an error | Its own message, or the last three lines it wrote |
 | The connection breaks in the middle of an answer, or the server reports an error there | The reason, and your question back in the input field. The half answer is not kept in the chat note; for web requests it is in the log in Settings. |
+| One of these happens after the model has used tools | The question stays, with the steps the tools took and the reason, and **Continue** goes on from there. A tool may have changed a note by then, and the chat must show that. The model connection hands over the steps with the error (`partialOf`). |
 | The answer reaches the output limit, or the model's context window is full | The answer, marked as cut off, with the cause. A full window is told apart (`contextFull`) only where the server reports it, as Anthropic's interface and Claude Code do. A cut answer never becomes a change to your note, because the rest of the note would be missing. |
+| A PDF is attached, and the model cannot use tools | The answer, and a line that says the PDF was left out |
 | A picture is gone, cannot be read or has an unknown format | The answer, and a line that names the picture and the reason |
 | A server takes the request and never answers | Nothing. The clock runs until you press Stop. There is no time limit on purpose. |
 | You choose another provider while a question is being prepared or answered | The turn ends with an error before the next request goes out |

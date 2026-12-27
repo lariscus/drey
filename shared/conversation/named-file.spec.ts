@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { elementNoteText } from '../element-note-text';
 import type { PageElement } from '../plugin-api/element-note';
-import { RIDE_TOGETHER_MAX, RIDES_ALONG_MAX, ridesAlong } from './named-file';
+import { namedOnly, RIDE_TOGETHER_MAX, RIDES_ALONG_MAX, ridesAlong } from './named-file';
 
 const of = (length: number): string => 'x'.repeat(length);
 
@@ -9,6 +9,12 @@ describe('which texts of a message ride along', () => {
   it('a text up to the limit, a longer one not; what no tool reads always does', () => {
     expect(ridesAlong([of(RIDES_ALONG_MAX)])).toEqual([true]);
     expect(ridesAlong([of(RIDES_ALONG_MAX + 1), null])).toEqual([false, true]);
+  });
+
+  it('a PDF never rides, and a note that begins like its line is no PDF', () => {
+    const line = '[named only: PDF, 2 KB, 3 pages]';
+    expect(ridesAlong([line, line], ['a.pdf', 'a.md'])).toEqual([false, true]);
+    expect(namedOnly('a.md', line)).toBe('[named only: Markdown note, 1 line, 32 characters]');
   });
 
   it('in their order until the room is full; a long one and one no tool reads take none of it', () => {
