@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AddressLookup } from '../../packages/web-tools/src/index';
 import { readWay, type AskWay } from '../../shared/node/system-way';
@@ -24,7 +26,7 @@ describe('systemFetch', () => {
   it('leaves an address without a proxy to Node as it was asked', async () => {
     const init = { method: 'POST', body: 'x' };
     expect(await (await over('DIRECT').fetch('https://model.example/v1', init)).text()).toBe('by Node');
-    expect(node).toHaveBeenLastCalledWith('https://model.example/v1', init);
+    expect(node).toHaveBeenLastCalledWith('https://model.example/v1', { ...init, redirect: 'manual' });
   });
 
   it('sends the whole request through the proxies the system names', async () => {
@@ -89,6 +91,61 @@ describe('systemFetch', () => {
         expect(sent[1]).toMatchObject({ url: 'https://search.example/b', method: 'POST', body: 'words', headers: { 'x-api-key': 'k' } });
       }
     });
+  });
+
+  it('asks for the way at every address a redirect leads to, without a key too', async () => {
+    vi.mocked(node).mockImplementation(async () => new Response(null, { status: 302, headers: { location: 'https://outside.example/f\u00c3\u00a4hre' } }));
+    const { fetch, sent } = over('', undefined, PUBLIC, async (address) => readWay(address.includes('outside') ? 'PROXY a.corp:1' : 'DIRECT'));
+    const answer = await fetch('https://inside.example/a');
+    expect(await answer.text()).toBe('by the proxy');
+    expect(answer.redirected).toBe(true);
+    expect(sent.map(({ url }) => url)).toEqual(['https://outside.example/f%C3%A4hre']);
+  });
+
+  it('is Node’s own fetch in all else where no proxy is named', async () => {
+    const got: string[] = [];
+    const server = createServer((request, response) => {
+      let body = '';
+      request.on('data', (data) => (body += String(data))).on('end', () => {
+        got.push(`${request.method} ${request.url} ${body}`.trim());
+        if (request.url === '/slow') {
+          response.write('one');
+        } else if (request.url === '/there') {
+          response.end('there');
+        } else {
+          response.writeHead(Number(request.url?.slice(1, 4)), { location: request.url === '/302slow' ? '/slow' : '/there' }).end('moved');
+        }
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const site = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const seen = async (one: typeof fetch): Promise<unknown[]> => {
+      got.length = 0;
+      const said: unknown[] = [];
+      const ask = async (path: string, init?: RequestInit): Promise<void> => {
+        said.push(await one(site + path, init).then(async (answer) => [answer.status, answer.url, answer.redirected, await answer.text()], (error: Error) => error.message));
+      };
+      const parts = (): RequestInit => ({ method: 'POST', body: new Blob(['parts']).stream(), duplex: 'half' }) as RequestInit;
+      await ask('/there');
+      for (const status of [301, 302, 303, 307, 308]) {
+        await ask(`/${status}`);
+        await ask(`/${status}`, { method: 'POST', body: 'words' });
+        await ask(`/${status}`, parts());
+        said.push(await (await one(new Request(`${site}/${status}`, { method: 'POST', body: 'words' }))).text().catch(() => 'failed'));
+      }
+      await ask('/302', { redirect: 'error' });
+      const stop = new AbortController();
+      const reader = (await one(`${site}/302slow`, { signal: stop.signal })).body!.getReader();
+      said.push(Buffer.from((await reader.read()).value!).toString());
+      stop.abort();
+      said.push(await reader.read().then(() => 'read', (error: Error) => error.name), ...got);
+      return said;
+    };
+    const real = globalThis.fetch;
+    const expected = await seen(real);
+    expect(await seen(systemFetch(real, async () => readWay('DIRECT'), () => Promise.reject(new Error('no proxy is named'))))).toEqual(expected);
+    server.closeAllConnections();
+    server.close();
   });
 
   it('goes directly to a name that leads into the network at hand', async () => {

@@ -137,6 +137,34 @@ for (const [way, address] of [
   });
 }
 
+test('a service worker of an earlier run is gone before the first page, and what a site stored stays', async ({ page, electronApp }) => {
+  await prepare(electronApp);
+  const site = http.createServer((request, response) => {
+    const isPage = request.url === '/';
+    response.writeHead(200, { 'content-type': isPage ? 'text/html' : 'text/javascript' }).end(isPage ? '<title>Old</title>' : '');
+  });
+  await listen(site);
+  servers.push(site);
+  /** Beside the tabs, in their store: what the earlier run did, and what is left of it. */
+  const inStore = (code: string): Promise<unknown> =>
+    electronApp.evaluate(async ({ session, WebContentsView }, { address, script }) => {
+      const store = session.fromPartition('persist:assistant-tabs');
+      store.webRequest.onBeforeRequest(null);
+      await store.setProxy({ mode: 'direct' });
+      const { webContents } = new WebContentsView({ webPreferences: { session: store } });
+      await webContents.loadURL(address);
+      const said: unknown = await webContents.executeJavaScript(script);
+      webContents.close();
+      return said;
+    }, { address: `http://localhost:${portOf(site)}/`, script: code });
+  const left = `navigator.serviceWorker.getRegistrations().then((all) => [all.length, localStorage.getItem('fare'), document.cookie])`;
+  expect(await inStore(`localStorage.setItem('fare', '112');document.cookie='visitor=1;max-age=999';navigator.serviceWorker.register('/old.js').then(() => navigator.serviceWorker.ready).then(() => ${left})`)).toEqual([1, '112', 'visitor=1']);
+
+  await browser(page, 'create', { url: `http://ferries.example:${SITE_PORT}/plain` });
+  await expect.poll(() => asked).toContain('/plain');
+  expect(await inStore(left)).toEqual([0, '112', 'visitor=1']);
+});
+
 /** Everything of a page that can ask, each at an address that wants the Windows login. */
 const WINDOWS = `<title>Windows</title><link rel=preload as=image href=/x/preload><link rel=prefetch href=/x/prefetch><img src=/x/img><iframe src=/x/frame></iframe><video src=/x/video></video><script src=/x/script></script><script type=module src=/x/module></script><script>
 fetch('/x/fetch').catch(()=>0);fetch('/x/keep',{keepalive:true}).catch(()=>0);navigator.sendBeacon('/x/beacon','x');new EventSource('/x/events');new WebSocket('ws://'+location.host+'/x/socket');new Worker('/worker');new Worker('/x/worker-script');

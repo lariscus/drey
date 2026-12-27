@@ -6,7 +6,7 @@
 import { isIP } from 'node:net';
 import { defaultLookup, isLocalName, isPrivateAddress, type AddressLookup } from '../../packages/web-tools/src/index';
 import type { AskWay, SystemWay } from '../../shared/node/system-way';
-import { carriesKey, isRedirect, nextOf, type Sent } from './redirects';
+import { isRedirect, nextOf, type Sent } from './redirects';
 
 /** One request through these proxies and no other way; a redirect is told, not followed. */
 export type SendThrough = (proxies: readonly string[], request: Omit<Sent, 'body'>, body: Uint8Array | null) => Promise<Response>;
@@ -45,45 +45,45 @@ export function systemFetch(node: typeof fetch, way: AskWay, send: SendThrough, 
     }
   };
 
+  /** Each address a redirect leads to may have another way, so none is followed unseen. */
   return async (input, init) => {
     const from = input instanceof Request ? input : null;
     const signal = init?.signal ?? from?.signal ?? null;
-    let url = new URL(from?.url ?? String(input));
-    let to = await orStopped(wayTo(url), signal);
+    let to = await orStopped(wayTo(new URL(from?.url ?? String(input))), signal);
     const mode = init?.redirect ?? from?.redirect ?? 'follow';
-    // Node follows by itself, and takes every key along but `Authorization`.
-    if (to.proxies.length === 0 && (mode !== 'follow' || !carriesKey(new Headers(init?.headers ?? from?.headers)))) {
+    if (to.proxies.length === 0 && mode !== 'follow') {
       return node(input, init);
     }
-    let sent = await sentOf(input, init, to.proxies.length > 0);
+    const again = to.proxies.length === 0 && from !== null && from.body !== null ? from.clone() : input;
+    /** Null: Node gets the request as it came. */
+    let sent = to.proxies.length > 0 ? await sentOf(input, init, true) : null;
     for (let hop = 0; ; hop++) {
-      let answer = to.proxies.length > 0 ? await through(to, sent) : null;
-      answer ??= await (sent.body === 'spent' ? node(input, { ...init, redirect: 'manual' }) : node(url.href, { ...init, method: sent.method, headers: sent.headers, body: sent.body as Uint8Array<ArrayBuffer> | null, redirect: 'manual' }));
+      let answer = to.proxies.length > 0 && sent !== null ? await through(to, sent) : null;
+      answer ??= await (sent === null ? node(input, { ...init, redirect: 'manual' }) : node(sent.url, asInit(sent, init)));
       if (mode === 'manual' || !isRedirect(answer)) {
-        return answer;
+        return hop === 0 ? answer : Object.defineProperty(answer, 'redirected', { value: true });
       }
       void answer.body?.cancel().catch(() => undefined);
       if (mode === 'error' || hop === HOPS_MOST) {
         throw failed(new Error(mode === 'error' ? 'unexpected redirect' : 'redirect count exceeded'));
       }
-      sent = nextOf(sent, answer);
-      url = new URL(sent.url);
-      to = await orStopped(wayTo(url), signal);
+      sent = nextOf(sent ?? (await sentOf(again, init, false)), answer);
+      to = await orStopped(wayTo(new URL(sent.url)), signal);
     }
   };
 }
 
-/** `read`: a proxy is to get the whole body, a stream too. Else a stream is left for Node, and cannot be sent twice. */
-async function sentOf(input: string | URL | Request, init: RequestInit | undefined, read: boolean): Promise<Sent> {
+const asInit = ({ method, headers, body, signal }: Sent, init: RequestInit | undefined): RequestInit => ({ ...init, method, headers, body: body as Uint8Array<ArrayBuffer> | null, signal, redirect: 'manual' });
+
+/** `whole`: a stream is read to its end, for a proxy. Else Node has read it already, and it cannot be sent twice. */
+async function sentOf(input: string | URL | Request, init: RequestInit | undefined, whole: boolean): Promise<Sent> {
+  const { body: given, ...rest } = init ?? {};
+  const isStream = given instanceof ReadableStream || (typeof given === 'object' && given !== null && Symbol.asyncIterator in given);
+  const isSpent = isStream && !whole;
+  const request = new Request(input, isSpent ? rest : ({ ...init, ...(isStream ? { duplex: 'half' } : {}) } as RequestInit));
   const signal = init?.signal ?? (input instanceof Request ? input.signal : null);
-  const isStream = init?.body instanceof ReadableStream || (init?.body !== null && typeof init?.body === 'object' && Symbol.asyncIterator in init.body) || (input instanceof Request && input.body !== null);
-  if (isStream && !read) {
-    const from = input instanceof Request ? input : null;
-    return { url: from?.url ?? new URL(String(input)).href, method: init?.method ?? from?.method ?? 'GET', headers: new Headers(init?.headers ?? from?.headers), body: 'spent', signal };
-  }
-  const request = new Request(input, { ...init, ...(isStream ? { duplex: 'half' } : {}) } as RequestInit);
   const body = request.body === null ? null : new Uint8Array(await orStopped(request.arrayBuffer(), signal));
-  return { url: request.url, method: request.method, headers: request.headers, body, signal };
+  return { url: request.url, method: request.method, headers: request.headers, body: isSpent ? 'spent' : body, signal };
 }
 
 /** The answer, or the reason of the one who stops the request before it is there. */

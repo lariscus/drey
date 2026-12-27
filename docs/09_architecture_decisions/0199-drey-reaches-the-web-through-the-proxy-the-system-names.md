@@ -65,12 +65,13 @@ For Drey's own `fetch` there is no gate to keep. There Chromium's network does t
    tab says so.
 6. Every `fetch` of the main process goes through Chromium's network where the system names a proxy, else through Node
    as before. This computer, private addresses, local names and every name that leads to a private address here always
-   go directly. At a redirect to another address every header that can hold a key is dropped, with a proxy or without, and a body
+   go directly. The way is asked for anew at every address a redirect leads to. At a redirect to another address every header that can hold a key is dropped, with a proxy or without, and a body
    that was sent with a key goes no further: the request fails.
 7. The Windows account signs in to the proxy only, to no site. Chromium does that by itself where Windows counts a site
    to the intranet, and Electron's setting for it would hold for the owner's own tabs too. So the store of the
    Assistant's tabs drops an answer that asks for it, before Chromium replies. Chromium shows nobody the
-   sockets of service workers and shared workers: the first may open none, the second are off in these tabs.
+   sockets of service workers and shared workers: the first may open none, the second are off in these tabs. A service
+   worker keeps the rules it was installed with, so those of an earlier run are removed before the first page.
 
 ## Consequences
 

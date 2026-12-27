@@ -47,6 +47,8 @@ export class TabNetwork {
   private opening: Promise<boolean> | null = null;
   /** Goes up with every end: a start it overtook opens nothing any more. */
   private ends = 0;
+  /** Whether the service workers of an earlier run are gone. */
+  private isSwept = false;
   private readonly known = new Map<string, { readonly until: number; readonly closed: Promise<ClosedReason | null> }>();
 
   constructor(
@@ -188,6 +190,7 @@ export class TabNetwork {
       },
     });
     try {
+      await this.sweep();
       await gate.start();
       await this.store.setProxy({ mode: 'fixed_servers', proxyRules: `http://127.0.0.1:${gate.port}`, proxyBypassRules: NO_EXCEPTION });
       await this.greet(gate);
@@ -203,6 +206,14 @@ export class TabNetwork {
     this.gate = gate;
     this.door = door;
     return true;
+  }
+
+  /** A service worker keeps the rules it was installed with, so one of an earlier Drey may lack those of this one. */
+  private async sweep(): Promise<void> {
+    if (!this.isSwept) {
+      await this.store.clearStorageData({ storages: ['serviceworkers'] });
+      this.isSwept = true;
+    }
   }
 
   private note(address: string, why: NoDoor | null): void {
