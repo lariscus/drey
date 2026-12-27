@@ -12,7 +12,7 @@ This page opens the block *Voice* of [Drey](../../../README.md#5-building-block-
 
 - the button in the composer that switches reading on and off and stops it, and the same as a command,
 - turning the Markdown of an answer into sentences that can be said,
-- running the speech program (Pocket TTS) and playing its sound,
+- running the speech program (Pocket TTS), or on a strong graphics card the voice for both languages (`drey-voice`), and playing its sound,
 - opening the microphone while the owner dictates, and running the speech recognition (sherpa-onnx with the model Nemotron),
 - installing the speech program with the voices of a language, and the speech recognition, when the owner presses *Install*, and removing them,
 - the page in the settings: languages, voices, speed, a sample sentence, the recognition and the language it expects, own files.
@@ -20,7 +20,7 @@ This page opens the block *Voice* of [Drey](../../../README.md#5-building-block-
 **It is not responsible for**
 
 - the answer: the [conversation core](../../conversation-core/README.md) says what stands on screen, whichever plugin owns the conversation,
-- own files: a program and a model folder the owner brings are read, never changed,
+- own files: a program and a model folder the owner brings, with the voices in it, are read, never changed or copied,
 - the message field: the conversation core draws the state of a dictation and writes the words; without an installed recognition its microphone starts the [dictation of Windows](../../../capabilities/spelling-and-dictation.md#dictation).
 
 ### Interfaces
@@ -40,12 +40,13 @@ This page opens the block *Voice* of [Drey](../../../README.md#5-building-block-
 |---|---|
 | [Plugin SDK](../../plugin-host/README.md) | The answer on screen (`ConversationScreen.answer`), settings, dialogs, calls from window to main process |
 | Pocket TTS, a program Drey installed or the owner brought | Turn a sentence into sound |
+| `drey-voice`, a program of Drey's own over qwentts.cpp | Turn a sentence of German, English or both into sound, over pipes ([ADR-0187](../../../../09_architecture_decisions/0187-one-voice-for-both-languages-runs-in-a-program-of-dreys-own.md)) |
 | sherpa-onnx, a library Drey installed | Turn sound into words, in a process of its own ([ADR-0182](../../../../09_architecture_decisions/0182-drey-listens-with-a-recognition-program-of-its-own.md)) |
 | GitHub, Hugging Face and the npm registry | The files of the lists, on a press ([ADR-0178](../../../../09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md)) |
 
 ## Building block view
 
-![In the window the button hears the answer, Voice cuts it into sentences, Speaker asks for them one by one and SoundQueue plays them; in the main process Languages installs what is listed, and VoiceService runs the speech program with those files or the owner's own; Listening opens the microphone and Recognizer runs the recognition in its own process](parts.svg)
+![In the window the button hears the answer, Voice cuts it into sentences, Speaker asks for them one by one and SoundQueue plays them; in the main process Languages installs what is listed, and VoiceService runs the speech program with those files or the owner's own, or lets BothReader speak; Listening opens the microphone and Recognizer runs the recognition in its own process](parts.svg)
 
 *The window has the sound, spoken and heard; the main process alone loads files and starts the programs.*
 
@@ -63,15 +64,29 @@ It also decides the language: by the small words of the text when the first sent
 
 A pure function from the text so far to the sentences that are finished, each with the silence after it. A sentence it gave once stays the same however the answer goes on, so `Voice` only keeps a count. Code is announced once and not read, a table is reduced to its columns and the number of its rows, an address becomes the name of its site. The few words it puts in follow the language of the answer, not that of the interface.
 
-In a German answer `forGermanVoice` writes English words the way a German voice has to read them, such as *Mörtsch* for *Merge*: a plain list of whole words and verb stems (`english-words.ts`), and only words the voice says wrong without it.
-
 ### `Speaker` and `SoundQueue`
 
 `Speaker` asks for one sentence at a time and prepares the next while the last is still heard, up to eight seconds ahead. `SoundQueue` schedules each stretch of sound where the last one ends. Emptying it silences what plays and what is scheduled, and gives the sound device back.
 
+### `Awaited`
+
+It tells the main process that an answer is coming that will be read, when the message goes out and again with the first words, so that a model that takes seconds to load is there in time.
+
 ### `VoiceService`
 
-It says one sentence at a time; a new one ends the one before. For each language it finds what reads it: the owner's files where he said so, else the installed ones, else what reads the other language. It names what is missing. Each failure has a sentence in the catalog.
+It says one sentence at a time; a new one ends the one before. The window never learns which program speaks: a sentence goes in, its sound comes out, and `VoiceService` alone passes a sentence on from the voice for both languages to Pocket TTS. For each language it finds what reads it: the owner's files where he said so, else the installed ones, else what reads the other language. It names what is missing. Each failure has a sentence in the catalog.
+
+Before a German sentence goes to Pocket TTS, `forGermanVoice` writes its English words the way a German voice has to read them, such as *Mörtsch* for *Merge*: a plain list of whole words and verb stems (`english-words.ts`), and only words the voice says wrong without it. The voice for both languages gets the sentence as it was written.
+
+### `BothReader`: one voice for both languages
+
+It says a sentence, or answers that others have to. One voice reads an answer: where the model is not loaded five seconds after the first finished sentence, Pocket TTS reads all of that answer. When the program ends in a sentence, Pocket TTS says the same sentence again and goes on; the window is told once, and the voice is tried again after a restart of Drey or by *Try it*. Where nothing else can read, it waits as long as it takes, and a failure ends the reading.
+
+`readingOf` tells for each sentence whether it is German, English or both, by small words that belong to one language and a list of English words that stand in German sentences. The voices are Anna and every `.spk` file in the owner's model folder that holds 2,048 finite numbers. A file is read for each sentence and kept nowhere.
+
+### `BothLoader` and `BothVoice`: its program and its card
+
+`BothLoader` checks the program, picks the graphics card with the most memory of its own and measures it once with a sentence. The name of the card and the result are kept; another card is measured anew. While another program holds the memory, the model is not loaded. `checkCards` reads from the registry whether a card fits, before anything is downloaded. `BothVoice` keeps the program with its model for five minutes after the last sentence and ends it when a sentence goes wrong. The program ends itself when its input closes.
 
 ### `Languages`: installing and removing
 
@@ -192,7 +207,9 @@ Nothing goes on by itself: only a press leaves *Stopped*. A refused program read
 | Whether answers are read | The plugin's settings, per computer | Off |
 | The languages: `program/`, `german/`, `english/`, and `loading/` for what is not complete | `Drey\voice` in the local application data on Windows, `drey/voice` in the data folder on Linux | The owner installs again. Uninstalling Drey deletes it |
 | The recognition: `listening/` | The same folder | The same |
-| Own files and what they read, the voice of each language, speed, the language of the recognition | `voice/choice.json` in Drey's data folder, written only by the main process | The owner chooses again |
+| The voice for both languages: `both/` | The same folder | The same |
+| The numbers of the owner's own voice | The `.spk` file in his model folder, read by the main process | His own: Drey keeps no copy |
+| Own files and what they read, the voice of each language, the measured graphics card, speed, the language of the recognition | `voice/choice.json` in Drey's data folder, written only by the main process | The owner chooses again |
 | The descriptions of the models with local places | `.yaml` files beside it | Written again when it is needed |
 | Sentences to read, and sound, spoken or heard | Memory, until they are heard or recognized | Never written to disk or into a log |
 | Recognized words | The message field. Not sent yet, they are a draft like typed ones, which the conversation core keeps in the window's `localStorage` | Never written into a log |
@@ -203,6 +220,7 @@ Nothing goes on by itself: only a press leaves *Stopped*. A refused program read
 |---|---|---|
 | The program gets no way to the network: no address in the model's description, proxies that lead nowhere, no keys in its environment. | It downloads what it does not find, and an answer may come from a private conversation. | `voice-service.process.spec.ts` |
 | The words go through standard input, never onto the command line or into a file. | Other programs can read a command line. | `voice-service.process.spec.ts` |
+| The voice for both languages has no port, a small environment and no log, and does not outlive Drey. | Whoever could reach it could speak in the owner's voice. | `both-voice.process.spec.ts`; the port: *nothing* |
 | The window never names the program to start, nor an address or a file to load. | A mistake in the window could otherwise start anything. | *nothing* |
 | Only listed files from listed hosts are loaded, over `https`, and a file with another checksum is deleted. | A server, a redirect or a proxy could otherwise choose what runs here. | `file-loader.spec.ts` |
 | No installed program starts before every file is checked, and its checksum is checked again in each run of Drey. | Half an installation, or a program somebody exchanged, would run. | `languages.spec.ts` |
@@ -219,6 +237,8 @@ Nothing goes on by itself: only a press leaves *Stopped*. A refused program read
 
 **The program and the voices come from a list that ships with Drey, on a press.** The reasons and the price are in [ADR-0178](../../../../09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md). `⚠ proposed`
 
+**The voice for both languages runs in a program of Drey's own, over pipes.** The reasons and the price are in [ADR-0187](../../../../09_architecture_decisions/0187-one-voice-for-both-languages-runs-in-a-program-of-dreys-own.md). `⚠ proposed`
+
 **The recognition runs in a process of its own, and the window gets the microphone only during a dictation.** The reasons and the price are in [ADR-0182](../../../../09_architecture_decisions/0182-drey-listens-with-a-recognition-program-of-its-own.md). `⚠ proposed`
 
 **Drey unpacks bzip2 with code of its own.** Node cannot, and the program of Windows that can is not on every computer for certain. The price is a decoder of about 250 lines in the plugin. The checksum of each unpacked file says whether it did its work. `⚠ proposed`
@@ -232,6 +252,7 @@ Nothing goes on by itself: only a press leaves *Stopped*. A refused program read
 - A newer list is not offered as an update of what is installed. There is only one list so far.
 - *Install* works on Windows with an ordinary processor alone. Elsewhere it is grey, and own files work.
 - Voices of other programs cannot be used.
+- `drey-voice` is not built yet, and `BOTH_LIST` names no checksum for it. Until it does, the voice for both languages is neither offered nor started.
 - An English answer read by a German voice, because English is not installed, sounds German: the list helps single words, not whole sentences.
 - The recognition takes 0.8 to 1.1 GB of memory while it is loaded. On a computer that cannot keep up, the words come later; none is lost.
 - It writes down wrong words where German and English mix, and mostly leaves out the last mark of a sentence.
