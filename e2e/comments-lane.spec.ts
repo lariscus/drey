@@ -56,6 +56,8 @@ const COMMENT = 'I added the last clause after the call with Linus: no file of t
 function sidecar(): string {
   const doc = MrsfSidecar.create(NOTE_PATH);
   writeChange(doc, NOTE, proposeTrackedChanges(NOTE, PROPOSED), { author: 'Pia', why: WHY });
+  // A change somebody talked about keeps its card; one nobody did is drawn in the text (`proposals.spec.ts`).
+  doc.add({ id: 'r1', reply_to: doc.comments()[0]!.id, author: 'Robert', timestamp: new Date().toISOString(), text: 'Ten is fine.', resolved: false });
   const line = NOTE.split('\n').findIndex((l) => l.includes(QUOTE)) + 1;
   const column = NOTE.split('\n')[line - 1]!.indexOf(QUOTE);
   doc.add({ id: 'c1', author: 'Robert', timestamp: new Date().toISOString(), text: COMMENT, resolved: false, line, start_column: column, end_column: column + QUOTE.length, selected_text: QUOTE });
@@ -156,7 +158,7 @@ test('the lane stands beside the text: one card per change and per comment, the 
   await expect(page.locator('app-editor .cm-review-accepted', { hasText: 'ten-minute' })).toHaveCount(0);
 });
 
-test('the pointer on a card marks its places in the text; Accept puts every place into the tab at once', async ({ page, vaultDir }) => {
+test('the pointer on a card marks its places in the text; Accept puts every place into the note at once', async ({ page, vaultDir }) => {
   test.setTimeout(120_000);
   await openNote(page);
   const change = changeCard(page);
@@ -184,8 +186,7 @@ test('the pointer on a card marks its places in the text; Accept puts every plac
   const text = await page.locator('app-editor .cm-content').innerText();
   expect(text).toContain('by a ten-minute timer');
   expect(text).toContain("ten minutes after the forager's last change");
-  // The note's tab carries it unsaved; the sidecar says the change is accepted.
-  await expect(page.locator('app-editor button.save')).toBeVisible();
+  await expect.poll(() => fs.readFileSync(path.join(vaultDir, NOTE_PATH), 'utf-8')).toBe(PROPOSED);
   await expect
     .poll(() => readSidecar(vaultDir))
     .toContain('x_drey_outcome: accepted');

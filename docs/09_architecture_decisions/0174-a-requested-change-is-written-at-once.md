@@ -90,7 +90,10 @@ against C.
    ([ADR-0060](0060-save-conflicts-and-local-note-history.md)) are kept besides.
 8. A note keeps at most 20 steps. With one more, the two oldest become one, so the text from
    before the first request is never lost, only the border between two old requests.
-9. A tab with unsaved typing takes the change and stays unsaved.
+9. A tab with unsaved typing takes the change and stays unsaved. *Accept* on a proposal is written the
+   same way, through the main process and with a step; this replaces what
+   [ADR-0113](0113-comments-and-suggestions-as-mrsf-sidecars.md) and
+   [ADR-0124](0124-pia-s-changes-are-tracked-changes.md) say of an unsaved edit in the open tab.
 10. A program connected from outside leaves a step too. It is asked as before, and a step that
     cannot be kept does not stop it.
 

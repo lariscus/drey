@@ -18,6 +18,7 @@ import { cardData } from './card-data.js';
 import { pageCardRenderer, PAGE_RENDERER } from './page-card.js';
 import { createCardRows } from './card-rows.js';
 import { createQuestionCards, type QuestionSink } from './chat-questions.js';
+import { leftCardRenderer, LEFT_RENDERER } from './left-card.js';
 import { taskListNode } from './task-block.js';
 import { createViewCards } from './view-card.js';
 import { webCardRenderer, WEB_RENDERER, type WebSwitch } from './web-card.js';
@@ -39,6 +40,7 @@ export const CARD_RENDERER = {
   send: 'assistant.question-send',
   web: WEB_RENDERER,
   page: PAGE_RENDERER,
+  left: LEFT_RENDERER,
 } as const;
 
 /**
@@ -185,5 +187,6 @@ export function assistantCardRenderers(api: DreyPluginApi, web: WebSwitch): Conv
     },
     webCardRenderer(api, DRAWN_TARGETS, web),
     pageCardRenderer(api, DRAWN_TARGETS),
+    leftCardRenderer(api, DRAWN_TARGETS),
   ];
 }

@@ -8,12 +8,9 @@ import { openAssistant } from './fixtures/assistant-head';
 import { workerPort } from './fixtures/worker-port';
 
 /**
- * The Assistant's edits as suggestions (req-404, ADR-0113): a model's
- * `vault_propose` on the attached note writes no file but a suggestion; the
- * editor shows suggestions dashed in the text; ✓ puts one into the tab as
- * an unsaved edit Ctrl+Z takes back, ✗ settles it, *Accept all* does the
- * rest in one step; the sidecar records each outcome. With
- * `DREY_FIDELITY_SHOTS=1` it also writes a *Suggestions* screenshot.
+ * The Assistant's proposals beside a note (ADR-0113): a `vault_propose` writes no note but its comment file; the text
+ * shows each proposal, Accept writes it with the text before kept, Reject settles it, *Accept all* does the rest, and
+ * the comment file records each outcome. With `DREY_FIDELITY_SHOTS=1` it also writes a *Suggestions* screenshot.
  */
 
 const MOCK_PORT = workerPort(27332);
@@ -157,69 +154,50 @@ async function openNote(page: Page): Promise<void> {
   await expect(page.locator('app-editor .cm-content')).toContainText('space collects the nut', { timeout: 20_000 });
 }
 
-/**
- * The suggestions are change cards (req-831, req-832; the Comments panel is gone). At the 1440 px window with both
- * docks open the worked column has no room for the lane: the cards stand in the text, the open one in full, the
- * others as rows — a row is clicked open before its actions are used. Robert's comment c3 is a card of its own
- * (a comment, not a change): these are the change cards, the one button counts both.
- */
-const cards = (page: Page) => page.locator('app-editor app-review-card.change');
+/** What waits stands in the text, each with its reason and its buttons; Robert's comment c3 is a card beside it. */
+const footOf = (page: Page, reason: string) => page.locator('app-editor .cm-proposal-foot', { hasText: reason });
+const press = (page: Page, reason: string, act: 'accept' | 'reject') => footOf(page, reason).locator(`[data-act="${act}"]`).click();
 
 const sidecarText = (vaultDir: string): string => fs.readFileSync(path.join(vaultDir, `${NOTE_PATH}.review.yaml`), 'utf-8');
 
-test('suggestions (req-675: always tracked changes): marked in the text, accepted into the tab (undoable, unsaved), rejected, accepted all', async ({ page, electronApp, vaultDir }) => {
+test('proposals of an older comment file: drawn in the text, accepted into the note, taken back, rejected, accepted all', async ({ page, electronApp, vaultDir }) => {
   test.setTimeout(120_000);
   await sizeWindow(electronApp);
   await openNote(page);
-  await expect(page.locator('app-comments-panel')).toHaveCount(0);
-  await expect(cards(page)).toHaveCount(3, { timeout: 20_000 });
+  const editor = page.locator('app-editor .cm-content');
+  const onDisk = (): string => fs.readFileSync(path.join(vaultDir, NOTE_PATH), 'utf-8');
+  const count = page.locator('app-proposal-bar .count');
+  await expect(count).toHaveText('3 proposals', { timeout: 20_000 });
   await expect(page.locator('app-editor .review-btn .cnt')).toHaveText('4');
-  // Simple markup since req-831: the new words plain in the text, nothing struck.
-  await expect(page.locator('app-editor .cm-review-accepted').first()).toBeVisible();
-  await expect(page.locator('app-editor .cm-review-delete')).toHaveCount(0);
-  await expect(page.locator('app-editor .cm-review-insert', { hasText: 'Up arrow collects it too.' })).toBeVisible();
-
-  // s1 (Gameplay loop), s2 (Controls), s3 (Sound), told apart by the reason on the card.
-  const gameplay = cards(page).filter({ hasText: 'Answers your comment' });
-  await gameplay.click();
+  await expect(page.locator('app-editor app-review-card')).toHaveCount(1);
+  await expect(editor.locator('del').first()).toHaveText(' and must be caught, or it');
+  await expect(editor.locator('ins').first()).toHaveText('; from level 2 on, a missed one');
   if (process.env['DREY_FIDELITY_SHOTS']) {
     ensureOut();
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(OUT, 'Suggestions.png') });
   }
 
-  // ✓ — into the tab, not onto the disk; the card leaves the list; the sidecar records the outcome.
-  await gameplay.locator('button[aria-label="Accept"]').click();
-  const editor = page.locator('app-editor .cm-content');
+  await press(page, 'Answers your comment', 'accept');
   await expect(editor).toContainText('Every acorn you tap falls; from level 2 on, a missed one is lost.');
-  expect(fs.readFileSync(path.join(vaultDir, NOTE_PATH), 'utf-8')).toBe(NOTE);
-  // The band's tab carries the unsaved mark (req-766; it was `app-tab-bar .tab .dirty`). The open document is drawn
-  // twice in the band, its card over its tab in the strip (`.away`, req-775): the card is the one the owner sees.
-  await expect(page.locator('app-band-bar .tab:not(.away) .slot.is-dirty')).toHaveCount(1);
+  await expect.poll(onDisk).toContain('from level 2 on, a missed one is lost.');
   await expect.poll(() => sidecarText(vaultDir)).toMatch(/id: s1[\s\S]*?resolved: true[\s\S]*?x_drey_outcome: accepted/);
-  await expect(gameplay).toHaveCount(0);
+  await expect(count).toHaveText('2 proposals');
 
-  // Ctrl+Z takes the acceptance's text back.
-  await editor.click();
-  await page.keyboard.press('Control+Z');
+  // The text before is kept: Undo in the note's head takes it back.
+  await page.locator('app-change-bar [data-change="undo"]').click();
   await expect(editor).toContainText('Every acorn you tap falls and must be caught, or it is lost.');
-  await page.keyboard.press('Control+Y');
-  await expect(editor).toContainText('from level 2 on, a missed one is lost.');
+  await expect.poll(onDisk).toBe(NOTE);
 
-  // ✗ — settled as rejected, the text unchanged.
-  const sound = cards(page).filter({ hasText: 'Out of v1 scope' });
-  await sound.click();
-  await sound.locator('button[aria-label="Reject"]').click();
+  await press(page, 'Out of v1 scope', 'reject');
   await expect.poll(() => sidecarText(vaultDir)).toMatch(/id: s3[\s\S]*?x_drey_outcome: rejected/);
   await expect(editor).toContainText('with music that speeds up');
 
-  // Accept all — the remaining insertion.
   await page.locator('app-editor .review-btn').click();
   await page.locator('app-editor .menu button', { hasText: 'Accept all' }).click();
   await expect(editor).toContainText('space collects the nut. Up arrow collects it too. On a phone');
   await expect.poll(() => sidecarText(vaultDir)).toMatch(/id: s2[\s\S]*?x_drey_outcome: accepted/);
-  // Every suggestion settled: the cards leave the text (Show resolved brings them back).
-  await expect(cards(page)).toHaveCount(0);
+  await expect(page.locator('app-proposal-bar .count')).toHaveCount(0);
 });
 
 test("a model's edit of the attached note becomes a suggestion, not a write", async ({ page, vaultDir }) => {
@@ -234,7 +212,7 @@ test("a model's edit of the attached note becomes a suggestion, not a write", as
     /selected_text: three[\s\S]*?x_drey_proposed: five/,
   );
   expect(fs.readFileSync(path.join(vaultDir, NOTE_PATH), 'utf-8')).toBe(NOTE);
-  await expect(page.locator('app-editor .cm-review-accepted', { hasText: 'five' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('app-editor .cm-content ins', { hasText: 'five' })).toBeVisible({ timeout: 10_000 });
   // No live-edit toggle in the composer any more (ADR-0113).
   await expect(ask.locator('[aria-label="Toggle live edit"]')).toHaveCount(0);
 });

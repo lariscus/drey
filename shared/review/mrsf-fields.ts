@@ -3,7 +3,7 @@
  * comment's fields are written, and MRSF's limits on them. `MrsfSidecar` is the document around it.
  */
 import { isMap, isScalar, isSeq, type YAMLMap } from 'yaml';
-import { MRSF_SELECTED_TEXT_MAX, MRSF_TEXT_MAX, type MrsfComment, type MrsfPlace } from './mrsf-types';
+import { MRSF_SELECTED_TEXT_MAX, MRSF_TEXT_MAX, type MrsfComment, type MrsfPlace, type MrsfWording } from './mrsf-types';
 
 /** The order MRSF's examples write a comment's fields in; others follow in insertion order. */
 const FIELD_ORDER: readonly (keyof MrsfComment)[] = [
@@ -28,6 +28,7 @@ const FIELD_ORDER: readonly (keyof MrsfComment)[] = [
   'x_drey_before',
   'x_drey_after',
   'x_drey_places',
+  'x_drey_wordings',
   'x_drey_outcome',
   'x_drey_handed',
   'x_drey_written',
@@ -94,6 +95,10 @@ export function readComment(item: YAMLMap): MrsfComment | null {
   if (places.length > 0) {
     out['x_drey_places'] = places;
   }
+  const wordings = readWordings(item.get('x_drey_wordings'));
+  if (wordings.length > 0) {
+    out['x_drey_wordings'] = wordings;
+  }
   const outcome = item.get('x_drey_outcome');
   if (outcome === 'accepted' || outcome === 'rejected' || outcome === 'superseded') {
     out['x_drey_outcome'] = outcome;
@@ -105,38 +110,39 @@ export function readComment(item: YAMLMap): MrsfComment | null {
 }
 
 /** `x_drey_places` as Drey reads it (req-830): a list of mappings; an entry without a proposed text is left out. */
-function readPlaces(node: unknown): MrsfPlace[] {
-  if (!isSeq(node)) {
-    return [];
+const readPlaces = (node: unknown): MrsfPlace[] => entriesOf(node).flatMap((entry) => readPlace(entry) ?? []);
+
+/** `x_drey_wordings`: an entry without a label or a new text is left out. */
+const readWordings = (node: unknown): MrsfWording[] =>
+  entriesOf(node).flatMap((entry) => {
+    const [place, label] = [readPlace(entry), scalarString(entry.get('label'))];
+    return place === null || label === undefined ? [] : [{ label, ...place }];
+  });
+
+const entriesOf = (node: unknown): YAMLMap[] => (isSeq(node) ? node.items.filter((entry): entry is YAMLMap => isMap(entry)) : []);
+
+function readPlace(entry: YAMLMap): MrsfPlace | null {
+  const proposed = scalarString(entry.get('x_drey_proposed'));
+  if (proposed === undefined) {
+    return null;
   }
-  const out: MrsfPlace[] = [];
-  for (const entry of node.items) {
-    if (!isMap(entry)) {
-      continue;
+  const place: Record<string, unknown> = { x_drey_proposed: proposed };
+  for (const key of ['selected_text', 'anchored_text', 'x_drey_before', 'x_drey_after']) {
+    const value = scalarString(entry.get(key));
+    if (value !== undefined) {
+      place[key] = value;
     }
-    const proposed = scalarString(entry.get('x_drey_proposed'));
-    if (proposed === undefined) {
-      continue;
-    }
-    const place: Record<string, unknown> = { x_drey_proposed: proposed };
-    for (const key of ['selected_text', 'anchored_text', 'x_drey_before', 'x_drey_after']) {
-      const value = scalarString(entry.get(key));
-      if (value !== undefined) {
-        place[key] = value;
-      }
-    }
-    for (const key of INT_FIELDS) {
-      const value = entry.get(key);
-      if (typeof value === 'number' && Number.isInteger(value)) {
-        place[key] = value;
-      }
-    }
-    if (entry.get('x_drey_insert') === 'after') {
-      place['x_drey_insert'] = 'after';
-    }
-    out.push(place as unknown as MrsfPlace);
   }
-  return out;
+  for (const key of INT_FIELDS) {
+    const value = entry.get(key);
+    if (typeof value === 'number' && Number.isInteger(value)) {
+      place[key] = value;
+    }
+  }
+  if (entry.get('x_drey_insert') === 'after') {
+    place['x_drey_insert'] = 'after';
+  }
+  return place as unknown as MrsfPlace;
 }
 
 export function orderedFields(comment: MrsfComment): Record<string, unknown> {
@@ -158,8 +164,8 @@ export function clampTexts<T extends Partial<Record<keyof MrsfComment, unknown>>
   if (typeof out['selected_text'] === 'string' && out['selected_text'].length > MRSF_SELECTED_TEXT_MAX) {
     delete out['selected_text'];
   }
-  if (Array.isArray(out['x_drey_places'])) {
-    out['x_drey_places'] = out['x_drey_places'].map((place: MrsfPlace) => {
+  for (const key of ['x_drey_places', 'x_drey_wordings'].filter((one) => Array.isArray(out[one]))) {
+    out[key] = (out[key] as MrsfPlace[]).map((place) => {
       if (typeof place.selected_text !== 'string' || place.selected_text.length <= MRSF_SELECTED_TEXT_MAX) {
         return place;
       }

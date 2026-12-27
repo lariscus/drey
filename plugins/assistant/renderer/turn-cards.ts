@@ -1,21 +1,17 @@
 /**
  * The Assistant's own cards of an answer (req-962: the `cards` of its conversation; the words, the steps and the usage
  * line are the base's): what it was given from the vault, a task list among the steps, the sections it wrote, the view
- * it proposed, its questions, the comments a review left. Pure; the cards are drawn by `card-renderers.ts`, a comments
- * line by the host.
+ * it proposed, its questions, what it left beside a note. Pure; the cards are drawn by `card-renderers.ts`.
  */
-import type { ConversationCard, DreyPluginApi, ModelTurn, ModelTurnCards } from '../../../shared/plugin-api/renderer';
+import type { ConversationCard, ModelTurn, ModelTurnCards } from '../../../shared/plugin-api/renderer';
 import { firstLine } from '../../../shared/conversation';
 import type { ChatNoteTurn } from '../shared/chat-note.js';
 import { CARD_RENDERER, type ContextChipData, type QuestionData, type QuestionSendData, type TaskBlockData, type ViewProposalData, type WrittenData } from './card-renderers.js';
 import type { CardState } from './chat-questions.js';
-import { commentsLeft, noteTitleOf } from './comment-count.js';
 import { baseName } from './dom.js';
+import { leftCards } from './left-card.js';
 import { webCard } from './web-card.js';
 import { TASKS_LIST_TOOL, parseTasksResult, taskFilterLabelParts } from './tool-format.js';
-
-/** The marker in a comments line card's id before the note's path (`act(id, 'open')` opens it). */
-export const COMMENTS_CARD = '.cm.';
 
 function contextCards({ id, turn }: ModelTurn): ConversationCard[] {
   if (turn.context.length === 0 && turn.contextStatus === null) {
@@ -98,25 +94,12 @@ function viewCards({ id, chat, turn }: ModelTurn): ConversationCard[] {
   return [{ id: `${id}.view`, kind: 'card', text: view.label, render: { renderer: CARD_RENDERER.view, data } }];
 }
 
-/** req-582: what a review left — one quiet line per commented note; a click opens the note. */
-function commentCards(t: DreyPluginApi['i18n']['t'], { id, turn }: ModelTurn): ConversationCard[] {
-  return commentsLeft(turn.tool).map((left) => ({
-    id: `${id}${COMMENTS_CARD}${left.path}`,
-    kind: 'card',
-    text: '',
-    line: true,
-    icon: 'message-square',
-    title: t('assistant.thread.comments_left', { count: left.count, note: noteTitleOf(left.path) }),
-    open: t('assistant.thread.comments_open'),
-  }));
-}
-
 /** Below the last answer only: an older one's question is not what he asks any more. */
 function webCards({ id, turn, next }: ModelTurn): ConversationCard[] {
   return turn.meta.needsWeb === true && next === undefined ? [webCard(id, turn)] : [];
 }
 
 /** The Assistant's cards of one answer. */
-export function turnCards(t: DreyPluginApi['i18n']['t'], at: ModelTurn): ModelTurnCards {
-  return { before: contextCards(at), steps: taskCards(at), written: writtenCards(at), under: [...viewCards(at), ...questionCards(at), ...webCards(at), ...commentCards(t, at)] };
+export function turnCards(at: ModelTurn): ModelTurnCards {
+  return { before: contextCards(at), steps: taskCards(at), written: writtenCards(at), under: [...viewCards(at), ...questionCards(at), ...webCards(at), ...leftCards(at)] };
 }

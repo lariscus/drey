@@ -3,7 +3,7 @@ import type { ChangedPlace } from '../../../shared/change-blocks';
 
 /** What the drawing (`@markdown-surface/changes`) named after a place: a line, a table's row, the old text above. */
 function drawnFor(view: EditorView, id: string): HTMLElement | null {
-  return view.contentDOM.querySelector<HTMLElement>(`[data-change~="${CSS.escape(id)}"]`);
+  return view.contentDOM.querySelector<HTMLElement>(`[data-change~="${CSS.escape(id)}"], [data-proposal~="${CSS.escape(id)}"]`);
 }
 
 /** Brings a place to the middle of the window, in a long table its row; one higher than the window starts at its top. */

@@ -100,9 +100,7 @@ test.describe('site: the docks', () => {
     await panel(page, 'outline', false);
     await page.keyboard.press('Control+B');
     await ask(page, REQUEST, 'on the card');
-    const card = editorWith(page, 'Start budget').locator('app-review-card.change').first();
-    await expect(card).toBeVisible();
-    await card.click();
+    await expect(editorWith(page, 'Start budget').locator('.cm-proposal-foot').first()).toBeVisible();
     await parkMouse(page);
     await page.waitForTimeout(500);
     await whole(page, 'assistant');

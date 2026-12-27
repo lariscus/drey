@@ -93,6 +93,7 @@ flowchart LR
     MP["Model connections: local server, hosted API, CLI model"]
     XT["External tool servers and web"]
     GH["Update source (GitHub Releases)"]
+    VS["Voice sources (GitHub, Hugging Face)"]
     OS["Operating system and other programs"]
     OW -->|writes, searches, asks| D
     PA -->|plugin packages| D
@@ -103,10 +104,11 @@ flowchart LR
     D -->|chat requests| MP
     D -.->|tool calls, page fetches| XT
     D -.->|version check| GH
+    D -.->|listed files, on a press| VS
     D <-->|files, trash, file associations| OS
 ```
 
-Dashed lines exist only after the owner switched the feature on, or for the update check, which runs by itself.
+Dashed lines exist only after the owner switched the feature on or pressed for it, or for the update check, which runs by itself.
 
 | Neighbour | What crosses the boundary | Direction and who starts | Contract |
 |---|---|---|---|
@@ -118,6 +120,7 @@ Dashed lines exist only after the owner switched the feature on, or for the upda
 | Model connections | Chat requests with tool calls, streamed answers, a model list where offered | Drey starts, when a turn or a check runs | [LlmClient](../../electron/llm/llm-client.ts) |
 | External tool servers and web | Tool calls a model makes, fetched pages, search queries | Drey starts, per question and with confirmation | [ADR-0063](../09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md) |
 | Update source | A version check; on the owner's word a download | Drey starts the check | [ADR-0074](../09_architecture_decisions/0074-github-releases-auto-update.md) |
+| Voice sources | The speech program and its voices, from a fixed list | The owner presses *Install* | [ADR-0178](../09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md) |
 | Operating system and other programs | Files handed to Drey, documents handed back to their own program, the trash, dictation | Either side | [ADR-0066](../09_architecture_decisions/0066-office-documents-open-in-their-own-program.md) |
 
 Crew is delivered on its own and has its own document. Drey Service is Drey's own background process, and Crew runs in it as a part (chapter 7). The plugins delivered with Drey are not neighbours: they are building blocks (chapter 5). Their own neighbours (git, Blender, the shells they start) are reached through them and appear here as the operating system and other programs. What Crew takes from the core is explained in its own document.
@@ -521,7 +524,7 @@ Verified by: [access.spec.ts](../../shared/vault-tools/access.spec.ts) (a connec
 
 A feature quietly fetches a page or posts a note to a hosted model on first start. Notes are the owner's private writing; once content has left, no later setting takes it back. Because the window cannot connect (INV-SYS-03), every outbound path is in the main process and can be listed.
 
-The default model connection is a local endpoint; hosted models and command-line models are opt-in and off by default. Web search, web fetch and external tool servers need their own switch, a per-question Web chip in the composer and, unless set to allow, a confirmation showing the call. A page that needs a browser opens in a tab of the Assistant's, whose scripts reach the public web only through a gate in Drey ([ADR-0177](../09_architecture_decisions/0177-the-assistant-reads-a-page-in-a-tab-of-its-own.md)). Drey's own MCP server is opt-in and bound to the loopback address, and asks each program for a key of its own if the owner wants that. The update check sends no note content, and download, install and restart always ask ([ADR-0047](../09_architecture_decisions/0047-llm-provider-abstraction.md), [ADR-0063](../09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md), [ADR-0074](../09_architecture_decisions/0074-github-releases-auto-update.md), [ADR-0021](../09_architecture_decisions/0021-mcp-vault-server.md)).
+The default model connection is a local endpoint; hosted models and command-line models are opt-in and off by default. Web search, web fetch and external tool servers need their own switch, a per-question Web chip in the composer and, unless set to allow, a confirmation showing the call. A page that needs a browser opens in a tab of the Assistant's, whose scripts reach the public web only through a gate in Drey ([ADR-0177](../09_architecture_decisions/0177-the-assistant-reads-a-page-in-a-tab-of-its-own.md)). Drey's own MCP server is opt-in and bound to the loopback address, and asks each program for a key of its own if the owner wants that. The update check sends no note content, and download, install and restart always ask. The speech program and its voices are fetched only when the owner presses *Install* ([ADR-0178](../09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md), [ADR-0047](../09_architecture_decisions/0047-llm-provider-abstraction.md), [ADR-0063](../09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md), [ADR-0074](../09_architecture_decisions/0074-github-releases-auto-update.md), [ADR-0021](../09_architecture_decisions/0021-mcp-vault-server.md)).
 
 **Today:** A remote image in a note is requested when the note is drawn (chapter 11, row 2). A browser tab of the last session that is on screen at start loads its page; the others load when they are first shown. A plugin is trusted code and could open its own connection (chapter 11, row 1).
 
@@ -575,6 +578,7 @@ Only decisions in force, grouped by topic. An ADR is closed: a new decision gets
 - [ADR-0001](../09_architecture_decisions/0001-electron-process-split-contextbridge.md): sandboxed window, one bridge, a content policy.
 - [ADR-0023](../09_architecture_decisions/0023-windows-packaging-electron-builder.md): Windows packaging.
 - [ADR-0074](../09_architecture_decisions/0074-github-releases-auto-update.md): updates from GitHub Releases. Drey looks by itself, and asks before it downloads or installs.
+- [ADR-0178](../09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md): the speech program and its voices from a fixed list, on a press.
 
 **Notes and workspace**
 - [ADR-0017](../09_architecture_decisions/0017-tags-as-labels-and-section-index.md): topics are inline tags over a rebuildable index.

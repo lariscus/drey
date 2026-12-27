@@ -26,7 +26,8 @@ export const reviewRules = (tool: 'vault_edit' | 'vault_propose'): readonly stri
     'weigh), open a comment with vault_comment_add at that passage (quote that passage exactly as it stands in ' +
     'the document) that explains the point the same way and names two or three options, each with what it means ' +
     `for him; and still propose your recommended wording with ${tool}, so that taking it is ` +
-    'one click.',
+    'one click. Where the options are wordings for the document, give them as the `wordings` of the comment ' +
+    'instead: each can then be taken with one click.',
   'Only findings that would change a decision or what gets built, the most important first: no praise, no ' +
     'summary of the document, no polish of wording nobody would misread, nothing outside your point of view. ' +
     'If there is nothing worth changing, leave nothing.',

@@ -9,6 +9,7 @@ import { EditorPrefsService } from '../editor/editor-prefs.service';
 import { PaneService } from '../panes';
 import { PagerService } from '../panes';
 import { VaultService } from '../vault';
+import { DayDraftsService } from './day-drafts.service';
 import { FileOpenerRegistry } from './file-opener-registry.service';
 import {
   OpenDoc,
@@ -45,6 +46,7 @@ interface BesideAnchor {
 export class DocOpenService {
   private readonly store = inject(OpenDocsStore);
   private readonly vault = inject(VaultService);
+  private readonly dayDrafts = inject(DayDraftsService);
   private readonly panes = inject(PaneService);
   private readonly pager = inject(PagerService);
   private readonly prefs = inject(EditorPrefsService);
@@ -378,6 +380,8 @@ export class DocOpenService {
     if (!this.api) {
       return;
     }
+    await this.vault.knowFolders().catch(() => undefined);
+    await this.dayDrafts.leaveProject(dateStr);
     const victim = this.replacedTabCandidate();
     const own = this.settings.dailyDir();
     const shown = this.vault.dailyFolders(own);

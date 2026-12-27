@@ -82,6 +82,8 @@ export interface MrsfComment {
    * has no further places.
    */
   readonly x_drey_places?: readonly MrsfPlace[];
+  /** Drey: the answers a question offers, each ready to take: a comment, no suggestion, so any other tool shows its text. */
+  readonly x_drey_wordings?: readonly MrsfWording[];
 }
 
 /** Drey (req-830): a further place of a change in several places — the anchor fields of a comment, and the new text. */
@@ -105,6 +107,11 @@ export interface MrsfPlace {
   /** The text before and after the place on its line (D-280), as on the comment. */
   readonly x_drey_before?: string;
   readonly x_drey_after?: string;
+}
+
+/** Drey: one answer to a question: a place with its new text, and what the owner reads before it. */
+export interface MrsfWording extends MrsfPlace {
+  readonly label: string;
 }
 
 /** The fields a write may set; `null` removes a field from the comment. */
@@ -160,11 +167,14 @@ export function placesOf(comment: MrsfComment): readonly ChangePlace[] {
     insertAfter: comment.x_drey_insert === 'after',
     ...contextFields(comment),
   };
-  return [
-    first,
-    ...(comment.x_drey_places ?? []).map((place) => ({ ...place, proposed: place.x_drey_proposed, insertAfter: place.x_drey_insert === 'after', ...contextFields(place) })),
-  ];
+  return [first, ...(comment.x_drey_places ?? []).map(asPlace)];
 }
+
+const asPlace = (place: MrsfPlace): ChangePlace => ({ ...place, proposed: place.x_drey_proposed, insertAfter: place.x_drey_insert === 'after', ...contextFields(place) });
+
+/** The answers a question offers, in the order they were written. */
+export const wordingsOf = (comment: MrsfComment): readonly { readonly label: string; readonly place: ChangePlace }[] =>
+  (comment.x_drey_wordings ?? []).map((wording) => ({ label: wording.label, place: asPlace(wording) }));
 
 /** A recorded context as a place carries it: both sides, or none. */
 function contextFields(fields: { readonly x_drey_before?: string; readonly x_drey_after?: string }): { before?: string; after?: string } {

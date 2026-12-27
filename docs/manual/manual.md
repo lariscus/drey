@@ -513,7 +513,7 @@ The comments button in the bar above the note counts the open cards. Its menu
 sets how much you see (*Simple markup*, *All markup*, *Hidden*), opens all cards
 and shows resolved ones.
 
-The cards also carry changes the Assistant proposes; see
+What the Assistant proposes stands in the text; see
 [Changes the Assistant proposes](#suggestions). Comments you wrote are not sent
 to it by themselves: the send button beside the comments button sends all new
 ones at once, and the Assistant answers in each card.
@@ -808,21 +808,33 @@ the oldest messages are no longer sent. They stay in the note.
 
 ### Having answers read aloud {#voice}
 
-The **Voice** plugin reads an answer aloud while it is written. It is off at
-first: switch it on in Settings → *Panels and plugins* and restart Drey.
+The **Voice** plugin reads an answer aloud while it is written, in German or
+English. It is off at first: switch it on in Settings → *Panels and plugins* and
+restart Drey.
 
-Drey brings no voice and downloads none. You fetch two things yourself:
+Then open Settings → *Voice* and press *Install* beside German, English or both,
+one after the other. Drey fetches the speech program Pocket TTS and the voice
+from github.com and huggingface.co, checks every file and speaks a sentence. The
+line of the language says how much is fetched and how far it is. You can close
+the page meanwhile.
 
-- the program **Pocket TTS** by Kyutai, as a build that runs on its own
-  (`pocket-tts`; on Windows an `.exe`),
-- a **model folder** for your language: the model, its tokenizer, its `.yaml`
-  description (in the folder or beside it) and at least one voice, a
-  `.safetensors` file. Every voice in that folder can be chosen.
+- *Cancel*, a lost connection or closing Drey keeps what is loaded. Nothing goes
+  on by itself: press *Continue* or *Try again*, or *Discard* to delete it.
+- *Remove* deletes a language, and the program with the last one. Uninstalling
+  Drey deletes both.
+- The language of an answer decides which voice reads it. With one language
+  installed, that one reads everything.
+- *Speed* makes the voice faster than the model speaks, without raising it, and
+  *Try it* lets you hear a sentence.
+- *Install* works on Windows with an ordinary (x64) processor. On other systems
+  you can use own files.
 
-Choose both in Settings → *Voice*, pick a voice (Anna is preselected if the
-folder holds her) and press *Speak a sentence*. If
-something is missing or does not fit, the page says what. *Speed* makes the voice
-faster than the model speaks, without raising it.
+**Own files.** Under *Own files* you can choose a speech program and a voice of
+your own: the program (`pocket-tts`; on Windows an `.exe`) and a model folder with
+the model, its tokenizer, its `.yaml` description (in the folder or beside it) and
+at least one voice, a `.safetensors` file. *Use own files for* says which answers
+they read. Drey changes nothing in these folders. If something is missing or does
+not fit, the page says what.
 
 - The loudspeaker in the message field switches reading on and off; crossed out,
   it is off. Switched on in the middle of an answer, it reads that one from its
@@ -885,26 +897,30 @@ conversation has read a private folder and the note lies outside it, and after
 
 ### Changes the Assistant proposes {#suggestions}
 
-![A proposed change shown in the text, with its card and reason beside it](img/assistant-proposal.png)
+![A proposed change shown in the text, with its reason and the buttons below](img/assistant-proposal.png)
 
 What you did not ask for, the Assistant only proposes, for example in a
-[review](#review): a card beside the text with the change and its reason. One
-card can cover several places, for example a term renamed in the whole note.
+[review](#review). The proposal stands in the text: the old words struck out
+with the new ones after them, or *Now in the note* above *Proposed*. The reason
+is below. Your note stays as it is until you accept.
 
-- **Accept** puts the change into the note. It is unsaved until you save, and
-  `Ctrl+Z` takes it back.
+- **Accept** writes this one place into the note. The bar above the note takes
+  it back with *Undo*, as any change of the Assistant.
 - **Reject** leaves your text as it is.
-- **Reply** answers in the card. The send button in the bar above the note then
-  sends your replies and new comments, and the Assistant answers with a new
-  proposal.
-- *Accept all* and *Reject all* are in the menu of the comments button.
+- Each place is decided on its own.
+- The bar above the note counts what is open. The arrows go from place to place,
+  *Accept all* and *Reject all* decide everything that is left.
 
-That menu also sets how changes look: *Simple markup* shows the text as it would
-read with a bar in the margin, *All markup* shows deleted text struck out and
-new text underlined, *Hidden* shows neither.
+Where only you can decide, a question stands under the passage. If its answers
+are wordings, **Take this** writes one of them into the note.
 
-If you edit a passage a proposal belongs to, the card is marked *Detached*: it
-can no longer be placed. Reject it and ask again.
+If you edit a passage a proposal belongs to, it says that it can no longer be
+put in. Reject it and ask again. If the note has the proposed text already, the
+proposal says so, and *Accept* does not put it in a second time.
+
+Remarks without a new wording are comments beside the text. The menu of the
+comments button sets how much you see: *Hidden* shows neither comments nor
+proposals.
 
 New notes are written directly or after a question, depending on the
 [tool settings](#11-tools-and-mcp). Diagrams are changed directly, but a row

@@ -31,6 +31,7 @@ const CATALOG_ORIGINS: Readonly<Record<string, MessageKey | undefined>> = {
   device: 'history.origin.device',
   'save-as': 'history.origin.save_as',
   undo: 'history.origin.undo',
+  accept: 'history.origin.accept',
   deleted: 'history.origin.deleted',
   discarded: 'history.origin.discarded',
   found: 'history.origin.found',

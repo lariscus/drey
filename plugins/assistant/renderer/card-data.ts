@@ -8,6 +8,7 @@ import type { ConversationCard, SdkTaskRecord } from '../../../shared/plugin-api
 import type { WebTabNeedKind } from '../../../shared/plugin-api/web-tabs';
 import type { ChatAnswerMeta, ChatContextEntry, ChatContextStatus, ChatQuestionMeta, ChatViewMeta } from '../shared/chat-note.js';
 import type { CardState } from './chat-questions.js';
+import type { LeftBeside } from './comment-count.js';
 
 /** The data of each renderer's card (`ConversationCard.render.data`). */
 export interface ContextChipData {
@@ -49,6 +50,7 @@ export interface PageCardData {
   readonly kind: WebTabNeedKind;
   readonly site: string;
 }
+export type LeftCardData = LeftBeside;
 type Fields = Record<string, unknown>;
 
 const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -82,6 +84,7 @@ const CHECKS = {
     isString(d['group']) && listOf(d['questions'], isQuestion) && isIndex(d['qi']) && d['qi'] < (d['questions'] as unknown[]).length && CARD_STATES.has(String(d['state'])) && (d['answer'] === undefined || isAnswer(d['answer'])),
   web: (d: Fields): d is Fields & WebCardData => typeof d['keep'] === 'boolean',
   page: (d: Fields): d is Fields & PageCardData => isString(d['need']) && NEEDS.has(String(d['kind'])) && isString(d['site']),
+  left: (d: Fields): d is Fields & LeftCardData => isString(d['path']) && isIndex(d['proposals']) && isIndex(d['questions']) && isIndex(d['comments']),
   send: (d: Fields): d is Fields & QuestionSendData => isString(d['group']) && listOf(d['questions'], isQuestion) && (d['questions'] as unknown[]).length > 0,
 } as const;
 
@@ -95,6 +98,7 @@ type DataOf = {
   send: QuestionSendData;
   web: WebCardData;
   page: PageCardData;
+  left: LeftCardData;
 };
 
 /** The card's data as renderer `kind` draws it; throws where it is not that shape (the host then shows the text). */

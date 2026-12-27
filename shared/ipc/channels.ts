@@ -224,6 +224,7 @@ export const IPC_CHANNELS = {
   changeStepsFind: 'change-steps:find',
   changeStepsUndo: 'change-steps:undo',
   changeStepsFinish: 'change-steps:finish',
+  changeStepsAccept: 'change-steps:accept',
   changeStepsChanged: 'change-steps:changed',
   // Windows is about to end the session: the page stores its unsaved text at once.
   sessionStoreNow: 'session:store-now',

@@ -13,6 +13,7 @@ import {
 import type { EditorView } from '@codemirror/view';
 import { CARD_COMMENTS } from './card-comments';
 import { DRAFT, ReviewCard, draftEntry, threadEntry, type LaneEntry } from './review-card';
+import { drawnInText } from './review-threads';
 
 /**
  * The cards in the text (req-832; the concept of req-776 D1 and §6, board H): where the worked column has no room
@@ -67,7 +68,7 @@ export class ReviewInlineCards {
     const marked = new Set([...review.marks(), ...review.settledMarks()].map((mark) => mark.id));
     return review
       .threads()
-      .filter((t) => !marked.has(t.root.id) && (showResolved || !t.root.resolved))
+      .filter((t) => !marked.has(t.root.id) && (showResolved || !t.root.resolved) && !drawnInText(t))
       .map((t) => threadEntry(review, t, text, undefined));
   });
 

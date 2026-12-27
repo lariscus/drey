@@ -113,10 +113,10 @@
  * 1.241: `MainChatOptions.effort` (`EffortLevel`): how much the model thinks, for one call; `LlmCapabilities.effort` says whether the configured model takes a level at all. `ConversationModels.effort.default` names the level the *Default* row stands for, and `ChatNotePatch.effort` keeps the owner's pick in the chat's note. `AppSettings.tools.webSearch`: whether a web search is set up.
  * 1.242 (ADR-0174): `MainChatOptions.vaultToolsChanges`: a change the owner asked for in a conversation is written at once, with the text before kept as a step (`onVaultChange` names it), and `vault_propose` proposes what the model finds by itself. `vaultToolsFiles[].text` is the text the message carries, so that the model can name a passage of it.
  * 1.243 (ADR-0175): guides: `ctx.guides.register` lets a plugin say what a model should know of it (`PluginGuide`), read with the tool `guide_read` in a call with `MainChatOptions.guides` and on Drey's MCP server; `ctx.guides.list` gives the list for a prompt. `SectionSearchProvider.tagsByNote`: the tags of a vault note by note.
+ * 1.244: `ctx.vault.waitingProposals`: the proposals that wait beside a note, in words for a model that gets the note's text.
  * 1.246 (ADR-0177): a page that plain reading does not get opens in a tab of the Assistant's: `ctx.webTabs` (the reader, which only the plugin `browser` registers) and `MainChatOptions.webTabs`, with the tool `web_needs_you`. `TurnStep` with the phase `page` and `ChatTurnMeta.pages`: what became of a page. `ModelConversationSpec.liveCards`: cards of a turn that still runs. `documents.addDoc` with `behind`: the tab opens without coming to the front. `PluginDocKindContrib.tabSign`: the glyph of one tab while a program works there.
  */
 export const PLUGIN_API_VERSION = { major: 1, minor: 246 } as const;
-
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;
 

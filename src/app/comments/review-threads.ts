@@ -2,7 +2,7 @@
  * A note's threads as the cards and the text draw them (ADR-0113, req-830, req-831): where each points, how they
  * sort, and the marks of the open and of the settled ones. Pure; `ReviewDoc` holds the state.
  */
-import { isSuggestion, placesOf, type ReviewThread } from '../../../shared/review';
+import { isSuggestion, placesOf, wordingsOf, type ReviewThread } from '../../../shared/review';
 import type { ReviewMark } from '@markdown-surface/review-marks';
 import type { ThreadPlace } from './change-fit';
 
@@ -14,6 +14,11 @@ export interface PlacedThread extends ReviewThread {
   readonly places: readonly ThreadPlace[];
   /** The passage the card quotes: the selected text, else the text now at the anchor. */
   readonly quote: string;
+}
+
+/** Whether a thread is drawn in the text itself and has no card: an open proposal, or a question with answers, that nobody talked about. */
+export function drawnInText({ root, replies }: Pick<PlacedThread, 'root' | 'replies'>): boolean {
+  return !root.resolved && replies.length === 0 && (isSuggestion(root) || wordingsOf(root).length > 0);
 }
 
 /** Whether every place of a thread points into the text. */
@@ -36,12 +41,13 @@ export function openMarks(threads: readonly PlacedThread[]): ReviewMark[] {
     .filter((t) => !t.root.resolved && pointed(t.places))
     .flatMap((t): ReviewMark[] => {
       const first = t.places[0]!;
+      const shown = drawnInText(t) ? { inText: true } : {};
       if (!isSuggestion(t.root)) {
-        return [{ id: t.root.id, from: first.from!, to: first.to!, kind: 'comment', ...flag }];
+        return [{ id: t.root.id, from: first.from!, to: first.to!, kind: 'comment', ...flag, ...shown }];
       }
       return placesOf(t.root).map((place, i): ReviewMark => {
         const at = t.places[i]!;
-        return { id: t.root.id, from: at.from!, to: at.to!, kind: 'suggestion', proposed: place.proposed, insert: place.insertAfter, ...flag };
+        return { id: t.root.id, from: at.from!, to: at.to!, kind: 'suggestion', proposed: place.proposed, insert: place.insertAfter, ...flag, ...shown };
       });
     });
 }

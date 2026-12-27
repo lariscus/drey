@@ -144,10 +144,8 @@ describe('a full turn, in the order the thread drew it (req-943)', () => {
       { kind: 'result', id: 'c', content: 'Opened' },
     ];
     const w = modelChatWorld({ turns: [chatTurn('assistant', 'Reviewed.', { tool })] });
-    const line = drawn(w.entry('0.card0'));
-    expect(line.classList.contains('target-card-decided')).toBe(true);
-    // Review of req-943: its accessible name keeps the count and the note, then what a click does.
-    expect(line.getAttribute('aria-label')).toBe('1 comment on b · Open the note');
+    const line = drawn(w.entry('0.card0')).querySelector<HTMLElement>('.changed-note-open')!;
+    expect([line.textContent, line.title]).toEqual(['b.md1 comment', 'Open the note: work:notes/b.md']);
     line.click();
     await vi.waitFor(() => expect(w.calls.open).toEqual([['notes/b.md', undefined, { vaultId: 'work' }]]));
   });
