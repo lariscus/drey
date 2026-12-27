@@ -18,8 +18,8 @@ export type BrowserTabId = string;
 export const ASSISTANT_TAB = 'browser://assistant-';
 export const isAssistantTab = (tabId: BrowserTabId): boolean => tabId.startsWith(ASSISTANT_TAB);
 
-/** What the Assistant does in a tab of its own: it reads, it waits for the owner, or nothing. */
-export type AssistantTabState = 'reading' | 'waiting' | 'quiet';
+/** What the Assistant does in a tab of its own: it works, it waits for the owner in the page, it waits for his answer in the chat, or nothing. */
+export type AssistantTabState = 'reading' | 'waiting' | 'asking' | 'quiet';
 
 /** Renderer -> main (`assistant-tab`): the owner's press in the toolbar. */
 export interface BrowserAssistantArgs {

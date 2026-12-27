@@ -1027,7 +1027,7 @@ app-dock .tx-chat .tx-codeblock {
 
 /* Inside the turn's line the rows are chrome-sized, like the line itself (the board: 14, the time 12). */
 .tx-chat .tx-turn-body > .tx-step,
-.tx-chat .tx-turn-body > .tx-step-fold > summary > .tx-step {
+.tx-chat .tx-turn-body > .tx-step-fold > summary.tx-step {
   font-size: var(--fs-text);
   line-height: 20px;
 }

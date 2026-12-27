@@ -40,6 +40,8 @@ export class TabNetwork {
   constructor(
     private readonly check: SitesCheck,
     private readonly died: () => void,
+    /** Whether the page with this id must not post a form now. */
+    private readonly stopsForm: (page: number | undefined) => boolean = () => false,
   ) {}
 
   get isOpen(): boolean {
@@ -125,6 +127,10 @@ export class TabNetwork {
     store.setPermissionCheckHandler(() => false);
     store.on('will-download', (event) => event.preventDefault());
     store.webRequest.onBeforeRequest((request, answer) => {
+      if ((request.resourceType === 'mainFrame' || request.resourceType === 'subFrame') && request.method !== 'GET' && this.stopsForm(request.webContentsId)) {
+        answer({ cancel: true });
+        return;
+      }
       void this.mayAsk(request.url).then(
         (may) => answer({ cancel: !may }),
         () => answer({ cancel: true }),

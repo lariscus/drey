@@ -3,6 +3,7 @@ import {
   type ChatBuildMeta,
   type ChatNoteTurn,
   type ChatNoteView,
+  type ChatPageMeta,
   type ChatTurnUsage,
   MODEL_ACTION,
   type ModelTurn,
@@ -90,9 +91,20 @@ function cutLine(t: Translate, id: string, contextFull: boolean): ConversationCa
   return { id: `${id}.cut`, kind: 'card', text: '', line: true, icon: 'triangle-alert', title };
 }
 
+/** A page that was worked with is named once, as it stood at the end. */
+function latestOf(pages: readonly ChatPageMeta[]): readonly ChatPageMeta[] {
+  return pages.reduce<readonly ChatPageMeta[]>((kept, page) => {
+    const before = kept.at(-1);
+    if (page.via !== 'use' || page.state !== 'read' || before?.via === undefined || before.site !== page.site) {
+      return [...kept, page];
+    }
+    return [...kept.slice(0, -1), page];
+  }, []);
+}
+
 /** Which pages the answer read in a tab, and when: said by the program, for the model's own words prove nothing. */
 function sourceLines(t: Translate, { id, turn }: ModelTurn): ConversationCard[] {
-  return (turn.meta.pages ?? []).flatMap(({ state, at, title, site, own }, index) => {
+  return latestOf(turn.meta.pages ?? []).flatMap(({ state, at, title, site, own }, index) => {
     if (state !== 'read' || at === undefined) {
       return [];
     }

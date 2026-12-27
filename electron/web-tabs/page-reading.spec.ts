@@ -55,6 +55,24 @@ describe('PageReading', () => {
     expect(text).not.toContain('abc');
   });
 
+  it('takes one sentence for the answer to a form, and says what was typed and pressed before it', async () => {
+    const did = { filled: [{ label: 'Name', value: 'Robin' }], pressed: 'Reserve now' };
+    const w = world(NONE, { ...page('<body><p>Reserved.</p></body>'), did, controls: [{ id: 'c1', kind: 'button', label: 'Print' }] } as WebTabRead);
+    const text = await w.reading.use({ fill: [{ field: 'c4', value: 'Robin' }], press: 'c5' }, { chat: w.chat, searches: false });
+    expect(text).toMatch(/^Filled in: "Name" "Robin"\. Pressed: "Reserve now"\.\n\nRead in a tab: [^]*- c1 button "Print"[^]*Reserved\.$/);
+    expect(w.told.at(-1)).toMatchObject({ via: 'use', state: 'read', did });
+    expect(w.orders[0]).toMatchObject({ pass: null, controls: true, use: { fill: [{ control: 'c4', value: 'Robin' }], press: 'c5', free: null } });
+  });
+
+  it('says that he said no, and does not open a closed address to work with it', async () => {
+    const w = world(NONE, { kind: 'denied' });
+    expect(await w.reading.use({ press: 'c5' }, { chat: w.chat, searches: true })).toMatch(/^Error: the owner said no\. Nothing was typed/);
+    expect(w.told.at(-1)?.state).toBe('denied');
+    const shut = world(NONE, page(LONG), { closed: 'ferries' });
+    expect(await shut.reading.open({ url: URL_ASKED }, undefined, shut.chat)).toMatch(/^Error: .* is closed$/);
+    expect(shut.reader.read).not.toHaveBeenCalled();
+  });
+
   it('says that an address showed no page', async () => {
     expect(await world(NONE, { kind: 'failed', reason: 'no-page' }).fetch()).toMatch(/^Error: [^]*no page/);
   });

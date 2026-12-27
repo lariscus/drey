@@ -14,6 +14,7 @@ function reading(facts: PageFacts[], options: { asked?: boolean; signedIn?: stri
   const used: string[] = [];
   const page = {
     visits: 1,
+    forms: { wasHeld: false, hold: () => undefined },
     contents: { getURL: () => 'https://ferries.example/fares', getTitle: () => 'Norderwiek Ferries', stop: vi.fn() },
     load: vi.fn(async (): Promise<'loaded' | 'late' | { failed: string }> => 'loaded'),
     take: vi.fn(async () => undefined),
@@ -28,6 +29,8 @@ function reading(facts: PageFacts[], options: { asked?: boolean; signedIn?: stri
   const made = new Reading(page as never, order, {
     state: (state) => void states.push(state),
     free: async () => undefined,
+    closed: async () => null,
+    isHis: async (address) => signedIn.has(address),
     mustAsk: async (address) => signedIn.has(address),
     allow: async (address) => void signedIn.delete(address),
     used: async (address) => void used.push(address),

@@ -404,6 +404,7 @@ function normalizeTools(raw: unknown, mcp: McpConfig): ToolsConfig {
     webFetch: {
       enabled: bool(group('webFetch')['enabled'], fallback.webFetch.enabled),
       approval: group('webFetch')['approval'] === 'allow' ? 'allow' : 'ask',
+      searchForms: bool(group('webFetch')['searchForms'], fallback.webFetch.searchForms),
     },
     webSearch: normalizeWebSearch(source['webSearch'], fallback.webSearch),
     servers: normalizeMcpServers(source['servers']),

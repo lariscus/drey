@@ -100,6 +100,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0185](09_architecture_decisions/0185-a-pause-sends-in-a-conversation-by-voice.md) | In a conversation by voice a plugin sends what stands in the message field, and never answers a card | Proposed |
 | [0186](09_architecture_decisions/0186-the-assistant-may-send-a-model-a-picture.md) | The Assistant may send a model a picture, drawn anew by a window of its own | Proposed |
 | [0187](09_architecture_decisions/0187-one-voice-for-both-languages-runs-in-a-program-of-dreys-own.md) | One voice reads German and English with a program of Drey's own, over pipes and on the graphics card | Proposed |
+| [0189](09_architecture_decisions/0189-the-assistant-works-with-a-page-only-after-a-yes-to-what-it-would-send.md) | The Assistant works with a page only after a yes to what it would send, except search forms where the owner allowed them | Proposed |
 | [0191](09_architecture_decisions/0191-a-note-about-an-element-may-go-into-the-open-chat.md) | A note about an element of a web page may go into the open chat | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the

@@ -1185,11 +1185,22 @@ page asks, then press **Continue**. **Go on without it** leaves the page out. If
 you click or type in the page while the Assistant reads, it stops and waits for
 you. Under the answer stands which page was read, and when.
 
+**Forms.** The Assistant can fill in a form and press a button, for example to
+reserve a place. Before it types the first letter, a card shows every field, what
+would stand in it, and the button. *Also sent* names what the form sends unseen,
+*Goes to* another site it is sent to. **Allow once** does exactly that, **Deny** does
+nothing. If the page changes meanwhile, you are asked again. Passwords, codes and
+payment details you type yourself.
+
+With Settings → Assistant → **Search forms without asking** it uses a search form
+on its own, three times for each message of yours: dates, numbers, choices and
+search words you wrote. Everything else is still asked, and so is a search on a site where you may be signed in.
+
 These tabs know none of your sign-ins from other browser tabs, and pages in them
 do not reach your computer or the network it is in. A sign-in you do there stays
 until you press **Clear**, in Settings under *Web fetch*, which closes the tabs
 and forgets what sites stored there. Before another chat uses a site where you
-typed or pressed **Continue**, it asks you once. A site that wants the sign-in in
+typed or pressed something, it asks you once. A site that wants the sign-in in
 a window of the browser itself cannot be opened there. Behind a company proxy
 these tabs stay empty and say so.
 

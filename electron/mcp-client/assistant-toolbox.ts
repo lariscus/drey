@@ -6,10 +6,11 @@ import type { WebTabChat } from '../../shared/plugin-api/web-tabs';
 import { i18n } from '../../shared/i18n';
 import { type McpClientManager, serverIdOfTool } from './mcp-client-manager';
 import { OWN_TABS_SOURCE, raceSignal } from '../../shared/vault-tools';
-import { readsOwnTabs, WEB_TABS_LIST_TOOL_NAME } from '../../shared/web-tab-tools';
+import { readsOwnTabs, WEB_PAGE_OPEN_TOOL_NAME, WEB_PAGE_USE_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../shared/web-tab-tools';
 import { WEB_FETCH_SPEC, WEB_FETCH_TOOL_NAME, WEB_SEARCH_SPEC, WEB_SEARCH_TOOL_NAME, parseFetchUrl, runWebSearch, withPdf } from '../../packages/web-tools/src/index';
 import type { KnownAddresses } from '../web-tabs/known-addresses';
 import { OWN_TABS_SPECS, type OwnTabs } from '../web-tabs/own-tabs';
+import { PAGE_TOOLS_SPECS } from '../web-tabs/page-tools';
 import { type PageReading, WEB_NEEDS_YOU_SPEC, WEB_NEEDS_YOU_TOOL_NAME } from '../web-tabs/page-reading';
 
 /**
@@ -32,9 +33,12 @@ const NOT_KNOWN =
   "Error: this conversation read one of the owner's own tabs. Since then web_fetch opens only an address from a search result, a link on a page it opened, for which the owner is asked, or an " +
   'address the owner wrote, exactly as it stands there. This one is none of them, so nothing was opened. Search for the page, or ask the owner for its address.';
 
+/** The tools of *Web fetch*. */
+const PAGE_TOOLS: ReadonlySet<string> = new Set([WEB_FETCH_TOOL_NAME, WEB_NEEDS_YOU_TOOL_NAME, WEB_PAGE_OPEN_TOOL_NAME, WEB_PAGE_USE_TOOL_NAME]);
+
 /** The pages of the web a call may reach: those it opens, and those the owner has open. */
 export interface WebPages {
-  readonly pages: Pick<PageReading, 'fetch' | 'askOwner' | 'hasTabs'>;
+  readonly pages: Pick<PageReading, 'fetch' | 'open' | 'use' | 'askOwner' | 'hasTabs'>;
   readonly own: Pick<OwnTabs, 'list' | 'read'>;
   readonly known: Pick<KnownAddresses, 'addFound' | 'standing'>;
 }
@@ -76,14 +80,14 @@ export class AssistantToolbox {
       // would answer every call with the same error.
       ...(webSearchReady(tools.webSearch) ? [WEB_SEARCH_SPEC] : []),
       ...(tools.webFetch.enabled ? [withPdf(WEB_FETCH_SPEC)] : []),
-      ...(tools.webFetch.enabled && inTabs ? [WEB_NEEDS_YOU_SPEC, ...(ownTabs ? OWN_TABS_SPECS : [])] : []),
+      ...(tools.webFetch.enabled && inTabs ? [WEB_NEEDS_YOU_SPEC, ...PAGE_TOOLS_SPECS, ...(ownTabs ? OWN_TABS_SPECS : [])] : []),
       ...this.clients.toolSpecs(),
     ];
   }
 
   owns(name: string): boolean {
     return (
-      name === WEB_SEARCH_TOOL_NAME || name === WEB_FETCH_TOOL_NAME || name === WEB_NEEDS_YOU_TOOL_NAME || readsOwnTabs(name) || serverIdOfTool(name) !== null
+      name === WEB_SEARCH_TOOL_NAME || PAGE_TOOLS.has(name) || readsOwnTabs(name) || serverIdOfTool(name) !== null
     );
   }
 
@@ -149,7 +153,7 @@ export class AssistantToolbox {
       return text;
     }
 
-    if (name === WEB_FETCH_TOOL_NAME || name === WEB_NEEDS_YOU_TOOL_NAME) {
+    if (PAGE_TOOLS.has(name)) {
       if (!tools.webFetch.enabled) {
         return 'Error: web_fetch is turned off.';
       }
@@ -158,6 +162,11 @@ export class AssistantToolbox {
         sent('web');
         return this.web.pages.askOwner(chat, signal);
       }
+      if (name === WEB_PAGE_USE_TOOL_NAME) {
+        // The question stands beside the page. Once the conversation read a tab of his, there is always one.
+        sent('web');
+        return this.web.pages.use(args, { chat, signal, searches: tools.webFetch.searchForms && !readTabs });
+      }
       const url = parseFetchUrl(args['url']);
       const standing = !readTabs || !(url instanceof URL) ? 'open' : chat === undefined ? 'unknown' : this.web.known.standing(chat.chat, url.href, chat.typed());
       if (standing === 'unknown') {
@@ -165,12 +174,13 @@ export class AssistantToolbox {
       }
       if (
         (standing === 'linked' || tools.webFetch.approval === 'ask') &&
-        !(await this.asked({ source: 'web', sourceName: 'Web fetch', tool: WEB_FETCH_TOOL_NAME, args, ...(standing === 'linked' ? { once: true, opens: String(url) } : {}) }, signal))
+        !(await this.asked({ source: 'web', sourceName: 'Web fetch', tool: name, args, ...(standing === 'linked' ? { once: true, opens: String(url) } : {}) }, signal))
       ) {
         return 'The user declined this call.';
       }
       sent(siteOf(args['url']));
-      return this.web.pages.fetch(standing === 'linked' ? { ...args, url: String(url) } : args, signal, chat);
+      const opened = standing === 'linked' ? { ...args, url: String(url) } : args;
+      return name === WEB_PAGE_OPEN_TOOL_NAME ? this.web.pages.open(opened, signal, chat) : this.web.pages.fetch(opened, signal, chat);
     }
 
     const serverId = serverIdOfTool(name);

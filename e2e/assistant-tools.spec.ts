@@ -338,7 +338,7 @@ test.describe('Assistant tool loop', () => {
         // tools — and the test below can see that none of them is a vault tool.
         tasks: { enabled: true },
         templates: { enabled: false, write: 'auto' },
-        webFetch: { enabled: false, approval: 'ask' },
+        webFetch: { enabled: false, approval: 'ask', searchForms: false },
         // A SearXNG "instance" served by the mock below: the search runs
         // for real, against this machine only.
         webSearch: {

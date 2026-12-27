@@ -31,7 +31,7 @@ This page opens the block *Browser* of [Drey](../../../README.md#5-building-bloc
 |---|---|---|
 | Tab kind `browser` | Shell | Draw, restore and close browser tabs |
 | Command `browser.new`, File menu row, rail item | Owner | Open a new tab (`Mod+Shift+B`) |
-| `WebTabReader`, registered with `ctx.webTabs` | `PageReading` and `OwnTabs` of the core | Read a page in a tab of the Assistant's; list and read the tabs the owner has open |
+| `WebTabReader`, registered with `ctx.webTabs` | `PageReading` and `OwnTabs` of the core | Read a page in a tab of the Assistant's and work with its form; list and read the tabs the owner has open |
 
 **Uses**
 
@@ -76,11 +76,13 @@ They say which addresses a tab may load: `http`, `https` and `about:` pages, and
 
 ### `PointingSession`: the element he picks
 
-It takes mouse and keys before the page gets them, and asks the page which element is there. It ends by itself. `readPicked` reads the answer as data of a stranger, and `pictureOf` cuts out the picture and paints over every form field. `closedPlaces` asks the debugger protocol where components stand that hide their inside from every script; it is used for nothing else. `holdMouse` keeps the page from a click that was still meant for Drey. The two scripts it runs in the page lie in `plugins/browser/page/`, and the build makes one file of each: `pointing.ts` for an isolated world, `hints.ts` for the page's own. A new detail of an element belongs in `describe` and in `readPicked`; without the second it is dropped.
+It takes mouse and keys before the page gets them, and asks the page which element is there. It ends by itself. `readPicked` reads the answer as data of a stranger, and `pictureOf` cuts out the picture and paints over every form field. `closedPlaces` asks the debugger protocol where components stand that hide their inside from every script; it is used for nothing else. `holdMouse` keeps the page from a click that was still meant for Drey. The two scripts for pointing lie in `plugins/browser/page/`, and the build makes one file of each: `pointing.ts` for an isolated world, `hints.ts` for the page's own. A new detail of an element belongs in `describe` and in `readPicked`; without the second it is dropped.
 
 ### The Assistant's tabs
 
 `AssistantTabs` holds the tabs in which the Assistant reads: which conversation reads in which one, and which of them the owner uses by now. Three stay open at most that he did not touch. `Reading` is the work on one page: load, wait until the page has built itself, look whether it needs the owner (`needOf`), take the text. `TabPage` is the page as `Reading` sees it, and `PageDriver` attaches playwright-core to it, only while the Assistant works. A new sign that a page wants a person belongs in `needOf`; a new action on a page belongs in `PageDriver`, which knows nothing of whose tab it is.
+
+When the Assistant works with a page, `useControls` keeps the order: list the fields and buttons, ask the owner, compare, type, press. What may go without a question is decided in `form-rule.ts` alone (`isSearch`). `PageUse` does the single steps through `page/using.ts`, a third script in the page, which gives each field and button a name and lets a press reach only the button that was meant.
 
 `TabNetwork` owns the store of these tabs and its only way out, the `NetworkGate`, a proxy on this computer. `BrowserViewManager` hears of both only as a `TabStore`. In the window, `createAssistantBar` draws the sign, *Continue* and *Stop*.
 
@@ -145,6 +147,30 @@ sequenceDiagram
     A-->>C: title, address, text
 ```
 
+### The Assistant works with a page
+
+```mermaid
+sequenceDiagram
+    participant C as PageReading, core
+    participant U as useControls
+    participant P as Page
+    participant O as Owner
+    C->>U: these values, this button
+    U->>P: which fields and buttons?
+    U->>U: may this go out unasked?
+    opt it may not
+        U->>P: outline the button
+        U->>O: card with the whole form
+        O-->>U: Allow once
+        U->>P: which fields and buttons now?
+        Note over U: anything different: nothing is done
+    end
+    U->>P: type
+    U->>P: does the form hold just that?
+    U->>P: press
+    P-->>C: the page as it is then
+```
+
 While the owner is asked, nothing of Drey is attached to the page. Pointing and the Assistant's work exclude each other in a tab: the one that comes later waits or is refused.
 
 ### Pointing at an element
@@ -201,6 +227,16 @@ If the page goes elsewhere, loads again, crashes or closes before the click, the
 **How:** The store of the tabs has the gate as its proxy, also for this computer's own names, and otherwise a proxy that does not exist. The gate listens on `127.0.0.1` only while a tab is open, and answers only who knows the password of this start. The question before a request (`webRequest`) is the second layer.
 
 **Held by:** `network-gate.spec.ts`, `site-gate.spec.ts`, and `e2e/assistant-tab-network.spec.ts` with a hostile page over http and https and with a gate that dies.
+
+##### INV-BROWSER-06 Nothing is typed or pressed in a page that the owner did not allow
+
+**The rule:** Before the first letter he sees the whole form, what it sends besides, the button and the site it goes to. What cannot be shown in full is not done. What is done after his yes is that and nothing else. A password, a code or a payment detail is never typed. Without a question goes only what is certainly a search, and only where he switched that on.
+
+**Why:** Many pages send each letter at once, a form can book and pay, and a page can change while he reads the question.
+
+**How:** `planOf` refuses secret fields, a field named twice and what the card cannot show. `isSame` compares the page after the yes with the one before, `isFilled` the form and its hidden values right before the press. The page's `Guard` swallows a press that would reach another element, and frames take none. `isSearch` judges from the page, never from what the model says about it, and `UnaskedCount` allows three searches for each message of his. `PostedForms` stops a form that is posted by a press nobody was asked about. *Continue* in the toolbar does not count as a yes.
+
+**Held by:** `form-rule.spec.ts`, `page-use.spec.ts`, `using.spec.ts` beside them and in `page/`, `unasked-searches.spec.ts`, and `e2e/assistant-uses-page.spec.ts` with a page that changes its button, slides another one or a frame under the mouse and posts what looks like a search.
 
 ##### INV-BROWSER-05 A blocked site is never read
 
@@ -261,6 +297,8 @@ A crashed page process takes only the page with it. The tab says so and offers *
 
 **The Assistant reads in tabs of its own, and they reach the web only through a gate.** Its pages see none of the owner's sign-ins, and none of his network. The price is a proxy inside Drey, and that these tabs stay empty behind a company proxy. ([ADR-0177](../../../../09_architecture_decisions/0177-the-assistant-reads-a-page-in-a-tab-of-its-own.md))
 
+**The Assistant fills in and presses only after a yes to the whole form, and searches alone if the owner switched that on.** He sees what would be sent before a letter reaches the page. The price is one question for each form. ([ADR-0189](../../../../09_architecture_decisions/0189-the-assistant-works-with-a-page-only-after-a-yes-to-what-it-would-send.md))
+
 **The Assistant reads the owner's own tabs without a question, except the sites on his list.** He asks and gets an answer. The price is that a site he forgot to enter can be read. ([ADR-0183](../../../../09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md))
 
 ## Risks and technical debt
@@ -271,5 +309,6 @@ A crashed page process takes only the page with it. The tab says so and offers *
 - There is no button for the search in a page, only `Ctrl+F`.
 - An address in the owner's own network without a scheme, such as `192.168.1.5`, gets `https://`. If the device answers there without a secure connection, the tab says so and suggests `http://`. If nothing answers at the port for secure connections, as with many devices, the tab says that the connection was refused or timed out, and suggests `http://` for a private IPv4 address and for names ending in `.local`, `.lan`, `.home.arpa` or `.internal`, not for other names.
 - The sign-ins of the owner's own tabs cannot be cleared from within Drey.
+- Whether a field is for a password or a payment is known by its kind and its words, in English and German. One that is named otherwise is not refused, but it stands on the card.
 - Whether a page wants a person is known by the address of a check, a password field and the server's answer. An unknown check is read as an ordinary page, and the model has to notice it.
 - `BrowserViewManager` is over the limit of 300 lines per file.
