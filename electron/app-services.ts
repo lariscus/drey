@@ -257,6 +257,13 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     getTaskProvider: () => pluginHost?.getTaskQueryProvider() ?? null,
     getConfig: () => appConfig.get(),
     closing: () => pluginHost?.closing ?? false,
+    dayNotes: {
+      home: () => {
+        const home = workspaces.dailyNotesHome();
+        return home === null ? null : { vaultId: home.vaultId, dir: home.daily };
+      },
+      elsewhere: (at) => workspaces.dayNoteElsewhere(at),
+    },
     confirmWrite: ({ creates, ...request }) =>
       askForCaller((named) => deps.mcpWriteBridge.requestConfirmation({ ...request, ...(creates === true ? { mode: 'create' as const } : {}), ...named })),
     // A move or a delete has no diff to show: the approval dialog asks,

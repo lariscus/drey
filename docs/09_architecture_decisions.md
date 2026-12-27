@@ -89,6 +89,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0166](09_architecture_decisions/0166-the-architect-gets-lessons-through-one-named-block.md) | The architect and the reviewers of a concept get lessons through one named block | Proposed |
 | [0174](09_architecture_decisions/0174-a-requested-change-is-written-at-once.md) | A change the user asks for is written at once, and what a model finds by itself is proposed | Proposed |
 | [0175](09_architecture_decisions/0175-guides-a-model-reads-when-it-needs-them.md) | What a model should know of Drey and its plugins stands in guides it reads when it needs them | Proposed |
+| [0178](09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md) | Drey fetches the speech program and its voices from a list it ships, when the user presses Install | Proposed |
 | [0180](09_architecture_decisions/0180-a-pdf-is-read-by-a-locked-down-program.md) | The text of a PDF is read by a locked-down program of its own | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the

@@ -1,7 +1,13 @@
 /** What the two sides of the plugin tell each other (`ctx.ipc` / `api.backend`). */
 
+import type { SpokenLanguage } from './spoken-words';
+
 /** Why nothing can be spoken now; each has its sentence in the catalog (`voice.fault.<fault>`). */
 export type VoiceFault =
+  | 'no_voice'
+  | 'program_blocked'
+  | 'program_changed'
+  | 'program_missing'
   | 'no_program'
   | 'program_gone'
   | 'program_wrong'
@@ -12,21 +18,11 @@ export type VoiceFault =
   | 'model_remote'
   | 'model_no_voice';
 
-export interface VoiceSetup {
-  readonly program: string | null;
-  readonly model: string | null;
-  /** The voices found beside the model, and the one that speaks. */
-  readonly voices: readonly string[];
-  readonly voice: string | null;
-  /** One of {@link SPEEDS}. */
-  readonly speed: number;
-  /** null = ready to speak. */
-  readonly fault: VoiceFault | null;
-}
-
 export interface SpeakRequest {
   readonly id: number;
   readonly text: string;
+  /** The language of the answer: it decides which voice reads it. */
+  readonly language: SpokenLanguage;
 }
 
 /** How a sentence ended; `failed`: the program could not say it, `words` in its own words, for the user. */

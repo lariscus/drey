@@ -1,6 +1,6 @@
 import type { EditorView } from '@codemirror/view';
 import { renderedRows, tableFromOf } from '../live-preview/table-cell-dom';
-import { placeExtents } from './margin';
+import { placeExtents } from './extents';
 
 /**
  * Old text comes in and goes away above and in what he reads. The block at the top of the window stays where it is:

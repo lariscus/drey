@@ -44,6 +44,7 @@ import { editToolsFor, VAULT_PROPOSE } from './edit-defs';
 import { COMMENT_WRITE_TOOLS, forDocuments, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE, VAULT_COMMENTS } from './comment-defs';
 import { commentTool } from './comment-store';
 import type { CommentCall } from './comments';
+import { atDayNote, withDayNotes } from './day-notes';
 import { vaultList } from './list';
 import { vaultRead } from './read';
 import { travelTest } from './move-travel';
@@ -120,7 +121,8 @@ export class VaultTools {
       ...(include.tasks ? [TASKS_LIST] : []),
     ]
       .filter((tool) => !excluded.has(tool.name))
-      .map((tool) => this.told(tool));
+      .map((tool) => this.told(tool))
+      .map((tool) => withDayNotes(tool, this.deps.dayNotes, scope));
   }
 
   /** A tool with what it does besides on this host. */
@@ -245,7 +247,7 @@ export class VaultTools {
       origin: write.origin,
     };
     try {
-      return bound(await this.run(name, args, { write, comments, options }), scope);
+      return bound(await atDayNote(deps, scope, { name, args }, (placed) => this.run(name, placed, { write, comments, options })), scope);
     } catch (err) {
       // A cancellation is the user's, not the model's, and must not
       // become an `Error:` result that keeps the loop running.

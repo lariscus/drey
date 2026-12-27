@@ -11,6 +11,7 @@ import { ToastService } from '../states';
 import { CommentOutbox } from './comment-outbox.service';
 import { CommentRevisers } from './comment-revisers.service';
 import { CommentsService } from './comments.service';
+import { ProposalsService } from './proposals';
 import { ReviewBridge } from './review-bridge.fixture';
 import { SuggestionsService } from './suggestions.service';
 
@@ -57,6 +58,13 @@ describe('the window beside other writers of a comments file', () => {
     });
     svc = TestBed.inject(CommentsService);
     suggestions = TestBed.inject(SuggestionsService);
+    TestBed.inject(ProposalsService);
+    // Main writes into the open tab, which is saved with it.
+    bridge.accept = ({ before, edits }) => {
+      view.dispatch({ changes: edits.map((edit) => ({ ...edit })) });
+      openDocs.update(([one]) => [{ ...one!, bufferContent: view.state.doc.toString(), savedContent: before }]);
+      return { kind: 'done', unsaved: true };
+    };
     view = new EditorView({ state: EditorState.create({ doc: BUFFER, extensions: reviewMarksField }) });
     svc.attach(view, () => KEY);
     await svc.load(KEY);
@@ -108,6 +116,7 @@ describe('the window beside other writers of a comments file', () => {
     expect(inFile().get('s1')?.resolved).toBe(false);
     bridge.failure = null;
     const text = view.state.doc.toString();
+    expect(text).toContain('Three owners');
     openDocs.set([{ ...doc, bufferContent: text, savedContent: text }]);
     TestBed.tick();
     await vi.waitFor(() => expect(inFile().get('s1')?.x_drey_outcome).toBe('accepted'));
@@ -174,19 +183,27 @@ describe('the window beside other writers of a comments file', () => {
       x_drey_places: [{ line: 5, end_line: 5, start_column: 0, end_column: 10, selected_text: 'Two owners', x_drey_proposed: 'Three owners' }],
     });
 
-    it('is not accepted: the note keeps its text, he is told, and the next Accept takes the form he sees now', async () => {
+    it('is not accepted there: only the place that still says the same goes in, and he is told', async () => {
       bridge.elsewhere(PATH, (sidecar) => sidecar.add(two));
       await svc.latest(KEY);
+      TestBed.tick();
       // She takes one of its places back: the change keeps its id.
       bridge.elsewhere(PATH, (sidecar) => sidecar.update('s1', { x_drey_places: null }));
       await suggestions.accept(['s1'], KEY);
-      expect(view.state.doc.toString()).toBe(BUFFER);
-      expect(inFile().get('s1')?.resolved).toBe(false);
-      expect(toast).toHaveBeenCalledExactlyOnceWith({ text: expect.stringContaining('not accepted'), kind: 'error' });
-      expect(svc.loadedFor(KEY)!.placesOf('s1')).toHaveLength(1);
-      await suggestions.accept(['s1'], KEY);
       expect(view.state.doc.toString()).toBe(BUFFER.replace('One goal', 'One aim'));
+      expect(toast).toHaveBeenCalledExactlyOnceWith({ text: expect.stringContaining('not accepted'), kind: 'error' });
       expect(inFile().get('s1')?.x_drey_outcome).toBe('accepted');
+    });
+
+    it('with another text by now is not accepted at all until he has seen it', async () => {
+      bridge.elsewhere(PATH, (sidecar) => sidecar.add(proposal('s1')));
+      await svc.latest(KEY);
+      TestBed.tick();
+      bridge.elsewhere(PATH, (sidecar) => sidecar.update('s1', { x_drey_proposed: 'No owners' }));
+      await suggestions.accept(['s1'], KEY);
+      expect([view.state.doc.toString(), inFile().get('s1')?.resolved]).toEqual([BUFFER, false]);
+      await suggestions.accept(['s1'], KEY);
+      expect(view.state.doc.toString()).toBe(BUFFER.replace('Two owners', 'No owners'));
     });
 
     it('does not hold back the others of Accept all', async () => {

@@ -48,3 +48,25 @@ export function dailyDateFromPath(
   const flat = new RegExp(`^${root}/(\\d{4}-\\d{2}-\\d{2})\\.md$`);
   return nested.exec(normalised)?.[1] ?? flat.exec(normalised)?.[1] ?? null;
 }
+
+/** The day a note below `dir` is named after, however its folders are nested and written; null for any other path. */
+export function dayNamedIn(relPath: string, dir: string = DEFAULT_DAILY_DIR): string | null {
+  const root = `${dir}/`.toLowerCase();
+  const path = relPath.replace(/\\/g, '/');
+  return path.toLowerCase().startsWith(root) ? (/\/(\d{4}-\d{2}-\d{2})\.md$/i.exec(path)?.[1] ?? null) : null;
+}
+
+/** A folder of daily notes: the vault it lies in and its path there. */
+export interface DailyFolder {
+  readonly vaultId: string;
+  readonly dir: string;
+}
+
+/**
+ * Where the note of a day goes that `path` names in the daily folder of a project, `own`, while new ones go to `home`
+ * (ADR-0149); null when `path` names none, or the project is that place itself.
+ */
+export function dayNoteInstead(path: string, own: DailyFolder, home: DailyFolder | null): { readonly vaultId: string; readonly path: string } | null {
+  const day = home === null || home.vaultId === own.vaultId ? null : dayNamedIn(path, own.dir);
+  return day === null ? null : { vaultId: home!.vaultId, path: dailyPathFor(day, home!.dir) };
+}

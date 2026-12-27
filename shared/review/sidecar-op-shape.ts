@@ -12,9 +12,18 @@ const isText = (value: unknown): value is string => typeof value === 'string';
 const isWhole = (value: unknown): boolean => typeof value === 'number' && Number.isInteger(value);
 const OUTCOMES: readonly unknown[] = ['accepted', 'rejected', 'superseded'];
 const REQUIRED = new Set(['author', 'timestamp', 'text']);
+const LISTS = new Set(['x_drey_places', 'x_drey_wordings']);
 
 function isPlace(value: unknown): boolean {
-  return isRecord(value) && isText(value['x_drey_proposed']) && Object.entries(value).every(([key, field]) => key !== 'x_drey_places' && fits(key, field));
+  return isRecord(value) && isText(value['x_drey_proposed']) && Object.entries(value).every(([key, field]) => !LISTS.has(key) && fits(key, field));
+}
+
+function isWording(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const { label, ...place } = value;
+  return isText(label) && isPlace(place);
 }
 
 /** Whether `value` can stand in the comment field `key`; an unknown field fits nothing. */
@@ -35,6 +44,8 @@ function fits(key: string, value: unknown): boolean {
       return OUTCOMES.includes(value);
     case 'x_drey_places':
       return Array.isArray(value) && value.every(isPlace);
+    case 'x_drey_wordings':
+      return Array.isArray(value) && value.every(isWording);
     default:
       return false;
   }

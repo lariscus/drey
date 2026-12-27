@@ -12,6 +12,7 @@ import type { PdfReader } from '../pdf-text';
 import type { SectionSearchProvider, TaskQueryProvider } from '../plugin-api';
 import type { VaultAccess } from './access';
 import type { ClosedToTools } from './closed';
+import type { DayNotes } from './day-notes';
 import type { HeldSpan } from '../review';
 import type { StepWrite } from '../change-steps';
 import type { GivenTexts } from './given';
@@ -196,6 +197,8 @@ export interface VaultToolDeps {
   mayAsk?: () => boolean;
   /** Whether Drey quits: then every changing tool is refused, because what guards the files goes too. */
   closing?: () => boolean;
+  /** Where daily notes are kept while a notes folder is chosen (ADR-0149). Absent (Drey Service): a day's note lies where the call says. */
+  dayNotes?: DayNotes;
   /** SDK 1.222: what a plugin closes to tools; absent: nothing. */
   closedToTools?: ClosedToTools;
   /** A rename that keeps links intact (ADR-0059); `mayTravel` decides which attachments go along with a moved note. */

@@ -7,7 +7,7 @@
  * `PluginHost.buildContext`.
  */
 import type { MainPluginContext, MarkdownListOptions, Unsubscribe, VaultChangeEvent } from '../../shared/plugin-api';
-import { canCarryReview, companionSignature, countThreadsAwaiting, MrsfSidecar } from '../../shared/review';
+import { canCarryReview, companionSignature, countThreadsAwaiting, MrsfSidecar, waitingProposals } from '../../shared/review';
 import { NoteSweeper } from '../note-sweeper';
 import { i18n } from '../../shared/i18n';
 import { perfTrace } from '../perf-trace';
@@ -195,6 +195,8 @@ export function buildVaultContext(
       const read = MrsfSidecar.parse(text);
       return read.ok ? countThreadsAwaiting(read.sidecar.comments(), companionSignature(i18n.names()['pia'])) : 0;
     },
+    waitingProposals: async (p, { vaultId, text }) =>
+      canCarryReview(p) ? waitingProposals(await vaultManager.readReviewSidecar(p, vaultId).catch(() => null), text.replace(/\r\n/g, '\n')) : null,
     resolveAssetPath: (p, opts) => vaultManager.resolveAssetPath(p, opts?.vaultId),
     onChanged,
     // The plugin-managed flag (SDK 1.32): the label is the manifest name,
