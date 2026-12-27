@@ -1,11 +1,11 @@
 /** The installation of the voice for both languages, over a server and a program of the spec. */
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BothComputer, card, type BothComputerSetUp } from '../../../../test-support/both-computer';
-import { cutAfter, reset, VoiceHosts } from '../../../../test-support/voice-hosts';
+import { cutAfter, reset, sha256, VoiceHosts } from '../../../../test-support/voice-hosts';
 import { mayFetch } from '../../../../shared/node/file-loader';
 import { ANNA, BOTH_LIST, LICENCES, offers, PROGRAM } from './both-list';
 
@@ -199,6 +199,15 @@ it('loads a model again that is not the listed one, when the program did not sta
   expect([await computer.both.install(), hosts.asked.map((one) => one.path)]).toEqual(['installed', ['/github.com/drey-voice.tar.gz', '/huggingface.co/codec']]);
 });
 
+it('lists every file of the archive, and Anna as she lies here', async () => {
+  const { entries } = BOTH_LIST.program;
+  expect(entries.map(({ name }) => name).sort()).toEqual([PROGRAM, ANNA, ...LICENCES].sort());
+  for (const file of [ANNA, 'LICENSE-anna.txt']) {
+    const data = await readFile(path.join(__dirname, '../../native', file));
+    expect(entries.find(({ name }) => name === file)).toMatchObject({ bytes: data.length, sha256: sha256(data) });
+  }
+});
+
 it('is offered with every file complete, or not at all', async () => {
   const { program, talker, codec, hosts: allowed } = BOTH_LIST;
   if (!offers(BOTH_LIST)) {
@@ -208,8 +217,7 @@ it('is offered with every file complete, or not at all', async () => {
     return;
   }
   const none = createHash('sha256').digest('hex');
-  for (const { url, bytes, sha256 } of [program, talker, codec]) {
-    expect([mayFetch(url, allowed), /\/releases\/download\/|\/resolve\/[0-9a-f]{40}\//.test(url), bytes > 0, /^[0-9a-f]{64}$/.test(sha256), sha256 !== none], url).toEqual([true, true, true, true, true]);
+  for (const { url, bytes, sha256: sum } of [program, talker, codec]) {
+    expect([mayFetch(url, allowed), /\/releases\/download\/|\/resolve\/[0-9a-f]{40}\//.test(url), bytes > 0, /^[0-9a-f]{64}$/.test(sum), sum !== none], url).toEqual([true, true, true, true, true]);
   }
-  expect(program.entries.map(({ name }) => name).sort()).toEqual([PROGRAM, ANNA, ...LICENCES].sort());
 });
