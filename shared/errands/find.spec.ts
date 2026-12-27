@@ -115,6 +115,8 @@ describe('findErrands', () => {
     ['<span>!fennek trag ein</span>', '<span>|</span>'],
     ['!fennek trag ein ^block-1', '| ^block-1'],
     ['# !fennek trag ein #', '# | #'],
+    ['1) Reise (siehe !fennek trag ein), dann', '1) Reise (siehe |), dann'],
+    ['Reise (kurz) !fennek trag ein', 'Reise (kurz) |'],
   ])('ends before what closes something opened before it, or a comment: %s', (text, kept) => {
     const [errand] = findErrands(text, NAMES);
     expect(text.slice(0, errand!.from) + '|' + text.slice(errand!.to)).toBe(kept);

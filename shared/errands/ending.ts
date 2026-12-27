@@ -53,13 +53,22 @@ function highlightEnd(text: string, { from, wordsFrom, lineStart }: Opening): nu
   return end < 0 ? Number.POSITIVE_INFINITY : end;
 }
 
-/** The end of the line or of the table's cell, or before it what closes: a parenthesis right before the `!`, or a mark. */
+/** Whether a parenthesis before the errand is still open where it stands. */
+function inParentheses(text: string, from: number, to: number): boolean {
+  let depth = 0;
+  for (let at = from; at < to; at++) {
+    depth = Math.max(0, depth + (text[at] === '(' ? 1 : text[at] === ')' ? -1 : 0));
+  }
+  return depth > 0;
+}
+
+/** The end of the line or of the table's cell, or before it what closes: a parenthesis opened before the `!`, or a mark. */
 export function endOf(text: string, at: Opening): number {
-  const { from, wordsFrom, lineEnd, cell } = at;
+  const { from, wordsFrom, lineStart, lineEnd, cell } = at;
   const last = Math.min(lineEnd, cell?.to ?? lineEnd);
   const anchor = ANCHOR.exec(text.slice(wordsFrom, last));
   const end = Math.min(anchor === null ? last : wordsFrom + anchor.index, closing(at), firstTag(at), highlightEnd(text, at));
-  if (text[from - 1] !== '(') {
+  if (!inParentheses(text, cell?.from ?? lineStart, from)) {
     return end;
   }
   let depth = 1;
