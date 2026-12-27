@@ -10,6 +10,8 @@ export interface WebPictureQuestion {
   /** Only what the page itself says. */
   readonly author?: string;
   readonly licence?: string;
+  /** The day it was fetched, as the note names it. */
+  readonly fetched: string;
   /** The note, and the heading in it; without one it goes to the end. */
   readonly note: string;
   readonly heading?: string;

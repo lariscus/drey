@@ -2,11 +2,11 @@
  * One change of `vault_edit` / `vault_write` (ADR-0071): refuses what is refused anyway, then asks where the write
  * rule, ADR-0141's rule 3 or text from others (ADR-0152) says so — never twice, never before a refusal — applies and announces.
  */
+import { linkedPictures } from '../drawn-pictures';
 import { canCarryReview, reviewSidecarPathFor } from '../review';
 import { currentText, type CurrentText } from './current-text';
 import { keepRecord, recordsChange, type KeptRecord } from './diagram-record';
 import { nobodyToAsk } from './foreign';
-import { withoutRemotePictures } from './picture-line';
 import type { ScopedVault } from './scope';
 import { fail, NO_VAULT, refuse, type McpToolResult, type VaultWriteRule } from './types';
 import { suggestChange, suggests } from './suggest';
@@ -230,7 +230,11 @@ export async function commit(
 ): Promise<McpToolResult | string> {
   let file = read;
   const before = file?.text ?? '';
-  const after = ctx.origin === 'assistant' && canCarryReview(path) ? withoutRemotePictures(before, wanted) : wanted;
+  const allowed = ctx.origin === 'assistant' && canCarryReview(path) ? linkedPictures(before, wanted) : { text: wanted };
+  if ('refused' in allowed) {
+    return fail(`Error: nothing was written into ${path}: ${allowed.refused}`);
+  }
+  const after = allowed.text;
   const linked = after === wanted ? '' : LINKED;
   const rule = ruleFor(ctx, vault, path);
   if (rule === 'off') {

@@ -129,6 +129,10 @@ export class WebPictures {
       page: page.address,
       at,
       says: (words) => saysWords(said, words),
+      closed: async () => {
+        const rulings = await Promise.all([page.address, held.picture.address].map((address) => this.deps.sites.checkTab(address)));
+        return rulings.flatMap((ruling) => ('refused' in ruling ? [ruling.refused] : []))[0] ?? null;
+      },
       show: () => {
         this.deps.maker.show(made);
         return lookedUrl({ vaultId: 'web', path: nameOf(held.picture.address), hashes: [made.hash] }, 0);

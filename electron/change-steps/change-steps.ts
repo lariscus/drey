@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { editsFit, withEdits } from '../../shared/change-blocks';
 import { changeOf, undoPlace, undoWhole, type ChangeStep, type ClashAnswer, type StepRange, type StepWrite, type UndoPlan } from '../../shared/change-steps';
+import { linkedPictures } from '../../shared/drawn-pictures';
 import type { AcceptOutcome, AcceptRequest, UndoOutcome, UndoRequest } from '../../shared/ipc/change-steps';
 import { currentText, writeText, type ToolVault, type VaultToolDeps } from '../../shared/vault-tools';
 import type { ChangeStepStore, NoteAt, RecordedWrite } from './change-step-store';
@@ -88,7 +89,12 @@ export class ChangeSteps {
     if (!editsFit(before, edits)) {
       return { kind: 'not-written' };
     }
-    const after = withEdits(before, edits);
+    // One part of a proposal can lay open what the whole of it hid.
+    const allowed = linkedPictures(before, withEdits(before, edits));
+    if ('refused' in allowed) {
+      return { kind: 'not-written' };
+    }
+    const after = allowed.text;
     if (after === before) {
       return { kind: 'done', unsaved: file.dirty === true };
     }

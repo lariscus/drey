@@ -34,7 +34,7 @@ export function pictureCardRenderer(api: Pick<DreyPluginApi, 'i18n' | 'backend' 
     node.addEventListener('click', () => void api.links.openExternal(page));
     return node;
   };
-  const facts = ({ site, page, author, licence, note, heading }: WaitingPicture): HTMLElement => {
+  const facts = ({ site, page, author, licence, fetched, note, heading }: WaitingPicture): HTMLElement => {
     const list = el('dl', 'insert-picture-facts');
     const file = note.slice(note.lastIndexOf('/') + 1);
     const into = el('span', '', heading === undefined ? file : t('assistant.picture.into_heading', { note: file, heading }));
@@ -43,6 +43,7 @@ export function pictureCardRenderer(api: Pick<DreyPluginApi, 'i18n' | 'backend' 
       ['assistant.picture.from', link(site, page)],
       ['assistant.picture.by', author],
       ['assistant.picture.licence', licence === undefined ? t('assistant.picture.licence_none') : t('assistant.picture.licence_said', { licence })],
+      ['assistant.picture.fetched', fetched],
       ['assistant.picture.into', into],
     ];
     for (const [name, value] of rows) {

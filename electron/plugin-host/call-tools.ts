@@ -209,11 +209,11 @@ function lookOf({ pictures }: Pick<ToolDeps, 'pictures'>, options: ChatOptions, 
   return { look: { model: pictures.modelName(model), sight: (signal) => pictures.sight(model, { ...(signal === undefined ? {} : { signal }), beforeRound: () => reader.check?.() }), room } };
 }
 
-/** The way of a picture of the web into a note: only where the owner sees the conversation and the web is on. */
-function insertOf({ assistantToolbox }: Pick<ToolDeps, 'assistantToolbox'>, options: ChatOptions): Pick<VaultCallOptions, 'insert'> {
+/** The way of a picture of the web into a note: only where the owner sees the conversation and pages may be read. */
+function insertOf({ assistantToolbox, appConfig }: Pick<ToolDeps, 'assistantToolbox' | 'appConfig'>, options: ChatOptions): Pick<VaultCallOptions, 'insert'> {
   const chat = options?.webTabs?.chat;
   const ask = options?.askForPicture;
-  if (chat === undefined || ask === undefined || options?.externalTools !== true || assistantToolbox === undefined) {
+  if (chat === undefined || ask === undefined || options?.externalTools !== true || assistantToolbox === undefined || !appConfig.get().tools.webFetch.enabled) {
     return {};
   }
   return { insert: { fetched: (args) => assistantToolbox.web.pictures.fetched(chat, args), ask } };

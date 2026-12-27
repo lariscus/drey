@@ -23,6 +23,7 @@
  * the one exception and rejects as an abort.
  */
 import type { ToolSpec } from '../../../shared/llm';
+import { linkedPictures } from '../../../shared/drawn-pictures';
 import { nobodyToAsk } from '../../../shared/vault-tools';
 
 /** The daily-note seed template — user-deletable, agent-refused. */
@@ -390,14 +391,20 @@ export function createTemplateTools(port: TemplateToolsPort): TemplateTools {
     if (exists && !overwrite) {
       return `A template already exists at ${resolved.path}. Pass "overwrite": true to replace it, or choose another name.`;
     }
-    const refused = await refusedWrite({ path: resolved.path, after: content }, signal);
+    // Every note made of a template would hold what stands in it.
+    const allowed = linkedPictures((await textNow(resolved.path)) ?? '', content);
+    if ('refused' in allowed) {
+      return `Error: nothing was written into ${resolved.path}: ${allowed.refused}`;
+    }
+    const refused = await refusedWrite({ path: resolved.path, after: allowed.text }, signal);
     if (refused !== null) {
       return refused;
     }
-    await port.writeAnnounced(resolved.path, content);
+    await port.writeAnnounced(resolved.path, allowed.text);
+    const linked = allowed.text === content ? '' : ' A picture of the web was written as a plain link.';
     return exists
-      ? `Replaced the template ${resolved.path}.`
-      : `Created the template ${resolved.path}. It is available in the slash menu and the template picker immediately.`;
+      ? `Replaced the template ${resolved.path}.${linked}`
+      : `Created the template ${resolved.path}. It is available in the slash menu and the template picker immediately.${linked}`;
   };
 
   const remove = async (argsJson: string, signal: AbortSignal | undefined): Promise<string> => {

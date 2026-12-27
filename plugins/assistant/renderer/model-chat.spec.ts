@@ -227,6 +227,13 @@ describe("the chat's buttons go to the chat (req-943, `actOnMessage`)", () => {
     await vi.waitFor(() => expect(open.calls.insert).toEqual(['Two things.']));
   });
 
+  it('Insert puts nothing into the note that would load something from the web, and says so', async () => {
+    const w = modelChatWorld({ turns, openNote: 'notes/a.md', noteText: null });
+    actionsOf(w.entry('1.text')).find((a) => a.id === 'insert')?.run();
+    await vi.waitFor(() => expect(w.calls.toast).toEqual(['This text would load something from the web, so it is not in the note.']));
+    expect(w.calls.insert).toEqual([]);
+  });
+
   it('every button rests while a turn runs, the copy aside', () => {
     const w = modelChatWorld({ turns, running: true });
     expect(actionsOf(w.entry('1.text')).map((a) => [a.id, a.disabled === true])).toEqual([['copy', false], ['retry', true], ['insert', true], ['save-note', true]]);

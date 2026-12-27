@@ -103,7 +103,7 @@ test('a picture of a page stands in the note after his press, drawn anew, with w
   const [file] = attachmentsOf(vaultDir);
   const bytes = fs.readFileSync(path.join(vaultDir, 'Trips', 'attachments', file!));
   expect([file!.endsWith('.png'), bytes.readUInt32BE(16), bytes.includes('56.95')]).toEqual([true, 1600, false]);
-  await expect.poll(() => noteIn(vaultDir)).toContain(`about five.\n\n![Thisted harbour in the evening](attachments/${file!})\n\nThisted harbour in the evening. Photo: M. Holm, [fjord-pictures.example:${SITE_PORT}/thisted](${PAGE}), CC BY 4.0, fetched `);
+  await expect.poll(() => noteIn(vaultDir)).toContain(`about five.\n\n![Thisted harbour in the evening](attachments/${file!})\n\nThisted harbour in the evening. By M. Holm, [fjord-pictures.example:${SITE_PORT}/thisted](${PAGE}), CC BY 4.0, fetched `);
   expect(visited).toEqual(['/thisted', '/thisted-evening.png']);
   await shot(page, 'web-picture-inserted-dark');
 });

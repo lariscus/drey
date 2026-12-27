@@ -1,3 +1,4 @@
+/// <reference path="./markdown-it-footnote.d.ts" />
 /**
  * The extended-Markdown rules for every markdown-it render in the app:
  * the Live Preview's table cells and HTML-region blocks

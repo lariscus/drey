@@ -12,7 +12,7 @@ import { KnownAddresses } from '../web-tabs/known-addresses';
 import { callTools, type ChatOptions, type ToolDeps } from './call-tools';
 
 /** A chat's call offers a picture of the web for a note only where the owner sees the chat and the web is on (ADR-0190). */
-const picture: WebPicture = { bytes: new Uint8Array([1]), ext: 'png', page: 'https://a.example/p', at: new Date(2026, 11, 27), says: () => false, show: () => 'drey-asset://web/looked/x/p.png' };
+const picture: WebPicture = { bytes: new Uint8Array([1]), ext: 'png', page: 'https://a.example/p', at: new Date(2026, 11, 27), says: () => false, closed: async () => null, show: () => 'drey-asset://web/looked/x/p.png' };
 let w: ReturnType<typeof world>;
 let asked: WebPictureQuestion[];
 beforeEach(() => {
@@ -21,9 +21,9 @@ beforeEach(() => {
 });
 afterEach(() => w.close());
 
-function call(options: ChatOptions = {}) {
+function call(options: ChatOptions = {}, enabled = true) {
   const config = structuredClone(DEFAULT_APP_CONFIG);
-  Object.assign(config.tools.webFetch, { enabled: true, approval: 'allow' });
+  Object.assign(config.tools.webFetch, { enabled, approval: 'allow' });
   config.tools.vault.write = 'auto';
   const web: WebPages = {
     pages: { fetch: async () => 'a page', askOwner: async () => '', hasTabs: false },
@@ -55,5 +55,6 @@ describe('vault_insert_picture in a chat', () => {
 
   it('is offered to no call that cannot ask him, has no web, or only proposes', () => {
     expect([{}, { askForPicture: undefined }, { webTabs: undefined }, { externalTools: false }, { vaultToolsChanges: undefined }].map((options) => call(options).offers)).toEqual([true, false, false, false, false]);
+    expect(call({}, false).offers).toBe(false);
   });
 });

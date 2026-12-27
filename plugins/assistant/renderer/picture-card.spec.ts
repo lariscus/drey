@@ -6,7 +6,7 @@ import strings from '../strings.en.json';
 import { liveCards } from './page-card';
 import { pictureCardRenderer } from './picture-card';
 
-const picture: WaitingPicture = { id: 'picture-1', picture: 'drey-asset://web/looked/x/a.jpg', page: 'https://fjord.example/thisted?k=1', site: 'fjord.example/thisted', caption: '<b>The harbour</b>', author: 'M. Holm', licence: 'CC BY 4.0', note: 'trips/plan.md', heading: 'Monday' };
+const picture: WaitingPicture = { id: 'picture-1', picture: 'drey-asset://web/looked/x/a.jpg', page: 'https://fjord.example/thisted?k=1', site: 'fjord.example/thisted', caption: '<b>The harbour</b>', author: 'M. Holm', licence: 'CC BY 4.0', fetched: '27 Dec 2026', note: 'trips/plan.md', heading: 'Monday' };
 const running = (state: RunningTool['state'], waits?: WaitingPicture): RunningTool => ({ id: 'c', name: 'vault_insert_picture', argsJson: '{}', state, ...(waits === undefined ? {} : { picture: waits }) });
 
 function drawn(data: WaitingPicture) {
@@ -27,12 +27,12 @@ describe('the card of a picture for a note', () => {
     const { node } = drawn(picture);
     expect(node.querySelector('img')?.getAttribute('src')).toBe(picture.picture);
     expect(node.querySelector('.insert-picture-caption')?.textContent).toBe('<b>The harbour</b>');
-    expect(facts(node)).toEqual(['From', 'fjord.example/thisted', 'By', 'M. Holm', 'Licence', 'CC BY 4.0, as the page says', 'Into', 'plan.md, Monday']);
+    expect(facts(node)).toEqual(['From', 'fjord.example/thisted', 'By', 'M. Holm', 'Licence', 'CC BY 4.0, as the page says', 'Fetched', '27 Dec 2026', 'Into', 'plan.md, Monday']);
   });
 
   it('says that the page states no licence, and has no line for an author nobody names', () => {
     const { author: _author, licence: _licence, heading: _heading, ...bare } = picture;
-    expect(facts(drawn(bare).node)).toEqual(['From', 'fjord.example/thisted', 'Licence', 'Not stated on the page', 'Into', 'plan.md']);
+    expect(facts(drawn(bare).node)).toEqual(['From', 'fjord.example/thisted', 'Licence', 'Not stated on the page', 'Fetched', '27 Dec 2026', 'Into', 'plan.md']);
   });
 
   it('hands over his press once, and opens the page in his browser', () => {

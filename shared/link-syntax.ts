@@ -1,6 +1,7 @@
 import { GFM, Subscript, Superscript, parser, type MarkdownConfig, type MarkdownParser } from '@lezer/markdown';
-import type { SyntaxNode } from '@lezer/common';
+import type { Tree } from '@lezer/common';
 import { linkGrammar } from './markdown/link-grammar';
+import { linkTarget } from './markdown/link-target';
 import { parseLongInline } from './markdown/long-inline';
 import { extractWikilinks, type WikilinkOccurrence } from './wikilinks';
 import { frontmatterEnd } from './frontmatter-end';
@@ -56,6 +57,9 @@ function readingGrammar(): MarkdownParser {
 
 const grammar = readingGrammar();
 
+/** The note as the grammar of links reads it: every block, and what is written like a link or an image in it. */
+export const noteTree = (content: string): Tree => grammar.parse(content);
+
 const NONE: Omit<LinkSyntax, 'text'> = { wikilinks: [], targets: [], html: [] };
 
 /** `text` with the spans blanked, at its own length. Spans come in document order. */
@@ -80,15 +84,6 @@ function inside(spans: readonly Span[]): (at: number) => boolean {
     }
     return next < spans.length && spans[next].from <= at;
   };
-}
-
-/** The target of a link or an image; an address that only stands in its words is none. */
-function targetIn(node: SyntaxNode, text: string): Span | null {
-  if (node.name === 'LinkReference') {
-    return node.getChild('URL');
-  }
-  const opens = node.getChildren('LinkMark').find(({ from, to }) => text.slice(from, to) === '(');
-  return opens === undefined ? null : (node.getChildren('URL').find(({ from }) => from > opens.from) ?? null);
 }
 
 interface Found {
@@ -119,7 +114,7 @@ function walk(source: string, bodyFrom: number, wikis: readonly WikilinkOccurren
       const embed = name === 'Image';
       const link = name === 'Link' || name === 'LinkReference';
       const hidden = embed ? source.startsWith('![[', from) : link && inWiki(from);
-      const url = (embed || link) && !hidden ? targetIn(node, source) : null;
+      const url = (embed || link) && !hidden ? linkTarget(node, (start, end) => source.slice(start, end)) : null;
       if (url !== null) {
         found.targets.push({ from: url.from, to: url.to, embed });
       }
@@ -129,25 +124,22 @@ function walk(source: string, bodyFrom: number, wikis: readonly WikilinkOccurren
   return found;
 }
 
-/** Every image of the note, its target as written, and its HTML; code and comments hold none. */
-export function imagesOf(content: string): { readonly images: readonly (Span & { readonly target: string })[]; readonly html: readonly Span[] } {
+/** Every image with a target of its own, and that target as written; code and comments hold none. */
+export function imagesOf(content: string): { readonly images: readonly (Span & { readonly target: string })[] } {
   const images: (Span & { target: string })[] = [];
-  const html: Span[] = [];
-  grammar.parse(content).iterate({
+  grammar.parse(content.replace(/\r(?=\n)/g, ' ')).iterate({
     enter: ({ name, from, to, node }) => {
       if (/Code|Comment/.test(name)) {
         return false;
       }
-      const url = name === 'Image' ? targetIn(node, content) : null;
+      const url = name === 'Image' ? linkTarget(node, (start, end) => content.slice(start, end)) : null;
       if (url !== null) {
         images.push({ from, to, target: content.slice(url.from, url.to) });
-      } else if (name === 'HTMLBlock' || name === 'HTMLTag') {
-        html.push({ from, to });
       }
       return true;
     },
   });
-  return { images, html };
+  return { images };
 }
 
 export function linkSyntaxOf(content: string): LinkSyntax {

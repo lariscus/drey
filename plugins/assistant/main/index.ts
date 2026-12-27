@@ -5,6 +5,7 @@ import type {
   TaskQueryProvider,
 } from '../../../shared/plugin-api';
 import type { VaultStatus } from '../../../shared/plugin-api/vault-types';
+import { linkedPictures } from '../../../shared/drawn-pictures';
 import type { ChatNoteView, ChatSummary } from '../shared/chat-note.js';
 import { SEEDED_VAULTS_KEY, folderExists, promptsToSeed } from '../shared/seed-prompts.js';
 import {
@@ -422,6 +423,11 @@ const plugin: MainPluginModule = {
     ctx.ipc.handle('chat:pageAnswer', (payload) => {
       const { need, answer } = (payload ?? {}) as { need?: unknown; answer?: unknown };
       return typeof need === 'string' && (answer === 'continue' || answer === 'skip') && ctx.webTabs.answer(need, answer);
+    });
+    // ADR-0190: an answer as it may stand in a note; null: it would load something from the web.
+    ctx.ipc.handle('chat:noteText', (payload) => {
+      const allowed = linkedPictures('', typeof payload === 'string' ? payload : '');
+      return 'text' in allowed ? allowed.text : null;
     });
     // ADR-0190: what the owner said about a picture; false: nothing waits for it any more.
     ctx.ipc.handle('chat:pictureAnswer', (payload) => {

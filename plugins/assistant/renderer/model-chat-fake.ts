@@ -25,6 +25,8 @@ export interface ModelChatSetup {
   readonly running?: boolean;
   /** The note open in the editor (`api.documents.active()`), for *Insert*. */
   readonly openNote?: string | null;
+  /** The answer as it may stand in a note; null: not at all. */
+  readonly noteText?: string | null;
   /** The ask does not go out (review of req-943: the Send keeps his answers). */
   readonly askFails?: boolean;
   /** No web search is set up any more when he presses. */
@@ -80,6 +82,7 @@ export function modelChatWorld(setup: ModelChatSetup) {
     llm: { enabled: () => true },
     editor: { handOverCard, openHandOver: (ref: string) => void calls.openHandOver.push(ref) },
     links: { onChange: () => () => undefined, parseInline: (text: string) => [{ kind: 'text', text }], open: () => Promise.resolve() },
+    backend: { invoke: async (channel: string, text: string) => (channel === 'chat:noteText' ? (setup.noteText === undefined ? text : setup.noteText) : undefined) },
     documents: { onChange: () => () => undefined, active: () => (setup.openNote ?? null) === null ? null : { path: setup.openNote }, open, insertAtCursor, list: () => [], get: () => ({ buffer: setup.openText ?? '' }) },
     conversations: { cardRenderer: (id: string) => renderers.find((one) => one.id === id) ?? null, onCardRenderers: () => () => undefined },
   } as unknown as ConversationPanelApi;

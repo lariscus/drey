@@ -9,7 +9,7 @@ import { canCarryReview } from '../review';
 import { currentText } from './current-text';
 import { VAULT_ONE } from './defs';
 import { nobodyToAsk } from './foreign';
-import { oneLineOf, sourceLine } from './picture-line';
+import { captionOf, dayOf, oneLineOf, sourceLine } from './picture-line';
 import type { ScopedVault } from './scope';
 import { fail, NO_VAULT, ok, refuse, type McpToolDef, type McpToolResult } from './types';
 import { commit } from './write-commit';
@@ -24,6 +24,8 @@ export interface WebPicture {
   readonly at: Date;
   /** Whether the page says exactly these words. */
   says(words: string): boolean;
+  /** Why nothing of this page may be written any more; null: it may. */
+  closed(): Promise<string | null>;
   /** Lets the window show it, under the address this answers. */
   show(): string;
 }
@@ -109,7 +111,7 @@ export async function insertPicture(ctx: WriteContext, port: PictureInsert, args
     return fail(located.error);
   }
   const { vault, path } = located;
-  const refused = (await refuseWrite(ctx, vault, path)) ?? (await refuseWrite(ctx, vault, attachmentOf(path)));
+  const refused = await refusedPlace(ctx, vault, path);
   if (refused !== null) {
     return refused;
   }
@@ -121,10 +123,10 @@ export async function insertPicture(ctx: WriteContext, port: PictureInsert, args
   if (picture === null) {
     return fail('Error: this conversation has not fetched that picture. Look at it with web_picture first, with the same `page` and `picture`.');
   }
-  const caption = oneLineOf(args['caption'], MOST_CAPTION);
+  const caption = captionOf(args['caption'], MOST_CAPTION);
   const place = placeIn(file.text, path, args['heading']);
   if (caption === '' || typeof place === 'string') {
-    return fail(typeof place === 'string' ? place : 'Error: vault_insert_picture needs `caption`: what the picture shows.');
+    return fail(typeof place === 'string' ? place : 'Error: vault_insert_picture needs `caption`: what the picture shows, in words and without an address.');
   }
   if (ctx.deps.mayAsk?.() === false) {
     return refuse(nobodyToAsk(ctx.scope.foreignSources));
@@ -137,14 +139,30 @@ export async function insertPicture(ctx: WriteContext, port: PictureInsert, args
     caption,
     ...(author === undefined ? {} : { author }),
     ...(licence === undefined ? {} : { licence }),
+    fetched: dayOf(picture.at),
     note: path,
     ...(place.heading === undefined ? {} : { heading: place.heading }),
   };
   if (!(await raceSignal(port.ask(question, ctx.signal), ctx.signal))) {
     return fail('Error: the user did not want this picture in the note, so nothing was written. Do not offer it again unless they ask.');
   }
-  return written(ctx, { vault, path }, { picture, question, heading: args['heading'] });
+  // He may have thought about it for minutes, and closed the folder or the site meanwhile.
+  const closed = await picture.closed();
+  const now = (await refusedPlace(ctx, vault, path)) ?? (closed === null ? null : fail(`Error: nothing was written: ${closed}`));
+  if (now !== null) {
+    return now;
+  }
+  return written(ctx, { vault, path }, { picture, question, heading: args['heading'], leftOut: leftOut(question, args) });
 }
+
+/** What the model named and the page does not say: it hears so, or it tells him that it stands there. */
+function leftOut(question: WebPictureQuestion, args: Record<string, unknown>): string {
+  const left = (['author', 'licence'] as const).filter((name) => question[name] === undefined && oneLineOf(args[name], MOST_NAME) !== '');
+  return left.length === 0 ? '' : ` Left out, for the page does not say it word for word: ${left.join(' and ')}.`;
+}
+
+const refusedPlace = async (ctx: WriteContext, vault: ScopedVault, path: string): Promise<McpToolResult | null> =>
+  (await refuseWrite(ctx, vault, path)) ?? (await refuseWrite(ctx, vault, attachmentOf(path)));
 
 /** Whether the folder takes a file. Without an ending: the deny list keeps a model's text out of picture files, and this one is drawn by Drey. */
 const attachmentOf = (note: string): string => `${note.slice(0, note.lastIndexOf('/') + 1)}attachments/picture`;
@@ -153,7 +171,7 @@ const attachmentOf = (note: string): string => `${note.slice(0, note.lastIndexOf
 async function written(
   ctx: WriteContext,
   { vault, path }: { readonly vault: ScopedVault; readonly path: string },
-  { picture, question, heading }: { readonly picture: WebPicture; readonly question: WebPictureQuestion; readonly heading: unknown },
+  { picture, question, heading, leftOut: left }: { readonly picture: WebPicture; readonly question: WebPictureQuestion; readonly heading: unknown; readonly leftOut: string },
 ): Promise<McpToolResult> {
   const { saveAsset, dropAsset } = ctx.deps.vault;
   const file = await currentText(ctx.deps, vault.id, path);
@@ -164,12 +182,12 @@ async function written(
   const stored = await saveAsset.call(ctx.deps.vault, picture.bytes, picture.ext, path, vault.id);
   let done: McpToolResult | string | null = null;
   try {
-    done = await commit({ ...ctx, agreed: true }, vault, path, file, withBlock(file.text, place.line, sourceLine(stored, question, picture.at)), 'overwrite');
+    done = await commit({ ...ctx, agreed: true }, vault, path, file, withBlock(file.text, place.line, sourceLine(stored, question)), 'overwrite');
   } finally {
     // Where the editor gave no answer the note may name it after all.
     if (typeof done !== 'string' && (await currentText(ctx.deps, vault.id, path).catch(() => null))?.text.includes(stored) !== true) {
       await dropAsset.call(ctx.deps.vault, stored, path, vault.id);
     }
   }
-  return typeof done === 'string' ? ok(`The user pressed Insert: the picture and its source are in ${path}${place.heading === undefined ? ', at the end' : `, under "${place.heading}"`}.${done}`) : done;
+  return typeof done === 'string' ? ok(`The user pressed Insert: the picture and its source are in ${path}${place.heading === undefined ? ', at the end' : `, under "${place.heading}"`}.${left}${done}`) : done;
 }

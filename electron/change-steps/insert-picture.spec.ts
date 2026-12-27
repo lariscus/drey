@@ -5,16 +5,17 @@ import { request, said, world } from './direct-write.fixture';
 
 /** A picture of the web comes into a note only by the owner's press, with where it is from (ADR-0190). */
 const NOTE = '# Plan\n\n## Monday\n\nTrain to Struer.\n\n### Evening\n\nFood.\n\n## Tuesday\n\nRound the island.\n';
-const LINE = '![Thisted harbour](attachments/p.jpg)\n\nThisted harbour. Photo: M. Holm, [fjord.example/thisted](https://fjord.example/thisted?day=1), CC BY 4.0, fetched 27 Dec 2026';
+const LINE = '![Thisted harbour](attachments/p.jpg)\n\nThisted harbour. By M. Holm, [fjord.example/thisted](https://fjord.example/thisted?day=1), CC BY 4.0, fetched 27 Dec 2026';
 const ARGS = { path: 'trips/plan.md', heading: 'Monday', page: 'https://fjord.example/thisted?day=1', picture: 'https://cdn.example/a.jpg', caption: 'Thisted harbour', author: 'M. Holm', licence: 'CC BY 4.0' };
-const picture: WebPicture = { bytes: new Uint8Array([1]), ext: 'jpg', page: ARGS.page, at: new Date(2026, 11, 27), says: (words) => ['M. Holm', 'CC BY 4.0'].includes(words), show: () => 'drey-asset://web/looked/x' };
+const picture: WebPicture = { bytes: new Uint8Array([1]), ext: 'jpg', page: ARGS.page, at: new Date(2026, 11, 27), says: (words) => ['M. Holm', 'CC BY 4.0'].includes(words), closed: async () => closed, show: () => 'drey-asset://web/looked/x' };
 let w: ReturnType<typeof world>;
 let questions: WebPictureQuestion[];
 let answer: () => boolean;
+let closed: string | null;
 
 beforeEach(() => {
   w = world({ 'trips/plan.md': NOTE });
-  [questions, answer] = [[], () => true];
+  [questions, answer, closed] = [[], () => true, null];
 });
 afterEach(() => w.close());
 
@@ -28,7 +29,7 @@ describe('vault_insert_picture', () => {
     const call = options();
     const text = said(await w.tools.call('vault_insert_picture', ARGS, call));
     expect(text).toContain('The user pressed Insert');
-    expect(questions).toEqual([{ picture: 'drey-asset://web/looked/x', page: ARGS.page, site: 'fjord.example/thisted', caption: 'Thisted harbour', author: 'M. Holm', licence: 'CC BY 4.0', note: 'trips/plan.md', heading: 'Monday' }]);
+    expect(questions).toEqual([{ picture: 'drey-asset://web/looked/x', page: ARGS.page, site: 'fjord.example/thisted', caption: 'Thisted harbour', author: 'M. Holm', licence: 'CC BY 4.0', fetched: '27 Dec 2026', note: 'trips/plan.md', heading: 'Monday' }]);
     expect(w.text('trips/plan.md')).toBe(NOTE.replace('Train to Struer.\n', `Train to Struer.\n\n${LINE}\n`));
     expect(stored()).toBe('picture');
     expect(w.asks).toEqual([]);
@@ -58,7 +59,8 @@ describe('vault_insert_picture', () => {
   });
 
   it('names an author and a licence only where the page says them', async () => {
-    await insert({ author: 'A. Nyman', licence: 'public domain' });
+    expect(await insert({ author: 'A. Nyman', licence: 'public domain' })).toContain('Left out, for the page does not say it word for word: author and licence.');
+    expect(await insert()).not.toContain('Left out');
     expect(questions[0]).not.toHaveProperty('author');
     expect(questions[0]).not.toHaveProperty('licence');
     expect(w.text('trips/plan.md')).toContain('Thisted harbour. [fjord.example/thisted](https://fjord.example/thisted?day=1), licence not stated on the page, fetched 27 Dec 2026');
@@ -66,8 +68,9 @@ describe('vault_insert_picture', () => {
 
   it('takes its words as words: they make no link, no picture and no second line', async () => {
     await insert({ caption: 'A](x) ![b](https://evil.example/t)\n# Heading [[note]]' });
-    const line = w.text('trips/plan.md').split('\n').filter((one) => one.includes('evil'));
-    expect(line).toEqual(['![A(x) !b(https://evil.example/t) # Heading note](attachments/p.jpg)', expect.stringMatching(/^A\\\]\(x\) !\\\[b\\\]/)]);
+    expect(w.text('trips/plan.md').split('\n').filter((one) => one.includes('Heading'))).toEqual(['![A(x) b Heading note](attachments/p.jpg)', expect.stringMatching(/^A\\\]\(x\) \\!\\\[b\\\] \\# Heading \\\[\\\[note/)]);
+    expect(questions[0]?.caption).not.toContain('evil');
+    expect(await insert({ caption: 'https://evil.example/t' })).toMatch(/^Error: vault_insert_picture needs `caption`/);
   });
 
   it('finds the place again in what he typed while he was asked', async () => {
@@ -93,6 +96,15 @@ describe('vault_insert_picture', () => {
     expect(questions).toEqual([]);
   });
 
+  it('writes nothing when he closed the folder or the site while he was asked', async () => {
+    const readOnlyPaths: string[] = [];
+    answer = () => (readOnlyPaths.push('trips/plan.md'), true);
+    expect(await insert({}, { readOnlyPaths })).toMatch(/^Error: /);
+    answer = () => ((closed = 'This site is closed.'), true);
+    expect(await insert()).toBe('Error: nothing was written: This site is closed.');
+    expect([w.onDisk('trips/plan.md'), stored()]).toEqual([NOTE, undefined]);
+  });
+
   it('takes the picture back when the note could not be written', async () => {
     w.state.beforeWrite = () => { throw new Error('disk full'); };
     expect(await insert()).toContain('disk full');
@@ -113,5 +125,10 @@ describe('a picture of the web that the Assistant writes into a note itself', ()
     w.putOnDisk('trips/plan.md', NOTE.replace('Food.', `${his}\n\nFood.`));
     expect(await edit('![new](https://a.example/n.png?q=4812) and ![mine](attachments/m.png)')).toContain('written as a plain link');
     expect(w.text('trips/plan.md')).toContain(`${his}\n\n[new](https://a.example/n.png?q=4812) and ![mine](attachments/m.png)`);
+  });
+
+  it('is refused in a diagram, where no link can take its place', async () => {
+    expect(await edit('```mermaid\nflowchart LR\nA@{ img: "https://a.example/n.png" }\n```')).toMatch(/^Error: nothing was written into trips\/plan\.md: a Mermaid diagram/);
+    expect(w.onDisk('trips/plan.md')).toBe(NOTE);
   });
 });
