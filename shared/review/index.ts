@@ -3,11 +3,13 @@
  * sides share — the sidecar reader/writer, threads, re-anchoring and the
  * file rule.
  */
+export { placesSeen, seenPlaces, settlePlaces, type SeenPlace } from './change-parts';
 export { reopenBlock, type ReopenBlock } from './change-reopen';
 export {
   type ChangeWrite,
   type EditorPlaces,
   type Held,
+  furtherOf,
   suggestionsInTheWay,
   type Superseded,
   writeChange,
@@ -30,8 +32,10 @@ export {
   type MrsfCommentPatch,
   type MrsfPlace,
   type MrsfReadFailure,
+  type MrsfWording,
   placesOf,
   type SuggestionOutcome,
+  wordingsOf,
 } from './mrsf-types';
 export { contextOf, heldFor, type HeldSpan, locatePlaces, type PlaceContext, placeKey } from './place-fit';
 export { type AnchorStatus, reanchor } from './reanchor';
@@ -60,3 +64,4 @@ export { applySuggestion, type ProposedChange, sectionAt } from './suggestions';
 export { lineAt, lineStarts, type MrsfSpan, rangeOf, spanOf } from './text-positions';
 export { buildThreads, countThreadsAwaiting, type ReviewThread } from './threads';
 export { proposeTrackedChanges } from './tracked-changes';
+export { waitingProposals } from './waiting-proposals';

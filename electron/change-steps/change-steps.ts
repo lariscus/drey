@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
+import { editsFit, withEdits } from '../../shared/change-blocks';
 import { changeOf, undoPlace, undoWhole, type ChangeStep, type ClashAnswer, type StepRange, type StepWrite, type UndoPlan } from '../../shared/change-steps';
-import type { UndoOutcome, UndoRequest } from '../../shared/ipc/change-steps';
+import type { AcceptOutcome, AcceptRequest, UndoOutcome, UndoRequest } from '../../shared/ipc/change-steps';
 import { currentText, writeText, type ToolVault, type VaultToolDeps } from '../../shared/vault-tools';
 import type { ChangeStepStore, NoteAt, RecordedWrite } from './change-step-store';
 
@@ -69,6 +71,39 @@ export class ChangeSteps {
         await this.forget({ vaultId, path });
       }
     }
+  }
+
+  /**
+   * Writes proposals he accepts, as one step, so that Undo takes back what one press did. The edits belong to the text
+   * they were worked out in: a note that reads differently by now takes none of them.
+   */
+  async accept({ vaultId, path, before, edits }: AcceptRequest): Promise<AcceptOutcome> {
+    const file = await currentText(this.deps, vaultId, path);
+    if (file === null) {
+      return { kind: 'gone' };
+    }
+    if (file.text !== before) {
+      return { kind: 'changed' };
+    }
+    if (!editsFit(before, edits)) {
+      return { kind: 'not-written' };
+    }
+    const after = withEdits(before, edits);
+    if (after === before) {
+      return { kind: 'done', unsaved: file.dirty === true };
+    }
+    const kept = await this.record({ vaultId, path }, { request: randomUUID(), origin: 'accept', at: Date.now(), before, after }).catch(() => null);
+    if (kept === null) {
+      return { kind: 'not-written' };
+    }
+    const outcome = await writeText(this.deps, { vaultId, path, file, after, origin: 'accept', save: file.dirty !== true, reveal: false }).catch(() => 'refused' as const);
+    if (outcome === 'saved' || outcome === 'unsaved') {
+      this.written({ vaultId, path });
+      return { kind: 'done', unsaved: outcome === 'unsaved' };
+    }
+    // Without an answer the tab may hold the change after all: then the text before must stay.
+    await (outcome === 'unanswered' ? undefined : kept.drop());
+    return { kind: outcome === 'changed' ? 'changed' : 'not-written' };
   }
 
   async undo(request: UndoRequest): Promise<UndoOutcome> {

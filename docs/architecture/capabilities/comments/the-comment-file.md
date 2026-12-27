@@ -46,7 +46,7 @@ comments:
 | `line`, `end_line`, `start_column`, `end_column` | where the passage was when it was last recorded |
 | `selected_text` | the words the comment is about. Drey never rewrites them |
 | `anchored_text` | the words at this place now, if they are others |
-| `type`, and all fields that start with `x_drey_` | what a suggested change or the record of a diagram needs: the new words, further places, the words around them, how it ended |
+| `type`, and all fields that start with `x_drey_` | what a suggested change or the record of a diagram needs: the new words, further places, the words around them, how it ended. `x_drey_wordings` holds the answers that a question offers |
 
 MRSF has no field for proposed words, so Drey uses names of its own. Another program therefore shows a suggested change as an ordinary comment, without the new words. The other way round, `MrsfSidecar` (this file in memory) keeps every field and every YAML comment that it does not know. It does not write a file that it cannot read, or one of another major version of the format. The note then shows a warning. All fields are in the [format specification](../../../../specs/frontmatter-schema.md).
 
@@ -106,7 +106,7 @@ sequenceDiagram
     C-->>Y: both comments
 ```
 
-**1. The window says what changes.** This happens at once, with every reply and every decision, and does not wait for the note to be saved. A change is a `SidecarOp`: `add`, `update` or `remove`. An `update` also carries what the fields said when you saw them. Rejecting and deleting carry the text and the proposed words that were on your screen. Accepting carries only the proposed words, because only they go into your note.
+**1. The window says what changes.** This happens at once, with every reply and every decision, and does not wait for the note to be saved. A change is a `SidecarOp`: `add`, `update` or `remove`. An `update` also carries what the fields said when you saw them. Rejecting and deleting carry the text and the proposed words that were on your screen. Accepting carries only the proposed words, because only they go into your note. If you decide one place of several, the window sends two changes: a settled record of that place, and the comment with the places that are left.
 
 **2. The changes of one note go out one after the other.** `CommentOutbox` does not send a second one while the first is under way.
 

@@ -1,0 +1,21 @@
+<!-- i18n: catalog -->
+@if (waiting() !== null) {
+  <div class="bar" role="group" [attr.aria-label]="'proposals.label' | t">
+    <span class="count" role="status">{{ count() }}</span>
+    @if (arrows()) {
+      <button type="button" class="icon-btn" [title]="'proposals.previous' | t" [attr.aria-label]="'proposals.previous' | t" (click)="go(-1)">
+        <app-icon name="chevron-left" />
+      </button>
+      <button type="button" class="icon-btn" [title]="'proposals.next' | t" [attr.aria-label]="'proposals.next' | t" (click)="go(1)">
+        <app-icon name="chevron-right" />
+      </button>
+    }
+    @if (open().length > 0) {
+      <button type="button" class="btn all" data-proposals="accept" (click)="acceptAll()">{{ 'comments.accept_all' | t }}</button>
+      @if (rejects()) {
+        <button type="button" class="btn all" data-proposals="reject" (click)="rejectAll()">{{ 'comments.reject_all' | t }}</button>
+      }
+    }
+    <span class="sep" aria-hidden="true"></span>
+  </div>
+}

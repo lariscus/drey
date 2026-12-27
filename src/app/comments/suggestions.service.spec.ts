@@ -14,7 +14,7 @@ describe('SuggestionsService.acceptOpen', () => {
   const KEY = 'v1::concepts/nuts.md';
   /** The places of each open change (req-830: a change has one or more). */
   const places = new Map<string, readonly Change[]>([
-    ['s1', [{ from: 0, to: 4, insert: 'Nuts' }]],
+    ['s1', [{ from: 0, to: 4, insert: 'NUTS' }]],
     ['s2', [{ from: 9, to: 13, insert: 'ten' }]],
   ]);
   const thread = (id: string, resolved: boolean, suggestion: boolean) => ({
@@ -39,7 +39,7 @@ describe('SuggestionsService.acceptOpen', () => {
 
   beforeEach(() => {
     places.clear();
-    places.set('s1', [{ from: 0, to: 4, insert: 'Nuts' }]);
+    places.set('s1', [{ from: 0, to: 4, insert: 'NUTS' }]);
     places.set('s2', [{ from: 9, to: 13, insert: 'ten' }]);
     docPresent = true;
     writable = true;
@@ -84,7 +84,7 @@ describe('SuggestionsService.acceptOpen', () => {
 
   it('with no surface the changes go into the tab buffer, last first so the offsets hold', async () => {
     const result = await svc.acceptOpen('v1', 'concepts/nuts.md');
-    expect(updateBuffer).toHaveBeenCalledWith(KEY, 'Nuts and ten more text');
+    expect(updateBuffer).toHaveBeenCalledWith(KEY, 'NUTS and ten more text');
     expect(result?.accepted).toBe(2);
   });
 
@@ -189,5 +189,17 @@ describe('SuggestionsService.acceptOpen', () => {
       { from: 4, to: 4, insert: 'A' },
       { from: 4, to: 4, insert: 'B' },
     ]);
+  });
+
+  it('one that brings the text of a change left out for another stays open', async () => {
+    buffer = 'aaaa bbbb cccc';
+    places.clear();
+    places.set('s1', [{ from: 0, to: 9, insert: 'whole' }]);
+    places.set('s2', [{ from: 5, to: 9, insert: 'B' }, { from: 10, to: 14, insert: 'C' }]);
+    places.set('s3', [{ from: 5, to: 9, insert: 'B' }, { from: 10, to: 14, insert: 'C' }]);
+    const result = await svc.acceptOpen('v1', 'concepts/nuts.md');
+    expect(updateBuffer).toHaveBeenCalledWith(KEY, 'whole cccc');
+    expect(settle.mock.calls).toEqual([['s1', 'accepted']]);
+    expect(result?.accepted).toBe(1);
   });
 });

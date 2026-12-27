@@ -1,6 +1,9 @@
 import type { EditorState } from '@codemirror/state';
 import type { CellChange, ChangedPlace, TableColumnPart } from '../../../../shared/change-blocks';
-import { changesConfig, shownChanges, visiblePlaces, type ChangesConfig, type ChangesMode } from './state';
+import { meetsProposal } from './proposal-state';
+import { tableProposalsAt, type TableProposals } from './proposal-table';
+import { changesConfig, shownChanges, visiblePlaces, type ChangesConfig, type ChangesMode, type ShownChanges } from './state';
+import { drawnRow } from './table-rows';
 
 /** The places inside one drawn table, as `drawTableChanges` needs them; read from the state before the widget is made. */
 
@@ -18,6 +21,8 @@ export interface ShownRow {
   /** The drawn row a removed one stood after. */
   readonly after: number;
   readonly cells: readonly ShownCell[];
+  /** Only named: a proposal waits in the same row. */
+  readonly quiet: boolean;
 }
 
 export interface ShownColumn {
@@ -28,22 +33,22 @@ export interface ShownColumn {
 
 export interface TableChanges {
   readonly mode: ChangesMode;
-  readonly config: ChangesConfig;
+  readonly config: ChangesConfig | null;
   readonly rows: readonly ShownRow[];
   readonly columns: readonly ShownColumn[];
   /** The table as a whole is one place. */
   readonly whole: { readonly id: string; readonly change: ChangedPlace['change'] } | null;
+  /** What waits for his word in the table. */
+  readonly waiting: TableProposals | null;
   /** The same for the same drawing. */
   readonly key: string;
 }
 
 /** What changed in the table whose lines are `[from, to]`; `null` when nothing did, or nothing is shown. */
 export function tableChangesAt(state: EditorState, from: number, to: number): TableChanges | null {
-  const shown = state.field(shownChanges, false) ?? null;
+  const shown: ShownChanges = state.field(shownChanges, false) ?? { places: [], mode: 'result' };
   const config = state.facet(changesConfig);
-  if (shown === null || config === null) {
-    return null;
-  }
+  const waiting = tableProposalsAt(state, from, to);
   const rows: ShownRow[] = [];
   const columns: ShownColumn[] = [];
   let whole: TableChanges['whole'] = null;
@@ -59,19 +64,13 @@ export function tableChangesAt(state: EditorState, from: number, to: number): Ta
         columns.push({ id, change, part: table });
       } else {
         const cells = table.cells.map((cell) => ({ change: cell, text: state.sliceDoc(cell.from, cell.to).trim() }));
-        rows.push({ id, change, row: table.row === null ? null : drawnRow(state, from, place.shown.from), after: table.after, cells });
+        rows.push({ id, change, row: table.row === null ? null : drawnRow(state, from, place.shown.from), after: table.after, cells, quiet: change === 'changed' && meetsProposal(state, place) });
       }
     }
   }
-  if (rows.length === 0 && columns.length === 0 && whole === null) {
+  if (rows.length === 0 && columns.length === 0 && whole === null && waiting === null) {
     return null;
   }
-  const key = JSON.stringify([shown.mode, whole, rows.map((row) => [row.id, row.row, row.after]), columns.map((column) => column.id)]);
-  return { mode: shown.mode, config, rows, columns, whole, key };
-}
-
-/** By the line it is on: a row he put in above moves it. The delimiter row is not drawn. */
-function drawnRow(state: EditorState, tableFrom: number, at: number): number {
-  const line = state.doc.lineAt(at).number - state.doc.lineAt(tableFrom).number;
-  return line === 0 ? 0 : line - 1;
+  const key = JSON.stringify([shown.mode, whole, rows.map((row) => [row.id, row.row, row.after, row.quiet]), columns.map((column) => column.id), waiting?.key]);
+  return { mode: shown.mode, config, rows, columns, whole, waiting, key };
 }

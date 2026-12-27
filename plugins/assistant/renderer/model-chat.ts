@@ -9,7 +9,7 @@ import { MODEL_ACTION } from '../../../shared/conversation';
 import type { ChatAnswerMeta } from '../shared/chat-note.js';
 import { MODEL_CHAT } from './card-renderers.js';
 import type { AssistantState } from './state.js';
-import { COMMENTS_CARD } from './turn-cards.js';
+import { LEFT_CARD } from './left-card.js';
 import { WEB_CARD } from './web-card.js';
 import type { PanelWork } from './work.js';
 
@@ -90,9 +90,9 @@ export class ModelChatActions {
   }
 
   async act(cardId: string, actionId: string, value?: string): Promise<void> {
-    const comments = cardId.indexOf(COMMENTS_CARD);
-    if (actionId === 'open' && comments >= 0) {
-      await this.openNote(cardId.slice(comments + COMMENTS_CARD.length));
+    const left = cardId.indexOf(LEFT_CARD);
+    if (actionId === 'open' && left >= 0) {
+      await this.openNote(cardId.slice(left + LEFT_CARD.length));
     } else if (actionId === 'web' && cardId.endsWith(WEB_CARD)) {
       await this.askWithWeb(cardId.slice(0, -WEB_CARD.length), value !== 'replace');
     } else if (actionId === 'answer' && value !== undefined && !this.state.asking()) {

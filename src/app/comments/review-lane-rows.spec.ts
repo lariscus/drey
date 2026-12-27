@@ -50,7 +50,11 @@ describe('ReviewLane — one open card, the others rows (owner request 2026-12-1
     (await svc.load(KEY))!.suggestChange(BUFFER, BUFFER.replace('for a limited time', 'for ten minutes'), 'Pia', 'No duration.');
     await svc.persist(KEY);
     await tick();
-    return svc.loadedFor(KEY)!.threads().find((t) => t.root.type === 'suggestion')!.root.id;
+    const { id } = svc.loadedFor(KEY)!.threads().find((t) => t.root.type === 'suggestion')!.root;
+    // One nobody talked about is drawn in the text and has no card.
+    await svc.reply(id, 'Really?', KEY);
+    await tick();
+    return id;
   }
 
   beforeEach(async () => {

@@ -1,21 +1,25 @@
 /**
- * What the user chose: the program, the model's folder, the voice. A file of the main side (`<userRoot>/voice/`),
+ * What the user chose: files of his own and what they read, a voice for each language, the speed. A file of the main side (`<userRoot>/voice/`),
  * because the window can write the plugin's configuration and must not be able to name a program that is started.
  */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { SpokenLanguage } from '../shared/spoken-words';
 import { NORMAL_SPEED, SPEEDS } from '../shared/voice';
+import { OWN_USES, type OwnUse } from '../shared/voice-setup';
 
 export interface Choice {
   readonly program: string | null;
   readonly model: string | null;
-  readonly voice: string | null;
+  /** Which answers the own program and model read. */
+  readonly own: OwnUse;
+  readonly voices: Readonly<Record<SpokenLanguage, string | null>>;
   readonly speed: number;
   /** The program that showed it is a speech program, so it is not started only to ask. */
   readonly checked: string | null;
 }
 
-const NONE: Choice = { program: null, model: null, voice: null, speed: NORMAL_SPEED, checked: null };
+const NONE: Choice = { program: null, model: null, own: 'none', voices: { de: null, en: null }, speed: NORMAL_SPEED, checked: null };
 
 export class ChoiceStore {
   readonly folder: string;
@@ -53,11 +57,25 @@ export class ChoiceStore {
 
   private async load(): Promise<Choice> {
     try {
-      const raw = JSON.parse(await readFile(path.join(this.folder, 'choice.json'), 'utf8')) as Record<string, unknown>;
-      const words = (key: string): string | null => (typeof raw[key] === 'string' ? raw[key] : null);
-      return { program: words('program'), model: words('model'), voice: words('voice'), speed: SPEEDS.find((speed) => speed === raw['speed']) ?? NORMAL_SPEED, checked: words('checked') };
+      return choiceOf(JSON.parse(await readFile(path.join(this.folder, 'choice.json'), 'utf8')) as Record<string, unknown>);
     } catch {
       return NONE;
     }
   }
+}
+
+const word = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+
+/** A file without `own` names own files that read everything, with one voice. */
+function choiceOf(raw: Record<string, unknown>): Choice {
+  const [program, model] = [word(raw['program']), word(raw['model'])];
+  const voices = (raw['voices'] ?? { de: raw['voice'], en: raw['voice'] }) as Record<SpokenLanguage, unknown>;
+  return {
+    program,
+    model,
+    own: OWN_USES.find((use) => use === raw['own']) ?? (program !== null && model !== null ? 'all' : 'none'),
+    voices: { de: word(voices.de), en: word(voices.en) },
+    speed: SPEEDS.find((speed) => speed === raw['speed']) ?? NORMAL_SPEED,
+    checked: word(raw['checked']),
+  };
 }

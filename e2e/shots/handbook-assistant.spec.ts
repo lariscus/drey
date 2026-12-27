@@ -39,9 +39,7 @@ test('handbook: chat, chat history, a proposed change', async ({ page }) => {
   await page.keyboard.press('Control+B');
   await ask(page, REQUEST, 'on the card');
   const editor = page.locator('app-editor').filter({ visible: true }).first();
-  const card = editor.locator('app-review-card.change').first();
-  await expect(card).toBeVisible();
-  await card.click();
+  await expect(editor.locator('.cm-proposal-foot').first()).toBeVisible();
   await parkMouse(page);
   await page.waitForTimeout(500);
   const column = await around(page, 0, editor);
