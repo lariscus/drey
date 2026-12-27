@@ -19,6 +19,7 @@ import {
   uniqueStagedName,
 } from '../shared/stage.js';
 import { ChatEngine } from './chat-engine';
+import { fromOthers } from './errand-turn';
 import { handleReports, ReportFiling } from './report-filing';
 import { sdkChatOptions } from './sdk-chat-options';
 import { AssistantResponder } from './assistant-responder';
@@ -215,6 +216,8 @@ const plugin: MainPluginModule = {
         judge: hostReadJudge(ctx.vault),
       }),
     );
+    // ADR-0176: the window asks before it starts an errand; the engine judges the same again.
+    ctx.ipc.handle('chat:errandPlace', async (payload) => ({ foreign: await fromOthers(payload, { workspaces: turnWorkspaces, judge: hostReadJudge(ctx.vault) }) }));
     const chatEngine = new ChatEngine(
       chatStore,
       () => ctx.appConfig.get(),

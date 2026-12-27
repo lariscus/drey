@@ -11,7 +11,8 @@ import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '../../packages/web-to
 import { GUIDE_READ_TOOL, guideReadSpec } from '../../shared/guides';
 import { REPO_TOOL_NAMES } from '../../shared/repo-tools';
 import { TASKS_LIST_TOOL_NAME } from '../../shared/tasks-list-tool';
-import { GivenTexts, VAULT_TOOL_NAMES, nobodyToAsk, stepSession, withForeignSources } from '../../shared/vault-tools';
+import { errandNames, openedBy } from '../../shared/errands';
+import { errandCall, type ErrandCall, GivenTexts, VAULT_TOOL_NAMES, nobodyToAsk, stepSession, withForeignSources } from '../../shared/vault-tools';
 import { NO_VAULT, suggestSession, type VaultCallOptions, type VaultTools, type VaultWriteRule } from '../mcp';
 import type { CallGroupTools } from '../conversation';
 import type { PluginHostDeps } from './plugin-host';
@@ -31,7 +32,7 @@ import type { PluginHostDeps } from './plugin-host';
 export function assistantVaultOptions(
   scope: readonly string[] | undefined,
   write: VaultWriteRule,
-  extra: { readonly direct?: boolean; readonly given?: GivenTexts } & Pick<VaultCallOptions, 'files' | 'onChange' | 'signal' | 'readOnlyPaths' | 'exclude' | 'author' | 'access' | 'bound' | 'foreign' | 'reach'> = {},
+  extra: { readonly direct?: boolean; readonly given?: GivenTexts } & Pick<VaultCallOptions, 'files' | 'onChange' | 'signal' | 'readOnlyPaths' | 'exclude' | 'author' | 'access' | 'bound' | 'foreign' | 'reach' | 'errand' | 'errandNames'> = {},
 ): VaultCallOptions {
   return {
     ...(scope !== undefined ? { scope } : {}),
@@ -51,6 +52,8 @@ export function assistantVaultOptions(
     suggest: suggestSession(extra.author ?? companionSignature(i18n.names()['pia']), extra.author !== undefined),
     // A reviewer never writes, whatever its caller says.
     ...(extra.direct === true && extra.author === undefined ? { steps: stepSession() } : {}),
+    ...(extra.errand !== undefined ? { errand: extra.errand } : {}),
+    ...(extra.errandNames !== undefined ? { errandNames: extra.errandNames } : {}),
     given: extra.given ?? new GivenTexts(),
     // req-698 (SDK 1.127 `vaultToolsAuthor`): a review pass signs its comments with its profile's label.
     ...(extra.author !== undefined ? { author: extra.author } : {}),
@@ -218,10 +221,14 @@ function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContex
   };
   // `tasks_list` is not part of the set — the assistant brings its own and leaves it out on purpose where the task
   // index would answer for the wrong vault.
-  const vaultOptions = assistantVaultOptions(options?.vaultToolsScope, deps.appConfig.get().tools.vault.write, {
+  const config = deps.appConfig.get();
+  const names = errandNames(i18n.names()['pia'] ?? '', config.assistant.name);
+  const vaultOptions = assistantVaultOptions(options?.vaultToolsScope, config.tools.vault.write, {
     files: callFiles(options, reach.activeVaultId),
     given: givenTexts(options, reach.activeVaultId),
-    ...(options?.vaultToolsChanges === 'write' ? { direct: true } : {}),
+    errandNames: names,
+    // ADR-0176: all but its own place waits, whatever the caller says about the rest.
+    ...(options?.vaultToolsErrand !== undefined ? { errand: errandCall(options.vaultToolsErrand, names) } : options?.vaultToolsChanges === 'write' ? { direct: true } : {}),
     ...(options?.onVaultChange !== undefined ? { onChange: options.onVaultChange } : {}),
     ...(signal !== undefined ? { signal } : {}),
     readOnlyPaths: companion.readOnlyPaths(),
@@ -262,6 +269,18 @@ const DREY_NAMES: ReadonlySet<string> = new Set([
   GUIDE_READ_TOOL,
 ]);
 
+/** What of the tools outside Drey an errand may use: the web, no server of the owner's. */
+const WEB_TOOLS: ReadonlySet<string> = new Set([WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME]);
+
+/** Keeps what an errand read of the web: only a page that came is one its result may link to. */
+function noteWeb(errand: ErrandCall, name: string, call: { readonly argsJson: string; readonly text: string }): void {
+  errand.pages.lookedUp = true;
+  const url = argsShown(call.argsJson)['url'];
+  if (name === WEB_FETCH_TOOL_NAME && !call.text.startsWith('Error:') && typeof url === 'string') {
+    openedBy(url).forEach((address) => errand.pages.opened.add(address));
+  }
+}
+
 /** The plugin's own tools of the call, without one that takes the name of a tool of Drey's. */
 function ownTools(deps: ToolDeps, options: ChatOptions): ToolSpec[] {
   return (options?.tools ?? []).filter((tool) => {
@@ -289,10 +308,11 @@ function offered(deps: ToolDeps, options: ChatOptions, reader: CallReader, vault
   // req-883 (SDK 1.163): a writing group only while the call reaches a vault and the vault set writes unasked
   // (`tools.vault.write` is auto) — a group's call is not asked; ADR-0141 rule 3: never in a bound conversation.
   const writable = (options?.vaultToolsScope ?? []).length > 0 && deps.appConfig.get().tools.vault.write === 'auto' && !vault.bound();
-  const grouped = options?.toolGroups === undefined || deps.conversationTools === undefined ? null : deps.conversationTools.forCall({ groups: options.toolGroups, writable, taken: new Set([...pluginNames, ...DREY_NAMES]) });
+  // An errand gets no group at all: whether a group changes something is only what its plugin says of itself.
+  const grouped = options?.toolGroups === undefined || deps.conversationTools === undefined || options.vaultToolsErrand !== undefined ? null : deps.conversationTools.forCall({ groups: options.toolGroups, writable, taken: new Set([...pluginNames, ...DREY_NAMES]) });
   const taken = new Set([...pluginNames, ...vaultSpecs, ...repoSpecs, ...(grouped?.specs ?? [])].map((spec) => (typeof spec === 'string' ? spec : spec.name)));
   const toolbox = deps.assistantToolbox;
-  const externalSpecs = options?.externalTools === true && toolbox !== undefined ? toolbox.specs().filter((spec) => !taken.has(spec.name)) : [];
+  const externalSpecs = options?.externalTools === true && toolbox !== undefined ? toolbox.specs().filter((spec) => !taken.has(spec.name) && (options.vaultToolsErrand === undefined || WEB_TOOLS.has(spec.name))) : [];
   const guideSpecs = options?.guides === true && (deps.guides?.list().length ?? 0) > 0 ? [guideReadSpec()] : [];
   const merged = [...pluginTools, ...vaultSpecs, ...repoSpecs, ...guideSpecs, ...(grouped?.specs ?? []), ...externalSpecs];
   return { pluginNames, vaultSpecs, repoSpecs, repos, grouped, externalSpecs, guideSpecs, merged };
@@ -369,6 +389,9 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
       }
       const { text, source } = await deps.assistantToolbox.runResult(name, argsJson, callSignal);
       await reads.add(source === undefined ? [] : [source]);
+      if (vaultOptions.errand !== undefined && source !== undefined) {
+        noteWeb(vaultOptions.errand, name, { argsJson, text });
+      }
       return text;
     }
     if (deps.guides !== undefined && offers(tools.guideSpecs, name)) {

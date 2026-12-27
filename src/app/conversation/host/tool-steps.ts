@@ -9,6 +9,7 @@
  */
 import type { MessageKey, MessageParams } from '../../../../shared/i18n';
 import { pagesShown } from '../../../../shared/pdf-text';
+import { summarizeArguments } from '../../../../shared/conversation';
 
 /** The catalog's `t`, as `api.i18n.t`. */
 export type Translate = (key: MessageKey, params?: MessageParams) => string;
@@ -25,6 +26,7 @@ const ICONS: Readonly<Record<string, string>> = {
   vault_search: 'search',
   vault_list: 'list',
   vault_edit: 'pencil',
+  errand_write: 'pencil',
   vault_propose: 'pencil',
   vault_write: 'pencil',
   file_report: 'file-text',
@@ -49,6 +51,7 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
   vault_search: 'conversation.step.verb.searched',
   vault_list: 'conversation.step.verb.listed',
   vault_edit: 'conversation.step.verb.edited',
+  errand_write: 'conversation.step.verb.did_errand',
   vault_propose: 'conversation.step.verb.suggested',
   vault_write: 'conversation.step.verb.wrote',
   file_report: 'conversation.step.verb.prepared',
@@ -73,6 +76,7 @@ const SUMMARY: Readonly<Record<string, MessageKey>> = {
   vault_search: 'conversation.step.summary.vault_search',
   vault_list: 'conversation.step.summary.vault_list',
   vault_edit: 'conversation.step.summary.vault_edit',
+  errand_write: 'conversation.step.summary.vault_edit',
   vault_propose: 'conversation.step.summary.suggested',
   vault_write: 'conversation.step.summary.vault_write',
   file_report: 'conversation.step.summary.file_report',
@@ -110,6 +114,9 @@ export function stepVerb(t: Translate, name: string): string {
   const key = VERBS[name];
   return key === undefined ? toolDisplayName(name) : t(key);
 }
+
+/** What a step's row says beside its verb: the file, else its arguments short; an errand's result stands in the note. */
+export const stepSubject = (name: string, args: unknown): string => (name === 'errand_write' ? '' : (stepTarget(args) ?? summarizeArguments(args)));
 
 /** The name a call counts under in the summary: a suggesting edit counts as a suggestion. */
 export function stepKind(name: string, result: string | undefined): string {

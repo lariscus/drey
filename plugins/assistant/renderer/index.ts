@@ -29,6 +29,7 @@ import { uid } from './uid.js';
 import { AssistantState, type AssistantPorts } from './state.js';
 import { createAssistantShared } from './assistant-shared.js';
 import { STAGE_IMAGE_EXTENSIONS } from '../shared/stage.js';
+import { registerErrands } from './errands/index.js';
 import { registerDefaultPrompts } from './default-prompt-source.js';
 import { assistantCardRenderers } from './card-renderers.js';
 import { ReportCards } from './report-card.js';
@@ -111,10 +112,7 @@ const plugin: PluginRendererModule = {
       writeScratchSnapshot: async (docPath, body) => {
         const open = api.documents.get(docPath);
         const base = docPath.split(/[\\/]/).pop() ?? 'untitled';
-        const safe = (base.replace(/[^A-Za-z0-9._-]/g, '_') || 'untitled').replace(
-          /\.md$/i,
-          '',
-        );
+        const safe = (base.replace(/[^A-Za-z0-9._-]/g, '_') || 'untitled').replace(/\.md$/i, '');
         // Milestone 857's second later change: one file per tab's full path, so two tabs of one name never share it.
         const path = `.drafts/assistant/${open?.vaultId ?? 'scratch'}-${safe}-${contentHash(`${open?.vaultId ?? ''}::${docPath}`)}.md`;
         await api.vault.writeFile(path, body);
@@ -167,6 +165,7 @@ const plugin: PluginRendererModule = {
     api.conversations.registerTargets({ targets: () => [chat.target], onChange: () => () => undefined });
     api.conversations.registerComposerParts(createGuestParts({ api, state, shared, lists }));
     api.conversations.registerStrip(doorStrip(api, state, (path) => chat.open(path)));
+    registerErrands({ api, chat, chatsDir: () => shared.chatsDir() });
     // SDK 1.228 (ADR-0158): what he says about an element of a web page opens a chat of its own.
     api.elementNotes.registerReceiver(elementNoteReceiver({ api, state, chat, chatsDir: () => shared.chatsDir() }));
     teardown = () => {
@@ -273,9 +272,7 @@ const plugin: PluginRendererModule = {
     // req-698 (D11): Review on a concept's bar — fresh passes by the profiles the owner picks; the panel stays.
     registerReview(
       api,
-      () => {
-        void state.refreshChats();
-      },
+      () => void state.refreshChats(),
       uid,
       {
         count: (vaultId, path) => state.chats().filter((chat) => chat.note === docKeyOf(vaultId, path)).length,

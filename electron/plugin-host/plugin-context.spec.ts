@@ -37,7 +37,7 @@ function harness(over: { activeVaultId?: string | null; companion?: { readOnlyPa
   const offered: VaultCallOptions[] = [];
   const log = vi.fn();
   const deps = {
-    appConfig: { get: () => ({ llm: { enabled: true }, tools }) },
+    appConfig: { get: () => ({ assistant: { name: '' }, llm: { enabled: true }, tools }) },
     llm: {
       chat: async (_messages: unknown, options: LlmChatOptions) => {
         sent.push(options);
@@ -166,6 +166,7 @@ describe('buildLlmContext — the tool set of a plugin call', () => {
       // ADR-0141 rule 3: the conversation's bound state, asked at each change.
       bound: expect.any(Function),
       foreign: expect.any(Function),
+      errandNames: ['assistant'],
       reach: { vaults: [], activeVaultId: 'active' },
     };
     expect(h.offered[0]).toEqual(expected);
@@ -186,6 +187,7 @@ describe('buildLlmContext — the tool set of a plugin call', () => {
     expect(h.offered[0]).toEqual({
       scope: [],
       filesOnly: true,
+      errandNames: ['assistant'],
       reach: { vaults: [], activeVaultId: 'active' },
       write: 'confirm',
       origin: 'assistant',
@@ -316,7 +318,7 @@ describe('req-611: repoTools (SDK 1.111)', () => {
   const repoHarness = (repos: { name: string; root: string }[]) => {
     const run = vi.fn(async (name: string) => `repo ran ${name}`);
     const deps = {
-      appConfig: { get: () => ({ llm: { enabled: true }, tools: defaultToolsConfig() }) },
+      appConfig: { get: () => ({ assistant: { name: '' }, llm: { enabled: true }, tools: defaultToolsConfig() }) },
       llm: { chat: async (_m: unknown, options: LlmChatOptions) => ({ text: 'ok', options }), capabilities: () => ({}) },
       llmTasks: { run: <T>(_t: string | undefined, fn: (signal: AbortSignal) => Promise<T>) => fn(new AbortController().signal) },
       vaultManager: { listVaults: () => [], getActiveVaultId: () => 'active' },
@@ -340,7 +342,7 @@ describe('req-883: registered tool groups (SDK 1.163)', () => {
     tools.register('tickets', { group: 'tickets.crew', writes: false, specs: () => [spec('crew_a'), spec('own')], call: async (name) => `group ran ${name}` });
     let seen: LlmChatOptions | undefined;
     const deps = {
-      appConfig: { get: () => ({ llm: { enabled: true }, tools: defaultToolsConfig() }) },
+      appConfig: { get: () => ({ assistant: { name: '' }, llm: { enabled: true }, tools: defaultToolsConfig() }) },
       llm: { chat: async (_m: unknown, options: LlmChatOptions) => ((seen = options), { text: 'ok' }), capabilities: () => ({}) },
       llmTasks: { run: <T>(_t: string | undefined, fn: (signal: AbortSignal) => Promise<T>) => fn(new AbortController().signal) },
       vaultManager: { listVaults: () => [], getActiveVaultId: () => 'active' },
@@ -362,7 +364,7 @@ describe('req-883: registered tool groups (SDK 1.163)', () => {
     const llmOf = (write: 'off' | 'confirm' | 'auto') =>
       buildLlmContext(
         {
-          appConfig: { get: () => ({ llm: { enabled: true }, tools: { ...defaultToolsConfig(), vault: { write } } }) },
+          appConfig: { get: () => ({ assistant: { name: '' }, llm: { enabled: true }, tools: { ...defaultToolsConfig(), vault: { write } } }) },
           llm: { chat: async () => ({ text: 'ok' }), capabilities: () => ({}) },
           llmTasks: { run: <T>(_t: string | undefined, fn: (signal: AbortSignal) => Promise<T>) => fn(new AbortController().signal) },
           vaultManager: { listVaults: () => [], getActiveVaultId: () => 'active' },
@@ -391,7 +393,7 @@ describe('req-883: registered tool groups (SDK 1.163)', () => {
     let bound = false;
     const llm = buildLlmContext(
       {
-        appConfig: { get: () => ({ llm: { enabled: true }, tools: { ...defaultToolsConfig(), vault: { write: 'auto' } } }) },
+        appConfig: { get: () => ({ assistant: { name: '' }, llm: { enabled: true }, tools: { ...defaultToolsConfig(), vault: { write: 'auto' } } }) },
         llm: { chat: async (_m: unknown, options: LlmChatOptions) => ((seen = options), { text: 'ok' }), capabilities: () => ({}) },
         llmTasks: { run: <T>(_t: string | undefined, fn: (signal: AbortSignal) => Promise<T>) => fn(new AbortController().signal) },
         vaultManager: { listVaults: () => [], getActiveVaultId: () => 'active' },

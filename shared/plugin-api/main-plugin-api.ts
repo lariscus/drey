@@ -11,6 +11,7 @@
  * - no Angular types (main has none, and plugins are framework-agnostic).
  */
 import type { SpendReport } from '../budget';
+import type { ErrandPlace } from '../errands';
 /* eslint-disable drey/module-barrel -- the SDK names types only; through the barrel they would lead to Drey's inside (scripts/packages/guards.mjs) */
 import type { ChatNoteStore } from '../conversation/chat-note-store';
 import type { ConversationPrivacy } from '../conversation/conversation-privacy';
@@ -505,6 +506,12 @@ export interface MainChatOptions {
    * A call with `vaultToolsAuthor` always proposes.
    */
   readonly vaultToolsChanges?: 'write' | 'propose';
+  /**
+   * The run of one errand (SDK 1.245, ADR-0176): the owner pressed a line of a note that calls the Assistant. The call gets
+   * `errand_write`, which puts its text at that place at once, also after the web was read, as a step he can undo. Every
+   * other change waits for him, a new note is asked, nothing is moved or deleted, and no MCP server is offered.
+   */
+  readonly vaultToolsErrand?: ErrandPlace;
   /**
    * Vault tools this ONE call leaves out (SDK 1.110, req-675): the caller decides by what the owner
    * did which tools the model gets — the assistant's answer to a reply in a comment thread leaves `vault_comment_add`

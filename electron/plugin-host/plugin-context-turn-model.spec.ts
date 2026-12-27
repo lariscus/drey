@@ -68,7 +68,7 @@ function harness(settingsModel: string, connection: { readonly provider?: string
     connection: () => llmConfig,
   });
   const deps = {
-    appConfig: { get: () => ({ llm: llmConfig, tools }) },
+    appConfig: { get: () => ({ assistant: { name: '' }, llm: llmConfig, tools }) },
     llm: {
       chat: async (_messages: unknown, options: LlmChatOptions) => {
         efforts.push(options.effort);

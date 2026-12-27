@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createI18n, loadCatalog } from '../../../../shared/i18n';
-import { readNote, stepIcon, stepKind, stepMeta, stepSummary, stepTarget, stepVerb } from './tool-steps';
+import { readNote, stepIcon, stepKind, stepMeta, stepSubject, stepSummary, stepTarget, stepVerb } from './tool-steps';
 
 // req-939: the words come from the base's catalog, as the host hands them in.
 const i18n = createI18n({ locale: 'en', catalog: loadCatalog('en') });
@@ -17,6 +17,7 @@ describe('tool steps (req-417)', () => {
     expect([stepIcon('vault_read'), stepVerb(t, 'vault_read'), stepTarget({ path: 'projekte/Game brief.md' })]).toEqual(['file-text', 'Read', 'Game brief.md']);
     expect(stepTarget('{"path":"a/b.md"}')).toBe('b.md');
     expect(stepTarget({ query: 'x' })).toBeNull();
+    expect([stepSubject('vault_search', { query: 'x' }), stepSubject('errand_write', { text: 'um 12:40' })]).toEqual(['query: x', '']);
     expect(stepIcon('something_new')).toBe('circle-check');
   });
 

@@ -59,6 +59,7 @@ export const E2E_BLOCKS = {
   'editor-line-height.spec.ts': ['base'],
   'editor-narrow-wraps.spec.ts': ['base'],
   'editor-reading.spec.ts': ['base'],
+  'errands.spec.ts': ['plugin:assistant', 'base'],
   'external-open.spec.ts': ['base'],
   'fidelity-editor-toolbar.spec.ts': ['base', 'plugin:assistant'],
   'fidelity-files-roots.spec.ts': ['base'],

@@ -9,6 +9,8 @@ export interface AppSettings {
     /** Null until one is chosen. `llm.chooseModel` changes it. */
     readonly model: string | null;
   };
+  /** SDK 1.245. The name the owner chose for the Assistant, also while a companion answers; empty: none. */
+  readonly assistant: { readonly name: string };
   readonly templates: TemplateFolders;
   readonly tools: {
     /** Whether a tool that leaves this computer is switched on: web search, web pages, a tool server. */
@@ -42,6 +44,8 @@ export interface MainAppSettings {
     /** *May read private folders* of this connection. */
     readonly mayReadPrivate: boolean;
   };
+  /** SDK 1.245. The name the owner chose for the Assistant, also while a companion answers; empty: none. */
+  readonly assistant: { readonly name: string };
   readonly templates: TemplateFolders;
   /** The folder of the daily notes, relative to the vault. */
   readonly daily: { readonly dir: string };
