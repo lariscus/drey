@@ -40,6 +40,8 @@ export const BUILT_IN_DENIED_SECRETS: readonly string[] = [
   '.secret{,s}',
   'secret{,s}.{json,yaml,yml,xml,ini,txt,toml,cfg,conf,properties,env}',
   '*.{secret,secrets,token}',
+  // The owner's list of sites the Assistant never reads: it says where his bank is, and no tool may change it.
+  'blocked-sites.{txt,made}',
 ];
 
 /**

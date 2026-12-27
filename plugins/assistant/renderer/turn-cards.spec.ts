@@ -26,6 +26,15 @@ describe("the Assistant's cards of a turn", () => {
     expect(hers?.usage).toEqual({ input: 1, output: 2 });
   });
 
+  it('say whether they wait for an answer: a question, a view and a report until he decided, the rest never', () => {
+    const meta = { view: { label: 'Writing', layout: {}, plan: { columns: [] } }, questions: [{ q: 'Platform?', options: ['A', 'B'] }], needsWeb: true };
+    const report = (state: string): ChatToolEntry => ({ kind: 'report', id: state, vault: 'v', path: 'a.md', text: 'T', state }) as ChatToolEntry;
+    const turn = chatTurn('assistant', 'Hello.', { meta, context: [{ path: 'a.md', heading: 'A', line: 1 }], tool: [report('open'), report('filed'), { kind: 'written', path: 'a.md', sections: ['Plan'] }] } as never);
+    const asking = (decided: boolean, ...turns: ChatNoteTurn[]) => turnMessages(t, 'c', { turns }, (at) => turnCards(t, at, () => decided)).flatMap((message) => message.cards ?? []).filter((card) => card.asks !== false).map((card) => card.render?.renderer);
+    expect(asking(false, turn)).toEqual([REPORT_RENDERER, CARD_RENDERER.view, CARD_RENDERER.question, CARD_RENDERER.send]);
+    expect(asking(true, turn, chatTurn('user', 'A.'))).toEqual([REPORT_RENDERER]);
+  });
+
   it('the button for the web stands below the last answer alone, and keeps an answer that did something', () => {
     const lacked = (tool: ChatToolEntry[] = [], meta = {}) => chatTurn('assistant', 'Not in the notes.', { tool, meta: { needsWeb: true, ...meta } });
     const web = (...turns: ChatNoteTurn[]) => messagesOf(...turns).flatMap((message) => message.cards ?? []).filter((card) => card.render?.renderer === CARD_RENDERER.web);

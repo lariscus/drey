@@ -41,6 +41,7 @@ function deps(): AppServicesDeps {
     openDocsBridge: {} as never,
     onPluginActivated: vi.fn(),
     servedReadOnly: () => false,
+    certificates: { register: () => () => undefined },
   };
 }
 

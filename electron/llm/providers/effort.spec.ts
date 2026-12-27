@@ -99,8 +99,14 @@ describe('the effort level of the Claude Code command line', () => {
     runs.args.length = 0;
     runs.next.length = 0;
     home = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'drey-effort-')), 'claude-code');
+    // Windows looks for the program on PATH after a failure: this one is there, whatever the computer has installed.
+    fs.writeFileSync(path.join(path.dirname(home), process.platform === 'win32' ? 'claude.cmd' : 'claude'), '');
+    vi.stubEnv('PATH', path.dirname(home));
   });
-  afterEach(() => fs.rmSync(path.dirname(home), { recursive: true, force: true }));
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    fs.rmSync(path.dirname(home), { recursive: true, force: true });
+  });
 
   const cli = (): ClaudeCodeCliProvider =>
     new ClaudeCodeCliProvider({ get: () => ({ ...DEFAULT_APP_CONFIG, llm: { ...DEFAULT_APP_CONFIG.llm, enabled: true, model: null } }) } as never, () => home);

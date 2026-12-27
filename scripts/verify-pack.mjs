@@ -18,7 +18,8 @@
  *     (the tags plugin's `tag-list`, the tasks plugin's `list`);
  *  5. startup timings: window DOM ready + the plugin DOM marker;
  *  6. the reader of code lies unpacked with its whole TypeScript;
- *  7. node-pty (ADR-0122) sits unpacked, trimmed to the platform's binaries, and
+ *  7. the program that reads a PDF lies unpacked and reads one, and PDF.js is no package of the app;
+ *  8. node-pty (ADR-0122) sits unpacked, trimmed to the platform's binaries, and
  *     the terminal plugin runs a real shell through its PTY host.
  *
  * Exits 0 when every check passes, 1 otherwise.
@@ -27,7 +28,7 @@
 import { _electron as electron } from '@playwright/test';
 import { angularLicences } from './bundled-licenses.mjs';
 import { packAppConfig, packEnv } from './verify-pack-setup.mjs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import path from 'node:path';
@@ -42,6 +43,17 @@ const argExe = process.argv.indexOf('--exe');
 const exePath = path.resolve(
   argExe > -1 ? process.argv[argExe + 1] : path.join(repoRoot, 'release', ...DEFAULT_EXE),
 );
+
+/** A PDF of one page that says "packed", without the list of places a reader can do without. */
+const PDF = `%PDF-1.4
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Resources<</Font<</F1<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>/Contents 4 0 R>>endobj
+4 0 obj<</Length 36>>stream
+BT /F1 12 Tf 20 100 Td (packed) Tj ET
+endstream endobj
+trailer<</Root 1 0 R/Size 5>>
+%%EOF`;
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -116,6 +128,10 @@ if (fs.existsSync(asarPath)) {
     }
   }
   check('asar: browser renderer css', listed.includes('dist-electron/plugins/browser/renderer/browser.css'));
+  // The Assistant's tabs (ADR-0177): what drives a page is there, what a test may switch on is not.
+  check('asar: playwright-core', ['lib/coreBundle.js', 'lib/utilsBundle.js', 'LICENSE', 'NOTICE'].every((file) => listed.includes(`node_modules/playwright-core/${file}`)));
+  check('asar: playwright-core without its viewer and tools', !listed.some((p) => /^node_modules\/playwright-core\/(lib\/(vite|tools)|bin|types)\//.test(p)));
+  check('asar: no sites of a test', !listed.includes('dist-electron/electron/web-tabs/test-sites.js'));
   // The in-app user manual (Help menu): markdown + at least one screenshot
   // in the packaged renderer output.
   check(
@@ -148,6 +164,17 @@ if (fs.existsSync(asarPath)) {
   const built = fs.readdirSync(path.join(repoRoot, 'dist-electron', 'code-facts'), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
   const missing = built.map((entry) => path.relative(path.join(repoRoot, 'dist-electron', 'code-facts'), path.join(entry.parentPath, entry.name))).filter((file) => !fs.existsSync(path.join(reader, file)));
   check('unpacked: the reader of code and its TypeScript', built.length > 0 && missing.length === 0, missing.slice(0, 3).join(', '));
+}
+
+// -- 1c. The program that reads a PDF: it reads one with nothing else of the package, and PDF.js is in it, not beside it.
+{
+  const program = path.join(path.dirname(exePath), 'resources', 'app.asar.unpacked', 'dist-electron', 'electron', 'pdf-text', 'pdf-program.js');
+  const job = JSON.stringify({ window: { from: 1, pages: 1, chars: 100 }, megabytes: 1024 });
+  const rights = ['--permission', `--allow-fs-read=${path.dirname(program)}`, '--disallow-code-generation-from-strings'];
+  const read = spawnSync(exePath, [...rights, program, job], { input: PDF, env: { ELECTRON_RUN_AS_NODE: '1', SystemRoot: process.env['SystemRoot'] }, encoding: 'utf8', timeout: 60_000 });
+  check('unpacked: the program that reads a PDF', read.stdout.includes('"lines":["packed"]'), read.stdout.slice(0, 200) || read.stderr.slice(0, 200));
+  const parts = path.join(path.dirname(exePath), 'resources', 'app.asar.unpacked', 'node_modules');
+  check('neither PDF.js nor its canvas is a package of the app', ['pdfjs-dist', '@napi-rs'].every((name) => !fs.existsSync(path.join(parts, name))));
 }
 
 // -- 1a. node-pty, the first native module (ADR-0122): unpacked next to the

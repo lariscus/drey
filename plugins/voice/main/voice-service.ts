@@ -4,7 +4,7 @@
  */
 import { forGermanVoice } from '../shared/respell';
 import type { SpokenLanguage } from '../shared/spoken-words';
-import type { ListeningLanguage, ListeningSetup } from '../shared/listening';
+import type { ListeningLanguage, ListeningSetup, SendPause } from '../shared/listening';
 import { SPEEDS, type SpeakResult, type VoiceFault } from '../shared/voice';
 import { LANGUAGES, programFaultOf, readsOwn, type InstallEnd, type LanguageSetup, type LanguageState, type OwnUse, type VoiceChoice, type VoiceSetup } from '../shared/voice-setup';
 import { isBothVoice, type BothReader, type BothSaid } from './both/both-reader';
@@ -22,7 +22,7 @@ export interface VoiceServiceDeps {
   readonly program: SpeechProgram;
   readonly languages: Languages;
   readonly list: VoiceList;
-  readonly recognition: { state(): Promise<Omit<ListeningSetup, 'language'>> };
+  readonly recognition: { state(): Promise<Omit<ListeningSetup, 'language' | 'pause'>> };
   readonly both: BothReader;
   /** Whether Drey can install a language on this system. */
   readonly installable: boolean;
@@ -34,6 +34,7 @@ export interface VoiceChange {
   readonly own?: OwnUse;
   readonly speed?: number;
   readonly listens?: ListeningLanguage;
+  readonly pause?: SendPause;
 }
 
 type Fault = { readonly kind: 'fault'; readonly fault: VoiceFault };
@@ -81,7 +82,7 @@ export class VoiceService {
       ownFault: asked ? own.fault : null,
       takes: { de: bytesOf(list.languages.de.files), en: bytesOf(list.languages.en.files), program: list.program.bytes },
       speed: choice.speed,
-      listening: { ...(await this.deps.recognition.state()), language: choice.listens },
+      listening: { ...(await this.deps.recognition.state()), language: choice.listens, pause: choice.pause },
       both: await both.setup(),
       fault: reads ? null : both.ended ? 'both_ended' : asked && own.fault !== null ? own.fault : unread([de!, en!]),
     };

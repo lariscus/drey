@@ -31,7 +31,7 @@ import type { ContextProvider } from '../conversation/context';
 import type { ComposerContext, SlashSource } from '../conversation/composer';
 import type { ComposerChip, ComposerSelection, MentionItem, MentionSource } from '../conversation/composer-chips';
 import type { ChatNoteTurn } from '../conversation/chat-note/types';
-import type { ModelAsk, ModelAskOptions, ModelChatPlace, ModelTurn, ModelTurnParts } from '../conversation/model-conversation';
+import type { ModelAsk, ModelAskOptions, ModelChatPlace, ModelRunningTurn, ModelTurn, ModelTurnParts } from '../conversation/model-conversation';
 import type { TurnAttachment } from '../conversation/attachments';
 import type { ConversationModels, ConversationRef, ConversationResponder, ModelChoice, TurnHandle, TurnRequest, TurnResult, TurnSink } from '../conversation/responder';
 import type { ConversationMeta } from '../conversation/conversation';
@@ -60,6 +60,7 @@ import type { ViewProposalsApi } from './view-proposal';
 import type { WorkspaceStateReports } from './workspace-states';
 import type { BranchTitleSource, FilesRootItem, RepositoryRef } from './files-root';
 import type { PluginManifest } from './manifest';
+import type { SkillView } from './skills';
 import type { PluginI18nApi, Unsubscribe } from './main-plugin-api';
 
 // The Files-seam shapes live in main-plugin-api.ts (DOM-free, so a
@@ -621,6 +622,11 @@ export interface PluginDocKindContrib {
   /** Tab-strip fallback glyph — an icon name from the host's vendored set. */
   icon?: string;
   /**
+   * SDK 1.246: the glyph of one tab, in place of its favicon and the kind's `icon`, while a program does something
+   * there; `label` is its tooltip. Null: the tab looks as always.
+   */
+  tabSign?(path: string): { readonly icon: string; readonly label: string; readonly tone: 'working' | 'needs-you' | 'quiet' } | null;
+  /**
    * The id of a view preset (`ui.registerView`) this kind
    * belongs to. Adding a tab of this kind switches to that view first, so
    * the tab opens there; `stayInView` on `documents.addDoc` opts out. Ignored
@@ -900,6 +906,11 @@ export interface ConversationCard {
    * (`api.conversations.registerCardRenderer`); `text` is what the host draws where no renderer of that id is registered.
    */
   readonly render?: ConversationCardRender;
+  /**
+   * SDK 1.254: whether the card waits for the user's answer. Of a card a renderer draws the host cannot see it: such a
+   * card asks unless it says `false`, and a conversation by voice waits beside it until his next message.
+   */
+  readonly asks?: boolean;
 }
 
 /**
@@ -937,6 +948,8 @@ export interface ConversationMessage {
   readonly at?: string;
   /** Plain Markdown text. */
   readonly text: string;
+  /** SDK 1.246: the chat read one of the owner's own web tabs, so every link in its thread is drawn with its whole address. */
+  readonly fullAddresses?: boolean;
   /** Who speaks when it is not the target itself (a relay's persona). */
   readonly author?: string;
   /** A chip under the author, e.g. "via Mission Control". */
@@ -1011,6 +1024,10 @@ export interface ConversationMessage {
    * by the target — drawn as the transcript's folded steps, with the thinking in the turn's one quiet line.
    */
   readonly steps?: ConversationSteps;
+  /** SDK 1.250 (ADR-0181): the names of the skills whose text the model had for this answer, told in the turn's quiet line. */
+  readonly skills?: readonly string[];
+  /** SDK 1.250: the same skills with their files, on the message that has the answer's Details: a row there opens each. */
+  readonly skillFiles?: readonly { readonly name: string; readonly vaultId: string; readonly path: string; readonly draft?: true }[];
   /** SDK 1.166 (req-941): how long the thinking took, ms — drawn after its label. */
   readonly thinkingMs?: number;
   /** SDK 1.166 (req-941): how long the answer took, ms — drawn in the reply's hover tail, after the model. */
@@ -1130,6 +1147,12 @@ export interface ModelConversationSpec {
    * returns no cards the turn stands without them — its words, steps and usage line are the base's.
    */
   cards?(turn: ModelTurn): ModelTurnCards;
+  /**
+   * SDK 1.246: the responder's cards of the turn that runs, below its words so far: what it waits for the owner with.
+   * Asked at every change of the stream and drawn from at once. The host runs no action of a card while a turn runs, so
+   * such a card has a renderer whose buttons go to the plugin's own main side.
+   */
+  liveCards?(turn: ModelRunningTurn): readonly ConversationCard[];
 }
 
 /**
@@ -1678,6 +1701,62 @@ export interface ConversationScreen {
    * words on this computer.
    */
   answer(): ScreenAnswer | null;
+  /** SDK 1.254: a spoken conversation in this chat. Only a strip of the place `composer` has it. */
+  readonly talk?: ScreenTalk;
+}
+
+/**
+ * SDK 1.254: what the chat on screen does. `question`: a card waits for the user's answer. `approval`: a dialog waits for
+ * him. `choosing`: he has a menu of the field open, or what it led to, such as the system's file dialog. None of them can
+ * be answered over `ScreenTalk`.
+ */
+export type ScreenState = 'idle' | 'working' | 'question' | 'approval' | 'choosing';
+
+/**
+ * SDK 1.254: a plugin holds a conversation in the message field: it says when the microphone goes on and when the message
+ * goes out. The host writes the words (`registerDictation`), sends what stands in the field, and draws all of it; the
+ * plugin never sees the field.
+ */
+export interface ScreenTalk {
+  /** `ConversationScreen.onChange` tells of a change. */
+  state(): ScreenState;
+  /** Why the microphone of the field did not open the last time, as a sentence; null: it did, or nobody asked. */
+  refused(): string | null;
+  /** Begins a conversation. One that runs in this chat is over. Without a press of the user's just before it is over at once. */
+  begin(on: TalkListener): Talk;
+}
+
+/** SDK 1.254: the plugin's side of a conversation that runs. After `over` its calls do nothing. */
+export interface Talk {
+  /** On: as if the user pressed the microphone. Off: what is still on its way is written down, and nothing is sent. */
+  listen(on: boolean): void;
+  /** Sends what stands in the field, as Enter does: with the microphone on, once its last word stands there. */
+  send(): void;
+  show(look: TalkLook): void;
+  /** The conversation is over. The microphone goes off, the words stay in the field. */
+  end(): void;
+}
+
+/** SDK 1.254: what the field shows of a conversation. */
+export interface TalkLook {
+  /** In the empty field while the microphone is off; null: its own words. */
+  readonly words: string | null;
+  /** How far the ring around Send is closed, 0 to 1. */
+  readonly ring: number;
+}
+
+/** SDK 1.254: what the user does in a conversation. */
+export interface TalkListener {
+  /** He pressed the microphone while it was off. */
+  pressed(): void;
+  /** He typed or clicked into his text. The microphone is off. */
+  typing(): void;
+  /** He sends while the microphone is on: the message goes with the last word. */
+  sending(): void;
+  /** A message went out, or waits behind the answer that is being written. */
+  sent(): void;
+  /** He ended it (Esc, the microphone), another chat is on screen, the chat was closed, or the microphone did not open. */
+  over(): void;
 }
 
 /** SDK 1.234: the answer on screen, its words alone: no thinking, no steps, no cards, nothing the user wrote. */
@@ -1755,6 +1834,8 @@ export interface ConversationComposer {
   /** SDK 1.174: the vault of `note()`, for a turn taken whole; absent or null = an unsaved tab or a file of no vault. */
   noteVault?(): string | null;
   dropSelection(): void;
+  /** SDK 1.250: chips of the conversation's own before the note's, each with the words of its × and what that does. */
+  leads?(): readonly { readonly label: string; readonly dropTitle: string; drop(): void }[];
   /** What the owner attached here (files, unsaved tabs, images), as the chips draw it and the send carries it. */
   attachments(): readonly TurnAttachment[];
   attach(attachment: TurnAttachment): void;
@@ -1791,8 +1872,11 @@ export interface ComposerAttachSection {
     readonly label: string;
     readonly detail?: string;
     readonly shortcut?: string;
-    /** `anchor`: the attach button; `above`: the composer box a list it opens stands over. */
-    run(place: { readonly anchor: HTMLElement; readonly above: HTMLElement }): void;
+    /**
+     * `anchor`: the attach button; `above`: the composer box a list it opens stands over. SDK 1.254: what opens something
+     * for the user to choose from answers a promise that ends with his choice.
+     */
+    run(place: { readonly anchor: HTMLElement; readonly above: HTMLElement }): unknown;
   }[];
 }
 
@@ -2465,6 +2549,31 @@ export interface SectionState {
   readonly tone: SectionStateTone;
 }
 
+/** One thing a menu of the document's head can start (SDK 1.245). */
+export interface MetaBarMenuEntry {
+  readonly id: string;
+  /** Drawn as it stands and in full, over several lines where it is long. */
+  readonly text: string;
+  /** After the text, dimmer. */
+  readonly count?: number;
+  /** Why it cannot run now, as its tooltip; the row stays, greyed. */
+  readonly disabled?: string;
+  run(): void;
+}
+
+/**
+ * A menu in the head of a document (SDK 1.245, `editor.setMetaBarMenu`): a button with a text, left of the changes and the
+ * actions. `labelKey`, `titleKey` (its tooltip) and `params` are catalog messages; a line stands between two groups.
+ */
+export interface MetaBarMenu {
+  readonly labelKey: string;
+  readonly titleKey: string;
+  readonly params?: MetaBarItem['params'];
+  /** An icon of the host's set, on the button and before every entry. */
+  readonly icon?: string;
+  readonly groups: readonly (readonly MetaBarMenuEntry[])[];
+}
+
 /**
  * One line in the editor's meta bar for a document, with at most one button
  * (SDK 1.69, `editor.setMetaBarItem`). The host draws it with the bar's own
@@ -2672,6 +2781,8 @@ export interface DreyPluginApi {
       opts?: BesideOptions & {
         readonly split?: DocSplit;
         readonly stayInView?: boolean;
+        /** SDK 1.246: the tab opens, and what he works in stays in front with the caret. */
+        readonly behind?: boolean;
         /** SDK 1.106 (req-654): the vault file the tab shows (a diagram) — the Comments panel shows its change records. */
         readonly file?: { readonly vaultId: string; readonly path: string };
       },
@@ -2781,6 +2892,11 @@ export interface DreyPluginApi {
    * and the way there.
    */
   readonly elementNotes: ElementNotesApi;
+  /**
+   * The owner's skills and prompt files as he sees them (SDK 1.250, ADR-0181), for a menu to pick from. Read only:
+   * putting one into use is his press in the window.
+   */
+  readonly skills: { list(): Promise<readonly SkillView[]> };
 
   /**
    * Who the Assistant can talk to (SDK 1.41). A plugin offers targets, the
@@ -3262,6 +3378,10 @@ export interface DreyPluginApi {
      * plugins each get their own line, in the order they first set one.
      */
     setMetaBarItem(vaultId: string, path: string, item: MetaBarItem | null): void;
+    /** A Markdown text as the host's editor reads it (SDK 1.245): the syntax tree, for a text no surface shows. */
+    markdownTree(text: string): import('@lezer/common').Tree;
+    /** Replaces this plugin's menu in the head of one document (SDK 1.245); `null` removes it, and it goes as a line does. */
+    setMetaBarMenu(vaultId: string, path: string, menu: MetaBarMenu | null): void;
     /**
      * Offers the hand-over of a document whose bar shows no primary action (SDK 1.113, req-677): the tickets
      * plugin's first Decompose, under the palette command's own checks. One provider per plugin.

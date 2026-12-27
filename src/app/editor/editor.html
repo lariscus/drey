@@ -1,5 +1,5 @@
 <div class="chrome" #bar>
-  <span class="path" [class.capped]="stripPinned()" [title]="shownDoc()?.path ?? shownPath()">{{ shownDoc()?.path ?? shownPath() }}</span>
+  <span class="path" [class.capped]="stripPinned()" [class.skill]="shownSkill() !== null" [title]="shownDoc()?.path ?? shownPath()">@if (shownSkill(); as skill) {<span class="folders">{{ skill.folders }}</span>{{ skill.file }}} @else {{{ shownDoc()?.path ?? shownPath() }}}</span>
   @if (editor.isExternal(shownPath())) {
     <span
       class="external-note"
@@ -44,8 +44,12 @@
     (moreOpened)="moreOpenings.update((n) => n + 1)"
   >
     <div class="actions">
-      <app-change-bar [vaultId]="shownDoc()?.vaultId ?? null" [path]="shownDoc()?.path ?? ''" [unsaved]="shownDoc() !== null && shownDoc()!.bufferContent !== shownDoc()!.savedContent" [beside]="proposals.of(shownDoc()?.key ?? null) !== null" />
-      <app-proposal-bar [vaultId]="shownDoc()?.vaultId ?? null" [path]="shownDoc()?.path ?? ''" />
+      @let waits = proposals.of(shownDoc()?.key ?? null) !== null;
+      @for (one of metaBarMenus(); track one.owner) {
+        <app-meta-bar-menu [menu]="one.value" [wordsFrom]="menuWordsPx(changes.note() !== null, waits)" />
+      }
+      <app-change-bar #changes [vaultId]="shownDoc()?.vaultId ?? null" [path]="shownDoc()?.path ?? ''" [unsaved]="shownDoc() !== null && shownDoc()!.bufferContent !== shownDoc()!.savedContent" [beside]="waits" [taken]="metaBarMenus().length * menuShortPx" />
+      <app-proposal-bar [vaultId]="shownDoc()?.vaultId ?? null" [path]="shownDoc()?.path ?? ''" [taken]="metaBarMenus().length * menuShortPx" />
       @for (action of metaBarActions(); track action.id) {
         <!-- req-679: the bar's actions (a plugin's button), before Save and the view switch;
              icon-only, the label as tooltip and name; the one primary action carries the accent. -->
@@ -136,6 +140,10 @@
     </span>
   }
 </ng-template>
+
+@if (shownDoc(); as doc) {
+  <app-skill-line [docKey]="doc.key" />
+}
 
 @if (editor.error(); as error) {
   <p class="err">{{ error }}</p>

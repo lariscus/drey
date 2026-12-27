@@ -7,6 +7,8 @@ export type AnchorEdge = 'start' | 'end';
 export interface AnchorPlacement {
   readonly edge?: AnchorEdge;
   readonly above?: HTMLElement;
+  /** Told once, however the picker closes. */
+  readonly closed?: (() => void) | undefined;
   /** Keeps browser pages back while the picker is shown (`api.ui.holdOverlay`). */
   readonly holdOverlay: (box: HTMLElement) => void;
 }
@@ -40,6 +42,7 @@ export function showAnchoredPicker(box: HTMLElement, anchor: HTMLElement, onMoun
     backdrop.remove();
     box.remove();
     anchor.focus();
+    placement.closed?.();
   };
   backdrop.addEventListener('pointerdown', close);
   window.addEventListener('resize', close);

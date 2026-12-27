@@ -19,6 +19,7 @@ import {
   uniqueStagedName,
 } from '../shared/stage.js';
 import { ChatEngine } from './chat-engine';
+import { fromOthers } from './errand-turn';
 import { handleReports, ReportFiling } from './report-filing';
 import { sdkChatOptions } from './sdk-chat-options';
 import { AssistantResponder } from './assistant-responder';
@@ -36,10 +37,11 @@ import { foreignFolderOf, foreignLabel, fromPrivate, gatedTasks, heldTask } from
 import { MODEL_CHAT } from '../shared/ask';
 import { chatPrivacy } from './chat-privacy';
 import { hostReadJudge } from './replay-access';
+import { skillDraftOf } from './skill-draft-wiring';
 import { templateJudging } from './template-judge';
 import { DEFAULT_CHATS_DIR } from '../../../shared/structural-folders';
 import { formatDateTime } from '../../../shared/timestamp';
-import { createTemplateTools } from './template-tools';
+import { createTemplateTools, templateAt } from './template-tools';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { app } from 'electron';
 import * as path from 'node:path';
@@ -213,8 +215,11 @@ const plugin: MainPluginModule = {
         readPrivate: (id) => chatEngine.privateReads.holds(id),
         lists: () => ctx.vault.listWorkspaces(),
         judge: hostReadJudge(ctx.vault),
+        templateAt: (name) => templateAt(ctx.appConfig.get().templates, name),
       }),
     );
+    // ADR-0176: the window asks before it starts an errand; the engine judges the same again.
+    ctx.ipc.handle('chat:errandPlace', async (payload) => ({ foreign: await fromOthers(payload, { workspaces: turnWorkspaces, judge: hostReadJudge(ctx.vault) }) }));
     const chatEngine = new ChatEngine(
       chatStore,
       () => ctx.appConfig.get(),
@@ -228,6 +233,7 @@ const plugin: MainPluginModule = {
         // req-874: the base's title service after a new chat's first exchange.
         titles: ctx.conversations.titles,
         guides: () => ctx.guides.list(),
+        skills: ctx.skills,
         toolSpecs: (options) => ctx.llm.toolSpecs(sdkChatOptions(options)),
         manifests,
         seenDocuments,
@@ -242,9 +248,12 @@ const plugin: MainPluginModule = {
           promptSources(
             {
               workspaces: turnWorkspaces,
-              folder: async () => {
+              folders: async () => {
                 const vaultId = (await turnVaults()).find((vault) => vault.active)?.id;
-                return vaultId === undefined ? null : { vaultId, dir: ctx.appConfig.get().templates.promptsDir };
+                const inFront = vaultId === undefined ? [] : [{ vaultId, dir: ctx.appConfig.get().templates.promptsDir }];
+                // The notes folder's, where there is one.
+                const home = ctx.skills.home();
+                return home === null || home.vaultId === vaultId ? inFront : [...inFront, home];
               },
               list: (vaultId) => ctx.vault.listMarkdownFiles({ vaultId }),
               read: (vaultId, path) => ctx.vault.read(path, { vaultId }),
@@ -276,6 +285,7 @@ const plugin: MainPluginModule = {
         onReasoning: (taskId, text) => responder.reasoning(taskId, text),
         onToolEvent: (taskId, event) =>
           responder.step(taskId, { phase: event.phase, id: event.id, name: event.name, argsJson: event.argsJson, ...(event.ok === undefined ? {} : { ok: event.ok }) }),
+        onPage: (taskId, call, page) => responder.step(taskId, { phase: 'page', id: call.id, name: call.name, argsJson: call.argsJson, page }),
         filing: () => ctx.vault.filing,
         tasksTool: (access, onPrivate, ownVaults, foreign) => {
           // Live at call time: the tasks plugin can (de)activate between
@@ -334,6 +344,7 @@ const plugin: MainPluginModule = {
         // req-684: the `build` tool's work is the desk's — the renderer's hand-over seam runs the bar's Build.
         build: (request, signal) => buildRelay.request(request, signal),
         proposeView: (proposal, signal) => viewRelay.check(proposal, signal),
+        skillDraft: (access, mayReadPrivate, read) => skillDraftOf(ctx, { access, mayReadPrivate, ...read }),
         templateTools: (access, onPrivate, mayReadPrivate, { bound, foreign }) => {
           // The library of the turn's project, also for a change whose question is answered after a switch.
           const home = ctx.conversations.turnProject()?.vaults.find((vault) => vault.active);
@@ -399,6 +410,11 @@ const plugin: MainPluginModule = {
     });
 
     ctx.ipc.handle('chat:buildResult', (payload) => buildRelay.settle(payload));
+    // ADR-0177: what the owner said on the card of a page that waits; false: it waits no more.
+    ctx.ipc.handle('chat:pageAnswer', (payload) => {
+      const { need, answer } = (payload ?? {}) as { need?: unknown; answer?: unknown };
+      return typeof need === 'string' && (answer === 'continue' || answer === 'skip') && ctx.webTabs.answer(need, answer);
+    });
     ctx.ipc.handle('chat:viewResult', (payload) => viewRelay.settle(payload));
     // A window that starts, or starts over, answers no call from before: none of them waits any longer.
     ctx.ipc.handle('chat:windowStarted', () => {
@@ -443,7 +459,7 @@ const plugin: MainPluginModule = {
     ctx.ipc.handle('chat:attachExternal', (payload) => {
       // Files NOT yet in the vault: a native multi-select dialog, then each
       // pick is staged into the vault (images hash-named via saveAsset,
-      // text files copied name-preserving under the reference note's
+      // text files and PDFs copied name-preserving under the reference note's
       // attachments/) so the chat note's attachment links resolve and a
       // replay re-reads them like any other attachment (ADR-0048).
       const { referenceNote } = shape(payload) as { referenceNote?: unknown };
@@ -505,7 +521,7 @@ async function stageExternalFiles(
     title: 'Attach files to the chat',
     multiple: true,
     filters: [
-      { name: 'Text and images', extensions: [...STAGE_DIALOG_EXTENSIONS] },
+      { name: 'Text, PDF and images', extensions: [...STAGE_DIALOG_EXTENSIONS] },
       { name: 'All files', extensions: ['*'] },
     ],
   });
@@ -513,6 +529,7 @@ async function stageExternalFiles(
     return { staged: [], skipped: [] };
   }
 
+  const vaultId = (await ctx.vault.listVaults()).find((vault) => vault.active)?.id ?? '';
   const targetDir = stagedAttachmentsDir(referenceNote);
   const existing = new Set(flattenFileTree(await ctx.vault.list()));
   const staged: StagedFile[] = [];
@@ -538,6 +555,14 @@ async function stageExternalFiles(
       }
       const unique = uniqueStagedName(name, [...existing].map((p) => p.split('/').pop() ?? p));
       const target = `${targetDir}/${unique}`;
+      if (kind === 'pdf') {
+        const saved = await ctx.vault.saveAsset(new Uint8Array(await readFile(absolute)), 'pdf', referenceNote, { name: unique });
+        const kept = `${targetDir}/${path.basename(saved)}`;
+        ctx.vault.announceChanges({ vaultId, changedPaths: [kept] });
+        staged.push({ path: kept, kind: 'file' });
+        existing.add(kept);
+        continue;
+      }
       await ctx.vault.writeAnnounced(target, await readFile(absolute, 'utf8'));
       staged.push({ path: target, kind });
       existing.add(target);
@@ -550,7 +575,7 @@ async function stageExternalFiles(
 
 /** The dialog filter union — staging itself routes per file via `externalFileKind`. */
 const STAGE_DIALOG_EXTENSIONS = [
-  ...'md markdown mdx txt csv json ts js py c h cpp cs xml yaml yml log'.split(' '),
+  ...'pdf md markdown mdx txt csv json ts js py c h cpp cs xml yaml yml log'.split(' '),
   ...'png jpg jpeg webp gif'.split(' '),
 ];
 

@@ -46,22 +46,16 @@
   @if (menuAt(); as at) {
     <div class="backdrop" appOverlayGuard (click)="menuAt.set(null)" (contextmenu)="$event.preventDefault(); menuAt.set(null)"></div>
     <nav class="menu" role="menu" [attr.aria-label]="'changes.bar.menu' | t" [style.left.px]="at.x" [style.top.px]="at.y">
-      <button type="button" role="menuitemradio" [attr.aria-checked]="!shown.all()" (click)="choose(false)">
-        <span class="ck">
-          @if (!shown.all()) {
-            <app-icon name="check" />
-          }
-        </span>
-        {{ 'changes.bar.last' | t: { time: last() } }}
-      </button>
-      <button type="button" role="menuitemradio" [attr.aria-checked]="shown.all()" (click)="choose(true)">
-        <span class="ck">
-          @if (shown.all()) {
-            <app-icon name="check" />
-          }
-        </span>
-        {{ 'changes.bar.all_since' | t: { time: since() } }}
-      </button>
+      @for (entry of bases(); track entry.base) {
+        <button type="button" role="menuitemradio" [attr.aria-checked]="shown.base() === entry.base" (click)="choose(entry.base)">
+          <span class="ck">
+            @if (shown.base() === entry.base) {
+              <app-icon name="check" />
+            }
+          </span>
+          {{ entry.label }}
+        </button>
+      }
     </nav>
   }
 }

@@ -8,6 +8,17 @@ const MOMENT_MS = 500;
 /** A release that never comes, because the page went out of sight under the mouse, holds nothing longer than this. */
 const LONGEST_MS = 5000;
 
+/** So often it is asked whether the hold is over: nothing tells of its end while the mouse rests. */
+const ASK_MS = 50;
+const holds = new WeakMap<object, () => boolean>();
+
+/** Once the page gets mouse and keys again. A press made for the page before then would reach nobody. */
+export async function mouseIsFree(page: Pick<WebContents, 'isDestroyed'>): Promise<void> {
+  while (!page.isDestroyed() && holds.get(page)?.() === false) {
+    await new Promise((resolve) => setTimeout(resolve, ASK_MS));
+  }
+}
+
 export function holdMouse(page: Pick<WebContents, 'on' | 'removeListener' | 'isDestroyed'>, pressed: boolean): void {
   if (page.isDestroyed()) {
     return;
@@ -19,6 +30,7 @@ export function holdMouse(page: Pick<WebContents, 'on' | 'removeListener' | 'isD
     page.removeListener('before-mouse-event', mouse);
     page.removeListener('before-input-event', key);
     page.removeListener('destroyed', release);
+    holds.delete(page);
   };
   const isOver = (): boolean => {
     const now = Date.now();
@@ -45,6 +57,7 @@ export function holdMouse(page: Pick<WebContents, 'on' | 'removeListener' | 'isD
       event.preventDefault();
     }
   };
+  holds.set(page, isOver);
   page.on('before-mouse-event', mouse);
   page.on('before-input-event', key);
   page.on('destroyed', release);

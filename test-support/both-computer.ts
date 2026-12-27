@@ -24,9 +24,12 @@ export class BothComputer {
   readonly fake: FakeBothVoice;
   readonly both: BothReader;
   devices: readonly VoiceDevice[] | null = [card('Big card')];
+  /** While the program lists the cards. */
+  listing: () => Promise<void> = () => Promise.resolve();
   check: CardCheck = { kind: 'fits' };
   changes = 0;
   readonly folder: string;
+  private readonly voice: BothVoice;
 
   /** `model`: how the stand-in starts. Without `placed` nothing is there. */
   constructor(root: string, { model = 'talker', placed = true, offered = false, waitMs }: { readonly model?: string; readonly placed?: boolean; readonly offered?: boolean; readonly waitMs?: number } = {}) {
@@ -41,15 +44,21 @@ export class BothComputer {
     }
     this.fake = new FakeBothVoice(root);
     const list = { version: '1', program: listed('drey-voice.exe'), talker: listed(model), codec: listed('codec'), anna: listed('anna.spk'), offered };
+    this.voice = new BothVoice((asked) => this.fake.startWith(process.execPath, bothArguments(asked)));
     this.both = new BothReader({
       store: this.store,
       places: new BothPlaces(path.join(root, 'local'), list),
-      voice: new BothVoice((asked) => this.fake.startWith(process.execPath, bothArguments(asked))),
-      devices: () => Promise.resolve(this.devices),
+      voice: this.voice,
+      devices: async () => (await this.listing(), this.devices),
       cards: () => Promise.resolve(this.check),
       changed: () => void (this.changes += 1),
       ...(waitMs === undefined ? {} : { waitMs }),
     });
+  }
+
+  /** As five minutes after the last sentence: the model is unloaded. */
+  idle(): Promise<void> {
+    return this.voice.end();
   }
 
   /** What the stand-in was asked to say, without the sample a card is measured with. */

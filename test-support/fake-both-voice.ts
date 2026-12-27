@@ -42,6 +42,7 @@ const ways = {
   odd: (id) => out(frame(sound, id, Buffer.alloc(3))),
   other: (id) => { out(frame(sound, id + 1, samples(10, 1))); last(id); },
   mute: (id) => last(id),
+  shy: (id, seed) => { if (seed !== 42) out(frame(sound, id, samples(10, 1))); last(id); },
   loud: (id) => { out(frame(sound, id, samples(24000, 8000))); last(id); },
   refuse: (id) => out(frame(failed, id, Buffer.from('speech'))),
   endless: (id) => { const t = setInterval(() => out(frame(sound, id, samples(10, 1))), 5); open = { id, stop: () => { clearInterval(t); out(frame(stopped, id)); } }; },
@@ -54,7 +55,7 @@ const ask = (line) => {
   if (request.stop) { note({ stop: request.stop }); if (open && open.id === request.stop) { const { stop } = open; open = null; stop(); } return; }
   note({ ...request, first: voice && voice[0] });
   const way = Object.keys(ways).find((name) => request.text.split(' ').includes(name));
-  if (way) return ways[way](request.id);
+  if (way) return ways[way](request.id, request.seed);
   const whole = Buffer.concat([frame(sound, request.id, samples(5000, 7)), frame(sound, request.id, samples(3, 8)), frame(end, request.id)]);
   out(whole.subarray(0, 1001));
   setTimeout(() => out(whole.subarray(1001)), 5);

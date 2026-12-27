@@ -12,7 +12,7 @@ port.on('message', ({ data }) => {
   if (data.type === 'hear' && language !== 'de') {
     heard += 1;
     const count = Math.min(WORDS.length, Math.floor(heard / 3));
-    if (count > 0) port.postMessage({ type: 'words', run, text: WORDS.slice(0, count).join(' ') });
+    port.postMessage({ type: 'words', run, text: WORDS.slice(0, count).join(' '), heard: heard / 10 });
     if (language === 'en' && count === 4) process.exit(1);
   }
   if (data.type === 'finish') port.postMessage({ type: 'finished', run, text: heard === 0 ? '' : WORDS.join(' ') + ' into the manual.' });

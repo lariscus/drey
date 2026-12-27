@@ -10,9 +10,10 @@ import {
 } from '../../../../shared/conversation';
 import type { ManifestView } from '../../../../shared/llm';
 import type { ConversationCard, ConversationMessage, ConversationMessageAction, ConversationUsage } from '../../../../shared/plugin-api/renderer';
+import { OWN_TABS_SOURCE, readsOwnTabs } from '../../../../shared/web-tab-tools';
 import type { Translate } from '../host';
 import { changedNoteCards } from './changed-notes';
-import { cardsOf, type CardsHook, type DrawnCards } from './turn-cards';
+import { cardsOf, liveCardsOf, type CardsHook, type DrawnCards, type LiveCardsHook } from './turn-cards';
 import { streamSteps, turnSteps } from './turn-steps';
 
 /*
@@ -76,6 +77,7 @@ function headOf(t: Translate, { id, turn }: ModelTurn, cards: DrawnCards): Conve
     ...(turn.thinking !== undefined && turn.thinking !== '' ? { thought: turn.thinking } : {}),
     ...(turn.meta.thinkingMs !== undefined ? { thinkingMs: turn.meta.thinkingMs } : {}),
     ...(steps !== null ? { steps } : {}),
+    ...(turn.meta.skills !== undefined ? { skills: turn.meta.skills.map(({ name }) => name) } : {}),
     ...(cards.written.length > 0 ? { cards: cards.written } : {}),
     ...stampOf(turn),
   };
@@ -85,6 +87,18 @@ function headOf(t: Translate, { id, turn }: ModelTurn, cards: DrawnCards): Conve
 function cutLine(t: Translate, id: string, contextFull: boolean): ConversationCard {
   const title = t(contextFull ? 'conversation.turn.context_full' : 'conversation.turn.cut');
   return { id: `${id}.cut`, kind: 'card', text: '', line: true, icon: 'triangle-alert', title };
+}
+
+/** Which pages the answer read in a tab, and when: said by the program, for the model's own words prove nothing. */
+function sourceLines(t: Translate, { id, turn }: ModelTurn): ConversationCard[] {
+  return (turn.meta.pages ?? []).flatMap(({ state, at, title, site, own }, index) => {
+    if (state !== 'read' || at === undefined) {
+      return [];
+    }
+    const said = t(own === true ? 'conversation.turn.own_tab_source' : 'conversation.turn.page_source', { title: title === '' ? site : title, when: new Date(at) });
+    const line = own === true && title !== '' ? `${said}\n${site}` : said;
+    return [{ id: `${id}.page${index}`, kind: 'card' as const, text: '', line: true, icon: 'globe', title: line }];
+  });
 }
 
 /** The turn's tokens as a message carries them: each number only where the provider reported it. */
@@ -113,8 +127,9 @@ function replyOf(t: Translate, { id, turn }: ModelTurn, cards: DrawnCards, manif
     ...(text !== '' ? { actions: [action(t, MODEL_ACTION.copy, 'copy'), action(t, MODEL_ACTION.retry, 'rotate-ccw'), action(t, MODEL_ACTION.insert, 'corner-down-left', { needs: 'open-note' }), ...cards.actions] } : {}),
     ...(model !== undefined ? { model } : {}),
     ...(durationMs !== undefined ? { durationMs } : {}),
-    cards: [...(turn.meta.truncated === true ? [cutLine(t, id, turn.meta.contextFull === true)] : []), ...changedNoteCards({ id, chat: '', turn }), ...cards.under],
+    cards: [...(turn.meta.truncated === true ? [cutLine(t, id, turn.meta.contextFull === true)] : []), ...sourceLines(t, { id, chat: '', turn }), ...changedNoteCards({ id, chat: '', turn }), ...cards.under],
     ...(usage === undefined ? {} : { usage: usageOf(usage, model, manifest) }),
+    ...(turn.meta.skills === undefined ? {} : { skillFiles: turn.meta.skills }),
     ...stampOf(turn),
   };
 }
@@ -176,7 +191,7 @@ const NEW_CHAT = 'new';
  * The running turn (`live()`): his question the moment it is sent (D-106) and her streamed thinking, steps and answer,
  * under the ids the turns will have once the note is re-read.
  */
-function liveMessages(t: Translate, ids: string, next: number, running: RunningTurn): ConversationMessage[] {
+function liveMessages(t: Translate, ids: string, next: number, running: RunningTurn & { readonly hook: LiveCardsHook | undefined }): ConversationMessage[] {
   const { question, streaming } = running;
   const out: ConversationMessage[] = [];
   let index = next;
@@ -186,13 +201,17 @@ function liveMessages(t: Translate, ids: string, next: number, running: RunningT
   }
   if (streaming !== null) {
     const steps = streamSteps(t, streaming);
+    const id = `${ids}#t${index}`;
+    const cards = liveCardsOf(running.hook, { id, tools: streaming.tools });
     out.push({
-      id: `${ids}#t${index}`,
+      id,
       role: 'agent',
       text: streaming.text,
       streaming: true,
       ...(streaming.reasoning !== '' ? { thought: streaming.reasoning } : {}),
       ...(steps !== null ? { steps } : {}),
+      ...(cards.length > 0 ? { cards } : {}),
+      ...(streaming.tools.some(({ name }) => readsOwnTabs(name)) ? { fullAddresses: true } : {}),
     });
   }
   return out;
@@ -207,6 +226,7 @@ export class ChatMessages {
   constructor(
     private readonly t: Translate,
     private readonly hook: CardsHook | undefined,
+    private readonly liveHook?: LiveCardsHook,
   ) {}
 
   /** What opens the ids of `chat`'s messages. They stay as first drawn, or what the owner unfolded would close as the note is written. */
@@ -227,12 +247,14 @@ export class ChatMessages {
       return [];
     }
     if (this.made === null || this.made.chat !== chat || this.made.view !== view) {
-      this.made = { chat, view, messages: turnMessages(this.t, { chat: chat ?? NEW_CHAT, ids: this.idsOf(chat) }, view, this.hook) };
+      const messages = turnMessages(this.t, { chat: chat ?? NEW_CHAT, ids: this.idsOf(chat) }, view, this.hook);
+      const readTabs = view.frontmatter.readForeign?.includes(OWN_TABS_SOURCE) === true;
+      this.made = { chat, view, messages: readTabs ? messages.map((message) => ({ ...message, fullAddresses: true })) : messages };
     }
     return this.made.messages;
   }
 
   live(chat: string | null, view: ChatNoteView | null, running: RunningTurn): readonly ConversationMessage[] {
-    return liveMessages(this.t, this.idsOf(chat), view?.turns.length ?? 0, running);
+    return liveMessages(this.t, this.idsOf(chat), view?.turns.length ?? 0, { ...running, hook: this.liveHook });
   }
 }

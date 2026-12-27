@@ -29,6 +29,8 @@ export {
 export { type ChatAnnotations, parseChatAnnotations } from './chat-annotations';
 export {
   type ChatBuildMeta,
+  type ChatPageMeta,
+  type ChatSkillMeta,
   type ChatNoteTurn,
   type ChatNoteView,
   type ChatToolEntry,
@@ -79,6 +81,7 @@ export {
   type ModelAsk,
   type ModelAskOptions,
   type ModelChatPlace,
+  type ModelRunningTurn,
   type ModelTurn,
   type ModelTurnParts,
   type RunningTool,

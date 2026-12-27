@@ -41,14 +41,16 @@ export const isBothVoice = (id: string): boolean => id === ANNA || id.startsWith
 const WAIT_MS = 5_000;
 /** The model's way with a sentence of two languages is calmer when it is held closer. */
 const CALM = 0.6;
-/** So many sentences in a row that it does not say are a failure. */
+/** Another seed is another way to say a sentence: one that was refused is tried once more with it. */
+const SECOND_SEED = 43;
+/** So many answers in a row that it breaks off at such a sentence are a failure. */
 const REFUSED = 3;
 
 export class BothReader {
   private readonly loader: BothLoader;
   private readonly one: OneDrey;
-  /** Who reads the answer that is read now; `open`: that is seen with its first sentence. */
-  private answer: 'open' | 'this' | 'others' = 'open';
+  /** Who reads the answer that is read now; `open`: that is seen with its first sentence; `tried`: the same, with patience. */
+  private answer: 'open' | 'tried' | 'this' | 'others' = 'open';
   private failure: 'none' | 'untold' | 'told' = 'none';
   private refused = 0;
   private check: Promise<CardCheck> | null = null;
@@ -99,7 +101,7 @@ export class BothReader {
   tryAgain(): void {
     this.failure = 'none';
     this.refused = 0;
-    this.answer = 'this';
+    this.answer = 'tried';
   }
 
   /** Loads the model, so that it is there with the first sentence. */
@@ -117,8 +119,9 @@ export class BothReader {
     if (this.failure === 'untold') {
       return this.fail();
     }
-    const patient = this.answer === 'this' || sentence.alone;
-    const loaded = await soon(this.loader.load(sentence.alone), patient ? null : (this.deps.waitMs ?? WAIT_MS), signal);
+    const patient = this.answer !== 'open' || sentence.alone;
+    // An answer it began is not left to another voice because the memory got short in the middle.
+    const loaded = await soon(this.loader.load(sentence.alone || this.answer === 'this'), patient ? null : (this.deps.waitMs ?? WAIT_MS), signal);
     if (loaded === 'stopped') {
       return 'stopped';
     }
@@ -163,17 +166,26 @@ export class BothReader {
     const language = readingOf(text, answer);
     const how = { ...TELLING, language, voice, ...(language === 'auto' ? { temperature: CALM } : {}) };
     for (const part of spokenParts(text)) {
-      const result = await this.deps.voice.speak(this.loader.files!, { ...how, text: part }, onSound, signal);
+      let result = await this.deps.voice.speak(this.loader.files!, { ...how, text: part }, onSound, signal);
+      if (result.kind === 'failed' && result.why === 'refused' && !signal.aborted) {
+        result = await this.deps.voice.speak(this.loader.files!, { ...how, seed: SECOND_SEED, text: part }, onSound, signal);
+      }
       if (result.kind === 'stopped') {
         return 'stopped';
       }
       if (result.kind === 'failed') {
-        this.refused += 1;
-        return result.why === 'refused' && !alone && this.refused < REFUSED ? 'others' : this.fail();
+        return result.why === 'refused' && !alone ? this.breakOff() : this.fail();
       }
     }
     this.refused = 0;
     return 'said';
+  }
+
+  /** The rest of this answer is for others; the next one is tried again. */
+  private breakOff(): 'ended' {
+    this.refused += 1;
+    this.answer = 'others';
+    return this.refused < REFUSED ? 'ended' : this.fail();
   }
 
   private fail(): 'ended' {

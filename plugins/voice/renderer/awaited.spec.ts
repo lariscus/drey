@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ScreenAnswer } from '../../../shared/plugin-api/renderer';
+import type { ScreenAnswer, ScreenState, ScreenTalk } from '../../../shared/plugin-api/renderer';
 import { Awaited } from './awaited';
 
 function open(on = true) {
@@ -9,9 +9,11 @@ function open(on = true) {
   const awaited = new Awaited(voice, prepare);
   return { awaited, told: () => prepare.mock.calls.flat(), turn: (next: boolean) => ((voice.on = next), listeners.forEach((listener) => listener())) };
 }
-const screen = (talk?: { state(): string }) => {
+const screen = () => {
   let now: ScreenAnswer | null = null;
-  return { show: (no: number, state: ScreenAnswer['state']) => void (now = { no, state, text: 'x' }), answer: () => now, ...(talk === undefined ? {} : { talk }) };
+  let state: ScreenState = 'idle';
+  const talk = { state: () => state } as ScreenTalk;
+  return { talk, answer: () => now, show: (no: number, how: ScreenAnswer['state']) => void (now = { no, state: how, text: 'x' }), does: (next: ScreenState) => void (state = next) };
 };
 
 describe('an answer that will be read', () => {
@@ -19,26 +21,24 @@ describe('an answer that will be read', () => {
     const { awaited, told } = open();
     const chat = screen();
     awaited.hear(chat);
-    chat.show(1, 'writing');
-    awaited.hear(chat);
-    awaited.hear(chat);
-    chat.show(1, 'left');
-    awaited.hear(chat);
-    awaited.hear(chat);
-    chat.show(2, 'writing');
-    awaited.hear(chat);
-    expect(told()).toEqual([true, false, true]);
-  });
-
-  it('is told as soon as the chat works, where the chat says so', () => {
-    const { awaited, told } = open();
-    let state = 'idle';
-    const chat = screen({ state: () => state });
-    awaited.hear(chat);
-    state = 'working';
+    chat.does('working');
     awaited.hear(chat);
     awaited.hear(chat);
     expect(told()).toEqual([false]);
+    chat.show(1, 'writing');
+    awaited.hear(chat);
+    awaited.hear(chat);
+    chat.does('idle');
+    awaited.hear(chat);
+    expect(told()).toEqual([false, true]);
+  });
+
+  it('that goes on after a card is still the same one', () => {
+    const { awaited, told } = open();
+    const chat = screen();
+    chat.show(1, 'writing');
+    (['working', 'approval', 'working'] as const).forEach((state) => (chat.does(state), awaited.hear(chat)));
+    expect(told()).toEqual([true, false]);
   });
 
   it('is told when reading begins, and never while nobody reads', () => {

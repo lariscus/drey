@@ -3,6 +3,7 @@ import type { VaultFileEntry, VaultStatus } from '../ipc-api';
 import { NO_LINKS } from '../no-links.fixture';
 import { vaultAccessOf, type AccessWorkspace } from './access';
 import { suggestSession } from './suggest';
+import { OWN_TABS_SOURCE } from '../web-tab-tools';
 import type { ToolVault, VaultCallOptions, VaultToolDeps } from './types';
 import { VaultTools } from './vault-tools';
 
@@ -103,6 +104,15 @@ describe('text from others', () => {
   it('so is the record of a conversation that read some', async () => {
     const h = harness(true);
     expect((await h.tools.call('vault_read', { path: 'chats/old.md' }, { ...CALL, protectAppFolders: false })).foreign).toEqual(['Notes/chats/old.md']);
+  });
+
+  it('a record that cannot be read just then counts as one of the owner’s own tabs', async () => {
+    const h = harness(true);
+    const { deps } = h.tools as unknown as { deps: VaultToolDeps };
+    const { readFile } = deps.vault;
+    const reads = { left: 1 };
+    const tools = new VaultTools({ ...deps, vault: { ...deps.vault, readFile: (p, v) => (reads.left-- > 0 ? readFile(p, v) : Promise.reject(new Error('busy'))) } });
+    expect((await tools.call('vault_read', { path: 'chats/old.md' }, { ...CALL, protectAppFolders: false })).foreign).toEqual(['Notes/chats/old.md', OWN_TABS_SOURCE]);
   });
 
   it('a suggestion is not asked, for accepting it is the click; its reason names the source', async () => {

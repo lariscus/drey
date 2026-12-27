@@ -1,5 +1,6 @@
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
+import type { networkInterfaces } from 'node:os';
 
 /*
  * The private-address guard (ADR-0063): the model must never probe the
@@ -60,18 +61,41 @@ PRIVATE_V6.forEach(([net, prefix]) => PRIVATE.addSubnet(net, prefix, 'ipv6'));
 
 /** Whether a literal IP address, in any spelling, is in a range the model must not reach. False for a name. */
 export function isPrivateAddress(host: string): boolean {
+  return isIn(PRIVATE, host);
+}
+
+function isIn(list: BlockList, host: string): boolean {
   // A lookup may answer a link-local address with its zone (`fe80::1%12`).
   const bare = stripBrackets(host).replace(/%.*$/, '');
   const family = isIP(bare);
-  return family !== 0 && PRIVATE.check(bare, family === 4 ? 'ipv4' : 'ipv6');
+  return family !== 0 && list.check(bare, family === 4 ? 'ipv4' : 'ipv6');
 }
 
-/** Whether a NAME is refused without a lookup: the machine's own names. */
+/** A home gets a network of this size; the systems name a single address of it with 128. */
+const LARGEST_V6_PREFIX = 64;
+
+/**
+ * This computer's own addresses and the networks they are in, public ones too: with IPv6 every device of a home has a
+ * public address, and a program that listens on all of them answers there.
+ */
+export function ownNetworks(interfaces: ReturnType<typeof networkInterfaces>): BlockList {
+  const own = new BlockList();
+  // The private ranges are closed as a whole; the 64 bits around `::1` would hold every IPv4 address written as IPv6.
+  for (const { address, family, cidr } of Object.values(interfaces).flatMap((one) => one ?? []).filter((one) => !isPrivateAddress(one.address))) {
+    const [type, largest] = family === 'IPv4' ? (['ipv4', 32] as const) : (['ipv6', LARGEST_V6_PREFIX] as const);
+    const prefix = Number(cidr?.split('/')[1] ?? largest);
+    own.addSubnet(address.replace(/%.*$/, ''), Math.min(prefix, largest), type);
+  }
+  return own;
+}
+
+/** Whether a NAME is refused without a lookup: the machine's own names and those of its network. */
 export function isLocalName(host: string): boolean {
   // `localhost.` is the same name, written from the root.
   const bare = host.toLowerCase().replace(/\.$/, '');
   return (
-    bare === 'localhost' ||
+    // A name without a dot is one of the network at hand (`nas`), `localhost` too.
+    !bare.includes('.') ||
     bare.endsWith('.localhost') ||
     bare.endsWith('.local') ||
     bare.endsWith('.internal')
@@ -79,26 +103,27 @@ export function isLocalName(host: string): boolean {
 }
 
 /** Why a URL may not be fetched, or the addresses its name was checked with (none for a literal address). */
-export type CheckedUrl = { readonly refused: string } | { readonly addresses: readonly string[] };
+export type CheckedUrl = { readonly refused: string; readonly local: boolean } | { readonly addresses: readonly string[] };
 
-/** Throws only when the lookup fails. */
-export async function checkAddress(url: URL, lookup: AddressLookup): Promise<CheckedUrl> {
+/** `own`: the networks this computer is in now. Throws only when the lookup fails. */
+export async function checkAddress(url: URL, lookup: AddressLookup, own: BlockList): Promise<CheckedUrl> {
   const host = stripBrackets(url.hostname.toLowerCase());
-  if (isPrivateAddress(host)) {
-    return { refused: `${url.href} is an address of the machine itself or its local network, and web_fetch does not reach it.` };
-  }
-  if (isLocalName(host)) {
-    return { refused: `${url.href} is a local name, and web_fetch does not reach it.` };
+  const isLocal = (address: string): boolean => isPrivateAddress(address) || isIn(own, address);
+  if (isLocal(host)) {
+    return { refused: `${url.href} is an address of the machine itself or its local network, and web_fetch does not reach it.`, local: true };
   }
   if (isIP(host) !== 0) {
     return { addresses: [] };
   }
+  if (isLocalName(host)) {
+    return { refused: `${url.href} is a local name, and web_fetch does not reach it.`, local: true };
+  }
   const addresses = (await lookup(host)).map((record) => record.address);
   if (addresses.length === 0) {
-    return { refused: `${url.href} has no address.` };
+    return { refused: `${url.href} has no address.`, local: false };
   }
-  if (addresses.some(isPrivateAddress)) {
-    return { refused: `${url.href} resolves to an address of the local network, and web_fetch does not reach it.` };
+  if (addresses.some(isLocal)) {
+    return { refused: `${url.href} resolves to an address of the local network, and web_fetch does not reach it.`, local: true };
   }
   return { addresses };
 }

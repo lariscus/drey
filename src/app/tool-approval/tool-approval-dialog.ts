@@ -23,7 +23,16 @@ export class ToolApprovalDialog {
 
   protected readonly request = computed(() => this.approvals.pending());
   protected readonly waiting = computed(() => this.approvals.waiting());
+  /** The address a page named, whole; null for every other question. */
+  protected readonly opens = computed(() => {
+    const opens = this.request()?.opens;
+    return opens === undefined ? null : visibleLine(opens);
+  });
   protected readonly argsText = computed(() => {
+    const opens = this.opens();
+    if (opens !== null) {
+      return opens;
+    }
     const args = this.request()?.args ?? {};
     return Object.keys(args).length === 0 ? '(no arguments)' : visibleArgs(args);
   });

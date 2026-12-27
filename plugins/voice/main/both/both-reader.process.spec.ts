@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BothComputer, card, spk } from '../../../../test-support/both-computer';
 import type { BothSaid } from './both-reader';
 
@@ -66,8 +66,17 @@ describe('a failure', () => {
     expect([await say('Eins.'), await say('Zwei.')]).toEqual(['ended', 'others']);
   });
 
-  it('of one sentence alone leaves the next one to it, three in a row do not', async () => {
-    expect([await say('mute eins'), await say('Geht.'), await say('mute'), await say('mute'), await say('mute')]).toEqual(['others', 'said', 'others', 'others', 'ended']);
+  it('of a sentence is tried once more, and then ends this answer, not the next one', async () => {
+    expect([await say('Das ist shy hier.'), await say('mute eins'), await say('Weiter.')]).toEqual(['said', 'ended', 'others']);
+    computer.both.begin();
+    expect([await say('Neu.'), computer.both.ended]).toEqual(['said', false]);
+  });
+
+  it('of a sentence in three answers in a row is a failure of the voice', async () => {
+    for (const ended of [false, false, true]) {
+      computer.both.begin();
+      expect([await say('mute'), computer.both.ended]).toEqual(['ended', ended]);
+    }
   });
 
   it('of a program somebody exchanged is seen before it starts', async () => {
@@ -98,6 +107,19 @@ describe('an answer', () => {
     expect(await say('Eins.')).toBe('others');
     expect([computer.fake.children.length, computer.both.ended]).toEqual([0, false]);
     expect(await say('Eins.', { alone: true })).toBe('said');
+  });
+});
+
+describe('an answer it began', () => {
+  it('is read to its end by it, also when it was unloaded and the memory is short by then', async () => {
+    expect(await say('Eins.')).toBe('said');
+    await computer.idle();
+    computer.devices = [card('Big card', 1e9)];
+    void computer.both.prepare(false);
+    expect(await say('Zwei.')).toBe('said');
+    await computer.idle();
+    computer.both.begin();
+    expect([await say('Drei.'), computer.fake.children.length]).toEqual(['others', 2]);
   });
 });
 
@@ -156,6 +178,18 @@ describe('what is there', () => {
     expect(voices.map(({ label }) => label)).toEqual(['Anna', 'Zwei Worte', 'jo']);
     expect((await computer.both.voice(voices[2]!.id, { model: root }))?.readFloatLE(0)).toBe(2);
     expect(await computer.both.voice('both:own:../jo.spk', { model: path.join(root, 'local') })).toBeNull();
+  });
+
+  it('is gone after Remove also when it was about to load', async () => {
+    let list: (() => void) | null = null;
+    computer.listing = () => new Promise((resolve) => (list = resolve));
+    const loads = computer.both.prepare(false);
+    await vi.waitFor(() => expect(list).not.toBeNull());
+    const removed = computer.both.remove();
+    setTimeout(list!, 100);
+    await loads;
+    expect(await removed).toBe('ended');
+    expect(computer.fake.children.every(({ exitCode, signalCode }) => exitCode !== null || signalCode !== null)).toBe(true);
   });
 
   it('is gone after Remove, the program first', async () => {

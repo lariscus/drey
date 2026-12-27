@@ -6,6 +6,7 @@
  */
 import type { TurnRequest } from '../../../shared/plugin-api/renderer';
 import { BASE_SELECTION_CONTEXT } from '../../../shared/conversation';
+import { isPdfPath } from '../../../shared/pdf-text';
 import { truncateFileBody, type AskRequest, type SelectionFile } from '../shared/ask.js';
 import type { ScratchChip } from './attached-files.js';
 
@@ -65,6 +66,10 @@ export async function gatherFiles(reader: FileReader, parts: Pick<AskParts, 'fil
   }
   const missing: string[] = [];
   for (const path of parts.files) {
+    if (isPdfPath(path)) {
+      extraFiles.push({ path, body: '' }); // main says what it is
+      continue;
+    }
     // A file open with unsaved edits goes as he sees it: the base reads its tab's text at the send (`withLiveText`).
     const body = await reader.readVaultFile(path);
     if (body === null) {

@@ -1,6 +1,6 @@
 import { powerMonitor } from 'electron';
 import type { MainPluginContext, MainPluginModule } from '../../../shared/plugin-api';
-import { LISTENING_LANGUAGES, type ListenAnswer } from '../shared/listening';
+import { LISTENING_LANGUAGES, SEND_PAUSES, type ListenAnswer } from '../shared/listening';
 import { MAX_SPOKEN, type SoundChunk, type SpeakRequest, type SpeakResult } from '../shared/voice';
 import { isLanguage, OWN_USES, type InstallEnd, type VoiceSetup } from '../shared/voice-setup';
 import { BOTH_LIST } from './both/both-list';
@@ -12,6 +12,7 @@ import { checkCards } from './both/registry-cards';
 import { ChoiceStore } from './choice-store';
 import { FileLoader } from './file-loader';
 import { Languages } from './languages';
+import { Floor } from './listening/floor';
 import { heardSound, ListeningService } from './listening/listening-service';
 import { Recognition } from './listening/recognition';
 import { RECOGNITION_LIST } from './listening/recognition-list';
@@ -49,6 +50,7 @@ interface OpenVoice {
   readonly recognizer: Recognizer;
   readonly listening: ListeningService;
   readonly both: BothReader;
+  readonly floor: Floor;
   tell(): void;
 }
 
@@ -83,7 +85,8 @@ function openVoice(ctx: MainPluginContext): OpenVoice {
   });
   const both = new BothReader({ store, places: new BothPlaces(root, BOTH_LIST), voice: new BothVoice(), devices: (file) => listDevices(file), cards: () => checkCards(), changed });
   const voice = new VoiceService({ store, program, languages, list: VOICE_LIST, recognition, both, installable: installableOn(process.platform, process.arch) });
-  return { voice, languages, recognition, recognizer, listening, both, tell: changed };
+  const floor = new Floor((windowId) => ctx.ipc.emitTo(windowId, 'away', null));
+  return { voice, languages, recognition, recognizer, listening, both, floor, tell: changed };
 }
 
 function handleChoices(ctx: MainPluginContext, voice: VoiceService, tell: () => void): void {
@@ -114,6 +117,10 @@ function handleChoices(ctx: MainPluginContext, voice: VoiceService, tell: () => 
     const listens = LISTENING_LANGUAGES.find((language) => language === payload);
     return listens === undefined ? voice.setup() : told(voice.choose({ listens }));
   });
+  ctx.ipc.handle('choose-pause', (payload) => {
+    const pause = SEND_PAUSES.find((seconds) => seconds === payload);
+    return pause === undefined ? voice.setup() : told(voice.choose({ pause }));
+  });
   ctx.ipc.handle('choose-speed', (payload) => (typeof payload === 'number' ? told(voice.choose({ speed: payload })) : voice.setup()));
 }
 
@@ -138,13 +145,17 @@ function handleBoth(ctx: MainPluginContext, { voice, both }: OpenVoice): void {
 }
 
 /** One installation at a time, of a language or of the recognition: the page offers no second one. */
-function handleListening(ctx: MainPluginContext, { recognition, listening, languages }: OpenVoice): void {
+function handleListening(ctx: MainPluginContext, { recognition, listening, languages, floor }: OpenVoice): void {
   const installable = installableOn(process.platform, process.arch);
   ctx.ipc.handle('listening-install', async (): Promise<InstallEnd> => (installable && !languages.working ? recognition.install() : 'ended'));
   ctx.ipc.handle('listening-cancel', () => recognition.cancel());
   ctx.ipc.handle('listening-discard', (): Promise<InstallEnd> => recognition.discard());
   ctx.ipc.handle('listening-remove', (): Promise<InstallEnd> => recognition.remove());
-  ctx.ipc.handle('listen', async (payload, windowId): Promise<ListenAnswer> => (typeof payload === 'number' ? listening.listen(payload, windowId) : { kind: 'refused', fault: 'none' }));
+  ctx.ipc.handle('converse', (_payload, windowId) => floor.take(windowId));
+  ctx.ipc.handle('listen', async (payload, windowId): Promise<ListenAnswer> => {
+    floor.take(windowId);
+    return typeof payload === 'number' ? listening.listen(payload, windowId) : { kind: 'refused', fault: 'none' };
+  });
   ctx.ipc.handle('hear', (payload, windowId) => {
     const sound = heardSound(payload);
     if (sound !== null) {

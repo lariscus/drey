@@ -5,11 +5,15 @@
  * A refused file is not read; one that lies in a *Private* folder binds the conversation (a reader without the flag is
  * refused before the model is called). A file is judged in the vault it was attached from (recorded on the
  * attachment, `vaultId`), else in the active vault — never in another vault by fallback.
+ *
+ * The files an answer's tools read or changed (`tool-files.ts`) and its skills are judged the same way: where one is
+ * closed or gone, neither its text nor its name is sent again.
  */
 import type { MainPluginContext } from '../../../shared/plugin-api';
-import { decideAccess, foreignFolderOf, foreignLabel, fromPrivate, isClosed, type VaultAccess } from '../../../shared/vault-tools';
+import { cleanPath, decideAccess, foreignFolderOf, foreignLabel, fromPrivate, isClosed, type VaultAccess } from '../../../shared/vault-tools';
 import { isAbsoluteNotePath } from '../../../shared/conversation';
-import type { ChatNoteTurn } from '../shared/chat-note.js';
+import type { ChatNoteTurn, ChatSkillMeta } from '../shared/chat-note.js';
+import { toolSteps, type ToolFile } from './tool-files.js';
 
 /** The read point's verdict on one file (`MainPluginContext.vault.judgeRead`). */
 export interface ReadVerdict {
@@ -39,7 +43,7 @@ export interface HeldFile {
 
 /** The verdicts on a conversation's earlier files, for one turn's reader. */
 export interface ReplayAccess {
-  /** The conversation's earlier turns carry a file at all. */
+  /** The conversation's earlier turns hold text of a file at all. */
   readonly held: boolean;
   /** One of them lies in a *Private* folder now. */
   readonly private: boolean;
@@ -51,7 +55,11 @@ export interface ReplayAccess {
   quoteClosed(turn: number): boolean;
   /** Whether the reader may read the note a report became. One that is closed binds nothing: only its place is known here. */
   filedOpen(vaultId: string, path: string): boolean;
-  /** Every refused file and quote, named by its turn. */
+  /** The skills of turn `turn` (ADR-0181) whose file the reader may not read now, or that are gone: neither text nor name is sent again. */
+  skillsClosed(turn: number): readonly ChatSkillMeta[];
+  /** The tool entries of turn `turn`, by their index, that hold text of a file the reader may not read now, or that is gone. */
+  stepsClosed(turn: number): ReadonlySet<number>;
+  /** Every refused file, quote, tool entry and skill, named by its turn. */
   readonly refused: readonly string[];
   /** The vault a file of turn `turn` is read from. */
   vaultOf(turn: number, path: string): string | null;
@@ -113,18 +121,34 @@ export function heldFiles(turns: readonly ChatNoteTurn[], activeVaultId: string 
 
 const placeKey = (vaultId: string, path: string): string => `${vaultId}\u0000${path}`;
 
-/** Judges every earlier file once, for the turn's reader. */
+/** What the files of earlier turns are judged with. */
+export interface ReplayJudging {
+  readonly activeVaultId: string | null;
+  readonly mayReadPrivate: boolean;
+  /** The vaults a tool call may have named, by id or name. */
+  readonly vaults?: readonly { readonly id: string; readonly name?: string }[];
+  /** The path of a template by its name in the library; null: it names none. */
+  readonly templateAt?: (name: string) => string | null;
+}
+
+/** Judges every earlier file, for the turn's reader. */
 export async function judgeReplay(
   turns: readonly ChatNoteTurn[],
   judge: ReadJudge,
-  opts: { readonly activeVaultId: string | null; readonly mayReadPrivate: boolean },
+  opts: ReplayJudging,
 ): Promise<ReplayAccess> {
+  const ask = forReader(judge, opts.mayReadPrivate);
   const files = heldFiles(turns, opts.activeVaultId);
-  const verdicts = await Promise.all(files.map((file) => judgeOne(judge, file, opts.mayReadPrivate)));
+  const verdicts = await Promise.all(files.map(ask));
   const filed = turns.flatMap((turn) => turn.tool.flatMap((entry) => (entry.kind === 'report' && entry.state === 'filed' ? [{ vaultId: entry.vault, path: entry.path }] : [])));
-  const filedVerdicts = await Promise.all(filed.map((place) => judgeOne(judge, place, opts.mayReadPrivate)));
+  const filedVerdicts = await Promise.all(filed.map(ask));
   const openPlaces = new Set(filed.filter((_, at) => filedVerdicts[at]!.closed === null).map(({ vaultId, path }) => placeKey(vaultId, path)));
   const key = (turn: number, path: string): string => `${turn}\u0000${path}`;
+  const skills = await judgeSkills(turns, ask);
+  const shut = skills.filter(({ verdict }) => verdict.closed !== null);
+  const steps = await judgeSteps(turns, ask, opts);
+  const shutSteps = steps.filter((step) => step.verdicts.some((verdict) => verdict.closed !== null));
+  const all = [...verdicts, ...skills.map(({ verdict }) => verdict), ...steps.flatMap((step) => step.verdicts)];
   const closed = new Map<string, string>();
   const quotes = new Set<number>();
   const vaults = new Map<string, string | null>();
@@ -138,15 +162,73 @@ export async function judgeReplay(
     if (refusal !== null) closed.set(key(file.turn, file.path), refusal);
   }
   return {
-    held: files.length > 0,
-    private: verdicts.some((verdict) => verdict.private),
-    foreign: foreignOf(verdicts),
+    held: all.length > 0,
+    private: all.some((verdict) => verdict.private),
+    foreign: [...new Set(foreignOf(all))],
     closed: (turn, path) => closed.get(key(turn, path)) ?? null,
     quoteClosed: (turn) => quotes.has(turn),
     filedOpen: (vaultId, path) => openPlaces.has(placeKey(vaultId, path)),
-    refused: [...closed.keys(), ...[...quotes].map((turn) => key(turn, ''))],
+    skillsClosed: (turn) => shut.filter((one) => one.turn === turn).map(({ skill }) => skill),
+    stepsClosed: (turn) => new Set(shutSteps.filter((step) => step.turn === turn).map(({ at }) => at)),
+    refused: [
+      ...closed.keys(),
+      ...[...quotes].map((turn) => key(turn, '')),
+      ...shut.map(({ turn, skill }) => key(turn, `skill\u0000${placeKey(skill.vaultId, skill.path)}`)),
+      ...shutSteps.map(({ turn, at }) => key(turn, `step\u0000${at}`)),
+    ],
     vaultOf: (turn, path) => vaults.get(key(turn, path)) ?? opts.activeVaultId,
   };
+}
+
+/** One file, judged for the turn's reader. */
+type AskJudge = (file: { readonly path: string; readonly vaultId: string | null }) => Promise<ReadVerdict>;
+
+/**
+ * Judges each file once for the turn's reader. One that is closed to a reader without the flag is judged a second time
+ * as for one that has it: only that answer says whether it lies in a *Private* folder now, and its text already stands
+ * in the conversation.
+ */
+function forReader(judge: ReadJudge, mayReadPrivate: boolean): AskJudge {
+  const known = new Map<string, Promise<ReadVerdict>>();
+  const judged = async (file: Parameters<AskJudge>[0]): Promise<ReadVerdict> => {
+    const verdict = await judgeOne(judge, file, mayReadPrivate);
+    return verdict.closed === null || verdict.private || mayReadPrivate ? verdict : { ...verdict, private: (await judgeOne(judge, file, true)).private };
+  };
+  return (file) => {
+    const place = placeKey(file.vaultId ?? '', file.path);
+    const answer = known.get(place) ?? judged(file);
+    known.set(place, answer);
+    return answer;
+  };
+}
+
+/** The skills of every turn, put on his message or read for an answer, judged where their files lie now. */
+function judgeSkills(turns: readonly ChatNoteTurn[], ask: AskJudge): Promise<readonly { readonly turn: number; readonly skill: ChatSkillMeta; readonly verdict: ReadVerdict }[]> {
+  const held = turns.flatMap((entry, turn) => (entry.meta.skills ?? []).map((skill) => ({ turn, skill })));
+  return Promise.all(held.map(async (one) => ({ ...one, verdict: await ask(one.skill) })));
+}
+
+/** The files of every tool entry, judged where they lie now; one the entry does not name cannot be judged open. A file outside every vault has no rule. */
+function judgeSteps(turns: readonly ChatNoteTurn[], ask: AskJudge, opts: ReplayJudging): Promise<readonly { readonly turn: number; readonly at: number; readonly verdicts: readonly ReadVerdict[] }[]> {
+  const held = turns.flatMap((entry, turn) =>
+    toolSteps(entry).map(({ at, files }) => ({ turn, at, places: files.filter(({ path }) => !isAbsoluteNotePath(path)).map((file) => placeOf(file, turns[turn - 1]?.attachments ?? [], opts)) })),
+  );
+  return Promise.all(held.map(async ({ turn, at, places }) => ({ turn, at, verdicts: await Promise.all(places.map((place) => (place.path === '' ? { closed: NOT_JUDGED, private: false } : ask(place)))) })));
+}
+
+/**
+ * Where a tool found a file, by the rules of its call (`ToolScope.locate`): the vault it was told or the one the path
+ * is labelled with, else the vault of the attachment of that path, else the one in front.
+ */
+function placeOf(file: ToolFile, attached: readonly StoredAttachment[], { activeVaultId, vaults = [], templateAt }: ReplayJudging): { readonly path: string; readonly vaultId: string | null } {
+  if (file.template === true) {
+    return { path: templateAt?.(file.path) ?? '', vaultId: activeVaultId };
+  }
+  const whole = cleanPath(file.path);
+  const label = vaults.find(({ id }) => whole.startsWith(`${id}:`))?.id;
+  const path = label === undefined ? whole : cleanPath(whole.slice(label.length + 1));
+  const named = file.vault === undefined ? label : (vaults.find(({ id, name }) => id === file.vault || name === file.vault)?.id ?? file.vault);
+  return { path, vaultId: named ?? attached.find((one) => one.path === path)?.vaultId ?? activeVaultId };
 }
 
 /** The sources of text from others among judged files. */

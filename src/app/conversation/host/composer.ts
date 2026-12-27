@@ -6,17 +6,17 @@
  * where it takes them (SDK 1.174); without either the attachments are kept here and the rest is not drawn.
  *
  * What it sends and queues: `composer-send.ts`; its DOM: `composer-parts.ts`; the input: `composer-input.ts`; the model
- * button: `composer-model.ts`; dictating with a plugin: `composer-listening.ts`.
+ * button: `composer-model.ts`; dictating with a plugin: `composer-listening.ts`, a conversation by voice: `composer-talk.ts`.
  */
-import type { CompletionContext } from '@codemirror/autocomplete';
 import type { ConversationHostParts } from '../conversation-parts.service';
 import type { ComposerChipsHandle, ConversationPanelApi } from '../panel-api';
 import { openAttachMenu, type AttachSection } from './attach-menu';
 import { mountInput, type ComposerView } from './composer-input';
 import { mountModelButton, type ModelButton } from './composer-model';
 import { ComposerListening } from './composer-listening';
-import { composerFrame, leadChips, responderOnScreen, senderChips, type ComposerFrame } from './composer-parts';
+import { composerFrame, leadChips, responderOnScreen, senderChips, slashOf, type ComposerFrame } from './composer-parts';
 import { ComposerSender } from './composer-send';
+import { ComposerTalk } from './composer-talk';
 import { sideSections, SideWatch, stageFromEvent } from './composer-side';
 import { el } from './dom';
 import type { DraftStore } from './drafts';
@@ -24,7 +24,7 @@ import { escapeIn } from './listening-escape';
 import { ListeningSigns } from './listening-signs';
 import { homeOf } from './place';
 import { applySendButton } from './send-button';
-import { slashCompletionSource } from './slash';
+import { SendRing } from './send-ring';
 import type { TargetController } from './targets';
 
 /** The draft of each conversation, and which conversation is on screen. */
@@ -39,6 +39,8 @@ export interface ComposerConversation {
   readonly strips?: HTMLElement;
   /** What a plugin dictates with (SDK 1.251). */
   readonly dictation?: Pick<ConversationHostParts, 'dictation' | 'microphone'>;
+  /** A conversation by voice over the field (SDK 1.254). */
+  readonly talk?: ComposerTalk;
 }
 
 const NO_DICTATION: Pick<ConversationHostParts, 'dictation' | 'microphone'> = { dictation: () => null, microphone: () => Promise.resolve('allowed') };
@@ -71,6 +73,9 @@ class HostComposer implements Composer {
   private readonly frame: ComposerFrame;
   private readonly signs: ListeningSigns;
   private readonly listening: ComposerListening;
+  private readonly talk: ComposerTalk;
+  /** The text of the field is changed from here, not by him. */
+  private putting = false;
   private readonly offEscape: () => void;
   private readonly resize: ResizeObserver;
   private readonly offDrafts: () => void;
@@ -92,13 +97,14 @@ class HostComposer implements Composer {
       changed: () => (this.chips.render(), this.paintSend()),
     });
     const onScreen = (): ReturnType<typeof responderOnScreen> => responderOnScreen(targets);
-    this.chips = senderChips(api, this.sender, { panel, onScreen, lead: () => leadChips(targets) });
+    this.chips = senderChips(api, this.sender, { panel, onScreen, lead: () => leadChips(targets, this.sender.side()?.leads?.()) });
     this.sideWatch = new SideWatch(() => this.chips.render());
-    this.model = mountModelButton(api, onScreen);
+    this.model = mountModelButton(api, onScreen, () => this.talk.hold());
     this.frame = composerFrame(api, { chips: this.chips, model: this.model.node, strips: conversation.strips }, () => this.dictate());
     this.signs = new ListeningSigns(api, { box: this.frame.box, button: this.frame.dictation.button, spacer: this.frame.spacer, placeholder: this.placeholder, system: api.dictation.available, written: () => this.view?.requestMeasure({ read: () => undefined, write: () => this.size() }) });
+    this.talk = conversation.talk ?? new ComposerTalk(targets);
     this.listening = this.listeningOf();
-    this.offEscape = escapeIn(panel, () => this.listening.finish());
+    this.offEscape = escapeIn(panel, () => this.quiet());
     panel.appendChild(this.frame.composer);
     this.resize = new ResizeObserver(() => this.sized());
     this.resize.observe(panel);
@@ -133,7 +139,9 @@ class HostComposer implements Composer {
   setText(text: string): void {
     const view = this.view;
     if (view !== null && (text !== '' || this.typed() !== '')) {
+      this.putting = true;
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length } });
+      this.putting = false;
     }
     this.size();
   }
@@ -144,6 +152,9 @@ class HostComposer implements Composer {
 
   dictate(): void {
     this.focus();
+    if (this.talk.press()) {
+      return;
+    }
     if (this.listening.offered) {
       this.listening.press();
     } else {
@@ -153,7 +164,8 @@ class HostComposer implements Composer {
 
   destroy(): void {
     this.offEscape();
-    this.listening.destroy();
+    this.talk.over();
+    this.listening.leave();
     this.offDrafts();
     this.sender.destroy();
     this.resize.disconnect();
@@ -165,16 +177,11 @@ class HostComposer implements Composer {
   }
 
   private listeningOf(): ComposerListening {
-    return new ComposerListening({
-      api: this.api,
-      parts: this.conversation.dictation ?? NO_DICTATION,
-      signs: this.signs,
-      drafts: this.conversation.drafts,
-      view: () => this.view,
-      key: () => this.conversation.key(),
-      homeOf: (key) => homeOf(this.targets, key),
-      send: () => this.send(),
-    });
+    const field = { key: () => this.conversation.key(), homeOf: (key: string) => homeOf(this.targets, key), send: () => this.send() };
+    const { drafts, dictation: parts = NO_DICTATION } = this.conversation;
+    const listening = new ComposerListening({ ...field, api: this.api, parts, signs: this.signs, drafts, view: () => this.view, talk: this.talk });
+    this.talk.attach({ ...field, listening, ring: new SendRing(this.frame.send), focus: () => this.focus() });
+    return listening;
   }
 
   private typed(): string {
@@ -185,6 +192,7 @@ class HostComposer implements Composer {
   private followDraft(): void {
     const { drafts, key } = this.conversation;
     this.listening.follow();
+    this.talk.follow();
     this.shownKey = key();
     const text = drafts.text(this.shownKey);
     if (text !== this.typed()) {
@@ -195,9 +203,14 @@ class HostComposer implements Composer {
   /** A panel that is no longer to be seen does not listen: nothing on screen would say so. */
   private sized(): void {
     if (this.panel.clientHeight === 0) {
-      this.listening.finish();
+      this.quiet();
     }
     this.size();
+  }
+
+  /** Ends the conversation by voice, or the microphone; false when there was neither. */
+  private quiet(): boolean {
+    return this.talk.over() || this.listening.finish();
   }
 
   /** Auto-grow: one line tall, growing with its content up to a share of the panel, then scrolling inside. */
@@ -209,7 +222,7 @@ class HostComposer implements Composer {
   }
 
   private attachRows(): readonly AttachSection[] {
-    return sideSections(this.sender.side(), { anchor: this.frame.plus, above: this.frame.box });
+    return sideSections(this.sender.side(), { anchor: this.frame.plus, above: this.frame.box }, () => this.talk.hold());
   }
 
   private paintSend(): void {
@@ -217,7 +230,10 @@ class HostComposer implements Composer {
   }
 
   private send(): void {
-    if (this.listening.holdSend()) {
+    if (this.talk.active && this.listening.loading && this.typed().trim() === '') {
+      return; // there is nothing yet, and the microphone is about to open
+    }
+    if (this.listening.holdSend(() => this.talk.sending())) {
       return;
     }
     const message = this.typed().trim();
@@ -228,6 +244,7 @@ class HostComposer implements Composer {
     this.conversation.left?.();
     this.sender.submit(message);
     this.conversation.sent?.();
+    this.talk.sent();
   }
 
   private stop(): boolean {
@@ -240,8 +257,9 @@ class HostComposer implements Composer {
   }
 
   private listen(): void {
-    const { plus, send, box, composer } = this.frame;
-    plus.addEventListener('click', () => openAttachMenu(this.api, plus, this.attachRows(), box));
+    const { plus, send, box, composer, host } = this.frame;
+    host.addEventListener('pointerdown', () => this.talk.selecting(this.typed()));
+    plus.addEventListener('click', () => openAttachMenu(this.api, plus, this.attachRows(), { above: box, closed: this.talk.hold() }));
     send.addEventListener('click', () => {
       if (!this.stop()) {
         this.send();
@@ -253,34 +271,24 @@ class HostComposer implements Composer {
   }
 
   private input(): ComposerView | null {
-    const { cm } = this.api.editor;
-    // req-537 / req-881 (SDK 1.164): `/` at the start lists the base's slash sources for the conversation on screen.
-    const slash = slashCompletionSource(
-      (query, onLate) => {
-        const { id, conversation } = responderOnScreen(this.targets);
-        return this.api.conversations.slash(query, { responderId: id, conversation }, onLate);
-      },
-      (context: CompletionContext) => {
-        const view = (context as { view?: unknown }).view;
-        if (view !== undefined && view === this.view) {
-          cm.autocomplete.startCompletion(view as Parameters<typeof cm.autocomplete.startCompletion>[0]);
-        }
-      },
-    );
-    return mountInput(cm, this.frame.host, {
+    const slash = slashOf(this.api, this.targets, () => this.view);
+    return mountInput(this.api.editor.cm, this.frame.host, {
       placeholder: this.placeholder,
       completions: [slash, this.chips.mentions],
       // req-945 B1: files pasted or dropped go to the conversation that stages them; without one, as before.
       stage: (event) => stageFromEvent(this.sender.side(), event),
       changed: (text, place) => {
-        this.listening.changed(place);
+        if (this.listening.changed(place) && !this.putting) {
+          this.talk.typing();
+        }
         this.conversation.drafts.set(this.shownKey, text);
         this.frame.dictation.line.hidden = true;
         this.size();
         this.paintSend();
       },
+      selecting: () => this.talk.selecting(this.typed()),
       send: () => this.send(),
-      stop: () => this.listening.finish() || this.stop(),
+      stop: () => this.quiet() || this.stop(),
     });
   }
 }

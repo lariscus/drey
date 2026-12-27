@@ -1,10 +1,10 @@
 /**
- * What the user chose: files of his own and what they read, a voice for each language, the speed, the language he dictates in. A file of the main side (`<userRoot>/voice/`),
+ * What the user chose: files of his own and what they read, a voice for each language, the speed, the language he dictates in, the pause that sends. A file of the main side (`<userRoot>/voice/`),
  * because the window can write the plugin's configuration and must not be able to name a program that is started.
  */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { LISTENING_LANGUAGES, type ListeningLanguage } from '../shared/listening';
+import { LISTENING_LANGUAGES, SEND_PAUSES, type ListeningLanguage, type SendPause } from '../shared/listening';
 import type { SpokenLanguage } from '../shared/spoken-words';
 import { NORMAL_SPEED, SPEEDS } from '../shared/voice';
 import { OWN_USES, type OwnUse } from '../shared/voice-setup';
@@ -29,9 +29,10 @@ export interface Choice {
   readonly checked: string | null;
   /** The language the recognition expects. */
   readonly listens: ListeningLanguage;
+  readonly pause: SendPause;
 }
 
-const NONE: Choice = { program: null, model: null, own: 'none', voices: { de: null, en: null }, both: { de: null, en: null }, card: null, speed: NORMAL_SPEED, checked: null, listens: 'auto' };
+const NONE: Choice = { program: null, model: null, own: 'none', voices: { de: null, en: null }, both: { de: null, en: null }, card: null, speed: NORMAL_SPEED, checked: null, listens: 'auto', pause: 2 };
 
 export class ChoiceStore {
   readonly folder: string;
@@ -98,5 +99,6 @@ function choiceOf(raw: Record<string, unknown>): Choice {
     speed: SPEEDS.find((speed) => speed === raw['speed']) ?? NORMAL_SPEED,
     checked: word(raw['checked']),
     listens: LISTENING_LANGUAGES.find((language) => language === raw['listens']) ?? 'auto',
+    pause: SEND_PAUSES.find((pause) => pause === raw['pause']) ?? 2,
   };
 }

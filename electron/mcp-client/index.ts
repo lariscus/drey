@@ -7,7 +7,7 @@ import { McpClientManager } from './mcp-client-manager';
 import { stdioStart } from './stdio-start';
 
 export { AssistantToolbox } from './assistant-toolbox';
-export type { ApproveToolCall } from './assistant-toolbox';
+export type { ApproveToolCall, WebPages } from './assistant-toolbox';
 export { McpClientManager } from './mcp-client-manager';
 
 /** The SDK transport for one configured server (ADR-0063). */

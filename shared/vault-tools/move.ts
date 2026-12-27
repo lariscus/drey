@@ -104,6 +104,9 @@ export async function vaultMove(
       failed.push({ path: buffer.path, reason });
     }
   }
+  if (foreign.length > 0) {
+    await ctx.deps.wroteAfterForeign?.({ vaultId: vault.id, path: result.path }, foreign);
+  }
   ctx.deps.announceRefresh(vault.id, { from: result.from ?? from, to: result.path });
   if (result.written.length > 0) {
     // The notes whose links were rewritten: open tabs of them reload.

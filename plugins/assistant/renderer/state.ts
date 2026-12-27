@@ -4,7 +4,8 @@
  * this keeps what is the Assistant's own: what rides a message (`message-parts.ts`, the shared chips), how that
  * becomes a turn and what its result means (`ask-preparer.ts`). Its ports are injected; no DOM.
  */
-import type { AskRequest, AssistantOutcome } from '../shared/ask';
+import { liveCards } from './page-card.js';
+import type { AskRequest, AssistantOutcome, ErrandStarted } from '../shared/ask';
 import type { ChatAnswerMeta } from '../shared/chat-question.js';
 import type { CommentSuggestResult, ConversationMessage, ModelConversation, ModelConversationSpec, ModelTurnParts, TurnRequest } from '../../../shared/plugin-api/renderer';
 import type { FileReader } from './ask-parts.js';
@@ -15,6 +16,7 @@ import type { RefusedAttachment } from '../../../shared/conversation';
 import { isAutoSavePath } from '../../../shared/structural-folders';
 import type { EffortPicks } from './effort-picks.js';
 import { MessageParts, type NoteDoc } from './message-parts.js';
+import { SkillChips } from './skill-chips.js';
 import type { AssistantShared, VaultEntry, WebSetup } from './assistant-shared.js';
 import { docKeyOf, type PanelWork } from './work.js';
 
@@ -40,6 +42,8 @@ export interface AssistantPorts extends FileReader {
    * turn) keeps its note while the owner looks elsewhere.
    */
   readonly noteDoc: NoteDoc;
+  /** The Assistant's sentences about the skills of a message. */
+  readonly words: { readonly tooManySkills: string; tryEnded(name: string): string };
   /**
    * A proposed new text for a note becomes a change in its comments (req-404, req-830: one change with its places and,
    * when given, `why` as its reason): nothing is written into the note. Resolves to how many places were written and,
@@ -60,6 +64,10 @@ export interface AskOptions {
   readonly answers?: readonly ChatAnswerMeta[];
   /** The last question once more while its answer stays (`AskRequest.again`). */
   readonly again?: true;
+  /** On from an answer whose tool rounds were used up (`AskRequest.goOn`). */
+  readonly goOn?: true;
+  /** The errand of a note this question starts (ADR-0176). */
+  readonly errand?: ErrandStarted;
   /** req-945 B2 (SDK 1.174): the turn the base host handed over; its parts ride instead of the state's chips. */
   readonly turn?: TurnRequest;
   readonly signal?: AbortSignal;
@@ -72,21 +80,29 @@ export interface AskOptions {
 export class AssistantState {
   readonly parts: MessageParts;
   private readonly conversation: ModelConversation;
+  private readonly preparer: AskPreparer;
   private readonly listeners = new Set<() => void>();
   private readonly offs: (() => void)[];
   private bound: PanelWork | null = null;
+  /** The errands started in this window, by the chat and the message each stands in: a Retry starts the errand again. */
+  private readonly errands = new Map<string, { readonly errand: ErrandStarted; readonly words: string }>();
 
   constructor(
     private readonly ports: AssistantPorts,
     private readonly shared: AssistantShared,
   ) {
     const notify = (): void => this.notify();
-    this.parts = new MessageParts(ports.noteDoc, notify);
-    const preparer = new AskPreparer({ ports, shared, parts: this.parts, chat: () => this.activeChatPath(), newChat: () => this.newChatToken() });
+    const chat = (): { id: string | null; newChat?: string } => {
+      const newChat = this.newChatToken();
+      return { id: this.activeChatPath(), ...(newChat === null ? {} : { newChat }) };
+    };
+    this.parts = new MessageParts(ports.noteDoc, notify, new SkillChips(chat, notify));
+    this.preparer = new AskPreparer({ ports, shared, parts: this.parts, chat: () => this.activeChatPath(), newChat: () => this.newChatToken() });
     this.conversation = ports.openConversation({
-      prepare: (ask) => preparer.prepare(ask),
-      landed: (result) => preparer.landed(result),
+      prepare: (ask) => this.preparer.prepare(ask),
+      landed: (result) => this.preparer.landed(result),
       cards: ports.turnCards,
+      liveCards,
     });
     this.offs = [shared.subscribe(notify), this.conversation.subscribe(notify)];
   }
@@ -164,6 +180,11 @@ export class AssistantState {
     this.conversation.say({});
   }
 
+  /** One quiet line below the thread. */
+  say(notice: string): void {
+    this.conversation.say({ notice });
+  }
+
   /** Says which attachments did not go with the message, and why (the notice line). */
   noteRefused(refused: readonly RefusedAttachment[]): void {
     if (refused.length > 0 && this.ports.describeRefused !== undefined) {
@@ -179,11 +200,22 @@ export class AssistantState {
     if (!this.asking()) {
       this.bound = work;
       await this.conversation.place(placeOf(work), chat);
+      this.sayEndedTry();
     }
   }
 
-  openChat(path: string): Promise<void> {
-    return this.conversation.open(path);
+  async openChat(path: string): Promise<void> {
+    await this.conversation.open(path);
+    this.sayEndedTry();
+  }
+
+  /** A draft is tried only for as long as Drey runs: a chat whose last answer had one that is on its messages no more says so. */
+  private sayEndedTry(): void {
+    const last = this.asking() || this.notice() !== null || this.error() !== null ? undefined : [...this.messages()].reverse().find(({ role }) => role === 'agent');
+    const ended = last?.skillFiles?.find(({ draft, vaultId, path }) => draft === true && !this.parts.skills.all().some((chip) => chip.vaultId === vaultId && chip.path === path));
+    if (ended !== undefined) {
+      this.say(this.ports.words.tryEnded(ended.name));
+    }
   }
 
   newChat(): void {
@@ -202,11 +234,41 @@ export class AssistantState {
     return this.shared.searchReady();
   }
 
+  /** The errand that his message `messageId`, or the one it answers, started; undefined for an ordinary question. */
+  errandOf(messageId: string): ErrandStarted | undefined {
+    const messages = this.messages();
+    const asked = messages.slice(0, messages.findIndex(({ id }) => id === messageId) + 1).filter(({ role }) => role === 'user').at(-1);
+    const kept = asked === undefined ? undefined : this.errands.get(this.errandKey(asked.id));
+    return kept?.words === asked?.text ? kept?.errand : undefined;
+  }
+
+  private errandKey(messageId: string): string {
+    return `${this.activeChatPath()}\u0000${messageId}`;
+  }
+
+  /** Keeps with his last message what it started; a message that never reached the chat has none. */
+  private noteErrand(words: string, errand: ErrandStarted | undefined): void {
+    const last = this.messages().filter(({ role }) => role === 'user').at(-1);
+    if (last === undefined || last.text !== words) {
+      return;
+    }
+    if (errand === undefined) {
+      this.errands.delete(this.errandKey(last.id));
+    } else {
+      this.errands.set(this.errandKey(last.id), { errand, words });
+    }
+  }
+
   /** Sends a question; false when it was not sent (so the composer can keep the text). */
-  ask(question: string, options: AskOptions = {}): Promise<boolean> {
+  async ask(question: string, options: AskOptions = {}): Promise<boolean> {
     const { turn, signal, ...data } = options;
     // A card's answer is of the chat it stands in; a Retry asks for the chat it cut.
-    return this.conversation.ask(question, { data, onScreen: options.answers !== undefined || options.again === true, ...(turn === undefined ? {} : { turn }), ...(signal === undefined ? {} : { signal }) });
+    const sent = await this.conversation.ask(question, { data, onScreen: options.answers !== undefined || options.again === true || options.goOn === true, ...(turn === undefined ? {} : { turn }), ...(signal === undefined ? {} : { signal }) });
+    this.preparer.ended(sent);
+    if (sent) {
+      this.noteErrand(question.trim(), options.errand);
+    }
+    return sent;
   }
 
   /**
@@ -214,16 +276,19 @@ export class AssistantState {
    * images back as chips, and returns its text for the composer; null when nothing was rewound.
    */
   async restartFrom(messageId: string): Promise<string | null> {
+    const errand = this.errandOf(messageId);
     const removed = await this.conversation.rewind(messageId);
     // What rode the question rides again. The note chip is the open note (addFile re-includes it if it was left
     // out); a `.drafts/` snapshot belongs to a scratch chip that is still there, so it is not attached twice.
-    for (const attachment of removed?.attachments ?? []) {
+    // An errand names its note itself.
+    for (const attachment of removed === null || errand !== undefined ? [] : removed.attachments) {
       if (attachment.kind === 'image') {
         this.parts.addImage(attachment.path);
       } else if (!isAutoSavePath(attachment.path, this.shared.chatsDir())) {
         this.parts.addFile(attachment.path);
       }
     }
+    this.parts.skills.giveBack(removed?.meta.skills ?? []);
     return removed?.text ?? null;
   }
 

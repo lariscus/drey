@@ -70,6 +70,7 @@ addLook({
     'src/app/workspace/workspace-menu.css': ['.ws-state'], // *Running* and *Waiting for you* beside a workspace's name (ADR-0149)
     // The path of the open document, in the meta bar of its tab: a note, a PDF, an image.
     'src/app/editor/editor.css': ['.path'],
+    'src/styles.css': ['.skill-used-for-label'], // *Used for* above the line that says when a skill is used
     'src/app/pdf-viewer/pdf-tab.css': ['.path'],
     'src/app/image-viewer/image-tab.css': ['.path'],
     'src/app/comments/diagram-change.css': ['.meta'],
@@ -204,6 +205,7 @@ addLook({
     'shared/plantuml-source.ts': "a search for a diagram's markup",
     'src/app/comments/diagram-preview.html': "a diagram's sketch",
     'src/app/comments/diagram-change.html': "a diagram's sketch, what changed in colour (req-832)",
+    'src/app/conversation/host/send-ring.ts': 'the ring around Send that closes while a pause runs',
     'src/app/status-bar/status-bar.html': 'the usage ring',
   },
   noOverlay: [

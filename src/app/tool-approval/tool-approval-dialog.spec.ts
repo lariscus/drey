@@ -32,6 +32,15 @@ describe('a question with hostile names', () => {
     expect(shown(ToolApprovalDialog)).toContain('in your vault:');
   });
 
+  it('shows an address that a page named whole, with why he is asked, and offers no Always', () => {
+    TestBed.inject(ToolApprovalService).enqueue({ id: 1, source: 'web', sourceName: 'Web fetch', tool: 'web_fetch', args: { url: 'x' }, once: true, opens: `https://weather.example/4812?a=${'b'.repeat(300)}${TURNED}` });
+    const text = shown(ToolApprovalDialog);
+    expect(text).toContain('Open this address?');
+    expect(text).toContain('This chat read one of your tabs, so check');
+    expect(text).toContain(`https://weather.example/4812?a=${'b'.repeat(300)}\\u202e`);
+    expect(text).not.toMatch(/Always|web_fetch/);
+  });
+
   it('says who asks: the assistant, or a connected program by the name of its key', () => {
     const approvals = TestBed.inject(ToolApprovalService);
     for (const [program, who] of [[undefined, 'The assistant'], ['Cursor', 'Cursor'], [null, 'A connected program']] as const) {

@@ -110,6 +110,13 @@
   cursor: pointer;
 }
 
+/* A link can carry what the chat read; its label would hide that. */
+.assistant-thread .is-full-addresses .chat-link-address::before {
+  color: var(--text-4);
+  content: ' (' attr(data-address) ')';
+  overflow-wrap: anywhere;
+}
+
 .assistant-thread .chat-link:hover {
   color: var(--accent-hover);
   text-decoration: underline;
@@ -281,7 +288,7 @@
   color: var(--text-6);
   font-family: var(--font-sans);
   font-size: var(--fs-text);
-  max-width: 60%;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -926,7 +933,6 @@ input.assistant-picker-input {
   border-radius: var(--radius-control);
   color: var(--text-4);
   font-size: var(--fs-text);
-  max-width: 60%;
 }
 
 .assistant-composer .model-btn .model-name {
@@ -1123,7 +1129,7 @@ input.assistant-picker-input {
 
 .target-card-decided {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   font-size: var(--fs-text);
   line-height: 20px;
@@ -1132,6 +1138,13 @@ input.assistant-picker-input {
 
 .target-card-decided > svg {
   flex: none;
+  height: 20px;
+}
+
+/* A second line, such as the site under the title of a page. */
+.target-card-decided-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .target-card-decided[data-icon='check'] > svg {
@@ -1232,6 +1245,31 @@ input.assistant-picker-input {
 
 .usage-record .usage-key {
   color: var(--text-4);
+}
+
+.usage-record .usage-skill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: var(--space-2);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.usage-record .usage-skill:hover {
+  color: var(--accent-hover);
+}
+
+.usage-record .usage-skill:active {
+  color: var(--accent-press);
+}
+
+.usage-record .usage-skill > span {
+  text-decoration: underline;
 }
 
 .usage-record.turn-record {
@@ -1516,10 +1554,26 @@ input.assistant-picker-input {
   box-shadow: 0 0 0 1px var(--accent-muted) inset;
 }
 
-.assistant-composer .composer-meta {
+.assistant-composer .composer-meta,
+.assistant-composer .meta-what,
+.assistant-composer .meta-speak {
   display: flex;
   align-items: center;
   gap: 2px;
+}
+
+/* In a narrow panel the buttons to speak and to send go below: the model's name is never cut for them. */
+.assistant-composer .composer-meta {
+  flex-wrap: wrap;
+}
+
+.assistant-composer .meta-what {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.assistant-composer .meta-speak {
+  margin-left: auto;
 }
 
 .assistant-composer .composer-meta .meta-spacer {
@@ -1527,6 +1581,7 @@ input.assistant-picker-input {
 }
 
 .assistant-composer .composer-meta .icon-btn {
+  flex: none;
   width: var(--icon-btn);
   height: var(--icon-btn);
   border-radius: var(--radius-control);
@@ -1555,10 +1610,23 @@ input.assistant-picker-input {
 }
 
 .assistant-composer .send {
+  position: relative;
   width: 28px;
   height: 28px;
   margin-left: 2px;
   border-radius: var(--radius-control);
+}
+
+/* A pause runs in a conversation by voice (ADR-0185): the message goes when the ring is closed. */
+.assistant-composer .send .send-ring {
+  position: absolute;
+  inset: -3px;
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke: var(--toggle-on);
+  stroke-width: 2px;
+  pointer-events: none;
 }
 
 .assistant-panel {

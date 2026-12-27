@@ -70,6 +70,15 @@ describe('the speech program', () => {
     expect(await readFile(path.join(root, 'voice', 'choice.json'), 'utf8')).toBe(text);
   });
 
+  it('knows the pause that sends, and takes no other than the listed ones', async () => {
+    await mkdir(path.join(root, 'voice'));
+    for (const [kept, pause] of [[5, 5], [0, 0], [0.1, 2]]) {
+      await writeFile(path.join(root, 'voice', 'choice.json'), JSON.stringify({ pause: kept }));
+      service = open();
+      expect((await service.setup()).listening.pause).toBe(pause);
+    }
+  });
+
   it('reads one language with own files, and the other one too while nothing else is there for it', async () => {
     await service.choose({ program: process.execPath });
     await service.choose({ model });

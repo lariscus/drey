@@ -13,6 +13,7 @@
  * imports).
  */
 import { ATTACHMENT_TEXT_LIMIT, truncateAttachmentText } from '../../../shared/conversation';
+import { parseErrandPlace, type ErrandPlace } from '../../../shared/errands/place';
 import { isEffortLevel, type AskOutcome, type EffortLevel } from '../../../shared/llm';
 import type { ViewProposalFacts } from '../../../shared/plugin-api';
 import { parseAnswers, type ChatAnswerMeta } from './chat-question.js';
@@ -153,9 +154,20 @@ export interface AskRequest {
    * answers under each question, whatever wrote it. Absent when he typed freely.
    */
   answers?: ChatAnswerMeta[];
+  /** ADR-0181: the skills he put on this message; their text goes along with it. At most {@link SKILLS_MAX}. */
+  skills?: AskSkill[];
   /** The question of the last answer once more, now with the web, while that answer stays: what it did must not be done twice. */
   again?: true;
+  /** The tool rounds of the last answer were used up, and the owner pressed *Continue*: the work goes on from there. */
+  goOn?: true;
+  /**
+   * ADR-0176: the errand of the attached note he pressed. The turn does this one thing and may write its result at that
+   * place. `seen`: he read the whole line in the dialog a folder with text from others asks for.
+   */
+  errand?: ErrandStarted;
 }
+
+export type ErrandStarted = ErrandPlace & { readonly seen?: true };
 
 /** req-878 (ADR-0133): the Assistant's model as a responder — the id its turn is registered under in main. */
 export const ASSISTANT_RESPONDER_ID = 'assistant';
@@ -216,6 +228,25 @@ export function truncateFileBody(body: string): string {
  * mismatch or a corrupted payload — both deserve a visible error card,
  * not a silently degraded answer (the bug-10 rule).
  */
+/** How many skills one answer takes: those he puts on the message and those the model reads together. */
+export const SKILLS_MAX = 3;
+
+/** A skill the owner put on the message; `draft`: the text its file has now, tried before it is in use. */
+export interface AskSkill {
+  readonly vaultId: string;
+  readonly path: string;
+  readonly draft?: true;
+}
+
+/** The skills a payload carries; what is no skill is dropped. */
+function parseAskSkills(raw: unknown): AskSkill[] {
+  const list = Array.isArray(raw) ? (raw as unknown[]) : [];
+  return list.slice(0, SKILLS_MAX).flatMap((item): AskSkill[] => {
+    const { vaultId, path, draft } = (item ?? {}) as Record<string, unknown>;
+    return typeof vaultId === 'string' && vaultId !== '' && typeof path === 'string' && path !== '' ? [{ vaultId, path, ...(draft === true ? { draft } : {}) }] : [];
+  });
+}
+
 export function parseAskPayload(payload: unknown): {
   request: AskRequest;
   taskId?: string;
@@ -225,6 +256,11 @@ export function parseAskPayload(payload: unknown): {
   const answers = isAnswers(shape['answers']) ? parseAnswers(shape['answers']) : undefined;
   const foreign = Array.isArray(shape['foreign']) ? shape['foreign'].filter((source): source is string => typeof source === 'string' && source !== '') : [];
   const views = parseViewFacts(shape['views']);
+  const skills = parseAskSkills(shape['skills']);
+  const errand = parseErrandPlace(shape['errand']);
+  if (shape['errand'] !== undefined && errand === null) {
+    throw new Error('malformed ask payload: errand must name a line of a note');
+  }
   if (typeof question !== 'string') {
     throw new Error('malformed ask payload');
   }
@@ -270,7 +306,10 @@ export function parseAskPayload(payload: unknown): {
       ...(foreign.length > 0 ? { foreign } : {}),
       ...(answers !== undefined ? { answers } : {}),
       ...(shape['again'] === true ? { again: true as const } : {}),
+      ...(shape['goOn'] === true ? { goOn: true as const } : {}),
       ...(views !== undefined ? { views } : {}),
+      ...(skills.length > 0 ? { skills } : {}),
+      ...(errand === null ? {} : { errand: { ...errand, ...((shape['errand'] as { seen?: unknown }).seen === true ? { seen: true as const } : {}) } }),
     },
     ...(typeof taskId === 'string' ? { taskId } : {}),
   };

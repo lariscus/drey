@@ -9,11 +9,11 @@ import { createChatComposer, createGuestParts } from './chat-composer.js';
 import { createChatTarget } from './chat-target.js';
 import { doorStrip } from './door.js';
 import { elementNoteReceiver } from './element-note.js';
-import { promptsSlashSource } from './prompt-slash.js';
-import { promptEntriesFrom } from './prompts.js';
+import { registerSkillCommands } from './skill-commands.js';
+import { skillsSlashSource } from './prompt-slash.js';
 import { createVaultFileCache } from './vault-files.js';
 import { askTurnParts, createAssistantTurns } from './assistant-turns.js';
-import { ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
+import { SKILLS_MAX, ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
 import { createThreadAnswers } from './thread-answer.js';
 import { registerReview } from './review.js';
 import { latestDocChat } from './doc-chat.js';
@@ -29,8 +29,10 @@ import { uid } from './uid.js';
 import { AssistantState, type AssistantPorts } from './state.js';
 import { createAssistantShared } from './assistant-shared.js';
 import { STAGE_IMAGE_EXTENSIONS } from '../shared/stage.js';
+import { registerErrands } from './errands/index.js';
 import { registerDefaultPrompts } from './default-prompt-source.js';
 import { assistantCardRenderers } from './card-renderers.js';
+import type { ViewChoice } from './view-card.js';
 import { ReportCards } from './report-card.js';
 import { refusedNotice, afterWriteLine } from '../../../shared/conversation';
 import { contentHash } from '../../../shared/review/diagram-change';
@@ -39,10 +41,9 @@ import { contentHash } from '../../../shared/review/diagram-change';
  * The Assistant plugin's renderer (ADR-0044): the assistant dock
  * chat. Since req-945 B2 the base host draws it (the panel `assistant`, the composer, the chat
  * list): this module registers the chat as a conversation target (`chat-target.ts`), its composer
- * parts (`chat-composer.ts`) and the door to the open document's chats. The Actions engine went with req-481 and the chat's
- * timeline switch with req-809: the plugin has no setting of its own. Since req-537 a prompt file starts from the
- * composer's `/` menu only (`prompt-slash.ts`). Since req-490 the open note's selection rides
- * the composer as a chip (`selection-changed`, SDK 1.86). The panel reuses the built-in widget id
+ * parts (`chat-composer.ts`) and the door to the open document's chats.
+ * A skill or a prompt file starts from the composer's `/` menu (`prompt-slash.ts`). Since req-490
+ * the open note's selection rides the composer as a chip (`selection-changed`, SDK 1.86). The panel reuses the built-in widget id
  * `assistant` so every persisted dock layout and the `widgets.disabled`
  * list survive the conversion (ADR-0044 rule 5).
  */
@@ -64,11 +65,12 @@ const plugin: PluginRendererModule = {
     api.conversations.registerResponder(assistantModels.responder());
     // req-883 (SDK 1.163): the document's chats, as a context provider.
     api.conversations.registerContext(documentChatsProvider(api));
+    const viewChoices = new Map<string, ViewChoice>();
     const ports: AssistantPorts = {
       effort,
       // req-962 (SDK 1.175): the chat note, its turns and their state are the base's; `state.ts` keeps what rides them.
       openConversation: (spec) => api.conversations.openModelConversation({ ...spec, responder: ASSISTANT_RESPONDER_ID }),
-      turnCards: (turn) => turnCards(api.i18n.t.bind(api.i18n), turn),
+      turnCards: (turn) => turnCards(api.i18n.t.bind(api.i18n), turn, (id) => ['kept', 'discarded'].includes(viewChoices.get(id)?.kind ?? '')),
       turnParts: (request) => {
         // req-551, D-155: a crew request in the model's chat gets the sentence that says where the crew is. The plugin
         // that takes orders brings the sentence; without such a plugin there is no crew and nothing to say of it.
@@ -89,6 +91,10 @@ const plugin: PluginRendererModule = {
         }>,
 
       // -- shared -----------------------------------------------------------------
+      words: {
+        tooManySkills: api.i18n.t('assistant.skill.full', { count: SKILLS_MAX }),
+        tryEnded: (name) => api.i18n.t('assistant.skill.try_ended', { name }),
+      },
       describeRefused: (refused) => refusedNotice(refused, (key, params) => api.i18n.t(key, params)),
       readVaultFile: async (path) => {
         const open = api.documents.get(path);
@@ -111,10 +117,7 @@ const plugin: PluginRendererModule = {
       writeScratchSnapshot: async (docPath, body) => {
         const open = api.documents.get(docPath);
         const base = docPath.split(/[\\/]/).pop() ?? 'untitled';
-        const safe = (base.replace(/[^A-Za-z0-9._-]/g, '_') || 'untitled').replace(
-          /\.md$/i,
-          '',
-        );
+        const safe = (base.replace(/[^A-Za-z0-9._-]/g, '_') || 'untitled').replace(/\.md$/i, '');
         // Milestone 857's second later change: one file per tab's full path, so two tabs of one name never share it.
         const path = `.drafts/assistant/${open?.vaultId ?? 'scratch'}-${safe}-${contentHash(`${open?.vaultId ?? ''}::${docPath}`)}.md`;
         await api.vault.writeFile(path, body);
@@ -143,32 +146,38 @@ const plugin: PluginRendererModule = {
     const shared = createAssistantShared(ports);
     // req-942 (SDK 1.167): its own rows as card renderers, drawn wherever a conversation's card names one.
     const reports = new ReportCards(api);
-    for (const renderer of assistantCardRenderers(api, shared, reports)) {
+    for (const renderer of assistantCardRenderers(api, shared, reports, viewChoices)) {
       api.conversations.registerCardRenderer(renderer);
     }
-    // req-881 (SDK 1.164): the prompts folder in the `/` menu, the active vault's; a chat's commands are the base host's.
-    const promptFiles = createVaultFileCache(api, '.md');
+    const files = createVaultFileCache(api, '.md', '.pdf');
+    // req-944 (SDK 1.169): the Web chip and the vault's notes and PDFs for `@`, on the base's composer seams.
+    const offComposerSeams = registerComposerSeams(api, shared, files);
+    const state = new AssistantState(ports, shared);
+    // req-881 (SDK 1.164): the skills and prompt files in the `/` menu; a chat's commands are the base host's.
     api.conversations.registerSlashSource(
-      promptsSlashSource(api.i18n.t('assistant.prompt.section_prompts'), {
-        load: async () => {
-          const dir = (await api.appConfig.get()).templates.promptsDir;
-          const read = (path: string): Promise<string> => api.vault.readFile(path).then((file) => file.content);
-          return { dir, prompts: await promptEntriesFrom(await promptFiles.ensureLoaded(), read, dir) };
+      skillsSlashSource(api.i18n.t('assistant.skill.section'), {
+        load: () => api.skills.list(),
+        empty: api.i18n.t('assistant.skill.none'),
+        draft: api.i18n.t('assistant.skill.draft'),
+        tooLong: api.i18n.t('assistant.skill.too_long'),
+        responder: ASSISTANT_RESPONDER_ID,
+        pick: (chip) => {
+          if (!state.parts.skills.pick(chip)) {
+            state.say(api.i18n.t('assistant.skill.full', { count: SKILLS_MAX }));
+          }
         },
-        emptyLabel: (dir) => api.i18n.t('assistant.prompt.empty', { dir }),
       }),
     );
-    // req-944 (SDK 1.169): the Web chip and the vault's notes for `@`, on the base's composer seams.
-    const offComposerSeams = registerComposerSeams(api, shared, promptFiles);
-    const state = new AssistantState(ports, shared);
     // req-945 B2 (SDK 1.174): the chat, its composer parts (a guest's over Pia's day) and the door, for the base host.
-    const lists = { files: promptFiles, images: createVaultFileCache(api, ...STAGE_IMAGE_EXTENSIONS) };
+    const lists = { files, images: createVaultFileCache(api, ...STAGE_IMAGE_EXTENSIONS) };
     const chat = createChatTarget({ api, state, reports, composer: createChatComposer({ api, state, shared, lists }) });
     api.conversations.registerTargets({ targets: () => [chat.target], onChange: () => () => undefined });
     api.conversations.registerComposerParts(createGuestParts({ api, state, shared, lists }));
     api.conversations.registerStrip(doorStrip(api, state, (path) => chat.open(path)));
+    registerErrands({ api, chat, chatsDir: () => shared.chatsDir() });
     // SDK 1.228 (ADR-0158): what he says about an element of a web page opens a chat of its own.
     api.elementNotes.registerReceiver(elementNoteReceiver({ api, state, chat, chatsDir: () => shared.chatsDir() }));
+    registerSkillCommands({ api, state, chat });
     teardown = () => {
       offComposerSeams();
       chat.dispose();
@@ -273,9 +282,7 @@ const plugin: PluginRendererModule = {
     // req-698 (D11): Review on a concept's bar — fresh passes by the profiles the owner picks; the panel stays.
     registerReview(
       api,
-      () => {
-        void state.refreshChats();
-      },
+      () => void state.refreshChats(),
       uid,
       {
         count: (vaultId, path) => state.chats().filter((chat) => chat.note === docKeyOf(vaultId, path)).length,

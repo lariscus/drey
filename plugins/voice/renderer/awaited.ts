@@ -2,11 +2,8 @@
  * Tells the main side that an answer will be read, so that the model of the voice for both languages is loaded before
  * its first sentence. The message that goes out is the first sign of an answer, its first words are the last one.
  */
-import type { ConversationScreen, ScreenAnswer } from '../../../shared/plugin-api/renderer';
+import type { ConversationScreen } from '../../../shared/plugin-api/renderer';
 import type { Voice } from './voice.js';
-
-/** With SDK 1.254 the chat says that it works; before it, only that the answer on screen is left behind. */
-type Screen = Pick<ConversationScreen, 'answer'> & { readonly talk?: { state(): string } };
 
 interface Seen {
   readonly no: number | null;
@@ -33,10 +30,9 @@ export class Awaited {
   }
 
   /** The chat changed. Asked before the voice hears of it, so that the new answer is known before its first sentence. */
-  hear(screen: Screen): void {
-    const answer = screen.answer();
+  hear(screen: Pick<ConversationScreen, 'answer' | 'talk'>): void {
     const before = this.seen.get(screen) ?? { no: null, works: false };
-    const now: Seen = { no: answer?.no ?? null, works: works(screen, answer) };
+    const now: Seen = { no: screen.answer()?.no ?? null, works: screen.talk?.state() === 'working' };
     this.seen.set(screen, now);
     const begins = now.no !== null && now.no !== before.no;
     if (this.voice.on && (begins || (now.works && !before.works))) {
@@ -44,5 +40,3 @@ export class Awaited {
     }
   }
 }
-
-const works = ({ talk }: Screen, answer: ScreenAnswer | null): boolean => (talk === undefined ? answer?.state === 'left' : talk.state() === 'working');

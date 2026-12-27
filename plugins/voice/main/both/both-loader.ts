@@ -42,7 +42,10 @@ export class BothLoader {
 
   /** `crowded`: also where little memory is free. Never rejects. */
   load(crowded: boolean): Promise<Loaded> {
-    this.loading ??= this.open(crowded)
+    if (this.loading !== null) {
+      return crowded ? this.loading.then((loaded) => (loaded === 'full' ? this.load(true) : loaded)) : this.loading;
+    }
+    this.loading = this.open(crowded)
       .catch((): Loaded => 'failed')
       .finally(() => (this.loading = null));
     return this.loading;
@@ -51,6 +54,10 @@ export class BothLoader {
   /** Looks at the program and the card anew. */
   async again(): Promise<void> {
     await this.deps.voice.end();
+    if (this.loading !== null) {
+      await this.loading; // it may have been before the start of the program
+      await this.deps.voice.end();
+    }
     this.wrong = this.files = null;
     this.deps.places.forget();
     await this.deps.store.set({ card: null });

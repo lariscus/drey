@@ -68,6 +68,7 @@ export function registerVoiceSettings(api: DreyPluginApi, voice: Voice): void {
       { key: 'voice.speed', label: t('voice.settings.speed') },
       { key: 'voice.listening', label: t('voice.listening.recognition') },
       { key: 'voice.listening.language', label: t('voice.listening.language') },
+      { key: 'voice.listening.pause', label: t('voice.listening.pause') },
       { key: 'voice.own-files', label: t('voice.own') },
     ],
     mount: (body) => {

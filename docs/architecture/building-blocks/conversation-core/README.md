@@ -38,7 +38,7 @@ The flow from Enter to the stored answer, drafts, restarts and the differences b
 | Responder registration (`registerResponder`) | Plugins, in the main process and in the window | Say who answers a turn, and under which name and model menu |
 | Turn channels over the bridge (`ConversationIpc`) | The window | Start a turn, stop it, receive the streamed answer |
 | `ChatNoteStore` | The Assistant's responder, `ConversationTitleService`, the window through `ConversationChats` | Create, read, extend and cut chat notes |
-| Docking points of the composer | Plugins | Add chips, `/` entries, context, cards and strips; a strip can hear the answer on screen; one plugin can take over the microphone and dictate into the message field |
+| Docking points of the composer | Plugins | Add chips, `/` entries, context, cards and strips; a strip can hear the answer on screen; one plugin can take over the microphone and dictate into the message field, and hold a conversation there: listen, send, hear whether the chat rests, works or waits |
 | `createTranscript` | The core's panel, and plugins that show a run or an old chat | Draw a list of generic entries |
 | `registerToolGroup` | Plugins; model calls and the MCP server take the groups | Offer a set of tools once |
 | `assemble` | Responders, and Crew's engine for Pia | Build the messages of a request within a token budget |

@@ -27,18 +27,19 @@ export interface ChatComposerDeps {
 /** The attach menu's rows: the vault's files and images, files of this computer (req-875). */
 function sections({ api, state, lists }: ChatComposerDeps): readonly ComposerAttachSection[] {
   let place: Place | null = null;
-  const pick = (kind: 'files' | 'images') => (): void => {
-    if (place !== null) {
-      openFilePicker(api, state.parts, lists, { anchor: place.anchor, kind, above: place.above });
+  const pick = (kind: 'files' | 'images') => (): void | Promise<void> => {
+    const at = place;
+    if (at !== null) {
+      return new Promise((closed) => openFilePicker(api, state.parts, lists, { anchor: at.anchor, kind, above: at.above, closed }));
     }
   };
-  return attachSections(api, { vaultFiles: pick('files'), vaultImages: pick('images'), computerFiles: () => void state.attachExternal() }).map((section) => ({
+  return attachSections(api, { vaultFiles: pick('files'), vaultImages: pick('images'), computerFiles: () => state.attachExternal() }).map((section) => ({
     ...section,
     entries: section.entries.map((entry) => ({
       ...entry,
       run: (at: Place) => {
         place = at;
-        entry.run();
+        return entry.run();
       },
     })),
   }));
@@ -91,7 +92,7 @@ function commonParts(deps: ChatComposerDeps): Pick<ConversationComposer, 'note' 
 
 /** The composer parts of the Assistant's own chat. */
 export function createChatComposer(deps: ChatComposerDeps): ConversationComposer {
-  const { state, shared } = deps;
+  const { api, state, shared } = deps;
   return {
     ...commonParts(deps),
     noteRefused: () => state.parts.noteRefusal(),
@@ -102,6 +103,12 @@ export function createChatComposer(deps: ChatComposerDeps): ConversationComposer
       return text === null ? null : { text, ...(file === null ? {} : { file }) };
     },
     dropSelection: () => state.parts.dropSelection(),
+    leads: () =>
+      state.parts.skills.all().map((chip) => ({
+        label: chip.draft === true ? api.i18n.t('assistant.skill.chip_draft', { name: chip.name }) : chip.name,
+        dropTitle: api.i18n.t('assistant.skill.chip_remove'),
+        drop: () => state.parts.skills.drop(chip),
+      })),
     // What the Web chip stands for is switched in Settings, and nothing tells a plugin: look again when he comes.
     visited: () => void shared.refreshWeb(),
   };

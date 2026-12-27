@@ -105,6 +105,8 @@ export interface TranscriptTool {
    * open. Wins over `detail`. `firstLine` numbers the gutter from where the text starts.
    */
   readonly note?: { readonly name: string; readonly text: string; readonly firstLine?: number };
+  /** A press on the row opens the owner's list of blocked sites (SDK 1.246); the host does it, no plugin gets at the file. */
+  readonly opens?: 'blocked-sites';
 }
 
 /** One entry of the transcript. `key` is unique in the list and stable across updates. */
@@ -196,6 +198,8 @@ export type TranscriptEntry =
       readonly entries: readonly TranscriptEntry[];
       /** The turn's own tool calls (SDK 1.143, req-848): folded with the turn's thinking into its one line, as `tool.step`. */
       readonly steps?: boolean;
+      /** With `steps`: the skills the answer was given, named in that line (SDK 1.250). */
+      readonly skills?: readonly string[];
       /** A clock label (`09:12`); not drawn since the time column left (SDK 1.138, req-809). */
       readonly time?: string;
       /** When it was said, ISO 8601 (`2026-11-24T09:12:04`, local unless it has an offset): the chat look's day labels (SDK 1.91, req-528). */
