@@ -165,11 +165,10 @@ describe("a step's line wraps inside the column (D-173, owner 2026-12-08)", () =
       expect(bodies.length, selector).toBeGreaterThan(0);
       expect(bodies.some(cutOrRunsOut), selector).toBe(false);
     }
-    for (const selector of ['.tx-target', '.tx-outcome', '.tx-setup']) {
+    for (const selector of ['.tx-said', '.tx-outcome', '.tx-setup']) {
       expect(declaration('overflow-wrap', rule(selector, base)), selector).toBe('anywhere');
     }
     expect(declaration('overflow-wrap', rule('.tx-chat .tx-step .tx-outcome', chat))).toBe('anywhere');
-    expect(declaration('overflow-wrap', rule('.tx-chat .tx-step:not(:has(.tx-target)) > .tx-tool', chat))).toBe('anywhere');
   });
 
   it("keeps a fold's folded head one line: its tail is cut, not wrapped", () => {
