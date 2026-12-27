@@ -50,7 +50,7 @@ export class PluginInstaller {
   /** Native .zip pick; null when the user cancelled. */
   async pickArchive(): Promise<string | null> {
     const result = await dialog.showOpenDialog({
-      title: 'Select a plugin package (.zip)',
+      title: 'Choose a plugin package (.zip)',
       properties: ['openFile'],
       filters: [{ name: 'Drey plugin package', extensions: ['zip'] }],
     });
