@@ -193,14 +193,6 @@
         (change)="setWebFetchEnabled($any($event.target).checked)"
       />
     </app-set-row>
-    <app-set-row key="tools.blocked-sites" for="tools-blocked-sites" [label]="'settings.tools.blocked_sites' | t">
-      @if (blocked(); as list) {
-        <p sc-desc class="sc-desc" [class.status-error]="list.closed" role="status">{{ list.text }}</p>
-      }
-      <button id="tools-blocked-sites" type="button" class="ghost" (click)="openBlockedSites()">
-        {{ 'settings.tools.blocked_sites_open' | t }}
-      </button>
-    </app-set-row>
     <app-set-row [sub]="true" for="tools-web-approval" [label]="'settings.tools.before_page' | t">
       <select
         id="tools-web-approval"
@@ -224,6 +216,14 @@
     >
       <button id="tools-web-tabs-clear" type="button" class="ghost" (click)="clearWebTabs()">
         {{ 'settings.tools.web_tabs_clear' | t }}
+      </button>
+    </app-set-row>
+    <app-set-row key="tools.blocked-sites" for="tools-blocked-sites" [label]="'settings.tools.blocked_sites' | t">
+      @if (blocked(); as list) {
+        <p sc-desc class="sc-desc" [class.status-error]="list.closed" role="status">{{ list.text }}</p>
+      }
+      <button id="tools-blocked-sites" type="button" class="ghost" (click)="openBlockedSites()">
+        {{ 'settings.tools.blocked_sites_open' | t }}
       </button>
     </app-set-row>
   </app-set-card>
