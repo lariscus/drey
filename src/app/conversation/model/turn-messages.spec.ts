@@ -51,7 +51,7 @@ describe('the turns of a chat note as messages (req-943, req-962)', () => {
       { kind: 'written', path: 'new.md', sections: [''] },
     ];
     const [message] = messages([turn('assistant', 'Done.', { tool })]);
-    expect(message!.cards).toEqual([{ id: 'c#t0.n0', kind: 'card', text: 'trips/a.md', render: { renderer: 'core.changed-note', data: { vaultId: 'v', path: 'trips/a.md', step: 's1', places: 6 } } }]);
+    expect(message!.cards).toEqual([{ id: 'c#t0.n0', kind: 'card', text: 'trips/a.md', asks: false, render: { renderer: 'core.changed-note', data: { vaultId: 'v', path: 'trips/a.md', step: 's1', places: 6 } } }]);
   });
 
   it('an answer the output limit ended says so first under its words', () => {

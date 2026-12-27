@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi, type Mock } from 'vitest';
 import type { ConversationCard, ConversationMessage, DictationListener, TalkListener } from '../../../../shared/plugin-api/renderer';
-import { controller, mount as mountOver, pia, settle, withResizeObserver } from './composer-fixtures';
+import { controller, mount as mountOver, pia, settle, sided, withResizeObserver } from './composer-fixtures';
 import { ComposerTalk } from './composer-talk';
 import { screenState } from './screen-state';
 
@@ -13,11 +13,11 @@ afterEach(() => {
   document.body.textContent = '';
 });
 
-async function talks(draft = '', access: 'allowed' | 'forbidden' = 'allowed') {
+async function talks(draft = '', access: 'allowed' | 'forbidden' = 'allowed', target = pia) {
   const runs: { on: DictationListener; finish: Mock<() => void> }[] = [];
   const source = { ready: () => true, onChange: () => () => undefined, start: (on: DictationListener) => (runs.push({ on, finish: vi.fn<() => void>() }), runs.at(-1)!) };
   const talk = new ComposerTalk({ thread: () => null, busy: () => false });
-  const made = mountOver(pia, { draft, talk, dictation: { dictation: () => source, microphone: () => Promise.resolve(access) } });
+  const made = mountOver(target, { draft, talk, dictation: { dictation: () => source, microphone: () => Promise.resolve(access) } });
   destroy = () => made.composer.destroy();
   const told: string[] = [];
   const say = (word: string) => () => void told.push(word);
@@ -67,6 +67,38 @@ describe('what he does', () => {
     expect([told, runs[0]!.finish.mock.calls.length]).toEqual([['typing'], 1]);
   });
 
+  it('a selection by keyboard is the beginning of a correction, the caret the recognition moves is not', async () => {
+    const { editor, runs, told } = await talks();
+    runs[0]!.on.words('Write the page');
+    expect(told).toEqual([]);
+    editor.dispatch({ selection: { anchor: 0, head: 5 }, userEvent: 'select' });
+    expect([told, runs[0]!.finish.mock.calls.length]).toEqual([['typing'], 1]);
+  });
+
+  it('a menu of the field is told while it is open, and so is what a row of it opened', async () => {
+    let chosen = (): void => undefined;
+    const target = { ...pia, composer: { ...sided().side, attachSections: () => [{ id: 's', label: 'S', entries: [{ id: 'e', icon: 'image', label: 'File', run: () => new Promise<void>((resolve) => (chosen = resolve)) }] }] } } as typeof pia;
+    const { panel, talk } = await talks('', 'allowed', target);
+    const states = [talk.state()];
+    panel.querySelector<HTMLButtonElement>('.plus')!.click();
+    states.push(talk.state());
+    document.querySelector<HTMLElement>('[role="menuitem"]')!.click();
+    states.push(talk.state());
+    chosen();
+    await settle();
+    expect([...states, talk.state()]).toEqual(['idle', 'choosing', 'choosing', 'idle']);
+  });
+
+  it('begins nothing without a press', async () => {
+    const { talk } = await talks();
+    const over = vi.fn<() => void>();
+    vi.stubGlobal('navigator', { userActivation: { isActive: false } });
+    talk.begin({ pressed: vi.fn(), typing: vi.fn(), sending: vi.fn(), sent: vi.fn(), over });
+    vi.unstubAllGlobals();
+    await settle();
+    expect([talk.active, over.mock.calls.length]).toEqual([false, 1]);
+  });
+
   it('a press on the microphone ends the conversation while it is on, and only tells while it is off', async () => {
     const { mic, runs, told, end } = await talks();
     mic.click();
@@ -109,11 +141,15 @@ it('shows the words of the conversation in the empty field and the ring around S
 
 describe('the chat', () => {
   const message = (role: 'user' | 'agent', cards: readonly Partial<ConversationCard>[] = []): ConversationMessage => ({ id: role, role, text: '', cards: cards.map((card) => ({ id: 'c', kind: 'card', text: '', ...card })) });
-  const state = (messages: readonly ConversationMessage[], dialog = false): string => screenState({ thread: () => ({ id: 's', title: '', messages }), busy: () => false }, dialog);
+  const state = (messages: readonly ConversationMessage[], dialog = false): string => screenState({ thread: () => ({ id: 's', title: '', messages }), busy: () => false }, { dialog, menu: false });
 
   it.each<[string, Partial<ConversationCard>, string]>([
     ['with buttons', { actions: [{ id: 'ok', label: 'OK' }] }, 'question'],
     ['a renderer draws, that asks', { render: { renderer: 'a.b', data: null }, asks: true }, 'question'],
+    ['a renderer draws, that does not say so', { render: { renderer: 'a.b', data: null } }, 'question'],
+    ['a renderer draws, that asks nothing', { render: { renderer: 'a.b', data: null }, asks: false }, 'idle'],
+    ['with a line to accept', { lines: [{ id: 'l', text: 'Tag', actions: [{ id: 'yes', label: 'Yes', icon: 'check' }] }] }, 'question'],
+    ['with lines that are decided', { lines: [{ id: 'l', text: 'Tag', actions: [] }] }, 'idle'],
     ['with a field', { reply: { field: 'Answer', send: 'Send' } }, 'question'],
     ['with choices', { kind: 'choices', choices: [{ label: 'Yes' }] }, 'question'],
     ['with an open question', { question: { question: 'Where?' } as never }, 'question'],
@@ -127,6 +163,6 @@ describe('the chat', () => {
   it('leaves a card behind once he went on, and puts a dialog first', () => {
     const open = message('agent', [{ asks: true }]);
     expect([state([open, message('user')]), state([open], true)]).toEqual(['idle', 'approval']);
-    expect(screenState({ ...controller(pia).value, thread: () => null, busy: () => true }, false)).toBe('working');
+    expect(screenState({ ...controller(pia).value, thread: () => null, busy: () => true }, { dialog: false, menu: false })).toBe('working');
   });
 });

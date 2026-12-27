@@ -27,6 +27,8 @@ export interface InputHandlers {
   stage(event: ClipboardEvent | DragEvent): boolean;
   /** `place`: where a place of the text before is now. */
   changed(text: string, place: (at: number) => number): void;
+  /** He selected something, or moved the caret. */
+  selecting(): void;
   send(): void;
   /** Escape: true when dictating or a turn was stopped (else the key is not the input's). */
   stop(): boolean;
@@ -53,6 +55,8 @@ export function mountInput(cm: DreyPluginApi['editor']['cm'], parent: HTMLElemen
           EditorView.updateListener.of((update) => {
             if (update.docChanged) {
               on.changed(update.state.doc.toString(), (at) => update.changes.mapPos(at));
+            } else if (update.transactions.some((one) => one.isUserEvent('select'))) {
+              on.selecting();
             }
           }),
           cm.view.keymap.of([

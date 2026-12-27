@@ -7,7 +7,7 @@ export interface AttachEntry {
   /** A name of the host's icon set. */
   readonly icon: string;
   readonly label: string;
-  readonly run: () => void;
+  readonly run: () => unknown;
 }
 
 /** A group of rows under one quiet head. */
@@ -17,11 +17,11 @@ export interface AttachSection {
   readonly entries: readonly AttachEntry[];
 }
 
-/** What the composer's attach sources do; the menu only names and orders them. */
+/** What the composer's attach sources do, each until he chose; the menu only names and orders them. */
 export interface AttachActions {
-  readonly vaultFiles: () => void;
-  readonly vaultImages: () => void;
-  readonly computerFiles: () => void;
+  readonly vaultFiles: () => unknown;
+  readonly vaultImages: () => unknown;
+  readonly computerFiles: () => unknown;
 }
 
 /**

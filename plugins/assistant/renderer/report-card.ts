@@ -29,7 +29,7 @@ export function savable({ turn }: ModelTurn): boolean {
   return turn.text.trim() !== '' && !turn.text.startsWith(EDIT_PROPOSAL_MARKER) && !turn.tool.some((entry) => isReport(entry) && entry.state !== 'kept');
 }
 
-const card = (id: string, data: ReportCardData): ConversationCard => ({ id, kind: 'card', text: data.filed?.path ?? '', render: { renderer: REPORT_RENDERER, data } });
+const card = (id: string, data: ReportCardData, asks: boolean): ConversationCard => ({ id, kind: 'card', text: data.filed?.path ?? '', asks, render: { renderer: REPORT_RENDERER, data } });
 
 /** The cards of an answer's reports. */
 export function reportCards({ id, chat, turn }: ModelTurn): ConversationCard[] {
@@ -42,7 +42,7 @@ export function reportCards({ id, chat, turn }: ModelTurn): ConversationCard[] {
     if (entry.state === 'filed' && turn.tool.some((one) => one.kind === 'written' && one.step !== undefined && one.vault === entry.vault && one.path === entry.path)) {
       return [];
     }
-    return [card(`${id}${REPORT_CARD}-${entry.id}`, { chat, at: { id: entry.id }, offered: true, ...(entry.state === 'filed' ? { filed } : {}) })];
+    return [card(`${id}${REPORT_CARD}-${entry.id}`, { chat, at: { id: entry.id }, offered: true, ...(entry.state === 'filed' ? { filed } : {}) }, entry.state !== 'filed')];
   });
 }
 
@@ -50,7 +50,7 @@ export function reportCards({ id, chat, turn }: ModelTurn): ConversationCard[] {
 export function saveCards(at: ModelTurn): ConversationCard[] {
   const { id, chat, turn } = at;
   const index = /#t(\d+)$/.exec(id)?.[1];
-  return !savable(at) || index === undefined ? [] : [card(`${id}${REPORT_CARD}`, { chat, at: { turn: Number(index), text: turn.text }, offered: looksLikeReport(turn) })];
+  return !savable(at) || index === undefined ? [] : [card(`${id}${REPORT_CARD}`, { chat, at: { turn: Number(index), text: turn.text }, offered: looksLikeReport(turn) }, false)];
 }
 
 type CardApi = Pick<DreyPluginApi, 'backend' | 'documents' | 'i18n' | 'ui'>;

@@ -69,7 +69,7 @@ describe("the base host's attach menu (req-938 copy)", () => {
     window.innerHeight = 900;
     const composerBox = document.createElement('div');
     composerBox.getBoundingClientRect = () => ({ left: 32, top: 780, right: 420, bottom: 892, width: 388, height: 112, x: 32, y: 780, toJSON: () => ({}) });
-    openAttachMenu(api, anchor(40, 860), actions().sections, composerBox);
+    openAttachMenu(api, anchor(40, 860), actions().sections, { above: composerBox });
     const box = menu()!;
     expect(box.style.left).toBe('40px');
     expect(box.style.bottom).toBe('calc(120px + var(--space-1))');

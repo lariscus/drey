@@ -7,8 +7,8 @@
 import type { ConversationComposer } from '../../../../shared/plugin-api/renderer';
 import type { AttachSection } from './attach-menu';
 
-/** The conversation's own attach rows, each run told where the menu stood; none without a composer of its own. */
-export function sideSections(side: ConversationComposer | null, place: { readonly anchor: HTMLElement; readonly above: HTMLElement }): readonly AttachSection[] {
+/** The conversation's own attach rows, each run told where the menu stood; none without a composer of its own. `hold`: while a row's run lasts. */
+export function sideSections(side: ConversationComposer | null, place: { readonly anchor: HTMLElement; readonly above: HTMLElement }, hold: () => () => void): readonly AttachSection[] {
   return (side?.attachSections?.() ?? []).map((section) => ({
     id: section.id,
     label: section.label,
@@ -18,7 +18,10 @@ export function sideSections(side: ConversationComposer | null, place: { readonl
       label: entry.label,
       ...(entry.detail === undefined ? {} : { detail: entry.detail }),
       ...(entry.shortcut === undefined ? {} : { shortcut: entry.shortcut }),
-      run: () => entry.run(place),
+      run: () => {
+        const release = hold();
+        void Promise.resolve(entry.run(place)).then(release, release);
+      },
     })),
   }));
 }

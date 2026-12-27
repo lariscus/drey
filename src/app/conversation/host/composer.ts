@@ -99,7 +99,7 @@ class HostComposer implements Composer {
     const onScreen = (): ReturnType<typeof responderOnScreen> => responderOnScreen(targets);
     this.chips = senderChips(api, this.sender, { panel, onScreen, lead: () => leadChips(targets) });
     this.sideWatch = new SideWatch(() => this.chips.render());
-    this.model = mountModelButton(api, onScreen);
+    this.model = mountModelButton(api, onScreen, () => this.talk.hold());
     this.frame = composerFrame(api, { chips: this.chips, model: this.model.node, strips: conversation.strips }, () => this.dictate());
     this.signs = new ListeningSigns(api, { box: this.frame.box, button: this.frame.dictation.button, spacer: this.frame.spacer, placeholder: this.placeholder, system: api.dictation.available, written: () => this.view?.requestMeasure({ read: () => undefined, write: () => this.size() }) });
     this.talk = conversation.talk ?? new ComposerTalk(targets);
@@ -165,7 +165,7 @@ class HostComposer implements Composer {
   destroy(): void {
     this.offEscape();
     this.talk.over();
-    this.listening.destroy();
+    this.listening.leave();
     this.offDrafts();
     this.sender.destroy();
     this.resize.disconnect();
@@ -222,7 +222,7 @@ class HostComposer implements Composer {
   }
 
   private attachRows(): readonly AttachSection[] {
-    return sideSections(this.sender.side(), { anchor: this.frame.plus, above: this.frame.box });
+    return sideSections(this.sender.side(), { anchor: this.frame.plus, above: this.frame.box }, () => this.talk.hold());
   }
 
   private paintSend(): void {
@@ -233,8 +233,7 @@ class HostComposer implements Composer {
     if (this.talk.active && this.listening.loading && this.typed().trim() === '') {
       return; // there is nothing yet, and the microphone is about to open
     }
-    if (this.listening.holdSend()) {
-      this.talk.sending();
+    if (this.listening.holdSend(() => this.talk.sending())) {
       return;
     }
     const message = this.typed().trim();
@@ -259,8 +258,8 @@ class HostComposer implements Composer {
 
   private listen(): void {
     const { plus, send, box, composer, host } = this.frame;
-    host.addEventListener('pointerdown', () => this.talk.clicked(this.typed()));
-    plus.addEventListener('click', () => openAttachMenu(this.api, plus, this.attachRows(), box));
+    host.addEventListener('pointerdown', () => this.talk.selecting(this.typed()));
+    plus.addEventListener('click', () => openAttachMenu(this.api, plus, this.attachRows(), { above: box, closed: this.talk.hold() }));
     send.addEventListener('click', () => {
       if (!this.stop()) {
         this.send();
@@ -287,6 +286,7 @@ class HostComposer implements Composer {
         this.size();
         this.paintSend();
       },
+      selecting: () => this.talk.selecting(this.typed()),
       send: () => this.send(),
       stop: () => this.quiet() || this.stop(),
     });

@@ -901,9 +901,10 @@ export interface ConversationCard {
    */
   readonly render?: ConversationCardRender;
   /**
-   * SDK 1.254: the card waits for the user's answer. Only for a card a renderer draws: of the others the host sees it.
+   * SDK 1.254: whether the card waits for the user's answer. Of a card a renderer draws the host cannot see it: such a
+   * card asks unless it says `false`, and a conversation by voice waits beside it until his next message.
    */
-  readonly asks?: true;
+  readonly asks?: boolean;
 }
 
 /**
@@ -1688,9 +1689,10 @@ export interface ConversationScreen {
 
 /**
  * SDK 1.254: what the chat on screen does. `question`: a card waits for the user's answer. `approval`: a dialog waits for
- * him. Neither can be answered over `ScreenTalk`.
+ * him. `choosing`: he has a menu of the field open, or what it led to, such as the system's file dialog. None of them can
+ * be answered over `ScreenTalk`.
  */
-export type ScreenState = 'idle' | 'working' | 'question' | 'approval';
+export type ScreenState = 'idle' | 'working' | 'question' | 'approval' | 'choosing';
 
 /**
  * SDK 1.254: a plugin holds a conversation in the message field: it says when the microphone goes on and when the message
@@ -1702,7 +1704,7 @@ export interface ScreenTalk {
   state(): ScreenState;
   /** Why the microphone of the field did not open the last time, as a sentence; null: it did, or nobody asked. */
   refused(): string | null;
-  /** Begins a conversation, by a press of the user's. One that runs in this chat is over. */
+  /** Begins a conversation. One that runs in this chat is over. Without a press of the user's just before it is over at once. */
   begin(on: TalkListener): Talk;
 }
 
@@ -1850,8 +1852,11 @@ export interface ComposerAttachSection {
     readonly label: string;
     readonly detail?: string;
     readonly shortcut?: string;
-    /** `anchor`: the attach button; `above`: the composer box a list it opens stands over. */
-    run(place: { readonly anchor: HTMLElement; readonly above: HTMLElement }): void;
+    /**
+     * `anchor`: the attach button; `above`: the composer box a list it opens stands over. SDK 1.254: what opens something
+     * for the user to choose from answers a promise that ends with his choice.
+     */
+    run(place: { readonly anchor: HTMLElement; readonly above: HTMLElement }): unknown;
   }[];
 }
 

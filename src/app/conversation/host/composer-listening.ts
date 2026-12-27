@@ -41,6 +41,8 @@ interface Run {
 export class ComposerListening {
   private run: Run | null = null;
   private refused: string | null = null;
+  /** A run is to begin once the one that stands is over. */
+  private next = false;
   /** The change of the text that comes from here. */
   private writing = false;
 
@@ -85,16 +87,20 @@ export class ComposerListening {
     }
   }
 
-  /** Nothing while a run stands. */
+  /** A run that stands is ended first, and its last words are waited for. */
   start(): void {
     const source = this.deps.parts.dictation();
-    if (this.run === null && source !== null) {
+    if (this.run !== null) {
+      this.next = true;
+      this.finish();
+    } else if (source !== null) {
       void this.begin(source);
     }
   }
 
   /** Ends the microphone; the words stay, and nothing goes out by itself. */
   keep(): void {
+    this.next = false;
     if (this.run !== null) {
       this.run.send = false;
       this.finish();
@@ -109,6 +115,7 @@ export class ComposerListening {
     }
     if (run.handle === null) {
       this.end(run);
+      this.follows();
     } else {
       this.show(run, 'closing');
       run.handle.finish();
@@ -116,8 +123,8 @@ export class ComposerListening {
     return true;
   }
 
-  /** Enter: true when the message goes out later, with the last word. */
-  holdSend(): boolean {
+  /** Enter: true when the message goes out later, with the last word; `held` is told before it can go. */
+  holdSend(held: () => void): boolean {
     const { run } = this;
     if (run === null || run.away) {
       return false;
@@ -127,6 +134,7 @@ export class ComposerListening {
       return false;
     }
     run.send = true;
+    held();
     this.finish();
     return true;
   }
@@ -158,18 +166,15 @@ export class ComposerListening {
     const { run } = this;
     if (run !== null && this.deps.parts.dictation() !== run.source) {
       run.handle?.finish();
+      this.next = false;
       this.end(run);
       this.unsent(run);
     }
     this.paint();
   }
 
-  /** The composer goes: what is still to come is for the draft. */
-  destroy(): void {
-    this.leave();
-  }
-
-  private leave(): void {
+  /** Another chat is on screen, or the composer goes: what is still to come is for the draft. */
+  leave(): void {
     const { run } = this;
     if (run !== null) {
       this.unsent(run);
@@ -220,6 +225,15 @@ export class ComposerListening {
       this.deps.send();
     } else {
       this.unsent(run);
+    }
+    this.follows();
+  }
+
+  /** The run that waited for the end of another one. */
+  private follows(): void {
+    if (this.next && this.run === null) {
+      this.next = false;
+      this.start();
     }
   }
 

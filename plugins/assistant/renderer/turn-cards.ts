@@ -19,7 +19,7 @@ function contextCards({ id, turn }: ModelTurn): ConversationCard[] {
     return [];
   }
   const data: ContextChipData = { key: `${id}:ctx`, context: turn.context, status: turn.contextStatus };
-  return [{ id: `${id}.ctx`, kind: 'card', text: '', render: { renderer: CARD_RENDERER.context, data } }];
+  return [{ id: `${id}.ctx`, kind: 'card', text: '', asks: false, render: { renderer: CARD_RENDERER.context, data } }];
 }
 
 /** A `tasks_list` call with its result as the task block's card, or null (then the plain rows show). */
@@ -40,7 +40,7 @@ function taskCard(turn: ChatNoteTurn, i: number, key: string): ConversationCard 
   }
   const args = typeof entry.arguments === 'string' ? entry.arguments : JSON.stringify(entry.arguments ?? {});
   const data: TaskBlockData = { records, truncated, filter: taskFilterLabelParts(args) };
-  return { id: `${key}.c${i}`, kind: 'card', text: firstLine(result.content), render: { renderer: CARD_RENDERER.tasks, data } };
+  return { id: `${key}.c${i}`, kind: 'card', text: firstLine(result.content), asks: false, render: { renderer: CARD_RENDERER.tasks, data } };
 }
 
 function taskCards({ id, turn }: ModelTurn): Record<number, ConversationCard> {
@@ -56,7 +56,7 @@ function taskCards({ id, turn }: ModelTurn): Record<number, ConversationCard> {
 
 function writtenCard(key: string, name: string): ConversationCard {
   const data: WrittenData = { section: name, phase: 'done' };
-  return { id: key, kind: 'card', text: name, render: { renderer: CARD_RENDERER.written, data } };
+  return { id: key, kind: 'card', text: name, asks: false, render: { renderer: CARD_RENDERER.written, data } };
 }
 
 /** One row per section the turn wrote; a change kept as a step has the base's line instead. */
@@ -77,23 +77,26 @@ function questionCards({ id, turn, next }: ModelTurn): ConversationCard[] {
     const answer = answers.find((entry) => entry.q === question.q);
     const state: CardState = next === undefined ? 'open' : answer !== undefined ? 'answered' : 'closed';
     const data: QuestionData = { group: id, questions, qi, state, ...(answer !== undefined ? { answer } : {}) };
-    return { id: `${id}.q${qi}`, kind: 'card', text: question.q, ...(state === 'open' ? { asks: true as const } : {}), render: { renderer: CARD_RENDERER.question, data } };
+    return { id: `${id}.q${qi}`, kind: 'card', text: question.q, asks: state === 'open', render: { renderer: CARD_RENDERER.question, data } };
   });
   if (next === undefined) {
     const data: QuestionSendData = { group: id, questions };
-    cards.push({ id: `${id}.qsend`, kind: 'card', text: '', render: { renderer: CARD_RENDERER.send, data } });
+    cards.push({ id: `${id}.qsend`, kind: 'card', text: '', asks: true, render: { renderer: CARD_RENDERER.send, data } });
   }
   return cards;
 }
 
-function viewCards({ id, chat, turn }: ModelTurn): ConversationCard[] {
+function viewCards({ id, chat, turn }: ModelTurn, decided: ViewDecided): ConversationCard[] {
   const view = turn.meta.view;
   if (view === undefined) {
     return [];
   }
   const data: ViewProposalData = { id: `${chat}|${id}`, view };
-  return [{ id: `${id}.view`, kind: 'card', text: view.label, render: { renderer: CARD_RENDERER.view, data } }];
+  return [{ id: `${id}.view`, kind: 'card', text: view.label, asks: !decided(data.id), render: { renderer: CARD_RENDERER.view, data } }];
 }
+
+/** Whether he kept or discarded the view of that card. */
+export type ViewDecided = (id: string) => boolean;
 
 /** Below the last answer only: an older one's question is not what he asks any more. */
 function webCards({ id, turn, next }: ModelTurn): ConversationCard[] {
@@ -101,6 +104,6 @@ function webCards({ id, turn, next }: ModelTurn): ConversationCard[] {
 }
 
 /** The Assistant's cards of one answer. */
-export function turnCards(t: DreyPluginApi['i18n']['t'], at: ModelTurn): ModelTurnCards {
-  return { before: contextCards(at), steps: taskCards(at), written: writtenCards(at), under: [...reportCards(at), ...viewCards(at), ...questionCards(at), ...webCards(at), ...leftCards(at), ...saveCards(at)], actions: savable(at) ? [{ id: SAVE_ACTION, label: t('assistant.report.save'), icon: 'save' }] : [] };
+export function turnCards(t: DreyPluginApi['i18n']['t'], at: ModelTurn, decided: ViewDecided = () => false): ModelTurnCards {
+  return { before: contextCards(at), steps: taskCards(at), written: writtenCards(at), under: [...reportCards(at), ...viewCards(at, decided), ...questionCards(at), ...webCards(at), ...leftCards(at), ...saveCards(at)], actions: savable(at) ? [{ id: SAVE_ACTION, label: t('assistant.report.save'), icon: 'save' }] : [] };
 }

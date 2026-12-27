@@ -33,6 +33,8 @@ export class ComposerTalk implements ScreenTalk {
   private field: TalkField | null = null;
   private running: Running | null = null;
   private look = NOTHING;
+  /** Menus of the field, and what they opened, that wait for his choice. */
+  private choosing = 0;
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -54,7 +56,21 @@ export class ComposerTalk implements ScreenTalk {
   }
 
   state(): ScreenState {
-    return screenState(this.targets, this.dialog.open());
+    return screenState(this.targets, { dialog: this.dialog.open(), menu: this.choosing > 0 });
+  }
+
+  /** He chooses in a menu of the field, or in what it opened, until the returned function is called. */
+  hold(): () => void {
+    let held = true;
+    this.choosing += 1;
+    this.changed();
+    return () => {
+      if (held) {
+        held = false;
+        this.choosing -= 1;
+        this.changed();
+      }
+    };
   }
 
   refused(): string | null {
@@ -71,7 +87,7 @@ export class ComposerTalk implements ScreenTalk {
     };
   }
 
-  /** `refused()` changed. */
+  /** `state()` changed by the field itself, or `refused()` did. */
   changed(): void {
     [...this.listeners].forEach((listener) => listener());
   }
@@ -79,8 +95,12 @@ export class ComposerTalk implements ScreenTalk {
   begin(on: TalkListener): Talk {
     this.over();
     const running: Running = { on, key: this.field?.key() ?? '' };
-    this.running = running;
-    this.field?.focus();
+    if (navigator.userActivation?.isActive === false) {
+      queueMicrotask(() => on.over()); // nobody pressed anything
+    } else {
+      this.running = running;
+      this.field?.focus();
+    }
     const mine = (act: (field: TalkField) => void): void => {
       if (this.running === running && this.field !== null) {
         act(this.field);
@@ -114,8 +134,8 @@ export class ComposerTalk implements ScreenTalk {
     this.running?.on.typing();
   }
 
-  /** A click into the text while the microphone is on is the beginning of a correction. */
-  clicked(text: string): void {
+  /** A click into the text or a selection by keyboard while the microphone is on is the beginning of a correction. */
+  selecting(text: string): void {
     if (this.running !== null && text.trim() !== '' && this.field?.listening.open === true) {
       this.typing();
     }
