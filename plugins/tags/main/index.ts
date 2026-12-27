@@ -128,7 +128,7 @@ const plugin: MainPluginModule = {
       const wanted = Array.isArray(request.vaults) ? new Set(request.vaults) : null;
       const vaultIds = vaults.filter((v) => wanted === null || wanted.has(v.id)).map((v) => v.id);
       if (vaultIds.length === 0) {
-        return { ok: false, error: 'No vault is selected.' };
+        return { ok: false, error: 'No folder is selected.' };
       }
       return {
         ok: true,

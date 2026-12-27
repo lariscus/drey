@@ -133,7 +133,7 @@ describe('the service command line', () => {
       },
     };
     const text = formatStatus(lock, { sleep: { sleep: false, reason: 'drey' }, dreyClients: 1 });
-    expect(text).toContain('Drey Service — running (pid 9');
+    expect(text).toContain('Drey Service: running (pid 9');
     expect(text).toContain('held by  drey · 1 Drey client(s)');
     expect(text).toMatch(/runner\s+sleeping\s+wakes on demand/);
     expect(text).toMatch(/mcp\s+external\s+served by Drey \(until req-167\)/);

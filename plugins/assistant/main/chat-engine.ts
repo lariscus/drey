@@ -591,7 +591,7 @@ export class ChatEngine {
   private async askNow(asked: AskRequest, taskId?: string, onCreated?: (chatPath: string) => void): Promise<ChatAskResult> {
     const config = this.getConfig();
     if (!config.llm.enabled) {
-      throw new Error('LLM features are disabled.');
+      throw new Error('Language models are off.');
     }
     // The one read point's reader (ADR-0141): the turn's connection — read once
     // here and passed down; nothing below reads `config.llm`'s flag again.

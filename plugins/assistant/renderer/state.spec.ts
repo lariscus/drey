@@ -932,7 +932,7 @@ describe('assistant plugin state — misc surface', () => {
     h.state.parts.openNote('a.md');
 
     expect(await h.state.ask('Frage?')).toBe(false);
-    expect(h.state.error()).toContain('disabled');
+    expect(h.state.error()).toContain('Language models are off');
   });
 
   it('dedupes image chips and caps them', () => {

@@ -12,7 +12,7 @@
         <p class="reason" data-reason>{{ 'confirm.open_reason' | t }}</p>
       } @else if (req.once) {
         <p class="summary">
-          {{ asker() }} wants to run <span class="mono">{{ toolName() }}</span>{{ req.source === 'vault' ? ' in your vault' : '' }}:
+          {{ asker() }} wants to run <span class="mono">{{ toolName() }}</span>{{ req.source === 'vault' ? ' in your folders' : '' }}:
         </p>
       } @else {
         <p class="summary">

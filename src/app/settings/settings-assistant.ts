@@ -20,7 +20,6 @@ import { SettingsTools } from './tools/settings-tools';
   template: `
     <app-settings-pane
       [title]="'settings.assistant.title' | t"
-      [description]="'settings.assistant.description' | t"
     >
       <app-settings-assistant-name />
       <app-settings-llm />

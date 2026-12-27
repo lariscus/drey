@@ -85,7 +85,7 @@
   "model_viewer.main.program_missing": "Choose the program in Settings → 3D models.",
   "model_viewer.main.not_program": "Not a program: {program}",
   "model_viewer.main.program_not_found": "Program not found: {program}",
-  "model_viewer.main.path_required": "A vault path is required.",
+  "model_viewer.main.path_required": "A file path is required.",
   "model_viewer.main.extension_required": "A file extension is required.",
   "model_viewer.main.kind_refused": "Drey does not open this kind of file: {path}"
 }

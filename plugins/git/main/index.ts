@@ -75,7 +75,7 @@ const FILE_LOG_LIMIT = 100;
 function vaultIdOf(payload: unknown): string {
   const id = (payload as { vaultId?: unknown } | null)?.vaultId;
   if (typeof id !== 'string' || id === '') {
-    throw new Error('No vault given.');
+    throw new Error('No folder given.');
   }
   return id;
 }
@@ -171,12 +171,12 @@ const plugin: MainPluginModule = {
         // a folder deleted since must never hand out a stale cwd.
         const match = scan.find((r) => sameFolder(r.subPath, subPath));
         if (match === undefined) {
-          throw new Error(`No repository "${subPath}" was found under this vault. Refresh the status.`);
+          throw new Error(`No repository "${subPath}" was found under this folder. Refresh the status.`);
         }
         try {
           await access(join(match.root, '.git'));
         } catch {
-          throw new Error(`The repository "${subPath}" under this vault is gone. Refresh the status.`);
+          throw new Error(`The repository "${subPath}" under this folder is gone. Refresh the status.`);
         }
         return { root: match.root, prefix: '', cwd: match.root, gitDir: await gitDirOf(match.root), subPath };
       }
@@ -205,7 +205,7 @@ const plugin: MainPluginModule = {
       }
       const vaultId = vaultIdOf(payload);
       throw new Error(
-        `This repository was found under "${vaultNames.get(vaultId) ?? vaultId}" and is read-only here. Register it as a vault to work with it.`,
+        `This repository was found under "${vaultNames.get(vaultId) ?? vaultId}" and is read-only here. Add it as a folder to work with it.`,
       );
     };
 
@@ -220,7 +220,7 @@ const plugin: MainPluginModule = {
       const manager = ctx.vault.managedBy(vaultId);
       if (manager !== null) {
         throw new Error(
-          `Managed by ${manager}: staging, committing, discarding, pulling and pushing are disabled for this vault.`,
+          `Managed by ${manager}: staging, committing, discarding, pulling and pushing are disabled for this folder.`,
         );
       }
     };

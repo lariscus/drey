@@ -574,7 +574,7 @@ export class VaultManager {
    */
   async addVault(): Promise<VaultRegistration | null> {
     const result = await dialog.showOpenDialog({
-      title: 'Add vault folder',
+      title: 'Add folder',
       properties: ['openDirectory', 'createDirectory'],
     });
     refocusRenderer();
@@ -596,7 +596,7 @@ export class VaultManager {
     const chosen = path.resolve(folderPath);
     const existing = this.registry.find((v) => path.resolve(v.path).toLowerCase() === chosen.toLowerCase());
     if (existing) {
-      throw new Error(`That folder is already registered as vault "${existing.name}".`);
+      throw new Error(`That folder was already added as "${existing.name}".`);
     }
     const vault: VaultRegistration = { id: mintVaultId(), name: path.basename(chosen), path: chosen };
     this.registry = [...this.registry, vault];
@@ -628,7 +628,7 @@ export class VaultManager {
     this.assertLegacyRegistry();
     const trimmed = name.trim();
     if (trimmed === '') {
-      throw new Error('A vault name cannot be empty.');
+      throw new Error('A folder name cannot be empty.');
     }
     const vault = this.registrationFor(vaultId);
     this.registry = this.registry.map((v) => (v.id === vaultId ? { ...v, name: trimmed } : v));
@@ -737,7 +737,7 @@ export class VaultManager {
       chosen += '.md';
     }
     if (chosen !== root && !chosen.startsWith(root + path.sep)) {
-      throw new Error('The file must be saved inside the vault.');
+      throw new Error('The file must be saved inside the folder.');
     }
     return path.relative(root, chosen).split(path.sep).join('/');
   }
@@ -812,7 +812,7 @@ export class VaultManager {
     const root = this.existingRootOf(vaultId);
     const start = under === undefined ? root : path.resolve(root, under);
     if (!samePath(start, root) && !isInside(start, root)) {
-      throw new Error(`Not inside the vault: ${under}`);
+      throw new Error(`Not inside the folder: ${under}`);
     }
     try {
       return (await perfTrace.trace('vault', 'listing', () => listNotes({ root, start, others: this.vaultsInside(root) }))).paths;
@@ -1311,7 +1311,7 @@ export class VaultManager {
     this.assertMutable(resolvedVault.id, relativePath, 'entry');
     const target = this.resolveInVault(relativePath, resolvedVault.id);
     if (target === path.resolve(resolvedVault.path)) {
-      throw new Error('Refusing to delete the vault root.');
+      throw new Error('The added folder itself cannot be deleted.');
     }
     this.assertHoldsNoReadOnly(target);
     this.assertFolderThere(resolvedVault.id);
@@ -1380,7 +1380,7 @@ export class VaultManager {
     const from = this.resolveInVault(fromRel, fromVault.id);
     const to = this.resolveInVault(toRel, toVault.id);
     if (from === path.resolve(fromVault.path)) {
-      throw new Error('Refusing to rename the vault root.');
+      throw new Error('The added folder itself cannot be renamed here.');
     }
     if (from === to) {
       return this.toRelative(to, toVault.id);
@@ -1575,7 +1575,7 @@ export class VaultManager {
     // A shared attachment follows its note into a vault that has no such folder yet.
     const createdDir = await fsp.mkdir(destDir, { recursive: true }).catch(() => undefined);
     if (!fs.existsSync(destDir) || !fs.statSync(destDir).isDirectory()) {
-      throw new Error(`Not a folder: ${destDirRel || '(vault root)'}`);
+      throw new Error(`Not a folder: ${destDirRel || '(the folder itself)'}`);
     }
 
     const baseName = path.basename(src);
@@ -1661,7 +1661,7 @@ export class VaultManager {
     if (vaultId !== undefined) {
       const known = this.registry.find((v) => v.id === vaultId) ?? this.knownMeanwhile(vaultId);
       if (!known) {
-        throw new Error(`Unknown vault: ${vaultId}`);
+        throw new Error(`Unknown folder: ${vaultId}`);
       }
       return known;
     }
@@ -1686,7 +1686,7 @@ export class VaultManager {
   private existingRootOf(vaultId?: string): string {
     const vault = this.registrationFor(vaultId);
     if (!fs.existsSync(vault.path)) {
-      throw new Error(`Vault folder no longer exists: ${vault.path}`);
+      throw new Error(`Folder no longer exists: ${vault.path}`);
     }
     return vault.path;
   }
@@ -1714,7 +1714,7 @@ export class VaultManager {
     const root = path.resolve(this.registrationFor(vaultId).path);
     const resolved = path.resolve(root, relativePath);
     if (resolved !== root && !resolved.startsWith(root + path.sep)) {
-      throw new Error(`Path is outside the vault: ${relativePath}`);
+      throw new Error(`Path is outside the folder: ${relativePath}`);
     }
     return resolved;
   }

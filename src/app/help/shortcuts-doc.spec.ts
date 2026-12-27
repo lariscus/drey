@@ -41,9 +41,9 @@ describe('buildShortcutsMarkdown', () => {
     expect(md).toContain('| Mouse thing | Back mouse button |');
   });
 
-  it('prints an em dash for a command with no shortcut at all', () => {
+  it('prints None for a command with no shortcut at all', () => {
     const md = buildShortcutsMarkdown([cmd('bare', 'Bare command')], FIXED);
-    expect(md).toContain('| Bare command | — |');
+    expect(md).toContain('| Bare command | None |');
   });
 
   it('carries the fixed rows of the registry (the editor keys) in their own section', () => {
@@ -63,6 +63,6 @@ describe('buildShortcutsMarkdown', () => {
       '| Quick capture (system-wide, while Drey runs) | Ctrl Alt N |',
     );
     expect(buildShortcutsMarkdown([], FIXED, 'Mod+Alt+Q')).toContain('while Drey runs) | Ctrl Alt Q |');
-    expect(buildShortcutsMarkdown([], FIXED, null)).toContain('while Drey runs) | — |');
+    expect(buildShortcutsMarkdown([], FIXED, null)).toContain('while Drey runs) | None |');
   });
 });

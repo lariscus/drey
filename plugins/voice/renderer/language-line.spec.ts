@@ -22,8 +22,8 @@ describe('the row of a language', () => {
     ['The model is not the file Drey expects and was deleted. Nothing was started.', ['discard', 'again'], line(stopped({ fault: { kind: 'wrong', file: 'model' } }))],
     ['Drive C has 90 MB free, 260 MB are needed.', ['again'], line(stopped({ have: 0, fault: { kind: 'space', drive: 'C', free: 90_400_000, needed: 259_890_000 } }))],
     ['huggingface.co does not give Drey the listed file. A newer Drey or your own files can help.', ['discard', 'again'], line(stopped({ fault: { kind: 'refused', host: 'huggingface.co' } }))],
-    ['The speech program is no longer the file Drey installed and was not started. Try again downloads 8 MB from github.com.', ['remove', 'again'], line(installedLanguage({ fault: { kind: 'exchanged' }, program: 7_914_990, voice: null }))],
-    ['The speech program is missing. Try again downloads 8 MB from github.com.', ['remove', 'again'], line(installedLanguage({ fault: { kind: 'missing' }, program: 7_914_990, voice: null }))],
+    ['The speech program is no longer the file Drey installed and was not started. Retry downloads 8 MB from github.com.', ['remove', 'again'], line(installedLanguage({ fault: { kind: 'exchanged' }, program: 7_914_990, voice: null }))],
+    ['The speech program is missing. Retry downloads 8 MB from github.com.', ['remove', 'again'], line(installedLanguage({ fault: { kind: 'missing' }, program: 7_914_990, voice: null }))],
     ['The files are right, but the program could not be started.', ['remove', 'again'], line(installedLanguage({ fault: { kind: 'blocked' }, voice: null }))],
   ])('says "%s"', (text, acts, seen) => {
     expect([seen.text, seen.acts]).toEqual([text, acts]);

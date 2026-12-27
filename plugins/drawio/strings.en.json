@@ -7,7 +7,7 @@
   "drawio.from_mermaid": "Edit as draw.io drawing",
   "drawio.from_mermaid.mistake": "The Mermaid text has a mistake.",
   "drawio.from_mermaid.unsaved": "Save the note first.",
-  "drawio.from_mermaid.outside": "Only for notes in a vault.",
+  "drawio.from_mermaid.outside": "Only for notes in your folders.",
   "drawio.from_mermaid.read_only": "The note is read only.",
   "drawio.from_mermaid.making": "Making the drawing…",
   "drawio.from_mermaid.failed": "The drawing could not be made: {reason}",

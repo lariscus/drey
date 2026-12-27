@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IntlMessageFormat } from 'intl-messageformat';
 import { describe, expect, it } from 'vitest';
@@ -90,6 +90,17 @@ describe('the message catalog', () => {
       expect(en, key).not.toHaveProperty([key]);
       expect(() => new IntlMessageFormat(text, 'en'), key).not.toThrow();
     }
+  });
+
+  it('says language model, never LLM, and holds no em dash in any visible text', () => {
+    const plugins = join(__dirname, '..', '..', 'plugins');
+    const ids = readdirSync(plugins).filter((id) => existsSync(join(plugins, id, 'plugin.json')));
+    const manifests = ids.map((id): [string, string] => [
+      `${id}/plugin.json`,
+      (JSON.parse(readFileSync(join(plugins, id, 'plugin.json'), 'utf8')) as { description: string }).description,
+    ]);
+    const texts = [...Object.entries(en), ...Object.entries(bundledPluginMessages), ...manifests];
+    expect(texts.filter(([, text]) => /\bLLMs?\b|\u2014/.test(text))).toEqual([]);
   });
 
   it('carries the first entries of the canvas decisions', () => {

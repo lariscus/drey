@@ -156,7 +156,6 @@
       key="service.load.low"
       for="service-low"
       [label]="'settings.service.load.low.name' | t"
-      [description]="'settings.service.load.low.desc' | t"
     >
       @if (notStored('lowPriority'); as reason) {
         <p sc-desc class="sc-desc" role="status">{{ 'settings.service.not_stored' | t: { reason } }}</p>

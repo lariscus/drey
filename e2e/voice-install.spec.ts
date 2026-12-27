@@ -93,7 +93,7 @@ test('a language is installed with one press, goes on after a stop, speaks, and 
     await expect(german.locator('.sc-desc')).toHaveText(/^The speech program is no longer the file Drey installed .* from github\.com\.$/);
     await expect(row('voice.de').locator('select')).toHaveText('Cannot speak');
     await expect(row('voice.de').locator('select')).toHaveAttribute('title', 'The speech program is no longer the file Drey installed.');
-    await press('Try again');
+    await press('Retry');
     await expect(german.locator('.sc-desc')).toHaveText(/^Installed · /, { timeout: 30_000 });
   });
 

@@ -44,11 +44,11 @@ describe('StatusBar', () => {
     expect(el.textContent).not.toContain('words');
   });
 
-  it('shows a dash before the image viewport is known', async () => {
+  it('shows an ellipsis before the image viewport is known', async () => {
     await editor.openFile('shot.png');
     editor.setImageViewport(null);
     fixture.detectChanges();
-    expect(el.querySelector('.count')?.textContent?.trim()).toBe('—');
+    expect(el.querySelector('.count')?.textContent?.trim()).toBe('…');
   });
 
   it('shows the transient update note as inline text (req-45)', () => {

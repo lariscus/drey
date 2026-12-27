@@ -25,7 +25,7 @@ describe('the row of the voice for both languages', () => {
     ['Stopped · 1.2 GB of 2.4 GB are kept', line({ state: 'stopped', have: 1_200_000_000 }), { acts: ['discard', 'continue'], bar: { percent: 50, stands: true } }],
     ['huggingface.co cannot be reached. 934 MB of 2.4 GB are kept.', line({ state: 'stopped', have: 934_000_000, fault: { kind: 'unreachable', host: 'huggingface.co' } }), { acts: ['discard', 'again'], error: true }],
     ['github.com does not give Drey the listed file. A newer Drey can help.', line({ state: 'stopped', fault: { kind: 'refused', host: 'github.com' } }), { acts: ['again'] }],
-    ['The speech program is missing. Try again downloads 13 MB from github.com.', line({ state: 'installed', fault: { kind: 'missing' } }), { acts: ['remove', 'again'], error: true }],
+    ['The speech program is missing. Retry downloads 13 MB from github.com.', line({ state: 'installed', fault: { kind: 'missing' } }), { acts: ['remove', 'again'], error: true }],
     ['Installed · takes 2.4 GB · runs on NVIDIA GeForce RTX 4070', line({ state: 'installed', card: 'NVIDIA GeForce RTX 4070' }), { acts: ['remove'] }],
     ['AMD Radeon RX 6500 needs 1.4 seconds for one second of speech, 0.6 at most are needed.', line({ state: 'installed', unfit: { kind: 'slow', card: 'AMD Radeon RX 6500', factor: 1.36 } }), { acts: ['remove', 'again'], error: true }],
     ['The files are right, but the program could not be started.', line({ state: 'installed', fault: { kind: 'blocked' } }), { acts: ['remove', 'again'], error: true }],

@@ -172,7 +172,7 @@ describe('wording', () => {
     expect(conflictsLeft(both)).toBe(2);
     expect(conflictText(i18n, both, true)).toBe('1 conflict left');
     const beside = repo('v', { conflictsOutside: ['docs/c.md'] });
-    expect(conflictText(i18n, beside, true)).toBe('1 conflict left outside this vault: docs/c.md');
+    expect(conflictText(i18n, beside, true)).toBe('1 conflict left outside this folder: docs/c.md');
     expect(conflictText(i18n, repo('v'), true)).toBe('No conflicts left. Commit to continue the rebase.');
   });
 
@@ -290,6 +290,6 @@ describe('branchOptions', () => {
 describe('foundKeys', () => {
   it('names what the button of a found repository does: join the workspace, or without one become a vault', () => {
     const named = (inWorkspace: boolean): string => i18n.t(foundKeys(inWorkspace).action);
-    expect([named(true), named(false)]).toEqual(['Add to this workspace', 'Add as vault']);
+    expect([named(true), named(false)]).toEqual(['Add to this workspace', 'Add folder']);
   });
 });

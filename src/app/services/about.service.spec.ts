@@ -116,7 +116,7 @@ describe('AboutService', () => {
   it('applyWindowTitle suffixes the branch, stripping the worktree prefix', async () => {
     await service.applyWindowTitle();
 
-    expect(TestBed.inject(Title).getTitle()).toBe('Drey — silver-forest-0d1f');
+    expect(TestBed.inject(Title).getTitle()).toBe('Drey · silver-forest-0d1f');
   });
 
   it('applyWindowTitle keeps the plain title when there is no build info', async () => {

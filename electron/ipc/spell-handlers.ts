@@ -73,7 +73,7 @@ export function registerSpellHandlers({ appConfig, spellcheck }: SpellHandlerDep
  */
 async function pickDictionary(): Promise<CustomDictionary | null> {
   const result = await dialog.showOpenDialog({
-    title: 'Select a Hunspell dictionary (.dic)',
+    title: 'Choose a Hunspell dictionary (.dic)',
     properties: ['openFile'],
     filters: [{ name: 'Hunspell dictionary', extensions: ['dic'] }],
   });

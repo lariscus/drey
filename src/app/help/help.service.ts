@@ -41,7 +41,7 @@ export class HelpService {
       this.editor.openHelpDoc(HelpService.MANUAL_PATH, 'User manual', content, 'manual/');
     } catch {
       this.editor.error.set(
-        'The user manual could not be loaded — it is missing from this build.',
+        'The user manual could not be loaded: it is missing from this build.',
       );
     }
   }

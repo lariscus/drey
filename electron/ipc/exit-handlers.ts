@@ -46,7 +46,7 @@ export function registerExitHandlers({
     async (_event, request: DraftSaveRequest): Promise<NoteSaveResult> => {
       const vaultRoot = vaultManager.getActiveVaultPath();
       if (!vaultRoot) {
-        throw new Error('No active vault -- cannot save an untitled draft.');
+        throw new Error('No folder is active, so the untitled draft cannot be saved.');
       }
       const dir = path.join(vaultRoot, DRAFTS_DIR);
       await fsp.mkdir(dir, { recursive: true });

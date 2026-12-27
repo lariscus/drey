@@ -188,7 +188,7 @@ describe('git plugin: repositories found under a parent vault', () => {
     ] as const;
     for (const [method, payload] of mutations) {
       await expect(h.invoke(method, payload)).rejects.toThrow(
-        'This repository was found under "Parent" and is read-only here. Register it as a vault to work with it.',
+        'This repository was found under "Parent" and is read-only here. Add it as a folder to work with it.',
       );
     }
   });
@@ -228,7 +228,7 @@ describe('git plugin: repositories found under a parent vault', () => {
   it('an unknown subPath on a query is a clear error, never a stale repository', async () => {
     const h = await harness([{ id: PARENT, name: 'Parent', path: parentPath, exists: true }]);
     await expect(h.invoke('branches', { vaultId: PARENT, subPath: 'gone' })).rejects.toThrow(
-      'No repository "gone" was found under this vault. Refresh the status.',
+      'No repository "gone" was found under this folder. Refresh the status.',
     );
   });
 

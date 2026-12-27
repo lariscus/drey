@@ -18,7 +18,7 @@ function fakeBase() {
     conversations: {
       turnVaults: (options?: { strict?: boolean }) => {
         strict.push(options?.strict === true);
-        return registry.broken ? Promise.reject(new Error('The vault registry could not be read: down')) : Promise.resolve(['v1', 'v2']);
+        return registry.broken ? Promise.reject(new Error('The list of folders could not be read: down')) : Promise.resolve(['v1', 'v2']);
       },
       startTurn: (responderId: string, turn: TurnRequest, sink: Partial<TurnSink> = {}) => {
         let end: (result: TurnResult) => void = () => undefined;

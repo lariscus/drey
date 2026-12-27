@@ -61,9 +61,9 @@ export class FileOperationsService {
   async removeVault(vault: VaultStatus): Promise<void> {
     const tabs = this.editor.openDocs().filter((d) => d.vaultId === vault.id);
     const removeConfirmed = await this.dialogs.confirm({
-      title: 'Remove vault',
+      title: 'Remove folder',
       message:
-        `Remove vault "${vault.name}" from the list? The folder and its files stay on disk.` +
+        `Remove folder "${vault.name}" from the list? Its files stay on disk.` +
         (tabs.length > 0 ? ` ${tabs.length} open tab(s) will be closed.` : ''),
       confirmLabel: 'Remove',
       danger: true,

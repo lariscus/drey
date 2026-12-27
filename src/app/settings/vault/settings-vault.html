@@ -3,7 +3,7 @@
 @if (opened(); as view) {
   <app-workspace-page [workspace]="view" />
 } @else {
-  <app-settings-pane [title]="'settings.vault.title' | t" [description]="'settings.vault.description' | t">
+  <app-settings-pane [title]="'settings.vault.title' | t">
     <h3 class="ws-part" data-part="general">
       <app-icon name="monitor" />
       <span>{{ 'settings.vault.section.general' | t }}</span>

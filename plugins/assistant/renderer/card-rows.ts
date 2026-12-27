@@ -81,7 +81,7 @@ export function createCardRows(api: DreyPluginApi, chips: ChipFolds): CardRows {
           const row = el('button', 'context-cite');
           row.type = 'button';
           const where = cite.vault !== undefined ? `${cite.vault} · ${baseName(cite.path)}` : baseName(cite.path);
-          row.textContent = `${where} — ${cite.heading}`;
+          row.textContent = `${where} · ${cite.heading}`;
           const place = cite.vault !== undefined ? `${cite.vault} · ${cite.path}` : cite.path;
           row.title = api.i18n.t('assistant.context_chip.cite', { place, line: cite.line });
           row.addEventListener('click', () => {

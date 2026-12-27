@@ -108,8 +108,8 @@ export class OpenAiCompatProvider implements LlmClient {
       return new LlmError(
         'auth',
         endpoint.apiKey
-          ? `HTTP ${status} — the endpoint rejected the API key.`
-          : `HTTP ${status} — this endpoint requires an API key.`,
+          ? `HTTP ${status}: the endpoint rejected the API key.`
+          : `HTTP ${status}: this endpoint requires an API key.`,
       );
     }
     return new LlmError('http', `HTTP ${status}${detail ? `: ${detail.slice(0, 200)}` : ''}`);
@@ -165,7 +165,7 @@ export class OpenAiCompatProvider implements LlmClient {
         message:
           models.length > 0
             ? `Connected. ${models.length} model${models.length === 1 ? '' : 's'} available.`
-            : 'Connected, but the server lists no models — load one, or type its id below.',
+            : 'Connected, but the server lists no models. Load one, or type its id below.',
         models,
       };
     } catch (err) {
@@ -177,8 +177,8 @@ export class OpenAiCompatProvider implements LlmClient {
           err instanceof ModelRedirectError
             ? detail
             : detail.startsWith('HTTP ')
-              ? `${baseUrl} — ${detail}`
-              : `Could not reach ${baseUrl} — ${detail}`,
+              ? `${baseUrl}: ${detail}`
+              : `Could not reach ${baseUrl}: ${detail}`,
         models: [],
       };
     }
@@ -204,8 +204,8 @@ export class OpenAiCompatProvider implements LlmClient {
     const call = pinnedCall(messages, options, llm);
     const url = `${call.endpoint.baseUrl}/chat/completions`;
     if (!llm.enabled) {
-      this.http.notSent('POST', url, 'LLM features are disabled in settings.');
-      throw new LlmError('disabled', 'LLM features are disabled in settings.');
+      this.http.notSent('POST', url, 'Language models are off.');
+      throw new LlmError('disabled', 'Language models are off.');
     }
     if (call.model === undefined) {
       this.http.notSent('POST', url, 'no model is selected in settings.');
@@ -249,7 +249,7 @@ export class OpenAiCompatProvider implements LlmClient {
       // (D-108): name that instead of a bare "no content".
       const hint =
         assembled.reasoning !== ''
-          ? ` The reply carried ${assembled.reasoning.length} characters of the model's thinking instead — the output limit most likely cut it before the answer began. Raise the output limit in Settings → Assistant.`
+          ? ` The reply carried ${assembled.reasoning.length} characters of the model's thinking instead: the output limit most likely cut it before the answer began. Raise the output limit in Settings → Assistant.`
           : '';
       throw new LlmError('bad-reply', `The endpoint returned no message content.${hint}`);
     }
@@ -345,7 +345,7 @@ export class OpenAiCompatProvider implements LlmClient {
       // OpenRouter reports some failures as HTTP 200 with an error body.
       const error = reportedError(json);
       if (error !== null) {
-        throw new LlmError('http', `HTTP 200 — ${error}`);
+        throw new LlmError('http', `HTTP 200: ${error}`);
       }
       const usage = usageOfBody('openai', json);
       const choice = json.choices?.[0];

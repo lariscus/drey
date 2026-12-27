@@ -22,7 +22,7 @@ function heldLine(sleep: { sleep: boolean; reason?: string }, dreyClients: numbe
 export function formatStatus(lock: ServiceLock, status: StatusReply): string {
   const components = status?.components ?? lock.components;
   const lines = [
-    `Drey Service — running (pid ${lock.pid}, since ${lock.startedAt})`,
+    `Drey Service: running (pid ${lock.pid}, since ${lock.startedAt})`,
     `  build    ${lock.build}`,
     `  home     ${lock.home}`,
     `  vault    ${lock.vaultPath}`,
@@ -53,7 +53,7 @@ async function liveLock(home: string): Promise<ServiceLock | null> {
 export async function statusCommand(opts: CliOptions, out: (line: string) => void): Promise<number> {
   const lock = await liveLock(opts.home);
   if (lock === null) {
-    out(`Drey Service — not running (home ${opts.home})`);
+    out(`Drey Service: not running (home ${opts.home})`);
     return 3;
   }
   const reply = await call(lock, '/status').then(
@@ -67,7 +67,7 @@ export async function statusCommand(opts: CliOptions, out: (line: string) => voi
 export async function stopCommand(opts: CliOptions, out: (line: string) => void): Promise<number> {
   const lock = await liveLock(opts.home);
   if (lock === null) {
-    out('Drey Service — not running');
+    out('Drey Service: not running');
     return 0;
   }
   await call(lock, '/shutdown', { method: 'POST', body: {} }).catch(() => undefined);

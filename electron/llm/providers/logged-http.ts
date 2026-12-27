@@ -70,7 +70,7 @@ export class LoggedHttp {
       status: null,
       durationMs: 0,
       responseBody: null,
-      error: `Not sent — ${reason}`,
+      error: `Not sent: ${reason}`,
     });
   }
 

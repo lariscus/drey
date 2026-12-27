@@ -1,8 +1,5 @@
 <!-- i18n: catalog -->
-<app-settings-pane
-  [title]="'settings.about.title' | t"
-  [description]="'settings.about.description' | t"
->
+<app-settings-pane [title]="'settings.about.title' | t">
   <app-set-card [title]="'settings.about.section.application' | t" section="application">
     @if (about.appInfo(); as info) {
       <div class="sc-block">

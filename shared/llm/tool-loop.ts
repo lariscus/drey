@@ -262,7 +262,7 @@ const CONTEXT_FULL_HINT = " The model's context window is full: start a new chat
 /** Why a reply that carried only thinking has no answer: the output limit cut it, or it ended without reporting a cut. */
 function thinkingOnlyHint(characters: number, truncated: boolean): string {
   return truncated
-    ? ` The reply carried ${characters} characters of the model's thinking — the output limit cut it before the answer began. Raise the output limit in Settings → Assistant.`
+    ? ` The reply carried ${characters} characters of the model's thinking: the output limit cut it before the answer began. Raise the output limit in Settings → Assistant.`
     : ` The reply carried ${characters} characters of the model's thinking and ended without an answer; it did not report a cut. Ask again.`;
 }
 

@@ -231,7 +231,7 @@ describe('AnthropicMessagesProvider.chat', () => {
     expect((await failure(client.chat(TURNS))).code).toBe('auth');
     expect((await failure(client.chat(TURNS))).message).toBe('HTTP 429: rate limited');
     expect((await failure(client.chat(TURNS))).code).toBe('bad-reply');
-    expect((await failure(client.chat(TURNS))).message).toBe('HTTP 200 — Overloaded');
+    expect((await failure(client.chat(TURNS))).message).toBe('HTTP 200: Overloaded');
     expect((await failure(client.chat(TURNS))).code).toBe('bad-reply');
   });
 });

@@ -93,7 +93,7 @@ export function reportUnreadableConfigFiles(
         ? 'A settings file could not be read'
         : 'Some settings files could not be read',
     detail:
-      'Drey uses the defaults instead. Your notes are not affected; a vault that is ' +
+      'Drey uses the defaults instead. Your notes are not affected; a folder that is ' +
       'missing from the Files panel can be added again.\n\n' +
       problems.map(unreadableLine).join('\n'),
     buttons: ['OK'],

@@ -292,7 +292,7 @@ describe('FilesPanel keyboard navigation (bug-7)', () => {
   it('the active vault says so in its tooltip; click folds the section', async () => {
     await renderTree();
     const vaultRow = fixture.nativeElement.querySelector('.node.vault-row');
-    expect(vaultRow.getAttribute('title')).toContain('Active vault');
+    expect(vaultRow.getAttribute('title')).toContain('Active folder');
 
     vaultRow.click();
     fixture.detectChanges();

@@ -56,7 +56,7 @@ function buildWidget(api: DreyPluginApi): HTMLElement {
   });
   insertButton.addEventListener('click', () => {
     const stamp = new Date().toLocaleTimeString(api.i18n.locale, { hourCycle: 'h23' });
-    api.documents.insertAtCursor(`\n${stamp} — inserted by the sample plugin\n`);
+    api.documents.insertAtCursor(`\n${stamp}: inserted by the sample plugin\n`);
   });
   root.appendChild(insertButton);
 
@@ -128,7 +128,7 @@ function buildSettingsPage(api: DreyPluginApi, root: HTMLElement): () => void {
   });
 
   const pingRow = card.row({ label: 'Backend roundtrip' });
-  const status = pingRow.value('—');
+  const status = pingRow.value('…');
   pingRow.button({
     label: 'Ping main process',
     onClick: () => {
@@ -308,7 +308,7 @@ const plugin: PluginRendererModule = {
       label: 'Sample: insert timestamp',
       keybinding: 'Mod+Alt+J',
       run: () => {
-        api.documents.insertAtCursor(`\n${new Date().toISOString()} — sample command\n`);
+        api.documents.insertAtCursor(`\n${new Date().toISOString()}: sample command\n`);
       },
     });
   },

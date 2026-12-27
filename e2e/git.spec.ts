@@ -227,7 +227,7 @@ test.describe('Source control panel (plugins/git, milestone 65)', () => {
     await expect(panel.locator('.git-branch-btn .name')).toHaveText('main');
     await expect(panel.locator('.git-found')).toContainText('Found by scanning');
     await expect(panel.locator('.git-found')).toContainText('read-only');
-    await expect(panel.locator('.git-found button', { hasText: 'Add as vault' })).toBeVisible();
+    await expect(panel.locator('.git-found button', { hasText: 'Add folder' })).toBeVisible();
     await expect(panel.locator('.git-message')).toBeHidden();
     await expect(panel.locator('button[aria-label="Stage all changes"]')).toHaveCount(0);
     await panel.locator('button[aria-label="More Git actions"]').click();
@@ -250,7 +250,7 @@ test.describe('Source control panel (plugins/git, milestone 65)', () => {
 
     // One click registers the child as its own vault: the found entry
     // makes room for the vault's own repository, the commit box returns.
-    await panel.locator('.git-found button', { hasText: 'Add as vault' }).click();
+    await panel.locator('.git-found button', { hasText: 'Add folder' }).click();
     await expect(panel.locator('.git-found')).toHaveCount(0);
     await expect(panel.locator('.git-message')).toBeVisible();
     await expect(panel.locator('.git-branch-btn .name')).toHaveText('main');

@@ -59,6 +59,6 @@ describe('resolveStartFolder (real folders)', () => {
     const sub = await resolveStartFolder(path.join(root, 'sub'), [root]);
     expect(path.basename(sub)).toBe('sub');
     await expect(resolveStartFolder(path.join(root, 'note.md'), [root])).rejects.toThrow(/not a folder/);
-    await expect(resolveStartFolder(path.join(root, 'escape'), [root])).rejects.toThrow(/inside an open vault/);
+    await expect(resolveStartFolder(path.join(root, 'escape'), [root])).rejects.toThrow(/inside an open folder/);
   });
 });

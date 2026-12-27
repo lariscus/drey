@@ -13,14 +13,14 @@ export function checkDocsFolder(raw: string, chatsDir: string = DEFAULT_CHATS_DI
     return { ok: false, reason: 'the folder is empty' };
   }
   if (text.startsWith('/') || /^[a-zA-Z]:/.test(text)) {
-    return { ok: false, reason: 'the folder must be relative to the vault' };
+    return { ok: false, reason: 'the folder must be relative to the main folder' };
   }
   const segments = text.split('/').filter((s) => s !== '' && s !== '.');
   if (segments.length === 0) {
     return { ok: false, reason: 'the folder is empty' };
   }
   if (segments.includes('..')) {
-    return { ok: false, reason: 'the folder must not leave the vault (..)' };
+    return { ok: false, reason: 'the folder must not leave the main folder (..)' };
   }
   const own = segmentProblem(segments[0]!);
   if (own !== null) {
