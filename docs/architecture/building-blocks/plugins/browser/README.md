@@ -84,7 +84,7 @@ It takes mouse and keys before the page gets them, and asks the page which eleme
 
 When the Assistant works with a page, `useControls` keeps the order: list the fields and buttons, ask the owner, compare, type, press. What may go without a question is decided in `form-rule.ts` alone (`isSearch`). `PageUse` does the single steps through `page/using.ts`, a third script in the page, which gives each field and button a name and lets a press reach only the button that was meant.
 
-`TabNetwork` owns the store of these tabs and its only way out, the `NetworkGate`, a proxy on this computer. `BrowserViewManager` hears of both only as a `TabStore`. In the window, `createAssistantBar` draws the sign, *Continue* and *Stop*.
+`TabNetwork` owns the store of these tabs and its only way out, the `NetworkGate`, a proxy on this computer. The gate decides, `Onward` connects: to the checked address, or through the proxy the system names. `ProxyDoor` lets Chromium give that proxy the Windows login, and `noWindowsLogin` keeps it from every site ([ADR-0199](../../../../09_architecture_decisions/0199-drey-reaches-the-web-through-the-proxy-the-system-names.md)). `BrowserViewManager` hears of both only as a `TabStore`. In the window, `createAssistantBar` draws the sign, *Continue* and *Stop*.
 
 ## Runtime view
 
@@ -220,13 +220,13 @@ If the page goes elsewhere, loads again, crashes or closes before the click, the
 
 ##### INV-BROWSER-04 A page of the Assistant's reaches nothing on this computer or in its network
 
-**The rule:** Every connection of these tabs goes through `NetworkGate`, and that connects only to an address `SiteGate` checked. Closed are the private ranges, this computer's own addresses, public ones too, and the network each of them is in. Without the gate nothing is loaded. Not covered is what this computer cannot know: the outer address of the router, and other networks of the home with public addresses.
+**The rule:** Every connection of these tabs goes through `NetworkGate`, and that leads only to a site `SiteGate` let through. Closed are the private ranges, this computer's own addresses, public ones too, and the network each of them is in. Without the gate nothing is loaded. Not covered is what this computer cannot know: the outer address of the router, other networks of the home with public addresses, and behind a company's proxy a name that only the proxy can look up.
 
 **Why:** A stranger's scripts could look around in the owner's network, and what they find would come to the model as the text of a page. Chromium's own question before a request is not enough: it asks nobody about the sockets of a service worker, WebRTC and WebTransport, and looks a name up a second time by itself.
 
 **How:** The store of the tabs has the gate as its proxy, also for this computer's own names, and otherwise a proxy that does not exist. The gate listens on `127.0.0.1` only while a tab is open, and answers only who knows the password of this start. The question before a request (`webRequest`) is the second layer.
 
-**Held by:** `network-gate.spec.ts`, `site-gate.spec.ts`, and `e2e/assistant-tab-network.spec.ts` with a hostile page over http and https and with a gate that dies.
+**Held by:** `network-gate.spec.ts`, `onward.spec.ts`, `site-gate.spec.ts`, `e2e/assistant-tab-network.spec.ts` with a hostile page over http and https and with a gate that dies, and `e2e/company-proxy.spec.ts` behind a proxy.
 
 ##### INV-BROWSER-06 Nothing is typed or pressed in a page that the owner did not allow
 

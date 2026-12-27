@@ -7,10 +7,15 @@
  * names the reason, which the gate cannot.
  */
 import { app, net, session, type Session } from 'electron';
+import { systemWay } from '../../../../shared/node/system-way.js';
 import type { ClosedReason, SitesCheck } from '../../../../shared/plugin-api/web-tabs.js';
 import { acceptLanguagesOf } from '../accept-languages.js';
 import { isAllowedInside } from '../allowed-address.js';
 import { NetworkGate } from './network-gate.js';
+import { noWindowsLogin } from './no-windows-login.js';
+import { Onward } from './onward.js';
+import { chromiumCaller } from './proxy-caller.js';
+import { ProxyDoor, type NoDoor } from './proxy-door.js';
 import type { SiteCookie } from './used-sites.js';
 
 /** Cookies and storage of the Assistant's tabs, apart from the owner's own (`persist:webtab`) and from Drey's. */
@@ -24,10 +29,17 @@ const NO_EXCEPTION = '<-loopback>';
 const KNOWN_MS = 5000;
 const KNOWN_MOST = 500;
 const GREETING_MS = 5000;
+/** For the proxy of the network to open a tunnel, its login included. */
+const PROXY_MS = 15_000;
 
 export class TabNetwork {
   private made: Session | null = null;
   private gate: NetworkGate | null = null;
+  private door: ProxyDoor | null = null;
+  /** The hosts the proxy of the network did not lead to, and why. */
+  private readonly stopped = new Map<string, NoDoor>();
+  /** The hosts whose page asked for the Windows login. */
+  private readonly asksWindows = new Set<string>();
   /** The address only the gate answers, asked by Drey itself before any page may ask for anything. */
   private greeting: string | null = null;
   /** Start and end of the gate, one after the other. */
@@ -35,6 +47,8 @@ export class TabNetwork {
   private opening: Promise<boolean> | null = null;
   /** Goes up with every end: a start it overtook opens nothing any more. */
   private ends = 0;
+  /** Whether the service workers of an earlier run are gone. */
+  private isSwept = false;
   private readonly known = new Map<string, { readonly until: number; readonly closed: Promise<ClosedReason | null> }>();
 
   constructor(
@@ -66,6 +80,9 @@ export class TabNetwork {
     this.gate = null;
     this.opening = null;
     this.known.clear();
+    this.stopped.clear();
+    this.asksWindows.clear();
+    this.door?.close();
     gate?.close();
     await this.next(() => (this.opening === null ? this.leadNowhere() : Promise.resolve()));
   }
@@ -90,10 +107,13 @@ export class TabNetwork {
     return closed;
   }
 
-  /** Whether this computer reaches the web through a proxy of its network, which the tabs do not use. */
-  async needsOtherProxy(address: string): Promise<boolean> {
-    const way = await session.defaultSession.resolveProxy(address).catch(() => 'DIRECT');
-    return !/^\s*DIRECT/i.test(way);
+  /** Why the proxy of this network did not lead to the address at the last try, or null. */
+  stoppedAtProxy(address: string): NoDoor | null {
+    return this.stopped.get(new URL(address).host) ?? null;
+  }
+
+  wantedWindowsLogin(address: string): boolean {
+    return this.asksWindows.has(new URL(address).host);
   }
 
   /** The cookies a page of this address would get. */
@@ -126,6 +146,7 @@ export class TabNetwork {
     store.setPermissionRequestHandler((_page, _permission, answer) => answer(false));
     store.setPermissionCheckHandler(() => false);
     store.on('will-download', (event) => event.preventDefault());
+    noWindowsLogin(store, (address) => this.asksWindows.add(new URL(address).host));
     store.webRequest.onBeforeRequest((request, answer) => {
       if ((request.resourceType === 'mainFrame' || request.resourceType === 'subFrame') && request.method !== 'GET' && this.stopsForm(request.webContentsId)) {
         answer({ cancel: true });
@@ -156,9 +177,12 @@ export class TabNetwork {
 
   private async start(ends: number): Promise<boolean> {
     await this.leadNowhere();
+    const door = new ProxyDoor(chromiumCaller(), PROXY_MS);
     const gate = new NetworkGate({
       check: this.check,
+      onward: new Onward({ way: systemWay(session.defaultSession), door, stopped: (address, why) => this.note(address, why) }),
       died: () => {
+        door.close();
         this.gate = null;
         this.opening = null;
         void this.leadNowhere();
@@ -166,6 +190,7 @@ export class TabNetwork {
       },
     });
     try {
+      await this.sweep();
       await gate.start();
       await this.store.setProxy({ mode: 'fixed_servers', proxyRules: `http://127.0.0.1:${gate.port}`, proxyBypassRules: NO_EXCEPTION });
       await this.greet(gate);
@@ -173,12 +198,31 @@ export class TabNetwork {
         throw new Error('closed-meanwhile');
       }
     } catch {
+      door.close();
       gate.close();
       await this.leadNowhere();
       return false;
     }
     this.gate = gate;
+    this.door = door;
     return true;
+  }
+
+  /** A service worker keeps the rules it was installed with, so one of an earlier Drey may lack those of this one. */
+  private async sweep(): Promise<void> {
+    if (!this.isSwept) {
+      await this.store.clearStorageData({ storages: ['serviceworkers'] });
+      this.isSwept = true;
+    }
+  }
+
+  private note(address: string, why: NoDoor | null): void {
+    const { host } = new URL(address);
+    if (why === null) {
+      this.stopped.delete(host);
+    } else {
+      this.stopped.set(host, why);
+    }
   }
 
   private async leadNowhere(): Promise<void> {

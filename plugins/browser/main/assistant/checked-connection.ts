@@ -1,10 +1,11 @@
-/** A connection to a site: to an address its pass was checked with, and to no other. No name is looked up here. */
+/** A connection to a site: to an address its pass was checked with, and to no other; a pass without one leads nowhere. */
 import { connect, isIPv6, type Socket } from 'node:net';
 import type { SitePass } from '../../../../shared/plugin-api/web-tabs.js';
 
 const PORTS: Readonly<Record<string, number>> = { 'https:': 443, 'wss:': 443, 'http:': 80, 'ws:': 80 };
 
-function tried(host: string, port: number, within: number): Promise<Socket | null> {
+/** Null when nobody answers there in time. */
+export function openSocket(host: string, port: number, within: number): Promise<Socket | null> {
   return new Promise((resolve) => {
     const socket = connect({ host, port });
     const failed = (): void => {
@@ -27,7 +28,7 @@ export async function connectTo(pass: SitePass, within: number): Promise<Socket 
   const url = new URL(pass.url);
   const port = url.port === '' ? (PORTS[url.protocol] ?? 0) : Number(url.port);
   for (const address of [...pass.addresses].sort((a, b) => Number(isIPv6(a)) - Number(isIPv6(b)))) {
-    const socket = await tried(address, port, within);
+    const socket = await openSocket(address, port, within);
     if (socket !== null) {
       return socket;
     }

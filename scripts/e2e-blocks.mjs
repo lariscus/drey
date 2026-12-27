@@ -43,6 +43,7 @@ export const E2E_BLOCKS = {
   'callouts.spec.ts': ['base'],
   'caret-scroll-restore.spec.ts': ['base'],
   'chat-links-clock.spec.ts': ['plugin:assistant', 'base'],
+  'company-proxy.spec.ts': ['plugin:browser', 'plugin:assistant', 'base'],
   'chat-question-card.spec.ts': ['plugin:assistant', 'base'],
   'code-palette.spec.ts': ['base'],
   'column-pager.spec.ts': ['base', 'plugin:drawio'],

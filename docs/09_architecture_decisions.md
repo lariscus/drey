@@ -106,6 +106,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0193](09_architecture_decisions/0193-the-assistant-uses-a-tab-of-the-owners-only-after-his-release.md) | The Assistant uses a tab of the owner's only after his release, and on a foreign site it still asks before it fills in or presses | Proposed |
 | [0197](09_architecture_decisions/0197-drey-makes-a-plugin-project-and-a-plugin-may-ask-for-an-installation.md) | Drey makes the project of a new plugin, and a plugin may ask Drey to install a package | Proposed |
 | [0198](09_architecture_decisions/0198-the-window-of-the-model-limits-a-tool-result-and-a-question-to-the-owner-waits.md) | The window of the model limits a tool result, and a question to the owner waits for his answer | Proposed |
+| [0199](09_architecture_decisions/0199-drey-reaches-the-web-through-the-proxy-the-system-names.md) | Drey reaches the web through the proxy the system names, and the gate hands its connections on to it | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per

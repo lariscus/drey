@@ -31,6 +31,8 @@ const OWN_REASONS: Readonly<Record<string, MessageKey>> = {
   list: 'browser.failed.list',
   gate: 'browser.failed.gate',
   proxy: 'browser.failed.proxy',
+  'proxy-login': 'browser.failed.proxy_login',
+  'windows-login': 'browser.failed.windows_login',
 };
 
 /** Why a page did not load, in one sentence (Chromium names the reason `ERR_...`). */

@@ -1,5 +1,5 @@
 import * as fs from 'node:fs';
-import { app, type BrowserWindow, powerMonitor } from 'electron';
+import { app, type BrowserWindow, powerMonitor, session } from 'electron';
 import * as path from 'node:path';
 import { CommentDocumentRegistry } from '../shared/comment-documents';
 import { companionSignature, sameAuthor } from '../shared/review';
@@ -55,6 +55,7 @@ import { moveForOwner } from './owner-move';
 import { noteFiling } from './note-filing';
 import { NodeRepoHost } from './repo-tools';
 import { settledProgram } from '../shared/node/program-search';
+import { systemWay } from '../shared/node/system-way';
 import { RepoTools, type RepoRef } from '../shared/repo-tools';
 import type { VaultEntryHolds } from './vault-entry-in-use';
 import { watchVaultFolder } from './vault-fs-watcher';
@@ -377,8 +378,10 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   };
   // The one decision about sites, for plain reading and for the Assistant's tabs.
   const blockedSites = new BlockedSitesFile(app.getPath('userData'));
+  const way = systemWay(session.defaultSession);
   const sites = siteGate(app.isPackaged, {
     blocked: () => blockedSites.list(),
+    proxied: async (address) => (await way(address)).proxies.length > 0,
     dreyPorts: () => dreyPorts(serviceHomeOf(), [mcpHttp.activePort]),
   });
   const releases = new TabReleases();

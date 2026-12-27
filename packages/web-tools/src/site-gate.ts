@@ -10,6 +10,8 @@ export interface SiteGateDeps {
   readonly interfaces?: typeof networkInterfaces;
   /** The addresses of a site a test serves itself; null for every other one. A shipped Drey has none (`electron/web-tabs/`). */
   readonly testSite?: (url: URL) => readonly string[] | null;
+  /** Whether this computer reaches the address through a proxy, which then looks up names this computer does not know. */
+  readonly proxied?: (address: string) => Promise<boolean>;
   /** The owner's list, read at each check. Without it nothing is on a list. */
   readonly blocked?: () => Promise<BlockedList>;
   /** The ports Drey's own local pages and doors answer on now; null when they cannot be learnt. */
@@ -49,13 +51,24 @@ export class SiteGate {
   private async byAddress(url: URL): Promise<SiteRuling> {
     try {
       const checked = await checkAddress(url, this.lookup, ownNetworks(this.interfaces()));
+      if ('refused' in checked && !checked.local && (await this.onlyProxyKnows(url))) {
+        return { pass: pass(url, []) };
+      }
       if ('refused' in checked) {
         return { refused: checked.refused, why: checked.local ? 'local' : 'no-address' };
       }
       return { pass: pass(url, checked.addresses.length > 0 ? checked.addresses : literal(url)) };
     } catch (error) {
+      if (await this.onlyProxyKnows(url)) {
+        return { pass: pass(url, []) };
+      }
       return { refused: `could not fetch ${url.href}: ${error instanceof Error ? error.message : String(error)}`, why: 'no-address' };
     }
+  }
+
+  /** For a name without an address here. Whoever connects then has no address either, so there is no way past the proxy. */
+  private async onlyProxyKnows(url: URL): Promise<boolean> {
+    return (await this.deps.proxied?.(url.href).catch(() => false)) ?? false;
   }
 
   /** About a page the owner has open. Nothing is looked up: the page is there already. */

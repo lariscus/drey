@@ -108,6 +108,18 @@ describe('SiteGate', () => {
     }
   });
 
+  it('leaves a name without an address here to the proxy of the network, and nothing of that network', async () => {
+    const proxied = async (): Promise<boolean> => true;
+    const none = async (): Promise<never> => Promise.reject(new Error('ENOTFOUND'));
+    for (const lookup of [none, to()]) {
+      expect(await new SiteGate({ lookup, proxied }).check('https://ferries.example/')).toEqual({ pass: { url: 'https://ferries.example/', addresses: [] } });
+      expect(await new SiteGate({ lookup, proxied: async () => false }).check('https://ferries.example/')).toMatchObject({ why: 'no-address' });
+      expect(await new SiteGate({ lookup, proxied }).check('http://nas/')).toMatchObject({ why: 'local' });
+      expect(await new SiteGate({ lookup, proxied }).check('http://10.0.0.7/')).toMatchObject({ why: 'local' });
+    }
+    expect(await new SiteGate({ lookup: to('10.0.0.7'), proxied }).check('https://ferries.example/')).toMatchObject({ why: 'local' });
+  });
+
   it('says so when the name has no address, and never lets it through', async () => {
     expect(await new SiteGate({ lookup: to() }).check('https://gone.example/')).toMatchObject({ why: 'no-address' });
     const failing = new SiteGate({ lookup: () => Promise.reject(new Error('ENOTFOUND')) });

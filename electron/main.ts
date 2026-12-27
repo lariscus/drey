@@ -44,6 +44,7 @@ import { developmentStandIns } from './development-stand-ins';
 import { traceGitProcesses, traceIpcHandlers } from './perf-trace';
 import { brokenMoves } from './staged-moves';
 import { startupMark } from './startup-timing';
+import { installSystemFetch } from './system-fetch';
 import { unreadWorkspaceList, unreadableFiles } from './unreadable-files';
 import { PluginDialogs } from './plugin-host';
 import { serviceQuitGuard } from './service';
@@ -294,6 +295,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
 
   app.whenReady().then(async () => {
     pagePermissions.guard(session.defaultSession);
+    installSystemFetch();
     startupMark('Electron app ready');
     // D-161: the debug-only work tracer (`DREY_PERF_TRACE=1`); no-ops otherwise.
     traceIpcHandlers(ipcMain);

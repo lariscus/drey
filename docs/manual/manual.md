@@ -1203,8 +1203,11 @@ do not reach your computer or the network it is in. A sign-in you do there stays
 until you press **Clear**, in Settings under *Web fetch*, which closes the tabs
 and forgets what sites stored there. Before another chat uses a site where you
 typed or pressed something, it asks you once. A site that wants the sign-in in
-a window of the browser itself cannot be opened there. Behind a company proxy
-these tabs stay empty and say so.
+a window of the browser itself cannot be opened there.
+
+Behind a company proxy Drey takes the one Windows names, and logs in with your
+Windows account where it asks for that. A proxy that wants another password
+stays closed, and the tab says so.
 
 **Your own web tabs.** While the globe is on, the Assistant can also read web
 pages you have open in Drey, when your question is about one: *I have our booking

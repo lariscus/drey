@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SitePass, WebTabNeed, WebTabOrder, WebTabRead } from '../../../../shared/plugin-api/web-tabs.js';
 
 /** What the network of the tabs does here: open or not, and how often it was closed. */
-const network = { opens: true, closed: 0, cleared: 0, why: null as string | null, otherProxy: false, died: (): void => undefined };
+const network = { opens: true, closed: 0, cleared: 0, why: null as string | null, atProxy: null as string | null, windows: false, died: (): void => undefined };
 /** The page answers when the test says so. */
 const loads: { url: string; done: () => void }[] = [];
 
@@ -21,7 +21,8 @@ vi.mock('./tab-network.js', () => ({
     clear = (): Promise<void> => (network.cleared++, Promise.resolve());
     closedBecause = (): Promise<string | null> => Promise.resolve(network.why);
     cookiesOf = (): Promise<never[]> => Promise.resolve([]);
-    needsOtherProxy = (): Promise<boolean> => Promise.resolve(network.otherProxy);
+    wantedWindowsLogin = (): boolean => network.windows;
+    stoppedAtProxy = (): string | null => network.atProxy;
   },
 }));
 vi.mock('./tab-page.js', () => ({
@@ -49,7 +50,7 @@ let used: readonly string[] = [];
 const failed: string[] = [];
 
 beforeEach(() => {
-  Object.assign(network, { opens: true, closed: 0, cleared: 0, why: null, otherProxy: false });
+  Object.assign(network, { opens: true, closed: 0, cleared: 0, why: null, atProxy: null, windows: false });
   [loads, closed, failed].forEach((list) => list.splice(0));
   used = [];
   inputs = new Map();
@@ -158,12 +159,20 @@ describe('AssistantTabs', () => {
     expect(await why()).toBe('ERR_TUNNEL_CONNECTION_FAILED');
     network.why = 'no-address';
     expect(await why()).toBe('ERR_NAME_NOT_RESOLVED');
-    network.otherProxy = true; // such a network often answers no name from outside
+    network.atProxy = 'refused';
     expect(await why()).toBe('proxy');
+    network.atProxy = 'login';
+    expect(await why()).toBe('proxy-login');
     network.why = 'local';
     expect(await why()).toBe('local');
     network.opens = false;
     expect(await why()).toBe('gate');
+  });
+
+  it('names a site that asks for the Windows login', async () => {
+    network.windows = true;
+    expect(await tabs.reasonOf('https://ferries.example/', 'ERR_BLOCKED_BY_CLIENT')).toBe('windows-login');
+    expect(await tabs.reasonOf('https://ferries.example/', 'ERR_TIMED_OUT')).toBe('ERR_TIMED_OUT');
   });
 
   it('closes the network with the last tab, and Clear closes all and forgets', async () => {
