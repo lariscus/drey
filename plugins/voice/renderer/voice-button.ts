@@ -1,6 +1,8 @@
 // i18n: catalog
 /** The one button of the voice, in the composer's tool row: a loudspeaker crossed out or on, stop, or what is missing. */
 import type { ConversationStrip, DreyPluginApi } from '../../../shared/plugin-api/renderer';
+import { LANGUAGES, type VoiceSetup } from '../shared/voice-setup.js';
+import { percentOf } from './language-line.js';
 import type { Voice } from './voice.js';
 
 const ICONS = { missing: 'volume-x', off: 'volume-x', on: 'volume-2', reading: 'volume-stop' } as const;
@@ -12,6 +14,12 @@ export function openVoiceSettings(api: Pick<DreyPluginApi, 'commands'>): void {
   api.commands.run('settings.open', { category: SETTINGS_PAGE });
 }
 
+/** What is missing, or how far it is loaded. */
+function missing({ i18n }: Pick<DreyPluginApi, 'i18n'>, setup: VoiceSetup): string {
+  const loading = LANGUAGES.map((language) => setup.languages[language]).find(({ state }) => state === 'loading');
+  return loading === undefined ? i18n.t('voice.button.missing', { reason: i18n.t(`voice.fault.${setup.fault!}`) }) : i18n.t('voice.button.loading', { percent: percentOf(loading) });
+}
+
 export function voiceButton(api: Pick<DreyPluginApi, 'i18n' | 'ui' | 'commands'>, voice: Voice): ConversationStrip {
   return (host, screen) => {
     const button = document.createElement('button');
@@ -21,7 +29,7 @@ export function voiceButton(api: Pick<DreyPluginApi, 'i18n' | 'ui' | 'commands'>
     const draw = (): void => {
       const fault = voice.setup?.fault ?? null;
       const look = fault !== null ? 'missing' : voice.reading ? 'reading' : voice.on ? 'on' : 'off';
-      const title = look === 'missing' ? api.i18n.t('voice.button.missing', { reason: api.i18n.t(`voice.fault.${fault!}`) }) : api.i18n.t(TITLES[look]);
+      const title = look === 'missing' ? missing(api, voice.setup!) : api.i18n.t(TITLES[look]);
       if (`${look}|${title}` === drawn) {
         return;
       }

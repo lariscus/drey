@@ -68,6 +68,10 @@ sequenceDiagram
 
 Four places are tried in this order: the notes folder, then the open project, and in each the new place with year and month before the old flat one. The first note found opens. If there is none, the draft belongs to the notes folder. Without a notes folder only the open project is asked. A note in a project is never moved or copied.
 
+A draft is no note yet. One that was opened in the project before you chose the notes folder is saved there (`DayDraftsService`), and an untouched one gives way when you open the day again.
+
+A model names a day by a path, and usually guesses the open project. If the project has no note for that day, `vault_read`, `vault_edit` and `vault_write` work on the day in the notes folder and say so in their answer (`atDayNote`). If the conversation does not reach that folder, nothing is written.
+
 A note from before the notes folder opens as long as the notes folder has none for that day. After that the calendar opens the one in the notes folder, and Files and the search still show the other. A note from an older version that lies directly in the daily folder gets its dot too, and new notes always go into year and month. If you change the folder in Settings, the notes under the old folder are no longer seen as daily notes; Drey moves nothing.
 
 A file that is there but cannot be read gives an error and no draft, so a draft cannot later overwrite it unnoticed.
@@ -139,7 +143,7 @@ In any note, `/entry` inserts a time heading with a place for topic, text and ta
 | Looking at a day writes no file | Browsing must not fill the vault | `daily-note.spec.ts`, `editor.service.spec.ts` |
 | When in doubt whether a note exists, nothing is created | An existing note must not be replaced | `daily-note.spec.ts` |
 | Paths of daily notes come from `dailyPathFor` and are recognised by `dailyDateFromPath` | Calendar, quick capture and plugins must agree | `daily.spec.ts` |
-| A new day goes to the notes folder, and no old note is moved or copied | Your days would be spread over the projects again, or two files would claim one day | `notes-folder.spec.ts`, `daily-folders.spec.ts` |
+| A new day goes to the notes folder, and no old note is moved or copied | Your days would be spread over the projects again, or two files would claim one day | `notes-folder.spec.ts`, `daily-folders.spec.ts`, `day-notes.spec.ts`, `daily-notes-folder.spec.ts` |
 | The slip gives its text up only once the note or its tab has it | A thought that is gone is the one thing the slip must prevent | `day-entry.spec.ts`, `kept-slip.spec.ts`, `quick-capture.spec.ts` |
 | An entry never replaces text, neither that of the file nor that of an open tab | You may be writing in the same note | `day-entry.spec.ts`, `quick-capture.spec.ts` |
 | Plugins create a day through the same `DailyNoteManager` | One template, one place | *nothing* |

@@ -7,6 +7,8 @@
 import type { ConversationCard, SdkTaskRecord } from '../../../shared/plugin-api/renderer';
 import type { ChatAnswerMeta, ChatContextEntry, ChatContextStatus, ChatQuestionMeta, ChatViewMeta } from '../shared/chat-note.js';
 import type { CardState } from './chat-questions.js';
+import type { LeftBeside } from './comment-count.js';
+import type { ReportCardData } from './report-card.js';
 
 /** The data of each renderer's card (`ConversationCard.render.data`). */
 export interface ContextChipData {
@@ -42,6 +44,7 @@ export interface WebCardData {
   /** The answer did more than read: it stays when the question goes out again. */
   readonly keep: boolean;
 }
+export type LeftCardData = LeftBeside;
 type Fields = Record<string, unknown>;
 
 const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -73,6 +76,10 @@ const CHECKS = {
   question: (d: Fields): d is Fields & QuestionData =>
     isString(d['group']) && listOf(d['questions'], isQuestion) && isIndex(d['qi']) && d['qi'] < (d['questions'] as unknown[]).length && CARD_STATES.has(String(d['state'])) && (d['answer'] === undefined || isAnswer(d['answer'])),
   web: (d: Fields): d is Fields & WebCardData => typeof d['keep'] === 'boolean',
+  left: (d: Fields): d is Fields & LeftCardData => isString(d['path']) && isIndex(d['proposals']) && isIndex(d['questions']) && isIndex(d['comments']),
+  report: (d: Fields): d is Fields & ReportCardData =>
+    isString(d['chat']) && typeof d['offered'] === 'boolean' && isObject(d['at']) && (isString(d['at']['id']) || (isIndex(d['at']['turn']) && isString(d['at']['text']))) &&
+    (d['filed'] === undefined || (isObject(d['filed']) && isString(d['filed']['vaultId']) && isString(d['filed']['path']))),
   send: (d: Fields): d is Fields & QuestionSendData => isString(d['group']) && listOf(d['questions'], isQuestion) && (d['questions'] as unknown[]).length > 0,
 } as const;
 
@@ -85,6 +92,8 @@ type DataOf = {
   question: QuestionData;
   send: QuestionSendData;
   web: WebCardData;
+  left: LeftCardData;
+  report: ReportCardData;
 };
 
 /** The card's data as renderer `kind` draws it; throws where it is not that shape (the host then shows the text). */

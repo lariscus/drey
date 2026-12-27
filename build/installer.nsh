@@ -26,6 +26,10 @@
 ; versions/compose.ts): it would start a helper that finds no Drey. All of
 ; this lies with the user, so it goes for the one who uninstalls: of a Drey
 ; installed for all users the entries of the others stay behind.
+;
+; The same goes for the speech program and the voices that Drey fetched on the
+; user's word (plugins/voice/main/voice-places.ts names the folder): several
+; hundred MB that nothing but Drey uses.
 
 ; electron-builder leaves these two out once `customCheckAppRunning` exists,
 ; and its own check needs them.
@@ -70,6 +74,21 @@ Var pid
   !insertmacro _CHECK_APP_RUNNING
 !macroend
 
+; By `rd` and not by `RMDir /r`, which goes into a linked folder and empties
+; it: `rd` takes the link alone. The command reads the path from the
+; environment itself, so no character of it means anything to the command.
+!macro dreyRemoveVoice
+  Push $0
+  ReadEnvStr $0 LOCALAPPDATA
+  ${if} $0 != ""
+    nsExec::Exec '"$SYSDIR\cmd.exe" /d /v:off /c rd /s /q "%LOCALAPPDATA%\Drey\voice"'
+    Pop $0
+    ReadEnvStr $0 LOCALAPPDATA
+    RMDir "$0\Drey"
+  ${endIf}
+  Pop $0
+!macroend
+
 !macro customUnInstall
   ${ifNot} ${isUpdated}
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "DreyService"
@@ -80,5 +99,6 @@ Var pid
     Delete "$0\Microsoft\Windows\Start Menu\Programs\Drey Service.lnk"
     Delete "$0\Microsoft\Windows\Start Menu\Programs\Drey, last version that worked.lnk"
     Pop $0
+    !insertmacro dreyRemoveVoice
   ${endIf}
 !macroend

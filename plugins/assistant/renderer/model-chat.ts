@@ -8,8 +8,9 @@ import type { ConversationMessage, ConversationThread, DreyPluginApi } from '../
 import { MODEL_ACTION } from '../../../shared/conversation';
 import type { ChatAnswerMeta } from '../shared/chat-note.js';
 import { MODEL_CHAT } from './card-renderers.js';
+import { SAVE_ACTION, type ReportCards } from './report-card.js';
 import type { AssistantState } from './state.js';
-import { COMMENTS_CARD } from './turn-cards.js';
+import { LEFT_CARD } from './left-card.js';
 import { WEB_CARD } from './web-card.js';
 import type { PanelWork } from './work.js';
 
@@ -57,6 +58,7 @@ export class ModelChatActions {
     private readonly api: Pick<DreyPluginApi, 'documents'>,
     private readonly state: AssistantState,
     private readonly onRestarted: Restarted,
+    private readonly reports: Pick<ReportCards, 'save'>,
   ) {}
 
   async actMessage(messageId: string, actionId: string): Promise<void> {
@@ -66,6 +68,10 @@ export class ModelChatActions {
       if (message !== undefined) {
         api.documents.insertAtCursor(message.text);
       }
+      return;
+    }
+    if (actionId === SAVE_ACTION) {
+      this.reports.save(messageId);
       return;
     }
     if (state.asking() || (actionId !== MODEL_ACTION.replay && actionId !== MODEL_ACTION.retry)) {
@@ -90,9 +96,11 @@ export class ModelChatActions {
   }
 
   async act(cardId: string, actionId: string, value?: string): Promise<void> {
-    const comments = cardId.indexOf(COMMENTS_CARD);
-    if (actionId === 'open' && comments >= 0) {
-      await this.openNote(cardId.slice(comments + COMMENTS_CARD.length));
+    const left = cardId.indexOf(LEFT_CARD);
+    if (actionId === 'open' && left >= 0) {
+      await this.openNote(cardId.slice(left + LEFT_CARD.length));
+    } else if (actionId === 'reread') {
+      await this.reread();
     } else if (actionId === 'web' && cardId.endsWith(WEB_CARD)) {
       await this.askWithWeb(cardId.slice(0, -WEB_CARD.length), value !== 'replace');
     } else if (actionId === 'answer' && value !== undefined && !this.state.asking()) {
@@ -102,6 +110,14 @@ export class ModelChatActions {
       if (!(await this.state.ask(text, { answers }))) {
         throw new Error('the answers were not sent');
       }
+    }
+  }
+
+  /** A card changed the chat's note. While a turn runs the note is read again at its end anyway. */
+  private async reread(): Promise<void> {
+    const chat = this.state.activeChatPath();
+    if (chat !== null && !this.state.asking()) {
+      await this.state.openChat(chat);
     }
   }
 

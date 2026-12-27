@@ -7,7 +7,7 @@
  * `PluginHost.buildContext`.
  */
 import type { MainPluginContext, MarkdownListOptions, Unsubscribe, VaultChangeEvent } from '../../shared/plugin-api';
-import { canCarryReview, companionSignature, countThreadsAwaiting, MrsfSidecar } from '../../shared/review';
+import { canCarryReview, companionSignature, countThreadsAwaiting, MrsfSidecar, waitingProposals } from '../../shared/review';
 import { NoteSweeper } from '../note-sweeper';
 import { i18n } from '../../shared/i18n';
 import { perfTrace } from '../perf-trace';
@@ -48,7 +48,7 @@ function modelWriteClosed(deps: Pick<PluginHostDeps, 'vaultManager' | 'documentR
 /** `ctx.vault`: file IO in the vaults, with the plugin's id as the history origin. */
 export function buildVaultContext(
   pluginId: string,
-  deps: Pick<PluginHostDeps, 'vaultManager' | 'vaultAnnouncer' | 'confirmWrite' | 'managedVaults' | 'registerVaultAt' | 'documentRoutes' | 'peekOpenDoc' | 'applyOpenDoc' | 'unsavedOpenDocs' | 'newWorkspacesIn' | 'prepareNewWorkspaces' | 'noteHistoryPlace' | 'ensureDailyNote' | 'dailyNotePlace' | 'moveNote' | 'readPoint'>,
+  deps: Pick<PluginHostDeps, 'vaultManager' | 'vaultAnnouncer' | 'confirmWrite' | 'managedVaults' | 'registerVaultAt' | 'documentRoutes' | 'peekOpenDoc' | 'applyOpenDoc' | 'unsavedOpenDocs' | 'newWorkspacesIn' | 'prepareNewWorkspaces' | 'noteHistoryPlace' | 'ensureDailyNote' | 'dailyNotePlace' | 'moveNote' | 'noteFiling' | 'readPoint'>,
   manifestName: string,
   onChanged: (cb: (event: VaultChangeEvent) => void) => Unsubscribe,
   sweeper: NoteSweeper = new NoteSweeper(deps.vaultManager),
@@ -71,6 +71,7 @@ export function buildVaultContext(
     onNewWorkspaceFolder: (prepare) => deps.prepareNewWorkspaces?.(prepare) ?? (() => undefined),
     historyPlace: () => Promise.resolve(deps.noteHistoryPlace?.() ?? null),
     moveNote: (input) => deps.moveNote?.(input) ?? Promise.resolve({ ok: false as const, error: 'this app cannot move a note' }),
+    ...(deps.noteFiling === undefined ? {} : { filing: deps.noteFiling }),
     read: (p, opts) =>
       perfTrace.trace(`plugin:${pluginId}`, 'vault.read', () => vaultManager.readFile(p, opts?.vaultId)).then((f) => f.content),
     // A write the tree/index/open tabs must see NOW (chat notes, a
@@ -195,6 +196,8 @@ export function buildVaultContext(
       const read = MrsfSidecar.parse(text);
       return read.ok ? countThreadsAwaiting(read.sidecar.comments(), companionSignature(i18n.names()['pia'])) : 0;
     },
+    waitingProposals: async (p, { vaultId, text }) =>
+      canCarryReview(p) ? waitingProposals(await vaultManager.readReviewSidecar(p, vaultId).catch(() => null), text.replace(/\r\n/g, '\n')) : null,
     resolveAssetPath: (p, opts) => vaultManager.resolveAssetPath(p, opts?.vaultId),
     onChanged,
     // The plugin-managed flag (SDK 1.32): the label is the manifest name,

@@ -116,7 +116,21 @@ export type ChatToolEntry =
    * is kept: the line under the answer names the note and its `places`, and takes the step back. `created`: the note is
    * new with this turn. `name`: what the line calls it where the file name says nothing (a skill's `SKILL.md`).
    */
-  | { kind: 'written'; path: string; sections: string[]; vault?: string; step?: string; places?: number; created?: true; name?: string };
+  | { kind: 'written'; path: string; sections: string[]; vault?: string; step?: string; places?: number; created?: true; name?: string }
+  | ChatReportEntry;
+
+/**
+ * An ASSISTANT turn: a report the owner decides the place of (`report.ts`). `open`: it waits, and `text` holds it;
+ * `filed`: it is the note `path`; `kept`: it stands in the answer.
+ */
+export interface ChatReportEntry {
+  readonly kind: 'report';
+  readonly id: string;
+  readonly vault: string;
+  readonly path: string;
+  readonly state: 'open' | 'filed' | 'kept';
+  readonly text?: string;
+}
 
 /** One turn: `## User`, or an answer under the assistant's name (`speaker.ts`). Identity is the turn INDEX in the note. */
 export interface ChatNoteTurn {

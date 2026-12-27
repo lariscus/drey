@@ -223,6 +223,7 @@ export const IPC_CHANNELS = {
   changeStepsFind: 'change-steps:find',
   changeStepsUndo: 'change-steps:undo',
   changeStepsFinish: 'change-steps:finish',
+  changeStepsAccept: 'change-steps:accept',
   changeStepsChanged: 'change-steps:changed',
   // The owner's skills: the files of the prompts folders and the versions he put into use.
   skillsList: 'skills:list',

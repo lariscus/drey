@@ -3,7 +3,7 @@
  * conversation's card names one, the base transcript holding the place. Each draws what the Assistant's own thread
  * draws today, from the same functions: the vault-context chip, the task block (a step of the steps fold), the
  * written-in-section line, the view a turn proposed, and the chat questions with their one Send and its busy
- * gate. The usage line under an answer is the base's since req-962. A card's data is the renderer's own shape (`card-data.ts`), checked before it is drawn;
+ * gate. The Details of an answer are the base's. A card's data is the renderer's own shape (`card-data.ts`), checked before it is drawn;
  * what a renderer keeps — a chip's fold, a view's choice, what he ticked — lives here for the session, and its
  * `version` tells the host to redraw.
  *
@@ -17,7 +17,9 @@ import type { ChatNoteTurn } from '../shared/chat-note.js';
 import { cardData } from './card-data.js';
 import { createCardRows } from './card-rows.js';
 import { createQuestionCards, type QuestionSink } from './chat-questions.js';
+import { leftCardRenderer, LEFT_RENDERER } from './left-card.js';
 import { taskListNode } from './task-block.js';
+import { REPORT_RENDERER, type ReportCards } from './report-card.js';
 import { createViewCards } from './view-card.js';
 import { webCardRenderer, WEB_RENDERER, type WebSwitch } from './web-card.js';
 import { MODEL_CHAT } from '../shared/ask.js';
@@ -37,6 +39,8 @@ export const CARD_RENDERER = {
   question: 'assistant.question',
   send: 'assistant.question-send',
   web: WEB_RENDERER,
+  left: LEFT_RENDERER,
+  report: REPORT_RENDERER,
 } as const;
 
 /**
@@ -87,7 +91,7 @@ function sinkOf(context: ConversationCardContext): QuestionSink {
 }
 
 /** The renderers, over one plugin's session state. */
-export function assistantCardRenderers(api: DreyPluginApi, web: WebSwitch): ConversationCardRenderer[] {
+export function assistantCardRenderers(api: DreyPluginApi, web: WebSwitch, reports: ReportCards): ConversationCardRenderer[] {
   const contexts = new CardContexts();
   const rerender = (key: string): void => contexts.of(key)?.rerender();
   const open = new Set<string>();
@@ -182,5 +186,7 @@ export function assistantCardRenderers(api: DreyPluginApi, web: WebSwitch): Conv
       },
     },
     webCardRenderer(api, DRAWN_TARGETS, web),
+    leftCardRenderer(api, DRAWN_TARGETS),
+    reports.renderer(DRAWN_TARGETS),
   ];
 }

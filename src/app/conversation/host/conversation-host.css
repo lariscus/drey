@@ -1116,20 +1116,9 @@ input.assistant-picker-input {
   font-weight: 600;
 }
 
-.assistant-thread .usage-line {
-  position: relative;
-  margin: var(--space-1) 0 0;
-  font-size: var(--fs-text);
-  line-height: 16px;
-  color: var(--text-6);
-  font-variant-numeric: tabular-nums;
-  outline: none;
-}
-
-.assistant-thread .tx-meta > .usage-line {
-  margin: 0;
-  line-height: inherit;
-  color: inherit;
+/* The Details button of an answer without words, which has no action row of its own. */
+.assistant-thread .tx-details-alone {
+  display: flex;
 }
 
 .target-card-decided {
@@ -1204,13 +1193,14 @@ input.assistant-picker-input {
   color: var(--text-4);
 }
 
-.usage-record.hover-card {
-  /* req-443: an overlay in document.body while it shows (hover-card.ts) — nothing in the
+.usage-record {
+  /* req-443: an overlay in document.body while it is open (details-card.ts): nothing in the
      transcript moves, nothing clips it. */
   position: fixed;
   z-index: 70;
-  min-width: 190px;
-  padding: var(--space-2) 10px;
+  box-sizing: border-box;
+  max-height: calc(100vh - var(--space-4));
+  overflow-y: auto;
   background: var(--bg-input);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-card);
@@ -1221,12 +1211,14 @@ input.assistant-picker-input {
   font-variant-numeric: tabular-nums;
 }
 
-.hover-card {
+.hover-card,
+.usage-record {
   animation: hover-card-in 120ms ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
-.hover-card {
+.hover-card,
+  .usage-record {
     animation: none;
   }
 }
@@ -1271,7 +1263,7 @@ input.assistant-picker-input {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  /* req-556: the board's width at most — hover-card.ts caps it to the area it shows in (a narrow dock). */
+  /* req-556: the board's width at most; details-card.ts caps it to the area it shows in (a narrow dock). */
   width: 416px;
   max-width: calc(100vw - 16px);
   padding: 10px var(--space-3);
@@ -1284,15 +1276,17 @@ input.assistant-picker-input {
 }
 
 .usage-record.turn-record .usage-key {
-  flex: 0 0 132px;
-  white-space: nowrap;
+  /* A narrow card gives the values their room: the label column shrinks with it and its words wrap. */
+  flex: 0 0 min(132px, 40%);
+  white-space: normal;
 }
 
 .usage-record.turn-record .usage-value {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* A long list of called tools or a long model id wraps. */
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .usage-record .usage-value.quiet {

@@ -5,7 +5,7 @@
 import { inlineWords } from './inline-words';
 import { forGermanVoice } from './respell';
 import { sentencesOf } from './sentences';
-import { languageOf, wordsIn, type SpokenWords } from './spoken-words';
+import { wordsIn, type SpokenLanguage, type SpokenWords } from './spoken-words';
 
 export interface SpokenPiece {
   readonly text: string;
@@ -111,10 +111,12 @@ class SpokenAnswer {
   }
 }
 
-/** `done`: the answer is complete, so its last words count without anything behind them. */
-export function spokenPieces(markdown: string, done: boolean): readonly SpokenPiece[] {
+/**
+ * `done`: the answer is complete, so its last words count without anything behind them. `language` chooses the words put
+ * in, and how English words are written for a German voice; where the pieces end does not depend on it.
+ */
+export function spokenPieces(markdown: string, done: boolean, language: SpokenLanguage): readonly SpokenPiece[] {
   const text = markdown.replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?(?:-->|$)/g, '');
-  const language = languageOf(text);
   const pieces = piecesOf(text, done, wordsIn(language));
   return language === 'de' ? pieces.map((piece) => ({ ...piece, text: forGermanVoice(piece.text) })) : pieces;
 }

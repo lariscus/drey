@@ -6,6 +6,7 @@ import { createQuestionCard } from '../../../libs/cards/src/question-card';
 import { i18n } from '../../../shared/i18n';
 import type { ConversationCard, ConversationCardContext, ConversationCardDrawn, ConversationCardRenderer, DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import { assistantCardRenderers, CARD_RENDERER, MODEL_CHAT } from './card-renderers';
+import { ReportCards } from './report-card';
 
 /**
  * req-942 (SDK 1.167): the Assistant's own rows as card renderers — each draws what its own thread draws, from the
@@ -34,7 +35,7 @@ function setup() {
       viewProposals: { keep: (view: { label: string }) => (kept.push(view.label), Promise.resolve({ ok: true })) },
     },
   } as unknown as DreyPluginApi;
-  const renderers = new Map(assistantCardRenderers(api, { searchReady: () => search.ready, refreshWeb: async () => undefined, subscribe: () => () => undefined }).map((renderer) => [renderer.id, renderer]));
+  const renderers = new Map(assistantCardRenderers(api, { searchReady: () => search.ready, refreshWeb: async () => undefined, subscribe: () => () => undefined }, new ReportCards(api)).map((renderer) => [renderer.id, renderer]));
   const acted: [string, string | undefined, string][] = [];
   let busy = false;
   let redraws = 0;
@@ -70,6 +71,15 @@ describe("the Assistant's rows as card renderers (req-942)", () => {
     expect([settings.textContent, settings.disabled]).toEqual(['assistant.web.set_up', false]);
     settings.click();
     expect(opened).toEqual(['settings.open {"category":"web"}']);
+  });
+
+  it('what an answer left beside a note is one line with the note and its counts, and a click opens the note', () => {
+    const { draw, acted } = setup();
+    const node = draw(CARD_RENDERER.left, { path: 'home:trips/reisen.md', proposals: 2, questions: 1, comments: 0 });
+    expect(node.querySelector('.changed-note-name')!.textContent).toBe('reisen.md');
+    expect(node.querySelector('.changed-note-count')!.textContent).toMatch(/^assistant\.thread\.left\.proposals.*, assistant\.thread\.left\.questions[^,]*$/);
+    node.querySelector('button')!.click();
+    expect(acted.map(([action]) => action)).toEqual(['open']);
   });
 
   it('registers every renderer in its own namespace', () => {

@@ -36,6 +36,7 @@ import { VaultChangeAnnouncer } from './vault-change-announcer';
 import { VaultManager } from './vault-manager';
 import { WorkspaceGit, WorkspaceManager } from './workspace';
 import { moveForOwner } from './owner-move';
+import { noteFiling } from './note-filing';
 import { NodeRepoHost } from './repo-tools';
 import { settledProgram } from '../shared/node/program-search';
 import { RepoTools, type RepoRef } from '../shared/repo-tools';
@@ -258,6 +259,13 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     getTaskProvider: () => pluginHost?.getTaskQueryProvider() ?? null,
     getConfig: () => appConfig.get(),
     closing: () => pluginHost?.closing ?? false,
+    dayNotes: {
+      home: () => {
+        const home = workspaces.dailyNotesHome();
+        return home === null ? null : { vaultId: home.vaultId, dir: home.daily };
+      },
+      elsewhere: (at) => workspaces.dayNoteElsewhere(at),
+    },
     confirmWrite: ({ creates, ...request }) =>
       askForCaller((named) => deps.mcpWriteBridge.requestConfirmation({ ...request, ...(creates === true ? { mode: 'create' as const } : {}), ...named })),
     // A move or a delete has no diff to show: the approval dialog asks,
@@ -467,6 +475,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
         },
         input,
       ),
+    noteFiling: noteFiling({ tools: vaultTools, access: (mayReadPrivate) => readPoint.access(mayReadPrivate), vaults: () => vaultManager.listVaults() }),
     mcpTools: pluginMcpTools,
     confirmWrite: (request) => askForCaller((named) => deps.mcpWriteBridge.requestConfirmation({ ...request, ...named })),
     peekOpenDoc: (vaultId, path) => deps.openDocsBridge.peek(vaultId, path),

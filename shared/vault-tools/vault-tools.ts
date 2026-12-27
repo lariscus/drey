@@ -43,6 +43,7 @@ import { editToolsFor, VAULT_PROPOSE } from './edit-defs';
 import { COMMENT_WRITE_TOOLS, forDocuments, VAULT_COMMENT_ADD, VAULT_COMMENT_REPLY, VAULT_COMMENT_RESOLVE, VAULT_COMMENTS } from './comment-defs';
 import { commentTool } from './comment-store';
 import type { CommentCall } from './comments';
+import { atDayNote, withDayNotes } from './day-notes';
 import { vaultList } from './list';
 import { vaultRead } from './read';
 import { travelTest } from './move-travel';
@@ -62,6 +63,8 @@ import {
 } from './types';
 import { vaultDelete, vaultMove } from './move';
 import { checkMove, type MoveCheck } from './move-check';
+import { filingFolders, filingState, filingUnsaved, type FilingContext } from './filing';
+import type { FilingFolder, FilingPlace, FilingState } from '../plugin-api/note-filing';
 import { vaultEdit, vaultPropose, vaultWrite, type WriteContext } from './write';
 
 export type {
@@ -118,7 +121,8 @@ export class VaultTools {
       ...(include.tasks ? [TASKS_LIST] : []),
     ]
       .filter((tool) => !excluded.has(tool.name))
-      .map((tool) => (this.deps.documents === undefined ? tool : forDocuments(tool)));
+      .map((tool) => (this.deps.documents === undefined ? tool : forDocuments(tool)))
+      .map((tool) => withDayNotes(tool, this.deps.dayNotes, scope));
   }
 
   /**
@@ -150,6 +154,26 @@ export class VaultTools {
    */
   checkMove(args: Readonly<Record<string, unknown>>, options: VaultCallOptions): Promise<MoveCheck> {
     return checkMove(this.writeContext(options), { ...args });
+  }
+
+  /** The folders a call with `options` may write a new note into (`ctx.vault.filing`). */
+  filingFolders(options: VaultCallOptions): Promise<FilingFolder[]> {
+    return filingFolders(this.filing(options));
+  }
+
+  /** What stands where a call with `options` would file a note. */
+  filingState(place: FilingPlace, options: VaultCallOptions): Promise<FilingState> {
+    return filingState(this.filing(options), place);
+  }
+
+  /** Whether the note's open tab holds typing that is not saved. */
+  filingUnsaved(place: FilingPlace): Promise<boolean> {
+    return filingUnsaved(this.deps, place);
+  }
+
+  private filing(options: VaultCallOptions): FilingContext {
+    const { templates } = this.deps.getConfig();
+    return { vault: this.deps.vault, scope: this.writeContext(options).scope, patterns: templates === undefined ? [] : [templates.dir, templates.promptsDir] };
   }
 
   /**
@@ -237,7 +261,7 @@ export class VaultTools {
       origin: write.origin,
     };
     try {
-      return bound(await this.run(name, args, { write, comments, options }), scope);
+      return bound(await atDayNote(deps, scope, { name, args }, (placed) => this.run(name, placed, { write, comments, options })), scope);
     } catch (err) {
       // A cancellation is the user's, not the model's, and must not
       // become an `Error:` result that keeps the loop running.

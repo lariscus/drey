@@ -7,7 +7,7 @@ import type { ComposerContext, SlashItem, SlashSection, SlashSource } from '../.
  * (req-881, SDK 1.164, `api.conversations.registerSlashSource`), in the same completion popup the `@` menu uses.
  * The host registers the active chat's commands (req-784; a pick runs it, the `/word` goes and nothing is inserted),
  * the Assistant its prompts folder (req-537; a pick fills the composer with the prompt's body, nothing is sent).
- * Each group stands under its head; Escape closes and leaves what was typed.
+ * Each group stands under its head while more than one lists rows; Escape closes and leaves what was typed.
  */
 
 /** req-784: one command of the menu — its row and what choosing it does. */
@@ -65,14 +65,15 @@ export function slashCompletionSource(menu: SlashMenu, reopen: (context: Complet
         reopen(context);
       });
     }
-    const options = sections.flatMap((section) => section.items.map((item) => optionOf(item, section.label)));
+    const headed = sections.length > 1;
+    const options = sections.flatMap((section) => section.items.map((item) => optionOf(item, headed ? section.label : undefined)));
     return options.length === 0 ? null : { from: token.from, options, filter: false };
   };
 }
 
 /** One row: a command removes the `/word` and runs; a text replaces it; a quiet row does nothing. */
-function optionOf(item: SlashItem, section: string): Completion {
-  const base = { label: item.label, ...(item.description === undefined || item.description === '' ? {} : { detail: item.description }), section };
+function optionOf(item: SlashItem, section: string | undefined): Completion {
+  const base = { label: item.label, ...(item.description === undefined || item.description === '' ? {} : { detail: item.description }), ...(section === undefined ? {} : { section }) };
   if (item.run !== undefined) {
     const run = item.run.bind(item);
     return {

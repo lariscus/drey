@@ -1,17 +1,17 @@
 import { EditorView } from '@codemirror/view';
 
 /** The tints and measures of the approved picture 02; every colour from the app's tokens. */
-const OLD_TINT = 'color-mix(in srgb, var(--danger) 11%, transparent)';
-const NEW_TINT = 'color-mix(in srgb, var(--success) 12%, transparent)';
+export const OLD_TINT = 'color-mix(in srgb, var(--danger) 11%, transparent)';
+export const NEW_TINT = 'color-mix(in srgb, var(--success) 12%, transparent)';
 /** The sign's column in a box: 8 px, the 16 px sign, 8 px. */
-const INDENT = 32;
-const RADIUS = 'var(--radius-chip)';
+export const INDENT = 32;
+export const RADIUS = 'var(--radius-chip)';
 
 /**
  * The tint of a line lies behind it (`::before`), so a quote's bar, a list's column and a code block keep their own
  * boxes. `left` is where the tint starts from the line's own box.
  */
-const tint = (background: string, left: string) => ({
+export const tint = (background: string, left: string) => ({
   content: '""',
   position: 'absolute',
   zIndex: '-1',

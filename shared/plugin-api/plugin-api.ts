@@ -1014,6 +1014,8 @@ export interface ConversationMessage {
   readonly steps?: ConversationSteps;
   /** SDK 1.250 (ADR-0181): the names of the skills whose text the model had for this answer, told in the turn's quiet line. */
   readonly skills?: readonly string[];
+  /** SDK 1.250: the same skills with their files, on the message that has the answer's Details: a row there opens each. */
+  readonly skillFiles?: readonly { readonly name: string; readonly vaultId: string; readonly path: string }[];
   /** SDK 1.166 (req-941): how long the thinking took, ms — drawn after its label. */
   readonly thinkingMs?: number;
   /** SDK 1.166 (req-941): how long the answer took, ms — drawn in the reply's hover tail, after the model. */
@@ -1110,8 +1112,10 @@ export interface ModelTurnCards {
   readonly steps?: Readonly<Record<number, ConversationCard>>;
   /** Between the steps and the answer: what the turn wrote (the note's `written` entries); the steps never list those calls. */
   readonly written?: readonly ConversationCard[];
-  /** Under the answer, above the usage line. */
+  /** Under the answer, above its buttons. */
   readonly under?: readonly ConversationCard[];
+  /** SDK 1.248: the responder's own buttons beside *Copy*, *Retry* and *Insert*; a click is its target's `actOnMessage`. */
+  readonly actions?: readonly ConversationMessageAction[];
 }
 
 /** What the responder brings. All are called for this conversation's own turns only. */

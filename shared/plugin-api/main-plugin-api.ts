@@ -34,6 +34,7 @@ import type { CompanionLayersProvider } from './companion';
 import type { CommandRunner } from './command-runner';
 import type { ConversationToolProvider } from './conversation-tools';
 import type { GuideEntry, PluginGuide } from './guides';
+import type { NoteFilingApi } from './note-filing';
 import type { PluginSkills } from './skills';
 import type { AskOptions, PickFileOptions } from './dialogs';
 import type {
@@ -801,6 +802,8 @@ export interface MainPluginContext {
      * path and the tool's line, or the refusal. Call it only on the owner's click.
      */
     moveNote(input: { readonly vaultId: string; readonly from: string; readonly to: string }): Promise<{ readonly ok: true; readonly path: string; readonly text: string } | { readonly ok: false; readonly error: string }>;
+    /** Files a text as a note where the owner says (SDK 1.248); absent where this host cannot. */
+    readonly filing?: NoteFilingApi;
     read(path: string, opts?: VaultOpOptions): Promise<string>;
     /**
      * Writes a file, and the app sees it immediately: after writing, the same
@@ -975,6 +978,12 @@ export interface MainPluginContext {
      * the base — a plugin never reads a sidecar itself. 0 when the note has no comments, cannot carry them, or its sidecar cannot be read.
      */
     openCommentCount(notePath: string, opts?: VaultOpOptions): Promise<number>;
+    /**
+     * The proposals that wait beside a note (SDK 1.244), in words for a model that gets the note's text: how many, for
+     * which passages of `text`, and their old and new wording as data, cut short. `null`: none waits, or the comment
+     * file cannot be read. The caller judges the comment file for its reader (`judgeRead`) before it passes them on.
+     */
+    waitingProposals(notePath: string, opts: VaultOpOptions & { readonly text: string }): Promise<string | null>;
     /** Absolute path of a vault-relative asset, or null when it escapes the vault. */
     resolveAssetPath(relativePath: string, opts?: VaultOpOptions): string | null;
     onChanged(cb: (event: VaultChangeEvent) => void): Unsubscribe;

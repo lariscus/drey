@@ -2,3 +2,78 @@
 .voice-button[data-voice='missing'] {
   opacity: 0.4;
 }
+
+/* Settings: a page of its own cards, spaced as the host spaces them. */
+.voice-page {
+  display: contents;
+}
+
+.voice-page[hidden] {
+  display: none;
+}
+
+/* A language's buttons are as wide as each other, so that nothing moves when one becomes another. */
+.voice-language .sc-ctl button,
+.voice-page .voice-try {
+  min-width: 80px;
+}
+
+.voice-language .sc-ctl button[hidden] {
+  display: none;
+}
+
+/* How far a language is loaded. Its place is kept while there is nothing to show. */
+.voice-bar {
+  height: 4px;
+  margin: var(--space-1) 0;
+  border-radius: 999px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.voice-bar[data-bar='none'] {
+  background: none;
+}
+
+.voice-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width var(--dur-toast) ease-out;
+}
+
+.voice-bar[data-bar='stands'] > span {
+  background: var(--text-4);
+}
+
+.voice-credits {
+  line-height: 20px;
+  color: var(--text-4);
+}
+
+.voice-credits a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+/* The line that folds the own files away: a section head that can be pressed. */
+.voice-fold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  line-height: 28px;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.voice-fold svg {
+  color: var(--text-4);
+}

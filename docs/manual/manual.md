@@ -513,7 +513,7 @@ The comments button in the bar above the note counts the open cards. Its menu
 sets how much you see (*Simple markup*, *All markup*, *Hidden*), opens all cards
 and shows resolved ones.
 
-The cards also carry changes the Assistant proposes; see
+What the Assistant proposes stands in the text; see
 [Changes the Assistant proposes](#suggestions). Comments you wrote are not sent
 to it by themselves: the send button beside the comments button sends all new
 ones at once, and the Assistant answers in each card.
@@ -626,7 +626,8 @@ plugins* → *Tasks*.
 
 Write `#tag` anywhere in a note. A tag belongs to the section it stands in, so
 one note can hold several topics. Slashes group tags: `#project/relaunch`. Drey
-suggests tags you already use.
+suggests tags you already use. The Assistant sets tags too, in what it
+[writes for you](#changes).
 
 ### The page of a topic
 
@@ -785,7 +786,9 @@ A code block in an answer has its own copy button. Characters you could not see,
 such as marks that turn the reading direction, are shown there as codes
 (`\u202e`) and copied like that.
 
-Under an answer you find *Copy*, *Retry* and *Insert into note*. **Replay from
+Under an answer you find *Copy*, *Retry*, *Insert into note*,
+[*Save as note*](#reports) and *Details* (the three dots), which opens the time, the
+model, the duration and the token counts. **Replay from
 here** under a question of yours removes that question and everything after it
 from the chat and puts the question back into the field, so that you can change
 it.
@@ -812,21 +815,33 @@ the oldest messages are no longer sent. They stay in the note.
 
 ### Having answers read aloud {#voice}
 
-The **Voice** plugin reads an answer aloud while it is written. It is off at
-first: switch it on in Settings → *Panels and plugins* and restart Drey.
+The **Voice** plugin reads an answer aloud while it is written, in German or
+English. It is off at first: switch it on in Settings → *Panels and plugins* and
+restart Drey.
 
-Drey brings no voice and downloads none. You fetch two things yourself:
+Then open Settings → *Voice* and press *Install* beside German, English or both,
+one after the other. Drey fetches the speech program Pocket TTS and the voice
+from github.com and huggingface.co, checks every file and speaks a sentence. The
+line of the language says how much is fetched and how far it is. You can close
+the page meanwhile.
 
-- the program **Pocket TTS** by Kyutai, as a build that runs on its own
-  (`pocket-tts`; on Windows an `.exe`),
-- a **model folder** for your language: the model, its tokenizer, its `.yaml`
-  description (in the folder or beside it) and at least one voice, a
-  `.safetensors` file. Every voice in that folder can be chosen.
+- *Cancel*, a lost connection or closing Drey keeps what is loaded. Nothing goes
+  on by itself: press *Continue* or *Try again*, or *Discard* to delete it.
+- *Remove* deletes a language, and the program with the last one. Uninstalling
+  Drey deletes both.
+- The language of an answer decides which voice reads it. With one language
+  installed, that one reads everything.
+- *Speed* makes the voice faster than the model speaks, without raising it, and
+  *Try it* lets you hear a sentence.
+- *Install* works on Windows with an ordinary (x64) processor. On other systems
+  you can use own files.
 
-Choose both in Settings → *Voice*, pick a voice (Anna is preselected if the
-folder holds her) and press *Speak a sentence*. If
-something is missing or does not fit, the page says what. *Speed* makes the voice
-faster than the model speaks, without raising it.
+**Own files.** Under *Own files* you can choose a speech program and a voice of
+your own: the program (`pocket-tts`; on Windows an `.exe`) and a model folder with
+the model, its tokenizer, its `.yaml` description (in the folder or beside it) and
+at least one voice, a `.safetensors` file. *Use own files for* says which answers
+they read. Drey changes nothing in these folders. If something is missing or does
+not fit, the page says what.
 
 - The loudspeaker in the message field switches reading on and off; crossed out,
   it is off. Switched on in the middle of an answer, it reads that one from its
@@ -874,6 +889,12 @@ above the note says how many places changed:
   keep.
 - **Done** ends the comparison and leaves the text as it is.
 
+When the Assistant writes a text or reworks one of yours, it also looks for tags
+that help you find the subject again: first one you already use, then a level
+below it, and a new one only when nothing fits. It keeps the tags that are there.
+Its tags are part of the change, so *Changes* shows them and *Undo* takes them
+back. For a corrected word it sets none.
+
 If several requests changed the note, click the count to look at the last one or
 at all of them. In the chat a line names each changed note: click it to open the
 note, or undo the change there.
@@ -883,32 +904,68 @@ Drey keeps the text before on this computer until you click *Done*, or until an
 tells the last 19 requests apart. Older ones count as one, so *All since* still
 goes back to the first text.
 
+### Reports become notes {#reports}
+
+Ask for a report, an overview, a comparison or research, and the Assistant puts it
+into a note of its own. In the chat stands a short summary, and below it a small card asks where the
+note goes:
+
+- **Folder** holds the Assistant's suggestion. Click it for the other folders of
+  your workspace; the field at the top of the list filters them. *new folder* marks one that is
+  made with the note.
+- **Name** is yours to change. If a note of that name exists, the card says so, and the button becomes
+  **Add to that note**: the report then stands as a section at its end. It never
+  replaces a note.
+- **Create note** writes it, and a line in the chat opens it. **Keep in the chat**
+  puts the text into the answer instead.
+
+The card asks each time, also when the Assistant may create notes freely. You can answer later:
+the report waits in the chat, also after you closed Drey. If text from the web or a
+private folder went into it, the card says so.
+
+**Save as note** under any other answer opens the same card for that answer. A long
+answer with headings shows the button below its text.
+
+No report goes where a file would act as an instruction later: into the folders of your
+templates and prompts, into a folder whose name begins with a dot, or into a file named `AGENTS.md`,
+`CLAUDE.md` or `SKILL.md`. The folder list leaves those folders out. If the note you add to has text you
+have not saved, save it first.
+
+Whether a request is one for a report is the model's judgment. If a report
+stands in the chat after all, use *Save as note*, or say *put it into a note*.
+
+### What is asked first {#asked-first}
+
 Some changes are asked first: when *Notes* is set to *Read only*, when the
 conversation has read a private folder and the note lies outside it, and after
 [text from others](#access).
 
 ### Changes the Assistant proposes {#suggestions}
 
-![A proposed change shown in the text, with its card and reason beside it](img/assistant-proposal.png)
+![A proposed change shown in the text, with its reason and the buttons below](img/assistant-proposal.png)
 
 What you did not ask for, the Assistant only proposes, for example in a
-[review](#review): a card beside the text with the change and its reason. One
-card can cover several places, for example a term renamed in the whole note.
+[review](#review). The proposal stands in the text: the old words struck out
+with the new ones after them, or *Now in the note* above *Proposed*. The reason
+is below. Your note stays as it is until you accept.
 
-- **Accept** puts the change into the note. It is unsaved until you save, and
-  `Ctrl+Z` takes it back.
+- **Accept** writes this one place into the note. The bar above the note takes
+  it back with *Undo*, as any change of the Assistant.
 - **Reject** leaves your text as it is.
-- **Reply** answers in the card. The send button in the bar above the note then
-  sends your replies and new comments, and the Assistant answers with a new
-  proposal.
-- *Accept all* and *Reject all* are in the menu of the comments button.
+- Each place is decided on its own.
+- The bar above the note counts what is open. The arrows go from place to place,
+  *Accept all* and *Reject all* decide everything that is left.
 
-That menu also sets how changes look: *Simple markup* shows the text as it would
-read with a bar in the margin, *All markup* shows deleted text struck out and
-new text underlined, *Hidden* shows neither.
+Where only you can decide, a question stands under the passage. If its answers
+are wordings, **Take this** writes one of them into the note.
 
-If you edit a passage a proposal belongs to, the card is marked *Detached*: it
-can no longer be placed. Reject it and ask again.
+If you edit a passage a proposal belongs to, it says that it can no longer be
+put in. Reject it and ask again. If the note has the proposed text already, the
+proposal says so, and *Accept* does not put it in a second time.
+
+Remarks without a new wording are comments beside the text. The menu of the
+comments button sets how much you see: *Hidden* shows neither comments nor
+proposals.
 
 New notes are written directly or after a question, depending on the
 [tool settings](#11-tools-and-mcp). Diagrams are changed directly, but a row

@@ -16,13 +16,12 @@ flowchart LR
     CF --> C["Cards beside the text,<br/>marks in the text"]
     C --> D["You accept,<br/>reject or reply"]
     D -->|"the decision"| CF
-    D -->|"accepted: the new words"| T["Tab of the note,<br/>not saved yet"]
-    T -->|"you save"| N[("The note")]
+    D -->|"accepted: the new words"| T[("The note, with<br/>the text before kept")]
     classDef you fill:#ffe2b8,stroke:#b86e00,color:#222
     class Y,D you
 ```
 
-*A proposal reaches the note only through your click and your save.*
+*A proposal reaches the note only through your click.*
 
 Why a second file? If proposed words stood in the note, the search, the indexes, a git commit and every other program would read them as true, although nobody has approved them. A word processor keeps such changes inside the document and has its own program to read it. A note is plain Markdown that any program may read. The price is that two files belong together, and Drey has to keep them together.
 
@@ -41,7 +40,7 @@ The Assistant signs its comments with the name it has in the window: **Assistant
 
 The cards stand in a lane beside the text (`ReviewLane`). One of them is open and stands beside its passage. The others are rows of one line. A settled thread leaves the text and the lane, but you can show it again. If the pane is narrow, the cards stand below their passage in the text.
 
-A suggested change shows its new words in the text itself. By default you read the note as if every open change were accepted, and the changed lines are marked. Another setting shows old and new words together, a third hides all marks. **This is only a view.** The file, the search and every other program still have the old text. The source view always shows both wordings.
+A suggested change stands in the text itself, old and new together, with its reason and its two buttons ([how](comments/suggested-changes.md#how-a-proposal-looks)). Only one you have talked about keeps its card beside the text, and there the marks follow the setting of the comments button: the new words alone, old and new together, or none. *Hidden* hides everything. **This is only a view.** The file, the search and every other program still have the old text. The source view always shows both wordings.
 
 ## Who signs how
 
@@ -82,7 +81,8 @@ There is no index of comments. The window reads the comment file when a tab show
 ## What you can rely on
 
 - **No open proposal becomes part of your note by saving.** You can go on typing and saving while changes are open.
-- **A suggested change goes in whole or not at all**, and only where its words still stand as they did.
+- **Each place of a suggested change is decided on its own**, and goes in only where its words still stand as they did.
+- **The text before an accepted place is kept.** Undo above the note brings it back.
 - **A decision is checked against the file.** Drey reads the file again before it accepts. If the proposal is gone by then, nothing is accepted. [Two gaps](comments/suggested-changes.md#when-something-comes-in-between) remain.
 - **Two writers at once both keep their comments**, as long as both belong to Drey.
 - **What other tools wrote into the file stays**, also fields that Drey does not know.
@@ -90,7 +90,7 @@ There is no index of comments. The window reads the comment file when a tab show
 What you cannot rely on:
 
 - **Comments have no history.** Drey keeps old versions of notes, not of comment files. A deleted thread comes back only from git or a backup.
-- **Accepting is not saving.** The new words are in your tab. If you close the tab without saving, they are gone, but the change still counts as accepted.
+- **Accepting does not save what you typed.** A tab with unsaved typing takes the new words and stays unsaved. If you close it without saving, they are gone too, but the change still counts as accepted.
 - **A comment can move to the wrong place** if its words also stand somewhere else ([why](comments/finding-the-place.md#where-a-comment-can-go-wrong)).
 - **A program that does not belong to Drey does not know the lock.** If a sync client writes the comment file in the moment between Drey's reading and writing, its version is replaced.
 
@@ -100,7 +100,7 @@ The comment file lies in the folder of its note and is judged like the note. A m
 
 ## Where to find it
 
-- [Saving and history](saving.md): how an accepted change gets from the tab into the file
+- [Saving and history](saving.md): how your own typing gets from the tab into the file
 - [Tools of the Assistant](../building-blocks/plugins/assistant/capabilities/tools.md) and the [vault toolset](../building-blocks/vault-toolset/README.md): the tools that read and write comments
 - [Shell](../building-blocks/shell/README.md) and [vault layer](../building-blocks/vault-layer/README.md): the building blocks that carry this
 - [Format of the comment file](../../../specs/frontmatter-schema.md): every field

@@ -13,23 +13,27 @@
         <span role="status">{{ (narrow() ? 'changes.bar.count_short' : 'changes.bar.count') | t: { count: places().length } }}</span>
       </span>
     }
-    @if (unsaved()) {
+    @if (unsaved() && views()) {
       <span class="unsaved">{{ 'changes.bar.unsaved' | t }}</span>
     }
-    <div class="view" role="group" [attr.aria-label]="'changes.bar.view' | t">
-      <button type="button" class="view-seg" [class.on]="shown.view() === 'result'" [attr.aria-pressed]="shown.view() === 'result'" (click)="shown.view.set('result')">
-        {{ 'changes.bar.result' | t }}
+    @if (views()) {
+      <div class="view" role="group" [attr.aria-label]="'changes.bar.view' | t">
+        <button type="button" class="view-seg" [class.on]="shown.view() === 'result'" [attr.aria-pressed]="shown.view() === 'result'" (click)="shown.view.set('result')">
+          {{ 'changes.bar.result' | t }}
+        </button>
+        <button type="button" class="view-seg" [class.on]="shown.view() === 'changes'" [attr.aria-pressed]="shown.view() === 'changes'" (click)="shown.view.set('changes')">
+          {{ 'changes.bar.changes' | t }}
+        </button>
+      </div>
+    }
+    @if (arrows()) {
+      <button type="button" class="icon-btn" [title]="'changes.bar.previous' | t" [attr.aria-label]="'changes.bar.previous' | t" (click)="go(-1)">
+        <app-icon name="chevron-left" />
       </button>
-      <button type="button" class="view-seg" [class.on]="shown.view() === 'changes'" [attr.aria-pressed]="shown.view() === 'changes'" (click)="shown.view.set('changes')">
-        {{ 'changes.bar.changes' | t }}
+      <button type="button" class="icon-btn" [title]="'changes.bar.next' | t" [attr.aria-label]="'changes.bar.next' | t" (click)="go(1)">
+        <app-icon name="chevron-right" />
       </button>
-    </div>
-    <button type="button" class="icon-btn" [title]="'changes.bar.previous' | t" [attr.aria-label]="'changes.bar.previous' | t" (click)="go(-1)">
-      <app-icon name="chevron-left" />
-    </button>
-    <button type="button" class="icon-btn" [title]="'changes.bar.next' | t" [attr.aria-label]="'changes.bar.next' | t" (click)="go(1)">
-      <app-icon name="chevron-right" />
-    </button>
+    }
     <button type="button" class="icon-btn" data-change="undo" [title]="undoLabel()" [attr.aria-label]="undoLabel()" (click)="undo()">
       <app-icon name="undo" />
     </button>

@@ -23,8 +23,8 @@ import { CaretMemory, EditorService, EditorViewMode, NewEntryRequest } from '../
 import { HistoryService } from '../history';
 import { KeybindingService } from '../keybindings';
 import { SkillLine } from '../skills';
-import { ChangeBar } from '../changes';
-import { CommentsService, ReviewMenu } from '../comments';
+import { ChangeBar, ProposalBar } from '../changes';
+import { CommentsService, ProposalsService, ReviewMenu } from '../comments';
 import { PagerService } from '../panes';
 import { EditorContextMenuRegistry, MenuContributionsService, MetaBarItemsService } from '../plugin-host';
 import { PaneService } from '../panes';
@@ -94,7 +94,7 @@ const COLUMN_PARTS = ['.cm-scroller', '.cm-gutters', '.cm-lineNumbers', '.cm-con
   selector: 'app-editor',
   templateUrl: './editor.html',
   styleUrl: './editor.css',
-  imports: [ChangeBar, EditorModeSwitch, I18nPipe, Icon, MarkdownSurface, MarkdownToolbar, NgTemplateOutlet, PlantUmlView, ReviewMenu, SkillLine],
+  imports: [ChangeBar, EditorModeSwitch, I18nPipe, Icon, MarkdownSurface, MarkdownToolbar, NgTemplateOutlet, PlantUmlView, ProposalBar, ReviewMenu, SkillLine],
   host: {
     // Editor typeface (Settings -> Appearance). Re-points the two font vars
     // on this host only, so the document editor's body + headings follow the
@@ -137,6 +137,7 @@ export class Editor implements AfterViewInit, OnDestroy {
   );
   private readonly metaBarItemsService = inject(MetaBarItemsService);
   protected readonly comments = inject(CommentsService);
+  protected readonly proposals = inject(ProposalsService);
   private readonly pager = inject(PagerService);
   private readonly i18n = inject(I18nService);
   /**

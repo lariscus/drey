@@ -8,6 +8,8 @@ import type { ConversationStore, SetTitleOptions } from './conversation-store';
 import type { NewConversation, StoredConversation } from './conversation';
 // eslint-disable-next-line drey/module-barrel -- the SDK names types only; through the barrel they would lead to Drey's inside (scripts/packages/guards.mjs)
 import type { ChatNoteTurn, ChatNoteView } from './chat-note/types';
+// eslint-disable-next-line drey/module-barrel -- as above
+import type { ReportAt, ReportOutcome } from './chat-note/report';
 
 /** The id of the base's chat-note store. */
 export const CHAT_NOTE_STORE_ID = 'chat-notes';
@@ -84,6 +86,11 @@ export interface ChatNoteStore extends ConversationStore<ChatNoteTurn, NewChatNo
    * the text, or what was made of it, stays in the conversation. False when the note cannot carry it.
    */
   markForeign(id: string, sources: readonly string[]): Promise<boolean>;
+  /**
+   * SDK 1.248: records what became of a report of the chat (`shared/conversation/chat-note/report.ts`): it became a note,
+   * and the chat lets go of its text, or it stays in the answer. False when it is settled already or gone.
+   */
+  settleReport(id: string, at: ReportAt, outcome: ReportOutcome): Promise<boolean>;
   /** Renames the chat and bumps `updated:`, so lists re-sort; `ifTitle` as the port says (req-874). */
   setTitle(id: string, title: string, options?: SetTitleOptions): Promise<boolean>;
 }

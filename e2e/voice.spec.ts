@@ -15,6 +15,8 @@ const PORT = workerPort(27391);
 test.use({
   seedVault: { 'notiz.md': '# Note\n' },
   launchArgs: ['--mute-audio'],
+  // What Drey installs lies with the machine: this one has nothing of it.
+  launchEnv: async ({}, use, testInfo) => use({ LOCALAPPDATA: testInfo.outputPath('local'), XDG_DATA_HOME: testInfo.outputPath('local') }),
   appConfig: {
     llm: { enabled: true, provider: 'openai-compat', baseUrl: `http://127.0.0.1:${PORT}/v1`, apiKey: null, model: 'mock-model' },
     plugins: { disabled: ['sample'], enabled: ['voice'] },
@@ -103,16 +105,19 @@ test('an answer is read sentence by sentence, a new message stops it, and the pl
 
   await test.step('grey with the reason, and it leads to the settings', async () => {
     await expect(button).toHaveAttribute('data-voice', 'missing');
-    await expect(button).toHaveAttribute('title', /No speech program is chosen/);
+    await expect(button).toHaveAttribute('title', /No voice is installed/);
     await button.click();
+    await page.locator('.voice-fold').click();
     const row = (key: string) => page.locator(`[data-setting-key="voice.${key}"]`);
-    await expect(page.locator('.voice-fault')).toHaveText('No speech program is chosen.');
+    await expect(page.locator('.voice-fault')).toHaveCount(0);
     await pick(electronApp, model);
     await row('model').getByRole('button', { name: 'Choose…' }).click();
     await expect(row('model').locator('input')).toHaveValue(model);
+    await expect(page.locator('.voice-fault')).toHaveText('No speech program is chosen.');
     await pick(electronApp, process.execPath);
     await row('program').getByRole('button', { name: 'Choose…' }).click();
     await expect(page.locator('.voice-fault')).toHaveCount(0);
+    await expect(row('own').locator('select')).toHaveValue('all');
     await page.keyboard.press('Escape');
   });
 

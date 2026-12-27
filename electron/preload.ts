@@ -1,4 +1,5 @@
 import type { ChangeStep, StepRange } from '../shared/change-steps';
+import type { AcceptOutcome, AcceptRequest } from '../shared/ipc/change-steps';
 import type { ConfigChange } from '../shared/config/config-change';
 import { contextBridge, ipcRenderer, IpcRendererEvent, webUtils } from 'electron';
 import {
@@ -493,6 +494,7 @@ const dreyApi: DreyApi = {
   findChangeStep: (stepId: string): Promise<ChangeStepsAt | null> => ipcRenderer.invoke(IPC_CHANNELS.changeStepsFind, stepId),
   undoChangeSteps: (request: UndoRequest): Promise<UndoOutcome> => ipcRenderer.invoke(IPC_CHANNELS.changeStepsUndo, request),
   finishChangeSteps: (at: ChangeStepsAt, range: StepRange): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.changeStepsFinish, at, range),
+  acceptProposed: (request: AcceptRequest): Promise<AcceptOutcome> => ipcRenderer.invoke(IPC_CHANNELS.changeStepsAccept, request),
   onChangeStepsChanged: (listener: (at: ChangeStepsAt) => void): (() => void) => {
     const wrapped = (_event: IpcRendererEvent, at: ChangeStepsAt): void => listener(at);
     ipcRenderer.on(IPC_CHANNELS.changeStepsChanged, wrapped);

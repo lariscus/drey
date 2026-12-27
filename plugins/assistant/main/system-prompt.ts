@@ -37,6 +37,7 @@ import { SKILL_OPEN_ROLE } from './skill-role';
 import { skillLayer } from './turn-skills';
 import { NEEDS_WEB_LINE } from './needs-web-tool';
 import { ordersRule } from './orders-rule';
+import { REPORT_RULE } from './report-rule';
 import { externalLine, webReachText, type WebReach } from './web-reach';
 
 /** `ask`: a note is attached and may be changed; `answer`: no note. */
@@ -78,6 +79,8 @@ export interface PromptTools {
   crew?: boolean;
   /** req-684: `build` — a crew exists; "build it" starts the analysis at once. */
   build?: boolean;
+  /** `file_report`: a report is handed over, and the owner says where it goes. */
+  report?: boolean;
   /** req-746: `propose_view` — the owner's composer turn, with the facts of the views the host can draw. */
   views?: boolean;
   /** req-810: `question` — a composer turn: Pia asks on a card under her answer. */
@@ -399,6 +402,7 @@ export function systemLayers(input: SystemPromptInput): ContextLayer[] {
     { id: 'tool-rules', group: 'identity', text: withTools ? TOOL_RULES : '' },
     // On his own message only: a reply is one thread's matter, a review pass has its hand-over.
     { id: 'orders', group: 'identity', text: (input.action ?? 'ask') === 'ask' ? ordersRule({ document: input.document !== undefined, vault: writesVault(input) }) : '' },
+    { id: 'reports', group: 'identity', text: input.tools.report === true ? REPORT_RULE : '' },
     { id: 'guides', group: 'standing', text: guideLayer(input.guides ?? []) },
     { id: 'skills', group: 'standing', text: skillLayer(input.skills ?? []) },
     { id: 'skill-open', group: 'identity', text: input.skillOpen === true ? SKILL_OPEN_ROLE : '' },
