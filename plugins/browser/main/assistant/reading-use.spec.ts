@@ -11,8 +11,9 @@ const CONTROLS = [
 
 function using(options: { his?: boolean; fields?: readonly string[] } = {}) {
   const steps: string[] = [];
+  const holds: boolean[] = [];
   const hold = { fill: async (): Promise<void> => undefined };
-  const controls = CONTROLS.filter(({ id }) => (options.fields ?? ['c2', 'c3']).includes(id));
+  let controls = CONTROLS.filter(({ id }) => (options.fields ?? ['c2', 'c3']).includes(id));
   const page = {
     visits: 1,
     contents: { getURL: () => 'https://ferries.example/fares', getTitle: () => 'Ferries', stop: vi.fn() },
@@ -21,17 +22,22 @@ function using(options: { his?: boolean; fields?: readonly string[] } = {}) {
     settled: async () => undefined,
     facts: async () => ({ status: 200, frames: [], text: 900, password: false }),
     html: async () => ({ url: 'https://ferries.example/fares', title: 'Ferries', html: '<p>96 euro</p>' }),
-    forms: { wasHeld: false, hold: () => undefined },
+    forms: { wasHeld: false, hold: (on: boolean) => void holds.push(on) },
     use: {
-      controls: async () => controls,
-      fill: async (id: string) => (steps.push(id), await hold.fill(), null),
+      controls: async () => ({ controls, besides: [], cut: [] }),
+      fill: async (id: string, value: string) => {
+        steps.push(id);
+        controls = controls.map((one) => (one.id === id ? { ...one, now: value } : one));
+        await hold.fill();
+        return null;
+      },
       press: async (id: string) => (steps.push(id), null),
       quiet: async () => undefined,
       mark: async () => undefined,
     },
   };
   const waits: (WebTabNeed | null)[] = [];
-  const order = { chat: 'a', pass: null, controls: true as const, use: { fill: [{ control: 'c2', value: '2027-07-04' }], press: 'c3', free: () => true }, opened: () => undefined, waits: (need: WebTabNeed | null) => void waits.push(need) };
+  const order = { chat: 'a', pass: null, controls: true as const, use: { fill: [{ control: 'c2', value: '2027-07-04' }], press: 'c3', free: { own: () => true, take: () => true } }, opened: () => undefined, waits: (need: WebTabNeed | null) => void waits.push(need) };
   const states: string[] = [];
   const reading = new Reading(page as never, order, {
     state: (state) => void states.push(state),
@@ -42,7 +48,7 @@ function using(options: { his?: boolean; fields?: readonly string[] } = {}) {
     allow: async () => undefined,
     used: async () => undefined,
   });
-  return { reading, steps, states, hold, needed: (kind: string) => vi.waitFor(() => expect(reading.need?.kind).toBe(kind)) };
+  return { reading, steps, holds, states, hold, needed: (kind: string) => vi.waitFor(() => expect(reading.need?.kind).toBe(kind)) };
 }
 
 describe('working with the page that stands there', () => {
@@ -54,7 +60,7 @@ describe('working with the page that stands there', () => {
     expect(all.states.at(-1)).toBe('asking');
     all.reading.answer('continue');
     const { controls } = (await read) as unknown as { controls: { label: string; now?: string }[] };
-    expect(controls.map(({ label, now }) => [label, now])).toEqual([['Name', undefined], ['Date', '2027-07-03'], ['Show sailings', undefined]]);
+    expect(controls.map(({ label, now }) => [label, now])).toEqual([['Name', undefined], ['Date', '2027-07-04'], ['Show sailings', undefined]]);
   });
 
   it('asks about the same search where he may be signed in', async () => {
@@ -64,6 +70,16 @@ describe('working with the page that stands there', () => {
     at.reading.answer('skip');
     expect(await read).toEqual({ kind: 'denied' });
     expect(at.steps).toEqual([]);
+  });
+
+  it('lets out what he sends himself once he takes the page during a search', async () => {
+    const at = using();
+    at.hold.fill = () => new Promise(() => undefined);
+    void at.reading.run();
+    await vi.waitFor(() => expect(at.steps).toEqual(['c2']));
+    expect(at.holds.at(-1)).toBe(true);
+    at.reading.takeOver();
+    expect(at.holds.at(-1)).toBe(false);
   });
 
   it('stops before the next step once he presses in the page, also after his yes', async () => {

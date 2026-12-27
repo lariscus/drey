@@ -165,7 +165,9 @@ sequenceDiagram
         U->>P: which fields and buttons now?
         Note over U: anything different: nothing is done
     end
-    U->>P: type, press
+    U->>P: type
+    U->>P: does the form hold just that?
+    U->>P: press
     P-->>C: the page as it is then
 ```
 
@@ -228,13 +230,13 @@ If the page goes elsewhere, loads again, crashes or closes before the click, the
 
 ##### INV-BROWSER-06 Nothing is typed or pressed in a page that the owner did not allow
 
-**The rule:** Before the first letter he sees the whole form and the button. What is done after his yes is that and nothing else. A password, a code or a payment detail is never typed. Without a question goes only a search, and only where he switched that on.
+**The rule:** Before the first letter he sees the whole form, what it sends besides, the button and the site it goes to. What cannot be shown in full is not done. What is done after his yes is that and nothing else. A password, a code or a payment detail is never typed. Without a question goes only what is certainly a search, and only where he switched that on.
 
 **Why:** Many pages send each letter at once, a form can book and pay, and a page can change while he reads the question.
 
-**How:** `planOf` refuses secret fields, `isSame` compares the page after the yes with the one before, and the page's `Guard` swallows a press that would reach another element. `isSearch` judges from the page, never from what the model says about it. `PostedForms` stops a form that is posted by a press nobody was asked about. *Continue* in the toolbar does not count as a yes.
+**How:** `planOf` refuses secret fields, a field named twice and what the card cannot show. `isSame` compares the page after the yes with the one before, `isFilled` the form right before the press. The page's `Guard` swallows a press that would reach another element, and frames take none. `isSearch` judges from the page, never from what the model says about it, and `UnaskedCount` allows three searches for each message of his. `PostedForms` stops a form that is posted by a press nobody was asked about. *Continue* in the toolbar does not count as a yes.
 
-**Held by:** `form-rule.spec.ts`, `using.spec.ts` beside it and in `page/`, and `e2e/assistant-uses-page.spec.ts` with a page that changes its button, slides another one under the mouse and posts what looks like a search.
+**Held by:** `form-rule.spec.ts`, `page-use.spec.ts`, `using.spec.ts` beside them and in `page/`, `unasked-searches.spec.ts`, and `e2e/assistant-uses-page.spec.ts` with a page that changes its button, slides another one or a frame under the mouse and posts what looks like a search.
 
 ##### INV-BROWSER-05 A blocked site is never read
 

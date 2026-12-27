@@ -9,8 +9,9 @@ import type { PdfReader } from '../../shared/pdf-text';
 import type { PlainResult, SitePass, SitesCheck, WebTabChat, WebTabPage, WebTabRead, WebTabUse } from '../../shared/plugin-api/web-tabs';
 import { failureWords } from './failure-words';
 import type { KnownAddresses } from './known-addresses';
-import { controlsWords, didWords, useOf, wroteHimself } from './page-tools';
+import { controlsWords, didWords, useOf } from './page-tools';
 import { oneLine, shownAddress } from './shown-page';
+import { UnaskedCount } from './unasked-searches';
 import type { WebTabs } from './web-tabs';
 
 export const WEB_NEEDS_YOU_TOOL_NAME = 'web_needs_you';
@@ -48,6 +49,7 @@ export interface PageReadingDeps {
 
 export class PageReading {
   private readonly now: () => Date;
+  private readonly unasked = new UnaskedCount();
 
   constructor(private readonly deps: PageReadingDeps) {
     this.now = deps.now ?? (() => new Date());
@@ -105,7 +107,7 @@ export class PageReading {
     if (typeof use === 'string') {
       return use;
     }
-    const read = chat === undefined ? null : await this.inTab({ chat, pass: null, via: 'use', use: { ...use, free: searches ? wroteHimself(chat.typed()) : null } }, signal);
+    const read = chat === undefined ? null : await this.inTab({ chat, pass: null, via: 'use', use: { ...use, free: searches ? this.unasked.for(chat) : null } }, signal);
     return read ?? NO_PAGE;
   }
 

@@ -1,20 +1,56 @@
 import { describe, expect, it } from 'vitest';
-import type { Control } from '../../shared/controls';
-import { isSame, isSearch, planOf, sendOf, type UsePlan } from './form-rule';
+import type { PageSend } from '../../../../shared/plugin-api/web-tabs';
+import type { Beside, Control, Listed } from '../../shared/controls';
+import { isFilled, isSame, isSearch, planOf, sendOf, type UsePlan } from './form-rule';
 
+const SITE = 'https://ferries.example';
 const control = (id: string, kind: Control['kind'], label: string, more: Partial<Control> = {}): Control => ({ id, kind, label, now: '', form: 0, off: false, secret: false, posts: false, ...more });
 const DATE = control('c1', 'date', 'Date');
 const ADULTS = control('c2', 'number', 'Adults', { now: '1' });
 const SHOW = control('c3', 'button', 'Show sailings');
-const plan = (controls: readonly Control[], fill: Record<string, string>, press: string | null): UsePlan =>
-  planOf({ fill: Object.entries(fill).map(([one, value]) => ({ control: one, value })), press }, controls) as UsePlan;
-const nothing = (): boolean => false;
+const listed = (controls: readonly Control[], more: Partial<Listed> = {}): Listed => ({ controls, besides: [], cut: [], ...more });
+const planIn = (list: Listed, fill: readonly (readonly [string, string])[], press: string | null): ReturnType<typeof planOf> => planOf({ fill: fill.map(([one, value]) => ({ control: one, value })), press }, list);
+const plan = (controls: readonly Control[], fill: Record<string, string>, press: string | null, more: Partial<Listed> = {}): UsePlan => planIn(listed(controls, more), Object.entries(fill), press) as UsePlan;
+const beside = (kind: Beside['kind'], label: string, value = '', changed = false): Beside => ({ kind, label, value, changed });
+const besides = (named: readonly Beside[], hidden = 0, hiddenChanged = 0): Partial<Listed> => ({ besides: [{ form: 0, named, hidden, hiddenChanged }] });
+const unasked = (one: UsePlan, own: (text: string) => boolean = () => false): boolean => isSearch(one, { own }, SITE);
 
 describe('what a call may name', () => {
+  const faultIn = (list: Listed, fill: readonly (readonly [string, string])[], press: string | null = null): string | undefined => {
+    const made = planIn(list, fill, press);
+    return 'fault' in made ? made.fault : undefined;
+  };
+
   it('is never a field for a password, a code or a payment, and never one that is not there', () => {
-    const page = [control('c1', 'text', 'Card number', { secret: true }), control('c2', 'text', 'Name', { off: true }), SHOW];
-    const fault = (fill: Record<string, string>, press: string | null = null): string => (plan(page, fill, press) as unknown as { fault: string }).fault;
-    expect([fault({ c1: '1' }), fault({ c2: 'x' }), fault({ c9: 'x' }), fault({ c3: 'x' }), fault({}, 'c2'), fault({})]).toEqual(['secret', 'off', 'no-control', 'no-field', 'off', 'nothing']);
+    const page = listed([control('c1', 'text', 'Card number', { secret: true }), control('c2', 'text', 'Name', { off: true }), SHOW]);
+    expect([faultIn(page, [['c1', '1']]), faultIn(page, [['c2', 'x']]), faultIn(page, [['c9', 'x']]), faultIn(page, [['c3', 'x']]), faultIn(page, [], 'c2'), faultIn(page, [])]).toEqual(['secret', 'off', 'no-control', 'no-field', 'off', 'nothing']);
+  });
+
+  it('is each field once, and of choices that exclude each other one', () => {
+    const page = listed([control('c1', 'text', 'Name'), control('c2', 'tick', 'One way', { group: 'way' }), control('c4', 'tick', 'Return', { group: 'way' })]);
+    expect(faultIn(page, [['c1', 'from a note'], ['c1', 'Robin']])).toBe('twice');
+    expect(faultIn(page, [['c2', 'yes'], ['c4', 'yes']])).toBe('twice');
+  });
+
+  it.each([['a zero width space', 'a\u200bb'], ['a tag character', 'a\u{e0041}'], ['a turn of direction', 'a\u202eb'], ['a tab', 'a\tb'], ['an empty Hangul letter', 'a\u3164'], ['another space', 'a\u00a0b'], ['a line break', 'a\nb']])('is no value with %s', (_what, value) => {
+    expect(faultIn(listed([control('c1', 'text', 'Name')]), [['c1', value]])).toBe('unseen');
+  });
+
+  it('has lines only where the field has them', () => {
+    expect(faultIn(listed([control('c1', 'text', 'Message', { lines: true })]), [['c1', 'a\nb']])).toBeUndefined();
+  });
+
+  it('is a choice by the words he reads, and a tick by yes or no', () => {
+    const page = listed([control('c1', 'choice', 'Class', { options: ['Premium, 99 euro', 'Basic'] }), control('c2', 'tick', 'News', { now: 'yes' }), control('c4', 'tick', 'Return', { group: 'way', now: 'yes' })]);
+    expect([faultIn(page, [['c1', '2']]), faultIn(page, [['c2', 'true']]), faultIn(page, [['c4', 'no']])]).toEqual(['no-option', 'bad-value', 'bad-value']);
+    expect((planIn(page, [['c1', 'basic']], null) as UsePlan).fill[0]?.value).toBe('Basic');
+  });
+
+  it('is nothing of a form that the card cannot show in full', () => {
+    expect(faultIn(listed([DATE, SHOW], { cut: [0] }), [['c1', '2027-07-03']], 'c3')).toBe('too-long');
+    expect(faultIn(listed([DATE, { ...SHOW, long: true }]), [], 'c3')).toBe('too-long');
+    expect(faultIn(listed([DATE, control('c4', 'text', 'Notes', { now: 'x'.repeat(20_001) }), SHOW]), [], 'c3')).toBe('too-long');
+    expect(faultIn(listed([DATE, SHOW], { cut: [1] }), [['c1', '2027-07-03']], 'c3')).toBeUndefined();
   });
 });
 
@@ -22,30 +58,61 @@ describe('a search that goes out unasked', () => {
   const page = [DATE, ADULTS, SHOW];
 
   it('has only a date, a number, a choice, and a button that searches', () => {
-    expect(isSearch(plan(page, { c1: '2027-07-03', c2: '2' }, 'c3'), nothing)).toBe(true);
-    expect(isSearch(plan([DATE, control('c2', 'choice', 'From', { now: 'Pier' }), SHOW], { c1: '2027-07-03' }, 'c3'), nothing)).toBe(true);
+    expect(unasked(plan(page, { c1: '2027-07-03', c2: '2' }, 'c3'))).toBe(true);
+    expect(unasked(plan([DATE, control('c2', 'choice', 'From', { now: 'Pier', options: ['Pier', 'Harbour'] }), SHOW], { c1: '2027-07-03', c2: 'Harbour' }, 'c3'))).toBe(true);
   });
 
   it('is none with a field for free text, filled or not, with a secret one, or with a form that is posted', () => {
-    const with_ = (other: Control, button = SHOW): boolean => isSearch(plan([DATE, other, button], { c1: '2027-07-03' }, 'c3'), () => true);
-    expect(with_(control('c2', 'text', 'Name'))).toBe(false);
-    expect(with_(control('c2', 'number', 'Card', { secret: true }))).toBe(false);
-    expect(with_(ADULTS, { ...SHOW, posts: true })).toBe(false);
+    const with_ = (other: Control, button = SHOW): boolean => unasked(plan([DATE, other, button], { c1: '2027-07-03' }, 'c3'), () => true);
+    expect([with_(control('c2', 'text', 'Name')), with_(control('c2', 'number', 'Card', { secret: true })), with_(ADULTS, { ...SHOW, posts: true })]).toEqual([false, false, false]);
   });
 
-  it.each(['Book now', 'Search and book', 'Buchen', 'Jetzt kaufen', 'Send', 'Zahlungspflichtig bestellen', 'Sign in', 'Continue', '', 'Weiter', 'Suche speichern'])('is none with the button "%s"', (label) => {
-    expect(isSearch(plan([DATE, { ...SHOW, label }], { c1: '2027-07-03' }, 'c3'), nothing)).toBe(false);
+  it.each([
+    'Book now', 'Search and book', 'Buchen', 'Jetzt kaufen', 'Send', 'Zahlungspflichtig bestellen', 'Sign in', 'Continue', '', 'Weiter', 'Suche speichern', 'Go Premium', 'Update address', 'Update profile', 'Apply', 'Apply changes',
+    'Buscar y pagar', 'Rechercher', 'Go live', 'Show and vote', 'Search and rent', 'Anzeigen und mieten', 'Los, spielen', 'Search аnd bооk now', 'Show 12 results for 99 euro',
+  ])('is none with the button "%s"', (label) => {
+    expect(unasked(plan([DATE, { ...SHOW, label }], { c1: '2027-07-03' }, 'c3'))).toBe(false);
+  });
+
+  it.each(['Search', 'Go', 'Search now', 'Find flights', 'Show 12 results', 'Show all prices', 'Apply filters', 'Suchen', 'Los', 'Jetzt suchen', 'Fähren suchen', 'Alle Preise anzeigen', 'Filter anwenden', 'Sеarch →'])('is one with the button "%s"', (label) => {
+    expect(unasked(plan([DATE, { ...SHOW, label }], { c1: '2027-07-03' }, 'c3'))).toBe(true);
+  });
+
+  it('is none where the button shows something else than it calls itself, or leads to another site', () => {
+    const with_ = (more: Partial<Control>): boolean => unasked(plan([DATE, { ...SHOW, ...more }], { c1: '2027-07-03' }, 'c3'));
+    expect([with_({ shown: 'Buy now for 99 euro' }), with_({ to: 'https://evil.example' }), with_({ to: 'javascript:' }), with_({ to: SITE })]).toEqual([false, false, false, true]);
   });
 
   it('takes only words and long numbers that he wrote himself', () => {
     const words = [control('c1', 'search', 'Search'), SHOW];
-    expect(isSearch(plan(words, { c1: 'my account' }, 'c3'), nothing)).toBe(false);
-    expect(isSearch(plan(words, { c1: 'island' }, 'c3'), (text) => text === 'island')).toBe(true);
-    expect(isSearch(plan(page, { c2: '4400123456' }, 'c3'), nothing)).toBe(false);
+    expect(unasked(plan(words, { c1: 'my account' }, 'c3'))).toBe(false);
+    expect(unasked(plan(words, { c1: 'island' }, 'c3'), (text) => text === 'island')).toBe(true);
+    expect(unasked(plan(page, { c2: '4400123456' }, 'c3'))).toBe(false);
+  });
+
+  it.each([['search', 'Your name and email'], ['search', 'Adresse'], ['search', ''], ['number', 'Verification number'], ['number', 'Customer no.'], ['number', 'Mitgliedsnummer'], ['choice', 'Insurance']] as const)('fills no %s field called "%s"', (kind, label) => {
+    expect(unasked(plan([control('c1', kind, label, { options: ['4711'] }), SHOW], { c1: '4711' }, 'c3'), () => true)).toBe(false);
+  });
+
+  it('changes no tick and chooses nothing that costs', () => {
+    expect(unasked(plan([DATE, control('c2', 'tick', 'Direct only'), SHOW], { c2: 'yes' }, 'c3'))).toBe(false);
+    expect(unasked(plan([DATE, control('c2', 'choice', 'Class', { options: ['Premium'] }), SHOW], { c2: 'Premium' }, 'c3'))).toBe(false);
+    expect(unasked(plan([DATE, control('c2', 'tick', 'Subscribe to the newsletter', { now: 'yes' }), SHOW], { c1: '2027-07-03' }, 'c3'))).toBe(false);
+  });
+
+  it('fills eight fields at most', () => {
+    const many = Array.from({ length: 9 }, (_, at) => control(`n${at}`, 'number', `Room ${at}`));
+    const filled = (count: number): boolean => unasked(plan([...many, SHOW], Object.fromEntries(many.slice(0, count).map(({ id }) => [id, '1'])), 'c3'));
+    expect([filled(8), filled(9)]).toEqual([true, false]);
+  });
+
+  it('sends nothing besides that is ticked, a file, or came since the page was loaded', () => {
+    const with_ = (more: Partial<Listed>): boolean => unasked(plan(page, { c1: '2027-07-03' }, 'c3', more));
+    expect([with_(besides([beside('hidden', 'lang', 'de')], 3)), with_(besides([beside('tick', 'Insurance')])), with_(besides([beside('file', 'Photo', 'a.png')])), with_(besides([beside('hidden', 'plan', 'premium', true)])), with_(besides([], 0, 1))]).toEqual([true, false, false, false, false]);
   });
 
   it('is a button alone only where it turns the pages of a list', () => {
-    const alone = (label: string): boolean => isSearch(plan([control('c1', 'button', label, { form: null })], {}, 'c1'), nothing);
+    const alone = (label: string): boolean => unasked(plan([control('c1', 'button', label, { form: null })], {}, 'c1'));
     expect(['Show more', '3', 'Next page', 'Weitere Ergebnisse', 'Next', 'Choose', 'Delete', 'Search'].map(alone)).toEqual([true, true, true, true, false, false, false, false]);
   });
 });
@@ -53,10 +120,21 @@ describe('a search that goes out unasked', () => {
 describe('what he is asked about', () => {
   it('is all that the form holds, also what nobody named', () => {
     const page = [DATE, ADULTS, control('c4', 'text', 'Phone'), control('c5', 'text', 'Elsewhere', { form: 1 }), SHOW];
-    expect(sendOf(plan(page, { c1: '2027-07-03' }, 'c3'))).toEqual({
+    expect(sendOf(plan(page, { c1: '2027-07-03' }, 'c3'), SITE)).toEqual({
       fields: [{ label: 'Date', value: '2027-07-03', typed: true }, { label: 'Adults', value: '1', typed: false }, { label: 'Phone', value: '', typed: false }],
       button: 'Show sailings',
     });
+  });
+
+  it('is what the form sends besides, where it goes, and what the button calls itself', () => {
+    const button = { ...SHOW, shown: 'Buy now for 99 euro', to: 'https://pay.example' };
+    const send: PageSend = sendOf(plan([DATE, button], {}, 'c3', besides([beside('tick', 'Insurance 49 euro'), beside('hidden', 'plan', 'premium')], 3, 1)), SITE);
+    expect(send).toMatchObject({ button: 'Buy now for 99 euro', buttonName: 'Show sailings', to: 'pay.example', also: { named: [{ label: 'Insurance 49 euro', ticked: true }, { label: 'plan', value: 'premium' }], hidden: 4, hiddenChanged: 1 } });
+  });
+
+  it('says that a field is cleared, and which choice goes off when another goes on', () => {
+    const page = [control('c1', 'text', 'Name', { now: 'Robin' }), control('c2', 'tick', 'One way', { group: 'way', now: 'yes' }), control('c4', 'tick', 'Return', { group: 'way', now: 'no' })];
+    expect(sendOf(plan(page, { c1: '', c4: 'yes' }, null), SITE).fields).toEqual([{ label: 'Name', value: '', typed: true }, { label: 'One way', value: 'no', typed: true }, { label: 'Return', value: 'yes', typed: true }]);
   });
 
   it('is not the same any more once a value, a field or the button differs', () => {
@@ -66,5 +144,22 @@ describe('what he is asked about', () => {
     expect(after([DATE, { ...ADULTS, now: '9' }, SHOW])).toBe(false);
     expect(after([DATE, ADULTS, { ...SHOW, label: 'Pay' }])).toBe(false);
     expect(after([DATE, ADULTS, control('c4', 'text', 'Phone'), SHOW])).toBe(false);
+  });
+});
+
+describe('the form right before the press', () => {
+  const before = plan([DATE, ADULTS, SHOW], { c1: '2027-07-03' }, 'c3', besides([], 2));
+  const now = (controls: readonly Control[], more: Partial<Listed> = besides([], 2)): boolean => isFilled(before, plan(controls, { c1: '2027-07-03' }, 'c3', more));
+  const filled = { ...DATE, now: '2027-07-03' };
+
+  it('holds what was decided; marks of the page may differ', () => {
+    expect([now([filled, ADULTS, SHOW]), now([filled, ADULTS, SHOW], besides([], 1, 1))]).toEqual([true, true]);
+  });
+
+  it('is another one with another value, field or button, or with something it sends besides', () => {
+    expect([
+      now([DATE, ADULTS, SHOW]), now([filled, { ...ADULTS, now: '9' }, SHOW]), now([filled, ADULTS, { ...SHOW, label: 'Book now' }]), now([filled, ADULTS, { ...SHOW, to: 'https://evil.example' }]),
+      now([filled, ADULTS, control('c4', 'text', 'Phone'), SHOW]), now([filled, SHOW]), now([filled, ADULTS, SHOW], besides([beside('tick', 'Insurance')], 2)),
+    ]).toEqual([false, false, false, false, false, false, false]);
   });
 });

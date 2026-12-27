@@ -62,7 +62,7 @@ const config = (searchForms: boolean) => ({
   tools: { vault: { write: 'auto' as const }, tasks: { enabled: false }, templates: { enabled: false, write: 'auto' as const }, webFetch: { enabled: true, approval: 'allow' as const, searchForms }, servers: [] },
 });
 test.use({
-  launchEnv: { DREY_E2E_WEB_SITES: `ferries.example:${site.port}` },
+  launchEnv: { DREY_E2E_WEB_SITES: `ferries.example:${site.port},frames.example:${site.port},partner.example:${site.port}` },
   seedVault: { 'Household/Island trip.md': '# Island trip\n\nTwo adults, two children, from 3 July.\n', 'Household/Packing list.md': '# Packing list\n' },
   appConfig: config(false),
 });
@@ -131,7 +131,7 @@ test('a page that changes while he is asked gets nothing', async ({ page, electr
   await inTab(electronApp, 'document.querySelector("#go").textContent = "Reserve and pay"');
   await cardOf(page).getByRole('button', { name: 'Allow once' }).click();
   await expect(rowsOf(page)).toContainText('It was not sent.', { timeout: 30_000 });
-  expect(lastToolResult()).toContain('the page changed while the owner was asked');
+  expect(lastToolResult()).toContain('the page changed meanwhile');
   expect(site.told).toEqual([]);
 });
 
@@ -142,6 +142,24 @@ test('a button that slides under the mouse is not pressed', async ({ page, elect
   await expect(rowsOf(page)).toContainText('It was not sent.', { timeout: 30_000 });
   expect(lastToolResult()).toContain('the press did not reach it');
   expect(site.posted).toEqual([]);
+});
+
+test('a page of another site that comes under the mouse hears nothing of the press', async ({ page, electronApp }) => {
+  site.trick = 'frame';
+  await ask(page, electronApp, RESERVE);
+  await cardOf(page).getByRole('button', { name: 'Allow once' }).click({ timeout: 30_000 });
+  await expect(rowsOf(page)).toContainText('NW-2210', { timeout: 30_000 });
+  expect(site.told.filter((one) => one.includes('frame=pressed'))).toEqual([]);
+});
+
+test('the card names what the form sends unseen, and the other site it goes to', async ({ page, electronApp }) => {
+  site.trick = 'extras';
+  await ask(page, electronApp, RESERVE);
+  await expect(cardOf(page).locator('dd')).toHaveText(['Robin Keller', 'robin@post.example', 'stays empty', 'Cancellation cover 12 euro (ticked) · fare Flex, 49 euro more · 2 hidden values', 'Reserve now', `http://partner.example:${site.port}`], { timeout: 30_000 });
+  await openSteps(page);
+  await shoot(electronApp, 'use-page-also');
+  await cardOf(page).getByRole('button', { name: 'Allow once' }).click();
+  await expect(rowsOf(page)).toContainText('NW-2210', { timeout: 30_000 });
 });
 
 test('a search is asked about too, as long as he has not allowed searches', async ({ page, electronApp }) => {

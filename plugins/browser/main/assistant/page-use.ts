@@ -1,6 +1,6 @@
 /** Works the fields and buttons of one page: what is there, one value, one press. Whether it may is decided before (`using.ts`). */
 import type { WebContents } from 'electron';
-import type { Control, Filling, Place } from '../../shared/controls.js';
+import type { Filling, Listed, Place } from '../../shared/controls.js';
 import type { PageDriver } from '../driver/page-driver.js';
 import { askUsing } from './reading-script.js';
 
@@ -10,7 +10,17 @@ const STEP_MS = 100;
 /** What the page asks for after a step is waited for this long. */
 const QUIET_MS = 8000;
 
-export type StepFault = Exclude<Filling, 'done' | 'type' | 'press'> | 'covered' | 'missed' | 'not-taken';
+export type StepFault = Exclude<Filling, 'done' | 'type' | 'press'> | 'covered' | 'missed' | 'not-taken' | 'changed';
+
+/** Asked in the last moment: throws where the work is over; `isSame` says whether the page is still what was decided about. */
+export interface LastLook {
+  going(): void;
+  isSame(): Promise<boolean>;
+}
+
+/** Another page inside this one would take a press before Drey sees it. The page's own styles cannot overrule this. */
+// i18n-ignore: a style, not a text
+const FRAMES_OFF = 'iframe, frame, fencedframe, object, embed { pointer-events: none !important; }';
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -21,7 +31,7 @@ export class PageUse {
 
   constructor(
     private readonly contents: WebContents,
-    private readonly driver: () => Promise<Pick<PageDriver, 'type' | 'press' | 'quiet'>>,
+    private readonly driver: () => Promise<Pick<PageDriver, 'type' | 'point' | 'press' | 'quiet'>>,
   ) {}
 
   /** Its own letters and presses reach the page the way the owner's do. */
@@ -34,9 +44,9 @@ export class PageUse {
     return this.leading;
   }
 
-  async controls(): Promise<readonly Control[]> {
-    const list = (await this.ask(`list(${this.next})`)) as readonly Control[];
-    const numbers = list.map(({ id }) => Number(id.slice(1)));
+  async controls(): Promise<Listed> {
+    const list = (await this.ask(`list(${this.next})`)) as Listed;
+    const numbers = list.controls.map(({ id }) => Number(id.slice(1)));
     this.next = Math.max(this.next, ...numbers.map((number) => number + 1));
     return list;
   }
@@ -47,30 +57,44 @@ export class PageUse {
   }
 
   /** Null: the field holds the value now. */
-  async fill(id: string, value: string): Promise<StepFault | null> {
+  async fill(id: string, value: string, look: LastLook): Promise<StepFault | null> {
     const said = (await this.ask(`fill(${JSON.stringify(id)}, ${JSON.stringify(value)})`)) as Filling;
     if (said === 'press') {
-      return this.press(id);
+      return this.press(id, look);
     }
     if (said !== 'type') {
       return said === 'done' ? null : said;
     }
-    await this.work(async (driver) => driver.type(value));
+    await this.work(look.going, (driver) => driver.type(value));
     return (await this.ask(`holds(${JSON.stringify(id)}, ${JSON.stringify(value)})`)) === true ? null : 'not-taken';
   }
 
   /** Null: the press reached it. */
-  async press(id: string): Promise<StepFault | null> {
+  async press(id: string, { going, isSame }: LastLook): Promise<StepFault | null> {
     const place = await this.placeOf(id);
     if (typeof place === 'string') {
       return place;
     }
-    this.leading = true;
-    await this.ask(`guard(${JSON.stringify(id)})`);
-    await this.work((driver) => driver.press(place.x, place.y));
-    // A page that the press led elsewhere is gone, and with it who could say so.
-    const reached = await this.ask('pressed()').catch(() => null);
-    return reached === false ? 'missed' : null;
+    const style = await this.contents.insertCSS(FRAMES_OFF, { cssOrigin: 'user' });
+    try {
+      await this.ask('drawn()');
+      await this.ask(`guard(${JSON.stringify(id)})`);
+      // The mouse comes first: many a page changes when it does.
+      await this.work(going, (driver) => driver.point(place.x, place.y));
+      if (!(await isSame())) {
+        await this.ask('pressed()');
+        return 'changed';
+      }
+      await this.work(going, (driver) => {
+        this.leading = true;
+        return driver.press();
+      });
+      // A page that the press led elsewhere is gone, and with it who could say so.
+      const reached = await this.ask('pressed()').catch(() => null);
+      return reached === false ? 'missed' : null;
+    } finally {
+      await this.contents.removeInsertedCSS(style).catch(() => undefined);
+    }
   }
 
   /** Until the page has done what the last step made it do. */
@@ -95,8 +119,10 @@ export class PageUse {
     return 'covered';
   }
 
-  private async work(step: (driver: Pick<PageDriver, 'type' | 'press'>) => Promise<void>): Promise<void> {
+  /** `going` stands right before the step: he can have taken the page while it was prepared. */
+  private async work(going: () => void, step: (driver: Pick<PageDriver, 'type' | 'point' | 'press'>) => Promise<void>): Promise<void> {
     const driver = await this.driver();
+    going();
     this.working = true;
     try {
       await step(driver);

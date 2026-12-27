@@ -48,23 +48,30 @@ A.
 
 1. Two tools: `web_page_open` opens a page and lists its fields and buttons, `web_page_use` fills in fields and presses one button. They exist only in the
    chat with the Assistant, under the switch *Web fetch* and while the **Web** button is on. An address is opened by the rules of `web_fetch`.
-2. Before the first letter a card shows every field of the form, those that stay as they are too, and the button, which is outlined in the page.
-   It is answered with *Deny* or *Allow once*. There is no lasting yes, and *Continue* in the toolbar does not answer it.
-3. After the yes the page is read again. If the page, a field, a value or the button differs, nothing is done and he is asked anew.
-4. A press lands only on the button he saw: if another element comes under the mouse, the press is swallowed.
-5. A field for a password, a code or a payment is never filled in, and what stands in it is not told. Frames and file fields are not touched.
-6. A search goes without a question only where he switched that on in Settings, which is off at first. Code decides what is a search: the form holds
-   dates, numbers, choices and search words alone, it is not posted, and its button says that it searches. Words and numbers of more than four digits must stand in his own
-   messages. Anything unclear is asked.
+2. The card is the truth. Before the first letter it shows every field of the form, those that stay as they are too, the button as the page shows it, and
+   the site the form goes to where that is another one. What a form sends besides stands under *Also sent*: ticks and fields that are not drawn, files, and
+   hidden values that say something to a person; the page's own marks are counted. The button is outlined in the page.
+   What the card cannot show in full is not used: a form with more fields than Drey lists, words that are too long, a value with characters nobody can see.
+   It is answered with *Deny* or *Allow once*, the latter only once the end of a long form was in sight. There is no lasting yes, and *Continue* in the toolbar does not answer it.
+3. After the yes the page is read again. If the page, a field, a value, the button or its site differs, nothing is done. The same is asked before each field
+   and, with the mouse in place, right before the press: then every field must hold what the card said.
+4. A press lands only on the button he saw: if another element comes under the mouse, the press is swallowed. Frames take no press meanwhile.
+5. A field for a password, a code or a payment is never filled in, and what stands in it is not told. Frames and file fields are not touched. A field is named once in a call, and a choice by the words he reads.
+6. A search goes without a question only where he switched that on in Settings, which is off at first. Code decides, by what is certainly a search and never by a list of bad words alone: the form holds
+   dates, numbers, choices and search words only, is not posted, goes to the site of the page and sends nothing ticked, no file and no hidden value that changed;
+   its button shows a known phrase, such as *Show sailings*, in English or German. At most eight fields are filled in, no tick is changed, and no label or choice asks for something of his or costs.
+   Search words and numbers of more than four digits must stand in his own messages, in plain writing. Anything else is asked, and so is the fourth search after one message of his.
 7. Even then there is a question on a site where he may be signed in, in a tab he used himself, and in a chat that read one of his own tabs.
-8. If a press without a question makes the page post a form after all, that request is stopped, and in this tab he is asked from then on.
-9. *Stop*, or his own press or key in the page, ends the work between two steps.
+8. If the page posts a form while Drey works there without a question, or in the seconds until the page is quiet, that request is stopped, and in this tab he is asked from then on. The stop ends when he takes the page.
+9. *Stop*, or his own press or key in the page, ends the work before the next letter or press.
 
 ## Consequences
 
 - The Assistant can look up a price for a date, and send a reservation he approved.
-- What is a password or a payment is told by the kind of the field and its words, in English and German. A field that is named otherwise is shown on the card like any other.
-- A page's script can send more than the form shows, and to another address. The card shows what is typed, not what the page makes of it.
-- With the switch on, a site learns date, number and choice of a search. A script that sends without posting a form is not recognised.
+- What is a password or a payment is told by the kind of the field and its words, mostly in English and German. A field that is named otherwise is shown on the card like any other.
+- A page's script can send more than the form shows, and to another address. The card shows what is typed and what the form holds, not what a script makes of it. The page's own marks can change while the form is filled in.
+- **What still leaks with the switch on:** a page with orders for the model can learn a little from the dates, numbers, choices and the pick and order of his own words, in up to three searches
+  of eight fields for each message of his. That is enough for a short number, not for a text. A script that sends without posting a form is not recognised.
+- Buttons in other languages are asked about.
 - What he typed into the page himself stands on the card but is not told to the model.
 - Extends [ADR-0177](0177-the-assistant-reads-a-page-in-a-tab-of-its-own.md).

@@ -61,9 +61,15 @@ export class PageDriver {
     return this.page.keyboard.insertText(text);
   }
 
-  /** The left button at a place of the page. */
-  press(x: number, y: number): Promise<void> {
-    return this.page.mouse.click(x, y);
+  /** The mouse to a place of the page. */
+  point(x: number, y: number): Promise<void> {
+    return this.page.mouse.move(x, y);
+  }
+
+  /** The left button where the mouse is. */
+  async press(): Promise<void> {
+    await this.page.mouse.down();
+    await this.page.mouse.up();
   }
 
   /** Until the page has asked for nothing new for a moment, but no longer than `most`. */

@@ -14,6 +14,7 @@ function reading(facts: PageFacts[], options: { asked?: boolean; signedIn?: stri
   const used: string[] = [];
   const page = {
     visits: 1,
+    forms: { wasHeld: false, hold: () => undefined },
     contents: { getURL: () => 'https://ferries.example/fares', getTitle: () => 'Norderwiek Ferries', stop: vi.fn() },
     load: vi.fn(async (): Promise<'loaded' | 'late' | { failed: string }> => 'loaded'),
     take: vi.fn(async () => undefined),

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- the spec stands in for the host, which owns the catalog at runtime
+import { i18n } from '../../../shared/i18n';
 import type { ConversationCardContext, DreyPluginApi, RunningTool } from '../../../shared/plugin-api/renderer';
 import type { PageSend, WebTabPage } from '../../../shared/plugin-api/web-tabs';
 import strings from '../strings.en.json';
@@ -7,6 +9,13 @@ import { liveCards, pageCardRenderer } from './page-card';
 
 const waiting: WebTabPage = { site: 'ferries.example', address: 'https://ferries.example/check', title: '<b>x</b>', state: 'waiting', need: { id: 'n1', kind: 'check' } };
 const tool = (page?: WebTabPage, state: RunningTool['state'] = 'running'): RunningTool => ({ id: 'c', name: 'web_fetch', argsJson: '{}', state, ...(page === undefined ? {} : { page }) });
+
+const draw = (send: PageSend): Element => {
+  const api = { i18n } as unknown as DreyPluginApi;
+  const [card] = liveCards({ id: 'a#t1', tools: [tool({ ...waiting, need: { id: 'n1', kind: 'send', send } })] });
+  return pageCardRenderer(api, []).draw(card!, {} as ConversationCardContext).node;
+};
+const textsOf = (node: Element): (string | null)[] => [...node.querySelectorAll('dt, dd')].map((one) => one.textContent);
 
 describe('the card of a page that needs him', () => {
   it('stands only while the running call waits', () => {
@@ -22,11 +31,6 @@ describe('the card of a page that needs him', () => {
   });
 
   it('shows all that would be sent, says that nothing is typed yet, and offers no lasting yes', () => {
-    const api = { i18n: { t: (key: string, args?: Record<string, string>) => (strings as Record<string, string>)[key]?.replace('{value}', args?.['value'] ?? '') } } as unknown as DreyPluginApi;
-    const draw = (send: PageSend): Element => {
-      const [card] = liveCards({ id: 'a#t1', tools: [tool({ ...waiting, need: { id: 'n1', kind: 'send', send } })] });
-      return pageCardRenderer(api, []).draw(card!, {} as ConversationCardContext).node;
-    };
     const fields = [{ label: 'Name', value: '<b>Robin</b>', typed: true }, { label: 'Phone', value: '', typed: false }, { label: 'Adults', value: '2', typed: false }];
     const node = draw({ fields, button: 'Reserve now' });
     expect(node.querySelector('b')?.textContent).toBe('Fill in and send this?');
@@ -35,6 +39,32 @@ describe('the card of a page that needs him', () => {
     expect([...node.querySelectorAll('button')].map((one) => one.textContent)).toEqual(['Deny', 'Allow once']);
     expect(draw({ fields: [], button: 'Choose' }).textContent).toMatch(/^Press this\?ferries\.exampleButtonChooseDeny/);
     expect(draw({ fields, button: null }).querySelector('b')?.textContent).toBe('Fill this in?');
+  });
+
+  it('shows what goes along unseen, another site, and a button that calls itself something else', () => {
+    const also = { named: [{ label: 'Insurance 49 euro', value: '', ticked: true as const }, { label: 'plan', value: 'premium' }], hidden: 3, hiddenChanged: 0 };
+    const fields = [{ label: '', value: '', typed: true }];
+    expect(textsOf(draw({ fields, button: 'Buy now', buttonName: 'Search', to: 'pay.example', also }))).toEqual([
+      'no name', 'is cleared', 'Also sent', 'Insurance 49 euro (ticked) · plan premium · 3 hidden values', 'Button', 'Buy now, but it calls itself Search', 'Goes to', 'pay.example',
+    ]);
+    expect(textsOf(draw({ fields: [], button: '', also: { named: [], hidden: 1, hiddenChanged: 1 } }))).toEqual(['Also sent', '1 hidden value, 1 changed since the page loaded', 'Button', 'no name']);
+  });
+
+  it('is allowed only once its end was in sight', () => {
+    vi.stubGlobal('ResizeObserver', class { constructor(private readonly look: () => void) {} observe(): void { this.look(); } disconnect(): void { /* nothing is watched */ } });
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100);
+    const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(300);
+    const node = draw({ fields: [], button: 'Send' });
+    const allow = node.querySelectorAll('button')[1]!;
+    const list = node.querySelector('dl')!;
+    expect([allow.disabled, allow.title]).toEqual([true, 'Scroll to the end first']);
+    list.scrollTop = 200;
+    list.dispatchEvent(new Event('scroll'));
+    expect([allow.disabled, allow.title]).toEqual([false, '']);
+    height.mockReturnValue(100);
+    expect(draw({ fields: [], button: 'Send' }).querySelectorAll('button')[1]?.disabled).toBe(false);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('hands his press to the main side once', () => {

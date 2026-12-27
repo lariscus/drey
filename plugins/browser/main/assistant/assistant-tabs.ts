@@ -15,8 +15,7 @@ import { UsedSites, type UsedSitesStore } from './used-sites.js';
 
 /** So many tabs of the Assistant's stay open that the owner did not use himself. */
 const KEPT = 3;
-const KEYS = new Set(['rawKeyDown', 'keyDown']);
-const OWNER_INPUT = new Set(['mouseDown', 'touchStart', ...KEYS]);
+const OWNER_INPUT = new Set(['mouseDown', 'touchStart', 'rawKeyDown', 'keyDown']);
 
 export interface AssistantTabsPorts {
   /** Makes the page and its tab in the window; undefined without a window. */
@@ -76,9 +75,7 @@ export class AssistantTabs implements Omit<WebTabReader, 'ownTabs' | 'readOwn'>,
       }
       if (OWNER_INPUT.has(type)) {
         this.used(tab);
-      }
-      if (KEYS.has(type)) {
-        void this.sites.used(contents.getURL(), null);
+        void this.sites.used(contents.getURL(), null); // a sign-in can be one press: a passkey, a kept password
       }
     });
   }

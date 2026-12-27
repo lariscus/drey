@@ -36,19 +36,59 @@ function sendTitle({ fields, button }: PageSend): MessageKey {
   return button === null ? 'assistant.page.fill' : fields.some((field) => field.typed) ? 'assistant.page.send' : 'assistant.page.press';
 }
 
-/** What would be typed, what the form holds besides, and the button. */
-function sendRows(t: Translate, { fields, button }: PageSend): HTMLElement {
+/** "Insurance 49 euro (ticked) · 3 hidden values": what the form sends that is no field to see. */
+function alsoWords(t: Translate, { named, hidden, hiddenChanged }: NonNullable<PageSend['also']>): string {
+  const said = named.map(({ label, value, ticked }) => (ticked === true ? t('assistant.page.ticked', { label: nameOf(t, label) }) : `${nameOf(t, label)} ${value}`));
+  const counted = hidden === 0 ? [] : [t(hiddenChanged === 0 ? 'assistant.page.hidden' : 'assistant.page.hidden_changed', { count: hidden, changed: hiddenChanged })];
+  return [...said, ...counted].join(' · ');
+}
+
+const nameOf = (t: Translate, label: string): string => (label === '' ? t('assistant.page.no_name') : label);
+
+function valueOf(t: Translate, { value, typed }: PageSend['fields'][number]): string {
+  return typed ? value || t('assistant.page.cleared') : value === '' ? t('assistant.page.stays_empty') : t('assistant.page.stays', { value });
+}
+
+/** What would be typed, what the form holds and sends besides, the button, and where it goes. */
+function sendRows(t: Translate, { fields, button, buttonName, also, to }: PageSend): HTMLElement {
   const list = el('dl', 'page-send');
   const row = (label: string, value: string, given: boolean): void => {
     list.append(el('dt', '', label), el('dd', given ? 'page-send-given' : '', value));
   };
-  for (const { label, value, typed } of fields) {
-    row(label, typed && value !== '' ? value : value === '' ? t('assistant.page.stays_empty') : t('assistant.page.stays', { value }), typed && value !== '');
+  for (const field of fields) {
+    row(nameOf(t, field.label), valueOf(t, field), field.typed);
+  }
+  if (also !== undefined) {
+    row(t('assistant.page.also'), alsoWords(t, also), also.named.length > 0);
   }
   if (button !== null) {
-    row(t('assistant.page.button'), button, true);
+    row(t('assistant.page.button'), buttonName === undefined ? nameOf(t, button) : t('assistant.page.button_named', { button, name: buttonName }), true);
+  }
+  if (to !== undefined) {
+    row(t('assistant.page.goes_to'), to, true);
   }
   return list;
+}
+
+/** A form longer than the card is allowed only once its end was in sight. */
+function onlyOnceSeen(t: Translate, list: HTMLElement, allow: HTMLButtonElement): void {
+  if (typeof ResizeObserver === 'undefined') {
+    return;
+  }
+  allow.disabled = true;
+  allow.title = t('assistant.page.see_all');
+  const look = (): void => {
+    if (list.clientHeight === 0 || list.scrollTop + list.clientHeight < list.scrollHeight - 1) {
+      return;
+    }
+    seen.disconnect();
+    list.removeEventListener('scroll', look);
+    allow.disabled = false;
+    allow.title = '';
+  };
+  const seen = new ResizeObserver(look);
+  seen.observe(list);
+  list.addEventListener('scroll', look);
 }
 
 function bodyOf(t: Translate, { kind, send }: PageCardData): readonly HTMLElement[] {
@@ -85,7 +125,12 @@ export function pageCardRenderer(api: Pick<DreyPluginApi, 'i18n' | 'backend'>, t
       return button;
     });
     actions.append(...buttons);
-    box.append(title, ...bodyOf(t, data), actions);
+    const body = bodyOf(t, data);
+    box.append(title, ...body, actions);
+    if (data.send !== undefined) {
+      body[0]!.tabIndex = 0; // the arrow keys scroll it
+      onlyOnceSeen(t, body[0]!, buttons[1]!);
+    }
     return { node: box };
   };
   return { id: PAGE_RENDERER, targets, draw };

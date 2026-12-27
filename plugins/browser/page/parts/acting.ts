@@ -8,6 +8,7 @@ import { controlOf, isTicked, kindOf, labelOfOption, optionsOf, shownPart, textI
 import { Outline } from './outline.js';
 
 const PRESSES = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'] as const;
+const DRAWN_MS = 200;
 const isOff = (element: Element): boolean => matches(element, ':disabled, [aria-disabled="true" i], [readonly]');
 
 function put(element: Element, name: 'value' | 'selectedIndex', value: string | number): void {
@@ -20,13 +21,12 @@ function put(element: Element, name: 'value' | 'selectedIndex', value: string | 
 
 function choose(element: Element, value: string): Filling {
   const wanted = collapsed(value).toLowerCase();
-  const options = optionsOf(element);
-  const at = options.findIndex((option) => labelOfOption(option).toLowerCase() === wanted);
-  const index = at >= 0 ? at : options.findIndex((option) => option.value.toLowerCase() === wanted);
-  if (index < 0 || matches(options[index]!, ':disabled')) {
+  // By what he reads, never by a value behind it; of two that read the same nobody knows which is meant.
+  const fits = optionsOf(element).filter((option) => labelOfOption(option).toLowerCase() === wanted);
+  if (fits.length !== 1 || matches(fits[0]!, ':disabled')) {
     return 'no-option';
   }
-  put(element, 'selectedIndex', index);
+  put(element, 'selectedIndex', optionsOf(element).indexOf(fits[0]!));
   return 'done';
 }
 
@@ -43,7 +43,7 @@ export function fill(id: string, value: string): Filling {
     return choose(element, value);
   }
   if (kind === 'tick') {
-    return isTicked(element) === (value === 'yes') ? 'done' : 'press';
+    return value !== 'yes' && value !== 'no' ? 'bad-value' : isTicked(element) === (value === 'yes') ? 'done' : 'press';
   }
   if (kind === 'date' || kind === 'number' || matches(element, 'input[type=color i]')) {
     put(element, 'value', value);
@@ -144,6 +144,13 @@ export function pressed(): boolean | null {
   held.guard = null;
   return hit;
 }
+
+/** Once the page was drawn anew, so that a change of style holds for the mouse; a page out of sight draws nothing. */
+export const drawn = (): Promise<void> =>
+  new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    setTimeout(resolve, DRAWN_MS);
+  });
 
 /** Outlines the button that would be pressed; null takes the outline away. */
 export function mark(id: string | null): void {

@@ -1,6 +1,6 @@
 /**
- * On which sites the owner did something himself in the Assistant's tabs, so that he may be signed in there: he typed in
- * one, or pressed Continue at a card. No program can tell a sign-in from another visit for sure, so both count, and he is
+ * On which sites the owner did something himself in the Assistant's tabs, so that he may be signed in there: he typed or
+ * pressed in one, or pressed Continue at a card. No program can tell a sign-in from another visit for sure, so both count, and he is
  * asked once too often rather than once too little. What is asked for holds for one conversation, until Drey ends.
  *
  * A sign-in at `login.ferries.example` often holds for `www.ferries.example` too. Which names belong together say the

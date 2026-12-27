@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { controlsWords, didWords, useOf, wroteHimself } from './page-tools';
+import { controlsWords, didWords, useOf } from './page-tools';
 
 describe('a call that works with a page', () => {
   it('is read as fields with values and one button', () => {
@@ -27,12 +27,5 @@ describe('what the model hears', () => {
     const long = controlsWords(Array.from({ length: 300 }, (_, index) => ({ id: `c${index}`, kind: 'button' as const, label: 'A long label of a button' })));
     expect(long.length).toBeLessThan(6200);
     expect(long).toMatch(/the page has more\)$/);
-  });
-});
-
-describe('the owner’s own words', () => {
-  it('are those of his messages, whole and in any order', () => {
-    const his = wroteHimself(['Is there a ferry to Norderwiek?', 'With bicycles.']);
-    expect([his('norderwiek ferry'), his('ferry Norderwiek bicycles'), his('ferr'), his('ferry account 4711')]).toEqual([true, true, false, false]);
   });
 });

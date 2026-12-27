@@ -70,7 +70,10 @@ const FAULTS: Readonly<Record<PageFault, string>> = {
   'no-option': 'it has no such choice.',
   'bad-value': 'it does not take this value.',
   'not-taken': 'the page changed what was typed.',
-  changed: 'the page changed while the owner was asked, so what he allowed is not there any more. Call again with what the page shows now, and he is asked anew.',
+  changed: 'the page changed meanwhile, so what was decided is not there any more. Call again with what the page shows now.',
+  twice: 'the call names it twice, or two choices of which only one can be on. Name each once.',
+  unseen: 'the value holds characters nobody can see, or a line break where one line fits. Write it without them.',
+  'too-long': 'the form is too long to be shown to the owner in full, so it is not used. Say so in the answer.',
   held: 'the press would have sent a form, so it was stopped, and the page was loaded anew. If you try it again, the owner is asked first.',
   taken: 'the owner used the page himself then.',
 };
@@ -112,12 +115,4 @@ export function controlsWords(controls: readonly PageControl[]): string {
     lines.push(line);
   }
   return lines.length === 0 ? '' : `Its fields and buttons, for ${WEB_PAGE_USE_TOOL_NAME}:\n${lines.join('\n')}`;
-}
-
-const wordsOf = (text: string): readonly string[] => text.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-
-/** Whether the owner wrote every word of a text himself, in the messages of this conversation. */
-export function wroteHimself(typed: readonly string[]): (text: string) => boolean {
-  const his = new Set(typed.flatMap(wordsOf));
-  return (text) => wordsOf(text).every((word) => his.has(word));
 }

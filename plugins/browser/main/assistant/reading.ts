@@ -71,6 +71,7 @@ export class Reading {
   takeOver(): void {
     if (this.open === null) {
       this.taken.abort(new Taken());
+      this.page.forms.hold(false); // what he sends himself goes out
     }
   }
 
@@ -200,7 +201,7 @@ export class Reading {
       return need;
     }
     const page = { kind: 'page' as const, ...(await this.page.html()) };
-    return this.order.controls === true ? { ...page, controls: (await this.page.use.controls()).map(shownControl) } : page;
+    return this.order.controls === true ? { ...page, controls: (await this.page.use.controls()).controls.map(shownControl) } : page;
   }
 
   private async mayUse(address: string, awaited?: string): Promise<WebTabAnswer> {

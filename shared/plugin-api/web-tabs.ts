@@ -61,8 +61,14 @@ export type WebTabNeedKind = 'check' | 'sign-in' | 'refused' | 'taken' | 'asked'
 export interface PageSend {
   /** Every field of the form. `typed`: the Assistant fills it in; else `value` is what stands there now, '' for nothing. */
   readonly fields: readonly { readonly label: string; readonly value: string; readonly typed: boolean }[];
-  /** The button that would be pressed. */
+  /** The button that would be pressed, as the page shows it. */
   readonly button: string | null;
+  /** What the button calls itself, where it shows something else. */
+  readonly buttonName?: string;
+  /** Where the form goes, when that is not the site of the page. */
+  readonly to?: string;
+  /** What the form sends besides those fields. `ticked`: a box; else `value` is what is sent. `hidden`: values that say nothing to a person. */
+  readonly also?: { readonly named: readonly { readonly label: string; readonly value: string; readonly ticked?: true }[]; readonly hidden: number; readonly hiddenChanged: number };
 }
 
 /** A field or button of a page, as a model sees it. What stands in a field for text is not told. */
@@ -76,18 +82,25 @@ export interface PageControl {
   readonly off?: true;
 }
 
+export interface UnaskedSearches {
+  /** Whether the owner wrote these words himself. */
+  own(words: string): boolean;
+  /** Takes one of the few that his message allows; false: they are used up. */
+  take(): boolean;
+}
+
 export interface WebTabUse {
   readonly fill: readonly { readonly control: string; readonly value: string }[];
   readonly press: string | null;
-  /** Whether a search may go out unasked with these words in its field; null: the owner is asked about everything. */
-  readonly free: ((words: string) => boolean) | null;
+  /** Whether a search may go out unasked; null: the owner is asked about everything. */
+  readonly free: UnaskedSearches | null;
 }
 
 /** Why something was not done. */
 export type PageFault =
   | 'nothing' | 'no-control' | 'no-field' | 'no-button' | 'secret' | 'off'
   | 'gone' | 'covered' | 'missed' | 'no-option' | 'bad-value' | 'not-taken'
-  | 'changed' | 'held' | 'taken';
+  | 'changed' | 'held' | 'taken' | 'twice' | 'unseen' | 'too-long';
 
 /** What was done in a page, in the order it was. */
 export interface PageDid {

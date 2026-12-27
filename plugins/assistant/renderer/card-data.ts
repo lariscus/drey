@@ -79,7 +79,11 @@ const isAnswer = (value: unknown): value is ChatAnswerMeta =>
   isObject(value) && isString(value['q']) && Array.isArray(value['ticks']) && value['ticks'].every(isIndex) && (value['own'] === undefined || isString(value['own']));
 const NEEDS = new Set(['check', 'sign-in', 'refused', 'taken', 'asked', 'signed-in', 'send']);
 const isField = (value: unknown): value is PageSend['fields'][number] => isObject(value) && isString(value['label']) && isString(value['value']) && typeof value['typed'] === 'boolean';
-const isSend = (value: unknown): value is PageSend => isObject(value) && listOf(value['fields'], isField) && (value['button'] === null || isString(value['button']));
+const isAlso = (value: unknown): value is PageSend['also'] =>
+  value === undefined || (isObject(value) && listOf(value['named'], (one): one is { label: string; value: string } => isObject(one) && isString(one['label']) && isString(one['value'])) && typeof value['hidden'] === 'number' && typeof value['hiddenChanged'] === 'number');
+const isTextOrNone = (value: unknown): boolean => value === undefined || isString(value);
+const isSend = (value: unknown): value is PageSend =>
+  isObject(value) && listOf(value['fields'], isField) && (value['button'] === null || isString(value['button'])) && isTextOrNone(value['buttonName']) && isTextOrNone(value['to']) && isAlso(value['also']);
 const CARD_STATES = new Set(['open', 'answered', 'closed']);
 
 /** Each renderer's check: the data as its shape, or null where it is not. */
