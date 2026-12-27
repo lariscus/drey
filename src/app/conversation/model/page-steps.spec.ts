@@ -4,6 +4,7 @@ import { createI18n, loadCatalog } from '../../../../shared/i18n';
 import type { WebTabPage } from '../../../../shared/plugin-api/web-tabs';
 import { applyToolStep } from './streaming';
 import { ChatMessages, turnMessages } from './turn-messages';
+import { OWN_TABS_SOURCE } from '../../../../shared/web-tab-tools';
 
 const i18n = createI18n({ locale: 'en', catalog: loadCatalog('en') });
 const t = i18n.t.bind(i18n);
@@ -62,5 +63,16 @@ describe('the rows of a page read in a tab', () => {
     expect(message?.steps?.tools.map((tool) => [tool.name, tool.result])).toEqual([['Fetched', 'no text without scripts'], ['Opened in a tab', undefined], ['Read in the tab', '38 lines']]);
     const source = message?.cards?.find((card) => card.icon === 'globe');
     expect(source).toMatchObject({ line: true, title: expect.stringMatching(/^Ferries --> <!-- x · read Dec 26, 2026, \d\d:32$/) });
+  });
+});
+
+describe('a chat that read one of the owner’s own tabs', () => {
+  const messages = new ChatMessages(t, undefined);
+  const view = (readForeign?: readonly string[]) => ({ frontmatter: { readForeign }, turns: [{ role: 'user', text: 'Hi', at: null, meta: {}, attachments: [], tool: [], context: [], contextStatus: null, start: 0 }] }) as never;
+
+  it('asks for whole addresses, by its record and already while the turn that reads runs', () => {
+    expect([view([OWN_TABS_SOURCE]), view(['example.org']), view()].map((one) => messages.of('a', one)[0]!.fullAddresses)).toEqual([true, undefined, undefined]);
+    const live = (name: string) => messages.live('a', null, { question: null, streaming: { taskId: 'x', text: '', reasoning: '', tools: [{ id: '1', name, argsJson: '{}', state: 'done' }] } })[0]!.fullAddresses;
+    expect([live('web_tab_read'), live('web_tabs_list'), live('web_fetch')]).toEqual([true, true, undefined]);
   });
 });

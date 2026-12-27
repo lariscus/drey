@@ -942,6 +942,8 @@ export interface ConversationMessage {
   readonly at?: string;
   /** Plain Markdown text. */
   readonly text: string;
+  /** SDK 1.246: the chat read one of the owner's own web tabs, so every link in its thread is drawn with its whole address. */
+  readonly fullAddresses?: boolean;
   /** Who speaks when it is not the target itself (a relay's persona). */
   readonly author?: string;
   /** A chip under the author, e.g. "via Mission Control". */

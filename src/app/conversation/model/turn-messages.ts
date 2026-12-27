@@ -10,6 +10,7 @@ import {
 } from '../../../../shared/conversation';
 import type { ManifestView } from '../../../../shared/llm';
 import type { ConversationCard, ConversationMessage, ConversationMessageAction, ConversationUsage } from '../../../../shared/plugin-api/renderer';
+import { OWN_TABS_SOURCE, readsOwnTabs } from '../../../../shared/web-tab-tools';
 import type { Translate } from '../host';
 import { changedNoteCards } from './changed-notes';
 import { cardsOf, liveCardsOf, type CardsHook, type DrawnCards, type LiveCardsHook } from './turn-cards';
@@ -208,6 +209,7 @@ function liveMessages(t: Translate, ids: string, next: number, running: RunningT
       ...(streaming.reasoning !== '' ? { thought: streaming.reasoning } : {}),
       ...(steps !== null ? { steps } : {}),
       ...(cards.length > 0 ? { cards } : {}),
+      ...(streaming.tools.some(({ name }) => readsOwnTabs(name)) ? { fullAddresses: true } : {}),
     });
   }
   return out;
@@ -243,7 +245,9 @@ export class ChatMessages {
       return [];
     }
     if (this.made === null || this.made.chat !== chat || this.made.view !== view) {
-      this.made = { chat, view, messages: turnMessages(this.t, { chat: chat ?? NEW_CHAT, ids: this.idsOf(chat) }, view, this.hook) };
+      const messages = turnMessages(this.t, { chat: chat ?? NEW_CHAT, ids: this.idsOf(chat) }, view, this.hook);
+      const readTabs = view.frontmatter.readForeign?.includes(OWN_TABS_SOURCE) === true;
+      this.made = { chat, view, messages: readTabs ? messages.map((message) => ({ ...message, fullAddresses: true })) : messages };
     }
     return this.made.messages;
   }

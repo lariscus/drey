@@ -13,6 +13,7 @@
  * or a bare one — is a link of the same colour that opens the browser
  * (`links.openExternal`, req-808).
  */
+import { visibleLine } from '../../../../shared/visible-text';
 import type { DreyPluginApi, InlineSegment } from '../../../../shared/plugin-api/renderer';
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -157,6 +158,9 @@ function webLinkNode(api: DreyPluginApi, link: { readonly label: string; readonl
   const button = el('button', 'chat-link chat-link-web');
   button.type = 'button';
   button.textContent = link.label;
+  if (link.label !== link.url) {
+    button.dataset['address'] = visibleLine(link.url); // drawn behind the label where the thread asks for it (conversation-host.css)
+  }
   button.title = api.i18n.t('conversation.link.external', { url: link.url });
   button.addEventListener('click', () => {
     void api.links.openExternal(link.url);

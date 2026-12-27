@@ -110,6 +110,12 @@
   cursor: pointer;
 }
 
+/* A link can carry what the chat read; its label would hide that. */
+.assistant-thread .is-full-addresses .chat-link-web[data-address]::after {
+  content: ' (' attr(data-address) ')';
+  overflow-wrap: anywhere;
+}
+
 .assistant-thread .chat-link:hover {
   color: var(--accent-hover);
   text-decoration: underline;
