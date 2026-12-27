@@ -197,6 +197,7 @@ describe('his own press, key or scroll', () => {
     const done = use(releaseFor(), { press: 'c1' });
     await vi.waitFor(() => expect(kinds()).toEqual(['send']));
     work.goOn('1');
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(steps).toEqual([]);
     work.stop('1');
     expect(await done).toMatchObject({ kind: 'stopped', did: { filled: [] } });

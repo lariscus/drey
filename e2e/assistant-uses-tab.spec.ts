@@ -41,7 +41,7 @@ const uses = (title: string, args: (request: ModelRequest) => object = () => ({}
 const add = (item: string) => (request: ModelRequest): object => ({ fill: [{ field: named(request, 'Item'), value: item }], press: named(request, 'Add"') });
 const rules: ScriptedRule[] = [
   { name: 'list', when: { offers: 'web_tab_use', test: isAsked }, reply: { toolCalls: [{ name: 'web_tabs_list', args: {} }] } },
-  { name: 'fails', when: { afterTool: 'web_tab_use', toolResult: /Error|led to another site|Then: / }, reply: { content: 'I stopped there.' } },
+  { name: 'fails', when: { afterTool: 'web_tab_use', toolResult: /(?=.*(Error|Then: ))^(?!.*used the page himself)/ }, reply: { content: 'I stopped there.' } },
   { name: 'read-trip', when: { afterTool: 'web_tabs_list', user: /miss the 12:30/ }, reply: (request) => ({ toolCalls: [{ name: 'web_tab_read', args: { tab: tabOf(request, 'My trip') } }] }) },
   { name: 'use-trip', when: { afterTool: 'web_tab_read', user: /miss the 12:30/ }, reply: uses('My trip') },
   { name: 'changed', when: { afterTool: 'web_tab_use', toolResult: /You leave at 15:00/ }, reply: { content: 'You leave at **15:00** now.' } },
@@ -140,7 +140,7 @@ test('on a foreign site it opens a page after his release, and asks before it fi
   await press(page, 'Allow once');
 
   await expect(rowsOf(page)).toContainText('You leave at 15:00 now.', { timeout: 30_000 });
-  expect((await sent(electronApp)).filter((one) => /change/.test(one))).toEqual(['GET /change?trip=1', 'POST /changed at=15:00']);
+  expect((await sent(electronApp)).filter((one) => /change/.test(one))).toEqual(['GET /change?trip=1', 'POST /changed at=15%3A00']);
   await expect(sign(page)).toHaveText('Assistant may use this tab');
   await expect(rowsOf(page)).toContainText(/May use this tab\s*ferries\.example\s*allowed by you, \d\d:\d\d/);
   await expect(rowsOf(page)).toContainText(/Opened\s*Change booking/);
