@@ -122,6 +122,7 @@
  * 1.251 (ADR-0182): `api.conversations.registerDictation` (`DictationSource`): a plugin's recognition behind the microphone of the message field. `ToastRequest.icon`: a quiet icon instead of the check.
  * 1.252 (ADR-0186): a model looks at pictures: `MainChatOptions.vaultToolsPictures` adds `vault_look` to a call, `ctx.llm.picturesFor` gives picture files as they may go to a model, `TranscriptTool.pictures` shows them under a step, and `AttachmentRefusal` has `blind`, a model that sees none.
  * 1.254 (ADR-0185): `ConversationScreen.talk` (`ScreenTalk`): a plugin holds a spoken conversation in the message field: it turns the microphone on and off, sends what stands there, and hears whether the chat rests, works or waits for the user. `ConversationCard.asks`: a card a renderer draws waits for his answer.
+ * 1.256: `TerminalOptions.onFileLink` (`TerminalFileLink`): a file and line named in a terminal's output is a link.
  * 1.257 (ADR-0141): `MainChatOptions.vaultToolsWorkedIn` names the vault a call worked in, for the caller's record. `ctx.vault.judgeRead` takes `of`: a name or a folder is judged where the caller holds no text of one file.
  */
 export const PLUGIN_API_VERSION = { major: 1, minor: 257 } as const;

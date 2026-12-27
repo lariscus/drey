@@ -80,6 +80,8 @@ describe('a project whose sides are called the same in the code', () => {
     expect(middle.map(({ label, folder }) => [label, folder])).toEqual([['pickDaily', 'picking rules']]);
     expect(left.map(({ name, label, folder }) => [name, label, folder]).sort()).toEqual([['plugin', 'main side', 'main side'], ['plugin', 'window side', 'window side']]);
     await expect(looksOver(sides).search('r', 'main s')).resolves.toEqual([{ id: 'plugin/main/index.ts::plugin', name: 'main side', file: 'plugin/main/index.ts' }]);
+    // Accents aside, as Search compares.
+    await expect(looksOver(sides).search('r', 'máin s')).resolves.toHaveLength(1);
   });
 
   it('takes the one of two that a planned connection names by its file', async () => {

@@ -10,6 +10,7 @@ import type {
 } from '../../../shared/plugin-api/renderer';
 import { TERMINAL_HOST_ATTRIBUTE, terminalKeyAction } from '../../../shared/terminal/keys';
 import { terminalSearchColours, terminalTheme, type TerminalThemeColours } from '../../../shared/terminal/theme';
+import { fileLinkProvider } from './file-link-provider';
 import { TerminalClipboard } from './terminal-clipboard';
 import { TerminalLinks, type LinkDeps } from './terminal-links';
 import { TerminalSearch } from './terminal-search';
@@ -79,6 +80,11 @@ export function createXtermTerminal(element: HTMLElement, options: TerminalOptio
   term.loadAddon(new Unicode11Addon());
   term.unicode.activeVersion = '11';
   term.loadAddon(links.addresses);
+  // After the addresses: where both would take the same text, the address wins.
+  const files = options.onFileLink;
+  if (files !== undefined) {
+    term.registerLinkProvider(fileLinkProvider(term, files));
+  }
   term.open(element);
   try {
     const webgl = new WebglAddon();

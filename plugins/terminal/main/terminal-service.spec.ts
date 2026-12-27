@@ -98,7 +98,7 @@ describe('TerminalService', () => {
 
   it('spawns the profile in the checked folder with the scrubbed environment', async () => {
     const { service, host } = setup();
-    await expect(service.spawn(spawnPayload, 1)).resolves.toEqual({ sessionId: 's1', title: 'cmd', pid: 99 });
+    await expect(service.spawn(spawnPayload, 1)).resolves.toEqual({ sessionId: 's1', title: 'cmd', pid: 99, cwd: VAULT });
     expect(host.spawnRequests[0]).toMatchObject({ sessionId: 's1', cwd: VAULT, env: { Path: 'C:\\Windows' }, args: [] });
     expect(host.spawnRequests[0].file).toMatch(/cmd\.exe$/i);
   });

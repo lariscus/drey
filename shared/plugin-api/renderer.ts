@@ -224,6 +224,7 @@ export type {
 export type { BoardCard, BoardCardDrag, BoardDrop, BoardHandle, BoardLane, BoardOptions, BoardSort } from './board';
 export type {
   TerminalAppearance,
+  TerminalFileLink,
   TerminalHandle,
   TerminalOptions,
   TerminalPaste,

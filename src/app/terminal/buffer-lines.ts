@@ -50,6 +50,25 @@ export function* linesUp(buffer: IBuffer, moved: () => number): Generator<Logica
   }
 }
 
+/** The line as the program wrote it that `row` belongs to; null outside the buffer. */
+export function lineAt(buffer: IBuffer, row: number): LogicalLine | null {
+  if (buffer.getLine(row) === undefined) {
+    return null;
+  }
+  let first = row;
+  while (first > 0 && buffer.getLine(first)!.isWrapped) {
+    first -= 1;
+  }
+  const lines = [buffer.getLine(first)!];
+  for (let next = buffer.getLine(first + lines.length); next?.isWrapped === true; next = buffer.getLine(first + lines.length)) {
+    lines.push(next);
+  }
+  const parts = lines.map((line, at) => rowText(line, lines[at + 1]));
+  let at = 0;
+  const starts = parts.map((part) => (at += part.length) - part.length);
+  return { row: first, text: parts.join(''), starts };
+}
+
 function rowText(line: IBufferLine, below: IBufferLine | undefined): string {
   const text = line.translateToString(below === undefined);
   // A wide character that did not fit leaves an empty cell at the end of the row; the program wrote no space there.

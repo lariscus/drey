@@ -5,6 +5,8 @@
  * the specs share these.
  */
 
+import { foldText } from '../../../shared/section-search';
+
 /** One expandable entry under a category: a part of that page. */
 export interface SettingsSection {
   /** Matches the page's `data-settings-section` anchor element. */
@@ -42,7 +44,7 @@ export interface SettingsSearchSource {
 
 /**
  * Filters the settings of every page: all words of the query must occur in
- * the entry's label, description or key (case-insensitive). A page itself
+ * the entry's label, description or key (as Search compares text: case and accents aside). A page itself
  * is searchable by its label, hint, description and extra words. Order: the pages' own
  * order, a page's own entry first.
  */
@@ -50,7 +52,7 @@ export function searchSettings(
   sources: readonly SettingsSearchSource[],
   query: string,
 ): SettingsSearchHit[] {
-  const wanted = query.toLowerCase().split(/\s+/).filter((word) => word !== '');
+  const wanted = foldText(query).split(/\s+/).filter((word) => word !== '');
   if (wanted.length === 0) {
     return [];
   }
@@ -64,7 +66,7 @@ export function searchSettings(
     const entries = [own, ...(source.entries ?? [])];
     for (const entry of entries) {
       const words = entry === own ? (source.words ?? '') : '';
-      const haystack = `${entry.label} ${entry.description ?? ''} ${entry.key} ${words}`.toLowerCase();
+      const haystack = foldText(`${entry.label} ${entry.description ?? ''} ${entry.key} ${words}`);
       if (wanted.every((word) => haystack.includes(word))) {
         hits.push({
           categoryId: source.id,

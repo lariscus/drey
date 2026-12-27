@@ -7,12 +7,18 @@
  * candidate sets are a vault's file list and a few dozen commands.
  */
 
+import { foldText, foldWithPositions } from '../../../shared/section-search';
+
 const WORD_BREAK = /[\s/\\._-]/;
 
 /** The match score of `query` in `text` (higher is better), or null when it does not match. */
 export function fuzzyScore(query: string, text: string): number | null {
-  const q = query.toLowerCase();
-  const t = text.toLowerCase();
+  const q = foldText(query);
+  const folded = foldWithPositions(text);
+  const t = folded.text;
+  /** The character of `text` behind one of `t`: folding can leave fewer. */
+  const written = (at: number): string => text.charAt(folded.original(at, at + 1)[0]);
+  const isCapital = (char: string): boolean => char !== char.toLowerCase();
   if (q === '') {
     return 0;
   }
@@ -33,7 +39,7 @@ export function fuzzyScore(query: string, text: string): number | null {
     }
     if (found === 0 || WORD_BREAK.test(t[found - 1])) {
       score += 8;
-    } else if (text[found] !== t[found] && text[found - 1] === t[found - 1]) {
+    } else if (isCapital(written(found)) && !isCapital(written(found - 1))) {
       // A capital inside a camelCase word starts a word too.
       score += 6;
     }
