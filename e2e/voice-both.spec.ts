@@ -48,7 +48,6 @@ test.afterAll(async () => {
   await new Promise<void>((resolve) => void server.close(() => resolve()));
   await hosts.stop();
 });
-test.beforeEach(() => test.skip(process.platform !== 'win32', 'the voice for both languages is for Windows'));
 
 /** Both modes of what the approved pictures show. */
 async function shoot(page: Page, name: string, part: Page | Locator = page): Promise<void> {
