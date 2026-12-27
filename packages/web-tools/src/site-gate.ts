@@ -1,9 +1,12 @@
 import { isIP } from 'node:net';
+import { networkInterfaces } from 'node:os';
 import type { SitePass, SiteRuling } from '../../../shared/plugin-api/web-tabs';
-import { checkAddress, defaultLookup, type AddressLookup } from './address-guard';
+import { checkAddress, defaultLookup, ownNetworks, type AddressLookup } from './address-guard';
 
 export interface SiteGateDeps {
   readonly lookup?: AddressLookup;
+  /** This computer's addresses, read at each check: it changes its network while Drey runs. */
+  readonly interfaces?: typeof networkInterfaces;
   /** The addresses of a site a test serves itself; null for every other one. A shipped Drey has none (`electron/web-tabs/`). */
   readonly testSite?: (url: URL) => readonly string[] | null;
 }
@@ -16,9 +19,11 @@ const WEB = /^(https?|wss?):$/;
  */
 export class SiteGate {
   private readonly lookup: AddressLookup;
+  private readonly interfaces: typeof networkInterfaces;
 
   constructor(private readonly deps: SiteGateDeps = {}) {
     this.lookup = deps.lookup ?? defaultLookup;
+    this.interfaces = deps.interfaces ?? networkInterfaces;
   }
 
   async check(address: string): Promise<SiteRuling> {
@@ -31,7 +36,7 @@ export class SiteGate {
       return { pass: pass(url, testSite) };
     }
     try {
-      const checked = await checkAddress(url, this.lookup);
+      const checked = await checkAddress(url, this.lookup, ownNetworks(this.interfaces()));
       if ('refused' in checked) {
         return { refused: checked.refused, why: checked.local ? 'local' : 'no-address' };
       }

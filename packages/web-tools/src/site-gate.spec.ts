@@ -1,3 +1,4 @@
+import type { NetworkInterfaceInfo, networkInterfaces } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 import { SiteGate } from './site-gate';
 
@@ -34,6 +35,26 @@ describe('SiteGate', () => {
 
   it.each(['file:///C:/notes.md', 'javascript:alert(1)', 'about:blank', 'not an address', ''])('refuses %s: no web address', async (address) => {
     expect(await new SiteGate({ lookup: to('93.184.216.34') }).check(address)).toMatchObject({ why: 'no-web-address' });
+  });
+
+  it('refuses what is of this computer although its address is public, and the network beside it', async () => {
+    let interfaces = {} as ReturnType<typeof networkInterfaces>;
+    const own = (address: string, family: 'IPv4' | 'IPv6', cidr: string | null) => ({ address, family, cidr, netmask: '', mac: '', internal: false, scopeid: 0 }) as NetworkInterfaceInfo;
+    const lookup = vi.fn(to('2a02:db8:1:2::77'));
+    const gate = new SiteGate({ lookup, interfaces: () => interfaces });
+    const why = async (address: string): Promise<string> => {
+      const ruling = await gate.check(address);
+      return 'refused' in ruling ? ruling.why : 'open';
+    };
+    expect(await why('http://[2a02:db8:1:2::5]:4200/')).toBe('open');
+    // Read at each check: a computer changes its network while Drey runs. Windows names a changing address with /128.
+    interfaces = { loopback: [own('127.0.0.1', 'IPv4', '127.0.0.1/8'), own('::1', 'IPv6', '::1/128')], lan: [own('fe80::1', 'IPv6', 'fe80::1/64')], home: [own('2a02:db8:1:2::5', 'IPv6', '2a02:db8:1:2::5/128'), own('93.184.216.34', 'IPv4', '93.184.216.34/29')], odd: [own('198.51.100.9', 'IPv4', null)], none: undefined };
+    for (const address of ['http://[2a02:db8:1:2::5]:4200/', 'http://[2a02:db8:1:2:aaaa::1]/', 'http://93.184.216.34/', 'http://93.184.216.33/', 'http://[::ffff:93.184.216.34]/', 'http://198.51.100.9/', 'https://home.example/']) {
+      expect(await why(address), address).toBe('local');
+    }
+    for (const address of ['http://[2a02:db8:1:3::5]/', 'http://93.184.216.50/', 'http://198.51.100.10/']) {
+      expect(await why(address), address).toBe('open');
+    }
   });
 
   it('says so when the name has no address, and never lets it through', async () => {
