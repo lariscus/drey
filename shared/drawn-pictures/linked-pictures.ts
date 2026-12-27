@@ -1,20 +1,24 @@
+import { frontmatterEnd } from '../frontmatter-end';
 import { recordsForeign } from '../foreign-record';
-import { imagesOf } from '../link-syntax';
-import { remoteAddress } from './address';
 import { Effort, htmlPictures, TooMuch } from './html-pictures';
+import { imageMarks } from './image-marks';
 import { loadsOf, type NoteLoads } from './loads';
 
 /** `after` without what a note must not load; `refused`: it cannot be had without, and why, for the model. */
 export type LinkedPictures = { readonly text: string } | { readonly refused: string };
 
-const DIAGRAM = 'a Mermaid diagram in it loads something from the web (a node with img, a picture tag, or a style with an address), and the note would ask that site whenever it is opened. Write the diagram without it.';
+const LOADS = 'a Mermaid diagram in it would load something from the web (a node with img, a picture tag, or a style with an address), and the note would ask that site whenever it is opened.';
+const DIAGRAM = `${LOADS} Write the diagram without it.`;
+/** The note has diagrams that load something: none of this may read as a wish to take that out. */
+const HIS_DIAGRAM = `${LOADS} Leave what this diagram loads as it is, and add nothing that loads from the web.`;
 const PICTURE = 'it holds a picture of the web that could not be turned into a plain link, and the note would ask that site whenever it is opened. Write the address as a link, [words](address), without an exclamation mark or a tag.';
 
 /** Without one of these a text loads nothing. */
 const MAY_LOAD = /!\[|<[a-z]|mermaid/i;
 
 /** What one question may cost, in characters looked at beside those of the note itself, and how many places are tried one after the other. */
-const EFFORT = 12_000_000;
+const EFFORT = 3_000_000;
+const READINGS = 12;
 const MOST_TRIES = 64;
 
 interface Change {
@@ -33,12 +37,14 @@ export function linkedPictures(before: string, after: string): LinkedPictures {
     return { text: after };
   }
   try {
-    const news = newLoads(before, new Effort(EFFORT + 4 * (before.length + after.length)));
+    const effort = new Effort(EFFORT + READINGS * (before.length + after.length));
+    const had = loadsOf(before, effort);
+    const news = newLoads(before, had, effort);
     const { pictures, diagrams } = news(after);
     if (diagrams.length > 0) {
-      return { refused: DIAGRAM };
+      return { refused: had.diagrams.length > 0 ? HIS_DIAGRAM : DIAGRAM };
     }
-    return pictures.length === 0 ? { text: after } : asLinks(after, new Set(pictures), news);
+    return pictures.length === 0 ? { text: after } : asLinks(after, new Set(pictures), news, effort);
   } catch (error) {
     if (error instanceof TooMuch) {
       return { refused: PICTURE };
@@ -48,8 +54,7 @@ export function linkedPictures(before: string, after: string): LinkedPictures {
 }
 
 /** What a text would load that `before` did not. The record of a conversation that read text from others loads nothing (`recordsForeign`), as long as it says so. */
-function newLoads(before: string, effort: Effort): (after: string) => NoteLoads {
-  const had = loadsOf(before, effort);
+function newLoads(before: string, had: NoteLoads, effort: Effort): (after: string) => NoteLoads {
   const [pictures, diagrams] = [new Set(had.pictures), new Set(had.diagrams)];
   return (after) => {
     const now = loadsOf(after, effort);
@@ -58,14 +63,12 @@ function newLoads(before: string, effort: Effort): (after: string) => NoteLoads 
   };
 }
 
-function asLinks(after: string, fresh: ReadonlySet<string>, news: (text: string) => NoteLoads): LinkedPictures {
-  const { images } = imagesOf(after);
-  const known = images.map(({ from, target }) => ({ from, address: remoteAddress(target) }));
-  let text = changed(after, known.filter(({ address }) => address !== null && fresh.has(address)).map(({ from }) => withoutMark(after, from)));
+function asLinks(after: string, fresh: ReadonlySet<string>, news: (text: string) => NoteLoads, effort: Effort): LinkedPictures {
+  let text = changed(after, plainOnes(after, fresh, effort));
   let left = news(text).pictures.length;
   // What is left is written in a way that is not known here. So each place that could be it is tried, from the end, for
   // the places before it to stay where they are.
-  const tries = left === 0 ? [] : places(text, fresh);
+  const tries = left === 0 ? [] : places(text, fresh, effort);
   if (tries.length > MOST_TRIES) {
     return { refused: PICTURE };
   }
@@ -76,31 +79,42 @@ function asLinks(after: string, fresh: ReadonlySet<string>, news: (text: string)
   }
   if (left > 0) {
     // One can hide the other: only without both is there none.
-    text = changed(text, [...places(text, fresh)].reverse());
+    text = changed(text, [...places(text, fresh, effort)].reverse());
     left = news(text).pictures.length;
   }
   return left === 0 ? { text } : { refused: PICTURE };
 }
 
-/** An image without its `!`, and without those before it: each of them would make it an image again. */
-function withoutMark(text: string, at: number): Change {
+/** What certainly shows one of the addresses. */
+function plainOnes(text: string, fresh: ReadonlySet<string>, effort: Effort): readonly Change[] {
+  const { marks, isCode } = imageMarks(text, fresh);
+  const images = marks.flatMap(({ at, loads }) => (loads === 'fresh' ? (withoutMark(text, at) ?? []) : []));
+  const tags = tagsOf(text, fresh, effort).filter(({ from }) => !isCode(from));
+  const bodyFrom = frontmatterEnd(text);
+  return [...images, ...tags].filter(({ from }) => from >= bodyFrom).sort((a, b) => a.from - b.from);
+}
+
+/** An image without its `!`, and without those before it: each of them would make it an image again. Null: it is escaped, so it is a link. */
+function withoutMark(text: string, at: number): Change | null {
   let from = at;
   while (text[from - 1] === '!') {
     from--;
   }
   const escaped = (/\\+$/.exec(text.slice(Math.max(0, from - 100), from))?.[0].length ?? 0) % 2 === 1;
-  return { from: escaped && from < at ? from + 1 : from, to: at + 1, text: '' };
+  return escaped && from === at ? null : { from: escaped ? from + 1 : from, to: at + 1, text: '' };
 }
 
 /** From the last to the first: what may be an image, and the tags with one of the addresses. */
-function places(text: string, fresh: ReadonlySet<string>): readonly Change[] {
-  const local = new Set(imagesOf(text).images.filter(({ target }) => remoteAddress(target) === null).map(({ from }) => from));
-  const marks = [...text.matchAll(/!\[/g)].filter(({ index }) => !local.has(index)).map(({ index }) => withoutMark(text, index));
-  const tags = htmlPictures(text, new Effort(EFFORT)).flatMap(({ from, to, addresses }) => {
+function places(text: string, fresh: ReadonlySet<string>, effort: Effort): readonly Change[] {
+  const marks = imageMarks(text, fresh).marks.flatMap(({ at, loads }) => (loads === 'other' ? [] : (withoutMark(text, at) ?? [])));
+  return [...marks, ...tagsOf(text, fresh, effort)].sort((a, b) => b.from - a.from);
+}
+
+function tagsOf(text: string, fresh: ReadonlySet<string>, effort: Effort): readonly Change[] {
+  return htmlPictures(text, effort).flatMap(({ from, to, addresses }) => {
     const address = addresses.find((one) => fresh.has(one));
     return address === undefined ? [] : [{ from, to, text: `<a href="${address.replace(/["<>\s].*$/s, '')}">picture</a>` }];
   });
-  return [...marks, ...tags].sort((a, b) => b.from - a.from);
 }
 
 function changed(text: string, changes: readonly Change[]): string {

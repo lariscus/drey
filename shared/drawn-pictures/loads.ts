@@ -38,6 +38,7 @@ interface Pieces {
 }
 
 export function loadsOf(note: string, effort: Effort): NoteLoads {
+  effort.spend(note.length);
   const text = inEditor(note);
   const bodyFrom = frontmatterEnd(text);
   const slice: Slice = (from, to) => text.slice(from, to);
@@ -54,7 +55,7 @@ export function loadsOf(note: string, effort: Effort): NoteLoads {
       ...htmlRegions(pieces.html, slice).flatMap(({ from, to }) => drawn(regions, slice(from, to))),
       ...drawn(regions, text.slice(bodyFrom)),
     ],
-    diagrams: pieces.diagrams.flatMap(mermaidLoads),
+    diagrams: pieces.diagrams.flatMap((source) => mermaidLoads(source, effort)),
   };
 }
 

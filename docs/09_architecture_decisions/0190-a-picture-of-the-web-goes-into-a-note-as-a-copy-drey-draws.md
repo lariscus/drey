@@ -73,4 +73,5 @@ Recommended: A.
 - Your own notes with images and diagrams of the web still ask their servers when you open them.
 - *Export as PDF* loads the images of the web a note has.
 - A Mermaid diagram is judged by its source, for it is drawn in the editor's page and loads
-  while it is drawn. A label with a picture tag in it is refused although it is meant as text.
+  while it is drawn. A label with the tag of a picture of the web is refused although it is meant
+  as text.

@@ -124,12 +124,14 @@ function walk(source: string, bodyFrom: number, wikis: readonly WikilinkOccurren
   return found;
 }
 
-/** Every image with a target of its own, and that target as written; code and comments hold none. */
-export function imagesOf(content: string): { readonly images: readonly (Span & { readonly target: string })[] } {
+/** Every image with a target of its own, and that target as written; `closed`: code and comments, which hold none. */
+export function imagesOf(content: string): { readonly images: readonly (Span & { readonly target: string })[]; readonly closed: readonly Span[] } {
+  const closed: Span[] = [];
   const images: (Span & { target: string })[] = [];
   grammar.parse(content.replace(/\r(?=\n)/g, ' ')).iterate({
     enter: ({ name, from, to, node }) => {
       if (/Code|Comment/.test(name)) {
+        closed.push({ from, to });
         return false;
       }
       const url = name === 'Image' ? linkTarget(node, (start, end) => content.slice(start, end)) : null;
@@ -139,7 +141,7 @@ export function imagesOf(content: string): { readonly images: readonly (Span & {
       return true;
     },
   });
-  return { images };
+  return { images, closed };
 }
 
 export function linkSyntaxOf(content: string): LinkSyntax {
