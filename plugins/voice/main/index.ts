@@ -1,6 +1,6 @@
 import { powerMonitor } from 'electron';
 import type { MainPluginContext, MainPluginModule } from '../../../shared/plugin-api';
-import { LISTENING_LANGUAGES, type ListenAnswer } from '../shared/listening';
+import { LISTENING_LANGUAGES, SEND_PAUSES, type ListenAnswer } from '../shared/listening';
 import { MAX_SPOKEN, type SoundChunk, type SpeakRequest, type SpeakResult } from '../shared/voice';
 import { isLanguage, OWN_USES, type InstallEnd, type VoiceSetup } from '../shared/voice-setup';
 import { ChoiceStore } from './choice-store';
@@ -105,6 +105,10 @@ function handleChoices(ctx: MainPluginContext, voice: VoiceService, tell: () => 
   ctx.ipc.handle('choose-listening', (payload) => {
     const listens = LISTENING_LANGUAGES.find((language) => language === payload);
     return listens === undefined ? voice.setup() : told(voice.choose({ listens }));
+  });
+  ctx.ipc.handle('choose-pause', (payload) => {
+    const pause = SEND_PAUSES.find((seconds) => seconds === payload);
+    return pause === undefined ? voice.setup() : told(voice.choose({ pause }));
   });
   ctx.ipc.handle('choose-speed', (payload) => (typeof payload === 'number' ? told(voice.choose({ speed: payload })) : voice.setup()));
 }

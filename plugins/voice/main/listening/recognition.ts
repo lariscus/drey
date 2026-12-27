@@ -31,7 +31,7 @@ export interface RecognitionDeps {
   free?(folder: string): Promise<number>;
 }
 
-export type RecognitionState = Omit<ListeningSetup, 'language'>;
+export type RecognitionState = Omit<ListeningSetup, 'language' | 'pause'>;
 
 interface Work {
   readonly stop: AbortController;
