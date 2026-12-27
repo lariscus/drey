@@ -528,6 +528,13 @@
   font-weight: 400;
 }
 
+/* A head that is one sentence goes on under itself, never past the panel's edge. */
+.tx-chat .tx-group-head:not(:has(> .tx-group-last)) > .tx-group-count {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .tx-chat .tx-group-last {
   font-family: inherit;
   color: var(--text-7);
