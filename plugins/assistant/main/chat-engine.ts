@@ -24,7 +24,7 @@ import type {
   LlmUsage,
   TurnManifest,
 } from '../../../shared/llm';
-import { againOf, calledToolsOf, manifestFor, manifestUsageOf, partialOf } from '../../../shared/llm';
+import { LearnedWindows, PICTURE_TOKENS, againOf, calledToolsOf, manifestFor, manifestUsageOf, partialOf, windowExceeded } from '../../../shared/llm';
 import { accessReach, nobodyToAsk, readsPrivate, vaultAccessOf, type AccessWorkspace, type VaultAccess } from '../../../shared/vault-tools';
 import { connectionKey } from '../../../shared/config/connection-key';
 import { isLocalEndpoint } from '../../../shared/config/local-endpoint';
@@ -540,6 +540,18 @@ export class ChatEngine {
 
   /** What the engine remembers of a chat between turns (req-349): the messages as sent, the note as last seen. */
   private readonly sessions = new ChatSessions();
+
+  /** The windows smaller than assumed, as their providers' refusals showed them. */
+  private readonly windows = new LearnedWindows();
+
+  private windowOf(config: MainAppSettings): number {
+    return this.windows.of(ChatEngine.windowKey(config), contextWindowOf(config));
+  }
+
+  /** An entry he makes in Settings counts at once, so what was learned beside another one does not. */
+  private static windowKey(config: MainAppSettings): string {
+    return `${ChatEngine.toolsKey(config)} | ${contextWindowOf(config)}`;
+  }
 
   /** req-842: the owner's prompt layers for a turn; a failed read leaves the defaults. */
   private async promptLayers(): Promise<readonly ComposedPrompt[]> {
@@ -1120,6 +1132,8 @@ export class ChatEngine {
     // req-581: the messages of one call, built by the one context assembler (`buildNotePrompt`) —
     // The companion's layers first, the assistant's parts, the replayed conversation, the owner's turn. A
     // provider-side session continues with the system message and the new turn alone.
+    /** The window beside the pictures, which ride the call and not the messages. */
+    const windowTaken = (): number => Math.max(0, this.windowOf(config) - (images.attachments.length + scans.attachments.length) * PICTURE_TOKENS);
     const buildMessages = async (useSession: boolean, withTools: boolean): Promise<ChatMessage[]> => {
       const callOptions = options(useSession, withTools);
       // The tools as the host merges them for this call: the budget is taken against their definitions.
@@ -1166,7 +1180,7 @@ export class ChatEngine {
 ${openCommentsBlock(noteFile.path, openComments)}`
             : userBody,
         budget: {
-          contextTokens: contextWindowOf(config),
+          contextTokens: windowTaken(),
           maxOutputTokens: (config.llm.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS) + toolRoomOf(config, withTools),
           tools: offered,
         },
@@ -1201,14 +1215,29 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       }
       return this.chat(messages, options(useSession, withTools));
     };
+    /** Sent once more with about half the chat where the model's window turned out smaller than assumed; an answer that began is kept as it is. */
+    const sendWhole = async (withTools: boolean): Promise<LlmChatResult> => {
+      try {
+        return await send(false, withTools);
+      } catch (err) {
+        if (isAbort(err) || built === undefined || !windowExceeded(err)) {
+          throw err;
+        }
+        this.windows.learn(ChatEngine.windowKey(config), this.windowOf(config), built.assembly, err);
+        if (partialOf(err) !== null) {
+          throw err;
+        }
+        return send(false, withTools);
+      }
+    };
     const callOnce = async (withTools: boolean): Promise<LlmChatResult> => {
       try {
         resumed = resume;
-        return await send(resume, withTools);
+        return await (resume ? send(true, withTools) : sendWhole(withTools));
       } catch (err) {
         if (resume && !isAbort(err) && partialOf(err) === null) {
           resumed = false;
-          return send(false, withTools);
+          return sendWhole(withTools);
         }
         throw err;
       }
@@ -1648,7 +1677,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         provider: config.llm.provider,
         model: config.llm.model ?? '',
         local: isLocalEndpoint(config.llm.provider, config.llm.baseUrl, config.llm.model),
-        contextWindow: contextWindowOf(config),
+        contextWindow: this.windowOf(config),
         assembly: built.assembly,
         tools: { offered: built.offered, called },
         usage: manifestUsageOf(usage),

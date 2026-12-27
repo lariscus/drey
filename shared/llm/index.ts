@@ -77,6 +77,7 @@ export { assemble, budgetOf } from './context-assembler';
 export { CHARS_PER_TOKEN, estimateTokens } from './context-tokens';
 export type { ClearedAnswer, ContextRoom } from './loop-room';
 export { againOf } from './short-results';
+export { LearnedWindows, windowExceeded } from './learned-window';
 export type { ToolAnswer } from './tool-pictures';
 export { PICTURE_TOKENS, answerPictures, answerText } from './tool-pictures';
 export { partialOf } from './partial-result';

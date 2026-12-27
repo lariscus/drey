@@ -229,7 +229,7 @@ export function buildVaultContext(
 /** The model's context window for the call's tool loop, where it is known. */
 function loopRoom(llm: LlmConfig, options: MainChatOptions | undefined): { readonly room?: ContextRoom } {
   const contextTokens = knownContextWindow(llm, options?.model?.trim() || llm.model);
-  return contextTokens === null ? {} : { room: { contextTokens, replyTokens: options?.maxOutputTokens ?? llm.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS } };
+  return contextTokens === null ? {} : { room: { contextTokens, replyTokens: options?.maxOutputTokens ?? llm.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS, pictures: options?.attachments?.length ?? 0 } };
 }
 
 /** What `make` makes for `model`; null when it sees no pictures. */
