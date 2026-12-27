@@ -86,6 +86,7 @@ export const E2E_BLOCKS = {
   'plugin-disable.spec.ts': ['base', 'plugin:sample'],
   'plugin-views.spec.ts': ['base', 'plugin:sample'],
   'plugins.spec.ts': ['base', 'plugin:sample'],
+  'proposals.spec.ts': ['base', 'plugin:assistant'],
   'quick-capture.spec.ts': ['base'],
   'req-746-propose-view.spec.ts': ['plugin:assistant', 'base'],
   'review-profiles.spec.ts': ['plugin:assistant', 'base'],

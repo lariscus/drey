@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { MetaBarMenu } from '../../../../shared/plugin-api/renderer';
-import { MetaBarMenuButton } from './meta-bar-menu';
+import { MetaBarMenuButton, menuWordsPx } from './meta-bar-menu';
 
 const menu = (one: () => void, two: () => void): MetaBarMenu => ({
   labelKey: 'editor.save',
@@ -47,7 +47,7 @@ describe('a plugin menu in the head of a note', () => {
   it('keeps its number alone beside the bar of a changed note where the head is narrow, and its name for a reader', () => {
     const { fixture, root } = setup();
     fixture.componentRef.setInput('menu', { ...menu(vi.fn(), vi.fn()), params: { count: 2 } });
-    fixture.componentRef.setInput('crowded', true);
+    fixture.componentRef.setInput('wordsFrom', menuWordsPx(true, false));
     fixture.detectChanges();
     const head = root.querySelector('.head')!;
     const words = head.getAttribute('aria-label');

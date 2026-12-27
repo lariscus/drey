@@ -59,7 +59,7 @@ A change can have several places. If the Assistant renames *acorn* to *nut* in t
 2. it is at the recorded position, with the same words around it;
 3. the words with the same surroundings stand exactly once in the note.
 
-If one of ten places is missing, the whole change has no place. The same holds if the places overlap or stand in another order. The card says that the change can no longer be placed, and only **Reject** is left. If you undo your edit or paste the text back, Drey finds the change again: it looks as soon as you pause for 0.3 seconds.
+A proposal in the text looks for each of its places on its own (`partsOf`), so one that is missing does not hold back the others. The marks of a card and a decision of **Build** need them all: if one of ten places is missing, the whole change has no place. The same holds if the places overlap or stand in another order. The card says that the change can no longer be placed, and only **Reject** is left. If you undo your edit or paste the text back, Drey finds the change again: it looks as soon as you pause for 0.3 seconds.
 
 A change from a time when Drey did not record the surroundings yet is found by 1, or by 2 if its words stand in the note only once. A suggestion that another program wrote is searched like a comment.
 

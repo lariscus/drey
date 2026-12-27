@@ -91,7 +91,7 @@ export function modelChatWorld(setup: ModelChatSetup) {
   };
   const t = i18n.t.bind(i18n);
   const view = { turns: [...setup.turns] };
-  const drawn = new ChatMessages(t, (turn) => turnCards(t, turn));
+  const drawn = new ChatMessages(t, turnCards);
   const restartFrom = async (messageId: string): Promise<string | null> => {
     calls.restartFrom.push(messageId);
     return setup.turns[0]?.text ?? null;

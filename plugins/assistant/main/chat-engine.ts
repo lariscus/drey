@@ -39,6 +39,7 @@ import { BOUND_KEY, BUILD_BOUND, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY,
 import { ForeignReads, type ForeignTurn } from './foreign-reads.js';
 import { PrivateReads, TurnRead } from './private-reads.js';
 import { foreignOf, judgeOne, nameJudge, type ReadJudge } from './replay-access.js';
+import { waitingBeside, type WaitingBesidePorts } from './waiting-beside';
 import { pickPreviewStyle } from '../../../shared/text-diff';
 import { CREW_REQUEST_TOOL_NAME, crewRequestSpec } from './crew-tool.js';
 import { BUILD_SPEC, BUILD_TOOL_NAME, buildMetaOf, buildRequestOf, buildResultText, type BuildOutcome, type BuildRequest } from './build-tool.js';
@@ -181,7 +182,7 @@ export type ChatCallOptions = Parameters<ChatFn>[1];
 /** H3 (review round 4): the right of the turn's own model, read when it is asked; undefined = no workspace, no gate. */
 export type TurnAccess = () => Promise<VaultAccess | undefined>;
 
-export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts {
+export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, WaitingBesidePorts {
   /** req-874: the base's title service (`ctx.conversations.titles`); absent = the chat keeps its first-question title. */
   titles?: ConversationTitles;
   /** The assistant's name in force; absent = the shipped one. */
@@ -716,6 +717,11 @@ export class ChatEngine {
       noteFile !== null && noteFile.vaultId !== null && this.ports.openCommentCount !== undefined
         ? await this.ports.openCommentCount(noteFile.path, noteFile.vaultId).catch(() => 0)
         : 0;
+    const waiting = await waitingBeside(this.ports, note, {
+      judge: (file) => judgeOne(judge, file, local),
+      notePrivate,
+      noteForeign: foreign.note,
+    });
     // What the tools did to the note in this turn, in order.
     const changed = new TurnChanges();
     const attachedAt = noteFile === null ? null : { vaultId: noteFile.vaultId ?? '', path: noteFile.path };
@@ -1005,7 +1011,7 @@ export class ChatEngine {
       naming = action === 'review' ? CARRIED : namingOf({ withTools, offered: merged, document: prompt.document, request: outgoing, vaults: vaultOn ? targets : Object.keys(access?.vaults ?? {}) });
       const { label } = naming;
       const asks = errand !== null && note !== null ? errandBlock(note, errand, names) : action === 'ask' ? openErrands([...(note === null ? [] : [note]), ...request.extraFiles], names) : '';
-      const userBody = [buildAskUserMessage(outgoing, { changes, questions: questionsLine, naming }), ...(asks === '' ? [] : [asks])].join('\n\n');
+      const userBody = [`${buildAskUserMessage(outgoing, { changes, questions: questionsLine, naming })}${waiting}`, ...(asks === '' ? [] : [asks])].join('\n\n');
       const replay = useSession
         ? []
         : (

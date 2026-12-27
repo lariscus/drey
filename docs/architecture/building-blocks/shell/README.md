@@ -84,7 +84,7 @@ The open documents of a view stand side by side in one order, called the **band*
 
 ### `CommentsService`: comments and suggestions
 
-`CommentsService` shows the comments of a note as highlights and as cards beside the text. It reads and writes the comment file next to the note, apart from the note's own save. Accepting a suggested change puts it into the tab as an unsaved edit, so the owner can still undo it. A plugin that answers the owner's replies in a thread registers with `CommentRevisers`. A second registry, `ReviewRegistry`, lets plugins add review profiles, which are named sets of instructions for a review. [Comments and suggested changes](../../capabilities/comments.md) explains the whole feature.
+`CommentsService` shows the comments of a note as highlights and as cards beside the text. It reads and writes the comment file next to the note, apart from the note's own save. `ProposalsService` cuts the suggested changes into places and hands an accepted one to the main process, which writes it and keeps the text before, so the owner can still undo it. A plugin that answers the owner's replies in a thread registers with `CommentRevisers`. A second registry, `ReviewRegistry`, lets plugins add review profiles, which are named sets of instructions for a review. [Comments and suggested changes](../../capabilities/comments.md) explains the whole feature.
 
 ### `Editor`: writing Markdown
 

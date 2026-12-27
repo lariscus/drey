@@ -4,9 +4,9 @@ import { I18nService } from '../../i18n';
 import { Icon, isIconName } from '../../icons/icon';
 import { OverlayGuardDirective } from '../../services/overlay-guard.directive';
 
-/** Beside the bar of a changed note the button needs this much head for its words; under it, its number alone. */
-const WORDS_PX = 760;
-/** What the bar of a changed note gives up beside the button: the button's own width, and what its long count then lacks. */
+/** How wide the head must be for the button's words beside the bar of a changed note, the one of the proposals, or both; under it, its number alone. */
+export const menuWordsPx = (changed: boolean, proposed: boolean): number => (changed && proposed ? 1200 : changed || proposed ? 760 : 0);
+/** What a bar in the same head gives up beside the button: the button's own width, and what its long count then lacks. */
 export const MENU_SHORT_PX = 100;
 const WIDTH = 360;
 /** What stays free between the menu and the window's edge. */
@@ -23,8 +23,8 @@ const EDGE = 8;
 })
 export class MetaBarMenuButton {
   readonly menu = input.required<MetaBarMenu>();
-  /** The bar of a changed note stands in the same head. */
-  readonly crowded = input(false);
+  /** The width of the head from which the button shows its words. */
+  readonly wordsFrom = input(0);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly i18n = inject(I18nService);
@@ -32,7 +32,7 @@ export class MetaBarMenuButton {
   private readonly head = viewChild.required<ElementRef<HTMLButtonElement>>('head');
 
   private readonly room = signal(Number.POSITIVE_INFINITY);
-  protected readonly count = computed(() => (this.crowded() && this.room() < WORDS_PX ? this.menu().params?.['count'] : undefined));
+  protected readonly count = computed(() => (this.room() < this.wordsFrom() ? this.menu().params?.['count'] : undefined));
   protected readonly at = signal<{ readonly x: number; readonly y: number; readonly width: number } | null>(null);
   protected readonly icon = computed(() => {
     const { icon } = this.menu();

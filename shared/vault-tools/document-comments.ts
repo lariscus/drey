@@ -6,7 +6,8 @@
 import { placeOfPassage, type CommentDocuments, type DocumentMessage, type DocumentText, type DocumentThread, type OpenedDocument, type Written } from '../comment-documents';
 import { relativeInside } from '../../packages/workspace/src/pia-places';
 import { lineAt, lineStarts, sameAuthor } from '../review';
-import { askedToComment, findQuote, oneLine, type CommentCall } from './comments';
+import { askedToComment, type CommentCall } from './comments';
+import { findQuote, oneLine } from './quote';
 import { fail, ok, plural, refuse, type McpToolResult } from './types';
 
 type Args = Record<string, unknown>;

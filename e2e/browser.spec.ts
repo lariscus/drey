@@ -33,6 +33,14 @@ test.describe('browser plugin', () => {
     await expect(page.locator('app-status-bar .count.url')).toHaveText('New tab');
   });
 
+  test("a tooltip of the toolbar keeps off the page, which is painted above the app", async ({ page }) => {
+    await openBrowserTab(page);
+    await page.locator('.drey-browser-toolbar button').nth(2).hover();
+    const tip = (await page.locator('.tooltip').boundingBox())!;
+    const view = (await page.locator('.drey-browser-viewport[data-native-view]').boundingBox())!;
+    expect(tip.y + tip.height).toBeLessThanOrEqual(view.y);
+  });
+
   test('a browser tab survives a reload through the session', async ({ page }) => {
     await openBrowserTab(page);
     await expect(page.locator('.drey-browser-toolbar')).toBeVisible();

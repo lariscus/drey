@@ -6,6 +6,7 @@ import MarkdownIt from 'markdown-it';
 import { imageExtension, pdfExtension } from '../../../../shared/asset-name';
 import { clampEmbedWidth, parseImageEmbed, setEmbedWidth } from '../../../../shared/image-embed';
 import { applyExtendedMarkdown } from '../../../../shared/markdown/markdown-it-extended';
+import { shownProposals } from '../changes/proposal-state';
 import { drawnBlocks, shownChanges } from '../changes/state';
 import { tableChangesAt } from '../changes/table-changes';
 import { frontmatterEnd } from '../markdown-frontmatter';
@@ -799,7 +800,7 @@ export function livePreviewBlocks(
       // ran out of budget: without it an image, table or diagram past that
       // point stayed raw text until the next click or keystroke.
       const parsedOn = !value.complete && syntaxTree(tr.state) !== syntaxTree(tr.startState);
-      const changesShown = tr.startState.field(shownChanges, false) !== tr.state.field(shownChanges, false);
+      const changesShown = [shownChanges, shownProposals].some((shown) => tr.startState.field<unknown>(shown, false) !== tr.state.field<unknown>(shown, false));
       if (!(tr.docChanged || tr.selection || focusChanged(tr) || parsedOn || changesShown)) {
         return value;
       }

@@ -1,4 +1,5 @@
 import { Injectable, OnDestroy } from '@angular/core';
+import { NATIVE_VIEW, placeTooltip } from './tooltip-place';
 import { parseTooltip } from './tooltip-text';
 
 /** The delay before a tooltip shows. */
@@ -214,12 +215,10 @@ export class TooltipService implements OnDestroy {
       this.node = node;
       return;
     }
-    const width = node.offsetWidth;
-    const height = node.offsetHeight;
-    const left = Math.min(Math.max(rect.left + rect.width / 2 - width / 2, 4), window.innerWidth - width - 4);
-    const below = rect.bottom + 6 + height <= window.innerHeight;
-    node.style.left = `${left}px`;
-    node.style.top = `${below ? rect.bottom + 6 : rect.top - height - 6}px`;
+    const views = [...document.querySelectorAll(NATIVE_VIEW)].map((view) => view.getBoundingClientRect());
+    const at = placeTooltip(rect, { width: node.offsetWidth, height: node.offsetHeight }, { width: window.innerWidth, height: window.innerHeight }, views);
+    node.style.left = `${at.left}px`;
+    node.style.top = `${at.top}px`;
     this.node = node;
   }
 

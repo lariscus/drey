@@ -54,9 +54,9 @@ export function renderedCells(row: HTMLTableRowElement): HTMLTableCellElement[] 
 /** A rendered cell as it stands in the note: without what is drawn in it for the text before. */
 export function cellContent(cell: HTMLTableCellElement): HTMLElement {
   const copy = cell.cloneNode(true) as HTMLElement;
-  if (cell.querySelector(`${NOT_IN_SOURCE}, .cm-change-ins`) !== null) {
+  if (cell.querySelector(`${NOT_IN_SOURCE}, .cm-change-ins, .cm-proposal-gone`) !== null) {
     copy.querySelectorAll(`${NOT_IN_SOURCE}, .cm-change-box > svg`).forEach((old) => old.remove());
-    copy.querySelectorAll('.cm-change-ins, .cm-change-box, .cm-change-text, .cm-change-body').forEach((wrap) => wrap.replaceWith(...wrap.childNodes));
+    copy.querySelectorAll('.cm-change-ins, .cm-proposal-gone, .cm-change-box, .cm-change-text, .cm-change-body').forEach((wrap) => wrap.replaceWith(...wrap.childNodes));
   }
   return copy;
 }

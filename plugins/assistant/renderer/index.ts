@@ -68,7 +68,7 @@ const plugin: PluginRendererModule = {
       effort,
       // req-962 (SDK 1.175): the chat note, its turns and their state are the base's; `state.ts` keeps what rides them.
       openConversation: (spec) => api.conversations.openModelConversation({ ...spec, responder: ASSISTANT_RESPONDER_ID }),
-      turnCards: (turn) => turnCards(api.i18n.t.bind(api.i18n), turn),
+      turnCards,
       turnParts: (request) => {
         // req-551, D-155: a crew request in the model's chat gets the sentence that says where the crew is. The plugin
         // that takes orders brings the sentence; without such a plugin there is no crew and nothing to say of it.
