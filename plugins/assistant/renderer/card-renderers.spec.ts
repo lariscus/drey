@@ -73,6 +73,15 @@ describe("the Assistant's rows as card renderers (req-942)", () => {
     expect(opened).toEqual(['settings.open {"category":"web"}']);
   });
 
+  it('what an answer left beside a note is one line with the note and its counts, and a click opens the note', () => {
+    const { draw, acted } = setup();
+    const node = draw(CARD_RENDERER.left, { path: 'home:trips/reisen.md', proposals: 2, questions: 1, comments: 0 });
+    expect(node.querySelector('.changed-note-name')!.textContent).toBe('reisen.md');
+    expect(node.querySelector('.changed-note-count')!.textContent).toMatch(/^assistant\.thread\.left\.proposals.*, assistant\.thread\.left\.questions[^,]*$/);
+    node.querySelector('button')!.click();
+    expect(acted.map(([action]) => action)).toEqual(['open']);
+  });
+
   it('registers every renderer in its own namespace', () => {
     const { renderers } = setup();
     expect([...renderers.keys()].sort()).toEqual(Object.values(CARD_RENDERER).sort());

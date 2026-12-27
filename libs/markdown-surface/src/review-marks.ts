@@ -47,6 +47,8 @@ export interface ReviewMark {
    * text, a card at its place in the lane.
    */
   readonly settled?: boolean;
+  /** The text itself shows it (`changes/proposals.ts`): it has its tick on the marker strip, and no card and no mark here. */
+  readonly inText?: boolean;
 }
 
 export interface ReviewMarksConfig {
@@ -84,7 +86,7 @@ const NO_MARKS: ReviewMarksState = { marks: [], active: null, hovered: null, mar
 /** Whether the lane stands in `state`: the column has room (`reviewLaneRoom`), a thread or a composer is open or shown, and the markup is not hidden. */
 export const laneShownIn = (state: EditorState): boolean => {
   const marks = state.field(reviewMarksField, false);
-  return state.facet(reviewLaneRoom) && marks !== undefined && marks.markup !== 'hidden' && marks.marks.length > 0;
+  return state.facet(reviewLaneRoom) && marks !== undefined && marks.markup !== 'hidden' && marks.marks.some((mark) => mark.inText !== true);
 };
 
 /** The marks as they are now — mapped through every edit since they were set. */
@@ -178,7 +180,7 @@ function decorationsOf(state: ReviewMarksState): DecorationSet {
   const ranges: Range<Decoration>[] = [];
   const simple = state.markup === 'simple';
   for (const mark of state.marks) {
-    if (state.markup === 'hidden' || mark.settled === true) {
+    if (state.markup === 'hidden' || mark.settled === true || mark.inText === true) {
       continue;
     }
     const active = mark.id === state.active;
@@ -221,7 +223,7 @@ function acceptedRanges(state: ReviewMarksState): DecorationSet {
   const ranges: Range<Decoration>[] = [];
   if (state.markup === 'simple') {
     for (const mark of state.marks) {
-      if (mark.kind === 'suggestion' && mark.settled !== true && mark.id !== state.active && mark.to > mark.from && mark.insert !== true) {
+      if (mark.kind === 'suggestion' && mark.settled !== true && mark.inText !== true && mark.id !== state.active && mark.to > mark.from && mark.insert !== true) {
         ranges.push(Decoration.mark({}).range(mark.from, mark.to));
       }
     }
@@ -260,6 +262,7 @@ export function reviewMarks(config: ReviewMarksConfig): Extension {
   );
   const stateOf = (state: EditorView['state']): ReviewMarksState | undefined => state.field(reviewMarksField, false);
   const marksOf = (view: EditorView): readonly ReviewMark[] => stateOf(view.state)?.marks ?? [];
+  const carded = (marks: readonly ReviewMark[]): readonly ReviewMark[] => marks.filter((mark) => mark.inText !== true);
   return [
     reviewMarksField,
     host,
@@ -269,14 +272,14 @@ export function reviewMarks(config: ReviewMarksConfig): Extension {
     reviewRuler({ marks: marksOf, onActivate: (id) => config.onActivate(id) }),
     reviewRulerTheme,
     reviewLaneTheme,
-    ...(config.lane !== undefined ? reviewLane({ ...config.lane, marks: marksOf, shown: (view) => laneShownIn(view.state), onActivate: (id) => config.onActivate(id) }) : []),
+    ...(config.lane !== undefined ? reviewLane({ ...config.lane, marks: (view) => carded(marksOf(view)), shown: (view) => laneShownIn(view.state), onActivate: (id) => config.onActivate(id) }) : []),
     ...(config.inline !== undefined
       ? reviewInline(
           {
             ...config.inline,
             marks: (state) => {
               const marks = stateOf(state);
-              return marks === undefined || marks.markup === 'hidden' || laneShownIn(state) ? null : marks.marks;
+              return marks === undefined || marks.markup === 'hidden' || laneShownIn(state) ? null : carded(marks.marks);
             },
             onActivate: (id) => config.onActivate(id),
           },

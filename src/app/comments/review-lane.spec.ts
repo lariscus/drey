@@ -57,6 +57,9 @@ describe('ReviewLane — the cards beside the text (req-831)', () => {
     await svc.persist(KEY);
     await tick();
     const thread = svc.loadedFor(KEY)!.threads().find((t) => t.root.type === 'suggestion')!;
+    // One nobody talked about is drawn in the text and has no card.
+    await svc.reply(thread.root.id, 'Really?', KEY);
+    await tick();
     return thread.root.id;
   }
   const at = async (layout: { id: string; top: number }[]): Promise<void> => {

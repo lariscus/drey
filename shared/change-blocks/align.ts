@@ -4,7 +4,7 @@ export type Pair = readonly [number, number];
 /** Above this many cells the table of a comparison is not built (a text of 4,000 new blocks beside 4,000 old ones). */
 const TABLE_LIMIT = 16_000_000;
 
-/** The longest row of equal keys both lists have in the same order. */
+/** The longest row of equal keys both lists have in the same order; of very long lists a long one ({@link anchoredPairs}). */
 export function equalPairs(a: readonly string[], b: readonly string[]): Pair[] {
   const shorter = Math.min(a.length, b.length);
   let head = 0;
@@ -21,12 +21,45 @@ export function equalPairs(a: readonly string[], b: readonly string[]): Pair[] {
   }
   const midA = a.slice(head, a.length - tail);
   const midB = b.slice(head, b.length - tail);
-  const middle = bestPairs(midA.length, midB.length, (i, j) => (midA[i] === midB[j] ? 1 : 0));
+  const same = (i: number, j: number): number => (midA[i] === midB[j] ? 1 : 0);
+  const middle =
+    midA.length * midB.length <= TABLE_LIMIT
+      ? bestPairs(midA.length, midB.length, same)
+      : fillRuns(anchoredPairs(midA, midB), midA.length, midB.length, (x, y) => bestPairs(x.to - x.from, y.to - y.from, (i, j) => same(x.from + i, y.from + j)).map(([i, j]): Pair => [x.from + i, y.from + j]));
   pairs.push(...middle.map(([i, j]): Pair => [i + head, j + head]));
   for (let i = tail; i > 0; i--) {
     pairs.push([a.length - i, b.length - i]);
   }
   return pairs;
+}
+
+/** The longest row in order of the keys that stand once in each list. */
+function anchoredPairs(a: readonly string[], b: readonly string[]): Pair[] {
+  const [inA, inB] = [onceIn(a), onceIn(b)];
+  const both = [...inA].flatMap(([key, i]): Pair[] => (i !== null && (inB.get(key) ?? null) !== null ? [[i, inB.get(key)!]] : [])).sort((x, y) => x[0] - y[0]);
+  // The last pair of the best row of each length, and what stood before each pair in its row.
+  const ends: number[] = [];
+  const before = both.map(([, j], at) => {
+    let [low, high] = [0, ends.length];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      [low, high] = both[ends[middle]!]![1] < j ? [middle + 1, high] : [low, middle];
+    }
+    ends[low] = at;
+    return ends[low - 1];
+  });
+  const row: Pair[] = [];
+  for (let at = ends.at(-1); at !== undefined; at = before[at]) {
+    row.push(both[at]!);
+  }
+  return row.reverse();
+}
+
+/** Where each key stands; null: more than once. */
+function onceIn(keys: readonly string[]): ReadonlyMap<string, number | null> {
+  const at = new Map<string, number | null>();
+  keys.forEach((key, i) => at.set(key, at.has(key) ? null : i));
+  return at;
 }
 
 /**

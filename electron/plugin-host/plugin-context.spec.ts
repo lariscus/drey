@@ -521,6 +521,13 @@ describe('buildVaultContext - the ctx.vault of a plugin', () => {
     await expect(h.ctx.openCommentCount('picture.png')).resolves.toBe(0);
   });
 
+  it('waitingProposals says nothing where none waits, no comment file can be read or the file carries none (SDK 1.244)', async () => {
+    const h = vaultHarness();
+    for (const path of ['a.md', 'none.md', 'broken.md', 'picture.png']) {
+      await expect(h.ctx.waitingProposals(path, { vaultId: 'v1', text: 'body' })).resolves.toBeNull();
+    }
+  });
+
   it('reads and writes with the plugin id as the history origin', async () => {
     const h = vaultHarness();
     await expect(h.ctx.read('a.md', { vaultId: 'v1' })).resolves.toBe('body');

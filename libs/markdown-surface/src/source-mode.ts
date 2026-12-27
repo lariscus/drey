@@ -120,7 +120,7 @@ export const sourceTheme = EditorView.theme({
     verticalAlign: 'baseline !important',
   },
   // The spelling squiggle is an editing aid, not formatting: it stays.
-  [`${S} .cm-line *:not(.cm-spell-error)`]: { textDecoration: 'none !important' },
+  [`${S} .cm-line *:not(.cm-spell-error):not(.cm-change-del):not(.cm-change-ins)`]: { textDecoration: 'none !important' },
 
   [`${S} .cm-src-text`]: { color: 'inherit' },
   [`${S} .cm-src-mark`]: colour('mark', '--text-5'),

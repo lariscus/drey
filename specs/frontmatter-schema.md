@@ -383,7 +383,17 @@ save-before-exit prompt.
   They find a place again once its line moved (the fit rule,
   `shared/review/place-fit.ts`); a place without them (written before) is
   found only where it was carried or recorded, and gets them at the next
-  save. A change is applied whole or not at all. Drey supersedes or
+  save. A change is decided place by place; only places that show as one (one
+  sentence, the cells of a new column) are one decision and go in whole or
+  not at all. Where only some places of an open change were decided,
+  they leave it and become a settled suggestion of their own (a new `id`, the
+  same author, `timestamp` and `text`, `x_drey_outcome`), and the comment keeps
+  the others.
+  A comment that is no suggestion may carry `x_drey_wordings`, the answers it
+  offers, one to four: each entry has a `label` and one place as above
+  (`selected_text`, the line and column fields, `x_drey_proposed`, the
+  context fields). Taking one writes that place into the note and
+  resolves the comment. Drey supersedes or
   rewrites only a suggestion it wrote itself (one with `x_drey_proposed`);
   one written by another tool or by hand is never touched. (Before: at most one open suggestion per
   heading section, with the review model on one per run of changed words.)

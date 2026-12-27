@@ -17,6 +17,7 @@ import type { ChatNoteTurn } from '../shared/chat-note.js';
 import { cardData } from './card-data.js';
 import { createCardRows } from './card-rows.js';
 import { createQuestionCards, type QuestionSink } from './chat-questions.js';
+import { leftCardRenderer, LEFT_RENDERER } from './left-card.js';
 import { taskListNode } from './task-block.js';
 import { REPORT_RENDERER, type ReportCards } from './report-card.js';
 import { createViewCards } from './view-card.js';
@@ -38,6 +39,7 @@ export const CARD_RENDERER = {
   question: 'assistant.question',
   send: 'assistant.question-send',
   web: WEB_RENDERER,
+  left: LEFT_RENDERER,
   report: REPORT_RENDERER,
 } as const;
 
@@ -184,6 +186,7 @@ export function assistantCardRenderers(api: DreyPluginApi, web: WebSwitch, repor
       },
     },
     webCardRenderer(api, DRAWN_TARGETS, web),
+    leftCardRenderer(api, DRAWN_TARGETS),
     reports.renderer(DRAWN_TARGETS),
   ];
 }

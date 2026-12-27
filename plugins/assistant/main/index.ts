@@ -263,6 +263,7 @@ const plugin: MainPluginModule = {
         listVaults: turnVaults,
         // req-654a: the attached note's open comments ride every turn (SDK 1.105).
         openCommentCount: (path, vaultId) => ctx.vault.openCommentCount(path, { vaultId }),
+        waitingProposals: (path, vaultId, text) => ctx.vault.waitingProposals(path, { vaultId, text }),
         resolveAssetPath: (path, vaultId) => ctx.vault.resolveAssetPath(path, vaultId === undefined ? undefined : { vaultId }),
         readAssetBase64: async (abs) => {
           try {
