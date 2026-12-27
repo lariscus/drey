@@ -3,8 +3,8 @@ import { readChatNoteFrontmatter, type ChatNoteTurn } from '../shared/chat-note'
 import { chatPrivacy, type ChatPrivacyPorts } from './chat-privacy';
 
 const CHAT = 'chats/2026/a.md';
-const asked = (path?: string): ChatNoteTurn => ({ role: 'user', stamp: null, text: 'q', attachments: path === undefined ? [] : [{ kind: 'note', path }], meta: {} }) as unknown as ChatNoteTurn;
-const answered = (localOnly: boolean): ChatNoteTurn => ({ role: 'assistant', stamp: null, text: 'a', attachments: [], meta: localOnly ? { localOnly: true } : {} }) as unknown as ChatNoteTurn;
+const asked = (path?: string): ChatNoteTurn => ({ role: 'user', stamp: null, text: 'q', tool: [], attachments: path === undefined ? [] : [{ kind: 'note', path }], meta: {} }) as unknown as ChatNoteTurn;
+const answered = (localOnly: boolean): ChatNoteTurn => ({ role: 'assistant', stamp: null, text: 'a', tool: [], attachments: [], meta: localOnly ? { localOnly: true } : {} }) as unknown as ChatNoteTurn;
 
 /** Two vaults, `v1` active; `holds`: which of them hold the chat. */
 function ports(turns: readonly ChatNoteTurn[], over: Partial<ChatPrivacyPorts> & { holds?: readonly string[]; marked?: boolean } = {}): ChatPrivacyPorts {

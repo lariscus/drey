@@ -15,7 +15,7 @@ const TREE = [
 /** `journal` is private, `closed` denied. */
 const access = (readsPrivate: boolean): VaultAccess => ({
   readsPrivate,
-  vaults: { v: { source: 'main', pia: { default: 'open', folders: { 'main/closed': 'none', 'main/journal': readsPrivate ? 'local' : 'none' } } } },
+  vaults: { v: { source: 'main', pia: { default: 'open', folders: { 'main/closed': 'none', 'main/journal': readsPrivate ? 'open' : 'none' } } } },
 }) as VaultAccess;
 
 function context(readsPrivate = false) {
