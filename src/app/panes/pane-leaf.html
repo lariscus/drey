@@ -14,7 +14,7 @@
         <app-plugin-doc-host [contrib]="dk" [path]="doc.path" [focused]="focused()" />
       } @else if (pluginDocKind() === null) {
         <div class="empty">
-          <p>This tab's kind is not available - its plugin is disabled or failed to load.</p>
+          <p>This tab's kind is not available: its plugin is disabled or failed to load.</p>
         </div>
       } @else {
         <app-editor [paneId]="paneId()" />

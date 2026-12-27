@@ -43,7 +43,7 @@
 
           @if (rowInUse(row)) {
             <p class="note status-error">
-              In use by another program — Drey could not claim it. Choose another.
+              In use by another program, so Drey could not claim it. Choose another.
             </p>
           }
           @if (conflicts().has(row.id) && pending()?.rowId !== row.id) {

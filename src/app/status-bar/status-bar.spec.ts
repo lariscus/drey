@@ -48,7 +48,7 @@ describe('StatusBar', () => {
     await editor.openFile('shot.png');
     editor.setImageViewport(null);
     fixture.detectChanges();
-    expect(el.querySelector('.count')?.textContent?.trim()).toBe('—');
+    expect(el.querySelector('.count')?.textContent?.trim()).toBe('…');
   });
 
   it('shows the transient update note as inline text (req-45)', () => {

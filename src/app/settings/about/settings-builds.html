@@ -2,7 +2,7 @@
 @if (live.status(); as s) {
   <app-set-card [title]="'settings.about.builds.title' | t" section="builds">
     <app-set-row key="builds.current" [label]="'settings.about.builds.current' | t">
-      <span class="sc-value">{{ s.current ?? '—' }}</span>
+      <span class="sc-value">{{ s.current ?? 'Unknown' }}</span>
     </app-set-row>
 
     @if (s.trial; as trial) {

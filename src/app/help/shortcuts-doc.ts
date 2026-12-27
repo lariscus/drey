@@ -20,7 +20,7 @@ function mouseLabel(command: Command): string {
   if (command.mouseButton === 4) {
     return 'Forward mouse button';
   }
-  return '\u2014';
+  return 'None';
 }
 
 /**
@@ -39,7 +39,7 @@ export function buildShortcutsMarkdown(
   const lines: string[] = [
     '# Keyboard shortcuts',
     '',
-    'Generated from this app\u2019s command registry \u2014 the same list the',
+    'Generated from this app\u2019s command registry, the same list the',
     'command palette (Ctrl Shift P) shows, so it always matches what this',
     'build can do. Change them in Settings → Keyboard shortcuts.',
     '',
@@ -47,7 +47,7 @@ export function buildShortcutsMarkdown(
     '',
     '| Command | Shortcut |',
     '| --- | --- |',
-    `| Quick capture (system-wide, while Drey runs) | ${capture ? formatChord(capture) : '—'} |`,
+    `| Quick capture (system-wide, while Drey runs) | ${capture ? formatChord(capture) : 'None'} |`,
   ];
   for (const command of rows) {
     const shortcut = command.keybinding

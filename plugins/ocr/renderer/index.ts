@@ -136,7 +136,7 @@ function openProgressModal(
   root.appendChild(title);
 
   const hint = document.createElement('div');
-  hint.textContent = `Transcribing ${baseName(imagePath)} — a local model may take a while.`;
+  hint.textContent = `Transcribing ${baseName(imagePath)}. A local model may take a while.`;
   hint.style.cssText = 'opacity:0.75;';
   root.appendChild(hint);
 

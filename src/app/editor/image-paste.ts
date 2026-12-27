@@ -276,7 +276,7 @@ async function insertAttachedFile(
   const dot = file.name.lastIndexOf('.');
   const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase() : '';
   if (!saveNamed || ext === '') {
-    config.onError?.(`Skipped "${file.name}" — a file without an extension can't be attached.`);
+    config.onError?.(`Skipped "${file.name}": a file without an extension can't be attached.`);
     return;
   }
   await resolveInserted(view, async () => {

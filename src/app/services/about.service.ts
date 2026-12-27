@@ -101,7 +101,7 @@ export class AboutService {
   }
 
   /**
-   * Sets the native window title to `Drey — {branch}` once (plain `Drey`
+   * Sets the native window title to `Drey · {branch}` once (plain `Drey`
    * when the branch is unknown): the taskbar / Alt-Tab identity of a
    * running instance, telling apart concurrent builds from different
    * checkouts/worktrees. The custom titlebar draws its own chrome and never
@@ -113,7 +113,7 @@ export class AboutService {
     }
     const branch = this.buildInfo()?.branch;
     if (branch && branch !== 'unknown' && branch !== 'HEAD') {
-      this.title.setTitle(`Drey — ${branch.replace(/^worktree\//, '')}`);
+      this.title.setTitle(`Drey · ${branch.replace(/^worktree\//, '')}`);
     } else {
       this.title.setTitle('Drey');
     }

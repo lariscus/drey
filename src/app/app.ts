@@ -200,7 +200,7 @@ export class App {
     const externalOpen = inject(ExternalOpenService);
     externalOpen.start();
 
-    // Native window title (`Drey — <branch>`): identifies the checkout /
+    // Native window title (`Drey · <branch>`): identifies the checkout /
     // worktree this instance was built from -- read by the taskbar and
     // Alt-Tab, never shown by the custom titlebar itself.
     void inject(AboutService).applyWindowTitle();

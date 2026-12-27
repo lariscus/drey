@@ -393,7 +393,7 @@ export class UpdateService {
         await this.dialogs.error(
           'The update check failed',
           `${err instanceof Error ? err.message : String(err)}\n\nCheck your internet connection ` +
-            '(a corporate proxy can block github.com) — or open the releases page in your browser.',
+            '(a corporate proxy can block github.com), or open the releases page in your browser.',
         );
       }
     }

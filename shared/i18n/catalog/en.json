@@ -11,7 +11,7 @@
   "dock.panel.move_bottom": "Move to bottom dock",
   "dock.panel.open_as_tab": "Open as a tab",
   "dock.panel.back_to_dock": "Back to the dock",
-  "dock.panel.tab_unavailable": "This panel is not available - its plugin is disabled or failed to load.",
+  "dock.panel.tab_unavailable": "This panel is not available: its plugin is disabled or failed to load.",
   "dock.panel.collapse": "Collapse {panel}",
   "dock.panel.expand": "Expand {panel}",
   "dock.toggle.window_folded": "folded because the window is too narrow for it",

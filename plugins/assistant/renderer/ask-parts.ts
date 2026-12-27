@@ -82,7 +82,7 @@ export async function gatherFiles(reader: FileReader, parts: Pick<AskParts, 'fil
     extraFiles,
     skipped: [
       ...(missing.length === 0 ? [] : [`Skipped ${missing.join(', ')}: no longer in the workspace.`]),
-      ...(unavailable.length === 0 ? [] : [`Skipped ${unavailable.join(', ')} — tab not open and not sent before.`]),
+      ...(unavailable.length === 0 ? [] : [`Skipped ${unavailable.join(', ')}: tab not open and not sent before.`]),
     ],
   };
 }

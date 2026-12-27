@@ -83,13 +83,13 @@ export class StatusBar {
     }
   }
 
-  /** `"<W> × <H> · <zoom>%"` for the active image tab; `—` before it loads. */
+  /** `"<W> × <H> · <zoom>%"` for the active image tab; `…` before it loads. */
   protected readonly imageInfo = computed(() => {
     const v = this.editor.imageViewport();
     if (!v) {
-      return '—';
+      return '…';
     }
-    const dims = v.naturalWidth && v.naturalHeight ? `${v.naturalWidth} × ${v.naturalHeight}` : '—';
+    const dims = v.naturalWidth && v.naturalHeight ? `${v.naturalWidth} × ${v.naturalHeight}` : '…';
     return `${dims} · ${Math.round(v.scale * 100)}%`;
   });
 

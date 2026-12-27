@@ -305,7 +305,7 @@ export class AssistantState {
       const { staged, skipped } = await this.ports.attachExternal(this.activeChatPath() ?? this.parts.notePath() ?? 'chats/scratch.md');
       staged.forEach((item) => (item.kind === 'image' ? this.parts.addImage(item.path) : this.parts.addFile(item.path)));
       if (skipped.length > 0) {
-        this.conversation.say({ notice: `Skipped ${skipped.join(', ')} — not a text or image file.` });
+        this.conversation.say({ notice: `Skipped ${skipped.join(', ')}: not a text or image file.` });
       }
       return staged.length;
     } catch (error) {

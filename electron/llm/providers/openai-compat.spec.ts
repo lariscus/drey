@@ -136,14 +136,14 @@ describe('OpenAiCompatProvider.testConnection', () => {
     script(new TypeError('fetch failed'));
     const result = await provider().client.testConnection();
     expect(result.ok).toBe(false);
-    expect(result.message).toBe('Could not reach http://localhost:1234/v1 — fetch failed');
+    expect(result.message).toBe('Could not reach http://localhost:1234/v1: fetch failed');
   });
 
   it('does not claim the server was unreachable when it answered with an error', async () => {
     script(textReply('boom', 500));
     const result = await provider().client.testConnection();
     expect(result.ok).toBe(false);
-    expect(result.message).toBe('http://localhost:1234/v1 — HTTP 500: boom');
+    expect(result.message).toBe('http://localhost:1234/v1: HTTP 500: boom');
   });
 });
 
@@ -302,7 +302,7 @@ describe('OpenAiCompatProvider.chat', () => {
 
     const errorBody = await failure(client.chat(USER));
     expect(errorBody.code).toBe('http');
-    expect(errorBody.message).toBe('HTTP 200 — model not found');
+    expect(errorBody.message).toBe('HTTP 200: model not found');
 
     expect((await failure(client.chat(USER))).code).toBe('bad-reply');
   });

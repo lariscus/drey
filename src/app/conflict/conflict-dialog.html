@@ -4,7 +4,7 @@
     <header>
       <h2 id="conflict-title">File changed on disk</h2>
       <p class="summary">
-        “{{ req.path }}” was changed outside this tab while it has unsaved edits — {{ summary() }}.
+        “{{ req.path }}” was changed outside this tab while it has unsaved edits: {{ summary() }}.
         Tick the blocks to keep; the result in the middle can be edited.
       </p>
     </header>
@@ -26,7 +26,7 @@
         @if (segment.kind === 'context') {
           @if (folded(i, segment)) {
             <button type="button" class="fold" (click)="unfold(i)">
-              ⋯ {{ segment.lines.length }} unchanged lines — show
+              ⋯ {{ segment.lines.length }} unchanged lines: show
             </button>
           } @else {
             <div class="row context">
