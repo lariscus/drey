@@ -17,8 +17,8 @@ describe('the list in the prompt', () => {
       - manual: how the owner does something in Drey: its user manual, chapter by chapter
       - tags: how the owner writes #tags, his prefixes for meetings, people and topics, and the tags in use
       - tasks: how a task is written in a note: box, due date, priority, done
-      Read the matching guide before you write or change a #tag or a task, and before you answer a question about Drey or about what you can do in it: do not answer from memory, the owner can change how things are set up.
-      Tag only when the owner asks for it, or in a new note you write where his other notes plainly bear tags. Never add tags to text that is there without being asked."
+      Read the matching guide before you write or rework a text in a note, or change a #tag or a task, and before you answer a question about Drey or about what you can do in it: do not answer from memory, the owner can change how things are set up.
+      Tags: whenever you write a text into a note or rework one of his (rewrite, restructure, shorten, extend, tidy up), look whether #tags help him to find its subject again, and set them in the sections you work on; that is part of the work, so neither ask nor announce it. Keep the tags that are there as they are. Set none for a single correction (a typo, a word, a value, a table cell, a list item), none in a section the request does not touch, and none that says again what its note or section already bears."
     `);
   });
 
@@ -36,7 +36,7 @@ describe('the list in the prompt', () => {
     drey.switchTagsOff();
     const { prompt, answer } = await drey.ask(async (asked) => ({ prompt: asked.prompt, answer: await readTags(asked) }));
     expect(prompt).toContain('- tasks: ');
-    expect(prompt).not.toMatch(/- tags: |Tag only when/);
+    expect(prompt).not.toMatch(/- tags: |Tags: |#tag/);
     expect(answer).toMatch(/^Error: there is no guide "tags"/);
   });
 });
@@ -70,6 +70,15 @@ describe('the guide of the tags', () => {
     expect(without).toContain('#winter-mode: When it is cold\n#harbour, without a description\n');
     await drey.setPrefixes([...open, ...closed.map((prefix) => ({ prefix, color, description: `About ${prefix}` }))]);
     expect(await drey.ask(readTags)).toBe(without);
+  });
+
+  it('chooses a tag in use first, then a level below one, then a new one, and leaves the tags that are there', async () => {
+    const text = await (await chatWithGuides()).ask(readTags);
+    const order = ['Take one that is in use', 'add a level below one in use', 'Make a wholly new one only when nothing in use fits'].map((words) => text.indexOf(words));
+    expect(order.every((at) => at > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(text).toContain('Keep the tags that are there');
+    expect(text).not.toContain('only when the owner asks');
   });
 
   it('names no tag of a folder to an answer in a comment thread, which has its note alone', async () => {

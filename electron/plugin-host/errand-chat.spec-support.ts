@@ -101,6 +101,7 @@ export function errandChat({ path = 'reise.md', caps = {}, agrees = false }: { r
     onToolEvent: () => undefined,
     tasksTool: () => null,
     templateTools: () => null,
+    filing: () => ({}) as never,
     sentence: (key: string) => key,
     toolSpecs: (options) => toolsFor(options).merged,
   };

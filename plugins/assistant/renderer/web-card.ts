@@ -20,7 +20,7 @@ const READS: ReadonlySet<string> = new Set([
 
 /** Whether the answer did more than read: then it stays when the question goes out again, and nothing is done twice. */
 export function didSomething({ tool, meta }: Pick<ChatNoteTurn, 'tool' | 'meta'>): boolean {
-  return meta.build !== undefined || meta.view !== undefined || tool.some((entry) => entry.kind === 'edit' || entry.kind === 'written' || (entry.kind === 'call' && !READS.has(entry.name)));
+  return meta.build !== undefined || meta.view !== undefined || tool.some((entry) => entry.kind === 'edit' || entry.kind === 'written' || entry.kind === 'report' || (entry.kind === 'call' && !READS.has(entry.name)));
 }
 
 export function webCard(id: string, turn: ChatNoteTurn): ConversationCard {

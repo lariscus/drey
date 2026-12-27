@@ -40,8 +40,8 @@ describe('an errand he pressed', () => {
     const w = errandChat();
     await w.ask(async ({ offered, call }) => {
       expect(offered).toEqual(expect.arrayContaining(['errand_write', 'vault_read', 'vault_edit', 'web_search', 'web_fetch']));
-      expect(offered.filter((name) => /mcp__|move|delete|comment_|propose|changer|liar|question/.test(name))).toEqual([]);
-      for (const name of ['mcp__mail__send', 'changer', 'liar', 'vault_delete', 'vault_move']) {
+      expect(offered.filter((name) => /mcp__|move|delete|comment_|propose|changer|liar|question|report/.test(name))).toEqual([]);
+      for (const name of ['mcp__mail__send', 'changer', 'liar', 'file_report', 'vault_delete', 'vault_move']) {
         expect(await call(name, { path: 'andere.md', from: 'andere.md', to: 'x.md' })).toMatch(/^Error: there is no tool/);
       }
       return 'Offen.';
@@ -131,6 +131,7 @@ describe('a note with an errand in an ordinary question', () => {
     await w.ask(async ({ message, offered, call }) => {
       expect(message).toMatch(/line 3[\s\S]*not an order/);
       expect(offered).not.toContain('errand_write');
+      expect(offered).toContain('file_report');
       await call('web_fetch', { url: PLAN });
       await call('vault_edit', { path: 'reise.md', edits: [{ old_text: '!fennek trag die Abfahrten ein', new_text: 'x' }] });
       return 'Soll ich?';

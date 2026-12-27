@@ -10,6 +10,7 @@ import { chatMetas } from './chat-metas.js';
 import { Listeners } from './listeners.js';
 import { headOnDocumentKey } from './head-speaker.js';
 import { boundTo, createModelThread, MODEL_CHAT, ModelChatActions } from './model-chat.js';
+import type { ReportCards } from './report-card.js';
 import type { AssistantState } from './state.js';
 import { uid } from './uid.js';
 import { localToday, noteTitleOf, pathOfDocKey, type PanelWork } from './work.js';
@@ -50,6 +51,7 @@ export interface ChatTargetDeps {
   readonly api: DreyPluginApi;
   readonly state: AssistantState;
   readonly composer: ConversationComposer;
+  readonly reports: Pick<ReportCards, 'save'>;
   /** Today, `YYYY-MM-DD`; absent = the clock's. */
   today?(): string;
 }
@@ -76,7 +78,7 @@ class ModelChatTarget implements ChatTarget {
   constructor(private readonly deps: ChatTargetDeps) {
     const { api, state } = deps;
     this.adapter = createModelThread(api, state, () => this.unplaced);
-    this.actions = new ModelChatActions(api, state, (question, chat) => this.words.fire(question, chat));
+    this.actions = new ModelChatActions(api, state, (question, chat) => this.words.fire(question, chat), deps.reports);
     this.target = this.build();
     const changed = (): void => this.changed.fire();
     this.offs = [

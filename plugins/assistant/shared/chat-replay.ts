@@ -78,6 +78,20 @@ function posthocNote(records: string): string {
   return `[After your answer, the app showed the owner this task list; you did not call a tool for it: ${replayedResult(records)}]`;
 }
 
+/** What the model knows of a report it handed over: its text while it waits, then only where the owner put it. A kept one is in the answer. */
+function reportNote(entry: ChatToolEntry, open: UserTurnOptions['filedOpen']): string[] {
+  if (entry.kind !== 'report' || entry.state === 'kept') {
+    return [];
+  }
+  if (entry.state === 'filed' && open?.(entry.vault, entry.path) !== true) {
+    // ADR-0141: a place this reader may not see is not named, nor is the note's title.
+    return ['[The owner filed this as a note in a folder that is closed to you.]'];
+  }
+  return entry.state === 'filed'
+    ? [`[The owner filed this as the note ${entry.path}. Read it there before you say what it holds or change it.]`]
+    : [`[The report you handed over waits under this answer; the owner has not said yet where it goes, so it is no note. Its text:\n${entry.text ?? ''}\n]`];
+}
+
 export interface ReplayResult {
   messages: ChatMessage[];
   /** Human-readable lines about degraded pieces (missing attachments). */
@@ -109,14 +123,14 @@ export async function buildReplayMessages(
       messages.push(await replayUserTurn(turn, index, readAttachment, { ...options, warnings }));
       continue;
     }
-    replayAssistantTurn(turn, messages, options.documentPath);
+    replayAssistantTurn(turn, messages, options);
   }
 
   return { messages, warnings };
 }
 
 /** Maps one persisted assistant turn onto messages, in the provider loop's order. */
-function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], documentPath: string | undefined): void {
+function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentPath, filedOpen }: ReplayOptions): void {
   if (turn.tool.length === 0) {
     if (turn.text !== '') {
       out.push({ role: 'assistant', content: withContextLine(turn.text, turn) });
@@ -126,6 +140,7 @@ function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], documentPat
     return;
   }
 
+  const reports = turn.tool.flatMap((entry) => reportNote(entry, filedOpen));
   const madeToolCalls = turn.tool.some((entry) => entry.kind === 'call');
   let pendingCalls: ChatToolCall[] = [];
   const flushCalls = (): void => {
@@ -173,8 +188,8 @@ function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], documentPat
   }
   flushCalls();
 
-  const posthoc =
-    posthocResults.length > 0 ? posthocResults.map(posthocNote).join('\n\n') : null;
+  const notes = [...posthocResults.map(posthocNote), ...reports];
+  const posthoc = notes.length > 0 ? notes.join('\n\n') : null;
 
   // The turn's text after the tool sequence is the model's answer — unless
   // it is the edit-proposal stand-in, which the edit entries already carry.

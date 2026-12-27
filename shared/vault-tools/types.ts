@@ -182,8 +182,8 @@ export interface VaultToolDeps {
   matchLines?: LineMatcher;
   /** The task index (the tasks plugin); `null` degrades `tasks_list`. */
   getTaskProvider: () => TaskQueryProvider | null;
-  /** Only `mcp.yolo` is read: the write rule of a call that names none. */
-  getConfig: () => { readonly mcp: Pick<AppConfig['mcp'], 'yolo'> };
+  /** `mcp.yolo`: the write rule of a call that names none. `templates`: the folders no report is filed in. */
+  getConfig: () => { readonly mcp: Pick<AppConfig['mcp'], 'yolo'>; readonly templates?: Pick<AppConfig['templates'], 'dir' | 'promptsDir'> };
   confirmWrite: ConfirmWrite;
   approve: ApproveAction;
   /** Whether anyone can be asked now; false: a change that has to be asked is refused with that reason. Absent: yes. */
