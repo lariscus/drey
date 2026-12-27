@@ -30,6 +30,14 @@ describe('tool steps (req-417)', () => {
     expect(stepSummary(t, ['__sought', 'vault_look', 'vault_look'])).toBe('Looked for 1 file · Looked at 2 files');
   });
 
+  it('names a picture of the web by its site and its file, and a page by its site', () => {
+    const args = { page: 'https://fjord.example/trips/thisted?k=1', picture: '/img/evening.jpg?w=1600' };
+    expect([stepSubject('web_picture', args), stepSubject('web_picture', { page: args.page })]).toEqual(['fjord.example/evening.jpg', 'fjord.example']);
+    expect(stepMeta(t, 'web_picture', 'Not shown to you: m cannot see pictures.')).toBe('not sent');
+    expect([stepVerb(t, 'vault_insert_picture'), stepSubject('vault_insert_picture', { ...args, path: 'trips/plan.md' })]).toEqual(['Inserted a picture into', 'plan.md']);
+    expect(stepSummary(t, ['web_picture', 'vault_insert_picture'])).toBe('Looked at 1 picture of the web · Inserted 1 picture');
+  });
+
   it('says that a guide was read', () => {
     expect(stepSummary(t, ['guide_read'])).toBe('Read a guide');
     expect(stepSummary(t, ['guide_read', 'guide_read'])).toBe('Read 2 guides');

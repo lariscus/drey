@@ -23,6 +23,7 @@ export const E2E_BLOCKS = {
   'assistant-own-tabs.spec.ts': ['plugin:browser', 'plugin:assistant', 'base'],
   'assistant-pdf.spec.ts': ['plugin:assistant', 'base'],
   'assistant-pictures.spec.ts': ['plugin:assistant', 'base'],
+  'assistant-web-picture.spec.ts': ['plugin:assistant', 'base'],
   'assistant-reads-page.spec.ts': ['plugin:browser', 'plugin:assistant', 'base'],
   'assistant-rounds.spec.ts': ['plugin:assistant', 'base'],
   'assistant-selection-chip.spec.ts': ['plugin:assistant', 'base'],

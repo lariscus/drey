@@ -9,6 +9,7 @@ import { LookRoom } from '../../shared/pictures';
 import { companionSignature } from '../../shared/review';
 import { i18n } from '../../shared/i18n';
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '../../packages/web-tools/src';
+import { WEB_PICTURE_TOOL_NAME } from '../../shared/web-picture-tool';
 import { WEB_TAB_READ_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../shared/web-tab-tools';
 import { WEB_NEEDS_YOU_TOOL_NAME } from '../web-tabs/page-reading';
 import { GUIDE_READ_TOOL, guideReadSpec } from '../../shared/guides';
@@ -35,7 +36,7 @@ import type { PluginHostDeps } from './plugin-host';
 export function assistantVaultOptions(
   scope: readonly string[] | undefined,
   write: VaultWriteRule,
-  extra: { readonly direct?: boolean; readonly given?: GivenTexts } & Pick<VaultCallOptions, 'files' | 'onChange' | 'signal' | 'readOnlyPaths' | 'exclude' | 'author' | 'look' | 'access' | 'bound' | 'foreign' | 'reach' | 'errand' | 'errandNames'> = {},
+  extra: { readonly direct?: boolean; readonly given?: GivenTexts } & Pick<VaultCallOptions, 'files' | 'onChange' | 'signal' | 'readOnlyPaths' | 'exclude' | 'author' | 'look' | 'insert' | 'access' | 'bound' | 'foreign' | 'reach' | 'errand' | 'errandNames'> = {},
 ): VaultCallOptions {
   return {
     ...(scope !== undefined ? { scope } : {}),
@@ -66,6 +67,7 @@ export function assistantVaultOptions(
     // req-581: the companion's memory file — read-only for the assistant's tools while a companion is offered.
     ...(extra.readOnlyPaths !== undefined && extra.readOnlyPaths.length > 0 ? { readOnlyPaths: extra.readOnlyPaths } : {}),
     ...(extra.look !== undefined ? { look: extra.look } : {}),
+    ...(extra.insert !== undefined ? { insert: extra.insert } : {}),
     // req-675: the tools the caller left out of this call (SDK 1.110 `vaultToolsExclude`).
     ...(extra.exclude !== undefined && extra.exclude.length > 0 ? { exclude: extra.exclude } : {}),
   };
@@ -207,6 +209,16 @@ function lookOf({ pictures }: Pick<ToolDeps, 'pictures'>, options: ChatOptions, 
   return { look: { model: pictures.modelName(model), sight: (signal) => pictures.sight(model, { ...(signal === undefined ? {} : { signal }), beforeRound: () => reader.check?.() }), room } };
 }
 
+/** The way of a picture of the web into a note: only where the owner sees the conversation and the web is on. */
+function insertOf({ assistantToolbox }: Pick<ToolDeps, 'assistantToolbox'>, options: ChatOptions): Pick<VaultCallOptions, 'insert'> {
+  const chat = options?.webTabs?.chat;
+  const ask = options?.askForPicture;
+  if (chat === undefined || ask === undefined || options?.externalTools !== true || assistantToolbox === undefined) {
+    return {};
+  }
+  return { insert: { fetched: (args) => assistantToolbox.web.pictures.fetched(chat, args), ask } };
+}
+
 /** The files of the call, each in the vault it belongs to (an unnamed one: the active vault). */
 function callFiles(options: ChatOptions, activeVaultId: string | null): VaultCallOptions['files'] {
   return (options?.vaultToolsFiles ?? []).flatMap((file) => {
@@ -259,6 +271,7 @@ function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContex
     // The read point judges the reader of this call: its connection with the model it picked.
     ...callAccess(deps, reader),
     ...lookOf(deps, options, reader, room),
+    ...insertOf(deps, options),
     reach,
     ...read,
   });
@@ -288,6 +301,7 @@ const DREY_NAMES: ReadonlySet<string> = new Set([
   ...[...VAULT_TOOL_NAMES].filter((name) => name !== TASKS_LIST_TOOL_NAME),
   ...REPO_TOOL_NAMES,
   WEB_FETCH_TOOL_NAME,
+  WEB_PICTURE_TOOL_NAME,
   WEB_SEARCH_TOOL_NAME,
   WEB_NEEDS_YOU_TOOL_NAME,
   WEB_TABS_LIST_TOOL_NAME,
@@ -418,12 +432,12 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
       if (refusal !== null) {
         return refusal;
       }
-      const { text, source } = await deps.assistantToolbox.runResult(name, argsJson, { signal: callSignal, chat: options?.webTabs, foreign: reads.sources() });
+      const { source, ...answer } = await deps.assistantToolbox.runResult(name, argsJson, { signal: callSignal, chat: options?.webTabs, foreign: reads.sources(), look: vaultOptions.look });
       await reads.add(source === undefined ? [] : [source]);
       if (vaultOptions.errand !== undefined && source !== undefined) {
-        noteWeb(vaultOptions.errand, name, { argsJson, text });
+        noteWeb(vaultOptions.errand, name, { argsJson, text: answer.text });
       }
-      return text;
+      return answer.pictures === undefined ? answer.text : answer;
     }
     if (deps.guides !== undefined && offers(tools.guideSpecs, name)) {
       return deps.guides.read({ argsJson, vaultIds: guideVaults(options, vaultOptions), signal: callSignal ?? signal });

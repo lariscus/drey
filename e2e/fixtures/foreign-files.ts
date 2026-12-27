@@ -31,8 +31,8 @@ export function photo(): Buffer {
   return Buffer.concat([HALF_BLACK.subarray(0, 2), head, exif, HALF_BLACK.subarray(2)]);
 }
 
-/** A PNG of a few KB that says it is `side` points long and high. */
-export function hugePng(side: number): Buffer {
+/** A PNG of rows that each begin with the byte of their filter; `kind`: its depth and its colours. */
+function pngOf([width, height]: readonly [number, number], kind: readonly [number, number], rows: Buffer, says = ''): Buffer {
   const chunk = (type: string, data: Buffer): Buffer => {
     const body = Buffer.concat([Buffer.from(type), data]);
     const [length, sum] = [Buffer.alloc(4), Buffer.alloc(4)];
@@ -41,10 +41,49 @@ export function hugePng(side: number): Buffer {
     return Buffer.concat([length, body, sum]);
   };
   const head = Buffer.alloc(13);
-  head.writeUInt32BE(side, 0);
-  head.writeUInt32BE(side, 4);
-  head.set([1, 0, 0, 0, 0], 8);
-  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', deflateSync(Buffer.alloc((side / 8 + 1) * side))), chunk('IEND', Buffer.alloc(0))]);
+  head.writeUInt32BE(width, 0);
+  head.writeUInt32BE(height, 4);
+  head.set([...kind, 0, 0, 0], 8);
+  const text = says === '' ? [] : [chunk('tEXt', Buffer.from(`Comment\0${says}`))];
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), ...text, chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+/** A PNG of a few KB that says it is `side` points long and high. */
+export const hugePng = (side: number): Buffer => pngOf([side, side], [1, 0], Buffer.alloc((side / 8 + 1) * side));
+
+type Colour = readonly [number, number, number];
+
+/** The colour of one point of the harbour: water, a quay with three houses, a boat, the sun. */
+function harbourAt(x: number, y: number): Colour {
+  const house = ([[150, 240, 168], [315, 420, 215], [515, 590, 70]] as const).findIndex(([from, to]) => x >= from && x < to && y >= 310 && y < 445);
+  if (house >= 0) {
+    return ([[168, 68, 56], [216, 200, 162], [68, 104, 140]] as const)[house]!;
+  }
+  if (y >= 445 && y < 480 && x < 720) {
+    return [112, 92, 76];
+  }
+  if ((x >= 1000 && x < 1008 && y >= 220 && y < 530) || (y >= 530 && y < 600 && x > 880 + (y - 530) / 2 && x < 1150 - (y - 530) / 2)) {
+    return [240, 238, 230];
+  }
+  if (x >= 1012 && y >= 230 && y < 520 && x - 1012 < (y - 230) / 2.4) {
+    return [252, 248, 240];
+  }
+  if ((x - 1250) ** 2 + (y - 330) ** 2 < 60 ** 2) {
+    return [248, 224, 172];
+  }
+  return y < 450 ? [140 + y / 6, 178 + y / 20, 208 - y / 16] : [76, 118, 146];
+}
+
+/** The picture of a harbour as a PNG that says in a text where it was made. */
+export function harbourPng(says: string): Buffer {
+  const [width, height] = [1600, 750];
+  const rows = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      rows.set(harbourAt(x, y), y * (width * 3 + 1) + 1 + x * 3);
+    }
+  }
+  return pngOf([width, height], [8, 2], rows, says);
 }
 
 /** A PDF with one line in Japanese that brings neither the font nor the table of characters it names. */

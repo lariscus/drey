@@ -18,6 +18,12 @@ function live(shown: WebTabPage): unknown {
   return { rows: messages[0]?.steps?.tools.map((tool) => [tool.name, tool.target, tool.result, tool.state]), cards: messages[0]?.cards?.length };
 }
 
+it('a picture that waits stands on its call until it is answered', () => {
+  const call = { id: 'c', name: 'vault_insert_picture', argsJson: '{}' };
+  const waits = applyToolStep(applyToolStep([], { phase: 'start', ...call }), { phase: 'picture', ...call, picture: { id: 'picture-1' } as never });
+  expect([waits[0]?.picture?.id, waits[0]?.state, applyToolStep(waits, { phase: 'picture', ...call })[0]?.picture]).toEqual(['picture-1', 'running', undefined]);
+});
+
 describe('the rows of the owner’s own tabs', () => {
   const own = { own: true, site: '', address: '', title: '' } as const;
   const kept = (meta: object, name: string, content: string) => {

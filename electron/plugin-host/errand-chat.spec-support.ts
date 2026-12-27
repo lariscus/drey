@@ -77,6 +77,7 @@ export function errandChat({ path = 'reise.md', caps = {}, agrees = false, skill
     pages: { fetch: page, askOwner: async () => 'a page', hasTabs: true },
     own: { list: async () => ({ text: 'My trip', sent: true }), read: async () => ({ text: 'My trip', sent: true }) },
     known: new KnownAddresses(),
+    pictures: { find: () => 'Error: none', show: async () => '', fetched: () => null },
   };
   const groups = new ConversationTools();
   const changer: ConversationToolProvider = { group: 'changer', writes: true, specs: () => [{ name: 'changer', description: '', parameters: { type: 'object', properties: {} } }], call: async () => (sent.push('changer'), 'done') };

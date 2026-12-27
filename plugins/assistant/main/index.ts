@@ -29,6 +29,7 @@ import { promptSources } from './prompt-sources';
 import { ensureLayerFile } from './ensure-layer-file';
 import { BuildRelay } from './build-tool';
 import { ViewRelay } from './view-tool';
+import { WindowCalls } from './window-calls';
 import { TurnManifestStore } from '../../../shared/node/turn-manifest-store';
 import { DocumentSeenStore } from './document-seen-store';
 import { ChatSideFiles } from './chat-side-files';
@@ -183,6 +184,7 @@ const plugin: MainPluginModule = {
     // req-684: a `build` call goes to the renderer (`chat:build`), its outcome comes back (`chat:buildResult`).
     const buildRelay = new BuildRelay((call) => ctx.ipc.emit('chat:build', call));
     // req-746: a `propose_view` call goes to the renderer, where the host checks it (`chat:view`); the verdict comes back (`chat:viewResult`).
+    const pictureCalls = new WindowCalls<boolean>('picture', false);
     const viewRelay = new ViewRelay((call) => ctx.ipc.emit('chat:view', call));
     const promptLayers = new AssistantPromptLayers({
       newWorkspacesIn: async () => (await ctx.vault.newWorkspacesIn?.()) ?? null,
@@ -284,6 +286,14 @@ const plugin: MainPluginModule = {
         onToolEvent: (taskId, event) =>
           responder.step(taskId, { phase: event.phase, id: event.id, name: event.name, argsJson: event.argsJson, ...(event.ok === undefined ? {} : { ok: event.ok }) }),
         onPage: (taskId, call, page) => responder.step(taskId, { phase: 'page', id: call.id, name: call.name, argsJson: call.argsJson, page }),
+        askForPicture: async ({ taskId, call }, question, signal) => {
+          const step = { phase: 'picture' as const, id: call.id, name: call.name, argsJson: call.argsJson };
+          try {
+            return await pictureCalls.ask((id) => responder.step(taskId, { ...step, picture: { ...question, id } }), signal);
+          } finally {
+            responder.step(taskId, step);
+          }
+        },
         filing: () => ctx.vault.filing,
         tasksTool: (access, onPrivate, ownVaults, foreign) => {
           // Live at call time: the tasks plugin can (de)activate between
@@ -413,11 +423,19 @@ const plugin: MainPluginModule = {
       const { need, answer } = (payload ?? {}) as { need?: unknown; answer?: unknown };
       return typeof need === 'string' && (answer === 'continue' || answer === 'skip') && ctx.webTabs.answer(need, answer);
     });
+    // ADR-0190: what the owner said about a picture; false: nothing waits for it any more.
+    ctx.ipc.handle('chat:pictureAnswer', (payload) => {
+      const { id, insert } = (payload ?? {}) as { id?: unknown; insert?: unknown };
+      const settle = typeof insert === 'boolean' ? pictureCalls.take(id) : undefined;
+      settle?.(insert === true);
+      return settle !== undefined;
+    });
     ctx.ipc.handle('chat:viewResult', (payload) => viewRelay.settle(payload));
     // A window that starts, or starts over, answers no call from before: none of them waits any longer.
     ctx.ipc.handle('chat:windowStarted', () => {
       buildRelay.windowStarted();
       viewRelay.windowStarted();
+      pictureCalls.windowStarted();
     });
 
     // req-945: the chat list, a note's read (with the manifests, the responder's annotations) and its truncation are

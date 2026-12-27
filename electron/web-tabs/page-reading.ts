@@ -9,6 +9,7 @@ import type { PdfReader } from '../../shared/pdf-text';
 import type { PlainResult, SitePass, SitesCheck, WebTabChat, WebTabPage, WebTabRead } from '../../shared/plugin-api/web-tabs';
 import { failureWords } from './failure-words';
 import type { KnownAddresses } from './known-addresses';
+import type { OpenedPages } from './opened-pages';
 import { oneLine, shownAddress } from './shown-page';
 import type { WebTabs } from './web-tabs';
 
@@ -31,6 +32,8 @@ export interface PageReadingDeps {
   readonly plain: (args: Record<string, unknown>, signal?: AbortSignal) => Promise<FetchedPage>;
   /** Hears of every address a page names. */
   readonly known: Pick<KnownAddresses, 'addLinked'>;
+  /** Hears of every page the Assistant opened, for its pictures. */
+  readonly opened: Pick<OpenedPages, 'add'>;
   readonly now?: () => Date;
 }
 
@@ -51,6 +54,9 @@ export class PageReading {
     const plain = await this.deps.plain(args, signal);
     if (chat !== undefined) {
       this.deps.known.addLinked(chat.chat, plain.links ?? []);
+      if (plain.page !== undefined) {
+        this.deps.opened.add(chat.chat, plain.page, args['url']);
+      }
       if (plain.refusal?.why === 'list') {
         const { line } = plain.refusal;
         chat.page({ site: '', address: '', title: '', state: 'no-list', ...(line === undefined ? {} : { line }) });
@@ -67,7 +73,7 @@ export class PageReading {
     if (this.deps.tabs.reader === null) {
       return `${plain.text}\n\n${NO_PLUGIN}`;
     }
-    const read = await this.inTab({ chat, pass: ruling.pass, plain: plain.lacking, maxChars: args['maxChars'] }, signal);
+    const read = await this.inTab({ chat, pass: ruling.pass, plain: plain.lacking, args }, signal);
     return read ?? plain.text;
   }
 
@@ -78,8 +84,8 @@ export class PageReading {
   }
 
   /** Null: there is no tab to read in. */
-  private async inTab(asked: { readonly chat: WebTabChat; readonly pass: SitePass | null; readonly plain?: PlainResult; readonly maxChars?: unknown }, signal = new AbortController().signal): Promise<string | null> {
-    const { chat, pass, plain, maxChars } = asked;
+  private async inTab(asked: { readonly chat: WebTabChat; readonly pass: SitePass | null; readonly plain?: PlainResult; readonly args?: Record<string, unknown> }, signal = new AbortController().signal): Promise<string | null> {
+    const { chat, pass, plain, args = {} } = asked;
     const { reader } = this.deps.tabs;
     let page: WebTabPage = { ...(pass === null ? { site: '', address: '' } : shownAddress(pass.url)), title: '', state: 'opened', ...(plain === undefined ? {} : { plain }) };
     const tell = (change: Partial<WebTabPage>): void => {
@@ -98,7 +104,7 @@ export class PageReading {
     if (read === undefined || read.kind === 'no-tab') {
       return null;
     }
-    return read.kind === 'page' ? this.textOf(read, chat, maxChars, tell) : this.withoutText(read, page.address, tell);
+    return read.kind === 'page' ? this.textOf(read, chat, args, tell) : this.withoutText(read, page.address, tell);
   }
 
   private withoutText(read: Exclude<WebTabRead, { kind: 'page' | 'no-tab' }>, address: string, tell: (change: Partial<WebTabPage>) => void): string {
@@ -111,13 +117,14 @@ export class PageReading {
   }
 
   /** The site is asked for again here: a page can have gone elsewhere since it was opened. */
-  private async textOf(read: Extract<WebTabRead, { kind: 'page' }>, { chat }: WebTabChat, maxChars: unknown, tell: (change: Partial<WebTabPage>) => void): Promise<string> {
+  private async textOf(read: Extract<WebTabRead, { kind: 'page' }>, { chat }: WebTabChat, args: Record<string, unknown>, tell: (change: Partial<WebTabPage>) => void): Promise<string> {
     const ruling = await this.deps.check(read.url);
     if ('refused' in ruling) {
       tell({ state: 'failed' });
       return `Error: ${ruling.refused}`;
     }
     this.deps.known.addLinked(chat, [new URL(read.url).href, ...linksOf(read.html, read.url)]);
+    this.deps.opened.add(chat, { address: read.url, html: read.html }, args['url']);
     const title = oneLine(read.title);
     const where = shownAddress(read.url);
     const body = htmlToMarkdown(read.html);
@@ -128,7 +135,7 @@ export class PageReading {
     }
     const text = body.startsWith('# ') || title === '' ? body : `# ${title}\n\n${body}`;
     tell({ ...where, title, state: 'read', at, lines: text.split('\n').filter((line) => line.trim() !== '').length });
-    return `Read in a tab: ${where.address}\n\n${capText(text, maxChars)}`; // it can have led elsewhere than the model asked
+    return `Read in a tab: ${where.address}\n\n${capText(text, args['maxChars'])}`; // it can have led elsewhere than the model asked
   }
 }
 

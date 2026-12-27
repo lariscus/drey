@@ -9,6 +9,7 @@ import {
 import type { ConversationCard, ConversationStepEntry, ConversationSteps, TranscriptTool } from '../../../../shared/plugin-api/renderer';
 import { saysNoText } from '../../../../shared/pdf-text';
 import { lookedAt, lookedUrl } from '../../../../shared/pictures';
+import { WEB_PICTURE_TOOL_NAME } from '../../../../shared/web-picture-tool';
 import { readsOwnTabs } from '../../../../shared/web-tab-tools';
 import { pageRows } from './page-steps';
 import { readNote, stepIcon, stepKind, stepMeta, stepSummary, stepSubject, stepVerb, type Translate } from '../host';
@@ -17,7 +18,7 @@ import { notSent } from './look-cards';
 
 /** The very pictures a look showed the model. */
 function picturesOf(entry: Extract<ChatToolEntry, { kind: 'call' }>, result: string | undefined): TranscriptTool['pictures'] {
-  const looked = entry.name === 'vault_look' ? lookedAt(result) : null;
+  const looked = entry.name === 'vault_look' || entry.name === WEB_PICTURE_TOOL_NAME ? lookedAt(result) : null;
   return looked?.hashes.map((_, index) => ({ src: lookedUrl(looked, index), alt: looked.path }));
 }
 

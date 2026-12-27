@@ -5,12 +5,15 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { DeskPage, Drawn, DrawnPages, PageFault } from '../../../electron/pictures/desk-page';
 
-/** Good enough for the small print of a screenshot. */
+/** Good enough for the small print of a screenshot; a picture that is kept loses a little less. */
 const QUALITY = 0.85;
+const KEPT_QUALITY = 0.92;
+/** A PNG with more bytes than this is a photo, and kept as a JPEG. */
+const PNG_MOST = 4 * 1024 * 1024;
 
 type Paint = (context: OffscreenCanvasRenderingContext2D, canvas: OffscreenCanvas) => void | Promise<void>;
 
-async function drawn(width: number, height: number, paint: Paint): Promise<Drawn> {
+async function painted(width: number, height: number, paint: Paint, clear = false): Promise<OffscreenCanvas> {
   const canvas = new OffscreenCanvas(width, height);
   // Drawn in this process, not in the one that draws all windows of Drey: a large picture would take its memory there.
   const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -18,16 +21,32 @@ async function drawn(width: number, height: number, paint: Paint): Promise<Drawn
     throw new Error('no canvas');
   }
   // A JPEG has no transparency: what is clear in the file lies on white.
-  context.fillStyle = 'white';
-  context.fillRect(0, 0, width, height);
+  if (!clear) {
+    context.fillStyle = 'white';
+    context.fillRect(0, 0, width, height);
+  }
   context.imageSmoothingQuality = 'high';
   await paint(context, canvas);
-  const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/jpeg', quality: QUALITY })).arrayBuffer());
+  return canvas;
+}
+
+async function written(canvas: OffscreenCanvas, as: 'image/jpeg' | 'image/png', quality: number): Promise<Drawn> {
+  const { width, height } = canvas;
+  const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: as, quality })).arrayBuffer());
   let binary = '';
   for (let at = 0; at < bytes.length; at += 0x8000) {
     binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
   }
-  return { width, height, base64: btoa(binary) };
+  return { width, height, base64: btoa(binary), ...(as === 'image/png' ? { png: true as const } : {}) };
+}
+
+const drawn = async (width: number, height: number, paint: Paint): Promise<Drawn> => written(await painted(width, height, paint), 'image/jpeg', QUALITY);
+
+/** The picture at `/file`, turned as the camera says, which is lost with everything else the file says of itself. */
+async function pictureIn(file: Blob, side: number): Promise<{ readonly width: number; readonly height: number; readonly paint: Paint }> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const [width, height] = sized(Math.min(1, side / Math.max(bitmap.width, bitmap.height)), bitmap.width, bitmap.height);
+  return { width, height, paint: (context) => context.drawImage(bitmap, 0, 0, width, height) };
 }
 
 const sized = (scale: number, ...lengths: [number, number]): [number, number] => lengths.map((length) => Math.max(1, Math.round(length * scale))) as [number, number];
@@ -95,11 +114,21 @@ async function pageDrawn(file: PDFDocumentProxy, number: number, side: number): 
 
 const desk: DeskPage = {
   async picture(side) {
+    const { width, height, paint } = await pictureIn(await (await fetch('/file')).blob(), side);
+    return drawn(width, height, paint);
+  },
+  async kept(side) {
     const file = await (await fetch('/file')).blob();
-    // Turned as the camera says, which is lost with everything else the file says of itself.
-    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    const [width, height] = sized(Math.min(1, side / Math.max(bitmap.width, bitmap.height)), bitmap.width, bitmap.height);
-    return drawn(width, height, (context) => context.drawImage(bitmap, 0, 0, width, height));
+    const { width, height, paint } = await pictureIn(file, side);
+    const [first] = new Uint8Array(await file.slice(0, 1).arrayBuffer());
+    // A PNG and a GIF are drawings more often than photos: their edges stay sharp, and what is clear stays clear.
+    if (first === 0x89 || first === 0x47) {
+      const png = await written(await painted(width, height, paint, true), 'image/png', 1);
+      if (png.base64.length * 0.75 <= PNG_MOST) {
+        return png;
+      }
+    }
+    return written(await painted(width, height, paint), 'image/jpeg', KEPT_QUALITY);
   },
   async pages(from, count, side, most): Promise<DrawnPages> {
     const { getDocument, GlobalWorkerOptions } = (await import(/* a file beside this one */ PDF)) as typeof import('pdfjs-dist');

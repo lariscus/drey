@@ -1,8 +1,9 @@
-/** A picture as the page of the desk drew it: a JPEG. */
+/** A picture as the page of the desk drew it: a JPEG, or a PNG where it says so. */
 export interface Drawn {
   readonly width: number;
   readonly height: number;
   readonly base64: string;
+  readonly png?: true;
 }
 
 /** Pages of a PDF, and how many it has. */
@@ -20,6 +21,8 @@ export type PageFault = 'too-large' | 'incomplete';
 export interface DeskPage {
   /** The file at `/file`, at most `side` points long. */
   picture(side: number): Promise<Drawn>;
+  /** The same to be kept in the vault: what came as a PNG or a GIF stays sharp. */
+  kept(side: number): Promise<Drawn>;
   /** Of the PDF at `/file` at most `count` pages from `from` on, each `side` points long; `most`: the points of the largest picture that is decoded. */
   pages(from: number, count: number, side: number, most: number): Promise<DrawnPages>;
   /** A few black characters on white. */

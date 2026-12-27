@@ -33,7 +33,7 @@ beforeEach(() => {
   fetched = vi.fn(async () => 'page');
   called = vi.fn(async () => 'done');
   const clients = { toolSpecs: () => [], server: () => ({ id: 'mail', name: 'Mail', approval: 'allow' }), remoteToolName: () => 'send', call: called } as unknown as McpClientManager;
-  const web = { pages: { fetch: fetched as never, askOwner: async () => 'asked', hasTabs: true }, own: { list: async () => ({ text: 'two', sent: true }), read: async () => ({ text: 'Error: no', sent: false }) }, known };
+  const web = { pages: { fetch: fetched as never, askOwner: async () => 'asked', hasTabs: true }, own: { list: async () => ({ text: 'two', sent: true }), read: async () => ({ text: 'Error: no', sent: false }) }, known, pictures: { find: () => 'Error: none', show: async () => '', fetched: () => null } };
   box = new AssistantToolbox(() => config, clients, async (request) => (asked.push(request), agrees), web, (args, target, signal) => runWebSearch(args, target, signal, results as never));
 });
 

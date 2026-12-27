@@ -137,6 +137,36 @@ What you attach takes the same way: pictures through `ctx.llm.picturesFor`, and,
 
 A scan from a web address is not looked at: its file is not in a vault.
 
+### A picture of a web page
+
+You ask for the evening photo of a page under *Monday* of your plan. The model has opened the page with `web_fetch`; now it calls `web_picture` to look at the photo, and `vault_insert_picture` to offer it to you.
+
+```mermaid
+sequenceDiagram
+    participant L as The model's calls
+    participant W as WebPictures
+    participant D as PictureDesk
+    participant I as insertPicture
+    participant Y as You
+    L->>W: web_picture, page and picture
+    W->>W: does an opened page show it?
+    W->>D: the file, by the rules for sites
+    D-->>W: a copy for the note, a smaller one for the model
+    L->>I: vault_insert_picture, note, heading, caption
+    I->>W: the copy, and does the page say this author?
+    I->>Y: the card: picture, source, place
+    Y-->>I: Insert
+    I->>I: save the copy, write the lines into the note
+```
+
+**Only a picture of an opened page is fetched.** `OpenedPages` keeps, for each conversation, what the last 20 pages show and say. An address that stands on none of them is refused before anything goes out, so a model cannot hide words of your notes in one. The addresses on a page are for the page to choose; after one of your own tabs was read, `AssistantToolbox` therefore asks you as it does for a linked page.
+
+**The copy is drawn by Drey.** The hidden window gives back a picture of at most 2,560 points: a PNG where the file was a PNG or a GIF, else a JPEG. `WebPictures` holds the last 12. The model gets a smaller one made from the copy, so what it saw is what you get. A model that sees nothing can still offer the picture, for you see it on the card.
+
+**The card shows what is written, and the press is the only question.** `insertPicture` waits through `askForPicture`; it finds the place in the note again after your press, because you may have typed. The picture is one step you can take back.
+
+**No other image of the web gets into a note.** `commit` turns one that the Assistant writes itself into a plain link (`withoutRemotePictures`): a note would else ask that server every time it is opened.
+
 ## Export as PDF
 
 You choose *Export as PDF* in the editor's `⋯` menu, on a tab, in the Files panel or as a command.
@@ -174,6 +204,8 @@ The hidden window runs in a sandbox, and scripts and event attributes are remove
 | The window addresses a file only as vault and path, and the main process checks it | A note must not be able to read any file of the computer | `vault-manager.spec.ts` |
 | The editor and the export resolve references with `resolveAssetRef` | A picture must not show on screen and be missing on paper | editor: `vault-image.spec.ts`; export: *nothing* |
 | The Assistant and *Recognize text* send a picture of the vault only through `PictureDesk` and after `ModelSight` | The place of a photo would leave with it, and a blind model would guess. | `look.spec.ts`, `model-sight.spec.ts`, `assistant-pictures.spec.ts`, `ocr-gate.spec.ts` |
+| A picture of the web comes into a note only from an opened page and by the press on its card | A page could make the model fetch or write what you did not ask for | `web-pictures.spec.ts`, `insert-picture.spec.ts`, `assistant-web-picture.spec.ts` |
+| The Assistant writes no image that lies in the web | A foreign server would learn when you open the note | `picture-line.spec.ts` |
 | A pasted file goes into `attachments` beside the note | A folder of notes stays complete when it is moved | `vault-manager.spec.ts` |
 
 ## Where a change goes
@@ -182,10 +214,12 @@ The hidden window runs in a sandbox, and scripts and event attributes are remove
 - What a drop or a paste does: `imagePaste`.
 - How the printed page looks: `shared/pdf-html.ts`.
 - What a model is shown, and how large: `electron/pictures/` and its page `apps/picture-desk`.
+- Which picture of a page is fetched: `electron/web-tabs/web-pictures.ts`; what stands under it in the note: `shared/vault-tools/picture-line.ts`.
 - A new kind of block that should print as a drawing: `buildNotePdfHtml`, and the wait for it in `electron/pdf-export.ts`.
 
 ## Architecture decisions
 
 - [ADR-0009](../../09_architecture_decisions/0009-live-preview-decorations.md): drawn content in the editor.
 - `⚠ proposed` [ADR-0186](../../09_architecture_decisions/0186-the-assistant-may-send-a-model-a-picture.md): a model is sent a picture, drawn anew by a window of its own.
+- `⚠ proposed` [ADR-0190](../../09_architecture_decisions/0190-a-picture-of-the-web-goes-into-a-note-as-a-copy-drey-draws.md): a picture of the web goes into a note as a copy, by your press.
 - [ADR-0064](../../09_architecture_decisions/0064-drawio-diagrams.md): diagrams that are picture files.

@@ -19,6 +19,7 @@ import type { HeldSpan } from '../review';
 import type { StepWrite } from '../change-steps';
 import type { ErrandCall } from './errand';
 import type { GivenTexts } from './given';
+import type { PictureInsert } from './insert-picture';
 import type { LinkWriteOptions, TravelTest } from '../link-rewrite/rewriter';
 import type { SidecarChange } from '../review';
 import type { LinkReplacement } from '../link-scan';
@@ -147,6 +148,9 @@ export interface ToolVault {
    * (`landingOf` rejects, ADR-0141 rule 3 asks). Absent: every file counts as having one name.
    */
   linked?(relativePath: string, vaultId: string): Promise<boolean>;
+  /** Keeps a picture beside the note that will show it and answers its path from there; {@link dropAsset} takes it back. Absent: this host keeps none. */
+  saveAsset?(bytes: Uint8Array, ext: string, noteRelPath: string, vaultId?: string): Promise<string>;
+  dropAsset?(stored: string, noteRelPath: string, vaultId?: string): Promise<void>;
   /** Whether the file exists and is not UTF-8: no change of it is offered or suggested, since its write is refused. */
   otherEncoding?(relativePath: string, vaultId: string): Promise<boolean>;
 }
@@ -363,6 +367,8 @@ export interface VaultCallOptions {
   author?: string;
   /** Present: the call takes pictures, so `vault_look` is offered. Absent for a program on the MCP server and for a worker. */
   look?: LookSession;
+  /** Present: `vault_insert_picture` is offered while the call writes at once: the owner sees the conversation, and the picture before it is written (ADR-0190). */
+  insert?: PictureInsert;
   /** Present: a change to an existing Markdown note becomes suggestions (req-404). */
   suggest?: SuggestSession;
   /** Present: a change to an existing Markdown note is written at once, with the text before kept as this request's step. */

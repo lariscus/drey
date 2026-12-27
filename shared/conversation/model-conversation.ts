@@ -6,7 +6,7 @@
 // eslint-disable-next-line drey/module-barrel -- the SDK names types only; through the barrel they would lead to Drey's inside (scripts/packages/guards.mjs)
 import type { ChatNoteTurn } from './chat-note/types';
 import type { WebTabPage } from '../plugin-api/web-tabs';
-import type { TurnRequest } from './responder';
+import type { TurnRequest, WaitingPicture } from './responder';
 
 /** The responder every chat note belongs to (no note names another): the Assistant's, the default one of ADR-0133. */
 export const DEFAULT_RESPONDER_ID = 'assistant';
@@ -48,6 +48,8 @@ export interface RunningTool {
   readonly state: 'running' | 'done' | 'failed';
   /** The page it reads in a tab. */
   readonly page?: WebTabPage;
+  /** The picture it waits for the owner with. */
+  readonly picture?: WaitingPicture;
 }
 
 /** SDK 1.246: the running turn as the responder makes its live cards of it. */

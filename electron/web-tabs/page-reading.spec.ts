@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { FetchedPage } from '../../packages/web-tools/src/index';
 import type { SitePass, WebTabOrder, WebTabPage, WebTabRead } from '../../shared/plugin-api/web-tabs';
 import { KnownAddresses } from './known-addresses';
+import { OpenedPages } from './opened-pages';
 import { PageReading } from './page-reading';
 
 const URL_ASKED = 'https://ferries.example/fares?key=secret';
@@ -29,6 +30,7 @@ function world(plain: FetchedPage, read: WebTabRead | null = null, more: { close
     tabs: { reader: read === null ? null : reader },
     plain: async () => plain,
     known,
+    opened: new OpenedPages(),
     now: () => new Date('2026-12-26T13:32:00Z'),
   });
   const chat = { chat: 'chats/a.md', page: (one: WebTabPage) => void told.push(one), typed: () => [] };

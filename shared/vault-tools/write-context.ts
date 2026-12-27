@@ -35,6 +35,8 @@ export interface WriteContext {
   onlyProposes?: true;
   /** The texts this request gave its model. */
   given?: GivenTexts;
+  /** The owner saw this very change and pressed for it (ADR-0190): text from others and the write rule ask no second time. */
+  agreed?: true;
   /** Present: the call is the run of one errand, and everything but its place waits for the owner. */
   errand?: ErrandCall;
   /** This change is the one at the errand's place, which the owner's press allowed. */

@@ -136,7 +136,7 @@ function registerAssetProtocol(vaultManager: VaultManager, looked: LookedPicture
     if (shown !== null) {
       const page = Number(url.searchParams.get('page') ?? Number.NaN);
       const picture = await looked.bytes(shown[1]!, { vaultId, path: decodeURIComponent(shown[2]!), ...(Number.isInteger(page) && page > 0 ? { page } : {}) });
-      return picture === null ? new Response('Not found', { status: 404 }) : new Response(new Uint8Array(picture), { headers: { 'Content-Type': 'image/jpeg' } });
+      return picture === null ? new Response('Not found', { status: 404 }) : new Response(new Uint8Array(picture.bytes), { headers: { 'Content-Type': picture.mediaType } });
     }
     const relativePath = decodeURIComponent(url.pathname)
       .replace(/^\/asset\/?/, '')

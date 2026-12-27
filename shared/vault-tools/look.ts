@@ -2,7 +2,7 @@
  * `vault_look`: one picture of the vault, shown to a model that can see. The rules are those of `vault_read`; the
  * picture goes out drawn anew and smaller, so neither where nor with what it was taken goes with it.
  */
-import { PICTURE_MAX_BYTES, PICTURES_AT_ONCE, PICTURES_PER_ANSWER, blindRefusal, isPicturePath, lookedLine, type LookSession, type MadePicture, type NoRoom, type PictureFault, type PictureMaker } from '../pictures';
+import { PICTURE_MAX_BYTES, FAULTS, NO_ROOM, blindRefusal, isPicturePath, lookedLine, type LookSession, type MadePicture, type PictureMaker } from '../pictures';
 import { VAULT_ONE } from './defs';
 import { PAGES_ARGUMENTS, PAGES_WORDS, pagesAsked, pagesShown } from './look-pages';
 import { bytesOf, NotOpened, openedOr } from './file-bytes';
@@ -38,18 +38,6 @@ export function lookPort(deps: { readonly vault: ToolVault; readonly pictures?: 
   const { vault, pictures } = deps;
   return session === undefined || pictures === undefined || vault.readBytes === undefined ? null : { maker: pictures, session, bytes: (path, vaultId) => vault.readBytes!(path, vaultId, PICTURE_MAX_BYTES) };
 }
-
-const FAULTS: Readonly<Record<PictureFault, string>> = {
-  'too-large': 'it is too large',
-  'no-picture': 'it is damaged, protected with a password, or no picture',
-  'too-hard': 'making a picture of it took too much time or memory',
-  incomplete: 'a font, a table of characters or a picture on it could not be drawn',
-};
-
-const NO_ROOM: Readonly<Record<NoRoom, string>> = {
-  round: `this round already shows you ${PICTURES_AT_ONCE} pictures. Look at those first, then ask again.`,
-  answer: `this answer has shown you ${PICTURES_PER_ANSWER} pictures, the most one answer may. Answer with what you have seen, name what you have not, and ask the user whether to go on.`,
-};
 
 const shown = (vault: ScopedVault, path: string, { attachment, width, height, hash }: MadePicture): McpToolResult => ({
   ...ok(

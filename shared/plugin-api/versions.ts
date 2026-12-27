@@ -123,8 +123,9 @@
  * 1.252 (ADR-0186): a model looks at pictures: `MainChatOptions.vaultToolsPictures` adds `vault_look` to a call, `ctx.llm.picturesFor` gives picture files as they may go to a model, `TranscriptTool.pictures` shows them under a step, and `AttachmentRefusal` has `blind`, a model that sees none.
  * 1.254 (ADR-0185): `ConversationScreen.talk` (`ScreenTalk`): a plugin holds a spoken conversation in the message field: it turns the microphone on and off, sends what stands there, and hears whether the chat rests, works or waits for the user. `ConversationCard.asks`: a card a renderer draws waits for his answer.
  * 1.257 (ADR-0141): `MainChatOptions.vaultToolsWorkedIn` names the vault a call worked in, for the caller's record. `ctx.vault.judgeRead` takes `of`: a name or a folder is judged where the caller holds no text of one file.
+ * 1.258 (ADR-0190): a picture of a web page goes into a note: `MainChatOptions.askForPicture` shows it to the owner first (`WebPictureQuestion`), and `TurnStep` with the phase `picture` and `RunningTool.picture` bring the question to the window.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 257 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 258 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

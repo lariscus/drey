@@ -152,7 +152,7 @@ export const FINDERS: ReadonlyMap<string, Finder> = new Map<string, Finder>([
   ['vault_read', reads],
   ['vault_look', reads],
   ['vault_comments', reads],
-  ...['vault_comment_reply', 'vault_comment_resolve', 'vault_comment_add', 'vault_edit', 'vault_propose', 'vault_write'].map((name): [string, Finder] => [name, changes]),
+  ...['vault_comment_reply', 'vault_comment_resolve', 'vault_comment_add', 'vault_edit', 'vault_propose', 'vault_write', 'vault_insert_picture'].map((name): [string, Finder] => [name, changes]),
   ['vault_list', list],
   ['vault_search', search],
   ['vault_move', names('from', 'to')],
@@ -179,6 +179,8 @@ export const FINDERS: ReadonlyMap<string, Finder> = new Map<string, Finder>([
   // Text of a page, not of a file. It stands in the entry and is sent again, also when its site was blocked since.
   ['web_search', none],
   ['web_fetch', none],
+  // The picture itself was never kept, and lies in no vault.
+  ['web_picture', none],
   ['web_needs_you', none],
   // Text of a page too. The entry never holds what the owner's own tabs showed (`withoutTabTexts`), so nothing of a site he blocks later is sent again.
   ['web_tabs_list', none],
