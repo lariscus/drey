@@ -21,15 +21,16 @@ function world(docs: ErrandDoc[] = [{ vaultId: 'v', path: 'reise.md', kind: 'tex
     start: (places) => started.push(places),
   });
   const sent: { readonly words: string; readonly into: string | null; readonly seen: boolean }[] = [];
-  const [changed, confirmed]: [string[], string[]] = [[], []];
-  const answers: (() => void)[] = [];
+  const [changed, confirmed, nth]: [string[], string[], (readonly [number, number])[]] = [[], [], []];
+  const answers: ((went: boolean) => void)[] = [];
   const runner = new ErrandRunner(errands, {
     foreign: async () => on.foreign,
     confirm: async (place) => (confirmed.push(place.line), on.agrees),
     changed: (place) => changed.push(place.line),
     send: (errand, into) => {
+      nth.push([errand.place.nth, errand.place.of]);
       sent.push({ words: errand.words, into, seen: errand.place.seen === true });
-      return new Promise((resolve) => answers.push(() => resolve(`chat-${sent.length}`)));
+      return new Promise((resolve) => answers.push((went) => resolve(went ? `chat-${sent.length}` : null)));
     },
     redraw: () => menu.refresh(),
   });
@@ -43,7 +44,7 @@ function world(docs: ErrandDoc[] = [{ vaultId: 'v', path: 'reise.md', kind: 'tex
       await Promise.resolve();
     }
   };
-  return { on, docs, errands, menu, menus, started, runner, sent, changed, confirmed, places, settle, answer: () => answers.shift()!() };
+  return { on, docs, errands, menu, menus, started, runner, sent, nth, changed, confirmed, places, settle, answer: (went = true) => answers.shift()!(went) };
 }
 
 describe('where errands stand', () => {
@@ -57,9 +58,29 @@ describe('where errands stand', () => {
   it('cannot start in a note that was never saved, nor while the model is off, and says which', () => {
     const w = world([{ vaultId: null, path: 'Untitled.md', kind: 'text', buffer: TRIP }]);
     const found = w.errands.in(TRIP);
-    expect(w.errands.reason({ vaultId: null, path: 'Untitled.md' }, found, 0)).toBe('assistant.errand.unsaved');
+    expect(w.errands.reasons({ vaultId: null, path: 'Untitled.md' }, found)[0]).toBe('assistant.errand.unsaved');
     w.on.llm = false;
-    expect(w.errands.reason({ vaultId: 'v', path: 'reise.md' }, found, 0)).toBe('assistant.errand.off');
+    expect(w.errands.reasons({ vaultId: 'v', path: 'reise.md' }, found)[0]).toBe('assistant.errand.off');
+  });
+});
+
+describe('the cost of a long note', () => {
+  it('is one search for a text, whoever asks, and a new one once the names are others', () => {
+    let trees = 0;
+    const errands = new OpenErrands({ documents: () => [], llmEnabled: () => true, treeOf: (text) => ((trees += 1), markdownTree(text)), ownNote: () => false });
+    errands.names = errandNames('Fennek', '');
+    const found = errands.in(TRIP);
+    expect([errands.in(`${TRIP} `).length, errands.in(TRIP) === found, trees]).toEqual([1, true, 2]);
+    errands.names = errandNames('Pia', '');
+    expect([errands.in(TRIP).map(({ words }) => words), trees]).toEqual([['such das'], 3]);
+  });
+
+  it('does not grow by itself with the number of errands', () => {
+    const w = world([{ vaultId: 'v', path: 'reise.md', kind: 'text', buffer: '- !fennek such das\n'.repeat(3000) }]);
+    let read = 0;
+    const found = w.errands.in(w.docs[0]!.buffer).map((one) => ({ ...one, get line() { read += 1; return one.line; } }));
+    expect(w.errands.reasons(w.docs[0]!, found)).toHaveLength(3000);
+    expect(read).toBeLessThan(10_000);
   });
 });
 
@@ -134,6 +155,48 @@ describe('a press', () => {
     expect(w.sent[0]!.seen).toBe(true);
     w.answer();
     await done;
+  });
+
+  it('ends all that wait when he stops one or nothing goes out, also what he pressed by itself', async () => {
+    const w = world([{ vaultId: 'v', path: 'reise.md', kind: 'text', buffer: `${TRIP}- !pia noch eins\n` }]);
+    const done = w.runner.start(w.places().slice(0, 2));
+    void w.runner.start([w.places()[2]!]);
+    await w.settle();
+    w.answer(false);
+    await done;
+    expect(w.sent).toHaveLength(1);
+    expect(w.places().map((place) => w.errands.isRunning(place))).toEqual([false, false, false]);
+    void w.runner.start([w.places()[1]!]);
+    await w.settle();
+    expect(w.sent[1]).toMatchObject({ words: 'such das', into: null });
+  });
+
+  it('goes on after a line that changed, and after his no to one', async () => {
+    const w = world();
+    const [first, second] = w.places();
+    w.docs[0] = { ...w.docs[0]!, buffer: TRIP.replace('Abfahrten', 'Konten') };
+    void w.runner.start([first!, second!]);
+    await w.settle();
+    expect([w.changed, w.sent.map(({ words }) => words)]).toEqual([[first!.line], ['such das']]);
+  });
+
+  it('does every one of several equal lines, also when the result of one is not written', async () => {
+    const line = '- !fennek such eine Quelle\n';
+    const w = world([{ vaultId: 'v', path: 'reise.md', kind: 'text', buffer: `${line}A\n${line}B\n${line}` }]);
+    const done = w.runner.start(w.places());
+    await w.settle();
+    w.docs[0] = { ...w.docs[0]!, buffer: `- eins\nA\n${line}B\n${line}` };
+    expect(w.errands.isRunning(w.places()[1]!)).toBe(true);
+    w.answer();
+    await w.settle();
+    expect(w.places().map((place) => w.errands.isRunning(place))).toEqual([true, true]);
+    w.answer(); // answered in words alone: its line still stands
+    await w.settle();
+    w.docs[0] = { ...w.docs[0]!, buffer: `- eins\nA\n${line}B\n- drei\n` };
+    w.answer();
+    await done;
+    expect([w.sent.length, w.nth, w.changed]).toEqual([3, [[0, 3], [0, 2], [1, 2]], []]);
+    expect(w.places().map((place) => w.errands.isRunning(place))).toEqual([false]);
   });
 
   it('goes on with the next one after a failure', async () => {

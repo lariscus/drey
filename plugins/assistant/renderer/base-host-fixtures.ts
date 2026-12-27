@@ -159,6 +159,7 @@ export function assistantWorld(options: WorldOptions = {}) {
   let held: Promise<void> | null = null;
   /** Held: the chat notes are still being read or rewound. */
   let heldNotes: Promise<void> | null = null;
+  let heldPlaces: Promise<void> | null = null;
   let unreadable = options.unreadable === true;
 
   const chats: ModelConversationsDeps['chats'] = {
@@ -203,7 +204,7 @@ export function assistantWorld(options: WorldOptions = {}) {
       appConfig: { get: () => Promise.resolve({ templates: { promptsDir: 'prompts' }, tools: {}, assistant: { name: '' } }) },
       llm: { enabled: () => true, onCapabilitiesChanged: () => off, cancelTask: () => Promise.resolve(true), listModels: () => Promise.resolve([]) },
       settings: { get: () => Promise.resolve(false), set: () => Promise.resolve() },
-      backend: { on: () => off, invoke: (channel: string) => Promise.resolve(channel === 'chat:errandPlace' ? { foreign: options.foreign === true } : null) },
+      backend: { on: () => off, invoke: async (channel: string) => (channel === 'chat:errandPlace' ? (heldPlaces ?? Promise.resolve()).then(() => ({ foreign: options.foreign === true })) : null) },
       comments: { registerReviser: () => off, registerReviewProfiles: () => off, suggest: () => Promise.resolve({ places: 0, refused: null }), onChange: () => off },
       commands: { register: (command: PluginCommand) => (commands.set(command.id, command), off), run: () => Promise.resolve() },
       ui: {
@@ -317,6 +318,16 @@ export function assistantWorld(options: WorldOptions = {}) {
       heldNotes = new Promise((resolve) => (release = resolve));
       return async () => {
         heldNotes = null;
+        release();
+        await settle();
+      };
+    },
+    /** Holds what main says of a note's folder, which every errand asks for first. */
+    holdPlaces: () => {
+      let release = off;
+      heldPlaces = new Promise((resolve) => (release = resolve));
+      return async () => {
+        heldPlaces = null;
         release();
         await settle();
       };

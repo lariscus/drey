@@ -19,6 +19,21 @@ export function placeOf(note: Pick<ErrandPlace, 'vaultId' | 'path'>, found: read
   return { vaultId: note.vaultId, path: note.path, line: errand.line, at: errand.at, nth: equal.indexOf(errand), of: equal.length };
 }
 
+/** The places of all of them, in their order. */
+export function placesOf(note: Pick<ErrandPlace, 'vaultId' | 'path'>, found: readonly FoundErrand[]): readonly ErrandPlace[] {
+  const counts = new Map<string, number>();
+  const placed = found.map(({ line, at }) => {
+    const key = `${at} ${line}`;
+    const nth = counts.get(key) ?? 0;
+    counts.set(key, nth + 1);
+    return { key, nth, line, at };
+  });
+  return placed.map(({ key, nth, line, at }) => ({ vaultId: note.vaultId, path: note.path, line, at, nth, of: counts.get(key)! }));
+}
+
+/** How many errands stand in lines equal to that of a place. */
+export const equalTo = (found: readonly FoundErrand[], place: ErrandPlace): number => alike(found, place).length;
+
 /** The errand of a place among those the note holds now. */
 export function atPlace(found: readonly FoundErrand[], place: ErrandPlace): FoundErrand | null {
   const equal = alike(found, place);

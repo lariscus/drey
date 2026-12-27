@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { askOfTurn } from '../../shared/ask-turn';
-import { assistantWorld, doc, settle, type WorldOptions } from '../base-host-fixtures';
+import { assistantWorld, chatNote, doc, settle, type WorldOptions } from '../base-host-fixtures';
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- the spec stands in for the host
 import { withResizeObserver } from '../../../../src/app/conversation/host/composer-fixtures';
 
@@ -25,7 +25,12 @@ async function start(options: WorldOptions = {}) {
     await settle();
   };
   const sent = (index: number) => askOfTurn(w.started[index]!.turn);
-  return { ...w, press, sent };
+  /** The Retry of the last answer. */
+  const retry = async (): Promise<void> => {
+    w.entries().flatMap((entry) => ('actions' in entry ? (entry.actions ?? []) : [])).findLast(({ id }) => id === 'retry')!.run();
+    await settle();
+  };
+  return { ...w, press, sent, retry };
 }
 
 describe('an errand he pressed', () => {
@@ -49,6 +54,56 @@ describe('an errand he pressed', () => {
     expect(w.started).toHaveLength(2);
     expect([w.started[1]!.turn.text, w.started[1]!.turn.conversation.id]).toEqual(['Errand in Inselreise.md: such das Hotel', 'chats/new-1.md']);
     await w.started[1]!.answer();
+  });
+
+  it('ends all with his Stop, and with a connection that is gone', async () => {
+    const w = await start();
+    await w.press(0, 0);
+    w.button().click();
+    await settle();
+    expect([w.cancelled.length, w.started.length]).toEqual([1, 1]);
+    await w.press(0, 0);
+    await w.started[1]!.fail('gone');
+    await settle();
+    expect(w.started).toHaveLength(2);
+  });
+
+  it('stays in the chat of the one before it when he opened another meanwhile', async () => {
+    const w = await start();
+    w.notes.set('chats/alt.md', chatNote('Alt', '2026-12-01T10:00:00.000Z'));
+    await w.press(0, 0);
+    const release = w.holdPlaces();
+    await w.started[0]!.answer('It stands there.');
+    await w.select('chats/alt.md');
+    await release();
+    expect(w.started[1]!.turn.conversation.id).toBe('chats/new-1.md');
+  });
+
+  it('is the same errand again on Retry, though another note of that name has the same words', async () => {
+    const line = '- !assistant trag das Wetter ein\n';
+    const w = await start({ open: ['juli/plan.md', 'august/plan.md'].map((path) => doc(path, { buffer: line, saved: line })) });
+    const go = async (path: string): Promise<void> => {
+      w.menus.get(`v1::${path}`)!.groups[0]![0]!.run();
+      await settle();
+      await w.started.at(-1)!.answer();
+      await settle();
+    };
+    await go('juli/plan.md');
+    await go('august/plan.md');
+    expect(w.started.map(({ turn }) => turn.text)).toEqual(Array(2).fill('Errand in plan.md: trag das Wetter ein'));
+    await w.select('chats/new-1.md');
+    await w.retry();
+    expect(w.sent(2).errand).toMatchObject({ path: 'juli/plan.md' });
+  });
+
+  it('is an ordinary question when he types the same words himself', async () => {
+    const w = await start();
+    await w.press(1, 0);
+    await w.started[0]!.answer();
+    await w.ask('Errand in Inselreise.md: trag die Abfahrten ein');
+    await w.started[1]!.answer();
+    await w.retry();
+    expect([w.started.length, w.sent(2).errand]).toEqual([3, undefined]);
   });
 
   it('shows the whole line first in a folder with text from others, where nothing starts all', async () => {

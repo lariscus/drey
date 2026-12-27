@@ -1,6 +1,6 @@
 /** The errands of a note in its head: how many there are, and each of them in full, to start one or all. */
 import type { MetaBarMenu } from '../../../../shared/plugin-api/renderer';
-import { placeOf, type ErrandPlace } from '../../../../shared/errands/place';
+import { placesOf, type ErrandPlace } from '../../../../shared/errands/place';
 import type { ErrandDoc, OpenErrands } from './open-errands.js';
 
 export interface ErrandMenuPorts {
@@ -29,12 +29,12 @@ export class ErrandMenu {
       }
       const key = `${vaultId}\u0000${path}`;
       seen.add(key);
-      const reasons = found.map((_errand, index) => this.errands.reason(doc, found, index));
+      const reasons = this.errands.reasons(doc, found);
       const foreign = this.ports.foreign(doc);
       const drawn = JSON.stringify([foreign, found.map(({ line, at, words }, index) => [line, at, words, reasons[index]])]);
       if (this.shown.get(key)?.drawn !== drawn) {
         this.shown.set(key, { vaultId, path, drawn });
-        const places = found.map((_errand, index) => placeOf({ vaultId, path }, found, index));
+        const places = placesOf({ vaultId, path }, found);
         this.ports.setMenu(vaultId, path, this.menuOf({ places, words: found.map(({ words }) => words), reasons, foreign }));
       }
     }

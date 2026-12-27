@@ -134,7 +134,15 @@ class ModelChatTarget implements ChatTarget {
     while (state.asking()) {
       await this.idle();
     }
-    if (into === null || state.activeChatPath() !== into) {
+    if (into !== null) {
+      // The errands he started together stay together, whatever he opened meanwhile.
+      if (state.activeChatPath() !== into) {
+        await state.openChat(into);
+      }
+      if (state.asking() || state.activeChatPath() !== into) {
+        return null;
+      }
+    } else {
       await this.startOn(work);
       if (state.asking() || state.work() !== work || state.activeChatPath() !== null) {
         return null;

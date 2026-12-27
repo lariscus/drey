@@ -49,8 +49,8 @@ export const boundTo = (work: PanelWork | null): { readonly boundTo?: string } =
   work === null || work.kind === 'day' ? {} : { boundTo: work.kind === 'note' ? work.key : work.id };
 
 /** An errand sent once more is still that errand; main looks again whether its line stands. */
-const errandOf = (state: AssistantState, question: string): [Pick<AskOptions, 'errand'>?] => {
-  const errand = state.errandOf(question);
+const errandOf = (state: AssistantState, messageId: string): [Pick<AskOptions, 'errand'>?] => {
+  const errand = state.errandOf(messageId);
   return errand === undefined ? [] : [{ errand }];
 };
 
@@ -87,6 +87,7 @@ export class ModelChatActions {
   private async restart(messageId: string, hand: boolean): Promise<void> {
     const { state } = this;
     const chat = state.activeChatPath();
+    const errand = errandOf(state, messageId);
     const question = await state.restartFrom(messageId);
     if (question === null) {
       return;
@@ -94,7 +95,7 @@ export class ModelChatActions {
     if (hand || state.activeChatPath() !== chat) {
       this.onRestarted(question, chat ?? undefined); // a Retry too, once another chat was opened meanwhile: his words wait in the one they came from
     } else {
-      await state.ask(question, ...errandOf(state, question));
+      await state.ask(question, ...errand);
     }
   }
 
@@ -129,7 +130,7 @@ export class ModelChatActions {
     }
     const question = this.questionOf(messageId);
     if (question !== undefined) {
-      await state.ask(question, { again: true, ...errandOf(state, question)[0] });
+      await state.ask(question, { again: true, ...errandOf(state, messageId)[0] });
     }
   }
 
@@ -143,7 +144,7 @@ export class ModelChatActions {
   /** False, and said, when the turn did an errand whose line is another one now: the answer stays, for nothing could take its place. */
   private stillStands(messageId: string): boolean {
     const { api, state } = this;
-    const errand = state.errandOf(this.questionOf(messageId) ?? '');
+    const errand = state.errandOf(messageId);
     if (errand === undefined || api.documents.get(errand.path, { vaultId: errand.vaultId })?.buffer.split('\n').includes(errand.line) === true) {
       return true;
     }

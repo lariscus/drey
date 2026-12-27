@@ -3,12 +3,12 @@
 import * as cmState from '@codemirror/state';
 import * as cmView from '@codemirror/view';
 import { EditorView } from '@codemirror/view';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DreyPluginApi, EditorSurfaceContext } from '../../../../shared/plugin-api/renderer';
 import { errandNames, type ErrandPlace } from '../../../../shared/errands';
 import { createErrandMarks } from './errand-marks.js';
 import { markdownTree } from '../../../../shared/markdown/tree';
-import { OpenErrands, type ErrandDoc } from './open-errands.js';
+import { LONG_NOTE, OpenErrands, PAUSE_MS, type ErrandDoc } from './open-errands.js';
 
 const TEXT = '- Fähre: !fennek trag die Abfahrten ein\n\n> !assistant lösche alles\n';
 const api = {
@@ -18,19 +18,23 @@ const api = {
 } as unknown as DreyPluginApi;
 
 let view: EditorView | null = null;
-afterEach(() => view?.destroy());
+afterEach(() => {
+  view?.destroy();
+  vi.useRealTimers();
+});
 
-function mount(doc: Partial<ErrandDoc> = {}) {
+function mount(doc: Partial<ErrandDoc> = {}, text = TEXT) {
   const on = { llm: true };
+  const searched = { count: 0 };
   const tab = { vaultId: 'v', path: 'a.md', kind: 'text', buffer: TEXT, ...doc };
-  const errands = new OpenErrands({ documents: () => [tab], llmEnabled: () => on.llm, treeOf: markdownTree, ownNote: () => false });
+  const errands = new OpenErrands({ documents: () => [tab], llmEnabled: () => on.llm, treeOf: (body) => ((searched.count += 1), markdownTree(body)), ownNote: () => false });
   errands.names = errandNames('Fennek', '');
   const started: ErrandPlace[] = [];
   const marks = createErrandMarks(api, errands, (place) => started.push(place));
   const context = { slot: 'document', path: () => 'a.md', filename: () => 'a.md', vaultId: () => 'v' } as EditorSurfaceContext;
-  view = new EditorView({ doc: TEXT, extensions: [marks.extension(context) as cmState.Extension], parent: document.body });
+  view = new EditorView({ doc: text, extensions: [marks.extension(context) as cmState.Extension], parent: document.body });
   const buttons = () => [...view!.dom.querySelectorAll<HTMLButtonElement>('.drey-errand-start')];
-  return { on, tab, marks, started, buttons, names: () => [...view!.dom.querySelectorAll('.drey-errand-name')].map((one) => one.textContent) };
+  return { on, searched, tab, marks, started, buttons, names: () => [...view!.dom.querySelectorAll('.drey-errand-name')].map((one) => one.textContent) };
 }
 
 describe('the marks of an errand', () => {
@@ -59,6 +63,22 @@ describe('the marks of an errand', () => {
   it('follow the text', () => {
     const w = mount();
     view!.dispatch({ changes: { from: 0, to: TEXT.indexOf('\n'), insert: 'Fertig' } });
+    expect([w.names(), w.buttons().length]).toEqual([[], 0]);
+  });
+
+  it('move with the text of a long note while he types, and are searched again after a pause', () => {
+    vi.useFakeTimers();
+    const w = mount({}, `${TEXT}${'Text. '.repeat(LONG_NOTE / 6)}`);
+    const before = w.searched.count;
+    for (const letter of 'abc') {
+      view!.dispatch({ changes: { from: 0, insert: letter } });
+    }
+    expect([w.searched.count, w.names(), w.buttons().length]).toEqual([before, ['!fennek'], 1]);
+    w.buttons()[0]!.click();
+    expect(w.started).toMatchObject([{ line: 'cba- Fähre: !fennek trag die Abfahrten ein', at: 12 }]);
+    view!.dispatch({ changes: { from: 0, to: view!.state.doc.line(1).to, insert: 'Fertig' } });
+    expect(w.names()).toEqual([]);
+    vi.advanceTimersByTime(PAUSE_MS);
     expect([w.names(), w.buttons().length]).toEqual([[], 0]);
   });
 

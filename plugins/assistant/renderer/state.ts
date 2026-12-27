@@ -77,8 +77,8 @@ export class AssistantState {
   private readonly listeners = new Set<() => void>();
   private readonly offs: (() => void)[];
   private bound: PanelWork | null = null;
-  /** The errands started in this window, by the message that stands for each: a Retry starts the errand again. */
-  private readonly errands = new Map<string, ErrandStarted>();
+  /** The errands started in this window, by the chat and the message each stands in: a Retry starts the errand again. */
+  private readonly errands = new Map<string, { readonly errand: ErrandStarted; readonly words: string }>();
 
   constructor(
     private readonly ports: AssistantPorts,
@@ -206,21 +206,40 @@ export class AssistantState {
     return this.shared.searchReady();
   }
 
-  /** The errand a message of this window's chats started, or undefined. */
-  errandOf(question: string): ErrandStarted | undefined {
-    return this.errands.get(question.trim());
+  /** The errand that his message `messageId`, or the one it answers, started; undefined for an ordinary question. */
+  errandOf(messageId: string): ErrandStarted | undefined {
+    const messages = this.messages();
+    const asked = messages.slice(0, messages.findIndex(({ id }) => id === messageId) + 1).findLast(({ role }) => role === 'user');
+    const kept = asked === undefined ? undefined : this.errands.get(this.errandKey(asked.id));
+    return kept?.words === asked?.text ? kept?.errand : undefined;
+  }
+
+  private errandKey(messageId: string): string {
+    return `${this.activeChatPath()}\u0000${messageId}`;
+  }
+
+  /** Keeps with his last message what it started; a message that never reached the chat has none. */
+  private noteErrand(words: string, errand: ErrandStarted | undefined): void {
+    const last = this.messages().findLast(({ role }) => role === 'user');
+    if (last === undefined || last.text !== words) {
+      return;
+    }
+    if (errand === undefined) {
+      this.errands.delete(this.errandKey(last.id));
+    } else {
+      this.errands.set(this.errandKey(last.id), { errand, words });
+    }
   }
 
   /** Sends a question; false when it was not sent (so the composer can keep the text). */
-  ask(question: string, options: AskOptions = {}): Promise<boolean> {
+  async ask(question: string, options: AskOptions = {}): Promise<boolean> {
     const { turn, signal, ...data } = options;
-    if (options.errand === undefined) {
-      this.errands.delete(question.trim()); // the same words typed by hand are an ordinary question
-    } else {
-      this.errands.set(question.trim(), options.errand);
-    }
     // A card's answer is of the chat it stands in; a Retry asks for the chat it cut.
-    return this.conversation.ask(question, { data, onScreen: options.answers !== undefined || options.again === true, ...(turn === undefined ? {} : { turn }), ...(signal === undefined ? {} : { signal }) });
+    const sent = await this.conversation.ask(question, { data, onScreen: options.answers !== undefined || options.again === true, ...(turn === undefined ? {} : { turn }), ...(signal === undefined ? {} : { signal }) });
+    if (sent) {
+      this.noteErrand(question.trim(), options.errand);
+    }
+    return sent;
   }
 
   /**
@@ -228,11 +247,12 @@ export class AssistantState {
    * images back as chips, and returns its text for the composer; null when nothing was rewound.
    */
   async restartFrom(messageId: string): Promise<string | null> {
+    const errand = this.errandOf(messageId);
     const removed = await this.conversation.rewind(messageId);
     // What rode the question rides again. The note chip is the open note (addFile re-includes it if it was left
     // out); a `.drafts/` snapshot belongs to a scratch chip that is still there, so it is not attached twice.
     // An errand names its note itself.
-    for (const attachment of removed === null || this.errandOf(removed.text) !== undefined ? [] : removed.attachments) {
+    for (const attachment of removed === null || errand !== undefined ? [] : removed.attachments) {
       if (attachment.kind === 'image') {
         this.parts.addImage(attachment.path);
       } else if (!isAutoSavePath(attachment.path, this.shared.chatsDir())) {

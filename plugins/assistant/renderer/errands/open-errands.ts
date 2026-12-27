@@ -4,7 +4,7 @@
  */
 import type { Tree } from '@lezer/common';
 import { errandsIn, type FoundErrand } from '../../../../shared/errands/find';
-import { atPlace, placeOf, type ErrandPlace } from '../../../../shared/errands/place';
+import { atPlace, placesOf, type ErrandPlace } from '../../../../shared/errands/place';
 
 /** An open tab as the errands need it. */
 export interface ErrandDoc {
@@ -27,10 +27,17 @@ export interface OpenErrandsPorts {
   ownNote(path: string): boolean;
 }
 
+/** From this length on, searching a note takes long enough to be felt while he types, and waits for a pause. */
+export const LONG_NOTE = 30_000;
+export const PAUSE_MS = 250;
+/** Notes whose errands are kept, so what did not change is not searched again. */
+const KEPT = 24;
+
 export class OpenErrands {
   /** The names an errand can call; empty until the settings were read. */
   names: readonly string[] = [];
   private readonly running = new Set<string>();
+  private kept: { readonly names: readonly string[]; readonly found: Map<string, readonly FoundErrand[]> } = { names: [], found: new Map() };
 
   constructor(private readonly ports: OpenErrandsPorts) {}
 
@@ -47,23 +54,40 @@ export class OpenErrands {
   }
 
   in(text: string): readonly FoundErrand[] {
-    return this.names.length === 0 ? [] : errandsIn(text, this.names, (body) => this.ports.treeOf(body));
+    if (this.names.length === 0) {
+      return [];
+    }
+    if (this.kept.names !== this.names) {
+      this.kept = { names: this.names, found: new Map() };
+    }
+    const { found } = this.kept;
+    const errands = found.get(text) ?? errandsIn(text, this.names, (body) => this.ports.treeOf(body));
+    found.delete(text);
+    found.set(text, errands);
+    if (found.size > KEPT) {
+      found.delete(found.keys().next().value!);
+    }
+    return errands;
+  }
+
+  /** The errands of the note a place names, as it reads now. */
+  beside(place: ErrandPlace): readonly FoundErrand[] {
+    const doc = this.docAt(place.path, place.vaultId);
+    return doc === null || doc.vaultId !== place.vaultId ? [] : this.in(doc.buffer);
   }
 
   /** The errand of a place as the note reads now; null when its line changed. */
   now(place: ErrandPlace): FoundErrand | null {
-    const doc = this.docAt(place.path, place.vaultId);
-    return doc === null || doc.vaultId !== place.vaultId ? null : atPlace(this.in(doc.buffer), place);
+    return atPlace(this.beside(place), place);
   }
 
-  reason({ vaultId, path }: Pick<ErrandDoc, 'vaultId' | 'path'>, found: readonly FoundErrand[], index: number): Reason {
+  /** Why each of a note's errands cannot be started now. */
+  reasons({ vaultId, path }: Pick<ErrandDoc, 'vaultId' | 'path'>, found: readonly FoundErrand[]): readonly Reason[] {
     if (vaultId === null) {
-      return 'assistant.errand.unsaved';
+      return found.map(() => 'assistant.errand.unsaved');
     }
-    if (this.running.has(keyOf(placeOf({ vaultId, path }, found, index)))) {
-      return 'assistant.errand.running';
-    }
-    return this.ports.llmEnabled() ? null : 'assistant.errand.off';
+    const other = this.ports.llmEnabled() ? null : 'assistant.errand.off';
+    return placesOf({ vaultId, path }, found).map((place) => (this.isRunning(place) ? 'assistant.errand.running' : other));
   }
 
   setRunning(place: ErrandPlace, on: boolean): void {

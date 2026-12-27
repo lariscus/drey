@@ -8,7 +8,7 @@ import type { DecorationSet, EditorView, ViewUpdate } from '@codemirror/view';
 import type { DreyPluginApi, EditorSurfaceContext } from '../../../../shared/plugin-api/renderer';
 import type { FoundErrand } from '../../../../shared/errands/find';
 import { placeOf, type ErrandPlace } from '../../../../shared/errands/place';
-import type { OpenErrands } from './open-errands.js';
+import { LONG_NOTE, PAUSE_MS, type OpenErrands } from './open-errands.js';
 
 /** The button's middle from the text's left edge (the approved picture), left of the bar of a changed place. */
 const BUTTON_X = -46;
@@ -43,6 +43,7 @@ export function createErrandMarks(api: Pick<DreyPluginApi, 'editor' | 'ui' | 'i1
       private found: readonly FoundErrand[] = [];
       private readonly dom = document.createElement('div');
       private buttons: HTMLButtonElement[] = [];
+      private pause: ReturnType<typeof setTimeout> | null = null;
 
       constructor(private readonly view: EditorView) {
         this.dom.className = 'drey-errand-margin';
@@ -60,7 +61,9 @@ export function createErrandMarks(api: Pick<DreyPluginApi, 'editor' | 'ui' | 'i1
 
       update(update: ViewUpdate): void {
         const again = update.transactions.some((one) => one.effects.some((effect) => effect.is(drawAgain)));
-        if (update.docChanged || again) {
+        if (update.docChanged && !again && update.state.doc.length > LONG_NOTE) {
+          this.follow(update);
+        } else if (update.docChanged || again) {
           this.find();
         } else if (update.geometryChanged || update.viewportChanged || update.selectionSet || update.transactions.length > 0) {
           this.place();
@@ -69,16 +72,33 @@ export function createErrandMarks(api: Pick<DreyPluginApi, 'editor' | 'ui' | 'i1
 
       destroy(): void {
         live.delete(this);
+        this.settled();
         this.dom.remove();
       }
 
+      private settled(): void {
+        clearTimeout(this.pause ?? undefined);
+        this.pause = null;
+      }
+
+      /** While he types in a long note the marks move with the text, and the search waits for a pause. */
+      private follow({ changes }: ViewUpdate): void {
+        this.decorations = this.decorations.map(changes);
+        this.found = this.found.map((one) => ({ ...one, from: changes.mapPos(one.from, 1), nameTo: changes.mapPos(one.nameTo, -1) }));
+        this.settled();
+        this.pause = setTimeout(() => this.redraw(), PAUSE_MS);
+        this.place();
+      }
+
       private find(): void {
+        this.settled();
         const doc = errands.docAt(context.path(), context.vaultId());
         this.found = doc === null ? [] : errands.in(this.view.state.sliceDoc());
         this.decorations = Decoration.set(this.found.map(({ from, nameTo }) => tint.range(from, nameTo)));
+        const reasons = doc === null ? [] : errands.reasons(doc, this.found);
         this.buttons = this.found.map((errand, index) => {
           const button = this.buttons[index] ?? this.button();
-          const reason = doc === null ? null : errands.reason(doc, this.found, index);
+          const reason = reasons[index] ?? null;
           const title = reason === null ? api.i18n.t('assistant.errand.start') : api.i18n.t(reason);
           button.title = title;
           button.setAttribute('aria-label', `${title}: ${errand.words}`);
@@ -104,7 +124,12 @@ export function createErrandMarks(api: Pick<DreyPluginApi, 'editor' | 'ui' | 'i1
         if (button === null || button.getAttribute('aria-disabled') === 'true' || doc === null || doc.vaultId === null) {
           return;
         }
-        start(placeOf({ vaultId: doc.vaultId, path: doc.path }, this.found, Number(button.dataset['errand'])));
+        const from = this.found[Number(button.dataset['errand'])]?.from;
+        const found = errands.in(this.view.state.sliceDoc()); // a search may still wait
+        const index = found.findIndex((one) => one.from === from);
+        if (index >= 0) {
+          start(placeOf({ vaultId: doc.vaultId, path: doc.path }, found, index));
+        }
       }
 
       private place(): void {
@@ -123,8 +148,8 @@ export function createErrandMarks(api: Pick<DreyPluginApi, 'editor' | 'ui' | 'i1
         const textLeft = content.left + x + px(style.paddingLeft) + (px(style.getPropertyValue('--lp-edge')) || 0);
         const left = Math.max(0, Math.round(textLeft + BUTTON_X));
         let free = 0;
-        return this.found.flatMap(({ from }, index) => {
-          if (from < view.viewport.from || from > view.viewport.to) {
+        return this.found.flatMap(({ from, nameTo }, index) => {
+          if (nameTo <= from || from < view.viewport.from || from > view.viewport.to) {
             return [];
           }
           const block = view.lineBlockAt(from);

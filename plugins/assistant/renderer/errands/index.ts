@@ -8,7 +8,7 @@ import { docKeyOf, noteTitleOf } from '../work.js';
 import { createErrandMarks } from './errand-marks.js';
 import { ErrandMenu } from './errand-menu.js';
 import { ErrandRunner } from './errand-runner.js';
-import { OpenErrands } from './open-errands.js';
+import { LONG_NOTE, OpenErrands, PAUSE_MS } from './open-errands.js';
 
 export interface ErrandDeps {
   readonly api: DreyPluginApi;
@@ -89,13 +89,24 @@ export function registerErrands({ api, chat, chatsDir }: ErrandDeps): OpenErrand
     }
   };
 
+  let pause: ReturnType<typeof setTimeout> | undefined;
+  /** He types: in a long note, the search waits for a pause. */
+  const typed = (length: number): void => {
+    clearTimeout(pause);
+    if (length > LONG_NOTE) {
+      pause = setTimeout(() => look(false), PAUSE_MS);
+    } else {
+      look(false);
+    }
+  };
+
   api.editor.registerExtension('document', marks.extension);
   api.documents.onChange((event) => {
-    if (event.type === 'docs-changed' || event.type === 'buffer-changed' || event.type === 'active-changed') {
+    if (event.type === 'buffer-changed') {
+      typed(event.content.length);
+    } else if (event.type === 'docs-changed' || event.type === 'active-changed') {
       look(event.type === 'docs-changed');
-      if (event.type !== 'buffer-changed') {
-        marks.redraw(); // a surface is built before its tab is in the list
-      }
+      marks.redraw(); // a surface is built before its tab is in the list
     }
   });
   /** The connection or the name may have changed in Settings. */
