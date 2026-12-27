@@ -118,8 +118,15 @@ export class BothLoader {
     return 'failed';
   }
 
-  /** The seconds it needs for one second of speech; null: it did not say the sentence. */
+  /**
+   * The seconds it needs for one second of speech; null: it did not say the sentence. The first time does not count: the
+   * card gets its programs then, which takes half a minute on a new computer.
+   */
   private async measure(files: BothFiles): Promise<number | null> {
+    return (await this.sample(files)) === null ? null : this.sample(files);
+  }
+
+  private async sample(files: BothFiles): Promise<number | null> {
     const voice = await readSpk(this.deps.places.anna);
     if (voice === null) {
       return null;

@@ -1,7 +1,7 @@
 /**
  * A stand-in for drey-voice: Node with a script that speaks its protocol (`plugins/voice/native/README.md`) and behaves
- * badly when it is told to. A word in the text says how; `slow`, `unable`, `deaf` and `tired` in the model's name say how
- * it starts, or that it takes long for little. The files `card` and `calm` beside the script name the graphics card and make every text an ordinary one. It writes what it was asked, and its process number, into `calls.jsonl` beside the script.
+ * badly when it is told to. A word in the text says how; `slow`, `unable`, `deaf`, `tired` and `cold` in the
+ * model's name say how it starts, or that it takes long for little: always, or with its first sentence. The files `card` and `calm` beside the script name the graphics card and make every text an ordinary one. It writes what it was asked, and its process number, into `calls.jsonl` beside the script.
  */
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -30,11 +30,12 @@ if (args[0] === '--list') {
 }
 const model = path.basename(args[1]);
 let voice = null;
+let cold = model.includes('cold');
 let open = null;
 const last = (id) => out(frame(end, id));
 const ways = {
   // The sample a graphics card is measured with; first, as *die* is a word of it.
-  klingen: (id) => { const tired = model.includes('tired'); setTimeout(() => { out(frame(sound, id, samples(tired ? 2400 : 72000, 8000))); last(id); }, tired ? 130 : 0); },
+  klingen: (id) => { const tired = model.includes('tired') || cold; cold = false; setTimeout(() => { out(frame(sound, id, samples(tired ? 2400 : 72000, 8000))); last(id); }, tired ? 130 : 0); },
   die: (id) => { out(frame(sound, id, samples(10, 1))); setTimeout(() => process.exit(1), 20); },
   hang: (id) => { out(frame(sound, id, samples(10, 1))); open = { id, stop: () => undefined }; },
   half: (id) => out(frame(sound, id, samples(10, 1)).subarray(0, 21)),

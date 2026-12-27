@@ -87,6 +87,12 @@ it('is there and reads nothing when the card is too slow for it', async () => {
   expect([await computer.both.voices({ model: null }), gone()]).toEqual([[], true]);
 });
 
+it('measures a card that is slow only with its first sentence by the second', async () => {
+  open({ model: 'cold' });
+  expect(await computer.both.install()).toBe('installed');
+  expect(await setup()).toMatchObject({ state: 'installed', unfit: null, card: 'Big card' });
+});
+
 it('says when the program does not start, and starts it with Try again', async () => {
   computer.devices = null;
   expect(await computer.both.install()).toBe('ended');
