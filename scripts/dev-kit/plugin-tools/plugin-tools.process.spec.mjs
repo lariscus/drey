@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Linter } from 'eslint';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readZipEntries } from '../../../electron/plugin-host/plugin-archive';
+import { readZipEntries } from '../../../shared/node/zip-entries';
 import { PLUGIN_API_VERSION } from '../../../shared/plugin-api';
 import { iconNames } from '../icon-names.mjs';
 import { buildPlugin as build } from './build-plugin.mjs';

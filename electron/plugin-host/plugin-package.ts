@@ -3,7 +3,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { PluginManifest } from '../../shared/plugin-api';
 import { packageProblems, readManifest, type PackageHost, type PackageProblem } from './package-check';
-import { MAX_UNCOMPRESSED_BYTES, classifyArchivePath, readZipEntries, type ArchiveEntry } from './plugin-archive';
+import { MAX_UNCOMPRESSED_BYTES, classifyArchivePath } from './plugin-archive';
+import { readZipEntries, type ArchiveEntry } from '../../shared/node/zip-entries';
 
 export interface ReadPackage {
   readonly manifest: PluginManifest;

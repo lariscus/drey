@@ -2,19 +2,21 @@ above: Conversation core: the answer on screen, the composer | Shell: settings p
 Drey / Plugins / Voice
   In the window [entry]
     voiceButton: read aloud, stop, what is missing
-    Settings page: program, model, voice, speed, sample
+    Settings page: languages, voices, speed, own files
     --
-    Voice: what is read, and how far
+    Voice: what is read, in which language, how far
     spokenPieces: Markdown as sentences
     --
     Speaker: one sentence after the other
     SoundQueue: plays without gaps, silent at once
   --
   In the main process
-    VoiceService: what is missing, one sentence at a time
+    VoiceService: what reads a language, one sentence at a time
+    Languages: installs and removes a language
     --
+    FileLoader [guard]: listed files, hosts and checksums
     SpeechProgram [guard]: one run per sentence, no network
     TrimSilence, Faster: no silence, said faster
-    readModel: voices and files of the folder
-    ChoiceStore [store]: program, model, voice, speed
-below: Speech program: Pocket TTS, fetched by the owner | Model folder: model and voices
+    OwnFilesReader: the owner's program and model
+    ChoiceStore [store]: own files, voices, speed
+below: Speech program: Pocket TTS | Installed languages, own files: model and voices | GitHub, Hugging Face: the listed files

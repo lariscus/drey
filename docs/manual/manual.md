@@ -808,21 +808,33 @@ the oldest messages are no longer sent. They stay in the note.
 
 ### Having answers read aloud {#voice}
 
-The **Voice** plugin reads an answer aloud while it is written. It is off at
-first: switch it on in Settings → *Panels and plugins* and restart Drey.
+The **Voice** plugin reads an answer aloud while it is written, in German or
+English. It is off at first: switch it on in Settings → *Panels and plugins* and
+restart Drey.
 
-Drey brings no voice and downloads none. You fetch two things yourself:
+Then open Settings → *Voice* and press *Install* beside German, English or both,
+one after the other. Drey fetches the speech program Pocket TTS and the voice
+from github.com and huggingface.co, checks every file and speaks a sentence. The
+line of the language says how much is fetched and how far it is. You can close
+the page meanwhile.
 
-- the program **Pocket TTS** by Kyutai, as a build that runs on its own
-  (`pocket-tts`; on Windows an `.exe`),
-- a **model folder** for your language: the model, its tokenizer, its `.yaml`
-  description (in the folder or beside it) and at least one voice, a
-  `.safetensors` file. Every voice in that folder can be chosen.
+- *Cancel*, a lost connection or closing Drey keeps what is loaded. Nothing goes
+  on by itself: press *Continue* or *Try again*, or *Discard* to delete it.
+- *Remove* deletes a language, and the program with the last one. Uninstalling
+  Drey deletes both.
+- The language of an answer decides which voice reads it. With one language
+  installed, that one reads everything.
+- *Speed* makes the voice faster than the model speaks, without raising it, and
+  *Try it* lets you hear a sentence.
+- *Install* works on Windows with an ordinary (x64) processor. On other systems
+  you can use own files.
 
-Choose both in Settings → *Voice*, pick a voice (Anna is preselected if the
-folder holds her) and press *Speak a sentence*. If
-something is missing or does not fit, the page says what. *Speed* makes the voice
-faster than the model speaks, without raising it.
+**Own files.** Under *Own files* you can choose a speech program and a voice of
+your own: the program (`pocket-tts`; on Windows an `.exe`) and a model folder with
+the model, its tokenizer, its `.yaml` description (in the folder or beside it) and
+at least one voice, a `.safetensors` file. *Use own files for* says which answers
+they read. Drey changes nothing in these folders. If something is missing or does
+not fit, the page says what.
 
 - The loudspeaker in the message field switches reading on and off; crossed out,
   it is off. Switched on in the middle of an answer, it reads that one from its

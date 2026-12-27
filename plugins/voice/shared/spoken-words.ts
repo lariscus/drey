@@ -46,8 +46,9 @@ export const wordsIn = (language: SpokenLanguage): SpokenWords => (language === 
 const GERMAN_MARKS = /[äöüß]|\b(?:der|die|das|und|ist|nicht|ein|eine|ich|du|mit|auf|für|von|zu|sind|wird|auch|es|im|den)\b/gi;
 const ENGLISH_MARKS = /\b(?:the|and|is|not|a|an|i|you|with|on|for|of|to|are|will|also|it|in|this|that)\b/gi;
 
-/** German or English, by the small words of the text; English where nothing tells. */
-export function languageOf(text: string): SpokenLanguage {
+/** German or English, by the small words of the text; null where nothing tells. */
+export function languageOf(text: string): SpokenLanguage | null {
   const count = (marks: RegExp): number => text.match(marks)?.length ?? 0;
-  return count(GERMAN_MARKS) > count(ENGLISH_MARKS) ? 'de' : 'en';
+  const lead = count(GERMAN_MARKS) - count(ENGLISH_MARKS);
+  return lead === 0 ? null : lead > 0 ? 'de' : 'en';
 }

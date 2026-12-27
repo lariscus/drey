@@ -78,7 +78,7 @@ A plugin has a part in the window, a part in the main process, or both. The wind
 | [Architecture](architecture/README.md) | Shows what a project does, step by step, and who uses whom in its code, also around a planned change. Sleeps until it is asked for | both |
 | **Answers in chats** | | |
 | [Assistant](assistant/README.md) | Answers in chats about the notes, proposes and makes changes through the vault toolset | both |
-| [Voice](voice/README.md) | Reads answers aloud while they are written, with a speech program of the owner. Off by default | both |
+| [Voice](voice/README.md) | Reads answers aloud while they are written, with a speech program that Drey installs on a press or the owner brings. Off by default | both |
 
 The folder `plugins/sample/` is an example for plugin authors and is not shipped.
 
@@ -142,7 +142,7 @@ A new feature that may be switched off is a new plugin; the [guide for authors](
 
 **Indexes are kept in memory and built after the start.** Tasks and Backlinks each index all notes of the open workspace, and Search in the core does too. All three are built on `ShownIndexes`, which keeps one index for each vault of the open workspace, and `SweptNoteIndex`, which knows what in it is old. They share one reading round of the core and ask for it only after activation, so the window does not wait. The price is that each start reads all notes again ([Large vaults](../../concepts/large-vaults.md)).
 
-**A plugin that can run any program starts switched off.** Terminal runs programs with the owner's rights, and Blender runs Python in Blender. Voice starts the one program the owner names. The owner has to switch such a plugin on; the manifest says `defaultEnabled: false`.
+**A plugin that can run any program starts switched off.** Terminal runs programs with the owner's rights, and Blender runs Python in Blender. Voice starts one speech program, from its fixed list or named by the owner. The owner has to switch such a plugin on; the manifest says `defaultEnabled: false`.
 
 ## Risks and technical debt
 
