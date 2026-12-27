@@ -15,6 +15,7 @@
  *    never change the note, so neither the write rule nor a grant gates them; a folder that is closed to
  *    the caller or Read only takes none;
  *  - `vault_edit`, `vault_write`, `vault_move`, `vault_delete` — change;
+ *  - `vault_insert_picture`: a picture of a web page the conversation opened, after the owner's press;
  *  - `vault_propose`: a change that waits for the owner, offered to a conversation, where `vault_edit` writes;
  *  - `tasks_list` — the task index (offered to MCP clients here; the
  *    assistant attaches it itself).
@@ -73,6 +74,7 @@ import { vaultDelete, vaultMove } from './move';
 import { checkMove, type MoveCheck } from './move-check';
 import { filingFolders, filingState, filingUnsaved, type FilingContext } from './filing';
 import type { FilingFolder, FilingPlace, FilingState } from '../plugin-api/note-filing';
+import { insertPicture, type PictureInsert, VAULT_INSERT_PICTURE } from './insert-picture';
 import { vaultEdit, vaultPropose, vaultWrite, type WriteContext } from './write';
 
 export type {
@@ -93,12 +95,12 @@ function bound(result: McpToolResult, scope: ToolScope): McpToolResult {
 }
 
 /** Every name the vault set uses, offered to a caller or not: no plugin's tool may take one of them. */
-export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, VAULT_LOOK, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_TOOLS, VAULT_PROPOSE, ERRAND_WRITE, TASKS_LIST].map((tool) => tool.name));
+export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, VAULT_LOOK, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_TOOLS, VAULT_PROPOSE, VAULT_INSERT_PICTURE, ERRAND_WRITE, TASKS_LIST].map((tool) => tool.name));
 
 /** The tools that read and write a file as text. */
 const TEXT_TOOLS: ReadonlySet<string> = new Set(['vault_read', 'vault_edit', 'vault_write', 'vault_propose']);
 
-const CHANGING: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_WRITE_TOOLS, VAULT_PROPOSE, ERRAND_WRITE].map((tool) => tool.name));
+const CHANGING: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_WRITE_TOOLS, VAULT_PROPOSE, VAULT_INSERT_PICTURE, ERRAND_WRITE].map((tool) => tool.name));
 
 export class VaultTools {
   constructor(private readonly deps: VaultToolDeps) {}
@@ -137,6 +139,7 @@ export class VaultTools {
       ...COMMENT_WRITE_TOOLS,
       ...errand,
       ...editToolsFor(writing, options),
+      ...(writing === WRITE_TOOLS && this.inserts(options) !== null ? [VAULT_INSERT_PICTURE] : []),
       ...(this.engine() === null ? [] : writing === WRITE_TOOLS ? DRAWING_TOOLS : ownDrawing.length > 0 ? ownDrawing : [VAULT_DRAWING]),
       ...(include.tasks ? [TASKS_LIST] : []),
     ]
@@ -149,6 +152,11 @@ export class VaultTools {
   private told(tool: McpToolDef): McpToolDef {
     const read = pdfPort(this.deps) === null ? tool : forPdf(tool);
     return this.deps.documents === undefined ? read : forDocuments(read);
+  }
+
+  /** The way of a picture of the web into a note; null where the call does not write at once or this host keeps no pictures. */
+  private inserts(options: VaultCallOptions | undefined): PictureInsert | null {
+    return options?.insert === undefined || options.steps === undefined || this.deps.vault.saveAsset === undefined ? null : options.insert;
   }
 
   private allows(name: string, options: VaultCallOptions | undefined): boolean {
@@ -174,6 +182,7 @@ export class VaultTools {
       name: def.name,
       description: def.description,
       parameters: def.inputSchema,
+      ...(CHANGING.has(def.name) ? {} : { again: true as const }),
     }));
   }
 
@@ -360,6 +369,10 @@ export class VaultTools {
         return await vaultEdit(write, args);
       case 'vault_propose':
         return await vaultPropose(write, args);
+      case 'vault_insert_picture': {
+        const port = this.inserts(options);
+        return port === null ? fail('Error: there is no tool "vault_insert_picture".') : await insertPicture(write, port, args);
+      }
       case 'vault_write':
         return await vaultWrite(write, args);
       case 'vault_move':

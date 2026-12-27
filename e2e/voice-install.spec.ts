@@ -74,6 +74,17 @@ test('a language is installed with one press, goes on after a stop, speaks, and 
     expect(hosts.asked.some(({ headers }) => headers.cookie !== undefined || headers.authorization !== undefined)).toBe(false);
   });
 
+  await test.step('Try it speaks once more, and the page stays', async () => {
+    const button = row('voice.de').locator('.voice-try');
+    await expect(button).toHaveText('Try it', { timeout: 20_000 });
+    const calls = path.join(folder, 'german', '1', 'calls.jsonl');
+    const before = fs.readFileSync(calls, 'utf8').split('\n').length;
+    await button.click();
+    await expect.poll(() => fs.readFileSync(calls, 'utf8').split('\n').length).toBeGreaterThan(before);
+    await expect(button).toHaveText('Try it', { timeout: 20_000 });
+    await expect(page.locator('.toast', { hasText: 'undefined' })).toHaveCount(0);
+  });
+
   await test.step('with another program in its place it does not speak, says so, and loads it again', async () => {
     const program = path.join(folder, 'program', '3.3.0', 'pocket-tts.exe');
     await expect(() => fs.writeFileSync(program, 'another')).toPass({ timeout: 20_000 }); // until the sample is said

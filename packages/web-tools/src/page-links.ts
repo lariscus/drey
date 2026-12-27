@@ -1,15 +1,8 @@
 /** The addresses a page or a text names, as whole addresses: what the model may open once it knows something of the owner's. */
+import { attribute, partsOf } from './page-tags';
 
 const MOST = 5000;
-/** One tag at most this long: a page of unclosed tags must not cost a search to its end for each of them. */
-const HREF = /<(a|area|base)\b[^>]{0,4000}?\shref\s*=\s*(?:"([^"]{0,4000})"|'([^']{0,4000})'|([^\s"'>]{1,4000}))/gi;
-const NAMED: Readonly<Record<string, string>> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
-
-const decoded = (text: string): string =>
-  text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(amp|quot|apos|lt|gt));/gi, (all, dec?: string, hex?: string, name?: string) => {
-    const code = dec === undefined ? parseInt(hex ?? '', 16) : Number(dec);
-    return name === undefined ? (code <= 0x10ffff ? String.fromCodePoint(code) : all) : NAMED[name.toLowerCase()]!;
-  });
+const LINKING = new Set(['a', 'area', 'base']);
 
 const isWeb = (address: string): boolean => /^https?:/i.test(address);
 
@@ -18,16 +11,19 @@ export function linksOf(html: string, address: string): readonly string[] {
   const found = new Set<string>();
   let base = address;
   let hasBase = false;
-  for (const [, tag, double, single, bare] of html.matchAll(HREF)) {
-    const said = decoded((double ?? single ?? bare ?? '').trim());
-    if (!URL.canParse(said, base)) {
+  for (const tag of partsOf(html)) {
+    if (found.size >= MOST) {
+      break;
+    }
+    const said = typeof tag === 'string' || tag.closes || !LINKING.has(tag.name) ? null : attribute(tag, 'href');
+    if (typeof tag === 'string' || said === null || !URL.canParse(said, base)) {
       continue;
     }
     const link = new URL(said, base).href;
-    if (tag!.toLowerCase() === 'base') {
+    if (tag.name === 'base') {
       base = hasBase ? base : link;
       hasBase = true;
-    } else if (isWeb(link) && found.size < MOST) {
+    } else if (isWeb(link)) {
       found.add(link);
     }
   }

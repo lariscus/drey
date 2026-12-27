@@ -43,6 +43,11 @@ export function world(files: Record<string, string>) {
       return (file?.modifiedMs ?? 0) + 1;
     },
     otherEncoding: async () => false,
+    saveAsset: async (_bytes, ext, note) => {
+      disk.set(`${note.slice(0, note.lastIndexOf('/') + 1)}attachments/p.${ext}`, { text: 'picture', modifiedMs: 1 });
+      return `attachments/p.${ext}`;
+    },
+    dropAsset: async (stored, note) => void disk.delete(`${note.slice(0, note.lastIndexOf('/') + 1)}${stored}`),
     ...NO_LINKS,
     entryExists: async (name) => disk.has(name),
     deleteEntry: async () => ({ trashed: false }),

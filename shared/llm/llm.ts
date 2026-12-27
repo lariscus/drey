@@ -80,6 +80,13 @@ export interface ToolSpec {
   name: string;
   description: string;
   parameters: ToolParameters;
+  /**
+   * The same call brings the answer again and does nothing else: once a long conversation fills the model's window, a
+   * line that says so may stand in place of an old answer (`short-results.ts`). Absent: the beginning of the answer
+   * stays, and nothing tells the model to repeat the call. Never sent to a provider. `later`: the answer is an
+   * instruction for the one that runs, so it stays whole there and may give way only in later ones.
+   */
+  again?: true | 'later';
 }
 
 /**

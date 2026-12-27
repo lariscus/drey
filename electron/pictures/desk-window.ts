@@ -87,8 +87,8 @@ class DeskSession {
 }
 
 const isDrawn = (value: unknown): value is Drawn => {
-  const { width, height, base64 } = (value ?? {}) as Partial<Drawn>;
-  return Number.isInteger(width) && Number.isInteger(height) && typeof base64 === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(base64);
+  const { width, height, base64, png } = (value ?? {}) as Partial<Drawn>;
+  return Number.isInteger(width) && Number.isInteger(height) && (png === undefined || png === true) && typeof base64 === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(base64);
 };
 
 /** What the page answered, as far as it is what it should be: a hostile file may have taken the page. */

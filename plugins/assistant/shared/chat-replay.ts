@@ -26,7 +26,7 @@
  * degrade to path mentions — vision content parts ride only the current
  * turn (the engine wires those through `options.attachments`).
  */
-import type { ChatMessage, ChatToolCall } from '../../../shared/llm';
+import { cutText, type ChatMessage, type ChatToolCall } from '../../../shared/llm';
 import {
   ChatNoteTurn,
   ChatSkillMeta,
@@ -250,7 +250,7 @@ function replayedResult(content: string): string {
   if (content.length <= REPLAY_RESULT_MAX_CHARS) {
     return content;
   }
-  return `${content.slice(0, REPLAY_RESULT_MAX_CHARS)}\n[… shortened in the history: ${content.length - REPLAY_RESULT_MAX_CHARS} more characters — call the tool again if you need them]`;
+  return `${cutText(content, REPLAY_RESULT_MAX_CHARS)}\n[… shortened in the history: ${content.length - REPLAY_RESULT_MAX_CHARS} more characters — call the tool again if you need them]`;
 }
 
 /**

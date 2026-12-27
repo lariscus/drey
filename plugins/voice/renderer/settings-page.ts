@@ -73,7 +73,7 @@ export function registerVoiceSettings(api: DreyPluginApi, voice: Voice): void {
     ],
     mount: (body) => {
       open += 1;
-      const close = mountPage(api, voice, body, { ask, act, actBoth: (what) => void actOnBoth(api, voice, what).catch(failed), listen: (what) => void installRecognition(api, voice, what).catch(failed) });
+      const close = mountPage(api, voice, body, { ask, act, actBoth: (what) => void actOnBoth(api, voice, what, () => open > 0).catch(failed), listen: (what) => void installRecognition(api, voice, what).catch(failed) });
       return () => {
         open -= 1;
         close();

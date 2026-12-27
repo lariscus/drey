@@ -5,6 +5,7 @@
  * changed like any note. Prompt text.
  */
 import type { ToolSpec } from '../../../shared/llm';
+import { linkedPictures } from '../../../shared/drawn-pictures';
 import { LINE_MAX, newSkillText, onOneLine, SKILL_FILE, skillSlug } from '../../../shared/skills';
 import { nobodyToAsk } from '../../../shared/vault-tools';
 import type { TemplateJudging } from './template-judge.js';
@@ -130,7 +131,11 @@ export function createSkillDraftTool(ports: SkillDraftPorts): SkillDraftTool {
       if (closed !== null) {
         return closed;
       }
-      const after = newSkillText(draft);
+      const allowed = linkedPictures('', newSkillText(draft));
+      if ('refused' in allowed) {
+        return `Error: nothing was written: ${allowed.refused}`;
+      }
+      const after = allowed.text;
       const refused = await refusedBy(path, after);
       if (refused !== null) {
         return refused;

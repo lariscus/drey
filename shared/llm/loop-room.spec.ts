@@ -22,16 +22,17 @@ describe('a round that fails', () => {
 });
 
 describe('a tool loop in a known context window', () => {
-  it('asks for the answer before the window is full, and runs nothing it could not send', async () => {
+  it('asks for the answer before the window is full of short answers, which always stay, and runs nothing it could not send', async () => {
     const sent: ChatMessage[][] = [];
-    const onToolCall = vi.fn(async () => 'x'.repeat(6000));
+    const onToolCall = vi.fn(async () => 'x'.repeat(790));
     const request: RequestRound = async (convo, mode) => {
       sent.push([...convo]);
       return mode === 'closing' ? { text: 'So far.', toolCalls: [], truncated: false } : asks(`a${sent.length}`, `b${sent.length}`);
     };
     const result = await loop(request, { onToolCall, room: { contextTokens: 12_000, replyTokens: 1000 } });
     expect(result).toMatchObject({ text: 'So far.', toolBudgetExhausted: true });
-    expect(onToolCall).toHaveBeenCalledTimes(6);
+    expect(onToolCall.mock.calls.length).toBeGreaterThan(20);
+    expect(onToolCall.mock.calls.length).toBeLessThan(42);
     for (const convo of sent) {
       expect(JSON.stringify(convo).length / 3).toBeLessThan(11_500);
     }

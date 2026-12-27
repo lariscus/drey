@@ -248,6 +248,17 @@ describe('the window beside other writers of a comments file', () => {
       expect(all.map((c) => [c.author, c.text, c.resolved])).toEqual([['Pia', 'Shorter.', false]]);
     });
 
+    it('holds a picture of the web as a link, and no diagram that loads one', async () => {
+      bridge.notes.set('other.md', 'One goal.\n');
+      expect((await propose('other.md', 'One goal.\n\n![a](https://x.example/a.png)\n')).places).toBe(1);
+      let proposed = '';
+      bridge.elsewhere('other.md', (sidecar) => (proposed = JSON.stringify(sidecar.comments())));
+      expect(proposed).toContain('[a](https://x.example/a.png)');
+      expect(proposed).not.toContain('![a]');
+      const { places, refused } = await propose('other.md', 'One goal.\n\n```mermaid\nflowchart LR\nA@{ img: "https://x.example/a.png" }\n```\n');
+      expect([places, refused?.words]).toEqual([0, 'The change to other.md would load something from the web. It was not proposed.']);
+    });
+
     it.each([
       ['a note that is gone', 'gone.md', () => undefined],
       ['a file that carries no comments', 'list.txt', () => bridge.notes.set('list.txt', 'a')],

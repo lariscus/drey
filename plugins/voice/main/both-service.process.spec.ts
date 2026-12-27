@@ -3,7 +3,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { BothComputer, card, spk } from '../../../test-support/both-computer';
+import { BothComputer, card } from '../../../test-support/both-computer';
+import { spk } from '../../../test-support/both-files';
 import { writeFakeModel } from '../../../test-support/fake-speech';
 import { noRecognition } from '../../../test-support/voice-setup';
 import { Languages } from './languages';
@@ -34,6 +35,7 @@ beforeEach(async () => {
   await writeFakeModel(model);
   await writeFile(path.join(model, 'jo.spk'), spk(2));
   service = open();
+  await computer.measured();
   await service.choose({ program: process.execPath });
   await service.choose({ model });
 });
@@ -65,7 +67,7 @@ it('goes on with the same sentence when the voice for both ends in it, written f
     expect(await service.speak(text, 'de', () => undefined, told)).toEqual({ kind: 'said' });
   }
   expect([computer.said(), await others()]).toEqual([['Eins.', 'Der Build kann die nicht.'], ['Der Bild kann die nicht.', 'Zwei.']]);
-  expect(told).toHaveBeenCalledOnce();
+  expect(told.mock.calls).toEqual([['ended']]);
   expect(await service.setup()).toMatchObject({ fault: null, languages: { de: { voice: 'both:anna' } } });
 });
 
@@ -77,6 +79,32 @@ it('ends the reading with its reason where nothing else can read, until it is tr
   computer.both.tryAgain();
   expect(await service.speak('Geht.', 'de', () => undefined)).toEqual({ kind: 'said' });
   expect((await service.setup()).fault).toBeNull();
+});
+
+it('leaves the rest of an answer with a sentence it cannot say, and says that once', async () => {
+  await service.chooseVoice('de', 'both:anna');
+  const told = vi.fn();
+  for (const text of ['Eins.', 'Das ist mute hier.', 'Zwei.']) {
+    expect(await service.speak(text, 'de', () => undefined, told)).toEqual({ kind: 'said' });
+  }
+  expect([await others(), told.mock.calls]).toEqual([['Das ist mute hier.', 'Zwei.'], [['unsaid']]]);
+});
+
+it('ends only this answer, with its reason, at a sentence it cannot say where nothing else can read', async () => {
+  await service.choose({ own: 'none' });
+  expect(await service.speak('Das ist mute hier.', 'de', () => undefined)).toEqual({ kind: 'fault', fault: 'both_unsaid' });
+  expect((await service.setup()).fault).toBeNull();
+  await service.prepare(true);
+  expect(await service.speak('Geht.', 'de', () => undefined)).toEqual({ kind: 'said' });
+});
+
+it('ends the sentence and the program when the computer goes to sleep', async () => {
+  await service.chooseVoice('de', 'both:anna');
+  const said = service.speak('Das ist endless hier.', 'de', () => undefined);
+  await vi.waitFor(() => expect(computer.said()).toHaveLength(1), { timeout: 10_000 });
+  await service.sleep();
+  expect([await said, computer.both.ended, await others()]).toEqual([{ kind: 'stopped' }, false, []]);
+  expect(computer.fake.children.every(({ exitCode, signalCode }) => exitCode !== null || signalCode !== null)).toBe(true);
 });
 
 it('says nothing of an answer that was left, neither with this voice nor with the other one', async () => {

@@ -4,6 +4,7 @@ import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate } from '@
 import { frontmatterEnd } from './markdown-frontmatter';
 import { extractWikilinks } from './wikilink';
 import { linkHref } from './link-href';
+import { linkTarget, type Slice } from '../../../shared/markdown/link-target';
 import { resolveVaultLink, vaultLinkCandidates } from '../../../shared/vault-link';
 
 /**
@@ -56,6 +57,7 @@ export function linkTargetDecorations(
   const inWiki = (pos: number): boolean =>
     wikiEnds.some((s) => pos >= s.from && pos < s.to);
 
+  const slice: Slice = (from, to) => state.sliceDoc(from, to);
   for (const { from, to } of ranges) {
     tree.iterate({
       from,
@@ -65,8 +67,11 @@ export function linkTargetDecorations(
           return;
         }
         if (node.name === 'Link') {
-          const url = node.node.getChild('URL');
-          const href = url ? linkHref(state.sliceDoc(url.from, url.to), 'target') : '';
+          const url = linkTarget(node.node, slice);
+          if (url === null) {
+            return; // `[see https://x.y]`: brackets around a bare address
+          }
+          const href = linkHref(slice(url.from, url.to), 'target');
           if (href) {
             deco.push(linkMark(href).range(node.from, node.to));
           }
@@ -82,8 +87,9 @@ export function linkTargetDecorations(
         if (node.name === 'URL') {
           // A bare GFM URL: `URL` that is not the (hidden) target of a Link,
           // nor part of an Autolink or an Image.
-          const parent = node.node.parent?.name;
-          if (parent === 'Link' || parent === 'Autolink' || parent === 'Image') {
+          const around = node.node.parent;
+          const parent = around?.name;
+          if ((parent === 'Link' && linkTarget(around!, slice) !== null) || parent === 'Autolink' || parent === 'Image') {
             return;
           }
           const href = linkHref(state.sliceDoc(node.from, node.to), parent === 'LinkReference' ? 'target' : 'address');

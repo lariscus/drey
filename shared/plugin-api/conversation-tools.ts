@@ -29,7 +29,10 @@ export interface ConversationToolProvider {
   readonly chat?: boolean;
   /** Also listed and run on Drey's MCP server, for the programs connected to it. */
   readonly mcp?: boolean;
-  /** The tools now; read fresh on every call and listing, so the list may follow the plugin's state. */
+  /**
+   * The tools now; read fresh on every call and listing, so the list may follow the plugin's state. SDK 1.261: one that
+   * only reads says `again`, so that its old answers may give way in a long conversation (`ToolSpec.again`).
+   */
   specs(): readonly ToolSpec[];
   /**
    * Runs one of `specs()` by name. A failure is text starting with `Error:` that says how to correct the call

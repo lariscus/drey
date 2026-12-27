@@ -29,9 +29,11 @@ import { dreyPorts } from './web-tabs/drey-ports';
 import type { ClientCertificateDoor } from './client-certificates';
 import { KnownAddresses } from './web-tabs/known-addresses';
 import { OwnTabs } from './web-tabs/own-tabs';
+import { OpenedPages } from './web-tabs/opened-pages';
 import { OwnTabsUse } from './web-tabs/own-tabs-use';
 import { PageReading, plainReading } from './web-tabs/page-reading';
 import { ReadTabs } from './web-tabs/read-tabs';
+import { WebPictures } from './web-tabs/web-pictures';
 import { siteGate } from './web-tabs/sites';
 import { TabReleases } from './web-tabs/tab-releases';
 import { WebTabs } from './web-tabs/web-tabs';
@@ -380,16 +382,18 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   const reads = new ReadTabs();
   const ownTabs = new OwnTabs({ check: (address) => sites.checkTab(address), tabs: webTabs, reads });
   const known = new KnownAddresses();
+  const opened = new OpenedPages();
   const assistantToolbox = new AssistantToolbox(
     () => appConfig.get(),
     mcpClients,
     (request, signal) => deps.toolApprovalBridge.request(request, signal),
     {
-      pages: new PageReading({ check: (address) => sites.check(address), tabs: webTabs, plain: plainReading(sites, pdfs), known }),
+      pages: new PageReading({ check: (address) => sites.check(address), tabs: webTabs, plain: plainReading(sites, pdfs), known, opened }),
       own: ownTabs,
       use: new OwnTabsUse({ check: (address) => sites.checkTab(address), tabs: webTabs, own: ownTabs, releases, reads }),
       reads,
       known,
+      pictures: new WebPictures({ sites, opened, maker: pictures.maker }),
     },
   );
   // The plugin-tool seam on the MCP server (SDK 1.29, M85): plugins

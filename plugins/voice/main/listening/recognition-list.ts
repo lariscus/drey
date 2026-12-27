@@ -2,21 +2,7 @@
  * What Drey fetches to write down what is said: the only source of what is loaded and started. Program: sherpa-onnx by
  * k2-fsa. Model: Nemotron 3.5 by NVIDIA, in the form k2-fsa published for that program.
  */
-import type { ListedFile } from '../voice-list';
-
-export interface ListedEntry {
-  /** Its path in the archive, only compared, and its name in Drey's folder. */
-  readonly entry: string;
-  readonly name: string;
-  readonly bytes: number;
-  readonly sha256: string;
-}
-
-export interface ListedArchive extends ListedFile {
-  readonly packed: 'gzip' | 'bzip2';
-  /** The files that are taken out of it. */
-  readonly entries: readonly ListedEntry[];
-}
+import type { ListedArchive } from '../voice-list';
 
 export interface RecognitionList {
   /** Raised with every change of its files. */

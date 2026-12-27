@@ -150,6 +150,7 @@ export async function vaultRead(
     last = line;
   }
   const whole = from === 1 && last === total;
+  given?.asked(args, target.id, path);
   given?.part(target.id, path, content, from, last);
   const footer = whole
     ? `[${path}${section} — all ${total} lines]`

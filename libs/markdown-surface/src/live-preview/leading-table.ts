@@ -5,7 +5,7 @@
 import { markdownLanguage } from '@codemirror/lang-markdown';
 
 import { frontmatterEnd } from '../markdown-frontmatter';
-import { realTableExtent } from './block-render';
+import { realTableExtent } from '../../../../shared/markdown/drawn-blocks';
 
 const BLANK_LINE = /\n[ \t]*(?=\n|$)/g;
 

@@ -6,6 +6,8 @@ import MarkdownIt from 'markdown-it';
 import { recordsForeign } from '../../../../shared/foreign-record';
 import { imageExtension, pdfExtension } from '../../../../shared/asset-name';
 import { clampEmbedWidth, parseImageEmbed, setEmbedWidth } from '../../../../shared/image-embed';
+import { absorbedTableRunAt, absorbedTableRuns, htmlRegions, realTableExtent } from '../../../../shared/markdown/drawn-blocks';
+import { linkTarget, linkWords } from '../../../../shared/markdown/link-target';
 import { applyExtendedMarkdown } from '../../../../shared/markdown/markdown-it-extended';
 import { shownProposals } from '../changes/proposal-state';
 import { drawnBlocks, shownChanges } from '../changes/state';
@@ -18,7 +20,7 @@ import { focusChanged, hasEditorFocus } from './editor-focus';
 import { fenceLang, isPlantUmlLang } from './fenced-code';
 import { PlantUmlWidget, type PlantUmlSurface } from './plantuml-widget';
 import { MathWidget } from './math-widget';
-import { htmlTagBalance, sanitizeHtml } from './sanitize-html';
+import { sanitizeHtml } from './sanitize-html';
 import type { TableFormulaMessages } from './table-formula-dom';
 import type { TableWidthMessages } from './table-width-view';
 import { completeSyntaxTree } from './syntax-tree';
@@ -138,68 +140,6 @@ interface Embed {
   preview: (() => Range<Decoration>) | null;
 }
 
-/**
- * The table's REAL extent inside its `Table` node: the delimiter row plus
- * every body row that actually carries a pipe. lezer-markdown keeps
- * absorbing: every following paragraph line becomes a `TableRow` (a
- * pipe-less line arrives as a single-cell row with no delimiter) and the
- * node ends at the PARAGRAPH -- so a paragraph glued to the table (no blank
- * line, e.g. a Backspace ate it) would be swallowed by the widget: its
- * lines render as table rows and the reveal/atomic ranges stretch over
- * them. This walk is the shared clamp for the widget range, the reveal
- * container and the table-Enter handler. `null` for a degenerate node
- * without a delimiter row.
- */
-export function realTableExtent(table: SyntaxNode): SyntaxNode | null {
-  let extent: SyntaxNode | null = table.getChild('TableDelimiter');
-  for (const row of table.getChildren('TableRow')) {
-    if (row.getChild('TableDelimiter') === null) {
-      break;
-    }
-    extent = row;
-  }
-  return extent;
-}
-
-/**
- * A run of delimiter-carrying rows the parser absorbed into `table` AFTER
- * its real extent (`extentTo` = `realTableExtent(table).to`) -- a second
- * table glued in after a plain text line parses as rows of the SAME
- * `Table` node. Returns the run's header row, delimiter row and last row
- * when `pos` sits on one of the run's lines, else `null` (a pipe-less
- * absorbed line or no run). Shared by the widget split (`scanEmbeds`), the
- * table-Enter handler and the deletion grace.
- */
-export function absorbedTableRunAt(
-  table: SyntaxNode,
-  extentTo: number,
-  pos: number,
-): { from: SyntaxNode; delim: SyntaxNode; to: SyntaxNode } | null {
-  let run: SyntaxNode[] = [];
-  const flush = (): { from: SyntaxNode; delim: SyntaxNode; to: SyntaxNode } | null => {
-    const hit =
-      run.length >= 2 && run[0].from <= pos && pos <= run[run.length - 1].to
-        ? { from: run[0], delim: run[1], to: run[run.length - 1] }
-        : null;
-    run = [];
-    return hit;
-  };
-  for (const row of table.getChildren('TableRow')) {
-    if (row.to <= extentTo) {
-      continue;
-    }
-    if (row.getChild('TableDelimiter') !== null) {
-      run.push(row);
-    } else {
-      const hit = flush();
-      if (hit) {
-        return hit;
-      }
-    }
-  }
-  return flush();
-}
-
 /** A picture of the vault is drawn, one of the network is not. */
 const withoutNetwork = (config: LivePreviewConfig): LivePreviewConfig => ({
   ...config,
@@ -270,42 +210,27 @@ function scanEmbeds(state: EditorState, given: LivePreviewConfig): Embed[] {
               // of the same node, beyond the clamp, and would never render.
               // Each such run becomes its own table embed; runs without a
               // delimiter row (arbitrary absorbed pipe lines) stay raw.
-              let run: SyntaxNode[] = [];
-              const flush = (): void => {
-                if (run.length >= 2) {
-                  const runFrom = doc.lineAt(run[0].from).from;
-                  const runTo = doc.lineAt(run[run.length - 1].to).to;
-                  const runSource = state.sliceDoc(runFrom, runTo);
-                  const runHtml = blockMarkdown.render(runSource).trim();
-                  if (runHtml.includes('<table')) {
-                    embeds.push({
-                      kind: 'table',
-                      from: run[0].from,
-                      to: runTo,
-                      lineFrom: runFrom,
-                      lineTo: runTo,
-                      atom: () =>
-                        Decoration.replace({
-                          widget: new TableWidget(runHtml, runSource, tableChangesAt(state, runFrom, runTo)),
-                          block: true,
-                        }).range(runFrom, runTo),
-                      preview: null,
-                    });
-                  }
-                }
-                run = [];
-              };
-              for (const row of node.node.getChildren('TableRow')) {
-                if (row.to <= extent.to) {
-                  continue;
-                }
-                if (row.getChild('TableDelimiter') !== null) {
-                  run.push(row);
-                } else {
-                  flush();
+              for (const run of absorbedTableRuns(node.node, extent.to)) {
+                const runFrom = doc.lineAt(run[0].from).from;
+                const runTo = doc.lineAt(run[run.length - 1].to).to;
+                const runSource = state.sliceDoc(runFrom, runTo);
+                const runHtml = blockMarkdown.render(runSource).trim();
+                if (runHtml.includes('<table')) {
+                  embeds.push({
+                    kind: 'table',
+                    from: run[0].from,
+                    to: runTo,
+                    lineFrom: runFrom,
+                    lineTo: runTo,
+                    atom: () =>
+                      Decoration.replace({
+                        widget: new TableWidget(runHtml, runSource, tableChangesAt(state, runFrom, runTo)),
+                        block: true,
+                      }).range(runFrom, runTo),
+                    preview: null,
+                  });
                 }
               }
-              flush();
             }
         }
         return false;
@@ -453,21 +378,11 @@ function scanEmbeds(state: EditorState, given: LivePreviewConfig): Embed[] {
   // through the vault resolver); the raw markup comes back while the
   // selection is inside. CommonMark ends an HTML block at the first blank
   // line, so `<details>` + Markdown body + `</details>` arrive as separate
-  // HTMLBlock nodes: a block that leaves tags open (`htmlTagBalance > 0`)
+  // HTMLBlock nodes: a block that leaves tags open (`htmlRegions`)
   // absorbs the following blocks -- Markdown between included, rendered by
   // markdown-it (`html: true`) -- until the tags balance out. Inline HTML
   // *within* a paragraph stays raw for now.
-  for (let i = 0; i < htmlBlocks.length; i++) {
-    let end = i;
-    let balance = htmlTagBalance(state.sliceDoc(htmlBlocks[i].from, htmlBlocks[i].to));
-    while (balance > 0 && end + 1 < htmlBlocks.length) {
-      end++;
-      balance += htmlTagBalance(state.sliceDoc(htmlBlocks[end].from, htmlBlocks[end].to));
-    }
-    const regionFrom = htmlBlocks[i].from;
-    const regionTo = htmlBlocks[end].to;
-    i = end;
-
+  for (const { from: regionFrom, to: regionTo } of htmlRegions(htmlBlocks, (from, to) => state.sliceDoc(from, to))) {
     const source = state.sliceDoc(regionFrom, regionTo);
     // HTML-embedded `<img>` keeps the primary (note-relative) candidate —
     // the candidate walk is the Markdown image widget's concern. Trimmed
@@ -763,7 +678,7 @@ export function revealDecorations(
 }
 
 /**
- * Alt text sits between the first two link marks (`![` and `]`); an
+ * Alt text sits between `![` and the `]` that closes it; an
  * Obsidian-style `|W` / `|WxH` suffix on it sets the display size and is
  * stripped from `alt` (`shared/image-embed.ts`). `altFrom`/`altTo` are the
  * exact doc offsets of that span -- the resize handle rewrites it in place.
@@ -779,10 +694,9 @@ function parseImage(
   altFrom: number;
   altTo: number;
 } {
-  const url = node.getChild('URL');
-  const marks = node.getChildren('LinkMark');
-  const altFrom = marks.length >= 2 ? marks[0].to : node.from;
-  const altTo = marks.length >= 2 ? marks[1].from : node.from;
+  const slice = (from: number, to: number): string => state.sliceDoc(from, to);
+  const url = linkTarget(node, slice);
+  const { from: altFrom, to: altTo } = linkWords(node, slice) ?? { from: node.from, to: node.from };
   const { alt, width, height } = parseImageEmbed(state.sliceDoc(altFrom, altTo));
   // CommonMark angle-bracket destination `![](<path with spaces>)` -- the
   // sliced `URL` node keeps the `<>`; drop them so the resolver sees the

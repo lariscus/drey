@@ -80,6 +80,7 @@ const WEB: WebPages = {
   use: { use: async () => ({ text: '', sent: false }) },
   reads: { begin: () => undefined, answered: () => undefined, bring: () => undefined },
   known: new KnownAddresses(),
+  pictures: { find: () => 'Error: none', show: async () => '', fetched: () => null },
 };
 
 describe('a conversation that read one of the owner’s own tabs', () => {

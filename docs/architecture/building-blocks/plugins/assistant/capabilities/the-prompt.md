@@ -90,7 +90,8 @@ flowchart TB
 
 ```mermaid
 flowchart TD
-    A{"Does it fit?"} -->|yes| S["Send"]
+    R["Shorten old results of tools,<br/>if the window is known<br/>and three quarters full"] --> A{"Does it fit?"}
+    A -->|yes| S["Send"]
     A -->|no| B["Leave out the oldest turn"]
     B --> C{"Any turns left?"}
     C -->|yes| A
@@ -99,7 +100,7 @@ flowchart TD
 
 *Instructions and your message are never cut. If they alone are too long, the provider may refuse the request, and you see its reason.*
 
-A question and its answer always go together, so the conversation never begins with an answer to nothing. Drey does not summarise what it leaves out. The model doesn't know it, and you see it only in the answer's *Details*.
+Old results of tools give way before any word does ([how](../../../../capabilities/conversations/what-the-model-remembers.md#when-it-gets-too-long)). A question and its answer always go together, so the conversation never begins with an answer to nothing. Drey does not summarise what it leaves out. The model doesn't know it, and you see it only in the answer's *Details*.
 
 If no size is set for a model in Settings, Drey assumes (`defaultContextWindow`) 32,768 tokens (pieces of words) for a server on your own computer, 200,000 for Anthropic and 400,000 for other hosted providers.
 

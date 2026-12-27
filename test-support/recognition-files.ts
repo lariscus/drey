@@ -4,7 +4,8 @@
  */
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import type { ListedArchive, ListedEntry, RecognitionList } from '../plugins/voice/main/listening/recognition-list';
+import type { RecognitionList } from '../plugins/voice/main/listening/recognition-list';
+import type { ListedArchive, ListedEntry } from '../plugins/voice/main/voice-list';
 import type { VoiceHosts } from './voice-hosts';
 
 /** `model/encoder.int8.onnx`, `model/README.md` and `model/tokens.txt`. */

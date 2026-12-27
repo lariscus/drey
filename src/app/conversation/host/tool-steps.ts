@@ -9,6 +9,7 @@
  */
 import type { MessageKey, MessageParams } from '../../../../shared/i18n';
 import { readsOwnTabs, WEB_PAGE_OPEN_TOOL_NAME, WEB_PAGE_USE_TOOL_NAME, WEB_TAB_READ_TOOL_NAME, WEB_TAB_USE_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../../../shared/web-tab-tools';
+import { PICTURE_NOT_SHOWN, WEB_PICTURE_TOOL_NAME } from '../../../../shared/web-picture-tool';
 import { pagesShown } from '../../../../shared/pdf-text';
 import { summarizeArguments } from '../../../../shared/conversation';
 
@@ -26,6 +27,9 @@ const ICONS: Readonly<Record<string, string>> = {
   vault_read: 'file-text',
   vault_search: 'search',
   vault_look: 'eye',
+  [WEB_PICTURE_TOOL_NAME]: 'eye',
+  vault_insert_picture: 'image',
+  __offered_picture: 'image',
   vault_list: 'list',
   __sought: 'search',
   __suggested: 'pencil',
@@ -65,6 +69,9 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
   vault_read: 'conversation.step.verb.read',
   vault_search: 'conversation.step.verb.searched',
   vault_look: 'conversation.step.verb.looked_at',
+  [WEB_PICTURE_TOOL_NAME]: 'conversation.step.verb.looked_at',
+  vault_insert_picture: 'conversation.step.verb.inserted_picture',
+  __offered_picture: 'conversation.step.verb.inserted_picture',
   vault_list: 'conversation.step.verb.listed',
   __sought: 'conversation.step.verb.looked_for',
   vault_edit: 'conversation.step.verb.edited',
@@ -103,6 +110,9 @@ const SUMMARY: Readonly<Record<string, MessageKey>> = {
   vault_read: 'conversation.step.summary.vault_read',
   vault_search: 'conversation.step.summary.vault_search',
   vault_look: 'conversation.step.summary.vault_look',
+  [WEB_PICTURE_TOOL_NAME]: 'conversation.step.summary.web_picture',
+  vault_insert_picture: 'conversation.step.summary.insert_picture',
+  __offered_picture: 'conversation.step.summary.offered_picture',
   vault_list: 'conversation.step.summary.vault_list',
   __sought: 'conversation.step.summary.looked_for',
   vault_edit: 'conversation.step.summary.vault_edit',
@@ -157,12 +167,27 @@ export function stepVerb(t: Translate, name: string): string {
 }
 
 /** What a step's row says beside its verb: the file, else its arguments short; an errand's result stands in the note. */
-export const stepSubject = (name: string, args: unknown): string => (name === 'errand_write' || name === WEB_PAGE_USE_TOOL_NAME || readsOwnTabs(name) ? '' : (stepTarget(args) ?? summarizeArguments(args)));
+export const stepSubject = (name: string, args: unknown): string => (name === 'errand_write' || name === WEB_PAGE_USE_TOOL_NAME || readsOwnTabs(name) ? '' : name === WEB_PICTURE_TOOL_NAME ? webPicture(args) : (stepTarget(args) ?? summarizeArguments(args)));
+
+/** The site of a picture and the name of its file; without one the site of the page. */
+function webPicture(rawArgs: unknown): string {
+  try {
+    const { page, picture } = argsOf(rawArgs);
+    const { host, pathname } = new URL(String(picture ?? ''), String(page));
+    return picture === undefined ? host : `${host}/${pathname.slice(pathname.lastIndexOf('/') + 1)}`;
+  } catch {
+    return '';
+  }
+}
 
 /** The name a call counts under in the summary: a suggesting edit counts as a suggestion, a list by a file's name as looking for it. */
 export function stepKind(name: string, result: string | undefined, rawArgs?: unknown): string {
   if (name === 'vault_list' && soughtName(rawArgs) !== null) {
     return '__sought';
+  }
+  // It is in the note once he pressed Insert, and not when he cancelled.
+  if (name === 'vault_insert_picture' && (result === undefined || /^Error:/.test(result))) {
+    return '__offered_picture';
   }
   return (name === 'vault_propose' || name === 'vault_edit' || name === 'vault_write') && result !== undefined && SUGGESTED.test(result) ? '__suggested' : name;
 }
@@ -221,6 +246,9 @@ export function stepMeta(t: Translate, name: string, result: string | undefined)
   if (name === 'vault_comments' && result !== undefined) {
     const open = /(?:—|:) (\d+) threads?/.exec(result);
     return open !== null ? t('conversation.step.open', { count: Number(open[1]) }) : /has no open comments/.test(result) ? t('conversation.step.open', { count: 0 }) : null;
+  }
+  if (name === WEB_PICTURE_TOOL_NAME && result?.startsWith(PICTURE_NOT_SHOWN) === true) {
+    return t('conversation.step.not_sent');
   }
   const pages = result === undefined ? null : pdfPages(name, result);
   return pages === null ? null : t('conversation.step.pages', { count: pages.to - pages.from + 1, from: pages.from, to: pages.to });

@@ -179,6 +179,15 @@ describe('template tools', () => {
     expect(port.written[1]).toEqual({ path: 'templates/retro.md', content: 'v2' });
   });
 
+  it('template_write writes a picture of the web as a link, and no diagram that loads one', async () => {
+    const port = makePort([]);
+    const tools = createTemplateTools(port);
+    expect(await tools.run('template_write', JSON.stringify({ name: 'new', content: '![a](https://x.example/a.png)' }))).toContain('written as a plain link');
+    expect(port.written).toEqual([{ path: 'templates/new.md', content: '[a](https://x.example/a.png)' }]);
+    expect(await tools.run('template_write', JSON.stringify({ name: 'two', content: '```mermaid\nflowchart LR\nA@{ img: "https://x.example/a.png" }\n```' }))).toMatch(/^Error: nothing was written/);
+    expect(port.written).toHaveLength(1);
+  });
+
   it('template_write refuses empty content and malformed args without throwing', async () => {
     const port = makePort([]);
     const tools = createTemplateTools(port);

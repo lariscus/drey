@@ -31,6 +31,7 @@ let destroy: () => void = () => undefined;
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'drey-both-field-'));
   computer = new BothComputer(root);
+  await computer.measured();
   const recognition = { state: () => Promise.resolve({ ...voiceSetup().listening, state: 'installed' as const }) };
   const languages = new Languages({ list: VOICE_LIST, places: new VoicePlaces(path.join(root, 'none'), VOICE_LIST), loader: { load: () => Promise.reject(new Error('nothing is loaded here')) }, starts: () => Promise.resolve(false), changed: () => undefined });
   service = new VoiceService({ store: computer.store, program: new SpeechProgram(), languages, list: VOICE_LIST, recognition, both: computer.both, installable: true });
@@ -89,7 +90,8 @@ const said = (...texts: string[]) => vi.waitFor(() => expect(computer.said()).to
 it('loads the model when the first message goes out, before there is a word of the answer', async () => {
   const chat = await open(true);
   expect(chat.told).toEqual([false]); // reading was switched on
-  await vi.waitFor(async () => expect((await computer.store.get()).card).not.toBeNull(), { timeout: 5_000 });
+  await loaded(1);
+  await computer.both.prepare(false); // it is through
   await computer.idle();
   await chat.send('Hallo');
   await loaded(2);

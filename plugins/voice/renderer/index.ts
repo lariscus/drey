@@ -41,7 +41,8 @@ const plugin: PluginRendererModule = {
     const talk = new TalkButtons(api, here, conversation);
     voice = here;
     api.backend.on('setup', (setup) => here.know(setup as VoiceSetup));
-    api.backend.on('both-ended', () => api.ui.toast({ text: api.i18n.t('voice.both.ended'), kind: 'error' }));
+    api.backend.on('both-passed', (why) => api.ui.toast({ text: api.i18n.t(`voice.both.${why as 'ended' | 'unsaid' | 'behind'}`), kind: 'error' }));
+    api.backend.on('sleep', () => here.stop());
     const awaited = new Awaited(here, (begins) => void api.backend.invoke('prepare', begins).catch(() => undefined));
     api.conversations.registerStrip(voiceButton(api, here, awaited), 'composer');
     api.conversations.registerStrip(talk.strip, 'composer');

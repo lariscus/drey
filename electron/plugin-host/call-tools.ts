@@ -3,12 +3,13 @@
  * options, the merge of every tool set a call opts into, and the dispatcher that runs a name where it was offered
  * from. The reader of the call is its {@link CallReader} — decided once when the request starts (ADR-0141, M3).
  */
-import { type ChatAttachment, type ToolAnswer, type ToolSpec } from '../../shared/llm';
+import { type ChatAttachment, type ClearedAnswer, type ToolAnswer, type ToolSpec } from '../../shared/llm';
 import type { MainPluginContext } from '../../shared/plugin-api';
 import { LookRoom } from '../../shared/pictures';
 import { companionSignature } from '../../shared/review';
 import { i18n } from '../../shared/i18n';
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '../../packages/web-tools/src';
+import { WEB_PICTURE_TOOL_NAME } from '../../shared/web-picture-tool';
 import { WEB_PAGE_OPEN_TOOL_NAME, WEB_PAGE_USE_TOOL_NAME, WEB_TAB_READ_TOOL_NAME, WEB_TAB_USE_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../shared/web-tab-tools';
 import { WEB_NEEDS_YOU_TOOL_NAME } from '../web-tabs/page-reading';
 import { GUIDE_READ_TOOL, guideReadSpec } from '../../shared/guides';
@@ -35,7 +36,7 @@ import type { PluginHostDeps } from './plugin-host';
 export function assistantVaultOptions(
   scope: readonly string[] | undefined,
   write: VaultWriteRule,
-  extra: { readonly direct?: boolean; readonly given?: GivenTexts } & Pick<VaultCallOptions, 'files' | 'onChange' | 'signal' | 'readOnlyPaths' | 'exclude' | 'author' | 'look' | 'access' | 'bound' | 'foreign' | 'reach' | 'errand' | 'errandNames'> = {},
+  extra: { readonly direct?: boolean; readonly given?: GivenTexts } & Pick<VaultCallOptions, 'files' | 'onChange' | 'signal' | 'readOnlyPaths' | 'exclude' | 'author' | 'look' | 'insert' | 'access' | 'bound' | 'foreign' | 'reach' | 'errand' | 'errandNames'> = {},
 ): VaultCallOptions {
   return {
     ...(scope !== undefined ? { scope } : {}),
@@ -66,6 +67,7 @@ export function assistantVaultOptions(
     // req-581: the companion's memory file — read-only for the assistant's tools while a companion is offered.
     ...(extra.readOnlyPaths !== undefined && extra.readOnlyPaths.length > 0 ? { readOnlyPaths: extra.readOnlyPaths } : {}),
     ...(extra.look !== undefined ? { look: extra.look } : {}),
+    ...(extra.insert !== undefined ? { insert: extra.insert } : {}),
     // req-675: the tools the caller left out of this call (SDK 1.110 `vaultToolsExclude`).
     ...(extra.exclude !== undefined && extra.exclude.length > 0 ? { exclude: extra.exclude } : {}),
   };
@@ -181,6 +183,8 @@ export interface CallTools {
   /** Null when the call offers no tool. */
   readonly run: ((name: string, argsJson: string, signal?: AbortSignal) => Promise<ToolAnswer>) | null;
   readonly maxToolRounds: number;
+  /** An answer no longer goes to the model: what it had given counts as not given. */
+  cleared(answer: ClearedAnswer): void;
   /** Another request of the call goes to the model. */
   nextRound(): void;
 }
@@ -218,6 +222,16 @@ function lookOf({ pictures }: Pick<ToolDeps, 'pictures'>, options: ChatOptions, 
   return { look: { model: pictures.modelName(model), sight: (signal) => pictures.sight(model, { ...(signal === undefined ? {} : { signal }), beforeRound: () => reader.check?.() }), room } };
 }
 
+/** The way of a picture of the web into a note: only where the owner sees the conversation and pages may be read. */
+function insertOf({ assistantToolbox, appConfig }: Pick<ToolDeps, 'assistantToolbox' | 'appConfig'>, options: ChatOptions): Pick<VaultCallOptions, 'insert'> {
+  const chat = options?.webTabs?.chat;
+  const ask = options?.askForPicture;
+  if (chat === undefined || ask === undefined || options?.externalTools !== true || assistantToolbox === undefined || !appConfig.get().tools.webFetch.enabled) {
+    return {};
+  }
+  return { insert: { fetched: (args) => assistantToolbox.web.pictures.fetched(chat, args), ask } };
+}
+
 /** The files of the call, each in the vault it belongs to (an unnamed one: the active vault). */
 function callFiles(options: ChatOptions, activeVaultId: string | null): VaultCallOptions['files'] {
   return (options?.vaultToolsFiles ?? []).flatMap((file) => {
@@ -238,6 +252,14 @@ function givenTexts(options: ChatOptions, activeVaultId: string | null): GivenTe
     }
   }
   return given;
+}
+
+/** Takes back what a cleared answer had given: the text of a note that was read, the places of pictures. */
+function forget({ call, pictures }: ClearedAnswer, given: GivenTexts | undefined, room: LookRoom): void {
+  room.cleared(pictures);
+  if (call?.function.name === 'vault_read') {
+    given?.cleared(JSON.parse(call.function.arguments) as Record<string, unknown>);
+  }
 }
 
 /** What a writing tool group answers in a bound conversation (ADR-0141 rule 3): its calls are not asked. */
@@ -270,6 +292,7 @@ function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContex
     // The read point judges the reader of this call: its connection with the model it picked.
     ...callAccess(deps, reader),
     ...lookOf(deps, options, reader, room),
+    ...insertOf(deps, options),
     reach,
     ...read,
   });
@@ -299,6 +322,7 @@ const DREY_NAMES: ReadonlySet<string> = new Set([
   ...[...VAULT_TOOL_NAMES].filter((name) => name !== TASKS_LIST_TOOL_NAME),
   ...REPO_TOOL_NAMES,
   WEB_FETCH_TOOL_NAME,
+  WEB_PICTURE_TOOL_NAME,
   WEB_SEARCH_TOOL_NAME,
   WEB_NEEDS_YOU_TOOL_NAME,
   WEB_PAGE_OPEN_TOOL_NAME,
@@ -421,10 +445,11 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
   const room = new LookRoom();
   const nextRound = (): void => room.nextRound();
   const vaultOptions = callVaultOptions(deps, options, call, { bound, foreign: reads.sources, room });
+  const cleared = (answer: ClearedAnswer): void => forget(answer, vaultOptions.given, room);
   const tools = offered(deps, options, reader, { options: vaultOptions, bound });
   const maxRounds = deps.appConfig.get().tools.maxRounds;
   if (tools.merged.length === 0) {
-    return { merged: tools.merged, run: null, maxToolRounds: maxRounds, nextRound };
+    return { merged: tools.merged, run: null, maxToolRounds: maxRounds, cleared, nextRound };
   }
   const run = async (name: string, argsJson: string, callSignal?: AbortSignal): Promise<ToolAnswer> => {
     if (call.closing?.() === true) {
@@ -441,12 +466,12 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
       if (refusal !== null) {
         return refusal;
       }
-      const { text, source } = await deps.assistantToolbox.runResult(name, argsJson, { signal: callSignal, chat: options?.webTabs, foreign: reads.sources() });
+      const { source, ...answer } = await deps.assistantToolbox.runResult(name, argsJson, { signal: callSignal, chat: options?.webTabs, foreign: reads.sources(), look: vaultOptions.look });
       await reads.add(source === undefined ? [] : [source]);
       if (vaultOptions.errand !== undefined && source !== undefined) {
-        noteWeb(vaultOptions.errand, name, { argsJson, text });
+        noteWeb(vaultOptions.errand, name, { argsJson, text: answer.text });
       }
-      return text;
+      return answer.pictures === undefined ? answer.text : answer;
     }
     if (deps.guides !== undefined && offers(tools.guideSpecs, name)) {
       return deps.guides.read({ argsJson, vaultIds: guideVaults(options, vaultOptions), signal: callSignal ?? signal });
@@ -469,5 +494,5 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
     }
     return Promise.resolve(`Error: there is no tool "${name}" in this call.`);
   };
-  return { merged: tools.merged, run, maxToolRounds: options?.maxToolRounds ?? maxRounds, nextRound };
+  return { merged: tools.merged, run, maxToolRounds: options?.maxToolRounds ?? maxRounds, cleared, nextRound };
 }

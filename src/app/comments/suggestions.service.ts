@@ -1,5 +1,6 @@
 import { Injectable, Injector, inject } from '@angular/core';
 import { overlapping, sameChange, standsAlready } from '../../../shared/change-blocks';
+import { linkedPictures } from '../../../shared/drawn-pictures';
 import { EditorService } from '../services/editor.service';
 import { docKey, takesNoText } from '../services/open-doc';
 import { canCarryReview, isSuggestion, proposalOf, type ChangeWrite } from '../../../shared/review';
@@ -82,7 +83,12 @@ export class SuggestionsService {
       const words = this.i18n.t(note === null ? 'comments.suggest.refused.no_note' : 'comments.suggest.refused.unreadable', { path: request.path });
       return { places: 0, refused: { reason: 'unavailable', author: '', passage: '', words } };
     }
-    const written = note.review.suggestChange(note.text, request.after.replace(/\r\n/g, '\n'), request.author, request.why ?? '');
+    // A proposal is drawn in the note before he decides about it.
+    const allowed = linkedPictures(note.text, request.after.replace(/\r\n/g, '\n'));
+    if ('refused' in allowed) {
+      return { places: 0, refused: { reason: 'unavailable', author: '', passage: '', words: this.i18n.t('comments.suggest.refused.loads', { path: request.path }) } };
+    }
+    const written = note.review.suggestChange(note.text, allowed.text, request.author, request.why ?? '');
     if (written.places > 0) {
       await note.persist();
     }

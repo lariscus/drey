@@ -36,6 +36,8 @@ Notes, web pages and comments are texts that others may have written. One of the
 | `web_page_open`, `web_page_use` | open a page with its fields and buttons, and fill in and press there. You see before what would be sent | with `web_fetch`, in the chat panel, while the Web browser plugin is on |
 | `web_tabs_list`, `web_tab_read` | list the web pages you have open, and read one. Sites on your list of blocked sites are left out | with `web_fetch`, in the chat panel, while the Web browser plugin is on |
 | `web_tab_use` | uses one of them after your release on a card: opens its pages, and fills in and presses, on a foreign site after a card for each form ([ADR-0193](../../../../../09_architecture_decisions/0193-the-assistant-uses-a-tab-of-the-owners-only-after-his-release.md)) | with `web_tabs_list` |
+| `web_picture` | lists the pictures of a page that `web_fetch` opened in this chat, or fetches one and looks at it | with `web_fetch`, in the chat panel |
+| `vault_insert_picture` | offers such a picture for a note as a [card](../../../../capabilities/pictures-and-pdf.md#a-picture-of-a-web-page), and waits for your press | in the chat panel with the **Web** button on, while Settings allow writing |
 | `question` | puts a question to you as a card with answers to tick | in the chat panel |
 | `errand_write` | puts the result of an [errand](../../../../capabilities/errands.md) in place of its marker, once | only in the turn of an errand you started |
 | `file_report` | hands over a finished [report](#reports), which becomes a note where you say | in the chat panel with a vault, while Settings allow writing |
@@ -201,7 +203,7 @@ sequenceDiagram
 4. **A change is written, suggested or asked**, see below.
 5. **The result goes back** to the model, at most 20,000 characters of it, and the next round begins.
 
-The rounds are limited: 50, unless you set another number in Settings. After the last one the model is asked once more, without tools, to answer with what it has. The same happens before the model's context window is full, where it is known: from your entry in Settings, or for Anthropic's models (`LoopRoom`). The chat note keeps that the rounds were used up, or that the model failed after a tool had run (`brokeOff`), and **Continue** stands under the last answer. It sends a new question that tells the model to go on, with a budget of its own and all checks of a new turn.
+The rounds are limited: 50, unless you set another number in Settings. After the last one the model is asked once more, without tools, to answer with what it has. Where the model's context window is known, from your entry in Settings or for Anthropic's models, `LoopRoom` watches it: from three quarters on, old results are sent as a line ([how](../../../../capabilities/conversations/what-the-model-remembers.md#when-it-gets-too-long)), and only when that is not enough the model is asked for its answer in the same way. The chat note keeps that the rounds were used up, or that the model failed after a tool had run (`brokeOff`), and **Continue** stands under the last answer. It sends a new question that tells the model to go on, with a budget of its own and all checks of a new turn.
 
 ### When you are asked
 
@@ -246,6 +248,7 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 | **A turn stays with the connection it began with.** | Half a conversation would go to another provider. | `read-point.spec.ts` for the check itself, `tool-loop-before-round.spec.ts` for ending the turn |
 | **A guide names nothing from a closed folder.** | Any model, and any program over MCP, may read it. | `guides-in-a-chat.spec.ts` for the tags. No test finds a new guide that does |
 | **A tool that reads files says so when one was private.** | The chat would stay open. | `chat-engine-binding.spec.ts` for the reaction. No test finds a new tool that forgets it. |
+| **A tool that only reads on this computer and asks nobody says `again`, and no other does.** | In a long conversation the model is told to repeat the call, and one that sends something would send it twice. | `tool-files.spec.ts` names them all |
 | **Every tool says which files its entry in the chat holds.** One that is missing counts as unknown, and only files it names are looked for. | A later model would get what is closed to it by then. | `FINDERS` in `tool-files.ts`; `tool-files.spec.ts` finds a tool that is not in it |
 
 ## Where a change goes
@@ -260,6 +263,7 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 3. Decide for a reply and a review, and for a bound chat. If it reaches outside, it must be refused there.
 4. If it waits for somebody, let it end when the turn is stopped. `raceSignal` does this. If it waits for the window, use `WindowCalls`, which also ends the wait when the window is loaded anew.
 5. Say in `FINDERS` which files its entry holds, or that it holds none. A new vault tool needs this too.
+6. If it only reads on this computer and asks nobody, say `again: true` in its description for the model's side (`ToolSpec`), and answer the same call as often as it comes. If the model follows what it reads, say `again: 'later'`.
 
 **A tool that belongs to another plugin** is registered by that plugin as a group. A group that writes goes along only if the turn has a vault, writing without asking is on and the chat is not bound, because Drey does not ask for groups. Only after text from others is each of its calls asked. A group that brings text from outside says `foreign`.
 

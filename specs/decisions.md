@@ -101,6 +101,7 @@ A rejected idea is one line here; reopening one needs the owner's word.
 
 ### Assistant, Pia and chat
 
+- No clearing of old tool results by the provider (Anthropic's context editing): a beta of one provider, and local models with a small window need it most; Drey does it itself for all.
 - No automatic summary and no other model call when a note is opened (built and removed by the owner).
 - No composer Vault chip, no automatic pre-turn retrieval: the model searches with its tools; a turn reaches every vault of the workspace.
 - No separate Lead persona beside Pia.

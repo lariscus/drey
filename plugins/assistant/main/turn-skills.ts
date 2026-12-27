@@ -15,6 +15,7 @@ export const SKILL_READ_TOOL = 'owner_skill_read';
 const SKILL_READ_SPEC: ToolSpec = {
   name: SKILL_READ_TOOL,
   description: `Read the full text of one of the owner's skills by its name from the list in your instructions. At most ${SKILLS_MAX} for one answer.`,
+  again: 'later',
   parameters: { type: 'object', properties: { name: { type: 'string', description: 'The name exactly as the list has it, without the part after the colon.' } }, required: ['name'] },
 };
 
