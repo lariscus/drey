@@ -22,6 +22,7 @@ import type { MenuContribution, MetaBarItem } from '../../../shared/plugin-api/r
 import { CaretMemory, EditorService, EditorViewMode, NewEntryRequest } from '../services/editor.service';
 import { HistoryService } from '../history';
 import { KeybindingService } from '../keybindings';
+import { SkillLine } from '../skills';
 import { ChangeBar, ProposalBar } from '../changes';
 import { CommentsService, ProposalsService, ReviewMenu } from '../comments';
 import { PagerService } from '../panes';
@@ -94,7 +95,7 @@ const COLUMN_PARTS = ['.cm-scroller', '.cm-gutters', '.cm-lineNumbers', '.cm-con
   selector: 'app-editor',
   templateUrl: './editor.html',
   styleUrl: './editor.css',
-  imports: [ChangeBar, EditorModeSwitch, I18nPipe, Icon, MarkdownSurface, MarkdownToolbar, MetaBarMenuButton, NgTemplateOutlet, PlantUmlView, ProposalBar, ReviewMenu],
+  imports: [ChangeBar, EditorModeSwitch, I18nPipe, Icon, MarkdownSurface, MarkdownToolbar, MetaBarMenuButton, NgTemplateOutlet, PlantUmlView, ProposalBar, ReviewMenu, SkillLine],
   host: {
     // Editor typeface (Settings -> Appearance). Re-points the two font vars
     // on this host only, so the document editor's body + headings follow the
@@ -135,6 +136,11 @@ export class Editor implements AfterViewInit, OnDestroy {
   protected readonly shownPath = computed<string | null>(
     () => this.panes.pane(this.paneId())?.active ?? null,
   );
+  /** A skill's path in two parts: every skill's file has the same name, so the folder it lies in stays readable where the rest does not. */
+  protected readonly shownSkill = computed(() => {
+    const [, folders, file] = /^(.*\/)([^/]+\/SKILL\.md)$/i.exec(this.shownDoc()?.path ?? this.shownPath() ?? '') ?? [];
+    return folders === undefined || file === undefined ? null : { folders, file };
+  });
   private readonly metaBarItemsService = inject(MetaBarItemsService);
   private readonly metaBarMenusService = inject(MetaBarMenusService);
   protected readonly comments = inject(CommentsService);

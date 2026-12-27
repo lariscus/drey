@@ -240,6 +240,9 @@ export async function commit(
   if ('content' in done) {
     return done;
   }
+  if (foreign.length > 0) {
+    await ctx.deps.wroteAfterForeign?.({ vaultId: vault.id, path }, foreign);
+  }
   if (route.own) {
     noteLeft(ctx, vault.id, path, after);
   }

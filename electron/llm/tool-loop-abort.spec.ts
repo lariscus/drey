@@ -72,7 +72,7 @@ function harness(onAbort: 'reject' | 'resolve') {
     });
 
   const deps = {
-    appConfig: { get: () => ({ llm: { enabled: true }, tools: defaultToolsConfig() }) },
+    appConfig: { get: () => ({ llm: { enabled: true }, tools: defaultToolsConfig(), assistant: { name: '', formerNames: [] } }) },
     llm: {
       chat: async (messages: ChatMessage[], options: Parameters<typeof runToolLoop>[1]) =>
         runToolLoop(messages, options, async (convo) =>

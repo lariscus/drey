@@ -15,6 +15,7 @@ import type { RefusedAttachment } from '../../../shared/conversation';
 import { isAutoSavePath } from '../../../shared/structural-folders';
 import type { EffortPicks } from './effort-picks.js';
 import { MessageParts, type NoteDoc } from './message-parts.js';
+import { SkillChips } from './skill-chips.js';
 import type { AssistantShared, VaultEntry, WebSetup } from './assistant-shared.js';
 import { docKeyOf, type PanelWork } from './work.js';
 
@@ -40,6 +41,8 @@ export interface AssistantPorts extends FileReader {
    * turn) keeps its note while the owner looks elsewhere.
    */
   readonly noteDoc: NoteDoc;
+  /** The Assistant's sentences about the skills of a message. */
+  readonly words: { readonly tooManySkills: string; tryEnded(name: string): string };
   /**
    * A proposed new text for a note becomes a change in its comments (req-404, req-830: one change with its places and,
    * when given, `why` as its reason): nothing is written into the note. Resolves to how many places were written and,
@@ -76,6 +79,7 @@ export interface AskOptions {
 export class AssistantState {
   readonly parts: MessageParts;
   private readonly conversation: ModelConversation;
+  private readonly preparer: AskPreparer;
   private readonly listeners = new Set<() => void>();
   private readonly offs: (() => void)[];
   private bound: PanelWork | null = null;
@@ -87,11 +91,15 @@ export class AssistantState {
     private readonly shared: AssistantShared,
   ) {
     const notify = (): void => this.notify();
-    this.parts = new MessageParts(ports.noteDoc, notify);
-    const preparer = new AskPreparer({ ports, shared, parts: this.parts, chat: () => this.activeChatPath(), newChat: () => this.newChatToken() });
+    const chat = (): { id: string | null; newChat?: string } => {
+      const newChat = this.newChatToken();
+      return { id: this.activeChatPath(), ...(newChat === null ? {} : { newChat }) };
+    };
+    this.parts = new MessageParts(ports.noteDoc, notify, new SkillChips(chat, notify));
+    this.preparer = new AskPreparer({ ports, shared, parts: this.parts, chat: () => this.activeChatPath(), newChat: () => this.newChatToken() });
     this.conversation = ports.openConversation({
-      prepare: (ask) => preparer.prepare(ask),
-      landed: (result) => preparer.landed(result),
+      prepare: (ask) => this.preparer.prepare(ask),
+      landed: (result) => this.preparer.landed(result),
       cards: ports.turnCards,
     });
     this.offs = [shared.subscribe(notify), this.conversation.subscribe(notify)];
@@ -170,6 +178,11 @@ export class AssistantState {
     this.conversation.say({});
   }
 
+  /** One quiet line below the thread. */
+  say(notice: string): void {
+    this.conversation.say({ notice });
+  }
+
   /** Says which attachments did not go with the message, and why (the notice line). */
   noteRefused(refused: readonly RefusedAttachment[]): void {
     if (refused.length > 0 && this.ports.describeRefused !== undefined) {
@@ -185,11 +198,22 @@ export class AssistantState {
     if (!this.asking()) {
       this.bound = work;
       await this.conversation.place(placeOf(work), chat);
+      this.sayEndedTry();
     }
   }
 
-  openChat(path: string): Promise<void> {
-    return this.conversation.open(path);
+  async openChat(path: string): Promise<void> {
+    await this.conversation.open(path);
+    this.sayEndedTry();
+  }
+
+  /** A draft is tried only for as long as Drey runs: a chat whose last answer had one that is on its messages no more says so. */
+  private sayEndedTry(): void {
+    const last = this.asking() || this.notice() !== null || this.error() !== null ? undefined : [...this.messages()].reverse().find(({ role }) => role === 'agent');
+    const ended = last?.skillFiles?.find(({ draft, vaultId, path }) => draft === true && !this.parts.skills.all().some((chip) => chip.vaultId === vaultId && chip.path === path));
+    if (ended !== undefined) {
+      this.say(this.ports.words.tryEnded(ended.name));
+    }
   }
 
   newChat(): void {
@@ -238,6 +262,7 @@ export class AssistantState {
     const { turn, signal, ...data } = options;
     // A card's answer is of the chat it stands in; a Retry asks for the chat it cut.
     const sent = await this.conversation.ask(question, { data, onScreen: options.answers !== undefined || options.again === true || options.goOn === true, ...(turn === undefined ? {} : { turn }), ...(signal === undefined ? {} : { signal }) });
+    this.preparer.ended(sent);
     if (sent) {
       this.noteErrand(question.trim(), options.errand);
     }
@@ -261,6 +286,7 @@ export class AssistantState {
         this.parts.addFile(attachment.path);
       }
     }
+    this.parts.skills.giveBack(removed?.meta.skills ?? []);
     return removed?.text ?? null;
   }
 

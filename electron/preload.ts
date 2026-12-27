@@ -84,6 +84,10 @@ import {
   LiveBuildsStatus,
   NoteHistoryEntry,
   ChangeStepsAt,
+  SkillInTab,
+  SkillPlace,
+  SkillPressOutcome,
+  SkillView,
   UndoOutcome,
   UndoRequest,
   RenameLinksPreview,
@@ -497,6 +501,16 @@ const dreyApi: DreyApi = {
     const wrapped = (_event: IpcRendererEvent, at: ChangeStepsAt): void => listener(at);
     ipcRenderer.on(IPC_CHANNELS.changeStepsChanged, wrapped);
     return () => ipcRenderer.removeListener(IPC_CHANNELS.changeStepsChanged, wrapped);
+  },
+  // The owner's skills. The press is his alone: main hears of it on this channel and no other way.
+  listSkills: (): Promise<readonly SkillView[]> => ipcRenderer.invoke(IPC_CHANNELS.skillsList),
+  skillInTab: (at: SkillPlace): Promise<SkillInTab | null> => ipcRenderer.invoke(IPC_CHANNELS.skillsInTab, at),
+  useSkillVersion: (at: SkillPlace, seen: string): Promise<SkillPressOutcome> => ipcRenderer.invoke(IPC_CHANNELS.skillsUse, at, seen),
+  setSkillByItself: (at: SkillPlace, byItself: boolean): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.skillsByItself, at, byItself),
+  onSkillsChanged: (listener: () => void): (() => void) => {
+    const wrapped = (): void => listener();
+    ipcRenderer.on(IPC_CHANNELS.skillsChanged, wrapped);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.skillsChanged, wrapped);
   },
   // Session history (ADR-0043).
   writeSessionBackup: (id: string, content: string, meta?: SessionBackupMeta): Promise<void> =>

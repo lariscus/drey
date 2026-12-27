@@ -475,6 +475,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       sessionBackups: built.sessionBackups,
       noteHistory: built.noteHistory,
       changeSteps: built.changeSteps,
+      skills: built.skills,
       vaultManager,
       workspaces: built.workspaces,
       dailyNotes,

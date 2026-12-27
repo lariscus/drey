@@ -31,6 +31,19 @@ function row(label: string, value: string, quiet = false): HTMLElement {
   return node;
 }
 
+/** ADR-0181: the skills whose text the model had, each a link that opens its file; the chat stays beside it. */
+function skillRow(api: DreyPluginApi, skills: NonNullable<ConversationMessage['skillFiles']>): HTMLElement {
+  const node = row(api.i18n.t('conversation.usage.skill', { count: skills.length }), '');
+  for (const { name, vaultId, path } of skills) {
+    const link = el('button', 'usage-skill');
+    link.type = 'button';
+    link.append(el('span', '', name), api.ui.icon('arrow-right'));
+    link.addEventListener('click', () => void api.documents.open(path, undefined, { vaultId }));
+    node.lastElementChild!.append(link);
+  }
+  return node;
+}
+
 /** The drop line (board frame 2): no key, the value in the peach ink. */
 function dropRow(value: string): HTMLElement {
   const node = el('div', 'usage-row');
@@ -105,7 +118,9 @@ function detailRows(api: DreyPluginApi, message: ConversationMessage): HTMLEleme
   const { usage, durationMs } = message;
   const clock = clockOfStamp(api, message.at);
   const model = usage?.model ?? message.model;
+  const skills = message.skillFiles ?? [];
   return [
+    ...(skills.length === 0 ? [] : [skillRow(api, skills)]),
     ...(clock === undefined ? [] : [row(api.i18n.t('conversation.usage.time'), clock)]),
     ...(model === undefined || model === '' ? [] : [row(api.i18n.t('conversation.usage.model'), model)]),
     ...(durationMs === undefined ? [] : [row(api.i18n.t('conversation.usage.took'), took(api, durationMs))]),
@@ -207,9 +222,9 @@ function copyControl(api: DreyPluginApi, record: HTMLElement): HTMLButtonElement
 
 /** What the card would say, as one string: the version of the entry that holds the button; null where there is no button. */
 export function detailsVersion(api: DreyPluginApi, message: ConversationMessage): string | null {
-  const { at, model, durationMs, usage } = message;
-  const known = clockOfStamp(api, at) !== undefined || (model !== undefined && model !== '') || durationMs !== undefined || usage !== undefined;
-  return message.role === 'agent' && !isLive(message) && known ? JSON.stringify([at, model, durationMs, usage]) : null;
+  const { at, model, durationMs, usage, skillFiles } = message;
+  const known = clockOfStamp(api, at) !== undefined || (model !== undefined && model !== '') || durationMs !== undefined || usage !== undefined || (skillFiles ?? []).length > 0;
+  return message.role === 'agent' && !isLive(message) && known ? JSON.stringify([at, model, durationMs, usage, skillFiles]) : null;
 }
 
 /** The answer's Details button with its card; null where there is nothing to show. */

@@ -9,7 +9,7 @@
  */
 import type { ChatMessage } from '../../../shared/llm';
 import { namedOnly, ridesAlong } from '../../../shared/conversation';
-import type { ChatNoteTurn } from './chat-note.js';
+import type { ChatNoteTurn, ChatSkillMeta } from './chat-note.js';
 
 /** Reads one attachment of the owner's turn `turn` (its index in the note) fresh; `null` = missing/unreadable. */
 export type AttachmentReader = (path: string, turn: number) => Promise<string | null>;
@@ -28,12 +28,22 @@ export interface UserTurnOptions {
   readonly quoteClosed?: (turn: number) => boolean;
   /** ADR-0141: whether this turn's reader may read the note a report became; without an answer its place is not named. */
   readonly filedOpen?: (vaultId: string, path: string) => boolean;
+  /** ADR-0181: the skills of turn `turn` that are closed to this turn's reader now, or gone. */
+  readonly skillsClosed?: (turn: number) => readonly ChatSkillMeta[];
+  /** ADR-0141: the tool entries of turn `turn`, by their index, that hold text of a file closed to this turn's reader now, or gone. */
+  readonly stepsClosed?: (turn: number) => ReadonlySet<number>;
   /** The name the model reads a file of turn `turn` by in this call; null (or no option): its text is sent again whatever its length. */
   readonly named?: (turn: number, path: string) => string | null;
 }
 
 /** The line a quote from a refused file stands as. */
 export const QUOTE_LEFT_OUT = '[a quoted selection is left out here: its file is closed to this connection]';
+
+/** What stands in place of a skill's text, and of its name. */
+export const SKILL_LEFT_OUT = '[a skill of the owner is left out here: it is closed to this connection, or gone]';
+
+/** What stands in place of what a tool read or changed, and of the names of its files. */
+export const FILE_LEFT_OUT = '[what this tool read or changed is left out here: a file of it is closed to this connection, or gone]';
 
 /** The message one owner's turn replays as; a degraded piece (a missing or refused file) adds a line to `warnings`. */
 export async function replayUserTurn(
@@ -44,10 +54,18 @@ export async function replayUserTurn(
 ): Promise<ChatMessage> {
   const quoteClosed = options.quoteClosed?.(index) === true;
   const refusals = turn.attachments.map((attachment) => options.closed?.(index, attachment.path) ?? null);
-  const anyClosed = quoteClosed || refusals.some((refusal) => refusal !== null);
+  const shut = options.skillsClosed?.(index) ?? [];
+  const anyClosed = quoteClosed || shut.length > 0 || refusals.some((refusal) => refusal !== null);
   // A message sent with the body of a file now refused is not replayed as sent.
   const sent = anyClosed ? undefined : options.sent?.get(index);
   let content = sent ?? (quoteClosed ? withoutQuote(turn.text) : turn.text);
+  const open = (turn.meta.skills ?? []).filter(({ vaultId, path }) => !shut.some((one) => one.vaultId === vaultId && one.path === path));
+  if (sent === undefined && open.length > 0) {
+    content = appendLine(content, `[the owner put a skill on this message: ${open.map(({ name }) => name).join(', ')}. Its text is not repeated here]`);
+  }
+  if (shut.length > 0) {
+    content = appendLine(content, SKILL_LEFT_OUT);
+  }
   if (quoteClosed) {
     content = appendLine(content, QUOTE_LEFT_OUT);
   }

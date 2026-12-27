@@ -92,6 +92,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0176](09_architecture_decisions/0176-an-errand-in-a-note-is-started-by-a-press.md) | An errand in a note is found by the program, started by a press, and writes at its one place | Proposed |
 | [0178](09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md) | Drey fetches the speech program and its voices from a list it ships, when the user presses Install | Proposed |
 | [0180](09_architecture_decisions/0180-a-pdf-is-read-by-a-locked-down-program.md) | The text of a PDF is read by a locked-down program of its own | Proposed |
+| [0181](09_architecture_decisions/0181-a-skill-in-use-is-a-copy-only-the-owners-press-makes.md) | A skill in use is a copy that only the owner's press makes | Proposed |
 | [0182](09_architecture_decisions/0182-drey-listens-with-a-recognition-program-of-its-own.md) | Drey listens with a recognition program in a process of its own, and the window gets the microphone only while somebody dictates | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the

@@ -76,6 +76,7 @@ function headOf(t: Translate, { id, turn }: ModelTurn, cards: DrawnCards): Conve
     ...(turn.thinking !== undefined && turn.thinking !== '' ? { thought: turn.thinking } : {}),
     ...(turn.meta.thinkingMs !== undefined ? { thinkingMs: turn.meta.thinkingMs } : {}),
     ...(steps !== null ? { steps } : {}),
+    ...(turn.meta.skills !== undefined ? { skills: turn.meta.skills.map(({ name }) => name) } : {}),
     ...(cards.written.length > 0 ? { cards: cards.written } : {}),
     ...stampOf(turn),
   };
@@ -115,6 +116,7 @@ function replyOf(t: Translate, { id, turn }: ModelTurn, cards: DrawnCards, manif
     ...(durationMs !== undefined ? { durationMs } : {}),
     cards: [...(turn.meta.truncated === true ? [cutLine(t, id, turn.meta.contextFull === true)] : []), ...changedNoteCards({ id, chat: '', turn }), ...cards.under],
     ...(usage === undefined ? {} : { usage: usageOf(usage, model, manifest) }),
+    ...(turn.meta.skills === undefined ? {} : { skillFiles: turn.meta.skills }),
     ...stampOf(turn),
   };
 }

@@ -29,6 +29,7 @@ export {
 export { type ChatAnnotations, parseChatAnnotations } from './chat-annotations';
 export {
   type ChatBuildMeta,
+  type ChatSkillMeta,
   type ChatNoteTurn,
   type ChatNoteView,
   type ChatToolEntry,

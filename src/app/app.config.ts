@@ -10,6 +10,9 @@ import { LoggingErrorHandler } from './services/log.service';
 import { PluginHostService } from './plugin-host';
 import { registerCommentsEditor } from './comments';
 import { registerChanges } from './changes';
+import { FileOperationsService } from './dock';
+import { SkillRemover } from './skill-list';
+import { registerSkills } from './skills';
 import { registerChangesView, registerProposals } from './changes-view';
 import { WorkspaceService } from './workspace';
 
@@ -41,5 +44,8 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => registerChanges()),
     // What waits in the comment files for his word, in the text.
     provideAppInitializer(() => registerProposals()),
+    // The owner's skills among the open notes.
+    provideAppInitializer(() => registerSkills()),
+    { provide: SkillRemover, useExisting: FileOperationsService },
   ],
 };
