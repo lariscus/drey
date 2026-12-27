@@ -178,8 +178,8 @@ export type ChatFn = (
     onToolEvent?: (event: ToolCallEvent) => void;
     /** SDK 1.188: a vault-set or repository call of this call let through something of a *Private* folder. */
     vaultToolsReadPrivate?: (call: { readonly name: string; readonly argsJson: string }) => unknown;
-    /** SDK 1.254: the vault the call that runs now worked in. */
-    vaultToolsWorkedIn?: (vaultId: string) => void;
+    /** SDK 1.257: the vault the call that runs now worked in. */
+    vaultToolsWorkedIn?: (vaultId: string, folders?: readonly string[]) => void;
     vaultToolsBound?: () => boolean;
     /** SDK 1.226 (ADR-0152): the sources of text from others the conversation read, and the host's word on more of them. */
     vaultToolsForeign?: () => readonly string[];

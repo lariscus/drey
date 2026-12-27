@@ -20,21 +20,21 @@ function sources(dir: string): readonly string[] {
 }
 
 /** The names of the tools a file describes for a model: `name`, `description`, then the schema of the arguments. */
-function toolsIn(file: string): readonly string[] {
-  const text = readFileSync(file, 'utf-8');
+function toolsIn(text: string, constants: ReadonlyMap<string, string>): readonly string[] {
   return [...text.matchAll(/\bname: ('[a-z_]+'|[A-Z][A-Z_]+),\s*description:(?:(?!\bname: ['A-Z])[\s\S]){0,3000}?\b(?:parameters|inputSchema)\b/g)].map(([, name]) => {
-    const constant = name!.startsWith("'") ? name! : new RegExp(`const ${name} = ('[^']+')`).exec(text)?.[1];
-    return constant?.slice(1, -1) ?? `${name} in ${file}`;
+    return name!.startsWith("'") ? name!.slice(1, -1) : (constants.get(name!) ?? name!);
   });
 }
 
 describe('what a tool entry holds of files', () => {
   it('is said of every tool in FINDERS: a new one says there how its files are found, or that it holds none', () => {
     const root = path.resolve(__dirname, '../../..').replace(/\\/g, '/');
-    const written = [...new Set(ROOTS.flatMap((dir) => sources(`${root}/${dir}`)).flatMap(toolsIn))].sort();
+    const texts = ROOTS.flatMap((dir) => sources(`${root}/${dir}`)).map((file) => readFileSync(file, 'utf-8'));
+    const constants = new Map(texts.flatMap((text) => [...text.matchAll(/\bconst ([A-Z][A-Z_]+) = '([^']+)'/g)].map(([, name, value]): [string, string] => [name!, value!])));
+    const written = [...new Set(texts.flatMap((text) => toolsIn(text, constants)))].sort();
     expect(written.filter((name) => !FINDERS.has(name))).toEqual([]);
     // The search still finds them: one of each kind.
-    expect(written).toEqual(expect.arrayContaining(['vault_read', 'vault_propose', 'errand_write', 'repo_grep', 'tasks_list', 'template_list', 'guide_read', 'web_fetch', 'question', 'propose_view', 'skill_draft', 'build']));
+    expect(written).toEqual(expect.arrayContaining(['vault_read', 'vault_propose', 'errand_write', 'repo_grep', 'tasks_list', 'template_list', 'guide_read', 'web_fetch', 'web_needs_you', 'web_tabs_list', 'web_tab_read', 'question', 'propose_view', 'skill_draft', 'build']));
   });
 
   it('a listing is asked about by folder, whatever it holds', () => {
@@ -43,22 +43,28 @@ describe('what a tool entry holds of files', () => {
     expect(step!.files.map((file) => file.path)).toEqual(['notes/day 199.md', 'other/a.md', 'README.md', 'LICENSE']);
   });
 
-  it('a refused move closes what it names, and binds nothing', () => {
-    const [step] = toolSteps({ tool: entries('vault_move', { from: 'a.md', to: 'p/a.md' }, 'Error: p/ is closed.') });
+  it('a history is judged where the host says its commits lie, else by all of the folder', () => {
+    const [call, result] = entries('git_log', { path: 'src' }, '<untrusted source="repo" origin="game/src">\nData.\n1 commits in game');
+    expect(toolSteps({ tool: [call!, result!] })[0]!.files).toEqual([{ path: 'src', of: 'folder', vault: 'game' }]);
+    expect(toolSteps({ tool: [{ ...call!, vault: 'v1', folders: ['src', ''] } as ChatToolEntry, result!] })[0]!.files).toEqual([{ path: 'src/x', of: 'name', vault: 'v1' }, { path: 'x', of: 'name', vault: 'v1' }]);
+  });
+
+  it('a declined move closes what it names, and binds nothing', () => {
+    const [step] = toolSteps({ tool: entries('vault_move', { from: 'a.md', to: 'p/a.md' }, 'Error: the user declined the move.') });
     expect(step!.files).toEqual([{ path: 'a.md', of: 'name', loose: true }, { path: 'p/a.md', of: 'name', loose: true }]);
   });
 
   it('a tool that knows no vaults may mean a file of any, and what can be no path means none', () => {
     const opts = { activeVaultId: 'work', mayReadPrivate: false, vaults: [{ id: 'work' }, { id: 'notes' }] };
-    expect(placesOf({ path: 'a/b.md', anywhere: true }, [], opts)).toEqual([{ path: 'a/b.md', vaultId: 'work' }, { path: 'a/b.md', vaultId: 'notes' }]);
-    expect(placesOf({ path: 'and so on./b', anywhere: true }, [], opts)).toEqual([]);
+    expect(placesOf({ path: 'a/b.md', of: 'guess' }, [], opts)).toEqual([{ path: 'a/b.md', vaultId: 'work', of: 'guess' }, { path: 'a/b.md', vaultId: 'notes', of: 'guess' }]);
+    expect(placesOf({ path: 'and so on./b', of: 'guess' }, [], opts)).toEqual([]);
   });
 
   it('a day of the journal is judged by the folder for daily notes', () => {
     const [step] = toolSteps({ tool: entries('journal_read', { day: '2026-12-01' }, 'Journal of 2026-12-01:\n- x') });
     const vaults = [{ id: 'work' }, { id: 'notes', dailyDir: 'Daily' }];
     expect(placesOf(step!.files[0]!, [], { activeVaultId: 'work', mayReadPrivate: false, vaults })).toEqual([{ path: 'Daily', vaultId: 'notes', of: 'folder' }]);
-    expect(placesOf(step!.files[0]!, [], { activeVaultId: 'work', mayReadPrivate: false, vaults: [{ id: 'work' }] })).toEqual([{ path: '', vaultId: 'work' }]);
+    expect(placesOf(step!.files[0]!, [], { activeVaultId: 'work', mayReadPrivate: false, vaults: [{ id: 'work' }] })).toEqual([{ path: '', vaultId: 'work', of: 'folder' }]);
   });
 });
 

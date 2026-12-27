@@ -25,7 +25,7 @@ export interface ReadVerdict {
 }
 
 /** Judges reading one vault file for a reader with or without the *Private* flag; never rejects. */
-export type ReadJudge = (path: string, opts: { readonly vaultId?: string; readonly mayReadPrivate: boolean; readonly of?: 'name' | 'folder' }) => Promise<ReadVerdict>;
+export type ReadJudge = (path: string, opts: { readonly vaultId?: string; readonly mayReadPrivate: boolean; readonly of?: 'name' | 'folder' | 'guess' }) => Promise<ReadVerdict>;
 
 /** A recorded attachment: the chat note's, with the vault it was read in when the record keeps one. */
 export interface StoredAttachment {
@@ -185,7 +185,7 @@ export async function judgeReplay(
 export interface JudgedPlace {
   readonly path: string;
   readonly vaultId: string | null;
-  readonly of?: 'name' | 'folder';
+  readonly of?: 'name' | 'folder' | 'guess';
 }
 
 /** One file, judged for the turn's reader. */

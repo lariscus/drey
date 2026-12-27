@@ -23,7 +23,7 @@ export function skillsOver(files: Record<string, string>, rights: Partial<Access
   roots.push(root);
   const state = { readsPrivate: false, now: 1000 };
   /** Its lists may change while a chat goes on. */
-  const workspace: { -readonly [K in keyof AccessWorkspace]: AccessWorkspace[K] } = { active: true, sources: [{ name: 'Work', kind: 'main', vaultId: 'work' }, { name: 'Notes', kind: 'repository', vaultId: 'notes' }], ...rights };
+  const workspace: { -readonly [K in keyof AccessWorkspace]: AccessWorkspace[K] } = { active: true, sources: [{ name: 'Work', kind: 'main', vaultId: 'work' }, { name: 'Notes', kind: 'repository', vaultId: 'notes' }, { name: 'Closed', kind: 'repository', vaultId: 'closed' }], ...rights };
   const vaults = () => [
     { id: 'work', name: 'Work', path: 'C:/w', exists: true, active: true },
     { id: 'notes', name: 'Notes', path: 'C:/n', exists: true, active: false, notes: true as const },

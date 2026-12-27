@@ -141,4 +141,30 @@ describe('what earlier turns hold of a file, at the real read point', () => {
     await ask({ chatPath });
     expect(sent.at(-1)!.all).not.toContain('is left out here');
   });
+
+  /** What a trusted chat holds beside {@link TOOLS}, with a closed folder and a closed repository elsewhere. */
+  const ORDINARY: readonly [string, ScriptedCall][] = [
+    ['a server that names files like closed ones', { name: 'mcp__hub__search', args: { file: 'src/crane.ts' }, answer: 'crane costs: src/a.ts, package.json, config/.env and secret/none.md' }],
+    ['a listing that was cut', { name: 'vault_list', args: {}, answer: '900 files in Work:\nharbour/a.md\nharbour/b.\n[\u2026 cut after 9 of 99 characters \u2014 narrow the call (a smaller range, a more specific query) to see the rest]' }],
+    ['a move into a closed folder that was refused', { name: 'vault_move', args: { from: HARBOUR, to: 'secret/harbour.md' }, answer: 'Error: "secret" in "Work" is denied for you. Do not read it, do not ask.' }],
+    ['a day of the journal', { name: 'journal_read', args: { day: '2026-12-01' }, answer: 'Journal of 2026-12-01:\n- harbour' }],
+    ['a list of chats, one of them gone', { name: 'vault_list', args: { path: 'chats' }, answer: '1 file in Work, chats/:\nchats/harbour.md' }],
+  ];
+  const elsewhere = { default: 'open' as const, sources: { Closed: 'none' as const }, folders: { 'main/secret': 'none' as const, 'Notes/secret': 'none' as const } };
+  it.each<[string, ScriptedCall, typeof elsewhere | undefined]>([
+    ...[...TOOLS, ...ORDINARY].map(([name, call]): [string, ScriptedCall, undefined] => [`${name}, without a list`, call, undefined]),
+    ...[...TOOLS.filter(([name]) => name !== 'git_log'), ...ORDINARY.filter(([name]) => !name.includes('journal'))].map(([name, call]): [string, ScriptedCall, typeof elsewhere] => [`${name}, with closed folders elsewhere`, call, elsewhere]),
+    ['git_log with its folders, with closed folders elsewhere', { ...TOOLS.find(([name]) => name === 'git_log')![1], vault: 'notes', folders: ['projects', ''] }, elsewhere],
+  ])('%s: a trusted chat sends it again as before', async (_name, call, pia) => {
+    const { workspace, ask, model, sent } = world();
+    workspace.pia = pia;
+    model.trusted = true;
+    model.call = call;
+    const { chatPath } = await ask();
+    model.call = null;
+    model.sessions = false;
+    await ask({ chatPath });
+    expect(sent[1]!.all).toMatch(/crane|harbour/);
+    expect(sent[1]!.all).not.toContain('is left out here');
+  });
 });

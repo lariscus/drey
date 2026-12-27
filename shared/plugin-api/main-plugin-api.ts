@@ -578,11 +578,12 @@ export interface MainChatOptions {
    */
   readonly vaultToolsReadPrivate?: (call: { readonly name: string; readonly argsJson: string }) => unknown;
   /**
-   * SDK 1.254: called while a call of the vault set or the repository tools runs, with the id of the one vault it worked
-   * in; not for a call over several, whose answer labels each path. The caller keeps it with the call, so that what the
-   * call read is judged in that vault later on.
+   * SDK 1.257: called while a call of the vault set or the repository tools runs, with the id of the one vault it worked
+   * in; not for a call over several, whose answer labels each path. `folders`: where the files lie that the answer speaks
+   * of without naming them (the subjects of commits). The caller keeps both with the call, so that what the call read is
+   * judged there later on.
    */
-  readonly vaultToolsWorkedIn?: (vaultId: string) => void;
+  readonly vaultToolsWorkedIn?: (vaultId: string, folders?: readonly string[]) => void;
   /**
    * SDK 1.190 (ADR-0141 rule 3, owner 2026-12-21): whether the caller's conversation has read a *Private* folder, asked
    * at each change. While true — or once a call of this request let *Private* through — every change of the vault set
@@ -889,10 +890,11 @@ export interface MainPluginContext {
      * when it may be read; `private`: it lies in a *Private* folder (a read of it binds the caller's conversation).
      * SDK 1.226 (ADR-0152): `foreign`: the folder with text from others it lies in, as the owner reads its name.
      * Never rejects: lists that cannot be read, a missing file or a path outside the vault answer `closed`.
-     * SDK 1.254: `of`: what the caller holds, when it is not the file's text: its `name`, which a file that is gone has
-     * too, or something of the files in a `folder` (`''`: the whole vault) without knowing of which.
+     * SDK 1.257: `of`: what the caller holds, when it is not the file's text: its `name`, which a file that is gone has
+     * too, something of the files in a `folder` (`''`: the whole vault) without knowing of which, or a word that may be a
+     * path, a `guess`: closed only when the file is there.
      */
-    judgeRead(path: string, opts: { readonly vaultId?: string; readonly mayReadPrivate: boolean; readonly of?: 'name' | 'folder' }): Promise<{ readonly closed: string | null; readonly private: boolean; readonly foreign?: string }>;
+    judgeRead(path: string, opts: { readonly vaultId?: string; readonly mayReadPrivate: boolean; readonly of?: 'name' | 'folder' | 'guess' }): Promise<{ readonly closed: string | null; readonly private: boolean; readonly foreign?: string }>;
     /**
      * SDK 1.216 (ADR-0141): what a reader with or without the *Private* flag may read, from the lists as they are now.
      * Ask at every read and hand the answer on whole; undefined: there is no workspace and no gate.

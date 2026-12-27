@@ -5,7 +5,8 @@
  * missing). Any other tool, such as one of a server the owner connected, is asked for whatever reads like a path.
  */
 import type { ChatNoteTurn, ChatToolEntry } from '../shared/chat-note.js';
-import { folderKey, pathsIn } from './named-files.js';
+import { isAccessRefusal } from '../../../shared/vault-tools';
+import { ENDING, pathsIn } from './named-files.js';
 
 /** A file as the entry names it. */
 export interface ToolFile {
@@ -17,12 +18,13 @@ export interface ToolFile {
   readonly template?: true;
   /** The daily note of a day the entry names: it lies in the folder for daily notes. */
   readonly daily?: true;
-  /** What is held: the text (absent), the name alone, or something of a whole folder that does not say which files. */
-  readonly of?: 'name' | 'folder';
+  /**
+   * What is held: the text (absent), the name alone, or something of a whole folder that does not say which files; or a
+   * word that may be a path (`guess`), of a tool that knows no vaults: it may lie in any.
+   */
+  readonly of?: 'name' | 'folder' | 'guess';
   /** It is not known that the call read or changed it: closed, it is left out, but it makes no conversation private. */
   readonly loose?: true;
-  /** A tool that knows no vaults named it: it may lie in any. */
-  readonly anywhere?: true;
 }
 
 /** One entry of a turn's tools that holds something of files. */
@@ -37,6 +39,8 @@ interface AnsweredCall {
   readonly args: Readonly<Record<string, unknown>>;
   readonly answer: string;
   readonly vault: { readonly vault?: string };
+  /** Where the files lie that the answer speaks of without naming them; absent: the entry does not say. */
+  readonly folders?: readonly string[];
 }
 
 type Finder = (call: AnsweredCall) => readonly ToolFile[];
@@ -57,13 +61,15 @@ function answerOf(entries: readonly ChatToolEntry[], at: number, id: string): st
   return answer?.kind === 'result' ? answer.content : '';
 }
 
-function filesOf({ name, arguments: raw, vault: worked }: Extract<ChatToolEntry, { kind: 'call' }>, answer: string): readonly ToolFile[] {
+function filesOf({ name, arguments: raw, vault: worked, folders }: Extract<ChatToolEntry, { kind: 'call' }>, answer: string): readonly ToolFile[] {
   const args = objectOf(raw);
   const named = worked ?? args['vault'];
   const vault = typeof named === 'string' && named !== '' && named !== 'all' ? { vault: named } : {};
   const finder = FINDERS.get(name);
-  return finder === undefined ? pathsIn(raw, answer).map((path) => ({ path, of: 'name', loose: true, anywhere: true })) : finder({ args, answer, vault });
+  return finder === undefined ? pathsIn(raw, answer).map(guess) : finder({ args, answer, vault, ...(folders === undefined ? {} : { folders }) });
 }
+
+const guess = (path: string): ToolFile => ({ path, of: 'guess', loose: true });
 
 const textArg = (args: AnsweredCall['args'], name: string): string => (typeof args[name] === 'string' ? args[name].trim() : '');
 
@@ -73,9 +79,12 @@ const reads: Finder = ({ args, answer, vault }) => (answer.startsWith('Error:') 
 /** A tool whose arguments hold text of that file, also when it fails; none where there is no such file. */
 const changes: Finder = ({ args, answer, vault }) => (/^Error: there is no file /.test(answer) ? [] : [{ path: textArg(args, 'path'), ...vault }]);
 
+/** The refusal of a place that was closed already: the model gave the name, and learned nothing. */
+const refused = (answer: string): boolean => isAccessRefusal(answer) || answer.startsWith('Error: nothing can be filed at ');
+
 /** A tool that holds the names its arguments `keys` give; one that failed did not reach them. */
 const names = (...keys: readonly string[]): Finder => ({ args, answer, vault }) =>
-  keys.flatMap((key) => (textArg(args, key) === '' ? [] : [{ path: textArg(args, key), of: 'name' as const, ...(answer.startsWith('Error:') ? { loose: true as const } : {}), ...vault }]));
+  (refused(answer) ? [] : keys).flatMap((key) => (textArg(args, key) === '' ? [] : [{ path: textArg(args, key), of: 'name' as const, ...(answer.startsWith('Error:') ? { loose: true as const } : {}), ...vault }]));
 
 /** The template tools: `name` is a name in the library. */
 const template = (of: { readonly of?: 'name' }): Finder => ({ args, answer, vault }) => (/^Error: there is no file /.test(answer) ? [] : [{ path: textArg(args, 'name'), template: true, ...of, ...vault }]);
@@ -91,9 +100,12 @@ const search: Finder = ({ answer, vault }) => (EMPTY.test(answer) || answer.star
 /** The lines of a listing that name nothing, or a closed folder, which every reader may hear of. */
 const NO_NAME = /^(\d+ files? in |No (allowed )?files in |Files directly here:$|\(\+\d+ more |\(\d+ more\)$|\(headings shown |Call vault_list |Denied \u2014 |\[(vault "|\u2026 cut |the listing |searched allowed )|The template library |<\/untrusted>$|\s|$)/;
 
-/** The names of a listing, each folder once; a folder stands there with the number of its files. */
+/** Where a name of a listing stands for all of its folder; one without an ending is taken as it is, for it may be a folder. */
+const folderKey = (path: string): string => (ENDING.test(path) ? `${path.slice(0, path.lastIndexOf('/') + 1)}*` : path);
+
+/** The names of a listing, each folder once; a folder stands there with the number of its files. A cut listing ends in the middle of a name. */
 function listed(lines: readonly string[], vault: AnsweredCall['vault']): readonly ToolFile[] {
-  const found = lines.filter((line) => !NO_NAME.test(line)).map((line) => line.replace(/\/? \(\d+ files?\)$/, ''));
+  const found = lines.filter((line) => !NO_NAME.test(line)).map((line) => line.replace(/\/? \(\d+ files?\)$/, '').replace(/[. ]+$/, ''));
   return [...new Map(found.map((path) => [folderKey(path), path])).values()].map((path) => ({ path, of: 'name', ...vault }));
 }
 
@@ -121,11 +133,16 @@ const repoGrep = repository((lines, { vault }) => {
   return paths.size > 0 ? [...paths].map((path) => ({ path, ...vault })) : /^No line in /.test(lines[0] ?? '') ? [] : [{ path: '' }];
 });
 
-/** The subject of a commit speaks of files the answer does not name. */
-const log = repository((lines, { args, vault }) => (/^No (allowed )?commits in /.test(lines[0] ?? '') ? [] : [{ path: textArg(args, 'path'), of: 'folder', ...vault }]));
+/** The subject of a commit speaks of files the answer does not name. An entry that does not say where they lie is judged by all of the folder asked for. */
+const log = repository((lines, { args, vault, folders }) => {
+  if (/^No (allowed )?commits in /.test(lines[0] ?? '')) {
+    return [];
+  }
+  return folders === undefined ? [{ path: textArg(args, 'path'), of: 'folder', ...vault }] : folders.map((folder) => ({ path: folder === '' ? 'x' : `${folder}/x`, of: 'name', ...vault }));
+});
 
 /** A proposed view: the documents of its columns. */
-const viewed: Finder = ({ args }) => pathsIn(args['layout']).map((path) => ({ path, of: 'name', loose: true, anywhere: true }));
+const viewed: Finder = ({ args }) => pathsIn(args['layout']).map(guess);
 
 /** A tool that holds nothing of the vaults' files, or what is judged elsewhere. */
 const none: Finder = () => [];
@@ -158,8 +175,13 @@ export const FINDERS: ReadonlyMap<string, Finder> = new Map<string, Finder>([
   ['owner_skill_read', none],
   // A guide names nothing that is not open to every reader.
   ['guide_read', none],
+  // Text of a page, not of a file. It stands in the entry and is sent again, also when its site was blocked since.
   ['web_search', none],
   ['web_fetch', none],
+  ['web_needs_you', none],
+  // Text of a page too. The entry never holds what the owner's own tabs showed (`withoutTabTexts`), so nothing of a site he blocks later is sent again.
+  ['web_tabs_list', none],
+  ['web_tab_read', none],
   ['question', none],
   ['needs_web', none],
   ['crew_request', none],

@@ -90,6 +90,7 @@ interface CallResult {
   readonly foreign?: readonly string[];
   /** The one vault it worked in. */
   readonly vault?: string;
+  readonly folders?: readonly string[];
 }
 
 /** {@link runVaultTool}'s text, and the read point's word on what the call let through. */
@@ -120,10 +121,10 @@ export async function runVaultToolResult(
 type ReadPrivate = NonNullable<NonNullable<ChatOptions>['vaultToolsReadPrivate']>;
 
 /** One call of a plugin's chat; what it read of a *Private* folder or from others is reported to the caller, who records it before the text goes on: a record that fails rejects, and the text stays here. */
-async function reporting(call: { readonly name: string; readonly argsJson: string; readonly readPrivate: ReadPrivate; readonly workedIn: ((vaultId: string) => void) | undefined; readonly reads: ForeignInCall }, result: Promise<CallResult>): Promise<string> {
+async function reporting(call: { readonly name: string; readonly argsJson: string; readonly readPrivate: ReadPrivate; readonly workedIn: NonNullable<ChatOptions>['vaultToolsWorkedIn']; readonly reads: ForeignInCall }, result: Promise<CallResult>): Promise<string> {
   const done = await result;
   if (done.vault !== undefined) {
-    call.workedIn?.(done.vault);
+    call.workedIn?.(done.vault, done.folders);
   }
   await call.reads.add(done.foreign ?? []);
   if (done.private === true) {

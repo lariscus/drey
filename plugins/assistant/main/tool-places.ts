@@ -15,7 +15,7 @@ export function placesOf(file: ToolFile, attached: readonly StoredAttachment[], 
   const of = file.of === undefined ? {} : { of: file.of };
   if (file.daily === true) {
     const home = vaults.find(({ dailyDir }) => dailyDir !== undefined);
-    return [home === undefined ? { path: '', vaultId: activeVaultId } : { path: home.dailyDir!, vaultId: home.id, ...of }];
+    return [home === undefined ? { path: '', vaultId: activeVaultId, ...of } : { path: home.dailyDir!, vaultId: home.id, ...of }];
   }
   if (file.template === true) {
     return [{ path: opts.templateAt?.(file.path) ?? '', vaultId: vaultNamed(file.vault, vaults) ?? activeVaultId, ...of }];
@@ -23,10 +23,10 @@ export function placesOf(file: ToolFile, attached: readonly StoredAttachment[], 
   if (isAbsoluteNotePath(file.path)) {
     return onDisk(file.path, vaults).map((place) => ({ ...place, ...of }));
   }
-  if (file.anywhere === true) {
+  if (file.of === 'guess') {
     // What cannot be the path of a file was none.
     const path = attachmentPath(cleanPath(file.path));
-    return path === null ? [] : (vaults.length === 0 ? [activeVaultId] : vaults.map(({ id }) => id)).map((vaultId) => ({ path, vaultId, ...of }));
+    return path === null ? [] : (vaults.length === 0 ? [activeVaultId].filter((id) => id !== null) : vaults.map(({ id }) => id)).map((vaultId) => ({ path, vaultId, ...of }));
   }
   return [{ ...placeOf(file, attached, opts), ...of }];
 }
@@ -38,7 +38,8 @@ export function placesOf(file: ToolFile, attached: readonly StoredAttachment[], 
 function placeOf(file: ToolFile, attached: readonly StoredAttachment[], { activeVaultId, vaults = [] }: ReplayJudging): JudgedPlace {
   const whole = cleanPath(file.path);
   const named = vaultNamed(file.vault, vaults);
-  const label = [named, ...vaults.map(({ id }) => id)].find((id) => id !== undefined && whole.startsWith(`${id}:`));
+  // A label may name a vault of another project, which is not among these; a single letter is a drive.
+  const label = /^([^/:]{2,}):/.exec(whole)?.[1];
   const path = label === undefined ? whole : cleanPath(whole.slice(label.length + 1));
   return { path, vaultId: named ?? label ?? attached.find((one) => one.path === path)?.vaultId ?? activeVaultId };
 }

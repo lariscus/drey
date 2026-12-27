@@ -239,7 +239,7 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 | **A turn stays with the connection it began with.** | Half a conversation would go to another provider. | `read-point.spec.ts` for the check itself, `tool-loop-before-round.spec.ts` for ending the turn |
 | **A guide names nothing from a closed folder.** | Any model, and any program over MCP, may read it. | `guides-in-a-chat.spec.ts` for the tags. No test finds a new guide that does |
 | **A tool that reads files says so when one was private.** | The chat would stay open. | `chat-engine-binding.spec.ts` for the reaction. No test finds a new tool that forgets it. |
-| **Every tool says which files its entry in the chat holds.** One that is missing counts as unknown and is searched for paths. | A later model would get what is closed to it by then. | `FINDERS` in `tool-files.ts`; `tool-files.spec.ts` finds a tool that is not in it |
+| **Every tool says which files its entry in the chat holds.** One that is missing counts as unknown, and only files it names are looked for. | A later model would get what is closed to it by then. | `FINDERS` in `tool-files.ts`; `tool-files.spec.ts` finds a tool that is not in it |
 
 ## Where a change goes
 

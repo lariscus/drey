@@ -11,8 +11,9 @@
  *   name and by target;
  * - a conversation's own record while any rule is *Private*: closed to a reader without the flag.
  *
- * `of: 'name'`: only the name is held, so a file that is gone is judged by its folder alone. `of: 'folder'`: something of
- * the files below is held, and it is not known of which, so one closed folder in it closes all.
+ * `of`: what is held is no text of the file. `'name'`: its name, so the lists alone count, also for a file that is gone.
+ * `'folder'`: something of the files below, and it is not known of which, so one closed folder in it closes all.
+ * `'guess'`: a word that may be a path: closed when a list closes it and the file is there.
  *
  * `private`: what is read lies in a *Private* folder where it really lies, or is such a record — a read of it binds
  * the caller's conversation. `foreign`: it lies in a folder with text from others, named so (ADR-0152). Never rejects: anything that fails to answer refuses.
@@ -79,19 +80,23 @@ async function judge(deps: JudgeReadDeps, raw: string, opts: Asked): Promise<Ver
   const access = deps.readPoint.access(opts.mayReadPrivate === true);
   const vault = vaultManager.listAllVaults().find((entry) => entry.id === vaultId);
   const judged: Judged = { access, vaultId, name: vault?.name ?? vaultId, chatsDir: vault?.chatsDir ?? DEFAULT_CHATS_DIR };
-  const named = refusalAt(judged, path, path);
+  const named = refusalAt(judged, path, path, opts.of);
+  const isThere = (): Promise<boolean> => vaultManager.realPath(path, vaultId).then(() => true, () => false);
+  if (opts.of === 'guess' && !(await isThere())) {
+    return { closed: null, private: false };
+  }
   if (named !== null) {
     return closedBy(named);
   }
   const place = path === '' ? { kind: 'none' as const } : await nearestRealPlace(path, (rel) => vaultManager.realPath(rel, vaultId), { present: (rel) => entryExistsIn(vaultManager, rel, vaultId) });
-  if (place.kind === 'outside') {
+  if (place.kind === 'outside' && opts.of === undefined) {
     return closedBy(`Error: ${path} links to a place outside its folder and is never read.`);
   }
   if (place.kind === 'failed') {
     return closedBy(placeUnreadable(path));
   }
   const real = place.kind === 'at' ? place.path : path;
-  const refused = refusalAt(judged, path, real);
+  const refused = refusalAt(judged, path, real, opts.of);
   if (refused !== null) {
     return closedBy(refused);
   }
@@ -99,16 +104,16 @@ async function judge(deps: JudgeReadDeps, raw: string, opts: Asked): Promise<Ver
   if (below.some(({ closed }) => closed)) {
     return closedBy(accessRefusal('none', gatedPlace(judged.name, path)) ?? UNJUDGED);
   }
-  if (opts.of === undefined && !(await vaultManager.realPath(path, vaultId).then(() => true, () => false))) {
+  if (opts.of === undefined && !(await isThere())) {
     return closedBy(`Error: ${path} does not exist.`);
   }
-  const foreign = await foreignSourceOf(deps, judged, { path, real });
+  const foreign = await foreignSourceOf(deps, judged, { path, real, named: opts.of !== undefined });
   return { closed: null, private: isRecord(judged, path) || isRecord(judged, real) || fromPrivate(access, vaultId, real) || below.some((one) => one.private), ...(foreign === null ? {} : { foreign }) };
 }
 
 /** The folder with text from others the file lies in, by its name or where it really lies, or the record of a conversation that read some. A record that cannot be read just now counts as one, and one that read the owner's own tabs is named so, whatever else is true of it. */
-async function foreignSourceOf({ vaultManager }: JudgeReadDeps, { access, vaultId, name, chatsDir }: Judged, { path, real }: { readonly path: string; readonly real: string }): Promise<string | null> {
-  const record = isConversationRecord(real, chatsDir) ? await vaultManager.readFile(path, vaultId).then(({ content }) => content, () => null) : '';
+async function foreignSourceOf({ vaultManager }: JudgeReadDeps, { access, vaultId, name, chatsDir }: Judged, { path, real, named }: { readonly path: string; readonly real: string; readonly named: boolean }): Promise<string | null> {
+  const record = !named && isConversationRecord(real, chatsDir) ? await vaultManager.readFile(path, vaultId).then(({ content }) => content, () => null) : '';
   if (record === null || recordsOwnTabs(record)) {
     return OWN_TABS_SOURCE;
   }
@@ -128,9 +133,9 @@ interface Judged {
 }
 
 /** The refusal of `path` by one of its two places, its name or where it really lies; null: this place lets it through. */
-function refusalAt(judged: Judged, path: string, place: string): string | null {
+function refusalAt(judged: Judged, path: string, place: string, of: Asked['of']): string | null {
   const { access, vaultId } = judged;
-  const secret = secretRefusal(path, place);
+  const secret = of === undefined ? secretRefusal(path, place) : null;
   if (secret !== null) {
     return secret;
   }

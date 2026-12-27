@@ -51,6 +51,12 @@ describe('text from others in a repository', () => {
   });
 });
 
+it('says where the files lie its subjects speak of, but not of a subject that is left out', async () => {
+  const log = `${commit('src/a.ts', 'top.md')}${commit('docs/b.md', 'private/k.md')}`;
+  expect((await tools([], log).runResult('git_log', '{}', [GATED])).folders).toEqual(['src', '']);
+  expect((await tools([], commit('"m\\303.md"')).runResult('git_log', '{}', [MARKED])).folders).toBeUndefined();
+});
+
 describe('a folder link inside a repository', () => {
   it.each(['repo_list', 'repo_grep'])('shows nothing of a closed folder or of a place outside through %s', async (tool) => {
     const { text, vault } = await tools(['src/a.ts', 'docs/secret/k.md', 'docs/out/o.md']).runResult(tool, '{"query":"word"}', [{ ...GATED, vaultId: 'v7' }]);

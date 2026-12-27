@@ -14,6 +14,8 @@ export interface ScriptedCall {
   readonly answer?: string;
   /** The vault the host says it worked in; absent: a host that does not say. */
   readonly vault?: string;
+  /** With `vault`: the folders the host says the answer speaks of. */
+  readonly folders?: readonly string[];
 }
 
 /** A chat with a scripted model over a world of {@link skillsOver}: its shelf, its store and the real judge. */
@@ -29,7 +31,7 @@ export function chatOver(world: ReturnType<typeof skillsOver>) {
   const caps = (): LlmCapabilities => ({ tools: true, streaming: false, sessions: model.sessions, modelListing: true, imageAttachments: false });
   const ports: ChatEnginePorts = {
     readVaultText: async (path, vaultId) => world.disk.get(`${vaultId ?? 'work'}:${path}`) ?? null,
-    listVaults: async () => [{ id: 'work', name: 'Work', path: 'C:/w', active: true }, { id: 'notes', name: 'Notes', path: 'C:/n', active: false }],
+    listVaults: async () => [{ id: 'work', name: 'Work', path: 'C:/w', active: true }, { id: 'notes', name: 'Notes', path: 'C:/n', active: false }, { id: 'closed', name: 'Closed', path: 'C:/c', active: false }],
     activeVaultId: async () => 'work',
     resolveAssetPath: () => null,
     readAssetBase64: async () => null,
@@ -54,7 +56,7 @@ export function chatOver(world: ReturnType<typeof skillsOver>) {
       const args = JSON.stringify(model.call.args);
       onToolEvent?.({ phase: 'start', id: 'c1', name, argsJson: args });
       if (model.call.vault !== undefined) {
-        vaultToolsWorkedIn?.(model.call.vault);
+        vaultToolsWorkedIn?.(model.call.vault, model.call.folders);
       }
       const text = answer ?? (await onToolCall!(name, args));
       const call = { id: 'c1', type: 'function' as const, function: { name, arguments: args } };

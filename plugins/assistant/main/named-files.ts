@@ -1,6 +1,6 @@
 /**
  * The places a tool that is not known here may have named: whatever reads like a path in its arguments and its answer.
- * More is taken than was meant; a place that is no file of a vault is closed by no rule and does no harm.
+ * More is taken than was meant; what is no file of a vault closes nothing.
  */
 
 /** Words before a path that may belong to it: folders have spaces in their names. */
@@ -8,20 +8,11 @@ const WORDS_BEFORE = 4;
 const URL = /\b(?!file:)[a-z][a-z\d+.-]+:\/\/\S+/gi;
 /** What ends a path in a sentence, a table or a line of JSON; `:` where a line number or a word follows. */
 const BETWEEN = /["'`<>|*?()[\]{},;\r\n\t]|:(?![\\/])/;
-const ENDING = /\.[a-z\d]{1,8}$/i;
+/** A name with an ending is a file's. */
+export const ENDING = /\.[a-z\d]{1,8}$/i;
 
-/** The paths `values` may name, each folder once: files of one folder are judged alike. */
-export function pathsIn(...values: readonly unknown[]): readonly string[] {
-  const byFolder = new Map<string, string>();
-  for (const path of values.flatMap(textsOf).flatMap(pathsOf)) {
-    const key = folderKey(path);
-    byFolder.set(key, byFolder.get(key) ?? path);
-  }
-  return [...byFolder.values()];
-}
-
-/** Where a path stands for all of its folder: a name with an ending by its folder, any other as it is, for it may be one. */
-export const folderKey = (path: string): string => (ENDING.test(path) ? `${path.slice(0, path.lastIndexOf('/') + 1)}*` : path);
+/** The paths `values` may name, each once. */
+export const pathsIn = (...values: readonly unknown[]): readonly string[] => [...new Set(values.flatMap(textsOf).flatMap(pathsOf))];
 
 /** Every text in a value, also in one that is written as JSON. */
 function textsOf(value: unknown): readonly string[] {
