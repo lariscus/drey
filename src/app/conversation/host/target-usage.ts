@@ -1,15 +1,13 @@
 /**
- * The usage line under a target's reply (req-546, board
- * `companion/boards/turn-manifest.html` over board 7aj's line): what the turn cost in tokens
- * as the provider reported it. The hover record behind it is board 7aj's (model, rounds, the
- * cache's share of the prompt) and, where the turn left a manifest, the manifest — the layers
- * with their tokens, what was dropped, the window, the tools offered and called, the cost.
- * Nothing to click; the record overlays on hover (req-443), so nothing in the thread moves or
- * clips. Old turns without a manifest keep board 7aj's record.
+ * The Details of an answer: a button at the end of the reply's action row and the card it opens. The card holds
+ * what the answer reported: time, model, duration, tokens, rounds, the cache's share of the prompt and, where the
+ * turn left a manifest (req-546, board `companion/boards/turn-manifest.html`), its layers with their tokens, what
+ * was dropped, the window, the tools offered and called, the cost. What was not reported has no row.
  */
 import type { ConversationMessage, ConversationUsage, DreyPluginApi } from '../../../../shared/plugin-api/renderer';
+import { attachDetailsCard } from './details-card';
 import { el, icon } from './dom';
-import { attachHoverCard, type Box } from './hover-card';
+import type { Box } from './hover-card';
 
 /** The transcript's scroller as the hover card's bounds. */
 export function visibleArea(node: HTMLElement): Box {
@@ -18,17 +16,12 @@ export function visibleArea(node: HTMLElement): Box {
   return box === undefined ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight } : { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
 }
 
-/** The provider's count on the line: the full shape only where a cache number is not zero (board frame 2). */
-export function usageText(api: DreyPluginApi, usage: ConversationUsage): string {
-  return lineText(api, usage);
-}
+/** The id of the answer a streaming target is still writing (SDK 1.63, `ConversationTarget.live`). */
+export const LIVE_MESSAGE_ID = 'live';
 
-function lineText(api: DreyPluginApi, usage: ConversationUsage): string {
-  const read = usage.cacheRead ?? 0;
-  const write = usage.cacheWrite ?? 0;
-  return read + write > 0
-    ? api.i18n.t('conversation.usage.line', { input: usage.input, output: usage.output, read, write })
-    : api.i18n.t('conversation.usage.line_plain', { input: usage.input, output: usage.output });
+/** A message still being written: the id `live` (SDK 1.63), or one that keeps its landed id (SDK 1.168, req-943). */
+export function isLive(message: ConversationMessage): boolean {
+  return message.id === LIVE_MESSAGE_ID || message.streaming === true;
 }
 
 /** One key/value row of the record; `quiet` draws the value in the secondary ink (the board's `.v.q`). */
@@ -59,7 +52,7 @@ function swatchRow(swatch: string, label: string, value: string): HTMLElement {
  * The cost: dollars where a price is known; else the quiet *none (local)* only for a model on this
  * computer, and *unknown price* for a hosted one the table does not price (D-210).
  */
-export function costValue(api: DreyPluginApi, costUsd: number | null, local: boolean): string {
+function costValue(api: DreyPluginApi, costUsd: number | null, local: boolean): string {
   if (costUsd !== null) {
     return api.i18n.formatNumber(costUsd, { style: 'currency', currency: 'USD', maximumSignificantDigits: 3 });
   }
@@ -77,26 +70,52 @@ function contextBar(groups: readonly { readonly swatch: string; readonly tokens:
   return bar;
 }
 
-/** Board 7aj's record (model, rounds, the cache's share) — the manifest's rows ride on it below. */
-function recordRows(api: DreyPluginApi, usage: ConversationUsage): HTMLElement[] {
-  const rows: HTMLElement[] = [];
-  if (usage.model !== undefined) {
-    rows.push(row(api.i18n.t('conversation.usage.model'), usage.model));
-  }
-  if (usage.rounds !== undefined) {
-    rows.push(row(api.i18n.t('conversation.usage.rounds'), api.i18n.formatNumber(usage.rounds)));
-  }
+/** An ISO 8601 stamp with a time of day; a bare day has none. */
+const STAMP_WITH_CLOCK = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+
+function clockOfStamp(api: DreyPluginApi, at: string | undefined): string | undefined {
+  return at !== undefined && STAMP_WITH_CLOCK.test(at) && !Number.isNaN(Date.parse(at)) ? api.i18n.formatTime(new Date(at)) : undefined;
+}
+
+/** `20 s`, `3 min` (req-941): how long an answer took. */
+function took(api: DreyPluginApi, ms: number): string {
+  return ms < 60_000
+    ? api.i18n.t('conversation.turn.seconds', { n: Math.max(1, Math.round(ms / 1000)) })
+    : api.i18n.t('conversation.turn.minutes', { n: Math.round(ms / 60_000) });
+}
+
+/** The provider's counts, each only where it was reported. */
+function usageRows(api: DreyPluginApi, usage: ConversationUsage): HTMLElement[] {
+  const n = api.i18n.formatNumber;
   const read = usage.cacheRead ?? 0;
   const write = usage.cacheWrite ?? 0;
   const prompt = usage.input + read + write;
-  if (read + write > 0 && prompt > 0) {
-    rows.push(row(api.i18n.t('conversation.usage.cached'), api.i18n.t('conversation.usage.cached_share', { share: read / prompt })));
-  }
-  return rows;
+  return [
+    row(api.i18n.t('conversation.usage.input'), n(usage.input)),
+    row(api.i18n.t('conversation.usage.output'), n(usage.output)),
+    ...(usage.cacheRead === undefined ? [] : [row(api.i18n.t('conversation.usage.cache_read'), n(usage.cacheRead))]),
+    ...(usage.cacheWrite === undefined ? [] : [row(api.i18n.t('conversation.usage.cache_write'), n(usage.cacheWrite))]),
+    ...(usage.rounds === undefined ? [] : [row(api.i18n.t('conversation.usage.rounds'), n(usage.rounds))]),
+    ...(read + write > 0 && prompt > 0 ? [row(api.i18n.t('conversation.usage.cached'), api.i18n.t('conversation.usage.cached_share', { share: read / prompt }))] : []),
+  ];
+}
+
+/** Every row of the card, in its order; empty where the answer reported nothing. */
+function detailRows(api: DreyPluginApi, message: ConversationMessage): HTMLElement[] {
+  const { usage, durationMs } = message;
+  const clock = clockOfStamp(api, message.at);
+  const model = usage?.model ?? message.model;
+  return [
+    ...(clock === undefined ? [] : [row(api.i18n.t('conversation.usage.time'), clock)]),
+    ...(model === undefined || model === '' ? [] : [row(api.i18n.t('conversation.usage.model'), model)]),
+    ...(durationMs === undefined ? [] : [row(api.i18n.t('conversation.usage.took'), took(api, durationMs))]),
+    ...(usage === undefined ? [] : usageRows(api, usage)),
+    ...(usage?.manifest === undefined ? [] : manifestRows(api, usage.manifest)),
+  ];
 }
 
 /** The manifest's rows: cost, the context group with its bar and layer rows, the tools group. */
-export function manifestRows(api: DreyPluginApi, manifest: NonNullable<ConversationUsage['manifest']>): HTMLElement[] {
+function manifestRows(api: DreyPluginApi, manifest: NonNullable<ConversationUsage['manifest']>): HTMLElement[] {
   const n = api.i18n.formatNumber;
   const groups = [
     { swatch: 's1', label: api.i18n.t('conversation.usage.identity'), tokens: manifest.identityTokens },
@@ -157,8 +176,8 @@ export function usageMarkdown(record: HTMLElement, firstHead: string): string {
 const COPIED_MS = 1_200;
 
 /**
- * req-851: the record's copy control — an icon at its top right that fades in while the card is hovered or
- * holds the focus (the transcript's message actions' motion); a click puts the record on the clipboard as
+ * req-851: the record's copy control, an icon at its top right that shows while the card is hovered or
+ * holds the focus (the transcript's message actions' motion). A click puts the record on the clipboard as
  * Markdown and the icon reads *Copied* with a check for a moment.
  */
 function copyControl(api: DreyPluginApi, record: HTMLElement): HTMLButtonElement {
@@ -186,27 +205,28 @@ function copyControl(api: DreyPluginApi, record: HTMLElement): HTMLButtonElement
   return button;
 }
 
-/** The line with its hover record; null where the message drew no reply or reported nothing. */
-export function targetUsageNode(api: DreyPluginApi, message: ConversationMessage): HTMLElement | null {
-  const usage = message.usage;
-  if (usage === undefined || message.role !== 'agent' || message.text === '') {
+/** What the card would say, as one string: the version of the entry that holds the button; null where there is no button. */
+export function detailsVersion(api: DreyPluginApi, message: ConversationMessage): string | null {
+  const { at, model, durationMs, usage } = message;
+  const known = clockOfStamp(api, at) !== undefined || (model !== undefined && model !== '') || durationMs !== undefined || usage !== undefined;
+  return message.role === 'agent' && !isLive(message) && known ? JSON.stringify([at, model, durationMs, usage]) : null;
+}
+
+/** The answer's Details button with its card; null where there is nothing to show. */
+export function detailsButton(api: DreyPluginApi, message: ConversationMessage): HTMLButtonElement | null {
+  if (detailsVersion(api, message) === null) {
     return null;
   }
-  // req-848: the tail of the reply's hover row, inline after its clock.
-  const line = el('span', 'usage-line', lineText(api, usage));
-  line.tabIndex = 0;
+  const label = api.i18n.t('conversation.details');
+  const button = el('button', 'tx-action tx-details');
+  button.type = 'button';
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  button.append(icon('more-horizontal', 14));
   const record = el('div', 'usage-record turn-record');
-  const rows = recordRows(api, usage);
-  if (usage.manifest !== undefined) {
-    rows.push(...manifestRows(api, usage.manifest));
-  }
-  for (const node of rows) {
-    record.appendChild(node);
-  }
-  if (rows.length > 0) {
-    record.prepend(copyControl(api, record));
-    // req-443: the record overlays on hover — never inside the scroller, where it would clip and move the thread.
-    attachHoverCard(line, record, () => visibleArea(line));
-  }
-  return line;
+  record.setAttribute('aria-label', label);
+  record.append(copyControl(api, record), ...detailRows(api, message));
+  // req-443: an overlay, never inside the scroller, where it would clip and move the thread.
+  attachDetailsCard(button, record, { areaOf: () => visibleArea(button), hold: (card) => api.ui.holdOverlay(card) });
+  return button;
 }

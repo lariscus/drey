@@ -33,7 +33,7 @@ export class AssistantResponder implements ResponderImpl {
 
   constructor(private readonly deps: AssistantResponderDeps) {}
 
-  /** req-945: the base reads the chat note; the Assistant adds the manifests of its turns (the usage line's hover). */
+  /** req-945: the base reads the chat note; the Assistant adds the manifests of its turns (an answer's Details). */
   annotations(conversation: ConversationRef): Promise<ChatAnnotations | null> {
     return conversation.id === null || this.deps.annotations === undefined ? Promise.resolve(null) : this.deps.annotations(conversation.id);
   }

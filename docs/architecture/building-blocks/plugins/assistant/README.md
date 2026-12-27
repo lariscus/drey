@@ -189,7 +189,7 @@ The Assistant and Pia in Crew look alike and are built differently ([Conversatio
 | Data | Kept where | Lifetime or what happens if it is lost |
 |---|---|---|
 | Conversations | Chat notes in the vault, written by the core | The conversations are gone |
-| What each turn was made of, the newest 500 per chat | User data folder, `assistant/turn-manifests/` | The details behind the usage line are gone |
+| What each turn was made of, the newest 500 per chat | User data folder, `assistant/turn-manifests/` | The *Details* of older answers lose it |
 | The note as the last turn saw it | User data folder, `assistant/document-seen/` | The next turn cannot say what the owner changed |
 | Messages as sent, last 24 chats | Memory | Built again from the chat note |
 | Which vaults got the two example prompts | Plugin settings | A vault without a prompts folder gets them again |

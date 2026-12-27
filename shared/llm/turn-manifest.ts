@@ -54,7 +54,7 @@ export function manifestLine(manifest: TurnManifest): string {
   return `${JSON.stringify(manifest)}\n`;
 }
 
-/** The manifest as a usage line's hover record shows it (req-546, board turn-manifest): content-agnostic figures. */
+/** The manifest as an answer's Details show it (req-546, board turn-manifest): content-agnostic figures. */
 export interface ManifestView {
   /** The identity layers' estimate (who the speaker is). */
   readonly identityTokens: number;

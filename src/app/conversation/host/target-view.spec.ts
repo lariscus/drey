@@ -257,15 +257,14 @@ describe('the message seam on the base host (req-941)', () => {
     ]);
   });
 
-  it("puts how long the answer took into the reply's hover tail, after the usage where there is one", () => {
+  it("leaves how long the answer took to the reply's details button, and draws none where nothing is known", () => {
     const f = fixture([
       { id: 'a1', role: 'agent', text: 'Quick', durationMs: 20_000 },
-      { id: 'a2', role: 'agent', text: 'Slow', durationMs: 180_000, usage: { input: 10, output: 5, model: 'glm' } },
+      { id: 'a2', role: 'agent', text: 'Bare' },
     ]);
     const replies = find(f.entries(), 'reply');
-    expect(replies[0]?.meta).toBe('20 s');
-    expect(replies[1]?.meta?.endsWith('|3 min')).toBe(true);
-    expect(replies[1]?.metaNode?.().textContent?.endsWith(' · 3 min')).toBe(true);
+    expect(replies[0]?.metaNode?.().textContent).toBe('');
+    expect([replies[1]?.meta, replies[1]?.metaNode]).toEqual([undefined, undefined]);
   });
 
   it('lets him dismiss a notice the target can take away; any other stays a quiet line', () => {

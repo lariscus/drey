@@ -173,13 +173,18 @@ describe('the log of a session in short lines (req-693, SDK 1.123 `line.tool`)',
     return fake.entries();
   };
 
-  it("req-848: the usage rides the answer's hover row (SDK 1.143 metaNode), never a line of its own at rest", async () => {
+  it("under an answer only the details button: the tokens are no words of the reply's row", async () => {
     const usage = { input: 350, output: 793, cacheRead: 73069, cacheWrite: 20422 };
     const entries = await mount([{ id: 'm-1', role: 'agent', text: 'Done.', usage }]);
     expect(entries.map((e) => e.kind)).toEqual(['reply']);
     const reply = entries[0];
-    expect(reply?.kind === 'reply' ? reply.meta : '').toContain('in 350 · out 793 · cache read 73,069 · cache write 20,422');
-    expect(reply?.kind === 'reply' ? reply.metaNode?.().textContent : '').toBe('in 350 · out 793 · cache read 73,069 · cache write 20,422');
+    const tail = reply?.kind === 'reply' ? reply.metaNode?.() : undefined;
+    expect([tail?.className, tail?.textContent]).toEqual(['tx-action tx-details', '']);
+  });
+
+  it('an answer without words that reported its tokens keeps the button, after its cards', async () => {
+    const entries = await mount([{ id: 'm-1', role: 'agent', text: '', usage: { input: 1, output: 2 } }]);
+    expect(entries.map((e) => [e.kind, e.key])).toEqual([['custom', 'm:m-1.details']]);
   });
 
   it('one call is its own quiet tool row, as the target hands it — not read as an engine event, and without a fold around it', async () => {

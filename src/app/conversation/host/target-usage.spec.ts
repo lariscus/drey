@@ -1,24 +1,23 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HOVER_CARD_HIDE_GRACE_MS, HOVER_CARD_SHOW_DELAY_MS } from './hover-card';
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- the spec stands in for the host, which owns the catalog at runtime
 import { i18n } from '../../../../shared/i18n';
 import type { ConversationMessage, ConversationUsage, DreyPluginApi } from '../../../../shared/plugin-api/renderer';
-import { targetUsageNode, usageMarkdown } from './target-usage';
+import { detailsButton, usageMarkdown } from './target-usage';
 
 /**
- * req-546 (board `companion/boards/turn-manifest.html`): the usage line under a target's reply
- * and the manifest in its hover record — the rows, the four layer colours, the drop line, the
- * quiet values — as the board draws them, everything from the catalog.
+ * Details of an answer: under the reply stands only a button, and its card, opened by a click, holds
+ * time, model, duration, tokens and the turn's manifest (req-546, board `companion/boards/turn-manifest.html`).
  */
 
-const api = { i18n } as unknown as DreyPluginApi;
+const release = vi.fn();
+const holdOverlay = vi.fn(() => release);
+const api = { i18n, ui: { holdOverlay } } as unknown as DreyPluginApi;
 
-beforeEach(() => {
-  vi.useFakeTimers();
-});
 afterEach(() => {
-  vi.useRealTimers();
+  // An open card listens on the window: it is closed with each case, so no later spec of this worker meets it.
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  document.body.replaceChildren();
 });
 
 const manifest: NonNullable<ConversationUsage['manifest']> = {
@@ -48,42 +47,115 @@ const usage: ConversationUsage = {
 const message = (over: Partial<ConversationMessage> = {}): ConversationMessage =>
   ({ id: 'm-1', role: 'agent', text: 'Zwei Sachen.', usage, ...over });
 
-/** The record behind the line: shown by a hover, taken back after — the detached node keeps its tree. */
-const recordOf = (node: HTMLElement): HTMLElement => {
-  node.dispatchEvent(new MouseEvent('mouseenter'));
-  vi.advanceTimersByTime(HOVER_CARD_SHOW_DELAY_MS);
-  const record = document.body.querySelector<HTMLElement>('.usage-record.turn-record');
-  node.dispatchEvent(new MouseEvent('mouseleave'));
-  vi.advanceTimersByTime(HOVER_CARD_HIDE_GRACE_MS);
-  if (record === null) {
-    throw new Error('the record did not show on hover');
+const button = (over: Partial<ConversationMessage> = {}): HTMLButtonElement => {
+  const node = detailsButton(api, message(over));
+  if (node === null) {
+    throw new Error('no details button');
   }
-  return record;
+  document.body.appendChild(node);
+  return node;
 };
-
+const card = (): HTMLElement | null => document.body.querySelector<HTMLElement>('.usage-record');
+const opened = (over: Partial<ConversationMessage> = {}): HTMLElement => {
+  button(over).click();
+  return card()!;
+};
 const texts = (node: HTMLElement): string[] => [...node.querySelectorAll('.usage-row, .usage-gh')].map((row) => row.textContent ?? '');
+const AT = '2026-12-26T22:49:00';
+const clock = i18n.formatTime(new Date(AT));
 
-describe('the usage line of a target reply (req-546)', () => {
-  it('draws the provider’s count with the cache numbers; the plain shape where both are zero (board frame 2)', () => {
-    expect(targetUsageNode(api, message())?.textContent).toBe('in 9,140 · out 212 · cache read 7,980 · cache write 0');
-    const plain = message({ usage: { input: 15_020, output: 340, cacheRead: 0, cacheWrite: 0, manifest } });
-    expect(targetUsageNode(api, plain)?.textContent).toBe('in 15,020 · out 340');
+describe('the details button under a reply', () => {
+  it('is an icon button that says nothing of tokens, model or time', () => {
+    const node = button({ at: AT, durationMs: 38_000 });
+    expect(node.textContent).toBe('');
+    expect(node.title).toBe('Details');
+    expect(node.getAttribute('aria-label')).toBe('Details');
+    expect(node.getAttribute('aria-expanded')).toBe('false');
+    expect(node.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(node.querySelector('svg')).not.toBeNull();
+    expect(card()).toBeNull();
   });
 
-  it('draws nothing without usage, on the owner’s words and on a reply without text', () => {
-    expect(targetUsageNode(api, message({ usage: undefined }))).toBeNull();
-    expect(targetUsageNode(api, message({ role: 'user' }))).toBeNull();
-    expect(targetUsageNode(api, message({ text: '' }))).toBeNull();
+  it('is there for a time or a model alone, and not at all with nothing to show or while the answer is written', () => {
+    expect(detailsButton(api, message({ usage: undefined, at: AT }))).not.toBeNull();
+    expect(detailsButton(api, message({ usage: undefined, model: 'glm' }))).not.toBeNull();
+    expect(detailsButton(api, message({ usage: undefined }))).toBeNull();
+    expect(detailsButton(api, message({ usage: undefined, at: '2026-12-26' }))).toBeNull();
+    expect(detailsButton(api, message({ role: 'user', at: AT }))).toBeNull();
+    expect(detailsButton(api, message({ streaming: true, at: AT }))).toBeNull();
+    expect(detailsButton(api, message({ id: 'live', at: AT }))).toBeNull();
+  });
+
+  it('opens its card on a click, not on hover or focus, and a second click closes it', () => {
+    vi.useFakeTimers();
+    const node = button();
+    node.dispatchEvent(new MouseEvent('mouseenter'));
+    node.focus();
+    vi.advanceTimersByTime(2_000);
+    expect(card()).toBeNull();
+    node.click();
+    expect(card()).not.toBeNull();
+    expect(node.getAttribute('aria-expanded')).toBe('true');
+    expect(node.contains(card())).toBe(false);
+    expect(card()!.getAttribute('role')).toBe('dialog');
+    expect(card()!.getAttribute('aria-label')).toBe('Details');
+    expect(document.activeElement).toBe(card());
+    // A browser tab's page is a native view above the window: it is held back while the card is open.
+    expect(holdOverlay).toHaveBeenLastCalledWith(card());
+    release.mockClear();
+    node.click();
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(card()).toBeNull();
+    expect(node.getAttribute('aria-expanded')).toBe('false');
+    vi.useRealTimers();
+  });
+
+  it('Escape closes it and gives the focus back to the button, and reaches nothing behind', () => {
+    const node = button();
+    node.click();
+    const behind = vi.fn();
+    document.body.addEventListener('keydown', behind);
+    card()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(card()).toBeNull();
+    expect(document.activeElement).toBe(node);
+    expect(behind).not.toHaveBeenCalled();
+    document.body.removeEventListener('keydown', behind);
+  });
+
+  it('a press outside closes it, one inside does not; the focus leaving it closes it', () => {
+    const node = button();
+    const other = document.body.appendChild(document.createElement('button'));
+    node.click();
+    card()!.querySelector('.usage-row')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    expect(card()).not.toBeNull();
+    other.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    expect(card()).toBeNull();
+    node.click();
+    other.focus();
+    expect(card()).toBeNull();
+    expect(document.activeElement).toBe(other);
+  });
+
+  it('goes with a button a redraw took away', async () => {
+    const node = button();
+    node.click();
+    node.remove();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(card()).toBeNull();
   });
 });
 
-describe('the manifest record on hover (board turn-manifest)', () => {
-  it('board 7aj’s rows, then cost, the context group with its bar and layer rows, the drop line, the window and the tools', () => {
-    const node = targetUsageNode(api, message())!;
-    document.body.appendChild(node);
-    const record = recordOf(node);
+describe('the card of an answer', () => {
+  it('time, model once, duration and tokens, then cost, the context group, the window and the tools', () => {
+    const record = opened({ at: AT, durationMs: 38_000, model: 'claude-sonnet-5-5' });
     expect(texts(record)).toEqual([
+      `Time${clock}`,
       'Modelclaude-sonnet-5-5',
+      'Duration38 s',
+      'Input tokens9,140',
+      'Output tokens212',
+      'Cache read7,980',
+      'Cache write0',
       'Rounds2',
       'Prompt from cache47%',
       'Cost$0.004',
@@ -104,43 +176,42 @@ describe('the manifest record on hover (board turn-manifest)', () => {
     expect(record.querySelector('.usage-value.quiet')?.textContent).toBe('9,140 of 15,360 tokens');
     expect(record.querySelector('.usage-value.drop')?.textContent).toBe('6 older exchanges left out');
     expect(record.querySelector('.usage-swatch.s1')).not.toBeNull();
-    node.remove();
+  });
+
+  it('what was not reported is absent, never a zero', () => {
+    expect(texts(opened({ usage: { input: 1_200, output: 5 } }))).toEqual(['Input tokens1,200', 'Output tokens5']);
+    button({ usage: undefined, model: 'glm' }).click();
+    expect(texts(document.body.querySelectorAll<HTMLElement>('.usage-record')[0]!)).toEqual(['Modelglm']);
   });
 
   it('a local model’s cost is the quiet none; no tool called is the quiet none (board frame 2)', () => {
-    const local = message({ usage: { ...usage, manifest: { ...manifest, costUsd: null, local: true, toolsCalled: [] } } });
-    const node = targetUsageNode(api, local)!;
-    document.body.appendChild(node);
-    const record = recordOf(node);
+    const record = opened({ usage: { ...usage, manifest: { ...manifest, costUsd: null, local: true, toolsCalled: [] } } });
     expect(record.textContent).toContain('Costnone (local)');
     expect(record.textContent).toContain('Callednone');
     const quiet = [...record.querySelectorAll('.usage-value.quiet')].map((value) => value.textContent);
     expect(quiet).toContain('none (local)');
     expect(quiet).toContain('none');
-    node.remove();
   });
 
   it('a hosted model without a price reads the quiet unknown price, never local (D-210)', () => {
     for (const hosted of [{ ...manifest, costUsd: null, local: false }, { ...manifest, costUsd: null }]) {
-      const node = targetUsageNode(api, message({ usage: { ...usage, manifest: hosted } }))!;
-      document.body.appendChild(node);
-      const record = recordOf(node);
+      const record = opened({ usage: { ...usage, manifest: hosted } });
       expect(record.textContent).toContain('Costunknown price');
       expect(record.textContent).not.toContain('local');
-      node.remove();
+      document.body.replaceChildren();
     }
   });
 
   it('req-851: the copy control copies the record as Markdown — a heading per group, label and value', async () => {
-    const node = targetUsageNode(api, message())!;
-    document.body.appendChild(node);
-    const record = recordOf(node);
+    vi.useFakeTimers();
+    const record = opened();
     const copy = record.querySelector<HTMLButtonElement>('button.icon-btn.usage-copy')!;
     expect(record.firstElementChild).toBe(copy);
     expect(copy.title).toBe('Copy as Markdown');
     expect(copy.getAttribute('aria-label')).toBe('Copy as Markdown');
     const markdown = usageMarkdown(record, 'Turn');
-    expect(markdown.split('\n').slice(0, 6)).toEqual(['### Turn', '', '- Model: claude-sonnet-5-5', '- Rounds: 2', '- Prompt from cache: 47%', '- Cost: $0.004']);
+    expect(markdown.split('\n').slice(0, 5)).toEqual(['### Turn', '', '- Model: claude-sonnet-5-5', '- Input tokens: 9,140', '- Output tokens: 212']);
+    expect(markdown).toContain('- Cost: $0.004');
     expect(markdown).toContain('### Context\n\n- Identity: 4,610\n');
     expect(markdown).toContain('\n- 6 older exchanges left out\n');
     expect(markdown).toContain('- Window: 9,140 of 15,360 tokens');
@@ -165,32 +236,8 @@ describe('the manifest record on hover (board turn-manifest)', () => {
       } else {
         Object.defineProperty(navigator, 'clipboard', before);
       }
-      node.remove();
+      vi.useRealTimers();
     }
   });
 
-  it('a turn without a manifest keeps board 7aj’s record: model, rounds, the cache’s share', () => {
-    const old = message({ usage: { input: 3_120, output: 210, cacheRead: 4_020, cacheWrite: 320, rounds: 3, model: 'glm-5.3' } });
-    const node = targetUsageNode(api, old)!;
-    document.body.appendChild(node);
-    const record = recordOf(node);
-    expect(texts(record)).toEqual(['Modelglm-5.3', 'Rounds3', 'Prompt from cache54%']);
-    expect(record.querySelector('.usage-gh')).toBeNull();
-    expect(record.querySelector('.usage-bar')).toBeNull();
-    node.remove();
-  });
-
-  it('the record overlays on hover, out of the thread (req-443): it enters document.body on the line’s hover and leaves with it', () => {
-    const node = targetUsageNode(api, message())!;
-    document.body.appendChild(node);
-    node.dispatchEvent(new MouseEvent('mouseenter'));
-    vi.advanceTimersByTime(HOVER_CARD_SHOW_DELAY_MS);
-    const record = document.body.querySelector('.usage-record.turn-record')!;
-    expect(record.className).toContain('hover-card');
-    expect(node.contains(record)).toBe(false);
-    node.dispatchEvent(new MouseEvent('mouseleave'));
-    vi.advanceTimersByTime(HOVER_CARD_HIDE_GRACE_MS);
-    expect(record.isConnected).toBe(false);
-    node.remove();
-  });
 });

@@ -78,7 +78,7 @@ flowchart TD
 
 The size of the window comes from Settings. Without an entry, Drey assumes one for each kind of provider ([the numbers](../../building-blocks/plugins/assistant/capabilities/the-prompt.md#the-flow)). The length is an estimate, and it is measured once, before the model begins. Results of tools that arrive during the turn can still make it too long.
 
-**Drey does not summarise.** A turn that was left out is unknown to the model, and the chat does not tell you. You see it only in the details behind the usage line. The note keeps everything. If something from the beginning matters, say it again or start a new chat with it.
+**Drey does not summarise.** A turn that was left out is unknown to the model, and the chat does not tell you. You see it only in the answer's *Details*. The note keeps everything. If something from the beginning matters, say it again or start a new chat with it.
 
 ## Programs that remember by themselves
 
