@@ -3,9 +3,10 @@ import * as path from 'node:path';
 import { openAssistant } from './fixtures/assistant-head';
 import { sendFromComposer } from './fixtures/composer-send';
 import { reloadApp, test, expect, type ElectronApplication, type Locator, type Page } from './fixtures/drey';
-import { arrangeDocks, OUT, sizeWindow } from './fixtures/fidelity-desk';
+import { arrangeDocks, sizeWindow } from './fixtures/fidelity-desk';
 import { openMenu } from './fixtures/menu';
 import { lastOf, ScriptedModel, type ScriptedRule } from './fixtures/scripted-model';
+import { shoot } from './fixtures/window-shot';
 import { workerPort } from './fixtures/worker-port';
 
 /**
@@ -62,11 +63,23 @@ const toolResults = (): string[] => [...model.requests].reverse().find(({ messag
 
 /** Every page of his tabs comes from here, and no file is opened on the screen: `opened` holds which would have been. */
 async function keepInside(app: ElectronApplication): Promise<void> {
-  await app.evaluate(({ session, shell }, pages) => {
+  await app.evaluate(({ session }, pages) => {
     session.fromPartition('persist:webtab').protocol.handle('https', ({ url }) => new Response(`<!doctype html><html lang="en">${pages[new URL(url).host] ?? ''}</html>`, { headers: { 'content-type': 'text/html' } }));
     const opened: string[] = [];
     Object.assign(globalThis, { opened });
-    shell.openPath = (file) => (opened.push(file), Promise.resolve(''));
+    // `shared/node/open-file.ts` hands a file to the desktop with the Explorer: here nothing starts but what is written down.
+    const programs = process.getBuiltinModule('node:child_process');
+    const { spawn } = programs;
+    const { EventEmitter } = process.getBuiltinModule('node:events');
+    programs.spawn = ((program: string, args: readonly string[], options: object) => {
+      if (!/explorer\.exe$/i.test(program)) {
+        return spawn(program, args, options);
+      }
+      opened.push(String(args[0]).replaceAll('"', ''));
+      const child = Object.assign(new EventEmitter(), { unref: () => undefined });
+      setImmediate(() => child.emit('spawn'));
+      return child;
+    }) as never;
   }, PAGES);
 }
 const openedFiles = (app: ElectronApplication): Promise<string[]> => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened);
@@ -86,25 +99,6 @@ async function openPage(page: Page, app: ElectronApplication, address: string, t
   await field.fill(address);
   await field.press('Enter');
   await expect.poll(() => app.evaluate(({ webContents }, said) => webContents.getAllWebContents().some((one) => one.getTitle() === said), title)).toBe(true);
-}
-
-async function shoot(app: ElectronApplication, name: string): Promise<void> {
-  if (process.env['DREY_FIDELITY_SHOTS'] !== '1') {
-    return;
-  }
-  await app.evaluate(async ({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows().find((one) => one.isVisible())!.focus();
-    await new Promise((resolve) => setTimeout(resolve, 600));
-  });
-  const png = await app.evaluate(async ({ BrowserWindow, desktopCapturer }) => {
-    const win = BrowserWindow.getAllWindows().find((one) => one.isVisible())!;
-    const { width, height } = win.getBounds();
-    const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width, height } });
-    return sources.find((one) => one.id === win.getMediaSourceId())?.thumbnail.toPNG().toString('base64') ?? null;
-  });
-  expect(png).not.toBeNull();
-  fs.mkdirSync(OUT, { recursive: true });
-  fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(png!, 'base64'));
 }
 
 async function start(page: Page, app: ElectronApplication, sites: readonly string[]): Promise<void> {
@@ -197,6 +191,6 @@ test('a line that is no site closes every tab, and the row and Settings lead to 
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(setting).toContainText('3 sites. The Assistant never reads them.');
   await shoot(electronApp, 'read-my-tabs-settings');
-  await setting.getByRole('button', { name: 'Open file' }).click();
+  await setting.locator('button', { hasText: 'Open file' }).click();
   await expect.poll(() => openedFiles(electronApp)).toEqual([file, file]);
 });

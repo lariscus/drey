@@ -5,8 +5,9 @@ import { openAssistant } from './fixtures/assistant-head';
 import { sendFromComposer } from './fixtures/composer-send';
 import { reloadApp, test, expect, type ElectronApplication, type Locator, type Page } from './fixtures/drey';
 import { FerrySite } from './fixtures/ferry-site';
-import { arrangeDocks, OUT, sizeWindow } from './fixtures/fidelity-desk';
+import { arrangeDocks, sizeWindow } from './fixtures/fidelity-desk';
 import { lastOf, ScriptedModel, type ScriptedRule } from './fixtures/scripted-model';
+import { shoot } from './fixtures/window-shot';
 import { workerPort } from './fixtures/worker-port';
 
 /**
@@ -99,28 +100,6 @@ async function press(app: ElectronApplication, selector: string): Promise<void> 
     const contents = webContents.getAllWebContents().find((one) => one.session === store)!;
     (['mouseMove', 'mouseDown', 'mouseUp'] as const).forEach((type) => contents.sendInputEvent({ type, ...place, button: 'left', clickCount: 1 }));
   }, at);
-}
-
-/** The window as it is on the screen, with the web page, which Playwright does not see. */
-async function shoot(app: ElectronApplication, name: string): Promise<void> {
-  if (process.env['DREY_FIDELITY_SHOTS'] !== '1') {
-    return;
-  }
-  await app.evaluate(async ({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows().find((one) => one.isVisible())!;
-    win.focus();
-    win.emit('focus');
-    await new Promise((resolve) => setTimeout(resolve, 600));
-  });
-  const png = await app.evaluate(async ({ BrowserWindow, desktopCapturer }) => {
-    const win = BrowserWindow.getAllWindows().find((one) => one.isVisible())!;
-    const { width, height } = win.getBounds();
-    const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width, height } });
-    return sources.find((one) => one.id === win.getMediaSourceId())?.thumbnail.toPNG().toString('base64') ?? null;
-  });
-  expect(png).not.toBeNull();
-  fs.mkdirSync(OUT, { recursive: true });
-  fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(png!, 'base64'));
 }
 
 /** In a pane under 560 px the sign is its icon alone, and says the rest in its tooltip. Which panel a small window folds is another matter. */
