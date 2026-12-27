@@ -12,6 +12,9 @@ const PATHS = {
   plus: '<path d="M5 12h14M12 5v14"/>',
   minus: '<path d="M5 12h14"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  cross: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  question: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
 } as const;
 
 export function changeIcon(name: keyof typeof PATHS): string {
@@ -85,8 +88,27 @@ export function piecesInto(target: HTMLElement, pieces: readonly WordPiece[]): v
   }
 }
 
-/** A box with its sign and its label; the caller puts the text into `body`. */
-export function box(kind: 'old' | 'new', label: string): { readonly root: HTMLElement; readonly body: HTMLElement } {
+/** Words that would come, after those that would go. */
+export function comingWords(text: string, plain: boolean, apart: boolean): HTMLElement {
+  const ins = document.createElement('ins');
+  ins.className = apart ? 'cm-change-ins cm-proposal-apart' : 'cm-change-ins';
+  ins.setAttribute(OLD, '');
+  if (plain) {
+    ins.textContent = text;
+  } else {
+    inlineInto(ins, text);
+  }
+  return ins;
+}
+
+/** Whether the coming words at `index` need room before them: the note's own space stands behind what goes. */
+export function standsApart(pieces: readonly WordPiece[], index: number): boolean {
+  const before = pieces[index - 1];
+  return before?.kind === 'inserted' && !/\s$/.test(before.text) && !/^\s/.test(pieces[index]!.text);
+}
+
+/** A box with its sign and its label; the caller puts the text into `body`. `stands`: that text is the note's own. */
+export function box(kind: 'old' | 'new', label: string, stands = kind === 'new'): { readonly root: HTMLElement; readonly body: HTMLElement } {
   const root = document.createElement('div');
   root.className = `cm-change-box cm-change-box-${kind}`;
   root.innerHTML = changeIcon(kind === 'old' ? 'minus' : 'plus');
@@ -99,7 +121,7 @@ export function box(kind: 'old' | 'new', label: string): { readonly root: HTMLEl
   body.className = 'cm-change-body';
   text.append(small, body);
   root.append(text);
-  if (kind === 'old') {
+  if (!stands) {
     root.setAttribute(OLD, '');
   }
   return { root, body };

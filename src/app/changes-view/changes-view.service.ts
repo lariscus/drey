@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import type { EditorView } from '@codemirror/view';
 import { showChanges, type ChangesConfig, type ChangesMode } from '@markdown-surface/changes';
+import { showProposals, type ProposalsConfig, type ShownProposals } from '@markdown-surface/changes/proposals';
 import type { ChangedPlace } from '../../../shared/change-blocks';
 import { I18nService } from '../i18n';
 
@@ -14,14 +15,25 @@ export interface NoteChanges {
   undo(id: string): void;
 }
 
+/** What waits for his word in a note; whoever keeps it finds the places and does what a press asks for. */
+export interface NoteProposals extends ShownProposals {
+  /** As in {@link NoteChanges}. */
+  readonly now: string;
+  accept(id: string): void;
+  reject(id: string): void;
+  take(id: string, answer: number): void;
+  resolve(id: string): void;
+}
+
 /**
- * Draws the changes of a note into every surface that shows it (approved pictures 01 and 02). It knows neither where
- * the text before comes from nor what taking a place back does.
+ * Draws the changes of a note and what waits in it into every surface that shows it (approved pictures 01 to 03). It
+ * knows neither where the texts come from nor what a press does.
  */
 @Injectable({ providedIn: 'root' })
 export class ChangesViewService {
   private readonly i18n = inject(I18nService);
   private readonly shown = new Map<string, NoteChanges>();
+  private readonly waiting = new Map<string, NoteProposals>();
   /** Every surface, with how to read which note it shows: the tab can change under it. */
   private readonly views = new Map<EditorView, () => string | null>();
 
@@ -39,6 +51,20 @@ export class ChangesViewService {
     }
   }
 
+  /** The same for what waits in the note. */
+  showProposals(key: string, proposals: NoteProposals | null): void {
+    if (proposals === null) {
+      this.waiting.delete(key);
+    } else {
+      this.waiting.set(key, proposals);
+    }
+    for (const [view, keyOf] of this.views) {
+      if (keyOf() === key) {
+        this.pushProposals(view, proposals);
+      }
+    }
+  }
+
   /** A surface came up, or a document was loaded into it. Returns its detach. */
   attach(view: EditorView, keyOf: () => string | null): () => void {
     this.views.set(view, keyOf);
@@ -48,6 +74,10 @@ export class ChangesViewService {
       const changes = key === null ? undefined : this.shown.get(key);
       if (changes !== undefined) {
         this.push(view, changes);
+      }
+      const proposals = key === null ? undefined : this.waiting.get(key);
+      if (proposals !== undefined) {
+        this.pushProposals(view, proposals);
       }
     });
     return () => this.views.delete(view);
@@ -65,6 +95,29 @@ export class ChangesViewService {
       },
       onUndo: (id) => this.shown.get(keyOf() ?? '')?.undo(id),
     };
+  }
+
+  proposalsConfig(keyOf: () => string | null): ProposalsConfig {
+    const note = (): NoteProposals | undefined => this.waiting.get(keyOf() ?? '');
+    return {
+      labels: {
+        note: this.i18n.t('proposals.note'),
+        proposed: this.i18n.t('proposals.proposed'),
+        accept: this.i18n.t('comments.accept'),
+        reject: this.i18n.t('comments.reject'),
+        take: this.i18n.t('proposals.take'),
+        takeGone: this.i18n.t('proposals.moved'),
+        resolve: this.i18n.t('proposals.resolve'),
+      },
+      onAccept: (id) => note()?.accept(id),
+      onReject: (id) => note()?.reject(id),
+      onTake: (id, answer) => note()?.take(id, answer),
+      onResolve: (id) => note()?.resolve(id),
+    };
+  }
+
+  private pushProposals(view: EditorView, proposals: NoteProposals | null): void {
+    showProposals(view, proposals !== null && view.state.doc.toString() === proposals.now ? proposals : null);
   }
 
   private push(view: EditorView, changes: NoteChanges | null): void {

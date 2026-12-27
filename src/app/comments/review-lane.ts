@@ -22,6 +22,7 @@ import type { ReviewLaneLayout } from '@markdown-surface/review-lane';
 import { CARD_COMMENTS } from './card-comments';
 import { placeLane, type LaneAnchor, type LaneItem } from './lane-placement';
 import { DRAFT, ReviewCard, draftEntry, threadEntry, type LaneEntry } from './review-card';
+import { drawnInText } from './review-threads';
 
 export type { LaneEntry, PlaceRow } from './review-card';
 /** An open card keeps this much room to its neighbours (board A); rows stand on the lane's 24 px lines, without any. */
@@ -166,7 +167,7 @@ export class ReviewLane {
     }
     const text = this.view()?.state.doc.toString() ?? '';
     for (const thread of review.threads()) {
-      if (thread.root.resolved && !showResolved) {
+      if ((thread.root.resolved && !showResolved) || drawnInText(thread)) {
         continue;
       }
       out.push(threadEntry(review, thread, text, this.tops().get(thread.root.id)));

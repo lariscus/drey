@@ -1,6 +1,9 @@
 import { isFormula } from '../table-formula';
 import { renderedCells, renderedRows } from '../live-preview/table-cell-dom';
+import { drawTableProposals } from './proposal-table';
 import type { ShownCell, ShownColumn, ShownRow, TableChanges } from './table-changes';
+import type { ChangesLabels } from './state';
+import { putCell, putRow } from './table-rows';
 import { box, changeIcon, goneWords, inlineInto, OLD, piecesInto } from './text';
 
 /**
@@ -21,22 +24,28 @@ export function drawTableChanges(widget: HTMLElement, changes: TableChanges): vo
   for (const column of changes.columns) {
     name(rows[0], column.id);
   }
-  if (changes.mode === 'result') {
-    return;
+  if (changes.mode === 'changes' && changes.config !== null) {
+    if (changes.whole !== null) {
+      widget.classList.add(changes.whole.change === 'inserted' ? 'cm-change-table-added' : 'cm-change-table-now');
+    }
+    drawBoth(rows, cells, changes, changes.config.labels);
   }
-  if (changes.whole !== null) {
-    widget.classList.add(changes.whole.change === 'inserted' ? 'cm-change-table-added' : 'cm-change-table-now');
+  if (changes.waiting !== null) {
+    drawTableProposals(changes.waiting, { rows, cells });
   }
+}
+
+function drawBoth(rows: readonly HTMLTableRowElement[], cells: readonly (readonly HTMLTableCellElement[])[], changes: TableChanges, labels: ChangesLabels): void {
   for (const row of changes.rows) {
     if (row.change === 'inserted' && row.row !== null) {
       rows[row.row]?.classList.add('cm-change-row-added');
-    } else if (row.change === 'changed' && row.row !== null) {
-      drawCells(cells[row.row] ?? [], row, changes);
+    } else if (row.change === 'changed' && row.row !== null && !row.quiet) {
+      drawCells(cells[row.row] ?? [], row, labels);
     }
   }
   const gone = removedRows(rows, changes.rows, cells[0]?.length ?? 0);
   for (const column of changes.columns) {
-    drawColumn(column, cells, gone, changes);
+    drawColumn(column, cells, gone, labels);
   }
 }
 
@@ -47,13 +56,13 @@ function name(element: HTMLElement | undefined, id: string): void {
   }
 }
 
-function drawCells(cells: readonly HTMLTableCellElement[], row: ShownRow, { config }: TableChanges): void {
+function drawCells(cells: readonly HTMLTableCellElement[], row: ShownRow, labels: ChangesLabels): void {
   for (const shown of row.cells) {
     // A cell of a new or a removed column is that column's place.
     const { column, beforeColumn } = shown.change;
     const cell = column === null || beforeColumn === null ? undefined : cells[column];
     if (cell !== undefined) {
-      drawCell(cell, shown, config.labels);
+      drawCell(cell, shown, labels);
     }
   }
 }
@@ -114,23 +123,11 @@ function removedRows(rows: readonly HTMLTableRowElement[], shown: readonly Shown
   return gone;
 }
 
-function putRow(rows: readonly HTMLTableRowElement[], previous: HTMLTableRowElement | undefined, after: number, element: HTMLTableRowElement): void {
-  const at = previous ?? rows[Math.min(after, rows.length - 1)];
-  const head = at?.closest('thead') ?? null;
-  if (head === null) {
-    at?.after(element);
-    return;
-  }
-  // Under the header: the first row of the body, which a table of one row does not have.
-  const table = head.parentElement as HTMLTableElement;
-  (table.tBodies[0] ?? table.createTBody()).prepend(element);
-}
-
-function drawColumn(column: ShownColumn, cells: readonly (readonly HTMLTableCellElement[])[], gone: readonly GoneRow[], { config }: TableChanges): void {
+function drawColumn(column: ShownColumn, cells: readonly (readonly HTMLTableCellElement[])[], gone: readonly GoneRow[], labels: ChangesLabels): void {
   const { part } = column;
   if (column.change === 'removed') {
     cells.forEach((row, index) => {
-      putCell(row, part.after, goneCell(index === 0 ? 'th' : 'td', part.cells[index] ?? '', index === 0 ? config.labels.removed : null));
+      putCell(row, part.after, goneCell(index === 0 ? 'th' : 'td', part.cells[index] ?? '', index === 0 ? labels.removed : null));
     });
     for (const { element, row } of gone) {
       const text = row.cells.find(({ change }) => change.beforeColumn === part.beforeColumn)?.change.before ?? '';
@@ -141,7 +138,7 @@ function drawColumn(column: ShownColumn, cells: readonly (readonly HTMLTableCell
   const at = part.column ?? -1;
   if (column.change === 'inserted') {
     cells.forEach((row) => row[at]?.classList.add('cm-change-col-added'));
-    cells[0]?.[at]?.prepend(sign('plus', config.labels.added));
+    cells[0]?.[at]?.prepend(sign('plus', labels.added));
     return;
   }
   const header = cells[0]?.[at];
@@ -163,20 +160,6 @@ function goneCell(tag: 'td' | 'th', text: string, label: string | null): HTMLTab
     cell.prepend(sign('minus', label));
   }
   return cell;
-}
-
-/** After the cell of column `after`, behind what was put there before it. */
-function putCell(row: readonly HTMLTableCellElement[], after: number, cell: HTMLTableCellElement): void {
-  const own = row[after];
-  if (own === undefined) {
-    row[0]?.before(cell);
-    return;
-  }
-  let at: Element = own;
-  while (at.nextElementSibling?.classList.contains('cm-change-col-gone')) {
-    at = at.nextElementSibling;
-  }
-  at.after(cell);
 }
 
 function sign(icon: 'plus' | 'minus', label: string): HTMLElement {

@@ -13,16 +13,16 @@ import { chatTurn } from './model-chat-fake';
 import { turnCards } from './turn-cards';
 
 const t = i18n.t.bind(i18n);
-const messagesOf = (...turns: ChatNoteTurn[]) => turnMessages(t, 'c', { turns }, (turn) => turnCards(t, turn));
+const messagesOf = (...turns: ChatNoteTurn[]) => turnMessages(t, 'c', { turns }, turnCards);
 const ids = (...turns: ChatNoteTurn[]): string[] => messagesOf(...turns).map((message) => message.id);
 
 describe("the Assistant's cards of a turn", () => {
-  it("under her answer: the view, the questions and their Send, the comments, then the base's usage line; his turn's meta draws none", () => {
+  it("under her answer: the view, the questions and their Send, what it left beside the note, then the base's usage line; his turn's meta draws none", () => {
     const meta = { view: { label: 'Writing', layout: {}, plan: { columns: [] } }, questions: [{ q: 'Platform?', options: ['A', 'B'] }], usage: { inputTokens: 1, outputTokens: 2 } };
     const tool: ChatToolEntry[] = [{ kind: 'call', id: 'c', name: 'vault_comment_add', arguments: { path: 'notes/b.md' } }, { kind: 'result', id: 'c', content: 'Opened' }];
     const [his, hers] = messagesOf(chatTurn('user', 'Hi.', { meta } as never), chatTurn('assistant', 'Hello.', { meta, tool } as never));
     expect(his?.cards ?? []).toEqual([]);
-    expect((hers?.cards ?? []).map((card) => card.render?.renderer ?? card.title)).toEqual([CARD_RENDERER.view, CARD_RENDERER.question, CARD_RENDERER.send, '1 comment on b', USAGE_CARD]);
+    expect((hers?.cards ?? []).map((card) => card.render?.renderer ?? card.title)).toEqual([CARD_RENDERER.view, CARD_RENDERER.question, CARD_RENDERER.send, CARD_RENDERER.left, USAGE_CARD]);
   });
 
   it('the button for the web stands below the last answer alone, and keeps an answer that did something', () => {

@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { ViewPlugin } from '@codemirror/view';
 import { changesView } from '@markdown-surface/changes';
+import { proposalsView } from '@markdown-surface/changes/proposals';
 import { EditorExtensionRegistry } from '../plugin-host';
 import { docKey } from '../services/open-doc';
 import { ChangesViewService } from './changes-view.service';
@@ -15,6 +16,7 @@ export function registerChangesView(): void {
     };
     return [
       changesView(changes.config(keyOf)),
+      proposalsView(changes.proposalsConfig(keyOf)),
       // A document loaded into the surface makes its plugins anew, so this runs for each.
       ViewPlugin.define((view) => ({ destroy: changes.attach(view, keyOf) })),
     ];
