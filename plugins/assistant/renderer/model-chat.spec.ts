@@ -230,7 +230,7 @@ describe("the chat's buttons go to the chat (req-943, `actOnMessage`)", () => {
   it('Insert puts nothing into the note that would load something from the web, and says so', async () => {
     const w = modelChatWorld({ turns, openNote: 'notes/a.md', noteText: null });
     actionsOf(w.entry('1.text')).find((a) => a.id === 'insert')?.run();
-    await vi.waitFor(() => expect(w.calls.toast).toEqual(['This text would load something from the web, so it is not in the note.']));
+    await vi.waitFor(() => expect(w.calls.toast).toEqual(['Not inserted: it would load something from the web.']));
     expect(w.calls.insert).toEqual([]);
   });
 
