@@ -111,7 +111,8 @@
 }
 
 /* A link can carry what the chat read; its label would hide that. */
-.assistant-thread .is-full-addresses .chat-link-web[data-address]::after {
+.assistant-thread .is-full-addresses .chat-link-address::before {
+  color: var(--text-4);
   content: ' (' attr(data-address) ')';
   overflow-wrap: anywhere;
 }

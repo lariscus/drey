@@ -3,6 +3,7 @@
  * his words with their images, the author line, the thinking, the turn's steps, the answer with its buttons and its
  * Details, and the cards under it: the worker's questions, a plugin's own cards (req-942), every other card.
  */
+import type {} from '../../../../shared/ipc-api'; // declares window.dreyApi
 import type { ConversationActionNeed, ConversationMessage, ConversationStepEntry, ConversationSteps, DreyPluginApi, TranscriptAction, TranscriptEntry, TranscriptImage } from '../../../../shared/plugin-api/renderer';
 import { el } from './dom';
 import { proposalNode } from './target-card';

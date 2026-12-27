@@ -93,7 +93,8 @@ test('a linked page opens on his word, and the link in the answer shows where it
   const link = rowsOf(page).locator('.chat-link-web', { hasText: 'timetable for 10 July' });
   await expect(link).toBeVisible({ timeout: 30_000 });
   expect(visited).toEqual(['/news', '/timetable?day=2027-07-10']);
-  expect(await link.evaluate((node) => getComputedStyle(node, '::after').content)).toContain(TIMETABLE);
+  // The answer is drawn anew when its turn is over, so the link is looked up each time.
+  await expect.poll(() => link.evaluate((node) => getComputedStyle(node.nextElementSibling!, '::before').content)).toContain(TIMETABLE);
   await shoot(electronApp, 'linked-page-answer');
 });
 
