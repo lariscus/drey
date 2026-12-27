@@ -9,7 +9,9 @@ const FINE: PageFacts = { status: 200, frames: [], text: 1500, password: false }
 const CHECK: PageFacts = { status: 200, frames: ['https://challenges.cloudflare.com/x'], text: 20, password: false };
 const pass = { url: 'https://ferries.example/fares', addresses: ['93.184.216.34'] } as unknown as SitePass;
 
-function reading(facts: PageFacts[], options: { asked?: boolean } = {}) {
+function reading(facts: PageFacts[], options: { asked?: boolean; signedIn?: string[] } = {}) {
+  const signedIn = new Set(options.signedIn);
+  const used: string[] = [];
   const page = {
     visits: 1,
     contents: { getURL: () => 'https://ferries.example/fares', getTitle: () => 'Norderwiek Ferries', stop: vi.fn() },
@@ -23,8 +25,14 @@ function reading(facts: PageFacts[], options: { asked?: boolean } = {}) {
   const waits: (WebTabNeed | null)[] = [];
   const states: string[] = [];
   const order = { chat: 'chats/a.md', pass: options.asked === true ? null : pass, opened: vi.fn(), waits: (need: WebTabNeed | null) => void waits.push(need) };
-  const made = new Reading(page as never, order, { state: (state) => void states.push(state), free: async () => undefined });
-  return { page, waits, states, order, reading: made, needed: () => vi.waitFor(() => expect(made.need).not.toBeNull()) };
+  const made = new Reading(page as never, order, {
+    state: (state) => void states.push(state),
+    free: async () => undefined,
+    mustAsk: async (address) => signedIn.has(address),
+    allow: async (address) => void signedIn.delete(address),
+    used: async (address) => void used.push(address),
+  });
+  return { page, used, waits, states, order, reading: made, needed: () => vi.waitFor(() => expect(made.need).not.toBeNull()) };
 }
 
 const TEXT = { kind: 'page', url: 'https://ferries.example/fares', title: 'Norderwiek Ferries', html: '<body>96 euro</body>' };
@@ -98,6 +106,58 @@ describe('Reading', () => {
     at.reading.takeOver(); // his own work at the card changes nothing
     at.reading.answer('continue');
     expect(await read).toEqual(TEXT);
+  });
+
+  it('loads the asked page after Continue when he used the one before it', async () => {
+    const at = reading([FINE]);
+    at.page.load.mockImplementationOnce(() => new Promise(() => undefined));
+    const read = at.reading.run();
+    await vi.waitFor(() => expect(at.page.load).toHaveBeenCalled());
+    at.reading.takeOver();
+    await at.needed();
+    expect(at.reading.need?.kind).toBe('taken');
+    at.reading.answer('continue');
+    expect(await read).toEqual(TEXT);
+    expect(at.page.load.mock.calls).toEqual([[pass.url], [pass.url]]);
+  });
+
+  it('asks before it loads a page where he may be signed in, and leaves it out when he says so', async () => {
+    const at = reading([FINE], { signedIn: [pass.url] });
+    const read = at.reading.run();
+    await at.needed();
+    expect(at.reading.need?.kind).toBe('signed-in');
+    expect(at.page.load).not.toHaveBeenCalled();
+    at.reading.answer('continue');
+    expect(await read).toEqual(TEXT);
+    expect(at.used).toEqual([]);
+
+    const left = reading([FINE], { signedIn: [pass.url] });
+    const skipped = left.reading.run();
+    await left.needed();
+    left.reading.answer('skip');
+    expect(await skipped).toEqual({ kind: 'skipped' });
+    expect(left.page.load).not.toHaveBeenCalled();
+  });
+
+  it('gives no text of a site he may be signed in to where another address led there', async () => {
+    const mail = 'https://mail.example/inbox';
+    const at = reading([FINE], { signedIn: [mail] });
+    at.page.html.mockResolvedValue({ url: mail, title: 'Inbox', html: '<body>private</body>' });
+    const read = at.reading.run();
+    await at.needed();
+    expect(at.reading.need?.kind).toBe('signed-in');
+    at.reading.answer('skip');
+    expect(await read).toEqual({ kind: 'skipped' });
+  });
+
+  it('remembers where he did what a page asked, also where that led him', async () => {
+    const at = reading([CHECK, FINE]);
+    const read = at.reading.run();
+    await at.needed();
+    at.page.contents.getURL = () => 'https://ferries.example/start';
+    at.reading.answer('continue');
+    await read;
+    expect(at.used).toEqual(['https://ferries.example/fares', 'https://ferries.example/start']);
   });
 
   it('waits at once where the model cannot go on, without loading anything', async () => {

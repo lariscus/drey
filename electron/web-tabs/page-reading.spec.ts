@@ -44,6 +44,16 @@ describe('PageReading', () => {
     expect(JSON.stringify(w.told)).not.toContain('secret');
   });
 
+  it('says in the text which address was really read, without what can hold a key', async () => {
+    const text = await world(NONE, page(LONG, 'https://ferries.example/start?token=abc')).fetch();
+    expect(text.split('\n')[0]).toBe('Read in a tab: https://ferries.example/start');
+    expect(text).not.toContain('abc');
+  });
+
+  it('says that an address showed no page', async () => {
+    expect(await world(NONE, { kind: 'failed', reason: 'no-page' }).fetch()).toMatch(/^Error: [^]*no page/);
+  });
+
   it('opens none for a call nobody watches, and says so where the plugin is off', async () => {
     const watched = world(NONE, page(LONG));
     expect(await watched.fetch(false)).toBe(NONE.text);

@@ -17,6 +17,7 @@ const NEED: Readonly<Record<NonNullable<WebTabPage['need']>['kind'], MessageKey>
   refused: 'conversation.step.page.refused',
   taken: 'conversation.step.page.taken',
   asked: 'conversation.step.page.asked',
+  'signed-in': 'conversation.step.page.signed_in',
 };
 /** How it ended without a text. */
 const ENDED: Partial<Readonly<Record<WebTabPage['state'], MessageKey>>> = {

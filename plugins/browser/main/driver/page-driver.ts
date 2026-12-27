@@ -10,26 +10,31 @@
 import type { WebContents } from 'electron';
 import type { Browser, Page } from 'playwright-core';
 import { mouseIsFree } from '../pointing/mouse-hold.js';
+import { unless } from '../unless.js';
 import { DebuggerTransport } from './debugger-transport.js';
+
+/** A page that does not let the driver in within this time hangs. */
+const ATTACH_MS = 10_000;
 
 export class PageDriver {
   private constructor(
+    private readonly transport: DebuggerTransport,
     private readonly browser: Browser,
     private readonly page: Page,
   ) {}
 
-  /** The library is large, so it is loaded here, at the first page. Rejects while something else is attached. */
-  static async attach(contents: WebContents): Promise<PageDriver> {
+  /** The library is large, so it is loaded here, at the first page. Rejects while something else is attached, and at once when `leave` ends it. */
+  static async attach(contents: WebContents, leave: AbortSignal): Promise<PageDriver> {
     const { chromium } = await import('playwright-core');
-    await mouseIsFree(contents);
+    await unless(mouseIsFree(contents), leave);
     const transport = new DebuggerTransport(contents.debugger);
     try {
-      const browser = await chromium.connectOverCDP(transport);
+      const browser = await unless(chromium.connectOverCDP(transport, { timeout: ATTACH_MS }), leave);
       const page = browser.contexts()[0]?.pages()[0];
       if (page === undefined) {
         throw new Error('no-page');
       }
-      return new PageDriver(browser, page);
+      return new PageDriver(transport, browser, page);
     } catch (error) {
       transport.close();
       throw error;
@@ -46,7 +51,9 @@ export class PageDriver {
     return this.page.locator('body').ariaSnapshot({ mode: 'ai' });
   }
 
+  /** The page is free at once; what the library still puts away does not touch it. */
   async detach(): Promise<void> {
+    this.transport.close();
     await this.browser.close().catch(() => undefined);
   }
 }

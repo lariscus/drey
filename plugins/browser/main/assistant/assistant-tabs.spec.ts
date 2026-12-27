@@ -20,6 +20,7 @@ vi.mock('./tab-network.js', () => ({
     close = (): Promise<void> => (network.closed++, Promise.resolve());
     clear = (): Promise<void> => (network.cleared++, Promise.resolve());
     closedBecause = (): Promise<string | null> => Promise.resolve(network.why);
+    cookiesOf = (): Promise<never[]> => Promise.resolve([]);
     needsOtherProxy = (): Promise<boolean> => Promise.resolve(network.otherProxy);
   },
 }));
@@ -42,11 +43,13 @@ type Input = (event: unknown, input: { type: string }) => void;
 let tabs: InstanceType<typeof AssistantTabs>;
 let inputs: Map<string, Input>;
 const closed: string[] = [];
+let used: readonly string[] = [];
 const failed: string[] = [];
 
 beforeEach(() => {
   Object.assign(network, { opens: true, closed: 0, cleared: 0, why: null, otherProxy: false });
   [loads, closed, failed].forEach((list) => list.splice(0));
+  used = [];
   inputs = new Map();
   tabs = new AssistantTabs(() => Promise.reject(new Error('not asked here')), {
     openTab: (tabId) => {
@@ -61,7 +64,7 @@ beforeEach(() => {
     state: () => undefined,
     failed: (tabId, _url, reason) => failed.push(`${tabId} ${reason}`),
     free: () => Promise.resolve(),
-  });
+  }, { get: () => Promise.resolve(used), set: (sites) => ((used = sites), Promise.resolve()) });
 });
 
 const order = (chat: string, url: string | null = 'https://ferries.example/'): WebTabOrder => ({ chat, pass: url === null ? null : ({ url, addresses: [] } as unknown as SitePass), opened: () => undefined, waits: () => undefined });
@@ -92,6 +95,23 @@ describe('AssistantTabs', () => {
     const first = await readIn('a');
     inputs.get(first)!({}, { type: 'mouseDown' });
     expect(await readIn('a')).not.toBe(first);
+  });
+
+  it('asks in the next chat before it uses a site he typed in, and forgets that with Clear', async () => {
+    const first = await readIn('a');
+    inputs.get(first)!({}, { type: 'mouseDown' });
+    expect(used).toEqual([]);
+    inputs.get(first)!({}, { type: 'rawKeyDown' });
+    await vi.waitFor(() => expect(used).toEqual(['ferries.example']));
+    const needs: string[] = [];
+    const asking = tabs.read({ ...order('b'), waits: (need) => void (need !== null && needs.push(need.id, need.kind)) }, new AbortController().signal);
+    await vi.waitFor(() => expect(needs[1]).toBe('signed-in'));
+    expect(loads).toHaveLength(1);
+    expect(tabs.answer(needs[0]!, 'skip')).toBe(true);
+    expect(await asking).toEqual({ kind: 'skipped' });
+    await tabs.clear();
+    expect(used).toEqual([]);
+    await readIn('b');
   });
 
   it('has nothing to go on in without a tab of that conversation', async () => {

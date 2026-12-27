@@ -180,6 +180,7 @@ export class NetworkGate {
   }
 
   private forward(request: http.IncomingMessage, response: http.ServerResponse, site: Socket): void {
+    response.on('close', () => site.destroy());
     const url = new URL(request.url ?? '');
     const headers = Object.fromEntries(Object.entries(request.headers).filter(([name]) => !OWN_HEADS.has(name)));
     const asked = http.request({
@@ -192,12 +193,35 @@ export class NetworkGate {
     });
     asked.on('error', () => response.destroy());
     asked.on('response', (answer) => {
-      const heads = answer.rawHeaders.filter((_, at) => !OWN_HEADS.has((answer.rawHeaders[at - (at % 2)] ?? '').toLowerCase()));
-      response.writeHead(answer.statusCode ?? 502, answer.statusMessage, heads);
-      answer.on('error', () => response.destroy());
-      answer.pipe(response);
+      try {
+        this.pass(answer, response);
+      } catch {
+        this.refuse(response, site); // a head no server may write: Node throws at it, here in Drey's main process
+      }
     });
-    response.on('close', () => site.destroy());
+    asked.on('upgrade', () => this.refuse(response, site));
     request.pipe(asked);
+  }
+
+  /** Throws where the site's head cannot be written. */
+  private pass(answer: http.IncomingMessage, response: http.ServerResponse): void {
+    const status = answer.statusCode ?? 0;
+    // A site that asks for the password of a proxy would make the browser forget the one of this gate, for every tab.
+    if (status < 200 || status > 599 || status === 407 || 'proxy-authenticate' in answer.headers) {
+      throw new Error('no-answer-of-a-site');
+    }
+    const heads = answer.rawHeaders.filter((_, at) => !OWN_HEADS.has((answer.rawHeaders[at - (at % 2)] ?? '').toLowerCase()));
+    answer.on('error', () => response.destroy());
+    response.writeHead(status, http.STATUS_CODES[status] ?? '', heads);
+    answer.pipe(response);
+  }
+
+  private refuse(response: http.ServerResponse, site: Socket): void {
+    site.destroy();
+    if (response.headersSent) {
+      response.destroy();
+    } else {
+      response.writeHead(502, { connection: 'close' }).end();
+    }
   }
 }

@@ -16,6 +16,9 @@ import { pageScripts } from './pointing/page-scripts.js';
 import { Pointing } from './pointing/pointing.js';
 import { BrowserViewManager } from './view-manager.js';
 
+/** The sites the owner used himself in the Assistant's tabs (`assistant/used-sites.ts`), names only. */
+const USED_SITES = 'assistantUsedSites';
+
 /** Reads one string field out of an untrusted bridge payload. */
 function str(payload: unknown, field: string): string {
   const value = (payload as Record<string, unknown> | null)?.[field];
@@ -74,7 +77,7 @@ const plugin: MainPluginModule = {
         state: (tabId, state) => ctx.ipc.emit('event', { tabId, kind: 'assistant', state }),
         failed: (tabId, url, reason) => ctx.ipc.emit('event', { tabId, kind: 'failed', url, reason }),
         free: (tabId) => pointing.over(tabId),
-      });
+      }, { get: () => ctx.config.get(USED_SITES), set: (used) => ctx.config.set(USED_SITES, used) });
       manager.useStore(isAssistantTab, assistant);
       return assistant;
     });

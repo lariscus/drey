@@ -551,6 +551,28 @@
 }
 
 /* The card of a web page that waits for the owner: the site beside the title, the answers at the right. */
+.target-card.page-needs-you {
+  border-color: transparent;
+  background: var(--surface-content);
+}
+
+.page-needs-you .target-card-btn {
+  font-weight: 600;
+}
+
+.page-needs-you .target-card-btn:not(.primary) {
+  background: var(--bg-input);
+  color: var(--text-2);
+}
+
+.page-needs-you .target-card-btn:not(.primary):hover:not(:disabled) {
+  background: var(--hover-bg-strong);
+}
+
+.page-needs-you .target-card-btn:not(.primary):active:not(:disabled) {
+  background: var(--press-bg);
+}
+
 .page-needs-you-site {
   margin-left: var(--space-2);
   color: var(--text-4);

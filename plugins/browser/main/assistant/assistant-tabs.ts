@@ -11,10 +11,12 @@ import type { TabStore } from '../tab-store.js';
 import { Reading, type ReadingEnd } from './reading.js';
 import { ASSISTANT_PARTITION, TabNetwork } from './tab-network.js';
 import { TabPage } from './tab-page.js';
+import { UsedSites, type UsedSitesStore } from './used-sites.js';
 
 /** So many tabs of the Assistant's stay open that the owner did not use himself. */
 const KEPT = 3;
-const OWNER_INPUT = new Set(['mouseDown', 'rawKeyDown', 'keyDown', 'touchStart']);
+const KEYS = new Set(['rawKeyDown', 'keyDown']);
+const OWNER_INPUT = new Set(['mouseDown', 'touchStart', ...KEYS]);
 
 export interface AssistantTabsPorts {
   /** Makes the page and its tab in the window; undefined without a window. */
@@ -40,12 +42,15 @@ export class AssistantTabs implements WebTabReader, TabStore {
   readonly partition = ASSISTANT_PARTITION;
   private readonly tabs = new Map<BrowserTabId, Tab>();
   private readonly network: TabNetwork;
+  private readonly sites: UsedSites;
 
   constructor(
     check: SitesCheck,
     private readonly ports: AssistantTabsPorts,
+    kept: UsedSitesStore,
   ) {
     this.network = new TabNetwork(check, () => this.gateDied());
+    this.sites = new UsedSites(kept, (address) => this.network.cookiesOf(address));
   }
 
   // -- the tabs' store ---------------------------------------------------------
@@ -63,6 +68,9 @@ export class AssistantTabs implements WebTabReader, TabStore {
     contents.on('input-event', (_event, { type }) => {
       if (OWNER_INPUT.has(type)) {
         this.used(tab);
+      }
+      if (KEYS.has(type)) {
+        void this.sites.used(contents.getURL(), null);
       }
     });
   }
@@ -98,7 +106,13 @@ export class AssistantTabs implements WebTabReader, TabStore {
     if (tab === undefined || tab.reading !== null) {
       return { kind: 'no-tab' };
     }
-    const reading = new Reading(tab.page, order, { state: (state) => this.ports.state(tab.id, state), free: () => this.ports.free(tab.id) });
+    const reading = new Reading(tab.page, order, {
+      state: (state) => this.ports.state(tab.id, state),
+      free: () => this.ports.free(tab.id),
+      mustAsk: (address) => this.sites.mustAsk(order.chat, address),
+      allow: (address) => this.sites.allow(order.chat, address),
+      used: (address) => this.sites.used(address, order.chat),
+    });
     const cancel = (): void => reading.end('cancelled');
     tab.reading = reading;
     tab.chat = order.chat;
@@ -130,6 +144,7 @@ export class AssistantTabs implements WebTabReader, TabStore {
     }
     await this.network.close();
     await this.network.clear();
+    await this.sites.clear();
   }
 
   // -- the toolbar -------------------------------------------------------------

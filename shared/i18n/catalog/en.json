@@ -1675,6 +1675,7 @@
   "conversation.step.page.refused": "refuses the page",
   "conversation.step.page.taken": "waits while you use it",
   "conversation.step.page.asked": "needs you",
+  "conversation.step.page.signed_in": "asks whether it may use it",
   "conversation.step.page.skipped": "left out",
   "conversation.step.page.stopped": "stopped",
   "conversation.step.page.closed": "tab closed",

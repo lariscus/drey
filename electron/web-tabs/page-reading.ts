@@ -124,7 +124,7 @@ export class PageReading {
     }
     const text = body.startsWith('# ') || title === '' ? body : `# ${title}\n\n${body}`;
     tell({ ...where, title, state: 'read', at, lines: text.split('\n').filter((line) => line.trim() !== '').length });
-    return capText(text, maxChars);
+    return `Read in a tab: ${where.address}\n\n${capText(text, maxChars)}`; // it can have led elsewhere than the model asked
   }
 }
 

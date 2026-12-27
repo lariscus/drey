@@ -26,7 +26,11 @@ describe('needOf', () => {
   it('knows a sign-in, but not the small one beside a whole page', () => {
     expect(needOf({ ...PAGE, text: 120, password: true })).toBe('sign-in');
     expect(needOf({ ...PAGE, password: true })).toBeNull();
-    expect(needOf({ ...PAGE, status: 401 })).toBe('sign-in');
+    expect(needOf({ ...PAGE, text: 120, status: 401, password: true })).toBe('sign-in');
+  });
+
+  it('promises no sign-in where the site wants a window of the browser for it, which Drey does not have', () => {
+    expect(needOf({ ...PAGE, text: 12, status: 401 })).toBe('refused');
   });
 
   it('knows a refusal by the server', () => {

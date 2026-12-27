@@ -168,6 +168,34 @@ describe('NetworkGate: a page cannot use it up', () => {
   });
 });
 
+/** What the browser gets when a site answers with these bytes. */
+async function answered(bytes: string): Promise<string> {
+  const port = await listen(createServer((socket) => socket.on('error', () => undefined).once('data', () => socket.write(bytes, 'latin1'))));
+  const { gate: made, key } = await gate();
+  return said(made.port, `GET http://ferries.example:${port}/ HTTP/1.1\r\nHost: x\r\n${key}\r\n`, '\r\n\r\n');
+}
+
+describe('NetworkGate: what a site answers', () => {
+  it.each([
+    ['no status', '000 x'],
+    ['a status below all', '099 x'],
+    ['a status above all', '700 x'],
+    ['another protocol', '101 Switching\r\nUpgrade: x\r\nConnection: Upgrade'],
+    ['a question of a proxy', '407 x\r\nProxy-Authenticate: Basic realm="web"'],
+    ['the head of one with a page', '200 ok\r\nProxy-Authenticate: Basic realm="web"'],
+  ])('turns %s into its own refusal', async (_name, head) => {
+    const answer = await answered(`HTTP/1.1 ${head}\r\nContent-Length: 0\r\n\r\n`);
+    expect(answer).toMatch(/^HTTP\/1\.1 502 /);
+    expect(answer).not.toMatch(/proxy-authenticate|upgrade: x/i);
+  });
+
+  it('passes on no words of the site beside the status, and survives characters that no head may have', async () => {
+    const answer = await answered('HTTP/1.1 200 a\x01b\r\nContent-Length: 0\r\n\r\n');
+    expect(answer).not.toContain('\x01');
+    expect(await answered('HTTP/1.1 404 Look at this\r\nContent-Length: 0\r\n\r\n')).toMatch(/^HTTP\/1\.1 404 Not Found/);
+  });
+});
+
 describe('NetworkGate: its end', () => {
   it('takes every open connection with it, and says that it died', async () => {
     const port = await listen(createServer((socket) => socket.on('error', () => undefined)));

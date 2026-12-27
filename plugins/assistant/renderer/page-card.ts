@@ -17,6 +17,7 @@ const WORDS: Readonly<Record<WebTabNeedKind, MessageKey>> = {
   refused: 'assistant.page.refused',
   taken: 'assistant.page.taken',
   asked: 'assistant.page.asked',
+  'signed-in': 'assistant.page.signed_in',
 };
 
 /** The card under the running turn's steps while a page waits; at most one does. */
@@ -36,7 +37,7 @@ export function pageCardRenderer(api: Pick<DreyPluginApi, 'i18n' | 'backend'>, t
     const box = el('div', 'target-card target-card-rich page-needs-you');
     box.dataset['cardId'] = card.id;
     const title = el('div', 'target-card-title');
-    title.append(el('b', '', t('assistant.page.title')), el('span', 'page-needs-you-site', site));
+    title.append(el('b', '', t(kind === 'signed-in' ? 'assistant.page.may_use' : 'assistant.page.title')), el('span', 'page-needs-you-site', site));
     const actions = el('div', 'target-card-actions');
     const buttons = (['skip', 'continue'] as const).map((answer) => {
       const primary = answer === 'continue' ? ' primary' : '';

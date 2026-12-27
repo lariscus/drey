@@ -6,11 +6,12 @@
  * Under it lies a second check, on every request Chromium tells of: it stops a request before it leaves the page, and
  * names the reason, which the gate cannot.
  */
-import { app, net, session, type Session } from 'electron';
+import { app, net, session, type Session, type WebContents } from 'electron';
 import type { ClosedReason, SitesCheck } from '../../../../shared/plugin-api/web-tabs.js';
 import { acceptLanguagesOf } from '../accept-languages.js';
 import { isAllowedInside } from '../allowed-address.js';
 import { NetworkGate } from './network-gate.js';
+import type { SiteCookie } from './used-sites.js';
 
 /** Cookies and storage of the Assistant's tabs, apart from the owner's own (`persist:webtab`) and from Drey's. */
 export const ASSISTANT_PARTITION = 'persist:assistant-tabs';
@@ -93,6 +94,11 @@ export class TabNetwork {
     return !/^\s*DIRECT/i.test(way);
   }
 
+  /** The cookies a page of this address would get. */
+  cookiesOf(address: string): Promise<readonly SiteCookie[]> {
+    return this.store.cookies.get({ url: address });
+  }
+
   /** Every sign-in and everything else a site left here. */
   async clear(): Promise<void> {
     await this.store.clearData();
@@ -118,6 +124,13 @@ export class TabNetwork {
     store.setPermissionRequestHandler((_page, _permission, answer) => answer(false));
     store.setPermissionCheckHandler(() => false);
     store.on('will-download', (event) => event.preventDefault());
+    // A certificate names its owner. Unasked, Electron would send the first one there is. A worker's request has no page.
+    app.on('select-client-certificate', (event, page: WebContents | null, _url, _list, answer) => {
+      if (page === null || page.session === store) {
+        event.preventDefault();
+        answer();
+      }
+    });
     store.webRequest.onBeforeRequest((request, answer) => {
       void this.mayAsk(request.url).then(
         (may) => answer({ cancel: !may }),

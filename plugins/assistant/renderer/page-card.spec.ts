@@ -14,6 +14,13 @@ describe('the card of a page that needs him', () => {
     expect([cards(waiting), cards(waiting, 'done'), cards({ ...waiting, state: 'opened' }), cards()]).toEqual([1, 0, 0, 0]);
   });
 
+  it('asks with its own title where he may be signed in', () => {
+    const api = { i18n: { t: (key: string) => (strings as Record<string, string>)[key] } } as unknown as DreyPluginApi;
+    const [card] = liveCards({ id: 'a#t1', tools: [tool({ ...waiting, need: { id: 'n1', kind: 'signed-in' } })] });
+    const text = pageCardRenderer(api, []).draw(card!, {} as ConversationCardContext).node.textContent;
+    expect(text).toMatch(/^May the Assistant use this site\?ferries\.example.*may be signed in there/);
+  });
+
   it('hands his press to the main side once', () => {
     const invoke = vi.fn(async () => true);
     const api = { backend: { invoke }, i18n: { t: (key: string) => (strings as Record<string, string>)[key] } } as unknown as DreyPluginApi;

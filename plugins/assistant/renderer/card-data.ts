@@ -68,7 +68,7 @@ const isQuestion = (value: unknown): value is ChatQuestionMeta =>
   isObject(value) && isString(value['q']) && isStrings(value['options']) && (value['recommended'] === undefined || isIndex(value['recommended']));
 const isAnswer = (value: unknown): value is ChatAnswerMeta =>
   isObject(value) && isString(value['q']) && Array.isArray(value['ticks']) && value['ticks'].every(isIndex) && (value['own'] === undefined || isString(value['own']));
-const NEEDS = new Set(['check', 'sign-in', 'refused', 'taken', 'asked']);
+const NEEDS = new Set(['check', 'sign-in', 'refused', 'taken', 'asked', 'signed-in']);
 const CARD_STATES = new Set(['open', 'answered', 'closed']);
 
 /** Each renderer's check: the data as its shape, or null where it is not. */

@@ -27,9 +27,10 @@ export type SitesCheck = (address: string) => Promise<SiteRuling>;
 
 /**
  * Why a page waits for the owner: it asks whether he is a person, it asks him to sign in, the site refused it, he used
- * the page himself, or the model says that it cannot go on.
+ * the page himself, the model says that it cannot go on, or he may be signed in there and has not said yet that this
+ * conversation may use that.
  */
-export type WebTabNeedKind = 'check' | 'sign-in' | 'refused' | 'taken' | 'asked';
+export type WebTabNeedKind = 'check' | 'sign-in' | 'refused' | 'taken' | 'asked' | 'signed-in';
 
 export interface WebTabNeed {
   readonly id: string;

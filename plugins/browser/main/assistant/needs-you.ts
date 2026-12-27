@@ -24,14 +24,17 @@ const CHECKS: readonly RegExp[] = [
   /^https:\/\/([\w-]+\.)*awswaf\.com\//,
 ];
 
-/** The site does not hand the page to whoever asks like this. 401 asks for a sign-in. */
-const REFUSED = new Set([403, 429]);
+/**
+ * The site does not hand the page to whoever asks like this. With 401 and no field for a password it wants a window of
+ * the browser for the sign-in, and Drey has none.
+ */
+const REFUSED = new Set([401, 403, 429]);
 
-export function needOf({ status, frames, text, password }: PageFacts): Exclude<WebTabNeedKind, 'taken' | 'asked'> | null {
+export function needOf({ status, frames, text, password }: PageFacts): Exclude<WebTabNeedKind, 'taken' | 'asked' | 'signed-in'> | null {
   if (text < LITTLE && frames.some((address) => CHECKS.some((check) => check.test(address)))) {
     return 'check';
   }
-  if ((password && text < LITTLE) || status === 401) {
+  if (password && (text < LITTLE || status === 401)) {
     return 'sign-in';
   }
   return REFUSED.has(status) ? 'refused' : null;
