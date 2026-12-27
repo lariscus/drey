@@ -801,7 +801,8 @@ icon in the right dock.
 
 You can give it a **name** in Settings → Assistant → *Name*. It stands in chats and
 comments, and the Assistant answers to it. Comments it signed with another name
-remain its own. If a plugin has set the name, the field is grey and says so.
+remain its own. If a plugin has set the name, the field is grey and says so. In a note,
+`!` and this name mark an [errand](#errands).
 
 ### Asking
 
@@ -826,7 +827,7 @@ line.
   a local or OpenAI-compatible server a level is sent only once you pick one.
 - **The microphone** starts Windows voice typing (`Win+H`). Your Windows
   settings decide where the speech is recognized. The button exists on Windows
-  only.
+  only. With the plugin Voice, Drey can [listen itself](#dictating).
 
 While the answer is written, the send button becomes **Stop**; `Esc` in the
 field does the same. What you type and send meanwhile waits for its turn.
@@ -895,6 +896,22 @@ of a task, and your [tags](#manage-tags) with the letters you chose. So you can
 ask *How do I link a note?*, or *Tag this note*. A model that cannot use tools gets the open note
 and what you attach as text, and sees nothing else.
 
+It reads the text of a **PDF** too: one that lies in an open folder, one you attach with
+the paperclip or `@`, and one behind a web address when the globe is on. A long PDF is
+read part by part, and the line of the step says which pages were read, for example
+*paper.pdf · pages 1 to 6*. What was filled into a form is read with it. Five things it cannot do:
+
+- see the pictures and drawings in a PDF. A scan has no text, only pictures of pages, and the
+  Assistant then says so;
+- read some Japanese, Chinese and Korean PDFs, whose characters Drey has no table for. The
+  Assistant says that too;
+- open a PDF with a password, or one larger than 50 MB (25 MB from the web);
+- search inside PDFs. It finds one by its name, or you name it;
+- change a PDF.
+
+A PDF that is only open in a tab does not go along by itself: attach it. A model that cannot
+use tools cannot read a PDF; Drey then says that it left the file out.
+
 ### Changes you ask for {#changes}
 
 Ask for a change, and the Assistant writes it into your note. You go on with the
@@ -909,7 +926,7 @@ above the note says how many places changed:
   one where little of it stayed. In a table each row stands for itself; a table
   that was rebuilt or sorted stands as a whole, old above new.
 - The button beside a place undoes that place alone.
-- The arrows go from place to place.
+- The arrows go from place to place. In a very narrow window they are left out.
 - **Undo** above the note puts the text before back. What you typed since stays.
   If you wrote in the same place, Drey shows both texts and asks which one to
   keep.
@@ -964,7 +981,43 @@ stands in the chat after all, use *Save as note*, or say *put it into a note*.
 
 Some changes are asked first: when *Notes* is set to *Read only*, when the
 conversation has read a private folder and the note lies outside it, and after
-[text from others](#access).
+[text from others](#access). The result of an [errand](#errands) you started is not asked again.
+
+### Errands in a note {#errands}
+
+You can leave a task for the Assistant right where you need the result. Write `!assistant`
+and what it should do, at the start of a line or in the middle of it:
+
+```markdown
+- Ferry: !assistant add the departures after noon on 3 July
+- We leave at the start of the holidays (!assistant add the dates), by train.
+```
+
+The name you gave the Assistant works as well, without its spaces. Drey tints the
+name, puts a start button beside the line, and counts the errands above the note.
+
+**Nothing starts by itself.** Click the button beside the line, or click the count: the
+menu shows each errand in full, and **Start all** does them one after the other. **Stop**
+in the chat also ends those that still wait. The
+result then takes the place of the errand, the words before and after it stay, and the
+change is marked with *Undo* like [any other](#changes). What came from the web carries a
+link to its page. The chat shows how it went.
+
+If the Assistant is not sure, or cannot look something up, the errand stays and the chat
+says what is missing. If only the web was switched off, the chat has the button **Turn on
+Web and ask again**.
+
+An errand writes only at its own place. If it asks for a change elsewhere, that change
+waits as a [proposal](#suggestions), and you are asked before a new note is made. It never
+moves or deletes anything. It uses [your skills](#your-skills) like any question.
+
+- In code, in a quote and in the note's header, `!assistant` is plain text. Elsewhere write
+  `\!assistant` for that.
+- If the line changed since you looked at it, nothing starts, and Drey shows you the line.
+- In a folder marked as [text from others](#access), Drey shows the whole line and asks
+  before it starts, and there is no *Start all*.
+- With *Notes* set to [Read only](#11-tools-and-mcp), Drey asks before it writes the result.
+- An errand starts only in a saved note. A model that cannot use tools cannot do errands.
 
 ### Changes the Assistant proposes {#suggestions}
 
@@ -1107,7 +1160,11 @@ A deletion is always asked, and the file goes to the recycle bin.
 
 **Tasks** lets the Assistant answer questions about your tasks. **Templates**
 lets it read and write templates. **Tool rounds per question** limits how often
-it may look something up before it must answer.
+it may look something up or change something before it must answer: 50 times, or up to 200.
+When they are used up, it answers with what it has, and **Continue** stands under the
+answer. It goes on from there with as many rounds again. The same button stands there
+when the context window you entered for the model is nearly full, and when the model
+fails after it has already used tools; then the error stands beside it.
 
 ### Web search
 
@@ -1423,7 +1480,7 @@ addresses.
   its source.
 - **Text in pictures**: right-click a picture → *Recognize text*. This needs a
   connected model that can read pictures; the picture is sent to that model.
-- **PDFs** open in a tab.
+- **PDFs** open in a tab. The Assistant can [read their text](#what-the-assistant-can-read).
 - **Office files** open in their own program; see
   [Files from outside](#files-from-outside).
 
@@ -1763,8 +1820,10 @@ Below the list are the settings of *Architecture*, *Diagrams*, *Git* and *Tasks*
 
 ### Voice {#settings-voice}
 
-This page sets up [reading aloud](#voice). Press *Install* beside German, English or both,
-one after the other. Drey fetches the speech program Pocket TTS and the voice
+The page is there while the plugin *Voice* is on.
+
+**Reading aloud.** Press *Install* beside German, English or both, one after the
+other. Drey fetches the speech program Pocket TTS and the voice
 from github.com and huggingface.co, checks every file and speaks a sentence. The
 line of the language says how much is fetched and how far it is. You can close
 the page meanwhile.
@@ -1786,6 +1845,36 @@ the model, its tokenizer, its `.yaml` description (in the folder or beside it) a
 at least one voice, a `.safetensors` file. *Use own files for* says which answers
 they read. Drey changes nothing in these folders. If something is missing or does
 not fit, the page says what.
+
+**Speech recognition.** Press *Install* under *Listening*. Drey fetches 485 MB from
+registry.npmjs.org and github.com, checks and unpacks them, and starts the
+recognition once. It takes 707 MB on the disk. *Cancel*, *Continue*, *Discard* and
+*Remove* work as for a voice. *Spoken language* is *Automatic*; if words come out
+in the wrong language, choose German or English.
+
+### Dictating {#dictating}
+
+The **Voice** plugin can also write down what you say, in German or English, on
+your computer. Once the speech recognition is [installed](#settings-voice), the microphone
+in the message field is Drey's:
+
+- Press it and wait for *Listening…*. The first time that takes a few seconds.
+  A blue edge, a blue microphone and moving bars say that the microphone is on.
+- Your words appear where the caret stood while you speak. Nothing is sent by
+  itself.
+- Press the microphone again, press `Esc`, or type: the microphone goes off and
+  the last words still arrive. `Enter` sends the message with the last word.
+- The microphone also goes off after 60 seconds without a word, when you open
+  another chat or close the chat, minimize the window or lock the computer.
+- A grey microphone says why it cannot listen: point at it. A press tries again.
+- While you dictate, no answer is read aloud.
+- The command *Dictate into the chat, or stop dictating* does the same from
+  anywhere in the window; you can give it a key.
+
+The sound stays on your computer and is not saved. The words are like typed ones:
+until you send them they are kept as a draft, and with a model on the web they go
+there when you send them. While it listens, and for five minutes after, the
+recognition takes about 1 GB of memory.
 
 ### About and updates {#settings-about}
 

@@ -32,6 +32,7 @@ import {
 } from './ask-prompts';
 import { conceptArchitect } from '../shared/concept-architect';
 import { NOTE_PLAIN_WRITING_RULE, noteVoice, type NoteReview } from './note-voice';
+import { ERRAND_TOOL_LINES, errandRole } from './errand-turn';
 import { guideLayer } from './guide-layer';
 import { SKILL_OPEN_ROLE } from './skill-role';
 import { skillLayer } from './turn-skills';
@@ -101,8 +102,9 @@ export interface PromptTools {
  * follow: no review rule and no tool line for opening a thread on a reply.
  * `review` (req-698, D11): a fresh review pass from *Review* — its own role, only the tools that read the
  * document and open a thread, and no architect's layer (the pass's profile is its point of view).
+ * `errand` (ADR-0176): he pressed a line of the note; the turn does that one thing (`errand-turn.ts`).
  */
-export type PromptAction = 'ask' | 'reply' | 'review';
+export type PromptAction = 'ask' | 'reply' | 'review' | 'errand';
 
 export interface SystemPromptInput {
   mode: PromptMode;
@@ -144,6 +146,9 @@ function role(input: SystemPromptInput): string {
   }
   if (input.action === 'review') {
     return REVIEW_SYSTEM;
+  }
+  if (input.action === 'errand' && document !== undefined) {
+    return errandRole(document.path);
   }
   if (document === undefined) {
     return writesVault(input) ? ASK_WRITES_SYSTEM : ASK_SYSTEM;
@@ -246,6 +251,9 @@ function vaultLines(input: SystemPromptInput, vault: NonNullable<PromptTools['va
   const lines = [
     '- vault_list, vault_search, vault_read: look through the vault: list what exists, search for exact words (also inside one file), read a file or part of one. Search first, then read what you found before you answer. A file the message only names is not in the message: read it before you say anything about it.',
   ];
+  if (input.action === 'errand') {
+    return [...lines, ...ERRAND_TOOL_LINES];
+  }
   if (vault.write === 'off') {
     lines.push(
       input.document !== undefined
@@ -283,7 +291,7 @@ function hasComments(input: SystemPromptInput): boolean {
 
 /** req-835: which review rule a composer turn carries: suggestions where vault_propose is attached, else comments. */
 function noteReview(input: SystemPromptInput, withTools: boolean): NoteReview {
-  if (!withTools || !hasComments(input) || input.action === 'reply' || input.action === 'review') {
+  if (!withTools || !hasComments(input) || (input.action ?? 'ask') !== 'ask') {
     return 'off';
   }
   const canEdit = input.document !== undefined || writesVault(input);
@@ -326,7 +334,7 @@ function toolList(input: SystemPromptInput): string {
   }
   if (tools.review === true) {
     lines.push(REVIEW_TOOLS_LINE);
-  } else if (hasComments(input)) {
+  } else if (hasComments(input) && input.action !== 'errand') {
     lines.push(input.action === 'reply' ? REPLY_COMMENT_LINE : COMMENT_LINE);
   }
   if (tools.tasks === true) {

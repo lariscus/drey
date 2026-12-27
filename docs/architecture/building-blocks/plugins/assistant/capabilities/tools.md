@@ -32,12 +32,13 @@ Notes, web pages and comments are texts that others may have written. One of the
 | Code: `repo_list`, `repo_grep`, `repo_read`, `git_log` | read the repositories of the workspace | the workspace has one. They can only read |
 | Web: `web_search`, `web_fetch`, and tools of servers you have connected, named `mcp__` with the server's name | everything outside | you have switched them on in Settings **and** the **Web** button is on for this question |
 | `question` | puts a question to you as a card with answers to tick | in the chat panel |
+| `errand_write` | puts the result of an [errand](../../../../capabilities/errands.md) in place of its marker, once | only in the turn of an errand you started |
 | `file_report` | hands over a finished [report](#reports), which becomes a note where you say | in the chat panel with a vault, while Settings allow writing |
 | `needs_web` | says that an answer lacks the web. It searches nothing: it only makes the window show a button under the answer, and only your press turns the web on | in the chat panel, while the web cannot be searched and no private note was read |
 | `propose_view` | proposes an arrangement of panels as a card | in the chat panel |
 | `build` | hands a note or an order to Crew | in the chat panel, while somebody takes orders. Crew says whether it does (`editor.takesOrders`); another conversation in the panel, such as Blender's, does not count |
 | `crew_request` | tells you in a fixed sentence where tickets are made | in the chat panel, while Crew is there. The sentence is Crew's (`editor.workAnswer`); without Crew the model hears nothing of tickets |
-| `owner_skill_read` | reads the text of one of your [skills](#skills) in use, three at most for one answer | in the chat panel, while a skill is in use |
+| `owner_skill_read` | reads the text of one of your [skills](#skills) in use, three at most for one answer | in the chat panel and in an errand, while a skill is in use |
 | `skill_draft` | makes the draft of a new skill and opens it | in the chat panel, unless writing is switched off |
 | `guide_read` | reads a [guide](#guides): how the owner writes tags, how a task looks, what Drey is, a chapter of the manual | in the chat panel and in an answer to a comment |
 | Pia's own: her journal, a proposal for her memory | see Crew's own document | Crew offers her |
@@ -47,6 +48,8 @@ Other plugins can add groups of tools (`ConversationTools`). None of the plugins
 **A reply and a review get less.** When you answer in a comment, the model can answer in that thread but cannot open new ones. In a review it reads, comments and suggests. It cannot create, move or delete a file or settle someone else's comment. Neither of them gets tasks, templates, `question`, `file_report`, `needs_web`, `propose_view`, `build`, `crew_request` or the web.
 
 Both reach one note only: `ChatEngine` hands over that note and an empty list of vaults, and the host then opens no other vault, whatever the workspace allows. A reply can read the guides, because you may ask there for a tag or a task; a review cannot. They get no repository and nothing of Pia's journal or memory (`chat-engine-one-note.spec.ts`, `one-note-call.spec.ts`).
+
+**An errand gets less too.** It reads notes, code and your skills in use, searches the web if the **Web** button is on, and writes at its one place. A change anywhere else waits as a suggestion, a new note is asked. It gets nothing that moves, deletes or comments, no templates, no cards, no connected servers and nothing of Crew.
 
 **A model that cannot use tools gets none.** That is Claude Code, and a server that has just refused them. It can still [change the note you attached](providers.md#how-a-model-without-tools-changes-a-note).
 
@@ -183,7 +186,7 @@ sequenceDiagram
 4. **A change is written, suggested or asked**, see below.
 5. **The result goes back** to the model, at most 20,000 characters of it, and the next round begins.
 
-The rounds are limited: 12, unless you set another number in Settings. After the last one the model is asked once more, without tools, to answer with what it has.
+The rounds are limited: 50, unless you set another number in Settings. After the last one the model is asked once more, without tools, to answer with what it has. The same happens before the model's context window is full, where it is known: from your entry in Settings, or for Anthropic's models (`LoopRoom`). The chat note keeps that the rounds were used up, or that the model failed after a tool had run (`brokeOff`), and **Continue** stands under the last answer. It sends a new question that tells the model to go on, with a budget of its own and all checks of a new turn.
 
 ### When you are asked
 
@@ -213,7 +216,7 @@ What the model has read, it can write somewhere else. So a bound chat gets less,
 
 ### After it has read text from others
 
-A web page, a foreign server's answer or a file in a folder you marked can contain instructions. From the next call on, for the rest of the chat, every change is asked, templates and answers written into a comment thread included, and so is an order to Crew (`build`), which you see as a whole. A suggestion is not, because it waits for you anyway. The web and the servers stay open. [Text from others](../../../../capabilities/text-from-others.md) explains it.
+A web page, a foreign server's answer or a file in a folder you marked can contain instructions. From the next call on, for the rest of the chat, every change except the result of an [errand](../../../../capabilities/errands.md) at its own place is asked, templates and answers written into a comment thread included, and so is an order to Crew (`build`), which you see as a whole. A suggestion is not, because it waits for you anyway. The web and the servers stay open. [Text from others](../../../../capabilities/text-from-others.md) explains it.
 
 ## Rules for changes
 

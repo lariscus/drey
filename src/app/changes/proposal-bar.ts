@@ -25,13 +25,16 @@ const TIGHT_PX = 640;
 export class ProposalBar {
   readonly vaultId = input.required<string | null>();
   readonly path = input.required<string>();
+  /** What a plugin's menus take of the head, in px. */
+  readonly taken = input(0);
 
   private readonly proposals = inject(ProposalsService);
   private readonly changes = inject(ChangesService);
   private readonly i18n = inject(I18nService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  private readonly room = signal(Number.POSITIVE_INFINITY);
+  private readonly width = signal(Number.POSITIVE_INFINITY);
+  private readonly room = computed(() => this.width() - this.taken());
   private readonly key = computed(() => (this.path() === '' ? null : docKey(this.vaultId(), this.path())));
   private readonly beside = computed(() => this.changes.of(this.key()) !== null);
   protected readonly waiting = computed(() => this.proposals.of(this.key()));
@@ -56,7 +59,7 @@ export class ProposalBar {
       if (row === null || typeof ResizeObserver === 'undefined') {
         return;
       }
-      const observer = new ResizeObserver(() => this.room.set(row.clientWidth));
+      const observer = new ResizeObserver(() => this.width.set(row.clientWidth));
       observer.observe(row);
       destroyRef.onDestroy(() => observer.disconnect());
     });

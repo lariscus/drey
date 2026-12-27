@@ -93,7 +93,7 @@ flowchart LR
     MP["Model connections: local server, hosted API, CLI model"]
     XT["External tool servers and web"]
     GH["Update source (GitHub Releases)"]
-    VS["Voice sources (GitHub, Hugging Face)"]
+    VS["Voice sources (GitHub, Hugging Face, npm registry)"]
     OS["Operating system and other programs"]
     OW -->|writes, searches, asks| D
     PA -->|plugin packages| D
@@ -120,7 +120,7 @@ Dashed lines exist only after the owner switched the feature on or pressed for i
 | Model connections | Chat requests with tool calls, streamed answers, a model list where offered | Drey starts, when a turn or a check runs | [LlmClient](../../electron/llm/llm-client.ts) |
 | External tool servers and web | Tool calls a model makes, fetched pages, search queries | Drey starts, per question and with confirmation | [ADR-0063](../09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md) |
 | Update source | A version check; on the owner's word a download | Drey starts the check | [ADR-0074](../09_architecture_decisions/0074-github-releases-auto-update.md) |
-| Voice sources | The speech program and its voices, from a fixed list | The owner presses *Install* | [ADR-0178](../09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md) |
+| Voice sources | The speech program, its voices and the speech recognition, from fixed lists | The owner presses *Install* | [ADR-0178](../09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md) |
 | Operating system and other programs | Files handed to Drey, documents handed back to their own program, the trash, dictation | Either side | [ADR-0066](../09_architecture_decisions/0066-office-documents-open-in-their-own-program.md) |
 
 Crew is delivered on its own and has its own document. Drey Service is Drey's own background process, and Crew runs in it as a part (chapter 7). The plugins delivered with Drey are not neighbours: they are building blocks (chapter 5). Their own neighbours (git, Blender, the shells they start) are reached through them and appear here as the operating system and other programs. What Crew takes from the core is explained in its own document.
@@ -265,7 +265,7 @@ Each paragraph says what a block is responsible for and what stays outside. The 
 
 **[Plugins](building-blocks/plugins/README.md).** Every feature of Drey that is neither core nor Crew. The owner can switch each of them off; Terminal, Blender and Voice are off until the owner switches them on.
 
-- **What they are.** Views over notes (tags, tasks, backlinks, outline, templates), tabs for files (diagrams, browser, 3D models), tools (Git, terminal, OCR, architecture of a project, Blender, Blender for the crew), the Assistant, which answers in chats, and Voice, which reads answers aloud.
+- **What they are.** Views over notes (tags, tasks, backlinks, outline, templates), tabs for files (diagrams, browser, 3D models), tools (Git, terminal, OCR, architecture of a project, Blender, Blender for the crew), the Assistant, which answers in chats, and Voice, which reads answers aloud and writes down what the owner says.
 - **What they offer.** Panels, kinds of tabs, commands, reactions to a save, settings pages and answers in a chat, all registered through the SDK. They may also offer tools for a model or for the MCP server.
 - **What the core gives them.** A context of their own with access to notes, models, settings and the channel between their two parts. Notes written through it pass the guarded writer. A plugin that throws while it starts is set aside, and the rest keeps running.
 - **What they must do.** They import nothing from the code of the window or the main process, and no other plugin. Shared code, `libs/` and `packages/` are allowed (INV-SYS-04). They call `judgeRead` for note text they put into a prompt themselves (INV-SYS-05). They look after their own data and processes.
@@ -304,6 +304,7 @@ This map leads from what the owner can do to the page that explains it and to th
 | **Workspaces and files** | | |
 | Work with several folders and repositories as one workspace | [`WorkspaceManager`](building-blocks/vault-layer/README.md#workspacemanager-workspaces) | Vault layer, Shell |
 | Mark a folder as private | [Private folders](capabilities/private-folders.md) | Read point |
+| Have a task done that stands in a note | [Errands](capabilities/errands.md) | Plugins (Assistant), Vault toolset, Shell |
 | Be asked before a change after foreign text was read | [Text from others](capabilities/text-from-others.md) | Vault toolset, Plugins (Assistant), MCP server |
 | Open a file from outside the vaults | [`ExternalFileGate`](building-blocks/vault-layer/README.md#externalfilegate-files-outside-vaults) | Vault layer |
 | Commit, pull, merge | [Git](building-blocks/plugins/git/README.md) | Plugins |
@@ -482,11 +483,11 @@ The window process, with the Shell and the parts of plugins that run in it, has 
 
 A cloned vault holds a note with raw HTML, or a model's answer contains a script. If the window could read files or open connections, that content could read the owner's other notes or send them away. Checking in each feature would leave the next feature as the hole.
 
-The window is sandboxed with context isolation and without Node. Its page runs under a content policy that allows scripts only from the app's bundle and plugin directories, no inline script, and no network connection from a script. A page of its own that a plugin shows in a frame, such as the diagram editor, is served with a policy that keeps every load inside the plugin's folder. Raw HTML in notes passes an allowlist sanitizer. One script exposes `window.dreyApi`, whose shape is [`shared/ipc-api.ts`](../../shared/ipc-api.ts); plugins share two fixed channels, and lint forbids Node imports in the window part of a plugin ([ADR-0001](../09_architecture_decisions/0001-electron-process-split-contextbridge.md)). The slip of quick capture is a second window under the same rules, with less: a page, a bridge and an origin of its own, and only the few calls it needs ([The calendar and daily notes](capabilities/daily-notes.md#quick-capture)).
+The window is sandboxed with context isolation and without Node. Its page runs under a content policy that allows scripts only from the app's bundle and plugin directories, no inline script, and no network connection from a script. A page of its own that a plugin shows in a frame, such as the diagram editor, is served with a policy that keeps every load inside the plugin's folder. Raw HTML in notes passes an allowlist sanitizer. One script exposes `window.dreyApi`, whose shape is [`shared/ipc-api.ts`](../../shared/ipc-api.ts); plugins share two fixed channels, and lint forbids Node imports in the window part of a plugin ([ADR-0001](../09_architecture_decisions/0001-electron-process-split-contextbridge.md)). The slip of quick capture is a second window under the same rules, with less: a page, a bridge and an origin of its own, and only the few calls it needs ([The calendar and daily notes](capabilities/daily-notes.md#quick-capture)). Its pages get few of Chromium's permissions: the clipboard, notices, full screen, and the microphone for the main window's own page while somebody dictates; the rest is refused. The window of Drey Service gets none.
 
 **Today:** The policy lets the window request remote images (chapter 11, row 2).
 
-Verified by: [content-security-policy.spec.ts](../../electron/content-security-policy.spec.ts) (scripts only from the bundle and plugin directories, no inline scripts, everything unnamed denied; a plugin's page names no address outside the plugin). The sandbox flags are set in [main-window.ts](../../electron/main-window.ts) and have no test of their own.
+Verified by: [content-security-policy.spec.ts](../../electron/content-security-policy.spec.ts) (scripts only from the bundle and plugin directories, no inline scripts, everything unnamed denied; a plugin's page names no address outside the plugin); [page-permissions.spec.ts](../../electron/page-permissions.spec.ts) (which page gets which permission, and that the window of Drey Service gets none). The sandbox flags are set in [main-window.ts](../../electron/main-window.ts) and have no test of their own.
 
 #### INV-SYS-04 The core and the plugins meet only in registries and the SDK
 
@@ -579,6 +580,7 @@ Only decisions in force, grouped by topic. An ADR is closed: a new decision gets
 - [ADR-0023](../09_architecture_decisions/0023-windows-packaging-electron-builder.md): Windows packaging.
 - [ADR-0074](../09_architecture_decisions/0074-github-releases-auto-update.md): updates from GitHub Releases. Drey looks by itself, and asks before it downloads or installs.
 - [ADR-0178](../09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md): the speech program and its voices from a fixed list, on a press.
+- [ADR-0182](../09_architecture_decisions/0182-drey-listens-with-a-recognition-program-of-its-own.md): the speech recognition in a process of its own, the microphone only while somebody dictates.
 
 **Notes and workspace**
 - [ADR-0017](../09_architecture_decisions/0017-tags-as-labels-and-section-index.md): topics are inline tags over a rebuildable index.
@@ -693,6 +695,7 @@ Rows 1 to 8 are ordered by severity; rows 9 to 14 are medium.
     - [From Enter to the answer](capabilities/conversations/from-enter-to-the-answer.md)
     - [What the model remembers](capabilities/conversations/what-the-model-remembers.md)
     - [Where a chat is stored](capabilities/conversations/where-a-chat-is-stored.md)
+  - [Errands](capabilities/errands.md)
   - [Links between notes](capabilities/links.md)
     - [Following a link](capabilities/links/following-a-link.md)
     - [Moves by the Assistant, Pia and workers](capabilities/links/moves-by-helpers.md)

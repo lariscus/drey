@@ -130,6 +130,7 @@ api.conversations.registerCardRenderer({
 | `registerMentionSource` | rows for `@`, each with the attachment it adds |
 | `registerComposerChip` | a switch in the tool row; `state` answers null where it does not apply |
 | `registerStrip` | a line above whatever conversation is on screen; with the place `'composer'` a button in its tool row, beside the microphone |
+| `registerDictation` | your own speech recognition behind the microphone of the message field, as long as `ready()` says so; the base draws the state and writes the words |
 | `registerComposerParts` | note, selection and attachments for a conversation that has none and sets `guestParts` |
 
 **The answer on screen.** A strip gets a `ConversationScreen`. Its `answer()` gives the words of the newest answer, whichever plugin owns the conversation: only what the model says, no thinking and no steps. `onChange` tells you when they grow. A new `no` is a new answer; `state` is `writing`, `done`, or `left` once the user pressed *Stop* or sent the next message. It is null until something new is said, so an old chat gives nothing. Read it to show or speak it on this computer; the conversation may be private, so send it nowhere.

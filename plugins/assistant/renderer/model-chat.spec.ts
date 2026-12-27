@@ -57,6 +57,42 @@ describe('the press below an answer that lacked the web', () => {
   });
 });
 
+describe('Continue below an answer whose tool rounds were used up', () => {
+  it('goes on from there with a question of its own, and stands below the last answer alone', async () => {
+    const spent = chatTurn('assistant', 'Three of nine papers read.', { meta: { roundsUsedUp: true } });
+    const w = modelChatWorld({ turns: [chatTurn('user', 'Compare the papers.'), spent] });
+    const row = w.entries().map((entry) => (entry.kind === 'custom' ? entry.render() : null)).find((node) => node?.classList.contains('go-on') || node?.querySelector('.go-on'));
+    row!.querySelector('button')!.click();
+    await vi.waitFor(() => expect(w.calls.ask).toEqual([['Continue', { goOn: true }]]));
+    expect(w.calls.restartFrom).toEqual([]);
+    const broken = modelChatWorld({ turns: [chatTurn('user', 'Compare the papers.'), chatTurn('assistant', 'It broke off.', { meta: { brokeOff: 'HTTP 500' } })] });
+    expect(broken.entries().map((entry) => (entry.kind === 'custom' ? entry.render().outerHTML : '')).join('')).toContain('The answer broke off: HTTP 500');
+    const older = modelChatWorld({ turns: [chatTurn('user', 'Compare the papers.'), spent, chatTurn('user', 'Later.')] });
+    expect(older.entries().some((entry) => entry.kind === 'custom' && entry.render().outerHTML.includes('go-on'))).toBe(false);
+  });
+});
+
+describe('an errand sent once more (ADR-0176)', () => {
+  const errand = { vaultId: 'v', path: 'a.md', line: '!pia such das', at: 0, nth: 0, of: 1 };
+  const setup = { turns: [chatTurn('user', 'Errand in a.md: such das'), chatTurn('assistant', 'Not found.', { meta: { needsWeb: true } })], errand };
+  const retry = async (w: ReturnType<typeof modelChatWorld>): Promise<void> => {
+    actionsOf(w.entry('1.text')).find((one) => one.id === 'retry')!.run();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+
+  it('is still that errand while its line stands', async () => {
+    const w = modelChatWorld({ ...setup, openText: 'x\n!pia such das\n' });
+    await retry(w);
+    expect(w.calls.ask).toEqual([['Errand in a.md: such das', { errand }]]);
+  });
+
+  it('leaves the answer where it is once the line is another one, and says so', async () => {
+    const w = modelChatWorld({ ...setup, openText: 'Fertig' });
+    await retry(w);
+    expect([w.calls.ask, w.calls.restartFrom, w.calls.toast.length]).toEqual([[], [], 1]);
+  });
+});
+
 describe('the question cards of a turn (req-810, on the seam since req-943)', () => {
   it('stand under the answer that asked, and the Send under the last card while no message of his follows', () => {
     const w = modelChatWorld({ turns: [chatTurn('user', 'Go on.'), chatTurn('assistant', 'Two things are open.', { meta: ASKED })] });

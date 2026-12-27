@@ -5,7 +5,7 @@ import type { ToolSpec } from '../../shared/llm';
 import { i18n } from '../../shared/i18n';
 import { type McpClientManager, serverIdOfTool } from './mcp-client-manager';
 import { raceSignal } from '../../shared/vault-tools';
-import { WEB_FETCH_SPEC, WEB_FETCH_TOOL_NAME, WEB_SEARCH_SPEC, WEB_SEARCH_TOOL_NAME, runWebFetch, runWebSearch } from '../../packages/web-tools/src/index';
+import { WEB_FETCH_SPEC, WEB_FETCH_TOOL_NAME, WEB_SEARCH_SPEC, WEB_SEARCH_TOOL_NAME, runWebFetch, runWebSearch, withPdf } from '../../packages/web-tools/src/index';
 
 /**
  * The approval source of `web_search`. Not a possible MCP server id (those
@@ -46,7 +46,7 @@ export class AssistantToolbox {
       // Offered only when it can be asked: a provider without its key
       // would answer every call with the same error.
       ...(webSearchReady(tools.webSearch) ? [WEB_SEARCH_SPEC] : []),
-      ...(tools.webFetch.enabled ? [WEB_FETCH_SPEC] : []),
+      ...(tools.webFetch.enabled ? [withPdf(WEB_FETCH_SPEC)] : []),
       ...this.clients.toolSpecs(),
     ];
   }

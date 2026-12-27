@@ -1,9 +1,11 @@
 // i18n: catalog
-/** Settings → Voice: the languages to install, how they are read, and the user's own files. */
+/** Settings → Voice: the languages to install, how they are read, the speech recognition, and the user's own files. */
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import type { SpokenLanguage } from '../shared/spoken-words.js';
 import { programFaultOf, readsOwn, type InstallEnd, type VoiceSetup } from '../shared/voice-setup.js';
 import type { LanguageAct } from './language-line.js';
+import { installRecognition } from './listening-acts.js';
+import { listeningCard } from './listening-card.js';
 import { languagesCard } from './languages-card.js';
 import { ownFilesCard, ownFilesFold } from './own-files-card.js';
 import { readingCard } from './reading-card.js';
@@ -62,11 +64,13 @@ export function registerVoiceSettings(api: DreyPluginApi, voice: Voice): void {
       { key: 'voice.voice.de', label: t('voice.reading.de') },
       { key: 'voice.voice.en', label: t('voice.reading.en') },
       { key: 'voice.speed', label: t('voice.settings.speed') },
+      { key: 'voice.listening', label: t('voice.listening.recognition') },
+      { key: 'voice.listening.language', label: t('voice.listening.language') },
       { key: 'voice.own-files', label: t('voice.own') },
     ],
     mount: (body) => {
       open += 1;
-      const close = mountPage(api, voice, body, { ask, act });
+      const close = mountPage(api, voice, body, { ask, act, listen: (what) => void installRecognition(api, voice, what).catch(failed) });
       return () => {
         open -= 1;
         close();
@@ -78,23 +82,25 @@ export function registerVoiceSettings(api: DreyPluginApi, voice: Voice): void {
 interface Acts {
   ask(method: string, payload?: unknown): void;
   act(what: LanguageAct, language: SpokenLanguage): void;
+  listen(what: LanguageAct): void;
 }
 
 /** Draws a card anew only when what it shows is another: a list that is open stays open while the other card counts. */
-function mountPage(api: DreyPluginApi, voice: Voice, body: HTMLElement, { ask, act }: Acts): () => void {
+function mountPage(api: DreyPluginApi, voice: Voice, body: HTMLElement, { ask, act, listen }: Acts): () => void {
   const page = document.createElement('div');
   page.className = 'voice-page';
   page.hidden = true;
   const reading = document.createElement('div');
   const own = document.createElement('div');
   const languages = languagesCard(api, act);
+  const listening = listeningCard(api, ask, listen);
   let unfolded: boolean | null = null;
   const fold = ownFilesFold(api, () => {
     unfolded = own.hidden !== false;
     show();
   });
   fold.element.dataset['settingKey'] = 'voice.own-files';
-  page.append(languages.element, reading, fold.element, own);
+  page.append(languages.element, reading, listening.element, fold.element, own);
   body.append(page);
 
   let drawn = '';
@@ -106,6 +112,7 @@ function mountPage(api: DreyPluginApi, voice: Voice, body: HTMLElement, { ask, a
     }
     page.hidden = false;
     languages.show(setup);
+    listening.show(setup);
     // Open where own files are in use, until the user folds it.
     unfolded ??= setup.own !== 'none' ? true : null;
     own.hidden = unfolded !== true;

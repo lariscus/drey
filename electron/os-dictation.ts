@@ -1,7 +1,6 @@
 /**
  * Starts Windows dictation (req-75 W5b, T-0071; base since req-876): one Win+H key press
- * through PowerShell. Drey runs no speech recognition of its own
- * (req-11 stays excluded) — the OS's dictation types into whatever
+ * through PowerShell. The OS's dictation types into whatever
  * field has focus, so the renderer focuses its field before
  * invoking the `dictation:start` IPC.
  *

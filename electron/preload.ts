@@ -73,6 +73,7 @@ import {
   PlantUmlStatus,
   SystemClipboardOutcome,
   DictationOutcome,
+  MicrophoneAccess,
   VaultEntryRef,
   SpellLanguage,
   StartupProgressReport,
@@ -343,6 +344,7 @@ const dreyApi: DreyApi = {
   pickPlantUmlFile: (which: 'jar' | 'java'): Promise<string | null> => ipcRenderer.invoke(IPC_CHANNELS.plantumlPick, which),
   copyEntriesToSystemClipboard: (entries: readonly VaultEntryRef[]): Promise<SystemClipboardOutcome> =>
     ipcRenderer.invoke(IPC_CHANNELS.clipboardCopyEntries, entries),
+  allowMicrophone: (open: boolean): Promise<MicrophoneAccess> => ipcRenderer.invoke(IPC_CHANNELS.dictationMicrophone, open),
   startDictation: (): Promise<DictationOutcome> => ipcRenderer.invoke(IPC_CHANNELS.dictationStart),
   conversationTurn: (responderId: string, turn: TurnRequest, caller?: string): Promise<TurnResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.conversationTurn, responderId, turn, caller),

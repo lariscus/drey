@@ -8,6 +8,8 @@
  * `src/app/conversation/`), handed in as `t`.
  */
 import type { MessageKey, MessageParams } from '../../../../shared/i18n';
+import { pagesShown } from '../../../../shared/pdf-text';
+import { summarizeArguments } from '../../../../shared/conversation';
 
 /** The catalog's `t`, as `api.i18n.t`. */
 export type Translate = (key: MessageKey, params?: MessageParams) => string;
@@ -24,6 +26,7 @@ const ICONS: Readonly<Record<string, string>> = {
   vault_search: 'search',
   vault_list: 'list',
   vault_edit: 'pencil',
+  errand_write: 'pencil',
   vault_propose: 'pencil',
   vault_write: 'pencil',
   file_report: 'file-text',
@@ -50,6 +53,7 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
   vault_search: 'conversation.step.verb.searched',
   vault_list: 'conversation.step.verb.listed',
   vault_edit: 'conversation.step.verb.edited',
+  errand_write: 'conversation.step.verb.did_errand',
   vault_propose: 'conversation.step.verb.suggested',
   vault_write: 'conversation.step.verb.wrote',
   file_report: 'conversation.step.verb.prepared',
@@ -76,6 +80,7 @@ const SUMMARY: Readonly<Record<string, MessageKey>> = {
   vault_search: 'conversation.step.summary.vault_search',
   vault_list: 'conversation.step.summary.vault_list',
   vault_edit: 'conversation.step.summary.vault_edit',
+  errand_write: 'conversation.step.summary.vault_edit',
   vault_propose: 'conversation.step.summary.suggested',
   vault_write: 'conversation.step.summary.vault_write',
   file_report: 'conversation.step.summary.file_report',
@@ -116,6 +121,9 @@ export function stepVerb(t: Translate, name: string): string {
   return key === undefined ? toolDisplayName(name) : t(key);
 }
 
+/** What a step's row says beside its verb: the file, else its arguments short; an errand's result stands in the note. */
+export const stepSubject = (name: string, args: unknown): string => (name === 'errand_write' ? '' : (stepTarget(args) ?? summarizeArguments(args)));
+
 /** The name a call counts under in the summary: a suggesting edit counts as a suggestion. */
 export function stepKind(name: string, result: string | undefined): string {
   return (name === 'vault_propose' || name === 'vault_edit' || name === 'vault_write') && result !== undefined && SUGGESTED.test(result) ? '__suggested' : name;
@@ -146,13 +154,17 @@ function argsOf(raw: unknown): Record<string, unknown> {
   return raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
 }
 
-/** A step's muted meta when its answer has a better one than its first line: `2 open` for a comment read. */
+/** The PDF pages a read showed, or null. */
+const pdfPages = (name: string, result: string): ReturnType<typeof pagesShown> => (name === 'vault_read' || name === 'web_fetch' ? pagesShown(result) : null);
+
+/** A step's muted meta when its answer has a better one than its first line: `2 open` for a comment read, the pages of a PDF. */
 export function stepMeta(t: Translate, name: string, result: string | undefined): string | null {
   if (name === 'vault_comments' && result !== undefined) {
     const open = /(?:—|:) (\d+) threads?/.exec(result);
     return open !== null ? t('conversation.step.open', { count: Number(open[1]) }) : /has no open comments/.test(result) ? t('conversation.step.open', { count: 0 }) : null;
   }
-  return null;
+  const pages = result === undefined ? null : pdfPages(name, result);
+  return pages === null ? null : t('conversation.step.pages', { count: pages.to - pages.from + 1, from: pages.from, to: pages.to });
 }
 
 /** The file name of a call's `path` argument, or null; req-810: a question card's row names its question. */
@@ -176,7 +188,7 @@ export function stepTarget(rawArgs: unknown): string | null {
  */
 export function readNote(name: string, rawArgs: unknown, result: string | undefined): { note: { name: string; text: string; firstLine: number }; meta: string } | null {
   // i18n-ignore: the tool loop's failure prefix, not text on screen
-  if (name !== 'vault_read' || result === undefined || result.startsWith('Error')) {
+  if (name !== 'vault_read' || result === undefined || result.startsWith('Error') || pdfPages(name, result) !== null) {
     return null;
   }
   const lines: string[] = [];

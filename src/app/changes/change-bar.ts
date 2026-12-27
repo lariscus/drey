@@ -12,6 +12,8 @@ import { scrollToPlace } from './scroll-to-place';
 const NARROW_PX = 560;
 /** Under this one the path goes too while the bar has more to say: several requests, or text not saved yet. */
 const CROWDED_PX = 760;
+/** Under this one the arrows go: Undo and Done stay within reach. */
+const ARROWS_PX = 380;
 /** With the proposals beside it: under the first the path, the arrows and the words go, under the second the two views. */
 const BOTH_PX = 1100;
 const TIGHT_PX = 860;
@@ -36,21 +38,24 @@ export class ChangeBar {
   readonly unsaved = input(false);
   /** The proposals' bar stands in the head too, and this one makes room for it. */
   readonly beside = input(false);
+  /** What a plugin's menus take of the head, in px. */
+  readonly taken = input(0);
 
   private readonly changes = inject(ChangesService);
   private readonly i18n = inject(I18nService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly countButton = viewChild<ElementRef<HTMLButtonElement>>('count');
 
-  private readonly room = signal(Number.POSITIVE_INFINITY);
+  private readonly width = signal(Number.POSITIVE_INFINITY);
+  private readonly room = computed(() => this.width() - this.taken());
   protected readonly narrow = computed(() => this.room() < (this.beside() ? BOTH_PX : NARROW_PX));
   /** Beside the proposals: Result and Changes stay the longest, then only the ways out. */
-  protected readonly arrows = computed(() => !this.beside() || this.room() >= BOTH_PX);
+  protected readonly arrows = computed(() => this.room() >= (this.beside() ? BOTH_PX : ARROWS_PX));
   protected readonly views = computed(() => !this.beside() || this.room() >= TIGHT_PX);
   /** The head has no room for the path beside the bar. */
   protected readonly alone = computed(() => this.room() < (this.beside() ? BOTH_PX : this.several() || this.unsaved() ? CROWDED_PX : NARROW_PX));
   protected readonly menuAt = signal<{ readonly x: number; readonly y: number } | null>(null);
-  protected readonly note = computed(() => this.changes.of(this.path() === '' ? null : docKey(this.vaultId(), this.path())));
+  readonly note = computed(() => this.changes.of(this.path() === '' ? null : docKey(this.vaultId(), this.path())));
   protected readonly places = computed(() => this.note()?.shown()?.places ?? []);
   /** What the menu offers to start from; one entry alone needs no menu. */
   protected readonly bases = computed<readonly { readonly base: ChangeBase; readonly label: string }[]>(() => {
@@ -81,7 +86,7 @@ export class ChangeBar {
       if (row === null || typeof ResizeObserver === 'undefined') {
         return;
       }
-      const observer = new ResizeObserver(() => this.room.set(row.clientWidth));
+      const observer = new ResizeObserver(() => this.width.set(row.clientWidth));
       observer.observe(row);
       destroyRef.onDestroy(() => observer.disconnect());
     });

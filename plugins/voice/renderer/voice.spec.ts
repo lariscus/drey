@@ -170,4 +170,18 @@ describe('Voice', () => {
     made.stop();
     expect(made.trying).toBeNull();
   });
+
+  it('is silent while somebody dictates, and does not read that answer afterwards either', async () => {
+    const { voice: made, texts, halt } = await voice();
+    made.hear(PANEL, answer('Eins ist da. Z'));
+    made.hush(true);
+    expect([made.speaking, halt.mock.calls.length > 0]).toEqual([false, true]);
+    made.hear(PANEL, answer('', 'writing', 2));
+    made.hear(PANEL, answer('Zwei ist da. D', 'writing', 2));
+    made.hush(false);
+    made.hear(PANEL, answer('Zwei ist da. Drei ist da.', 'done', 2));
+    expect(texts()).toEqual(['Eins ist da.']);
+    made.hear(PANEL, answer('Vier ist da.', 'done', 3));
+    expect(texts()).toEqual(['Eins ist da.', 'Vier ist da.']);
+  });
 });

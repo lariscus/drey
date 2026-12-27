@@ -5,8 +5,8 @@
  * main's parse and attachment gate judge every part of it. It draws nothing: the base host's panel does.
  */
 import type { ConversationComposer, ConversationTarget, ConversationThread, ConversationThreadMeta, DreyPluginApi, TurnAttachment } from '../../../shared/plugin-api/renderer';
-import { ASSISTANT_RESPONDER_ID } from '../shared/ask.js';
-import type { ChatSummary } from '../shared/chat-note.js';
+import { ASSISTANT_RESPONDER_ID, type ErrandStarted } from '../shared/ask.js';
+import { chatMetas } from './chat-metas.js';
 import { headOnDocumentKey } from './head-speaker.js';
 import { Listeners } from './listeners.js';
 import { boundTo, createModelThread, MODEL_CHAT, ModelChatActions } from './model-chat.js';
@@ -15,7 +15,7 @@ import type { AssistantState } from './state.js';
 import { uid } from './uid.js';
 import { localToday, noteTitleOf, pathOfDocKey, type PanelWork } from './work.js';
 
-export { MODEL_CHAT };
+export { MODEL_CHAT, chatMetas };
 
 export interface ChatTarget {
   readonly target: ConversationTarget;
@@ -31,9 +31,22 @@ export interface ChatTarget {
   startOn(work: PanelWork, opening?: string, attachments?: readonly TurnAttachment[]): Promise<boolean>;
   /** A new chat about nothing yet, shown in the panel; false, and nothing happens, while a turn runs. */
   startFresh(): Promise<boolean>;
+  /**
+   * An errand he pressed in a note (ADR-0176), sent as his message: into a new chat on that note, or into the chat of the
+   * errand before it. It waits for a turn that runs. The chat it stands in, or null when it did not go out; the thread
+   * says why, and nothing goes into the composer, for the errand still stands in the note.
+   */
+  runErrand(errand: ErrandToRun): Promise<string | null>;
   /** Puts words into the composer: those that could not go out, or the beginning of a message. */
   giveBack(words: string): void;
   dispose(): void;
+}
+
+export interface ErrandToRun {
+  readonly work: PanelWork;
+  readonly words: string;
+  readonly errand: ErrandStarted;
+  readonly into: string | null;
 }
 
 export interface ChatTargetDeps {
@@ -43,18 +56,6 @@ export interface ChatTargetDeps {
   readonly reports: Pick<ReportCards, 'save'>;
   /** Today, `YYYY-MM-DD`; absent = the clock's. */
   today?(): string;
-}
-
-/** The chats as the one list draws them: the open document's under its title, the others with the note they are about. */
-export function chatMetas(chats: readonly ChatSummary[], openKey: string | null): ConversationThreadMeta[] {
-  return chats.map((chat) => {
-    const meta = { id: chat.path, title: chat.title, updatedAt: chat.updated ?? '' };
-    if (chat.note === null) {
-      return { ...meta, about: '' };
-    }
-    const title = noteTitleOf(pathOfDocKey(chat.note));
-    return chat.note === openKey ? { ...meta, about: '', group: title } : { ...meta, about: title };
-  });
 }
 
 class ModelChatTarget implements ChatTarget {
@@ -131,6 +132,28 @@ class ModelChatTarget implements ChatTarget {
     }
     await this.startAnew(null);
     return !this.deps.state.asking() && this.deps.state.activeChatPath() === null;
+  }
+
+  async runErrand({ work, words, errand, into }: ErrandToRun): Promise<string | null> {
+    const { state } = this.deps;
+    while (state.asking()) {
+      await this.idle();
+    }
+    if (into !== null) {
+      // The errands he started together stay together, whatever he opened meanwhile.
+      if (state.activeChatPath() !== into) {
+        await state.openChat(into);
+      }
+      if (state.asking() || state.activeChatPath() !== into) {
+        return null;
+      }
+    } else {
+      await this.startOn(work);
+      if (state.asking() || state.work() !== work || state.activeChatPath() !== null) {
+        return null;
+      }
+    }
+    return (await state.ask(words, { errand })) ? state.activeChatPath() : null;
   }
 
   giveBack(words: string): void {

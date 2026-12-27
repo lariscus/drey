@@ -15,6 +15,8 @@ export interface ComposerView {
   dispatch(tr: unknown): void;
   /** Full content height in px — drives the auto-growing composer. */
   readonly contentHeight: number;
+  /** `write` runs once the heights are measured again. */
+  requestMeasure(request: { read(): void; write(): void }): void;
   state: { doc: { toString(): string; length: number }; selection: { main: { from: number; to: number } } };
 }
 
@@ -24,9 +26,10 @@ export interface InputHandlers {
   readonly completions: readonly CompletionSource[];
   /** Files pasted or dropped; true when they were taken (the editor then inserts nothing). */
   stage(event: ClipboardEvent | DragEvent): boolean;
-  changed(text: string): void;
+  /** `place`: where a place of the text before is now. */
+  changed(text: string, place: (at: number) => number): void;
   send(): void;
-  /** Escape: true when a turn was stopped (else the key is not the input's). */
+  /** Escape: true when dictating or a turn was stopped (else the key is not the input's). */
   stop(): boolean;
 }
 
@@ -79,7 +82,7 @@ export function mountInput(cm: DreyPluginApi['editor']['cm'], parent: HTMLElemen
           EditorView.updateListener.of((update) => {
             slash.follow(update);
             if (update.docChanged) {
-              on.changed(update.state.doc.toString());
+              on.changed(update.state.doc.toString(), (at) => update.changes.mapPos(at));
             }
           }),
           cm.view.keymap.of([

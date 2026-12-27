@@ -48,6 +48,10 @@ export interface ChatTurnMeta {
   questions?: ChatQuestionMeta[];
   /** The model reported that this answer lacked the web: the transcript draws the button that asks again with it. */
   needsWeb?: true;
+  /** The tool rounds of this answer were used up: the transcript draws the button that goes on from it. */
+  roundsUsedUp?: true;
+  /** The model failed after tools had run, and why: the turn holds what they did, and the button goes on from it. */
+  brokeOff?: string;
   /** req-810: what the owner answered from those cards — on his turn that follows them. */
   answers?: ChatAnswerMeta[];
   /** ADR-0166: what earlier work learned, as this turn was given it; written where it differs from the turn before, `[]` when it ended. */

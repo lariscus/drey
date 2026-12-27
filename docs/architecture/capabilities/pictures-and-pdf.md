@@ -6,7 +6,7 @@ You paste a screenshot into a note, open a PDF that lies beside it, and later se
 
 **A picture or a PDF is an ordinary file in the vault, and the note only points to it.** Pasting a picture writes a file into the folder `attachments` beside the note and puts one Markdown line into the text. The note stays small and readable in any editor, and a folder of notes stays complete when you move it.
 
-**Drey brings no viewer library of its own.** Drey runs on Chromium, the engine of a web browser. Chromium draws pictures, and its built-in PDF viewer draws PDF files. Drey adds only what is missing around them: zoom, pan and a full view for pictures.
+**Drey brings no viewer library of its own.** Drey runs on Chromium, the engine of a web browser. Chromium draws pictures, and its built-in PDF viewer draws PDF files. Drey adds only what is missing around them: zoom, pan and a full view for pictures. A model gets the text of a PDF by another way, the [PDF program](../building-blocks/vault-toolset/README.md#pdfprocess-the-text-of-a-pdf).
 
 **The window never gets a file path to read from.** It asks for `drey-asset://` plus the vault and the path inside it. The main process turns that address into a file and refuses one that leaves the vault.
 

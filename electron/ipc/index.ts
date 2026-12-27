@@ -5,7 +5,7 @@
  * wires them from the composition root in `main.ts`.
  */
 import { execFile } from 'node:child_process';
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, systemPreferences } from 'electron';
 import { AppConfigStore } from '../app-config';
 import { CaptureHotkey } from '../capture-hotkey';
 import { GlobalShortcuts } from '../global-shortcuts';
@@ -23,6 +23,7 @@ import { NoteManager } from '../note-manager';
 import { PluginHost, PluginInstaller } from '../plugin-host';
 import { SessionBackupStore } from '../session';
 import { SpellcheckService } from '../spellcheck';
+import type { PagePermissions } from '../page-permissions';
 import type { PlantUmlRenderer } from '../plantuml';
 import { VaultManager } from '../vault-manager';
 import type { SystemClipboardCopier } from '../system-clipboard';
@@ -66,6 +67,8 @@ export { ExitBridge } from './exit-bridge';
 
 export interface IpcHandlerDeps extends Pick<TopicHandlerDeps, 'topicPages' | 'dayEntries'> {
   getMainWindow: () => BrowserWindow | null;
+  /** What the pages may ask of Chromium: dictating opens the microphone for a while. */
+  pagePermissions: PagePermissions;
   /** Quits through the exit prompt and runs the step once the window is closed. */
   quitThen: (step: () => void) => void;
   sessionBackups: SessionBackupStore;
@@ -138,7 +141,13 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   registerServiceHandlers(deps);
   registerConversationHandlers(deps);
   registerClipboardHandlers(deps);
-  registerDictationHandlers({ platform: process.platform, run: execFile });
+  registerDictationHandlers({
+    platform: process.platform,
+    run: execFile,
+    mainPage: () => deps.getMainWindow()?.webContents ?? null,
+    listen: (on) => deps.pagePermissions.listen(on),
+    systemAllows: () => process.platform !== 'win32' || !['denied', 'restricted'].includes(systemPreferences.getMediaAccessStatus('microphone')),
+  });
   registerReviewHandlers(deps);
   registerChangeStepsHandlers(deps);
   registerSkillsHandlers(deps);

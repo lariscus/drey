@@ -35,7 +35,7 @@ const outside: Plugin = {
     at.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
       contents: `
         const stub = () => new Proxy(function () {}, { get: (_t, key) => (key === 'then' ? undefined : stub()), apply: () => undefined });
-        const names = ['BrowserWindow', 'Menu', 'WebContentsView', 'clipboard', 'dialog', 'ipcMain', 'nativeImage', 'net', 'protocol', 'screen', 'session', 'shell', 'webContents'];
+        const names = ['BrowserWindow', 'Menu', 'WebContentsView', 'clipboard', 'dialog', 'ipcMain', 'nativeImage', 'net', 'powerMonitor', 'protocol', 'screen', 'session', 'shell', 'utilityProcess', 'webContents'];
         module.exports = { ...Object.fromEntries(names.map((name) => [name, stub()])), app: { getPath: () => process.env.HOME, getAppPath: () => process.env.HOME, getVersion: () => '0.8.1', on: () => undefined, isPackaged: true } };`,
     }));
     at.onResolve({ filter: /^[^./]/ }, ({ path: name, kind }) =>

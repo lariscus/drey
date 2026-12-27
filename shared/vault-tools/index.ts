@@ -33,6 +33,7 @@ export { stepSession } from './steps';
 export { currentText } from './current-text';
 export { GivenTexts } from './given';
 export { writeText } from './write-text';
+export { errandCall, errandsSeen, type ErrandCall, type ErrandPages } from './errand';
 export { suggestSession } from './suggest';
 export { ToolScope, cleanPath } from './scope';
 export { closedRefusal, type ClosedToTools } from './closed';

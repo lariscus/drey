@@ -28,4 +28,5 @@ export {
 } from './menu-contributions.service';
 export { StatusItemsService, type StatusItemView } from './status-items.service';
 export { MetaBarItemsService } from './meta-bar-items.service';
+export { MetaBarMenusService } from './meta-bar-menus.service';
 export { HOST_CODEMIRROR } from './runtime-exports';

@@ -17,6 +17,7 @@ const TOOLS: readonly [string, ScriptedCall][] = [
   ['vault_read', read({ path: HARBOUR })],
   ['vault_read with the name of the vault', read({ path: HARBOUR, vault: 'Work' })],
   ['vault_read with the label of the vault', read({ path: `work:${HARBOUR}` })],
+  ['vault_read of a PDF', read({ path: 'projects/harbour.pdf' }, `[page 1]\n${LINE}\n[projects/harbour.pdf \u2014 all 1 pages]`)],
   ['vault_search', found('README.md \u2014 Start', `${HARBOUR} \u2014 Costs`)],
   ['vault_search by a tag, over both vaults', found(`work:${HARBOUR}:12 \u2014 Costs`)],
   ['vault_list with headings', { name: 'vault_list', args: { headings: true }, answer: `2 files in Work:\nREADME.md\n${HARBOUR}\n  1: # ${LINE}` }],
@@ -25,7 +26,7 @@ const TOOLS: readonly [string, ScriptedCall][] = [
 ];
 const ATTACHED: Partial<AskRequest> = { extraFiles: [{ path: HARBOUR, vaultId: 'work', body: LINE }] };
 
-const world = () => chatOver(skillsOver({ [`work:${HARBOUR}`]: LINE, 'work:README.md': 'Start', [`notes:${HARBOUR}`]: LINE }));
+const world = () => chatOver(skillsOver({ [`work:${HARBOUR}`]: LINE, 'work:README.md': 'Start', 'work:projects/harbour.pdf': '%PDF', [`notes:${HARBOUR}`]: LINE }));
 
 describe('what earlier turns hold of a file, at the real read point', () => {
   it.each<[string, ScriptedCall | null, Partial<AskRequest>]>([...TOOLS.map(([name, call]): [string, ScriptedCall, Partial<AskRequest>] => [name, call, {}]), ['an attachment', null, ATTACHED]])(
