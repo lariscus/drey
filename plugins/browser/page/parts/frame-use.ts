@@ -13,7 +13,8 @@ const world = globalThis as { dreyFrameUse?: Hearing };
 /** The browser counts a press for five seconds. */
 const COUNTS_MS = 5500;
 const LOOK_MS = 250;
-const PRESSES = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'touchend', 'keydown'];
+/** What makes it count in this page itself. Letters do too, also those the Assistant puts in, and they come without a key. */
+const HERE = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'touchend', 'keydown', 'beforeinput'];
 
 const isFrame = (target: Element | null): boolean => target !== null && Element.prototype.matches.call(target, 'iframe, frame, object, embed');
 const focused = (): Element | null => Object.getOwnPropertyDescriptor(Document.prototype, 'activeElement')?.get?.call(document) as Element | null;
@@ -22,7 +23,7 @@ function hearing(): Hearing {
   if (Object.hasOwn(world, 'dreyFrameUse')) {
     return world.dreyFrameUse!;
   }
-  /** The last press in this page itself; before this script came there can have been one. */
+  /** The last press or letter in this page itself; before this script came there can have been one. */
   let pressedHere = Date.now();
   const heard: Hearing = { tell: null, isPressed: () => navigator.userActivation.isActive && Date.now() - pressedHere > COUNTS_MS };
   world.dreyFrameUse = heard;
@@ -31,7 +32,7 @@ function hearing(): Hearing {
     heard.tell = null;
     pressedHere = Date.now();
   };
-  PRESSES.forEach((type) => addEventListener(type, (event) => event.isTrusted && (pressedHere = Date.now()), { capture: true }));
+  HERE.forEach((type) => addEventListener(type, (event) => event.isTrusted && (pressedHere = Date.now()), { capture: true }));
   addEventListener('blur', (event) => event.isTrusted && event.target === window && isFrame(focused()) && say(), { capture: true });
   setInterval(() => heard.tell !== null && heard.isPressed() && say(), LOOK_MS);
   return heard;
