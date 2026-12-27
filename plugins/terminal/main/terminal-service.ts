@@ -159,7 +159,7 @@ export class TerminalService {
       throw new TerminalProtocolError('terminal.spawn: the window that asked is gone');
     }
     const sessionId = this.deps.newSessionId();
-    this.deps.registry.add(sessionId, ownerId, resolved.profile.id);
+    this.deps.registry.add(sessionId, ownerId, resolved.profile.id, cwd);
     if (typed !== undefined) {
       this.typedCommands.expect(sessionId, typed, launch.signal);
     }
@@ -175,7 +175,7 @@ export class TerminalService {
       });
       this.deps.registry.started(sessionId, started.pid);
       const conptyBuild = this.deps.conptyBuild?.();
-      return { sessionId, title: started.title, pid: started.pid, ...(conptyBuild !== undefined ? { conptyBuild } : {}) };
+      return { sessionId, title: started.title, pid: started.pid, cwd, ...(conptyBuild !== undefined ? { conptyBuild } : {}) };
     } catch (error) {
       this.deps.registry.remove(sessionId);
       this.typedCommands.ended(sessionId);

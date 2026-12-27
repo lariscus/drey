@@ -120,6 +120,8 @@ What a program prints is not trusted. A log file or a server at the other end of
 
 **A link** a program made can carry any text. So its real target shows at the pointer, with the host first. Only `http` and `https` open, with Ctrl and a click.
 
+**A file and a line** (`path:12`, `path(12,5):`) open as a tab with Ctrl and a click. The core finds the places in a line (`filePlaces`, `fileLinkProvider`), the plugin asks its main process whether there is such a file (`locateFile`). Only a file in a folder of the open workspace is one, and only such a file is underlined. Nothing outside these folders is even looked at, so a printed address of another computer is never visited. A relative path is read against the folder the shell started in. The terminal does not learn of a later `cd`.
+
 ## The end
 
 - **The shell ends itself**, because you type `exit` or the program is done. The PTY host sends what it still holds, then the exit code. The pane stays, so you can read the last lines, and shows **Exited** with **Restart**.
@@ -133,6 +135,7 @@ What happens when the window closes, Drey quits or something crashes is on [Clos
 |---|---|---|
 | **The window sends the name of a profile, never a program** ([INV-TERM-01](../README.md#inv-term-01-the-window-and-the-vault-never-decide-what-runs)). | A script in the window, or a cloned folder, could start anything. | `terminal-service.spec.ts` |
 | **Judge the folder only after links are followed.** | A link in a vault could lead anywhere. | `start-folder.spec.ts` |
+| **Look at a path from the output only when it lies in a folder of the workspace.** | Looking at a path on another computer sends the Windows login there. | `locate-file.spec.ts` |
 | **Each call checks the window it comes from.** A late call for an ended session is ignored without an error. | Another window could type into your shell. | `terminal-service.spec.ts` |
 | **Each piece of output is confirmed once, after the view has processed it.** | If a confirmation is missing, the program waits for ever. If it comes too early, the window drowns. | `host-core.spec.ts` for waiting and going on. *No test for the confirming in the window.* |
 | **Every paste and every clipboard write passes the plugin's question.** | A copied text could run a command, or a program could swap what you copied. | `typed-command.spec.ts`, `asks.spec.ts`, `osc.spec.ts`; `terminal-find.spec.ts` in the built app |

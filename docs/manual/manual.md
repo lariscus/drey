@@ -1600,6 +1600,9 @@ plugins* and restart Drey.
   and the previous match, `Escape` closes the bar.
 - `Ctrl` and a click open a web address, or a link a program made. Hold the
   pointer over such a link to see where it leads.
+- `Ctrl` and a click on a file with its line, such as `src/app.ts:12`, open it
+  in Drey at that line. The file has to lie in the workspace. A relative path is
+  read from the folder the terminal started in.
 - *Open in terminal* in the menu of a folder or file in Files opens a terminal in
   that folder. *Open in system terminal* starts the one of your system.
 - *Maximize panel* gives the terminal the whole middle of the window.
