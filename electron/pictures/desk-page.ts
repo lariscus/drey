@@ -9,14 +9,19 @@ export interface Drawn {
 export interface DrawnPages {
   readonly count: number;
   readonly pages: readonly Drawn[];
+  /** Why the page after these was not drawn, where it was asked for. */
+  readonly stopped?: PageFault;
 }
+
+/** `too-large`: a picture on the page; `incomplete`: a font, a table of characters or a picture is missing on it. */
+export type PageFault = 'too-large' | 'incomplete';
 
 /** What the page of the desk (`apps/picture-desk`) can be asked for; a call that rejects found no picture. */
 export interface DeskPage {
   /** The file at `/file`, at most `side` points long. */
   picture(side: number): Promise<Drawn>;
-  /** Of the PDF at `/file` at most `count` pages from `from` on, each `side` points long. */
-  pages(from: number, count: number, side: number): Promise<DrawnPages>;
+  /** Of the PDF at `/file` at most `count` pages from `from` on, each `side` points long; `most`: the points of the largest picture that is decoded. */
+  pages(from: number, count: number, side: number, most: number): Promise<DrawnPages>;
   /** A few black characters on white. */
   words(text: string): Promise<Drawn>;
 }
@@ -25,7 +30,7 @@ export interface DeskPage {
 export type DeskCall = { [K in keyof DeskPage]: { readonly name: K; readonly args: Parameters<DeskPage[K]> } }[keyof DeskPage];
 
 /** The pictures of a call, one but for a PDF; `count`: how many there are in the file. */
-export type DrawnAll = { readonly count: number; readonly pictures: readonly Drawn[] };
+export type DrawnAll = { readonly count: number; readonly pictures: readonly Drawn[]; readonly stopped?: PageFault };
 
 /** What the page made of a call; `gone`: its window did not live to answer. */
 export type DeskReply = { readonly kind: 'drawn'; readonly drawn: DrawnAll } | { readonly kind: 'refused' } | { readonly kind: 'gone' };

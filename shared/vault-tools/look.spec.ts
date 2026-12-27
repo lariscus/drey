@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { VaultFileEntry, VaultStatus } from '../ipc-api';
 import { NO_LINKS } from '../no-links.fixture';
-import { blindModel, lookedAt, lookedUrl, type LookSession, type PictureMade, type Sight } from '../pictures';
+import { blindModel, lookedAt, lookedUrl, LookRoom, type LookSession, type PictureFault, type PictureMade, type Sight } from '../pictures';
 import { vaultAccessOf } from './access';
 import type { McpToolResult, ToolVault, VaultCallOptions, VaultToolDeps } from './types';
 import { VaultTools } from './vault-tools';
@@ -13,10 +13,12 @@ const files = ['a.png', 'old/photo.JPG', 'private/b.png', 'x.zip', 'note.md', 's
 interface World {
   readonly sight?: Sight;
   readonly made?: PictureMade;
+  /** Why a PDF ends after its first page. */
+  readonly stopped?: PictureFault;
   readonly links?: Readonly<Record<string, string | null>>;
 }
 
-function world({ sight = { kind: 'sees' }, made = { kind: 'made', picture: PICTURE }, links = {} }: World = {}) {
+function world({ sight = { kind: 'sees' }, made = { kind: 'made', picture: PICTURE }, stopped, links = {} }: World = {}) {
   const opened: string[] = [];
   const asked: string[] = [];
   const vault: ToolVault = {
@@ -42,14 +44,14 @@ function world({ sight = { kind: 'sees' }, made = { kind: 'made', picture: PICTU
     pictures: { picture: async (source: () => Promise<Uint8Array | null>) => ((await source()) === null ? { kind: 'failed', fault: 'too-large' } : made),
       pages: async (source: () => Promise<Uint8Array | null>, { from, count }: { from: number; count: number }) => {
         await source();
-        return { kind: 'made', count: 9, pictures: Array.from({ length: Math.max(0, Math.min(count, 10 - from)) }, (_, at) => ({ ...PICTURE, hash: String(from + at).repeat(32) })) };
+        return { kind: 'made', count: 9, ...(stopped === undefined ? {} : { stopped }), pictures: Array.from({ length: stopped !== undefined ? 1 : Math.max(0, Math.min(count, 10 - from)) }, (_, at) => ({ ...PICTURE, hash: String(from + at).repeat(32) })) };
       },
     },
     getSearchProvider: () => null,
     getTaskProvider: () => null,
     getConfig: () => ({ mcp: { yolo: false } }),
   } as unknown as VaultToolDeps);
-  const look: LookSession = { model: 'a-model', sight: async () => (asked.push('sight'), sight) };
+  const look: LookSession = { model: 'a-model', sight: async () => (asked.push('sight'), sight), room: new LookRoom() };
   const run = (name: string, args: object, options: VaultCallOptions = {}): Promise<McpToolResult> => tools.call(name, args as Record<string, unknown>, { denyList: true, look, ...options });
   return { tools, look, opened, asked, run, see: (path: string, options?: VaultCallOptions) => run('vault_look', { path }, options) };
 }
@@ -96,9 +98,10 @@ describe('vault_look', () => {
   });
 
   it('shows pages of a PDF, four at most, and names those it did not', async () => {
-    const { run } = world();
+    const { run, look } = world();
     const see = (args: object): Promise<McpToolResult> => run('vault_look', { path: 'scan.pdf', ...args });
     const four = await see({ page_count: 9 });
+    look.room.nextRound();
     expect(four.pictures).toHaveLength(4);
     expect(said(four)).toMatch(/^scan\.pdf, pages 1 to 4 of 9: .* does not show pages 5 to 9: name/);
     const looked = lookedAt(said(four))!;
@@ -106,6 +109,28 @@ describe('vault_look', () => {
     expect(lookedUrl(looked, 2)).toBe(`drey-asset://v/looked/${'3'.repeat(32)}/scan.pdf?page=3`);
     expect(said(await see({ start_page: 5 }))).toMatch(/^scan\.pdf, page 5 of 9: .* does not show pages 1 to 4 and pages 6 to 9/);
     expect(said(await see({ start_page: 10 }))).toBe('Error: scan.pdf has only 9 pages, so start_page 10 is past its end.');
+  });
+
+  it('says which page of a PDF could not be drawn', async () => {
+    const answer = await world({ stopped: 'incomplete' }).run('vault_look', { path: 'scan.pdf', page_count: 4 });
+    expect(said(answer)).toContain('Page 2 could not be shown: a font, a table of characters or a picture on it could not be drawn.');
+    expect([answer.pictures?.length, said(answer).includes('does not show pages 2 to 9')]).toEqual([1, true]);
+  });
+
+  it('shows four pictures in a round and sixteen in an answer; what was not shown does not count', async () => {
+    const { run, look } = world({ made: { kind: 'failed', fault: 'too-hard' } });
+    const pages = async (count: number): Promise<number | string> => {
+      const answer = await run('vault_look', { path: 'scan.pdf', page_count: count });
+      return answer.pictures?.length ?? said(answer);
+    };
+    await run('vault_look', { path: 'a.png' });
+    expect([await pages(3), await pages(4), await pages(1)]).toEqual([3, 1, expect.stringMatching(/^Error: .* this round already shows you 4 pictures/)]);
+    for (const shown of [4, 4, 4]) {
+      look.room.nextRound();
+      expect(await pages(4)).toBe(shown);
+    }
+    look.room.nextRound();
+    expect(await pages(1)).toMatch(/^Error: .* 16 pictures, the most one answer may/);
   });
 
   it('says what is no picture, what is gone and what gives none', async () => {

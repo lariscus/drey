@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { cancelledError } from '../../shared/abort';
+import { cancelledError, orCancelled } from '../../shared/abort';
 import type { ChatAttachment } from '../../shared/llm';
 import { PICTURE_LONG_SIDE, type MadePicture, type PagesMade, type PictureMade, type PictureMaker } from '../../shared/pictures';
 import type { DeskCall, DeskReply, Drawn, OpenDeskWindow } from './desk-page';
+import { PICTURE_MAX_POINTS, pointsOf } from './picture-size';
 
 /** A picture that takes longer is none anybody drew to be looked at. */
 const PATIENCE_MS = 20_000;
@@ -10,6 +11,14 @@ const PATIENCE_MS = 20_000;
 export const pictureHash = (base64: string): string => createHash('sha256').update(base64, 'base64').digest('hex').slice(0, 32);
 
 const madeOf = ({ width, height, base64 }: Drawn): MadePicture => ({ attachment: { kind: 'image', mediaType: 'image/jpeg', base64 }, width, height, hash: pictureHash(base64) });
+
+function madeAll(reply: DeskReply): PagesMade {
+  if (reply.kind !== 'drawn') {
+    return { kind: 'failed', fault: reply.kind === 'gone' ? 'too-hard' : 'no-picture' };
+  }
+  const { count, pictures, stopped } = reply.drawn;
+  return stopped !== undefined && pictures.length === 0 ? { kind: 'failed', fault: stopped } : { kind: 'made', count, pictures: pictures.map(madeOf), ...(stopped === undefined ? {} : { stopped }) };
+}
 
 /**
  * Makes the pictures a model is shown. A file is decoded in a window of its own that sees nothing else, and what comes
@@ -29,7 +38,7 @@ export class PictureDesk implements PictureMaker {
   }
 
   pages(source: () => Promise<Uint8Array | null>, { from, count }: { readonly from: number; readonly count: number }, signal?: AbortSignal): Promise<PagesMade> {
-    return this.fromFile(source, { name: 'pages', args: [from, count, PICTURE_LONG_SIDE] }, signal);
+    return this.fromFile(source, { name: 'pages', args: [from, count, PICTURE_LONG_SIDE, PICTURE_MAX_POINTS] }, signal);
   }
 
   private fromFile(source: () => Promise<Uint8Array | null>, call: DeskCall, signal: AbortSignal | undefined): Promise<PagesMade> {
@@ -39,8 +48,11 @@ export class PictureDesk implements PictureMaker {
       if (file === null) {
         return { kind: 'failed', fault: 'too-large' };
       }
-      const reply = await this.ask(file, call, signal);
-      return reply.kind === 'drawn' ? { kind: 'made', count: reply.drawn.count, pictures: reply.drawn.pictures.map(madeOf) } : { kind: 'failed', fault: reply.kind === 'gone' ? 'too-hard' : 'no-picture' };
+      const points = call.name === 'picture' ? pointsOf(file) : 0;
+      if (points === null || points > PICTURE_MAX_POINTS) {
+        return { kind: 'failed', fault: points === null ? 'no-picture' : 'too-large' };
+      }
+      return madeAll(await this.ask(file, call, signal));
     });
   }
 
@@ -63,7 +75,7 @@ export class PictureDesk implements PictureMaker {
       return work();
     });
     this.last = turn.catch(() => undefined);
-    return turn;
+    return orCancelled(turn, signal);
   }
 
   private async ask(file: Uint8Array, call: DeskCall, signal: AbortSignal | undefined): Promise<DeskReply> {

@@ -42,6 +42,7 @@ export class ModelPictures implements PicturesForCalls {
     this.maker = new LookedPictures(desk, (file) => deps.readBytes(file.path, file.vaultId, PICTURE_MAX_BYTES));
     this.sightOf = new ModelSight({
       chat: (messages, options) => deps.llm.chat(messages, options),
+      isLocal: ({ provider, baseUrl, model }) => isLocalEndpoint(provider, baseUrl, model),
       sends: () => deps.llm.capabilities().imageAttachments,
       picture: (text, signal): Promise<ChatAttachment> => desk.words(text, signal),
       kept: {

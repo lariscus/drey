@@ -5,6 +5,7 @@
  */
 import { type ChatAttachment, type ToolAnswer, type ToolSpec } from '../../shared/llm';
 import type { MainPluginContext } from '../../shared/plugin-api';
+import { LookRoom } from '../../shared/pictures';
 import { companionSignature } from '../../shared/review';
 import { i18n } from '../../shared/i18n';
 import { WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '../../packages/web-tools/src';
@@ -158,6 +159,8 @@ export interface CallTools {
   /** Null when the call offers no tool. */
   readonly run: ((name: string, argsJson: string, signal?: AbortSignal) => Promise<ToolAnswer>) | null;
   readonly maxToolRounds: number;
+  /** Another request of the call goes to the model. */
+  nextRound(): void;
 }
 
 /**
@@ -185,12 +188,12 @@ function callAccess(deps: { readonly readPoint: Pick<PluginHostDeps['readPoint']
 }
 
 /** The pictures of a call that takes them: its model, asked only over the connection the call was judged on. */
-function lookOf({ pictures }: Pick<ToolDeps, 'pictures'>, options: ChatOptions, reader: CallReader): Pick<VaultCallOptions, 'look'> {
+function lookOf({ pictures }: Pick<ToolDeps, 'pictures'>, options: ChatOptions, reader: CallReader, room: LookRoom): Pick<VaultCallOptions, 'look'> {
   if (pictures === undefined || options?.vaultToolsPictures !== true) {
     return {};
   }
   const { model } = options;
-  return { look: { model: pictures.modelName(model), sight: (signal) => pictures.sight(model, { ...(signal === undefined ? {} : { signal }), beforeRound: () => reader.check?.() }) } };
+  return { look: { model: pictures.modelName(model), sight: (signal) => pictures.sight(model, { ...(signal === undefined ? {} : { signal }), beforeRound: () => reader.check?.() }), room } };
 }
 
 /** The files of the call, each in the vault it belongs to (an unnamed one: the active vault). */
@@ -220,7 +223,7 @@ export const GROUP_BOUND =
   'Error: this conversation read a Private folder, and this tool changes things without asking the user — it does not run here. Tell the user what you would have done instead.';
 
 /** The vault set's options for one call (ADR-0071): the caller's scope, the group's rule, the reader's access. */
-function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContext, read: { readonly bound: () => boolean; readonly foreign: () => readonly string[] }): VaultCallOptions {
+function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContext, { room, ...read }: { readonly bound: () => boolean; readonly foreign: () => readonly string[]; readonly room: LookRoom }): VaultCallOptions {
   const { signal, companion, reader } = call;
   // With the rights, the vaults they are for: a project opened since the turn was sent is none of them.
   const reach = {
@@ -240,7 +243,7 @@ function callVaultOptions(deps: ToolDeps, options: ChatOptions, call: CallContex
     ...(options?.vaultToolsAuthor !== undefined && options.vaultToolsAuthor.trim() !== '' ? { author: options.vaultToolsAuthor.trim() } : {}),
     // The read point judges the reader of this call: its connection with the model it picked.
     ...callAccess(deps, reader),
-    ...lookOf(deps, options, reader),
+    ...lookOf(deps, options, reader, room),
     reach,
     ...read,
   });
@@ -358,11 +361,13 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
   const bound = (): boolean => readHere || options?.vaultToolsBound?.() === true;
   // ADR-0152: the same for text from others, whichever tool brought it.
   const reads = new ForeignInCall(options);
-  const vaultOptions = callVaultOptions(deps, options, call, { bound, foreign: reads.sources });
+  const room = new LookRoom();
+  const nextRound = (): void => room.nextRound();
+  const vaultOptions = callVaultOptions(deps, options, call, { bound, foreign: reads.sources, room });
   const tools = offered(deps, options, reader, { options: vaultOptions, bound });
   const maxRounds = deps.appConfig.get().tools.maxRounds;
   if (tools.merged.length === 0) {
-    return { merged: tools.merged, run: null, maxToolRounds: maxRounds };
+    return { merged: tools.merged, run: null, maxToolRounds: maxRounds, nextRound };
   }
   const run = async (name: string, argsJson: string, callSignal?: AbortSignal): Promise<ToolAnswer> => {
     if (call.closing?.() === true) {
@@ -404,5 +409,5 @@ export function callTools(deps: ToolDeps, options: ChatOptions, call: CallContex
     }
     return Promise.resolve(`Error: there is no tool "${name}" in this call.`);
   };
-  return { merged: tools.merged, run, maxToolRounds: options?.maxToolRounds ?? maxRounds };
+  return { merged: tools.merged, run, maxToolRounds: options?.maxToolRounds ?? maxRounds, nextRound };
 }

@@ -1,4 +1,4 @@
-import { cancelledError, isAbortError, isSignalAborted } from '../../shared/abort';
+import { isAbortError, isSignalAborted, orCancelled } from '../../shared/abort';
 import type { ChatAttachment, ChatMessage, LlmChatResult } from '../../shared/llm';
 import type { Sight } from '../../shared/pictures';
 import { LlmError } from '../llm';
@@ -13,7 +13,7 @@ export interface SightedModel {
   readonly model: string | null;
 }
 
-/** What is known of a model for good, or until it is asked again. */
+/** What a model answered. */
 export interface SightVerdict {
   readonly sees: boolean;
   /** When it was asked (ms). */
@@ -29,6 +29,8 @@ export interface SightAsk {
 export interface ModelSightDeps {
   /** One plain request to `model`, with a picture. */
   chat(messages: ChatMessage[], options: SightAsk & { readonly model?: string; readonly attachments: ChatAttachment[] }): Promise<LlmChatResult>;
+  /** Whether another model may stand at the address after a restart, under the same name. */
+  isLocal(asked: SightedModel): boolean;
   /** Whether the provider can send a picture at all. */
   sends(): boolean;
   /** A picture with these characters. */
@@ -54,6 +56,8 @@ const keyOf = ({ provider, baseUrl, model }: SightedModel): string => [provider,
  */
 export class ModelSight {
   private readonly refused = new Set<string>();
+  /** Asked since Drey started. */
+  private readonly fresh = new Set<string>();
   private readonly asking = new Map<string, Promise<Sight>>();
   private known: Promise<Record<string, SightVerdict>> | null = null;
 
@@ -65,7 +69,8 @@ export class ModelSight {
       return { kind: 'blind' };
     }
     const verdict = (await this.all())[key];
-    if (verdict !== undefined && (verdict.sees || this.deps.now() - verdict.at < ASK_AGAIN_MS)) {
+    const stands = verdict !== undefined && (!this.deps.isLocal(asked) || this.fresh.has(key));
+    if (stands && (verdict.sees || this.deps.now() - verdict.at < ASK_AGAIN_MS)) {
       return { kind: verdict.sees ? 'sees' : 'blind' };
     }
     return this.shared(key, asked, ask);
@@ -75,10 +80,7 @@ export class ModelSight {
   private async shared(key: string, asked: SightedModel, ask: SightAsk): Promise<Sight> {
     const running = this.asking.get(key);
     if (running !== undefined) {
-      const sight = await running.catch(() => null);
-      if (isSignalAborted(ask.signal)) {
-        throw cancelledError();
-      }
+      const sight = await orCancelled(running.catch(() => null), ask.signal);
       return sight ?? this.of(asked, ask);
     }
     const trial = this.trial(key, asked, ask).finally(() => this.asking.delete(key));
@@ -86,22 +88,28 @@ export class ModelSight {
     return trial;
   }
 
+  /** A wrong answer is asked again with other digits: one that sees may misread one. */
   private async trial(key: string, asked: SightedModel, ask: SightAsk): Promise<Sight> {
-    const digits = this.deps.digits();
-    let result: LlmChatResult;
+    let sees: boolean;
     try {
-      const attachments = [await this.deps.picture(digits, ask.signal)];
-      result = await this.deps.chat([{ role: 'user', content: QUESTION }], { ...ask, ...(asked.model === null ? {} : { model: asked.model }), attachments });
+      sees = (await this.reads(asked, ask)) || (await this.reads(asked, ask));
     } catch (error) {
       if (isAbortError(error) || isSignalAborted(ask.signal)) {
         throw error;
       }
       return this.failed(key, error);
     }
-    await this.deps.book(asked, result).catch(() => undefined);
-    const sees = result.text.replace(/[\s.,-]/g, '').includes(digits);
     await this.keep(key, { sees, at: this.deps.now() });
     return { kind: sees ? 'sees' : 'blind' };
+  }
+
+  /** Whether the model reads four digits off a picture. */
+  private async reads(asked: SightedModel, ask: SightAsk): Promise<boolean> {
+    const digits = this.deps.digits();
+    const attachments = [await this.deps.picture(digits, ask.signal)];
+    const result = await this.deps.chat([{ role: 'user', content: QUESTION }], { ...ask, ...(asked.model === null ? {} : { model: asked.model }), attachments });
+    await this.deps.book(asked, result).catch(() => undefined);
+    return result.text.replace(/[\s.,-]/g, '').includes(digits);
   }
 
   /** A refusal counts until Drey is started again: it may have had another reason. */
@@ -122,6 +130,7 @@ export class ModelSight {
   private async keep(key: string, verdict: SightVerdict): Promise<void> {
     const all = await this.all();
     all[key] = verdict;
+    this.fresh.add(key);
     // Unkept, the model is asked once more after the next start.
     await this.deps.kept.write(all).catch(() => undefined);
   }

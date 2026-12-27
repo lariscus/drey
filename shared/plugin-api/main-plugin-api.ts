@@ -1168,14 +1168,14 @@ export interface MainPluginContext {
       readonly signal?: AbortSignal;
     }): Promise<string | null>;
     /**
-     * SDK 1.252 (ADR-0186): picture files as they go to the model of a call (`MainChatOptions.attachments`): drawn anew,
+     * SDK 1.252 (ADR-0186): picture files, each by its absolute path, as they go to the model of a call (`MainChatOptions.attachments`): drawn anew,
      * smaller, without what a file says of its place and camera; null for one that gives no picture. Null altogether:
-     * the model sees no pictures, and none may go to it. Rejects where that could not be found out, and when `taskId`
+     * the model sees no pictures, and none may go to it; then no file was opened. Rejects where that could not be found out, and when `taskId`
      * is stopped.
      */
-    picturesFor(files: readonly Uint8Array[], options?: Pick<MainChatOptions, 'model' | 'taskId'>): Promise<readonly (ChatAttachment | null)[] | null>;
+    picturesFor(files: readonly string[], options?: Pick<MainChatOptions, 'model' | 'taskId'>): Promise<readonly (ChatAttachment | null)[] | null>;
     /** SDK 1.252 (ADR-0186): at most the first `count` pages of a PDF, as `picturesFor` gives files; none where they cannot be drawn. */
-    pagesFor(file: Uint8Array, count: number, options?: Pick<MainChatOptions, 'model' | 'taskId'>): Promise<readonly ChatAttachment[] | null>;
+    pagesFor(file: string, count: number, options?: Pick<MainChatOptions, 'model' | 'taskId'>): Promise<readonly ChatAttachment[] | null>;
     /** What the ACTIVE provider can and cannot do (ADR-0047 capability descriptor). */
     capabilities(): LlmCapabilities;
     /**

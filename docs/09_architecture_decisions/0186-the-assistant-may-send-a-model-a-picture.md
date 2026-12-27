@@ -42,7 +42,7 @@ Where a picture is decoded and drawn anew. 5 meets the driver fully, 1 hardly.
 |---|:-:|---|:-:|---|:-:|---|
 | Little is left | **★ 5** | The sandbox of the browser engine; the window sees one file and reaches no address | 1 | The decoder runs beside files and keys | 4 | Its own folder only; the network stays open |
 | One way | **★ 5** | Every format Drey shows, turned pictures, and the pages of a PDF | 2 | No WebP, no pages of a PDF | 3 | A library for each format |
-| Small | **★ 5** | The engine is there; a page of a few KB, and for PDFs 2.2 MB of PDF.js | **★ 5** | Nothing new | 1 | Native libraries for three systems |
+| Small | **★ 5** | The engine is there; a page of a few KB, and for PDFs 3.4 MB of PDF.js with its character tables | **★ 5** | Nothing new | 1 | Native libraries for three systems |
 | **Total** | **★ 15** | | 8 | | 8 | |
 
 ## Decision
@@ -55,18 +55,25 @@ Recommended: A.
 2. `PictureDesk` opens the window for one file, takes a JPEG of at most 1568 points on the long
    side out of it, and closes it. The file itself never goes out, so neither place nor camera
    does. The pages of a PDF are drawn there too, at most four in one look. What the user
-   attached takes the same way.
-3. Whether a model sees is found out once: it gets a picture of four digits and nothing of the
-   user's. Only a model that reads them right is sent pictures. The question is asked before
-   the first picture and costs one small request.
-4. The picture goes out with the later rounds of the same answer and with no later question.
+   attached takes the same way, and so does *Recognize text*. A file that would unpack to more
+   than 64 million points is not opened. A page that cannot be drawn whole is a failure, never
+   a picture with an empty place.
+3. Whether a model sees is found out before the first picture: it gets a picture of four digits
+   and nothing of the user's, and a second one if it reads the first wrong. Only a model that
+   reads them right is sent pictures.
+4. The picture goes out with the later rounds of the same answer and with no later question,
+   four in a round and 16 in an answer.
    Under the step the window shows it. Drey keeps no copy: when it is not in memory any more, it is made
    again from the file, and shown only if it is the very same.
 
 ## Consequences
 
 - An endpoint that refuses the picture is asked again after the next start, and a model that
-  read the digits wrong after a week, because endpoints change.
+  read the digits wrong twice after a week, because endpoints change. A model on this computer
+  is asked after each start: another one may stand there under its name.
+- The window blocks requests, and a proxy that does not exist stops what goes around that
+  check, such as WebRTC.
+- A large scan is read by *Recognize text* at 1568 points as well; very small print can be lost.
 - A step whose file was changed or removed shows no picture any more. The words of the step
   stay.
 - What a model reads off a picture can be wrong. The tool tells it to say so.

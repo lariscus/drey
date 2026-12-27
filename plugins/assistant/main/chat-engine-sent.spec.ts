@@ -70,7 +70,7 @@ describe('the images of a turn', () => {
     const result = await w.engine.ask(ask({ images: ['a.png', 'b.png'], extraFiles: [scan, { ...scan, path: 'b.pdf' }] }));
     expect(w.sent[0]!.attachments!.map((one) => one.base64)).toEqual(['C:/active/a.png', 'C:/active/b.png', 'C:/v1/a.pdf#1', 'C:/v1/a.pdf#2']);
     expect(w.prompts[0]).toContain('pages 1 to 2 are attached to this message as pictures');
-    expect(result.refused).toEqual([{ path: 'b.pdf', reason: 'unsupported' }]);
+    expect(result.refused).toEqual([{ path: 'b.pdf', reason: 'over-budget' }]);
     const blind = world({ ports: { pagesOf: async () => null } });
     expect((await blind.engine.ask(ask({ extraFiles: [scan] }))).refused).toEqual([{ path: 'a.pdf', reason: 'blind' }]);
     expect(blind.sent[0]!.attachments).toBeUndefined();

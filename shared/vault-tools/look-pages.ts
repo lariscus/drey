@@ -27,10 +27,10 @@ function unseen(from: number, to: number, count: number): string {
   return parts.length === 0 ? '' : ` This look does not show ${parts.join(' and ')}: name the pages you have not seen in your answer, and ask the user before you look at more than the next ${PICTURES_AT_ONCE}.`;
 }
 
-export function pagesShown(file: { readonly vaultId: string; readonly path: string }, from: number, made: { readonly count: number; readonly pictures: readonly MadePicture[] }): McpToolResult {
-  const { count, pictures } = made;
+export function pagesShown(file: { readonly vaultId: string; readonly path: string }, from: number, made: { readonly count: number; readonly pictures: readonly MadePicture[]; /** Why the page after them is missing, as the end of a sentence. */ readonly stopped: string | null }): McpToolResult {
+  const { count, pictures, stopped } = made;
   const to = from + pictures.length - 1;
   const line = lookedLine({ ...file, hashes: pictures.map(({ hash }) => hash), pages: { from, to, count } });
-  const text = `${file.path}, ${word(from, to)} of ${count}: shown to you as ${pictures.length === 1 ? 'a picture' : 'pictures'} after the answers of this round, in this turn only. What you read off them can be wrong: say that you read it off a picture.${unseen(from, to, count)}\n${line}`;
+  const text = `${file.path}, ${word(from, to)} of ${count}: shown to you as ${pictures.length === 1 ? 'a picture' : 'pictures'} after the answers of this round, in this turn only. What you read off them can be wrong: say that you read it off a picture.${stopped === null ? '' : ` Page ${to + 1} could not be shown: ${stopped}.`}${unseen(from, to, count)}\n${line}`;
   return { ...ok(text), pictures: pictures.map(({ attachment }) => attachment) };
 }

@@ -13,7 +13,7 @@
  * Not chosen: channel names copied by hand into the preload (they drift), and bundling the whole main process.
  */
 import { build } from 'esbuild';
-import { copyFile, mkdir } from 'node:fs/promises';
+import { copyFile, cp, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -94,4 +94,10 @@ await copyFile(path.join(pdfjs, 'build', 'pdf.min.mjs'), path.join(desk, 'pdf.js
 await copyFile(path.join(pdfjs, 'build', 'pdf.worker.min.mjs'), path.join(desk, 'pdf.worker.js'));
 for (const decoder of ['jbig2.wasm', 'openjpeg.wasm', 'qcms_bg.wasm']) {
   await copyFile(path.join(pdfjs, 'wasm', decoder), path.join(desk, 'wasm', decoder));
+}
+// What a PDF may name without bringing it: Adobe's tables of Japanese, Chinese and Korean characters, and the two fonts of signs.
+await mkdir(path.join(desk, 'fonts'), { recursive: true });
+await cp(path.join(pdfjs, 'cmaps'), path.join(desk, 'cmaps'), { recursive: true });
+for (const font of ['FoxitSymbol.pfb', 'FoxitDingbats.pfb']) {
+  await copyFile(path.join(pdfjs, 'standard_fonts', font), path.join(desk, 'fonts', font));
 }

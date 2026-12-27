@@ -740,7 +740,8 @@ are yours to edit or delete; deleted, they do not come back.
 ![A chat in the Assistant panel](img/assistant-chat.png)
 
 The Assistant is a chat with a language model beside your notes. It can read
-them, answer questions about them and change them. Connect a model first (see
+them, answer questions about them and change them. It is optional: without a
+model the rest of Drey works as before. To use it, connect a model first (see
 [AI providers](#10-ai-providers)), then open the **Assistant** panel with its
 icon in the right dock.
 
@@ -777,8 +778,9 @@ line.
 While the answer is written, the send button becomes **Stop**; `Esc` in the
 field does the same. What you type and send meanwhile waits for its turn.
 
-A code block in an answer has its own copy button. Characters you could not see
-are shown there as codes (`\u202e`) and copied like that.
+A code block in an answer has its own copy button. Characters you could not see,
+such as marks that turn the reading direction, are shown there as codes
+(`\u202e`) and copied like that.
 
 Under an answer you find *Copy*, *Retry*, *Insert into note*,
 [*Save as note*](#reports) and *Details* (the three dots), which opens the time, the
@@ -788,7 +790,8 @@ from the chat and puts the question back into the field, so that you can change
 it.
 
 Above an answer, folded lines show what the model thought, if it reports that,
-and what it did. Open a line for the details.
+and what it did: which notes it read, what it searched for. Open a line for the
+details.
 
 ### Chats
 
@@ -837,8 +840,8 @@ files, searches for words and reads notes, and in a Git repository also code and
 the commit history. Which folders are open to it is decided by the workspace's
 [access card](#access). It can also look up how Drey works: this manual, the form
 of a task, and your [tags](#manage-tags) with the letters you chose. So you can
-ask *How do I link a note?*, or *Tag this note*. A model that cannot
-use tools gets only the open note and what you attach.
+ask *How do I link a note?*, or *Tag this note*. A model that cannot use tools gets the open note
+and what you attach, and sees nothing else.
 
 It also reads **PDFs** and looks at **pictures** and scans:
 [what it reads in them](#assistant-files).
@@ -1374,7 +1377,8 @@ addresses.
   it large. A picture pasted from a web page is downloaded and gets a link to
   its source.
 - **Text in pictures**: right-click a picture → *Recognize text*. This needs a
-  connected model that can read pictures; the picture is sent to that model.
+  connected model that can see pictures. The picture goes to that model made smaller and
+  without the place and the camera a photo names, so very small print in a large scan can be lost.
 - **PDFs** open in a tab. The Assistant can [read their text](#assistant-files).
 - **Office files** open in their own program; see
   [Files from outside](#files-from-outside).
@@ -1397,19 +1401,20 @@ use tools cannot read a PDF; Drey then says that it left the file out.
 text*, and the Assistant looks at the pages instead, four at once at most: *Looked at lease.pdf,
 pages 1 to 4 of 19*. It says which pages it has not seen, and you can let it go on. It looks in
 the same way at a page with a drawing, and at a PDF in Japanese, Chinese or Korean whose
-characters Drey has no table for. A model that cannot use tools gets the first four pages of a
+text cannot be read. A page that cannot be drawn whole is not sent, and the chat says so. A model that cannot use tools gets the first four pages of a
 scan you attach. A scan behind a web address has to be saved first.
 
 **Pictures.** When the answer is in a picture, the Assistant looks at it: *What did the harbour
 cost? The invoice is harbour-invoice.png.* The picture goes to the model of the chat, made
 smaller and without the place and the camera a photo names. For a page of a scan the same holds. The step *Looked at
 harbour-invoice.png* shows the very picture that was sent, as long as the file is unchanged. A
-picture you attach goes the same way.
+picture you attach goes the same way. For one answer it looks at 16 pictures at most. A picture
+larger than 50 MB or 64 million points is not opened.
 
 - The folders decide as for notes: a picture in a *Private* folder goes only to a connection
   you trust, one in a *Deny* folder to nobody.
-- Before the first picture Drey shows a model four digits, once, to find out whether it can
-  see. If it cannot, nothing is sent, and the chat says so. For a picture it wanted to look at,
+- Before the first picture Drey shows a model four digits to find out whether it can
+  see: once, and a model on this computer after each start. If it cannot, nothing is sent, and the chat says so. For a picture it wanted to look at,
   *Choose another model* stands beside it.
 - It looks again when a later question needs the picture.
 - Compare numbers and names with the picture: a model can misread them.

@@ -20,12 +20,18 @@ export function writtenPage(lines: number): Page {
   return { width, height, filter: '/ColorSpace/DeviceGray/BitsPerComponent 8/Filter/FlateDecode', data: deflateSync(grey) };
 }
 
-/** A black page as a fax machine packs it, which only the decoders of PDF.js open: every line is the one bit "as above". */
-export const FAXED_BLACK: Page = {
-  width: 1600,
-  height: 800,
-  filter: '/ColorSpace/DeviceGray/BitsPerComponent 1/Decode[1 0]/Filter/CCITTFaxDecode/DecodeParms<</K -1/Columns 1600/Rows 800/EndOfBlock false>>',
-  data: Buffer.alloc(100, 0xff),
+/** `writtenPage(14)` as a fax machine packs it (group 4, by the encoder of Windows), which only the decoders of PDF.js open. */
+export const FAXED_PAGE: Page = {
+  width: 850,
+  height: 1200,
+  filter: '/ColorSpace/DeviceGray/BitsPerComponent 1/Filter/CCITTFaxDecode/DecodeParms<</K -1/Columns 850/Rows 1200>>',
+  data: Buffer.from(
+      '////////////////87JgSgaP////////H//////87JgbA2f///////+P//////52TA0D////////+P//////52TAlBn////////8f//////zsmBsCf//////' +
+      '/+P//////52TA0X////////j//////+dkwJQv////////j//////+dkwNQZ/////////H//////87JgZgcf///////+P//////52TA2gtf///////+P/////' +
+      '/52TA1Ak////////8f//////zsmBmG3////////4///////nZMDaCl////////4///////nZMDUG3////////x//////////////////////////////////' +
+      '////////////////wAQAQA==',
+    'base64',
+  ),
 };
 
 /** A PDF as a scanner makes it: every page one picture, and no text. */

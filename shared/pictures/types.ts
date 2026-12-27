@@ -1,4 +1,6 @@
 import type { ChatAttachment } from '../llm';
+import { PDF_MAX_BYTES } from '../pdf-text';
+import type { LookRoom } from './look-room';
 
 /** The long side of a picture on its way to a model: more, and the common models shrink it themselves. */
 export const PICTURE_LONG_SIDE = 1568;
@@ -6,8 +8,8 @@ export const PICTURE_LONG_SIDE = 1568;
 /** So many pictures one look shows at most. */
 export const PICTURES_AT_ONCE = 4;
 
-/** A picture file with more bytes than this is not opened. */
-export const PICTURE_MAX_BYTES = 64 * 1024 * 1024;
+/** A picture file with more bytes than this is not opened: the limit of a PDF, which is one as well. */
+export const PICTURE_MAX_BYTES = PDF_MAX_BYTES;
 
 const PICTURE = /\.(?:png|jpe?g|webp|gif)$/i;
 
@@ -23,10 +25,10 @@ export interface MadePicture {
   readonly hash: string;
 }
 
-/** Why a file gave no picture. */
-export type PictureFault = 'too-large' | 'no-picture' | 'too-hard';
+/** Why a file gave no picture; `incomplete`: something on the page could not be drawn, and it would look as if it were not there. */
+export type PictureFault = 'too-large' | 'no-picture' | 'too-hard' | 'incomplete';
 
-export type PagesMade = { readonly kind: 'made'; /** How many pages the PDF has. */ readonly count: number; readonly pictures: readonly MadePicture[] } | { readonly kind: 'failed'; readonly fault: PictureFault };
+export type PagesMade = { readonly kind: 'made'; /** How many pages the PDF has. */ readonly count: number; readonly pictures: readonly MadePicture[]; /** Why the page after these was not made, where it was asked for. */ readonly stopped?: PictureFault } | { readonly kind: 'failed'; readonly fault: PictureFault };
 
 export type PictureMade = { readonly kind: 'made'; readonly picture: MadePicture } | { readonly kind: 'failed'; readonly fault: PictureFault };
 
@@ -46,4 +48,5 @@ export interface LookSession {
   readonly model: string;
   /** Asked before the first file is opened. */
   sight(signal?: AbortSignal): Promise<Sight>;
+  readonly room: LookRoom;
 }

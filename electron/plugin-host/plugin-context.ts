@@ -11,7 +11,8 @@ import { canCarryReview, companionSignature, countThreadsAwaiting, MrsfSidecar, 
 import { NoteSweeper } from '../note-sweeper';
 import { DEFAULT_MAX_OUTPUT_TOKENS, knownContextWindow, type LlmConfig } from '../../shared/app-config';
 import type { ChatAttachment, ContextRoom } from '../../shared/llm';
-import { PICTURES_AT_ONCE, type PictureMaker } from '../../shared/pictures';
+import { readSingleLinkBytes } from '../../packages/workspace/src/deny/single-link-read';
+import { PICTURE_MAX_BYTES, PICTURES_AT_ONCE, type PictureMaker } from '../../shared/pictures';
 import { i18n } from '../../shared/i18n';
 import { perfTrace } from '../perf-trace';
 import { entryExistsIn, guardInsideOnly, landingRefusal, linkedIn } from '../mcp';
@@ -245,15 +246,18 @@ async function shownTo<T>(deps: Pick<PluginHostDeps, 'pictures' | 'readPoint'>, 
   return sight.kind === 'blind' ? null : make(pictures.maker);
 }
 
+/** The file's bytes when its turn has come: null for one that is too large, none for one that cannot be read. */
+const bytesOf = (file: string) => (): Promise<Uint8Array | null> => readSingleLinkBytes(file, PICTURE_MAX_BYTES).catch(() => new Uint8Array());
+
 /** The files as they go to a model. */
-async function picturesOf(maker: PictureMaker, files: readonly Uint8Array[], signal: AbortSignal): Promise<readonly (ChatAttachment | null)[]> {
-  const made = await Promise.all(files.map((file) => maker.picture(async () => file, signal)));
+async function picturesOf(maker: PictureMaker, files: readonly string[], signal: AbortSignal): Promise<readonly (ChatAttachment | null)[]> {
+  const made = await Promise.all(files.map((file) => maker.picture(bytesOf(file), signal)));
   return made.map((one) => (one.kind === 'made' ? one.picture.attachment : null));
 }
 
 /** The first pages of a PDF as they go to a model. */
-async function pagesOf(maker: PictureMaker, file: Uint8Array, count: number, signal: AbortSignal): Promise<readonly ChatAttachment[]> {
-  const made = await maker.pages(async () => file, { from: 1, count: Math.min(PICTURES_AT_ONCE, count) }, signal);
+async function pagesOf(maker: PictureMaker, file: string, count: number, signal: AbortSignal): Promise<readonly ChatAttachment[]> {
+  const made = await maker.pages(bytesOf(file), { from: 1, count: Math.min(PICTURES_AT_ONCE, count) }, signal);
   return made.kind === 'made' ? made.pictures.map(({ attachment }) => attachment) : [];
 }
 
@@ -309,7 +313,10 @@ export function buildLlmContext(
             : {}),
           ...(options?.promptCache === true ? { promptCache: true } : {}),
           ...(options?.effort !== undefined ? { effort: options.effort } : {}),
-          beforeRound: () => route.check(),
+          beforeRound: () => {
+            route.check();
+            tools.nextRound();
+          },
           signal,
         });
       }),

@@ -33,8 +33,12 @@ export async function turnScans(ports: ScanPorts, files: readonly AskFile[], roo
   for (const [index, { path, body, vaultId }] of files.entries()) {
     const count = isPdfPath(path) ? scannedPages(body) : null;
     const left = Math.min(PICTURES_AT_ONCE, room) - attachments.length;
-    const absolute = count === null || left <= 0 ? null : ports.resolveAssetPath(path, vaultId);
-    if (count === null || absolute === null) {
+    if (count === null) {
+      continue;
+    }
+    const absolute = left <= 0 ? null : ports.resolveAssetPath(path, vaultId);
+    if (absolute === null) {
+      refusals.set(index, left <= 0 ? 'over-budget' : 'missing');
       continue;
     }
     const pages = await ports.pagesOf(absolute, left, taskId).catch((error: unknown) => {

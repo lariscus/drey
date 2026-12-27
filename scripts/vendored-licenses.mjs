@@ -159,15 +159,17 @@ function pdfjs(root) {
   return entry('PDF.js (reads and draws PDFs)', version, license, 'https://github.com/mozilla/pdf.js', 'Mozilla Foundation', textOf(root, 'node_modules/pdfjs-dist/LICENSE').replace(/^\n+/, ''));
 }
 
-/** The decoders of scanned pages that come with PDF.js, each with the licence of what it was built from. */
+/** The decoders, the tables of characters and the fonts that come with PDF.js, each with the licence of what it was built from. */
 function pdfDecoders(root) {
   const { version } = jsonOf(root, 'node_modules/pdfjs-dist/package.json');
-  const text = (name) => textOf(root, `node_modules/pdfjs-dist/wasm/LICENSE_${name}`).trim();
+  const text = (name) => textOf(root, `node_modules/pdfjs-dist/${name.includes('/') ? name : `wasm/LICENSE_${name}`}`).trim();
   const decoder = (name, license, repository, publisher, ...texts) => entry(name, `with PDF.js ${version}`, license, repository, publisher, `${texts.map(text).join('\n\n')}\n`);
   return [
     decoder('OpenJPEG (decodes pages of PDFs)', 'BSD-2-Clause', 'https://github.com/uclouvain/openjpeg', 'Universite catholique de Louvain', 'OPENJPEG', 'PDFJS_OPENJPEG'),
     decoder('PDFium JBIG2 (decodes pages of PDFs)', 'BSD-3-Clause AND Apache-2.0', 'https://pdfium.googlesource.com/pdfium', 'The PDFium Authors', 'JBIG2', 'PDFJS_JBIG2'),
     decoder('qcms (colours of pages of PDFs)', 'MIT', 'https://github.com/FirefoxGraphics/qcms', 'Mozilla Corporation', 'QCMS', 'PDFJS_QCMS'),
+    decoder('Adobe CMap resources (characters of PDFs in Japanese, Chinese and Korean)', 'BSD-3-Clause', 'https://github.com/adobe-type-tools/cmap-resources', 'Adobe Systems Incorporated', 'cmaps/LICENSE'),
+    decoder('Foxit fonts (signs in PDFs)', 'BSD-3-Clause', 'https://pdfium.googlesource.com/pdfium', 'The PDFium Authors', 'standard_fonts/LICENSE_FOXIT'),
   ];
 }
 

@@ -266,12 +266,8 @@ const plugin: MainPluginModule = {
         openCommentCount: (path, vaultId) => ctx.vault.openCommentCount(path, { vaultId }),
         waitingProposals: (path, vaultId, text) => ctx.vault.waitingProposals(path, { vaultId, text }),
         resolveAssetPath: (path, vaultId) => ctx.vault.resolveAssetPath(path, vaultId === undefined ? undefined : { vaultId }),
-        picturesOf: async (paths, taskId) => {
-          // A file that cannot be read gives no picture, like an empty one.
-          const files = await Promise.all(paths.map((file) => readFile(file).then((bytes) => new Uint8Array(bytes), () => new Uint8Array())));
-          return ctx.llm.picturesFor(files, taskId === undefined ? {} : { taskId });
-        },
-        pagesOf: async (file, count, taskId) => ctx.llm.pagesFor(new Uint8Array(await readFile(file)), count, taskId === undefined ? {} : { taskId }),
+        picturesOf: (files, taskId) => ctx.llm.picturesFor(files, taskId === undefined ? {} : { taskId }),
+        pagesOf: (file, count, taskId) => ctx.llm.pagesFor(file, count, taskId === undefined ? {} : { taskId }),
         onDelta: (taskId, text) => responder.delta(taskId, text),
         onReasoning: (taskId, text) => responder.reasoning(taskId, text),
         onToolEvent: (taskId, event) =>
