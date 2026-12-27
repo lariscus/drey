@@ -30,6 +30,8 @@ describe('the replay at the read point', () => {
       ['p/q.md', 'v3', false],
       // Closed to this reader: only the owner's rule says whether it is Private.
       ['deny/x.md', 'v2', true],
+      // Closed to a trusted one too: by its name, for it may be gone.
+      ['deny/x.md', 'v2', true],
     ]);
     expect(access.closed(0, 'deny/x.md')).toBe('closed');
     expect(access.closed(0, 'a.md')).toBeNull();
@@ -86,5 +88,22 @@ describe('the replay at the read point', () => {
       { kind: 'note', path: 'e.md', vaultId: 'v1' },
       { kind: 'image', path: 'i.png', alt: '', vaultId: 'v3' },
     ]);
+  });
+});
+
+describe('a file that is gone', () => {
+  it('still binds the chat that read it while its folder is Private now', async () => {
+    const asked: (string | undefined)[] = [];
+    const judge: ReadJudge = async (path, { mayReadPrivate, of }) => {
+      asked.push(of);
+      if (of === 'name') {
+        return { closed: mayReadPrivate ? null : 'private', private: mayReadPrivate && path.startsWith('health/') };
+      }
+      return { closed: `Error: ${path} does not exist.`, private: false };
+    };
+    const held = (path: string) => judgeReplay([turn({ attachments: [{ kind: 'note', path }] })], judge, { activeVaultId: 'v1', mayReadPrivate: false });
+    expect(heldRefusal(await held('health/letter.md'), false, false)).toBe('bound');
+    expect(asked).toEqual([undefined, undefined, 'name']);
+    expect(heldRefusal(await held('open/a.md'), false, false)).toBeNull();
   });
 });
