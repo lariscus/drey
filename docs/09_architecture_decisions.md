@@ -104,6 +104,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0190](09_architecture_decisions/0190-a-picture-of-the-web-goes-into-a-note-as-a-copy-drey-draws.md) | A picture of the web goes into a note as a copy Drey draws, by the owner's press | Proposed |
 | [0191](09_architecture_decisions/0191-a-note-about-an-element-may-go-into-the-open-chat.md) | A note about an element of a web page may go into the open chat | Proposed |
 | [0193](09_architecture_decisions/0193-the-assistant-uses-a-tab-of-the-owners-only-after-his-release.md) | The Assistant uses a tab of the owner's only after his release, and on a foreign site it still asks before it fills in or presses | Proposed |
+| [0197](09_architecture_decisions/0197-drey-makes-a-plugin-project-and-a-plugin-may-ask-for-an-installation.md) | Drey makes the project of a new plugin, and a plugin may ask Drey to install a package | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per

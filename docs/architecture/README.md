@@ -94,6 +94,7 @@ flowchart LR
     XT["External tool servers and web"]
     GH["Update source (GitHub Releases)"]
     VS["Voice sources (GitHub, Hugging Face, npm registry)"]
+    BT["Build tools for plugins (nodejs.org, npm registry, GitHub)"]
     OS["Operating system and other programs"]
     OW -->|writes, searches, asks| D
     PA -->|plugin packages| D
@@ -105,6 +106,7 @@ flowchart LR
     D -.->|tool calls, page fetches| XT
     D -.->|version check| GH
     D -.->|listed files, on a press| VS
+    D -.->|Node, packages, on a press| BT
     D <-->|files, trash, file associations| OS
 ```
 
@@ -113,7 +115,7 @@ Dashed lines exist only after the owner switched the feature on or pressed for i
 | Neighbour | What crosses the boundary | Direction and who starts | Contract |
 |---|---|---|---|
 | Owner | Text, commands, decisions; notes, answers, confirmations | The owner starts | The window ([shared/ipc-api.ts](../../shared/ipc-api.ts) inside) |
-| Plugin author | A plugin package, built against the SDK | The owner installs it | [Plugin SDK](../../shared/plugin-api/versions.ts), [authoring guide](../../plugins/AUTHORING.md) |
+| Plugin author | A plugin package, built against the SDK | The owner installs it, or says yes when a plugin hands it over | [Plugin SDK](../../shared/plugin-api/versions.ts), [authoring guide](../../plugins/AUTHORING.md) |
 | Programs using Drey's MCP server | Vault search, read and write (a change is confirmed unless the owner switched that off, a deletion always, a comment never); tools plugins register | The program starts; opt-in, loopback only | [electron/mcp/](../../electron/mcp/) ([ADR-0021](../09_architecture_decisions/0021-mcp-vault-server.md)) |
 | Crew (plugin id `tickets`) | To Drey: what Crew registers through the SDK, such as panels and tools. To Crew: the access lists, and the code of the read point, the vault toolset and the guarded writer, which Drey Service runs. In the vault: Crew's ticket files, which the vault toolset never serves | Crew registers when it activates, its part for Drey Service included; the core starts or adopts the service, never Crew's plugin | [Plugin SDK](../../shared/plugin-api/versions.ts), [access rules](../../shared/vault-tools/access.ts) |
 | Vault folders | Markdown notes, attachments, sidecar files, the workspace definition | Drey reads and writes; other programs change files at any time | [Frontmatter schema](../../specs/frontmatter-schema.md), [workspace definition](../../packages/workspace/src/workspace.ts) |
@@ -121,6 +123,7 @@ Dashed lines exist only after the owner switched the feature on or pressed for i
 | External tool servers and web | Tool calls a model makes, fetched pages, search queries | Drey starts, per question and with confirmation | [ADR-0063](../09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md) |
 | Update source | A version check; on the owner's word a download | Drey starts the check | [ADR-0074](../09_architecture_decisions/0074-github-releases-auto-update.md) |
 | Voice sources | The speech program, its voices and the speech recognition, from fixed lists | The owner presses *Install* | [ADR-0178](../09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md) |
+| Build tools for plugins | Node, the packages of the dev kit's lock file and the Electron a plugin is tried in, as far as they are missing | The owner presses *Create plugin* | [ADR-0197](../09_architecture_decisions/0197-drey-makes-a-plugin-project-and-a-plugin-may-ask-for-an-installation.md) |
 | Operating system and other programs | Files handed to Drey, documents handed back to their own program, the trash, dictation | Either side | [ADR-0066](../09_architecture_decisions/0066-office-documents-open-in-their-own-program.md) |
 
 Crew is delivered on its own and has its own document. Drey Service is Drey's own background process, and Crew runs in it as a part (chapter 7). The plugins delivered with Drey are not neighbours: they are building blocks (chapter 5). Their own neighbours (git, Blender, the shells they start) are reached through them and appear here as the operating system and other programs. What Crew takes from the core is explained in its own document.
@@ -246,7 +249,7 @@ Each paragraph says what a block is responsible for and what stays outside. The 
 *Components:* `McpHttpTransport`, the HTTP endpoint; a bridge for clients that start a process; `createVaultMcpServer`, the protocol; `PluginMcpTools`; `McpWriteBridge` and `ToolApprovalBridge`, which ask the owner; `syncMcpHttpTransport`, the switch.
 
 **[Plugin host](building-blocks/plugin-host/README.md).** Finds plugins, checks and starts them, and gives each one its own limited interface to the core. It exists in both processes. It keeps registries of its own, such as the one for kinds of tabs, and fills those of the Shell and the conversation core. A plugin that fails while it starts is set aside, and the others go on.
-*Components:* in the window `PluginHostService`, `PluginApiFactory`, registries such as `DocKindRegistry`, and `PluginWidgetHost`; in the main process `discoverPlugins`, `PluginInstaller`, `PluginHost`, the context with `buildVaultContext` and `buildLlmContext`, and registries such as `DocumentRoutes`; between them the plugin SDK.
+*Components:* in the window `PluginHostService`, `PluginApiFactory`, registries such as `DocKindRegistry`, and `PluginWidgetHost`; in the main process `discoverPlugins`, `PluginInstaller`, `AskedInstalls`, `PluginProjects`, `PluginHost`, the context with `buildVaultContext` and `buildLlmContext`, and registries such as `DocumentRoutes`; between them the plugin SDK.
 
 **[Conversation core](building-blocks/conversation-core/README.md).** Owns the conversations between the owner and a model: the input, the display, the run of a turn, what may be attached, and the chat notes. It does not answer; a responder of a plugin does. Today the Assistant is the only responder. Pia and Blender still use the older way, a conversation target in the window (chapter 11, row 3).
 *Components:* `mountComposer`, the input; `ModelConversations`, the open chats; `createTranscript`, the display; `ConversationTurnsService` and `ConversationTurns`, which send and run a turn; `ComposerRegistryService`, where plugins dock; `AttachmentGate`; `ConversationTitleService`; `ConversationTools`; `VaultChatNoteStore`; `assemble`, which fits a prompt into a budget.
@@ -574,6 +577,7 @@ Only decisions in force, grouped by topic. An ADR is closed: a new decision gets
 - [ADR-0016](../09_architecture_decisions/0016-feature-module-convention.md): a folder of the core is entered through its index file.
 - [ADR-0061](../09_architecture_decisions/0061-window-first-startup.md): the window loads while plugins activate.
 - [ADR-0091](../09_architecture_decisions/0091-i18n-catalog-for-the-new-surfaces.md): user-visible strings come from catalogs.
+- [ADR-0197](../09_architecture_decisions/0197-drey-makes-a-plugin-project-and-a-plugin-may-ask-for-an-installation.md): Drey makes the project of a new plugin, and asks the owner when a plugin hands it a package.
 
 **Process and platform**
 - [ADR-0001](../09_architecture_decisions/0001-electron-process-split-contextbridge.md): sandboxed window, one bridge, a content policy.
