@@ -30,6 +30,7 @@ function world(files = new Map<string, string>()) {
     confirmOutside: async (change: unknown) => (asked.push(change), state.agrees),
     resolveAssetPath: nothing,
     picturesOf: async () => [],
+    pagesOf: async () => [],
     onDelta: nothing,
     onReasoning: nothing,
     onToolEvent: nothing,

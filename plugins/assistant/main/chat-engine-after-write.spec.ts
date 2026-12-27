@@ -27,6 +27,7 @@ function harness(fail: { manifest?: boolean; seen?: boolean } = {}, chat?: ChatF
     listVaults: async () => [{ id: 'v1', name: 'Notes', active: true }],
     resolveAssetPath: () => null,
     picturesOf: async () => [],
+    pagesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,

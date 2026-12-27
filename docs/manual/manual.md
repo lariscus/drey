@@ -740,8 +740,7 @@ are yours to edit or delete; deleted, they do not come back.
 ![A chat in the Assistant panel](img/assistant-chat.png)
 
 The Assistant is a chat with a language model beside your notes. It can read
-them, answer questions about them and propose changes. It is optional: without a
-model the rest of Drey works as before. To use it, connect a model first (see
+them, answer questions about them and change them. Connect a model first (see
 [AI providers](#10-ai-providers)), then open the **Assistant** panel with its
 icon in the right dock.
 
@@ -778,9 +777,8 @@ line.
 While the answer is written, the send button becomes **Stop**; `Esc` in the
 field does the same. What you type and send meanwhile waits for its turn.
 
-A code block in an answer has its own copy button. Characters you could not see,
-such as marks that turn the reading direction, are shown there as codes
-(`\u202e`) and copied like that.
+A code block in an answer has its own copy button. Characters you could not see
+are shown there as codes (`\u202e`) and copied like that.
 
 Under an answer you find *Copy*, *Retry*, *Insert into note*,
 [*Save as note*](#reports) and *Details* (the three dots), which opens the time, the
@@ -790,8 +788,7 @@ from the chat and puts the question back into the field, so that you can change
 it.
 
 Above an answer, folded lines show what the model thought, if it reports that,
-and what it did: which notes it read, what it searched for. Open a line for the
-details.
+and what it did. Open a line for the details.
 
 ### Chats
 
@@ -840,11 +837,11 @@ files, searches for words and reads notes, and in a Git repository also code and
 the commit history. Which folders are open to it is decided by the workspace's
 [access card](#access). It can also look up how Drey works: this manual, the form
 of a task, and your [tags](#manage-tags) with the letters you chose. So you can
-ask *How do I link a note?*, or *Tag this note*. A model that cannot use tools gets the open note
-and what you attach, and sees nothing else.
+ask *How do I link a note?*, or *Tag this note*. A model that cannot
+use tools gets only the open note and what you attach.
 
-It also reads the text of a **PDF** and looks at **pictures**, those you attach and those it
-finds: [PDFs and pictures](#assistant-files).
+It also reads **PDFs** and looks at **pictures** and scans:
+[what it reads in them](#assistant-files).
 
 ### Changes you ask for {#changes}
 
@@ -1387,12 +1384,8 @@ addresses.
 **PDFs.** The Assistant reads the text of a PDF that lies in an open folder, one you attach
 with the paperclip or `@`, and one behind a web address when the globe is on. A long PDF is
 read part by part, and the line of the step says which pages were read, for example
-*paper.pdf · pages 1 to 6*. What was filled into a form is read with it. Five things it cannot do:
+*paper.pdf · pages 1 to 6*. What was filled into a form is read with it. Three things it cannot do:
 
-- see the pictures and drawings in a PDF. A scan has no text, only pictures of pages, and the
-  Assistant then says so;
-- read some Japanese, Chinese and Korean PDFs, whose characters Drey has no table for. The
-  Assistant says that too;
 - open a PDF with a password, or one larger than 50 MB (25 MB from the web);
 - search inside PDFs. It finds one by its name, or you name it;
 - change a PDF.
@@ -1400,9 +1393,16 @@ read part by part, and the line of the step says which pages were read, for exam
 A PDF that is only open in a tab does not go along by itself: attach it. A model that cannot
 use tools cannot read a PDF; Drey then says that it left the file out.
 
+**Scans.** A scan has no text, only pictures of its pages. The step then says *lease.pdf has no
+text*, and the Assistant looks at the pages instead, four at once at most: *Looked at lease.pdf,
+pages 1 to 4 of 19*. It says which pages it has not seen, and you can let it go on. It looks in
+the same way at a page with a drawing, and at a PDF in Japanese, Chinese or Korean whose
+characters Drey has no table for. A model that cannot use tools gets the first four pages of a
+scan you attach. A scan behind a web address has to be saved first.
+
 **Pictures.** When the answer is in a picture, the Assistant looks at it: *What did the harbour
 cost? The invoice is harbour-invoice.png.* The picture goes to the model of the chat, made
-smaller and without the place and the camera a photo names. The step *Looked at
+smaller and without the place and the camera a photo names. For a page of a scan the same holds. The step *Looked at
 harbour-invoice.png* shows the very picture that was sent, as long as the file is unchanged. A
 picture you attach goes the same way.
 

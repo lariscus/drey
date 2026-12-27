@@ -156,6 +156,7 @@ function chatHarness(
       readVaultText: async (path) => (path === 'daily/a.md' || path === 'a.md' ? '# A body' : null),
       listVaults: async () => [{ id: 'v1', name: 'Notes', active: true }],
       resolveAssetPath: (path) => (path === 'attachments/pic.png' ? `C:/abs/${path}` : null),
+      pagesOf: async () => [],
       picturesOf: async (paths) => paths.map(() => ({ kind: 'image' as const, mediaType: 'image/png', base64: 'xjaf=' })),
       onDelta: (taskId, text) => deltas.push({ taskId, text }),
       onReasoning: (taskId, text) => reasonings.push({ taskId, text }),

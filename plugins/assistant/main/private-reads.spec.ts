@@ -34,6 +34,7 @@ function world() {
     judgeRead: async (path: string) => ({ closed: null, private: path.startsWith('private/') }),
     resolveAssetPath: nothing,
     picturesOf: async () => [],
+    pagesOf: async () => [],
     onDelta: nothing,
     onReasoning: nothing,
     onToolEvent: nothing,

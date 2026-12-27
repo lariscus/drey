@@ -23,6 +23,7 @@ function harness(replies: (LlmChatResult | Error)[] = [{ text: 'Three of nine re
     listVaults: async () => [{ id: 'v1', name: 'Home', active: true }],
     resolveAssetPath: () => null,
     picturesOf: async () => [],
+    pagesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,

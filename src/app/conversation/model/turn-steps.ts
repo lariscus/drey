@@ -8,6 +8,7 @@ import {
   summarizeArguments,
 } from '../../../../shared/conversation';
 import type { ConversationCard, ConversationStepEntry, ConversationSteps, TranscriptTool } from '../../../../shared/plugin-api/renderer';
+import { saysNoText } from '../../../../shared/pdf-text';
 import { lookedAt, lookedUrl } from '../../../../shared/pictures';
 import { readNote, stepIcon, stepKind, stepMeta, stepSummary, stepTarget, stepVerb, type Translate } from '../host';
 
@@ -16,7 +17,17 @@ import { notSent } from './look-cards';
 /** The very pictures a look showed the model. */
 function picturesOf(entry: Extract<ChatToolEntry, { kind: 'call' }>, result: string | undefined): TranscriptTool['pictures'] {
   const looked = entry.name === 'vault_look' ? lookedAt(result) : null;
-  return looked?.hashes.map((hash) => ({ src: lookedUrl(looked, hash), alt: looked.path }));
+  return looked?.hashes.map((_, index) => ({ src: lookedUrl(looked, index), alt: looked.path }));
+}
+
+/** The file of a look, for a PDF with its pages. */
+function lookedTarget(t: Translate, result: string | undefined, file: string): string {
+  const pages = lookedAt(result)?.pages;
+  if (pages === undefined) {
+    return file;
+  }
+  const { from, to, count } = pages;
+  return t(count === 1 ? 'conversation.step.looked_page' : 'conversation.step.looked_pages', { file, from, to, count, shown: to - from + 1 });
 }
 
 /** A failed vault tool call goes back to the model as `Error: …` (ADR-0071). */
@@ -30,7 +41,12 @@ function callTool(t: Translate, entry: Extract<ChatToolEntry, { kind: 'call' }>,
   const kind = stepKind(entry.name, result, entry.arguments);
   const pictures = picturesOf(entry, result);
   const said = result === undefined ? undefined : firstLine(result.replace(ERROR_RESULT, ''));
-  const target = stepTarget(entry.arguments) ?? summarizeArguments(entry.arguments);
+  const named = stepTarget(entry.arguments) ?? summarizeArguments(entry.arguments);
+  const detail = `${formatArguments(entry.arguments)}${result !== undefined ? `\n\n${result}` : ''}`;
+  if (entry.name === 'vault_read' && result !== undefined && saysNoText(result)) {
+    return { name: t('conversation.step.no_text', { file: named }), icon: stepIcon(entry.name), state: 'done', detail };
+  }
+  const target = pictures === undefined ? named : lookedTarget(t, result, named);
   const read = failed ? null : readNote(entry.name, entry.arguments, result);
   const meta = kept ? t('conversation.step.not_sent') : pictures !== undefined || kind === '__sought' ? undefined : read?.meta ?? (failed ? null : stepMeta(t, entry.name, result)) ?? said;
   return {
@@ -41,7 +57,7 @@ function callTool(t: Translate, entry: Extract<ChatToolEntry, { kind: 'call' }>,
     ...(meta !== undefined && meta !== '' ? { result: meta } : {}),
     ...(read !== null ? { note: read.note } : {}),
     ...(pictures !== undefined ? { pictures } : {}),
-    detail: `${formatArguments(entry.arguments)}${result !== undefined ? `\n\n${result}` : ''}`,
+    detail,
   };
 }
 

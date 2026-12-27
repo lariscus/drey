@@ -50,6 +50,7 @@ function harness(config: AppConfig, workspace: AccessWorkspace = RULES) {
     workspaces: async () => [workspace],
     resolveAssetPath: () => null,
     picturesOf: async () => [],
+    pagesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,

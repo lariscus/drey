@@ -65,6 +65,7 @@ function harness(workspaces: () => Promise<readonly AccessWorkspace[]> = async (
     workspaces,
     resolveAssetPath: () => null,
     picturesOf: async () => [],
+    pagesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,

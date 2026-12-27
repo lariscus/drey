@@ -36,6 +36,6 @@ export async function readPdf(
   if (reading instanceof NotOpened) {
     return reading.answer;
   }
-  const answer = pdfAnswer(path, reading, window, ARGUMENTS);
+  const answer = pdfAnswer(path, reading, window, scope.looks ? { ...ARGUMENTS, look: 'vault_look' } : ARGUMENTS);
   return answer.error === true ? fail(answer.text) : ok(answer.text);
 }

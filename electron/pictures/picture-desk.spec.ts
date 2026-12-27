@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { PictureMaker } from '../../shared/pictures';
+import type { MadePicture, PictureMaker } from '../../shared/pictures';
 import type { DeskCall, DeskReply, OpenDeskWindow } from './desk-page';
 import { LookedPictures } from './looked-pictures';
 import { pictureHash, PictureDesk } from './picture-desk';
 
-const drawn = (base64: string): DeskReply => ({ kind: 'drawn', drawn: { width: 2, height: 1, base64 } });
+const drawn = (base64: string): DeskReply => ({ kind: 'drawn', drawn: { count: 1, pictures: [{ width: 2, height: 1, base64 }] } });
 
 /** Windows that answer with `reply`; without one they work until they are closed. */
 function windows(reply?: (call: DeskCall, file: Uint8Array) => DeskReply) {
@@ -57,10 +57,15 @@ describe('the picture desk', () => {
 });
 
 describe('the pictures a model was shown', () => {
+  const pictureOf = (...bytes: number[]): MadePicture => {
+    const base64 = Buffer.from(bytes).toString('base64');
+    return { attachment: { kind: 'image', mediaType: 'image/jpeg', base64 }, width: 1, height: 1, hash: pictureHash(base64) };
+  };
   const maker: PictureMaker = {
-    picture: async (source) => {
-      const base64 = Buffer.from((await source()) ?? []).toString('base64');
-      return { kind: 'made', picture: { attachment: { kind: 'image', mediaType: 'image/jpeg', base64 }, width: 1, height: 1, hash: pictureHash(base64) } };
+    picture: async (source) => ({ kind: 'made', picture: pictureOf(...((await source()) ?? [])) }),
+    pages: async (source, { from, count }) => {
+      const bytes = [...((await source()) ?? [])];
+      return { kind: 'made', count: 9, pictures: Array.from({ length: count }, (_, at) => pictureOf(...bytes, from + at)) };
     },
   };
   const at = { vaultId: 'v', path: 'a.png' };
@@ -76,6 +81,14 @@ describe('the pictures a model was shown', () => {
     expect([[...(await again().bytes(hash, at))!], read]).toEqual([[1], ['a.png']]);
     onDisk = new Uint8Array([2]);
     expect(await again().bytes(hash, at)).toBeNull();
+  });
+
+  it('are of a PDF the one page', async () => {
+    const made = await new LookedPictures(maker, async () => null).pages(file(1), { from: 3, count: 2 });
+    const hash = made.kind === 'made' ? made.pictures[1]!.hash : '';
+    const later = new LookedPictures(maker, async () => new Uint8Array([1]));
+    expect([...(await later.bytes(hash, { vaultId: 'v', path: 'a.pdf', page: 4 }))!]).toEqual([1, 4]);
+    expect(await later.bytes('0'.repeat(32), { vaultId: 'v', path: 'a.pdf', page: 3 })).toBeNull();
   });
 
   it('say nothing where the file is gone', async () => {

@@ -5,10 +5,18 @@ export interface Drawn {
   readonly base64: string;
 }
 
+/** Pages of a PDF, and how many it has. */
+export interface DrawnPages {
+  readonly count: number;
+  readonly pages: readonly Drawn[];
+}
+
 /** What the page of the desk (`apps/picture-desk`) can be asked for; a call that rejects found no picture. */
 export interface DeskPage {
   /** The file at `/file`, at most `side` points long. */
   picture(side: number): Promise<Drawn>;
+  /** Of the PDF at `/file` at most `count` pages from `from` on, each `side` points long. */
+  pages(from: number, count: number, side: number): Promise<DrawnPages>;
   /** A few black characters on white. */
   words(text: string): Promise<Drawn>;
 }
@@ -16,8 +24,11 @@ export interface DeskPage {
 /** One request to the page. */
 export type DeskCall = { [K in keyof DeskPage]: { readonly name: K; readonly args: Parameters<DeskPage[K]> } }[keyof DeskPage];
 
+/** The pictures of a call, one but for a PDF; `count`: how many there are in the file. */
+export type DrawnAll = { readonly count: number; readonly pictures: readonly Drawn[] };
+
 /** What the page made of a call; `gone`: its window did not live to answer. */
-export type DeskReply = { readonly kind: 'drawn'; readonly drawn: Drawn } | { readonly kind: 'refused' } | { readonly kind: 'gone' };
+export type DeskReply = { readonly kind: 'drawn'; readonly drawn: DrawnAll } | { readonly kind: 'refused' } | { readonly kind: 'gone' };
 
 /** A window for one file: opened for it and closed with it. */
 export interface DeskWindow {

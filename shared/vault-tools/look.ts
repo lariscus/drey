@@ -4,6 +4,7 @@
  */
 import { PICTURE_MAX_BYTES, blindRefusal, isPicturePath, lookedLine, type LookSession, type MadePicture, type PictureFault, type PictureMaker } from '../pictures';
 import { VAULT_ONE } from './defs';
+import { PAGES_ARGUMENTS, PAGES_WORDS, pagesAsked, pagesShown } from './look-pages';
 import { bytesOf, NotOpened, openedOr } from './file-bytes';
 import type { ScopedVault, ToolScope } from './scope';
 import { fail, ok, refuse, type McpToolDef, type McpToolResult, type ToolVault } from './types';
@@ -11,14 +12,15 @@ import { fail, ok, refuse, type McpToolDef, type McpToolResult, type ToolVault }
 export const VAULT_LOOK: McpToolDef = {
   name: 'vault_look',
   description:
-    'Look at one picture file of the vault (png, jpg, webp, gif): you are shown it, made smaller where it is large. Use it ' +
-    'when the answer is in a picture: a photo, a screenshot, a drawing, a chart. You see the picture in this turn only; ' +
+    `Look at one picture file of the vault (png, jpg, webp, gif)${PAGES_WORDS}. You are shown it, made smaller where it is large. Use it ` +
+    'when the answer is in a picture: a photo, a screenshot, a drawing, a chart. You see it in this turn only; ' +
     'look again when a later question needs it. What you read off a picture can be wrong, above all numbers and names, so ' +
     'say that you read it off a picture.',
   inputSchema: {
     type: 'object',
     properties: {
-      path: { type: 'string', description: 'Vault-relative path of the picture, e.g. "attachments/receipt.jpg". Find it with vault_list.' },
+      path: { type: 'string', description: 'Vault-relative path of the picture or PDF, e.g. "attachments/receipt.jpg". Find it with vault_list.' },
+      ...PAGES_ARGUMENTS,
       vault: VAULT_ONE,
     },
     required: ['path'],
@@ -39,7 +41,7 @@ export function lookPort(deps: { readonly vault: ToolVault; readonly pictures?: 
 
 const FAULTS: Readonly<Record<PictureFault, string>> = {
   'too-large': 'it is too large',
-  'no-picture': 'it is damaged, or no picture',
+  'no-picture': 'it is damaged, protected with a password, or no picture',
   'too-hard': 'making a picture of it took too long',
 };
 
@@ -73,20 +75,25 @@ export async function vaultLook(port: LookPort, scope: ToolScope, args: Record<s
   if (refused !== null) {
     return refuse(refused);
   }
-  if (!isPicturePath(path)) {
-    return fail(`Error: ${path} is no picture (png, jpg, webp, gif). Read it with vault_read.`);
+  const pages = pagesAsked(path, args);
+  if (pages === null && !isPicturePath(path)) {
+    return fail(`Error: ${path} is no picture (png, jpg, webp, gif) and no PDF. Read it with vault_read.`);
   }
   // Before the file is opened: what a model cannot see is not even read for it.
   const blind = await unseen(port.session, path, signal);
   if (blind !== null) {
     return blind;
   }
-  const made = await port.maker.picture(() => bytesOf(port, scope, { vault, path }), signal).catch(openedOr);
+  const source = (): Promise<Uint8Array | null> => bytesOf(port, scope, { vault, path });
+  const made = await (pages === null ? port.maker.picture(source, signal) : port.maker.pages(source, pages, signal)).catch(openedOr);
   if (made instanceof NotOpened) {
     return made.answer;
   }
   if (made.kind === 'failed') {
     return fail(`Error: ${path} could not be shown: ${FAULTS[made.fault]}.`);
   }
-  return shown(vault, path, made.picture);
+  if (pages === null || !('pictures' in made)) {
+    return 'picture' in made ? shown(vault, path, made.picture) : fail(`Error: ${path} could not be shown.`);
+  }
+  return made.pictures.length === 0 ? fail(`Error: ${path} has only ${made.count === 1 ? '1 page' : `${made.count} pages`}, so start_page ${pages.from} is past its end.`) : pagesShown({ vaultId: vault.id, path }, pages.from, made);
 }

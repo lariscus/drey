@@ -30,6 +30,7 @@ function world(reply: Reply, ports: Partial<ChatEnginePorts> = {}) {
     activeVaultId: async () => 'v',
     resolveAssetPath: () => null,
     picturesOf: async () => [],
+    pagesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,

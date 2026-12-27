@@ -2,11 +2,23 @@ import { BrowserWindow, session, type Session } from 'electron';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { CSP_HEADER } from '../content-security-policy';
-import { DESK_HOST, type DeskCall, type DeskReply, type DeskWindow, type Drawn } from './desk-page';
+import { DESK_HOST, type DeskCall, type DeskReply, type DeskWindow, type Drawn, type DrawnPages } from './desk-page';
 
-const PAGE_POLICY = "default-src 'none'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+// WebAssembly: the decoders a scanned PDF needs (`pdf.worker.js`). No other code is made from text.
+const PAGE_POLICY = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-const TYPES: Readonly<Record<string, string>> = { 'index.html': 'text/html; charset=utf-8', 'page.js': 'text/javascript; charset=utf-8' };
+const SCRIPT = 'text/javascript; charset=utf-8';
+const DECODER = 'application/wasm';
+/** Every file the page may have, by its name under the desk's folder. */
+const TYPES: Readonly<Record<string, string>> = {
+  'index.html': 'text/html; charset=utf-8',
+  'page.js': SCRIPT,
+  'pdf.js': SCRIPT,
+  'pdf.worker.js': SCRIPT,
+  'wasm/jbig2.wasm': DECODER,
+  'wasm/openjpeg.wasm': DECODER,
+  'wasm/qcms_bg.wasm': DECODER,
+};
 
 /** The answers of the desk's own origin: its page, and the one file it is open for. */
 class DeskSession {
@@ -46,6 +58,13 @@ const isDrawn = (value: unknown): value is Drawn => {
   return Number.isInteger(width) && Number.isInteger(height) && typeof base64 === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(base64);
 };
 
+/** What the page answered, as far as it is what it should be: a hostile file may have taken the page. */
+function checked(value: unknown): DeskReply {
+  const { count, pages } = (value ?? {}) as Partial<DrawnPages>;
+  const pictures = Array.isArray(pages) ? pages : [value];
+  return pictures.every(isDrawn) && (count === undefined || Number.isInteger(count)) ? { kind: 'drawn', drawn: { count: count ?? 1, pictures } } : { kind: 'refused' };
+}
+
 /**
  * Opens the desk's window: never shown, sandboxed, without Node and without a bridge (ADR-0001). `folder`: where its page lies.
  * One window at a time: the session serves one file.
@@ -67,8 +86,8 @@ export function deskWindows(folder: string): (file: Uint8Array) => DeskWindow {
     const loaded = window.loadURL(`app://${DESK_HOST}/index.html`);
     const run = async ({ name, args }: DeskCall): Promise<DeskReply> => {
       await loaded;
-      const drawn: unknown = await window.webContents.executeJavaScript(`desk.${name}(...${JSON.stringify(args)})`);
-      return isDrawn(drawn) ? { kind: 'drawn', drawn } : { kind: 'refused' };
+      const answer: unknown = await window.webContents.executeJavaScript(`desk.${name}(...${JSON.stringify(args)})`);
+      return checked(answer);
     };
     return {
       ask: (call) => Promise.race([run(call).catch((): DeskReply => ({ kind: 'refused' })), gone]),

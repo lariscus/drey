@@ -7,20 +7,28 @@ export interface Looked {
   readonly vaultId: string;
   readonly path: string;
   readonly hashes: readonly string[];
+  /** Of a PDF: which pages they are, one for each hash. */
+  readonly pages?: { readonly from: number; readonly to: number; readonly count: number };
 }
 
-const LINE = /^\[picture ((?:[0-9a-f]{32} ?)+)of ([^:\n]*):([^\n]+)\]$/;
+const LINE = /^\[picture ([0-9a-f]{32}(?: [0-9a-f]{32})*)(?:, pages (\d+) to (\d+) of (\d+),)? of ([^:\n]*):([^\n]+)\]$/;
 
-export const lookedLine = ({ vaultId, path, hashes }: Looked): string => `[picture ${hashes.join(' ')} of ${vaultId}:${path}]`;
+export const lookedLine = ({ vaultId, path, hashes, pages }: Looked): string =>
+  `[picture ${hashes.join(' ')}${pages === undefined ? '' : `, pages ${pages.from} to ${pages.to} of ${pages.count},`} of ${vaultId}:${path}]`;
 
 /** The pictures a `vault_look` showed, or null. Only for an answer of that tool: any other could quote such a line. */
 export function lookedAt(result: string | undefined): Looked | null {
   const found = LINE.exec(result?.split('\n').at(-1) ?? '');
-  return found === null ? null : { hashes: found[1]!.trim().split(' '), vaultId: found[2]!, path: found[3]! };
+  if (found === null) {
+    return null;
+  }
+  const [, hashes, from, to, count, vaultId, path] = found;
+  return { hashes: hashes!.split(' '), vaultId: vaultId!, path: path!, ...(from === undefined ? {} : { pages: { from: Number(from), to: Number(to), count: Number(count) } }) };
 }
 
-/** The host of a looked-at picture's address (`drey-asset:`): the vault, then what is asked, the picture and its file. */
-export const lookedUrl = ({ vaultId, path }: Looked, hash: string): string => `drey-asset://${vaultId}/looked/${hash}/${path.split('/').map(encodeURIComponent).join('/')}`;
+/** The address of a looked-at picture (`drey-asset:`), the one at `index`: the vault, the picture and its file, of a PDF the page. */
+export const lookedUrl = ({ vaultId, path, hashes, pages }: Looked, index: number): string =>
+  `drey-asset://${vaultId}/looked/${hashes[index]}/${path.split('/').map(encodeURIComponent).join('/')}${pages === undefined ? '' : `?page=${pages.from + index}`}`;
 
 /** What `vault_look` answers where the model sees no pictures. Prompt text; the window draws a box from it. */
 export const blindRefusal = (model: string, path: string): string =>

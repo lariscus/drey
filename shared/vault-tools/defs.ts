@@ -210,7 +210,7 @@ export const UNTAGGED_READ_TOOLS: readonly McpToolDef[] = READ_TOOLS.map((tool) 
 const PDF_WORDS: Readonly<Record<string, string>> = {
   [VAULT_READ.name]:
     ' A PDF is read as the text of its pages, each under its `[page N]`: the last line says how many pages it has and which ' +
-    '`start_page` continues it. Its pictures are not read, so a scan has no text.',
+    '`start_page` continues it. Its pictures are not text, so a scan has none.',
   [VAULT_SEARCH.name]: ' The text inside PDF files is not searched: find a PDF by its name with vault_list and read it with vault_read.',
 };
 

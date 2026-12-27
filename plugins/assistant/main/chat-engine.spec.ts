@@ -126,6 +126,7 @@ function makeHarness(overrides?: {
     listVaults: async () => overrides?.vaults ?? VAULTS,
     resolveAssetPath: () => null,
     picturesOf: async () => [],
+    pagesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,

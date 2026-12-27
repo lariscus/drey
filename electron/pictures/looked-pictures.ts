@@ -1,4 +1,4 @@
-import type { MadePicture, PictureMade, PictureMaker } from '../../shared/pictures';
+import type { MadePicture, PagesMade, PictureMade, PictureMaker } from '../../shared/pictures';
 
 /** So many pictures stay in memory, for the thumbnails under the steps. */
 const KEPT = 24;
@@ -7,6 +7,8 @@ const KEPT = 24;
 export interface PictureFile {
   readonly vaultId: string;
   readonly path: string;
+  /** Of a PDF. */
+  readonly page?: number;
 }
 
 /**
@@ -29,10 +31,19 @@ export class LookedPictures implements PictureMaker {
     return made;
   }
 
+  async pages(source: () => Promise<Uint8Array | null>, asked: { readonly from: number; readonly count: number }, signal?: AbortSignal): Promise<PagesMade> {
+    const made = await this.maker.pages(source, asked, signal);
+    if (made.kind === 'made') {
+      made.pictures.forEach((picture) => this.keep(picture));
+    }
+    return made;
+  }
+
   /** The JPEG with `hash`, null when the file gives another one by now, or none. */
   async bytes(hash: string, file: PictureFile): Promise<Uint8Array | null> {
     if (!this.kept.has(hash)) {
-      await this.picture(() => this.read(file)).catch(() => undefined);
+      const source = (): Promise<Uint8Array | null> => this.read(file);
+      await (file.page === undefined ? this.picture(source) : this.pages(source, { from: file.page, count: 1 })).catch(() => undefined);
     }
     const found = this.kept.get(hash);
     return found === undefined ? null : new Uint8Array(Buffer.from(found.attachment.base64, 'base64'));

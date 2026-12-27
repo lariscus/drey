@@ -120,6 +120,7 @@ export async function chatWithGuides({ caps = {}, limitMs }: { readonly caps?: P
     activeVaultId: async () => 'v1',
     resolveAssetPath: () => null,
     picturesOf: async () => [],
+    pagesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,

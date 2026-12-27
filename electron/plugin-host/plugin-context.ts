@@ -11,6 +11,7 @@ import { canCarryReview, companionSignature, countThreadsAwaiting, MrsfSidecar, 
 import { NoteSweeper } from '../note-sweeper';
 import { DEFAULT_MAX_OUTPUT_TOKENS, knownContextWindow, type LlmConfig } from '../../shared/app-config';
 import type { ChatAttachment, ContextRoom } from '../../shared/llm';
+import { PICTURES_AT_ONCE, type PictureMaker } from '../../shared/pictures';
 import { i18n } from '../../shared/i18n';
 import { perfTrace } from '../perf-trace';
 import { entryExistsIn, guardInsideOnly, landingRefusal, linkedIn } from '../mcp';
@@ -230,8 +231,8 @@ function loopRoom(llm: LlmConfig, options: MainChatOptions | undefined): { reado
   return contextTokens === null ? {} : { room: { contextTokens, replyTokens: options?.maxOutputTokens ?? llm.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS } };
 }
 
-/** The files as they go to `model`; null when it sees none. */
-async function picturesFor(deps: Pick<PluginHostDeps, 'pictures' | 'readPoint'>, files: readonly Uint8Array[], model: string | undefined, signal: AbortSignal): Promise<readonly (ChatAttachment | null)[] | null> {
+/** What `make` makes for `model`; null when it sees no pictures. */
+async function shownTo<T>(deps: Pick<PluginHostDeps, 'pictures' | 'readPoint'>, model: string | undefined, signal: AbortSignal, make: (maker: PictureMaker) => Promise<T>): Promise<T | null> {
   const { pictures } = deps;
   if (pictures === undefined) {
     return null;
@@ -241,11 +242,19 @@ async function picturesFor(deps: Pick<PluginHostDeps, 'pictures' | 'readPoint'>,
   if (sight.kind === 'unknown') {
     throw new Error(sight.reason);
   }
-  if (sight.kind === 'blind') {
-    return null;
-  }
-  const made = await Promise.all(files.map((file) => pictures.maker.picture(async () => file, signal)));
+  return sight.kind === 'blind' ? null : make(pictures.maker);
+}
+
+/** The files as they go to a model. */
+async function picturesOf(maker: PictureMaker, files: readonly Uint8Array[], signal: AbortSignal): Promise<readonly (ChatAttachment | null)[]> {
+  const made = await Promise.all(files.map((file) => maker.picture(async () => file, signal)));
   return made.map((one) => (one.kind === 'made' ? one.picture.attachment : null));
+}
+
+/** The first pages of a PDF as they go to a model. */
+async function pagesOf(maker: PictureMaker, file: Uint8Array, count: number, signal: AbortSignal): Promise<readonly ChatAttachment[]> {
+  const made = await maker.pages(async () => file, { from: 1, count: Math.min(PICTURES_AT_ONCE, count) }, signal);
+  return made.kind === 'made' ? made.pictures.map(({ attachment }) => attachment) : [];
 }
 
 /** `ctx.llm`: the provider router, with the tool sets a call opts into merged in. */
@@ -307,7 +316,8 @@ export function buildLlmContext(
     toolSpecs: (options) => callTools(deps, options, { companion, reader: { readsPrivate: deps.readPoint.readsPrivate(options?.model) } }).merged,
     confirmCall: async ({ tool, args, foreign, signal }) =>
       deps.vaultTools === undefined ? nobodyToAsk(foreign) : deps.vaultTools.askForeign({ tool, args: { ...args } }, foreign, signal),
-    picturesFor: (files, options) => llmTasks.run(options?.taskId, (signal) => picturesFor(deps, files, options?.model, signal)),
+    picturesFor: (files, options) => llmTasks.run(options?.taskId, (signal) => shownTo(deps, options?.model, signal, (maker) => picturesOf(maker, files, signal))),
+    pagesFor: (file, count, options) => llmTasks.run(options?.taskId, (signal) => shownTo(deps, options?.model, signal, (maker) => pagesOf(maker, file, count, signal))),
     capabilities: () => llm.capabilities(),
     // req-878 (SDK 1.160): a responder's Stop reaches its generation.
     cancelTask: (taskId) => llmTasks.cancel(taskId),

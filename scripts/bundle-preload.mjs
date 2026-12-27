@@ -13,7 +13,7 @@
  * Not chosen: channel names copied by hand into the preload (they drift), and bundling the whole main process.
  */
 import { build } from 'esbuild';
-import { copyFile } from 'node:fs/promises';
+import { copyFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -79,8 +79,19 @@ await build({
   platform: 'browser',
   format: 'iife',
   target: 'es2022',
+  external: ['/pdf.js'],
   minifySyntax: true,
   minifyWhitespace: true,
   logLevel: 'warning',
 });
 await copyFile(path.join(deskPage, 'index.html'), path.join(repoRoot, 'dist-electron', 'picture-desk', 'index.html'));
+
+// What draws the pages of a PDF there: Mozilla's PDF.js, its worker, and the decoders of scans. Files of their own, since a picture needs none of them.
+const desk = path.join(repoRoot, 'dist-electron', 'picture-desk');
+const pdfjs = path.join(repoRoot, 'node_modules', 'pdfjs-dist');
+await mkdir(path.join(desk, 'wasm'), { recursive: true });
+await copyFile(path.join(pdfjs, 'build', 'pdf.min.mjs'), path.join(desk, 'pdf.js'));
+await copyFile(path.join(pdfjs, 'build', 'pdf.worker.min.mjs'), path.join(desk, 'pdf.worker.js'));
+for (const decoder of ['jbig2.wasm', 'openjpeg.wasm', 'qcms_bg.wasm']) {
+  await copyFile(path.join(pdfjs, 'wasm', decoder), path.join(desk, 'wasm', decoder));
+}

@@ -26,11 +26,15 @@ export interface MadePicture {
 /** Why a file gave no picture. */
 export type PictureFault = 'too-large' | 'no-picture' | 'too-hard';
 
+export type PagesMade = { readonly kind: 'made'; /** How many pages the PDF has. */ readonly count: number; readonly pictures: readonly MadePicture[] } | { readonly kind: 'failed'; readonly fault: PictureFault };
+
 export type PictureMade = { readonly kind: 'made'; readonly picture: MadePicture } | { readonly kind: 'failed'; readonly fault: PictureFault };
 
 /** Makes the picture of a file. `source` is asked for the bytes when its turn comes; null: the file is too large. */
 export interface PictureMaker {
   picture(source: () => Promise<Uint8Array | null>, signal?: AbortSignal): Promise<PictureMade>;
+  /** Pages of a PDF, `count` of them from `from` on (counted from 1); none where it ends before. */
+  pages(source: () => Promise<Uint8Array | null>, asked: { readonly from: number; readonly count: number }, signal?: AbortSignal): Promise<PagesMade>;
 }
 
 /** Whether a model sees pictures; `unknown`: it could not be asked, with the reason. */

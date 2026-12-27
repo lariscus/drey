@@ -53,6 +53,7 @@ export function assistantMain(world: MainWorld, files: Map<string, string>, aski
     judgeRead,
     resolveAssetPath: none,
     picturesOf: async () => [],
+    pagesOf: async () => [],
     onDelta: none,
     onReasoning: none,
     onToolEvent: none,

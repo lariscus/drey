@@ -57,6 +57,7 @@ function harness() {
     activeVaultId: async () => 'v1',
     resolveAssetPath: () => null,
     picturesOf: async () => [],
+    pagesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,

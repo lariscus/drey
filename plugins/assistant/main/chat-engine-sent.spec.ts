@@ -22,6 +22,7 @@ function world(over: { readonly ports?: Partial<ChatEnginePorts>; readonly image
   });
   const config = structuredClone({ ...DEFAULT_APP_CONFIG, llm: { ...DEFAULT_APP_CONFIG.llm, enabled: true, model: 'm', mayReadPrivate: true } });
   const sent: Sent[] = [];
+  const prompts: string[] = [];
   const ports = {
     readVaultText: async () => null,
     listVaults: async () => [{ id: 'v1', name: 'V', active: true }],
@@ -29,6 +30,7 @@ function world(over: { readonly ports?: Partial<ChatEnginePorts>; readonly image
     sentence: (key: string) => (strings as Record<string, string>)[key] ?? key,
     resolveAssetPath: (path: string, vaultId?: string) => (path.startsWith('gone') ? null : `C:/${vaultId ?? 'active'}/${path}`),
     picturesOf: async (absolutes: readonly string[]) => absolutes.map((absolute) => (absolute.includes('locked') ? null : { kind: 'image', mediaType: 'image/jpeg', base64: absolute })),
+    pagesOf: async (absolute: string, count: number) => Array.from({ length: count }, (_, at) => ({ kind: 'image', mediaType: 'image/jpeg', base64: `${absolute}#${at + 1}` })),
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,
@@ -39,14 +41,15 @@ function world(over: { readonly ports?: Partial<ChatEnginePorts>; readonly image
   const engine = new ChatEngine(
     store,
     () => config,
-    async (_messages, options) => {
+    async (messages, options) => {
       sent.push(options ?? {});
+      prompts.push(JSON.stringify(messages));
       return over.answer ?? { text: 'Answer.' };
     },
     () => ({ tools: false, streaming: false, sessions: false, modelListing: false, imageAttachments: over.images !== false }),
     ports,
   );
-  return { engine, sent, config, files };
+  return { engine, sent, prompts, config, files };
 }
 
 describe('the images of a turn', () => {
@@ -59,6 +62,18 @@ describe('the images of a turn', () => {
       { path: 'locked.png', reason: 'unreadable' },
       { path: 'b.tiff', reason: 'unsupported' },
     ]);
+  });
+
+  it('hold the first pages of a scan, for a model without tools; four pictures in all', async () => {
+    const scan = { path: 'a.pdf', body: '[named only: PDF, 2 KB, 19 pages. It has no text Drey can read: its pages are pictures (a scan) or empty]', vaultId: 'v1' };
+    const w = world();
+    const result = await w.engine.ask(ask({ images: ['a.png', 'b.png'], extraFiles: [scan, { ...scan, path: 'b.pdf' }] }));
+    expect(w.sent[0]!.attachments!.map((one) => one.base64)).toEqual(['C:/active/a.png', 'C:/active/b.png', 'C:/v1/a.pdf#1', 'C:/v1/a.pdf#2']);
+    expect(w.prompts[0]).toContain('pages 1 to 2 are attached to this message as pictures');
+    expect(result.refused).toEqual([{ path: 'b.pdf', reason: 'unsupported' }]);
+    const blind = world({ ports: { pagesOf: async () => null } });
+    expect((await blind.engine.ask(ask({ extraFiles: [scan] }))).refused).toEqual([{ path: 'a.pdf', reason: 'blind' }]);
+    expect(blind.sent[0]!.attachments).toBeUndefined();
   });
 
   it('are named when the model sees none, and when that could not be found out; a stop ends the turn', async () => {

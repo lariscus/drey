@@ -63,6 +63,7 @@ function harness(script: (options: Options, seen: unknown[]) => Promise<void>, a
     workspaces: async () => WORKSPACES,
     resolveAssetPath: () => null,
     picturesOf: async () => [],
+    pagesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,

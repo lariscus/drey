@@ -271,6 +271,7 @@ const plugin: MainPluginModule = {
           const files = await Promise.all(paths.map((file) => readFile(file).then((bytes) => new Uint8Array(bytes), () => new Uint8Array())));
           return ctx.llm.picturesFor(files, taskId === undefined ? {} : { taskId });
         },
+        pagesOf: async (file, count, taskId) => ctx.llm.pagesFor(new Uint8Array(await readFile(file)), count, taskId === undefined ? {} : { taskId }),
         onDelta: (taskId, text) => responder.delta(taskId, text),
         onReasoning: (taskId, text) => responder.reasoning(taskId, text),
         onToolEvent: (taskId, event) =>

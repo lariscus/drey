@@ -74,6 +74,7 @@ function harness(options: { assistantName?: () => string; companion?: CompanionL
     listVaults: async () => [{ id: 'v1', name: 'Notes', active: true }],
     resolveAssetPath: () => null,
     picturesOf: async () => [],
+    pagesOf: async () => [],
     onDelta: () => undefined,
     onReasoning: () => undefined,
     onToolEvent: () => undefined,

@@ -6,7 +6,7 @@ You paste a screenshot into a note, open a PDF that lies beside it, and later se
 
 **A picture or a PDF is an ordinary file in the vault, and the note only points to it.** Pasting a picture writes a file into the folder `attachments` beside the note and puts one Markdown line into the text. The note stays small and readable in any editor, and a folder of notes stays complete when you move it.
 
-**Drey brings no viewer library of its own.** Drey runs on Chromium, the engine of a web browser. Chromium draws pictures, and its built-in PDF viewer draws PDF files. Drey adds only what is missing around them: zoom, pan and a full view for pictures. A model gets the text of a PDF by another way, the [PDF program](../building-blocks/vault-toolset/README.md#pdfprocess-the-text-of-a-pdf).
+**Drey brings no viewer library of its own.** Drey runs on Chromium, the engine of a web browser. Chromium draws pictures, and its built-in PDF viewer draws PDF files. Drey adds only what is missing around them: zoom, pan and a full view for pictures. A model gets the text of a PDF, and the pictures of its pages, by other ways: the text by the [PDF program](../building-blocks/vault-toolset/README.md#pdfprocess-the-text-of-a-pdf), the pages [as below](#the-pages-of-a-scan).
 
 **The window never gets a file path to read from.** It asks for `drey-asset://` plus the vault and the path inside it. The main process turns that address into a file and refuses one that leaves the vault.
 
@@ -125,7 +125,15 @@ sequenceDiagram
 
 **The picture rides in one answer.** `runToolLoop` puts it behind the results of its round, and it goes along until the answer is done. The chat note keeps the words and a line with the hash of the picture, not the picture. The window asks for it by that line under `drey-asset://`. `LookedPictures` has the last 24 in memory and makes an older one again from its file. If the hash is another one then, the file was changed, and nothing is shown.
 
-A picture that you attach takes the same way through `ctx.llm.picturesFor`.
+### The pages of a scan
+
+A scan is a PDF without text: `vault_read` finds nothing and says that `vault_look` shows the pages. The model asks for up to four of them. The same hidden window then loads PDF.js, draws each page on white and gives back one JPEG for each. PDF.js, its worker and the decoders for the formats scanners use lie beside the page of the window and are loaded only for a PDF. The decoders are WebAssembly, so the policy of this one window allows it; code made from text stays forbidden. A script inside a PDF does not run.
+
+The answer to the model names the pages it did not see, and tells it to say so and to ask before it goes on. The line in the chat note holds one hash for each page and the pages they are, so that a page can be drawn again from the file.
+
+What you attach takes the same way: pictures through `ctx.llm.picturesFor`, and, for a model without tools, the first pages of a scan through `ctx.llm.pagesFor`. A message carries four pictures at most. A model with tools gets only the line that names the scan and looks at the pages itself.
+
+A scan from a web address is not looked at: its file is not in a vault.
 
 ## Export as PDF
 

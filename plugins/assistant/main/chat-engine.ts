@@ -62,7 +62,7 @@ import {
 } from '../../../shared/app-config';
 import { isEffortLevel, type EffortLevel, type EffortUse, type LlmCapabilities } from '../../../shared/llm';
 import type { AskRequest, AssistantOutcome } from '../shared/ask';
-import { quoteSelection } from '../shared/ask.js';
+import { MAX_IMAGES, quoteSelection } from '../shared/ask.js';
 import { extractDocumentFence } from '../shared/document-fence';
 import {
   ChatBuildMeta,
@@ -104,6 +104,7 @@ import { DEFAULT_CHATS_DIR, isAutoSavePath } from '../../../shared/structural-fo
 import { isAbort, normalizeDoc } from './doc-reply';
 import { afterWrite } from './after-write';
 import { NO_IMAGES, turnImages, type ImagePorts } from './turn-images';
+import { NO_SCANS, turnScans, type ScanPorts } from './turn-scans';
 import { TurnChanges, type TurnChange } from './turn-changes';
 import { confirmWords, type WordsOnlyPorts } from './words-only';
 import { withLayeredPrompts, type ComposedPrompt } from '../../../packages/workspace/src/prompts';
@@ -184,7 +185,7 @@ export type ChatCallOptions = Parameters<ChatFn>[1];
 /** H3 (review round 4): the right of the turn's own model, read when it is asked; undefined = no workspace, no gate. */
 export type TurnAccess = () => Promise<VaultAccess | undefined>;
 
-export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, WaitingBesidePorts {
+export interface ChatEnginePorts extends WordsOnlyPorts, ImagePorts, ScanPorts, WaitingBesidePorts {
   /** req-874: the base's title service (`ctx.conversations.titles`); absent = the chat keeps its first-question title. */
   titles?: ConversationTitles;
   /** The assistant's name in force; absent = the shipped one. */
@@ -872,6 +873,8 @@ export class ChatEngine {
 
     let images = NO_IMAGES;
     let imagesMade = false;
+    /** The pages of attached scans, for the calls that take no tools. */
+    let scans = NO_SCANS;
     const clock = new TurnClock();
     const effort = turnEffort(caps.effort, request.effort === undefined ? view.frontmatter.effort : request.effort, { review: action === 'review', concept: note !== null && isConceptNote(note.body) });
     const options = (useSession: boolean, withTools: boolean) => ({
@@ -1017,7 +1020,7 @@ export class ChatEngine {
       ...(useSession && view.frontmatter.session !== null
         ? { sessionRef: view.frontmatter.session }
         : {}),
-      ...(images.attachments.length > 0 ? { attachments: [...images.attachments] } : {}),
+      ...(images.attachments.length + scans.attachments.length > 0 ? { attachments: [...images.attachments, ...scans.attachments] } : {}),
       ...(taskId !== undefined ? { onDelta: (text: string) => this.ports.onDelta(taskId, text) } : {}),
       onReasoning: (text: string) => {
         clock.reasoning();
@@ -1037,7 +1040,7 @@ export class ChatEngine {
       const offered = merged ?? ((callOptions as { tools?: readonly ToolSpec[] }).tools ?? []);
       const prompt = systemInput(withTools, merged);
       naming = action === 'review' ? CARRIED : namingOf({ withTools, offered: merged, document: prompt.document, request: outgoing, vaults: vaultOn ? targets : Object.keys(access?.vaults ?? {}) });
-      ({ request: sent, naming, refused: unread } = withoutUnread(outgoing, naming));
+      ({ request: sent, naming, refused: unread } = withoutUnread(outgoing, naming, scans));
       const { label } = naming;
       const userBody = `${buildAskUserMessage(sent, { changes, questions: questionsLine, naming })}${waiting}`;
       const replay = useSession
@@ -1096,6 +1099,9 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       if (!imagesMade) {
         images = await turnImages(this.ports, request, caps.imageAttachments, taskId);
         imagesMade = true;
+      }
+      if (!withTools && caps.imageAttachments && scans === NO_SCANS) {
+        scans = await turnScans(this.ports, outgoing.extraFiles, MAX_IMAGES - images.attachments.length, taskId);
       }
       const messages = await buildMessages(useSession, withTools);
       if (connectionKey(this.getConfig().llm) !== judged) {

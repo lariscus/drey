@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { VaultFileEntry, VaultStatus } from '../ipc-api';
 import { NO_LINKS } from '../no-links.fixture';
-import { blindModel, lookedAt, type LookSession, type PictureMade, type Sight } from '../pictures';
+import { blindModel, lookedAt, lookedUrl, type LookSession, type PictureMade, type Sight } from '../pictures';
 import { vaultAccessOf } from './access';
 import type { McpToolResult, ToolVault, VaultCallOptions, VaultToolDeps } from './types';
 import { VaultTools } from './vault-tools';
 
 const VAULT = { id: 'v', name: 'V', path: '/v', exists: true, active: true } as VaultStatus;
 const PICTURE = { attachment: { kind: 'image', mediaType: 'image/jpeg', base64: 'QUJD' }, width: 40, height: 20, hash: 'a'.repeat(32) } as const;
-const files = ['a.png', 'old/photo.JPG', 'private/b.png', 'x.zip', 'note.md'].map((relativePath): VaultFileEntry => ({ name: relativePath.split('/').at(-1)!, relativePath, type: 'file' }));
+const files = ['a.png', 'old/photo.JPG', 'private/b.png', 'x.zip', 'note.md', 'scan.pdf'].map((relativePath): VaultFileEntry => ({ name: relativePath.split('/').at(-1)!, relativePath, type: 'file' }));
 
 interface World {
   readonly sight?: Sight;
@@ -39,7 +39,12 @@ function world({ sight = { kind: 'sees' }, made = { kind: 'made', picture: PICTU
   };
   const tools = new VaultTools({
     vault,
-    pictures: { picture: async (source: () => Promise<Uint8Array | null>) => ((await source()) === null ? { kind: 'failed', fault: 'too-large' } : made) },
+    pictures: { picture: async (source: () => Promise<Uint8Array | null>) => ((await source()) === null ? { kind: 'failed', fault: 'too-large' } : made),
+      pages: async (source: () => Promise<Uint8Array | null>, { from, count }: { from: number; count: number }) => {
+        await source();
+        return { kind: 'made', count: 9, pictures: Array.from({ length: Math.max(0, Math.min(count, 10 - from)) }, (_, at) => ({ ...PICTURE, hash: String(from + at).repeat(32) })) };
+      },
+    },
     getSearchProvider: () => null,
     getTaskProvider: () => null,
     getConfig: () => ({ mcp: { yolo: false } }),
@@ -90,11 +95,24 @@ describe('vault_look', () => {
     expect(await from('a.png')).toEqual([undefined, undefined]);
   });
 
+  it('shows pages of a PDF, four at most, and names those it did not', async () => {
+    const { run } = world();
+    const see = (args: object): Promise<McpToolResult> => run('vault_look', { path: 'scan.pdf', ...args });
+    const four = await see({ page_count: 9 });
+    expect(four.pictures).toHaveLength(4);
+    expect(said(four)).toMatch(/^scan\.pdf, pages 1 to 4 of 9: .* does not show pages 5 to 9: name/);
+    const looked = lookedAt(said(four))!;
+    expect(looked).toMatchObject({ path: 'scan.pdf', pages: { from: 1, to: 4, count: 9 } });
+    expect(lookedUrl(looked, 2)).toBe(`drey-asset://v/looked/${'3'.repeat(32)}/scan.pdf?page=3`);
+    expect(said(await see({ start_page: 5 }))).toMatch(/^scan\.pdf, page 5 of 9: .* does not show pages 1 to 4 and pages 6 to 9/);
+    expect(said(await see({ start_page: 10 }))).toBe('Error: scan.pdf has only 9 pages, so start_page 10 is past its end.');
+  });
+
   it('says what is no picture, what is gone and what gives none', async () => {
     const { see } = world();
-    expect(said(await see('note.md'))).toBe('Error: note.md is no picture (png, jpg, webp, gif). Read it with vault_read.');
+    expect(said(await see('note.md'))).toBe('Error: note.md is no picture (png, jpg, webp, gif) and no PDF. Read it with vault_read.');
     expect(said(await see('gone.png'))).toContain('there is no file "gone.png"');
-    expect(said(await world({ made: { kind: 'failed', fault: 'no-picture' } }).see('a.png'))).toBe('Error: a.png could not be shown: it is damaged, or no picture.');
+    expect(said(await world({ made: { kind: 'failed', fault: 'no-picture' } }).see('a.png'))).toBe('Error: a.png could not be shown: it is damaged, protected with a password, or no picture.');
   });
 
   it('is there, with the pictures in the lists, only in a call that takes pictures', async () => {

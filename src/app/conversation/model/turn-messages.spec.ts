@@ -58,6 +58,10 @@ describe('the turns of a chat note as messages (req-943, req-962)', () => {
   it('a look shows the very picture that went out under its step; what was not sent has a box before the answer', () => {
     const hash = 'a'.repeat(32);
     const call = (id: string, name: string, path: string, content: string): ChatToolEntry[] => [{ kind: 'call', id, name, arguments: JSON.stringify({ path }) }, { kind: 'result', id, content }];
+    const [scan] = messages([turn('assistant', 'Three months.', { tool: call('1', 'vault_look', 'in/a.pdf', lookedLine({ vaultId: 'v', path: 'in/a.pdf', hashes: [hash, hash], pages: { from: 5, to: 6, count: 19 } })) })]);
+    expect(scan!.steps?.tools[0]).toMatchObject({ target: 'a.pdf, pages 5 to 6 of 19', pictures: [{ src: `drey-asset://v/looked/${hash}/in/a.pdf?page=5` }, { src: `drey-asset://v/looked/${hash}/in/a.pdf?page=6` }] });
+    const [textless] = messages([turn('assistant', 'A scan.', { tool: call('1', 'vault_read', 'in/a.pdf', 'Error: in/a.pdf (2 pages) has no text Drey can read: its pages are pictures (a scan) or empty. Look at the pages with vault_look.') })]);
+    expect(textless!.steps?.tools[0]).toMatchObject({ name: 'a.pdf has no text', state: 'done' });
     const [seen] = messages([turn('assistant', 'It says 4.', { tool: call('1', 'vault_look', 'in/a b.png', `in/a b.png is shown.\n${lookedLine({ vaultId: 'v', path: 'in/a b.png', hashes: [hash] })}`) })]);
     expect(seen!.steps?.tools[0]).toMatchObject({ name: 'Looked at', state: 'done', target: 'a b.png', pictures: [{ src: `drey-asset://v/looked/${hash}/in/a%20b.png`, alt: 'in/a b.png' }] });
     expect(seen!.steps?.tools[0]).not.toHaveProperty('result');

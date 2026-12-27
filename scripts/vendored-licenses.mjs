@@ -19,7 +19,7 @@ const NO_TEXT = {
 
 /** @param {string} root the repository root */
 export function vendoredLicenses(root) {
-  return [drawio(root), conpty(root), three(root), fflate(root), gemoji(root), lucide(root), typescript(root), pdfjs(root)];
+  return [drawio(root), conpty(root), three(root), fflate(root), gemoji(root), lucide(root), typescript(root), pdfjs(root), ...pdfDecoders(root)];
 }
 
 /**
@@ -153,10 +153,22 @@ function lucide(root) {
   return entry('Lucide (icon path data)', 'vendored', 'ISC AND MIT', 'https://github.com/lucide-icons/lucide', null, textOf(root, 'scripts/licences/lucide.LICENSE.txt'));
 }
 
-/** Inside the program that reads PDFs (`scripts/bundle-pdf-program.mjs`); for the checkout itself it is only a tool. */
+/** Inside the program that reads PDFs (`scripts/bundle-pdf-program.mjs`) and beside the page that draws them (`scripts/bundle-preload.mjs`); for the checkout itself it is only a tool. */
 function pdfjs(root) {
   const { version, license } = jsonOf(root, 'node_modules/pdfjs-dist/package.json');
-  return entry('PDF.js (reads the text of PDFs)', version, license, 'https://github.com/mozilla/pdf.js', 'Mozilla Foundation', textOf(root, 'node_modules/pdfjs-dist/LICENSE').replace(/^\n+/, ''));
+  return entry('PDF.js (reads and draws PDFs)', version, license, 'https://github.com/mozilla/pdf.js', 'Mozilla Foundation', textOf(root, 'node_modules/pdfjs-dist/LICENSE').replace(/^\n+/, ''));
+}
+
+/** The decoders of scanned pages that come with PDF.js, each with the licence of what it was built from. */
+function pdfDecoders(root) {
+  const { version } = jsonOf(root, 'node_modules/pdfjs-dist/package.json');
+  const text = (name) => textOf(root, `node_modules/pdfjs-dist/wasm/LICENSE_${name}`).trim();
+  const decoder = (name, license, repository, publisher, ...texts) => entry(name, `with PDF.js ${version}`, license, repository, publisher, `${texts.map(text).join('\n\n')}\n`);
+  return [
+    decoder('OpenJPEG (decodes pages of PDFs)', 'BSD-2-Clause', 'https://github.com/uclouvain/openjpeg', 'Universite catholique de Louvain', 'OPENJPEG', 'PDFJS_OPENJPEG'),
+    decoder('PDFium JBIG2 (decodes pages of PDFs)', 'BSD-3-Clause AND Apache-2.0', 'https://pdfium.googlesource.com/pdfium', 'The PDFium Authors', 'JBIG2', 'PDFJS_JBIG2'),
+    decoder('qcms (colours of pages of PDFs)', 'MIT', 'https://github.com/FirefoxGraphics/qcms', 'Mozilla Corporation', 'QCMS', 'PDFJS_QCMS'),
+  ];
 }
 
 /** The compiler beside the reader of code (`scripts/bundle-code-facts.mjs`); for the checkout itself it is only a tool. */

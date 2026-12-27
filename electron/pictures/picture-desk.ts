@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cancelledError } from '../../shared/abort';
 import type { ChatAttachment } from '../../shared/llm';
-import { PICTURE_LONG_SIDE, type MadePicture, type PictureMade, type PictureMaker } from '../../shared/pictures';
+import { PICTURE_LONG_SIDE, type MadePicture, type PagesMade, type PictureMade, type PictureMaker } from '../../shared/pictures';
 import type { DeskCall, DeskReply, Drawn, OpenDeskWindow } from './desk-page';
 
 /** A picture that takes longer is none anybody drew to be looked at. */
@@ -23,15 +23,24 @@ export class PictureDesk implements PictureMaker {
     private readonly patienceMs = PATIENCE_MS,
   ) {}
 
-  picture(source: () => Promise<Uint8Array | null>, signal?: AbortSignal): Promise<PictureMade> {
+  async picture(source: () => Promise<Uint8Array | null>, signal?: AbortSignal): Promise<PictureMade> {
+    const made = await this.fromFile(source, { name: 'picture', args: [PICTURE_LONG_SIDE] }, signal);
+    return made.kind === 'made' ? { kind: 'made', picture: made.pictures[0]! } : made;
+  }
+
+  pages(source: () => Promise<Uint8Array | null>, { from, count }: { readonly from: number; readonly count: number }, signal?: AbortSignal): Promise<PagesMade> {
+    return this.fromFile(source, { name: 'pages', args: [from, count, PICTURE_LONG_SIDE] }, signal);
+  }
+
+  private fromFile(source: () => Promise<Uint8Array | null>, call: DeskCall, signal: AbortSignal | undefined): Promise<PagesMade> {
     return this.inTurn(signal, async () => {
       // Loaded only now: files that wait take no memory.
       const file = await source();
       if (file === null) {
         return { kind: 'failed', fault: 'too-large' };
       }
-      const reply = await this.ask(file, { name: 'picture', args: [PICTURE_LONG_SIDE] }, signal);
-      return reply.kind === 'drawn' ? { kind: 'made', picture: madeOf(reply.drawn) } : { kind: 'failed', fault: reply.kind === 'gone' ? 'too-hard' : 'no-picture' };
+      const reply = await this.ask(file, call, signal);
+      return reply.kind === 'drawn' ? { kind: 'made', count: reply.drawn.count, pictures: reply.drawn.pictures.map(madeOf) } : { kind: 'failed', fault: reply.kind === 'gone' ? 'too-hard' : 'no-picture' };
     });
   }
 
@@ -42,7 +51,7 @@ export class PictureDesk implements PictureMaker {
       if (reply.kind !== 'drawn') {
         throw new Error('no picture could be drawn');
       }
-      return madeOf(reply.drawn).attachment;
+      return madeOf(reply.drawn.pictures[0]!).attachment;
     });
   }
 
