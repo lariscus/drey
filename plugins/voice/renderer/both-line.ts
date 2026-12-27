@@ -2,18 +2,19 @@
 /** What the row of the voice for both languages says and offers. */
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import type { BothFault, BothSetup, InstallFault, VoiceSetup } from '../shared/voice-setup.js';
-import { actsOf, blockedBy, faultText as installFault, mega, percentOf, works, type InstallLine } from './language-line.js';
+import { actsOf, blockedBy, faultText as installFault, percentOf, works, type InstallLine } from './language-line.js';
 
 type I18n = DreyPluginApi['i18n'];
 
 /** One digit behind the point, and none that is a zero. */
-const tenths = (value: number): number => Math.round(value * 10) / 10;
+const tenths = (value: number, round = Math.round): number => round(value * 10) / 10;
 export const giga = (bytes: number): number => tenths(bytes / 1_000_000_000);
 /** The memory of a card is counted in powers of two. */
 const memory = (bytes: number): number => tenths(bytes / 2 ** 30);
 
 /** With its unit, as it is counted in both. */
-const size = (i18n: I18n, bytes: number): string => (bytes < 1_000_000_000 ? i18n.t('voice.both.mega', { size: mega(bytes) }) : i18n.t('voice.both.giga', { size: giga(bytes) }));
+const size = (i18n: I18n, bytes: number, round = Math.round): string =>
+  bytes < 1_000_000_000 ? i18n.t('voice.both.mega', { size: round(bytes / 1_000_000) }) : i18n.t('voice.both.giga', { size: tenths(bytes / 1_000_000_000, round) });
 
 export function bothLine(i18n: I18n, setup: VoiceSetup, both: BothSetup): InstallLine {
   const { state, fault, unfit, have } = both;
@@ -21,7 +22,7 @@ export function bothLine(i18n: I18n, setup: VoiceSetup, both: BothSetup): Instal
   return {
     text: fault !== null ? notInstalled(i18n, fault, both) : unfit !== null ? faultText(i18n, unfit) : stateText(i18n, both),
     error: wrong !== null,
-    bar: state !== 'installed' && have > 0 ? { percent: percentOf(both), stands: !works(both) } : null,
+    bar: state !== 'installed' && state !== 'testing' && have > 0 ? { percent: percentOf(both), stands: !works(both) } : null,
     acts: state === 'installed' ? (wrong === null ? ['remove'] : ['remove', 'again']) : actsOf(both),
     blocked: blockedBy(i18n, setup, 'both') ?? (state === 'installed' ? null : unfitText(i18n, both)),
   };
@@ -35,6 +36,8 @@ function stateText(i18n: I18n, both: BothSetup): string {
       return i18n.t('voice.both.loading', { ...amount, percent: percentOf(both) });
     case 'unpacking':
       return i18n.t('voice.listening.unpacking', { percent: percentOf(both) });
+    case 'testing':
+      return i18n.t('voice.both.testing');
     case 'stopped':
       return i18n.t('voice.both.stopped', amount);
     case 'installed':
@@ -51,6 +54,9 @@ function notInstalled(i18n: I18n, fault: InstallFault, both: BothSetup): string 
   }
   if (fault.kind === 'unreachable' && both.have > 0) {
     return i18n.t('voice.both.unreachable_kept', { host: fault.host, have: size(i18n, both.have), total: size(i18n, both.total) });
+  }
+  if (fault.kind === 'space') {
+    return i18n.t('voice.both.space', { drive: fault.drive, free: size(i18n, fault.free, Math.floor), needed: size(i18n, fault.needed, Math.ceil) });
   }
   return installFault(i18n, fault, both);
 }

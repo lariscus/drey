@@ -11,7 +11,7 @@ import { OneDrey } from './one-drey';
 import { SetFiles, type ListedSet } from './set-files';
 import type { UnpackTask } from './unpack/unpack-thread';
 import { bytesOf } from './voice-list';
-import { assertFree, away, busyOr, drop, InUse, make, sweep } from './voice-places';
+import { assertFree, away, busyOr, drop, InUse, make, sweep, sweepLeaving } from './voice-places';
 
 export interface InstallationDeps {
   readonly set: ListedSet;
@@ -31,7 +31,7 @@ export interface InstallationDeps {
 
 interface Work {
   readonly stop: AbortController;
-  step: 'loading' | 'unpacking';
+  step: 'loading' | 'unpacking' | 'testing';
   have: number;
   total: number;
   ended: Promise<InstallEnd>;
@@ -44,7 +44,10 @@ const freeIn = async (folder: string): Promise<number> => {
 
 export class Installation {
   private work: Work | null = null;
+  /** Why the last installation did not end. */
   private fault: InstallFault | null = null;
+  /** What is wrong with the program in its place, until another one is there or it starts. */
+  private broken: ProgramFault | null = null;
   /** Whether the files of the program are the listed ones, looked at once in each run of Drey. */
   private checked: Promise<boolean> | null = null;
   private readonly files: SetFiles;
@@ -59,22 +62,26 @@ export class Installation {
     return this.work !== null;
   }
 
+  /** The program is started for the first time now. */
+  get testing(): boolean {
+    return this.work?.step === 'testing';
+  }
+
   async state(): Promise<InstallState> {
-    const { work, fault } = this;
+    const { work, fault, broken } = this;
     const takes = bytesOf(this.files.all);
     if (work !== null) {
       return { state: work.step, fault: null, have: work.have, total: work.total, takes };
     }
     const total = bytesOf(this.files.loads);
     if (await this.files.placed()) {
-      return { state: 'installed', fault: ofProgram(fault) ? fault : null, have: 0, total, takes };
+      return { state: 'installed', fault: fault ?? broken, have: 0, total, takes };
     }
     const have = await this.files.have();
     if (await this.files.lacksProgram()) {
       return { state: 'installed', fault: fault ?? { kind: 'missing' }, have, total, takes };
     }
-    const why = ofProgram(fault) ? null : fault; // that was said of an installed one
-    return { state: have > 0 || why !== null ? 'stopped' : 'none', fault: why, have, total, takes };
+    return { state: have > 0 || fault !== null ? 'stopped' : 'none', fault, have, total, takes };
   }
 
   /** Where the files lie, also before they are there. */
@@ -97,8 +104,8 @@ export class Installation {
 
   /** The program started: what was said of it before is no longer true. */
   started(): void {
-    if (this.fault !== null) {
-      this.fault = null;
+    if (this.fault !== null || this.broken !== null) {
+      this.fault = this.broken = null;
       this.deps.changed();
     }
   }
@@ -106,7 +113,7 @@ export class Installation {
   /** The program does not start any more, or is not the listed one and was not started. */
   refuse(kind: 'blocked' | 'exchanged'): void {
     this.checked = null;
-    this.fault = { kind };
+    this.broken = { kind };
     this.deps.changed();
   }
 
@@ -117,9 +124,8 @@ export class Installation {
     }
     const work: Work = { stop: new AbortController(), step: 'loading', have: 0, total: bytesOf(this.files.loads), ended: Promise.resolve('ended') };
     this.work = work;
-    const doubted = this.fault?.kind === 'blocked';
     this.fault = null;
-    work.ended = this.one.during(() => this.through(work, doubted)).finally(() => {
+    work.ended = this.one.during(() => this.through(work)).finally(() => {
       this.work = null;
       this.deps.changed();
     });
@@ -138,7 +144,15 @@ export class Installation {
   }
 
   discard(): Promise<InstallEnd> {
-    return this.clear(() => drop(this.files.loading));
+    return this.clear(async () => {
+      await drop(this.files.loading);
+      await sweep(this.files.folder);
+    });
+  }
+
+  /** Deletes what a crash left of a removed one: nobody would see those gigabytes. Never rejects. */
+  async tidy(): Promise<void> {
+    await this.one.during(() => sweepLeaving(this.files.folder)).catch((error: unknown) => console.warn('[voice] what was removed is still there:', this.deps.set.name, error));
   }
 
   remove(): Promise<InstallEnd> {
@@ -156,7 +170,7 @@ export class Installation {
     try {
       return await this.one.during<InstallEnd>(async () => {
         await act();
-        this.fault = this.checked = null;
+        this.fault = this.broken = this.checked = null;
         return 'ended';
       });
     } catch (error) {
@@ -166,20 +180,25 @@ export class Installation {
     }
   }
 
-  /** `doubted`: the program did not start with these files. */
-  private async through(work: Work, doubted: boolean): Promise<InstallEnd> {
+  private async through(work: Work): Promise<InstallEnd> {
     const { signal } = work.stop;
     try {
       await this.files.rescue();
       await sweep(this.files.folder);
+      this.heard(work, await this.files.have());
+      const doubted = this.broken?.kind === 'blocked'; // it did not start with these files
       const placed = await this.files.placed();
       if (!placed || !(await this.files.listed()) || (doubted && !(await this.files.stand()))) {
         await this.room();
         await this.load(work, signal);
         await this.place(work, signal);
+        this.broken = null;
       }
       signal.throwIfAborted();
+      Object.assign(work, { step: 'testing', have: work.total });
+      this.deps.changed();
       await this.start(signal);
+      this.broken = null;
       return 'installed';
     } catch (error) {
       if (signal.aborted || error instanceof InUse) {
@@ -190,7 +209,11 @@ export class Installation {
         throw error;
       }
       console.warn('[voice] the installation ended:', this.deps.set.name, error);
-      this.fault = fault;
+      if (ofProgram(fault)) {
+        this.broken = fault;
+      } else {
+        this.fault = fault;
+      }
       return 'ended';
     }
   }

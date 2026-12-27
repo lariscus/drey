@@ -5,6 +5,7 @@
  */
 import path from 'node:path';
 import { readingOf } from '../../shared/reading';
+import { SAMPLE_RATE } from '../../shared/voice';
 import type { SpokenLanguage } from '../../shared/spoken-words';
 import type { BothSetup, CardCheck, InstallEnd, InstallState, VoiceChoice } from '../../shared/voice-setup';
 import type { Choice } from '../choice-store';
@@ -12,6 +13,8 @@ import { Installation, type InstallationDeps } from '../installation';
 import { bothSet, offers, type BothList } from './both-list';
 import { BothLoader, TELLING, type BothLoaderDeps } from './both-loader';
 import { BothPlaces } from './both-places';
+import { Pace } from './pace';
+import { soon } from './soon';
 import { readSpk, spkLabel, spkNames } from './spk';
 import { spokenParts } from './spoken-parts';
 
@@ -19,12 +22,19 @@ export interface BothReaderDeps extends Omit<BothLoaderDeps, 'places'>, Pick<Ins
   readonly list: BothList;
   /** What Windows knows of the graphics cards. */
   cards(): Promise<CardCheck>;
+  /** Milliseconds by the clock. */
+  now?(): number;
   /** How long the first sentence of an answer waits for the model. */
   readonly waitMs?: number;
 }
 
-/** `others`: somebody else reads this sentence. `ended`: the same, and it is told, once. */
-export type BothSaid = 'said' | 'stopped' | 'others' | 'ended';
+/**
+ * Why somebody else goes on, told once. `ended`: it failed and is not tried again by itself. `unsaid`: it cannot say a
+ * sentence, the next answer is tried. `behind`: it does not keep up, and rests for a while.
+ */
+export type PassedOn = 'ended' | 'unsaid' | 'behind';
+/** `others`: somebody else reads this sentence, without a word about it. */
+export type BothSaid = 'said' | 'stopped' | 'others' | PassedOn;
 
 export interface BothText {
   readonly text: string;
@@ -58,9 +68,11 @@ export class BothReader {
   private failure: 'none' | 'untold' | 'told' = 'none';
   private refused = 0;
   private check: Promise<CardCheck> | null = null;
+  private readonly pace: Pace;
 
   constructor(private readonly deps: BothReaderDeps) {
     const { list, root, loader, unpack, changed, free } = deps;
+    this.pace = new Pace(deps.now ?? Date.now);
     this.installation = new Installation({
       set: bothSet(list),
       root,
@@ -119,6 +131,10 @@ export class BothReader {
     return this.installation.cancel();
   }
 
+  tidy(): Promise<void> {
+    return this.installation.tidy();
+  }
+
   async discard(): Promise<InstallEnd> {
     return 'folder' in (await this.installation.ready()) ? this.remove() : this.installation.discard();
   }
@@ -145,6 +161,7 @@ export class BothReader {
 
   /** What is said from now on belongs to another answer. */
   begin(): void {
+    this.pace.next();
     this.answer = 'open';
   }
 
@@ -152,13 +169,14 @@ export class BothReader {
   tryAgain(): void {
     this.failure = 'none';
     this.refused = 0;
+    this.pace.again();
     this.answer = 'tried';
     this.deps.changed();
   }
 
   /** Loads the model, so that it is there with the first sentence. */
   async prepare(alone: boolean): Promise<void> {
-    if (!this.ended && (await this.loader.load(alone)) === 'failed' && !this.ended) {
+    if (!this.ended && (alone || !this.pace.rests) && (await this.loader.load(alone)) === 'failed' && !this.ended) {
       this.failure = 'untold';
     }
   }
@@ -170,6 +188,10 @@ export class BothReader {
     }
     if (this.failure === 'untold') {
       return this.fail();
+    }
+    if (this.answer === 'open' && !sentence.alone && this.pace.rests) {
+      this.answer = 'others';
+      return this.pace.tell() ? 'behind' : 'others';
     }
     const patient = this.answer !== 'open' || sentence.alone;
     // An answer it began is not left to another voice because the memory got short in the middle.
@@ -186,6 +208,14 @@ export class BothReader {
     }
     this.answer = 'this';
     return this.speak(sentence, onSound, signal);
+  }
+
+  /** The computer goes to sleep. The program ends, so that waking up is no failure; a sentence is stopped before by its `signal`. */
+  async sleep(): Promise<void> {
+    if (this.installation.testing) {
+      await this.installation.cancel();
+    }
+    await this.loader.leave();
   }
 
   /** Ends the program for good, and an installation that runs. */
@@ -210,30 +240,37 @@ export class BothReader {
     return loaded === 'ready' || (fault !== null && fault.kind !== 'blocked');
   }
 
-  private async speak({ text, answer, voice, alone }: BothText, onSound: (samples: Buffer) => void, signal: AbortSignal): Promise<BothSaid> {
+  private async speak({ text, answer, voice }: BothText, onSound: (samples: Buffer) => void, signal: AbortSignal): Promise<BothSaid> {
     const language = readingOf(text, answer);
     const how = { ...TELLING, language, voice, ...(language === 'auto' ? { temperature: CALM } : {}) };
+    const { speed } = await this.deps.store.get();
+    let bytes = 0;
+    const sound = (samples: Buffer): void => ((bytes += samples.length), onSound(samples));
+    const begun = performance.now();
     for (const part of spokenParts(text)) {
-      let result = await this.deps.voice.speak(this.loader.files!, { ...how, text: part }, onSound, signal);
-      if (result.kind === 'failed' && result.why === 'refused' && !signal.aborted) {
-        result = await this.deps.voice.speak(this.loader.files!, { ...how, seed: SECOND_SEED, text: part }, onSound, signal);
+      const before = bytes;
+      let result = await this.deps.voice.speak(this.loader.files!, { ...how, text: part }, sound, signal);
+      // One that was heard and then failed is not said twice in this voice.
+      if (result.kind === 'failed' && result.why === 'refused' && bytes === before && !signal.aborted) {
+        result = await this.deps.voice.speak(this.loader.files!, { ...how, seed: SECOND_SEED, text: part }, sound, signal);
       }
       if (result.kind === 'stopped') {
         return 'stopped';
       }
       if (result.kind === 'failed') {
-        return result.why === 'refused' && !alone ? this.breakOff() : this.fail();
+        return result.why === 'refused' ? this.breakOff() : this.fail();
       }
     }
     this.refused = 0;
+    this.pace.said((performance.now() - begun) / 1000, bytes / 2 / SAMPLE_RATE / speed);
     return 'said';
   }
 
   /** The rest of this answer is for others; the next one is tried again. */
-  private breakOff(): 'ended' {
+  private breakOff(): PassedOn {
     this.refused += 1;
     this.answer = 'others';
-    return this.refused < REFUSED ? 'ended' : this.fail();
+    return this.refused < REFUSED ? 'unsaid' : this.fail();
   }
 
   private fail(): 'ended' {
@@ -241,22 +278,4 @@ export class BothReader {
     this.deps.changed();
     return 'ended';
   }
-}
-
-/** The result of `work`, unless it takes longer than `ms` or is stopped before. */
-function soon<T>(work: Promise<T>, ms: number | null, signal: AbortSignal): Promise<T | 'late' | 'stopped'> {
-  return new Promise((resolve) => {
-    const late = ms === null ? undefined : setTimeout(() => give('late'), ms);
-    const stop = (): void => give('stopped');
-    const give = (result: T | 'late' | 'stopped'): void => {
-      clearTimeout(late);
-      signal.removeEventListener('abort', stop);
-      resolve(result);
-    };
-    signal.addEventListener('abort', stop, { once: true });
-    if (signal.aborted) {
-      stop();
-    }
-    void work.then(give);
-  });
 }

@@ -19,6 +19,8 @@ export interface BothList {
 
 export const PROGRAM = 'drey-voice.exe';
 export const ANNA = 'anna.spk';
+/** Of what the program is built from: they have to come with it. */
+export const LICENCES: readonly string[] = ['LICENSE-qwentts.txt', 'LICENSE-ggml.txt', 'LICENSE-yyjson.txt'];
 
 export const BOTH_LIST: BothList = {
   version: '1',

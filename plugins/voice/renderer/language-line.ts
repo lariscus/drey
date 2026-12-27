@@ -33,7 +33,7 @@ export function languageLine(i18n: I18n, setup: VoiceSetup, language: SpokenLang
   return { text: textOf(i18n, setup, language), error: state.fault !== null, bar, acts: actsOf(state), blocked: blockedBy(i18n, setup, language) };
 }
 
-export const works = ({ state }: Pick<InstallState, 'state'>): boolean => state === 'loading' || state === 'unpacking';
+export const works = ({ state }: Pick<InstallState, 'state'>): boolean => state === 'loading' || state === 'unpacking' || state === 'testing';
 
 /** Why nothing can be loaded now: one installation at a time. */
 export function blockedBy(i18n: I18n, setup: VoiceSetup, mine: SpokenLanguage | 'listening' | 'both'): string | null {

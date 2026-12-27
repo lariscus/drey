@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BothComputer, card, type BothComputerSetUp } from '../../../../test-support/both-computer';
 import { cutAfter, reset, VoiceHosts } from '../../../../test-support/voice-hosts';
 import { mayFetch } from '../voice-list';
-import { ANNA, BOTH_LIST, offers, PROGRAM } from './both-list';
+import { ANNA, BOTH_LIST, LICENCES, offers, PROGRAM } from './both-list';
 
 let root: string;
 let hosts: VoiceHosts;
@@ -125,6 +125,55 @@ it('is not through when it was cancelled while it measured, and reads nothing un
   expect([await computer.both.install(), hosts.asked, (await setup()).state]).toEqual(['installed', [], 'installed']);
 });
 
+it('keeps saying what is wrong with the program when it could not be brought back', async () => {
+  await computer.both.install();
+  await computer.both.close();
+  open();
+  await writeFile(path.join(computer.folder, 'drey-voice.exe'), 'PROGRAM');
+  await computer.both.prepare(false);
+  hosts.mishaps.push(reset, reset);
+  expect([await computer.both.install(), await setup()]).toMatchObject(['ended', { state: 'installed', fault: { kind: 'unreachable', host: 'github.com' } }]);
+  hosts.mishaps.push((res, data) => void res.writeHead(200, { 'content-length': data.length }));
+  const ended = computer.both.install();
+  await vi.waitFor(async () => expect((await setup()).state).toBe('loading'));
+  await computer.both.cancel();
+  expect([await ended, (await setup()).fault]).toEqual(['ended', { kind: 'exchanged' }]);
+  expect([await computer.both.install(), (await setup()).fault]).toEqual(['installed', null]);
+});
+
+it('shows what a crash left where it was put in place, and Discard deletes it', async () => {
+  await computer.both.install();
+  await computer.both.close();
+  await rename(computer.folder, `${computer.folder}.coming`);
+  open();
+  const { talker, codec } = computer.list;
+  expect(await setup()).toMatchObject({ state: 'stopped', have: talker.bytes + codec.bytes });
+  expect([await computer.both.discard(), await tree(), (await setup()).state]).toEqual(['ended', [], 'none']);
+});
+
+it.each(['both', path.join('both', '1')])('deletes at the start of Drey what a crash left of a removed one: %s', async (name) => {
+  await computer.both.install();
+  await computer.both.close();
+  await rename(path.join(root, 'local', name), path.join(root, 'local', `${name}.leaving`));
+  open();
+  await computer.both.tidy();
+  expect(await tree()).toEqual([]);
+});
+
+it('says that it tests the card, and stops there without a fault when the computer goes to sleep', async () => {
+  for (const sleeps of [true, false]) {
+    let list: (() => void) | null = null;
+    computer.listing = () => new Promise((resolve) => (list = resolve));
+    const ended = computer.both.install();
+    await vi.waitFor(() => expect(list).not.toBeNull());
+    expect(await setup()).toMatchObject({ state: 'testing', fault: null });
+    const slept = sleeps ? computer.both.sleep() : null;
+    list!();
+    await slept;
+    expect([await ended, (await setup()).state, (await setup()).fault]).toEqual(sleeps ? ['ended', 'stopped', null] : ['installed', 'installed', null]);
+  }
+});
+
 it('does not load the model again that a crash left where it was put in place', async () => {
   await computer.both.install();
   await computer.both.close();
@@ -156,5 +205,5 @@ it('is offered with every file complete, or not at all', async () => {
   for (const { url, bytes, sha256 } of [program, talker, codec]) {
     expect([mayFetch(url, allowed), /\/releases\/download\/|\/resolve\/[0-9a-f]{40}\//.test(url), bytes > 0, /^[0-9a-f]{64}$/.test(sha256), sha256 !== none], url).toEqual([true, true, true, true, true]);
   }
-  expect(program.entries.map(({ name }) => name)).toEqual(expect.arrayContaining([PROGRAM, ANNA]));
+  expect(program.entries.map(({ name }) => name).sort()).toEqual([PROGRAM, ANNA, ...LICENCES].sort());
 });

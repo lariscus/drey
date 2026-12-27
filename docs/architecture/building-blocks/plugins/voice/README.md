@@ -82,7 +82,7 @@ Before a German sentence goes to Pocket TTS, `forGermanVoice` writes its English
 
 ### `BothReader`: one voice for both languages
 
-It says a sentence, or answers that others have to. One voice reads an answer: where the model is not loaded five seconds after the first finished sentence, Pocket TTS reads all of that answer. When the program ends in a sentence, Pocket TTS says the same sentence again and goes on; the window is told once, and the voice is tried again after a restart of Drey or by *Try it*. A sentence the program does not say is asked for once more; when that fails too, Pocket TTS reads the rest of this answer, and the next one is tried again. An answer this voice began is not passed on because the memory of the card got short in the middle. Where nothing else can read, it waits as long as it takes, and a failure ends the reading.
+It says a sentence, or answers that others have to. One voice reads an answer: where the model is not loaded five seconds after the first finished sentence, Pocket TTS reads all of that answer. When the program ends in a sentence, Pocket TTS says the same sentence again and goes on; the window is told once, and the voice is tried again after a restart of Drey or by *Try it*. A sentence the program does not say is asked for once more, unless some of it was heard; when that fails too, Pocket TTS reads the rest of this answer, and the next one is tried again. Three such answers in a row count as a failure. When three sentences in a row take longer than they sound (`Pace`), the answer is read to its end, Pocket TTS reads the next ones, and after five minutes the voice is tried again. When the computer goes to sleep, the sentence and the program end, and that is no failure. An answer this voice began is not passed on because the memory of the card got short in the middle. Where nothing else can read, it waits as long as it takes and reads on when it is slow; a sentence it cannot say ends this answer, and a failure ends the reading.
 
 `readingOf` tells for each sentence whether it is German, English or both, by small words that belong to one language and a list of English words that stand in German sentences. The voices are Anna and every `.spk` file in the owner's model folder that holds 2,048 finite numbers. A file is read for each sentence and kept nowhere.
 
@@ -90,7 +90,7 @@ Its installation follows `Installation` below, with an archive for the program a
 
 ### `BothLoader` and `BothVoice`: its program and its card
 
-`BothLoader` checks the program, picks the graphics card with the most memory of its own and measures it once with a sentence. The name of the card and the result are kept; another card is measured anew. While another program holds the memory, the model is not loaded. `checkCards` reads from the registry whether a card fits, before anything is downloaded. `BothVoice` keeps the program with its model for five minutes after the last sentence and ends it when a sentence goes wrong. The program ends itself when its input closes.
+`BothLoader` checks the program, picks the graphics card with the most memory of its own and measures it once with a sentence. The name of the card and the result are kept; another card is measured anew. While another program holds the memory, the model is not loaded. `checkCards` reads from the registry whether a card fits, before anything is downloaded; a chip of AMD that calls memory of the computer its own is known by its name. `BothVoice` keeps the program with its model for five minutes after the last sentence and ends it when a sentence goes wrong. The program ends itself when its input closes.
 
 ### `Languages`: installing and removing
 
@@ -137,7 +137,7 @@ It knows of the voice only what `Voice` offers: that it reads, and one sentence 
 
 ### `Installation`: the recognition and the voice for both languages
 
-It follows the same steps as `Languages`, for a set that belongs together: load, check, unpack, start once. `Recognition` is the set of two archives; `BothReader` has another. `SetFiles` knows what of a set lies on the disk. `unpack` runs in a thread of its own and takes about a minute. It writes only the listed files, under Drey's names, and ends when one is another file than the listed one. One thing is loaded at a time: a language, the voice for both or the recognition.
+It follows the same steps as `Languages`, for a set that belongs together: load, check, unpack, start once. `Recognition` is the set of two archives; `BothReader` has another. `SetFiles` knows what of a set lies on the disk, also what a crash left while it was put in place. What a crash left of a removed set is deleted when Drey starts. A repair that did not end leaves what is wrong with the program as it was. `unpack` runs in a thread of its own and takes about a minute. It writes only the listed files, under Drey's names, and ends when one is another file than the listed one. One thing is loaded at a time: a language, the voice for both or the recognition.
 
 Windows lets a folder be renamed while another Drey runs a program from it, and only refuses to delete it. So before the files of the recognition or the last language are removed or replaced, `assertFree` asks whether each one can be written. If not, nothing moves and the owner is told that another Drey uses them.
 

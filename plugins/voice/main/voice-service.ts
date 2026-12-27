@@ -7,7 +7,7 @@ import type { SpokenLanguage } from '../shared/spoken-words';
 import type { ListeningLanguage, ListeningSetup, SendPause } from '../shared/listening';
 import { SPEEDS, type SpeakResult, type VoiceFault } from '../shared/voice';
 import { LANGUAGES, programFaultOf, readsOwn, type InstallEnd, type LanguageSetup, type LanguageState, type OwnUse, type VoiceChoice, type VoiceSetup } from '../shared/voice-setup';
-import { isBothVoice, type BothReader, type BothSaid } from './both/both-reader';
+import { isBothVoice, type BothReader, type BothSaid, type PassedOn } from './both/both-reader';
 import { briskSound } from './brisk-sound';
 import type { Choice, ChoiceStore } from './choice-store';
 import type { Languages } from './languages';
@@ -138,9 +138,9 @@ export class VoiceService {
 
   /**
    * Says `text`; a sentence that is still said ends. A failure is looked into: its reason may be a missing file.
-   * `passedOn`: the voice for both languages failed, and another one goes on with this sentence.
+   * `passedOn`: the voice for both languages does not say it, for a reason to tell, and another one does.
    */
-  async speak(text: string, language: SpokenLanguage, onSound: (samples: Buffer) => void, passedOn: () => void = () => undefined): Promise<SpeakResult | Fault> {
+  async speak(text: string, language: SpokenLanguage, onSound: (samples: Buffer) => void, passedOn: (why: PassedOn) => void = () => undefined): Promise<SpeakResult | Fault> {
     this.stop();
     const saying = (this.saying = new AbortController());
     const choice = await this.deps.store.get();
@@ -153,10 +153,10 @@ export class VoiceService {
       return stopped;
     }
     if ('fault' in reader) {
-      return { kind: 'fault', fault: this.deps.both.ended ? 'both_ended' : reader.fault };
+      return { kind: 'fault', fault: this.deps.both.ended ? 'both_ended' : said === 'unsaid' ? 'both_unsaid' : reader.fault };
     }
-    if (said === 'ended') {
-      passedOn();
+    if (said !== 'others') {
+      passedOn(said);
     }
     const shape = briskSound(choice.speed, onSound);
     const result = await this.deps.program.speak(reader.files, language === 'de' ? forGermanVoice(text) : text, shape.take, saying.signal);
@@ -169,6 +169,12 @@ export class VoiceService {
   stop(): void {
     this.saying?.abort();
     this.saying = null;
+  }
+
+  /** The computer goes to sleep. */
+  async sleep(): Promise<void> {
+    this.stop();
+    await this.deps.both.sleep();
   }
 
   async end(): Promise<void> {

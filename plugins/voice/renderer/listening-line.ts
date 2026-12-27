@@ -19,6 +19,7 @@ function stateText(i18n: I18n, { listening }: VoiceSetup): string {
     case 'loading':
       return i18n.t('voice.languages.loading', { ...amount, percent: percentOf(listening) });
     case 'unpacking':
+    case 'testing':
       return i18n.t('voice.listening.unpacking', { percent: percentOf(listening) });
     case 'stopped':
       return i18n.t('voice.languages.stopped', amount);

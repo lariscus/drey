@@ -170,14 +170,19 @@ function handleListening(ctx: MainPluginContext, open: OpenVoice): void {
 let opened: OpenVoice | null = null;
 let forget: (() => void) | null = null;
 
-/** A locked or sleeping computer listens to nobody. */
-function watchLock(ctx: MainPluginContext): () => void {
+/** A locked or sleeping computer listens to nobody, and one that sleeps reads nothing. */
+function watchLock(ctx: MainPluginContext, voice: VoiceService): () => void {
   const away = (): void => ctx.ipc.emit('away', null);
   powerMonitor.on('lock-screen', away);
-  powerMonitor.on('suspend', away);
+  const sleep = (): void => {
+    away();
+    ctx.ipc.emit('sleep', null); // before the sentence ends: the window would ask for the next one
+    void voice.sleep();
+  };
+  powerMonitor.on('suspend', sleep);
   return () => {
     powerMonitor.off('lock-screen', away);
-    powerMonitor.off('suspend', away);
+    powerMonitor.off('suspend', sleep);
   };
 }
 
@@ -189,14 +194,16 @@ const plugin: MainPluginModule = {
     handleLanguages(ctx, opened);
     handleListening(ctx, opened);
     handleBoth(ctx, opened);
-    forget = watchLock(ctx);
+    forget = watchLock(ctx, voice);
+    void both.tidy();
+    void recognition.tidy();
     ctx.ipc.handle('speak', async (payload, windowId): Promise<SpeakResult> => {
       const request = speakRequest(payload);
       if (request === null) {
         return { kind: 'failed', words: '' };
       }
       const sound = (samples: Buffer): void => ctx.ipc.emitTo(windowId, 'sound', { id: request.id, samples } satisfies SoundChunk);
-      const result = await voice.speak(request.text, request.language, sound, () => ctx.ipc.emitTo(windowId, 'both-ended', null));
+      const result = await voice.speak(request.text, request.language, sound, (why) => ctx.ipc.emitTo(windowId, 'both-passed', why));
       return result.kind === 'fault' ? { kind: 'failed', words: ctx.i18n.t(`voice.fault.${result.fault}`) } : result;
     });
     ctx.ipc.handle('stop', () => voice.stop());

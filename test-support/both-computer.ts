@@ -36,6 +36,8 @@ export class BothComputer {
   listing: () => Promise<void> = () => Promise.resolve();
   check: CardCheck = { kind: 'fits' };
   changes = 0;
+  /** Milliseconds by the clock of this computer. */
+  now = 0;
   readonly folder: string;
   readonly list: BothList;
   /** What is there after an installation. */
@@ -64,6 +66,7 @@ export class BothComputer {
       devices: async () => (await this.listing(), this.devices),
       cards: () => Promise.resolve(this.check),
       changed: () => void (this.changes += 1),
+      now: () => this.now,
       ...(waitMs === undefined ? {} : { waitMs }),
       ...(free === undefined ? {} : { free: () => Promise.resolve(free()) }),
     });

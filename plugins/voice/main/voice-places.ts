@@ -66,8 +66,14 @@ export async function away(folder: string): Promise<void> {
 
 /** What a crash left while a folder with this name came or went, and the folder above it where nothing else is in it. */
 export async function sweep(folder: string): Promise<void> {
+  await clear(comingTo(folder));
+  await sweepLeaving(folder);
+}
+
+/** Only what was on its way out: what was coming may still be of use. */
+export async function sweepLeaving(folder: string): Promise<void> {
   const above = path.dirname(folder);
-  await Promise.all([comingTo(folder), leavingFrom(folder), leavingFrom(above)].map(clear));
+  await Promise.all([leavingFrom(folder), leavingFrom(above)].map(clear));
   await rmdir(above).catch(() => undefined);
 }
 

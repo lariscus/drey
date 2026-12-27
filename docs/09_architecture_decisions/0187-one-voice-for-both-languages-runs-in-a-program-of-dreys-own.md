@@ -61,11 +61,13 @@ speaks with whoever started it and with nobody else.
    can read.
 4. It needs a card of NVIDIA or AMD with 6 GB of its own. Drey reads that from the registry before anything
    is fetched, and measures the card once with a sentence. One that needs more than 0.6 seconds for a second
-   of speech is not used.
+   of speech is not used. The program needs a processor with AVX2, as most since 2015 have. Drey cannot
+   ask for that before the download; without it the program does not start, and the page says so.
 5. A voice is a file of 8,192 bytes. One in the user's model folder can be chosen like any other voice. Drey
    reads it, hands it to the program and keeps no copy. It names it in no log. Drey makes no such file and
    takes no recording for one.
-6. Where the voice fails or is not ready in time, Pocket TTS reads. A failure is told once.
+6. Where the voice fails, cannot say a sentence, falls behind while it reads or is not ready in time, Pocket
+   TTS reads. Each but the last is told once.
 7. Another model, another program or a way for others to use this voice is another decision.
 
 ## Consequences

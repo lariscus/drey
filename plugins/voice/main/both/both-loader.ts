@@ -13,8 +13,8 @@ import type { BothVoice } from './both-voice';
 import type { VoiceDevice } from './devices';
 import { readSpk } from './spk';
 
-/** `full`: another program has the memory of the card. */
-export type Loaded = 'ready' | 'full' | 'failed';
+/** `full`: another program has the memory of the card. `left`: it was ended meanwhile, which is no failure. */
+export type Loaded = 'ready' | 'full' | 'left' | 'failed';
 
 export interface BothLoaderDeps {
   readonly store: Pick<ChoiceStore, 'get' | 'set'>;
@@ -32,6 +32,8 @@ export class BothLoader {
   files: BothFiles | null = null;
   private loading: Promise<Loaded> | null = null;
   private wrong: BothFault | null = null;
+  /** Raised with each end from outside: what was begun before starts nothing after it. */
+  private round = 0;
 
   constructor(private readonly deps: BothLoaderDeps) {}
 
@@ -45,15 +47,24 @@ export class BothLoader {
     if (this.loading !== null) {
       return crowded ? this.loading.then((loaded) => (loaded === 'full' ? this.load(true, signal) : loaded)) : this.loading;
     }
-    this.loading = this.open(crowded, signal)
+    const { round } = this;
+    const over = (): boolean => signal?.aborted === true || round !== this.round;
+    this.loading = this.open(crowded, over)
       .catch((): Loaded => 'failed')
+      .then((loaded) => (loaded === 'failed' && over() ? 'left' : loaded))
       .finally(() => (this.loading = null));
     return this.loading;
   }
 
+  /** Ends the program; the next sentence starts it again. */
+  async leave(): Promise<void> {
+    this.round += 1;
+    await this.deps.voice.end();
+  }
+
   /** Looks at the program and the card anew. */
   async again(): Promise<void> {
-    await this.deps.voice.end();
+    await this.leave();
     if (this.loading !== null) {
       await this.loading; // it may have been before the start of the program
       await this.deps.voice.end();
@@ -62,7 +73,7 @@ export class BothLoader {
     await this.deps.store.set({ card: null });
   }
 
-  private async open(crowded: boolean, signal?: AbortSignal): Promise<Loaded> {
+  private async open(crowded: boolean, over: () => boolean): Promise<Loaded> {
     const { voice, places, store } = this.deps;
     if (voice.alive && this.files !== null) {
       return (await voice.load(this.files)) ? 'ready' : 'failed';
@@ -72,10 +83,11 @@ export class BothLoader {
       return 'failed';
     }
     const { card } = await store.get();
-    const found = cardAmong(await this.deps.devices(placed.program), card, crowded);
-    if (signal?.aborted) {
-      return 'failed';
+    const devices = await this.deps.devices(placed.program);
+    if (over()) {
+      return 'left';
     }
+    const found = cardAmong(devices, card, crowded);
     if (found.kind !== 'card') {
       return found.kind === 'full' ? 'full' : this.refuse(found.fault);
     }

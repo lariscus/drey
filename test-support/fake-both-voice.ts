@@ -46,6 +46,9 @@ const ways = {
   mute: (id) => last(id),
   shy: (id, seed) => { if (seed !== 42) out(frame(sound, id, samples(10, 1))); last(id); },
   loud: (id) => { out(frame(sound, id, samples(24000, 8000))); last(id); },
+  // As at the end of what it may say at most: all of it was heard, and it is a failure.
+  runaway: (id) => { out(frame(sound, id, samples(10, 1))); out(frame(failed, id, Buffer.from('endless'))); },
+  slowly: (id) => { out(frame(sound, id, samples(10, 1))); setTimeout(() => last(id), 30); },
   refuse: (id) => out(frame(failed, id, Buffer.from('speech'))),
   endless: (id) => { const t = setInterval(() => out(frame(sound, id, samples(10, 1))), 5); open = { id, stop: () => { clearInterval(t); out(frame(stopped, id)); } }; },
   // Goes on for a while after the word to stop, as a program does that is in the middle of a step.

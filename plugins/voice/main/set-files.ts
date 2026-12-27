@@ -72,7 +72,7 @@ export class SetFiles {
   }
 
   async have(): Promise<number> {
-    const sizes = await Promise.all(this.loads.map(async (file) => ((await this.mayStand(file)) ? file.bytes : Math.min(file.bytes, await sizeOf(this.part(file))))));
+    const sizes = await Promise.all(this.loads.map(async (file) => ((await this.mayStand(file)) || (await this.left(file)) ? file.bytes : Math.min(file.bytes, await sizeOf(this.part(file))))));
     return sizes.reduce((sum, size) => sum + size, 0);
   }
 
@@ -97,12 +97,20 @@ export class SetFiles {
   /** A crash can have left them where a folder was being filled: gigabytes are not loaded twice. */
   async rescue(): Promise<void> {
     for (const file of this.set.files) {
-      const left = path.join(comingTo(this.folder), file.name);
-      if ((await sizeOf(left)) === file.bytes && !(await this.loaded(file))) {
+      if ((await this.left(file)) && !(await this.loaded(file))) {
         await mkdir(this.loading, { recursive: true });
-        await renameWithRetry(left, this.part(file));
+        await renameWithRetry(this.coming(file), this.part(file));
       }
     }
+  }
+
+  private coming(file: ListedFile): string {
+    return path.join(comingTo(this.folder), file.name);
+  }
+
+  /** A crash left it, whole, where a folder was being filled. */
+  private async left(file: ListedFile): Promise<boolean> {
+    return this.set.files.includes(file) && (await sizeOf(this.coming(file))) === file.bytes;
   }
 
   private async mayStand(file: ListedFile): Promise<boolean> {

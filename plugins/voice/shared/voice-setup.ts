@@ -29,8 +29,8 @@ export type InstallFault =
 
 /** Something that is installed as a whole. */
 export interface InstallState {
-  /** `unpacking`: everything is loaded and gets its place. */
-  readonly state: 'none' | 'loading' | 'unpacking' | 'stopped' | 'installed';
+  /** `unpacking`: everything is loaded and gets its place. `testing`: the program starts for the first time. */
+  readonly state: 'none' | 'loading' | 'unpacking' | 'testing' | 'stopped' | 'installed';
   readonly fault: InstallFault | null;
   /** Bytes: here already, and to do in all; of the packed files, or of the unpacked ones while they get their place. */
   readonly have: number;

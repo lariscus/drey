@@ -192,6 +192,16 @@ test('it is installed, goes on after a stop, reads both languages, gives way whe
     await shoot(page, '04-reads');
   });
 
+  await test.step('when the computer goes to sleep the program ends, and the next answer is read again', async () => {
+    const before = texts().length;
+    await electronApp.evaluate(({ powerMonitor }) => void powerMonitor.emit('suspend'));
+    await expect.poll(() => running(voice.stand)).toEqual([]);
+    await ask();
+    await expect.poll(() => texts().slice(before)).toEqual(sentences);
+    await expect(page.locator('.toast')).toHaveCount(0);
+    await expect(speaker).toHaveAttribute('data-voice', 'on', { timeout: 20_000 });
+  });
+
   await test.step('it fails, says so once, and the voice from before reads on', async () => {
     fs.rmSync(path.join(testInfo.outputDir, 'calm'));
     const german = path.join(folder, 'german', '1', 'calls.jsonl');
@@ -219,7 +229,7 @@ test('it is installed, goes on after a stop, reads both languages, gives way whe
 const COMPUTERS = [
   { name: 'no-card', card: null, says: 'Needs an NVIDIA or AMD graphics card with 6 GB of memory of its own. This computer has none.' },
   { name: 'small', card: { name: 'NVIDIA GeForce RTX 3050', memory: 4 * 2 ** 30 }, says: 'NVIDIA GeForce RTX 3050 has 4 GB of memory of its own, 6 GB are needed.' },
-  { name: 'slow', card: { name: 'AMD Radeon RX 6500', memory: 8 * 2 ** 30 }, says: /^AMD Radeon RX 6500 needs [\d.]+ seconds for one second of speech\. That is too slow, so it does not read\.$/ },
+  { name: 'slow', card: { name: 'AMD Radeon RX 6500', memory: 8 * 2 ** 30 }, says: /^AMD Radeon RX 6500 needs [\d.]+ seconds for one second of speech, 0\.6 at most are needed\.$/ },
   { name: 'refused', card: { name: CARD, memory: 12 * 2 ** 30 }, says: 'The files are right, but the program could not be started.' },
 ] as const;
 

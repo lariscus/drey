@@ -69,16 +69,27 @@ describe('a failure', () => {
   });
 
   it('of a sentence is tried once more, and then ends this answer, not the next one', async () => {
-    expect([await say('Das ist shy hier.'), await say('mute eins'), await say('Weiter.')]).toEqual(['said', 'ended', 'others']);
+    expect([await say('Das ist shy hier.'), await say('mute eins'), await say('Weiter.')]).toEqual(['said', 'unsaid', 'others']);
     computer.both.begin();
     expect([await say('Neu.'), computer.both.ended]).toEqual(['said', false]);
   });
 
-  it('of a sentence in three answers in a row is a failure of the voice', async () => {
-    for (const ended of [false, false, true]) {
+  it.each([false, true])('of a sentence in three answers in a row is a failure of the voice; nobody else reads: %s', async (alone) => {
+    for (const said of ['unsaid', 'unsaid', 'ended'] as const) {
       computer.both.begin();
-      expect([await say('mute'), computer.both.ended]).toEqual(['ended', ended]);
+      expect([await say('mute', { alone }), computer.both.ended]).toEqual([said, said === 'ended']);
     }
+  });
+
+  it('of one sentence does not silence the next answer where nobody else can read', async () => {
+    expect([await say('Eins.', { alone: true }), await say('mute', { alone: true })]).toEqual(['said', 'unsaid']);
+    computer.both.begin();
+    expect([await say('Zwei.', { alone: true }), computer.both.ended]).toEqual(['said', false]);
+  });
+
+  it('of a sentence that was heard already is not said a second time by this voice', async () => {
+    expect(await say('Das ist runaway hier.')).toBe('unsaid');
+    expect(computer.said()).toEqual(['Das ist runaway hier.']);
   });
 
   it('of a program somebody exchanged is seen before it starts', async () => {
@@ -122,6 +133,67 @@ describe('an answer it began', () => {
     await computer.idle();
     computer.both.begin();
     expect([await say('Drei.'), computer.fake.children.length]).toEqual(['others', 2]);
+  });
+});
+
+describe('a voice that falls behind while it reads', () => {
+  const answer = async (texts: string[], alone = false): Promise<BothSaid[]> => {
+    computer.both.begin();
+    const said: BothSaid[] = [];
+    for (const text of texts) {
+      said.push(await say(text, { alone }));
+    }
+    return said;
+  };
+  const behind = ['slowly eins', 'slowly zwei', 'slowly drei'];
+
+  it('ends the answer, leaves the next ones to others with one word about it, and is tried again later', async () => {
+    expect(await answer([...behind, 'slowly vier'])).toEqual(['said', 'said', 'said', 'said']);
+    expect([await answer(['Eins.', 'Zwei.']), await answer(['Drei.']), computer.both.ended]).toEqual([['behind', 'others'], ['others'], false]);
+    computer.now += 5 * 60_000;
+    expect(await answer(['Vier.'])).toEqual(['said']);
+  });
+
+  it('is not loaded meanwhile, and reads at once when the user tries it', async () => {
+    await answer(behind);
+    computer.both.begin();
+    await computer.idle();
+    await computer.both.prepare(false);
+    expect(computer.fake.children).toHaveLength(1);
+    computer.both.tryAgain();
+    expect(await say('Eins.')).toBe('said');
+  });
+
+  it('reads on where nobody else can, and after one sentence that took long', async () => {
+    expect(await answer(['slowly eins', 'Zwei.', 'slowly drei', 'slowly vier'])).toHaveLength(4);
+    expect(await answer(behind)).toEqual(['said', 'said', 'said']);
+    expect(await answer(['Eins.'], true)).toEqual(['said']);
+  });
+});
+
+describe('a computer that goes to sleep', () => {
+  it('ends the sentence and the program, which is no failure', async () => {
+    const stop = new AbortController();
+    const said = say('Das ist endless hier.', { signal: stop.signal });
+    await vi.waitFor(() => expect(computer.said()).toHaveLength(1), { timeout: 10_000 });
+    stop.abort();
+    await computer.both.sleep();
+    expect([await said, computer.fake.children.map(({ exitCode, signalCode }) => exitCode ?? signalCode).includes(null)]).toEqual(['stopped', false]);
+    computer.both.begin();
+    expect([await say('Weiter.'), computer.both.ended]).toEqual(['said', false]);
+  });
+
+  it('while it loads starts nothing any more and has not failed', async () => {
+    await computer.measured();
+    let list: (() => void) | null = null;
+    computer.listing = () => new Promise((resolve) => (list = resolve));
+    const loads = computer.both.prepare(false);
+    await vi.waitFor(() => expect(list).not.toBeNull());
+    await computer.both.sleep();
+    computer.devices = null; // what a program answers that slept
+    list!();
+    await loads;
+    expect([computer.fake.children.length, computer.both.ended, (await computer.both.setup())?.unfit]).toEqual([0, false, null]);
   });
 });
 
