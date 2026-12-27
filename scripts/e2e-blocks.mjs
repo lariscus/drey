@@ -19,6 +19,7 @@ export const E2E_BLOCKS = {
   'answer-diagram.spec.ts': ['base'],
   'architecture.spec.ts': ['plugin:architecture'],
   'areas.spec.ts': ['base'],
+  'assistant-own-tabs.spec.ts': ['plugin:browser', 'plugin:assistant', 'base'],
   'assistant-reads-page.spec.ts': ['plugin:browser', 'plugin:assistant', 'base'],
   'assistant-selection-chip.spec.ts': ['plugin:assistant', 'base'],
   'assistant-steady.spec.ts': ['plugin:assistant', 'base'],
