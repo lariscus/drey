@@ -538,7 +538,9 @@ export interface MainChatOptions {
     after: string;
     /** SDK 1.242: the step the text before is kept in; absent: it is kept in none. */
     step?: string;
-    /** SDK 1.253: how many parts of a draw.io drawing changed; `step` then names its change record. */
+    /** SDK 1.253: of a draw.io drawing: the change record beside it that keeps the version before, in place of a step. */
+    record?: string;
+    /** SDK 1.253: with `record`: how many parts of the drawing changed. */
     places?: number;
   }) => void;
   /**

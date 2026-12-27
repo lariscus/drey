@@ -10,13 +10,11 @@
  */
 import {
   canCarryReview,
-  canRecordChange,
   lineAt,
   lineStarts,
   placesOf,
   proposeTrackedChanges,
   reanchor,
-  recordDiagramChange,
   sectionAt,
   suggestionsInTheWay,
   writeChange,
@@ -249,32 +247,4 @@ function inTheWayError(standing: readonly MrsfComment[]): string {
     `Error: that passage already carries an open suggestion by ${who}${shown !== '' ? ` ("${shown}")` : ''} — nothing was suggested. ` +
     'Do not propose against it: leave it to the owner, or open a comment beside it with vault_comment_add if you disagree.'
   );
-}
-
-/**
- * req-654: whether a change to this file is written live with a change
- * record — an existing diagram (draw.io, PlantUML) in a vault, in a
- * suggesting call. A diagram cannot carry inline marks.
- */
-export function recordsChange(ctx: WriteContext, vault: ScopedVault, path: string, exists: boolean): boolean {
-  return (
-    ctx.suggest !== undefined &&
-    exists &&
-    vault.id !== NO_VAULT &&
-    canRecordChange(path) &&
-    canChangeComments(ctx.deps)
-  );
-}
-
-/** Records a live diagram write in the diagram's sidecar; the string is the tail of the tool's answer. */
-export async function recordChange(ctx: WriteContext, vault: ScopedVault, path: string, before: string, after: string): Promise<{ readonly tail: string; readonly record?: string }> {
-  // The diagram is written by now: whatever goes wrong here is told beside that, never as a failed edit.
-  let record = '';
-  const done = await changeComments(ctx.deps, vault, path, (sidecar) => {
-    record = recordDiagramChange(sidecar, { author: ctx.suggest!.author, previous: before, after });
-    return ' It is written into the diagram; the owner keeps it or restores the previous version.';
-  }).catch(() => null);
-  return typeof done === 'string'
-    ? { tail: done, record }
-    : { tail: ' The change is written; its change record could not be kept (the comments file could not be written), so the owner has no card to restore the previous version from.' };
 }

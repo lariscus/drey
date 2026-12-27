@@ -13,6 +13,8 @@ export interface TurnChange {
   readonly before: string;
   readonly after: string;
   readonly step?: string;
+  /** Of a drawing: the change record that keeps the version before. */
+  readonly record?: string;
   /** Of a drawing, counted by the tool: its texts are no lines. */
   readonly places?: number;
 }
@@ -33,8 +35,8 @@ export class TurnChanges {
     const note = this.notes.get(key) ?? { changes: [], steps: new Map<string, readonly ChangeStep[]>(), drawn: new Map<string, number>() };
     this.notes.set(key, note);
     note.changes.push(change);
-    if (change.step !== undefined && change.places !== undefined) {
-      note.drawn.set(change.step, (note.drawn.get(change.step) ?? 0) + change.places);
+    if (change.record !== undefined && change.places !== undefined) {
+      note.drawn.set(change.record, (note.drawn.get(change.record) ?? 0) + change.places);
     } else if (change.step !== undefined) {
       const { step, before, after } = change;
       note.steps.set(step, withWrite(note.steps.get(step) ?? [], { request: step, origin: '', at: 0, before, after }, () => step));
@@ -50,12 +52,12 @@ export class TurnChanges {
   written(attached: { readonly vaultId: string; readonly path: string } | null): ChatToolEntry[] {
     return [...this.notes.values()].flatMap(({ changes, steps, drawn }): ChatToolEntry[] => {
       const { vaultId, path } = changes[0]!;
-      const drawings = [...drawn].map(([step, places]) => ({ kind: 'written' as const, path, sections: [], vault: vaultId, step, places }));
+      const drawings = [...drawn].map(([record, places]) => ({ kind: 'written' as const, path, sections: [], vault: vaultId, record, places }));
       const kept = [...steps].flatMap(([step, parts]) => {
         const places = parts.reduce((sum, part) => sum + shownChange(part, part.after).places.length, 0);
         return places === 0 ? [] : [{ kind: 'written' as const, path, sections: [], vault: vaultId, step, places }];
       });
-      const rest = changes.filter((change) => change.step === undefined);
+      const rest = changes.filter((change) => change.step === undefined && change.record === undefined);
       return attached?.vaultId === vaultId && attached.path === path && rest.length > 0 ? [...drawings, ...kept, { kind: 'written', path, sections: sectionsChanged(rest) }] : [...drawings, ...kept];
     });
   }

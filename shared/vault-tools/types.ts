@@ -282,6 +282,9 @@ export interface VaultFileChange {
   after: string;
   /** The step the change is kept in; absent: it is in none. */
   step?: string;
+  /** Of a drawing: the change record beside it, and how many of its parts changed. */
+  record?: string;
+  places?: number;
 }
 
 /** Where the text before a change is kept (`shared/change-steps`). */

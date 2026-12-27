@@ -17,9 +17,9 @@ describe('TurnChanges', () => {
 
   it('counts the changed parts of a drawing as its tool says, never from its texts', () => {
     const changes = new TurnChanges();
-    changes.add({ vaultId: 'v', path: 'a.drawio', before: '<x/>', after: '<y/>', step: 'drawing:r1', places: 2 });
-    changes.add({ vaultId: 'v', path: 'a.drawio', before: '<y/>', after: '<z/>', step: 'drawing:r1', places: 1 });
-    expect(changes.written(null)).toEqual([{ kind: 'written', path: 'a.drawio', sections: [], vault: 'v', step: 'drawing:r1', places: 3 }]);
+    changes.add({ vaultId: 'v', path: 'a.drawio', before: '<x/>', after: '<y/>', record: 'r1', places: 2 });
+    changes.add({ vaultId: 'v', path: 'a.drawio', before: '<y/>', after: '<z/>', record: 'r1', places: 1 });
+    expect(changes.written(null)).toEqual([{ kind: 'written', path: 'a.drawio', sections: [], vault: 'v', record: 'r1', places: 3 }]);
   });
 
   it('says nothing of a change the turn took back itself', () => {

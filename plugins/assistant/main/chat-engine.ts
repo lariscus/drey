@@ -129,7 +129,7 @@ export type ChatFn = (
     /** req-698 (SDK 1.127): who the call's comments and suggestions are signed by — a review pass's profile. */
     vaultToolsAuthor?: string;
     /** One change a vault tool of this call made. */
-    onVaultChange?: (change: { vaultId: string; path: string; before: string; after: string; step?: string; places?: number }) => void;
+    onVaultChange?: (change: { vaultId: string; path: string; before: string; after: string; step?: string; record?: string; places?: number }) => void;
     /** web_search, web_fetch + the user's MCP servers (SDK 1.15, ADR-0063). */
     externalTools?: boolean;
     /** req-611: the read-only repository tools over the open workspace's repositories (SDK 1.111). */
@@ -1325,8 +1325,8 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         ['manifest', () => writeManifest(endedAt, calledToolsOf(result.toolTrace), result.usage)],
         // A turn whose tools changed the note persists the document as it stands afterwards as the turn's `edit`
         // entry (applied: true) — the next replay then shows the model its own result, as a confirmed proposal. A change
-        // kept as a step needs none: the calls say what it did, and the text before is with the step.
-        ['edit-outcome', () => (note !== null && lastChange !== undefined && lastChange.step === undefined ? this.store.appendEditOutcome(chatPath, { path: note.path, applied: true, after: lastChange.after }) : undefined)],
+        // kept as a step or a record needs none: the calls say what it did, and the text before is with it.
+        ['edit-outcome', () => (note !== null && lastChange !== undefined && lastChange.step === undefined && lastChange.record === undefined ? this.store.appendEditOutcome(chatPath, { path: note.path, applied: true, after: lastChange.after }) : undefined)],
         // req-674: what this turn saw of the document — the text sent, or what her own direct writes made
         // of it (a proposal waits and is not in the text).
         ['seen-document', () => (note !== null && seenVaultId !== null && documentSeen ? this.ports.seenDocuments?.write(seenVaultId, chatPath, { path: note.path, text: lastChange?.after ?? note.body, turns: userTurnIndex + 2 }) : undefined)],

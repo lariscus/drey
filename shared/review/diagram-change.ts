@@ -15,9 +15,6 @@ import { mrsfTimestamp, newCommentId } from './sidecar-path';
 /** The MRSF `type` of a change record. */
 export const DIAGRAM_CHANGE_TYPE = 'change';
 
-/** Before the id of a change record where a turn names the step it kept (`ChatToolEntry.step`): the version before lies in the drawing's own record. */
-export const DRAWING_STEP = 'drawing:';
-
 /** The diagram files Pia writes live with a change record: draw.io drawings (a PNG as a `data:` address), PlantUML source. */
 export function canRecordChange(path: string): boolean {
   return /\.(drawio|drawio\.svg|drawio\.png|puml|plantuml)$/i.test(path);
@@ -39,30 +36,56 @@ export function contentHash(text: string): string {
   return hash.toString(16).padStart(8, '0');
 }
 
+/** One write to a diagram, as its record keeps it. */
+export interface DiagramWrite {
+  readonly author: string;
+  readonly previous: string;
+  readonly after: string;
+  /** How many parts of a drawing it changes, where that was counted. */
+  readonly changes?: number;
+}
+
+/** The record of a write, and how the record is as it was before when the write did not happen. */
+export interface RecordedWrite {
+  readonly id: string;
+  takeBack(sidecar: MrsfSidecar): void;
+}
+
 /**
- * Records the assistant's live write of a diagram. An open record of its own already
- * standing keeps its previous version (the one before its first unsettled
- * write) and takes the new hash — one card per diagram, not one per write.
- * Returns the record's id.
+ * Records a write of a diagram. While the file still holds what the open record of the same author wrote last, that
+ * record goes on: it keeps the version before its first write and takes the new hash, one card per diagram. Once
+ * somebody else changed the file, that record ends and a new one keeps what he made of it.
  */
-export function recordDiagramChange(sidecar: MrsfSidecar, change: { readonly author: string; readonly previous: string; readonly after: string }): string {
-  const standing = sidecar.comments().find((c) => isDiagramChange(c) && !c.resolved && sameAuthor(c.author, change.author));
-  const fields = { timestamp: mrsfTimestamp(), x_drey_written: contentHash(change.after) };
+export function recordDiagramChange(sidecar: MrsfSidecar, { author, previous, after, changes }: DiagramWrite): RecordedWrite {
+  const standing = sidecar.comments().find((c) => isDiagramChange(c) && !c.resolved && sameAuthor(c.author, author));
+  const fields = { timestamp: mrsfTimestamp(), x_drey_written: contentHash(after) };
+  if (standing !== undefined && canRestore(standing, previous)) {
+    const { id, timestamp, x_drey_written, x_drey_changes } = standing;
+    const all = changes === undefined || x_drey_changes === undefined ? null : x_drey_changes + changes;
+    sidecar.update(id, { ...fields, x_drey_changes: all });
+    return { id, takeBack: (now) => now.update(id, { timestamp, x_drey_written: x_drey_written ?? null, x_drey_changes: x_drey_changes ?? null }) };
+  }
   if (standing !== undefined) {
-    sidecar.update(standing.id, fields);
-    return standing.id;
+    sidecar.update(standing.id, { resolved: true, x_drey_outcome: 'superseded' });
   }
   const id = newCommentId();
   sidecar.add({
     id,
-    author: change.author,
+    author,
     text: '',
     resolved: false,
     type: DIAGRAM_CHANGE_TYPE,
-    x_drey_previous: change.previous.replace(/\r\n/g, '\n'),
+    x_drey_previous: previous.replace(/\r\n/g, '\n'),
+    ...(changes === undefined ? {} : { x_drey_changes: changes }),
     ...fields,
   });
-  return id;
+  const takeBack = (now: MrsfSidecar): void => {
+    now.remove(id);
+    if (standing !== undefined) {
+      now.update(standing.id, { resolved: false, x_drey_outcome: null });
+    }
+  };
+  return { id, takeBack };
 }
 
 /** Whether reject may restore the previous version: the file still holds exactly what Pia wrote. */

@@ -90,9 +90,9 @@ describe('diagram change records', () => {
 
   it('keeps the version before her first unsettled write, one record per diagram', () => {
     const sidecar = MrsfSidecar.create('flow.drawio');
-    const id = recordDiagramChange(sidecar, { author: 'Pia', previous: BEFORE, after: WRITTEN });
+    const { id } = recordDiagramChange(sidecar, { author: 'Pia', previous: BEFORE, after: WRITTEN });
     const again = recordDiagramChange(sidecar, { author: 'Pia', previous: WRITTEN, after: '<mxfile>c</mxfile>' });
-    expect(again).toBe(id);
+    expect(again.id).toBe(id);
     const record = sidecar.comments()[0];
     expect(isDiagramChange(record)).toBe(true);
     expect(record.x_drey_previous).toBe(BEFORE);

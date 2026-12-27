@@ -259,7 +259,8 @@ turn whose tool calls changed the note holds, in its `drey-tool` fence,
 sections are heading texts, `""` for the text before the first heading). Where the
 text before is kept as a step (ADR-0174), the entry also carries `"vault"`, `"step"` (the step's id) and `"places"` (how
 many places the program counted), `sections` is empty, and there is one entry per changed note: the line under the answer
-that names the note and takes the step back. A report the model handed over with `file_report` is
+that names the note and takes the step back. For a draw.io drawing `"record"` stands in place of `"step"`: the id of the
+change record beside the drawing. A report the model handed over with `file_report` is
 `{"report":{"id":…,"vault":…,"path":…,"state":"open","text":…}}`: `path` is the place the model suggests, `text` the
 report, which is nowhere else until the owner says where it goes. Filed, the line is rewritten to `"state":"filed"` with the
 note's `vault` and `path` and without `text`; kept in the chat, to `"state":"kept"`, and the text stands in the answer.
@@ -398,11 +399,14 @@ save-before-exit prompt.
   one written by another tool or by hand is never touched. (Before: at most one open suggestion per
   heading section, with the review model on one per run of changed words.)
   **Diagram sidecars** `<file>.review.yaml` beside a `.drawio`,
-  `.drawio.svg`, `.puml` or `.plantuml` file hold the Assistant's live
-  changes: a comment with `type: change`, `x_drey_previous` (the whole file
-  before its first unsettled write) and `x_drey_written` (an FNV-1a hash of
-  what it wrote — reject restores only while the file still matches),
-  settled like a suggestion. They are hidden and follow renames like a
+  `.drawio.svg`, `.drawio.png`, `.puml` or `.plantuml` file hold what the Assistant
+  or a connected program changed in it: a comment with `type: change`, signed by who changed it,
+  `x_drey_previous` (the whole file before the first write; a PNG as a `data:` address),
+  `x_drey_written` (an FNV-1a hash of what was written: reject restores only while the file still
+  matches) and, for a drawing, `x_drey_changes` (how many of its parts changed),
+  settled like a suggestion. Writes of one author that follow each other share an open record. Once
+  somebody else changed the file in between, that record is settled as `superseded` and the next
+  write starts a new one. They are hidden and follow renames like a
   note's. The built-in
   Assistant signs its comments and suggestions with the name in force: `Assistant`, or the
   name of the companion a plugin brings (Crew: `Pia`, which every file written before

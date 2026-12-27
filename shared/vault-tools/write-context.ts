@@ -20,6 +20,8 @@ export interface WriteContext {
   mayTravel: TravelTest;
   rule: VaultWriteRule;
   origin: NonNullable<VaultCallOptions['origin']>;
+  /** Who signs what this call writes beside a file. */
+  author: string;
   onChange?: VaultCallOptions['onChange'];
   /** The call's cancellation signal: the user-dialog waits race against it. */
   signal?: AbortSignal;

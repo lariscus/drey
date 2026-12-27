@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DrawingFile, pngFromText, pngToText } from '../drawing/drawing-file';
 import { packPage } from '../drawing/packed-page';
+import { encodeAttribute } from '../drawing/xml-scan';
 import { placeholderDiagramPng } from '../drawing/png-drawing';
 import type { DrawingEngine } from '../plugin-api';
 import { MrsfSidecar } from '../review';
@@ -70,7 +71,7 @@ describe('a drawing the Assistant reads and changes', () => {
     expect(pages[0]!.model).toContain(box('b', 'Heat pump', 300));
     const record = (MrsfSidecar.parse(files['flow.drawio.review.yaml']!) as { sidecar: MrsfSidecar }).sidecar.comments()[0]!;
     expect(record).toMatchObject({ type: 'change', author: 'Assistant', x_drey_previous: before });
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ step: `drawing:${record.id}`, places: 2 }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ record: record.id, places: 2 }));
   });
 
   it('draws the picture of an SVG anew; when that fails the drawing is kept and the answer says so', async () => {
@@ -82,6 +83,17 @@ describe('a drawing the Assistant reads and changes', () => {
       expect(answer.includes('still shows the drawing before')).toBe(fails);
       expect((await DrawingFile.read('a.drawio.svg', files['a.drawio.svg']!)).pages[0]!.model).toContain('Buffer tank');
     }
+  });
+
+  it('draws the page that changed, and keeps the others in the file', async () => {
+    const picture = vi.fn(async () => '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    const { tools, files } = setUp({ engine: { picture } });
+    const xml = `<mxfile><diagram name="one">${MODEL.replaceAll('Heat pump', 'First page')}</diagram><diagram name="two">${MODEL}</diagram></mxfile>`;
+    files['a.drawio.svg'] = `<svg xmlns="http://www.w3.org/2000/svg" content="${encodeAttribute(xml)}"/>`;
+    await tools.call('vault_drawing_change', { path: 'a.drawio.svg', page: 2, changes: CHANGES }, ASKED());
+    expect(picture).toHaveBeenCalledWith(expect.not.stringContaining('First page'), 'svg', undefined);
+    const { pages } = await DrawingFile.read('a.drawio.svg', files['a.drawio.svg']!);
+    expect(pages.map(({ model }) => [model.includes('First page'), model.includes('Buffer tank')])).toEqual([[true, false], [false, true]]);
   });
 
   it('writes a PNG as a picture, over the very bytes it read', async () => {

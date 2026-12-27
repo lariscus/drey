@@ -86,6 +86,14 @@ function parseReport(raw: unknown): ChatReportEntry | null {
   return { kind: 'report', id, vault, path, state: state as ChatReportEntry['state'], ...(open ? { text: text as string } : {}) };
 }
 
+/** Where the text before a change is kept: a step of the note, or the record beside a drawing. */
+function keptAt({ vault, step, record, places }: Record<string, unknown>): Partial<Extract<ChatToolEntry, { kind: 'written' }>> {
+  if (typeof vault !== 'string' || typeof places !== 'number') {
+    return {};
+  }
+  return typeof step === 'string' ? { vault, step, places } : typeof record === 'string' ? { vault, record, places } : {};
+}
+
 /** Parses one ```drey-tool fence body line; null when it is not a tool line. */
 export function parseToolLine(line: string): ChatToolEntry | null {
   let obj: Record<string, unknown>;
@@ -110,8 +118,7 @@ export function parseToolLine(line: string): ChatToolEntry | null {
     if (typeof w['path'] !== 'string' || w['path'] === '') {
       return null;
     }
-    const kept = typeof w['vault'] === 'string' && typeof w['step'] === 'string' && typeof w['places'] === 'number' ? { vault: w['vault'], step: w['step'], places: w['places'] } : {};
-    return { kind: 'written', path: w['path'], sections: stringList(w['sections']), ...kept };
+    return { kind: 'written', path: w['path'], sections: stringList(w['sections']), ...keptAt(w) };
   }
   if (call && typeof call === 'object' && !Array.isArray(call)) {
     const c = call as Record<string, unknown>;

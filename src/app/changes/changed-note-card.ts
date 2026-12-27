@@ -3,7 +3,6 @@ import { CHANGED_NOTE_CARD, type ChangedNoteData } from '../conversation';
 import type { I18nService } from '../i18n';
 import { createIconElement } from '../icons/icon';
 import type { ChangeStepsAt } from '../../../shared/ipc/change-steps';
-import { DRAWING_STEP } from '../../../shared/review';
 import type { DiagramChangesService } from '../comments';
 import type { ChangesService } from './changes.service';
 
@@ -12,27 +11,37 @@ interface Kept {
   readonly icon: 'pencil' | 'shapes';
   readonly count: string;
   readonly open: string;
+  /** What the arrow does, when that is more than taking back what the line counts. */
+  readonly wider?: string;
   /** Null: the text before is not kept any more; `undefined`: not known yet. */
   readonly at: ChangeStepsAt | null | undefined;
   undo(at: ChangeStepsAt): Promise<void>;
 }
 
-type Drawings = Pick<DiagramChangesService, 'isOpen' | 'undo' | 'onDecided'>;
+type Drawings = Pick<DiagramChangesService, 'isOpen' | 'partsOf' | 'undo' | 'onDecided'>;
 
 function keptOf(data: ChangedNoteData, changes: ChangesService, drawings: Drawings, i18n: I18nService): Kept {
-  if (!data.step.startsWith(DRAWING_STEP)) {
+  if (data.record === undefined) {
     const range = { first: data.step, last: data.step };
     return { icon: 'pencil', count: i18n.t('changes.bar.count_short', { count: data.places }), open: i18n.t('changes.line.open'), at: changes.noteOf(data.step), undo: (at) => changes.undo(at, range) };
   }
-  const record = data.step.slice(DRAWING_STEP.length);
+  const { record } = data;
   const at = { vaultId: data.vaultId, path: data.path };
   const isOpen = drawings.isOpen(at, record);
-  return { icon: 'shapes', count: i18n.t('changes.line.drawing_count', { count: data.places }), open: i18n.t('changes.line.drawing'), at: isOpen === undefined ? undefined : isOpen ? at : null, undo: () => drawings.undo(at, record) };
+  return {
+    icon: 'shapes',
+    count: i18n.t('changes.line.drawing_count', { count: data.places }),
+    open: i18n.t('changes.line.drawing'),
+    // One record holds the changes of several answers.
+    ...((drawings.partsOf(at, record) ?? 0) > data.places ? { wider: i18n.t('changes.line.undo_wider') } : {}),
+    at: isOpen === undefined ? undefined : isOpen ? at : null,
+    undo: () => drawings.undo(at, record),
+  };
 }
 
 function dataOf(card: ConversationCard): ChangedNoteData {
   const data = card.render?.data as Partial<ChangedNoteData> | undefined;
-  if (typeof data?.vaultId !== 'string' || typeof data.path !== 'string' || typeof data.step !== 'string' || typeof data.places !== 'number') {
+  if (typeof data?.vaultId !== 'string' || typeof data.path !== 'string' || typeof (data.step ?? data.record) !== 'string' || typeof data.places !== 'number') {
     throw new Error(`card "${card.id}" names no changed note`);
   }
   return data as ChangedNoteData;
@@ -43,8 +52,8 @@ export function changedNoteCard(changes: ChangesService, drawings: Drawings, i18
   return {
     id: CHANGED_NOTE_CARD,
     version: (card) => {
-      const at = keptOf(dataOf(card), changes, drawings, i18n).at;
-      return at === undefined ? 'unknown' : (at?.path ?? 'closed');
+      const { at, wider } = keptOf(dataOf(card), changes, drawings, i18n);
+      return at === undefined ? 'unknown' : at === null ? 'closed' : `${at.path}${wider ?? ''}`;
     },
     draw: (card, context) => {
       const data = dataOf(card);
@@ -71,7 +80,7 @@ export function changedNoteCard(changes: ChangesService, drawings: Drawings, i18
       const undo = document.createElement('button');
       undo.type = 'button';
       undo.className = 'icon-btn changed-note-undo';
-      const words = i18n.t('changes.line.undo', { note: name });
+      const words = change.wider ?? i18n.t('changes.line.undo', { note: name });
       undo.disabled = kept === null;
       undo.title = kept === null ? i18n.t('changes.line.closed') : words;
       undo.setAttribute('aria-label', words);

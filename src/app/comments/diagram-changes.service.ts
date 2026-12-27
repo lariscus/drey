@@ -31,8 +31,8 @@ export class DiagramChangesService {
   private readonly i18n = inject(I18nService);
   private loadedFor: string | null = null;
   private turn = 0;
-  /** By diagram: the changes that wait, for the lines in the chat; null while it is read. */
-  private readonly waiting = new Map<string, ReadonlySet<string> | null>();
+  /** By diagram: the changes that wait, for the lines in the chat, with how many parts each changed; null while it is read. */
+  private readonly waiting = new Map<string, ReadonlyMap<string, number | undefined> | null>();
   private readonly listeners = new Set<() => void>();
 
   /** The active tab's diagram file: a plugin tab that names its file, or a PlantUML text tab. */
@@ -110,6 +110,11 @@ export class DiagramChangesService {
     return known?.has(id);
   }
 
+  /** How many parts the change that waits takes back, all together; `undefined`: not known. */
+  partsOf(target: DiagramTarget, id: string): number | undefined {
+    return this.waiting.get(keyOf(target))?.get(id);
+  }
+
   /** Hears when the answer of {@link isOpen} may be another one. */
   onDecided(listener: () => void): () => void {
     this.listeners.add(listener);
@@ -179,7 +184,7 @@ export class DiagramChangesService {
   private async lookAgain(target: DiagramTarget): Promise<void> {
     if (this.waiting.has(keyOf(target))) {
       const records = await openRecords(target);
-      this.waiting.set(keyOf(target), new Set(records?.map(({ id }) => id)));
+      this.waiting.set(keyOf(target), new Map(records?.map(({ id, x_drey_changes }) => [id, x_drey_changes])));
       this.listeners.forEach((listener) => listener());
     }
   }

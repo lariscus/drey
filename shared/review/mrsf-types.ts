@@ -75,6 +75,8 @@ export interface MrsfComment {
   readonly x_drey_previous?: string;
   /** Drey (req-654): a diagram change record — the content hash of what Pia wrote (reject restores only while it matches). */
   readonly x_drey_written?: string;
+  /** Drey: a change record of a drawing: how many parts its writes changed, all together. */
+  readonly x_drey_changes?: number;
   /**
    * Drey (req-830): the places of a change after its first — one `vault_edit` call is one change, in as many
    * places as it takes. The first place is the comment itself (its anchor, `x_drey_proposed`, `x_drey_insert`),

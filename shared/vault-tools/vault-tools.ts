@@ -90,6 +90,9 @@ function bound(result: McpToolResult, scope: ToolScope): McpToolResult {
 /** Every name the vault set uses, offered to a caller or not: no plugin's tool may take one of them. */
 export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_TOOLS, VAULT_PROPOSE, TASKS_LIST].map((tool) => tool.name));
 
+/** The tools that read and write a file as text. */
+const TEXT_TOOLS: ReadonlySet<string> = new Set(['vault_read', 'vault_edit', 'vault_write', 'vault_propose']);
+
 const CHANGING: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, ...DRAWING_WRITE_TOOLS, VAULT_PROPOSE].map((tool) => tool.name));
 
 export class VaultTools {
@@ -206,6 +209,7 @@ export class VaultTools {
       mayTravel: travelTest(this.deps.vault, options ?? {}, this.deps.closedToTools),
       rule: this.rule(options),
       origin: options?.origin ?? 'mcp',
+      author: options?.author ?? options?.suggest?.author ?? (options?.origin === 'assistant' ? companionSignature(undefined) : 'MCP client'),
       ...(options?.onChange !== undefined ? { onChange: options.onChange } : {}),
       ...(options?.signal !== undefined ? { signal: options.signal } : {}),
       ...(options?.grant !== undefined ? { grant: options.grant } : {}),
@@ -265,7 +269,7 @@ export class VaultTools {
     const comments: CommentCall = {
       deps,
       scope,
-      author: options?.author ?? options?.suggest?.author ?? (options?.origin === 'assistant' ? companionSignature(undefined) : 'MCP client'),
+      author: write.author,
       ...(options?.grant !== undefined ? { grant: options.grant } : {}),
       ...(write.signal !== undefined ? { signal: write.signal } : {}),
       origin: write.origin,
@@ -299,15 +303,18 @@ export class VaultTools {
         break;
     }
     // A program from outside edits the file as it did; the Assistant never writes draw.io XML.
-    if (write.origin !== 'assistant' || typeof args['path'] !== 'string' || drawingFormat(args['path']) === null) {
+    if (write.origin !== 'assistant' || !TEXT_TOOLS.has(name)) {
+      return null;
+    }
+    // The place the tool would come to, not the spelling; Windows drops dots and spaces at the end of a name.
+    const at = write.scope.locate(args['path'], args['vault']);
+    if ('error' in at || drawingFormat(at.path.replace(/[. ]+$/, '')) === null) {
       return null;
     }
     if (name === 'vault_read') {
       return vaultDrawing(write, args);
     }
-    return name === 'vault_edit' || name === 'vault_write' || name === 'vault_propose'
-      ? fail('Error: a draw.io drawing is not written as text, so nothing was changed. Change it with vault_drawing_change, or make a new one with vault_drawing_create.')
-      : null;
+    return fail('Error: a draw.io drawing is not written as text, so nothing was changed. Change it with vault_drawing_change, or make a new one with vault_drawing_create.');
   }
 
   private async run(name: string, args: Record<string, unknown>, call: { write: WriteContext; comments: CommentCall; options: VaultCallOptions | undefined }): Promise<McpToolResult> {

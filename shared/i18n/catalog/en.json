@@ -1183,6 +1183,7 @@
   "changes.line.drawing": "Open the drawing",
   "changes.line.drawing_count": "{count, plural, one {# change} other {# changes}}",
   "changes.line.undo": "Undo the change in {note}",
+  "changes.line.undo_wider": "Restore, also undoes other changes",
   "changes.line.closed": "The text before is not kept any more",
   "changes.undone.unsaved": "Undone in the open tab, which is not saved yet",
   "changes.undo.gone": "This change is not there any more",

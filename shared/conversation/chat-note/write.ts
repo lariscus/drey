@@ -42,8 +42,11 @@ export function toolEntryLine(entry: ChatToolEntry): string {
       const { kind: _kind, ...report } = entry;
       return JSON.stringify({ report });
     }
-    case 'written':
-      return JSON.stringify({ written: { path: entry.path, sections: entry.sections, ...(entry.step === undefined ? {} : { vault: entry.vault, step: entry.step, places: entry.places }) } });
+    case 'written': {
+      const { path, sections, vault, step, record, places } = entry;
+      const kept = step !== undefined ? { vault, step, places } : record !== undefined ? { vault, record, places } : {};
+      return JSON.stringify({ written: { path, sections, ...kept } });
+    }
   }
 }
 

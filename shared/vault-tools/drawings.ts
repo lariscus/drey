@@ -5,7 +5,7 @@
 import { DrawingError } from '../drawing/drawing-error';
 import { readPage } from '../drawing/drawing-cells';
 import { changePage, ChangeRefused } from '../drawing/drawing-change';
-import { DrawingFile, drawingFormat, withCarriedXml } from '../drawing/drawing-file';
+import { DrawingFile, drawingFormat, pageAlone, withCarriedXml } from '../drawing/drawing-file';
 import { changedPlaces } from '../drawing/drawing-view';
 import { listPage } from '../drawing/drawing-list';
 import { hasWebPicture } from '../drawing/web-pictures';
@@ -115,12 +115,12 @@ async function mayNotWrite(ctx: WriteContext, { vault, path }: At): Promise<McpT
   return ctx.scope.isReadOnly(path) ? refuseReadOnly(path) : refuseCommentFile(ctx, vault, path);
 }
 
-/** The file with the changed drawing in it, its picture drawn anew. Without a new picture it keeps the old one. */
-async function redrawn(engine: DrawingEngine, file: DrawingFile, xml: string, signal: AbortSignal | undefined): Promise<{ readonly text: string; readonly drawn: boolean }> {
+/** The file with the changed drawing in it, its picture drawn anew: of the page that changed. Without a new picture it keeps the old one. */
+async function redrawn(engine: DrawingEngine, file: DrawingFile, { xml, model }: { readonly xml: string; readonly model: string }, signal: AbortSignal | undefined): Promise<{ readonly text: string; readonly drawn: boolean }> {
   if (file.format === 'xml') {
     return { text: xml, drawn: true };
   }
-  const picture = await engine.picture(xml, file.format, signal).catch(() => null);
+  const picture = await engine.picture(file.pages.length === 1 ? xml : pageAlone(model), file.format, signal).catch(() => null);
   signal?.throwIfAborted();
   return { text: withCarriedXml(file.format, picture ?? file.text, xml), drawn: picture !== null };
 }
@@ -152,7 +152,7 @@ export async function vaultDrawingChange(plain: WriteContext, args: Args, engine
   try {
     const before = found.drawing.pages[page]!.model;
     const { model, done } = changePage(before, changes);
-    const { text, drawn } = await redrawn(engine, found.drawing, await found.drawing.withPage(page, model), ctx.signal);
+    const { text, drawn } = await redrawn(engine, found.drawing, { xml: await found.drawing.withPage(page, model), model }, ctx.signal);
     const shown = { places: changedPlaces(readPage(before), readPage(model)), before: `${listPage(readPage(before))}\n`, after: `${listPage(readPage(model))}\n` };
     const note = await commit({ ...ctx, shown }, at.vault, at.path, found.file, text, 'overwrite');
     if (typeof note !== 'string') {
