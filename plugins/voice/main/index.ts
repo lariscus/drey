@@ -1,11 +1,18 @@
 import { powerMonitor } from 'electron';
 import type { MainPluginContext, MainPluginModule } from '../../../shared/plugin-api';
-import { LISTENING_LANGUAGES, type ListenAnswer } from '../shared/listening';
+import { LISTENING_LANGUAGES, SEND_PAUSES, type ListenAnswer } from '../shared/listening';
 import { MAX_SPOKEN, type SoundChunk, type SpeakRequest, type SpeakResult } from '../shared/voice';
 import { isLanguage, OWN_USES, type InstallEnd, type VoiceSetup } from '../shared/voice-setup';
+import { BOTH_LIST } from './both/both-list';
+import { BothPlaces } from './both/both-places';
+import { BothReader } from './both/both-reader';
+import { BothVoice } from './both/both-voice';
+import { listDevices } from './both/devices';
+import { checkCards } from './both/registry-cards';
 import { ChoiceStore } from './choice-store';
 import { FileLoader } from './file-loader';
 import { Languages } from './languages';
+import { Floor } from './listening/floor';
 import { heardSound, ListeningService } from './listening/listening-service';
 import { Recognition } from './listening/recognition';
 import { RECOGNITION_LIST } from './listening/recognition-list';
@@ -42,6 +49,8 @@ interface OpenVoice {
   readonly recognition: Recognition;
   readonly recognizer: Recognizer;
   readonly listening: ListeningService;
+  readonly both: BothReader;
+  readonly floor: Floor;
   tell(): void;
 }
 
@@ -74,8 +83,10 @@ function openVoice(ctx: MainPluginContext): OpenVoice {
     language: async () => (await store.get()).listens,
     tell: (windowId, word) => ctx.ipc.emitTo(windowId, 'heard', word),
   });
-  const voice = new VoiceService({ store, program, languages, list: VOICE_LIST, recognition, installable: installableOn(process.platform, process.arch) });
-  return { voice, languages, recognition, recognizer, listening, tell: changed };
+  const both = new BothReader({ store, places: new BothPlaces(root, BOTH_LIST), voice: new BothVoice(), devices: (file) => listDevices(file), cards: () => checkCards(), changed });
+  const voice = new VoiceService({ store, program, languages, list: VOICE_LIST, recognition, both, installable: installableOn(process.platform, process.arch) });
+  const floor = new Floor((windowId) => ctx.ipc.emitTo(windowId, 'away', null));
+  return { voice, languages, recognition, recognizer, listening, both, floor, tell: changed };
 }
 
 function handleChoices(ctx: MainPluginContext, voice: VoiceService, tell: () => void): void {
@@ -106,6 +117,10 @@ function handleChoices(ctx: MainPluginContext, voice: VoiceService, tell: () => 
     const listens = LISTENING_LANGUAGES.find((language) => language === payload);
     return listens === undefined ? voice.setup() : told(voice.choose({ listens }));
   });
+  ctx.ipc.handle('choose-pause', (payload) => {
+    const pause = SEND_PAUSES.find((seconds) => seconds === payload);
+    return pause === undefined ? voice.setup() : told(voice.choose({ pause }));
+  });
   ctx.ipc.handle('choose-speed', (payload) => (typeof payload === 'number' ? told(voice.choose({ speed: payload })) : voice.setup()));
 }
 
@@ -116,14 +131,31 @@ function handleLanguages(ctx: MainPluginContext, { voice, languages, recognition
   ctx.ipc.handle('remove', async (payload): Promise<InstallEnd> => (isLanguage(payload) ? voice.remove(payload) : 'ended'));
 }
 
+function handleBoth(ctx: MainPluginContext, { voice, both }: OpenVoice): void {
+  ctx.ipc.handle('prepare', (begins) => voice.prepare(begins === true));
+  ctx.ipc.handle('both-try', () => both.tryAgain());
+  ctx.ipc.handle('both-remove', (): Promise<InstallEnd> => {
+    voice.stop();
+    return both.remove();
+  });
+  ctx.ipc.handle('both-again', () => {
+    voice.stop();
+    return both.measureAgain();
+  });
+}
+
 /** One installation at a time, of a language or of the recognition: the page offers no second one. */
-function handleListening(ctx: MainPluginContext, { recognition, listening, languages }: OpenVoice): void {
+function handleListening(ctx: MainPluginContext, { recognition, listening, languages, floor }: OpenVoice): void {
   const installable = installableOn(process.platform, process.arch);
   ctx.ipc.handle('listening-install', async (): Promise<InstallEnd> => (installable && !languages.working ? recognition.install() : 'ended'));
   ctx.ipc.handle('listening-cancel', () => recognition.cancel());
   ctx.ipc.handle('listening-discard', (): Promise<InstallEnd> => recognition.discard());
   ctx.ipc.handle('listening-remove', (): Promise<InstallEnd> => recognition.remove());
-  ctx.ipc.handle('listen', async (payload, windowId): Promise<ListenAnswer> => (typeof payload === 'number' ? listening.listen(payload, windowId) : { kind: 'refused', fault: 'none' }));
+  ctx.ipc.handle('converse', (_payload, windowId) => floor.take(windowId));
+  ctx.ipc.handle('listen', async (payload, windowId): Promise<ListenAnswer> => {
+    floor.take(windowId);
+    return typeof payload === 'number' ? listening.listen(payload, windowId) : { kind: 'refused', fault: 'none' };
+  });
   ctx.ipc.handle('hear', (payload, windowId) => {
     const sound = heardSound(payload);
     if (sound !== null) {
@@ -150,17 +182,19 @@ function watchLock(ctx: MainPluginContext): () => void {
 const plugin: MainPluginModule = {
   activate(ctx: MainPluginContext) {
     opened = openVoice(ctx);
-    const { voice, languages, recognition, recognizer, tell } = opened;
+    const { voice, languages, recognition, recognizer, both, tell } = opened;
     handleChoices(ctx, voice, tell);
     handleLanguages(ctx, opened);
     handleListening(ctx, opened);
+    handleBoth(ctx, opened);
     forget = watchLock(ctx);
     ctx.ipc.handle('speak', async (payload, windowId): Promise<SpeakResult> => {
       const request = speakRequest(payload);
       if (request === null) {
         return { kind: 'failed', words: '' };
       }
-      const result = await voice.speak(request.text, request.language, (samples) => ctx.ipc.emitTo(windowId, 'sound', { id: request.id, samples } satisfies SoundChunk));
+      const sound = (samples: Buffer): void => ctx.ipc.emitTo(windowId, 'sound', { id: request.id, samples } satisfies SoundChunk);
+      const result = await voice.speak(request.text, request.language, sound, () => ctx.ipc.emitTo(windowId, 'both-ended', null));
       return result.kind === 'fault' ? { kind: 'failed', words: ctx.i18n.t(`voice.fault.${result.fault}`) } : result;
     });
     ctx.ipc.handle('stop', () => voice.stop());
@@ -168,6 +202,7 @@ const plugin: MainPluginModule = {
       voice.stop();
       void languages.cancel();
       void recognizer.close();
+      void both.close();
       void recognition.cancel();
     });
   },

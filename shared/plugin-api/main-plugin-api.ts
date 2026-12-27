@@ -528,6 +528,12 @@ export interface MainChatOptions {
    */
   readonly vaultToolsAuthor?: string;
   /**
+   * SDK 1.252 (ADR-0186): the caller takes pictures, so its vault tools include `vault_look`: the model may look at a
+   * picture of the vault, under the rules of `vault_read`. Drey first finds out, once per model, whether it sees; to one
+   * that does not nothing is sent. The picture rides in the later rounds of this ONE call and in no other call.
+   */
+  readonly vaultToolsPictures?: true;
+  /**
    * The model this one call runs on, at the provider of the Assistant's connection. Absent: the model of that
    * connection. The call reads a workspace's
    * *Private* folders only when the connection's flag `MainAppSettings.llm.mayReadPrivate` is on and this model's id does not
@@ -577,6 +583,13 @@ export interface MainChatOptions {
    * read, so the record stands first; one that rejects keeps the text back, and the model reads the error.
    */
   readonly vaultToolsReadPrivate?: (call: { readonly name: string; readonly argsJson: string }) => unknown;
+  /**
+   * SDK 1.257: called while a call of the vault set or the repository tools runs, with the id of the one vault it worked
+   * in; not for a call over several, whose answer labels each path. `folders`: where the files lie that the answer speaks
+   * of without naming them (the subjects of commits). The caller keeps both with the call, so that what the call read is
+   * judged there later on.
+   */
+  readonly vaultToolsWorkedIn?: (vaultId: string, folders?: readonly string[]) => void;
   /**
    * SDK 1.190 (ADR-0141 rule 3, owner 2026-12-21): whether the caller's conversation has read a *Private* folder, asked
    * at each change. While true — or once a call of this request let *Private* through — every change of the vault set
@@ -883,8 +896,11 @@ export interface MainPluginContext {
      * when it may be read; `private`: it lies in a *Private* folder (a read of it binds the caller's conversation).
      * SDK 1.226 (ADR-0152): `foreign`: the folder with text from others it lies in, as the owner reads its name.
      * Never rejects: lists that cannot be read, a missing file or a path outside the vault answer `closed`.
+     * SDK 1.257: `of`: what the caller holds, when it is not the file's text: its `name`, which a file that is gone has
+     * too, something of the files in a `folder` (`''`: the whole vault) without knowing of which, or a word that may be a
+     * path, a `guess`: closed only when the file is there.
      */
-    judgeRead(path: string, opts: { readonly vaultId?: string; readonly mayReadPrivate: boolean }): Promise<{ readonly closed: string | null; readonly private: boolean; readonly foreign?: string }>;
+    judgeRead(path: string, opts: { readonly vaultId?: string; readonly mayReadPrivate: boolean; readonly of?: 'name' | 'folder' | 'guess' }): Promise<{ readonly closed: string | null; readonly private: boolean; readonly foreign?: string }>;
     /**
      * SDK 1.216 (ADR-0141): what a reader with or without the *Private* flag may read, from the lists as they are now.
      * Ask at every read and hand the answer on whole; undefined: there is no workspace and no gate.
@@ -1194,6 +1210,15 @@ export interface MainPluginContext {
       readonly foreign: readonly string[];
       readonly signal?: AbortSignal;
     }): Promise<string | null>;
+    /**
+     * SDK 1.252 (ADR-0186): picture files, each by its absolute path, as they go to the model of a call (`MainChatOptions.attachments`): drawn anew,
+     * smaller, without what a file says of its place and camera; null for one that gives no picture. Null altogether:
+     * the model sees no pictures, and none may go to it; then no file was opened. Rejects where that could not be found out, and when `taskId`
+     * is stopped.
+     */
+    picturesFor(files: readonly string[], options?: Pick<MainChatOptions, 'model' | 'taskId'>): Promise<readonly (ChatAttachment | null)[] | null>;
+    /** SDK 1.252 (ADR-0186): at most the first `count` pages of a PDF, as `picturesFor` gives files; none where they cannot be drawn. */
+    pagesFor(file: string, count: number, options?: Pick<MainChatOptions, 'model' | 'taskId'>): Promise<readonly ChatAttachment[] | null>;
     /** What the ACTIVE provider can and cannot do (ADR-0047 capability descriptor). */
     capabilities(): LlmCapabilities;
     /**

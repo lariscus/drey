@@ -1,3 +1,4 @@
+import { answerPictures, answerText, type ToolAnswer } from '../../shared/llm';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({ dialog: {}, webContents: { fromId: () => undefined }, utilityProcess: {} }));
@@ -6,7 +7,7 @@ import { DEFAULT_APP_CONFIG } from '../../shared/config/defaults';
 import type { ConversationToolProvider } from '../../shared/plugin-api';
 import { RepoTools, type RepoHost } from '../../shared/repo-tools';
 import { NO_LINKS } from '../../shared/no-links.fixture';
-import { OWN_TABS_SOURCE, VaultTools, type ToolVault, type VaultToolDeps } from '../../shared/vault-tools';
+import { OWN_TABS_SOURCE, vaultAccessOf, VaultTools, type ToolVault, type VaultAccess, type VaultToolDeps } from '../../shared/vault-tools';
 import { ConversationTools } from '../conversation';
 import { AssistantToolbox, type WebPages } from '../mcp-client';
 import { KnownAddresses } from '../web-tabs/known-addresses';
@@ -18,7 +19,9 @@ import { callTools, type ChatOptions, type ToolDeps } from './call-tools';
  */
 const REMOTE = 'mcp__mail__read';
 
-function world(options: ChatOptions = {}) {
+const PICTURE = { attachment: { kind: 'image', mediaType: 'image/jpeg', base64: 'QUJD' }, width: 1, height: 1, hash: 'a'.repeat(32) } as const;
+
+function world(options: ChatOptions = {}, access?: VaultAccess) {
   const config = structuredClone(DEFAULT_APP_CONFIG);
   config.tools.webFetch = { ...config.tools.webFetch, enabled: true, approval: 'allow' };
   config.tools.vault.write = 'auto';
@@ -32,11 +35,12 @@ function world(options: ChatOptions = {}) {
     listMarkdownFiles: async () => [],
     readFile: () => Promise.reject(Object.assign(new Error('missing'), { code: 'ENOENT' })),
     writeFile: async (path: string) => (written.push(path), 1),
+    readBytes: async () => new Uint8Array([1]),
     ...NO_LINKS,
     readReviewSidecar: async () => null,
   } as unknown as ToolVault;
   const question = async ({ foreign }: { foreign?: readonly string[] }): Promise<boolean> => (asked.push(foreign), false);
-  const vaultTools = new VaultTools({ vault, getSearchProvider: () => null, getTaskProvider: () => null, getConfig: () => ({ mcp: { yolo: true } }), confirmWrite: question, approve: question, announce: () => undefined, announceRefresh: () => undefined } as unknown as VaultToolDeps);
+  const vaultTools = new VaultTools({ vault, getSearchProvider: () => null, getTaskProvider: () => null, getConfig: () => ({ mcp: { yolo: true } }), confirmWrite: question, approve: question, announce: () => undefined, announceRefresh: () => undefined, pictures: { picture: async (source: () => Promise<unknown>) => (await source(), { kind: 'made', picture: PICTURE }) } } as unknown as VaultToolDeps);
   const clients = { toolSpecs: () => [{ name: REMOTE, description: '', parameters: { type: 'object', properties: {} } }], server: () => ({ id: 'mail', name: 'Mail', approval: 'allow' }), remoteToolName: () => 'read', call: async () => 'a mail' };
   const conversationTools = new ConversationTools();
   const group = (name: string, more: Partial<ConversationToolProvider>): ConversationToolProvider => ({
@@ -54,7 +58,8 @@ function world(options: ChatOptions = {}) {
     appConfig: { get: () => config },
     vaultManager: vault,
     vaultTools,
-    readPoint: { access: () => undefined },
+    readPoint: { access: () => access },
+    pictures: { modelName: () => 'm', sight: async () => ({ kind: 'sees' }), maker: {} },
     repoTools: { tools: new RepoTools(host as unknown as RepoHost), repositories: () => [{ name: 'game', root: 'C:/game', foreign: marks }] },
     conversationTools,
     assistantToolbox: new AssistantToolbox(() => config, clients as never, async () => false, WEB),
@@ -63,8 +68,9 @@ function world(options: ChatOptions = {}) {
   const reads: (readonly string[])[] = [];
   const all = { vaultTools: true, vaultToolsScope: ['v'], repoTools: true, toolGroups: 'all' as const, externalTools: true, vaultToolsReadForeign: (sources: readonly string[]) => void reads.push(sources), ...options };
   const { run, merged } = callTools(deps, all, { companion: { readOnlyPaths: () => [] }, reader: { readsPrivate: true } });
-  const call = (name: string, args: object = {}): Promise<string> => run!(name, JSON.stringify(args));
-  return { call, names: () => merged.map(({ name }) => name), write: () => call('vault_write', { path: 'new.md', content: 'x', mode: 'create' }), written, asked, reads, groupRan };
+  const answer = (name: string, args: object): Promise<ToolAnswer> => run!(name, JSON.stringify(args));
+  const call = (name: string, args: object = {}): Promise<string> => run!(name, JSON.stringify(args)).then(answerText);
+  return { call, answer, names: () => merged.map(({ name }) => name), write: () => call('vault_write', { path: 'new.md', content: 'x', mode: 'create' }), written, asked, reads, groupRan };
 }
 
 const WEB: WebPages = {
@@ -133,6 +139,18 @@ describe('a change after text from others', () => {
     const w = world({ vaultToolsReadForeign: () => Promise.reject(new Error('not recorded')) });
     await expect(w.call('web_fetch', { url: 'https://example.org' })).rejects.toThrow('not recorded');
     await expect(w.call('web_fetch', { url: 'https://example.org' })).rejects.toThrow('not recorded');
+  });
+
+  it('a picture from others counts as text from others, and goes out only once that is recorded', async () => {
+    const access = vaultAccessOf([{ active: true, foreign: ['main/mails'], pia: { default: 'open', folders: {} }, sources: [{ name: 'Notes', kind: 'main', vaultId: 'v', path: '/v' }] }], true);
+    const look = { path: 'mails/scan.png' };
+    const w = world({ vaultToolsPictures: true }, access);
+    expect(answerPictures(await w.answer('vault_look', look))).toEqual([PICTURE.attachment]);
+    await w.write();
+    expect([w.reads, w.asked, w.written]).toEqual([[['Notes/mails']], [['Notes/mails']], []]);
+    const unrecorded = world({ vaultToolsPictures: true, vaultToolsReadForeign: () => Promise.reject(new Error('not recorded')) }, access);
+    await expect(unrecorded.answer('vault_look', look)).rejects.toThrow('not recorded');
+    expect(await world({}, access).call('vault_look', look)).toMatch(/^Error: there is no tool/);
   });
 
   it('a call the owner declined, or one Drey refused, brought nothing', async () => {

@@ -73,6 +73,7 @@ import {
 } from './plugin-context';
 import { endInTime, PLUGIN_END_LIMIT_MS, PLUGIN_START_LIMIT_MS, PluginRegistrations, startInTime, StartTooLongError } from '../../shared/plugin-lifetime';
 import type { ReadPoint } from '../access/read-point';
+import type { PicturesForCalls } from '../pictures';
 import type { BudgetService } from '../budget';
 import { pluginOfPart, type DreyService, type PluginOfPart } from '../service';
 import type { ChatNoteStore, ConversationTitles } from '../../shared/conversation';
@@ -186,6 +187,8 @@ export interface PluginHostDeps {
    * with the model it picked — and the rights as that reader reads them. Required: no host without a gate.
    */
   readonly readPoint: Pick<ReadPoint, 'readsPrivate' | 'access' | 'folders' | 'route'>;
+  /** The pictures a call may show its model. Absent (a spec): none. */
+  readonly pictures?: PicturesForCalls;
   /**
    * The plugin-tool registry of Drey's own MCP server (SDK 1.29, M85):
    * A tool group with `mcp` puts a provider here; the server lists and

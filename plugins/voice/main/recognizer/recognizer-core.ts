@@ -1,5 +1,5 @@
 /** The recognizer without its process and its model: which run is open, and what is told of it. */
-import type { ListeningLanguage } from '../../shared/listening';
+import { HEARD_RATE, type ListeningLanguage } from '../../shared/listening';
 import type { RecognizerCommand, RecognizerNotice } from './recognizer-words';
 
 export interface Hearing {
@@ -18,7 +18,7 @@ export interface Engine {
 
 export class RecognizerCore {
   private engine: Engine | null = null;
-  private open: { readonly run: number; readonly hearing: Hearing; text: string } | null = null;
+  private open: { readonly run: number; readonly hearing: Hearing; samples: number } | null = null;
 
   constructor(
     private readonly load: (folder: string) => Engine,
@@ -33,7 +33,7 @@ export class RecognizerCore {
         return;
       case 'begin':
         this.finish();
-        this.open = { run: command.run, hearing: this.loaded().begin(command.language), text: '' };
+        this.open = { run: command.run, hearing: this.loaded().begin(command.language), samples: 0 };
         return;
       case 'hear':
         this.hear(command.run, command.samples);
@@ -51,10 +51,8 @@ export class RecognizerCore {
       return;
     }
     const text = open.hearing.hear(samples);
-    if (text !== open.text) {
-      open.text = text;
-      this.tell({ type: 'words', run, text });
-    }
+    open.samples += samples.length;
+    this.tell({ type: 'words', run, text, heard: open.samples / HEARD_RATE });
   }
 
   private finish(): void {

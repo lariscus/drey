@@ -15,14 +15,20 @@ export interface ResponderOnScreen {
   readonly conversation: ConversationRef;
 }
 
+/** What a button in the thread sends up when it wants the model menu: it opens beside that button. */
+export const CHOOSE_MODEL = 'drey-choose-model';
+
 export interface ModelButton {
   readonly node: HTMLButtonElement;
+  /** Opens the menu beside `anchor`. */
+  open(anchor: HTMLElement): void;
   /** Reads the menu of the responder on screen and names it on the button. */
   show(): void;
   destroy(): void;
 }
 
-export function mountModelButton(api: ConversationPanelApi, onScreen: () => ResponderOnScreen): ModelButton {
+/** `hold`: told as the menu opens; what it answers is called when the menu is gone. */
+export function mountModelButton(api: ConversationPanelApi, onScreen: () => ResponderOnScreen, hold: () => () => void): ModelButton {
   const button = el('button', 'model-btn') as HTMLButtonElement;
   const name = el('span', 'model-name', '…');
   button.append(name, icon('chevron-down'));
@@ -48,14 +54,15 @@ export function mountModelButton(api: ConversationPanelApi, onScreen: () => Resp
       () => undefined,
     );
   };
-  button.addEventListener('click', () => {
+  const open = (anchor: HTMLElement): void => {
     const on = onScreen();
     const host = { name: on.name, choose: (choice: ModelChoice) => api.conversations.choose(on.id, on.conversation, choice), picked: show };
     void api.conversations.models(on.id, on.conversation).then((kept) => {
-      const menu = openModelMenu(api, button, host, kept);
+      const menu = openModelMenu(api, anchor, { ...host, closed: hold() }, kept);
       void api.conversations.models(on.id, on.conversation, { fresh: true }).then((fresh) => fresh !== null && menu.update(fresh), () => undefined);
     }, () => undefined);
-  });
+  };
+  button.addEventListener('click', () => open(button));
   const stopWatch = api.llm.onCapabilitiesChanged(show);
-  return { node: button, show, destroy: stopWatch };
+  return { node: button, open, show, destroy: stopWatch };
 }

@@ -10,6 +10,7 @@ import {
   parseAdopt,
   parseClosing,
   parseLeaving,
+  parseLocate,
   parseResize,
   parseSession,
   parseSpawn,
@@ -26,6 +27,7 @@ import { SessionRegistry } from './session-registry';
 import { shellRecorderFrom } from './shell-record';
 import { InstanceShellRecord } from './instance-record';
 import { LostShells } from './lost-shells';
+import { locateFile } from './locate-file';
 import { familyOf, nodeAppSweepPorts, nodeLostShellPorts, processAlive } from './process-list';
 import { machineIdentity, sweepEarlierDreys } from './start-sweep';
 import { shellEnvironment } from './shell-environment';
@@ -210,6 +212,7 @@ const plugin: MainPluginModule = {
     });
     ctx.ipc.handle('checkTyped', (payload) => service.checkTyped(parseCheckTyped(payload)));
     ctx.ipc.handle('typed', (payload, windowId) => service.typed(parseSession(payload, 'typed'), windowId));
+    ctx.ipc.handle('locate', async (payload) => locateFile(parseLocate(payload), (await ctx.vault.listVaults()).filter((vault) => vault.exists)));
     ctx.ipc.handle('write', (payload, windowId) => service.write(parseWrite(payload), windowId));
     ctx.ipc.handle('resize', (payload, windowId) => service.resize(parseResize(payload), windowId));
     ctx.ipc.handle('ack', (payload, windowId) => service.ack(parseAck(payload), windowId));

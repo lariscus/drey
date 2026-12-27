@@ -69,14 +69,17 @@ export function toolRow(
     // D-153: a row without a target is a sentence, which the chat look may cut — its words stay readable on hover.
     name.title = tool.name;
   }
-  row.append(dotOf(tool, deps), icon, name);
+  // The name and its target are one run of words, so that a line breaks between two of them.
+  const said = el('span', 'tx-said');
+  said.append(name);
+  row.append(dotOf(tool, deps), icon, said);
   if (tool.glyph === 'edit') {
     row.classList.add('tx-step-edit');
   }
   if (tool.target !== undefined && tool.target !== '') {
     const target = el('span', 'tx-target', tool.target);
     target.title = tool.targetTitle ?? tool.target;
-    row.append(target);
+    said.append(' ', target);
   }
   if (tool.changes !== undefined && (tool.changes.added > 0 || tool.changes.removed > 0)) {
     row.append(el('span', 'tx-changes', changesLabel(tool.changes)));
@@ -98,6 +101,27 @@ export function toolRow(
     row.append(chevron(deps));
   }
   return row;
+}
+
+/** The row of a call with the pictures it showed the model under it. */
+export function shownNode(row: HTMLElement, pictures: TranscriptTool['pictures']): HTMLElement {
+  if (pictures === undefined || pictures.length === 0) {
+    return row;
+  }
+  const shown = el('div', 'tx-shown');
+  for (const { src, alt } of pictures) {
+    const img = el('img', 'tx-shown-picture');
+    img.src = src;
+    img.alt = alt;
+    img.title = alt;
+    img.loading = 'lazy';
+    // The file is gone or another one now: what went out can no longer be shown.
+    img.addEventListener('error', () => img.remove());
+    shown.append(img);
+  }
+  const node = el('div', 'tx-shown-step');
+  node.append(row, shown);
+  return node;
 }
 
 /**

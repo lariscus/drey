@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 886" width="976" height="886" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 960" width="976" height="960" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
 <title>Drey / Plugins / Voice: building blocks</title>
 <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
-<rect width="976" height="886" fill="#FFFFFF"/>
+<rect width="976" height="960" fill="#FFFFFF"/>
 <rect x="8" y="8" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
 <text x="245" y="35" font-size="15" text-anchor="middle" font-weight="600">Conversation core</text>
 <text x="245" y="53" font-size="13" text-anchor="middle" fill="#52606D">the answer on screen, the message field</text>
@@ -10,7 +10,7 @@
 <text x="731" y="35" font-size="15" text-anchor="middle" font-weight="600">Shell</text>
 <text x="731" y="53" font-size="13" text-anchor="middle" fill="#52606D">settings page, command</text>
 <path d="M731 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
-<rect x="8" y="100" width="960" height="686" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<rect x="8" y="100" width="960" height="760" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
 <text x="22" y="123" font-size="17" font-weight="700">Drey / Plugins / Voice</text>
 <rect x="22" y="134" width="932" height="332" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
 <text x="36" y="157" font-size="15" font-weight="700">In the window</text>
@@ -20,12 +20,15 @@
 <rect x="494" y="168" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="717" y="195" font-size="15" text-anchor="middle" font-weight="600">Settings page</text>
 <text x="717" y="213" font-size="13" text-anchor="middle" fill="#52606D">languages, voices, recognition, own files</text>
-<rect x="36" y="242" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="259" y="269" font-size="15" text-anchor="middle" font-weight="600">Voice</text>
-<text x="259" y="287" font-size="13" text-anchor="middle" fill="#52606D">what is read, in which language, how far</text>
-<rect x="494" y="242" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="717" y="269" font-size="15" text-anchor="middle" font-weight="600">spokenPieces</text>
-<text x="717" y="287" font-size="13" text-anchor="middle" fill="#52606D">Markdown as sentences</text>
+<rect x="36" y="242" width="293.3" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="182.7" y="269" font-size="15" text-anchor="middle" font-weight="600">Voice</text>
+<text x="182.7" y="287" font-size="13" text-anchor="middle" fill="#52606D">what is read, in which language, how far</text>
+<rect x="341.3" y="242" width="293.3" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="269" font-size="15" text-anchor="middle" font-weight="600">Awaited</text>
+<text x="488" y="287" font-size="13" text-anchor="middle" fill="#52606D">an answer is coming</text>
+<rect x="646.7" y="242" width="293.3" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="793.3" y="269" font-size="15" text-anchor="middle" font-weight="600">spokenPieces</text>
+<text x="793.3" y="287" font-size="13" text-anchor="middle" fill="#52606D">Markdown as sentences</text>
 <rect x="36" y="316" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="259" y="343" font-size="15" text-anchor="middle" font-weight="600">Speaker</text>
 <text x="259" y="361" font-size="13" text-anchor="middle" fill="#52606D">one sentence after the other</text>
@@ -38,7 +41,7 @@
 <rect x="494" y="390" width="446" height="62" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
 <text x="717" y="417" font-size="15" text-anchor="middle" font-weight="600">openMicrophone</text>
 <text x="717" y="435" font-size="13" text-anchor="middle" fill="#52606D">open only while it listens</text>
-<rect x="22" y="478" width="932" height="294" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
+<rect x="22" y="478" width="932" height="368" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
 <text x="36" y="501" font-size="15" font-weight="700">In the main process</text>
 <rect x="36" y="512" width="293.3" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="182.7" y="539" font-size="15" text-anchor="middle" font-weight="600">VoiceService</text>
@@ -50,46 +53,55 @@
 <rect x="646.7" y="512" width="293.3" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
 <text x="793.3" y="548" font-size="15" text-anchor="middle" font-weight="600">Recognition</text>
 <text x="793.3" y="566" font-size="13" text-anchor="middle" fill="#52606D">installs and removes the recognition</text>
-<rect x="36" y="604" width="171.2" height="80" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
-<text x="121.6" y="631" font-size="15" text-anchor="middle" font-weight="600">FileLoader</text>
-<text x="121.6" y="649" font-size="13" text-anchor="middle" fill="#52606D">listed files, hosts</text>
-<text x="121.6" y="667" font-size="13" text-anchor="middle" fill="#52606D">and checksums</text>
-<rect x="219.2" y="604" width="171.2" height="80" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
-<text x="304.8" y="631" font-size="15" text-anchor="middle" font-weight="600">SpeechProgram</text>
-<text x="304.8" y="649" font-size="13" text-anchor="middle" fill="#52606D">one run per sentence,</text>
-<text x="304.8" y="667" font-size="13" text-anchor="middle" fill="#52606D">no network</text>
-<rect x="402.4" y="604" width="171.2" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="488" y="631" font-size="15" text-anchor="middle" font-weight="600">TrimSilence, Faster</text>
-<text x="488" y="649" font-size="13" text-anchor="middle" fill="#52606D">no silence, said</text>
-<text x="488" y="667" font-size="13" text-anchor="middle" fill="#52606D">faster</text>
-<rect x="585.6" y="604" width="171.2" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="671.2" y="631" font-size="15" text-anchor="middle" font-weight="600">OwnFilesReader</text>
-<text x="671.2" y="649" font-size="13" text-anchor="middle" fill="#52606D">the owner's program</text>
-<text x="671.2" y="667" font-size="13" text-anchor="middle" fill="#52606D">and model</text>
-<rect x="768.8" y="604" width="171.2" height="80" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
-<text x="854.4" y="631" font-size="15" text-anchor="middle" font-weight="600">ChoiceStore</text>
-<text x="854.4" y="649" font-size="13" text-anchor="middle" fill="#52606D">own files, voices,</text>
-<text x="854.4" y="667" font-size="13" text-anchor="middle" fill="#52606D">speed</text>
-<rect x="36" y="696" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="259" y="723" font-size="15" text-anchor="middle" font-weight="600">ListeningService</text>
-<text x="259" y="741" font-size="13" text-anchor="middle" fill="#52606D">sound of a window, words for it</text>
-<rect x="494" y="696" width="446" height="62" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
-<text x="717" y="723" font-size="15" text-anchor="middle" font-weight="600">Recognizer</text>
-<text x="717" y="741" font-size="13" text-anchor="middle" fill="#52606D">the recognition in its own process</text>
-<rect x="8" y="816" width="231" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
-<text x="123.5" y="843" font-size="15" text-anchor="middle" font-weight="600">Speech program</text>
-<text x="123.5" y="861" font-size="13" text-anchor="middle" fill="#52606D">Pocket TTS</text>
-<path d="M123.5 789V812" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
-<rect x="251" y="816" width="231" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
-<text x="366.5" y="843" font-size="15" text-anchor="middle" font-weight="600">Speech recognition</text>
-<text x="366.5" y="861" font-size="13" text-anchor="middle" fill="#52606D">sherpa-onnx, Nemotron</text>
-<path d="M366.5 789V812" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
-<rect x="494" y="816" width="231" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
-<text x="609.5" y="843" font-size="15" text-anchor="middle" font-weight="600">Installed files, own files</text>
-<text x="609.5" y="861" font-size="13" text-anchor="middle" fill="#52606D">models and voices</text>
-<path d="M609.5 789V812" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
-<rect x="737" y="816" width="231" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
-<text x="852.5" y="843" font-size="15" text-anchor="middle" font-weight="600">GitHub, Hugging Face, npm</text>
-<text x="852.5" y="861" font-size="13" text-anchor="middle" fill="#52606D">the listed files</text>
-<path d="M852.5 789V812" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="36" y="604" width="293.3" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="182.7" y="631" font-size="15" text-anchor="middle" font-weight="600">BothReader</text>
+<text x="182.7" y="649" font-size="13" text-anchor="middle" fill="#52606D">one voice for both, or others go on</text>
+<rect x="341.3" y="604" width="293.3" height="62" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="488" y="631" font-size="15" text-anchor="middle" font-weight="600">BothLoader</text>
+<text x="488" y="649" font-size="13" text-anchor="middle" fill="#52606D">checked program, measured card</text>
+<rect x="646.7" y="604" width="293.3" height="62" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="793.3" y="631" font-size="15" text-anchor="middle" font-weight="600">BothVoice</text>
+<text x="793.3" y="649" font-size="13" text-anchor="middle" fill="#52606D">one process, pipes alone</text>
+<rect x="36" y="678" width="171.2" height="80" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="121.6" y="705" font-size="15" text-anchor="middle" font-weight="600">FileLoader</text>
+<text x="121.6" y="723" font-size="13" text-anchor="middle" fill="#52606D">listed files, hosts</text>
+<text x="121.6" y="741" font-size="13" text-anchor="middle" fill="#52606D">and checksums</text>
+<rect x="219.2" y="678" width="171.2" height="80" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="304.8" y="705" font-size="15" text-anchor="middle" font-weight="600">SpeechProgram</text>
+<text x="304.8" y="723" font-size="13" text-anchor="middle" fill="#52606D">one run per sentence,</text>
+<text x="304.8" y="741" font-size="13" text-anchor="middle" fill="#52606D">no network</text>
+<rect x="402.4" y="678" width="171.2" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="705" font-size="15" text-anchor="middle" font-weight="600">TrimSilence, Faster</text>
+<text x="488" y="723" font-size="13" text-anchor="middle" fill="#52606D">no silence, said</text>
+<text x="488" y="741" font-size="13" text-anchor="middle" fill="#52606D">faster</text>
+<rect x="585.6" y="678" width="171.2" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="671.2" y="705" font-size="15" text-anchor="middle" font-weight="600">OwnFilesReader</text>
+<text x="671.2" y="723" font-size="13" text-anchor="middle" fill="#52606D">the owner's program</text>
+<text x="671.2" y="741" font-size="13" text-anchor="middle" fill="#52606D">and model</text>
+<rect x="768.8" y="678" width="171.2" height="80" rx="6" fill="#E6F6EC" stroke="#5BA77A" stroke-width="1.4"/>
+<text x="854.4" y="705" font-size="15" text-anchor="middle" font-weight="600">ChoiceStore</text>
+<text x="854.4" y="723" font-size="13" text-anchor="middle" fill="#52606D">own files, voices,</text>
+<text x="854.4" y="741" font-size="13" text-anchor="middle" fill="#52606D">speed</text>
+<rect x="36" y="770" width="446" height="62" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="259" y="797" font-size="15" text-anchor="middle" font-weight="600">ListeningService</text>
+<text x="259" y="815" font-size="13" text-anchor="middle" fill="#52606D">sound of a window, words for it</text>
+<rect x="494" y="770" width="446" height="62" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="717" y="797" font-size="15" text-anchor="middle" font-weight="600">Recognizer</text>
+<text x="717" y="815" font-size="13" text-anchor="middle" fill="#52606D">the recognition in its own process</text>
+<rect x="8" y="890" width="231" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="123.5" y="917" font-size="15" text-anchor="middle" font-weight="600">Speech programs</text>
+<text x="123.5" y="935" font-size="13" text-anchor="middle" fill="#52606D">Pocket TTS, drey-voice</text>
+<path d="M123.5 863V886" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="251" y="890" width="231" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="366.5" y="917" font-size="15" text-anchor="middle" font-weight="600">Speech recognition</text>
+<text x="366.5" y="935" font-size="13" text-anchor="middle" fill="#52606D">sherpa-onnx, Nemotron</text>
+<path d="M366.5 863V886" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="494" y="890" width="231" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="609.5" y="917" font-size="15" text-anchor="middle" font-weight="600">Installed files, own files</text>
+<text x="609.5" y="935" font-size="13" text-anchor="middle" fill="#52606D">models and voices</text>
+<path d="M609.5 863V886" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="737" y="890" width="231" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="852.5" y="917" font-size="15" text-anchor="middle" font-weight="600">GitHub, Hugging Face, npm</text>
+<text x="852.5" y="935" font-size="13" text-anchor="middle" fill="#52606D">the listed files</text>
+<path d="M852.5 863V886" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
 </svg>

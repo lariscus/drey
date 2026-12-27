@@ -12,5 +12,6 @@ export type RecognizerCommand =
 
 export type RecognizerNotice =
   | { readonly type: 'loaded' }
-  /** `text`: every word of the run so far. */
-  | { readonly type: 'words' | 'finished'; readonly run: number; readonly text: string };
+  /** After every stretch of sound. `text`: every word of the run so far. `heard`: the seconds of its sound that are worked through. */
+  | { readonly type: 'words'; readonly run: number; readonly text: string; readonly heard: number }
+  | { readonly type: 'finished'; readonly run: number; readonly text: string };

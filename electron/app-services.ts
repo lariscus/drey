@@ -63,6 +63,8 @@ import { BudgetLedger, BudgetService } from './budget';
 import { AttachmentGate, ConversationChats, ConversationTitleService, ConversationTools, ConversationTurns, createChatNoteStore, TurnProject } from './conversation';
 import { createGuides } from './guides';
 import { atomicWriteFile } from './safe-file';
+import { deskDistDir } from './app-paths';
+import { ModelPictures, sightFileIn } from './pictures';
 
 /** What building the services needs from the window-and-lifecycle half. */
 export interface AppServicesDeps {
@@ -107,6 +109,8 @@ export interface AppServices {
   readonly llmTasks: LlmTaskRegistry;
   readonly llmDebug: LlmDebugLog;
   readonly vaultTools: VaultTools;
+  /** The pictures models are shown (ADR-0186). */
+  readonly pictures: ModelPictures;
   readonly mcpHttp: McpHttpTransport;
   readonly mcpClients: McpClientManager;
   readonly webTabs: WebTabs;
@@ -261,9 +265,19 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
   });
   // A PDF is read in a program of its own, never here: it may be anybody's.
   const pdfs = new PdfProcess(path.join(__dirname, 'pdf-text', 'pdf-program.js').replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked'));
+  // Nor is a picture: it is drawn anew in a window nobody sees, before a model is shown it.
+  const pictures = new ModelPictures({
+    page: deskDistDir,
+    sightFile: sightFileIn(app.getPath('userData')),
+    llm,
+    connection: () => appConfig.get().llm,
+    spend: (report) => budgets.addSpend(report),
+    readBytes: (file, vaultId, maxBytes) => vaultManager.readBytes(file, vaultId, maxBytes),
+  });
   const vaultTools = new VaultTools({
     vault: toolVault,
     pdf: pdfs,
+    pictures: pictures.maker,
     steps: changeSteps,
     wroteAfterForeign: (note, sources) => skills.shelf.noteForeign(note, sources),
     matchLines: patterns.matchLines,
@@ -491,6 +505,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     certificates: deps.certificates,
     repoTools,
     readPoint,
+    pictures,
     // req-812: the owner's Confirm on Pia's *Rename note* card — the base's vault_move, his click its approval.
     moveNote: (input) =>
       moveForOwner(
@@ -619,6 +634,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     llmTasks,
     llmDebug,
     vaultTools,
+    pictures,
     mcpHttp,
     mcpClients,
     webTabs,

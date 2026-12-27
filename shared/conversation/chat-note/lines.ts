@@ -86,6 +86,8 @@ function parseReport(raw: unknown): ChatReportEntry | null {
   return { kind: 'report', id, vault, path, state: state as ChatReportEntry['state'], ...(open ? { text: text as string } : {}) };
 }
 
+const isStrings = (value: unknown): value is readonly string[] => Array.isArray(value) && value.every((one) => typeof one === 'string');
+
 /** Parses one ```drey-tool fence body line; null when it is not a tool line. */
 export function parseToolLine(line: string): ChatToolEntry | null {
   let obj: Record<string, unknown>;
@@ -125,6 +127,8 @@ export function parseToolLine(line: string): ChatToolEntry | null {
       id: typeof c['id'] === 'string' ? c['id'] : '',
       name: c['name'],
       arguments: c['arguments'] ?? '',
+      ...(typeof c['vault'] === 'string' ? { vault: c['vault'] } : {}),
+      ...(isStrings(c['folders']) ? { folders: c['folders'] } : {}),
     };
   }
   if (result && typeof result === 'object' && !Array.isArray(result)) {

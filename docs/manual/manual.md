@@ -677,7 +677,8 @@ In the row below the field you choose:
 - **Replace**, the last icon.
 
 Accents make no difference: `cafe` also finds *Café*. Only a regular expression
-tells them apart.
+tells them apart. The quick switcher, the filter fields, the lists that open
+while you type and the search in a terminal compare the same way.
 
 `⋯` in the header has *Include chats*, to find conversations with the Assistant
 too, and *Export results to a note*.
@@ -794,7 +795,7 @@ open stay as you set them.
 ![A chat in the Assistant panel](img/assistant-chat.png)
 
 The Assistant is a chat with a language model beside your notes. It can read
-them, answer questions about them and propose changes. It is optional: without a
+them, answer questions about them and change them. It is optional: without a
 model the rest of Drey works as before. To use it, connect a model first (see
 [AI providers](#10-ai-providers)), then open the **Assistant** panel with its
 icon in the right dock.
@@ -894,23 +895,10 @@ the commit history. Which folders are open to it is decided by the workspace's
 [access card](#access). It can also look up how Drey works: this manual, the form
 of a task, and your [tags](#manage-tags) with the letters you chose. So you can
 ask *How do I link a note?*, or *Tag this note*. A model that cannot use tools gets the open note
-and what you attach as text, and sees nothing else.
+and what you attach, and sees nothing else.
 
-It reads the text of a **PDF** too: one that lies in an open folder, one you attach with
-the paperclip or `@`, and one behind a web address when the globe is on. A long PDF is
-read part by part, and the line of the step says which pages were read, for example
-*paper.pdf · pages 1 to 6*. What was filled into a form is read with it. Five things it cannot do:
-
-- see the pictures and drawings in a PDF. A scan has no text, only pictures of pages, and the
-  Assistant then says so;
-- read some Japanese, Chinese and Korean PDFs, whose characters Drey has no table for. The
-  Assistant says that too;
-- open a PDF with a password, or one larger than 50 MB (25 MB from the web);
-- search inside PDFs. It finds one by its name, or you name it;
-- change a PDF.
-
-A PDF that is only open in a tab does not go along by itself: attach it. A model that cannot
-use tools cannot read a PDF; Drey then says that it left the file out.
+It also reads **PDFs** and looks at **pictures** and scans:
+[what it reads in them](#assistant-files).
 
 ### Changes you ask for {#changes}
 
@@ -1526,10 +1514,47 @@ addresses.
   it large. A picture pasted from a web page is downloaded and gets a link to
   its source.
 - **Text in pictures**: right-click a picture → *Recognize text*. This needs a
-  connected model that can read pictures; the picture is sent to that model.
-- **PDFs** open in a tab. The Assistant can [read their text](#what-the-assistant-can-read).
+  connected model that can see pictures. The picture goes to that model made smaller and
+  without the place and the camera a photo names, so very small print in a large scan can be lost.
+- **PDFs** open in a tab. The Assistant can [read their text](#assistant-files).
 - **Office files** open in their own program; see
   [Files from outside](#files-from-outside).
+
+### What the Assistant reads in them {#assistant-files}
+
+**PDFs.** The Assistant reads the text of a PDF that lies in an open folder, one you attach
+with the paperclip or `@`, and one behind a web address when the globe is on. A long PDF is
+read part by part, and the line of the step says which pages were read, for example
+*paper.pdf · pages 1 to 6*. What was filled into a form is read with it. Three things it cannot do:
+
+- open a PDF with a password, or one larger than 50 MB (25 MB from the web);
+- search inside PDFs. It finds one by its name, or you name it;
+- change a PDF.
+
+A PDF that is only open in a tab does not go along by itself: attach it. A model that cannot
+use tools cannot read a PDF; Drey then says that it left the file out.
+
+**Scans.** A scan has no text, only pictures of its pages. The step then says *lease.pdf has no
+text*, and the Assistant looks at the pages instead, four at once at most: *Looked at lease.pdf,
+pages 1 to 4 of 19*. It says which pages it has not seen, and you can let it go on. It looks in
+the same way at a page with a drawing, and at a PDF in Japanese, Chinese or Korean whose
+text cannot be read. A page that cannot be drawn whole is not sent, and the chat says so. A model that cannot use tools gets the first four pages of a
+scan you attach. A scan behind a web address has to be saved first.
+
+**Pictures.** When the answer is in a picture, the Assistant looks at it: *What did the harbour
+cost? The invoice is harbour-invoice.png.* The picture goes to the model of the chat, made
+smaller and without the place and the camera a photo names. For a page of a scan the same holds. The step *Looked at
+harbour-invoice.png* shows the very picture that was sent, as long as the file is unchanged. A
+picture you attach goes the same way. For one answer it looks at 16 pictures at most. A picture
+larger than 50 MB or 64 million points is not opened.
+
+- The folders decide as for notes: a picture in a *Private* folder goes only to a connection
+  you trust, one in a *Deny* folder to nobody.
+- Before the first picture Drey shows a model four digits to find out whether it can
+  see: once, and a model on this computer after each start. If it cannot, nothing is sent, and the chat says so. For a picture it wanted to look at,
+  *Choose another model* stands beside it.
+- It looks again when a later question needs the picture.
+- Compare numbers and names with the picture: a model can misread them.
 
 ### 3D models
 
@@ -1699,6 +1724,9 @@ plugins* and restart Drey.
   and the previous match, `Escape` closes the bar.
 - `Ctrl` and a click open a web address, or a link a program made. Hold the
   pointer over such a link to see where it leads.
+- `Ctrl` and a click on a file with its line, such as `src/app.ts:12`, open it
+  in Drey at that line. The file has to lie in the workspace. A relative path is
+  read from the folder the terminal started in.
 - *Open in terminal* in the menu of a folder or file in Files opens a terminal in
   that folder. *Open in system terminal* starts the one of your system.
 - *Maximize panel* gives the terminal the whole middle of the window.
@@ -1900,7 +1928,8 @@ not fit, the page says what.
 registry.npmjs.org and github.com, checks and unpacks them, and starts the
 recognition once. It takes 707 MB on the disk. *Cancel*, *Continue*, *Discard* and
 *Remove* work as for a voice. *Spoken language* is *Automatic*; if words come out
-in the wrong language, choose German or English.
+in the wrong language, choose German or English. *Send in a conversation after a
+pause of* belongs to [talking](#talking).
 
 ### Dictating {#dictating}
 
@@ -1925,6 +1954,39 @@ The sound stays on your computer and is not saved. The words are like typed ones
 until you send them they are kept as a draft, and with a model on the web they go
 there when you send them. While it listens, and for five minutes after, the
 recognition takes about 1 GB of memory.
+
+### Talking with the Assistant {#talking}
+
+With a voice and the speech recognition installed, you can talk with the chat. Press the
+button with the sound waves in the message field, between the loudspeaker and the
+microphone:
+
+1. Speak. Your words appear in the field.
+2. Pause. After one second a ring closes around *Send*, after two the message
+   goes. Speak on, and the ring is gone.
+3. While the answer is written and read aloud, the microphone is off. Then it goes on
+   again by itself.
+
+- **Interrupt:** press the microphone. The voice is silent and you speak. While the
+  model still works, your message waits until it is done.
+- **Correct:** type, click into the text or select some of it. Nothing is sent by itself and the
+  microphone goes off. `Enter` sends, and the conversation goes on.
+- **Cards and dialogs** are never answered by voice. While one waits for you, the
+  microphone is off, and the voice says once that it needs your decision. It is off as
+  well while you attach a file or choose a model.
+- After more than two minutes of work the answer is read, but the microphone stays off
+  until you press it.
+- **End it** with `Esc`, the button or a press on the blue microphone. What was
+  recognized stays in the field. It also ends where [dictating](#dictating) ends by itself,
+  and when you talk or dictate in another window.
+- **The pause** is set under *Listening*: 1.5 to 5 seconds, or *Only when I press
+  Send*.
+- A grey button says what is missing: point at it.
+- The command *Talk, or end the conversation* does the same from anywhere
+  in the window; you can give it a key.
+
+The loudspeaker is on during a conversation and is afterwards as it was. A message goes
+to the model you chose, as if you had typed it.
 
 ### About and updates {#settings-about}
 

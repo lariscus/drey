@@ -8,6 +8,7 @@
  * is offered and routes a call.
  *
  *  - `vault_list`, `vault_search`, `vault_read`, `vault_comments` — read;
+ *  - `vault_look`: a picture, for a call whose model may be shown one;
  *  - `vault_comment_add`, `vault_comment_reply`, `vault_comment_resolve` — a note's comments
  *    (its review sidecar, ADR-0113) and those of a document a plugin
  *    registered (ADR-0163), offered beside the reading tools: they
@@ -63,6 +64,7 @@ import {
   VaultWriteRule,
 } from './types';
 import { pdfPort } from './read-pdf';
+import { lookPort, VAULT_LOOK, vaultLook } from './look';
 import { ERRAND_WRITE, errandWrite, IN_AN_ERRAND } from './errand';
 import { vaultDelete, vaultMove } from './move';
 import { checkMove, type MoveCheck } from './move-check';
@@ -81,14 +83,14 @@ export type {
   VaultWriteRule,
 } from './types';
 
-/** A result with the read point's word on what the call let through: something of a *Private* folder, or text from others (`McpToolResult`). */
+/** A result with the vault the call worked in and the read point's word on what it let through: something of a *Private* folder, or text from others (`McpToolResult`). */
 function bound(result: McpToolResult, scope: ToolScope): McpToolResult {
-  const told = scope.readForeign.length === 0 ? result : { ...result, foreign: scope.readForeign };
+  const told = { ...result, ...(scope.readForeign.length === 0 ? {} : { foreign: scope.readForeign }), ...(scope.workedIn === null ? {} : { vault: scope.workedIn }) };
   return scope.readPrivate ? { ...told, private: true } : told;
 }
 
 /** Every name the vault set uses, offered to a caller or not: no plugin's tool may take one of them. */
-export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, VAULT_PROPOSE, ERRAND_WRITE, TASKS_LIST].map((tool) => tool.name));
+export const VAULT_TOOL_NAMES: ReadonlySet<string> = new Set([...READ_TOOLS, VAULT_LOOK, ...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, VAULT_PROPOSE, ERRAND_WRITE, TASKS_LIST].map((tool) => tool.name));
 
 const CHANGING: ReadonlySet<string> = new Set([...COMMENT_WRITE_TOOLS, ...WRITE_TOOLS, VAULT_PROPOSE, ERRAND_WRITE].map((tool) => tool.name));
 
@@ -119,6 +121,7 @@ export class VaultTools {
       this.rule(options) !== 'off' ? WRITE_TOOLS : ownFiles ? [VAULT_EDIT, VAULT_WRITE] : [];
     return [
       ...(this.deps.getSearchProvider === undefined ? UNTAGGED_READ_TOOLS : READ_TOOLS),
+      ...(lookPort(this.deps, options?.look) === null ? [] : [VAULT_LOOK]),
       ...COMMENT_WRITE_TOOLS,
       ...errand,
       ...editToolsFor(writing, options),
@@ -300,6 +303,10 @@ export class VaultTools {
         return await vaultRead(deps, scope, args, { ...(options?.errandNames === undefined ? {} : { errandNames: options.errandNames }), ...(write.given === undefined ? {} : { given: write.given }), ...(write.signal === undefined ? {} : { signal: write.signal }) });
       case 'errand_write':
         return await errandWrite(write, args);
+      case 'vault_look': {
+        const port = lookPort(deps, options?.look);
+        return port === null ? fail('Error: there is no tool "vault_look".') : await vaultLook(port, scope, args, write.signal);
+      }
       case 'vault_edit':
         return await vaultEdit(write, args);
       case 'vault_propose':

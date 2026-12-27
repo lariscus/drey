@@ -32,6 +32,7 @@ import { STAGE_IMAGE_EXTENSIONS } from '../shared/stage.js';
 import { registerErrands } from './errands/index.js';
 import { registerDefaultPrompts } from './default-prompt-source.js';
 import { assistantCardRenderers } from './card-renderers.js';
+import type { ViewChoice } from './view-card.js';
 import { ReportCards } from './report-card.js';
 import { refusedNotice, afterWriteLine } from '../../../shared/conversation';
 import { contentHash } from '../../../shared/review/diagram-change';
@@ -64,11 +65,12 @@ const plugin: PluginRendererModule = {
     api.conversations.registerResponder(assistantModels.responder());
     // req-883 (SDK 1.163): the document's chats, as a context provider.
     api.conversations.registerContext(documentChatsProvider(api));
+    const viewChoices = new Map<string, ViewChoice>();
     const ports: AssistantPorts = {
       effort,
       // req-962 (SDK 1.175): the chat note, its turns and their state are the base's; `state.ts` keeps what rides them.
       openConversation: (spec) => api.conversations.openModelConversation({ ...spec, responder: ASSISTANT_RESPONDER_ID }),
-      turnCards: (turn) => turnCards(api.i18n.t.bind(api.i18n), turn),
+      turnCards: (turn) => turnCards(api.i18n.t.bind(api.i18n), turn, (id) => ['kept', 'discarded'].includes(viewChoices.get(id)?.kind ?? '')),
       turnParts: (request) => {
         // req-551, D-155: a crew request in the model's chat gets the sentence that says where the crew is. The plugin
         // that takes orders brings the sentence; without such a plugin there is no crew and nothing to say of it.
@@ -144,7 +146,7 @@ const plugin: PluginRendererModule = {
     const shared = createAssistantShared(ports);
     // req-942 (SDK 1.167): its own rows as card renderers, drawn wherever a conversation's card names one.
     const reports = new ReportCards(api);
-    for (const renderer of assistantCardRenderers(api, shared, reports)) {
+    for (const renderer of assistantCardRenderers(api, shared, reports, viewChoices)) {
       api.conversations.registerCardRenderer(renderer);
     }
     const files = createVaultFileCache(api, '.md', '.pdf');

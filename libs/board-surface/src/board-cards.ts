@@ -2,11 +2,11 @@
  * The pure half of a lane: which cards a filter leaves, in which order a sort shows them, what the head counts.
  */
 import type { BoardCard, BoardLane, BoardSort } from '../../../shared/plugin-api/board';
+import { foldText } from '../../../shared/section-search/fold';
 
-/** The filter's words: split on white space, any case; no words = no filter. */
+/** The filter's words: split on white space, case and accents aside; no words = no filter. */
 export function filterWords(text: string): readonly string[] {
-  return text
-    .toLowerCase()
+  return foldText(text)
     .split(/\s+/)
     .filter((word) => word !== '');
 }
@@ -18,7 +18,7 @@ export function filterCards<T extends BoardCard>(cards: readonly T[], text: stri
     return cards;
   }
   return cards.filter((card) => {
-    const hay = card.filterText.toLowerCase();
+    const hay = foldText(card.filterText);
     return words.every((word) => hay.includes(word));
   });
 }

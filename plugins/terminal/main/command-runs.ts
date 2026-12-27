@@ -82,7 +82,7 @@ export class CommandRuns implements CommandRunner {
       job?.close();
       throw new Error('terminal.run: the window that asked is gone');
     }
-    this.deps.registry.add(sessionId, request.windowId, RUN_PROFILE_ID);
+    this.deps.registry.add(sessionId, request.windowId, RUN_PROFILE_ID, request.cwd);
     // Known before the spawn answers: the first output may come in ahead of the reply.
     const record: RunRecord = { windowId: request.windowId, events, title: request.title, pid: 0, moved: false, ended: false, stopping: null, unended: false, job: null, replay: '' };
     this.runs.set(sessionId, record);
@@ -177,7 +177,8 @@ export class CommandRuns implements CommandRunner {
     this.deps.host.resize(sessionId, cols, rows);
     run.events.moved();
     const conptyBuild = this.deps.conptyBuild?.();
-    return { sessionId, title: run.title, pid: run.pid, replay: run.replay, ...(conptyBuild !== undefined ? { conptyBuild } : {}) };
+    const cwd = this.deps.registry.folderOf(sessionId);
+    return { sessionId, title: run.title, pid: run.pid, replay: run.replay, ...(cwd === undefined ? {} : { cwd }), ...(conptyBuild !== undefined ? { conptyBuild } : {}) };
   }
 
   /** Whether the session is a run the panel has not taken: its output is kept here. */

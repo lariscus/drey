@@ -24,6 +24,6 @@ export function changedNoteCards({ id, turn }: ModelTurn): ConversationCard[] {
       return [];
     }
     const data: ChangedNoteData = { vaultId: entry.vault, path: entry.path, ...kept, ...(entry.name === undefined ? {} : { name: entry.name }) };
-    return [{ id: `${id}.n${i}`, kind: 'card', text: entry.path, render: { renderer: CHANGED_NOTE_CARD, data } }];
+    return [{ id: `${id}.n${i}`, kind: 'card', text: entry.path, asks: false, render: { renderer: CHANGED_NOTE_CARD, data } }];
   });
 }

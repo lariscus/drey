@@ -9,7 +9,9 @@ A build also carries the TypeScript compiler (Apache-2.0, Microsoft Corporation)
 which reads code for the architecture facts. Its `LICENSE.txt` and
 `ThirdPartyNoticeText.txt` lie beside it in `dist-electron/code-facts/typescript/`.
 It carries PDF.js (Apache-2.0, Mozilla Foundation) inside
-`dist-electron/electron/pdf-text/pdf-program.js`; its licence text is in the list named above.
+`dist-electron/electron/pdf-text/pdf-program.js` and beside the page that draws the pages of a
+PDF, in `dist-electron/picture-desk/`, with its decoders OpenJPEG, PDFium JBIG2 and qcms; the
+licence texts are in the list named above.
 
 ## Code and data copied into the repository
 

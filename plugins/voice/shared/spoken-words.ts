@@ -15,6 +15,8 @@ export interface SpokenWords {
   table(columns: string, rows: number): string;
   /** What *Try it* says. */
   readonly sample: string;
+  /** In a conversation by voice, when a card or a dialog waits. */
+  readonly decide: string;
 }
 
 const GERMAN: SpokenWords = {
@@ -27,6 +29,7 @@ const GERMAN: SpokenWords = {
   link: (site) => `Link zu ${site}`,
   table: (columns, rows) => `Eine Tabelle mit ${rows} ${rows === 1 ? 'Zeile' : 'Zeilen'}: ${columns}.`,
   sample: 'So klingen die Antworten. Jeder Satz wird gesprochen, sobald er fertig ist.',
+  decide: 'Ich brauche deine Entscheidung auf dem Bildschirm.',
 };
 
 const ENGLISH: SpokenWords = {
@@ -39,6 +42,7 @@ const ENGLISH: SpokenWords = {
   link: (site) => `link to ${site}`,
   table: (columns, rows) => `A table with ${rows} ${rows === 1 ? 'row' : 'rows'}: ${columns}.`,
   sample: 'This is how the answers sound. Each sentence is spoken as soon as it is finished.',
+  decide: 'I need your decision on the screen.',
 };
 
 export const wordsIn = (language: SpokenLanguage): SpokenWords => (language === 'de' ? GERMAN : ENGLISH);

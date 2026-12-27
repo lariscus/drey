@@ -5,6 +5,7 @@ import { addLook } from './lists';
 addLook({
   folders: {
     src: 45,
+    'apps/picture-desk': 0,
     'apps/quick-capture': 1,
     'apps/service-window': 11,
     'libs/angular-text': 0,
@@ -205,6 +206,7 @@ addLook({
     'shared/plantuml-source.ts': "a search for a diagram's markup",
     'src/app/comments/diagram-preview.html': "a diagram's sketch",
     'src/app/comments/diagram-change.html': "a diagram's sketch, what changed in colour (req-832)",
+    'src/app/conversation/host/send-ring.ts': 'the ring around Send that closes while a pause runs',
     'src/app/status-bar/status-bar.html': 'the usage ring',
   },
   noOverlay: [

@@ -73,7 +73,7 @@ export function cachedPayload(
     role: message.role,
     content: message.content.map((block) => ({ ...block })),
   }));
-  const turnStart = ownerTurnIndex(canonical);
+  const turnStart = images.turn;
   const cuts = [turnStart === -1 ? null : turnStart, canonical.length > turnStart + 1 ? canonical.length : null];
   for (const cut of cuts) {
     const at = cut === null ? null : blockEndingAt(canonical, cut, images);

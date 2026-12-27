@@ -1,6 +1,5 @@
-# Terminal: links to files and ssh hosts (req-601e)
+# Terminal: ssh hosts (req-601e)
 
-- `path:line` in the output is a link that opens a tab in Drey.
 - The hosts of `~/.ssh/config` appear as detected profiles, as suggestions. Azure Cloud Shell is not taken.
 
 ## Not wanted

@@ -89,7 +89,7 @@ function targetsFor(file) {
   if (relative.startsWith('plugins/') || relative.startsWith('packages/')) {
     return ['plugins'];
   }
-  if (relative.startsWith('electron/') || relative.startsWith('apps/quick-capture/')) {
+  if (relative.startsWith('electron/') || relative.startsWith('apps/quick-capture/') || relative.startsWith('apps/picture-desk/')) {
     return ['electron'];
   }
   return ['electron', 'plugins'];
@@ -167,7 +167,7 @@ async function rebuild() {
 
 // Folders outside plugins/ that a plugin is built from and that change by hand (`plugins/<id>/build.json`).
 const PLUGIN_SOURCES = watchedForPlugins(repoRoot);
-const watcher = chokidar.watch(['electron', 'apps/quick-capture', 'shared', 'plugins', ...PLUGIN_SOURCES], {
+const watcher = chokidar.watch(['electron', 'apps/quick-capture', 'apps/picture-desk', 'shared', 'plugins', ...PLUGIN_SOURCES], {
   cwd: repoRoot,
   ignoreInitial: true,
   // Fetched third-party files (the draw.io web app): thousands of files that never change by hand.
@@ -190,5 +190,5 @@ if (!(await runNode([path.join('scripts', 'stamp-build.mjs')])) || !(await build
   await watcher.close();
   process.exit(1);
 }
-log('watching electron/, apps/quick-capture/, shared/, plugins/ and what the plugins are built from — a change rebuilds and restarts Electron');
+log('watching electron/, the small pages of apps/, shared/, plugins/ and what the plugins are built from — a change rebuilds and restarts Electron');
 startApp();

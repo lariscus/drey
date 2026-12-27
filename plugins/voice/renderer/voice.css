@@ -1,6 +1,11 @@
 /* The voice's button in the composer: grey while something is missing, though a press still leads to the settings. */
-.voice-button[data-voice='missing'] {
+.voice-button[data-voice='missing'],
+.talk-button[data-talk='missing'] {
   opacity: 0.4;
+}
+
+.talk-button[data-talk='on'] {
+  color: var(--toggle-on);
 }
 
 /* Settings: a page of its own cards, spaced as the host spaces them. */
@@ -44,6 +49,16 @@
 
 .voice-bar[data-bar='stands'] > span {
   background: var(--text-4);
+}
+
+/* A line for each program and its model. */
+.voice-credit-lines {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.voice-credits[hidden] {
+  display: none;
 }
 
 .voice-credits {

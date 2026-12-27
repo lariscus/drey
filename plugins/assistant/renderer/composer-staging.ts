@@ -2,6 +2,7 @@ import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import {
   extensionOf,
   externalFileKind,
+  stagedAsset,
   stagedAttachmentsDir,
   uniqueStagedName,
 } from '../shared/stage.js';
@@ -26,8 +27,7 @@ export function createFileStager(api: DreyPluginApi, state: AssistantState): (fi
       const reference = state.parts.notePath() ?? state.activeChatPath() ?? 'chats/scratch.md';
       if (kind === 'image') {
         const bytes = new Uint8Array(await file.arrayBuffer());
-        const assetPath = await api.vault.saveAsset(bytes, extensionOf(file.name), reference);
-        state.parts.addImage(assetPath);
+        state.parts.addImage(stagedAsset(reference, await api.vault.saveAsset(bytes, extensionOf(file.name), reference)));
         return true;
       }
       const dir = stagedAttachmentsDir(reference);

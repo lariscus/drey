@@ -27,7 +27,7 @@ export function liveCards({ id, tools }: ModelRunningTurn): readonly Conversatio
     return [];
   }
   const data: PageCardData = { need: page.need.id, kind: page.need.kind, site: page.site, ...(page.need.send === undefined ? {} : { send: page.need.send }) };
-  return [{ id: `${id}.page`, kind: 'card', text: page.site, render: { renderer: PAGE_RENDERER, data } }];
+  return [{ id: `${id}.page`, kind: 'card', text: page.site, asks: true, render: { renderer: PAGE_RENDERER, data } }];
 }
 
 type Translate = DreyPluginApi['i18n']['t'];

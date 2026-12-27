@@ -27,10 +27,11 @@
  *   call — no provider can double-deliver.
  */
 import { cancelledError, isAbortError, isSignalAborted } from '../abort';
-import { TOOL_RESULT_HEAD_MAX, type AnthropicReplayBlock, type ChatMessage, type ChatToolCall, type LlmChatResult, type LlmUsage, type ToolCallEvent, type ToolSpec } from './llm';
+import { TOOL_RESULT_HEAD_MAX, type AnthropicReplayBlock, type ChatAttachment, type ChatMessage, type ChatToolCall, type LlmChatResult, type LlmUsage, type ToolCallEvent, type ToolSpec } from './llm';
 import { LoopRoom, NO_ROOM, type ContextRoom } from './loop-room';
 import { withPartial } from './partial-result';
 import { parseTextToolCalls } from './text-tool-calls';
+import { answerPictures, answerText, picturesTurn, type ToolAnswer } from './tool-pictures';
 import { checkToolArgs } from './tool-args';
 
 /**
@@ -42,8 +43,8 @@ export interface ToolLoopOptions {
   signal?: AbortSignal;
   /** The tools offered; only these run. */
   tools?: readonly ToolSpec[];
-  /** Runs one checked call; the resolved text goes back to the model. */
-  onToolCall?: (name: string, argsJson: string, signal?: AbortSignal) => Promise<string>;
+  /** Runs one checked call; what it answers goes back to the model. */
+  onToolCall?: (name: string, argsJson: string, signal?: AbortSignal) => Promise<ToolAnswer>;
   /** Round budget (`DEFAULT_TOOL_ROUNDS` when absent). */
   maxToolRounds?: number;
   /** The model's context window, where it is known; absent: the loop does not look. */
@@ -208,12 +209,12 @@ function refused(call: ChatToolCall, options: ToolLoopOptions, answer: string): 
   return options.onRefusedCall === undefined ? answer : options.onRefusedCall(call.function.name, call.function.arguments, answer);
 }
 
-/** Runs one call the model asked for; always resolves to the text the model gets back. */
+/** Runs one call the model asked for; always resolves to what the model gets back. */
 async function runCall(
   call: ChatToolCall,
   specs: ReadonlyMap<string, ToolSpec>,
   options: ToolLoopOptions,
-): Promise<string> {
+): Promise<ToolAnswer> {
   // A cancel that arrived while another call of the round ran: this
   // queued call never starts, and the ask rejects like the one before it.
   if (isSignalAborted(options.signal)) {
@@ -231,8 +232,11 @@ async function runCall(
   const argsJson = JSON.stringify(checked.args);
   options.onToolEvent?.({ phase: 'start', id: call.id, name, argsJson });
   let result: string;
+  let pictures: readonly ChatAttachment[] = [];
   try {
-    result = capResult(await options.onToolCall!(name, argsJson, options.signal));
+    const answer = await options.onToolCall!(name, argsJson, options.signal);
+    result = capResult(answerText(answer));
+    pictures = answerPictures(answer);
   } catch (err) {
     if (isAbortError(err) || isSignalAborted(options.signal)) {
       throw err;
@@ -247,7 +251,7 @@ async function runCall(
     ok: !result.startsWith('Error:'),
     resultHead: resultHeadOf(result),
   });
-  return result;
+  return pictures.length === 0 ? result : { text: result, pictures };
 }
 
 const CONTEXT_FULL_HINT = " The model's context window is full: start a new chat or attach less.";
@@ -370,9 +374,13 @@ export async function runToolLoop(
       convo.push(assistantTurn);
       toolTrace.push(assistantTurn);
       let final: string | null = null;
+      const shown: ChatAttachment[] = [];
       for (const call of toolCalls) {
-        const result = room.full ? NO_ROOM : reply.truncated ? refused(call, options, CUT_OFF_ERROR) : await runCall(call, specs, options);
-        const toolTurn: ChatMessage = { role: 'tool', tool_call_id: call.id, content: room.full ? result : room.take(result) };
+        const answer = room.full ? NO_ROOM : reply.truncated ? refused(call, options, CUT_OFF_ERROR) : await runCall(call, specs, options);
+        const result = answerText(answer);
+        const pictures = answerPictures(answer);
+        const toolTurn: ChatMessage = { role: 'tool', tool_call_id: call.id, content: room.full ? result : room.take(result, pictures.length) };
+        shown.push(...(room.full ? [] : pictures));
         convo.push(toolTurn);
         toolTrace.push(toolTurn);
         if (final === null && (options.finalTools ?? []).includes(call.function.name) && !result.startsWith('Error:')) {
@@ -383,6 +391,10 @@ export async function runToolLoop(
         // req-677: the tool's answer is the turn's text; a lead-in the round streamed is superseded.
         roundEmitted = false;
         return finish(final);
+      }
+      const picturesOfRound = picturesTurn(shown);
+      if (picturesOfRound !== null) {
+        convo.push(picturesOfRound);
       }
       if (room.full) {
         budgetExhausted = true;

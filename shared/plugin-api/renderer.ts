@@ -7,7 +7,7 @@
  * Main-process code must not import this file — see the note in `index.ts`.
  */
 export type { PluginStatus } from './versions';
-export type { ComposerAttachSection, ComposerPartsProvider, ConversationComposer, ConversationScreen, ConversationStrip, ConversationStripPlace, DictationEnd, DictationListener, DictationSource, ScreenAnswer, ConversationCardContext, ConversationCardDrawn, ConversationCardRender, ConversationCardRenderer, ConversationStepEntry } from './plugin-api';
+export type { ComposerAttachSection, ComposerPartsProvider, ConversationComposer, ConversationScreen, ConversationStrip, ConversationStripPlace, DictationEnd, DictationListener, DictationSource, ScreenAnswer, ScreenState, ScreenTalk, Talk, TalkListener, TalkLook, ConversationCardContext, ConversationCardDrawn, ConversationCardRender, ConversationCardRenderer, ConversationStepEntry } from './plugin-api';
 export { PLUGIN_API_VERSION } from './versions';
 
 export type { ManifestValidation, PluginManifest } from './manifest';
@@ -224,6 +224,7 @@ export type {
 export type { BoardCard, BoardCardDrag, BoardDrop, BoardHandle, BoardLane, BoardOptions, BoardSort } from './board';
 export type {
   TerminalAppearance,
+  TerminalFileLink,
   TerminalHandle,
   TerminalOptions,
   TerminalPaste,

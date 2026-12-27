@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fakeInstall, VoiceHosts } from '../../../test-support/voice-hosts';
 import { ChoiceStore } from './choice-store';
+import { BothComputer } from '../../../test-support/both-computer';
 import { noRecognition } from '../../../test-support/voice-setup';
 import { FileLoader } from './file-loader';
 import { Languages } from './languages';
@@ -26,7 +27,7 @@ beforeEach(async () => {
   places = new VoicePlaces(path.join(root, 'local'), list);
   const program = new SpeechProgram();
   const languages = new Languages({ list, places, loader: new FileLoader(hosts.ask, list.hosts), starts: (file, folder) => program.fits(file, folder), changed: () => undefined });
-  service = new VoiceService({ store: new ChoiceStore(root), program, languages, list, recognition: noRecognition, installable: true });
+  service = new VoiceService({ store: new ChoiceStore(root), program, languages, list, recognition: noRecognition, both: new BothComputer(root, { placed: false }).both, installable: true });
 });
 
 afterEach(async () => {
@@ -65,7 +66,7 @@ it('removes nothing while another Drey speaks with it', async () => {
   await service.install('de');
   const other = new SpeechProgram();
   const languages = new Languages({ list, places, loader: new FileLoader(hosts.ask, list.hosts), starts: () => Promise.resolve(true), changed: () => undefined });
-  const another = new VoiceService({ store: new ChoiceStore(root), program: other, languages, list, recognition: noRecognition, installable: true });
+  const another = new VoiceService({ store: new ChoiceStore(root), program: other, languages, list, recognition: noRecognition, both: new BothComputer(root, { placed: false }).both, installable: true });
   const { said } = await new Promise<{ said: Promise<unknown> }>((resolve) => {
     const said = another.speak('hang', 'de', () => resolve({ said }));
   });

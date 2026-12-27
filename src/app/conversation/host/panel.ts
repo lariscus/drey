@@ -7,6 +7,7 @@ import type { ConversationHostParts } from '../conversation-parts.service';
 import type { ConversationPanelApi } from '../panel-api';
 import { createChatList, type ChatList } from './chat-list';
 import { mountComposer } from './composer';
+import { ComposerTalk } from './composer-talk';
 import { el, icon, type IconName } from './dom';
 import type { DraftStore } from './drafts';
 import { conversationKeyOn, type ChatPlace } from './place';
@@ -91,7 +92,8 @@ export function mountPanel(body: HTMLElement, deps: PanelDeps): PanelHandle {
   body.classList.add('assistant-panel');
   const answers = new ScreenAnswers(targets); // before the strips: it hears a change first
   const strips = new Strips(parts, targets, answers);
-  const tools = new Strips(parts, targets, answers, 'composer');
+  const talk = new ComposerTalk(targets, parts.dialog);
+  const tools = new Strips(parts, targets, answers, 'composer', talk);
   const chatList = createChatList(api, targets, { onToggle: () => render(), open: (wish) => void place.go(wish) });
   const head = mountHead(deps, chatList);
   // SDK 1.72 (req-364): the active target's own strip, pinned between the head and its thread.
@@ -105,7 +107,7 @@ export function mountPanel(body: HTMLElement, deps: PanelDeps): PanelHandle {
   const none = el('div', 'conversation-host-none');
   none.appendChild(api.ui.state({ kind: 'empty', text: api.i18n.t('conversation.none') }));
   body.append(strips.node, pinned.node, thread.node, thread.tray, chatList.node, none);
-  const composer = mountComposer(body, api, targets, { drafts, key: () => conversationKeyOn(targets), sent: () => place.sent(), left: () => answers.leave(), strips: tools.node, dictation: parts });
+  const composer = mountComposer(body, api, targets, { drafts, key: () => conversationKeyOn(targets), sent: () => place.sent(), left: () => answers.leave(), strips: tools.node, dictation: parts, talk });
 
   let lastActive = targets.activeId();
   const render = (): void => {

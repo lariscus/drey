@@ -64,6 +64,8 @@ export interface SpawnResult {
    * itself (`TerminalHandle.setConpty`).
    */
   readonly conptyBuild?: number;
+  /** The folder the shell started in, links followed: what relative paths in its output are read against. */
+  readonly cwd?: string;
 }
 
 /**
@@ -131,6 +133,20 @@ export interface AdoptResult {
   readonly conptyBuild?: number;
   /** It ended while its workspace was not in front. */
   readonly exitCode?: number;
+  /** As {@link SpawnResult.cwd}; absent once it ended. */
+  readonly cwd?: string;
+}
+
+/** `locate`: a path as a program printed it, and the folder of its terminal for a relative one. */
+export interface LocatePayload {
+  readonly path: string;
+  readonly folder: string;
+}
+
+/** A file of the open workspace: the folder it stands in and its path there, with `/`. */
+export interface LocatedFile {
+  readonly vaultId: string;
+  readonly path: string;
 }
 
 /** The panel's tabs with the terminals in them, handed over at a switch of the workspace; `readSession` reads them back. */
@@ -173,6 +189,8 @@ export interface TerminalInvokeMap {
   readonly checkTyped: { readonly payload: CheckTypedPayload; readonly result: CheckTypedResult };
   /** Answers once the command of a `spawn` with `typed` stands at the prompt (null), or why it does not. */
   readonly typed: { readonly payload: SessionPayload; readonly result: TypeFailure | null };
+  /** Whether the output of a terminal names a file of the open workspace; null otherwise. */
+  readonly locate: { readonly payload: LocatePayload; readonly result: LocatedFile | null };
   readonly write: { readonly payload: WritePayload; readonly result: void };
   readonly resize: { readonly payload: ResizePayload; readonly result: void };
   readonly ack: { readonly payload: AckPayload; readonly result: void };
@@ -274,6 +292,11 @@ export function parseSpawn(payload: unknown): SpawnPayload {
     ...(raw['here'] === true ? { here: true } : {}),
     ...(raw['typed'] === undefined ? {} : { typed: text(raw, 'typed', 'spawn', MAX_WRITE_LENGTH) }),
   };
+}
+
+export function parseLocate(payload: unknown): LocatePayload {
+  const raw = record(payload, 'locate');
+  return { path: text(raw, 'path', 'locate', MAX_PATH_LENGTH), folder: text(raw, 'folder', 'locate', MAX_PATH_LENGTH, true) };
 }
 
 export function parseWrite(payload: unknown): WritePayload {

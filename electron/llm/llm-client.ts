@@ -20,6 +20,7 @@ import {
   LlmCapabilities,
   LlmChatResult,
   ChatMessage,
+  ToolAnswer,
   ToolCallEvent,
   ToolSpec,
 } from '../../shared/llm';
@@ -46,7 +47,7 @@ export interface LlmChatOptions {
    * it and rejects with an `AbortError`-shaped error, which the loop
    * lets through instead of flattening into an `Error:` result.
    */
-  onToolCall?: (name: string, argsJson: string, signal?: AbortSignal) => Promise<string>;
+  onToolCall?: (name: string, argsJson: string, signal?: AbortSignal) => Promise<ToolAnswer>;
   /** Round budget of the tool loop (`DEFAULT_TOOL_ROUNDS` when absent); see `tool-loop.ts`. */
   maxToolRounds?: number;
   /** The model's context window, where it is known: the tool loop ends before it (`ToolLoopOptions.room`). */

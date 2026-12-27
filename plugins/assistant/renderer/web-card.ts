@@ -14,7 +14,7 @@ export const WEB_RENDERER = 'assistant.needs-web';
 
 /** The tools that change nothing. Any other call counts as a change, so a new tool can never be run twice unnoticed. */
 const READS: ReadonlySet<string> = new Set([
-  'vault_list', 'vault_search', 'vault_read', 'vault_comments', 'tasks_list', 'template_list', 'template_read',
+  'vault_list', 'vault_search', 'vault_read', 'vault_look', 'vault_comments', 'tasks_list', 'template_list', 'template_read',
   'repo_list', 'repo_grep', 'repo_read', 'git_log', 'journal_read', 'question', 'needs_web',
 ]);
 
@@ -24,7 +24,7 @@ export function didSomething({ tool, meta }: Pick<ChatNoteTurn, 'tool' | 'meta'>
 }
 
 export function webCard(id: string, turn: ChatNoteTurn): ConversationCard {
-  return { id: `${id}${WEB_CARD}`, kind: 'card', text: '', render: { renderer: WEB_RENDERER, data: { keep: didSomething(turn) } } };
+  return { id: `${id}${WEB_CARD}`, kind: 'card', text: '', asks: false, render: { renderer: WEB_RENDERER, data: { keep: didSomething(turn) } } };
 }
 
 export type WebSwitch = Pick<AssistantShared, 'searchReady' | 'refreshWeb' | 'subscribe'>;

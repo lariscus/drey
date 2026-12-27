@@ -1,6 +1,7 @@
 import type { ConversationModels, DreyPluginApi, ModelChoice } from '../../../../shared/plugin-api/renderer';
 import { el, icon } from './dom';
 import { showAnchoredPicker } from './picker-frame';
+import { foldText } from '../../../../shared/section-search';
 
 /** One row of the menu: a model (null = the responder's own) or an effort (null = the default). */
 interface MenuRow {
@@ -54,6 +55,8 @@ export interface ModelMenuHost {
   choose(choice: ModelChoice): Promise<void>;
   /** After a pick went through or was refused: the button reads the menu again. */
   picked(): void;
+  /** The menu is gone. */
+  closed?(): void;
 }
 
 /** An open menu: shows the lists read anew once they are in. */
@@ -113,8 +116,8 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
     if (models === null) {
       return [];
     }
-    const query = filter.trim().toLowerCase();
-    return modelRows(api, host.name, models).filter((row) => query === '' || row.label.toLowerCase().includes(query) || (row.id ?? '').toLowerCase().includes(query));
+    const query = foldText(filter.trim());
+    return modelRows(api, host.name, models).filter((row) => query === '' || foldText(row.label).includes(query) || foldText(row.id ?? '').includes(query));
   };
   const rows = (): readonly MenuRow[] => (models === null ? [] : [...visibleModels(), ...effortRows(api, models)]);
 
@@ -230,6 +233,7 @@ export function openModelMenu(api: Pick<DreyPluginApi, 'i18n' | 'ui'>, anchor: H
   render();
   close = showAnchoredPicker(box, anchor, () => window.setTimeout(() => (box.contains(filterInput) ? filterInput : listBox).focus(), 0), {
     holdOverlay: (element) => api.ui.holdOverlay(element),
+    closed: () => host.closed?.(),
   });
   return {
     update: (next) => {

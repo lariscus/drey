@@ -1,7 +1,7 @@
 // i18n: catalog
-/** Settings → Voice → Listening: the speech recognition with what it needs, and the language it expects. */
+/** Settings → Voice → Listening: the speech recognition with what it needs, the language it expects, and the pause that sends. */
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
-import { LISTENING_LANGUAGES } from '../shared/listening.js';
+import { LISTENING_LANGUAGES, SEND_PAUSES } from '../shared/listening.js';
 import type { VoiceSetup } from '../shared/voice-setup.js';
 import { creditLine, installRow } from './install-row.js';
 import type { LanguageAct } from './language-line.js';
@@ -31,15 +31,24 @@ export function listeningCard(api: DreyPluginApi, ask: Ask, act: (act: LanguageA
     disabled: true,
     onChange: (language) => ask('choose-listening', language),
   });
+  const pause = card.row({ label: t('voice.listening.pause'), key: 'voice.listening.pause' }).select({
+    value: '2',
+    options: SEND_PAUSES.map((seconds) => ({ value: String(seconds), label: seconds === 0 ? t('voice.listening.pause.never') : t('voice.listening.pause.seconds', { seconds }) })),
+    disabled: true,
+    onChange: (seconds) => ask('choose-pause', Number(seconds)),
+  });
   card.block(creditLine(api, t('voice.listening.credits'), CREDITS));
   return {
     element: card.element,
     show: (setup) => {
-      install(listeningLine(api.i18n, setup));
+      install.show(listeningLine(api.i18n, setup));
       const off = setup.listening.state !== 'installed';
-      select.disabled = off;
-      select.title = off ? t('voice.listening.first_install') : '';
+      for (const choice of [select, pause]) {
+        choice.disabled = off;
+        choice.title = off ? t('voice.listening.first_install') : '';
+      }
       select.value = setup.listening.language;
+      pause.value = String(setup.listening.pause);
     },
   };
 }

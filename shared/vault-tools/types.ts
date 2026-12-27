@@ -8,7 +8,9 @@ import type { CommentDocuments } from '../comment-documents';
 import { isFolderRuleError } from './access-refusals';
 import type { OpenTabChange, OpenTabOutcome } from '../change-in-tab';
 import type { RenameLinksRequest, RenameLinksResult, VaultFileEntry, VaultStatus } from '../ipc-api';
+import type { ChatAttachment } from '../llm';
 import type { PdfReader } from '../pdf-text';
+import type { LookSession, PictureMaker } from '../pictures';
 import type { SectionSearchProvider, TaskQueryProvider } from '../plugin-api';
 import type { VaultAccess } from './access';
 import type { ClosedToTools } from './closed';
@@ -40,6 +42,8 @@ export interface McpTextContent {
 
 export interface McpToolResult {
   content: McpTextContent[];
+  /** The pictures the call shows its model, beside the text that names them; never sent to an MCP client. */
+  pictures?: readonly ChatAttachment[];
   isError?: boolean;
   /**
    * The read point's word: this call let through something of a *Private* folder (a read, a name a listing, a search
@@ -52,6 +56,8 @@ export interface McpToolResult {
    * conversation asks before every change from then on. Never sent to an MCP client.
    */
   foreign?: readonly string[];
+  /** The id of the one vault this call worked in; absent: in several, or in none. Never sent to an MCP client. */
+  vault?: string;
   /**
    * The call was refused by a rule (a folder closed to the caller or one it may only read, the secret list, a *Never
    * read* list, the app's own folders), where another error is a failure: for the host's record. Never sent to an MCP client.
@@ -188,6 +194,8 @@ export interface VaultToolDeps {
   matchLines?: LineMatcher;
   /** Reads the text of a PDF. Absent (Drey Service): `vault_read` says that a PDF is no text file. */
   pdf?: PdfReader;
+  /** Makes the picture a model is shown. Absent (Drey Service): there is no `vault_look`. */
+  pictures?: PictureMaker;
   /** The task index (the tasks plugin); `null` degrades `tasks_list`. */
   getTaskProvider: () => TaskQueryProvider | null;
   /** `mcp.yolo`: the write rule of a call that names none. `templates`: the folders no report is filed in. */
@@ -353,6 +361,8 @@ export interface VaultCallOptions {
    * "MCP client" for every other caller.
    */
   author?: string;
+  /** Present: the call takes pictures, so `vault_look` is offered. Absent for a program on the MCP server and for a worker. */
+  look?: LookSession;
   /** Present: a change to an existing Markdown note becomes suggestions (req-404). */
   suggest?: SuggestSession;
   /** Present: a change to an existing Markdown note is written at once, with the text before kept as this request's step. */

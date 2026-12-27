@@ -302,9 +302,6 @@
 
 /* Tool calls: time, green dot, name, mono path -- no boxes. */
 .tx-chat .tx-step {
-  align-items: baseline;
-  height: auto;
-  padding: 0;
   font-size: var(--tx-s);
   line-height: var(--tx-lh);
   color: var(--chat-muted);
@@ -550,11 +547,10 @@
 }
 
 .tx-chat .tx-step {
-  align-items: center;
-  gap: var(--space-2);
-  row-gap: 0;
-  min-height: 26px;
-  padding: 0 var(--space-1);
+  --tx-row: 26px;
+  /* The icon hangs in the padding (`.tx-step-icon`), so that a line that wraps begins under the words. */
+  padding-right: var(--space-1);
+  padding-left: calc(var(--space-1) + var(--space-4) + var(--space-2));
   border-radius: var(--radius-chip);
   color: var(--text-4);
 }
@@ -792,22 +788,10 @@ app-dock .tx-chat .tx-codeblock {
   color: var(--text-7);
 }
 
-.tx-chat .tx-tool,
 .tx-chat .tx-step-icon,
 .tx-chat .tx-step > .tx-chev {
   flex: none;
-}
-
-.tx-chat .tx-step .tx-target {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-/* D-153: a row with no target is one sentence (an engine line naming no ticket), not a verb. D-173: it wraps. */
-.tx-chat .tx-step:not(:has(.tx-target)) > .tx-tool {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  height: 1lh;
 }
 
 /* D-173: the outcome wraps too -- it was `flex: none` without a width, and a long one ran past the panel's edge. */
@@ -1048,7 +1032,7 @@ app-dock .tx-chat .tx-codeblock {
   line-height: 20px;
 }
 
-.tx-chat .tx-turn-body .tx-step > .tx-target,
+.tx-chat .tx-turn-body .tx-target,
 .tx-chat .tx-turn-body .tx-step > .tx-outcome {
   font-size: inherit;
 }
@@ -1061,6 +1045,7 @@ app-dock .tx-chat .tx-codeblock {
 .tx-chat .tx-step-icon {
   justify-content: center;
   width: var(--space-4);
+  margin-left: calc(-1 * (var(--space-4) + var(--space-2)));
 }
 
 .tx-chat .tx-step[data-state='locked'] .tx-dot.tx-lock {
@@ -1084,8 +1069,6 @@ app-dock .tx-chat .tx-codeblock {
 .tx-chat .tx-step[data-state='failed'] > .tx-outcome {
   order: 12;
   flex-basis: 100%;
-  margin-top: calc(-1 * var(--space-1));
-  padding: 0 0 var(--space-1) calc(var(--space-4) + var(--space-2));
   color: var(--text-4);
 }
 

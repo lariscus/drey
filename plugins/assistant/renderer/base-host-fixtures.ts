@@ -270,7 +270,7 @@ export function assistantWorld(options: WorldOptions = {}) {
   };
 
   void assistant.activate(apiOf('assistant'));
-  const stopHost = activateConversationHost(apiOf('conversation'), { strips: () => parts.strips(), dictation: () => null, microphone: () => Promise.resolve('allowed'), partsOf: (target) => parts.partsOf(target), onChange: (listener) => parts.onChange(listener), targets });
+  const stopHost = activateConversationHost(apiOf('conversation'), { strips: () => parts.strips(), dictation: () => null, microphone: () => Promise.resolve('allowed'), dialog: { open: () => false, onChange: () => () => undefined }, partsOf: (target) => parts.partsOf(target), onChange: (listener) => parts.onChange(listener), targets });
   const body = document.createElement('div');
   const title = document.createElement('div');
   const actions = document.createElement('div');

@@ -6,7 +6,7 @@ import type { LanguageSetup, VoiceSetup } from '../plugins/voice/shared/voice-se
 const PROGRAM = 7_914_990;
 const FILES = 226_895_570;
 
-const MISSING: Omit<ListeningSetup, 'language'> = { state: 'none', fault: null, have: 0, total: 484_592_897, takes: 706_744_764 };
+const MISSING: Omit<ListeningSetup, 'language' | 'pause'> = { state: 'none', fault: null, have: 0, total: 484_592_897, takes: 706_744_764 };
 /** The speech recognition, not installed. */
 export const noRecognition = { state: () => Promise.resolve(MISSING) };
 
@@ -29,7 +29,8 @@ export function voiceSetup(languages: Partial<Record<SpokenLanguage, LanguageSet
     ownFault: null,
     takes: { de: FILES, en: FILES, program: 22_080_000 },
     speed: 1,
-    listening: { ...MISSING, language: 'auto' },
+    listening: { ...MISSING, language: 'auto', pause: 2 },
+    both: null,
     fault: Object.values(all).some(({ voice }) => voice !== null) ? null : 'no_voice',
     ...over,
   };

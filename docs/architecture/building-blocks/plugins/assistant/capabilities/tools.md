@@ -242,6 +242,7 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 | **A turn stays with the connection it began with.** | Half a conversation would go to another provider. | `read-point.spec.ts` for the check itself, `tool-loop-before-round.spec.ts` for ending the turn |
 | **A guide names nothing from a closed folder.** | Any model, and any program over MCP, may read it. | `guides-in-a-chat.spec.ts` for the tags. No test finds a new guide that does |
 | **A tool that reads files says so when one was private.** | The chat would stay open. | `chat-engine-binding.spec.ts` for the reaction. No test finds a new tool that forgets it. |
+| **Every tool says which files its entry in the chat holds.** One that is missing counts as unknown, and only files it names are looked for. | A later model would get what is closed to it by then. | `FINDERS` in `tool-files.ts`; `tool-files.spec.ts` finds a tool that is not in it |
 
 ## Where a change goes
 
@@ -254,6 +255,7 @@ A web page, a foreign server's answer or a file in a folder you marked can conta
 2. Give it a line in `system-prompt.ts` that appears only when it goes along.
 3. Decide for a reply and a review, and for a bound chat. If it reaches outside, it must be refused there.
 4. If it waits for somebody, let it end when the turn is stopped. `raceSignal` does this. If it waits for the window, use `WindowCalls`, which also ends the wait when the window is loaded anew.
+5. Say in `FINDERS` which files its entry holds, or that it holds none. A new vault tool needs this too.
 
 **A tool that belongs to another plugin** is registered by that plugin as a group. A group that writes goes along only if the turn has a vault, writing without asking is on and the chat is not bound, because Drey does not ask for groups. Only after text from others is each of its calls asked. A group that brings text from outside says `foreign`.
 

@@ -4,6 +4,7 @@ import { baseName, dirName, el } from './dom.js';
 import { pickerFrame, showAnchoredPicker } from './picker-frame.js';
 import type { MessageParts } from './message-parts.js';
 import type { VaultFileCache } from './vault-files.js';
+import { foldText } from '../../../shared/section-search/fold.js';
 
 /** One selectable row: a vault file/image, or an unsaved scratch tab. */
 interface PickRow {
@@ -32,7 +33,7 @@ export function openFilePicker(
   api: DreyPluginApi,
   parts: MessageParts,
   lists: VaultLists,
-  open: { readonly anchor: HTMLElement; readonly kind: VaultPickKind; readonly above?: HTMLElement },
+  open: { readonly anchor: HTMLElement; readonly kind: VaultPickKind; readonly above?: HTMLElement; readonly closed?: () => void },
 ): void {
   const t = (key: MessageKey, params?: Record<string, string>): string => api.i18n.t(key, params);
   const { kind } = open;
@@ -76,7 +77,7 @@ export function openFilePicker(
       }));
 
   const rows = (): readonly PickRow[] => {
-    const query = filter.trim().toLowerCase();
+    const query = foldText(filter.trim());
     const matches = (label: string, hay: string): boolean =>
       query === '' || label.startsWith(query) || hay.includes(query);
     const vaultRows = paths
@@ -84,7 +85,7 @@ export function openFilePicker(
         if (kind === 'files' && path === notePath && parts.noteIncluded()) {
           return false; // already attached as the note chip
         }
-        return matches(baseName(path).toLowerCase(), path.toLowerCase());
+        return matches(foldText(baseName(path)), foldText(path));
       })
       .map((path) => ({
         id: path,
@@ -176,7 +177,7 @@ export function openFilePicker(
     }
   });
 
-  close = showAnchoredPicker(box, open.anchor, () => window.setTimeout(() => filterInput.focus(), 0), { edge: 'start', above: open.above, holdOverlay: (element) => api.ui.holdOverlay(element) });
+  close = showAnchoredPicker(box, open.anchor, () => window.setTimeout(() => filterInput.focus(), 0), { edge: 'start', above: open.above, closed: open.closed, holdOverlay: (element) => api.ui.holdOverlay(element) });
 
   void (kind === 'files' ? lists.files : lists.images).ensureLoaded().then((loaded) => {
     paths = loaded;

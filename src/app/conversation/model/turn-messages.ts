@@ -14,6 +14,7 @@ import type { ConversationCard, ConversationMessage, ConversationMessageAction, 
 import { OWN_TABS_SOURCE, readsOwnTabs } from '../../../../shared/web-tab-tools';
 import type { Translate } from '../host';
 import { changedNoteCards } from './changed-notes';
+import { lookCards } from './look-cards';
 import { filledWords } from './page-steps';
 import { cardsOf, liveCardsOf, type CardsHook, type DrawnCards, type LiveCardsHook } from './turn-cards';
 import { streamSteps, turnSteps } from './turn-steps';
@@ -157,7 +158,8 @@ function buildMessage(t: Translate, { id, turn }: ModelTurn, build: ChatBuildMet
 
 /** An answer as its messages: the cards before it, the head, the build line, the reply. */
 function answerMessages(t: Translate, at: ModelTurn, manifest: ManifestView | undefined, hook: CardsHook | undefined): ConversationMessage[] {
-  const cards = cardsOf(hook, at);
+  const drawn = cardsOf(hook, at);
+  const cards = { ...drawn, written: [...lookCards(at), ...drawn.written] };
   const head = headOf(t, at, cards);
   const reply = replyOf(t, at, cards, manifest);
   const { build } = at.turn.meta;

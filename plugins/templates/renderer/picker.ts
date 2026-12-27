@@ -7,6 +7,7 @@ import {
   type TemplateLibrary,
 } from './library.js';
 import { clip } from './slash.js';
+import { foldText } from '../../../shared/section-search/fold.js';
 
 /**
  * The template picker (req-41): one field to filter, the library as a
@@ -78,10 +79,10 @@ export function pickerRows(
     depth,
     detail,
   });
-  const q = filter.trim().toLowerCase();
+  const q = foldText(filter.trim());
   if (q !== '') {
     return flatten(categories)
-      .filter((t) => t.name.toLowerCase().includes(q) || t.relativePath.toLowerCase().includes(q))
+      .filter((t) => foldText(t.name).includes(q) || foldText(t.relativePath).includes(q))
       .map((entry) => template(entry, 0, folderOf(entry, libraryDir)));
   }
 

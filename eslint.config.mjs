@@ -148,6 +148,7 @@ export default tseslint.config(
           'apps/service-window/tsconfig.app.json',
           'apps/service-window/tsconfig.spec.json',
           'apps/quick-capture/tsconfig.app.json',
+          'apps/picture-desk/tsconfig.app.json',
           'libs/markdown-surface/tsconfig.json',
           'libs/cards/tsconfig.json',
           'libs/board-surface/tsconfig.json',
