@@ -1207,8 +1207,20 @@ these tabs stay empty and say so.
 **Your own web tabs.** While the globe is on, the Assistant can also read web
 pages you have open in Drey, when your question is about one: *I have our booking
 open, when do we have to be there?* It lists your tabs and reads the one it needs;
-the chat shows both. The text goes to the provider of your model. It changes
-nothing in your tab, and sees neither what you typed there nor passwords.
+the chat shows both. The text goes to the provider of your model. Reading changes
+nothing in your tab, and shows it neither what you typed there nor passwords.
+
+**Let it use your tab.** If it has to do something there, a card asks for a
+release, for this chat and this tab. On a web site it then opens links on its own
+and shows a card before it fills in or presses anything. In an app of your own on
+this computer (`localhost`) it does everything without asking, also delete, in
+every tab at that address. If the chat read a tab of another site, it asks there
+too before it fills something in. What stands in the fields goes to the provider
+as well, except passwords and payment details, which it never enters.
+
+The toolbar shows *Assistant may use this tab* while the release holds. If you
+click, type or scroll in the page, it stops until you press **Continue** or write
+the next message. The square ends the release, and so does a page of another site.
 
 After that, this chat opens only addresses that a search found or you wrote. It asks
 before it opens a linked page, calls an MCP tool or changes a note. Links in its

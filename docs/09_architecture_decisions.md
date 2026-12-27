@@ -102,6 +102,7 @@ the old one. A missing number belongs to a record that was removed.
 | [0187](09_architecture_decisions/0187-one-voice-for-both-languages-runs-in-a-program-of-dreys-own.md) | One voice reads German and English with a program of Drey's own, over pipes and on the graphics card | Proposed |
 | [0189](09_architecture_decisions/0189-the-assistant-works-with-a-page-only-after-a-yes-to-what-it-would-send.md) | The Assistant works with a page only after a yes to what it would send, except search forms where the owner allowed them | Proposed |
 | [0191](09_architecture_decisions/0191-a-note-about-an-element-may-go-into-the-open-chat.md) | A note about an element of a web page may go into the open chat | Proposed |
+| [0193](09_architecture_decisions/0193-the-assistant-uses-a-tab-of-the-owners-only-after-his-release.md) | The Assistant uses a tab of the owner's only after his release, and on a foreign site it still asks before it fills in or presses | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the
 ADR is deferred to the milestone that actually implements them, per

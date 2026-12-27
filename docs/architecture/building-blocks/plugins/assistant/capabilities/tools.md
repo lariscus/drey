@@ -35,6 +35,7 @@ Notes, web pages and comments are texts that others may have written. One of the
 | `web_needs_you` | asks you to do something in the page that `web_fetch` opened in a tab last, and waits | with `web_fetch`, in the chat panel, while the Web browser plugin is on |
 | `web_page_open`, `web_page_use` | open a page with its fields and buttons, and fill in and press there. You see before what would be sent | with `web_fetch`, in the chat panel, while the Web browser plugin is on |
 | `web_tabs_list`, `web_tab_read` | list the web pages you have open, and read one. Sites on your list of blocked sites are left out | with `web_fetch`, in the chat panel, while the Web browser plugin is on |
+| `web_tab_use` | uses one of them after your release on a card: opens its pages, and fills in and presses, on a foreign site after a card for each form ([ADR-0193](../../../../../09_architecture_decisions/0193-the-assistant-uses-a-tab-of-the-owners-only-after-his-release.md)) | with `web_tabs_list` |
 | `question` | puts a question to you as a card with answers to tick | in the chat panel |
 | `errand_write` | puts the result of an [errand](../../../../capabilities/errands.md) in place of its marker, once | only in the turn of an errand you started |
 | `file_report` | hands over a finished [report](#reports), which becomes a note where you say | in the chat panel with a vault, while Settings allow writing |

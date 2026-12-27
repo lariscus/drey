@@ -31,7 +31,7 @@ This page opens the block *Browser* of [Drey](../../../README.md#5-building-bloc
 |---|---|---|
 | Tab kind `browser` | Shell | Draw, restore and close browser tabs |
 | Command `browser.new`, File menu row, rail item | Owner | Open a new tab (`Mod+Shift+B`) |
-| `WebTabReader`, registered with `ctx.webTabs` | `PageReading` and `OwnTabs` of the core | Read a page in a tab of the Assistant's and work with its form; list and read the tabs the owner has open |
+| `WebTabReader`, registered with `ctx.webTabs` | `PageReading`, `OwnTabs` and `OwnTabsUse` of the core | Read a page in a tab of the Assistant's and work with its form; list and read the tabs the owner has open, and use one he released |
 
 **Uses**
 
@@ -238,6 +238,16 @@ If the page goes elsewhere, loads again, crashes or closes before the click, the
 
 **Held by:** `form-rule.spec.ts`, `page-use.spec.ts`, `using.spec.ts` beside them and in `page/`, `unasked-searches.spec.ts`, and `e2e/assistant-uses-page.spec.ts` with a page that changes its button, slides another one or a frame under the mouse and posts what looks like a search.
 
+##### INV-BROWSER-07 A tab of the owner's is used only while his release holds there
+
+**The rule:** The Assistant opens, fills in and presses in a tab of his only with a release for this chat, this tab and this origin, or for an app of his own on this computer. On a foreign site everything but a link that names no action is asked first. A step that leads to another origin is stopped before the request goes out, and ends the release. His own press, key or scroll pauses the work.
+
+**Why:** He is signed in there, so a press acts in his name, and a page can hold orders for the model.
+
+**How:** `TabReleases` in the core makes a release only from his answer to a card it issued. `OwnWorkTabs` compares its origin with the committed address before every step, and stops `will-navigate` and `will-redirect` to elsewhere as long as he did nothing in the page since the last step. `own-rule.ts` alone says what goes without a question. `OwnTabsUse` asks `SiteGate` before the card, after it and before the text goes on.
+
+**Held by:** `tab-releases.spec.ts`, `own-tabs-use.spec.ts`, `own-work.spec.ts`, `own-rule.spec.ts` and, in the real app, `e2e/assistant-uses-tab.spec.ts`.
+
 ##### INV-BROWSER-05 A blocked site is never read
 
 **The rule:** From a tab of the owner's a text goes on only if `SiteGate` let its address through before and after, and the text itself comes from that address. A site on his list, a list that cannot be used, an empty file and Drey's own pages are closed.
@@ -300,6 +310,8 @@ A crashed page process takes only the page with it. The tab says so and offers *
 **The Assistant fills in and presses only after a yes to the whole form, and searches alone if the owner switched that on.** He sees what would be sent before a letter reaches the page. The price is one question for each form. ([ADR-0189](../../../../09_architecture_decisions/0189-the-assistant-works-with-a-page-only-after-a-yes-to-what-it-would-send.md))
 
 **The Assistant reads the owner's own tabs without a question, except the sites on his list.** He asks and gets an answer. The price is that a site he forgot to enter can be read. ([ADR-0183](../../../../09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md))
+
+**The Assistant uses a tab of the owner's only after his release on a card.** It can go on where he is signed in, and try out his own apps. The price is a question before each form on a foreign site. ([ADR-0193](../../../../09_architecture_decisions/0193-the-assistant-uses-a-tab-of-the-owners-only-after-his-release.md))
 
 ## Risks and technical debt
 
