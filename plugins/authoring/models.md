@@ -96,6 +96,7 @@ ctx.guides.register({
 - Do not repeat what the description of a tool says. No guide is better than one that says nothing new.
 - It goes with your plugin. A second guide with a taken id is refused and logged.
 - A model call of your own gets the tool `guide_read` with `guides: true`. Put the list from `ctx.guides.list()` into its prompt, and only if `ctx.llm.toolSpecs` names the tool.
+- A plugin that runs a tool loop itself, without `ctx.llm`, offers `guideReadSpec()`, puts `guideBlock(ctx.guides.list())` into its prompt (both from `shared/guides`) and answers the call with `ctx.guides.read({ argsJson, vaultIds, signal })`.
 
 ## Skills
 

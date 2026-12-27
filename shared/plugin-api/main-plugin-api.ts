@@ -35,7 +35,7 @@ import type { CompanionLayersProvider } from './companion';
 import type { CommandRunner } from './command-runner';
 import type { ConversationToolProvider } from './conversation-tools';
 import type { DrawingsApi } from './drawings';
-import type { GuideEntry, PluginGuide } from './guides';
+import type { GuideCall, GuideEntry, PluginGuide } from './guides';
 import type { NoteFilingApi } from './note-filing';
 import type { PluginSkills } from './skills';
 import type { AskOptions, PickFileOptions } from './dialogs';
@@ -1284,10 +1284,13 @@ export interface MainPluginContext {
    * SDK 1.243 (ADR-0175): guides, the instructions a model reads when it needs them. `register` offers one of the
    * plugin's; it goes with the plugin, so a plugin that is off is not mentioned. `list` gives all guides there are now,
    * the base's first and the others by id, for the prompt of a call with `MainChatOptions.guides`.
+   * `read` (SDK 1.263) answers a call of `guide_read` in a tool loop the plugin runs itself, not through `ctx.llm`: the
+   * same text as in the Assistant's chat. What does not work is an answer that starts with `Error:`.
    */
   readonly guides: {
     register(guide: PluginGuide): Unsubscribe;
     list(): readonly GuideEntry[];
+    read(call: GuideCall): Promise<string>;
   };
 
   /** SDK 1.250 (ADR-0181): the owner's skills, as far as a model may have them. */

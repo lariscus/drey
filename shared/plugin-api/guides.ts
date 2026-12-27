@@ -33,6 +33,16 @@ export interface PluginGuide {
   text(request: GuideRequest): string | Promise<string>;
 }
 
+/** SDK 1.263: one call of `guide_read` in a tool loop a plugin runs itself. */
+export interface GuideCall {
+  /** The arguments as the model wrote them. */
+  readonly argsJson: string;
+  /** The vaults the conversation reaches. Empty: none. */
+  readonly vaultIds: readonly string[];
+  /** Cancels the reading; the promise then rejects. */
+  readonly signal?: AbortSignal;
+}
+
 /** A guide as the list shows it. */
 export interface GuideEntry {
   readonly id: string;
