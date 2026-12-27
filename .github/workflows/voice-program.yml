@@ -100,7 +100,14 @@ jobs:
           cp /d/q/LICENSE /d/out/LICENSE-qwentts.txt
           cp /d/q/ggml/LICENSE /d/out/LICENSE-ggml.txt
           sed -n '2,20p' /d/q/vendor/yyjson/yyjson.h > /d/out/LICENSE-yyjson.txt
-          cd /d/out && ls -l && sha256sum *
+          # The voice for everybody is part of the archive. Without it the archive is one to try, not one to release.
+          anna="$GITHUB_WORKSPACE/plugins/voice/native/anna.spk"
+          if [ -f "$anna" ]; then cp "$anna" /d/out/; else echo "::warning::anna.spk is missing: do not release this archive"; fi
+          cd /d/out
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -cf - * | gzip -n > /d/drey-voice-win-x64.tar.gz
+          mv /d/drey-voice-win-x64.tar.gz .
+          # What main/both/both-list.ts names: the size and the checksum of the archive and of each file in it.
+          ls -l && sha256sum *
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
