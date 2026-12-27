@@ -7,7 +7,8 @@ import { sha256 } from '../../../test-support/voice-hosts';
 import { localDescription } from './model-folder';
 import { unpackProgram } from './program-file';
 import { DESCRIPTIONS } from './voice-descriptions';
-import { installableOn, mayFetch, VOICE_LIST, type ListedProgram } from './voice-list';
+import { mayFetch } from '../../../shared/node/file-loader';
+import { installableOn, VOICE_LIST, type ListedProgram } from './voice-list';
 
 describe('the list', () => {
   const files = [VOICE_LIST.program.archive, ...VOICE_LIST.languages.de.files, ...VOICE_LIST.languages.en.files];

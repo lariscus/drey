@@ -43,7 +43,7 @@ describe('assistantVaultOptions', () => {
 describe('the query seams hold one provider', () => {
   const host = () => {
     const log = vi.fn();
-    const deps = { userRoot: 'unused', vaultManager: {}, getMainWindow: () => null, log } as unknown as PluginHostDeps;
+    const deps = { userRoot: 'unused', vaultManager: {}, getMainWindow: () => null, pluginsFor: () => ({}), log } as unknown as PluginHostDeps;
     return { host: new PluginHost(deps), log };
   };
 
@@ -75,7 +75,7 @@ describe('the query seams hold one provider', () => {
 
   it('starts a part of the base before the plugins, and lists it as none', async () => {
     const started = vi.fn();
-    const deps = { userRoot: 'unused', builtinRoot: 'unused', extraRoot: null, ownsUserData: false, appConfig: { get: () => ({ plugins: { disabled: [], enabled: [] } }) }, vaultManager: {}, getMainWindow: () => null, log: () => undefined, baseParts: [{ manifest: { id: 'search', name: 'Search', version: '1.0.0', apiVersion: 1 }, module: { activate: (ctx: { pluginId: string }) => started(ctx.pluginId) } }] };
+    const deps = { userRoot: 'unused', builtinRoot: 'unused', extraRoot: null, ownsUserData: false, appConfig: { get: () => ({ plugins: { disabled: [], enabled: [] } }) }, vaultManager: {}, getMainWindow: () => null, pluginsFor: () => ({}), log: () => undefined, baseParts: [{ manifest: { id: 'search', name: 'Search', version: '1.0.0', apiVersion: 1 }, module: { activate: (ctx: { pluginId: string }) => started(ctx.pluginId) } }] };
     const h = new PluginHost(deps as unknown as PluginHostDeps);
     await h.discoverAndActivate();
     expect(started).toHaveBeenCalledWith('search');
@@ -141,7 +141,7 @@ describe('the tools a plugin puts on the MCP server leave with it', () => {
         conversationTools: new ConversationTools(() => undefined),
         managedVaults: { clearPlugin },
         documentRoutes: { clearPlugin },
-        getMainWindow: () => null,
+        getMainWindow: () => null, pluginsFor: () => ({}),
         log: () => undefined,
       } as unknown as PluginHostDeps);
       await host.discoverAndActivate();

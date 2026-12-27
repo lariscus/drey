@@ -31,7 +31,7 @@ function hostOver(commentDocuments: PluginHostDeps['commentDocuments'], activate
     vaultManager: {},
     managedVaults: { clearPlugin: () => undefined },
     documentRoutes: { clearPlugin: () => undefined },
-    getMainWindow: () => null,
+    getMainWindow: () => null, pluginsFor: () => ({}),
     log: () => undefined,
   } as unknown as PluginHostDeps);
 }

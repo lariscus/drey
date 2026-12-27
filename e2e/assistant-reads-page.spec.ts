@@ -109,10 +109,12 @@ async function narrow(page: Page, app: ElectronApplication, says: string, name: 
   await pane.evaluate((one) => (one.style.maxWidth = '480px'));
   await expect(sign(page).locator('span')).toBeHidden();
   await expect(sign(page)).toHaveAttribute('title', says);
+  // The page follows its frame a moment later. Unless it is seen to be narrow, being wide says nothing: it may have to become
+  // narrow yet, and then its lines break elsewhere and a press misses its button.
+  await expect.poll(() => inTab<number>(app, 'innerWidth')).toBeLessThan(wide!);
   await shoot(app, name);
   await pane.evaluate((one) => (one.style.maxWidth = ''));
   await expect(sign(page).locator('span')).toBeVisible();
-  // The page follows its frame a moment later, and until then its lines break elsewhere: a press would miss its button.
   await expect.poll(() => inTab(app, 'innerWidth')).toBe(wide);
 }
 

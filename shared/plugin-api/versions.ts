@@ -132,6 +132,8 @@
  * 1.261: `ToolSpec.again`: the same call brings a tool's answer again and does nothing else, so a line may stand in place of an old answer once a long conversation fills the model's window; `later`: only in a later answer.
  * 1.262: `api.drafts`: text typed into something of a plugin's and not saved is kept over a quit, a reload and a workspace switch, and nothing is asked.
  * 1.263 (ADR-0175): `ctx.guides.read` answers a call of `guide_read` in a tool loop the plugin runs itself.
+ * 1.264 (ADR-0197): `ctx.plugins` hands Drey a plugin package to install, which Drey asks the user about, and says
+ * what is installed and whether a restart waits.
  * 1.265: `ctx.vault.confirmWrite` takes a `signal` that takes the question back, and rejects when the user was not asked or gave no answer.
  */
 export const PLUGIN_API_VERSION = { major: 1, minor: 265 } as const;

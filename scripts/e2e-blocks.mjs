@@ -90,6 +90,7 @@ export const E2E_BLOCKS = {
   'menu-and-dock.spec.ts': ['base', 'plugin:backlinks'],
   'mermaid.spec.ts': ['base'],
   'missing-folder.spec.ts': ['base'],
+  'new-plugin.spec.ts': ['base'],
   'open-replaces.spec.ts': ['base'],
   'outcome-inks.spec.ts': ['plugin:assistant', 'base'],
   'pane-dock.spec.ts': ['base', 'plugin:assistant'],

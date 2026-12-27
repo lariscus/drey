@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { tarEntries } from '../tar-entries.mjs';
 
 /** Everything a kit may hold. A file elsewhere is there by mistake. */
-const PLACES = /^(?:README\.md|use-drey\.mjs|LICENSE|packages\/drey-[\w.-]+\.tgz|docs\/(?:authoring\/)?[\w-]+\.md|example\/.+|app\/(?:package\.json|LICENSE|THIRD-PARTY-NOTICES\.md|(?:dist|dist-electron|node_modules|build)\/.+))$/;
+const PLACES = /^(?:README\.md|use-drey\.mjs|LICENSE|packages\/drey-[\w.-]+\.tgz|docs\/(?:authoring\/)?[\w-]+\.md|(?:example|starter)\/.+|app\/(?:package\.json|LICENSE|THIRD-PARTY-NOTICES\.md|(?:dist|dist-electron|node_modules|build)\/.+))$/;
 const PACKAGE_PLACES = /^package\/(?:package\.json|LICENSE|dist\/.+|[\w./-]+\.(?:css|md|mjs|json))$/;
 /** Even there: Crew's code and texts, papers for the people and agents who work on Drey, specs. */
 const NEVER = /(?:^|\/)(?:plugins\/tickets|packages\/tickets-engine|mission-control|specs|\.claude|\.git|\.env[^/]*|roadmap[^/]*|CLAUDE\.md|AGENTS\.md)(?:\/|$)|\/dist-electron\/.*\.spec\.js$/i;
@@ -16,12 +16,12 @@ export function spellings(folder) {
   return [...new Set([windows, windows.replaceAll('\\', '/'), windows.replaceAll('\\', '\\\\')])].map((text) => text.toLowerCase());
 }
 
-/** The one file for agents that is for whoever begins with the example. */
-const FOR_THE_READER = 'example/AGENTS.md';
+/** The files for agents that are for whoever begins a plugin. */
+const FOR_THE_READER = ['example/AGENTS.md', 'starter/AGENTS.md'];
 
 /** The problems of one file, in words. */
 export function problemsOf(name, data, machinePaths, places = PLACES) {
-  const problems = !places.test(name) || (NEVER.test(name) && name !== FOR_THE_READER) ? [`${name} does not belong into a kit`] : [];
+  const problems = !places.test(name) || (NEVER.test(name) && !FOR_THE_READER.includes(name)) ? [`${name} does not belong into a kit`] : [];
   const text = data.toString('latin1').toLowerCase();
   const found = machinePaths.find((folder) => text.includes(folder));
   return found === undefined ? problems : [...problems, `${name} names a folder of this machine: ${found}`];

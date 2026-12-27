@@ -2,20 +2,20 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cutAfter, reset, sendTo, serve, sha256, VoiceHosts, type Mishap } from '../../../test-support/voice-hosts';
-import { FileLoader } from './file-loader';
-import { mayFetch, VOICE_LIST, type ListedFile } from './voice-list';
+import { cutAfter, reset, sendTo, serve, sha256, VoiceHosts, type Mishap } from '../../test-support/voice-hosts';
+import { FileLoader, mayFetch, type ListedFile } from './file-loader';
 
 const DATA = Buffer.from(Array.from({ length: 200_000 }, (_one, at) => (at * 7) % 251));
+const HOSTS = ['github.com', 'release-assets.githubusercontent.com', 'huggingface.co', '.cdn.hf.co'];
 const URL_ = 'https://huggingface.co/a/model.safetensors';
-const FILE: ListedFile = { name: 'model.safetensors', kind: 'model', url: URL_, bytes: DATA.length, sha256: sha256(DATA) };
+const FILE: ListedFile = { url: URL_, bytes: DATA.length, sha256: sha256(DATA) };
 
 let hosts: VoiceHosts;
 let root: string;
 let part: string;
 
 const load = (file: ListedFile = FILE, signal = new AbortController().signal, heard: (bytes: number) => void = () => undefined): Promise<void> =>
-  new FileLoader(hosts.ask, VOICE_LIST.hosts, { again: [1, 2], silence: 400 }).load(file, part, heard, signal);
+  new FileLoader(hosts.ask, HOSTS, { again: [1, 2], silence: 400 }).load(file, part, heard, signal);
 const kept = (): Promise<number | null> => stat(part).then(({ size }) => size, () => null);
 const ranges = (): (string | undefined)[] => hosts.asked.map(({ headers }) => headers.range);
 
@@ -148,7 +148,7 @@ describe('where a file may come from', () => {
   });
 
   it('is only https at the hosts of the list', () => {
-    const may = (address: string): boolean => mayFetch(address, VOICE_LIST.hosts);
+    const may = (address: string): boolean => mayFetch(address, HOSTS);
     expect(['https://eu.aws.cdn.hf.co/x', 'https://release-assets.githubusercontent.com/x'].every(may)).toBe(true);
     expect(['https://cdn.hf.co.example.com/', 'https://me@github.com/', 'https://github.com:8443/', 'https://api.github.com/', 'nonsense'].some(may)).toBe(false);
   });

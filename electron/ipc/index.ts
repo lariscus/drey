@@ -21,6 +21,8 @@ import { McpHttpTransport } from '../mcp';
 import { McpClientManager } from '../mcp-client';
 import { NoteManager } from '../note-manager';
 import { PluginHost, PluginInstaller } from '../plugin-host';
+import type { PluginProjects } from '../plugin-projects';
+import { registerPluginProjectHandlers } from './plugin-project-handlers';
 import { SessionBackupStore } from '../session';
 import { SpellcheckService } from '../spellcheck';
 import type { PagePermissions } from '../page-permissions';
@@ -72,7 +74,8 @@ export interface IpcHandlerDeps extends Pick<TopicHandlerDeps, 'topicPages' | 'd
   /** What the pages may ask of Chromium: dictating opens the microphone for a while. */
   pagePermissions: PagePermissions;
   /** Quits through the exit prompt and runs the step once the window is closed. */
-  quitThen: (step: () => void) => void;
+  /** Starts Drey again, through the ordinary quit with its questions. */
+  restart: () => void;
   sessionBackups: SessionBackupStore;
   noteHistory: NoteHistoryStore;
   /** What requests changed in the notes, until Done or Undo. */
@@ -123,11 +126,12 @@ export interface IpcHandlerDeps extends Pick<TopicHandlerDeps, 'topicPages' | 'd
   announceVaultChange: (changes: ExternalVaultChanges) => void;
   pluginHost: PluginHost;
   pluginInstaller: PluginInstaller;
+  pluginProjects: PluginProjects;
   updateService: UpdateService;
 }
 
 export function registerIpcHandlers(deps: IpcHandlerDeps): void {
-  registerAppHandlers(deps.getMainWindow, deps.quitThen);
+  registerAppHandlers(deps.getMainWindow, deps.restart);
   registerExportHandlers(deps.getMainWindow, deps.vaultManager);
   registerSessionHandlers(deps);
   registerVaultHandlers(deps);
@@ -156,6 +160,8 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   registerChangeStepsHandlers(deps);
   registerSkillsHandlers(deps);
   registerPluginHandlers(deps);
+  registerPluginProjectHandlers(deps);
   registerUpdateHandlers(deps);
 }
+export { restartThrough } from './app-handlers';
 export { liveActionOf, registerLiveHandlers } from './live-handlers';

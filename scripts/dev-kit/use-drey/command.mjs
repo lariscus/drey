@@ -3,14 +3,21 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { Refusal, openKit } from './kit.mjs';
 import { folderOf, kitsFolder, storeKit } from './kit-store.mjs';
+import { writeProject } from './new-project.mjs';
 import { copyDocs, linkKit, readPin, removeLinkAsDrey, stillNeeded, writePin } from './project.mjs';
 
 export const USAGE = `use:drey                 links the Drey that drey-version.json names, when this machine has it
 use:drey <kit>           takes that Drey from a kit (a folder or the .tgz)
-use:drey <kit> --take    takes whatever Drey the kit holds and writes it into drey-version.json`;
+use:drey <kit> --take    takes whatever Drey the kit holds and writes it into drey-version.json
+use:drey <kit> --new <folder> --id <id> --name <name>
+                         writes the start of a plugin into a new folder`;
+
+/** As `PLUGIN_ID_PATTERN` of the SDK. */
+const PLUGIN_ID = /^[a-z][a-z0-9-]{1,63}$/;
 
 /** Runs the command for `project` and returns the lines to print. Throws a `Refusal` when it changed nothing. */
 export function useDrey({ project, args, kits = kitsFolder(), platform = `${process.platform}-${process.arch}` }) {
+  if (args.includes('--new')) return newProject(project, args);
   const unknown = args.filter((arg) => arg.startsWith('--') && arg !== '--take');
   const [from, ...more] = args.filter((arg) => !arg.startsWith('--'));
   if (unknown.length > 0 || more.length > 0) throw new Refusal(`I do not know ${[...unknown, ...more].join(' ')}.\n${USAGE}`);
@@ -24,6 +31,13 @@ export function useDrey({ project, args, kits = kitsFolder(), platform = `${proc
   if (kit.pin !== wanted) writePin(project, kit.pin);
   const lines = report(kit, wanted, stillNeeded(project, needs, kit.manifest.electron));
   return removed ? [...lines, 'The link .drey to a kit is removed. In .gitignore, name .drey-kit instead of .drey: .drey is where a workspace keeps its files.'] : lines;
+}
+
+function newProject(project, [from, ...rest]) {
+  const wanted = Object.fromEntries(['--new', '--id', '--name'].map((flag) => [flag.slice(2), rest[rest.indexOf(flag) + 1]]));
+  const known = rest.length === 6 && ['--new', '--id', '--name'].every((flag) => rest.indexOf(flag) % 2 === 0);
+  if (!known || !PLUGIN_ID.test(wanted.id)) throw new Refusal(`A new plugin needs a kit, a folder, an id of small letters, digits and hyphens, and a name.\n${USAGE}`);
+  return writeProject(openKit(path.resolve(project, from)), path.resolve(project, wanted.new), wanted);
 }
 
 /** The kit's one list of what a plugin's project installs from npm. */

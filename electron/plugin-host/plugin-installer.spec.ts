@@ -8,12 +8,13 @@ import { PluginInstaller } from './plugin-installer';
 import { readPluginCatalog, TextAreas } from './plugin-catalog';
 
 vi.mock('electron', () => ({
-  dialog: {},
+  dialog: { showOpenDialog: () => Promise.resolve({ canceled: false, filePaths: [picked] }) },
   shell: { trashItem: () => Promise.reject(new Error('no recycle bin')) },
   BrowserWindow: { getAllWindows: () => [] },
 }));
 
 let tmp = '';
+let picked = '';
 let userRoot = '';
 let log: string[] = [];
 
@@ -48,7 +49,31 @@ afterEach(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
+describe('PluginInstaller for the window', () => {
+  it('installs only the package the user picked, once for each pick', async () => {
+    const [mine, other] = ['mine.zip', 'other.zip'].map((name) => writePluginZip(path.join(tmp, name), { 'plugin.json': JSON.stringify(MANIFEST), 'main/index.js': '', 'renderer/index.js': '' }));
+    const one = installer();
+    await expect(one.installPicked(mine!)).rejects.toThrow('did not pick');
+    picked = mine!;
+    expect(await one.pickArchive()).toBe(mine);
+    await expect(one.installPicked(other!)).rejects.toThrow('did not pick');
+    await expect(one.installPicked(mine!)).resolves.toMatchObject({ status: 'installed' });
+    await expect(one.installPicked(mine!)).rejects.toThrow('did not pick');
+  });
+});
+
 describe('PluginInstaller.install', () => {
+  it('makes one change at a time, whoever asks for it', async () => {
+    const files = { 'plugin.json': JSON.stringify(MANIFEST), 'main/index.js': '', 'renderer/index.js': '' };
+    const many = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`renderer/${i}.js`, 'x']));
+    const [first, second] = [writePluginZip(path.join(tmp, 'a.zip'), { ...files, ...many }), writePluginZip(path.join(tmp, 'b.zip'), { ...files, 'main/new.js': '' })];
+    const one = installer();
+    const answers = await Promise.all([one.install(first), one.install(second), one.install(first), one.install(second)]);
+    expect(answers.map(({ status }) => status)).toEqual(Array(4).fill('installed'));
+    const [again, removed] = await Promise.all([one.put((await one.read(first)) as never), one.uninstall('packed')]);
+    expect([again.status, removed.status, fs.existsSync(path.join(userRoot, 'packed'))]).toEqual(['installed', 'removed', false]);
+  });
+
   it('installs a package and strips Node module-type markers next to the code', async () => {
     const zipPath = writeZip({
       'plugin.json': JSON.stringify(MANIFEST),

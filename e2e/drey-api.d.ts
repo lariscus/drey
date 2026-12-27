@@ -56,6 +56,7 @@ interface DreyApiForE2E {
   addSpellWord(word: string, target: 'language' | 'personal', language?: string): Promise<{
     spellcheck: E2eSpellcheckConfig;
   }>;
+  pickPluginPackage(): Promise<string | null>;
   installPluginPackage(zipPath: string): Promise<Record<string, unknown>>;
   uninstallPlugin(pluginId: string): Promise<Record<string, unknown>>;
   listPlugins(): Promise<

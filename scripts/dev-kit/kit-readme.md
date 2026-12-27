@@ -9,6 +9,7 @@ One fixed Drey for a plugin that lives in a repository of its own: the types and
 | `packages/` | npm packages, see below |
 | `app/` | a built Drey that runs unpacked, without Crew and without the draw.io editor |
 | `docs/` | the guide for plugin authors: start with `TUTORIAL.md`, look things up in `AUTHORING.md` |
+| `starter/` | a plugin that loads and does nothing, what `--new` begins with |
 | `example/` | a small plugin (the web links of the open note) with an `AGENTS.md` for coding agents, a type check, lint, unit specs and one Playwright spec. Copy it to begin, as `docs/TUTORIAL.md` shows |
 
 | Package | For |
@@ -26,7 +27,9 @@ Where the guide names a file in `shared/plugin-api/`, that is `@drey/plugin-sdk`
 
 ## Take a Drey
 
-You need Node 24. In your repository:
+A new plugin: *File → New plugin…* in Drey makes the project and its workspace. In a terminal, `node use-drey.mjs <kit> --new <folder> --id <id> --name <name>` writes the project; then `npm ci` and `npm run use:drey -- <kit> --take` in it.
+
+In a repository you have, you need Node 24:
 
 1. Copy `use-drey.mjs` to `tools/` and add the script `"use:drey": "node tools/use-drey.mjs"`.
 2. Add `node_modules/` and `.drey-kit` to `.gitignore` (the example's has both).

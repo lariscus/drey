@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fakeRecognition, PROGRAM } from '../../../../test-support/recognition-files';
 import { VoiceHosts } from '../../../../test-support/voice-hosts';
-import { FileLoader } from '../file-loader';
+import { FileLoader } from '../../../../shared/node/file-loader';
 import { unpack } from '../unpack/unpack';
 import { Recognition, type RecognitionDeps } from './recognition';
 import type { RecognitionList } from './recognition-list';

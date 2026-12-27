@@ -42,7 +42,7 @@ describe('a clicked notification of Drey Service', () => {
       vaultManager: {},
       managedVaults: { clearPlugin: () => undefined },
       documentRoutes: { clearPlugin: () => undefined },
-      getMainWindow: () => null,
+      getMainWindow: () => null, pluginsFor: () => ({}),
       log,
     } as unknown as PluginHostDeps);
   }

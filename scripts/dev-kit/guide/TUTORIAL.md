@@ -19,7 +19,8 @@ folder with a manifest and up to two programs:
 
 ## Step 1: the folder
 
-You need Node 24. Copy the content of the kit's `example/` into a new folder, and the kit's `use-drey.mjs` into its
+*File → New plugin…* in Drey makes a project with an empty plugin and does all of this step. By hand, to start from the example,
+you need Node 24: copy the content of the kit's `example/` into a new folder, and the kit's `use-drey.mjs` into its
 `tools/`. Then:
 
 ```

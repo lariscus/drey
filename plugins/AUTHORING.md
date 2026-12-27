@@ -16,6 +16,7 @@ Look up one thing and read only that section. If you have never written a plugin
 | add a settings page or card | [authoring/settings.md](authoring/settings.md) |
 | read or change documents, add a tab kind or a file opener, extend the editor, claim files, use links and comments, take notes about an element of a web page | [authoring/documents.md](authoring/documents.md) |
 | know which folders and notes your plugin sees, *Private* ones included | [authoring/main.md](authoring/main.md#which-notes-a-plugin-sees) |
+| install a plugin your plugin made, go on from a project of *New plugin…* | [authoring/main.md](authoring/main.md#installing-a-plugin) |
 | work in the main process: vault files, an index, search, tasks, quitting, commands in the terminal | [authoring/main.md](authoring/main.md) |
 | let work go on after Drey has closed, in Drey's background service | [authoring/main.md](authoring/main.md#work-that-outlives-the-window) |
 | call a model, offer it tools, respect *Private* folders | [authoring/models.md](authoring/models.md) |

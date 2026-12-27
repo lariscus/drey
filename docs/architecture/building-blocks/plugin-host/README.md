@@ -14,7 +14,8 @@ This page opens the block *Plugin host* of [Drey](../../README.md#5-building-blo
 - activating the two parts of a plugin and setting aside a plugin that fails,
 - building the interface that each plugin gets, and remembering what it registered,
 - the two fixed channels between the two parts of a plugin,
-- installing and removing plugin packages.
+- installing and removing plugin packages, also one a plugin hands over,
+- making the project a new plugin is written in.
 
 **It is not responsible for**
 
@@ -38,6 +39,8 @@ A plugin lives in up to two **parts**: one in the main process and one in the wi
 | Save and change notices | Vault layer | Plugins react to a saved note or a changed vault |
 | Providers for search, tasks and drawings | Vault toolset, MCP server, Shell | Ask a plugin without knowing it |
 | Plugin list and packages | Shell settings page | Show state, install, remove |
+| `ctx.plugins` | Main part of each plugin | Have a package installed after the owner's yes, see what is installed, restart Drey |
+| *New plugin…* | Shell, for its dialog | Say what a name would become, make the project, tell how far it is, stop |
 
 **Uses**
 
@@ -51,6 +54,7 @@ A plugin lives in up to two **parts**: one in the main process and one in the wi
 | `GuideRegistry` | Keep the guides of the plugins (`ctx.guides`) and read one, inside a model call or for a tool loop a plugin runs itself |
 | Conversation core | Responders, tool groups, chat notes |
 | `DreyService`, Drey's side of [Drey Service](../drey-service/README.md) | A plugin's part in the background process (`ctx.service`). The part leaves with the plugin |
+| `WorkspaceManager` of the vault layer | Make the workspace a new plugin's project lies in |
 | [Shell](../shell/README.md) | The registries of panels, commands, settings pages and views |
 
 ## Building block view
@@ -89,11 +93,19 @@ In a packaged Drey a notice at the start names the development folder and the sh
 
 ### `PluginInstaller`: packages
 
-`PluginInstaller` takes a zip package that the owner picked, checks it by the rules of `discoverPlugins` and refuses paths that would leave the plugin folder. It unpacks into a staging folder, checks the texts there against the plugins on the disk (`textRefusal`) and then exchanges the folders. An update keeps everything in the folder that is not part of the old package: the settings, the copies of damaged or unread ones, and what the plugin wrote (`carryOver`). A list of the package's files, which the installer leaves in the folder, tells the two apart. An update stops if one of these files cannot be read.
+`PluginInstaller` takes a zip package that the owner picked or that `AskedInstalls` hands it, and checks it by the rules of `discoverPlugins`. It refuses a path that would leave the plugin folder, a name with a colon, with which Windows writes into a hidden part of another file, and two entries that are one file, because one of them would be judged and the other installed. It stops unpacking at a size limit. It unpacks into a staging folder, checks the texts there against the plugins on the disk (`textRefusal`) and then exchanges the folders. An update keeps everything in the folder that is not part of the old package: the settings, the copies of damaged or unread ones, and what the plugin wrote (`carryOver`). A list of the package's files, which the installer leaves in the folder, tells the two apart. An update stops if one of these files cannot be read.
 
 The exchange (`exchange`) renames the old folder aside, copies once more what the running plugin saved meanwhile, puts the new one in its place and only then removes the old one. While a program runs from the folder it cannot be renamed; the install then stops, says so and changes nothing. A step that fails is undone. What a crash cut off is finished or undone at the next start, before plugins are looked for (`settleExchanges`), so the settings are never without a whole copy. A second Drey on the same user data leaves that to the first (`ownsUserData`).
 
-The installer refuses the id of a shipped plugin, also while a folder for development stands in for it. Removing renames the folder out of the way first, so it fails as a whole or not at all, and then moves it to the recycle bin where possible. Both take effect at the next start.
+The installer refuses the id of a shipped plugin, also while a folder for development stands in for it. Removing renames the folder out of the way first, so it fails as a whole or not at all, and then moves it to the recycle bin where possible. Both take effect at the next start. The installer makes one change at a time, whoever asks for it. The window, where the window part of any plugin runs too, can have it install only the file that the owner picked in the dialog of the system, once for each pick.
+
+### `AskedInstalls`: a plugin hands over a package
+
+`AskedInstalls` is behind `ctx.plugins`. A plugin names a package, for example one it had a model write. `AskedInstalls` has `PluginInstaller` read it, then asks the owner in a dialog of the system, which no page and no window part can press: what the package is, its version, its id, which no other plugin can have, who wants it and what it replaces. What was read before the question is what is installed, whatever happens to the file meanwhile. Questions come one at a time. The plugin hears the outcome, and can ask which version of a plugin is installed and whether a restart is waiting. Its call for a restart takes the same way as the one of the settings.
+
+### `PluginProjects`: the project of a new plugin
+
+`PluginProjects` makes what *File → New plugin…* promises: a workspace with a project that builds. The project comes from the dev kit, which lies in the package of Drey (`KitArchive`), so it fits the running version. A Node that is missing is fetched by `NodeStore` with the loader of `shared/node/file-loader.ts`, which takes only listed files and checks each; the packages come through npm by the kit's lock file. `ProjectMaker` does all of it in a folder beside its place and moves it when it is whole, without replacing anything that is there by then. A stop or an error leaves nothing. What a crash left is cleared at the next start: only folders with the name Drey gives them, and no links. The workspace is made last, by the same call as any other; if that fails, the project goes too. A file in it, `.drey/plugin-project.json`, names the project's folder and commands. A plugin finds it there when it hears of the new workspace (`ctx.vault.onNewWorkspaceFolder`), so the host needs to know no plugin that goes on from there.
 
 ### `PluginHost`: plugins in the main process
 
@@ -198,6 +210,7 @@ A plugin may say that something of its own runs or waits in a workspace (`ui.rep
 | Registrations of each plugin, with their removal calls | Memory, both processes | Until the plugin is switched off, fails or Drey ends |
 | Settings of a plugin | A file per plugin in the user data folder | A missing file reads as empty. A damaged one is set aside first, as `config.json.corrupt-` and the time. One that another program holds stays as it is: it reads as empty for now, and nothing is saved while that lasts. The owner is told |
 | Installed plugin packages | The user data folder | Lost ones must be installed again; shipped ones are unaffected |
+| What was fetched for building plugins | The computer's folder of Drey, not the roaming one | Fetched again at the next new plugin |
 | Which plugins are off, or on against their default | The application settings | If lost, each plugin follows its default |
 
 ### Rules
@@ -218,7 +231,9 @@ A plugin may say that something of its own runs or waits in a workspace (`ui.rep
 | Do not write over a settings file of a plugin that could not be read, unless a copy exists. | The plugin would replace good settings with defaults. | `plugin-config-store.spec.ts` |
 | The terminal plugin alone may register a command runner. | It owns the shells. | `command-runner-slot.spec.ts` |
 | One provider answers search, and one answers tasks. | Two answers would contradict each other. | `plugin-host.spec.ts` |
-| An entry path or a package path does not leave the plugin folder. | A package must not write elsewhere. | `plugin-discovery.spec.ts` for entry paths, `e2e/plugins.spec.ts` for package paths |
+| What Drey's question names is what is installed, and no plugin can answer it. | The package may come from code a model wrote. | `asked-installs.spec.ts` for the package, `plugin-installer.spec.ts` for the file picked in the settings; for the answer *nothing* but the form of the dialog |
+| A project that is not finished leaves nothing. | A half made workspace looks like a whole one. | `plugin-projects.process.spec.ts` |
+| An entry path or a package path does not leave the plugin folder. | A package must not write elsewhere. | `plugin-discovery.spec.ts` for entry paths, `plugin-package.spec.ts` for package paths |
 
 ## Architecture decisions
 
@@ -231,6 +246,10 @@ A plugin may say that something of its own runs or waits in a workspace (`ui.rep
 **Window parts are activated before the first screen.** Stored layouts and tabs name what plugins register, so the registries have to be complete first. The price is that each plugin's start delays the window. ([ADR-0044](../../../09_architecture_decisions/0044-runtime-plugin-system.md), [ADR-0061](../../../09_architecture_decisions/0061-window-first-startup.md))
 
 **Installing, removing and switching on need a restart.** Discovery and activation run once at start, and a live round would touch each registry for a rare action. Switching off takes the window part away at once, while the main part runs until the next start. ([ADR-0044](../../../09_architecture_decisions/0044-runtime-plugin-system.md))
+
+**A plugin may ask for an installation, and only the owner says yes.** A plugin that writes plugins would else send him to look for a file at each try. The price is a question that names a package but cannot say what its code does. ([ADR-0197](../../../09_architecture_decisions/0197-drey-makes-a-plugin-project-and-a-plugin-may-ask-for-an-installation.md))
+
+**The dev kit is part of the package.** A development version and a version of the owner's own have no release to fetch it from. The price is about 26 MB more in the installer. ([ADR-0197](../../../09_architecture_decisions/0197-drey-makes-a-plugin-project-and-a-plugin-may-ask-for-an-installation.md))
 
 ## Risks and technical debt
 

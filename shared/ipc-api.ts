@@ -50,6 +50,7 @@ import type { ConversationIpc } from './ipc/conversation';
 import type { ChangeStepsIpc } from './ipc/change-steps';
 import type { SkillsIpc } from './ipc/skills';
 import type { NotesIpc } from './ipc/notes';
+import type { PluginProjectsIpc } from './ipc/plugin-projects';
 import type { PluginsIpc } from './ipc/plugins';
 import type { ReviewIpc } from './ipc/review';
 import type { PlantUmlIpc } from './ipc/plantuml';
@@ -74,6 +75,7 @@ export type * from './ipc/spelling';
 export type * from './ipc/plantuml';
 export type * from './ipc/mcp';
 export type * from './ipc/plugins';
+export type * from './ipc/plugin-projects';
 export type * from './ipc/updates';
 export type * from './ipc/review';
 export type * from './ipc/workspace';
@@ -108,6 +110,7 @@ export interface DreyApi
     PlantUmlIpc,
     McpIpc,
     PluginsIpc,
+    PluginProjectsIpc,
     UpdatesIpc,
     ReviewIpc,
     WorkspaceIpc,

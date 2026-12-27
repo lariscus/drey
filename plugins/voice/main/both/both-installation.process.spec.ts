@@ -6,7 +6,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BothComputer, card, type BothComputerSetUp } from '../../../../test-support/both-computer';
 import { cutAfter, reset, VoiceHosts } from '../../../../test-support/voice-hosts';
-import { mayFetch } from '../voice-list';
+import { mayFetch } from '../../../../shared/node/file-loader';
 import { ANNA, BOTH_LIST, LICENCES, offers, PROGRAM } from './both-list';
 
 let root: string;

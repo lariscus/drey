@@ -62,7 +62,7 @@ describe('the life of a main part', () => {
       vaultManager: {},
       managedVaults: { clearPlugin, mark: marked },
       documentRoutes: { clearPlugin, set: () => undefined, clearRoute: () => undefined },
-      getMainWindow: () => null,
+      getMainWindow: () => null, pluginsFor: () => ({}),
       log,
       limits,
       ...(more.guides === undefined ? {} : { guides: more.guides }),

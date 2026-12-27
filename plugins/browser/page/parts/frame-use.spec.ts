@@ -54,6 +54,16 @@ it('tells of a press in a frame that takes no focus, and not of the same one aga
   expect(said).toEqual(['press']);
 });
 
+it('says nothing of letters that come into a field of the page: the browser counts them as a press', async () => {
+  waits();
+  comes('beforeinput');
+  activation.isActive = true;
+  await vi.advanceTimersByTimeAsync(5000);
+  activation.isActive = false;
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(said).toEqual([]);
+});
+
 it('says nothing of a press in the page itself, but of one in a frame soon after it', async () => {
   waits();
   comes('mousedown');

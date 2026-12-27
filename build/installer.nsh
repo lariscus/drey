@@ -28,8 +28,9 @@
 ; installed for all users the entries of the others stay behind.
 ;
 ; The same goes for the speech program and the voices that Drey fetched on the
-; user's word (plugins/voice/main/voice-places.ts names the folder): several
-; hundred MB that nothing but Drey uses.
+; user's word (plugins/voice/main/voice-places.ts names the folder), several
+; hundred MB that nothing but Drey uses, and for the Node that New plugin...
+; fetched (electron/plugin-projects/).
 
 ; electron-builder leaves these two out once `customCheckAppRunning` exists,
 ; and its own check needs them.
@@ -77,11 +78,13 @@ Var pid
 ; By `rd` and not by `RMDir /r`, which goes into a linked folder and empties
 ; it: `rd` takes the link alone. The command reads the path from the
 ; environment itself, so no character of it means anything to the command.
-!macro dreyRemoveVoice
+!macro dreyRemoveFetched
   Push $0
   ReadEnvStr $0 LOCALAPPDATA
   ${if} $0 != ""
     nsExec::Exec '"$SYSDIR\cmd.exe" /d /v:off /c rd /s /q "%LOCALAPPDATA%\Drey\voice"'
+    Pop $0
+    nsExec::Exec '"$SYSDIR\cmd.exe" /d /v:off /c rd /s /q "%LOCALAPPDATA%\Drey\plugin-tools"'
     Pop $0
     ReadEnvStr $0 LOCALAPPDATA
     RMDir "$0\Drey"
@@ -99,6 +102,6 @@ Var pid
     Delete "$0\Microsoft\Windows\Start Menu\Programs\Drey Service.lnk"
     Delete "$0\Microsoft\Windows\Start Menu\Programs\Drey, last version that worked.lnk"
     Pop $0
-    !insertmacro dreyRemoveVoice
+    !insertmacro dreyRemoveFetched
   ${endIf}
 !macroend

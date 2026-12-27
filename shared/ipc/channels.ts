@@ -272,6 +272,11 @@ export const IPC_CHANNELS = {
   pluginPickPackage: 'plugin:pick-package',
   pluginInstallPackage: 'plugin:install-package',
   pluginUninstall: 'plugin:uninstall',
+  pluginChangePending: 'plugin:change-pending',
+  newPluginLook: 'new-plugin:look',
+  newPluginCreate: 'new-plugin:create',
+  newPluginStop: 'new-plugin:stop',
+  newPluginProgress: 'new-plugin:progress',
   appRelaunch: 'app:relaunch',
   // The Files panel's copy as a file list on the system clipboard (req-765).
   clipboardCopyEntries: 'clipboard:copy-entries',

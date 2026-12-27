@@ -135,6 +135,8 @@ export interface PluginHostDeps {
   readonly extraRoot: string | null;
   /** Whether this is the only Drey on the user data. Another one may be in the middle of an install, so only this one tidies up after installs. */
   readonly ownsUserData: boolean;
+  /** `ctx.plugins` of the plugin with this name (SDK 1.264). */
+  readonly pluginsFor: (askedBy: string) => MainPluginContext['plugins'];
   readonly getMainWindow: () => BrowserWindow | null;
   readonly vaultManager: VaultManager;
   readonly appConfig: AppConfigStore;
@@ -1059,6 +1061,7 @@ export class PluginHost {
     return {
       pluginId: id,
       manifest: plugin.discovered.manifest,
+      plugins: this.deps.pluginsFor(plugin.discovered.manifest.name),
       app: this.buildAppContext(plugin, track),
       vault: this.buildVault(plugin, track),
       appConfig: {

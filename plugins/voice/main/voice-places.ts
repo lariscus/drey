@@ -3,19 +3,14 @@
  * language counts as installed when its folder has its final name; it is filled under another one.
  */
 import { mkdir, open, readdir, rm, rmdir } from 'node:fs/promises';
-import * as os from 'node:os';
 import path from 'node:path';
 import { isEntryInUseError, renameWithRetry, retryWhileHeld } from '../../../shared/node/held-files';
+import { machineFolder } from '../../../shared/node/machine-folder';
 import type { SpokenLanguage } from '../shared/spoken-words';
 import { LANGUAGES } from '../shared/voice-setup';
 import type { ListedFile, VoiceList } from './voice-list';
 
-/** `build/installer.nsh` names the Windows folder too, to remove it with Drey. */
-export function voiceRoot(env: NodeJS.ProcessEnv, platform: string = process.platform, home: string = os.homedir()): string {
-  return platform === 'win32'
-    ? path.join(env['LOCALAPPDATA'] || path.join(home, 'AppData', 'Local'), 'Drey', 'voice')
-    : path.join(env['XDG_DATA_HOME'] || path.join(home, '.local', 'share'), 'drey', 'voice');
-}
+export const voiceRoot = (env: NodeJS.ProcessEnv, platform?: string, home?: string): string => path.join(machineFolder(env, platform, home), 'voice');
 
 export const drop = (folder: string): Promise<void> => rm(folder, { recursive: true, force: true, maxRetries: 5 });
 /** Where a folder is filled. */

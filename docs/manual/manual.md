@@ -83,7 +83,8 @@ cursor under the time: you can write at once, and `Ctrl+S` saves.
 
 As long as there is no workspace, everything that needs one, such as `Ctrl+N`
 or a click on a day, opens the same dialog. Later you make more workspaces with
-*File → New workspace…*.
+*File → New workspace…*. For a plugin of your own there is
+[*New plugin…*](#a-plugin-of-your-own).
 
 The folder may lie on OneDrive or another synchronized drive. There is no
 database and no import: every note is a Markdown file that any other editor can
@@ -1948,7 +1949,30 @@ asks you to restart. If a plugin could not be loaded, its row says why.
 *Install…* adds a plugin from a file. A plugin is a program that runs with your
 rights: install only what you trust.
 
+A plugin can hand Drey another plugin to install. Drey then asks you, names the
+plugin, its version and the one it replaces, and installs it only on *Install*.
+The settings and data of the plugin stay. It runs after a restart.
+
 Below the list are the settings of *Architecture*, *Diagrams*, *Git* and *Tasks*.
+
+### A plugin of your own
+
+*File → New plugin…* makes a workspace with the project of a new plugin. Enter a
+name and choose **Create plugin**. The line above the buttons says what is
+missing and how large it is: the build tools are downloaded once, about 270 MB.
+**Cancel** stops, and nothing of the project stays.
+
+The project lies in the workspace under its short name, in a Git repository with
+a first commit. The plugin loads and does nothing yet. Its `README.md` has the
+three commands for a [terminal](#16-terminal-and-web-browser) in that folder:
+
+| Command | What it does |
+| --- | --- |
+| `npm run try` | opens a Drey of its own with the plugin; yours is not touched |
+| `npm run check` | checks the code, builds the plugin and runs its tests |
+| `npm run package` | writes the file for *Install…* |
+
+Git has to be installed. Node comes with the build tools if the computer has none.
 
 ### Voice {#settings-voice}
 
@@ -2143,6 +2167,7 @@ and Settings → *Keyboard shortcuts* changes them.
 | The list of your workspaces and folders | `workspace-config.json` and `vault-config.json` in the user data folder |
 | Earlier versions of notes | `history/` in the user data folder |
 | Plugins you installed | `plugins/` in the user data folder |
+| A Node that *New plugin…* downloaded | `%LOCALAPPDATA%\Drey\plugin-tools`, on Linux `~/.local/share/drey/plugin-tools` |
 
 The user data folder is `%APPDATA%\drey` on Windows and `~/.config/drey` on
 Linux.
