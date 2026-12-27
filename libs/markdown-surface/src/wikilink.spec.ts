@@ -1,5 +1,5 @@
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { autocompletion, currentCompletions, startCompletion, type CompletionContext } from '@codemirror/autocomplete';
+import { acceptCompletion, autocompletion, currentCompletions, startCompletion, type CompletionContext } from '@codemirror/autocomplete';
 import { EditorState } from '@codemirror/state';
 import { EditorView, type DecorationSet } from '@codemirror/view';
 import {
@@ -236,7 +236,8 @@ describe('the [[ list in an editor', () => {
     const source = makeWikilinkCompletionSource(() => [{ name: '\u00dcberweisung', path: 'bank/\u00dcberweisung.md', dir: 'bank', target: 'x' }]);
     const view = new EditorView({
       parent: document.body,
-      state: EditorState.create({ doc: '[[uber', selection: { anchor: 6 }, extensions: [markdown({ base: markdownLanguage }), autocompletion({ override: [source] })] }),
+      // The editor closes brackets as typed: the text is a link around `[uber]` to the parser.
+      state: EditorState.create({ doc: '[[uber]]', selection: { anchor: 6 }, extensions: [markdown({ base: markdownLanguage }), autocompletion({ override: [source], interactionDelay: 0 })] }),
     });
     view.focus();
     startCompletion(view);
@@ -247,6 +248,11 @@ describe('the [[ list in an editor', () => {
     await vi.waitFor(() => expect(view.dom.querySelector('.cm-completionMatchedText')?.textContent).toBe('\u00dcberw'));
     view.dispatch({ changes: { from: 7, insert: '#' }, selection: { anchor: 8 }, userEvent: 'input.type' });
     await vi.waitFor(() => expect(currentCompletions(view.state)).toEqual([]));
+    // A pick takes the closing brackets along.
+    view.dispatch({ changes: { from: 7, to: 8 }, selection: { anchor: 7 }, userEvent: 'delete.backward' });
+    startCompletion(view);
+    await vi.waitFor(() => expect(acceptCompletion(view)).toBe(true));
+    expect(view.state.doc.toString()).toBe('[[x]]');
     view.destroy();
   });
 });

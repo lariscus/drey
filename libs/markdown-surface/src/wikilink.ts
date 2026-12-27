@@ -232,7 +232,10 @@ export function makeWikilinkCompletionSource(
     if (!token) {
       return null;
     }
-    if (!inCompletableText(markdownContextAt(context.state, context.pos))) {
+    // The editor closes brackets as typed, and to the parser `[[name]]` is a link around `[name]`: that is no reason to
+    // stay silent, the token has the `[[`.
+    const around = markdownContextAt(context.state, context.pos);
+    if (around.kind !== 'link' && !inCompletableText(around)) {
       return null;
     }
     // A bare `[[` offers nothing until completion is explicitly requested
@@ -266,6 +269,7 @@ export function makeWikilinkCompletionSource(
 
     // `filter: false`: CodeMirror would look for the `[[` in the names and drop every one, and it knows no accents.
     // No `validFor` either, so every letter typed asks again.
-    return { from: token.from, options, filter: false, getMatch: (option) => foldedRange(option.label, query) ?? [] };
+    const closed = context.state.sliceDoc(context.pos, context.pos + 2) === ']]';
+    return { from: token.from, to: context.pos + (closed ? 2 : 0), options, filter: false, getMatch: (option) => foldedRange(option.label, query) ?? [] };
   };
 }
