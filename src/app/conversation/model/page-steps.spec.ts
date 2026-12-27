@@ -17,6 +17,34 @@ function live(shown: WebTabPage): unknown {
   return { rows: messages[0]?.steps?.tools.map((tool) => [tool.name, tool.target, tool.result, tool.state]), cards: messages[0]?.cards?.length };
 }
 
+describe('the rows of the owner’s own tabs', () => {
+  const own = { own: true, site: '', address: '', title: '' } as const;
+  const kept = (meta: object, name: string, content: string) => {
+    const turn: ChatNoteTurn = {
+      role: 'assistant', at: '2026-12-26T14:33:00', text: 'Yes, it fits.', attachments: [], context: [], contextStatus: null, start: 0,
+      meta: { pages: [{ call: 0, ...own, ...meta } as never] },
+      tool: [{ kind: 'call', id: 'c', name, arguments: { tab: 'tab-1f2e' } }, { kind: 'result', id: 'c', content }],
+    };
+    const [message] = turnMessages(t, 'chats/a.md', { turns: [turn] });
+    return { rows: message?.steps?.tools.map((tool) => [tool.name, tool.target, tool.result, tool.opens]), sources: message?.cards?.filter((card) => card.icon === 'globe').map((card) => card.title) };
+  };
+
+  it('say how many were listed, and never the name a tab has for the model', () => {
+    expect(kept({ state: 'listed', count: 2 }, 'web_tabs_list', 'text')).toEqual({ rows: [['Listed your web tabs', '2 tabs', undefined, undefined]], sources: [] });
+    expect(kept({ state: 'failed' }, 'web_tab_read', 'Error: there is no such tab.').rows).toEqual([['Read no web tab', undefined, 'it was closed or kept changing', undefined]]);
+  });
+
+  it('name the page that was read, in its row and under the answer', () => {
+    const read = kept({ state: 'read', site: 'ferries.example', title: 'My trip', at: '2026-12-26T13:32:00.000Z', lines: 14 }, 'web_tab_read', 'text');
+    expect(read.rows).toEqual([['Read your tab', 'My trip', 'ferries.example, 14 lines', undefined]]);
+    expect(read.sources).toEqual([expect.stringMatching(/^My trip · your tab, read Dec 26, 2026, \d\d:32\nferries\.example$/)]);
+  });
+
+  it('open the list of blocked sites where it cannot be used', () => {
+    expect(kept({ state: 'no-list', line: 7 }, 'web_tabs_list', 'Error: closed').rows).toEqual([['Read no web tab', 'Blocked sites, line 7', 'press to open the file', 'blocked-sites']]);
+  });
+});
+
 describe('the rows of a page read in a tab', () => {
   it('say while it runs how plain reading ended, that the tab is open, and why it waits', () => {
     const plain = ['Fetched', 'ferries.example', 'no text without scripts', 'done'];

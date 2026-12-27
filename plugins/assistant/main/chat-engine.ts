@@ -37,6 +37,7 @@ import type {
 import { seedIdentity } from '../../../packages/companion/src';
 import { BOUND_KEY, BUILD_BOUND, COMPANION_PROPOSE_TOOL, CONNECTION_CHANGED_KEY, EXTERNAL_BOUND, FOREIGN_UNRECORDED_KEY, MEMORY_LINE_BOUND, UNRECORDED_KEY, bindTurn, isBound, recordedAttachments, type AskRefusalKey } from './conversation-binding.js';
 import { ForeignReads, type ForeignTurn } from './foreign-reads.js';
+import { typedMessages, withoutTabTexts } from './own-tabs-turn.js';
 import { PrivateReads, TurnRead } from './private-reads.js';
 import { judgeOne, nameJudge, type ReadJudge } from './replay-access.js';
 import { waitingBeside, type WaitingBesidePorts } from './waiting-beside';
@@ -879,6 +880,7 @@ export class ChatEngine {
         ? {
             webTabs: {
               chat: chatPath,
+              typed: () => typedMessages(view.turns, request),
               page: (page: WebTabPage): void => {
                 const call = pages.at(page);
                 if (call !== null) {
@@ -1209,7 +1211,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     // the answer's subset. Best-effort overall: an index failure never
     // fails the ask.
     const posthocEntries: ChatToolEntry[] = [];
-    let toolEntries = toolEntriesFromTrace(result.toolTrace);
+    let toolEntries = withoutTabTexts(toolEntriesFromTrace(result.toolTrace));
     if (tasksTool !== null && answerText.trim() !== '') {
       toolEntries = refineTasksEntries(toolEntries, answerText);
       if (!modelCalledTasks) {

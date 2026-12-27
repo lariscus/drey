@@ -88,11 +88,12 @@ function cutLine(t: Translate, id: string, contextFull: boolean): ConversationCa
 
 /** Which pages the answer read in a tab, and when: said by the program, for the model's own words prove nothing. */
 function sourceLines(t: Translate, { id, turn }: ModelTurn): ConversationCard[] {
-  return (turn.meta.pages ?? []).flatMap(({ state, at, title, site }, index) => {
+  return (turn.meta.pages ?? []).flatMap(({ state, at, title, site, own }, index) => {
     if (state !== 'read' || at === undefined) {
       return [];
     }
-    const line = t('conversation.turn.page_source', { title: title === '' ? site : title, when: new Date(at) });
+    const said = t(own === true ? 'conversation.turn.own_tab_source' : 'conversation.turn.page_source', { title: title === '' ? site : title, when: new Date(at) });
+    const line = own === true && title !== '' ? `${said}\n${site}` : said;
     return [{ id: `${id}.page${index}`, kind: 'card' as const, text: '', line: true, icon: 'globe', title: line }];
   });
 }

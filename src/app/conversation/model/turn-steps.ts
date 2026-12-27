@@ -8,17 +8,21 @@ import {
   summarizeArguments,
 } from '../../../../shared/conversation';
 import type { ConversationCard, ConversationStepEntry, ConversationSteps, TranscriptTool } from '../../../../shared/plugin-api/renderer';
+import { readsOwnTabs } from '../../../../shared/web-tab-tools';
 import { pageRows } from './page-steps';
 import { readNote, stepIcon, stepKind, stepMeta, stepSummary, stepTarget, stepVerb, type Translate } from '../host';
 
 /** A failed vault tool call goes back to the model as `Error: …` (ADR-0071). */
 const ERROR_RESULT = /^Error:\s*/;
 
+/** What a call was about. The name of one of the owner's tabs is only for the model: it is drawn anew for each list. */
+const targetOf = (name: string, args: unknown): string => (readsOwnTabs(name) ? '' : (stepTarget(args) ?? summarizeArguments(args)));
+
 /** One persisted call (with its paired result) as a tool row; a read note opens in the editor (req-417). */
 function callTool(t: Translate, entry: Extract<ChatToolEntry, { kind: 'call' }>, result: string | undefined): TranscriptTool {
   const failed = result !== undefined && ERROR_RESULT.test(result);
   const said = result === undefined ? undefined : firstLine(result.replace(ERROR_RESULT, ''));
-  const target = stepTarget(entry.arguments) ?? summarizeArguments(entry.arguments);
+  const target = targetOf(entry.name, entry.arguments);
   const read = failed ? null : readNote(entry.name, entry.arguments, result);
   const meta = read?.meta ?? (failed ? null : stepMeta(t, entry.name, result)) ?? said;
   return {
@@ -104,7 +108,7 @@ export function streamSteps(t: Translate, streaming: StreamingTurn): Conversatio
     if (tool.page !== undefined) {
       return pageRows(t, tool.page, { args: tool.argsJson, state: tool.state });
     }
-    const target = stepTarget(tool.argsJson) ?? summarizeArguments(tool.argsJson);
+    const target = targetOf(tool.name, tool.argsJson);
     return [{ name: stepVerb(t, tool.name), icon: stepIcon(tool.name), state: tool.state, ...(target !== '' ? { target } : {}) }];
   });
   return { label: stepSummary(t, streaming.tools.map((tool) => tool.name)), tools };

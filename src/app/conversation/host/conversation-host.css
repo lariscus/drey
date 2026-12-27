@@ -1134,7 +1134,7 @@ input.assistant-picker-input {
 
 .target-card-decided {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   font-size: var(--fs-text);
   line-height: 20px;
@@ -1143,6 +1143,13 @@ input.assistant-picker-input {
 
 .target-card-decided > svg {
   flex: none;
+  height: 20px;
+}
+
+/* A second line, such as the site under the title of a page. */
+.target-card-decided-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .target-card-decided[data-icon='check'] > svg {

@@ -1,7 +1,7 @@
 import { withConfigChange, type ConfigChange } from '../../../../shared/config/config-change';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { normalizeAppConfig, type AppConfig } from '../../../../shared/app-config';
-import type { DreyApi } from '../../../../shared/ipc-api';
+import type { BlockedSitesState, DreyApi } from '../../../../shared/ipc-api';
 import { SettingsService } from '../../services/settings.service';
 import { SettingsTools } from './settings-tools';
 
@@ -9,12 +9,17 @@ describe('Settings, web search: one key per search provider', () => {
   let fixture: ComponentFixture<SettingsTools>;
   let settings: SettingsService;
   let disk: AppConfig;
+  let list: BlockedSitesState;
+  const openBlockedSites = vi.fn(() => Promise.resolve(true));
   const field = <T extends HTMLElement>(id: string): T => (fixture.nativeElement as HTMLElement).querySelector<T>(`#${id}`)!;
 
   beforeEach(async () => {
     vi.useFakeTimers();
     disk = normalizeAppConfig({ tools: { webSearch: { enabled: true, provider: 'brave' } } });
+    list = { count: 3 };
     window.dreyApi = {
+      getBlockedSites: () => Promise.resolve(list),
+      openBlockedSites,
       getConfig: () => Promise.resolve(structuredClone(disk)),
       changeConfig: (change: ConfigChange) => {
         disk = normalizeAppConfig(withConfigChange(disk, change));
@@ -42,6 +47,20 @@ describe('Settings, web search: one key per search provider', () => {
     fixture.detectChanges();
   }
   const shownKey = (): string => field<HTMLInputElement>('tools-search-key').value;
+
+  it('says what the list of blocked sites holds, and which line is wrong once he comes back', async () => {
+    const row = (): HTMLElement => (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-setting-key="tools.blocked-sites"] .sc-desc')!;
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect([row().textContent, row().classList.contains('status-error')]).toEqual(['3 sites. The Assistant never reads them.', false]);
+    field('tools-blocked-sites').click();
+    expect(openBlockedSites).toHaveBeenCalledOnce();
+    list = { fault: 'line', line: 7, text: 'harborbank' };
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect([row().textContent, row().classList.contains('status-error')]).toEqual(['Line 7, "harborbank", is not a site. Until this is corrected, the Assistant reads no page and no tab.', true]);
+  });
 
   it('switching shows the key of the new provider or an empty field, and back needs no new entry', async () => {
     set('tools-search-key', 'invented-brave-key');
