@@ -75,7 +75,6 @@ export function holdModalFocus(root: HTMLElement): () => void {
   if (open.push(held) === 1) {
     document.addEventListener('keydown', onKeyFirst, true);
     document.addEventListener('keydown', onKeyLast);
-    listeners.forEach((listener) => listener());
   }
   root.tabIndex = -1;
   root.style.outline = 'none';
@@ -85,6 +84,9 @@ export function holdModalFocus(root: HTMLElement): () => void {
       root.focus({ preventScroll: true });
     }
   });
+  if (open.length === 1) {
+    listeners.forEach((listener) => listener());
+  }
   return () => release(held);
 }
 
