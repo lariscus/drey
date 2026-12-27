@@ -82,7 +82,7 @@ Two things about a chat are not for your vault. They lie in `assistant/` in the 
 
 | What | For what | How long, and what if it is gone |
 |---|---|---|
-| `TurnManifestStore`: what each turn was made of, which parts were left out, what it used | the details behind the usage line | the newest 500 turns of a chat. Without it, old turns show no details |
+| `TurnManifestStore`: what each turn was made of, which parts were left out, what it used | the answer's *Details* | the newest 500 turns of a chat. Without it, old turns show no details |
 | `DocumentSeenStore`: your note as the model saw it last | the next question can say what you have changed since | one text for each chat, replaced after each turn. Without it, the next question simply does not say it |
 
 Both go with the chat when you delete it, or the folder it lies in, in Drey, or when the watcher or git reports the deletion. They move along when you rename or move the chat in Drey, alone or with its folder (`ChatSideFiles`). A rename by another program reaches Drey as a deletion at most, so they do not follow it.

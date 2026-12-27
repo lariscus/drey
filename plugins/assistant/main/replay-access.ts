@@ -49,6 +49,8 @@ export interface ReplayAccess {
   closed(turn: number, path: string): string | null;
   /** Whether the file turn `turn`'s quote came from is refused. */
   quoteClosed(turn: number): boolean;
+  /** Whether the reader may read the note a report became. One that is closed binds nothing: only its place is known here. */
+  filedOpen(vaultId: string, path: string): boolean;
   /** Every refused file and quote, named by its turn. */
   readonly refused: readonly string[];
   /** The vault a file of turn `turn` is read from. */
@@ -109,6 +111,8 @@ export function heldFiles(turns: readonly ChatNoteTurn[], activeVaultId: string 
   return files;
 }
 
+const placeKey = (vaultId: string, path: string): string => `${vaultId}\u0000${path}`;
+
 /** Judges every earlier file once, for the turn's reader. */
 export async function judgeReplay(
   turns: readonly ChatNoteTurn[],
@@ -117,6 +121,9 @@ export async function judgeReplay(
 ): Promise<ReplayAccess> {
   const files = heldFiles(turns, opts.activeVaultId);
   const verdicts = await Promise.all(files.map((file) => judgeOne(judge, file, opts.mayReadPrivate)));
+  const filed = turns.flatMap((turn) => turn.tool.flatMap((entry) => (entry.kind === 'report' && entry.state === 'filed' ? [{ vaultId: entry.vault, path: entry.path }] : [])));
+  const filedVerdicts = await Promise.all(filed.map((place) => judgeOne(judge, place, opts.mayReadPrivate)));
+  const openPlaces = new Set(filed.filter((_, at) => filedVerdicts[at]!.closed === null).map(({ vaultId, path }) => placeKey(vaultId, path)));
   const key = (turn: number, path: string): string => `${turn}\u0000${path}`;
   const closed = new Map<string, string>();
   const quotes = new Set<number>();
@@ -136,6 +143,7 @@ export async function judgeReplay(
     foreign: foreignOf(verdicts),
     closed: (turn, path) => closed.get(key(turn, path)) ?? null,
     quoteClosed: (turn) => quotes.has(turn),
+    filedOpen: (vaultId, path) => openPlaces.has(placeKey(vaultId, path)),
     refused: [...closed.keys(), ...[...quotes].map((turn) => key(turn, ''))],
     vaultOf: (turn, path) => vaults.get(key(turn, path)) ?? opts.activeVaultId,
   };

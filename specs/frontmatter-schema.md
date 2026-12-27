@@ -259,7 +259,11 @@ turn whose tool calls changed the note holds, in its `drey-tool` fence,
 sections are heading texts, `""` for the text before the first heading). Where the
 text before is kept as a step (ADR-0174), the entry also carries `"vault"`, `"step"` (the step's id) and `"places"` (how
 many places the program counted), `sections` is empty, and there is one entry per changed note: the line under the answer
-that names the note and takes the step back. It
+that names the note and takes the step back. A report the model handed over with `file_report` is
+`{"report":{"id":…,"vault":…,"path":…,"state":"open","text":…}}`: `path` is the place the model suggests, `text` the
+report, which is nowhere else until the owner says where it goes. Filed, the line is rewritten to `"state":"filed"` with the
+note's `vault` and `path` and without `text`; kept in the chat, to `"state":"kept"`, and the text stands in the answer.
+An answer the owner saved as a note carries such a filed line too. The written entry
 is not replayed to the model — only metadata, never the diff. An owner's turn with attachments carries `"attachmentVaults":{"<path>":"<vault id>"}` in its meta comment (ADR-0141): the vault main read each attached file in, so a replay judges and reads that same file again; an attachment without an entry (a turn from before) is read in the active vault, never in another one. An owner's turn on a concept note may carry `"lessons":[{"text":…,"from":…}]` in the same comment (ADR-0166): what earlier work learned, as it stood in the prompt of this turn (one line each, at most 200 characters, `from` as the chat shows it). It is written where the lines differ from the ones recorded before it in the chat, `[]` where there are none any more, and is not replayed. (The user turn's
 `{"hand":…}` line of an old turn is
 ignored on read.) An

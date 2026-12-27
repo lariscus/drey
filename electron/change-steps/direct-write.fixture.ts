@@ -44,6 +44,7 @@ export function world(files: Record<string, string>) {
     },
     otherEncoding: async () => false,
     ...NO_LINKS,
+    entryExists: async (name) => disk.has(name),
     deleteEntry: async () => ({ trashed: false }),
     readReviewSidecar: async (name) => disk.get(`${name}.review.yaml`)?.text ?? null,
     changeReviewSidecar: async (name, change) => {
@@ -56,7 +57,7 @@ export function world(files: Record<string, string>) {
       const tab = tabs.get(name);
       return tab === undefined ? null : { content: tab.buffer, dirty: tab.buffer !== tab.saved };
     },
-    dirty: async () => [],
+    dirty: async () => [...tabs].filter(([, tab]) => tab.buffer !== tab.saved).map(([name, tab]) => ({ vaultId: 'v', path: name, content: tab.buffer })),
     apply: async (_vault, name, change, options) => {
       state.beforeWrite();
       const tab = tabs.get(name)!;

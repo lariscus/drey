@@ -2,7 +2,7 @@
  * The token estimate the context assembler budgets with (req-540): four
  * characters a token, rounded up — no tokenizer, because the provider is
  * not known here and its count differs per model anyway. It is a planning
- * figure; the provider's own count is what the usage line and the turn
+ * figure; the provider's own count is what the Details of an answer and the turn
  * manifest's `usage` record.
  */
 

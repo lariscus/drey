@@ -1,30 +1,17 @@
 /**
  * A message of a target's thread as transcript entries (E13-5; split from `target-view.ts` in the review of req-942):
  * his words with their images, the author line, the thinking, the turn's steps, the answer with its buttons and its
- * hover tail, and the cards under it — the worker's questions, a plugin's own cards (req-942), every other card.
+ * Details, and the cards under it: the worker's questions, a plugin's own cards (req-942), every other card.
  */
 import type { ConversationActionNeed, ConversationMessage, ConversationStepEntry, ConversationSteps, DreyPluginApi, TranscriptAction, TranscriptEntry, TranscriptImage } from '../../../../shared/plugin-api/renderer';
 import { el } from './dom';
 import { proposalNode } from './target-card';
 import type { RenderedCards } from './rendered-card';
 import type { TargetQuestions } from './target-question';
-import { targetUsageNode, usageText } from './target-usage';
+import { detailsButton, detailsVersion, isLive } from './target-usage';
 import type { TargetController } from './targets';
 
-/** The id of the answer a streaming target is still writing (SDK 1.63, `ConversationTarget.live`). */
-export const LIVE_MESSAGE_ID = 'live';
-
-/** A message still being written: the id `live` (SDK 1.63), or one that keeps its landed id (SDK 1.168, req-943). */
-function isLive(message: ConversationMessage): boolean {
-  return message.id === LIVE_MESSAGE_ID || message.streaming === true;
-}
-
-/** `20 s`, `3 min` (req-941): how long an answer took, in the reply's hover tail. */
-function took(api: DreyPluginApi, ms: number): string {
-  return ms < 60_000
-    ? api.i18n.t('conversation.turn.seconds', { n: Math.max(1, Math.round(ms / 1000)) })
-    : api.i18n.t('conversation.turn.minutes', { n: Math.round(ms / 60_000) });
-}
+export { LIVE_MESSAGE_ID } from './target-usage';
 
 /** `4s`, `2 min` (req-941): how long a turn thought or its steps ran, after their label. */
 function span(api: DreyPluginApi, ms: number | undefined): { duration?: string } {
@@ -186,30 +173,20 @@ export function messageEntries(api: DreyPluginApi, targets: TargetController, ca
     // SDK 1.66: one quiet line while the answer is written but not yet shown.
     out.push({ kind: 'notice', key: `${key}.progress`, tone: 'quiet', text: message.progress });
   }
+  // Under an answer stand its buttons; time, model, duration and tokens are behind its Details button.
+  const details = detailsVersion(api, message);
+  const button = (): HTMLElement => detailsButton(api, message) ?? el('span');
   if (message.text !== '') {
     // SDK 1.166 (req-941): the target's own buttons; absent, the host's Copy.
     const actions = message.actions === undefined ? [copyAction(api, message.text)] : messageActions(api, targets, message);
-    // req-546 (board 7aj): the usage line, the manifest in its hover record; since req-848 the tail of the reply's hover
-    // row (SDK 1.143 `metaNode`), never a line of its own at rest. req-941: how long the answer took follows it.
-    const usage = message.usage !== undefined && !live ? usageText(api, message.usage) : null;
-    // SDK 1.168 (req-943): without a usage record the model leads the tail (*glm-5.3-flash · 20 s*).
-    const elapsed = message.durationMs !== undefined && !live ? took(api, message.durationMs) : null;
-    const model = usage === null && message.model !== undefined && message.model !== '' && !live ? message.model : null;
-    const duration = model !== null ? [model, elapsed].filter((part) => part !== null).join(' · ') : elapsed; // i18n-ignore: the separator of the hover tail
-    const tail = (): HTMLElement => {
-      const node = targetUsageNode(api, message) ?? el('span', 'usage-line');
-      if (duration !== null) {
-        node.append(` · ${duration}`); // i18n-ignore: the separator of the hover tail, as the usage line writes it
-      }
-      return node;
-    };
     out.push({
       kind: 'reply',
       key: `${key}.text`,
       markdown: message.text,
       ...(live ? { live: true } : actions.length > 0 ? { actions } : {}),
-      ...(usage !== null ? { meta: `${usage}|${JSON.stringify(message.usage)}|${duration ?? ''}`, metaNode: tail } : duration !== null ? { meta: duration } : {}),
-      ...stamp,
+      ...(details === null ? {} : { meta: details, metaNode: button }),
+      // The answer being written shows no clock under it.
+      ...(live ? {} : stamp),
     });
   }
   (message.cards ?? []).forEach((card, index) => {
@@ -233,5 +210,18 @@ export function messageEntries(api: DreyPluginApi, targets: TargetController, ca
       });
     }
   });
+  // An answer without words has no action row; what it reported still has its button.
+  if (message.text === '' && message.usage !== undefined && details !== null) {
+    out.push({
+      kind: 'custom',
+      key: `${key}.details`,
+      version: details,
+      render: () => {
+        const node = el('div', 'tx-details-alone');
+        node.append(button());
+        return node;
+      },
+    });
+  }
   return out;
 }
