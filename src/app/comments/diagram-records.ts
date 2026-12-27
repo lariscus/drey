@@ -53,7 +53,7 @@ async function readPicture({ path, vaultId }: DiagramTarget): Promise<ReadDiagra
   const replace = async (content: string): Promise<unknown> => {
     const picture = pngFromText(content);
     if (picture === null) {
-      throw new Error('the version before is no picture');
+      throw new Error('the version before is no picture'); // i18n-ignore: for the log
     }
     return window.dreyApi.writeVaultBinary(path, picture, vaultId, { announce: true, replaces: bytes });
   };

@@ -130,7 +130,6 @@ addLook({
     ],
     'src/app/conflict/conflict-dialog.css': ['.merge'], // the merged note text
     'src/app/diff-view/diff-view.css': [':host'], // diff text
-    'src/app/comments/diagram-preview.css': ['.source'], // a PlantUML diagram's source on its change card (req-654)
     'src/app/comments/diagram-change.css': ['.source'], // a PlantUML diagram's source in its tab, what changed in colour (req-832)
     'src/app/dock/panels/files-panel.css': ['.status-badge'], // the git status letter -- borderline, req-631
     'src/app/editor/plantuml-view/plantuml-view.css': ['.puml-source'], // a PlantUML file's source without a renderer (req-654c)
@@ -202,8 +201,7 @@ addLook({
     'shared/icon-make.ts': "the make's own opening tag",
     'shared/markdown/check-box.ts': "a task's checkbox with its check: a form control with a border of its own",
     'shared/plantuml-source.ts': "a search for a diagram's markup",
-    'src/app/comments/diagram-preview.html': "a diagram's sketch",
-    'src/app/comments/diagram-change.html': "a diagram's sketch, what changed in colour (req-832)",
+    'src/app/comments/diagram-sketch.html': "a diagram's sketch, what changed in colour (req-832)",
     'src/app/status-bar/status-bar.html': 'the usage ring',
   },
   noOverlay: [
