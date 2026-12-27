@@ -7,7 +7,7 @@
  * Main-process code must not import this file — see the note in `index.ts`.
  */
 export type { PluginStatus } from './versions';
-export type { ComposerAttachSection, ComposerPartsProvider, ConversationComposer, ConversationScreen, ConversationStrip, ConversationStripPlace, ScreenAnswer, ConversationCardContext, ConversationCardDrawn, ConversationCardRender, ConversationCardRenderer, ConversationStepEntry } from './plugin-api';
+export type { ComposerAttachSection, ComposerPartsProvider, ConversationComposer, ConversationScreen, ConversationStrip, ConversationStripPlace, DictationEnd, DictationListener, DictationSource, ScreenAnswer, ConversationCardContext, ConversationCardDrawn, ConversationCardRender, ConversationCardRenderer, ConversationStepEntry } from './plugin-api';
 export { PLUGIN_API_VERSION } from './versions';
 
 export type { ManifestValidation, PluginManifest } from './manifest';
@@ -94,6 +94,8 @@ export type {
   HandOverOutcome,
   HandOverProvider,
   MetaBarItem,
+  MetaBarMenu,
+  MetaBarMenuEntry,
   SectionState,
   SectionStateTone,
   DreyPluginApi,
@@ -282,8 +284,9 @@ export type { ContextChipId } from '../conversation/context-chips';
 export type { ComposerContext, SlashItem, SlashSection, SlashSource } from '../conversation/composer';
 export type { ComposerChip, ComposerChipState, ComposerSelection, MentionItem, MentionSource } from '../conversation/composer-chips';
 // SDK 1.175 (req-962): a conversation over the base's chat notes.
+export type { SkillView } from './skills';
 export type { ModelConversation, ModelConversationSpec, ModelTurnCards } from './plugin-api';
-export type { ModelAsk, ModelAskOptions, ModelChatPlace, ModelTurn, ModelTurnParts } from '../conversation/model-conversation';
+export type { ModelAsk, ModelAskOptions, ModelChatPlace, ModelRunningTurn, ModelTurn, ModelTurnParts, RunningTool } from '../conversation/model-conversation';
 // SDK 1.170 (milestone 857's later change): what main admitted of a turn's attachments and what it left out, with why.
 // SDK 1.180 (D-337): `AttachmentRefusal` `linked`, a file with a second name on disk (a hard link).
 export type { AdmittedAttachments, AttachmentRefusal, FileAttachment, ImageAttachment, ImageDataAttachment, RefusedAttachment, ScratchAttachment, TurnAttachment } from '../conversation/attachments';

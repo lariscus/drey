@@ -188,6 +188,7 @@ function setup(options: { llm?: boolean; chatAnnotations?: FakeMain['chatAnnotat
     attachExternal: async () => ({ staged: [], skipped: [] }),
     readVaultFile: async (path) => vaultFiles.get(path) ?? null,
     scratchBody: (docPath) => scratchDocs.get(docPath) ?? null,
+    words: { tooManySkills: 'three at most', tryEnded: (name) => `${name} is tried no more` },
     describeRefused: (refused) => refused.map((one) => `left out ${one.path} (${one.reason})`).join(' '),
     writeScratchSnapshot: async (docPath, body) => {
       if (h.failSnapshot) {
@@ -239,6 +240,27 @@ describe('assistant plugin state — chat-first asks (ADR-0048)', () => {
     await h.state.ask('Eins?');
     await h.state.ask('Zwei?');
     expect(h.asks.map((ask) => ask.effort)).toEqual(['low', undefined]);
+  });
+
+  it('sends no message with more skills than an answer takes, a tried draft counted, and says so', async () => {
+    const h = setup();
+    const chip = (name: string) => ({ vaultId: 'v', path: `${name}/SKILL.md`, name });
+    ['a', 'b', 'c'].forEach((name) => h.state.parts.skills.pick(chip(name)));
+    h.state.parts.skills.tryHere({ ...chip('d'), draft: true });
+    expect(await h.state.ask('Eins?')).toBe(false);
+    expect([h.asks.length, h.state.error()]).toEqual([0, 'three at most']);
+  });
+
+  it('a chat whose draft is tried no more says so when it is opened, and is quiet while it is', async () => {
+    const h = setup();
+    const chip = { vaultId: 'v', path: 'r/SKILL.md', name: 'Reports', draft: true as const };
+    h.chatNotes.set('chats/t.md', `---\nkind: chat\n---\n\n## User\n\nHi\n\n## Assistant\n<!-- drey: ${JSON.stringify({ skills: [chip] })} -->\n\nAntwort.\n`);
+    await h.state.openChat('chats/t.md');
+    expect(h.state.notice()).toBe('Reports is tried no more');
+    h.state.dismiss();
+    h.state.parts.skills.tryHere(chip);
+    await h.state.openChat('chats/t.md');
+    expect(h.state.notice()).toBeNull();
   });
 
   it('carries the selection a question was asked about, and none otherwise', async () => {
@@ -924,6 +946,13 @@ describe('assistant plugin state — misc surface', () => {
     h.state.parts.openNote('c.md');
     expect(h.state.parts.noteIncluded()).toBe(true);
     expect(h.state.parts.extraFiles()).toEqual([]);
+
+    // The file of a skill on the message stays off it; a file of the same path in another folder does not.
+    h.setActiveVaultId('v');
+    h.state.parts.skills.pick({ vaultId: 'other', path: 'c.md', name: 'C' });
+    expect(h.state.parts.noteIncluded()).toBe(true);
+    h.state.parts.skills.pick({ vaultId: 'v', path: 'c.md', name: 'C' });
+    expect(h.state.parts.noteIncluded()).toBe(false);
 
     h.setActive('a.md');
     h.state.parts.openNote('a.md');

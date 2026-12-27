@@ -132,7 +132,7 @@ describe('a session of Claude Code', () => {
   it('that holds a file closed since is left; the new one goes on without it', async () => {
     let closed: string | null = null;
     const w = world(answers, { judgeRead: async (path) => ({ closed: path === 'secret.md' ? closed : null, private: false }) });
-    const { chatPath } = await w.engine.ask(ask({ extraFiles: [{ path: 'secret.md', content: 'x', vaultId: 'v' }] as never }));
+    const { chatPath } = await w.engine.ask(ask({ extraFiles: [{ path: 'secret.md', body: 'x', vaultId: 'v' }] as never }));
     await w.engine.ask(ask({ chatPath }));
     closed = 'the folder is on Deny';
     await w.engine.ask(ask({ chatPath }));

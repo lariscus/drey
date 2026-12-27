@@ -55,6 +55,8 @@ import type { LlmClient, LlmTaskRegistry } from '../llm';
 import { IPC_CHANNELS, type PluginListing, type VaultRegistration } from '../../shared/ipc-api';
 import type { PluginMcpTools, VaultTools } from '../mcp';
 import type { AssistantToolbox } from '../mcp-client';
+import type { ClientCertificateDoor } from '../client-certificates';
+import type { WebTabs } from '../web-tabs/web-tabs';
 import type { RepoRef, RepoTools } from '../../shared/repo-tools';
 import { releasedRepoTools } from './released-repo-tools';
 import type { VaultManager } from '../vault-manager';
@@ -76,6 +78,7 @@ import type { BudgetService } from '../budget';
 import { pluginOfPart, type DreyService, type PluginOfPart } from '../service';
 import type { ChatNoteStore, ConversationTitles } from '../../shared/conversation';
 import type { GuideRegistry } from '../guides';
+import type { PluginSkills } from '../../shared/plugin-api/skills';
 import { registerToolGroup, type ConversationTools, type ConversationTurns, type TurnProject, chatNotesFor } from '../conversation';
 import {
   discoverPlugins,
@@ -170,6 +173,10 @@ export interface PluginHostDeps {
    * user's MCP servers, wired in when a plugin passes `externalTools`.
    */
   readonly assistantToolbox?: AssistantToolbox;
+  /** SDK 1.246: who reads a page in a tab. */
+  readonly webTabs?: WebTabs;
+  /** SDK 1.246: which question for a certificate the owner answers. */
+  readonly certificates?: Pick<ClientCertificateDoor, 'register'>;
   /**
    * The repository tools (req-611, SDK 1.111 `repoTools`): read-only reads over the open workspace's
    * repositories; `repositories()` names the ones on this device, none outside a workspace.
@@ -234,6 +241,8 @@ export interface PluginHostDeps {
   readonly conversationTools?: ConversationTools;
   /** ADR-0175: the guides behind `ctx.guides` and `guide_read`; absent in specs. */
   readonly guides?: GuideRegistry;
+  /** ADR-0181: what a model may have of the owner's skills, behind `ctx.skills`; absent in specs. */
+  readonly skills?: PluginSkills;
   /**
    * The external-change announcer, as a lazy closure — plugin vault
    * writes that must reach the tree/index/open tabs go through it (the
@@ -263,6 +272,9 @@ export interface PluginHostDeps {
 }
 
 export { assistantVaultOptions } from './plugin-context';
+
+/** A host without skills. */
+const NO_SKILLS: PluginSkills = { home: () => null, offered: async () => [], read: async () => null, pick: async () => null, has: async () => false, noteForeign: async () => undefined };
 
 export class PluginHost {
   private readonly discovered = new Map<string, DiscoveredPlugin>();
@@ -1112,6 +1124,8 @@ export class PluginHost {
         register: (guide) => (this.deps.guides === undefined ? () => undefined : track(this.deps.guides.register(id, guide))),
         list: () => this.deps.guides?.list() ?? [],
       },
+      // SDK 1.250 (ADR-0181): read only; what is in use is the owner's press.
+      skills: this.deps.skills ?? NO_SKILLS,
       companion: {
         registerLayers: (provider) => plugin.guards.track(this.companion.registerLayers(provider, id)),
         layersProvider: () => this.companion.layersProvider(),
@@ -1120,6 +1134,11 @@ export class PluginHost {
       terminal: {
         registerCommandRunner: (runner) => track(this.commandRunners.register(id, runner)),
         commandRunner: () => this.commandRunners.current(),
+      },
+      // SDK 1.246 (ADR-0177): the browser plugin's tabs read pages for the Assistant.
+      webTabs: {
+        registerReader: (make) => (this.deps.webTabs === undefined ? () => undefined : track(this.deps.webTabs.register(id, make))),
+        answer: (needId, answer) => this.deps.webTabs?.answer(needId, answer) ?? false,
       },
       // The host's one catalog instance (SDK 1.46, ADR-0091) -- shared with
       // the base's own main-side strings, so the missing-key reporter main
@@ -1176,6 +1195,7 @@ export class PluginHost {
       getMainWindow: () => this.deps.getMainWindow(),
       pickFile: (options) => this.dialogs.pickFile(options),
       ask: (options) => this.dialogs.ask(options),
+      answerClientCertificates: (take) => (this.deps.certificates === undefined ? () => undefined : track(this.deps.certificates.register(plugin.discovered.manifest.id, take))),
       onWillQuit: (cb) => {
         plugin.willQuitCallbacks.push(cb);
         return track(() => removeItem(plugin.willQuitCallbacks, cb));

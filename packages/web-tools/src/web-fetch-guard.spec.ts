@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { isLocalName, isPrivateAddress, runWebFetch, type AddressLookup } from './web-fetch';
+import { isLocalName, isPrivateAddress, type AddressLookup } from './address-guard';
+import { SiteGate } from './site-gate';
+import { runWebFetch } from './web-fetch';
+
+const over = (lookup: unknown): SiteGate => new SiteGate({ lookup: lookup as AddressLookup });
 
 /**
  * The private-address guard of `web_fetch` (ADR-0063): the model must
@@ -106,7 +110,7 @@ describe('runWebFetch: unusual spellings of an address', () => {
     async (url) => {
       const fetchFn = vi.fn();
       const lookup = vi.fn();
-      expect(await runWebFetch({ url }, undefined, fetchFn as never, lookup as never)).toMatch(/does not reach it/);
+      expect(await runWebFetch({ url }, undefined, fetchFn as never, over(lookup))).toMatch(/does not reach it/);
       expect(fetchFn).not.toHaveBeenCalled();
       expect(lookup).not.toHaveBeenCalled();
     },
@@ -115,10 +119,10 @@ describe('runWebFetch: unusual spellings of an address', () => {
 
 describe('isLocalName — refused without a lookup', () => {
   it('refuses the machine-local name suffixes', () => {
-    for (const name of ['localhost', 'app.localhost', 'printer.local', 'wiki.internal', 'a.b.local', 'localhost.', 'printer.local.']) {
+    for (const name of ['localhost', 'app.localhost', 'printer.local', 'wiki.internal', 'a.b.local', 'localhost.', 'printer.local.', 'nas', 'internal', 'nas.']) {
       expect(isLocalName(name), name).toBe(true);
     }
-    for (const name of ['example.com', 'internal', 'localhost.example.com', 'mylocal.net']) {
+    for (const name of ['example.com', 'localhost.example.com', 'mylocal.net']) {
       expect(isLocalName(name), name).toBe(false);
     }
   });
@@ -137,7 +141,7 @@ describe('runWebFetch — the guard', () => {
       'http://[::ffff:7f00:1]/',
       'http://[fc00::1]/',
     ]) {
-      const result = await runWebFetch({ url }, undefined, fetchFn as never, lookup as never);
+      const result = await runWebFetch({ url }, undefined, fetchFn as never, over(lookup));
       expect(result, url).toMatch(/^Error: /);
       expect(result, url).toMatch(/does not reach it/);
     }
@@ -149,7 +153,7 @@ describe('runWebFetch — the guard', () => {
     const fetchFn = vi.fn();
     const lookup = vi.fn();
     for (const url of ['http://localhost/', 'http://app.localhost/', 'http://printer.local/', 'http://wiki.internal/']) {
-      const result = await runWebFetch({ url }, undefined, fetchFn as never, lookup as never);
+      const result = await runWebFetch({ url }, undefined, fetchFn as never, over(lookup));
       expect(result, url).toMatch(/^Error: .*local name/);
     }
     expect(fetchFn).not.toHaveBeenCalled();
@@ -164,7 +168,7 @@ describe('runWebFetch — the guard', () => {
       { url: 'https://public.example/x' },
       undefined,
       fetchFn as never,
-      lookup,
+      over(lookup),
     );
 
     expect(asked).toEqual(['public.example']);
@@ -180,7 +184,7 @@ describe('runWebFetch — the guard', () => {
       { url: 'https://public.example/x' },
       undefined,
       fetchFn as never,
-      lookup,
+      over(lookup),
     );
 
     expect(result).toBe('body');
@@ -203,7 +207,7 @@ describe('runWebFetch — the guard', () => {
       { url: 'https://public.example/' },
       undefined,
       fetchFn as never,
-      PUBLIC,
+      over(PUBLIC),
     );
 
     expect(result).toMatch(/^Error: .*10\.0\.0\.1.*does not reach it/);
@@ -227,7 +231,7 @@ describe('runWebFetch — the guard', () => {
       { url: 'https://public.example/a' },
       undefined,
       fetchFn as never,
-      PUBLIC,
+      over(PUBLIC),
     );
 
     expect(result).toBe('done');
@@ -247,7 +251,7 @@ describe('runWebFetch — the guard', () => {
       { url: 'https://public.example/' },
       undefined,
       fetchFn as never,
-      PUBLIC,
+      over(PUBLIC),
     );
 
     expect(result).toMatch(/^Error: too many redirects/);
@@ -260,7 +264,7 @@ describe('runWebFetch — the guard', () => {
       { url: 'file:///etc/passwd' },
       undefined,
       fetchFn as never,
-      PUBLIC,
+      over(PUBLIC),
     );
     expect(result).toMatch(/^Error: only http and https/);
     expect(fetchFn).not.toHaveBeenCalled();
@@ -276,7 +280,7 @@ describe('runWebFetch — the guard', () => {
       { url: 'https://nope.test/x' },
       undefined,
       fetchFn as never,
-      lookup,
+      over(lookup),
     );
 
     expect(result).toMatch(/^Error: could not fetch https:\/\/nope\.test\/x: .*ENOTFOUND/);

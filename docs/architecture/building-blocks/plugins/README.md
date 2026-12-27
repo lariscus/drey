@@ -78,7 +78,7 @@ A plugin has a part in the window, a part in the main process, or both. The wind
 | [Architecture](architecture/README.md) | Shows what a project does, step by step, and who uses whom in its code, also around a planned change. Sleeps until it is asked for | both |
 | **Answers in chats** | | |
 | [Assistant](assistant/README.md) | Answers in chats about the notes, proposes and makes changes through the vault toolset | both |
-| [Voice](voice/README.md) | Reads answers aloud while they are written, with a speech program that Drey installs on a press or the owner brings. Off by default | both |
+| [Voice](voice/README.md) | Reads answers aloud while they are written and writes down what the owner says, with programs that Drey installs on a press; a speech program can also be the owner's. Off by default | both |
 
 The folder `plugins/sample/` is an example for plugin authors and is not shipped.
 
@@ -101,6 +101,7 @@ One plugin depends on what another registered only at the places below. A change
 | The commands `assistant.newNoteChat` and `assistant.appendBuildLine` | Assistant | Crew, for a new concept and after a build | no chat opens, and no line appears in one |
 | The commands `git.fileHistory` and `terminal.takeRun` | Git, Terminal | Crew, in a review and when trying a ticket | the click does nothing |
 | The picture around a planned change: the command `architecture.showChange` | Architecture | whoever has a planned change | `commands.has` answers false, and the action is left out |
+| Pages read in a tab (`webTabs`) | the Browser, which opens and reads them | the core, for `web_fetch` and for the owner's own tabs | a page that needs a browser and a tab of his are not read, and the model is told which plugin would do it |
 | Notes about an element of a web page (`elementNotes`) | the Browser, which writes them | the Assistant and Crew, which take them | the Browser shows no button for pointing |
 | Marks on the sections of a note | Crew | Outline | no marks |
 | Which vaults a plugin manages (`ManagedVaults`) | Crew | Git, which then refuses to stage, commit, discard, pull and push there | Git treats the vault like any other |
@@ -142,7 +143,7 @@ A new feature that may be switched off is a new plugin; the [guide for authors](
 
 **Indexes are kept in memory and built after the start.** Tasks and Backlinks each index all notes of the open workspace, and Search in the core does too. All three are built on `ShownIndexes`, which keeps one index for each vault of the open workspace, and `SweptNoteIndex`, which knows what in it is old. They share one reading round of the core and ask for it only after activation, so the window does not wait. The price is that each start reads all notes again ([Large vaults](../../concepts/large-vaults.md)).
 
-**A plugin that can run any program starts switched off.** Terminal runs programs with the owner's rights, and Blender runs Python in Blender. Voice starts one speech program, from its fixed list or named by the owner. The owner has to switch such a plugin on; the manifest says `defaultEnabled: false`.
+**A plugin that can run any program starts switched off.** Terminal runs programs with the owner's rights, and Blender runs Python in Blender. Voice starts a speech program, from its fixed list or named by the owner, and a speech recognition from its list. The owner has to switch such a plugin on; the manifest says `defaultEnabled: false`.
 
 ## Risks and technical debt
 

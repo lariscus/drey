@@ -1,49 +1,67 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 516" width="976" height="516" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 976 570" width="976" height="570" role="img" font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1F2933">
 <title>Drey / Plugins / Browser: building blocks</title>
 <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#52606D"/></marker></defs>
-<rect width="976" height="516" fill="#FFFFFF"/>
+<rect width="976" height="570" fill="#FFFFFF"/>
 <rect x="8" y="8" width="960" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
 <text x="488" y="35" font-size="15" text-anchor="middle" font-weight="600">Shell</text>
 <text x="488" y="53" font-size="13" text-anchor="middle" fill="#52606D">shows tabs, says when space is needed</text>
 <path d="M488 73V96" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
-<rect x="8" y="100" width="960" height="316" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
+<rect x="8" y="100" width="960" height="370" rx="6" fill="#FFFFFF" stroke="#3E4C59" stroke-width="1.4"/>
 <text x="22" y="123" font-size="17" font-weight="700">Drey / Plugins / Browser</text>
-<rect x="22" y="134" width="932" height="128" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
+<rect x="22" y="134" width="932" height="146" rx="6" fill="#E3F0FC" stroke="#5B9BD5" stroke-width="1.4"/>
 <text x="36" y="157" font-size="15" font-weight="700">In the window</text>
-<rect x="36" y="168" width="217" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="144.5" y="195" font-size="15" text-anchor="middle" font-weight="600">Tab registration</text>
-<text x="144.5" y="213" font-size="13" text-anchor="middle" fill="#52606D">tab kind, command and saved</text>
-<text x="144.5" y="231" font-size="13" text-anchor="middle" fill="#52606D">addresses</text>
-<rect x="265" y="168" width="217" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="373.5" y="195" font-size="15" text-anchor="middle" font-weight="600">BrowserStore</text>
-<text x="373.5" y="213" font-size="13" text-anchor="middle" fill="#52606D">state of each tab, address or</text>
-<text x="373.5" y="231" font-size="13" text-anchor="middle" fill="#52606D">search</text>
-<rect x="494" y="168" width="217" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="602.5" y="195" font-size="15" text-anchor="middle" font-weight="600">mountBrowserTab</text>
-<text x="602.5" y="213" font-size="13" text-anchor="middle" fill="#52606D">toolbar and the place for the</text>
-<text x="602.5" y="231" font-size="13" text-anchor="middle" fill="#52606D">page</text>
-<rect x="723" y="168" width="217" height="80" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
-<text x="831.5" y="195" font-size="15" text-anchor="middle" font-weight="600">PointingStore</text>
-<text x="831.5" y="213" font-size="13" text-anchor="middle" fill="#52606D">where he points, and the note</text>
-<text x="831.5" y="231" font-size="13" text-anchor="middle" fill="#52606D">about an element</text>
-<rect x="22" y="274" width="932" height="128" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
-<text x="36" y="297" font-size="15" font-weight="700">In the main process</text>
-<rect x="36" y="308" width="293.3" height="80" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
-<text x="182.7" y="344" font-size="15" text-anchor="middle" font-weight="600">BrowserViewManager</text>
-<text x="182.7" y="362" font-size="13" text-anchor="middle" fill="#52606D">one restricted web view per tab</text>
-<rect x="341.3" y="308" width="293.3" height="80" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
-<text x="488" y="344" font-size="15" text-anchor="middle" font-weight="600">isAllowedAddress</text>
-<text x="488" y="362" font-size="13" text-anchor="middle" fill="#52606D">which addresses a tab may load</text>
-<rect x="646.7" y="308" width="293.3" height="80" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
-<text x="793.3" y="335" font-size="15" text-anchor="middle" font-weight="600">PointingSession</text>
-<text x="793.3" y="353" font-size="13" text-anchor="middle" fill="#52606D">the element he picks, read as foreign</text>
-<text x="793.3" y="371" font-size="13" text-anchor="middle" fill="#52606D">data</text>
-<rect x="8" y="446" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
-<text x="245" y="473" font-size="15" text-anchor="middle" font-weight="600">Web sites</text>
-<text x="245" y="491" font-size="13" text-anchor="middle" fill="#52606D">pages of strangers</text>
-<path d="M245 419V442" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
-<rect x="494" y="446" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
-<text x="731" y="473" font-size="15" text-anchor="middle" font-weight="600">Mail program</text>
-<text x="731" y="491" font-size="13" text-anchor="middle" fill="#52606D">e-mail links in new windows</text>
-<path d="M731 419V442" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="36" y="168" width="171.2" height="98" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="121.6" y="204" font-size="15" text-anchor="middle" font-weight="600">Tab registration</text>
+<text x="121.6" y="222" font-size="13" text-anchor="middle" fill="#52606D">tab kind, command and</text>
+<text x="121.6" y="240" font-size="13" text-anchor="middle" fill="#52606D">saved addresses</text>
+<rect x="219.2" y="168" width="171.2" height="98" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="304.8" y="204" font-size="15" text-anchor="middle" font-weight="600">BrowserStore</text>
+<text x="304.8" y="222" font-size="13" text-anchor="middle" fill="#52606D">state of each tab,</text>
+<text x="304.8" y="240" font-size="13" text-anchor="middle" fill="#52606D">address or search</text>
+<rect x="402.4" y="168" width="171.2" height="98" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="488" y="204" font-size="15" text-anchor="middle" font-weight="600">mountBrowserTab</text>
+<text x="488" y="222" font-size="13" text-anchor="middle" fill="#52606D">toolbar and the place</text>
+<text x="488" y="240" font-size="13" text-anchor="middle" fill="#52606D">for the page</text>
+<rect x="585.6" y="168" width="171.2" height="98" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="671.2" y="195" font-size="15" text-anchor="middle" font-weight="600">PointingStore</text>
+<text x="671.2" y="213" font-size="13" text-anchor="middle" fill="#52606D">where he points, and</text>
+<text x="671.2" y="231" font-size="13" text-anchor="middle" fill="#52606D">the note about an</text>
+<text x="671.2" y="249" font-size="13" text-anchor="middle" fill="#52606D">element</text>
+<rect x="768.8" y="168" width="171.2" height="98" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="854.4" y="195" font-size="15" text-anchor="middle" font-weight="600">createAssistantBar</text>
+<text x="854.4" y="213" font-size="13" text-anchor="middle" fill="#52606D">what the Assistant</text>
+<text x="854.4" y="231" font-size="13" text-anchor="middle" fill="#52606D">does in its tab,</text>
+<text x="854.4" y="249" font-size="13" text-anchor="middle" fill="#52606D">Continue and Stop</text>
+<rect x="22" y="292" width="932" height="164" rx="6" fill="#F3F6F9" stroke="#7B8794" stroke-width="1.4"/>
+<text x="36" y="315" font-size="15" font-weight="700">In the main process</text>
+<rect x="36" y="326" width="171.2" height="116" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="121.6" y="371" font-size="15" text-anchor="middle" font-weight="600">BrowserViewManager</text>
+<text x="121.6" y="389" font-size="13" text-anchor="middle" fill="#52606D">one restricted web</text>
+<text x="121.6" y="407" font-size="13" text-anchor="middle" fill="#52606D">view per tab</text>
+<rect x="219.2" y="326" width="171.2" height="116" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="304.8" y="371" font-size="15" text-anchor="middle" font-weight="600">isAllowedAddress</text>
+<text x="304.8" y="389" font-size="13" text-anchor="middle" fill="#52606D">which addresses a tab</text>
+<text x="304.8" y="407" font-size="13" text-anchor="middle" fill="#52606D">may load</text>
+<rect x="402.4" y="326" width="171.2" height="116" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="488" y="371" font-size="15" text-anchor="middle" font-weight="600">PointingSession</text>
+<text x="488" y="389" font-size="13" text-anchor="middle" fill="#52606D">the element he picks,</text>
+<text x="488" y="407" font-size="13" text-anchor="middle" fill="#52606D">read as foreign data</text>
+<rect x="585.6" y="326" width="171.2" height="116" rx="6" fill="#FFFFFF" stroke="#9AA5B1" stroke-width="1.4"/>
+<text x="671.2" y="353" font-size="15" text-anchor="middle" font-weight="600">AssistantTabs</text>
+<text x="671.2" y="371" font-size="13" text-anchor="middle" fill="#52606D">tabs of the</text>
+<text x="671.2" y="389" font-size="13" text-anchor="middle" fill="#52606D">Assistant's, one</text>
+<text x="671.2" y="407" font-size="13" text-anchor="middle" fill="#52606D">Reading for each page</text>
+<text x="671.2" y="425" font-size="13" text-anchor="middle" fill="#52606D">it reads</text>
+<rect x="768.8" y="326" width="171.2" height="116" rx="6" fill="#FFF1D6" stroke="#D9A03F" stroke-width="1.4"/>
+<text x="854.4" y="371" font-size="15" text-anchor="middle" font-weight="600">NetworkGate</text>
+<text x="854.4" y="389" font-size="13" text-anchor="middle" fill="#52606D">the only way of these</text>
+<text x="854.4" y="407" font-size="13" text-anchor="middle" fill="#52606D">tabs to the web</text>
+<rect x="8" y="500" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="245" y="527" font-size="15" text-anchor="middle" font-weight="600">Web sites</text>
+<text x="245" y="545" font-size="13" text-anchor="middle" fill="#52606D">pages of strangers</text>
+<path d="M245 473V496" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="494" y="500" width="474" height="62" rx="6" fill="#F8FAFC" stroke="#9AA5B1" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="731" y="527" font-size="15" text-anchor="middle" font-weight="600">Mail program</text>
+<text x="731" y="545" font-size="13" text-anchor="middle" fill="#52606D">e-mail links in new windows</text>
+<path d="M731 473V496" stroke="#52606D" stroke-width="1.6" marker-end="url(#arrow)"/>
 </svg>

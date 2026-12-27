@@ -38,7 +38,7 @@ The flow from Enter to the stored answer, drafts, restarts and the differences b
 | Responder registration (`registerResponder`) | Plugins, in the main process and in the window | Say who answers a turn, and under which name and model menu |
 | Turn channels over the bridge (`ConversationIpc`) | The window | Start a turn, stop it, receive the streamed answer |
 | `ChatNoteStore` | The Assistant's responder, `ConversationTitleService`, the window through `ConversationChats` | Create, read, extend and cut chat notes |
-| Docking points of the composer | Plugins | Add chips, `/` entries, context, cards and strips; a strip can hear the answer on screen |
+| Docking points of the composer | Plugins | Add chips, `/` entries, context, cards and strips; a strip can hear the answer on screen; one plugin can take over the microphone and dictate into the message field |
 | `createTranscript` | The core's panel, and plugins that show a run or an old chat | Draw a list of generic entries |
 | `registerToolGroup` | Plugins; model calls and the MCP server take the groups | Offer a set of tools once |
 | `assemble` | Responders, and Crew's engine for Pia | Build the messages of a request within a token budget |
@@ -85,7 +85,7 @@ Plugins add to a conversation through small registries, one for each kind of thi
 | `ComposerChipsService` | Chips above the input, sources for `@` |
 | `ComposerRegistryService` | Sources for `/` |
 | `CardRenderersService` | Renderers for cards in the transcript |
-| `ConversationPartsService` | Strips above the input or in its tool row, and parts of the input area |
+| `ConversationPartsService` | Strips above the input or in its tool row, parts of the input area, and the recognition a plugin dictates with |
 
 A context provider delivers a block of reference text for a turn, such as the open note or the selection. Chips, sources and card renderers carry the plugin's name as a prefix, and a chip appears only in conversations its plugin owns. Only the conversation panel reads these registries, through calls that no plugin gets (`ConversationPanelApi`). A registration that a plugin should be able to make belongs here.
 

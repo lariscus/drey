@@ -105,6 +105,8 @@ export interface TranscriptTool {
    * open. Wins over `detail`. `firstLine` numbers the gutter from where the text starts.
    */
   readonly note?: { readonly name: string; readonly text: string; readonly firstLine?: number };
+  /** A press on the row opens the owner's list of blocked sites (SDK 1.246); the host does it, no plugin gets at the file. */
+  readonly opens?: 'blocked-sites';
   /** The pictures a model was shown by this call (SDK 1.252, ADR-0186): small, under the row, folded or not. One that does not load is not drawn. */
   readonly pictures?: readonly { readonly src: string; readonly alt: string }[];
 }
@@ -198,6 +200,8 @@ export type TranscriptEntry =
       readonly entries: readonly TranscriptEntry[];
       /** The turn's own tool calls (SDK 1.143, req-848): folded with the turn's thinking into its one line, as `tool.step`. */
       readonly steps?: boolean;
+      /** With `steps`: the skills the answer was given, named in that line (SDK 1.250). */
+      readonly skills?: readonly string[];
       /** A clock label (`09:12`); not drawn since the time column left (SDK 1.138, req-809). */
       readonly time?: string;
       /** When it was said, ISO 8601 (`2026-11-24T09:12:04`, local unless it has an offset): the chat look's day labels (SDK 1.91, req-528). */

@@ -4,8 +4,10 @@
  */
 import type { ManifestView } from '../../llm';
 import type { ViewPlan } from '../../plugin-api';
+import type { WebTabPage } from '../../plugin-api/web-tabs';
 import type { TurnUsage } from '../conversation';
 import type { ChatLessonMeta } from './chat-lesson.js';
+import type { ChatSkillMeta } from './chat-skill.js';
 import type { ChatAnswerMeta, ChatQuestionMeta } from './chat-question.js';
 
 /** The fence tag around persisted tool calls/results/edit outcomes. */
@@ -47,6 +49,8 @@ export interface ChatTurnMeta {
   questions?: ChatQuestionMeta[];
   /** The model reported that this answer lacked the web: the transcript draws the button that asks again with it. */
   needsWeb?: true;
+  /** ADR-0177: the pages this turn read in a tab, by their call: the transcript draws their rows and the source line. */
+  pages?: ChatPageMeta[];
   /** The tool rounds of this answer were used up: the transcript draws the button that goes on from it. */
   roundsUsedUp?: true;
   /** The model failed after tools had run, and why: the turn holds what they did, and the button goes on from it. */
@@ -55,6 +59,8 @@ export interface ChatTurnMeta {
   answers?: ChatAnswerMeta[];
   /** ADR-0166: what earlier work learned, as this turn was given it; written where it differs from the turn before, `[]` when it ended. */
   lessons?: ChatLessonMeta[];
+  /** ADR-0181: the skills he put on his message; on an answer, every one whose text the model was given. */
+  skills?: ChatSkillMeta[];
   /**
    * Milestone 896: a model on this computer answered this turn from a *Local only* folder
    * (an attachment, a retrieved section, a tool read) or from an earlier turn that did. Such a turn is never replayed
@@ -73,6 +79,11 @@ export interface ChatTurnMeta {
 export interface ChatSelectionMeta {
   readonly path?: string;
   readonly vault?: string;
+}
+
+/** What became of a page a call opened in a tab; `call`: the call's place among the turn's tool lines. The program writes it, never a model. */
+export interface ChatPageMeta extends Omit<WebTabPage, 'need'> {
+  readonly call: number;
 }
 
 /** req-684: a build a turn started: the analysis' ticket, and the note's file name (absent = a plain order). */
@@ -114,9 +125,10 @@ export type ChatToolEntry =
   | { kind: 'edit'; path: string; applied: boolean; after?: string }
   /**
    * An ASSISTANT turn: the sections its tool calls changed in the note — the row *written*. With `step` the text before
-   * is kept: the line under the answer names the note and its `places`, and takes the step back.
+   * is kept: the line under the answer names the note and its `places`, and takes the step back. `created`: the note is
+   * new with this turn. `name`: what the line calls it where the file name says nothing (a skill's `SKILL.md`).
    */
-  | { kind: 'written'; path: string; sections: string[]; vault?: string; step?: string; places?: number }
+  | { kind: 'written'; path: string; sections: string[]; vault?: string; step?: string; places?: number; created?: true; name?: string }
   | ChatReportEntry;
 
 /**

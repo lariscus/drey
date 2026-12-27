@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-restricted-imports -- the stand-in plays the host: its catalog, its messages */
+import type { ErrandStarted } from '../shared/ask';
 import { i18n } from '../../../shared/i18n';
 import type { StreamingTurn } from '../../../shared/conversation';
 import { createTargetThread } from '../../../src/app/conversation/host/target-view';
@@ -30,6 +31,9 @@ export interface ModelChatSetup {
   readonly noSearch?: boolean;
   /** No plugin draws hand-over cards: the build line stands as its row (review of req-943). */
   readonly noHandOverCards?: boolean;
+  /** The question started this errand of a note, whose text the editor now holds. */
+  readonly errand?: ErrandStarted;
+  readonly openText?: string;
 }
 
 /** What the base's view reads of its controller, over the Assistant's chat alone: its thread with the running turn, its buttons and cards. */
@@ -56,7 +60,7 @@ export function modelChatWorld(setup: ModelChatSetup) {
   const fake = fakeTranscriptApi();
   const proposal = document.createElement('div');
   /** What the chat asked of the host and of its state, in order. */
-  const calls = { handOver: [] as unknown[][], open: [] as unknown[][], insert: [] as string[], ask: [] as unknown[][], restartFrom: [] as string[], webOn: 0, dismiss: 0, restarted: [] as string[], openHandOver: [] as string[] };
+  const calls = { handOver: [] as unknown[][], open: [] as unknown[][], insert: [] as string[], ask: [] as unknown[][], restartFrom: [] as string[], webOn: 0, dismiss: 0, restarted: [] as string[], openHandOver: [] as string[], toast: [] as string[] };
   const handOverCard = (...args: unknown[]): { element: HTMLElement; dispose(): void } | null => {
     calls.handOver.push(args);
     return setup.noHandOverCards === true ? null : { element: proposal, dispose: () => undefined };
@@ -71,11 +75,12 @@ export function modelChatWorld(setup: ModelChatSetup) {
   let renderers: ConversationCardRenderer[] = [];
   const api = {
     ...fake.api,
+    ui: { ...(fake.api as unknown as DreyPluginApi).ui, toast: ({ text }: { text: string }) => void calls.toast.push(text) },
     i18n,
     llm: { enabled: () => true },
     editor: { handOverCard, openHandOver: (ref: string) => void calls.openHandOver.push(ref) },
     links: { onChange: () => () => undefined, parseInline: (text: string) => [{ kind: 'text', text }], open: () => Promise.resolve() },
-    documents: { onChange: () => () => undefined, active: () => (setup.openNote ?? null) === null ? null : { path: setup.openNote }, open, insertAtCursor, list: () => [] },
+    documents: { onChange: () => () => undefined, active: () => (setup.openNote ?? null) === null ? null : { path: setup.openNote }, open, insertAtCursor, list: () => [], get: () => ({ buffer: setup.openText ?? '' }) },
     conversations: { cardRenderer: (id: string) => renderers.find((one) => one.id === id) ?? null, onCardRenderers: () => () => undefined },
   } as unknown as ConversationPanelApi;
   renderers = [...assistantCardRenderers(api, { searchReady: () => true, refreshWeb: async () => undefined, subscribe: () => () => undefined }, new ReportCards(api))];
@@ -85,7 +90,7 @@ export function modelChatWorld(setup: ModelChatSetup) {
     return setup.askFails !== true;
   };
   const t = i18n.t.bind(i18n);
-  const view = { turns: [...setup.turns] };
+  const view = { frontmatter: {}, turns: [...setup.turns] };
   const drawn = new ChatMessages(t, (turn) => turnCards(t, turn));
   const restartFrom = async (messageId: string): Promise<string | null> => {
     calls.restartFrom.push(messageId);
@@ -99,6 +104,7 @@ export function modelChatWorld(setup: ModelChatSetup) {
     calls.dismiss += 1;
   };
   const state = {
+    errandOf: () => setup.errand,
     activeChatPath: () => 'chats/a.md',
     newChatToken: () => null,
     notePath: () => null,

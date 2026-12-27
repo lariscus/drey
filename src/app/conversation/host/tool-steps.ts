@@ -8,7 +8,9 @@
  * `src/app/conversation/`), handed in as `t`.
  */
 import type { MessageKey, MessageParams } from '../../../../shared/i18n';
+import { readsOwnTabs, WEB_TAB_READ_TOOL_NAME, WEB_TABS_LIST_TOOL_NAME } from '../../../../shared/web-tab-tools';
 import { pagesShown } from '../../../../shared/pdf-text';
+import { summarizeArguments } from '../../../../shared/conversation';
 
 /** The catalog's `t`, as `api.i18n.t`. */
 export type Translate = (key: MessageKey, params?: MessageParams) => string;
@@ -28,6 +30,7 @@ const ICONS: Readonly<Record<string, string>> = {
   __sought: 'search',
   __suggested: 'pencil',
   vault_edit: 'pencil',
+  errand_write: 'pencil',
   vault_propose: 'pencil',
   vault_write: 'pencil',
   file_report: 'file-text',
@@ -39,8 +42,13 @@ const ICONS: Readonly<Record<string, string>> = {
   tasks_list: 'check-square',
   web_search: 'globe',
   web_fetch: 'globe',
+  web_needs_you: 'globe',
+  [WEB_TABS_LIST_TOOL_NAME]: 'globe',
+  [WEB_TAB_READ_TOOL_NAME]: 'globe',
   question: 'message-square',
   guide_read: 'book-open',
+  owner_skill_read: 'book-open',
+  skill_draft: 'file-text',
   // The companion's tools (SDK `CompanionLayers.tools`).
   journal_read: 'book-open',
   propose: 'sparkles',
@@ -54,6 +62,7 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
   vault_list: 'conversation.step.verb.listed',
   __sought: 'conversation.step.verb.looked_for',
   vault_edit: 'conversation.step.verb.edited',
+  errand_write: 'conversation.step.verb.did_errand',
   vault_propose: 'conversation.step.verb.suggested',
   vault_write: 'conversation.step.verb.wrote',
   file_report: 'conversation.step.verb.prepared',
@@ -65,8 +74,13 @@ const VERBS: Readonly<Record<string, MessageKey>> = {
   tasks_list: 'conversation.step.verb.listed_tasks',
   web_search: 'conversation.step.verb.searched_the_web',
   web_fetch: 'conversation.step.verb.fetched',
+  web_needs_you: 'conversation.step.verb.asked_in_tab',
+  [WEB_TABS_LIST_TOOL_NAME]: 'conversation.step.verb.listed_tabs',
+  [WEB_TAB_READ_TOOL_NAME]: 'conversation.step.verb.read_tab',
   question: 'conversation.step.verb.asked',
   guide_read: 'conversation.step.verb.read_guide',
+  owner_skill_read: 'conversation.step.verb.read_skill',
+  skill_draft: 'conversation.step.verb.wrote_skill',
   __suggested: 'conversation.step.verb.suggested',
   journal_read: 'conversation.step.verb.read_journal',
   propose: 'conversation.step.verb.proposed',
@@ -80,6 +94,7 @@ const SUMMARY: Readonly<Record<string, MessageKey>> = {
   vault_list: 'conversation.step.summary.vault_list',
   __sought: 'conversation.step.summary.looked_for',
   vault_edit: 'conversation.step.summary.vault_edit',
+  errand_write: 'conversation.step.summary.vault_edit',
   vault_propose: 'conversation.step.summary.suggested',
   vault_write: 'conversation.step.summary.vault_write',
   file_report: 'conversation.step.summary.file_report',
@@ -91,8 +106,13 @@ const SUMMARY: Readonly<Record<string, MessageKey>> = {
   tasks_list: 'conversation.step.summary.tasks_list',
   web_search: 'conversation.step.summary.web_search',
   web_fetch: 'conversation.step.summary.web_fetch',
+  web_needs_you: 'conversation.step.summary.web_needs_you',
+  [WEB_TABS_LIST_TOOL_NAME]: 'conversation.step.summary.web_tabs_list',
+  [WEB_TAB_READ_TOOL_NAME]: 'conversation.step.summary.web_tab_read',
   question: 'conversation.step.summary.question',
   guide_read: 'conversation.step.summary.guide_read',
+  owner_skill_read: 'conversation.step.summary.skill_read',
+  skill_draft: 'conversation.step.summary.skill_draft',
   __suggested: 'conversation.step.summary.suggested',
   __applied: 'conversation.step.summary.applied',
   __discarded: 'conversation.step.summary.discarded',
@@ -117,6 +137,9 @@ export function stepVerb(t: Translate, name: string): string {
   const key = VERBS[name];
   return key === undefined ? toolDisplayName(name) : t(key);
 }
+
+/** What a step's row says beside its verb: the file, else its arguments short; an errand's result stands in the note. */
+export const stepSubject = (name: string, args: unknown): string => (name === 'errand_write' || readsOwnTabs(name) ? '' : (stepTarget(args) ?? summarizeArguments(args)));
 
 /** The name a call counts under in the summary: a suggesting edit counts as a suggestion, a list by a file's name as looking for it. */
 export function stepKind(name: string, result: string | undefined, rawArgs?: unknown): string {

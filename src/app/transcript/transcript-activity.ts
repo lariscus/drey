@@ -20,6 +20,8 @@ export interface ActivityGroup {
   readonly thoughts: readonly Of<'thinking'>[];
   /** The rows the line opens to, in order: the steps, a step fold's entries in its place. */
   readonly steps: readonly Entry[];
+  /** The skills the answer was given, by name. */
+  readonly skills: readonly string[];
   /** The turn runs: a thought is live, a call runs, or a working notice follows. */
   readonly live: boolean;
   /** The working notice the line took in (its text stands while nothing else is known). */
@@ -52,6 +54,7 @@ function groupOf(members: readonly Entry[], working: Of<'notice'> | undefined, a
     key: `turn:${first?.key ?? ''}`,
     thoughts,
     steps,
+    skills: members.flatMap((entry) => (entry.kind === 'fold' ? (entry.skills ?? []) : [])),
     live,
     ...(working !== undefined && live ? { working } : {}),
     ...(at !== undefined ? { at } : {}),

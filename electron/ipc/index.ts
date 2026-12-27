@@ -5,7 +5,7 @@
  * wires them from the composition root in `main.ts`.
  */
 import { execFile } from 'node:child_process';
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, systemPreferences } from 'electron';
 import { AppConfigStore } from '../app-config';
 import { CaptureHotkey } from '../capture-hotkey';
 import { GlobalShortcuts } from '../global-shortcuts';
@@ -13,6 +13,8 @@ import { DailyNoteManager } from '../daily-note';
 import { ExternalFileGate } from '../external-open';
 import type { ChangeSteps } from '../change-steps/change-steps';
 import { registerChangeStepsHandlers } from './change-steps-handlers';
+import type { SkillShelf } from '../skills';
+import { registerSkillsHandlers } from './skills-handlers';
 import { NoteHistoryStore } from '../../packages/workspace/src/note-history/note-history-store';
 import { LlmClient, LlmDebugLog, LlmTaskRegistry } from '../llm';
 import { McpHttpTransport } from '../mcp';
@@ -21,6 +23,7 @@ import { NoteManager } from '../note-manager';
 import { PluginHost, PluginInstaller } from '../plugin-host';
 import { SessionBackupStore } from '../session';
 import { SpellcheckService } from '../spellcheck';
+import type { PagePermissions } from '../page-permissions';
 import type { PlantUmlRenderer } from '../plantuml';
 import { VaultManager } from '../vault-manager';
 import type { SystemClipboardCopier } from '../system-clipboard';
@@ -46,6 +49,8 @@ import { registerPlantUmlHandlers } from './plantuml-handlers';
 import { registerBudgetHandlers } from './budget-handlers';
 import { registerServiceHandlers } from './service-handlers';
 import type { DreyService } from '../service';
+import type { BlockedSitesFile } from '../web-tabs/blocked-sites-file';
+import type { WebTabs } from '../web-tabs/web-tabs';
 import { registerConversationHandlers } from './conversation-handlers';
 import type { ConversationChats, ConversationTurns } from '../conversation';
 import type { BudgetService } from '../budget';
@@ -64,12 +69,16 @@ export { ExitBridge } from './exit-bridge';
 
 export interface IpcHandlerDeps extends Pick<TopicHandlerDeps, 'topicPages' | 'dayEntries'> {
   getMainWindow: () => BrowserWindow | null;
+  /** What the pages may ask of Chromium: dictating opens the microphone for a while. */
+  pagePermissions: PagePermissions;
   /** Quits through the exit prompt and runs the step once the window is closed. */
   quitThen: (step: () => void) => void;
   sessionBackups: SessionBackupStore;
   noteHistory: NoteHistoryStore;
   /** What requests changed in the notes, until Done or Undo. */
   changeSteps: ChangeSteps;
+  /** The owner's skills and the versions he put into use. */
+  skills: SkillShelf;
   vaultManager: VaultManager;
   /** The workspaces (ADR-0116, req-494). */
   workspaces: WorkspaceManager;
@@ -95,6 +104,8 @@ export interface IpcHandlerDeps extends Pick<TopicHandlerDeps, 'topicPages' | 'd
   mcpHttp: McpHttpTransport;
   mcpWriteBridge: McpWriteBridge;
   mcpClients: McpClientManager;
+  webTabs: Pick<WebTabs, 'clear'>;
+  blockedSites: Pick<BlockedSitesFile, 'state' | 'open'>;
   toolApprovalBridge: ToolApprovalBridge;
   openDocsBridge: OpenDocsBridge;
   syncMcpClients: () => void;
@@ -134,9 +145,16 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   registerServiceHandlers(deps);
   registerConversationHandlers(deps);
   registerClipboardHandlers(deps);
-  registerDictationHandlers({ platform: process.platform, run: execFile });
+  registerDictationHandlers({
+    platform: process.platform,
+    run: execFile,
+    mainPage: () => deps.getMainWindow()?.webContents ?? null,
+    listen: (on) => deps.pagePermissions.listen(on),
+    systemAllows: () => process.platform !== 'win32' || !['denied', 'restricted'].includes(systemPreferences.getMediaAccessStatus('microphone')),
+  });
   registerReviewHandlers(deps);
   registerChangeStepsHandlers(deps);
+  registerSkillsHandlers(deps);
   registerPluginHandlers(deps);
   registerUpdateHandlers(deps);
 }

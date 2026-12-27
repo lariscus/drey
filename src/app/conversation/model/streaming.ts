@@ -5,10 +5,10 @@ export function applyToolStep(tools: readonly RunningTool[], step: TurnStep): re
   if (step.phase === 'start') {
     return [...tools, { id: step.id, name: step.name, argsJson: step.argsJson, state: 'running' }];
   }
-  const state = step.ok === false ? 'failed' : 'done';
+  const change = step.phase === 'page' ? { page: step.page } : { state: step.ok === false ? ('failed' as const) : ('done' as const) };
   // The last running call with this id: a model may reuse an id across rounds.
   const index = tools.map((tool) => tool.id === step.id && tool.state === 'running').lastIndexOf(true);
-  return tools.map((tool, i) => (i === index ? { ...tool, state } : tool));
+  return tools.map((tool, i) => (i === index ? { ...tool, ...change } : tool));
 }
 
 /** Deltas come per token; the view is told at most this often (ms). */

@@ -7,7 +7,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Input, MouseInputEvent, NativeImage, WebContents } from 'electron';
-import type { PickedElement } from '../../shared/pointing.js';
+import type { PickedElement, PointingClosed } from '../../shared/pointing.js';
 import type { PageScripts } from './page-scripts.js';
 import { closedPlaces } from './closed-roots.js';
 import { holdMouse } from './mouse-hold.js';
@@ -27,14 +27,16 @@ const SCROLLS = new Set(['PageUp', 'PageDown', 'Home', 'End']);
 
 type Preventable = { preventDefault(): void };
 /** What a session needs of the page's `WebContents`. */
-export type PointedPage = Pick<WebContents, 'on' | 'removeListener' | 'debugger' | 'executeJavaScript' | 'executeJavaScriptInIsolatedWorld' | 'capturePage' | 'getURL' | 'getTitle' | 'getZoomFactor' | 'focus' | 'isDestroyed'>;
+export type PointedPage = Pick<WebContents, 'on' | 'removeListener' | 'debugger' | 'executeJavaScript' | 'executeJavaScriptInIsolatedWorld' | 'capturePage' | 'getURL' | 'getTitle' | 'getZoomFactor' | 'focus' | 'isDestroyed' | 'mainFrame'>;
 
 export interface PointingPorts {
   scripts(): Promise<PageScripts>;
   /** Where the page's upper left corner stands on the screen. */
   origin(): { readonly x: number; readonly y: number };
-  /** Null: it ended without a pick. `byOwner`: he picked or pressed Escape. Called once. */
-  ended(picked: PickedElement | null, byOwner: boolean): void;
+  /** Why the core keeps a page closed to pointing, or null. */
+  closed(address: string): Promise<PointingClosed | null>;
+  /** Null: it ended without a pick. `byOwner`: he picked or pressed Escape. `closed`: the page may not be pointed at any more. Called once. */
+  ended(picked: PickedElement | null, byOwner: boolean, closed?: PointingClosed): void;
 }
 
 function within<T>(work: Promise<T>): Promise<T> {
@@ -74,12 +76,14 @@ export class PointingSession {
     page.on('before-mouse-event', mouse);
     page.on('before-input-event', key);
     page.on('did-start-navigation', leaves);
+    page.on('did-navigate', gone); // it was on its way before he began
     page.on('render-process-gone', gone);
     page.on('destroyed', gone);
     this.offs.push(
       () => page.removeListener('before-mouse-event', mouse),
       () => page.removeListener('before-input-event', key),
       () => page.removeListener('did-start-navigation', leaves),
+      () => page.removeListener('did-navigate', gone),
       () => page.removeListener('render-process-gone', gone),
       () => page.removeListener('destroyed', gone),
     );
@@ -89,7 +93,7 @@ export class PointingSession {
   }
 
   /** `by` the owner in the page, the window (its button, another tab), or something he did not do. */
-  end(picked: PickedElement | null = null, by: 'owner' | 'window' | 'page' = 'owner'): void {
+  end(picked: PickedElement | null = null, by: 'owner' | 'window' | 'page' = 'owner', closed?: PointingClosed): void {
     if (this.over) {
       return;
     }
@@ -101,7 +105,7 @@ export class PointingSession {
     if (picked !== null || by === 'page') {
       holdMouse(this.page, this.pressed);
     }
-    this.ports.ended(picked, by === 'owner');
+    this.ports.ended(picked, by === 'owner', closed);
   }
 
   private mouse(event: Preventable, input: MouseInputEvent): void {
@@ -164,6 +168,11 @@ export class PointingSession {
     }
     this.picking = true;
     try {
+      const before = await this.ports.closed(this.page.mainFrame.url);
+      if (before !== null) {
+        this.end(null, 'page', before);
+        return;
+      }
       const said = await this.ask('dreyPointing.take()');
       const hints = await this.hints().catch(() => '');
       const element = readPicked(said, hints, { url: this.page.getURL(), title: this.page.getTitle() });
@@ -171,7 +180,14 @@ export class PointingSession {
         return; // nothing under the mouse: he goes on pointing
       }
       const pictures = await this.pictures(element);
-      this.end({ element, ...pictures });
+      const showsClosed = await this.framesClosed();
+      // The list may have changed since he began to point.
+      const closed = await this.ports.closed(this.page.mainFrame.url);
+      if (closed === null) {
+        this.end({ element, ...pictures, ...(showsClosed ? { picture: null } : {}) });
+      } else {
+        this.end(null, 'page', closed);
+      }
     } catch {
       this.end(null, 'page');
     } finally {
@@ -194,6 +210,12 @@ export class PointingSession {
       }
     }
     return { still: shot === null || shot.isEmpty() ? null : shot.toPNG(), picture: null };
+  }
+
+  /** Whether a frame in the page shows a site that is closed: then no picture of the page goes anywhere. */
+  private async framesClosed(): Promise<boolean> {
+    const inside = this.page.mainFrame.framesInSubtree.map((frame) => frame.url).filter((url) => /^(https?|blob):/i.test(url));
+    return (await Promise.all(inside.map((url) => this.ports.closed(url)))).some((closed) => closed !== null);
   }
 
   private async places(): Promise<ReturnType<typeof readPlaces>> {

@@ -193,6 +193,9 @@ export const IPC_CHANNELS = {
   // The assistant's external tools (milestone 63, ADR-0063).
   toolsStatus: 'tools:status',
   toolsReconnect: 'tools:reconnect',
+  webTabsClear: 'web-tabs:clear',
+  blockedSitesState: 'blocked-sites:state',
+  blockedSitesOpen: 'blocked-sites:open',
   toolsApprovalRequest: 'tools:approval-request',
   toolsApprovalDecision: 'tools:approval-decision',
   toolsApprovalWithdrawn: 'tools:approval-withdrawn',
@@ -225,6 +228,12 @@ export const IPC_CHANNELS = {
   changeStepsFinish: 'change-steps:finish',
   changeStepsAccept: 'change-steps:accept',
   changeStepsChanged: 'change-steps:changed',
+  // The owner's skills: the files of the prompts folders and the versions he put into use.
+  skillsList: 'skills:list',
+  skillsInTab: 'skills:in-tab',
+  skillsUse: 'skills:use',
+  skillsByItself: 'skills:by-itself',
+  skillsChanged: 'skills:changed',
   // Windows is about to end the session: the page stores its unsaved text at once.
   sessionStoreNow: 'session:store-now',
   sessionWriteBackup: 'session:write-backup',
@@ -265,4 +274,6 @@ export const IPC_CHANNELS = {
   clipboardCopyEntries: 'clipboard:copy-entries',
   // Windows voice typing into the focused field (req-876).
   dictationStart: 'dictation:start',
+  // The microphone for the main window's own page, while somebody dictates (ADR-0182).
+  dictationMicrophone: 'dictation:microphone',
 } as const;

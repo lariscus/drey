@@ -17,6 +17,7 @@ import type { ClosedToTools } from './closed';
 import type { DayNotes } from './day-notes';
 import type { HeldSpan } from '../review';
 import type { StepWrite } from '../change-steps';
+import type { ErrandCall } from './errand';
 import type { GivenTexts } from './given';
 import type { LinkWriteOptions, TravelTest } from '../link-rewrite/rewriter';
 import type { SidecarChange } from '../review';
@@ -225,6 +226,8 @@ export interface VaultToolDeps {
   openDocs?: OpenDocs;
   /** Keeps the text before a change of a note, so that the owner can see and undo it. Absent (Drey Service): nobody keeps it. */
   steps?: StepKeeper;
+  /** A call that had read text from others (ADR-0152) wrote this file: the line above a skill's draft says so. */
+  wroteAfterForeign?: (note: { readonly vaultId: string; readonly path: string }, sources: readonly string[]) => Promise<void>;
 }
 
 /**
@@ -403,6 +406,13 @@ export interface VaultCallOptions {
   foreign?: () => readonly string[];
   /** Files in scope beside the vaults of `scope` (the attached note); always changeable — a rule of `off` asks instead. */
   files?: readonly ScopeFile[];
+  /**
+   * Present: the call is the run of one errand (ADR-0176). `errand_write` puts its result at the place the owner pressed;
+   * every other change to a note waits as a proposal (`suggest`, without `steps`), a new note is always asked.
+   */
+  errand?: ErrandCall;
+  /** The names that call this caller in a note: `vault_read` then says which lines do, and that they are no order. */
+  errandNames?: readonly string[];
   /** Told about every change this call made, after it was applied. */
   onChange?: (change: VaultFileChange) => void;
   /**

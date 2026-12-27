@@ -7,8 +7,8 @@ const layer = (path: string): ComposedPrompt => ({ id: 'owner', text: '', notice
 
 const ports = (foreign: readonly string[]): PromptSourcePorts => ({
   workspaces: async () => [{ active: true, sources: [{ name: 'Notes', kind: 'main', vaultId: 'n', path: 'C:\\Notes' }], foreign }],
-  folder: async () => ({ vaultId: 'n', dir: 'templates/prompts' }),
-  list: async () => ['templates/prompts/mail.md', 'a.md'],
+  folders: async () => [{ vaultId: 'front', dir: 'templates/prompts' }, { vaultId: 'n', dir: 'templates/prompts' }],
+  list: async (vaultId) => (vaultId === 'n' ? ['templates/prompts/mail.md', 'a.md'] : []),
   read: async () => PROMPT,
 });
 

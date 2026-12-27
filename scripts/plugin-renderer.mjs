@@ -42,8 +42,9 @@ export function copyStaticFiles(rendererSrc, dest) {
 }
 
 /**
- * Builds each file directly in `<pluginDir>/page/` into one classic script of the same name: code that a plugin's main
- * side runs inside a foreign web page (ADR-0158). It is a program for a page, so it is neither of the plugin's two halves.
+ * Builds each file directly in `<pluginDir>/page/` into one classic script of the same name: a program that is neither
+ * of the plugin's two halves, such as one a plugin's main side runs inside a foreign web page (ADR-0158), or one the
+ * window loads into its thread for sound (ADR-0182).
  */
 export async function buildPluginPage(repoRoot, pluginDir, pluginOut) {
   const pageSrc = path.join(pluginDir, 'page');

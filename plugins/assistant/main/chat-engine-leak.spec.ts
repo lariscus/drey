@@ -141,7 +141,9 @@ describe('the Assistant chat leaks no Private or Deny content to a connection wi
       broken.files.set(path, text);
     }
     broken.state.config = HOSTED;
-    await broken.engine.ask(askRequest({ question: 'and now?', chatPath: first.chatPath, note: { ...PRIVATE_NOTE }, vaultIds: ['v1'] }));
+    // What the first answer's tools read cannot be judged, so that chat does not go on.
+    await expect(broken.engine.ask(askRequest({ question: 'and now?', chatPath: first.chatPath, vaultIds: ['v1'] }))).rejects.toThrow('history_unchecked');
+    await broken.engine.ask(askRequest({ question: 'and now?', note: { ...PRIVATE_NOTE }, vaultIds: ['v1'] }));
     const ask = broken.calls.find((call) => Object.keys(call.options).length > 0)!;
     expect(ask.options['vaultTools']).toBeUndefined();
     expect(ask.options['repoTools']).toBeUndefined();

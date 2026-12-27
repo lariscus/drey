@@ -22,6 +22,8 @@ export { conversationKeyOn } from './place';
 export interface PanelHandle {
   /** Puts words into the composer, ready to send (a replayed question). */
   write(text: string): void;
+  /** Presses the composer's microphone. */
+  dictate(): void;
   cleanup(): void;
 }
 
@@ -103,7 +105,7 @@ export function mountPanel(body: HTMLElement, deps: PanelDeps): PanelHandle {
   const none = el('div', 'conversation-host-none');
   none.appendChild(api.ui.state({ kind: 'empty', text: api.i18n.t('conversation.none') }));
   body.append(strips.node, pinned.node, thread.node, thread.tray, chatList.node, none);
-  const composer = mountComposer(body, api, targets, { drafts, key: () => conversationKeyOn(targets), sent: () => place.sent(), left: () => answers.leave(), strips: tools.node });
+  const composer = mountComposer(body, api, targets, { drafts, key: () => conversationKeyOn(targets), sent: () => place.sent(), left: () => answers.leave(), strips: tools.node, dictation: parts });
 
   let lastActive = targets.activeId();
   const render = (): void => {
@@ -130,6 +132,7 @@ export function mountPanel(body: HTMLElement, deps: PanelDeps): PanelHandle {
   const unsubParts = parts.onChange(render);
 
   return {
+    dictate: () => composer.dictate(),
     write: (text) => {
       composer.setText(text);
       composer.focus();

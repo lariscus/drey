@@ -1,4 +1,4 @@
-import { app, dialog, globalShortcut, ipcMain, Menu } from 'electron';
+import { app, dialog, globalShortcut, ipcMain, Menu, session } from 'electron';
 import * as fs from 'node:fs';
 import { IPC_CHANNELS, type StartupProgressReport } from '../shared/ipc-api';
 import { i18n, silentMissingKey } from '../shared/i18n';
@@ -7,12 +7,14 @@ import type { LostSecrets } from './app-config';
 import {
   rendererDevServerUrl,
   rendererDistDir,
+  rendererOrigin,
   stdioBridgePath,
   windowIconFor,
   windowIconPath,
 } from './app-paths';
 import { registerPrivilegedSchemes, registerProtocolHandlers } from './app-protocols';
 import { buildAppServices, syncMcpHttpTransport, type AppServices } from './app-services';
+import { ClientCertificateDoor } from './client-certificates';
 import { CaptureHotkey } from './capture-hotkey';
 import { DayEntryWriter, QuickCapture, slipTags } from './quick-capture';
 import { pinChromiumLanguage } from './chromium-language';
@@ -25,6 +27,7 @@ import { QuitWait } from './quit-wait';
 import { installMainProcessLogging, logLine } from './logger';
 import { registerIpcHandlers, ExitBridge, McpWriteBridge, OpenDocsBridge, ToolApprovalBridge, registerLiveHandlers } from './ipc';
 import { MainWindowHost } from './main-window';
+import { PagePermissions } from './page-permissions';
 import { watchSessionEnd } from './session-end';
 import { buildApplicationMenu } from './menu';
 import { SplashController } from './splash';
@@ -189,9 +192,13 @@ async function askBeforeInstall(nextService: string | null): Promise<boolean> {
  */
 const exitBridge: ExitBridge = new ExitBridge(() => mainWindow.current);
 
+/** What the pages of Drey's own windows may ask of Chromium (ADR-0182). */
+const pagePermissions: PagePermissions = new PagePermissions(rendererOrigin, () => mainWindow.current?.webContents ?? null);
+
 const mainWindow: MainWindowHost = new MainWindowHost({
   exitBridge,
   onCreated: (window) => {
+    pagePermissions.follow(window.webContents);
     watchSessionEnd(window, () => {
       services?.sessionBackups.finishWrites();
       quickCapture?.finishWrites();
@@ -258,6 +265,9 @@ const allowMultiInstance = process.env['DREY_MULTI_INSTANCE'] === '1';
 if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
   app.quit();
 } else {
+  // Before any window and any request, and whether or not a plugin comes to answer.
+  const certificates = new ClientCertificateDoor();
+  certificates.listen();
   installMainProcessLogging((err) => reportMainProcessError(err, mainWindow.current));
   // The launch's own files (`drey.exe notes.md`, an Explorer double-click on
   // a cold start); the renderer pulls them once it has finished starting.
@@ -283,6 +293,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
   }
 
   app.whenReady().then(async () => {
+    pagePermissions.guard(session.defaultSession);
     startupMark('Electron app ready');
     // D-161: the debug-only work tracer (`DREY_PERF_TRACE=1`); no-ops otherwise.
     traceIpcHandlers(ipcMain);
@@ -375,6 +386,7 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       mcpWriteBridge,
       toolApprovalBridge,
       openDocsBridge,
+      certificates,
       servedReadOnly: (absolutePath) => externalFiles.servedReadOnly(absolutePath),
       onPluginActivated: ({ id, name, ok, ms, index, total }) => {
         liveReady.pluginActivated(id, ok);
@@ -403,6 +415,8 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       llmDebug,
       mcpHttp,
       mcpClients,
+      webTabs,
+      blockedSites,
       pluginHost,
     } = built;
     lostSecrets = appConfig.lostSecrets;
@@ -463,10 +477,12 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
     });
     registerIpcHandlers({
       getMainWindow: () => mainWindow.current,
+      pagePermissions,
       quitThen: (step) => mainWindow.quitThen(step),
       sessionBackups: built.sessionBackups,
       noteHistory: built.noteHistory,
       changeSteps: built.changeSteps,
+      skills: built.skills,
       vaultManager,
       workspaces: built.workspaces,
       dailyNotes,
@@ -487,6 +503,8 @@ if (!app.requestSingleInstanceLock() && !allowMultiInstance) {
       mcpHttp,
       mcpWriteBridge,
       mcpClients,
+      webTabs,
+      blockedSites,
       toolApprovalBridge,
       openDocsBridge,
       syncMcpClients: () => mcpClients.sync(appConfig.get().tools.servers),

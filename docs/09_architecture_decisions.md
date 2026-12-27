@@ -89,8 +89,13 @@ the old one. A missing number belongs to a record that was removed.
 | [0166](09_architecture_decisions/0166-the-architect-gets-lessons-through-one-named-block.md) | The architect and the reviewers of a concept get lessons through one named block | Proposed |
 | [0174](09_architecture_decisions/0174-a-requested-change-is-written-at-once.md) | A change the user asks for is written at once, and what a model finds by itself is proposed | Proposed |
 | [0175](09_architecture_decisions/0175-guides-a-model-reads-when-it-needs-them.md) | What a model should know of Drey and its plugins stands in guides it reads when it needs them | Proposed |
+| [0176](09_architecture_decisions/0176-an-errand-in-a-note-is-started-by-a-press.md) | An errand in a note is found by the program, started by a press, and writes at its one place | Proposed |
+| [0177](09_architecture_decisions/0177-the-assistant-reads-a-page-in-a-tab-of-its-own.md) | The Assistant reads a page that needs a browser in a tab of its own, and that tab reaches the web only through a gate in Drey | Proposed |
 | [0178](09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md) | Drey fetches the speech program and its voices from a list it ships, when the user presses Install | Proposed |
 | [0180](09_architecture_decisions/0180-a-pdf-is-read-by-a-locked-down-program.md) | The text of a PDF is read by a locked-down program of its own | Proposed |
+| [0181](09_architecture_decisions/0181-a-skill-in-use-is-a-copy-only-the-owners-press-makes.md) | A skill in use is a copy that only the owner's press makes | Proposed |
+| [0182](09_architecture_decisions/0182-drey-listens-with-a-recognition-program-of-its-own.md) | Drey listens with a recognition program in a process of its own, and the window gets the microphone only while somebody dictates | Proposed |
+| [0183](09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md) | The Assistant reads the web tabs the owner has open without asking, and a list in a file of his closes sites | Proposed |
 | [0186](09_architecture_decisions/0186-the-assistant-may-send-a-model-a-picture.md) | The Assistant may send a model a picture, drawn anew by a window of its own | Proposed |
 
 Decisions not yet written up (relevant spec already fixes them, but the

@@ -72,6 +72,27 @@ describe('Continue below an answer whose tool rounds were used up', () => {
   });
 });
 
+describe('an errand sent once more (ADR-0176)', () => {
+  const errand = { vaultId: 'v', path: 'a.md', line: '!pia such das', at: 0, nth: 0, of: 1 };
+  const setup = { turns: [chatTurn('user', 'Errand in a.md: such das'), chatTurn('assistant', 'Not found.', { meta: { needsWeb: true } })], errand };
+  const retry = async (w: ReturnType<typeof modelChatWorld>): Promise<void> => {
+    actionsOf(w.entry('1.text')).find((one) => one.id === 'retry')!.run();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+
+  it('is still that errand while its line stands', async () => {
+    const w = modelChatWorld({ ...setup, openText: 'x\n!pia such das\n' });
+    await retry(w);
+    expect(w.calls.ask).toEqual([['Errand in a.md: such das', { errand }]]);
+  });
+
+  it('leaves the answer where it is once the line is another one, and says so', async () => {
+    const w = modelChatWorld({ ...setup, openText: 'Fertig' });
+    await retry(w);
+    expect([w.calls.ask, w.calls.restartFrom, w.calls.toast.length]).toEqual([[], [], 1]);
+  });
+});
+
 describe('the question cards of a turn (req-810, on the seam since req-943)', () => {
   it('stand under the answer that asked, and the Send under the last card while no message of his follows', () => {
     const w = modelChatWorld({ turns: [chatTurn('user', 'Go on.'), chatTurn('assistant', 'Two things are open.', { meta: ASKED })] });

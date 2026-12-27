@@ -4,6 +4,7 @@ import type { ConfigChange } from '../shared/config/config-change';
 import { contextBridge, ipcRenderer, IpcRendererEvent, webUtils } from 'electron';
 import {
   AppConfig,
+  BlockedSitesState,
   CaptureHotkeyStatus,
   CustomDictionary,
   DreyApi,
@@ -73,6 +74,7 @@ import {
   PlantUmlStatus,
   SystemClipboardOutcome,
   DictationOutcome,
+  MicrophoneAccess,
   VaultEntryRef,
   SpellLanguage,
   StartupProgressReport,
@@ -83,6 +85,10 @@ import {
   LiveBuildsStatus,
   NoteHistoryEntry,
   ChangeStepsAt,
+  SkillInTab,
+  SkillPlace,
+  SkillPressOutcome,
+  SkillView,
   UndoOutcome,
   UndoRequest,
   RenameLinksPreview,
@@ -339,6 +345,7 @@ const dreyApi: DreyApi = {
   pickPlantUmlFile: (which: 'jar' | 'java'): Promise<string | null> => ipcRenderer.invoke(IPC_CHANNELS.plantumlPick, which),
   copyEntriesToSystemClipboard: (entries: readonly VaultEntryRef[]): Promise<SystemClipboardOutcome> =>
     ipcRenderer.invoke(IPC_CHANNELS.clipboardCopyEntries, entries),
+  allowMicrophone: (open: boolean): Promise<MicrophoneAccess> => ipcRenderer.invoke(IPC_CHANNELS.dictationMicrophone, open),
   startDictation: (): Promise<DictationOutcome> => ipcRenderer.invoke(IPC_CHANNELS.dictationStart),
   conversationTurn: (responderId: string, turn: TurnRequest, caller?: string): Promise<TurnResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.conversationTurn, responderId, turn, caller),
@@ -445,6 +452,9 @@ const dreyApi: DreyApi = {
   resolveMcpWrite: (id: number, approved: boolean): Promise<void> =>
     ipcRenderer.invoke(IPC_CHANNELS.mcpWriteDecision, id, approved),
   getToolsStatus: (): Promise<McpClientServerStatus[]> => ipcRenderer.invoke(IPC_CHANNELS.toolsStatus),
+  clearWebTabs: (): Promise<boolean> => ipcRenderer.invoke(IPC_CHANNELS.webTabsClear),
+  getBlockedSites: (): Promise<BlockedSitesState> => ipcRenderer.invoke(IPC_CHANNELS.blockedSitesState),
+  openBlockedSites: (): Promise<boolean> => ipcRenderer.invoke(IPC_CHANNELS.blockedSitesOpen),
   reconnectToolServer: (id: string): Promise<McpClientServerStatus[]> =>
     ipcRenderer.invoke(IPC_CHANNELS.toolsReconnect, id),
   onToolApprovalRequest: (listener: (request: ToolApprovalRequest) => void): (() => void) => {
@@ -495,6 +505,16 @@ const dreyApi: DreyApi = {
     const wrapped = (_event: IpcRendererEvent, at: ChangeStepsAt): void => listener(at);
     ipcRenderer.on(IPC_CHANNELS.changeStepsChanged, wrapped);
     return () => ipcRenderer.removeListener(IPC_CHANNELS.changeStepsChanged, wrapped);
+  },
+  // The owner's skills. The press is his alone: main hears of it on this channel and no other way.
+  listSkills: (): Promise<readonly SkillView[]> => ipcRenderer.invoke(IPC_CHANNELS.skillsList),
+  skillInTab: (at: SkillPlace): Promise<SkillInTab | null> => ipcRenderer.invoke(IPC_CHANNELS.skillsInTab, at),
+  useSkillVersion: (at: SkillPlace, seen: string): Promise<SkillPressOutcome> => ipcRenderer.invoke(IPC_CHANNELS.skillsUse, at, seen),
+  setSkillByItself: (at: SkillPlace, byItself: boolean): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.skillsByItself, at, byItself),
+  onSkillsChanged: (listener: () => void): (() => void) => {
+    const wrapped = (): void => listener();
+    ipcRenderer.on(IPC_CHANNELS.skillsChanged, wrapped);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.skillsChanged, wrapped);
   },
   // Session history (ADR-0043).
   writeSessionBackup: (id: string, content: string, meta?: SessionBackupMeta): Promise<void> =>

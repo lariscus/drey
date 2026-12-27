@@ -302,6 +302,7 @@ describe('assistant plugin chat engine — persistence (bug-10b)', () => {
   });
 
   it('persists the tool trace as drey-tool entries and replays real tool pairs', async () => {
+    const HITS = '1 matching line for "nuss":\n\nnotes/a.md\n  1: nuss';
     const h = chatHarness((call, index) =>
       index === 0
         ? {
@@ -318,7 +319,7 @@ describe('assistant plugin chat engine — persistence (bug-10b)', () => {
                   },
                 ],
               },
-              { role: 'tool', tool_call_id: 't1', content: '3 hits' },
+              { role: 'tool', tool_call_id: 't1', content: HITS },
             ],
           }
         : { text: 'ok' },
@@ -336,7 +337,7 @@ describe('assistant plugin chat engine — persistence (bug-10b)', () => {
       content: null,
     });
     expect((second[2] as { tool_calls?: unknown }).tool_calls).toHaveLength(1);
-    expect(second[3]).toMatchObject({ role: 'tool', tool_call_id: 't1', content: '3 hits' });
+    expect(second[3]).toMatchObject({ role: 'tool', tool_call_id: 't1', content: HITS });
     expect(second[4]).toMatchObject({ role: 'assistant', content: 'Mit Werkzeug gefunden.' });
   });
 

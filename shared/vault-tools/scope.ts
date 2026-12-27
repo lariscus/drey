@@ -1,7 +1,8 @@
 /** Which vaults and paths a tool call may touch (ADR-0071), enforced where the tool runs — the prompt only tells. */
 import { DEFAULT_CHATS_DIR, isChatNotePath, isDraftPath } from '../structural-folders';
 import { deniedPath, deniedText, resolvedTextRefusal } from '../read-deny';
-import { foreignFolderOf, foreignLabel, recordsForeign, withForeignSources } from './foreign';
+import { foreignFolderOf, foreignLabel, recordsForeign, recordsOwnTabs, withForeignSources } from './foreign';
+import { OWN_TABS_SOURCE } from '../web-tab-tools';
 import { sourcesForFile } from './source-names';
 import { neverReadBy, neverReadRefusal } from './never-read';
 import { decideAccess, fromPrivate, gateFolder, hasPrivateRule, linkIntoPrivate, mayReadVault, moveAsks, namesVault, rightOf, writeAsks, type AccessDecision, type VaultAccess } from './access';
@@ -300,8 +301,10 @@ export class ToolScope {
     if (vaultId === NO_VAULT) {
       return;
     }
-    if (isConversationRecord(cleanPath(path), this.chatsDirOf(vaultId)) && (await this.vault.readFile(path, vaultId).then(({ content }) => recordsForeign(content), () => false))) {
-      this.foreignLetThrough = withForeignSources(this.foreignLetThrough, [foreignLabel(this.nameOf(vaultId), cleanPath(path))]);
+    const record = isConversationRecord(cleanPath(path), this.chatsDirOf(vaultId)) ? await this.vault.readFile(path, vaultId).then(({ content }) => content, () => null) : '';
+    // A record that cannot be read just now counts as one that read his own tabs (as `judgeRead` has it).
+    if (record === null || recordsForeign(record)) {
+      this.foreignLetThrough = withForeignSources(this.foreignLetThrough, [foreignLabel(this.nameOf(vaultId), cleanPath(path)), ...(record === null || recordsOwnTabs(record) ? [OWN_TABS_SOURCE] : [])]);
     }
     if (this.options.access?.foreign === undefined || this.addForeign(vaultId, path)) {
       return;

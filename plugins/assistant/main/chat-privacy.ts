@@ -8,11 +8,11 @@
 import type { ConversationPrivacy } from '../../../shared/conversation';
 import type { ChatNoteView } from '../shared/chat-note.js';
 import { isBound } from './conversation-binding.js';
-import { judgeReplay, type ReadJudge } from './replay-access.js';
+import { judgeReplay, type ReadJudge, type ReplayJudging } from './replay-access.js';
 
-export interface ChatPrivacyPorts {
+export interface ChatPrivacyPorts extends Pick<ReplayJudging, 'templateAt'> {
   /** Every folder this device knows. */
-  vaults(): Promise<readonly { readonly id: string; readonly exists: boolean; readonly active?: boolean }[]>;
+  vaults(): Promise<readonly { readonly id: string; readonly name?: string; readonly exists: boolean; readonly active?: boolean }[]>;
   /** The notes of one folder of a vault; none where the folder is missing. */
   notesIn(vaultId: string, folder: string): Promise<readonly string[]>;
   /** A chat note of the active vault. */
@@ -33,7 +33,7 @@ export async function chatPrivacy(chatId: string, ports: ChatPrivacyPorts): Prom
   const vaults = await ports.vaults();
   const active = vaults.find((vault) => vault.active === true);
   if (active !== undefined && active.exists && (await ports.notesIn(active.id, folder)).includes(chatId)) {
-    return stateOf(await ports.note(chatId), active.id, ports);
+    return stateOf(await ports.note(chatId), { activeVaultId: active.id, vaults }, ports);
   }
   for (const vault of vaults) {
     if (!vault.exists || (await ports.notesIn(vault.id, folder)).includes(chatId)) {
@@ -43,11 +43,11 @@ export async function chatPrivacy(chatId: string, ports: ChatPrivacyPorts): Prom
   return vaults.length === 0 ? 'unknown' : 'gone';
 }
 
-async function stateOf(note: Pick<ChatNoteView, 'frontmatter' | 'turns'>, activeVaultId: string, ports: ChatPrivacyPorts): Promise<ConversationPrivacy> {
+async function stateOf(note: Pick<ChatNoteView, 'frontmatter' | 'turns'>, place: Pick<ReplayJudging, 'activeVaultId' | 'vaults'>, ports: ChatPrivacyPorts): Promise<ConversationPrivacy> {
   if (isBound(note)) {
     return 'private';
   }
   const unreadable = await ports.lists().then(() => false, () => true);
-  const held = await judgeReplay(note.turns, ports.judge, { activeVaultId, mayReadPrivate: true });
+  const held = await judgeReplay(note.turns, ports.judge, { ...place, mayReadPrivate: true, templateAt: ports.templateAt });
   return held.private ? 'private' : unreadable && held.held ? 'unknown' : 'open';
 }

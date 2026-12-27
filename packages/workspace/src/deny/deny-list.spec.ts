@@ -3,7 +3,7 @@ import { growsWithLength } from '../../../../test-support/growth';
 import { BUILT_IN_DENIED_FOLDERS, BUILT_IN_DENIED_SECRETS, DENY_PATTERNS_MAX, DenyList, parseWorkspace, readDenyPattern, serializeWorkspace } from '../index';
 import type { WorkspaceDefinition } from '../index';
 
-const BUILT_IN_SAMPLES = ['.env', 'config/.env.local', 'certs/server.pem', 'id_rsa', '.ssh/config', '.git/config', 'node_modules/x/index.js', '.npmrc', 'deploy/credentials.json', 'secrets.yaml'];
+const BUILT_IN_SAMPLES = ['.env', 'config/.env.local', 'certs/server.pem', 'id_rsa', '.ssh/config', '.git/config', 'node_modules/x/index.js', '.npmrc', 'deploy/credentials.json', 'secrets.yaml', 'Blocked-Sites.txt'];
 
 const parsed = (front: string): ReturnType<typeof parseWorkspace> => parseWorkspace(`---\nid: w\nname: W\n${front}\n---\n`, { id: 'w', name: 'W' });
 

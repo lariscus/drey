@@ -1,0 +1,20 @@
+<!-- i18n: catalog -->
+@if (skill(); as shown) {
+  <div class="skill-line" role="group" [attr.aria-label]="'skill_tab.line.label' | t" [attr.data-state]="shown.state">
+    <app-icon name="book-open" />
+    <span class="skill-state" role="status" [title]="told()">
+      <span class="is">{{ state() }}</span>
+      <span class="more">{{ more() }}</span>
+    </span>
+    <button type="button" class="btn try" [disabled]="!skills.canTry()" [title]="(skills.canTry() ? 'skill_tab.try' : 'skill_tab.try.off') | t" [attr.aria-label]="'skill_tab.try' | t" (click)="skills.tryInChat(docKey())">
+      <app-icon name="play" />
+      <span class="try-text">{{ 'skill_tab.try' | t }}</span>
+    </button>
+    <!-- Grey and in its place once this text is in use; the wrapper carries the reason, a disabled button shows no tooltip. -->
+    <span [title]="shown.state === 'in-use' ? ('skill_tab.use.is' | t) : ''">
+      <button type="button" class="btn primary use" [disabled]="shown.state === 'in-use' || skills.pressing()" [attr.aria-label]="shown.state === 'in-use' ? ('skill_tab.use.is' | t) : null" (click)="skills.use(docKey())">
+        {{ 'skill_tab.use' | t }}
+      </button>
+    </span>
+  </div>
+}

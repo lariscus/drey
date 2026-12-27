@@ -8,6 +8,7 @@ import { isReadAsText } from '../external-document';
 import { splitSections } from '../heading-sections';
 import { isLinkedFileRefusal } from '../../packages/workspace/src/deny/linked-file';
 import { currentText } from './current-text';
+import { errandsSeen } from './errand';
 import type { GivenTexts } from './given';
 import { isPdfPath } from '../pdf-text';
 import { isPicturePath } from '../pictures';
@@ -61,7 +62,7 @@ export async function vaultRead(
   deps: Pick<VaultToolDeps, 'vault' | 'openDocs' | 'pdf'>,
   scope: ToolScope,
   args: Record<string, unknown>,
-  { given, signal }: { readonly given?: GivenTexts; readonly signal?: AbortSignal } = {},
+  { given, errandNames, signal }: { readonly given?: GivenTexts; readonly errandNames?: readonly string[]; readonly signal?: AbortSignal } = {},
 ): Promise<McpToolResult> {
   const located = scope.locate(args['path'], args['vault']);
   if ('error' in located) {
@@ -155,5 +156,5 @@ export async function vaultRead(
     : last < total
       ? `[${path}${section} — lines ${from}–${last} of ${total}. Continue with start_line=${last + 1}.]`
       : `[${path}${section} — lines ${from}–${last} of ${total}, the end of the file.]`;
-  return ok(`${out.join('\n')}\n${footer}${waiting}`);
+  return ok(`${out.join('\n')}\n${footer}${waiting}${errandsSeen(content, errandNames, from, last)}`);
 }

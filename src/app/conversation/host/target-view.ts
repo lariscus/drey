@@ -151,6 +151,7 @@ export function createTargetThread(api: ConversationPanelApi, targets: TargetCon
     node.hidden = !shown;
     if (shown) {
       transcript.update(entries());
+      transcript.element.classList.toggle('is-full-addresses', targets.thread()?.messages.some(({ fullAddresses }) => fullAddresses === true) === true);
       // Review of req-942: what a plugin drew and is no longer in the thread is let go.
       cards.rendered.settle();
     } else {

@@ -32,7 +32,7 @@
 }
 
 .voice-bar[data-bar='none'] {
-  background: none;
+  visibility: hidden;
 }
 
 .voice-bar > span {

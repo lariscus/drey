@@ -5,12 +5,13 @@ import {
   firstLine,
   formatArguments,
   hiddenWriteEntries,
-  summarizeArguments,
 } from '../../../../shared/conversation';
 import type { ConversationCard, ConversationStepEntry, ConversationSteps, TranscriptTool } from '../../../../shared/plugin-api/renderer';
 import { saysNoText } from '../../../../shared/pdf-text';
 import { lookedAt, lookedUrl } from '../../../../shared/pictures';
-import { readNote, stepIcon, stepKind, stepMeta, stepSummary, stepTarget, stepVerb, type Translate } from '../host';
+import { readsOwnTabs } from '../../../../shared/web-tab-tools';
+import { pageRows } from './page-steps';
+import { readNote, stepIcon, stepKind, stepMeta, stepSummary, stepSubject, stepVerb, type Translate } from '../host';
 
 import { notSent } from './look-cards';
 
@@ -41,7 +42,7 @@ function callTool(t: Translate, entry: Extract<ChatToolEntry, { kind: 'call' }>,
   const kind = stepKind(entry.name, result, entry.arguments);
   const pictures = picturesOf(entry, result);
   const said = result === undefined ? undefined : firstLine(result.replace(ERROR_RESULT, ''));
-  const named = stepTarget(entry.arguments) ?? summarizeArguments(entry.arguments);
+  const named = stepSubject(entry.name, entry.arguments);
   const detail = `${formatArguments(entry.arguments)}${result !== undefined ? `\n\n${result}` : ''}`;
   if (entry.name === 'vault_read' && result !== undefined && saysNoText(result)) {
     return { name: t('conversation.step.no_text', { file: named }), icon: stepIcon(entry.name), state: 'done', detail };
@@ -81,7 +82,7 @@ export function turnSteps(t: Translate, turn: ChatNoteTurn, cards: Readonly<Reco
   const kinds: string[] = [];
   const written = turn.tool.some((entry) => entry.kind === 'written');
   // A change kept as a step has its line under the answer: its calls stay steps like any other.
-  const hidden = turn.tool.some((entry) => entry.kind === 'written' && entry.step === undefined) ? hiddenWriteEntries(turn.tool) : new Set<number>();
+  const hidden = turn.tool.some((entry) => entry.kind === 'written' && entry.step === undefined && entry.created !== true) ? hiddenWriteEntries(turn.tool) : new Set<number>();
   const paired = new Set<number>();
   turn.tool.forEach((entry, i) => {
     if (entry.kind === 'call') {
@@ -108,6 +109,12 @@ export function turnSteps(t: Translate, turn: ChatNoteTurn, cards: Readonly<Reco
     if (result?.kind === 'result') {
       paired.add(resultIndex);
     }
+    const page = turn.meta.pages?.find((one) => one.call === i);
+    if (page !== undefined) {
+      const last = callTool(t, entry, result?.kind === 'result' ? result.content : undefined);
+      inside.push(...pageRows(t, page, { args: entry.arguments, state: last.state, detail: last.detail }).map((tool) => ({ tool })));
+      return;
+    }
     const card = cards[i];
     inside.push(card !== undefined ? { card } : { tool: callTool(t, entry, result?.kind === 'result' ? result.content : undefined) });
   });
@@ -123,10 +130,13 @@ export function streamSteps(t: Translate, streaming: StreamingTurn): Conversatio
   if (streaming.tools.length === 0) {
     return null;
   }
-  const tools = streaming.tools.map((tool): TranscriptTool => {
-    const target = stepTarget(tool.argsJson) ?? summarizeArguments(tool.argsJson);
+  const tools = streaming.tools.flatMap((tool): TranscriptTool[] => {
+    if (tool.page !== undefined) {
+      return pageRows(t, tool.page, { args: tool.argsJson, state: tool.state });
+    }
+    const target = stepSubject(tool.name, tool.argsJson);
     const kind = stepKind(tool.name, undefined, tool.argsJson);
-    return { name: stepVerb(t, kind), icon: stepIcon(kind), state: tool.state, ...(target !== '' ? { target } : {}) };
+    return [{ name: stepVerb(t, kind), icon: stepIcon(kind), state: tool.state, ...(target !== '' ? { target } : {}) }];
   });
   return { label: stepSummary(t, streaming.tools.map((tool) => stepKind(tool.name, undefined, tool.argsJson))), tools };
 }

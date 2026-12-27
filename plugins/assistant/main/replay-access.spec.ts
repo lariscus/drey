@@ -28,6 +28,8 @@ describe('the replay at the read point', () => {
       ['deny/x.md', 'v2', false],
       ['a.md', 'v1', false],
       ['p/q.md', 'v3', false],
+      // Closed to this reader: only the owner's rule says whether it is Private.
+      ['deny/x.md', 'v2', true],
     ]);
     expect(access.closed(0, 'deny/x.md')).toBe('closed');
     expect(access.closed(0, 'a.md')).toBeNull();
@@ -46,6 +48,27 @@ describe('the replay at the read point', () => {
     expect(heldRefusal(carried, true, true)).toBeNull();
     const none = await judgeReplay([turn({ text: 'q' })], closed, { activeVaultId: 'v1', mayReadPrivate: false });
     expect(heldRefusal(none, false, true)).toBeNull();
+  });
+
+  it('judges a template by its place in the library, and closes a search that names no file', async () => {
+    const judge: ReadJudge = async (path) => ({ closed: path === 'templates/retro.md' ? 'closed' : null, private: false });
+    const calls = [
+      ['template_read', { name: 'retro' }, '# Retro'],
+      ['template_read', { name: 'open' }, '# Open'],
+      ['vault_search', { query: 'x' }, 'something else'],
+    ] as const;
+    const tool = calls.flatMap(([name, args, content], at) => [{ kind: 'call' as const, id: `c${at}`, name, arguments: args }, { kind: 'result' as const, id: `c${at}`, content }]);
+    const access = await judgeReplay([turn({ role: 'assistant', tool })], judge, { activeVaultId: 'v1', mayReadPrivate: false, templateAt: (name) => `templates/${name}.md` });
+    expect([...access.stepsClosed(0)]).toEqual([0, 4]);
+  });
+
+  it('judges a picture a model looked at, shown or not; one that was not opened holds nothing', async () => {
+    const judge: ReadJudge = async (path) => ({ closed: path === 'Health/letter.png' ? 'closed' : null, private: path === 'Health/letter.png' });
+    const look = (at: number, path: string, content: string) => [{ kind: 'call' as const, id: `c${at}`, name: 'vault_look', arguments: { path } }, { kind: 'result' as const, id: `c${at}`, content }];
+    const tool = [...look(0, 'Health/letter.png', 'Health/letter.png: shown to you'), ...look(1, 'a.png', 'a.png: shown to you'), ...look(2, 'Health/letter.png', 'Error: Health/letter.png is private')];
+    const access = await judgeReplay([turn({ role: 'assistant', tool })], judge, { activeVaultId: 'v1', mayReadPrivate: false });
+    expect([...access.stepsClosed(0)]).toEqual([0]);
+    expect(heldRefusal(access, false, false)).toBe('bound');
   });
 
   it('a read point that fails closes the file', async () => {
