@@ -12,6 +12,7 @@ import { baseName } from './dom.js';
 import { leftCards } from './left-card.js';
 import { reportCards, savable, saveCards, SAVE_ACTION } from './report-card.js';
 import { webCard } from './web-card.js';
+import { goOnCard } from './go-on-card.js';
 import { TASKS_LIST_TOOL, parseTasksResult, taskFilterLabelParts } from './tool-format.js';
 
 function contextCards({ id, turn }: ModelTurn): ConversationCard[] {
@@ -59,10 +60,10 @@ function writtenCard(key: string, name: string): ConversationCard {
   return { id: key, kind: 'card', text: name, asks: false, render: { renderer: CARD_RENDERER.written, data } };
 }
 
-/** One row per section the turn wrote; a change kept as a step has the base's line instead. */
+/** One row per section the turn wrote; a change kept as a step, and a new note, have the base's line instead. */
 function writtenCards({ id, turn }: ModelTurn): ConversationCard[] {
   return turn.tool.flatMap((entry, i) =>
-    entry.kind === 'written' && entry.step === undefined ? (entry.sections.length > 0 ? entry.sections : ['']).map((section, s) => writtenCard(`${id}.w${i}.${s}`, section === '' ? baseName(entry.path) : section)) : [],
+    entry.kind === 'written' && entry.step === undefined && entry.created !== true ? (entry.sections.length > 0 ? entry.sections : ['']).map((section, s) => writtenCard(`${id}.w${i}.${s}`, section === '' ? baseName(entry.path) : section)) : [],
   );
 }
 
@@ -103,7 +104,13 @@ function webCards({ id, turn, next }: ModelTurn): ConversationCard[] {
   return turn.meta.needsWeb === true && next === undefined ? [webCard(id, turn)] : [];
 }
 
+/** Below the last answer only: an older one was already followed by something else. */
+function goOnCards({ id, turn, next }: ModelTurn): ConversationCard[] {
+  const { roundsUsedUp, brokeOff } = turn.meta;
+  return (roundsUsedUp === true || brokeOff !== undefined) && next === undefined ? [goOnCard(id, brokeOff)] : [];
+}
+
 /** The Assistant's cards of one answer. */
 export function turnCards(t: DreyPluginApi['i18n']['t'], at: ModelTurn, decided: ViewDecided = () => false): ModelTurnCards {
-  return { before: contextCards(at), steps: taskCards(at), written: writtenCards(at), under: [...reportCards(at), ...viewCards(at, decided), ...questionCards(at), ...webCards(at), ...leftCards(at), ...saveCards(at)], actions: savable(at) ? [{ id: SAVE_ACTION, label: t('assistant.report.save'), icon: 'save' }] : [] };
+  return { before: contextCards(at), steps: taskCards(at), written: writtenCards(at), under: [...reportCards(at), ...viewCards(at, decided), ...questionCards(at), ...webCards(at), ...goOnCards(at), ...leftCards(at), ...saveCards(at)], actions: savable(at) ? [{ id: SAVE_ACTION, label: t('assistant.report.save'), icon: 'save' }] : [] };
 }

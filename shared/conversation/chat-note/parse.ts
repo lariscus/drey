@@ -1,7 +1,9 @@
 /**
  * Chat note text → its frontmatter and turns (ADR-0048). Never throws: malformed pieces degrade.
  */
+import { parsePages } from './page-meta';
 import { parseLessons } from './chat-lesson.js';
+import { parseSkills } from './chat-skill.js';
 import { parseAnswers, parseQuestions } from './chat-question.js';
 import { normalizeEol, readChatNoteFrontmatter } from './frontmatter.js';
 import { isAttachmentLine, parseContextLine, parseToolLine, parseUsage, parseView } from './lines.js';
@@ -159,6 +161,16 @@ export function parseChatNote(noteText: string): ChatNoteView {
           if (meta['needsWeb'] === true) {
             turn.meta.needsWeb = true;
           }
+          const pages = parsePages(meta['pages']);
+          if (pages !== undefined) {
+            turn.meta.pages = pages;
+          }
+          if (meta['roundsUsedUp'] === true) {
+            turn.meta.roundsUsedUp = true;
+          }
+          if (typeof meta['brokeOff'] === 'string') {
+            turn.meta.brokeOff = meta['brokeOff'];
+          }
           const answers = parseAnswers(meta['answers']);
           if (answers !== undefined) {
             turn.meta.answers = answers;
@@ -166,6 +178,10 @@ export function parseChatNote(noteText: string): ChatNoteView {
           const lessons = parseLessons(meta['lessons']);
           if (lessons !== undefined) {
             turn.meta.lessons = lessons;
+          }
+          const skills = parseSkills(meta['skills']);
+          if (skills !== undefined) {
+            turn.meta.skills = skills;
           }
           attachmentVaults = parseAttachmentVaults(meta['attachmentVaults']);
           const selection = parseSelection(meta['selection']);

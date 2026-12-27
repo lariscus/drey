@@ -14,11 +14,14 @@ export function sdkChatOptions(options: ChatCallOptions): MainChatOptions {
     ...(options?.vaultToolsFiles !== undefined ? { vaultToolsFiles: options.vaultToolsFiles } : {}),
     // A change he asked for in a conversation is written at once.
     ...(options?.vaultToolsChanges !== undefined ? { vaultToolsChanges: options.vaultToolsChanges } : {}),
+    // ADR-0176: the one place this call may write by the owner's press.
+    ...(options?.vaultToolsErrand !== undefined ? { vaultToolsErrand: options.vaultToolsErrand } : {}),
     ...(options?.vaultToolsExclude !== undefined ? { vaultToolsExclude: options.vaultToolsExclude } : {}),
     // req-698: a review pass signs its comments and suggestions with its profile.
     ...(options?.vaultToolsAuthor !== undefined ? { vaultToolsAuthor: options.vaultToolsAuthor } : {}),
     ...(options?.onVaultChange !== undefined ? { onVaultChange: options.onVaultChange } : {}),
     ...(options?.externalTools !== undefined ? { externalTools: options.externalTools } : {}),
+    ...(options?.webTabs !== undefined ? { webTabs: options.webTabs } : {}),
     // The conversation binding: the host's word that a call let through a Private folder, and the external calls' vet.
     ...(options?.vaultToolsReadPrivate !== undefined ? { vaultToolsReadPrivate: options.vaultToolsReadPrivate } : {}),
     ...(options?.vaultToolsBound !== undefined ? { vaultToolsBound: options.vaultToolsBound } : {}),

@@ -1259,8 +1259,19 @@ textarea::placeholder {
   opacity: 1;
 }
 
-.cm-editor.cm-editor .cm-completionIcon-slash {
+.cm-editor.cm-editor .cm-completionIcon:is(.cm-completionIcon-slash, .cm-completionIcon-prompt, .cm-completionIcon-prompt-empty, .cm-completionIcon-command) {
   display: none;
+}
+
+/* The `/` menu of a chat is no wider than a chat: the line of a skill is cut, its name is not. */
+.cm-editor.cm-editor .cm-tooltip-autocomplete > ul:has(> li > .cm-completionIcon:is(.cm-completionIcon-prompt, .cm-completionIcon-command)) {
+  max-width: 340px;
+}
+
+.cm-editor.cm-editor .cm-completionIcon:is(.cm-completionIcon-prompt, .cm-completionIcon-command) ~ .cm-completionDetail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cm-editor.cm-editor .cm-completionDetail {
@@ -1731,4 +1742,39 @@ select:focus-visible,
 [contenteditable]:focus-visible,
 .cm-editor :focus-visible {
   outline: none;
+}
+
+/* An open skill's frontmatter as *Used for* (src/app/skills/used-for.ts): drawn inside the editor, so no component's style reaches it. */
+.skill-used-for-outer {
+  padding-bottom: var(--space-4);
+}
+
+.skill-used-for {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--divider-faint);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  font: 400 var(--fs-text) / 1.5 var(--font-sans);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.skill-used-for:hover {
+  background: var(--fill);
+}
+
+.skill-used-for:active {
+  background: var(--press-bg);
+}
+
+.skill-used-for-label {
+  display: block;
+  color: var(--text-4);
+  font-size: var(--fs-small);
+  line-height: 16px;
 }

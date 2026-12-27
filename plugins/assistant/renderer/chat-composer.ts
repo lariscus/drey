@@ -92,7 +92,7 @@ function commonParts(deps: ChatComposerDeps): Pick<ConversationComposer, 'note' 
 
 /** The composer parts of the Assistant's own chat. */
 export function createChatComposer(deps: ChatComposerDeps): ConversationComposer {
-  const { state, shared } = deps;
+  const { api, state, shared } = deps;
   return {
     ...commonParts(deps),
     noteRefused: () => state.parts.noteRefusal(),
@@ -103,6 +103,12 @@ export function createChatComposer(deps: ChatComposerDeps): ConversationComposer
       return text === null ? null : { text, ...(file === null ? {} : { file }) };
     },
     dropSelection: () => state.parts.dropSelection(),
+    leads: () =>
+      state.parts.skills.all().map((chip) => ({
+        label: chip.draft === true ? api.i18n.t('assistant.skill.chip_draft', { name: chip.name }) : chip.name,
+        dropTitle: api.i18n.t('assistant.skill.chip_remove'),
+        drop: () => state.parts.skills.drop(chip),
+      })),
     // What the Web chip stands for is switched in Settings, and nothing tells a plugin: look again when he comes.
     visited: () => void shared.refreshWeb(),
   };

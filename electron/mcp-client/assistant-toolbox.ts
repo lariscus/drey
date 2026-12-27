@@ -2,10 +2,15 @@ import { webSearchReady, type AppConfig } from '../../shared/app-config';
 import { webSearchTarget } from '../../shared/config/provider-keys';
 import type { ToolApprovalRequest } from '../../shared/ipc-api';
 import type { ToolSpec } from '../../shared/llm';
+import type { WebTabChat } from '../../shared/plugin-api/web-tabs';
 import { i18n } from '../../shared/i18n';
 import { type McpClientManager, serverIdOfTool } from './mcp-client-manager';
-import { raceSignal } from '../../shared/vault-tools';
-import { WEB_FETCH_SPEC, WEB_FETCH_TOOL_NAME, WEB_SEARCH_SPEC, WEB_SEARCH_TOOL_NAME, runWebFetch, runWebSearch } from '../../packages/web-tools/src/index';
+import { OWN_TABS_SOURCE, raceSignal } from '../../shared/vault-tools';
+import { readsOwnTabs, WEB_TABS_LIST_TOOL_NAME } from '../../shared/web-tab-tools';
+import { WEB_FETCH_SPEC, WEB_FETCH_TOOL_NAME, WEB_SEARCH_SPEC, WEB_SEARCH_TOOL_NAME, parseFetchUrl, runWebSearch, withPdf } from '../../packages/web-tools/src/index';
+import type { KnownAddresses } from '../web-tabs/known-addresses';
+import { OWN_TABS_SPECS, type OwnTabs } from '../web-tabs/own-tabs';
+import { type PageReading, WEB_NEEDS_YOU_SPEC, WEB_NEEDS_YOU_TOOL_NAME } from '../web-tabs/page-reading';
 
 /**
  * The approval source of `web_search`. Not a possible MCP server id (those
@@ -22,6 +27,25 @@ function siteOf(url: unknown): string {
   }
 }
 
+/** What the model hears where an address is none it may open. */
+const NOT_KNOWN =
+  "Error: this conversation read one of the owner's own tabs. Since then web_fetch opens only an address from a search result, a link on a page it opened, for which the owner is asked, or an " +
+  'address the owner wrote, exactly as it stands there. This one is none of them, so nothing was opened. Search for the page, or ask the owner for its address.';
+
+/** The pages of the web a call may reach: those it opens, and those the owner has open. */
+export interface WebPages {
+  readonly pages: Pick<PageReading, 'fetch' | 'askOwner' | 'hasTabs'>;
+  readonly own: Pick<OwnTabs, 'list' | 'read'>;
+  readonly known: Pick<KnownAddresses, 'addFound' | 'standing'>;
+}
+
+/** The call one tool runs in. `foreign`: what the conversation read from others, and one of the owner's own tabs among it. */
+interface ToolCall {
+  readonly signal?: AbortSignal;
+  readonly chat?: WebTabChat;
+  readonly foreign?: readonly string[];
+}
+
 /** Asks the user about one external call; resolves `true` to run it. `signal` takes the question back. */
 export type ApproveToolCall = (request: Omit<ToolApprovalRequest, 'id'>, signal?: AbortSignal) => Promise<boolean>;
 
@@ -36,24 +60,30 @@ export class AssistantToolbox {
     private readonly getConfig: () => AppConfig,
     private readonly clients: McpClientManager,
     private readonly approve: ApproveToolCall,
-    private readonly fetchPage: typeof runWebFetch = runWebFetch,
+    private readonly web: WebPages,
     private readonly search: typeof runWebSearch = runWebSearch,
   ) {}
 
-  specs(): ToolSpec[] {
+  /**
+   * `tabs`: a page may open in a tab in this call, for the owner sees its conversation. `ownTabs`: his own tabs may be
+   * read too, for the caller keeps the mark that says so.
+   */
+  specs(tabs = false, ownTabs = false): ToolSpec[] {
+    const inTabs = tabs && this.web.pages.hasTabs;
     const tools = this.getConfig().tools;
     return [
       // Offered only when it can be asked: a provider without its key
       // would answer every call with the same error.
       ...(webSearchReady(tools.webSearch) ? [WEB_SEARCH_SPEC] : []),
-      ...(tools.webFetch.enabled ? [WEB_FETCH_SPEC] : []),
+      ...(tools.webFetch.enabled ? [withPdf(WEB_FETCH_SPEC)] : []),
+      ...(tools.webFetch.enabled && inTabs ? [WEB_NEEDS_YOU_SPEC, ...(ownTabs ? OWN_TABS_SPECS : [])] : []),
       ...this.clients.toolSpecs(),
     ];
   }
 
   owns(name: string): boolean {
     return (
-      name === WEB_SEARCH_TOOL_NAME || name === WEB_FETCH_TOOL_NAME || serverIdOfTool(name) !== null
+      name === WEB_SEARCH_TOOL_NAME || name === WEB_FETCH_TOOL_NAME || name === WEB_NEEDS_YOU_TOOL_NAME || readsOwnTabs(name) || serverIdOfTool(name) !== null
     );
   }
 
@@ -64,19 +94,21 @@ export class AssistantToolbox {
 
   /**
    * Runs one call. `source` names where the text came from, once the call really went out: whatever it answered, a
-   * failure too, was written by others (ADR-0152). A refusal of Drey's own names none.
+   * failure too, was written by others (ADR-0152). A refusal of Drey's own names none. `chat`: the conversation a page
+   * may open a tab for. `foreign`: what the conversation read from others before.
    */
-  async runResult(name: string, argsJson: string, signal?: AbortSignal): Promise<{ readonly text: string; readonly source?: string }> {
+  async runResult(name: string, argsJson: string, { signal, chat, foreign }: ToolCall = {}): Promise<{ readonly text: string; readonly source?: string }> {
     let source: string | undefined;
-    const text = await this.answer(name, argsJson, { signal, sent: (to) => (source = to) });
+    const text = await this.answer(name, argsJson, { signal, chat, foreign, sent: (to) => (source = to) });
     return source === undefined ? { text } : { text, source };
   }
 
   async run(name: string, argsJson: string, signal?: AbortSignal): Promise<string> {
-    return (await this.runResult(name, argsJson, signal)).text;
+    return (await this.runResult(name, argsJson, { signal })).text;
   }
 
-  private async answer(name: string, argsJson: string, { signal, sent }: { readonly signal?: AbortSignal; sent(source: string): void }): Promise<string> {
+  private async answer(name: string, argsJson: string, { signal, chat, foreign = [], sent }: ToolCall & { sent(source: string): void }): Promise<string> {
+    const readTabs = foreign.includes(OWN_TABS_SOURCE);
     let args: Record<string, unknown> = {};
     try {
       const parsed: unknown = JSON.parse(argsJson || '{}');
@@ -99,21 +131,46 @@ export class AssistantToolbox {
         return 'The user declined this call.';
       }
       sent(i18n.t('confirm.foreign_web_search'));
-      return this.search(args, webSearchTarget(tools.webSearch), signal);
+      const { text, found } = await this.search(args, webSearchTarget(tools.webSearch), signal);
+      if (chat !== undefined) {
+        this.web.known.addFound(chat.chat, found);
+      }
+      return text;
     }
 
-    if (name === WEB_FETCH_TOOL_NAME) {
+    if (readsOwnTabs(name)) {
       if (!tools.webFetch.enabled) {
         return 'Error: web_fetch is turned off.';
       }
+      const { text, sent: hasOwn } = await (name === WEB_TABS_LIST_TOOL_NAME ? this.web.own.list(chat) : this.web.own.read(args, chat));
+      if (hasOwn) {
+        sent(OWN_TABS_SOURCE);
+      }
+      return text;
+    }
+
+    if (name === WEB_FETCH_TOOL_NAME || name === WEB_NEEDS_YOU_TOOL_NAME) {
+      if (!tools.webFetch.enabled) {
+        return 'Error: web_fetch is turned off.';
+      }
+      if (name === WEB_NEEDS_YOU_TOOL_NAME) {
+        // It asks the owner itself, and about a page he let through before.
+        sent('web');
+        return this.web.pages.askOwner(chat, signal);
+      }
+      const url = parseFetchUrl(args['url']);
+      const standing = !readTabs || !(url instanceof URL) ? 'open' : chat === undefined ? 'unknown' : this.web.known.standing(chat.chat, url.href, chat.typed());
+      if (standing === 'unknown') {
+        return NOT_KNOWN;
+      }
       if (
-        tools.webFetch.approval === 'ask' &&
-        !(await this.asked({ source: 'web', sourceName: 'Web fetch', tool: WEB_FETCH_TOOL_NAME, args }, signal))
+        (standing === 'linked' || tools.webFetch.approval === 'ask') &&
+        !(await this.asked({ source: 'web', sourceName: 'Web fetch', tool: WEB_FETCH_TOOL_NAME, args, ...(standing === 'linked' ? { once: true, opens: String(url) } : {}) }, signal))
       ) {
         return 'The user declined this call.';
       }
       sent(siteOf(args['url']));
-      return this.fetchPage(args, signal);
+      return this.web.pages.fetch(standing === 'linked' ? { ...args, url: String(url) } : args, signal, chat);
     }
 
     const serverId = serverIdOfTool(name);
@@ -122,8 +179,8 @@ export class AssistantToolbox {
       return `Error: unknown tool ${name}.`;
     }
     if (
-      server.approval === 'ask' &&
-      !(await this.asked({ source: server.id, sourceName: server.name, tool: this.clients.remoteToolName(name) ?? name, args }, signal))
+      (server.approval === 'ask' || readTabs) &&
+      !(await this.asked({ source: server.id, sourceName: server.name, tool: this.clients.remoteToolName(name) ?? name, args, ...(readTabs ? { once: true, foreign } : {}) }, signal))
     ) {
       return 'The user declined this call.';
     }

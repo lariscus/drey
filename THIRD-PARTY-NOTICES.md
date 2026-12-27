@@ -8,6 +8,8 @@ shows them under Settings, About).
 A build also carries the TypeScript compiler (Apache-2.0, Microsoft Corporation),
 which reads code for the architecture facts. Its `LICENSE.txt` and
 `ThirdPartyNoticeText.txt` lie beside it in `dist-electron/code-facts/typescript/`.
+It carries PDF.js (Apache-2.0, Mozilla Foundation) inside
+`dist-electron/electron/pdf-text/pdf-program.js`; its licence text is in the list named above.
 
 ## Code and data copied into the repository
 

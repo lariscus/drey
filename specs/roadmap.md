@@ -12,4 +12,5 @@ Every row was read against the code on 2026-12-24. Ids like `req-505` are the ol
 - req-1004: a file a worker's own program writes in a note folder keeps no version; a snapshot before such a run would settle it.
 - req-601e: `path:line` in the terminal opens a tab in Drey, and the hosts of `~/.ssh/config` are offered as profiles ([details](../docs/design/open/terminal-find-and-links.md)).
 - req-732: redo the manual's screenshots after the polish pass.
+- tabs-behind-a-company-proxy: the Assistant's tabs load nothing on a computer that reaches the web only through a proxy; the tab says so. The gate would hand each checked connection on to that proxy, and the check of the address then rests on the proxy's own look-up (ADR-0177).
 - req-608: conversation compaction, deterministic first, summary in a sidecar ([details](../docs/design/open/chat-compaction.md)).

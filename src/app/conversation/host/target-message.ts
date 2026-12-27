@@ -3,6 +3,7 @@
  * his words with their images, the author line, the thinking, the turn's steps, the answer with its buttons and its
  * Details, and the cards under it: the worker's questions, a plugin's own cards (req-942), every other card.
  */
+import type {} from '../../../../shared/ipc-api'; // declares window.dreyApi
 import type { ConversationActionNeed, ConversationMessage, ConversationStepEntry, ConversationSteps, DreyPluginApi, TranscriptAction, TranscriptEntry, TranscriptImage } from '../../../../shared/plugin-api/renderer';
 import { el } from './dom';
 import { proposalNode } from './target-card';
@@ -114,13 +115,19 @@ export function turnSteps(steps: ConversationSteps): readonly ConversationStepEn
   return steps.entries !== undefined && steps.entries.length > 0 ? steps.entries : steps.tools.map((tool) => ({ tool }));
 }
 
-function stepEntries(cards: ThreadCards, key: string, steps: ConversationSteps): TranscriptEntry[] {
+/** The owner's list of blocked sites, in his program for text files. */
+function opensList(api: DreyPluginApi): TranscriptAction {
+  return { id: 'blocked-sites', label: api.i18n.t('conversation.step.page.open_list'), run: () => void window.dreyApi?.openBlockedSites?.() };
+}
+
+function stepEntries(api: DreyPluginApi, cards: ThreadCards, key: string, steps: ConversationSteps): TranscriptEntry[] {
   return turnSteps(steps).map((step, index): TranscriptEntry => {
     const stepKey = `${key}.c${index}`;
     if ('card' in step) {
       return cards.rendered.entry(stepKey, step.card);
     }
-    return { kind: 'tool', key: stepKey, step: true, tool: step.tool };
+    const { opens } = step.tool;
+    return { kind: 'tool', key: stepKey, step: true, tool: step.tool, ...(opens === undefined ? {} : { action: opensList(api) }) };
   });
 }
 
@@ -155,18 +162,20 @@ export function messageEntries(api: DreyPluginApi, targets: TargetController, ca
   if (message.thought !== undefined && message.thought !== '') {
     out.push({ kind: 'thinking', key: `${key}.think`, text: message.thought, ...(live ? { live: true } : {}), ...span(api, message.thinkingMs), ...stamp });
   }
-  if (message.steps !== undefined && turnSteps(message.steps).length > 0) {
+  const skills = message.skills ?? [];
+  if ((message.steps !== undefined && turnSteps(message.steps).length > 0) || skills.length > 0) {
     // SDK 1.166 (req-941): the turn's own steps, as the target words them, folded into the turn's one quiet line.
-    const steps = message.steps;
+    const steps = message.steps ?? { label: '', tools: [] };
     out.push({
       kind: 'fold',
       key: `${key}.tools`,
       label: steps.label,
       steps: true,
+      ...(skills.length > 0 ? { skills } : {}),
       ...(steps.alert !== undefined ? { alert: steps.alert } : {}),
       ...span(api, steps.ms),
       ...stamp,
-      entries: stepEntries(cards, key, steps),
+      entries: stepEntries(api, cards, key, steps),
     });
   }
   if (message.progress !== undefined && message.progress !== '') {
@@ -211,7 +220,7 @@ export function messageEntries(api: DreyPluginApi, targets: TargetController, ca
     }
   });
   // An answer without words has no action row; what it reported still has its button.
-  if (message.text === '' && message.usage !== undefined && details !== null) {
+  if (message.text === '' && (message.usage !== undefined || message.skillFiles !== undefined) && details !== null) {
     out.push({
       kind: 'custom',
       key: `${key}.details`,

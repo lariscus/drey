@@ -19,8 +19,8 @@ import { LinkRewriter, type LinkWriteOptions, type RenameVault, type TravelTest 
 import { assertLandsInside, entryExistsIn, landingRefusal, linkedIn } from './landing';
 
 /** What the guard wraps: the tool port and the rename port with every optional method present (`VaultManager`). */
-export type GuardedVault = Required<Omit<ToolVault, 'entryExists' | 'linked' | 'otherEncoding'>> &
-  Pick<ToolVault, 'otherEncoding'> &
+export type GuardedVault = Required<Omit<ToolVault, 'entryExists' | 'linked' | 'otherEncoding' | 'readBytes'>> &
+  Pick<ToolVault, 'otherEncoding' | 'readBytes'> &
   Required<Omit<RenameVault, 'takeCommentsLeft' | 'ignoreTest'>> &
   Pick<RenameVault, 'ignoreTest'> & {
     listAllVaults?(): VaultStatus[];
@@ -84,6 +84,13 @@ export class LinkGuardedVault implements ToolVault, RenameVault {
   /** D-337: a file with a second name on disk (a hard link) is never read for a model. */
   readFile(relativePath: string, vaultId?: string): Promise<{ content: string; modifiedMs: number }> {
     return this.vault.readFile(relativePath, vaultId, { singleLink: true });
+  }
+
+  async readBytes(relativePath: string, vaultId: string, maxBytes: number): Promise<Uint8Array | null> {
+    if (this.vault.readBytes === undefined) {
+      throw new Error('this vault gives no bytes');
+    }
+    return this.vault.readBytes(relativePath, vaultId, maxBytes);
   }
 
   readReviewSidecar(notePath: string, vaultId?: string): Promise<string | null> {

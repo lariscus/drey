@@ -7,7 +7,7 @@ import type { NoteChanges } from '../changes-view';
 import { EditorService } from '../services/editor.service';
 import { docKey, type OpenDoc } from '../services/open-doc';
 import { ToastService } from '../states';
-import { NoteChange } from './note-change';
+import { NoteChange, type OtherText } from './note-change';
 
 /** How long the text stays still before the places are counted again. */
 export const RECOUNT_IDLE_MS = 300;
@@ -30,6 +30,8 @@ export class ChangesService implements OnDestroy {
   private readonly toasts = inject(ToastService);
   private readonly i18n = inject(I18nService);
   private readonly notes = signal<ReadonlyMap<string, NoteChange>>(new Map());
+  /** What a note is compared with besides its steps, by tab key. */
+  private readonly others = new Map<string, OtherText>();
   /** Where the notes of the steps are that the lines in the chat ask for; null: that step is not kept any more. */
   private readonly places = new Map<string, ChangeStepsAt | null>();
   private readonly recounts = new Map<string, ReturnType<typeof setTimeout>>();
@@ -66,7 +68,12 @@ export class ChangesService implements OnDestroy {
     const shown = new Map<string, NoteChanges>();
     for (const [key, note] of this.notes()) {
       const [change, range, now, at] = [note.shown(), note.range(), note.now(), note.at];
-      if (change !== null && range !== null && now !== null) {
+      if (change === null || now === null) {
+        continue;
+      }
+      if (note.base() === 'version') {
+        shown.set(key, { now, places: change.places, mode: note.view(), undo: (id) => this.backToVersion(at, id) });
+      } else if (range !== null) {
         shown.set(key, { now, places: change.places, mode: note.view(), undo: (id) => void this.undo(at, range, id) });
       }
     }
@@ -111,6 +118,39 @@ export class ChangesService implements OnDestroy {
 
   async finish(at: ChangeStepsAt, range: StepRange): Promise<void> {
     await window.dreyApi?.finishChangeSteps(at, range);
+  }
+
+  /** Compares the note of a tab with a version of it that is kept elsewhere: a skill with the version in use. */
+  compareWith(key: string, other: OtherText | null): void {
+    if (other === null) {
+      this.others.delete(key);
+    } else {
+      this.others.set(key, other);
+    }
+    this.notes().get(key)?.compareWith(other);
+  }
+
+  /** Puts one place, or the whole text, back to the version in use; an edit of the tab like his own, saved when he saves. */
+  backToVersion(at: ChangeStepsAt, place?: string): void {
+    const key = keyOf(at);
+    this.recount(key);
+    const text = this.notes().get(key)?.backToVersion(place) ?? null;
+    if (text === null) {
+      this.toasts.show({ text: this.i18n.t('changes.undo.gone'), kind: 'error' });
+      return;
+    }
+    this.editor.updateBuffer(key, text);
+    this.recount(key);
+  }
+
+  /** The changes since the version in use stay: the bar goes, with every request that is part of them. */
+  async finishVersion(at: ChangeStepsAt): Promise<void> {
+    const note = this.notes().get(keyOf(at));
+    const open = note?.open() ?? null;
+    note?.putVersionAside();
+    if (open !== null) {
+      await this.finish(at, { first: open.first.id, last: open.last.id });
+    }
   }
 
   openNote(at: ChangeStepsAt): void {
@@ -163,7 +203,7 @@ export class ChangesService implements OnDestroy {
     const open = new Map(docs.filter((doc) => doc.kind === 'text' && doc.vaultId !== null && doc.vaultId !== '' && doc.external !== true).map((doc) => [doc.key, doc]));
     const known = this.notes();
     if ([...known.keys()].some((key) => !open.has(key)) || [...open.keys()].some((key) => !known.has(key))) {
-      this.notes.set(new Map([...open].map(([key, doc]) => [key, known.get(key) ?? new NoteChange({ vaultId: doc.vaultId!, path: doc.path })])));
+      this.notes.set(new Map([...open].map(([key, doc]) => [key, known.get(key) ?? this.newNote(key, doc)])));
     }
     for (const [key, doc] of open) {
       const note = known.get(key);
@@ -174,10 +214,16 @@ export class ChangesService implements OnDestroy {
       for (const undone of doc.bufferContent === doc.savedContent ? note.saved(doc.bufferContent) : []) {
         this.track(this.finish(note.at, undone));
       }
-      if (note.steps().length > 0 && note.now() !== doc.bufferContent) {
+      if ((note.steps().length > 0 || note.compares()) && note.now() !== doc.bufferContent) {
         this.recountSoon(key);
       }
     }
+  }
+
+  private newNote(key: string, doc: OpenDoc): NoteChange {
+    const note = new NoteChange({ vaultId: doc.vaultId!, path: doc.path });
+    note.compareWith(this.others.get(key) ?? null);
+    return note;
   }
 
   private recountSoon(key: string): void {

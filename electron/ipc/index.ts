@@ -13,6 +13,8 @@ import { DailyNoteManager } from '../daily-note';
 import { ExternalFileGate } from '../external-open';
 import type { ChangeSteps } from '../change-steps/change-steps';
 import { registerChangeStepsHandlers } from './change-steps-handlers';
+import type { SkillShelf } from '../skills';
+import { registerSkillsHandlers } from './skills-handlers';
 import { NoteHistoryStore } from '../../packages/workspace/src/note-history/note-history-store';
 import { LlmClient, LlmDebugLog, LlmTaskRegistry } from '../llm';
 import { McpHttpTransport } from '../mcp';
@@ -47,6 +49,8 @@ import { registerPlantUmlHandlers } from './plantuml-handlers';
 import { registerBudgetHandlers } from './budget-handlers';
 import { registerServiceHandlers } from './service-handlers';
 import type { DreyService } from '../service';
+import type { BlockedSitesFile } from '../web-tabs/blocked-sites-file';
+import type { WebTabs } from '../web-tabs/web-tabs';
 import { registerConversationHandlers } from './conversation-handlers';
 import type { ConversationChats, ConversationTurns } from '../conversation';
 import type { BudgetService } from '../budget';
@@ -73,6 +77,8 @@ export interface IpcHandlerDeps extends Pick<TopicHandlerDeps, 'topicPages' | 'd
   noteHistory: NoteHistoryStore;
   /** What requests changed in the notes, until Done or Undo. */
   changeSteps: ChangeSteps;
+  /** The owner's skills and the versions he put into use. */
+  skills: SkillShelf;
   vaultManager: VaultManager;
   /** The workspaces (ADR-0116, req-494). */
   workspaces: WorkspaceManager;
@@ -98,6 +104,8 @@ export interface IpcHandlerDeps extends Pick<TopicHandlerDeps, 'topicPages' | 'd
   mcpHttp: McpHttpTransport;
   mcpWriteBridge: McpWriteBridge;
   mcpClients: McpClientManager;
+  webTabs: Pick<WebTabs, 'clear'>;
+  blockedSites: Pick<BlockedSitesFile, 'state' | 'open'>;
   toolApprovalBridge: ToolApprovalBridge;
   openDocsBridge: OpenDocsBridge;
   syncMcpClients: () => void;
@@ -146,6 +154,7 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   });
   registerReviewHandlers(deps);
   registerChangeStepsHandlers(deps);
+  registerSkillsHandlers(deps);
   registerPluginHandlers(deps);
   registerUpdateHandlers(deps);
 }

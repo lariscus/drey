@@ -13,6 +13,7 @@
  * or a bare one — is a link of the same colour that opens the browser
  * (`links.openExternal`, req-808).
  */
+import { visibleLine } from '../../../../shared/visible-text';
 import type { DreyPluginApi, InlineSegment } from '../../../../shared/plugin-api/renderer';
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -152,8 +153,11 @@ function pathLinkNodes(api: DreyPluginApi, text: string): Node[] {
   return nodes;
 }
 
-/** One address on the web as a link — the wikilinks' look; its address is the tooltip, a click the browser. */
-function webLinkNode(api: DreyPluginApi, link: { readonly label: string; readonly url: string }): Node {
+/**
+ * One address on the web as a link — the wikilinks' look; its address is the tooltip, a click the browser. Behind a label
+ * that is not the address itself stands the address, drawn where the thread asks for it (conversation-host.css).
+ */
+function webLinkNodes(api: DreyPluginApi, link: { readonly label: string; readonly url: string }): Node[] {
   const button = el('button', 'chat-link chat-link-web');
   button.type = 'button';
   button.textContent = link.label;
@@ -161,14 +165,19 @@ function webLinkNode(api: DreyPluginApi, link: { readonly label: string; readonl
   button.addEventListener('click', () => {
     void api.links.openExternal(link.url);
   });
-  return button;
+  if (link.label === link.url) {
+    return [button];
+  }
+  const address = el('span', 'chat-link-address');
+  address.dataset['address'] = visibleLine(link.url);
+  return [button, address];
 }
 
 /** The nodes for one plain-text run: addresses on the web and vault paths as links, the rest as text. */
 function plainNodes(api: DreyPluginApi, text: string): Node[] {
   const nodes: Node[] = [];
   for (const span of parseWebLinks(text)) {
-    nodes.push(...(span.kind === 'web' ? [webLinkNode(api, span)] : pathLinkNodes(api, span.text)));
+    nodes.push(...(span.kind === 'web' ? webLinkNodes(api, span) : pathLinkNodes(api, span.text)));
   }
   return nodes;
 }

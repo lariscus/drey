@@ -114,7 +114,7 @@ Settings → [Workspace](#settings-workspace):
 | --- | --- |
 | `daily/` | daily notes, in a folder per year and month |
 | `templates/` | your templates, `daily.md` for new daily notes, `entry.md` for the entry block |
-| `templates/prompts/` | prompts for the Assistant |
+| `templates/prompts/` | skills and prompts for the Assistant |
 | `chats/` | conversations with the Assistant, one Markdown note each |
 | `attachments/` | pictures and files you paste or drop into a note; the folder is beside that note |
 | `.drafts/` | hidden: untitled tabs that were unsaved when Drey closed |
@@ -727,11 +727,65 @@ with the person who takes care of them.
 Type `/` at the start of the Assistant's message field to choose one. Drey puts
 the text into the field; you can change it before you send it.
 
+**Skills** are texts the Assistant may also use by itself; see
+[Your skills](#your-skills).
+
 If a workspace has no prompts folder when Drey starts, Drey writes two files
 into its main folder: `templates/prompts/structure-note.md` and
 `templates/prompts/autotag.md`. *Structure note (lossless)* brings order into a
 raw note without adding or dropping anything, and *Autotag* suggests tags. They
 are yours to edit or delete; deleted, they do not come back.
+
+### Your skills {#your-skills}
+
+A *skill* is a text that says once how you want a kind of request answered: a
+report with a list of sources, the plan for a trip. When a request fits, the
+Assistant reads the skill by itself and answers that way.
+
+**Making one.** Say so in a chat, for example *Create a skill for reports, with a
+list of sources*, or press **New skill** in Settings → Assistant → *Skills*. A
+first draft opens beside the chat. Go on talking for as long as you like, or type
+into it. The draft has no effect yet. Make a skill in a chat without the web:
+after [text from others](#access) Drey asks before each change.
+
+**Putting it into use.** The line above the text has two buttons:
+
+- **Try in a new chat** opens a chat that uses the draft, and only that chat.
+- **Use this version** puts the text you see into use, and it stays in use,
+  whatever happens to the file, until you press again. The line then says
+  *changed since*, and the bar compares with the version in use. If the view
+  hides a part of the text, such as a comment or where a link goes, the tab shows
+  the source first; look at it and press again.
+
+No model and no program can press this button. If text from others went into the
+draft, the line says so before you press. On another computer that gets the file
+by sync, press once more. A skill has 20,000 characters at most, which is what a
+model reads of one.
+
+**Which skill is taken.** With each message the Assistant sees the name and the
+line *Used for* of each skill in use, 200 characters at most. That line decides:
+say in your own words for which requests the skill is meant, and what it is not
+for. The Assistant helps to sharpen it. Often one skill fits, sometimes two, never
+more than three. The folded line above the answer names those it was given, and
+the details of the answer open them. If none fits, it answers as always.
+
+**Choosing one yourself.** Type `/` and the name. The skill becomes a chip on the
+message, and its text goes along for certain, also with a model without tools. The
+text of a prompt goes into the field instead.
+
+**All your skills** are in Settings → Assistant → *Skills*, together with your
+prompts. Switch *By itself* off, and a skill is used
+only with `/`. The list also says when one does not go along, for example because
+there are too many: about 2,400 characters fit in all.
+
+A skill is a file `templates/prompts/reports/SKILL.md` in the notes folder, or in
+the workspace's main folder. Drey reads both; of two with one name the workspace's
+is used. If you delete the file, the skill is out of use. One in a
+[private](#access) folder is shown only to models that may read private notes, and
+a chat that reads it becomes private.
+
+A skill gives no permission: the web, what is asked first and which folders are
+open stay as you set them.
 
 ---
 
@@ -747,7 +801,8 @@ icon in the right dock.
 
 You can give it a **name** in Settings → Assistant → *Name*. It stands in chats and
 comments, and the Assistant answers to it. Comments it signed with another name
-remain its own. If a plugin has set the name, the field is grey and says so.
+remain its own. If a plugin has set the name, the field is grey and says so. In a note,
+`!` and this name mark an [errand](#errands).
 
 ### Asking
 
@@ -764,8 +819,7 @@ line.
 - **Attach more** with `@` and the name of a note, with the paperclip, or by
   pasting or dropping a picture. Files from your computer are copied into the
   workspace.
-- **Prompts** you saved are listed when you type `/`; see
-  [Templates and prompts](#8-templates-and-prompts).
+- **Skills and prompts** are listed when you type `/`; see [Your skills](#your-skills).
 - **The model** can be changed in the menu under the field. **Effort** in the same
   menu says how much the model thinks and writes: *Low*, *Medium* or *High*. Drey
   uses *Medium* for chats and changes and *High* for reviews and concepts. A level
@@ -842,6 +896,22 @@ of a task, and your [tags](#manage-tags) with the letters you chose. So you can
 ask *How do I link a note?*, or *Tag this note*. A model that cannot use tools gets the open note
 and what you attach as text, and sees nothing else.
 
+It reads the text of a **PDF** too: one that lies in an open folder, one you attach with
+the paperclip or `@`, and one behind a web address when the globe is on. A long PDF is
+read part by part, and the line of the step says which pages were read, for example
+*paper.pdf · pages 1 to 6*. What was filled into a form is read with it. Five things it cannot do:
+
+- see the pictures and drawings in a PDF. A scan has no text, only pictures of pages, and the
+  Assistant then says so;
+- read some Japanese, Chinese and Korean PDFs, whose characters Drey has no table for. The
+  Assistant says that too;
+- open a PDF with a password, or one larger than 50 MB (25 MB from the web);
+- search inside PDFs. It finds one by its name, or you name it;
+- change a PDF.
+
+A PDF that is only open in a tab does not go along by itself: attach it. A model that cannot
+use tools cannot read a PDF; Drey then says that it left the file out.
+
 ### Changes you ask for {#changes}
 
 Ask for a change, and the Assistant writes it into your note. You go on with the
@@ -856,7 +926,7 @@ above the note says how many places changed:
   one where little of it stayed. In a table each row stands for itself; a table
   that was rebuilt or sorted stands as a whole, old above new.
 - The button beside a place undoes that place alone.
-- The arrows go from place to place.
+- The arrows go from place to place. In a very narrow window they are left out.
 - **Undo** above the note puts the text before back. What you typed since stays.
   If you wrote in the same place, Drey shows both texts and asks which one to
   keep.
@@ -911,7 +981,43 @@ stands in the chat after all, use *Save as note*, or say *put it into a note*.
 
 Some changes are asked first: when *Notes* is set to *Read only*, when the
 conversation has read a private folder and the note lies outside it, and after
-[text from others](#access).
+[text from others](#access). The result of an [errand](#errands) you started is not asked again.
+
+### Errands in a note {#errands}
+
+You can leave a task for the Assistant right where you need the result. Write `!assistant`
+and what it should do, at the start of a line or in the middle of it:
+
+```markdown
+- Ferry: !assistant add the departures after noon on 3 July
+- We leave at the start of the holidays (!assistant add the dates), by train.
+```
+
+The name you gave the Assistant works as well, without its spaces. Drey tints the
+name, puts a start button beside the line, and counts the errands above the note.
+
+**Nothing starts by itself.** Click the button beside the line, or click the count: the
+menu shows each errand in full, and **Start all** does them one after the other. **Stop**
+in the chat also ends those that still wait. The
+result then takes the place of the errand, the words before and after it stay, and the
+change is marked with *Undo* like [any other](#changes). What came from the web carries a
+link to its page. The chat shows how it went.
+
+If the Assistant is not sure, or cannot look something up, the errand stays and the chat
+says what is missing. If only the web was switched off, the chat has the button **Turn on
+Web and ask again**.
+
+An errand writes only at its own place. If it asks for a change elsewhere, that change
+waits as a [proposal](#suggestions), and you are asked before a new note is made. It never
+moves or deletes anything. It uses [your skills](#your-skills) like any question.
+
+- In code, in a quote and in the note's header, `!assistant` is plain text. Elsewhere write
+  `\!assistant` for that.
+- If the line changed since you looked at it, nothing starts, and Drey shows you the line.
+- In a folder marked as [text from others](#access), Drey shows the whole line and asks
+  before it starts, and there is no *Start all*.
+- With *Notes* set to [Read only](#11-tools-and-mcp), Drey asks before it writes the result.
+- An errand starts only in a saved note. A model that cannot use tools cannot do errands.
 
 ### Changes the Assistant proposes {#suggestions}
 
@@ -1054,7 +1160,11 @@ A deletion is always asked, and the file goes to the recycle bin.
 
 **Tasks** lets the Assistant answer questions about your tasks. **Templates**
 lets it read and write templates. **Tool rounds per question** limits how often
-it may look something up before it must answer.
+it may look something up or change something before it must answer: 50 times, or up to 200.
+When they are used up, it answers with what it has, and **Continue** stands under the
+answer. It goes on from there with as many rounds again. The same button stands there
+when the context window you entered for the model is nearly full, and when the model
+fails after it has already used tools; then the error stands beside it.
 
 ### Web search
 
@@ -1075,6 +1185,43 @@ globe on and sends the same question once more. The new answer takes the place o
 the old one, unless the old one already changed something: then it stays, and the
 new one follows below. If no search is set up, the button is **Set up web search**
 and opens this page. A conversation that has read private notes has no such button.
+
+**Pages that need a browser.** Some pages show their text only in a browser, or
+ask first whether you are a person. If the *Web browser* plugin is on, the
+Assistant opens such a page in a tab beside the chat. The toolbar there says what
+it does: *Assistant is reading*, *This page needs you* or *Read by the
+Assistant*. The square stops it.
+
+If the page wants a person, a card in the chat says so. Do in the tab what the
+page asks, then press **Continue**. **Go on without it** leaves the page out. If
+you click or type in the page while the Assistant reads, it stops and waits for
+you. Under the answer stands which page was read, and when.
+
+These tabs know none of your sign-ins from other browser tabs, and pages in them
+do not reach your computer or the network it is in. A sign-in you do there stays
+until you press **Clear**, in Settings under *Web fetch*, which closes the tabs
+and forgets what sites stored there. Before another chat uses a site where you
+typed or pressed **Continue**, it asks you once. A site that wants the sign-in in
+a window of the browser itself cannot be opened there. Behind a company proxy
+these tabs stay empty and say so.
+
+**Your own web tabs.** While the globe is on, the Assistant can also read web
+pages you have open in Drey, when your question is about one: *I have our booking
+open, when do we have to be there?* It lists your tabs and reads the one it needs;
+the chat shows both. The text goes to the provider of your model. It changes
+nothing in your tab, and sees neither what you typed there nor passwords.
+
+After that, this chat opens only addresses that a search found or you wrote. It asks
+before it opens a linked page, calls an MCP tool or changes a note. Links in its
+answers show the whole address.
+
+**Blocked sites.** Enter here what the Assistant must never read, such as your bank:
+Settings → Assistant → **Blocked sites** → **Open file** opens a text file with one
+site per line. `harborbank.example` closes `online.harborbank.example` too. Save the
+file, and it holds at once. The list is the only lock: a site that is not in it
+can be read. It holds for *Point at an element* and for the Assistant's own pages
+as well. If a line is not a site, or the file is gone or empty, the Assistant reads
+no page and no tab until you correct it; Settings names the line.
 
 ### MCP servers for the Assistant
 
@@ -1370,7 +1517,7 @@ addresses.
   its source.
 - **Text in pictures**: right-click a picture → *Recognize text*. This needs a
   connected model that can read pictures; the picture is sent to that model.
-- **PDFs** open in a tab.
+- **PDFs** open in a tab. The Assistant can [read their text](#what-the-assistant-can-read).
 - **Office files** open in their own program; see
   [Files from outside](#files-from-outside).
 
@@ -1564,6 +1711,9 @@ holds your own profiles, the font, the cursor, and these questions.
 beside your notes. Type an address or words to search for. `Ctrl+F` searches in
 the page. Links in notes open in your normal browser.
 
+If a site asks for a certificate of yours, Drey asks which one to send, or none. Your
+answer holds for that site until you close Drey.
+
 **Point at an element** in the toolbar is for the app or page you are building.
 The element under the mouse gets an outline, and a click picks it without
 pressing anything in the page. Use the mouse or the keys for it: a finger on a
@@ -1633,7 +1783,7 @@ setting on any page. `Esc` closes the settings.
 | Page | What you set there |
 | --- | --- |
 | [Appearance](#settings-appearance) | theme, colors, font, text size, tabs, PlantUML |
-| Assistant | its [name](#9-the-assistant), the [model](#10-ai-providers), [tools, web and MCP servers](#11-tools-and-mcp), [default prompts](#writing-rules) |
+| Assistant | its [name](#9-the-assistant), the [model](#10-ai-providers), [tools, web and MCP servers](#11-tools-and-mcp), [skills](#your-skills), [default prompts](#writing-rules) |
 | Daily notes | whether today's note opens at the start, the entry block |
 | [Keyboard shortcuts](#settings-keyboard-shortcuts) | the keys of every command |
 | MCP server | [access for other programs](#mcp-server) |
@@ -1712,8 +1862,8 @@ Below the list are the settings of *Architecture*, *Diagrams*, *Git* and *Tasks*
 
 The page is there while the plugin *Voice* is on.
 
-For [reading aloud](#voice), press *Install* beside German, English or both, one after
-the other. Drey fetches the speech program Pocket TTS and the voice
+**Reading aloud.** Press *Install* beside German, English or both, one after the
+other. Drey fetches the speech program Pocket TTS and the voice
 from github.com and huggingface.co, checks every file and speaks a sentence. The
 line of the language says how much is fetched and how far it is. You can close
 the page meanwhile.

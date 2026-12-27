@@ -15,6 +15,7 @@ import type { LlmConnection, LlmEndpoint } from '../../shared/app-config';
 import type { LlmProviderId } from '../../shared/app-config';
 import {
   ChatAttachment,
+  ContextRoom,
   EffortLevel,
   LlmCapabilities,
   LlmChatResult,
@@ -48,6 +49,8 @@ export interface LlmChatOptions {
   onToolCall?: (name: string, argsJson: string, signal?: AbortSignal) => Promise<string>;
   /** Round budget of the tool loop (`DEFAULT_TOOL_ROUNDS` when absent); see `tool-loop.ts`. */
   maxToolRounds?: number;
+  /** The model's context window, where it is known: the tool loop ends before it (`ToolLoopOptions.room`). */
+  room?: ContextRoom;
   /** req-677: tools whose answer ends the turn as its text (`ToolLoopOptions.finalTools`). */
   finalTools?: readonly string[];
   /** Progress of the tool loop: one `start` and one `end` per tool call. */

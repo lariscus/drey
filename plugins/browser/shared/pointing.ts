@@ -11,7 +11,10 @@ export interface PickedElement {
   readonly still: Uint8Array | null;
 }
 
+/** The owner's list names the site, the list cannot be used, or the page is Drey's own. */
+export type PointingClosed = 'blocked' | 'list' | 'drey';
+
 /** Main -> window. `off` comes however pointing ended, except by a click, which is `picked`. */
 export type PointingEvent =
-  | { readonly tabId: BrowserTabId; readonly kind: 'pointing'; readonly on: boolean }
+  | { readonly tabId: BrowserTabId; readonly kind: 'pointing'; readonly on: boolean; /** Why this page may not be pointed at. */ readonly closed?: PointingClosed }
   | { readonly tabId: BrowserTabId; readonly kind: 'picked'; readonly picked: PickedElement };

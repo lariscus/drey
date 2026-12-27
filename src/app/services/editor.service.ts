@@ -360,7 +360,7 @@ export class EditorService {
   }
 
   /** @see DocOpenService.addPluginDoc */
-  addPluginDoc(kind: string, key: string, name: string, opts: { split?: DocSplit; beside?: string; file?: { vaultId: string; path: string } } = {}): void {
+  addPluginDoc(kind: string, key: string, name: string, opts: { split?: DocSplit; beside?: string; behind?: boolean; file?: { vaultId: string; path: string } } = {}): void {
     this.opener.addPluginDoc(kind, key, name, opts);
   }
 

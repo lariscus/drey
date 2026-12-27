@@ -44,6 +44,9 @@ export interface McpClientServerStatus {
   tools: string[];
 }
 
+/** The list of blocked sites as Settings shows it: how many sites it names, or why it closes everything. */
+export type BlockedSitesState = { readonly count: number } | { readonly fault: 'line'; readonly line: number; readonly text: string } | { readonly fault: 'gone' | 'unreadable' };
+
 /**
  * One external tool call waiting for the user (ADR-0063): pushed to the
  * renderer when the call's source is set to "ask". `source` is `'web'`
@@ -67,6 +70,11 @@ export interface ToolApprovalRequest {
   reason?: 'private-read';
   /** Asked because the conversation read text from others (ADR-0152): the sources, which the dialog names. */
   foreign?: readonly string[];
+  /**
+   * Asked because the chat read one of the owner's own tabs, and only a page the Assistant opened names this address
+   * (ADR-0183): the address that would be opened, whole.
+   */
+  opens?: string;
 }
 
 /** The text of one open tab, as the vault tools see it (ADR-0071). */
@@ -167,6 +175,12 @@ export interface McpIpc {
 
   /** Connection state of the configured external MCP servers (ADR-0063). */
   getToolsStatus(): Promise<McpClientServerStatus[]>;
+  /** Forgets what sites left in the Assistant's tabs and closes them (ADR-0177); false: the plugin with the tabs is off. */
+  clearWebTabs(): Promise<boolean>;
+  /** What the owner's list of sites the Assistant never reads says now. */
+  getBlockedSites(): Promise<BlockedSitesState>;
+  /** Opens that list in the owner's program for text; false: it did not open. */
+  openBlockedSites(): Promise<boolean>;
 
   /** Drops and re-opens one external MCP server connection. */
   reconnectToolServer(id: string): Promise<McpClientServerStatus[]>;

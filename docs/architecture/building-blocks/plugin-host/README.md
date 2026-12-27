@@ -47,6 +47,7 @@ A plugin lives in up to two **parts**: one in the main process and one in the wi
 | Read point | Verdict before content goes to a model for a plugin |
 | Model connection | Model calls of plugins |
 | Vault toolset | Tools offered inside a plugin's model call |
+| `createSkills` | Hand the versions of the owner's skills that are in use to a plugin (`ctx.skills`), under the read point |
 | `GuideRegistry` | Keep the guides of the plugins (`ctx.guides`) and read one inside a model call |
 | Conversation core | Responders, tool groups, chat notes |
 | `DreyService`, Drey's side of [Drey Service](../drey-service/README.md) | A plugin's part in the background process (`ctx.service`). The part leaves with the plugin |

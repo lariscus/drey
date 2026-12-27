@@ -304,6 +304,7 @@ This map leads from what the owner can do to the page that explains it and to th
 | **Workspaces and files** | | |
 | Work with several folders and repositories as one workspace | [`WorkspaceManager`](building-blocks/vault-layer/README.md#workspacemanager-workspaces) | Vault layer, Shell |
 | Mark a folder as private | [Private folders](capabilities/private-folders.md) | Read point |
+| Have a task done that stands in a note | [Errands](capabilities/errands.md) | Plugins (Assistant), Vault toolset, Shell |
 | Be asked before a change after foreign text was read | [Text from others](capabilities/text-from-others.md) | Vault toolset, Plugins (Assistant), MCP server |
 | Open a file from outside the vaults | [`ExternalFileGate`](building-blocks/vault-layer/README.md#externalfilegate-files-outside-vaults) | Vault layer |
 | Commit, pull, merge | [Git](building-blocks/plugins/git/README.md) | Plugins |
@@ -315,7 +316,7 @@ This map leads from what the owner can do to the page that explains it and to th
 | **Working with AI** | | |
 | Talk to a model, find the chat again | [Conversations](capabilities/conversations.md) | Conversation core, Plugins |
 | Have answers read aloud | [Voice](building-blocks/plugins/voice/README.md) | Plugins, Conversation core |
-| Use and write prompts for the `/` menu | [Assistant](building-blocks/plugins/assistant/README.md#promptsslashsource-your-prompts-in-the-message-box) | Plugins |
+| Use and write skills and prompts | [Assistant](building-blocks/plugins/assistant/README.md#skillsslashsource-and-turnskills-your-skills-and-prompts) | Plugins |
 | Ask the Assistant about notes and code | [Assistant](building-blocks/plugins/assistant/README.md) | Plugins, Vault toolset, Model connection |
 | Connect a model, set a budget, use web search and outside tools | [Model connection](building-blocks/model-connection/README.md) | Model connection |
 | Let another program use your notes | [MCP server](building-blocks/mcp-server/README.md) | MCP server, Vault toolset |
@@ -524,7 +525,7 @@ Verified by: [access.spec.ts](../../shared/vault-tools/access.spec.ts) (a connec
 
 A feature quietly fetches a page or posts a note to a hosted model on first start. Notes are the owner's private writing; once content has left, no later setting takes it back. Because the window cannot connect (INV-SYS-03), every outbound path is in the main process and can be listed.
 
-The default model connection is a local endpoint; hosted models and command-line models are opt-in and off by default. Web search, web fetch and external tool servers need their own switch, a per-question Web chip in the composer and, unless set to allow, a confirmation showing the call. Drey's own MCP server is opt-in and bound to the loopback address, and asks each program for a key of its own if the owner wants that. The update check sends no note content, and download, install and restart always ask. The speech program and its voices are fetched only when the owner presses *Install* ([ADR-0178](../09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md), [ADR-0047](../09_architecture_decisions/0047-llm-provider-abstraction.md), [ADR-0063](../09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md), [ADR-0074](../09_architecture_decisions/0074-github-releases-auto-update.md), [ADR-0021](../09_architecture_decisions/0021-mcp-vault-server.md)).
+The default model connection is a local endpoint; hosted models and command-line models are opt-in and off by default. Web search, web fetch and external tool servers need their own switch, a per-question Web chip in the composer and, unless set to allow, a confirmation showing the call. A page that needs a browser opens in a tab of the Assistant's, whose scripts reach the public web only through a gate in Drey ([ADR-0177](../09_architecture_decisions/0177-the-assistant-reads-a-page-in-a-tab-of-its-own.md)). The web tabs the owner has open are read under the same switches, except the sites on his list ([ADR-0183](../09_architecture_decisions/0183-the-assistant-reads-the-owners-own-web-tabs.md)). Drey's own MCP server is opt-in and bound to the loopback address, and asks each program for a key of its own if the owner wants that. The update check sends no note content, and download, install and restart always ask. The speech program and its voices are fetched only when the owner presses *Install* ([ADR-0178](../09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md), [ADR-0047](../09_architecture_decisions/0047-llm-provider-abstraction.md), [ADR-0063](../09_architecture_decisions/0063-mcp-client-and-assistant-tool-groups.md), [ADR-0074](../09_architecture_decisions/0074-github-releases-auto-update.md), [ADR-0021](../09_architecture_decisions/0021-mcp-vault-server.md)).
 
 **Today:** A remote image in a note is requested when the note is drawn (chapter 11, row 2). A browser tab of the last session that is on screen at start loads its page; the others load when they are first shown. A plugin is trusted code and could open its own connection (chapter 11, row 1).
 
@@ -695,6 +696,7 @@ Rows 1 to 8 are ordered by severity; rows 9 to 14 are medium.
     - [From Enter to the answer](capabilities/conversations/from-enter-to-the-answer.md)
     - [What the model remembers](capabilities/conversations/what-the-model-remembers.md)
     - [Where a chat is stored](capabilities/conversations/where-a-chat-is-stored.md)
+  - [Errands](capabilities/errands.md)
   - [Links between notes](capabilities/links.md)
     - [Following a link](capabilities/links/following-a-link.md)
     - [Moves by the Assistant, Pia and workers](capabilities/links/moves-by-helpers.md)

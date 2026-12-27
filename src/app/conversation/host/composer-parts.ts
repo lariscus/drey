@@ -3,6 +3,7 @@
  * req-945 B2): its frame, the chip row over the sender, the dictation, the lead chips.
  */
 import type { CompletionContext, CompletionSource } from '@codemirror/autocomplete';
+import type { ConversationComposer } from '../../../../shared/plugin-api/renderer';
 import type { ComposerChipsHandle, ComposerLeadChip, ConversationPanelApi } from '../panel-api';
 import { createComposerChips } from './composer-chips';
 import type { ResponderOnScreen } from './composer-model';
@@ -86,9 +87,10 @@ function dictationOf(api: ConversationPanelApi, press: () => void): Dictation {
  * What a target has loaded by itself (the ticket it shapes), a chip not the owner's to drop; and req-850's card the
  * next message refers to (*Revise*), whose × drops the reference — the text stays.
  */
-export function leadChips(targets: TargetController): readonly ComposerLeadChip[] {
+export function leadChips(targets: TargetController, own: ReturnType<NonNullable<ConversationComposer['leads']>> = []): readonly ComposerLeadChip[] {
   const reference = targets.thread()?.reference;
   return [
+    ...own.map(({ label, dropTitle, drop }) => ({ label, look: 'lead', drop: { title: dropTitle, run: drop } })), // i18n-ignore: a class name
     ...(targets.thread()?.attached ?? []).map((label) => ({ label, look: 'target-attached' })), // i18n-ignore: a class name
     ...(reference === undefined ? [] : [{ label: reference.label, look: reference.emphasis === 'accent' ? 'reference is-accent' : 'reference', drop: { title: reference.drop, run: () => void targets.act(reference.id, 'drop-reference') } }]), // i18n-ignore: a class name
   ];

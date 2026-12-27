@@ -12,6 +12,7 @@ import { parseChatNote } from '../shared/chat-note';
 import { elementNoteText } from '../../../shared/element-note-text';
 import { holdsShown } from '../../../shared/conversation';
 import { i18n } from '../../../shared/i18n';
+import { markdownTree } from '../../../shared/markdown/tree';
 import type {
   ComposerContext,
   ContextDraft,
@@ -20,8 +21,10 @@ import type {
   DreyPluginApi,
   ElementNoteReceiver,
   ModelConversationSpec,
+  MetaBarMenu,
   PluginCommand,
   PluginWidgetContrib,
+  SkillView,
   SlashSource,
   TranscriptEntry,
   TurnRequest,
@@ -105,6 +108,8 @@ const VAULTS = [
 ];
 
 export interface WorldOptions {
+  /** The owner's skills, as the `/` menu lists them. */
+  readonly skills?: readonly SkillView[];
   /** The chats cannot be read, from the start on. */
   readonly unreadable?: boolean;
   readonly notes?: Readonly<Record<string, string>>;
@@ -115,6 +120,8 @@ export interface WorldOptions {
   readonly crew?: boolean;
   /** What the plugin with the crew says of work done in its own places; absent = no such plugin. */
   readonly workAnswer?: string;
+  /** The open notes lie in a folder with text from others. */
+  readonly foreign?: boolean;
   /** What the app draws a thread with, for a spec that reads the nodes; absent, only the entries are kept. */
   readonly drawn?: (told: (entries: readonly TranscriptEntry[]) => void) => DrawnParts;
 }
@@ -144,6 +151,7 @@ export function assistantWorld(options: WorldOptions = {}) {
   const selectListeners = new Set<(id: string, topic?: string, chat?: string | null) => void>();
   const commands = new Map<string, PluginCommand>();
   const revealed: string[] = [];
+  const slashSources: SlashSource[] = [];
   const drafts: ContextDraft[] = [];
   let widget: PluginWidgetContrib | null = null;
   let entries: readonly TranscriptEntry[] = [];
@@ -155,6 +163,7 @@ export function assistantWorld(options: WorldOptions = {}) {
   let held: Promise<void> | null = null;
   /** Held: the chat notes are still being read or rewound. */
   let heldNotes: Promise<void> | null = null;
+  let heldPlaces: Promise<void> | null = null;
   let unreadable = options.unreadable === true;
 
   const chats: ModelConversationsDeps['chats'] = {
@@ -178,10 +187,13 @@ export function assistantWorld(options: WorldOptions = {}) {
   /** What the plugin wrote into the vault itself. */
   const files = new Map<string, string>();
   const noteReceivers: ElementNoteReceiver[] = [];
+  /** The menus in the notes' heads, and what the dialogs asked. */
+  const menus = new Map<string, MetaBarMenu>();
+  const confirmed: string[] = [];
   const apiOf = (pluginId: string): ConversationPanelApi => {
     const api = {
       i18n,
-      editor: { cm: { view, state, autocomplete }, setMetaBarItem: off, takesOrders: () => options.crew === true, workAnswer: () => options.workAnswer ?? null },
+      editor: { cm: { view, state, autocomplete }, setMetaBarItem: off, setMetaBarMenu: (vaultId: string, path: string, menu: MetaBarMenu | null) => void (menu === null ? menus.delete(`${vaultId}::${path}`) : menus.set(`${vaultId}::${path}`, menu)), registerExtension: () => off, markdownTree, takesOrders: () => options.crew === true, workAnswer: () => options.workAnswer ?? null },
       dictation: { available: false, start: () => Promise.resolve({ ok: true }) },
       links: { onChange: () => off },
       documents: {
@@ -193,10 +205,10 @@ export function assistantWorld(options: WorldOptions = {}) {
         open: () => Promise.resolve(),
       },
       vault: { listVaults: () => Promise.resolve(VAULTS), listFiles: () => Promise.resolve([{ name: 'plan.md', relativePath: 'notes/plan.md', type: 'file' }, ...[...files.keys()].map((path) => ({ name: path.slice(path.lastIndexOf('/') + 1), relativePath: path, type: 'file' }))]), onChanged: () => off, readFile: (path: string) => Promise.resolve({ content: files.get(path) ?? 'From disk.' }), writeFile: (path: string, text: string) => Promise.resolve(void files.set(path, text)), saveAsset: () => Promise.resolve('chats/attachments/shot.png') },
-      appConfig: { get: () => Promise.resolve({ templates: { promptsDir: 'prompts' }, tools: {} }) },
+      appConfig: { get: () => Promise.resolve({ templates: { promptsDir: 'prompts' }, tools: {}, assistant: { name: '' } }) },
       llm: { enabled: () => true, onCapabilitiesChanged: () => off, cancelTask: () => Promise.resolve(true), listModels: () => Promise.resolve([]) },
       settings: { get: () => Promise.resolve(false), set: () => Promise.resolve() },
-      backend: { on: () => off, invoke: () => Promise.resolve(null) },
+      backend: { on: () => off, invoke: async (channel: string) => (channel === 'chat:errandPlace' ? (heldPlaces ?? Promise.resolve()).then(() => ({ foreign: options.foreign === true })) : null) },
       comments: { registerReviser: () => off, registerReviewProfiles: () => off, suggest: () => Promise.resolve({ places: 0, refused: null }), onChange: () => off },
       commands: { register: (command: PluginCommand) => (commands.set(command.id, command), off), run: () => Promise.resolve() },
       ui: {
@@ -206,6 +218,7 @@ export function assistantWorld(options: WorldOptions = {}) {
         revealWidget: (id: string) => revealed.push(id),
         refreshStatus: off,
         toast: off,
+        confirm: ({ message }: { message: string }) => (confirmed.push(message), Promise.resolve(true)),
         viewProposals: { facts: () => ({}) },
         state: (spec: { kind: string; text: string }) => Object.assign(document.createElement('p'), { className: `is-${spec.kind}`, textContent: spec.text }),
         createTranscript: () => ({ element: document.createElement('div'), update: (next: readonly TranscriptEntry[]) => (entries = next), scrollToEnd: off, dispose: off }),
@@ -236,7 +249,7 @@ export function assistantWorld(options: WorldOptions = {}) {
         cardRenderer: () => null,
         onCardRenderers: () => off,
         ...drawn?.conversations(pluginId),
-        registerSlashSource: (_source: SlashSource) => off,
+        registerSlashSource: (source: SlashSource) => (slashSources.push(source), off),
         slash: () => Promise.resolve([]),
         turnVaults: () => (held ?? Promise.resolve()).then(() => VAULTS.map((vault) => vault.id)),
         registerComposerChip: (one: Parameters<ComposerChipsService['registerChip']>[1]) => chips.registerChip(pluginId, one),
@@ -250,6 +263,7 @@ export function assistantWorld(options: WorldOptions = {}) {
           return conversation;
         },
       },
+      skills: { list: () => Promise.resolve(options.skills ?? []) },
       elementNotes: { registerReceiver: (one: ElementNoteReceiver) => (noteReceivers.push(one), off), receivers: () => [], onReceiversChange: () => off, send: () => Promise.resolve({ taken: false, reason: '' }), asText: elementNoteText },
     } as unknown as ConversationPanelApi;
     return api;
@@ -313,6 +327,16 @@ export function assistantWorld(options: WorldOptions = {}) {
         await settle();
       };
     },
+    /** Holds what main says of a note's folder, which every errand asks for first. */
+    holdPlaces: () => {
+      let release = off;
+      heldPlaces = new Promise((resolve) => (release = resolve));
+      return async () => {
+        heldPlaces = null;
+        release();
+        await settle();
+      };
+    },
     breakChatList: () => (unreadable = true),
     select: async (chat: string | null) => {
       selectListeners.forEach((listener) => listener('assistant.chat', undefined, chat));
@@ -326,6 +350,9 @@ export function assistantWorld(options: WorldOptions = {}) {
       await settle();
     },
     notes,
+    menus,
+    slashSources,
+    confirmed,
     revealed,
     /** What a message to a target was gathered from. */
     drafts,

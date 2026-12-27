@@ -97,7 +97,7 @@ class HostComposer implements Composer {
       changed: () => (this.chips.render(), this.paintSend()),
     });
     const onScreen = (): ReturnType<typeof responderOnScreen> => responderOnScreen(targets);
-    this.chips = senderChips(api, this.sender, { panel, onScreen, lead: () => leadChips(targets) });
+    this.chips = senderChips(api, this.sender, { panel, onScreen, lead: () => leadChips(targets, this.sender.side()?.leads?.()) });
     this.sideWatch = new SideWatch(() => this.chips.render());
     this.model = mountModelButton(api, onScreen, () => this.talk.hold());
     this.frame = composerFrame(api, { chips: this.chips, model: this.model.node, strips: conversation.strips }, () => this.dictate());
