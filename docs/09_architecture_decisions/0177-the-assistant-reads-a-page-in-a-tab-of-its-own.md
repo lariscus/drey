@@ -79,7 +79,8 @@ A for the tab, B for the network.
    because somebody has to see it. A review, an answer to a comment and a program over MCP get none.
 2. The tab belongs to the Web browser plugin, which registers itself as a reader with `ctx.webTabs`. Without
    the plugin the Assistant says what could be switched on.
-3. The Assistant's tabs share one store of their own, apart from the owner's. Settings clears it.
+3. The Assistant's tabs share one store of their own, apart from the owner's. Settings clears it. It signs in to no site
+   with the Windows account ([ADR-0199](0199-drey-reaches-the-web-through-the-proxy-the-system-names.md)).
 4. One function decides about a site, `SiteGate` in `packages/web-tools`: `web_fetch` asks it for every hop, the
    request check for every request, the gate for every connection. A list of closed sites belongs there and
    nowhere else.

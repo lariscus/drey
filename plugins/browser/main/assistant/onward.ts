@@ -30,7 +30,8 @@ export class Onward {
   /** `tunnel`: the bytes go through unread; otherwise one request of plain `http:`. */
   async reach(pass: SitePass, tunnel: boolean, within: number): Promise<Reached | null> {
     const { proxies, direct } = await this.deps.way(pass.url);
-    for (const proxy of proxies) {
+    const usable = proxies.filter((proxy) => proxy.startsWith('http:'));
+    for (const proxy of usable) {
       const got = await this.through(proxy, new URL(pass.url), tunnel, within);
       if (typeof got !== 'string') {
         this.deps.stopped(pass.url, null);
@@ -40,6 +41,10 @@ export class Onward {
       if (got !== 'unreachable') {
         return null; // its answer holds: Chromium asks the next one only where nobody answers
       }
+    }
+    if (usable.length < proxies.length) {
+      this.deps.stopped(pass.url, 'refused'); // of a kind the gate does not speak: it may well be there, so nothing goes past it
+      return null;
     }
     const socket = direct ? await connectTo(pass, within) : null;
     return socket === null ? null : { socket, proxy: null };
@@ -60,7 +65,7 @@ export class Onward {
     if (this.asking.has(proxy)) {
       return this.deps.door.loggedIn(proxy, url);
     }
-    const { protocol, hostname, port } = new URL(proxy);
-    return (protocol === 'http:' ? await openSocket(hostname.replace(/^\[|\]$/g, ''), Number(port || 80), within) : null) ?? 'unreachable';
+    const { hostname, port } = new URL(proxy);
+    return (await openSocket(hostname.replace(/^\[|\]$/g, ''), Number(port || 80), within)) ?? 'unreachable';
   }
 }

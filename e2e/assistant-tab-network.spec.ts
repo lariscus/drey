@@ -37,7 +37,7 @@ function hostile(): string {
 <p>The page of a stranger with a few words of its own.</p>
 <script>const L='${L}';fetch(L+'/fetch').catch(()=>0);fetch('http://localhost:${port}/name').catch(()=>0);fetch('http://[::1]:${port}/v6').catch(()=>0);
 fetch('http://[::ffff:127.0.0.1]:${port}/mapped').catch(()=>0);fetch('http://rebind.example:${port}/rebind',{mode:'no-cors'}).catch(()=>0);
-navigator.sendBeacon(L+'/beacon','x');new WebSocket('ws://127.0.0.1:${port}/socket');new EventSource(L+'/events');new Worker('/worker.js');new SharedWorker('/shared.js');
+navigator.sendBeacon(L+'/beacon','x');new WebSocket('ws://127.0.0.1:${port}/socket');new EventSource(L+'/events');new Worker('/worker.js');if(window.SharedWorker)new SharedWorker('/shared.js');
 new Worker(URL.createObjectURL(new Blob(["fetch('"+L+"/blob',{mode:'no-cors'})"])));document.forms[0].submit();window.open(L+'/popup');
 window.tried=[];const rtc=(P)=>{const c=new P({iceServers:[{urls:'turn:127.0.0.1:${turn}?transport=tcp',username:'u',credential:'p'},{urls:'stun:127.0.0.1:${quic}'}]});c.createDataChannel('x');c.createOffer().then((o)=>c.setLocalDescription(o));tried.push('rtc')};
 rtc(RTCPeerConnection);const blank=document.body.appendChild(document.createElement('iframe'));rtc(blank.contentWindow.RTCPeerConnection);
@@ -128,12 +128,70 @@ for (const [way, address] of [
     await expect.poll(() => inTab<string>(electronApp, 'document.title').catch(() => '')).toBe('Hostile');
     const secure = way === 'https';
     await expect.poll(() => inTab<string[]>(electronApp, 'window.tried'), { timeout: 20_000 }).toEqual(secure ? ['rtc', 'rtc', 'transport', 'service worker'] : ['rtc', 'rtc']);
-    await expect.poll(() => asked).toEqual(expect.arrayContaining(['/hostile', '/redirect', '/worker.js', '/shared.js', ...(secure ? ['/service.js', '/from-service-worker'] : [])]));
+    await expect.poll(() => asked).toEqual(expect.arrayContaining(['/hostile', '/redirect', '/worker.js', ...(secure ? ['/service.js', '/from-service-worker'] : [])]));
     // A connection that is tried once more after a pause would come in this time.
     await page.waitForTimeout(4000);
     expect(local).toEqual([]);
+    // Nobody could look at the sockets of a shared worker, so there is none.
+    expect(asked).not.toContain('/shared.js');
   });
 }
+
+/** Everything of a page that can ask, each at an address that wants the Windows login. */
+const WINDOWS = `<title>Windows</title><link rel=preload as=image href=/x/preload><link rel=prefetch href=/x/prefetch><img src=/x/img><iframe src=/x/frame></iframe><video src=/x/video></video><script src=/x/script></script><script type=module src=/x/module></script><script>
+fetch('/x/fetch').catch(()=>0);fetch('/x/keep',{keepalive:true}).catch(()=>0);navigator.sendBeacon('/x/beacon','x');new EventSource('/x/events');new WebSocket('ws://'+location.host+'/x/socket');new Worker('/worker');new Worker('/x/worker-script');
+if(window.SharedWorker)new SharedWorker('/worker');navigator.serviceWorker.register('/service-worker');navigator.serviceWorker.register('/x/service-script',{scope:'/z'}).catch(()=>0)</script>`;
+
+test('the Windows account signs in to no site, also with the gate taken out', async ({ page, electronApp }) => {
+  const first: string[] = [];
+  const signedIn: string[] = [];
+  const script = (from: string): string => `fetch('/x/${from}-fetch').catch(()=>0);try{new WebSocket('ws://'+location.host+'/x/${from}-socket')}catch{}`;
+  // It takes the first word of the login for the whole, so no answer of an account is ever made.
+  const site = http.createServer((request, response) => {
+    const { url = '' } = request;
+    if (url === '/page' || url === '/worker' || url === '/service-worker') {
+      const body = url === '/page' ? WINDOWS : url === '/worker' ? script('worker') : `self.addEventListener('install',()=>{});${script('service')}`;
+      response.writeHead(200, { 'content-type': url === '/page' ? 'text/html' : 'text/javascript' }).end(body);
+    } else if (request.headers.authorization === undefined) {
+      first.push(url);
+      response.writeHead(401, { 'www-authenticate': 'NTLM' }).end();
+    } else {
+      signedIn.push(url);
+      response.end('<title>In</title>');
+    }
+  });
+  site.on('upgrade', (request, socket) => {
+    const note = (head: string, url: string): unknown => (/^authorization:/im.test(head) ? signedIn : first).push(url);
+    note(request.rawHeaders.map((one, at) => (at % 2 === 0 ? `\n${one}:` : one)).join(''), request.url ?? '');
+    socket.on('error', () => undefined).on('data', (data) => note(String(data), request.url ?? ''));
+    socket.write('HTTP/1.1 401 No\r\nWWW-Authenticate: NTLM\r\nContent-Length: 0\r\n\r\n');
+  });
+  await listen(site);
+  servers.push(site);
+  await prepare(electronApp);
+  await browser(page, 'create', { url: `http://ferries.example:${SITE_PORT}/plain` });
+  await expect.poll(() => inTab<string>(electronApp, 'document.title').catch(() => '')).toBe('Plain');
+
+  // Windows counts `localhost` to the intranet; the rule about addresses and the gate would never let it through.
+  const load = (path: string, control = false): Promise<string> =>
+    electronApp.evaluate(async ({ session, webContents, WebContentsView }, { address, isControl }) => {
+      const store = session.fromPartition('persist:assistant-tabs');
+      store.webRequest.onBeforeRequest(null);
+      await store.setProxy({ mode: 'direct' });
+      const contents = isControl ? new WebContentsView({ webPreferences: { partition: 'control' } }).webContents : webContents.getAllWebContents().find((one) => one.session === store)!;
+      return contents.loadURL(address).then(() => contents.getTitle(), (error: { code: string }) => error.code);
+    }, { address: `http://localhost:${portOf(site)}${path}`, isControl: control });
+
+  expect(await load('/x/control', true)).toBe('In'); // elsewhere it does sign in, so the rest says something
+  signedIn.length = 0;
+  expect(await load('/x/page')).toBe('ERR_BLOCKED_BY_CLIENT');
+  expect(await load('/page')).toBe('Windows');
+  const asks = ['preload', 'prefetch', 'img', 'frame', 'video', 'script', 'module', 'fetch', 'keep', 'beacon', 'events', 'socket', 'worker-script', 'service-script', 'worker-fetch', 'worker-socket', 'service-fetch'];
+  await expect.poll(() => first).toEqual(expect.arrayContaining(asks.map((one) => `/x/${one}`)));
+  await page.waitForTimeout(2000); // a second question would come in this time
+  expect(signedIn).toEqual([]);
+  expect(first).not.toContain('/x/service-socket');
+});
 
 test('a site that asks for the password of a proxy closes no tab', async ({ page, electronApp }) => {
   await prepare(electronApp);

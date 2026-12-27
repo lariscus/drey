@@ -12,6 +12,7 @@ import type { ClosedReason, SitesCheck } from '../../../../shared/plugin-api/web
 import { acceptLanguagesOf } from '../accept-languages.js';
 import { isAllowedInside } from '../allowed-address.js';
 import { NetworkGate } from './network-gate.js';
+import { noWindowsLogin } from './no-windows-login.js';
 import { Onward } from './onward.js';
 import { chromiumCaller } from './proxy-caller.js';
 import { ProxyDoor, type NoDoor } from './proxy-door.js';
@@ -37,6 +38,8 @@ export class TabNetwork {
   private door: ProxyDoor | null = null;
   /** The hosts the proxy of the network did not lead to, and why. */
   private readonly stopped = new Map<string, NoDoor>();
+  /** The hosts whose page asked for the Windows login. */
+  private readonly asksWindows = new Set<string>();
   /** The address only the gate answers, asked by Drey itself before any page may ask for anything. */
   private greeting: string | null = null;
   /** Start and end of the gate, one after the other. */
@@ -76,6 +79,7 @@ export class TabNetwork {
     this.opening = null;
     this.known.clear();
     this.stopped.clear();
+    this.asksWindows.clear();
     this.door?.close();
     gate?.close();
     await this.next(() => (this.opening === null ? this.leadNowhere() : Promise.resolve()));
@@ -104,6 +108,10 @@ export class TabNetwork {
   /** Why the proxy of this network did not lead to the address at the last try, or null. */
   stoppedAtProxy(address: string): NoDoor | null {
     return this.stopped.get(new URL(address).host) ?? null;
+  }
+
+  wantedWindowsLogin(address: string): boolean {
+    return this.asksWindows.has(new URL(address).host);
   }
 
   /** The cookies a page of this address would get. */
@@ -136,6 +144,7 @@ export class TabNetwork {
     store.setPermissionRequestHandler((_page, _permission, answer) => answer(false));
     store.setPermissionCheckHandler(() => false);
     store.on('will-download', (event) => event.preventDefault());
+    noWindowsLogin(store, (address) => this.asksWindows.add(new URL(address).host));
     store.webRequest.onBeforeRequest((request, answer) => {
       if ((request.resourceType === 'mainFrame' || request.resourceType === 'subFrame') && request.method !== 'GET' && this.stopsForm(request.webContentsId)) {
         answer({ cancel: true });

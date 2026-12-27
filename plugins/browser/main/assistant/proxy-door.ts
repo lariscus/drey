@@ -14,7 +14,7 @@ export interface Caller {
   ask(method: 'GET' | 'HEAD', url: string, gaveUp: () => void): { abort(): void };
 }
 
-/** Why there is no connection: nobody answers there, it wants a login Windows does not give, or it says no. */
+/** Why there is no connection: nobody is there, it wants a login Windows does not give, or it says no or nothing. */
 export type NoDoor = 'unreachable' | 'login' | 'refused';
 
 interface Wanted {
@@ -92,7 +92,7 @@ export class ProxyDoor {
           queue.requests.forEach((one) => one.abort());
         }
       };
-      const late = setTimeout(() => done('unreachable'), this.within);
+      const late = setTimeout(() => done(queue.why), this.within);
       queue.waiting.add(done);
       const request = this.caller.ask(method, url, () => {
         queue.requests.delete(request);
@@ -142,15 +142,15 @@ export class ProxyDoor {
   }
 
   private async lead(client: Socket, first: Buffer, queue: Queue): Promise<void> {
-    const { protocol, hostname, port } = queue.proxy;
-    // Another kind of proxy speaks no plain HTTP.
-    const proxy = protocol === 'http:' ? await openSocket(hostname.replace(/^\[|\]$/g, ''), Number(port || 80), this.within) : null;
+    const { hostname, port } = queue.proxy;
+    queue.why = 'unreachable'; // until it is there: a look that takes too long ends as this
+    const proxy = await openSocket(hostname.replace(/^\[|\]$/g, ''), Number(port || 80), this.within);
     if (proxy === null || client.destroyed || this.closed) {
-      queue.why = 'unreachable';
       proxy?.destroy();
       client.destroy();
       return;
     }
+    queue.why = 'refused';
     this.keep(proxy);
     client.on('close', () => proxy.destroy());
     proxy.on('close', () => client.destroy());

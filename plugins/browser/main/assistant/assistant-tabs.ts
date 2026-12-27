@@ -103,6 +103,9 @@ export class AssistantTabs implements Omit<WebTabReader, 'ownTabs' | 'readOwn' |
     if (stopped !== null) {
       return stopped === 'login' ? 'proxy-login' : 'proxy';
     }
+    if (reason === 'ERR_BLOCKED_BY_CLIENT' && this.network.wantedWindowsLogin(url)) {
+      return 'windows-login';
+    }
     return closed === 'no-address' ? 'ERR_NAME_NOT_RESOLVED' : reason;
   }
 

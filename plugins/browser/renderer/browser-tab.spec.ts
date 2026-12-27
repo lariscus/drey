@@ -257,7 +257,7 @@ describe("the toolbar of the Assistant's tab", () => {
     expect([...host.querySelectorAll<HTMLElement>('.drey-browser-sign, button[title="Stop the Assistant"]')].every((node) => node.hidden)).toBe(true);
   });
 
-  it.each([['local', 'on this computer or its network'], ['gate', 'nothing was loaded'], ['proxy', "network's proxy did not lead to"], ['proxy-login', 'asks for a password']])('says why nothing was loaded: %s', (reason, words) => {
+  it.each([['local', 'on this computer or its network'], ['gate', 'nothing was loaded'], ['proxy', "network's proxy did not lead to"], ['proxy-login', 'asks for a password'], ['windows-login', 'asks for your Windows account']])('says why nothing was loaded: %s', (reason, words) => {
     store.reduce({ tabId: AT, kind: 'failed', url: 'http://router/', reason });
     expect(bar.querySelector('.drey-browser-crashed')?.textContent).toContain(words);
   });

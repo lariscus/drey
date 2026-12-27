@@ -1,5 +1,5 @@
 /** One request by Chromium's network through given proxies. Chromium gives a proxy the Windows login by itself. */
-import type { Net, Session } from 'electron';
+import type { IncomingMessage, Net, Session } from 'electron';
 import { NoProxyThere, type SendThrough } from './system-fetch';
 
 export interface Chromium {
@@ -19,24 +19,34 @@ export function throughProxy({ net, store }: Chromium): SendThrough {
     stores.set(rules, made);
     return made;
   };
-  return async (proxies, request, body) => {
+  return async (proxies, { url, method, headers, signal }, body) => {
     const session = await storeOf(proxies.join(','));
+    signal?.throwIfAborted();
     return new Promise<Response>((resolve, reject) => {
-      const asked = net.request({ url: request.url, method: request.method, headers: Object.fromEntries(request.headers), session, redirect: 'manual', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
+      const asked = net.request({ url, method, headers: Object.fromEntries(headers), session, redirect: 'manual', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
+      /** What a server writes may be nothing a `Response` can be made of; thrown in an event it would end Drey. */
+      const answered = (make: () => Response): void => {
+        try {
+          resolve(make());
+        } catch (error) {
+          reject(error);
+          asked.abort();
+        }
+      };
       const stop = (): void => {
-        reject(request.signal.reason);
+        reject(signal?.reason);
         asked.abort();
       };
-      request.signal.addEventListener('abort', stop, { once: true });
+      signal?.addEventListener('abort', stop, { once: true });
       asked.on('error', (error) => reject(error.message.includes('ERR_PROXY_CONNECTION_FAILED') ? new NoProxyThere(error.message) : error));
-      asked.on('redirect', (status, _method, location, headers) => {
-        resolve(answerOf(request, null, status, { ...headers, location }));
+      asked.on('redirect', (status, _method, location, heads) => {
+        answered(() => answerOf(url, null, status, { ...heads, location }));
         asked.abort();
       });
       asked.on('response', (answer) => {
-        const { statusCode: status, headers } = answer;
-        const bytes = NO_BODY.has(status) || request.method === 'HEAD' ? null : streamOf(answer as unknown as AsyncIterable<Uint8Array>, request.signal, () => asked.abort());
-        resolve(answerOf(request, bytes, status, headers));
+        answer.on('error', () => undefined); // the stream tells of it, where one is read
+        const isEmpty = NO_BODY.has(answer.statusCode) || method === 'HEAD';
+        answered(() => answerOf(url, isEmpty ? null : streamOf(answer, signal, () => asked.abort()), answer.statusCode, answer.headers));
       });
       if (body !== null) {
         asked.write(Buffer.from(body));
@@ -47,27 +57,32 @@ export function throughProxy({ net, store }: Chromium): SendThrough {
 }
 
 async function setUp(session: Session, proxyRules: string): Promise<Session> {
+  // Without this Chromium holds plain text back until it has 512 bytes to guess its kind from.
+  session.webRequest.onHeadersReceived(({ responseHeaders, statusLine }, go) => go({ statusLine, responseHeaders: { ...responseHeaders, 'X-Content-Type-Options': ['nosniff'] } }));
   await session.setProxy({ mode: 'fixed_servers', proxyRules, proxyBypassRules: '<-loopback>' });
   return session;
 }
 
-function answerOf(request: Request, body: ReadableStream<Uint8Array> | null, status: number, heads: Record<string, string | string[]>): Response {
+/** As `fetch` gives a head: each byte a character. Electron has read the bytes as UTF-8. */
+const asBytes = (value: string): string => Buffer.from(value, 'utf8').toString('latin1');
+
+function answerOf(url: string, body: ReadableStream<Uint8Array> | null, status: number, heads: Record<string, string | string[]>): Response {
   const headers = new Headers();
   for (const [name, value] of Object.entries(heads)) {
     if (!OF_THE_PACKED.has(name.toLowerCase())) {
-      [value].flat().forEach((one) => headers.append(name, one));
+      [value].flat().forEach((one) => headers.append(name, asBytes(one)));
     }
   }
-  return Object.defineProperty(new Response(body, { status, headers }), 'url', { value: request.url });
+  return Object.defineProperty(new Response(body, { status, headers }), 'url', { value: url });
 }
 
-function streamOf(answer: AsyncIterable<Uint8Array>, signal: AbortSignal, end: () => void): ReadableStream<Uint8Array> {
-  const parts = answer[Symbol.asyncIterator]();
+function streamOf(answer: IncomingMessage, signal: AbortSignal | null, end: () => void): ReadableStream<Uint8Array> {
+  const parts = (answer as unknown as AsyncIterable<Uint8Array>)[Symbol.asyncIterator]();
   return new ReadableStream<Uint8Array>({
-    start: (to) => signal.addEventListener('abort', () => to.error(signal.reason), { once: true }),
+    start: (to) => signal?.addEventListener('abort', () => to.error(signal.reason), { once: true }),
     pull: async (to) => {
       const { done, value } = await parts.next();
-      if (signal.aborted) {
+      if (signal?.aborted === true) {
         return;
       }
       if (done === true) {

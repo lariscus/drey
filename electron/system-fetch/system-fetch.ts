@@ -4,78 +4,99 @@
  * Chromium's network, and every other one by Node as ever.
  */
 import { isIP } from 'node:net';
-import { isLocalName, isPrivateAddress } from '../../packages/web-tools/src/index';
-import type { AskWay } from '../../shared/node/system-way';
+import { defaultLookup, isLocalName, isPrivateAddress, type AddressLookup } from '../../packages/web-tools/src/index';
+import type { AskWay, SystemWay } from '../../shared/node/system-way';
+import { carriesKey, isRedirect, nextOf, type Sent } from './redirects';
 
 /** One request through these proxies and no other way; a redirect is told, not followed. */
-export type SendThrough = (proxies: readonly string[], request: Request, body: Uint8Array | null) => Promise<Response>;
+export type SendThrough = (proxies: readonly string[], request: Omit<Sent, 'body'>, body: Uint8Array | null) => Promise<Response>;
 
 /** No proxy answered. */
 export class NoProxyThere extends Error {}
 
 /** As many as Node follows. */
 const HOPS_MOST = 20;
-const REDIRECTS = new Set([301, 302, 303, 307, 308]);
-/** What is meant for one address only. */
-const OWN_TO_ADDRESS = ['authorization', 'cookie', 'proxy-authorization'];
+const NO_PROXY: SystemWay = { proxies: [], direct: true };
+const failed = (cause: unknown): TypeError => new TypeError('fetch failed', { cause });
 
-/** Texts to a model in his own network cross no other computer, whatever the settings say. */
-function staysHere(url: URL): boolean {
-  const host = url.hostname.replace(/^\[|\]$/g, '');
-  return isPrivateAddress(host) || (isIP(host) === 0 && isLocalName(host));
-}
+export function systemFetch(node: typeof fetch, way: AskWay, send: SendThrough, lookup: AddressLookup = defaultLookup): typeof fetch {
+  /** Texts to a model in his own network cross no other computer, whatever the settings say. */
+  const staysHere = async (host: string): Promise<boolean> =>
+    isPrivateAddress(host) || (isIP(host) === 0 && (isLocalName(host) || (await lookup(host).catch(() => [])).some(({ address }) => isPrivateAddress(address))));
 
-export function systemFetch(node: typeof fetch, way: AskWay, send: SendThrough): typeof fetch {
-  const one = async (request: Request, body: Uint8Array | null): Promise<Response | null> => {
-    const url = new URL(request.url);
-    if (!/^https?:$/.test(url.protocol) || staysHere(url)) {
-      return null;
+  const wayTo = async (url: URL): Promise<SystemWay> => {
+    if (!/^https?:$/.test(url.protocol)) {
+      return NO_PROXY;
     }
-    const { proxies, direct } = await way(request.url);
-    if (proxies.length === 0) {
-      return null;
-    }
-    request.signal.throwIfAborted();
+    const named = await way(url.href);
+    return named.proxies.length > 0 && !(await staysHere(url.hostname.replace(/^\[|\]$/g, ''))) ? named : NO_PROXY;
+  };
+
+  /** Null where no proxy is there and the system allows to go without. */
+  const through = async ({ proxies, direct }: SystemWay, sent: Sent): Promise<Response | null> => {
     try {
-      return await send(proxies, request, body);
+      return await send(proxies, sent, sent.body === 'spent' ? null : sent.body);
     } catch (error) {
       if (direct && error instanceof NoProxyThere) {
         return null;
       }
-      request.signal.throwIfAborted();
-      throw new TypeError('fetch failed', { cause: error });
+      sent.signal?.throwIfAborted();
+      throw failed(error);
     }
   };
 
   return async (input, init) => {
-    let request = new Request(input instanceof Request ? input.clone() : input, init);
-    let body = request.body === null ? null : new Uint8Array(await request.clone().arrayBuffer());
+    const from = input instanceof Request ? input : null;
+    const signal = init?.signal ?? from?.signal ?? null;
+    let url = new URL(from?.url ?? String(input));
+    let to = await orStopped(wayTo(url), signal);
+    const mode = init?.redirect ?? from?.redirect ?? 'follow';
+    // Node follows by itself, and takes every key along but `Authorization`.
+    if (to.proxies.length === 0 && (mode !== 'follow' || !carriesKey(new Headers(init?.headers ?? from?.headers)))) {
+      return node(input, init);
+    }
+    let sent = await sentOf(input, init, to.proxies.length > 0);
     for (let hop = 0; ; hop++) {
-      const answer = await one(request, body);
-      if (answer === null) {
-        return hop === 0 ? node(input, init) : node(request);
-      }
-      const to = REDIRECTS.has(answer.status) ? answer.headers.get('location') : null;
-      if (to === null || request.redirect === 'manual') {
+      let answer = to.proxies.length > 0 ? await through(to, sent) : null;
+      answer ??= await (sent.body === 'spent' ? node(input, { ...init, redirect: 'manual' }) : node(url.href, { ...init, method: sent.method, headers: sent.headers, body: sent.body as Uint8Array<ArrayBuffer> | null, redirect: 'manual' }));
+      if (mode === 'manual' || !isRedirect(answer)) {
         return answer;
       }
-      if (request.redirect === 'error' || hop === HOPS_MOST) {
-        throw new TypeError('fetch failed', { cause: new Error(request.redirect === 'error' ? 'unexpected redirect' : 'redirect count exceeded') });
+      void answer.body?.cancel().catch(() => undefined);
+      if (mode === 'error' || hop === HOPS_MOST) {
+        throw failed(new Error(mode === 'error' ? 'unexpected redirect' : 'redirect count exceeded'));
       }
-      request = next(request, body, answer.status, new URL(to, request.url));
-      body = request.body === null ? null : body;
+      sent = nextOf(sent, answer);
+      url = new URL(sent.url);
+      to = await orStopped(wayTo(url), signal);
     }
   };
 }
 
-function next(from: Request, body: Uint8Array | null, status: number, to: URL): Request {
-  const headers = new Headers(from.headers);
-  if (to.origin !== new URL(from.url).origin) {
-    OWN_TO_ADDRESS.forEach((name) => headers.delete(name));
+/** `read`: a proxy is to get the whole body, a stream too. Else a stream is left for Node, and cannot be sent twice. */
+async function sentOf(input: string | URL | Request, init: RequestInit | undefined, read: boolean): Promise<Sent> {
+  const signal = init?.signal ?? (input instanceof Request ? input.signal : null);
+  const isStream = init?.body instanceof ReadableStream || (init?.body !== null && typeof init?.body === 'object' && Symbol.asyncIterator in init.body) || (input instanceof Request && input.body !== null);
+  if (isStream && !read) {
+    const from = input instanceof Request ? input : null;
+    return { url: from?.url ?? new URL(String(input)).href, method: init?.method ?? from?.method ?? 'GET', headers: new Headers(init?.headers ?? from?.headers), body: 'spent', signal };
   }
-  const asGet = (status === 303 && from.method !== 'HEAD') || (status < 303 && from.method === 'POST');
-  if (asGet) {
-    ['content-type', 'content-length'].forEach((name) => headers.delete(name));
+  const request = new Request(input, { ...init, ...(isStream ? { duplex: 'half' } : {}) } as RequestInit);
+  const body = request.body === null ? null : new Uint8Array(await orStopped(request.arrayBuffer(), signal));
+  return { url: request.url, method: request.method, headers: request.headers, body, signal };
+}
+
+/** The answer, or the reason of the one who stops the request before it is there. */
+function orStopped<T>(work: Promise<T>, signal: AbortSignal | null): Promise<T> {
+  if (signal === null) {
+    return work;
   }
-  return new Request(to, { method: asGet ? 'GET' : from.method, headers, redirect: from.redirect, signal: from.signal, ...(asGet || body === null ? {} : { body: Buffer.from(body) }) });
+  return new Promise((resolve, reject) => {
+    const stop = (): void => reject(signal.reason);
+    if (signal.aborted) {
+      stop();
+    }
+    signal.addEventListener('abort', stop, { once: true });
+    void work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+  });
 }

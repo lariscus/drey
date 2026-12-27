@@ -164,6 +164,25 @@ describe('the gate behind the proxy of a network', () => {
     direct?.socket.destroy();
   });
 
+  it('goes past no proxy of a kind it cannot use, and none that keeps silent', async () => {
+    const silent = await listen(createServer());
+    const page = await listen(createServer());
+    const pass = { url: `http://ferries.example:${page}/`, addresses: ['127.0.0.1'] } as unknown as SitePass;
+    const door = new ProxyDoor(caller(), 300);
+    closing.push(() => door.close());
+    const why: (string | null)[] = [];
+    const reach = (answer: string, tunnel: boolean): ReturnType<Onward['reach']> => new Onward({ way: async () => readWay(answer), door, stopped: (_address, one) => why.push(one) }).reach(pass, tunnel, 300);
+    for (const tunnel of [true, false]) {
+      expect(await reach('HTTPS proxy.corp:443;DIRECT', tunnel)).toBeNull();
+      expect(await reach('SOCKS5 proxy.corp:1080;DIRECT', tunnel)).toBeNull();
+    }
+    expect(await reach(`PROXY 127.0.0.1:${silent};DIRECT`, true)).toBeNull();
+    expect(why).toEqual(['refused', 'refused', 'refused', 'refused', 'refused']);
+    const gone = await reach('PROXY 127.0.0.1:1;DIRECT', true);
+    expect(gone?.proxy).toBeNull();
+    gone?.socket.destroy();
+  });
+
   it.each(['127.0.0.1', '10.0.0.7', '[::1]', 'nas', 'nas.local', 'rebind.example'])('asks the proxy for nothing in this network: %s', async (host) => {
     const { ask } = await gate();
     expect(await ask(tunnel(`${host}:443`))).toMatch(/^HTTP\/1\.1 403 /);
@@ -186,6 +205,6 @@ describe('the door to the proxy', () => {
     });
     expect(answer).toBe('');
     expect(proxy.asked).toEqual([]);
-    expect(await waits).toBe('unreachable');
+    expect(await waits).toBe('refused');
   });
 });

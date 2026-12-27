@@ -6,6 +6,7 @@ const WORDS: Readonly<Record<string, string>> = {
   gate: "Drey's check of addresses for these tabs did not run, so nothing was loaded.",
   proxy: "the proxy of the owner's network did not lead to this site.",
   'proxy-login': "the proxy of the owner's network asks for a login that Drey cannot give.",
+  'windows-login': "the site asks for the owner's Windows account, which these tabs do not sign in with. He can open it in a tab of his own.",
   late: 'the site did not answer within 30 seconds.',
   'no-page': 'the address shows no page: its answer was empty, a download, or for another program.',
   gone: 'the page crashed.',

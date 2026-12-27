@@ -13,6 +13,7 @@ export const chromiumCaller = (): Caller => ({
     request.on('redirect', gaveUp);
     request.on('response', (answer) => {
       answer.on('data', () => undefined);
+      answer.on('error', () => undefined); // where the proxy refuses, the error comes behind its answer
       gaveUp();
     });
     request.end();

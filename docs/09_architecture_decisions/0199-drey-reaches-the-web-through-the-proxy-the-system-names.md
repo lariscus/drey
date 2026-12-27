@@ -52,8 +52,9 @@ For Drey's own `fetch` there is no gate to keep. There Chromium's network does t
 1. Chromium is asked for the way to each address (`session.resolveProxy`), so the settings and the PAC file of the
    system hold. Drey has no setting for it. Without a proxy nothing changes.
 2. The gate decides first, as [ADR-0177](0177-the-assistant-reads-a-page-in-a-tab-of-its-own.md) says. An allowed connection then goes to the first proxy that answers. A proxy
-   that says no is not passed by. A direct connection is made only where the system allows one, and only to an address
-   that was checked.
+   that says no, or nothing, is not passed by. A direct connection is made only where the system names one and no
+   connection to a proxy came about, and only to an address that was checked. A proxy of a kind the gate does not speak
+   (HTTPS, SOCKS) may well be there, so nothing is connected directly past it.
 3. A name that has an address here is checked by it, also behind a proxy. A name without one is let through only where
    a proxy is named for it, and then goes to that proxy or nowhere. Private addresses written as numbers and
    names without a dot stay closed.
@@ -63,8 +64,13 @@ For Drey's own `fetch` there is no gate to keep. There Chromium's network does t
    on with that connection. The door serves only a request the gate is waiting for. Any other login is not given, and the
    tab says so.
 6. Every `fetch` of the main process goes through Chromium's network where the system names a proxy, else through Node
-   as before. This computer, private addresses written as numbers and local names always go directly. A key sent with a request
-   does not follow a redirect to another address.
+   as before. This computer, private addresses, local names and every name that leads to a private address here always
+   go directly. At a redirect to another address every header that can hold a key is dropped, with a proxy or without, and a body
+   that was sent with a key goes no further: the request fails.
+7. The Windows account signs in to the proxy only, to no site. Chromium does that by itself where Windows counts a site
+   to the intranet, and Electron's setting for it would hold for the owner's own tabs too. So the store of the
+   Assistant's tabs drops an answer that asks for it, before Chromium replies. Chromium shows nobody the
+   sockets of service workers and shared workers: the first may open none, the second are off in these tabs.
 
 ## Consequences
 
@@ -76,5 +82,8 @@ For Drey's own `fetch` there is no gate to keep. There Chromium's network does t
 - The proxy sees which sites are read, as it does for every browser of the company.
 - For the tabs, a proxy that takes a Kerberos ticket and nothing else stays closed: the ticket would be made out to the door.
   Proxies of the kinds HTTPS and SOCKS stay closed to the tabs too. Drey's own `fetch` has neither limit.
+- A site that offers the Windows login besides another one cannot be read in the Assistant's tabs. The owner can open it in
+  a tab of his own.
+- A server that answers `101` and then nothing looks to Drey like one that is still thinking. *Stop* ends it.
 - A page of plain `http:` behind a proxy with a login costs one more request, a `HEAD` for the start page of its site.
 - Programs Drey starts, such as Git or a command-line assistant, find their proxy by themselves.

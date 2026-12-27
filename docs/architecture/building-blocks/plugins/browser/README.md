@@ -84,7 +84,7 @@ It takes mouse and keys before the page gets them, and asks the page which eleme
 
 When the Assistant works with a page, `useControls` keeps the order: list the fields and buttons, ask the owner, compare, type, press. What may go without a question is decided in `form-rule.ts` alone (`isSearch`). `PageUse` does the single steps through `page/using.ts`, a third script in the page, which gives each field and button a name and lets a press reach only the button that was meant.
 
-`TabNetwork` owns the store of these tabs and its only way out, the `NetworkGate`, a proxy on this computer. The gate decides, `Onward` connects: to the checked address, or through the proxy the system names. `ProxyDoor` lets Chromium give that proxy the Windows login ([ADR-0199](../../../../09_architecture_decisions/0199-drey-reaches-the-web-through-the-proxy-the-system-names.md)). `BrowserViewManager` hears of both only as a `TabStore`. In the window, `createAssistantBar` draws the sign, *Continue* and *Stop*.
+`TabNetwork` owns the store of these tabs and its only way out, the `NetworkGate`, a proxy on this computer. The gate decides, `Onward` connects: to the checked address, or through the proxy the system names. `ProxyDoor` lets Chromium give that proxy the Windows login, and `noWindowsLogin` keeps it from every site ([ADR-0199](../../../../09_architecture_decisions/0199-drey-reaches-the-web-through-the-proxy-the-system-names.md)). `BrowserViewManager` hears of both only as a `TabStore`. In the window, `createAssistantBar` draws the sign, *Continue* and *Stop*.
 
 ## Runtime view
 

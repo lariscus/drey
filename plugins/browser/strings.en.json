@@ -25,6 +25,7 @@
   "browser.failed.gate": "Drey could not check where the Assistant's tabs lead, so nothing was loaded. Reload to try again.",
   "browser.failed.proxy": "This network's proxy did not lead to {host}.",
   "browser.failed.proxy_login": "This network's proxy asks for a password. Drey can only log in with your Windows account.",
+  "browser.failed.windows_login": "{host} asks for your Windows account. The Assistant's tabs do not sign in with it.",
   "browser.assistant.reading": "Assistant is reading",
   "browser.assistant.waiting": "This page needs you",
   "browser.assistant.asking": "Waits for your answer",

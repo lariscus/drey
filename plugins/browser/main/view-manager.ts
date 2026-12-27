@@ -16,6 +16,7 @@ import type {
   BrowserTabId,
 } from '../shared/browser.js';
 import { acceptLanguagesOf } from './accept-languages.js';
+import { SHARED_WORKERS } from './assistant/no-windows-login.js';
 import { isAllowedAddress, isAllowedNavigation } from './allowed-address.js';
 import { contextMenuItems, type MenuText } from './context-menu.js';
 import type { OwnTabsWork, TabStore } from './tab-store.js';
@@ -146,7 +147,7 @@ export class BrowserViewManager {
         webPreferences: {
           partition: store?.partition ?? PARTITION,
           // Nobody may be looking when such a page asks something of its own.
-          ...(store === null ? {} : { disableDialogs: true }),
+          ...(store === null ? {} : { disableDialogs: true, disableBlinkFeatures: SHARED_WORKERS }),
           sandbox: true,
           contextIsolation: true,
           nodeIntegration: false,

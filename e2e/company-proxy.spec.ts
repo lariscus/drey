@@ -27,6 +27,14 @@ const rules: ScriptedRule[] = [
   { name: 'read', when: { afterTool: 'web_fetch' }, reply: { content: READ } },
 ];
 const model = new ScriptedModel(rules);
+/** What a server may write, and no program should end of; `text` goes on without an end. */
+const ODD: Readonly<Record<string, string>> = {
+  999: 'HTTP/1.1 999 Odd\r\nContent-Length: 2\r\n\r\nno',
+  600: 'HTTP/1.1 600 Odd\r\nContent-Length: 2\r\n\r\nno',
+  name: 'HTTP/1.1 200 OK\r\nX-Name: Fähre 日\r\nContent-Length: 2\r\n\r\nok',
+  cut: 'HTTP/1.1 200 OK\r\nContent-Length: 50\r\n\r\nok',
+  text: 'HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n3\r\none\r\n',
+};
 const got: string[] = [];
 let secure: https.Server;
 let inside: http.Server;
@@ -40,6 +48,13 @@ test.beforeAll(async () => {
     let body = '';
     request.on('data', (data) => (body += String(data))).on('end', () => {
       got.push(`${request.method} ${request.url} ${body}`.trim());
+      if (request.url?.startsWith('/odd/') === true) {
+        response.socket!.write(ODD[request.url.slice(5)]!);
+        if (request.url !== '/odd/text') {
+          response.socket!.end();
+        }
+        return;
+      }
       if (request.url === '/slow') {
         response.writeHead(200, { 'content-type': 'text/event-stream' }).write('one ');
         return;
@@ -136,6 +151,31 @@ test('a tunnel through the proxy leads to the site and to nothing of the network
   expect(await inTab(tried)).toEqual(['closed', 'closed', 'closed']);
   expect(proxy.asked.filter((one) => /127\.0\.0\.1|nas|10\.0/.test(one))).toEqual([]);
   expect(got).not.toContain('inside /');
+});
+
+test('no answer of a proxy or a server ends Drey', async ({ page, electronApp }) => {
+  await behindProxy(electronApp);
+  await electronApp.evaluate(() => {
+    const kept = globalThis as unknown as { thrown: string[] };
+    kept.thrown = [];
+    process.prependListener('uncaughtException', (error) => kept.thrown.push(String(error)));
+  });
+  proxy.rule = 'password';
+  await page.evaluate(() => window.dreyApi.invokePlugin('browser', 'create', { tabId: 'browser://assistant-company', url: 'https://secure.example/fares' }));
+  await expect.poll(() => proxy.asked).toContain('CONNECT secure.example:443');
+  proxy.rule = 'windows';
+  const answers = await electronApp.evaluate(async () => {
+    const said: unknown[] = [];
+    for (const path of ['999', '600', 'name', 'cut']) {
+      said.push(await fetch(`https://secure.example/odd/${path}`).then(async (one) => [one.status, one.headers.get('x-name'), await one.text()], (error: Error) => error.name).catch(() => 'cut'));
+    }
+    const text = await fetch('https://secure.example/odd/text');
+    said.push(Buffer.from((await text.body!.getReader().read()).value!).toString());
+    return said;
+  });
+  expect(answers).toEqual(['TypeError', 'TypeError', [200, Buffer.from('Fähre 日').toString('latin1'), 'ok'], 'cut', 'one']);
+  await page.waitForTimeout(500);
+  expect(await electronApp.evaluate(() => (globalThis as unknown as { thrown: string[] }).thrown)).toEqual([]);
 });
 
 test('what the main process asks of the web goes through the proxy, and what is of this computer does not', async ({ electronApp }) => {
