@@ -126,8 +126,9 @@
  * 1.255 (ADR-0189): the Assistant works with a page in its tab: `WebTabOrder.use` and `controls`, `WebTabRead.controls` and `did`, the need `send` with what would be typed and pressed (`PageSend`), and `WebTabPage.via` and `did`.
  * 1.256: `TerminalOptions.onFileLink` (`TerminalFileLink`): a file and line named in a terminal's output is a link.
  * 1.257 (ADR-0141): `MainChatOptions.vaultToolsWorkedIn` names the vault a call worked in, for the caller's record. `ctx.vault.judgeRead` takes `of`: a name or a folder is judged where the caller holds no text of one file.
+ * 1.259 (ADR-0191): `ElementNoteReceiver.offered` and `onChange`: a receiver that is there only at times, such as the chat that is open.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 257 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 259 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;
