@@ -123,14 +123,14 @@ async function shoot(app: ElectronApplication, name: string): Promise<void> {
   fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(png!, 'base64'));
 }
 
-/** Between the panels stay less than 560 px: the sign is its icon alone, and says the rest in its tooltip. */
+/** In a pane under 560 px the sign is its icon alone, and says the rest in its tooltip. Which panel a small window folds is another matter. */
 async function narrow(page: Page, app: ElectronApplication, says: string, name: string): Promise<void> {
-  const width = (to: number): Promise<void> => app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows().find((one) => one.isVisible())!.setContentSize(size, 900), to);
-  await width(1240);
+  const pane = page.locator('.drey-browser').filter({ visible: true });
+  await pane.evaluate((one) => (one.style.maxWidth = '480px'));
   await expect(sign(page).locator('span')).toBeHidden();
   await expect(sign(page)).toHaveAttribute('title', says);
   await shoot(app, name);
-  await width(1440);
+  await pane.evaluate((one) => (one.style.maxWidth = ''));
   await expect(sign(page).locator('span')).toBeVisible();
 }
 
@@ -202,6 +202,17 @@ test('a page that asks for a person waits for the owner and goes on when he says
   await expect(rowsOf(page)).toContainText('112 euros', { timeout: 30_000 });
   await expect(card).toHaveCount(0);
   expect(lastToolResult()).toContain('Child, 4 to 14 years');
+
+  // What he did there may have been a sign-in: the next chat asks before it uses the site.
+  site.asked.length = 0;
+  await page.locator('.chat-new').filter({ visible: true }).click();
+  await panelOf(page).locator('.composer-meta button[aria-label^="Web: "][aria-pressed="false"]').click({ timeout: 3000 }).catch(() => undefined);
+  await sendFromComposer(panelOf(page), QUESTION, model);
+  await expect(card).toContainText('May the Assistant use this site?', { timeout: 30_000 });
+  await shoot(electronApp, 'read-in-tab-signed-in');
+  expect(site.asked.filter((one) => one.includes('visitor='))).toEqual([]);
+  await card.getByRole('button', { name: 'Continue' }).click();
+  await expect(rowsOf(page)).toContainText('112 euros', { timeout: 30_000 });
 });
 
 test('he goes on without a page, and stops the reading of one', async ({ page, electronApp }) => {

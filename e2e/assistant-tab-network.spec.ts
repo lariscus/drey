@@ -51,6 +51,8 @@ function answer(request: http.IncomingMessage, response: http.ServerResponse): v
   const script = (code: string): unknown => response.writeHead(200, { 'content-type': 'text/javascript' }).end(code);
   if (request.url === '/redirect') {
     response.writeHead(302, { location: `http://127.0.0.1:${port}/redirected` }).end();
+  } else if (request.url === '/proxy-question') {
+    response.writeHead(407, { 'proxy-authenticate': 'Basic realm="web"' }).end();
   } else if (request.url === '/worker.js') {
     script(`fetch('http://127.0.0.1:${port}/worker').catch(()=>0)`);
   } else if (request.url === '/shared.js') {
@@ -132,6 +134,33 @@ for (const [way, address] of [
     expect(local).toEqual([]);
   });
 }
+
+test('a site that asks for the password of a proxy closes no tab', async ({ page, electronApp }) => {
+  await prepare(electronApp);
+  const load = (path: string): Promise<unknown> => browser(page, asked.length === 0 ? 'create' : 'navigate', { url: `http://ferries.example:${SITE_PORT}${path}` });
+  await load('/plain');
+  await expect.poll(() => inTab<string>(electronApp, 'document.title').catch(() => '')).toBe('Plain');
+  expect(await inTab(electronApp, `fetch('/proxy-question').then((one) => one.status)`)).toBe(502);
+  await load('/hostile');
+  await expect.poll(() => inTab<string>(electronApp, 'document.title').catch(() => '')).toBe('Hostile');
+});
+
+test('no certificate of the owner goes to a site in these tabs', async ({ page, electronApp }) => {
+  await prepare(electronApp);
+  await browser(page, 'create', { url: `http://ferries.example:${SITE_PORT}/plain` });
+  await expect.poll(() => asked).toContain('/plain');
+  const answers = await electronApp.evaluate(({ app, session, webContents }) => {
+    const store = session.fromPartition('persist:assistant-tabs');
+    const ask = (contents: unknown): unknown => {
+      let [prevented, given] = [false, 'nothing' as unknown];
+      app.emit('select-client-certificate', { preventDefault: () => (prevented = true) }, contents, 'https://ferries.example/', [{ subjectName: 'The owner' }], (one: unknown) => (given = one ?? 'none'));
+      return { prevented, given };
+    };
+    const all = webContents.getAllWebContents();
+    return [ask(all.find((one) => one.session === store)), ask(null), ask(all.find((one) => one.session !== store))];
+  });
+  expect(answers).toEqual([{ prevented: true, given: 'none' }, { prevented: true, given: 'none' }, { prevented: false, given: 'nothing' }]);
+});
 
 test('when the gate dies, the tab loads nothing and says so', async ({ page, electronApp }) => {
   await prepare(electronApp);
