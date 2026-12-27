@@ -80,3 +80,39 @@
 .outlined:disabled {
   color: var(--text-4);
 }
+
+/* A narrow page: the version and the actions stand under the name. The heads name columns that are gone. */
+@container settings-page (max-width: 640px) {
+  .skills :is(tbody, tr, th, td) {
+    display: block;
+  }
+
+  .skills thead {
+    display: none;
+  }
+
+  .skills tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3) 0;
+  }
+
+  .skills tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .skills tbody :is(th, td) {
+    padding: 0;
+  }
+
+  .skills tbody th {
+    flex: 1 0 100%;
+  }
+
+  .skills tbody .version {
+    flex: 1 1 0;
+    width: auto;
+  }
+}

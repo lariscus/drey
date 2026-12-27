@@ -1259,8 +1259,19 @@ textarea::placeholder {
   opacity: 1;
 }
 
-.cm-editor.cm-editor .cm-completionIcon-slash {
+.cm-editor.cm-editor .cm-completionIcon:is(.cm-completionIcon-slash, .cm-completionIcon-prompt, .cm-completionIcon-prompt-empty, .cm-completionIcon-command) {
   display: none;
+}
+
+/* The `/` menu of a chat is no wider than a chat: the line of a skill is cut, its name is not. */
+.cm-editor.cm-editor .cm-tooltip-autocomplete > ul:has(> li > .cm-completionIcon:is(.cm-completionIcon-prompt, .cm-completionIcon-command)) {
+  max-width: 340px;
+}
+
+.cm-editor.cm-editor .cm-completionIcon:is(.cm-completionIcon-prompt, .cm-completionIcon-command) ~ .cm-completionDetail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cm-editor.cm-editor .cm-completionDetail {

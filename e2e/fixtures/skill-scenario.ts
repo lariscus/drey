@@ -7,6 +7,8 @@ export const ASK = {
   round: 'Everything on one page, prefer studies and official figures, and drawings with eight boxes at most.',
   report: 'A comparison of heat pumps and gas heating for the house, please.',
   again: 'And one about insulation.',
+  improve: 'Group the sources: studies first, then official figures, then the rest. And two sources for each number.',
+  trip: 'Four days in Bergen in May',
 };
 
 export const SKILL = 'templates/prompts/reports/SKILL.md';
@@ -54,10 +56,27 @@ export const SKILL_MODEL: ScriptedRule[] = [
       ] } }],
     },
   },
+  {
+    name: 'improve',
+    when: { user: /Group the sources/, test: ({ messages }) => messages.at(-1)?.role === 'user' },
+    reply: {
+      toolCalls: [{ name: 'vault_edit', args: { path: SKILL, edits: [
+        edit('The list stands at the end: author', 'The list stands at the end, studies first, then official figures, then the rest: author'),
+        edit('and the day it was read.', 'and the day it was read.\n- At least two sources for each number.'),
+      ] } }],
+    },
+  },
+  { name: 'improved', when: { afterTool: 'vault_edit', user: /Group the sources/ }, reply: { content: 'Both are in the skill.' } },
+  { name: 'trip', when: { user: /Bergen in May/ }, reply: { content: 'Day one is for the harbour.' } },
   { name: 'rounded', when: { afterTool: 'vault_edit' }, reply: { content: 'All three are in. A drawing with more than eight boxes is split into two.' } },
   { name: 'read', when: { offers: 'owner_skill_read', user: /heat pumps|insulation/, test: ({ messages }) => messages.at(-1)?.role === 'user' }, reply: { toolCalls: [{ name: 'owner_skill_read', args: { name: 'Reports' } }] } },
   { name: 'report', when: { afterTool: 'owner_skill_read' }, reply: (request) => ({ content: lastOf(request, 'tool').includes(FIRST_RULE) ? 'The report keeps to one page.' : 'The report has no limit.' }) },
 ];
+
+/** The skill as the first scenario leaves it, for the one that starts with it. */
+export const REPORTS: Record<string, string> = {
+  [SKILL]: `---\nname: reports\ndescription: ${USED_FOR}\n---\n\n# Reports\n\n${DRAFT.replace('as Mermaid.', 'as Mermaid, with at most eight boxes.')}\n`,
+};
 
 export const SEED: Record<string, string> = {
   'Research/heating.md': '# Heating\n\nWhat we know about the house.\n',

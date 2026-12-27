@@ -22,7 +22,7 @@
   flex: none;
 }
 
-.state {
+.skill-state {
   display: flex;
   flex: 1 1 0;
   gap: var(--space-2);
@@ -38,6 +38,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--text-4);
+}
+
+/* As approved: the words of the two buttons are as light as the state beside them. */
+.skill-line .btn {
+  font-weight: 400;
 }
 
 .try {

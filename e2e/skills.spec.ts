@@ -3,10 +3,10 @@ import * as path from 'node:path';
 import type { Locator } from '@playwright/test';
 import { openAssistant } from './fixtures/assistant-head';
 import { sendFromComposer } from './fixtures/composer-send';
-import { expect, test, type Page } from './fixtures/drey';
+import { expect, test, type ElectronApplication, type Page } from './fixtures/drey';
 import { ensureOut, OUT, sizeWindow } from './fixtures/fidelity-desk';
 import { lastOf, ScriptedModel, systemOf } from './fixtures/scripted-model';
-import { ASK, FIRST_RULE, SEED, SKILL, SKILL_MODEL, USED_FOR } from './fixtures/skill-scenario';
+import { ASK, FIRST_RULE, REPORTS, SEED, SKILL, SKILL_MODEL, USED_FOR } from './fixtures/skill-scenario';
 import { workerPort } from './fixtures/worker-port';
 
 /**
@@ -26,13 +26,15 @@ test.use({
     plugins: { disabled: ['sample', 'tickets', 'browser', 'drawio', 'ocr'] },
     spellcheck: { enabled: false },
     appearance: { theme: 'dark' },
+    // As Drey comes; the fixture's base has writing switched off.
+    tools: { vault: { write: 'confirm' } },
     llm: { enabled: true, provider: 'openai-compat', baseUrl: `http://127.0.0.1:${PORT}/v1`, apiKey: null, model: 'scripted-model' },
   },
 });
 
 const panelOf = (page: Page): Locator => page.locator('.assistant-panel').first();
 const line = (page: Page): Locator => page.locator('app-skill-line .skill-line').first();
-const state = (page: Page): Locator => line(page).locator('.state');
+const state = (page: Page): Locator => line(page).locator('.skill-state');
 const use = (page: Page): Locator => line(page).locator('.use');
 
 async function send(page: Page, text: string, answer: string): Promise<void> {
@@ -40,7 +42,27 @@ async function send(page: Page, text: string, answer: string): Promise<void> {
   await expect(panelOf(page).getByText(answer).last()).toBeVisible({ timeout: 30_000 });
 }
 
-const newChat = (page: Page): Promise<void> => page.getByRole('button', { name: 'New chat' }).first().click();
+async function settings(page: Page): Promise<Locator> {
+  await page.keyboard.press('Control+,');
+  const entry = page.locator('app-settings .section-entry', { hasText: 'Skills' });
+  if (!(await entry.isVisible())) {
+    await page.locator('app-settings .category', { hasText: 'Assistant' }).click();
+  }
+  await entry.click();
+  return page.locator('app-settings-skills');
+}
+const row = (list: Locator, name: string): Locator => list.locator('tbody tr').filter({ has: list.page().locator('.name', { hasText: name }) });
+
+/** The window of the pictures: the files on the left, the chat with the whole height on the right. */
+async function start(page: Page, app: ElectronApplication): Promise<void> {
+  await sizeWindow(app);
+  await openAssistant(page);
+  for (const panel of ['Calendar', 'Search', 'Tasks', 'Outline']) {
+    await page.locator('app-dock-strip').getByRole('button', { name: `Hide ${panel}` }).click();
+  }
+}
+
+const newChat = (page: Page): Promise<void> => page.getByRole('button', { name: 'New chat', exact: true }).first().click();
 
 async function shot(page: Page, name: string): Promise<void> {
   if (process.env['DREY_FIDELITY_SHOTS'] === '1') {
@@ -51,12 +73,11 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 test('made in the chat, put into use by the press, taken by the next request, and kept when the file changes', async ({ page, electronApp, vaultDir }) => {
-  await sizeWindow(electronApp);
-  await openAssistant(page);
+  await start(page, electronApp);
 
   await send(page, ASK.make, 'A first draft is open beside this chat');
   await expect(state(page)).toHaveText(/Draft\s*· not in use yet/);
-  await expect(page.locator('app-tab-strip, .tabs').first()).toContainText('Reports');
+  await expect(page.locator('.strip .tab.active .name').first()).toHaveText('Reports');
   await expect(page.locator('app-editor .cm-content').first()).toContainText(USED_FOR);
   await expect(panelOf(page).locator('.changed-note')).toHaveText(/Reports\s*new/);
   await shot(page, 'skills-1');
@@ -77,6 +98,10 @@ test('made in the chat, put into use by the press, taken by the next request, an
   expect(systemOf(model.answersOf('read')[0]!)).toContain(`- Reports: ${USED_FOR}`);
   await expect(panelOf(page).getByText(/skill Reports/).first()).toBeVisible();
   await shot(page, 'skills-3');
+  await panelOf(page).locator('.usage-line').last().hover();
+  await expect(page.locator('.usage-skill').first()).toHaveText(/Reports/);
+  await shot(page, 'skills-3-details');
+  await page.mouse.move(600, 600);
 
   // A sync, a program or he himself changes the file: what is in use stays what he pressed.
   const file = path.join(vaultDir, SKILL);
@@ -84,4 +109,74 @@ test('made in the chat, put into use by the press, taken by the next request, an
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await send(page, ASK.again, 'The report keeps to one page.');
   expect(lastOf(model.answersOf('report').at(-1)!, 'tool')).toContain(FIRST_RULE);
+});
+
+test.describe('a skill that is there', () => {
+  test.use({ seedVault: { ...SEED, ...REPORTS } });
+
+  test('put into use, changed, tried as a draft, switched off, and called by name', async ({ page, electronApp }) => {
+    await start(page, electronApp);
+    let list = await settings(page);
+    await expect(list.locator('tbody .name')).toHaveText(['Holiday planning', 'Minutes', 'Reports', 'Autotag', 'Structure note (lossless)']);
+    await expect(row(list, 'Reports').getByRole('switch')).toBeDisabled();
+    await row(list, 'Holiday planning').getByRole('button', { name: /^Open/ }).click();
+    await use(page).click();
+    await expect(state(page)).toHaveText(/In use/);
+    list = await settings(page);
+    await row(list, 'Reports').getByRole('button', { name: /^Open/ }).click();
+    await expect(page.locator('app-editor .cm-content').first()).toContainText('Start with the answer');
+    await use(page).click();
+    await expect(state(page)).toHaveText(/In use/);
+
+    await send(page, ASK.improve, 'Both are in the skill.');
+    await expect(state(page)).toHaveText(/In use: version of .*changed since/);
+    await expect(panelOf(page).locator('.changed-note').last()).toHaveText(/Reports\s*2 places/);
+    await page.locator('app-change-bar .view-seg', { hasText: 'Changes' }).click();
+    await shot(page, 'skills-5');
+    await page.locator('app-change-bar .count').click();
+    await shot(page, 'skills-5-menu');
+    const since = page.getByRole('menuitemradio', { name: 'Since the version in use' });
+    await expect(since).toHaveAttribute('aria-checked', 'true');
+    await since.click();
+
+    await line(page).locator('.try').click();
+    await expect(panelOf(page).getByText('Reports, draft')).toBeVisible();
+    await shot(page, 'skills-2-try');
+
+    list = await settings(page);
+    await expect(row(list, 'Reports').locator('.version')).toHaveText(/In use since .* The file has changed since\./);
+    await shot(page, 'skills-4');
+    const [files, chat] = ['left', 'right'].map((side) => page.locator(`app-titlebar .dock-toggle[data-dock-toggle="${side}"]`));
+    await files!.click();
+    await chat!.click();
+    await shot(page, 'skills-4-wide');
+    await files!.click();
+    await chat!.click();
+    await row(list, 'Reports').getByRole('switch').click();
+    await page.keyboard.press('Escape');
+
+    await newChat(page);
+    const input = panelOf(page).locator('.assistant-composer .composer-input .cm-content');
+    await input.click();
+    await input.pressSequentially('/');
+    await expect(page.getByText('Planning a trip').first()).toBeVisible();
+    await shot(page, 'skills-4-slash');
+    await input.pressSequentially('holi');
+    const rows = panelOf(page).locator('.cm-tooltip-autocomplete li');
+    await expect(rows).toHaveCount(1);
+    await rows.click();
+    await expect(panelOf(page).locator('.assistant-composer')).toContainText('Holiday planning');
+    await input.pressSequentially(ASK.trip);
+    await shot(page, 'skills-4-chip');
+    await send(page, ASK.trip, 'Day one is for the harbour.');
+    const asked = model.answersOf('trip')[0]!;
+    expect(lastOf(asked, 'user')).toContain('Days first, then places to stay.');
+    expect(systemOf(asked)).not.toContain('- Reports:');
+
+    list = await settings(page);
+    await list.getByRole('button', { name: 'New skill' }).click();
+    expect(await input.evaluate((el) => el.textContent)).toBe('Create a skill for ');
+    await expect(input).toBeFocused();
+    await shot(page, 'skills-new');
+  });
 });

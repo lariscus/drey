@@ -45,6 +45,9 @@ export interface ShelvedSkill extends SkillPlace {
   readonly foreign: readonly string[];
 }
 
+/** The list's order: the skills in use, the drafts, the prompt files. */
+const groupOf = ({ kind, version }: ShelvedSkill): number => (kind === 'prompt' ? 2 : version === null ? 1 : 0);
+
 export class SkillShelf {
   constructor(private readonly deps: SkillShelfDeps) {}
 
@@ -172,7 +175,7 @@ export class SkillShelf {
       }
     }
     await this.noteGone(home, records, files);
-    return found.sort((a, b) => a.draft.name.localeCompare(b.draft.name));
+    return found.sort((a, b) => groupOf(a) - groupOf(b) || a.draft.name.localeCompare(b.draft.name));
   }
 
   /** The version in use beside this file. One that was gone counts again only with the text that was in use. */

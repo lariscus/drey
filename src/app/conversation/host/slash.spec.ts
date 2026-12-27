@@ -77,12 +77,11 @@ describe('the commands in the slash menu', () => {
     ]);
   });
 
-  it('filters the commands by the typed word, and shows no heads while one group lists rows', async () => {
+  it('filters the commands by the typed word, and heads a group that stands alone too', async () => {
     expect(labels(await withCommands(PROMPTS, [fresh])(contextOf('/fresh')))).toEqual(['Start a fresh session']);
     expect(commandsForQuery([fresh], 'rev')).toEqual([]);
     const plain = await withCommands(PROMPTS, [])(contextOf('/'));
-    expect(plain?.options.map((option: { section?: unknown }) => option.section)).toEqual([undefined, undefined]);
-    expect((await withCommands(PROMPTS, [fresh])(contextOf('/fresh')))?.options[0]?.section).toBeUndefined();
+    expect(plain?.options.map((option: { section?: unknown }) => option.section)).toEqual(['Prompts', 'Prompts']);
   });
 
   it('choosing a command removes the /word, inserts nothing and runs it', async () => {

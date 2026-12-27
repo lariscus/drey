@@ -2,7 +2,7 @@
 @if (skill(); as shown) {
   <div class="skill-line" role="group" [attr.aria-label]="'skills.line.label' | t" [attr.data-state]="shown.state">
     <app-icon name="book-open" />
-    <span class="state" role="status" [title]="told()">
+    <span class="skill-state" role="status" [title]="told()">
       <span class="is">{{ state() }}</span>
       <span class="more">{{ more() }}</span>
     </span>
