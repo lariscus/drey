@@ -62,7 +62,9 @@ the press allows one write at its place.
 **What is an errand**
 
 1. `!`, a name, then a space, colon or comma, then text. It ends with the line, with the closing
-   parenthesis when it stands in parentheses, and with the cell in a table. There is one in a line.
+   parenthesis when it stands in parentheses, with the cell in a table, and before a mark that closes
+   something opened before it, such as bold text or a link. A comment or an anchor at the end of the
+   line stays. There is one in a line.
 2. `!assistant` always works. The name the user chose and the name in force work too, without
    their spaces.
 3. In code, quotes, frontmatter, HTML comments and after a backslash there is none.
@@ -88,17 +90,20 @@ the press allows one write at its place.
    ([ADR-0141](0141-one-read-point.md)) stays, and so does the one where changing files is
    switched off.
 10. Any other change of a note waits as a suggestion. A new note is asked every time.
-11. Moving, deleting, writing comments, templates, orders to Crew, connected servers and tools of
-    other plugins that change something are not offered.
+11. It gets only tools that are listed by name: reading and changing notes, and the web. Moving,
+    deleting, writing comments, templates, orders to Crew, connected servers and tools of other
+    plugins are not among them, whatever a plugin says its tool does.
 12. The web is there only if the user has switched it on. If the errand needs it, the marker stays
     and the answer offers the button.
 
 **What the result may hold**
 
-13. Text and links. A web address must be one the run opened. Images, HTML, code blocks and a new
+13. Text and links. A web address must be one the run opened, letter by letter. If only its
+    part after `#` was not opened, that part is dropped. Images, HTML, code blocks and a new
     errand are refused. Next to other text in the line the result is one line.
 14. If the run used the web, the result must hold such a link as its source.
-15. The program checks this before the write. A result that fails goes back to the model with the reason.
+15. The program checks this in the finished note before the write, because a text can become a link,
+    a header or a new table cell only where it stands. A result that fails goes back to the model with the reason.
 
 **After that**
 
@@ -106,6 +111,8 @@ the press allows one write at its place.
     [ADR-0174](0174-a-requested-change-is-written-at-once.md) says. If the text before cannot be
     kept, nothing is written.
 17. If the run fails or is unsure, the marker stays and the answer stands in the chat.
+18. Several errands started together run one after the other in one chat. *Stop* or a lost connection
+    ends all that wait.
 
 ## Consequences
 

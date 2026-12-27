@@ -910,7 +910,8 @@ The name you gave the Assistant works as well, without its spaces. Drey tints th
 name, puts a start button beside the line, and counts the errands above the note.
 
 **Nothing starts by itself.** Click the button beside the line, or click the count: the
-menu shows each errand in full, and **Start all** does them one after the other. The
+menu shows each errand in full, and **Start all** does them one after the other. **Stop**
+in the chat also ends those that still wait. The
 result then takes the place of the errand, the words before and after it stay, and the
 change is marked with *Undo* like [any other](#changes). What came from the web carries a
 link to its page. The chat shows how it went.

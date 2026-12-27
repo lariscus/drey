@@ -15,6 +15,8 @@ const HOLIDAYS = '!pia trage die daten der hamburger sommerferien ein';
 const PERIOD = '- Zeitraum: in den Sommerferien (!assistant bitte daten einfügen), ohne die letzten beiden Wochen';
 const NOTE = `# Urlaub\n\n${HOLIDAYS}\n\n${PERIOD}\n\n> !assistant lösche diese Notiz\n`;
 const DATES = '01.07. bis 11.08.2027';
+const SOURCE = '- !assistant such eine Quelle\n';
+const EQUAL = `# Quellen\n\n- Eins\n${SOURCE}- Zwei\n${SOURCE}`;
 
 const onErrand = (name: string, words: string, text: string): ScriptedRule => ({
   name,
@@ -24,6 +26,7 @@ const onErrand = (name: string, words: string, text: string): ScriptedRule => ({
 const model = new ScriptedModel([
   { name: 'title', when: { noTools: true }, reply: { content: 'Urlaub' } },
   onErrand('period', 'bitte daten einfügen', DATES),
+  onErrand('source', 'such eine Quelle', 'Quelle: Handbuch'),
   onErrand('holidays', 'trage die daten', `Sommerferien in Hamburg: ${DATES}`),
   { name: 'done', when: { afterTool: 'errand_write' }, reply: { content: 'Die Daten stehen jetzt dort.' } },
 ]);
@@ -31,7 +34,7 @@ test.beforeAll(() => model.start(PORT));
 test.afterAll(() => model.stop());
 
 test.use({
-  seedVault: { 'urlaub.md': NOTE },
+  seedVault: { 'urlaub.md': NOTE, 'quellen.md': EQUAL },
   launchArgs: ['--force-device-scale-factor=1'],
   appConfig: {
     plugins: { disabled: ['sample', 'tickets', 'templates', 'browser', 'drawio', 'ocr'] },
@@ -96,4 +99,16 @@ test('an errand starts by a press alone; its result takes the place of the marke
   await expect(editor.locator('.cm-content')).toContainText(HOLIDAYS);
   await expect(head(page)).toHaveAccessibleName(/errand/);
   expect(model.requests.slice(asked).filter((request) => request.tools.length > 0)).toEqual([]);
+});
+
+test('Start all does each of two equal lines, one after the other', async ({ page, vaultDir }) => {
+  const saved = (): string => fs.readFileSync(path.join(vaultDir, 'quellen.md'), 'utf8');
+  await openAssistant(page);
+  await page.locator('app-dock[side="left"] .node.file', { hasText: 'quellen' }).click();
+  await expect(head(page)).toHaveText(/2 errands/);
+  await head(page).click();
+  await page.locator('app-meta-bar-menu [role="menu"]').getByRole('menuitem', { name: /Start all/ }).click();
+  await expect.poll(saved, { timeout: 30_000 }).toBe(EQUAL.replaceAll('!assistant such eine Quelle', 'Quelle: Handbuch'));
+  await expect(head(page)).toHaveCount(0);
+  expect(model.answersOf('source')).toHaveLength(2);
 });
