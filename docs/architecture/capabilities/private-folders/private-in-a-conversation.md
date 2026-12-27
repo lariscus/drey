@@ -76,7 +76,7 @@ sequenceDiagram
 
 *The lock closes in the middle of the turn, not at its end, and it closes before the model has the text.*
 
-1. **Before anything is sent**, `ChatEngine` looks whether the chat is bound, and `bindTurn` judges the files of earlier turns by the lists of today. A file that is closed now is left out, and the model is told so (`judgeReplay`). This is not possible with a program that keeps its own session, such as Claude Code: it goes on with everything it was sent before. A file that lies in a private folder now binds the chat, even if it was open when you attached it.
+1. **Before anything is sent**, `ChatEngine` looks whether the chat is bound, and `bindTurn` judges the files of earlier turns by the lists of today: those you attached or quoted, and those whose text a tool gave the model (`toolSteps`). A file that is closed now is left out, and the model is told so (`judgeReplay`). A program that keeps its own session, such as Claude Code, does not go on with that session then: the chat is sent again without the file. A file that lies in a private folder now binds the chat, even if it was open when the model got it. For a model that is not trusted, `judgeReplay` asks a second time as for a trusted one, because only that answer tells *private* from *closed*. Names in a plain list of files are not judged again.
 2. **The read is reported at once**, and `callTools` holds the text back until `PrivateReads` has written the record into the chat note. If Drey crashes after this moment, or the model fails, or you press Stop, the record is there.
 3. **From the next call on** the web and the other ways out are closed.
 4. **The answer is saved** with a mark of its own.

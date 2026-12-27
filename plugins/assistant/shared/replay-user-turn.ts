@@ -30,6 +30,8 @@ export interface UserTurnOptions {
   readonly filedOpen?: (vaultId: string, path: string) => boolean;
   /** ADR-0181: the skills of turn `turn` that are closed to this turn's reader now, or gone. */
   readonly skillsClosed?: (turn: number) => readonly ChatSkillMeta[];
+  /** ADR-0141: the tool entries of turn `turn`, by their index, that hold text of a file closed to this turn's reader now, or gone. */
+  readonly stepsClosed?: (turn: number) => ReadonlySet<number>;
   /** The name the model reads a file of turn `turn` by in this call; null (or no option): its text is sent again whatever its length. */
   readonly named?: (turn: number, path: string) => string | null;
 }
@@ -39,6 +41,9 @@ export const QUOTE_LEFT_OUT = '[a quoted selection is left out here: its file is
 
 /** What stands in place of a skill's text, and of its name. */
 export const SKILL_LEFT_OUT = '[a skill of the owner is left out here: it is closed to this connection, or gone]';
+
+/** What stands in place of what a tool read or changed, and of the names of its files. */
+export const FILE_LEFT_OUT = '[what this tool read or changed is left out here: a file of it is closed to this connection, or gone]';
 
 /** The message one owner's turn replays as; a degraded piece (a missing or refused file) adds a line to `warnings`. */
 export async function replayUserTurn(

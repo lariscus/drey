@@ -94,7 +94,7 @@ import { isConceptNote } from '../../../shared/markdown/note-kind';
 import { guidesOffered } from './guide-layer';
 import { systemLayers, type SystemPromptInput } from './system-prompt';
 import type { WebClosed } from './web-reach';
-import type { TemplateTools } from './template-tools';
+import { templateAt, type TemplateTools } from './template-tools';
 import {
   TASKS_LIST_TOOL_NAME,
   matchTasksInAnswer,
@@ -584,7 +584,8 @@ export class ChatEngine {
     const activeVaultId = (await this.ports.activeVaultId?.().catch(() => null)) ?? null;
     // ADR-0141: the earlier turns' files and this turn's, judged at the read point where they really lie.
     const judge = this.ports.judgeRead ?? nameJudge(gate, unreadable);
-    const binding = await bindTurn({ asked, earlier: earlier?.turns ?? [], mayReadPrivate: local, unreadable, gate, judge, activeVaultId });
+    const vaults = await this.ports.listVaults();
+    const binding = await bindTurn({ asked, earlier: earlier?.turns ?? [], mayReadPrivate: local, unreadable, gate, judge, activeVaultId, vaults, templateAt: (name) => templateAt(config.templates, name) });
     if (binding.refusal !== null) {
       throw new Error(this.sentence(binding.refusal));
     }
@@ -679,7 +680,6 @@ export class ChatEngine {
 
     // 3 · Session-vs-replay: a provider-side session continues with just
     // the new turn; everything else full-replays from the note.
-    const vaults = await this.ports.listVaults();
     // Only one that holds every turn so far and no file that is closed to this turn's reader now.
     const session = caps.sessions && !created && view.frontmatter.provider === config.llm.provider && ownLastAnswer(view.turns) ? view.frontmatter.session : null;
     const resume = session !== null && this.sessions.mayResume(chatPath, session, held.refused);
@@ -1054,6 +1054,7 @@ export class ChatEngine {
               {
                 sent: this.sessions.sentMessages(chatPath, withTools),
                 skillsClosed: held.skillsClosed,
+                stepsClosed: held.stepsClosed,
                 ...(note !== null ? { documentPath: note.path } : {}),
                 closed: held.closed,
                 quoteClosed: held.quoteClosed,

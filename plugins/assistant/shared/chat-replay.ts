@@ -35,7 +35,7 @@ import {
 } from './chat-note.js';
 import { nameKey } from '../../../shared/skills';
 import { compactContextLine } from './vault-context.js';
-import { appendLine, replayUserTurn, SKILL_LEFT_OUT, type AttachmentReader, type UserTurnOptions } from './replay-user-turn.js';
+import { appendLine, FILE_LEFT_OUT, replayUserTurn, SKILL_LEFT_OUT, type AttachmentReader, type UserTurnOptions } from './replay-user-turn.js';
 
 /** The assistant's task lookup tool (`TASKS_LIST_TOOL_NAME` in `main/tasks-tool.ts`). */
 const TASKS_LIST_NAME = 'tasks_list';
@@ -128,7 +128,8 @@ export async function buildReplayMessages(
       messages.push(await replayUserTurn(turn, index, readAttachment, { ...options, warnings }));
       continue;
     }
-    replayAssistantTurn(turn, messages, { ...options, closedCalls: closedSkillCalls(turn, options.skillsClosed?.(index) ?? []) });
+    const closedAt = options.stepsClosed?.(index) ?? new Set<number>();
+    replayAssistantTurn(turn, messages, { ...options, closedAt, leftOut: leftOutCalls(turn, options.skillsClosed?.(index) ?? [], closedAt) });
   }
 
   return { messages, warnings };
@@ -147,8 +148,20 @@ function closedSkillCalls(turn: ChatNoteTurn, closed: readonly ChatSkillMeta[]):
   return new Set(closed.length === 0 ? [] : turn.tool.flatMap((entry) => (entry.kind === 'call' && entry.name === SKILL_READ_NAME && !open.has(asked(entry.arguments)) ? [entry.id] : [])));
 }
 
+/** What stands in place of the answers that are left out of a turn, by the ids of their calls. */
+function leftOutCalls(turn: ChatNoteTurn, skills: readonly ChatSkillMeta[], closedAt: ReadonlySet<number>): ReadonlyMap<string, string> {
+  const files = turn.tool.flatMap((entry, at): [string, string][] => (entry.kind === 'call' && closedAt.has(at) ? [[entry.id, FILE_LEFT_OUT]] : []));
+  return new Map([...files, ...[...closedSkillCalls(turn, skills)].map((id): [string, string] => [id, SKILL_LEFT_OUT])]);
+}
+
+interface AssistantTurnOptions extends ReplayOptions {
+  /** The entries of the turn that hold text of a closed file. */
+  readonly closedAt: ReadonlySet<number>;
+  readonly leftOut: ReadonlyMap<string, string>;
+}
+
 /** Maps one persisted assistant turn onto messages, in the provider loop's order. */
-function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentPath, filedOpen, closedCalls }: ReplayOptions & { readonly closedCalls: ReadonlySet<string> }): void {
+function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentPath, filedOpen, closedAt, leftOut }: AssistantTurnOptions): void {
   if (turn.tool.length === 0) {
     if (turn.text !== '') {
       out.push({ role: 'assistant', content: withContextLine(turn.text, turn) });
@@ -176,7 +189,7 @@ function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentP
   const posthocResults: string[] = [];
   let pendingPosthocId: string | null = null;
 
-  for (const entry of turn.tool) {
+  for (const [at, entry] of turn.tool.entries()) {
     switch (entry.kind) {
       case 'call':
         if (isPosthocTasksCall(entry)) {
@@ -186,21 +199,21 @@ function replayAssistantTurn(turn: ChatNoteTurn, out: ChatMessage[], { documentP
         pendingCalls.push({
           id: entry.id,
           type: 'function',
-          function: { name: entry.name, arguments: closedCalls.has(entry.id) ? '{}' : stringifyArguments(entry.arguments) },
+          function: { name: entry.name, arguments: leftOut.has(entry.id) ? '{}' : stringifyArguments(entry.arguments) },
         });
         break;
       case 'result':
         if (pendingPosthocId !== null && entry.id === pendingPosthocId) {
-          posthocResults.push(entry.content);
+          posthocResults.push(leftOut.get(entry.id) ?? entry.content);
           pendingPosthocId = null;
           continue;
         }
         flushCalls();
-        out.push({ role: 'tool', tool_call_id: entry.id, content: closedCalls.has(entry.id) ? SKILL_LEFT_OUT : replayedResult(entry.content) });
+        out.push({ role: 'tool', tool_call_id: entry.id, content: leftOut.get(entry.id) ?? replayedResult(entry.content) });
         break;
       case 'edit':
         flushCalls();
-        out.push({ role: 'assistant', content: editText(entry, madeToolCalls || entry.path === documentPath) });
+        out.push({ role: 'assistant', content: closedAt.has(at) ? FILE_LEFT_OUT : editText(entry, madeToolCalls || entry.path === documentPath) });
         break;
     }
   }

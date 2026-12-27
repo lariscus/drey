@@ -40,7 +40,7 @@ import { skillDraftOf } from './skill-draft-wiring';
 import { templateJudging } from './template-judge';
 import { DEFAULT_CHATS_DIR } from '../../../shared/structural-folders';
 import { formatDateTime } from '../../../shared/timestamp';
-import { createTemplateTools } from './template-tools';
+import { createTemplateTools, templateAt } from './template-tools';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { app } from 'electron';
 import * as path from 'node:path';
@@ -214,6 +214,7 @@ const plugin: MainPluginModule = {
         readPrivate: (id) => chatEngine.privateReads.holds(id),
         lists: () => ctx.vault.listWorkspaces(),
         judge: hostReadJudge(ctx.vault),
+        templateAt: (name) => templateAt(ctx.appConfig.get().templates, name),
       }),
     );
     const chatEngine = new ChatEngine(

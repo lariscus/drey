@@ -10,7 +10,7 @@
 import { HAND_OVER_BOUND, decideAccess, isClosed, type VaultAccess } from '../../../shared/vault-tools';
 import type { AskRequest } from '../shared/ask';
 import type { ChatNoteAttachment, ChatNoteTurn, ChatNoteView } from '../shared/chat-note.js';
-import { foreignOf, heldRefusal, judgeOne, judgeReplay, type ReadJudge, type ReadVerdict, type ReplayAccess } from './replay-access.js';
+import { foreignOf, heldRefusal, judgeOne, judgeReplay, type ReadJudge, type ReadVerdict, type ReplayAccess, type ReplayJudging } from './replay-access.js';
 
 /** The catalog's sentence a bound conversation's turn on a connection without the flag fails with. */
 export const BOUND_KEY = 'assistant.ask.bound';
@@ -110,7 +110,7 @@ export interface TurnBinding {
   readonly foreign: readonly string[];
 }
 
-export interface BindTurnInput {
+export interface BindTurnInput extends Pick<ReplayJudging, 'vaults' | 'templateAt'> {
   readonly asked: AskRequest;
   readonly earlier: readonly ChatNoteTurn[];
   readonly mayReadPrivate: boolean;
@@ -130,7 +130,7 @@ export interface BindTurnInput {
  */
 export async function bindTurn(input: BindTurnInput): Promise<TurnBinding> {
   const { asked, mayReadPrivate, unreadable, activeVaultId } = input;
-  const held = await judgeReplay(input.earlier, input.judge, { activeVaultId, mayReadPrivate });
+  const held = await judgeReplay(input.earlier, input.judge, { activeVaultId, mayReadPrivate, vaults: input.vaults, templateAt: input.templateAt });
   const refusal = heldRefusal(held, mayReadPrivate, unreadable);
   const refused = refusal === 'bound' ? BOUND_KEY : refusal === 'unchecked' ? UNCHECKED_KEY : null;
   const excluding = unreadable && !mayReadPrivate ? 'all' : input.gate;
