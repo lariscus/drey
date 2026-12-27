@@ -1,0 +1,225 @@
+/**
+ * Dictating into the composer with a plugin's recognition (SDK 1.251): one run at a time, its state in the field and its
+ * words in the text, where the caret stood. The plugin never sees the field. Words that come after another chat is on
+ * screen go into the draft of the chat they were said in.
+ */
+import type { DictationEnd, DictationListener, DictationSource } from '../../../../shared/plugin-api/renderer';
+import type { ConversationHostParts } from '../conversation-parts.service';
+import type { ConversationPanelApi } from '../panel-api';
+import type { ComposerView } from './composer-input';
+import { changed, DictatedRange, type TextChange } from './dictated-range';
+import type { DraftStore } from './drafts';
+import type { ListeningLook, ListeningSigns } from './listening-signs';
+
+export interface ListeningDeps {
+  readonly api: Pick<ConversationPanelApi, 'i18n'>;
+  readonly parts: Pick<ConversationHostParts, 'dictation' | 'microphone'>;
+  readonly signs: ListeningSigns;
+  readonly drafts: DraftStore;
+  view(): ComposerView | null;
+  /** The key of the conversation on screen, and where the words of an older key belong now. */
+  key(): string;
+  homeOf(key: string): string;
+  send(): void;
+}
+
+interface Run {
+  readonly source: DictationSource;
+  readonly range: DictatedRange;
+  key: string;
+  /** Another chat is on screen, or no composer any more. */
+  away: boolean;
+  handle: { finish(): void } | null;
+  state: 'loading' | 'listening' | 'unheard' | 'closing';
+  /** Enter was pressed: the message goes out with the last word. */
+  send: boolean;
+}
+
+export class ComposerListening {
+  private run: Run | null = null;
+  private refused: string | null = null;
+  /** The change of the text that comes from here. */
+  private writing = false;
+
+  constructor(private readonly deps: ListeningDeps) {}
+
+  /** Whether the microphone of the field is a plugin's now. */
+  get offered(): boolean {
+    return this.run !== null || this.deps.parts.dictation()?.ready() === true;
+  }
+
+  /** What stands in the empty field instead of its own words. */
+  placeholder(): string | null {
+    const { t } = this.deps.api.i18n;
+    const state = this.run?.state;
+    return state === 'loading' ? t('conversation.composer.listen_loading') : state === 'listening' ? t('conversation.composer.listening') : state === 'unheard' ? t('conversation.composer.listen_unheard') : null;
+  }
+
+  /** The microphone was pressed: starts, or ends what runs. */
+  press(): void {
+    const source = this.deps.parts.dictation();
+    if (this.run !== null) {
+      this.finish();
+    } else if (source !== null) {
+      void this.begin(source);
+    }
+  }
+
+  /** Ends the microphone; the words that are still on their way come. False when it was off already. */
+  finish(): boolean {
+    const { run } = this;
+    if (run === null || run.state === 'closing') {
+      return false;
+    }
+    if (run.handle === null) {
+      this.end(run);
+    } else {
+      this.show(run, 'closing');
+      run.handle.finish();
+    }
+    return true;
+  }
+
+  /** Enter: true when the message goes out later, with the last word. */
+  holdSend(): boolean {
+    const { run } = this;
+    if (run === null) {
+      return false;
+    }
+    if (run.handle === null) {
+      this.end(run);
+      return false;
+    }
+    run.send = true;
+    this.finish();
+    return true;
+  }
+
+  /** The text of the field changed. Typing ends the microphone. */
+  changed(place: (at: number) => number): void {
+    if (!this.writing && this.run !== null && !this.run.away) {
+      this.run.range.follow(place);
+      this.finish();
+    }
+  }
+
+  /** Before the field shows the conversation on screen. */
+  follow(): void {
+    const { run, deps } = this;
+    if (run === null || run.away) {
+      return;
+    }
+    if (deps.homeOf(run.key) === deps.key()) {
+      run.key = deps.key();
+    } else {
+      this.leave();
+    }
+  }
+
+  /** Draws the signs again; a plugin that went takes its run along. */
+  render(): void {
+    const { run } = this;
+    if (run !== null && this.deps.parts.dictation() !== run.source) {
+      run.handle?.finish();
+      this.end(run);
+    }
+    this.paint();
+  }
+
+  /** The composer goes: what is still to come is for the draft. */
+  destroy(): void {
+    this.leave();
+  }
+
+  private leave(): void {
+    if (this.run !== null) {
+      this.run.away = true;
+      this.run.send = false;
+      this.finish();
+    }
+  }
+
+  private async begin(source: DictationSource): Promise<void> {
+    const at = this.deps.view()?.state.selection.main.to ?? 0;
+    const run: Run = { source, range: new DictatedRange(at), key: this.deps.key(), away: false, handle: null, state: 'loading', send: false };
+    this.run = run;
+    this.refused = null;
+    this.paint();
+    const access = await this.deps.parts.microphone(true);
+    if (this.run !== run) {
+      return;
+    }
+    if (access === 'forbidden') {
+      this.over(run, { kind: 'refused', reason: this.deps.api.i18n.t('conversation.composer.listen_forbidden') });
+      return;
+    }
+    run.handle = source.start(this.listener(run));
+  }
+
+  private listener(run: Run): DictationListener {
+    const current = (act: () => void): void => {
+      if (this.run === run) {
+        act();
+      }
+    };
+    return {
+      state: (state) => current(() => this.show(run, run.state === 'closing' ? 'closing' : state)),
+      level: (level) => current(() => this.deps.signs.level(level)),
+      words: (words) => current(() => this.write(run, (text) => run.range.hold(text, words))),
+      ended: (end) => current(() => this.over(run, end)),
+    };
+  }
+
+  private over(run: Run, end: DictationEnd): void {
+    this.write(run, (text) => run.range.close(text));
+    this.refused = end.kind === 'refused' ? end.reason : null;
+    this.end(run);
+    if (run.send && end.kind === 'finished') {
+      this.deps.send();
+    }
+  }
+
+  private end(run: Run): void {
+    if (this.run === run) {
+      this.run = null;
+      void this.deps.parts.microphone(false);
+      this.paint();
+    }
+  }
+
+  private show(run: Run, state: Run['state']): void {
+    if (state === 'closing' && run.state !== 'closing') {
+      void this.deps.parts.microphone(false);
+    }
+    run.state = state;
+    this.paint();
+  }
+
+  private write(run: Run, change: (text: string) => TextChange | null): void {
+    const view = this.deps.view();
+    if (run.away || view === null) {
+      const key = this.deps.homeOf(run.key);
+      const text = this.deps.drafts.text(key);
+      const made = change(text);
+      if (made !== null) {
+        this.deps.drafts.set(key, changed(text, made));
+      }
+      return;
+    }
+    const caret = view.state.selection.main;
+    const before = run.range.end;
+    const made = change(view.state.doc.toString());
+    if (made !== null) {
+      const follows = caret.from === caret.to && caret.to === before;
+      this.writing = true;
+      view.dispatch({ changes: made, ...(follows ? { selection: { anchor: made.from + made.insert.length } } : {}), scrollIntoView: follows });
+      this.writing = false;
+    }
+  }
+
+  private paint(): void {
+    const { run, refused } = this;
+    const look: ListeningLook = run === null ? (refused === null ? 'off' : 'refused') : run.state === 'loading' ? 'loading' : run.state === 'closing' ? 'off' : 'on';
+    this.deps.signs.show(this.offered ? { look, refused } : null, this.placeholder());
+  }
+}

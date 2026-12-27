@@ -114,8 +114,9 @@
  * 1.242 (ADR-0174): `MainChatOptions.vaultToolsChanges`: a change the owner asked for in a conversation is written at once, with the text before kept as a step (`onVaultChange` names it), and `vault_propose` proposes what the model finds by itself. `vaultToolsFiles[].text` is the text the message carries, so that the model can name a passage of it.
  * 1.243 (ADR-0175): guides: `ctx.guides.register` lets a plugin say what a model should know of it (`PluginGuide`), read with the tool `guide_read` in a call with `MainChatOptions.guides` and on Drey's MCP server; `ctx.guides.list` gives the list for a prompt. `SectionSearchProvider.tagsByNote`: the tags of a vault note by note.
  * 1.244: `ctx.vault.waitingProposals`: the proposals that wait beside a note, in words for a model that gets the note's text.
+ * 1.251 (ADR-0182): `api.conversations.registerDictation` (`DictationSource`): a plugin's recognition behind the microphone of the message field. `ToastRequest.icon`: a quiet icon instead of the check.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 244 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 251 } as const;
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;
 

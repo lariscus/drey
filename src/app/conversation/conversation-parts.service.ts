@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import type { ComposerPartsProvider, ConversationComposer, ConversationStrip, ConversationStripPlace, ConversationTarget, Unsubscribe } from '../../../shared/plugin-api/renderer';
+import type { MicrophoneAccess } from '../../../shared/ipc-api';
+import type { ComposerPartsProvider, ConversationComposer, ConversationStrip, ConversationStripPlace, ConversationTarget, DictationSource, Unsubscribe } from '../../../shared/plugin-api/renderer';
 
 /**
  * What a plugin adds around conversations the base host draws (SDK 1.174, req-945 B2, ADR-0133): a strip above
@@ -12,6 +13,7 @@ import type { ComposerPartsProvider, ConversationComposer, ConversationStrip, Co
 export class ConversationPartsService {
   private stripList: readonly { readonly strip: ConversationStrip; readonly place: ConversationStripPlace }[] = [];
   private providers: readonly ComposerPartsProvider[] = [];
+  private dictationSource: DictationSource | null = null;
   private readonly listeners = new Set<() => void>();
 
   registerStrip(strip: ConversationStrip, place: ConversationStripPlace = 'thread'): Unsubscribe {
@@ -26,6 +28,28 @@ export class ConversationPartsService {
 
   strips(place: ConversationStripPlace = 'thread'): readonly ConversationStrip[] {
     return this.stripList.filter((entry) => entry.place === place).map((entry) => entry.strip);
+  }
+
+  /** One plugin listens at a time; the first keeps the microphone. */
+  registerDictation(source: DictationSource): Unsubscribe {
+    if (this.dictationSource !== null) {
+      console.warn('a second plugin wants the microphone of the message field and does not get it');
+      return () => undefined;
+    }
+    this.dictationSource = source;
+    const off = source.onChange(() => this.changed());
+    this.changed();
+    return () => {
+      if (this.dictationSource === source) {
+        off();
+        this.dictationSource = null;
+        this.changed();
+      }
+    };
+  }
+
+  dictation(): DictationSource | null {
+    return this.dictationSource;
   }
 
   registerParts(provider: ComposerPartsProvider): Unsubscribe {
@@ -72,5 +96,9 @@ export class ConversationPartsService {
   }
 }
 
-/** What the base host reads beside the plugin API: the strips and composer parts, and the targets themselves. */
-export type ConversationHostParts = Pick<ConversationPartsService, 'strips' | 'partsOf' | 'onChange'> & { targets(): readonly ConversationTarget[] };
+/** What the base host reads beside the plugin API: the strips, the recognition and composer parts, and the targets themselves. */
+export type ConversationHostParts = Pick<ConversationPartsService, 'strips' | 'dictation' | 'partsOf' | 'onChange'> & {
+  targets(): readonly ConversationTarget[];
+  /** Lets this window open the microphone, or no longer; only while somebody dictates. */
+  microphone(open: boolean): Promise<MicrophoneAccess>;
+};

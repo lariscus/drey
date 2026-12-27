@@ -113,7 +113,10 @@ export function activateConversationHost(api: ConversationPanelApi, parts: Conve
     },
   });
 
+  const offDictate = dictateCommand(api, parts, () => panel);
+
   return () => {
+    offDictate();
     draftWatch.destroy();
     offVault();
     words.destroy();
@@ -124,6 +127,33 @@ export function activateConversationHost(api: ConversationPanelApi, parts: Conve
     panel?.cleanup();
     panel = null;
     targets.destroy();
+  };
+}
+
+/** Dictating from anywhere in the window, with a key of the user's choice, while a plugin can listen. */
+function dictateCommand(api: ConversationPanelApi, parts: ConversationHostParts, panel: () => PanelHandle | null): () => void {
+  let off: (() => void) | null = null;
+  const follow = (): void => {
+    const ready = parts.dictation()?.ready() === true;
+    if (ready && off === null) {
+      off = api.commands.register({
+        id: 'conversation.dictate',
+        label: api.i18n.t('conversation.dictate_command'),
+        run: () => {
+          api.ui.revealWidget(CONVERSATION_PANEL);
+          panel()?.dictate();
+        },
+      });
+    } else if (!ready) {
+      off?.();
+      off = null;
+    }
+  };
+  follow();
+  const offParts = parts.onChange(follow);
+  return () => {
+    offParts();
+    off?.();
   };
 }
 

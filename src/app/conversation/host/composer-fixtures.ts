@@ -10,7 +10,7 @@ import { i18n } from '../../../../shared/i18n';
 import type { ConversationComposer, ConversationTarget, ConversationThread, TurnAttachment } from '../../../../shared/plugin-api/renderer';
 import type { ConversationHostParts } from '../conversation-parts.service';
 import type { ConversationPanelApi } from '../panel-api';
-import { mountComposer } from './composer';
+import { mountComposer, type ComposerConversation } from './composer';
 import { DraftStore } from './drafts';
 import type { TargetController, TargetSendOptions } from './targets';
 
@@ -100,7 +100,7 @@ export function controller(target: ConversationTarget, options: { stops?: boolea
   return { value, sends, stops, show: (next: ConversationTarget) => (current = next), open: (id: string) => (thread = { ...thread, id }), reference: (reference: ConversationThread['reference']) => (thread = { ...thread, reference }), running: (on: boolean) => (busy = on) };
 }
 
-export function mount(target: ConversationTarget, options: { stops?: boolean; draft?: string; api?: ApiParts; drafts?: DraftStore } = {}) {
+export function mount(target: ConversationTarget, options: { stops?: boolean; draft?: string; api?: ApiParts; drafts?: DraftStore; dictation?: ComposerConversation['dictation'] } = {}) {
   const panel = document.createElement('div');
   document.body.appendChild(panel);
   const targets = controller(target, options);
@@ -109,7 +109,7 @@ export function mount(target: ConversationTarget, options: { stops?: boolean; dr
   if (options.draft !== undefined) {
     drafts.set(`${target.id}|${chat}`, options.draft);
   }
-  const composer = mountComposer(panel, api(options.api ?? {}), targets.value, { drafts, key: () => `${targets.value.activeId()}|${chat}` });
+  const composer = mountComposer(panel, api(options.api ?? {}), targets.value, { drafts, key: () => `${targets.value.activeId()}|${chat}`, ...(options.dictation === undefined ? {} : { dictation: options.dictation }) });
   composer.render();
   const editor = view.EditorView.findFromDOM(panel.querySelector<HTMLElement>('.cm-editor')!)!;
   const type = (text: string): void => editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: text } });
@@ -155,5 +155,5 @@ export function sided() {
 
 /** What the plugin host gives the base host beside the API, over a fake api whose targets are the registered ones. */
 export function hostParts(api: ConversationPanelApi): ConversationHostParts {
-  return { targets: () => api.conversations.targets(), partsOf: (target) => target.composer ?? null, strips: () => [], onChange: () => () => undefined };
+  return { targets: () => api.conversations.targets(), partsOf: (target) => target.composer ?? null, strips: () => [], dictation: () => null, microphone: () => Promise.resolve('allowed'), onChange: () => () => undefined };
 }

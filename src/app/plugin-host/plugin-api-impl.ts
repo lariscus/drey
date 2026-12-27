@@ -483,6 +483,7 @@ export class PluginApiFactory {
         select: (targetId, topic, chat) => this.conversationTargets.select(targetId, topic, chat),
         // req-945 B2 (SDK 1.174): what a plugin adds around the conversations the base host draws.
         registerStrip: (strip, place) => track(this.conversationParts.registerStrip(strip, place)),
+        registerDictation: (source) => track(this.conversationParts.registerDictation(source)),
         registerComposerParts: (provider) => track(this.conversationParts.registerParts(provider)),
         // req-878 (SDK 1.160): responders — named here, turned in main or through a target's adapter.
         registerResponder: (responder) => track(this.conversationTurns.register(responder)),

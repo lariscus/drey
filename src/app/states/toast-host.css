@@ -22,6 +22,10 @@
   color: var(--ink-error);
 }
 
+.toast-quiet {
+  color: var(--text-4);
+}
+
 .toast-action {
   margin-left: 6px;
   padding: 0;

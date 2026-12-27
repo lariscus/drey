@@ -1,0 +1,82 @@
+/** What the composer shows while a plugin writes down what is said: its microphone, the edge of the box, the bars, the words in the empty field. */
+import type { ConversationPanelApi } from '../panel-api';
+import { el } from './dom';
+
+export type ListeningLook = 'off' | 'loading' | 'on' | 'refused';
+
+/** How much each bar takes of the loudness, so that they look like a voice. */
+const BARS = [0.35, 0.75, 1, 0.6, 0.3];
+
+export interface SignParts {
+  readonly box: HTMLElement;
+  readonly button: HTMLButtonElement;
+  readonly spacer: HTMLElement;
+  readonly placeholder: HTMLElement;
+  /** Whether there is a microphone without a plugin. */
+  readonly system: boolean;
+}
+
+export class ListeningSigns {
+  private readonly bars = el('span', 'listen-level');
+  /** The field's own words, which come back. */
+  private own = '';
+  private said: string | null = null;
+
+  constructor(
+    private readonly api: Pick<ConversationPanelApi, 'i18n'>,
+    private readonly parts: SignParts,
+  ) {
+    this.bars.hidden = true;
+    this.bars.setAttribute('aria-hidden', 'true');
+    this.bars.append(
+      ...BARS.map((share) => {
+        const bar = el('i', '');
+        bar.style.setProperty('--share', String(share));
+        return bar;
+      }),
+    );
+  }
+
+  /** null: the microphone is the system's, as without a plugin. */
+  show(state: { readonly look: ListeningLook; readonly refused: string | null } | null, placeholder: string | null): void {
+    const { t } = this.api.i18n;
+    const { box, button, spacer } = this.parts;
+    const on = state?.look === 'on';
+    const runs = on || state?.look === 'loading';
+    box.classList.toggle('listens', on);
+    spacer.classList.toggle('has-level', state !== null);
+    this.bars.hidden = !on;
+    if (state === null) {
+      this.bars.remove();
+    } else if (this.bars.parentElement === null) {
+      spacer.append(this.bars);
+    }
+    button.hidden = state === null && !this.parts.system;
+    button.classList.toggle('on', on);
+    button.classList.toggle('missing', state?.look === 'refused');
+    button.title = state === null ? t('conversation.composer.dictate_title') : runs ? t('conversation.composer.listen_stop') : state.refused === null ? t('conversation.composer.dictate') : t('conversation.composer.listen_refused', { reason: state.refused });
+    button.setAttribute('aria-label', state?.look === 'refused' ? button.title : t('conversation.composer.dictate'));
+    if (state === null) {
+      button.removeAttribute('aria-pressed');
+    } else {
+      button.setAttribute('aria-pressed', String(on));
+    }
+    this.said = placeholder;
+    this.write();
+  }
+
+  /** What stands in the empty field while nobody dictates. */
+  placeholder(text: string): void {
+    this.own = text;
+    this.write();
+  }
+
+  /** From 0 to 1. */
+  level(level: number): void {
+    this.bars.style.setProperty('--level', String(Math.max(0, Math.min(1, level))));
+  }
+
+  private write(): void {
+    this.parts.placeholder.textContent = this.said ?? this.own;
+  }
+}

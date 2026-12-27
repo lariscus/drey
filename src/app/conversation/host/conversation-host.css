@@ -1466,6 +1466,47 @@ input.assistant-picker-input {
   background: var(--fill);
 }
 
+/* Somebody dictates (ADR-0182): the edge, the microphone and the bars, only while the microphone is on. */
+.assistant-composer .composer-box.listens {
+  box-shadow: 0 0 0 1px var(--toggle-on) inset;
+}
+
+.assistant-composer .composer-meta .icon-btn.mic.on {
+  color: var(--toggle-on);
+}
+
+.assistant-composer .composer-meta .icon-btn.mic.missing {
+  opacity: 0.4;
+}
+
+.assistant-composer .meta-spacer.has-level {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 26px;
+  padding-right: var(--space-1);
+  box-sizing: border-box;
+}
+
+.assistant-composer .listen-level {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 18px;
+  height: 18px;
+}
+
+.assistant-composer .listen-level[hidden] {
+  display: none;
+}
+
+.assistant-composer .listen-level i {
+  width: 2px;
+  height: calc(2px + 15px * var(--level, 0) * var(--share));
+  border-radius: 999px;
+  background: var(--toggle-on);
+  transition: height 100ms linear;
+}
+
 .assistant-composer .composer-box.is-accent,
 .assistant-composer .chip.reference.is-accent {
   box-shadow: 0 0 0 1px var(--accent-muted) inset;

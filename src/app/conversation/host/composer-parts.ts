@@ -24,10 +24,12 @@ export interface ComposerFrame {
   readonly host: HTMLElement;
   readonly plus: HTMLButtonElement;
   readonly send: HTMLButtonElement;
+  /** The free room of the tool row, before the model's name. */
+  readonly spacer: HTMLElement;
   readonly dictation: Dictation;
 }
 
-export function composerFrame(api: ConversationPanelApi, parts: { readonly chips: ComposerChipsHandle; readonly model: HTMLElement; readonly strips?: HTMLElement | undefined }, focus: () => void): ComposerFrame {
+export function composerFrame(api: ConversationPanelApi, parts: { readonly chips: ComposerChipsHandle; readonly model: HTMLElement; readonly strips?: HTMLElement | undefined }, press: () => void): ComposerFrame {
   const host = el('div', 'composer-input');
   const send = el('button', 'send') as HTMLButtonElement;
   send.type = 'button';
@@ -36,39 +38,41 @@ export function composerFrame(api: ConversationPanelApi, parts: { readonly chips
   plus.title = api.i18n.t('conversation.attach.button');
   plus.setAttribute('aria-label', plus.title);
   plus.setAttribute('aria-haspopup', 'menu');
-  const dictation = dictationOf(api, focus);
+  const dictation = dictationOf(api, press);
   const row = el('div', 'composer-row');
   row.append(host);
   const meta = el('div', 'composer-meta');
-  meta.append(plus, parts.chips.tools, el('span', 'meta-spacer'), parts.model, ...(parts.strips === undefined ? [] : [parts.strips]), dictation.button, send);
+  const spacer = el('span', 'meta-spacer');
+  meta.append(plus, parts.chips.tools, spacer, parts.model, ...(parts.strips === undefined ? [] : [parts.strips]), dictation.button, send);
   const box = el('div', 'composer-box');
   box.append(parts.chips.row, row, dictation.line, meta);
   const composer = el('footer', 'assistant-composer');
   composer.append(box);
-  return { composer, box, host, plus, send, dictation };
+  return { composer, box, host, plus, send, spacer, dictation };
 }
 
-/** Dictation (req-876): Windows voice typing into the focused input, hidden where there is none. */
+/** The microphone: Windows voice typing into the focused input (req-876), or a plugin's recognition. Hidden where there is neither. */
 export interface Dictation {
   readonly button: HTMLButtonElement;
   readonly line: HTMLElement;
+  /** Windows voice typing. */
+  system(): void;
 }
 
-function dictationOf(api: ConversationPanelApi, focus: () => void): Dictation {
+function dictationOf(api: ConversationPanelApi, press: () => void): Dictation {
   const button = toolButton('mic', 'mic');
   button.title = api.i18n.t('conversation.composer.dictate_title');
   button.setAttribute('aria-label', api.i18n.t('conversation.composer.dictate'));
   button.hidden = !api.dictation.available;
   const line = el('p', 'composer-dictation');
   line.hidden = true;
-  button.addEventListener('click', () => {
-    focus();
+  button.addEventListener('click', press);
+  const system = (): void =>
     void api.dictation.start().then((result) => {
       line.textContent = result.ok ? '' : api.i18n.t('conversation.composer.dictation_failed');
       line.hidden = result.ok;
     });
-  });
-  return { button, line };
+  return { button, line, system };
 }
 
 /**
