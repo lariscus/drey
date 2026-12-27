@@ -94,7 +94,7 @@ class HostComposer implements Composer {
     this.sideWatch = new SideWatch(() => this.chips.render());
     this.model = mountModelButton(api, onScreen);
     this.frame = composerFrame(api, { chips: this.chips, model: this.model.node, strips: conversation.strips }, () => this.dictate());
-    this.signs = new ListeningSigns(api, { box: this.frame.box, button: this.frame.dictation.button, spacer: this.frame.spacer, placeholder: this.placeholder, system: api.dictation.available });
+    this.signs = new ListeningSigns(api, { box: this.frame.box, button: this.frame.dictation.button, spacer: this.frame.spacer, placeholder: this.placeholder, system: api.dictation.available, written: () => this.view?.requestMeasure({ read: () => undefined, write: () => this.size() }) });
     this.listening = this.listeningOf();
     panel.appendChild(this.frame.composer);
     this.resize = new ResizeObserver(() => this.sized());

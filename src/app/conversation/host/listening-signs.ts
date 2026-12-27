@@ -14,6 +14,8 @@ export interface SignParts {
   readonly placeholder: HTMLElement;
   /** Whether there is a microphone without a plugin. */
   readonly system: boolean;
+  /** Other words stand in the empty field: in a narrow panel they can take two lines. */
+  written(): void;
 }
 
 export class ListeningSigns {
@@ -77,6 +79,10 @@ export class ListeningSigns {
   }
 
   private write(): void {
-    this.parts.placeholder.textContent = this.said ?? this.own;
+    const text = this.said ?? this.own;
+    if (this.parts.placeholder.textContent !== text) {
+      this.parts.placeholder.textContent = text;
+      this.parts.written();
+    }
   }
 }

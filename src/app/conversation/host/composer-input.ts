@@ -14,6 +14,8 @@ export interface ComposerView {
   dispatch(tr: unknown): void;
   /** Full content height in px — drives the auto-growing composer. */
   readonly contentHeight: number;
+  /** `write` runs once the heights are measured again. */
+  requestMeasure(request: { read(): void; write(): void }): void;
   state: { doc: { toString(): string; length: number }; selection: { main: { from: number; to: number } } };
 }
 
