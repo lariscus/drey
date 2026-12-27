@@ -2,13 +2,16 @@
  * The parts of the base composer that are only DOM or only read the conversation on screen (split from `composer.ts`,
  * req-945 B2): its frame, the chip row over the sender, the dictation, the lead chips.
  */
+import type { CompletionContext, CompletionSource } from '@codemirror/autocomplete';
 import type { ConversationComposer } from '../../../../shared/plugin-api/renderer';
 import type { ComposerChipsHandle, ComposerLeadChip, ConversationPanelApi } from '../panel-api';
 import { createComposerChips } from './composer-chips';
 import type { ResponderOnScreen } from './composer-model';
 import type { ComposerSender } from './composer-send';
 import { el, icon, type IconName } from './dom';
+import type { ComposerView } from './composer-input';
 import { applySendButton } from './send-button';
+import { slashCompletionSource } from './slash';
 import type { TargetController } from './targets';
 
 export function toolButton(className: string, iconName: IconName): HTMLButtonElement {
@@ -44,7 +47,11 @@ export function composerFrame(api: ConversationPanelApi, parts: { readonly chips
   row.append(host);
   const meta = el('div', 'composer-meta');
   const spacer = el('span', 'meta-spacer');
-  meta.append(plus, parts.chips.tools, spacer, parts.model, ...(parts.strips === undefined ? [] : [parts.strips]), dictation.button, send);
+  // Two groups: where they do not fit beside each other the second goes below, so that the model keeps its name.
+  const [what, speak] = [el('div', 'meta-what'), el('div', 'meta-speak')];
+  what.append(plus, parts.chips.tools, spacer, parts.model);
+  speak.append(...(parts.strips === undefined ? [] : [parts.strips]), dictation.button, send);
+  meta.append(what, speak);
   const box = el('div', 'composer-box');
   box.append(parts.chips.row, row, dictation.line, meta);
   const composer = el('footer', 'assistant-composer');
@@ -123,4 +130,21 @@ export function senderChips(api: ConversationPanelApi, sender: ComposerSender, p
     },
   });
   return chips;
+}
+
+/** req-537 / req-881 (SDK 1.164): `/` at the start lists the base's slash sources for the conversation on screen. */
+export function slashOf(api: ConversationPanelApi, targets: TargetController, input: () => ComposerView | null): CompletionSource {
+  const { cm } = api.editor;
+  return slashCompletionSource(
+    (query, onLate) => {
+      const { id, conversation } = responderOnScreen(targets);
+      return api.conversations.slash(query, { responderId: id, conversation }, onLate);
+    },
+    (context: CompletionContext) => {
+      const view = (context as { view?: unknown }).view;
+      if (view !== undefined && view === input()) {
+        cm.autocomplete.startCompletion(view as Parameters<typeof cm.autocomplete.startCompletion>[0]);
+      }
+    },
+  );
 }

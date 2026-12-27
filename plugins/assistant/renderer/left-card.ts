@@ -10,7 +10,7 @@ export const LEFT_RENDERER = 'assistant.left-beside';
 
 /** One line per note the answer left something on. */
 export function leftCards({ id, turn }: ModelTurn): ConversationCard[] {
-  return leftBeside(turn.tool).map((left) => ({ id: `${id}${LEFT_CARD}${left.path}`, kind: 'card', text: '', render: { renderer: LEFT_RENDERER, data: left } }));
+  return leftBeside(turn.tool).map((left) => ({ id: `${id}${LEFT_CARD}${left.path}`, kind: 'card', text: '', asks: false, render: { renderer: LEFT_RENDERER, data: left } }));
 }
 
 /** Looks as the base's line for a note the answer changed. */

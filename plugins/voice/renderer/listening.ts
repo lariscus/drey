@@ -6,6 +6,7 @@
 import type { DictationEnd, DictationListener } from '../../../shared/plugin-api/renderer';
 import type { HeardSound, HeardWord, ListenAnswer, ListenFault } from '../shared/listening.js';
 import type { MicrophoneListener, OpenMicrophone } from './microphone.js';
+import { Pause } from './pause.js';
 
 export interface ListeningDeps {
   open(on: MicrophoneListener): Promise<OpenMicrophone>;
@@ -34,9 +35,15 @@ export const SILENCE_MS = 60_000;
 const LOUD = 0.02;
 const UNHEARD = 30;
 
+export interface RunListener extends DictationListener {
+  /** Nobody has spoken for so many seconds; told with every sound, once there are words. */
+  pause?(seconds: number): void;
+}
+
 interface Run {
   readonly no: number;
-  readonly on: DictationListener;
+  readonly on: RunListener;
+  readonly pause: Pause;
   microphone: OpenMicrophone | null;
   /** The user or something else ended it; the last words may come. */
   closing: boolean;
@@ -62,9 +69,9 @@ export class Listening {
     return this.runs.size > 0;
   }
 
-  start(on: DictationListener): { finish(): void } {
+  start(on: RunListener): { finish(): void } {
     this.finish();
-    const run: Run = { no: ++this.last, on, microphone: null, closing: false, reason: null, text: '', loud: 0, silence: null };
+    const run: Run = { no: ++this.last, on, pause: new Pause(), microphone: null, closing: false, reason: null, text: '', loud: 0, silence: null };
     this.runs.set(run.no, run);
     void this.deps.listen(run.no).then(
       (answer) => (answer.kind === 'refused' ? this.refuse(run, this.deps.words.fault(answer.fault)) : undefined),
@@ -89,7 +96,9 @@ export class Listening {
         void this.record(run);
         return;
       case 'words':
+        run.pause.told(word.heard, word.text !== run.text);
         this.write(run, word.text);
+        this.pause(run);
         return;
       case 'finished':
         this.write(run, word.text);
@@ -131,6 +140,14 @@ export class Listening {
     run.loud += loudness > LOUD ? 1 : 0;
     if (run.loud === UNHEARD && run.text === '') {
       run.on.state('unheard');
+    }
+    run.pause.sound(loudness);
+    this.pause(run);
+  }
+
+  private pause(run: Run): void {
+    if (run.text !== '' && run.microphone !== null) {
+      run.on.pause?.(run.pause.length);
     }
   }
 

@@ -22,7 +22,8 @@ export interface ModelButton {
   destroy(): void;
 }
 
-export function mountModelButton(api: ConversationPanelApi, onScreen: () => ResponderOnScreen): ModelButton {
+/** `hold`: told as the menu opens; what it answers is called when the menu is gone. */
+export function mountModelButton(api: ConversationPanelApi, onScreen: () => ResponderOnScreen, hold: () => () => void): ModelButton {
   const button = el('button', 'model-btn') as HTMLButtonElement;
   const name = el('span', 'model-name', '…');
   button.append(name, icon('chevron-down'));
@@ -52,7 +53,7 @@ export function mountModelButton(api: ConversationPanelApi, onScreen: () => Resp
     const on = onScreen();
     const host = { name: on.name, choose: (choice: ModelChoice) => api.conversations.choose(on.id, on.conversation, choice), picked: show };
     void api.conversations.models(on.id, on.conversation).then((kept) => {
-      const menu = openModelMenu(api, button, host, kept);
+      const menu = openModelMenu(api, button, { ...host, closed: hold() }, kept);
       void api.conversations.models(on.id, on.conversation, { fresh: true }).then((fresh) => fresh !== null && menu.update(fresh), () => undefined);
     }, () => undefined);
   });

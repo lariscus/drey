@@ -90,7 +90,7 @@ test('the composer icons keep their x while the model picker is missing', async 
   await openNote(page);
   await openAssistant(page);
   const xs = (): Promise<number[]> =>
-    page.locator('.assistant-composer .composer-meta > button:not([hidden])').evaluateAll((buttons) =>
+    page.locator('.assistant-composer .composer-meta button:not([hidden])').evaluateAll((buttons) =>
       buttons.filter((b) => !b.classList.contains('model-btn')).map((b) => Math.round(b.getBoundingClientRect().left)),
     );
   const shown = await xs();

@@ -581,6 +581,7 @@ Only decisions in force, grouped by topic. An ADR is closed: a new decision gets
 - [ADR-0074](../09_architecture_decisions/0074-github-releases-auto-update.md): updates from GitHub Releases. Drey looks by itself, and asks before it downloads or installs.
 - [ADR-0178](../09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md): the speech program and its voices from a fixed list, on a press.
 - [ADR-0182](../09_architecture_decisions/0182-drey-listens-with-a-recognition-program-of-its-own.md): the speech recognition in a process of its own, the microphone only while somebody dictates.
+- [ADR-0185](../09_architecture_decisions/0185-a-pause-sends-in-a-conversation-by-voice.md): in a conversation by voice a plugin sends what stands in the message field, and never answers a card.
 
 **Notes and workspace**
 - [ADR-0017](../09_architecture_decisions/0017-tags-as-labels-and-section-index.md): topics are inline tags over a rebuildable index.

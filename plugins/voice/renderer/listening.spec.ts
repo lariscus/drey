@@ -93,7 +93,7 @@ it('gives the run before its last words and its end when the next one begins', a
 it('writes the last words down after the press', async () => {
   const { listening, run, ready, told, finish } = listens();
   await ready();
-  listening.heard({ run: 1, kind: 'words', text: 'Write the' });
+  listening.heard({ run: 1, kind: 'words', text: 'Write the', heard: 0 });
   run.finish();
   expect(finish).toHaveBeenCalledWith(1);
   listening.heard({ run: 1, kind: 'finished', text: 'Write the page.' });
@@ -104,7 +104,7 @@ it('counts the minute from the last word', async () => {
   const { listening, ready, microphones, said } = listens();
   await ready();
   await vi.advanceTimersByTimeAsync(SILENCE_MS - 1_000);
-  listening.heard({ run: 1, kind: 'words', text: 'One' });
+  listening.heard({ run: 1, kind: 'words', text: 'One', heard: 0 });
   await vi.advanceTimersByTimeAsync(SILENCE_MS - 1_000);
   expect(microphones[0]!.closed).toBe(false);
   await vi.advanceTimersByTimeAsync(1_000);
@@ -125,7 +125,7 @@ it('says when there was sound and no word', async () => {
     microphones[0]!.on.heard(new Float32Array(1_600).fill(0.1));
   }
   expect(told).toEqual(['listening', 'unheard']);
-  listening.heard({ run: 1, kind: 'words', text: 'Yes' });
+  listening.heard({ run: 1, kind: 'words', text: 'Yes', heard: 0 });
   expect(told.slice(2)).toEqual(['listening', { text: 'Yes' }]);
 });
 

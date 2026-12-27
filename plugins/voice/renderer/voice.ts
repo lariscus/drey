@@ -15,12 +15,16 @@ export interface VoiceDeps {
   /** Keeps the switch on this computer. */
   keep(on: boolean): void;
   tell(words: string): void;
+  /** It could not go on reading. */
+  silent?(): void;
 }
 
 export class Voice {
   private readonly speaker: Speaker;
   private readonly listeners = new Set<() => void>();
   private isOn = false;
+  /** A conversation by voice runs: its answers are read, whatever the switch says. */
+  private talking = false;
   private found: VoiceSetup | null = null;
   /** What each conversation on screen shows now; there may be one in a panel and one in a tab. */
   private readonly screens = new Map<object, ScreenAnswer | null>();
@@ -44,7 +48,7 @@ export class Voice {
   }
 
   get on(): boolean {
-    return this.isOn;
+    return this.isOn || this.talking;
   }
 
   get speaking(): boolean {
@@ -53,7 +57,7 @@ export class Voice {
 
   /** From the first words of an answer that is read to its last sound, also while the next sentence is still written. */
   get reading(): boolean {
-    return this.speaking || (this.isOn && this.found?.fault == null && this.said !== Infinity && this.onScreen()?.state === 'writing');
+    return this.speaking || (this.on && this.found?.fault == null && this.said !== Infinity && this.onScreen()?.state === 'writing');
   }
 
   /** null until the main side answered. */
@@ -83,7 +87,8 @@ export class Voice {
       this.stop();
       return;
     }
-    this.isOn = !this.isOn;
+    this.isOn = !this.on;
+    this.talking = false;
     this.deps.keep(this.isOn);
     const answer = this.onScreen();
     if (this.isOn && answer !== null) {
@@ -107,7 +112,7 @@ export class Voice {
     }
     if (answer?.state === 'left' && before?.state !== 'left') {
       this.stop(); // he spoke, in whichever conversation
-    } else if (answer !== null && this.isOn && screen === this.current) {
+    } else if (answer !== null && this.on && screen === this.current) {
       this.read(answer);
     }
     this.follow();
@@ -135,6 +140,21 @@ export class Voice {
     this.hushed = on;
     if (on) {
       this.stop();
+    }
+  }
+
+  /** A conversation by voice begins, or is over. Both times it is silent, and the answer on screen is behind him. */
+  converse(on: boolean): void {
+    this.talking = on;
+    this.stop();
+    this.changed();
+  }
+
+  /** Says that something waits for the user on the screen; `said`: his own words, for the language. */
+  announce(said: string): void {
+    if (this.on && this.found?.fault == null) {
+      const language = this.languageFor(said);
+      this.speaker.say(spokenPieces(wordsIn(language).decide, true, language), language);
     }
   }
 
@@ -184,6 +204,7 @@ export class Voice {
   private failed(words: string): void {
     this.said = Infinity;
     this.deps.tell(words);
+    this.deps.silent?.();
     void this.look().catch(() => undefined);
   }
 

@@ -1890,7 +1890,8 @@ not fit, the page says what.
 registry.npmjs.org and github.com, checks and unpacks them, and starts the
 recognition once. It takes 707 MB on the disk. *Cancel*, *Continue*, *Discard* and
 *Remove* work as for a voice. *Spoken language* is *Automatic*; if words come out
-in the wrong language, choose German or English.
+in the wrong language, choose German or English. *Send in a conversation after a
+pause of* belongs to [talking](#talking).
 
 ### Dictating {#dictating}
 
@@ -1915,6 +1916,39 @@ The sound stays on your computer and is not saved. The words are like typed ones
 until you send them they are kept as a draft, and with a model on the web they go
 there when you send them. While it listens, and for five minutes after, the
 recognition takes about 1 GB of memory.
+
+### Talking with the Assistant {#talking}
+
+With a voice and the speech recognition installed, you can talk with the chat. Press the
+button with the sound waves in the message field, between the loudspeaker and the
+microphone:
+
+1. Speak. Your words appear in the field.
+2. Pause. After one second a ring closes around *Send*, after two the message
+   goes. Speak on, and the ring is gone.
+3. While the answer is written and read aloud, the microphone is off. Then it goes on
+   again by itself.
+
+- **Interrupt:** press the microphone. The voice is silent and you speak. While the
+  model still works, your message waits until it is done.
+- **Correct:** type, click into the text or select some of it. Nothing is sent by itself and the
+  microphone goes off. `Enter` sends, and the conversation goes on.
+- **Cards and dialogs** are never answered by voice. While one waits for you, the
+  microphone is off, and the voice says once that it needs your decision. It is off as
+  well while you attach a file or choose a model.
+- After more than two minutes of work the answer is read, but the microphone stays off
+  until you press it.
+- **End it** with `Esc`, the button or a press on the blue microphone. What was
+  recognized stays in the field. It also ends where [dictating](#dictating) ends by itself,
+  and when you talk or dictate in another window.
+- **The pause** is set under *Listening*: 1.5 to 5 seconds, or *Only when I press
+  Send*.
+- A grey button says what is missing: point at it.
+- The command *Talk, or end the conversation* does the same from anywhere
+  in the window; you can give it a key.
+
+The loudspeaker is on during a conversation and is afterwards as it was. A message goes
+to the model you chose, as if you had typed it.
 
 ### About and updates {#settings-about}
 
