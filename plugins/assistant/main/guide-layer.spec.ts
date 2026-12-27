@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { guideLayer } from './guide-layer';
 
 /** The rule names only what a guide is there for (ADR-0175). */
-const ruleFor = (...ids: string[]): string => /Read the matching guide (.*?): do not/.exec(guideLayer(ids.map((id) => ({ id, when: 'x' }))))?.[1] ?? '';
+const ruleFor = (...ids: string[]): string => /Read the matching guide (.*?): the owner can/.exec(guideLayer(ids.map((id) => ({ id, when: 'x' }))))?.[1] ?? '';
 
 describe('the rule when to read a guide', () => {
   it('speaks of tags, tasks and Drey as far as their guides are there', () => {
@@ -17,7 +17,7 @@ describe('the rule when to read a guide', () => {
 
   it('says a word about tags only with their guide', () => {
     const layer = (id: string): string => guideLayer([{ id, when: 'x' }]);
-    expect(layer('tags')).toMatch(/rework one of his[\s\S]*Keep the tags that are there/);
+    expect(layer('tags')).toMatch(/rework one of his[\s\S]*The tags that are there stay as they are/);
     expect(layer('tasks')).not.toMatch(/\btags?\b/i);
   });
 });

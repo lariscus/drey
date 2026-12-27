@@ -36,7 +36,7 @@ describe('the rules for notes', () => {
   });
   it('req-973: every note turn names plain writing for all it writes, and carries the rule once', () => {
     expect(NOTE_PLAIN_WRITING_RULE.startsWith(`${PLAIN_WRITING_NAME} holds for everything you write here`)).toBe(true);
-    expect(NOTE_PLAIN_WRITING_RULE).toContain("what the note already says, the owner's own words included, stays as it is");
+    expect(NOTE_PLAIN_WRITING_RULE).toContain("what the note already says stays as it is");
     expect(OWNER_BRIEFING.endsWith(PLAIN_WRITING.text)).toBe(true);
     for (const voice of [noteVoice('off'), noteVoice('suggest'), noteVoice('comment')]) {
       expect(voice).toContain(`- ${NOTE_PLAIN_WRITING_RULE}\n- When a flow`);
@@ -58,6 +58,6 @@ describe('the rules for notes', () => {
       expect(plainWritingFindings(text), text.slice(0, 60)).toEqual([]);
     }
     // The one sentence ASK_SYSTEM shares with askToolsSystem lost its dash too; its fence example keeps the rest.
-    expect(ASK_SYSTEM).toContain('Everything else is a Question, including a short confirmation');
+    expect(ASK_SYSTEM).toContain('Everything else is a Question, also a short confirmation');
   });
 });

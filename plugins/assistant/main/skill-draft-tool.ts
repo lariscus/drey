@@ -17,13 +17,13 @@ export const USED_FOR_RULE = `Later only the name and this line are compared wit
 const SPEC: ToolSpec = {
   name: SKILL_DRAFT_TOOL,
   description:
-    'Make a new skill for the owner: a text that says once how he wants a kind of request answered, so that he need not say it again. Call it as soon as he asks for a skill, with a first draft that is usable as it is, made from what he said and what this conversation shows; do not ask first. The draft opens beside this chat and is changed there like any note.',
+    'Make a new skill for the owner: a text that says once how he wants a kind of request answered, so that he need not say it again. Call it as soon as he asks for a skill, with a first draft that is usable as it is, made from what he said and what this conversation shows. The draft opens beside this chat and is changed there like any note.',
   parameters: {
     type: 'object',
     properties: {
       name: { type: 'string', description: "One to three words in the owner's language, such as Reports." },
       used_for: { type: 'string', description: `One line in the owner's language: for which requests the skill is used. ${USED_FOR_RULE}` },
-      text: { type: 'string', description: "The instructions as Markdown in the owner's language, without the name as a heading: short sections with short points that say what to do. Only what differs from how you would answer anyway. No example content he did not give, and nothing about permissions or tools." },
+      text: { type: 'string', description: "The instructions as Markdown in the owner's language, without the name as a heading: short sections with short points that say what to do. Only what differs from how you would answer anyway, with examples he gave himself; permissions and tools stay out of it." },
     },
     required: ['name', 'used_for', 'text'],
   },
@@ -101,7 +101,7 @@ export function createSkillDraftTool(ports: SkillDraftPorts): SkillDraftTool {
       return null;
     }
     const agreed = await ports.confirm({ path, before: '', after, mode: 'create', vaultId: home.vaultId, ...(privateRead ? { reason: 'private-read' as const } : {}), ...(foreign.length > 0 ? { foreign } : {}) }, signal);
-    return agreed ? null : 'The owner declined the new skill, and nothing was written. Do not try again unless he asks.';
+    return agreed ? null : 'The owner declined the new skill, and nothing was written. Leave it there until he asks.';
   };
 
   /** The refusal while something lies in the folder of the new skill, or nobody can say so; null: it is free. */

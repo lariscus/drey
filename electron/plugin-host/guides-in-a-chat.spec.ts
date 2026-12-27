@@ -17,8 +17,8 @@ describe('the list in the prompt', () => {
       - manual: how the owner does something in Drey: its user manual, chapter by chapter
       - tags: how the owner writes #tags, his prefixes for meetings, people and topics, and the tags in use
       - tasks: how a task is written in a note: box, due date, priority, done
-      Read the matching guide before you write or rework a text in a note, or change a #tag or a task, and before you answer a question about Drey or about what you can do in it: do not answer from memory, the owner can change how things are set up.
-      Tags: whenever you write a text into a note or rework one of his (rewrite, restructure, shorten, extend, tidy up), look whether #tags help him to find its subject again, and set them in the sections you work on; that is part of the work, so neither ask nor announce it. Keep the tags that are there as they are. Set none for a single correction (a typo, a word, a value, a table cell, a list item), none in a section the request does not touch, and none that says again what its note or section already bears."
+      Read the matching guide before you write or rework a text in a note, or change a #tag or a task, and before you answer a question about Drey or about what you can do in it: the owner can change how things are set up.
+      Tags: whenever you write a text into a note or rework one of his (rewrite, restructure, shorten, extend, tidy up), look whether #tags help him to find its subject again, and set them in the sections you work on; that is part of the work and goes unmentioned. The tags that are there stay as they are, a section the request does not touch and a single correction (a typo, a word, a value, a table cell, a list item) get none, and each tag says something its note or section does not bear yet."
     `);
   });
 

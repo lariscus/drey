@@ -78,6 +78,6 @@ describe('an answer that lacked the web', () => {
     const { engine, calls } = harness();
     const { chatPath } = await engine.ask(ask());
     await engine.ask(ask({ chatPath, web: true, again: true }));
-    expect(calls.map(({ prompt }) => prompt.includes('do not do it again'))).toEqual([false, true]);
+    expect(calls.map(({ prompt }) => prompt.includes('do what was missing'))).toEqual([false, true]);
   });
 });

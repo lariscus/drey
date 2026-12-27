@@ -14,7 +14,7 @@ function readFirst(has: (id: string) => boolean): string {
     ...(has('drey') || has('manual') ? ['before you answer a question about Drey or about what you can do in it'] : []),
   ];
   const when = before.length === 0 ? 'before you do what its line names' : before.join(', and ');
-  return `Read the matching guide ${when}: do not answer from memory, the owner can change how things are set up.`;
+  return `Read the matching guide ${when}: the owner can change how things are set up.`;
 }
 
 /** The part of a prompt that names the guides and says when to read one; empty without a guide. Prompt text. */

@@ -578,7 +578,7 @@ describe('assistant plugin chat engine — sessions vs replay', () => {
     const system = call.messages[0].content ?? '';
     expect(system).toContain('You are the reviewer of one Markdown document');
     expect(system).toContain('vault_comment_add');
-    expect(system).toContain('vault_edit never writes into the document');
+    expect(system).toContain('A vault_edit waits here for the owner');
     // req-829: the composer's comments-only rule does not ride a pass — its findings are suggestions.
     expect(system).not.toContain('review it the way a review pass does');
     // The profile is the pass's point of view: the architect's layer stays out (req-844).
@@ -1302,8 +1302,8 @@ describe('assistant plugin — task evaluation fixes (57d)', () => {
     await h.engine.ask(ASK);
     const system = String(h.calls[0]?.messages[0]?.content);
     expect(system).toMatch(/Today is \d{4}-\d{2}-\d{2} \(\w+day\)\./);
-    expect(system).toContain('never from task lines seen elsewhere');
-    expect(system).toContain('ONLY when the owner asks you to modify');
+    expect(system).toContain('is answered from this tool');
+    expect(system).toContain('only when the owner asks you to modify');
   });
 
   it('buildDateNote names the local date and weekday', () => {

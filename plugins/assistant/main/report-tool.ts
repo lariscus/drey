@@ -14,7 +14,7 @@ export const FILE_REPORT_SPEC: ToolSpec = {
   name: FILE_REPORT_TOOL,
   description:
     'Hand over a finished report, overview, comparison or other piece of work the owner wants to keep. It becomes a new note: Drey asks him under your answer where it goes, with the folder and the name you give here as the suggestion. ' +
-    'It never replaces a note. Pass the whole text at once; nobody writes it a second time.',
+    'It never replaces a note. Pass the whole text at once.',
   parameters: {
     type: 'object',
     properties: {
@@ -100,7 +100,7 @@ export class ReportDesk {
     const id = at < 0 ? `${this.deps.turn}-${this.reports.length + 1}` : this.reports[at]!.id;
     const entry: ChatReportEntry = { kind: 'report', id, vault: place.vaultId, path: place.path, text, state: 'open' };
     this.reports.splice(at < 0 ? this.reports.length : at, 1, entry);
-    return 'The report is handed over. Drey asks the owner under your answer where it goes, so do not ask him and do not say that it is filed. Now answer in at most five sentences with the main findings, without repeating the text.';
+    return 'The report is handed over. Drey asks the owner under your answer where it goes, and it is filed once he answers. Now answer in at most five sentences with the main findings.';
   }
 
   private askOf(argsJson: string): Asked | string {

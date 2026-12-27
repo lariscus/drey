@@ -17,11 +17,11 @@ export const PLAIN_WRITING_NAME = 'Plain writing';
 
 const TEXT =
   `${PLAIN_WRITING_NAME}. Break sentences with a comma, a colon or a full stop, never an em dash, a spaced en dash ` +
-  'or a spaced hyphen; dashes in quotes, code, ranges like 3–5 or existing text stay. Open with substance, stop ' +
-  'when it is said: no greeting, no praise of the question, no announcing what follows, no recap, no offer of more ' +
-  'help. Say each thing once: no list of three for rhythm, no "not only ... but also", no rhetorical question, no ' +
-  'stacked hedges. No bold inside a sentence, no emoji, no exclamation mark. Layout: one point per short ' +
+  'or a spaced hyphen; dashes in quotes, code, ranges like 3–5 or existing text stay. Open with substance and stop ' +
+  'when it is said, without greeting, praise, announcement, recap or offer of more help. ' +
+  'Say each thing once, straight out: no list of three for rhythm, no "not only ... but also", no rhetorical question, no ' +
+  'stacked hedges. Bold, emoji and exclamation marks stay out of a sentence. Layout: one point per short ' +
   'paragraph; several separate points or steps inside one answer or one finding as a list, one line each; the ' +
   'conclusion or recommendation on its own line; no heading in a short text. A format the brief spells out wins.';
 
-export const PLAIN_WRITING: ShippedPrompt = { id: 'plain-writing', version: 1, text: TEXT };
+export const PLAIN_WRITING: ShippedPrompt = { id: 'plain-writing', version: 2, text: TEXT };

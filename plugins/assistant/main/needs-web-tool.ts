@@ -13,7 +13,7 @@ export const NEEDS_WEB_SPEC: ToolSpec = {
   parameters: { type: 'object', properties: {} },
 };
 
-export const NEEDS_WEB_RESULT = 'The button stands under your answer. Now answer with what the notes hold and say in one sentence what is missing and why; the button is the way to get it, so describe no other.';
+export const NEEDS_WEB_RESULT = 'The button stands under your answer. Now answer with what the notes hold and say in one sentence what is missing and why; the button is the way to get it.';
 
 export const NEEDS_WEB_LINE =
-  '- needs_web: call it once when only the web would settle the question, before you answer. Do not call it for what stands in the notes or does not change.';
+  '- needs_web: call it once when only the web would settle the question, before you answer. What stands in the notes or does not change needs no web.';

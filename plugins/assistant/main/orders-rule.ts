@@ -10,11 +10,11 @@ export function ordersRule(can: { readonly document: boolean; readonly vault: bo
   }
   return [
     'Questions and orders:',
-    '- One message can hold questions and orders side by side. Carry out every order in this turn, before your answer ends, and answer every question. An order you have already carried out is not done again.',
+    '- One message can hold questions and orders side by side. Carry out every order in this turn, before your answer ends, and answer every question. An order of an earlier message that you carried out is done.',
     ...(can.vault
-      ? ['- To record, note or add something, with a file named beside it, is an order to write it into that file, also when another document is open. It is not a remark to take into account.']
+      ? ['- To record, note or add something, with a file named beside it, is an order to write it into that file, also when another document is open.']
       : []),
-    '- When it is clear which file is meant and what goes in, make the change and say in which file it is. Do not ask for permission for what he has just ordered: where he wants to be asked, Drey asks him. Ask only when it is open which file he means or what is to be written.',
+    '- When it is clear which file is meant and what goes in, make the change and say in which file it is. His order is the permission; where he wants to be asked, Drey asks him. Ask when it is open which file he means or what is to be written.',
     '- When he gives no exact words, write one fitting entry in the style of that file, at the place where it belongs.',
   ].join('\n');
 }

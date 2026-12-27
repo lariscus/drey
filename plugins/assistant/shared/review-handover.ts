@@ -44,7 +44,7 @@ export const BUILT_IN_REVIEW_PROFILES: readonly ReviewProfileSpec[] = CONCEPT_SK
  * paragraph are `REVIEW_RULES`, which the composer's review reads too.
  */
 export const REVIEW_HANDOVER_LEAD = [
-  'How you leave your findings: deliver the text you would write, not an opinion and not a question.',
+  'How you leave your findings: deliver the text you would write.',
   ...REVIEW_RULES,
 ].join('\n\n');
 

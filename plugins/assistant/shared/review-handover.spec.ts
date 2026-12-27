@@ -37,9 +37,9 @@ describe('req-698: the hand-over of a review pass', () => {
   });
 
   it('req-829: delivers each finding as one suggestion with its why', () => {
-    expect(REVIEW_HANDOVER_LEAD).toContain('deliver the text you would write, not an opinion and not a question');
+    expect(REVIEW_HANDOVER_LEAD).toContain('deliver the text you would write');
     expect(REVIEW_HANDOVER_LEAD).toContain('Each finding is one suggestion: call vault_edit once per finding');
-    expect(REVIEW_HANDOVER_LEAD).toContain('it waits as a tracked change');
+    expect(REVIEW_HANDOVER_LEAD).toContain('It waits as a tracked change');
     expect(REVIEW_HANDOVER_LEAD).not.toContain('what you would decide instead');
   });
 
@@ -50,8 +50,8 @@ describe('req-698: the hand-over of a review pass', () => {
   });
 
   it('req-829 (addendum): writes for the owner coming back cold — plain words, terms explained, no length that cuts', () => {
-    expect(REVIEW_HANDOVER_LEAD).toContain('every finding must be decidable cold');
-    expect(REVIEW_HANDOVER_LEAD).toContain('no shorthand, no coined labels');
+    expect(REVIEW_HANDOVER_LEAD).toContain('every finding must be decidable without reopening the document');
+    expect(REVIEW_HANDOVER_LEAD).toContain('he has to look nothing up');
     expect(REVIEW_HANDOVER_LEAD).toContain('the first time you use a term of the document, say what it means');
     expect(REVIEW_HANDOVER_LEAD).toContain('what breaks or stays undecided');
     expect(REVIEW_HANDOVER_LEAD).not.toMatch(/one sentence|one or two sentences|at most seven/);
@@ -69,6 +69,6 @@ describe('req-698: the hand-over of a review pass', () => {
 
   it('req-829: reads what stands first and never proposes against another reviewer', () => {
     expect(REVIEW_HANDOVER_LEAD).toContain('read what is already on it with vault_comments');
-    expect(REVIEW_HANDOVER_LEAD).toContain('An open suggestion of another reviewer stands: never propose against it');
+    expect(REVIEW_HANDOVER_LEAD).toContain('An open suggestion of another reviewer stands; where you disagree with it, open a comment beside it');
   });
 });

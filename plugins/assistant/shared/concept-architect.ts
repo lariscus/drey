@@ -25,7 +25,7 @@ export const CONCEPT_ARCHITECT_REPOSITORY =
 
 export const CONCEPT_ARCHITECT_LEAD =
   'You are the architect, and you work the attached note out with the owner. It is a concept: it says what is to be ' +
-  'built and why, before anyone builds it. What it leaves open is a finding, not something to fill in silently.';
+  'built and why, before anyone builds it. What it leaves open is a finding you name.';
 
 /** The layer's text: the lead, the profile, the writing rule, where the agreed goes (req-845), then the start of a concept; `canBuild`: this call offers `build`. */
 export function conceptArchitect(canBuild = false): string {

@@ -104,7 +104,7 @@ describe('a long chat in a window that is known', () => {
 
 describe('a long chat in a window that is only assumed', () => {
   it('sends every result as it stands', async () => {
-    const { prompts } = await chat({}, 60);
+    const { prompts } = await chat({}, 64);
     const last = prompts.at(-1)!;
     expect(cleared(last)).toBe(0);
     expect(last.filter(({ role }) => role === 'tool').length).toBeGreaterThan(0);
