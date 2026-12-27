@@ -21,6 +21,8 @@ export class OpenDocsBridge {
   private seq = 0;
   /** A question about buffers is answered from memory at once. */
   private static readonly ASK_TIMEOUT_MS = 5_000;
+  /** A drawing's editor draws its picture before it is saved. */
+  private static readonly SETTLE_TIMEOUT_MS = 15_000;
   /** Applying may save, and a save may stop at the conflict dialog. */
   private static readonly APPLY_TIMEOUT_MS = 120_000;
 
@@ -88,6 +90,15 @@ export class OpenDocsBridge {
   /** Exchanges links in the open tab of `path`, in the text it holds now; false when no tab took it, null without an answer. */
   async relink(vaultId: string, path: string, replacements: LinkReplacement[]): Promise<boolean | null> {
     return (await this.ask({ kind: 'relink', vaultId, path, replacements }, OpenDocsBridge.ASK_TIMEOUT_MS)).applied ?? null;
+  }
+
+  /** Tabs that save by themselves write what waits of `path`. False also without an answer: then nobody knows. */
+  async settle(vaultId: string, path: string): Promise<boolean> {
+    const wc = this.getMainWindow()?.webContents;
+    if (!wc || wc.isDestroyed()) {
+      return true;
+    }
+    return (await this.ask({ kind: 'settle', vaultId, path }, OpenDocsBridge.SETTLE_TIMEOUT_MS)).settled === true;
   }
 
   /** A file was moved on disk: its tab follows. */

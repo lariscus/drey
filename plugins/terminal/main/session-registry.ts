@@ -1,6 +1,8 @@
 interface SessionRecord {
   readonly ownerId: number;
   readonly profileId: string;
+  /** Where it started. */
+  readonly folder: string | undefined;
   /** The shell's process; null until the host started it. */
   pid: number | null;
   seq: number;
@@ -15,8 +17,12 @@ export class SessionRegistry {
   private readonly sessions = new Map<string, SessionRecord>();
   private readonly pages = new Map<number, number>();
 
-  add(sessionId: string, ownerId: number, profileId: string): void {
-    this.sessions.set(sessionId, { ownerId, profileId, pid: null, seq: 0 });
+  add(sessionId: string, ownerId: number, profileId: string, folder?: string): void {
+    this.sessions.set(sessionId, { ownerId, profileId, folder, pid: null, seq: 0 });
+  }
+
+  folderOf(sessionId: string): string | undefined {
+    return this.sessions.get(sessionId)?.folder;
   }
 
   started(sessionId: string, pid: number): void {

@@ -473,7 +473,7 @@ export const livePreviewTheme = EditorView.theme(
     ".lp-width[aria-pressed='true']": {
       color: 'var(--toggle-on)',
     },
-    ".lp-width[aria-disabled='true']": {
+    ".lp-width[aria-disabled='true'], .lp-mermaid-action[aria-disabled='true']": {
       color: 'var(--text-4)',
       background: 'var(--hover-bg)',
       cursor: 'default',

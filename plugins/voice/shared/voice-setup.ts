@@ -40,6 +40,28 @@ export interface LanguageState {
 export interface VoiceChoice {
   readonly id: string;
   readonly label: string;
+  /** It speaks both languages. */
+  readonly both?: true;
+}
+
+/** What is known of the graphics card before the voice for both languages is there. Memory in bytes. */
+export type CardCheck = { readonly kind: 'fits' | 'none' | 'unknown' } | { readonly kind: 'small'; readonly card: string; readonly memory: number };
+
+/** Why the voice for both languages, though it is there, reads nothing. */
+export type BothFault =
+  | { readonly kind: 'blocked' | 'exchanged' | 'no_card' }
+  /** `factor`: the seconds it needs for one second of speech. */
+  | { readonly kind: 'slow'; readonly card: string; readonly factor: number };
+
+export interface BothSetup {
+  readonly state: 'none' | 'installed';
+  readonly fault: BothFault | null;
+  /** Before it is there. */
+  readonly check: CardCheck;
+  /** The graphics card it runs on, once it was measured. */
+  readonly card: string | null;
+  /** Bytes on the disk, and about as many to download. */
+  readonly takes: number;
 }
 
 export interface LanguageSetup extends LanguageState {
@@ -63,6 +85,8 @@ export interface VoiceSetup {
   /** One of `SPEEDS`. */
   readonly speed: number;
   readonly listening: ListeningSetup;
+  /** The voice for both languages; null while Drey has none to offer. */
+  readonly both: BothSetup | null;
   /** null = ready to speak. */
   readonly fault: VoiceFault | null;
 }

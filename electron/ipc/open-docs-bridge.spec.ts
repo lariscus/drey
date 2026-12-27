@@ -32,6 +32,15 @@ describe('OpenDocsBridge.relink', () => {
   });
 });
 
+describe('OpenDocsBridge.settle', () => {
+  it('takes silence for work that may be unsaved; only without a window nothing can be', async () => {
+    expect(await bridge({ settled: true }).settle('v1', 'a.drawio')).toBe(true);
+    expect(await bridge({ settled: false }).settle('v1', 'a.drawio')).toBe(false);
+    expect(await bridge({}).settle('v1', 'a.drawio')).toBe(false);
+    expect(await bridge(null).settle('v1', 'a.drawio')).toBe(true);
+  });
+});
+
 describe('OpenDocsBridge.unsaved', () => {
   it('names vault files by vault, files from elsewhere without one', async () => {
     const reply = { buffers: [{ vaultId: 'v1', path: 'a.md', content: 'x', dirty: true }], external: ['C:/repo/b.md'] };

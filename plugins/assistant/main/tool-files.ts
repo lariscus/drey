@@ -95,6 +95,9 @@ const wrote = (said: RegExp): Finder => ({ answer, vault }) => {
   return path === undefined ? [] : [{ path, ...vault }];
 };
 
+/** A new drawing: its text comes from the note it was made for, and lies in the file the answer names. */
+const made: Finder = (call) => [{ path: textArg(call.args, 'note'), ...call.vault }, ...wrote(/^Created (.+?)\. This line shows it in /)(call)];
+
 const search: Finder = ({ answer, vault }) => (EMPTY.test(answer) || answer.startsWith('No ') ? [] : searched(headLines(answer), vault));
 
 /** The lines of a listing that name nothing, or a closed folder, which every reader may hear of. */
@@ -153,6 +156,9 @@ export const FINDERS: ReadonlyMap<string, Finder> = new Map<string, Finder>([
   ['vault_look', reads],
   ['vault_comments', reads],
   ...['vault_comment_reply', 'vault_comment_resolve', 'vault_comment_add', 'vault_edit', 'vault_propose', 'vault_write', 'vault_insert_picture'].map((name): [string, Finder] => [name, changes]),
+  ['vault_drawing', reads],
+  ['vault_drawing_change', changes],
+  ['vault_drawing_create', made],
   ['vault_list', list],
   ['vault_search', search],
   ['vault_move', names('from', 'to')],

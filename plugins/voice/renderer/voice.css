@@ -51,6 +51,16 @@
   background: var(--text-4);
 }
 
+/* A line for each program and its model. */
+.voice-credit-lines {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.voice-credits[hidden] {
+  display: none;
+}
+
 .voice-credits {
   line-height: 20px;
   color: var(--text-4);

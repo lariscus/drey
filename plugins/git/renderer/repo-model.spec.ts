@@ -267,6 +267,11 @@ describe('branchOptions', () => {
     expect(branchOptions(branches, 'MAIN', 'switch')).toEqual([branches[0], branches[2], { create: 'MAIN' }]);
   });
 
+  it('finds a branch accents aside', () => {
+    const menu: GitBranch = { name: 'feature/Übersicht', remote: false, current: false };
+    expect(branchOptions([...branches, menu], 'ubersicht', 'merge')).toEqual([menu]);
+  });
+
   it('offers to create a typed name no branch has', () => {
     expect(branchOptions(branches, 'feature/new', 'switch')).toEqual([{ create: 'feature/new' }]);
     expect(branchOptions(branches, 'feature/docs', 'switch')).toEqual([branches[1]]);

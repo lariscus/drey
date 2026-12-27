@@ -198,14 +198,14 @@ describe('a change and its places (req-654, req-830)', () => {
     }
   });
 
-  it('a diagram whose change record cannot be written is still a written diagram, and the answer says what is missing', async () => {
+  it('a diagram whose version before cannot be kept is not written', async () => {
     const { tools, files, vault } = harness({ withSidecar: false });
     files['flow.drawio'] = '<mxfile>a</mxfile>';
     vault.changeReviewSidecar = () => Promise.reject(new Error('EPERM'));
     const result = await tools.call('vault_write', { path: 'flow.drawio', mode: 'overwrite', content: '<mxfile>b</mxfile>' }, TRACKED());
-    expect(result.isError).not.toBe(true);
-    expect(textOf(result)).toContain('change record could not be kept');
-    expect(files['flow.drawio']).toBe('<mxfile>b</mxfile>');
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('nothing was written');
+    expect(files['flow.drawio']).toBe('<mxfile>a</mxfile>');
   });
 });
 

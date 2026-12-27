@@ -90,6 +90,7 @@ import { buildNotePrompt, historyTurnsOf } from './note-prompt';
 import { TurnClock } from './turn-clock';
 import { buildAskUserMessage, openCommentsBlock } from './ask-prompts';
 import { CARRIED, documentNamed, namingOf, readInTrace, VAULT_LOOK_TOOL, VAULT_READ_TOOL, withoutUnread, type Naming } from './naming';
+import { drawingFormat } from '../../../shared/drawing/drawing-file';
 import { sectionChangesBlock } from '../../../shared/markdown/section-changes';
 import type { SeenDocument } from './document-seen-store';
 import { defaultEffort, type EffortOccasion } from '../shared/effort.js';
@@ -142,7 +143,7 @@ export type ChatFn = (
     /** SDK 1.252: the model may look at pictures of the vault. */
     vaultToolsPictures?: true;
     /** One change a vault tool of this call made. */
-    onVaultChange?: (change: { vaultId: string; path: string; before: string; after: string; step?: string }) => void;
+    onVaultChange?: (change: { vaultId: string; path: string; before: string; after: string; step?: string; record?: string; places?: number }) => void;
     /** web_search, web_fetch + the user's MCP servers (SDK 1.15, ADR-0063). */
     externalTools?: boolean;
     /** ADR-0177: a page may open in a tab for this chat (SDK 1.246). */
@@ -453,13 +454,13 @@ const VAULT_COMMENTS_TOOL = 'vault_comments';
  * answered in a comment thread: she answers there and changes the text as tracked changes, she opens no
  * new review. Decided here, not by a prompt paragraph asking her to behave.
  */
-const REPLY_EXCLUDED_TOOLS: readonly string[] = ['vault_comment_add'];
+const REPLY_EXCLUDED_TOOLS: readonly string[] = ['vault_comment_add', 'vault_drawing_change', 'vault_drawing_create'];
 /**
  * req-698 (D11), req-829: what a review pass leaves out. It reads the document, proposes changes with
  * `vault_edit` — which a pass signed by a profile runs as suggestions only (the base refuses any other write) —
  * and opens comment threads; no whole-file write, no move or delete, no answer in or resolve of another thread.
  */
-const REVIEW_EXCLUDED_TOOLS: readonly string[] = ['vault_write', 'vault_move', 'vault_delete', 'vault_comment_reply', 'vault_comment_resolve'];
+const REVIEW_EXCLUDED_TOOLS: readonly string[] = ['vault_write', 'vault_move', 'vault_delete', 'vault_comment_reply', 'vault_comment_resolve', 'vault_drawing_change', 'vault_drawing_create'];
 
 /**
  * Whether the attached note can be changed with the vault tools: a note
@@ -887,7 +888,8 @@ export class ChatEngine {
     const seen = seenVaultId !== null ? await this.ports.seenDocuments?.read(seenVaultId, chatPath).catch(() => null) ?? null : null;
     // A chat cut back since no longer holds the turn that saw it: nothing to compare with.
     const seenHere = seen !== null && seen.turns !== undefined && seen.turns > view.turns.length ? null : seen;
-    const changes = note !== null && seenHere !== null && seenHere.path === note.path ? sectionChangesBlock(note.path, seenHere.text, note.body) : null;
+    const isDrawing = note !== null && drawingFormat(note.path) !== null;
+    const changes = note !== null && !isDrawing && seenHere !== null && seenHere.path === note.path ? sectionChangesBlock(note.path, seenHere.text, note.body) : null;
     // The user message (req-349).
     // req-810: what she asked on cards last time and what he answered from them rides this call's message — never the history,
     // which holds the questions in her turn and the answers in his.
@@ -1281,9 +1283,9 @@ ${openCommentsBlock(noteFile.path, openComments)}`
       // ADR-0176: an errand writes at its place or not at all; a document in the answer is no proposal.
       // req-698, req-829: a review pass leaves suggestions and comments; its words are the overview of its findings, never a proposal.
       outcome = { kind: 'answer', text: proseOutsideFences(result.text) || result.text.trim() };
-    } else if (noteChanges().length > 0) {
+    } else if (noteChanges().length > 0 || isDrawing) {
       // The note was changed through the tools: whatever the reply fences
-      // is no proposal against a text that is already gone.
+      // is no proposal against a text that is already gone. Nor against a drawing, whose text no model writes (ADR-0184).
       outcome = { kind: 'answer', text: proseOutsideFences(result.text) || result.text.trim() };
     } else {
       // A change arrives as a `document` fence; a question (and
@@ -1464,8 +1466,8 @@ ${openCommentsBlock(noteFile.path, openComments)}`
         ['manifest', () => writeManifest(endedAt, calledToolsOf(result.toolTrace), result.usage)],
         // A turn whose tools changed the note persists the document as it stands afterwards as the turn's `edit`
         // entry (applied: true) — the next replay then shows the model its own result, as a confirmed proposal. A change
-        // kept as a step needs none: the calls say what it did, and the text before is with the step.
-        ['edit-outcome', () => (note !== null && lastChange !== undefined && lastChange.step === undefined ? this.store.appendEditOutcome(chatPath, { path: note.path, applied: true, after: lastChange.after }) : undefined)],
+        // kept as a step or a record needs none: the calls say what it did, and the text before is with it.
+        ['edit-outcome', () => (note !== null && lastChange !== undefined && lastChange.step === undefined && lastChange.record === undefined ? this.store.appendEditOutcome(chatPath, { path: note.path, applied: true, after: lastChange.after }) : undefined)],
         // req-674: what this turn saw of the document — the text sent, or what her own direct writes made
         // of it (a proposal waits and is not in the text).
         ['seen-document', () => (note !== null && seenVaultId !== null && documentSeen ? this.ports.seenDocuments?.write(seenVaultId, chatPath, { path: note.path, text: lastChange?.after ?? note.body, turns: userTurnIndex + 2 }) : undefined)],

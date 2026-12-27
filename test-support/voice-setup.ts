@@ -30,6 +30,7 @@ export function voiceSetup(languages: Partial<Record<SpokenLanguage, LanguageSet
     takes: { de: FILES, en: FILES, program: 22_080_000 },
     speed: 1,
     listening: { ...MISSING, language: 'auto', pause: 2 },
+    both: null,
     fault: Object.values(all).some(({ voice }) => voice !== null) ? null : 'no_voice',
     ...over,
   };

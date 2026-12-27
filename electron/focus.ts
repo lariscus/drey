@@ -15,7 +15,7 @@ const APART = [CAPTURE_HOST, DESK_HOST].map((host) => `app://${host}/`);
  * when focus never left.
  */
 export function refocusRenderer(win?: BrowserWindow | null): void {
-  const target = win ?? BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && !APART.some((own) => w.webContents.getURL().startsWith(own)));
+  const target = win ?? BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && (w.isVisible() || w.isMinimized()) && !APART.some((own) => w.webContents.getURL().startsWith(own)));
   if (!target) {
     return;
   }

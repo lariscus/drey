@@ -4,6 +4,7 @@ import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import { SLASH_SECTION_TEMPLATES } from '../../../shared/slash-sections.js';
 import type { TemplateEntry, TemplateLibrary } from './library.js';
 import { inFrontmatterWhileTyping as inFrontmatter } from '../../../shared/frontmatter-end';
+import { foldText } from '../../../shared/section-search/fold.js';
 
 export { inFrontmatter };
 
@@ -90,7 +91,7 @@ export function slashTemplateOptions(
   }
   return {
     browse: 'templates'.startsWith(query),
-    matches: templates.filter((entry) => entry.name.toLowerCase().startsWith(query)),
+    matches: templates.filter((entry) => foldText(entry.name).startsWith(foldText(query))),
   };
 }
 
@@ -129,7 +130,7 @@ export function templateSlashExtension(
   };
 
   const source = (context: CompletionContext): CompletionResult | null => {
-    const token = context.matchBefore(/\/[\w-]*/);
+    const token = context.matchBefore(/\/[\p{L}\p{N}_-]*/u);
     if (!token) {
       return null;
     }

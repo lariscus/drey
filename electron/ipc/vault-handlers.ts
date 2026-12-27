@@ -204,10 +204,10 @@ export function registerVaultHandlers({
       relativePath: string,
       bytes: Uint8Array,
       vaultId?: string,
-      opts?: { announce?: boolean },
+      opts?: { announce?: boolean; replaces?: Uint8Array },
     ): Promise<number> => {
       const resolvedVaultId = vaultManager.resolveVaultId(vaultId);
-      const modifiedMs = await vaultManager.writeBinaryFile(relativePath, bytes, resolvedVaultId);
+      const modifiedMs = await vaultManager.writeBinaryFile(relativePath, bytes, resolvedVaultId, opts?.replaces === undefined ? {} : { replaces: opts.replaces });
       if (opts?.announce === true) {
         announceVaultChange({
           vaultId: resolvedVaultId,

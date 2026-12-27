@@ -546,7 +546,7 @@ describe('assistant plugin chat engine — sessions vs replay', () => {
     const h = chatHarness();
     await h.engine.ask({ ...ASK, question: 'Comments sent: 1 thread', reply: 'The owner left comments on this note and sends them to you now.' });
     const call = h.calls[0];
-    expect(call.opts).toMatchObject({ vaultTools: true, vaultToolsExclude: ['vault_comment_add'] });
+    expect(call.opts).toMatchObject({ vaultTools: true, vaultToolsExclude: ['vault_comment_add', 'vault_drawing_change', 'vault_drawing_create'] });
     // Nothing is written into the note for it (ADR-0174): only a question of his writes.
     expect(call.opts).not.toHaveProperty('vaultToolsChanges');
     const system = call.messages[0].content ?? '';
@@ -572,7 +572,7 @@ describe('assistant plugin chat engine — sessions vs replay', () => {
     const call = h.calls[0];
     expect(call.opts).toMatchObject({
       vaultTools: true,
-      vaultToolsExclude: ['vault_write', 'vault_move', 'vault_delete', 'vault_comment_reply', 'vault_comment_resolve'],
+      vaultToolsExclude: ['vault_write', 'vault_move', 'vault_delete', 'vault_comment_reply', 'vault_comment_resolve', 'vault_drawing_change', 'vault_drawing_create'],
       vaultToolsAuthor: 'Architecture review',
     });
     expect(call.opts).not.toHaveProperty('vaultToolsChanges');
@@ -720,6 +720,13 @@ describe('assistant plugin chat engine — edit proposals', () => {
     const user = h.calls[0].messages[1];
     expect(user.content).toContain('DOCUMENT (a.md):');
     expect(String(user.content).match(/FILE \(/g)).toHaveLength(MAX_EXTRA_FILES);
+  });
+
+  it('a drawing is only named, and a rewrite of its text is no proposal (ADR-0184)', async () => {
+    const h = chatHarness(() => ({ text: 'Here it is.\n````document\n<mxfile/>\n````' }));
+    const { outcome } = await h.engine.ask({ ...ASK, note: { path: 'heating.drawio', body: '<mxfile>secret-cell</mxfile>', vaultId: 'v1' } });
+    expect(outcome).toEqual({ kind: 'answer', text: 'Here it is.' });
+    expect(JSON.stringify(h.calls.map((call) => call.messages))).not.toContain('secret-cell');
   });
 
   it('note chip off uses the answer-only prompt and ignores a document fence', async () => {

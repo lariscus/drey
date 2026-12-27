@@ -146,6 +146,8 @@ export type {
   ProgramMessage,
 } from '../comment-documents';
 
+export type { DrawingEngine, DrawingsApi, MadeDrawing } from './drawings';
+
 export type {
   DocumentRoute,
   DocumentRouteSaveResult,

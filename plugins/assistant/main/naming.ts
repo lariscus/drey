@@ -5,6 +5,7 @@
  * document of a review pass, whose order is about all of it. Decided per call, for a model may turn out to take no tools.
  */
 import { readableByName, readablePath, ridesAlong, type RefusedAttachment } from '../../../shared/conversation';
+import { drawingFormat } from '../../../shared/drawing/drawing-file';
 import { isPdfPath } from '../../../shared/pdf-text';
 import type { LlmChatResult, ToolSpec } from '../../../shared/llm';
 import type { AskFile, AskRequest } from '../shared/ask';
@@ -59,9 +60,9 @@ export function withoutUnread<R extends Pick<AskRequest, 'extraFiles'>>(request:
   };
 }
 
-/** Whether a call that offers `vault_read` names the open document: a note of a vault, too long to ride along. */
+/** Whether a call that offers `vault_read` names the open document: a note of a vault, too long to ride along, or a drawing. */
 export function documentNamed(note: AskFile, inVault: boolean): boolean {
-  return inVault && readableByName(note.path) && ridesAlong([note.body], [note.path])[0] === false;
+  return inVault && readableByName(note.path) && (drawingFormat(note.path) !== null || ridesAlong([note.body], [note.path])[0] === false);
 }
 
 /** Whether the model read the file in this turn: a `vault_read` of its path that was answered with text. */

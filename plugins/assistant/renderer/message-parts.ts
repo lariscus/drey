@@ -38,6 +38,11 @@ export class MessageParts {
     return this.activePath;
   }
 
+  /** The vault of the active note; null: none, or a tab of no vault. */
+  noteVault(): string | null {
+    return this.activePath === null ? null : (this.noteDoc(this.activePath)?.vaultId ?? null);
+  }
+
   /** Whether the open note itself rides along (default on); not the file of a skill the message carries: its text goes along already. */
   noteIncluded(): boolean {
     return this.activePath !== null && !this.excluded.has(this.activePath) && !this.skills.all().some(({ vaultId, path }) => path === this.activePath && (this.noteDoc(path)?.vaultId ?? vaultId) === vaultId);

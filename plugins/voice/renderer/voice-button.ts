@@ -2,6 +2,7 @@
 /** The one button of the voice, in the composer's tool row: a loudspeaker crossed out or on, stop, or what is missing. */
 import type { ConversationStrip, DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import { LANGUAGES, type VoiceSetup } from '../shared/voice-setup.js';
+import type { Awaited } from './awaited.js';
 import { percentOf } from './language-line.js';
 import type { Voice } from './voice.js';
 
@@ -20,7 +21,7 @@ function missing({ i18n }: Pick<DreyPluginApi, 'i18n'>, setup: VoiceSetup): stri
   return loading === undefined ? i18n.t('voice.button.missing', { reason: i18n.t(`voice.fault.${setup.fault!}`) }) : i18n.t('voice.button.loading', { percent: percentOf(loading) });
 }
 
-export function voiceButton(api: Pick<DreyPluginApi, 'i18n' | 'ui' | 'commands'>, voice: Voice): ConversationStrip {
+export function voiceButton(api: Pick<DreyPluginApi, 'i18n' | 'ui' | 'commands'>, voice: Voice, awaited: Pick<Awaited, 'hear'>): ConversationStrip {
   return (host, screen) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -43,7 +44,10 @@ export function voiceButton(api: Pick<DreyPluginApi, 'i18n' | 'ui' | 'commands'>
     };
     button.addEventListener('click', () => (voice.setup?.fault != null ? openVoiceSettings(api) : voice.press()));
     host.append(button);
-    const hear = (): void => voice.hear(screen, screen.answer());
+    const hear = (): void => {
+      awaited.hear(screen);
+      voice.hear(screen, screen.answer());
+    };
     const offs = [voice.subscribe(draw), screen.onChange(hear)];
     hear();
     draw();

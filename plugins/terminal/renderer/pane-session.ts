@@ -3,6 +3,7 @@ import type { DreyPluginApi, TerminalAppearance, TerminalHandle, Unsubscribe } f
 import { isSpawnFailure, type AdoptResult, type BusyResult, type SpawnFailure, type SpawnResult } from '../shared/protocol';
 import { ClipboardAsk } from './clipboard-ask';
 import { failureTextKey, invokeFailure, type PaneFailure } from './failure-reason';
+import { fileLink } from './file-link';
 import { FindBar } from './find-bar';
 import { mayPaste } from './paste-ask';
 import type { PaneState } from './tab-model';
@@ -20,6 +21,8 @@ export interface PaneSessionEvents {
   visible(): boolean;
   /** Where *New terminal* starts: a pane whose folder main refuses starts there instead, once (D-181). */
   startFolder?(): Promise<string | null>;
+  /** A file is about to open from the output: a maximized panel would hide it. */
+  opening?(): void;
 }
 
 /**
@@ -47,6 +50,8 @@ export class PaneSession {
   private findBar: FindBar | null = null;
   private terminal: TerminalHandle | null = null;
   private sessionId: string | null = null;
+  /** Where the shell started, as main says. A program that changes folder later tells nobody. */
+  private folder: string | null = null;
   private unroute: (() => void) | null = null;
   private readonly offs: Unsubscribe[] = [];
   private busyTimer: ReturnType<typeof setInterval> | null = null;
@@ -97,6 +102,7 @@ export class PaneSession {
           return allowed;
         },
         onClipboardWrite: (text) => this.clipboard.allows(text),
+        onFileLink: (link) => fileLink(this.api, link, this.folder ?? this.pane.cwd, () => this.events.opening?.()),
       });
     } catch (error) {
       // The terminal itself could not be built (its chunk did not load): the pane says so, Restart tries again.
@@ -288,6 +294,7 @@ export class PaneSession {
       terminal.setConpty(result.conptyBuild);
     }
     this.sessionId = result.sessionId;
+    this.folder = result.cwd ?? null;
     // Once all that stood before is drawn: what an ended shell or old output wrote must not reach the clipboard.
     terminal.write('', () => {
       if (this.sessionId === result.sessionId) {

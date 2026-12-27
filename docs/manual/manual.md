@@ -677,7 +677,8 @@ In the row below the field you choose:
 - **Replace**, the last icon.
 
 Accents make no difference: `cafe` also finds *Café*. Only a regular expression
-tells them apart.
+tells them apart. The quick switcher, the filter fields, the lists that open
+while you type and the search in a terminal compare the same way.
 
 `⋯` in the header has *Include chats*, to find conversations with the Assistant
 too, and *Export results to a note*.
@@ -1480,9 +1481,25 @@ The draw.io editor is part of Drey and works without a network.
   editor reaches no server: insert it as a file instead. Drey warns when you open
   such a diagram, since the picture saved after a change is without it.
 
+**From Mermaid to draw.io.** Point at a [Mermaid](#mermaid) drawing in a note
+and press *Edit as draw.io drawing*. Drey makes a draw.io file from it in the
+folder `attachments`, puts it in the same place and opens it, so that you can
+move each box and arrow. *Undo* in the note brings the Mermaid text back. What
+you changed in draw.io cannot be turned into Mermaid again. The button is grey
+when the text has a mistake or the note cannot be changed; its tooltip says why.
+
+**The Assistant and drawings.** Ask for a drawing "as draw.io" and the Assistant
+makes the file at once. The drawing in front goes with your message, as a note
+does (one in a `.png` does not: name it). In it the Assistant can rename, add,
+connect and remove boxes and arrows. Everything else stays where you put it. It
+cannot move boxes or change colors and shapes. The change is shown above the
+drawing: new and changed parts are green, removed ones pale red. *Before* shows
+the drawing as it was, the tick keeps the change, the cross brings the old
+drawing back.
+
 ![The draw.io editor tab](img/tab-drawio.png)
 
-### Mermaid
+### Mermaid {#mermaid}
 
 A code block with the language `mermaid` is drawn in the note. Nothing needs to
 be installed.
@@ -1727,6 +1744,9 @@ plugins* and restart Drey.
   and the previous match, `Escape` closes the bar.
 - `Ctrl` and a click open a web address, or a link a program made. Hold the
   pointer over such a link to see where it leads.
+- `Ctrl` and a click on a file with its line, such as `src/app.ts:12`, open it
+  in Drey at that line. The file has to lie in the workspace. A relative path is
+  read from the folder the terminal started in.
 - *Open in terminal* in the menu of a folder or file in Files opens a terminal in
   that folder. *Open in system terminal* starts the one of your system.
 - *Maximize panel* gives the terminal the whole middle of the window.

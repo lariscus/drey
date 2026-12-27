@@ -22,6 +22,8 @@ export interface WriteContext {
   mayTravel: TravelTest;
   rule: VaultWriteRule;
   origin: NonNullable<VaultCallOptions['origin']>;
+  /** Who signs what this call writes beside a file. */
+  author: string;
   onChange?: VaultCallOptions['onChange'];
   /** The call's cancellation signal: the user-dialog waits race against it. */
   signal?: AbortSignal;
@@ -33,6 +35,8 @@ export interface WriteContext {
   steps?: StepSession;
   /** `vault_propose`: a file that cannot carry a proposal is not written instead. */
   onlyProposes?: true;
+  /** What the owner reads when he is asked, in place of a text nobody can read (a drawing's file). */
+  shown?: { readonly before: string; readonly after: string; /** How many places of a drawing it changes. */ readonly places?: number };
   /** The texts this request gave its model. */
   given?: GivenTexts;
   /** The owner saw this very change and pressed for it (ADR-0190): text from others and the write rule ask no second time. */

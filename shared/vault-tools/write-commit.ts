@@ -4,12 +4,13 @@
  */
 import { canCarryReview, reviewSidecarPathFor } from '../review';
 import { currentText, type CurrentText } from './current-text';
+import { keepRecord, recordsChange, type KeptRecord } from './diagram-record';
 import { nobodyToAsk } from './foreign';
 import { withoutRemotePictures } from './picture-line';
 import type { ScopedVault } from './scope';
 import { fail, NO_VAULT, refuse, type McpToolResult, type VaultWriteRule } from './types';
+import { suggestChange, suggests } from './suggest';
 import { ruleFor } from './write-rule';
-import { recordChange, recordsChange, suggestChange, suggests } from './suggest';
 import { noteLeft, ownNote, stepFor, type StepFor } from './steps';
 import { raceSignal, refuseSidecar, WRITES_OFF, type WriteContext } from './write-context';
 import { writeText, type WrittenText } from './write-text';
@@ -27,6 +28,7 @@ async function confirmChange(
   const approved = await raceSignal(
     ctx.deps.confirmWrite({
       ...change,
+      ...(ctx.shown === undefined ? {} : { before: ctx.shown.before, after: ctx.shown.after }),
       vaultId: vault.id,
       vaultName: vault.name,
       ...(ctx.origin === 'assistant' ? { origin: 'assistant' as const } : {}),
@@ -86,7 +88,7 @@ async function routeOf(ctx: WriteContext, vault: ScopedVault, path: string, chan
   }
   // req-654: a diagram is written live with a change record: the record is the owner's way back, not a dialog. With
   // writing off he is asked all the same: `commit` sees to it.
-  const recorded = file !== null && rule !== 'live' && recordsChange(ctx, vault, path, true);
+  const recorded = file !== null && rule !== 'live' && recordsChange(vault, path, true);
   const sidecar = recorded ? await refuseSidecar(ctx, vault, path) : null;
   if (sidecar !== null) {
     return sidecar;
@@ -140,21 +142,39 @@ interface Writing {
   readonly after: string;
   readonly live: boolean;
   readonly step: StepFor | null;
+  /** A diagram: the version before goes into its change record. */
+  readonly recorded: boolean;
 }
 
-/** What {@link apply} answers: the note to add to the tool's result, and the step the change is kept in. */
+/** What {@link apply} answers: the note to add to the tool's result, and the step or the record the change is kept in. */
 interface Applied {
   readonly note: string;
   readonly step?: string;
+  readonly record?: string;
+}
+
+/** The text before, kept in a step. */
+interface KeptStep {
+  readonly stepId: string;
+  drop(): Promise<void>;
+}
+
+/** The text before, wherever it is kept; null: nowhere. */
+async function keepBefore(ctx: WriteContext, vault: ScopedVault, writing: Writing): Promise<KeptStep | KeptRecord | McpToolResult | null> {
+  const { path, file, after, step } = writing;
+  if (writing.recorded) {
+    return keepRecord(ctx, vault, { path, before: file?.text ?? '', after });
+  }
+  return step === null ? null : keepStep(ctx, vault, writing, step);
 }
 
 /** Keeps the text before, then writes the change through its open tab or the vault manager. */
 async function apply(ctx: WriteContext, vault: ScopedVault, writing: Writing): Promise<McpToolResult | Applied> {
-  const { path, file, after, live, step } = writing;
+  const { path, file, after, live } = writing;
   const at = { vaultId: vault.id, path };
-  const recorded = step === null ? null : await keepStep(ctx, vault, writing, step);
-  if (recorded !== null && 'content' in recorded) {
-    return recorded;
+  const kept = await keepBefore(ctx, vault, writing);
+  if (kept !== null && 'content' in kept) {
+    return kept;
   }
   // A tab that was never saved stays unsaved: saving it is the user's choice of a place. A change he asked for joins
   // typing he has not saved, and does not save that for him.
@@ -163,24 +183,29 @@ async function apply(ctx: WriteContext, vault: ScopedVault, writing: Writing): P
   try {
     outcome = await writeText(ctx.deps, { ...at, file, after, origin: ctx.origin, save, reveal: save && ctx.steps === undefined });
   } catch (error) {
-    await recorded?.drop();
+    await kept?.drop();
     throw error;
   }
   const refused = refusalOf(path, outcome);
   if (refused !== null) {
     // Without an answer the tab may hold the change after all: then the text before must stay.
-    await (outcome === 'unanswered' ? undefined : recorded?.drop());
+    await (outcome === 'unanswered' ? undefined : kept?.drop());
     return refused;
   }
-  if (recorded !== null) {
-    ctx.deps.steps?.written(at);
-  }
   const unsaved = !live && vault.id !== NO_VAULT && outcome === 'unsaved';
-  return { note: unsaved ? ' The change is in the open editor tab and not saved yet.' : '', ...(recorded === null ? {} : { step: recorded.stepId }) };
+  const note = unsaved ? ' The change is in the open editor tab and not saved yet.' : '';
+  if (kept !== null && 'record' in kept) {
+    return { note: note + kept.note, record: kept.record };
+  }
+  if (kept === null) {
+    return { note };
+  }
+  ctx.deps.steps?.written(at);
+  return { note, step: kept.stepId };
 }
 
 /** Records the step; null: a program's write goes on without one. A change he asked for is not written when the text before cannot be kept. */
-async function keepStep(ctx: WriteContext, vault: ScopedVault, writing: Writing, step: StepFor): Promise<{ readonly stepId: string; drop(): Promise<void> } | McpToolResult | null> {
+async function keepStep(ctx: WriteContext, vault: ScopedVault, writing: Writing, step: StepFor): Promise<KeptStep | McpToolResult | null> {
   const { path, file, after } = writing;
   try {
     return await step.keeper.record({ vaultId: vault.id, path }, { request: step.request, origin: ctx.origin, at: Date.now(), before: file?.text ?? '', after });
@@ -220,7 +245,7 @@ export async function commit(
   const asked = await privateAsks(ctx, vault, path, route);
   // The record of a diagram and the step of a request are the owner's way back, not a dialog, and to a note this request
   // made he agreed when it was made; a program from outside asks as ever.
-  const wayBack = route.kind === 'write' && (route.recorded || route.own || route.step?.required === true);
+  const wayBack = route.kind === 'write' && ((route.recorded && ctx.suggest !== undefined) || route.own || route.step?.required === true);
   const unasked = route.kind === 'suggest' || (wayBack && ctx.rule !== 'off');
   // ADR-0152: after text from others every change is asked. A suggestion changes nothing until he accepts it, so it is
   // that question itself, and says what was read with its reason.
@@ -244,7 +269,7 @@ export async function commit(
     const waits = await suggestChange(ctx, vault, { path, before, after, why: whyAfter(why, ctx.scope.sourcesForFile) });
     return typeof waits === 'string' ? waits + linked : waits;
   }
-  const done = await apply(ctx, vault, { path, file, after, live: rule === 'live', step: route.step });
+  const done = await apply(ctx, vault, { path, file, after, live: rule === 'live', step: route.step, recorded: route.recorded });
   if ('content' in done) {
     return done;
   }
@@ -262,6 +287,7 @@ export async function commit(
   if (seen !== undefined && (file === null || file.text === seen.text)) {
     seen.text = after;
   }
-  ctx.onChange?.({ vaultId: vault.id, path, before, after, ...(done.step === undefined ? {} : { step: done.step }) });
-  return done.note + (route.recorded ? await recordChange(ctx, vault, path, before, after) : '') + linked;
+  const drawn = done.record === undefined || ctx.shown?.places === undefined ? {} : { record: done.record, places: ctx.shown.places };
+  ctx.onChange?.({ vaultId: vault.id, path, before, after, ...(done.step === undefined ? drawn : { step: done.step }) });
+  return done.note + linked;
 }

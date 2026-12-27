@@ -5,7 +5,7 @@ import type { SessionRegistry } from './session-registry';
 import type { TerminalHost } from './terminal-service';
 
 export interface KeptTerminalsDeps {
-  readonly registry: Pick<SessionRegistry, 'isOwnedBy' | 'pidOf'>;
+  readonly registry: Pick<SessionRegistry, 'folderOf' | 'isOwnedBy' | 'pidOf'>;
   readonly host: Pick<TerminalHost, 'ack' | 'resize'>;
   /** Command runs the panel has not taken: they keep their own output. */
   readonly runs: { isHeld(sessionId: string): boolean; adopt(sessionId: string, ownerId: number, cols: number, rows: number): AdoptResult };
@@ -92,7 +92,9 @@ export class KeptTerminals {
       this.history.drop(sessionId);
     }
     const conptyBuild = this.deps.conptyBuild?.();
+    const cwd = this.deps.registry.folderOf(sessionId);
     return {
+      ...(cwd === undefined ? {} : { cwd }),
       sessionId,
       title: '',
       pid: this.deps.registry.pidOf(sessionId) ?? 0,

@@ -1,4 +1,5 @@
 import type { SkillView, SlashItem, SlashSource } from '../../../shared/plugin-api/renderer';
+import { foldText } from '../../../shared/section-search/fold.js';
 import type { SkillChip } from './skill-chips.js';
 
 /**
@@ -26,11 +27,11 @@ const OWN_WORDS = ['skills', 'prompts'];
 
 /** The skills a `/word` lists: all for `/` and for `/skills` or `/prompts`; else those with the word in name, line or path, a name that begins with it first. */
 export function skillsForQuery(skills: readonly SkillView[], query: string): readonly SkillView[] {
-  const q = query.trim().toLowerCase();
+  const q = foldText(query.trim());
   if (q === '' || OWN_WORDS.includes(q)) {
     return skills;
   }
-  const rank = ({ name, line, path }: SkillView): number => (name.toLowerCase().startsWith(q) ? 0 : name.toLowerCase().includes(q) ? 1 : [line, path].some((part) => part.toLowerCase().includes(q)) ? 2 : 3);
+  const rank = ({ name, line, path }: SkillView): number => (foldText(name).startsWith(q) ? 0 : foldText(name).includes(q) ? 1 : [line, path].some((part) => foldText(part).includes(q)) ? 2 : 3);
   return [0, 1, 2].flatMap((wanted) => skills.filter((skill) => rank(skill) === wanted));
 }
 

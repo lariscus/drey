@@ -3,9 +3,14 @@
 import type { DreyPluginApi } from '../../../shared/plugin-api/renderer';
 import { loads, type InstallLine, type LanguageAct } from './language-line.js';
 
-type Card = ReturnType<DreyPluginApi['ui']['settings']['card']>;
+export type Card = ReturnType<DreyPluginApi['ui']['settings']['card']>;
 
-export function installRow(api: DreyPluginApi, card: Card, spec: { readonly label: string; readonly key: string }, act: (act: LanguageAct) => void): (line: InstallLine) => void {
+export interface InstallRow {
+  readonly element: HTMLElement;
+  show(line: InstallLine): void;
+}
+
+export function installRow(api: DreyPluginApi, card: Card, spec: { readonly label: string; readonly key: string }, act: (act: LanguageAct) => void): InstallRow {
   const row = card.row({ ...spec, description: ' ' });
   row.element.classList.add('voice-language');
   const text = row.element.querySelector<HTMLElement>('.sc-desc')!;
@@ -19,7 +24,7 @@ export function installRow(api: DreyPluginApi, card: Card, spec: { readonly labe
   // From the right: the last act keeps its button, and with it the focus.
   const actOf = (index: number): LanguageAct | undefined => acts[acts.length - buttons.length + index];
   buttons.forEach((one, index) => one.addEventListener('click', () => act(actOf(index)!)));
-  return (line) => {
+  const show = (line: InstallLine): void => {
     acts = line.acts;
     text.textContent = line.text;
     text.classList.toggle('status-error', line.error);
@@ -34,6 +39,7 @@ export function installRow(api: DreyPluginApi, card: Card, spec: { readonly labe
       one.title = off ? line.blocked! : '';
     });
   };
+  return { element: row.element, show };
 }
 
 /** A line of the catalog in which `[name](key)` is a link that opens in the browser. */

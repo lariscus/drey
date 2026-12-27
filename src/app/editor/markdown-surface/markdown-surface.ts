@@ -33,6 +33,7 @@ import type { UndoMemory } from '../../services/caret-memory';
 import { undoFrom } from './undo-memory';
 import { wideTables } from '@markdown-surface/live-preview/table-width';
 import { updateOrRescue } from './rescued-update';
+import { MermaidActionsService } from '../mermaid-actions.service';
 import { imagePaste, ImagePasteConfig, insertImageFiles } from '../image-paste';
 import {
   frontmatterExpandedOf,
@@ -274,6 +275,7 @@ export class MarkdownSurface implements AfterViewInit, OnDestroy {
     return MarkdownSurface.byView.get(view);
   }
 
+  private readonly mermaidActions = inject(MermaidActionsService);
   private readonly modeCompartment = new Compartment();
   private readonly placeholderCompartment = new Compartment();
   private readonly readOnlyCompartment = new Compartment();
@@ -1128,6 +1130,7 @@ export class MarkdownSurface implements AfterViewInit, OnDestroy {
       },
       onOpenImage: (src: string) => this.lightbox.open(src),
       onZoomDiagram: (dataUrl: string) => this.lightbox.open(dataUrl),
+      mermaidButtons: () => (this.compact() ? [] : this.mermaidActions.buttonsFor(this.shownDocIdentity)),
       plantUml: this.plantUml.surface,
       tableCellLabel: this.i18n.lookup('editor.table.edit_cell'),
       tableWidthMessages: {

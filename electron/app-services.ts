@@ -290,6 +290,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     getSearchProvider: () => pluginHost?.getSectionSearchProvider() ?? null,
     // The task-index seam (SDK 1.11): reads the tasks plugin's provider.
     getTaskProvider: () => pluginHost?.getTaskQueryProvider() ?? null,
+    drawings: () => pluginHost?.getDrawingEngine() ?? null,
     getConfig: () => appConfig.get(),
     closing: () => pluginHost?.closing ?? false,
     dayNotes: {
