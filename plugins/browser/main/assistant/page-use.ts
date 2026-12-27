@@ -76,13 +76,14 @@ export class PageUse {
       return place;
     }
     const style = await this.contents.insertCSS(FRAMES_OFF, { cssOrigin: 'user' });
+    let guarded = false;
     try {
       await this.ask('drawn()');
+      guarded = true;
       await this.ask(`guard(${JSON.stringify(id)})`);
       // The mouse comes first: many a page changes when it does.
       await this.work(going, (driver) => driver.point(place.x, place.y));
       if (!(await isSame())) {
-        await this.ask('pressed()');
         return 'changed';
       }
       await this.work(going, (driver) => {
@@ -90,9 +91,13 @@ export class PageUse {
         return driver.press();
       });
       // A page that the press led elsewhere is gone, and with it who could say so.
+      guarded = false;
       const reached = await this.ask('pressed()').catch(() => null);
       return reached === false ? 'missed' : null;
     } finally {
+      if (guarded) {
+        await this.ask('pressed()').catch(() => undefined); // else it would swallow his own clicks
+      }
       await this.contents.removeInsertedCSS(style).catch(() => undefined);
     }
   }

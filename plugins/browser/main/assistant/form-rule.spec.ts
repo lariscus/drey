@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PageSend } from '../../../../shared/plugin-api/web-tabs';
-import type { Beside, Control, Listed } from '../../shared/controls';
+import type { Beside, Besides, Control, Listed } from '../../shared/controls';
 import { isFilled, isSame, isSearch, planOf, sendOf, type UsePlan } from './form-rule';
 
 const SITE = 'https://ferries.example';
@@ -11,8 +11,8 @@ const SHOW = control('c3', 'button', 'Show sailings');
 const listed = (controls: readonly Control[], more: Partial<Listed> = {}): Listed => ({ controls, besides: [], cut: [], ...more });
 const planIn = (list: Listed, fill: readonly (readonly [string, string])[], press: string | null): ReturnType<typeof planOf> => planOf({ fill: fill.map(([one, value]) => ({ control: one, value })), press }, list);
 const plan = (controls: readonly Control[], fill: Record<string, string>, press: string | null, more: Partial<Listed> = {}): UsePlan => planIn(listed(controls, more), Object.entries(fill), press) as UsePlan;
-const beside = (kind: Beside['kind'], label: string, value = '', changed = false): Beside => ({ kind, label, value, changed });
-const besides = (named: readonly Beside[], hidden = 0, hiddenChanged = 0): Partial<Listed> => ({ besides: [{ form: 0, named, hidden, hiddenChanged }] });
+const beside = (kind: Beside['kind'], label: string, value = '', more: Partial<Beside> = {}): Beside => ({ id: `${label} 0`, kind, label, value, changed: false, mark: false, ...more });
+const besides = (items: readonly Beside[], more: Partial<Besides> = {}): Partial<Listed> => ({ besides: [{ form: 0, to: SITE, posts: false, items, ...more }] });
 const unasked = (one: UsePlan, own: (text: string) => boolean = () => false): boolean => isSearch(one, { own }, SITE);
 
 describe('what a call may name', () => {
@@ -38,6 +38,11 @@ describe('what a call may name', () => {
 
   it('has lines only where the field has them', () => {
     expect(faultIn(listed([control('c1', 'text', 'Message', { lines: true })]), [['c1', 'a\nb']])).toBeUndefined();
+  });
+
+  it('is typed without the spaces and lines behind its last word', () => {
+    const typed = (value: string): string | undefined => (planIn(listed([control('c1', 'text', 'Message', { lines: true })]), [['c1', value]], null) as UsePlan).fill[0]?.value;
+    expect([typed('Robin  '), typed('Hello  \n\n Robin \n  \n')]).toEqual(['Robin', 'Hello\n\n Robin']);
   });
 
   it('is a choice by the words he reads, and a tick by yes or no', () => {
@@ -108,7 +113,17 @@ describe('a search that goes out unasked', () => {
 
   it('sends nothing besides that is ticked, a file, or came since the page was loaded', () => {
     const with_ = (more: Partial<Listed>): boolean => unasked(plan(page, { c1: '2027-07-03' }, 'c3', more));
-    expect([with_(besides([beside('hidden', 'lang', 'de')], 3)), with_(besides([beside('tick', 'Insurance')])), with_(besides([beside('file', 'Photo', 'a.png')])), with_(besides([beside('hidden', 'plan', 'premium', true)])), with_(besides([], 0, 1))]).toEqual([true, false, false, false, false]);
+    expect([with_(besides([beside('hidden', 'lang', 'de'), beside('hidden', 'key', '9f', { mark: true })])), with_(besides([beside('tick', 'Insurance')])), with_(besides([beside('file', 'Photo', 'a.png')])), with_(besides([beside('hidden', 'plan', 'premium', { changed: true })]))]).toEqual([true, false, false, false]);
+  });
+
+  it('stands in a form that is not posted and goes to the site of the page, also without a button', () => {
+    const with_ = (more: Partial<Besides>): boolean => unasked(plan(page, { c1: '2027-07-03' }, null, besides([], more)));
+    expect([with_({}), with_({ posts: true }), with_({ to: 'https://evil.example' })]).toEqual([true, false, false]);
+  });
+
+  it('puts words of his into one field only', () => {
+    const two = [control('c1', 'search', 'Search'), control('c2', 'search', 'Search'), control('c4', 'number', 'Rooms'), SHOW];
+    expect([unasked(plan(two, { c1: 'ferry' }, 'c3'), () => true), unasked(plan(two, { c1: 'ferry', c2: 'July' }, 'c3'), () => true), unasked(plan(two, { c1: 'ferry', c4: '47110' }, 'c3'), () => true)]).toEqual([true, false, false]);
   });
 
   it('is a button alone only where it turns the pages of a list', () => {
@@ -128,8 +143,13 @@ describe('what he is asked about', () => {
 
   it('is what the form sends besides, where it goes, and what the button calls itself', () => {
     const button = { ...SHOW, shown: 'Buy now for 99 euro', to: 'https://pay.example' };
-    const send: PageSend = sendOf(plan([DATE, button], {}, 'c3', besides([beside('tick', 'Insurance 49 euro'), beside('hidden', 'plan', 'premium')], 3, 1)), SITE);
-    expect(send).toMatchObject({ button: 'Buy now for 99 euro', buttonName: 'Show sailings', to: 'pay.example', also: { named: [{ label: 'Insurance 49 euro', ticked: true }, { label: 'plan', value: 'premium' }], hidden: 4, hiddenChanged: 1 } });
+    const send: PageSend = sendOf(plan([DATE, button], {}, 'c3', besides([beside('hidden', 'plan', 'premium'), beside('hidden', 'key', 'x9'.repeat(100), { mark: true }), beside('tick', 'Insurance 49 euro')])), SITE);
+    expect(send).toMatchObject({ button: 'Buy now for 99 euro', buttonName: 'Show sailings', to: 'pay.example', also: [{ label: 'Insurance 49 euro', ticked: true }, { label: 'plan', value: 'premium' }, { label: 'key', value: `${'x9'.repeat(50)} …`, mark: true }] });
+  });
+
+  it('is the site a form without a button of its own goes to', () => {
+    const to = (more: Partial<Besides>): string | undefined => sendOf(plan([DATE, { ...SHOW, form: 0 }], { c1: '2027-07-03' }, null, besides([], more)), SITE).to;
+    expect([to({ to: 'https://evil.example' }), to({}), to({ to: 'javascript:' })]).toEqual(['evil.example', undefined, undefined]);
   });
 
   it('says that a field is cleared, and which choice goes off when another goes on', () => {
@@ -148,18 +168,36 @@ describe('what he is asked about', () => {
 });
 
 describe('the form right before the press', () => {
-  const before = plan([DATE, ADULTS, SHOW], { c1: '2027-07-03' }, 'c3', besides([], 2));
-  const now = (controls: readonly Control[], more: Partial<Listed> = besides([], 2)): boolean => isFilled(before, plan(controls, { c1: '2027-07-03' }, 'c3', more));
+  const MARK = beside('hidden', 'key', '9f', { mark: true });
+  const before = plan([DATE, ADULTS, SHOW], { c1: '2027-07-03' }, 'c3', besides([MARK]));
+  const now = (controls: readonly Control[], more: Partial<Listed> = besides([MARK])): boolean => isFilled(before, plan(controls, { c1: '2027-07-03' }, 'c3', more));
   const filled = { ...DATE, now: '2027-07-03' };
 
   it('holds what was decided; marks of the page may differ', () => {
-    expect([now([filled, ADULTS, SHOW]), now([filled, ADULTS, SHOW], besides([], 1, 1))]).toEqual([true, true]);
+    expect([now([filled, ADULTS, SHOW]), now([filled, ADULTS, SHOW], besides([{ ...MARK, value: '8e', changed: true }]))]).toEqual([true, true]);
   });
 
   it('is another one with another value, field or button, or with something it sends besides', () => {
     expect([
       now([DATE, ADULTS, SHOW]), now([filled, { ...ADULTS, now: '9' }, SHOW]), now([filled, ADULTS, { ...SHOW, label: 'Book now' }]), now([filled, ADULTS, { ...SHOW, to: 'https://evil.example' }]),
-      now([filled, ADULTS, control('c4', 'text', 'Phone'), SHOW]), now([filled, SHOW]), now([filled, ADULTS, SHOW], besides([beside('tick', 'Insurance')], 2)),
-    ]).toEqual([false, false, false, false, false, false, false]);
+      now([filled, ADULTS, control('c4', 'text', 'Phone'), SHOW]), now([filled, SHOW]), now([filled, ADULTS, SHOW], besides([MARK, beside('tick', 'Insurance')])), now([filled, ADULTS, SHOW], besides([])),
+      now([filled, ADULTS, SHOW], besides([{ ...MARK, value: '€499', mark: false }])), now([filled, ADULTS, SHOW], besides([MARK], { to: 'https://evil.example' })),
+    ]).toEqual([false, false, false, false, false, false, false, false, false, false]);
+  });
+
+  /** Adults goes from 2 to 3 while a hidden value goes from `from` to `to`. */
+  const changes = (name: string, from: string, to: string, fields: readonly Control[] = []): boolean => {
+    const adults = control('c2', 'number', 'Adults', { now: '2', names: ['pax'] });
+    const at = (hidden: string, now: string): UsePlan => plan([{ ...adults, now }, ...fields, SHOW], { c2: '3' }, 'c3', besides([beside('hidden', name, hidden)]));
+    return isFilled(at(from, '2'), at(to, '3'));
+  };
+
+  it('sends no other hidden value than the one he read, except the copy of the field it is named after', () => {
+    expect([changes('donation', '0', '0'), changes('page', '2', '2'), changes('pax', '2', '3'), changes('adults_value', '2', '3')]).toEqual([true, true, true, true]);
+    expect([changes('donation', '0', '499'), changes('donation', '0', '3'), changes('donation', '2', '3'), changes('pax', '2', '4'), changes('pax', '0', '3')]).toEqual([false, false, false, false, false]);
+  });
+
+  it('is asked about again where two fields could be the one a value is a copy of', () => {
+    expect(changes('pax', '2', '3', [control('c4', 'number', 'Pax', { now: '2' })])).toBe(false);
   });
 });

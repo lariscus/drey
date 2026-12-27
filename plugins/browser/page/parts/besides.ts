@@ -1,6 +1,6 @@
 /**
  * What a form sends besides the fields a person sees (ADR-0189): boxes and choices that are not drawn, files, and hidden
- * values. Of the last, what says something to a person is told as it is; the page's own marks are only counted.
+ * values. All of it is told with its name; what is certainly a mark of the page's own, long and random, is told apart.
  */
 import type { Beside, Besides, ControlKind } from '../../shared/controls.js';
 import { visible } from '../../shared/plain-text.js';
@@ -8,15 +8,15 @@ import { attribute, matches } from './dom.js';
 
 const FILE = 'input[type=file i]';
 const HIDDEN = 'input[type=hidden i]';
-/** Names of what a page tells itself with. */
-const MARK = /(^|[_\-.])(id|token|key|hash|nonce|csrf|ts|time|timestamp|version)$|(Id|Token|Key)$/;
+const MARK = /^[\w\-+/=.:~]{16,}$/;
+/** So long a value is random by its mix alone; a shorter one must not hold anything like a word either. */
+const LONG = 64;
 
-/** Words, an address, a short number: what a person can read. The rest is a mark of the page. */
-const saysSomething = (name: string, value: string): boolean =>
-  /[\s@]/.test(value) ||
-  /^\p{Lu}*\p{Ll}*([._-]\p{Lu}*\p{Ll}*)*$/u.test(value) ||
-  /\p{L}{3,}[^\p{L}\p{N}\-_/+=.]+\p{L}{3,}/u.test(value) ||
-  (/^\d{1,9}([.,]\d{1,2})?$/.test(value) && !MARK.test(name));
+/** Letters and digits change all the time, as nobody writes. In doubt it is none, and is read like everything else. */
+export function isMark(value: string): boolean {
+  const changes = value.match(/[A-Za-z](?=\d)|\d(?=[A-Za-z])/g)?.length ?? 0;
+  return MARK.test(value) && changes >= value.length / 8 && (value.length >= LONG || !/[a-z]{6}|[A-Z]{6}/.test(value));
+}
 
 /** What stood in a hidden value when this page was first looked at; it is kept in the isolated world. */
 const world = globalThis as { dreyHidden?: { first: boolean; readonly was: WeakMap<Element, string> } };
@@ -32,9 +32,10 @@ export interface Held {
   readonly now: string;
 }
 
+/** Collects them while the page is gone through. */
 export class BesidesOf {
-  private readonly forms = new Map<number, { named: Beside[]; hidden: number; hiddenChanged: number }>();
-  private readonly hidden: { readonly form: number; readonly name: string; readonly value: string; readonly changed: boolean }[] = [];
+  private readonly items = new Map<number, Beside[]>();
+  private readonly names = new Map<string, number>();
 
   static isOne(element: Element): boolean {
     return matches(element, `${FILE}, ${HIDDEN}`);
@@ -46,49 +47,50 @@ export class BesidesOf {
     if (name === '' || matches(element, ':disabled')) {
       return; // no browser sends it
     }
+    const told = { id: this.idOf(form, name), changed: false, mark: false };
     if (matches(element, HIDDEN)) {
-      this.addHidden(element, form, name, now);
-    } else if (matches(element, FILE)) {
-      this.name(form, { kind: 'file', label, value: now.replace(/^.*[\\/]/, ''), changed: false }, now !== '');
-    } else {
-      this.name(form, { kind: kind === 'tick' ? 'tick' : 'field', label, value: kind === 'tick' ? '' : now, changed: false }, kind === 'tick' ? now === 'yes' : now !== '');
-    }
-  }
-
-  /** `shown`: what stands in the drawn fields of a form; a hidden copy of one says nothing new. */
-  all(shown: (form: number) => ReadonlySet<string>): readonly Besides[] {
-    for (const { form, name, value, changed } of this.hidden) {
-      if (!shown(form).has(value)) {
-        const says = saysSomething(name, value);
-        const of = this.of(form);
-        this.name(form, { kind: 'hidden', label: visible(name), value, changed }, says);
-        of.hidden += says || changed ? 0 : 1;
-        of.hiddenChanged += !says && changed ? 1 : 0;
+      const changed = this.isChanged(element, now);
+      if (now !== '' || changed) {
+        this.put(form, { ...told, kind: 'hidden', label: visible(name), value: now, changed, mark: isMark(now) });
       }
+    } else if (matches(element, FILE)) {
+      this.putFilled(form, { ...told, kind: 'file', label, value: now.replace(/^.*[\\/]/, '') });
+    } else if (kind !== 'tick') {
+      this.putFilled(form, { ...told, kind: 'field', label, value: now });
+    } else if (now === 'yes') {
+      this.put(form, { ...told, kind: 'tick', label, value: '' });
     }
-    world.dreyHidden!.first = false;
-    return [...this.forms].map(([form, of]) => ({ form, ...of }));
   }
 
-  private addHidden(element: Element, form: number, name: string, value: string): void {
+  /** `forms`: where each form goes, by its number. */
+  all(forms: readonly Omit<Besides, 'form' | 'items'>[]): readonly Besides[] {
+    world.dreyHidden!.first = false;
+    return forms.map((one, form) => ({ form, ...one, items: this.items.get(form) ?? [] }));
+  }
+
+  private isChanged(element: Element, value: string): boolean {
     const { first, was } = world.dreyHidden!;
     if (first && !was.has(element)) {
       was.set(element, value);
     }
-    if (value !== '' || was.get(element) !== value) {
-      this.hidden.push({ form, name, value, changed: was.get(element) !== value });
+    return was.get(element) !== value;
+  }
+
+  /** The same name can stand in a form more than once. */
+  private idOf(form: number, name: string): string {
+    const key = JSON.stringify([form, name]);
+    const count = this.names.get(key) ?? 0;
+    this.names.set(key, count + 1);
+    return `${name} ${count}`;
+  }
+
+  private putFilled(form: number, one: Beside): void {
+    if (one.value !== '') {
+      this.put(form, one);
     }
   }
 
-  private name(form: number, one: Beside, says: boolean): void {
-    if (says) {
-      this.of(form).named.push(one);
-    }
-  }
-
-  private of(form: number): { named: Beside[]; hidden: number; hiddenChanged: number } {
-    const of = this.forms.get(form) ?? { named: [], hidden: 0, hiddenChanged: 0 };
-    this.forms.set(form, of);
-    return of;
+  private put(form: number, one: Beside): void {
+    this.items.set(form, [...(this.items.get(form) ?? []), one]);
   }
 }

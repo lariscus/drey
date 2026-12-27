@@ -6,6 +6,8 @@ export interface Control {
   readonly id: string;
   readonly kind: ControlKind;
   readonly label: string;
+  /** What the page calls a field: its name and its id. */
+  readonly names?: readonly string[];
   /** What a button shows, where that is not its label. */
   readonly shown?: string;
   /** What stands in it now; of a secret one only whether anything does. */
@@ -30,19 +32,24 @@ export interface Control {
 
 /** Something a form sends that is no field to see. */
 export interface Beside {
+  /** The same as long as the page stands: its name, counted where a form has it more than once. */
+  readonly id: string;
   readonly kind: 'tick' | 'field' | 'file' | 'hidden';
   readonly label: string;
   readonly value: string;
   /** It is not what it was when the page was first looked at. */
   readonly changed: boolean;
+  /** Certainly a mark of the page's own, which says nothing to a person. */
+  readonly mark: boolean;
 }
 
-/** What a form sends besides the fields that can be seen. Marks of the page's own, which say nothing to a person, are counted. */
+/** A form of the page: where it goes, and what it sends besides the fields that can be seen. */
 export interface Besides {
   readonly form: number;
-  readonly named: readonly Beside[];
-  readonly hidden: number;
-  readonly hiddenChanged: number;
+  /** As with a button. */
+  readonly to: string;
+  readonly posts: boolean;
+  readonly items: readonly Beside[];
 }
 
 export interface Listed {

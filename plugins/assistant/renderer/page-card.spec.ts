@@ -42,12 +42,18 @@ describe('the card of a page that needs him', () => {
   });
 
   it('shows what goes along unseen, another site, and a button that calls itself something else', () => {
-    const also = { named: [{ label: 'Insurance 49 euro', value: '', ticked: true as const }, { label: 'plan', value: 'premium' }], hidden: 3, hiddenChanged: 0 };
+    const also = [{ label: 'Insurance 49 euro', value: '', ticked: true as const }, { label: 'plan', value: 'premium' }, { label: 'key', value: '9f8a', mark: true as const }];
     const fields = [{ label: '', value: '', typed: true }];
     expect(textsOf(draw({ fields, button: 'Buy now', buttonName: 'Search', to: 'pay.example', also }))).toEqual([
-      'no name', 'is cleared', 'Also sent', 'Insurance 49 euro (ticked) · plan premium · 3 hidden values', 'Button', 'Buy now, but it calls itself Search', 'Goes to', 'pay.example',
+      'no name', 'is cleared', 'Also sent', 'Insurance 49 euro (ticked)plan: premium1 hidden valuekey: 9f8a', 'Button', 'Buy now, but it calls itself Search', 'Goes to', 'pay.example',
     ]);
-    expect(textsOf(draw({ fields: [], button: '', also: { named: [], hidden: 1, hiddenChanged: 1 } }))).toEqual(['Also sent', '1 hidden value, 1 changed since the page loaded', 'Button', 'no name']);
+    expect(textsOf(draw({ fields: [], button: '' }))).toEqual(['Button', 'no name']);
+  });
+
+  it('unfolds what the form sends besides from the sixth on', () => {
+    const node = draw({ fields: [], button: 'Send', also: Array.from({ length: 7 }, (_, at) => ({ label: `v${at}`, value: 'x' })) });
+    expect([...node.querySelectorAll('details > *')].map((one) => one.textContent)).toEqual(['2 hidden values', 'v5: x', 'v6: x']);
+    expect(node.querySelector('details')?.open).toBe(false);
   });
 
   it('is allowed only once its end was in sight', () => {

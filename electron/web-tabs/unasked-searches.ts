@@ -7,19 +7,23 @@ import type { UnaskedSearches, WebTabChat } from '../../shared/plugin-api/web-ta
 const SEARCHES_MOST = 3;
 
 const WORD = String.raw`[\p{L}\p{M}\p{N}]+`;
-/** Words with at most one plain sign between two of them: a row of signs can stand for something else. */
-const PLAIN = new RegExp(`^${WORD}(?:(?: ?[,;:&+/] ?|['’.\\-@_]| )${WORD})*[.?!]?$`, 'u');
+/** Words with one space between two of them: any other sign can stand for something else. */
+const PLAIN = new RegExp(`^${WORD}(?: ${WORD})*$`, 'u');
 const wordsOf = (text: string): readonly string[] => text.normalize('NFC').match(new RegExp(WORD, 'gu')) ?? [];
 
-/** Whether the owner wrote every word of a text himself, in the messages of this conversation, and at least as many in one of them. */
+function standIn(message: readonly string[], words: readonly string[]): boolean {
+  let at = 0;
+  for (const word of message) {
+    at += word === words[at] ? 1 : 0;
+  }
+  return at === words.length;
+}
+
+/** Whether the owner wrote these words himself, in this order in one message; as he wrote them, or all in small letters. */
 export function wroteHimself(typed: readonly string[]): (text: string) => boolean {
   const messages = typed.map(wordsOf);
-  const most = Math.max(0, ...messages.map((words) => words.length));
-  const his = new Set(messages.flat().flatMap((word) => [word, word.toLowerCase(), word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()]));
-  return (text) => {
-    const words = wordsOf(text);
-    return text === text.normalize('NFC') && PLAIN.test(text) && words.length <= most && words.every((word) => his.has(word));
-  };
+  const all = [...messages, ...messages.map((words) => words.map((word) => word.toLowerCase()))];
+  return (text) => text === text.normalize('NFC') && PLAIN.test(text) && all.some((message) => standIn(message, wordsOf(text)));
 }
 
 export class UnaskedCount {

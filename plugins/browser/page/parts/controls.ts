@@ -105,16 +105,20 @@ function nowIn(element: Element, kind: ControlKind, secret: boolean): string {
   return secret && said !== '' ? '***' : said;
 }
 
+/** Where a form goes: the origin, or the scheme of an address that has none. */
+function targetOf(address: string): string {
+  const url = URL.canParse(address, document.baseURI) ? new URL(address === '' ? document.URL : address, document.baseURI) : null;
+  return url === null ? address : url.origin === 'null' ? url.protocol : url.origin;
+}
+
+const goesOut = (form: Element): { readonly to: string; readonly posts: boolean } => ({ to: targetOf(attribute(form, 'action') ?? ''), posts: methodOf(form)?.toLowerCase() === 'post' });
+
 /** What a press on it does with its form. */
 function sends(element: Element, form: Element | null): { readonly posts: boolean; readonly to?: string } {
   if (form === null || !['submit', 'image'].includes(typeOf(element) ?? '')) {
     return { posts: false };
   }
-  const address = attribute(element, 'formaction') ?? attribute(form, 'action') ?? '';
-  const base = document.baseURI;
-  const url = URL.canParse(address, base) ? new URL(address === '' ? document.URL : address, base) : null;
-  const to = url === null ? address : url.origin === 'null' ? url.protocol : url.origin;
-  return { posts: (attribute(element, 'formmethod') ?? methodOf(form))?.toLowerCase() === 'post', to };
+  return { posts: (attribute(element, 'formmethod') ?? methodOf(form))?.toLowerCase() === 'post', to: targetOf(attribute(element, 'formaction') ?? attribute(form, 'action') ?? '') };
 }
 
 interface Seen {
@@ -142,16 +146,18 @@ function facts(id: string, element: Element, seen: Seen): Control | null {
   const form = formIn(seen, element);
   if (kind === null || !drawn) {
     if (form !== null) {
-      seen.besides.add({ element, form, kind, label, now: nowIn(element, kind ?? 'text', secret) });
+      seen.besides.add({ element, form, kind, label, now: nowIn(element, kind ?? 'text', secret && kind !== null) }); // of a hidden value he reads what it is
     }
     return null;
   }
   const now = nowIn(element, kind, secret);
   const group = matches(element, 'input[type=radio i]') ? attribute(element, 'name') : null;
+  const names = kind === 'button' ? [] : ['name', 'id'].flatMap((one) => attribute(element, one) || []);
   return {
     id,
     kind,
     label,
+    ...(names.length === 0 ? {} : { names }),
     ...(shown === undefined ? {} : { shown }),
     now,
     ...(long || (kind === 'choice' && now.length > LABEL) ? { long: true as const } : {}),
@@ -214,8 +220,7 @@ export function listControls(next: number): Listed {
     }
     controls.push(control);
   }
-  const shown = (form: number): ReadonlySet<string> => new Set(controls.filter((one) => one.form === form && one.kind !== 'button').map(({ now }) => now));
-  return { controls, besides: seen.besides.all(shown), cut: [...left] };
+  return { controls, besides: seen.besides.all(seen.forms.map(goesOut)), cut: [...left] };
 }
 
 /** A page often nests one button in another: the outer one is meant. */

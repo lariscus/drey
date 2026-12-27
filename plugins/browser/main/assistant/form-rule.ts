@@ -3,7 +3,7 @@
  * it. Nothing is typed into a field for a password, a code or a payment, and nothing is done that the card cannot show
  * in full. A search form is one that is certainly a search: whatever is not known to be one is asked about.
  */
-import type { PageFault, PageSend, UnaskedSearches, WebTabUse } from '../../../../shared/plugin-api/web-tabs.js';
+import type { PageBeside, PageFault, PageSend, UnaskedSearches, WebTabUse } from '../../../../shared/plugin-api/web-tabs.js';
 import type { Beside, Besides, Control, Listed } from '../../shared/controls.js';
 import { isAllSeen, seenLines, visible } from '../../shared/plain-text.js';
 import { asksForHim, isNumberOfHis, isPageButton, isSearchButton } from './search-words.js';
@@ -68,7 +68,8 @@ function valueFor(control: Control, value: string): PageFault | { readonly value
     const fits = (control.options ?? []).filter((option) => option.toLowerCase() === visible(value).toLowerCase());
     return fits.length === 1 ? { value: fits[0]! } : 'no-option';
   }
-  return { value };
+  // What stands behind the last word of a line nobody sees.
+  return { value: value.split('\n').map((line) => line.trimEnd()).join('\n').trimEnd() };
 }
 
 /** All of the forms these stand in. Of fields without a form only those that hold something: nobody can say what belongs together there. */
@@ -80,7 +81,7 @@ function formOf(named: readonly Control[], { controls, besides }: Listed): Pick<
 
 function canBeShown({ fill, press, form, besides }: UsePlan, { cut }: Listed): boolean {
   const all = press === null ? form : [...form, press];
-  const texts = [...all.flatMap(({ label, now }) => [label, now]), ...fill.map(({ value }) => value), ...besides.flatMap(({ named }) => named.flatMap(({ label, value }) => [label, value]))];
+  const texts = [...all.flatMap(({ label, now }) => [label, now]), ...fill.map(({ value }) => value), ...besides.flatMap(({ items }) => items.filter(({ mark }) => !mark).flatMap(({ label, value }) => [label, value]))];
   return all.every(({ form: of, long }) => long !== true && !cut.includes(of)) && texts.reduce((sum, text) => sum + text.length, 0) <= FORM_MOST;
 }
 
@@ -96,6 +97,7 @@ function wantedIn({ fill, form }: UsePlan): ReadonlyMap<string, string> {
 }
 
 const FIELDS_MOST = 8;
+const SHORT = 4;
 const DATE = /^[\dT:W-]{4,16}$/;
 
 /** Whether it may go out unasked, where the owner allowed that for searches; `site`: the origin of the page. */
@@ -103,35 +105,46 @@ export function isSearch({ fill, press, form, besides }: UsePlan, { own }: Pick<
   if (press !== null && (press.posts || press.shown !== undefined || (press.to !== undefined && press.to !== site))) {
     return false;
   }
-  if (besides.some(({ named, hiddenChanged }) => hiddenChanged > 0 || named.some(({ kind, changed }) => kind !== 'hidden' || changed))) {
+  if (besides.some(({ to, posts, items }) => posts || to !== site || items.some(({ kind, changed }) => kind !== 'hidden' || changed))) {
     return false;
   }
   if (press !== null && form.length === 0 && fill.length === 0) {
     return isPageButton(press.label);
   }
+  // Words he wrote himself go into one field only: many fields could put them in any order.
+  const isFree = ({ control: { kind }, value }: UsePlan['fill'][number]): boolean => kind === 'search' || (kind === 'number' && value.length > SHORT);
   const isPlain = ({ control: { kind, label }, value }: UsePlan['fill'][number]): boolean => {
     if (label === '' || asksForHim(label)) {
       return false;
     }
     // A long number could be one of his: an account, a card.
-    return kind === 'date' ? DATE.test(value) : kind === 'choice' ? !asksForHim(value) : kind === 'number' ? !isNumberOfHis(label) && (/^\d{1,4}$/.test(value) || own(value)) : kind === 'search' && own(value);
+    return kind === 'date' ? DATE.test(value) : kind === 'choice' ? !asksForHim(value) : kind === 'number' ? !isNumberOfHis(label) && ((/^\d+$/.test(value) && value.length <= SHORT) || own(value)) : kind === 'search' && own(value);
   };
   const asks = form.every(({ kind, secret, label, now }) => kind !== 'text' && !secret && !(kind === 'tick' && now === 'yes' && asksForHim(label))) && form.some(({ kind }) => kind !== 'tick');
-  return asks && fill.length <= FIELDS_MOST && fill.every(isPlain) && (press === null || (press.form === form[0]?.form && isSearchButton(press.label)));
+  return asks && fill.length <= FIELDS_MOST && fill.filter(isFree).length <= 1 && fill.every(isPlain) && (press === null || (press.form === form[0]?.form && isSearchButton(press.label)));
 }
 
 /** Where a form goes, as he reads it. What a page's own script does is no address. */
 const placeOf = (to: string): string => to.replace(/^https:\/\//, '');
 
-const besideOf = ({ kind, label, value }: Beside): NonNullable<PageSend['also']>['named'][number] => ({ label: visible(label), value: seenLines(value), ...(kind === 'tick' ? { ticked: true as const } : {}) });
+const MARK_MOST = 100;
+/** What he would mind most stands first. */
+const ORDER: readonly Beside['kind'][] = ['tick', 'file', 'field', 'hidden'];
+const besideOf = ({ kind, label, value, mark }: Beside): PageBeside => ({
+  label: visible(label),
+  value: mark && value.length > MARK_MOST ? `${value.slice(0, MARK_MOST)} …` : seenLines(value),
+  ...(kind === 'tick' ? { ticked: true as const } : {}),
+  ...(mark ? { mark: true as const } : {}),
+});
 
 /** What the card shows him: all the form sends, with what it would hold, and the button. */
 export function sendOf(plan: UsePlan, site: string): PageSend {
   const { press, form, besides } = plan;
   const wanted = wantedIn(plan);
-  const hidden = besides.reduce((sum, one) => sum + one.hidden + one.hiddenChanged, 0);
-  const also = { named: besides.flatMap(({ named }) => named.map(besideOf)), hidden, hiddenChanged: besides.reduce((sum, one) => sum + one.hiddenChanged, 0) };
-  const to = press?.to;
+  const also = ORDER.flatMap((kind) => besides.flatMap(({ items }) => items.filter((one) => one.kind === kind).map(besideOf)));
+  // Without a button of its own a form still has an address, which a script or the Enter key can use.
+  const targets = press?.to === undefined ? besides.map(({ to }) => to) : [press.to];
+  const to = [...new Set(targets)].filter((one) => one !== site && one !== 'javascript:').map(placeOf);
   return {
     fields: form.map(({ id, label, now }) => {
       const value = wanted.get(id);
@@ -139,8 +152,8 @@ export function sendOf(plan: UsePlan, site: string): PageSend {
     }),
     button: press === null ? null : (press.shown ?? press.label),
     ...(press?.shown === undefined ? {} : { buttonName: press.label }),
-    ...(to === undefined || to === site || to === 'javascript:' ? {} : { to: placeOf(to) }),
-    ...(also.named.length === 0 && hidden === 0 ? {} : { also }),
+    ...(to.length === 0 ? {} : { to: to.join(', ') }),
+    ...(also.length === 0 ? {} : { also }),
   };
 }
 
@@ -151,16 +164,40 @@ export const isSame = (one: UsePlan, other: UsePlan): boolean => JSON.stringify(
 const bare = (control: Control): string => JSON.stringify({ ...control, now: '', options: [] });
 export const isStill = (control: Control, { controls }: Listed): boolean => controls.some((one) => one.id === control.id && bare(one) === bare(control));
 
-/** Right before the press: the form holds what was decided, and nothing came to it. The page's own marks may differ, for many a page changes them with each field. */
+const letters = (name: string): string => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+/** Whether a hidden value and a field are called the same, such as `adults_value` and "Adults". */
+function isNamedLike(hidden: string, { label, names = [] }: Control): boolean {
+  const name = letters(hidden);
+  return [label, ...names].map(letters).some((one) => one.length >= 3 && name.length >= 3 && (name.includes(one) || one.includes(name)));
+}
+
+/** Whether a hidden value only follows the one field it was a copy of already when he was asked. */
+function isCopy(before: Beside, value: string, plan: UsePlan, form: number): boolean {
+  const wanted = wantedIn(plan);
+  const fields = plan.form.filter((field) => field.form === form && isNamedLike(before.id.replace(/ \d+$/, ''), field));
+  return before.kind === 'hidden' && fields.length === 1 && fields[0]!.now === before.value && wanted.get(fields[0]!.id) === value;
+}
+
+/** What goes along unseen is what he read; only a mark may have become another mark. */
+function isSameBeside(plan: UsePlan, before: Besides, now: Besides | undefined): boolean {
+  return (
+    now !== undefined && now.to === before.to && now.posts === before.posts && now.items.length === before.items.length &&
+    before.items.every((one) => {
+      const other = now.items.find(({ id }) => id === one.id);
+      return other !== undefined && other.kind === one.kind && other.label === one.label && (other.value === one.value || (one.mark && other.mark) || isCopy(one, other.value, plan, before.form));
+    })
+  );
+}
+
+/** Right before the press: the form holds and sends what was decided, and nothing came to it. */
 export function isFilled(plan: UsePlan, now: UsePlan): boolean {
   const wanted = wantedIn(plan);
   const holds = (control: Control): boolean => {
     const before = plan.form.find(({ id }) => id === control.id);
     return before !== undefined && bare(before) === bare(control) && visible(control.now) === visible(wanted.get(control.id) ?? before.now);
   };
-  const said = (one: Beside): string => JSON.stringify([one.kind, one.label, one.value]);
-  const known = new Set(plan.besides.flatMap(({ named }) => named.map(said)));
   return (
-    JSON.stringify(plan.press) === JSON.stringify(now.press) && plan.form.length === now.form.length && now.form.every(holds) && now.besides.every(({ named }) => named.every((one) => known.has(said(one))))
+    JSON.stringify(plan.press) === JSON.stringify(now.press) && plan.form.length === now.form.length && now.form.every(holds) &&
+    plan.besides.length === now.besides.length && plan.besides.every((one) => isSameBeside(plan, one, now.besides.find(({ form }) => form === one.form)))
   );
 }

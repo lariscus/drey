@@ -26,6 +26,7 @@ describe('a press', () => {
     const isSame = async (): Promise<boolean> => (steps.push('look'), true);
     expect(await use.press('c1', { going: () => undefined, isSame })).toBeNull();
     expect(steps.slice(-8)).toEqual(['css true {"cssOrigin":"user"}', 'drawn()', 'guard("c1")', 'point', 'look', 'press', 'pressed()', 'css away']);
+    expect(steps.filter((one) => one === 'pressed()')).toHaveLength(1);
   });
 
   it('does not happen on a page that is not the same', async () => {
@@ -62,5 +63,6 @@ describe('a press', () => {
     };
     await expect(use.press('c1', { going, isSame: async () => (over = true) })).rejects.toThrow('taken');
     expect(steps).not.toContain('press');
+    expect(steps.slice(-2)).toEqual(['pressed()', 'css away']); // his own clicks reach the page again
   });
 });

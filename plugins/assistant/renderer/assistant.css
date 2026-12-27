@@ -859,6 +859,27 @@
   color: var(--text-primary);
 }
 
+.page-send-rest,
+.page-send-rest > summary {
+  color: var(--text-3);
+}
+
+.page-send-rest > summary {
+  cursor: pointer;
+}
+
+.page-send-rest > summary:hover {
+  color: var(--text-primary);
+}
+
+.page-send-rest > summary:active {
+  color: var(--text-heading);
+}
+
+.page-send-rest > summary:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
 .page-needs-you .target-card-actions {
   justify-content: flex-end;
 }

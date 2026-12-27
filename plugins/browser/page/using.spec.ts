@@ -66,16 +66,24 @@ describe('what a form sends besides', () => {
     return page.list(1200).besides[0];
   };
 
-  it('is named where it says something, and counted where it is a mark of the page', () => {
-    const of = besidesOf(`<form><input name="a" aria-label="Name"><input type="hidden" name="plan" value="premium"><input type="hidden" name="csrf" value="9f8a7b6c5d4e3f2a1b">
+  it('is told with its name, whatever stands in the fields to see', () => {
+    const of = besidesOf(`<form method="post" action="https://pay.example/x"><input name="a" type="number" value="2" aria-label="Adults"><input type="hidden" name="donation" value="2"><input type="hidden" name="none">
       <span data-none><input type="checkbox" name="i" checked aria-label="Insurance 49 euro"><input type="checkbox" name="n" aria-label="News"><select name="s" aria-label="Plan"><option>Premium</select></span><button>Send</button></form>`);
-    expect(of?.named.map(({ kind, label, value }) => [kind, label, value])).toEqual([['tick', 'Insurance 49 euro', ''], ['field', 'Plan', 'Premium'], ['hidden', 'plan', 'premium']]);
-    expect([of?.hidden, of?.hiddenChanged]).toEqual([1, 0]);
+    expect(of?.items.map(({ kind, label, value }) => [kind, label, value])).toEqual([['hidden', 'donation', '2'], ['tick', 'Insurance 49 euro', ''], ['field', 'Plan', 'Premium']]);
+    expect([of?.to, of?.posts]).toEqual(['https://pay.example', true]);
   });
 
-  it('is told apart once it changed since the page was loaded', () => {
-    const of = besidesOf('<form><input name="a"><input type="hidden" name="key" value="9f8a7b6c5d4e"><button>Send</button></form>', () => document.querySelector<HTMLInputElement>('[type=hidden]')!.value = '1a2b3c4d5e6f');
-    expect([of?.hidden, of?.hiddenChanged]).toEqual([0, 1]);
+  it.each(['€499', '499EUR', '1.499,00', '-499', 'RobinKeller', "O'Brien", 'acceptAll', 'premium2027', '4711471147114711', 'DonationOf499EuroForRobinKeller', 'pin 4711'])('reads "%s" like anything else', (value) => {
+    expect(besidesOf(`<form><input type="hidden" name="pin" value="${value}"></form>`)?.items[0]).toMatchObject({ value, mark: false });
+  });
+
+  it.each(['9f8a7b6c5d4e3f2a1b', '3f2504e0-4f89-41d3-9a0c-0305e82c3301', 'x7Kp2Qm9Zt4Lw8Rb3Nc6'])('takes "%s" for a mark of the page', (value) => {
+    expect(besidesOf(`<form><input type="hidden" name="key" value="${value}"></form>`)?.items[0]?.mark).toBe(true);
+  });
+
+  it('is told apart once it changed since the page was loaded, and where one name stands twice', () => {
+    const of = besidesOf('<form><input type="hidden" name="a" value="1"><input type="hidden" name="a" value="2"></form>', () => document.querySelector<HTMLInputElement>('[value="2"]')!.value = '3');
+    expect(of?.items.map(({ id, value, changed }) => [id, value, changed])).toEqual([['a 0', '1', false], ['a 1', '3', true]]);
   });
 });
 

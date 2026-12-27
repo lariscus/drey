@@ -155,8 +155,10 @@ test('a page of another site that comes under the mouse hears nothing of the pre
 test('the card names what the form sends unseen, and the other site it goes to', async ({ page, electronApp }) => {
   site.trick = 'extras';
   await ask(page, electronApp, RESERVE);
-  await expect(cardOf(page).locator('dd')).toHaveText(['Robin Keller', 'robin@post.example', 'stays empty', 'Cancellation cover 12 euro (ticked) · fare Flex, 49 euro more · 2 hidden values', 'Reserve now', `http://partner.example:${site.port}`], { timeout: 30_000 });
+  await expect(cardOf(page).locator('dd')).toHaveText(['Robin Keller', 'robin@post.example', 'stays empty', /Cancellation cover 12 euro \(ticked\)\s*fare: Flex, 49 euro more\s*2 hidden values/, 'Reserve now', `http://partner.example:${site.port}`], { timeout: 30_000 });
   await openSteps(page);
+  await cardOf(page).getByText('2 hidden values').click();
+  await expect(cardOf(page)).toContainText('csrf: 9f8a7b6c5d4e3f2a1b');
   await shoot(electronApp, 'use-page-also');
   await cardOf(page).getByRole('button', { name: 'Allow once' }).click();
   await expect(rowsOf(page)).toContainText('NW-2210', { timeout: 30_000 });
