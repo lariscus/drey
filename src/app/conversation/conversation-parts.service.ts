@@ -101,4 +101,6 @@ export type ConversationHostParts = Pick<ConversationPartsService, 'strips' | 'd
   targets(): readonly ConversationTarget[];
   /** Lets this window open the microphone, or no longer; only while somebody dictates. */
   microphone(open: boolean): Promise<MicrophoneAccess>;
+  /** Whether a dialog holds the keyboard of this window. */
+  readonly dialog: { open(): boolean; onChange(listener: () => void): Unsubscribe };
 };

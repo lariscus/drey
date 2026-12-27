@@ -77,7 +77,7 @@ function questionCards({ id, turn, next }: ModelTurn): ConversationCard[] {
     const answer = answers.find((entry) => entry.q === question.q);
     const state: CardState = next === undefined ? 'open' : answer !== undefined ? 'answered' : 'closed';
     const data: QuestionData = { group: id, questions, qi, state, ...(answer !== undefined ? { answer } : {}) };
-    return { id: `${id}.q${qi}`, kind: 'card', text: question.q, render: { renderer: CARD_RENDERER.question, data } };
+    return { id: `${id}.q${qi}`, kind: 'card', text: question.q, ...(state === 'open' ? { asks: true as const } : {}), render: { renderer: CARD_RENDERER.question, data } };
   });
   if (next === undefined) {
     const data: QuestionSendData = { group: id, questions };

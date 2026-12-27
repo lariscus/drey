@@ -116,8 +116,9 @@
  * 1.244: `ctx.vault.waitingProposals`: the proposals that wait beside a note, in words for a model that gets the note's text.
  * 1.248: `ctx.vault.filing`: a text becomes a note where the owner says, a new one or a section at the end of the one that is there. `ConversationStore.settleReport` records in the chat what became of a report. `ModelTurnCards.actions`: a plugin's own buttons beside *Copy* on an answer.
  * 1.251 (ADR-0182): `api.conversations.registerDictation` (`DictationSource`): a plugin's recognition behind the microphone of the message field. `ToastRequest.icon`: a quiet icon instead of the check.
+ * 1.254 (ADR-0185): `ConversationScreen.talk` (`ScreenTalk`): a plugin holds a spoken conversation in the message field: it turns the microphone on and off, sends what stands there, and hears whether the chat rests, works or waits for the user. `ConversationCard.asks`: a card a renderer draws waits for his answer.
  */
-export const PLUGIN_API_VERSION = { major: 1, minor: 251 } as const;
+export const PLUGIN_API_VERSION = { major: 1, minor: 254 } as const;
 
 /** What a part of Drey Service is checked against. By itself, so a new minor changes nothing in the service. */
 export const PLUGIN_API_MAJOR: typeof PLUGIN_API_VERSION.major = 1;

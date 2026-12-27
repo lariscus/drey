@@ -10,6 +10,7 @@ interface HeldDialog {
 }
 
 const open: HeldDialog[] = [];
+const listeners = new Set<() => void>();
 
 const CONTROLS = // i18n-ignore: a selector
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, iframe, [contenteditable="true"], [tabindex]';
@@ -59,6 +60,12 @@ export function modalOpen(): boolean {
   return open.length > 0;
 }
 
+/** `modalOpen()` changed. */
+export function onModalOpen(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 /** Holds the keyboard in `root` until the returned function is called. Call it when the dialog opens. */
 export function holdModalFocus(root: HTMLElement): () => void {
   const active = document.activeElement;
@@ -68,6 +75,7 @@ export function holdModalFocus(root: HTMLElement): () => void {
   if (open.push(held) === 1) {
     document.addEventListener('keydown', onKeyFirst, true);
     document.addEventListener('keydown', onKeyLast);
+    listeners.forEach((listener) => listener());
   }
   root.tabIndex = -1;
   root.style.outline = 'none';
@@ -94,5 +102,8 @@ function release(held: HeldDialog): void {
   const active = document.activeElement;
   if (active === null || active === document.body || held.root.contains(active)) {
     held.back.find((el) => el.isConnected && !held.root.contains(el))?.focus({ preventScroll: true });
+  }
+  if (open.length === 0) {
+    listeners.forEach((listener) => listener());
   }
 }

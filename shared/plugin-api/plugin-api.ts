@@ -900,6 +900,10 @@ export interface ConversationCard {
    * (`api.conversations.registerCardRenderer`); `text` is what the host draws where no renderer of that id is registered.
    */
   readonly render?: ConversationCardRender;
+  /**
+   * SDK 1.254: the card waits for the user's answer. Only for a card a renderer draws: of the others the host sees it.
+   */
+  readonly asks?: true;
 }
 
 /**
@@ -1678,6 +1682,61 @@ export interface ConversationScreen {
    * words on this computer.
    */
   answer(): ScreenAnswer | null;
+  /** SDK 1.254: a spoken conversation in this chat. Only a strip of the place `composer` has it. */
+  readonly talk?: ScreenTalk;
+}
+
+/**
+ * SDK 1.254: what the chat on screen does. `question`: a card waits for the user's answer. `approval`: a dialog waits for
+ * him. Neither can be answered over `ScreenTalk`.
+ */
+export type ScreenState = 'idle' | 'working' | 'question' | 'approval';
+
+/**
+ * SDK 1.254: a plugin holds a conversation in the message field: it says when the microphone goes on and when the message
+ * goes out. The host writes the words (`registerDictation`), sends what stands in the field, and draws all of it; the
+ * plugin never sees the field.
+ */
+export interface ScreenTalk {
+  /** `ConversationScreen.onChange` tells of a change. */
+  state(): ScreenState;
+  /** Why the microphone of the field did not open the last time, as a sentence; null: it did, or nobody asked. */
+  refused(): string | null;
+  /** Begins a conversation, by a press of the user's. One that runs in this chat is over. */
+  begin(on: TalkListener): Talk;
+}
+
+/** SDK 1.254: the plugin's side of a conversation that runs. After `over` its calls do nothing. */
+export interface Talk {
+  /** On: as if the user pressed the microphone. Off: what is still on its way is written down, and nothing is sent. */
+  listen(on: boolean): void;
+  /** Sends what stands in the field, as Enter does: with the microphone on, once its last word stands there. */
+  send(): void;
+  show(look: TalkLook): void;
+  /** The conversation is over. The microphone goes off, the words stay in the field. */
+  end(): void;
+}
+
+/** SDK 1.254: what the field shows of a conversation. */
+export interface TalkLook {
+  /** In the empty field while the microphone is off; null: its own words. */
+  readonly words: string | null;
+  /** How far the ring around Send is closed, 0 to 1. */
+  readonly ring: number;
+}
+
+/** SDK 1.254: what the user does in a conversation. */
+export interface TalkListener {
+  /** He pressed the microphone while it was off. */
+  pressed(): void;
+  /** He typed or clicked into his text. The microphone is off. */
+  typing(): void;
+  /** He sends while the microphone is on: the message goes with the last word. */
+  sending(): void;
+  /** A message went out, or waits behind the answer that is being written. */
+  sent(): void;
+  /** He ended it (Esc, the microphone), another chat is on screen, the chat was closed, or the microphone did not open. */
+  over(): void;
 }
 
 /** SDK 1.234: the answer on screen, its words alone: no thinking, no steps, no cards, nothing the user wrote. */

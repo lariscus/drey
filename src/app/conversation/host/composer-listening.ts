@@ -7,6 +7,7 @@ import type { DictationEnd, DictationListener, DictationSource } from '../../../
 import type { ConversationHostParts } from '../conversation-parts.service';
 import type { ConversationPanelApi } from '../panel-api';
 import type { ComposerView } from './composer-input';
+import type { ComposerTalk } from './composer-talk';
 import { changed, DictatedRange, type TextChange } from './dictated-range';
 import type { DraftStore } from './drafts';
 import type { ListeningLook, ListeningSigns } from './listening-signs';
@@ -21,6 +22,8 @@ export interface ListeningDeps {
   key(): string;
   homeOf(key: string): string;
   send(): void;
+  /** The conversation that listens over the field (SDK 1.254). */
+  readonly talk: Pick<ComposerTalk, 'words' | 'over' | 'changed'>;
 }
 
 interface Run {
@@ -48,20 +51,53 @@ export class ComposerListening {
     return this.run !== null || this.deps.parts.dictation()?.ready() === true;
   }
 
+  /** Whether a run stands, and whether only its last words are still to come. */
+  get open(): boolean {
+    return this.run !== null;
+  }
+
+  get closing(): boolean {
+    return this.run?.state === 'closing';
+  }
+
+  get loading(): boolean {
+    return this.run?.state === 'loading';
+  }
+
+  /** Why the microphone did not open the last time. */
+  get refusal(): string | null {
+    return this.refused;
+  }
+
   /** What stands in the empty field instead of its own words. */
   placeholder(): string | null {
     const { t } = this.deps.api.i18n;
     const state = this.run?.state;
-    return state === 'loading' ? t('conversation.composer.listen_loading') : state === 'listening' ? t('conversation.composer.listening') : state === 'unheard' ? t('conversation.composer.listen_unheard') : null;
+    return state === 'loading' ? t('conversation.composer.listen_loading') : state === 'listening' ? t('conversation.composer.listening') : state === 'unheard' ? t('conversation.composer.listen_unheard') : this.deps.talk.words;
   }
 
   /** The microphone was pressed: starts, or ends what runs. */
   press(): void {
-    const source = this.deps.parts.dictation();
-    if (this.run !== null) {
+    if (this.run === null) {
+      this.start();
+    } else {
       this.finish();
-    } else if (source !== null) {
+    }
+  }
+
+  /** Nothing while a run stands. */
+  start(): void {
+    const source = this.deps.parts.dictation();
+    if (this.run === null && source !== null) {
       void this.begin(source);
+    }
+  }
+
+  /** Ends the microphone; the words stay, and nothing goes out by itself. */
+  keep(): void {
+    if (this.run !== null) {
+      this.run.send = false;
+      this.finish();
     }
   }
 
@@ -95,12 +131,13 @@ export class ComposerListening {
     return true;
   }
 
-  /** The text of the field changed. Typing ends the microphone. */
-  changed(place: (at: number) => number): void {
+  /** The text of the field changed. Typing ends the microphone. False: the change came from here. */
+  changed(place: (at: number) => number): boolean {
     if (!this.writing && this.run !== null && !this.run.away) {
       this.run.range.follow(place);
       this.finish();
     }
+    return !this.writing;
   }
 
   /** Before the field shows the conversation on screen. */
@@ -145,7 +182,7 @@ export class ComposerListening {
     const at = this.deps.view()?.state.selection.main.to ?? 0;
     const run: Run = { source, range: new DictatedRange(at), key: this.deps.key(), away: false, handle: null, state: 'loading', send: false };
     this.run = run;
-    this.refused = null;
+    this.refuse(null);
     this.paint();
     const access = await this.deps.parts.microphone(true);
     if (this.run !== run) {
@@ -174,12 +211,22 @@ export class ComposerListening {
 
   private over(run: Run, end: DictationEnd): void {
     this.write(run, (text) => run.range.close(text));
-    this.refused = end.kind === 'refused' ? end.reason : null;
+    this.refuse(end.kind === 'refused' ? end.reason : null);
     this.end(run);
+    if (end.kind === 'refused') {
+      this.deps.talk.over();
+    }
     if (run.send && end.kind === 'finished') {
       this.deps.send();
     } else {
       this.unsent(run);
+    }
+  }
+
+  private refuse(reason: string | null): void {
+    if (reason !== this.refused) {
+      this.refused = reason;
+      this.deps.talk.changed();
     }
   }
 
@@ -229,7 +276,8 @@ export class ComposerListening {
     }
   }
 
-  private paint(): void {
+  /** Draws the signs, also after other words are to stand in the empty field. */
+  paint(): void {
     const { run, refused } = this;
     const look: ListeningLook = run === null ? (refused === null ? 'off' : 'refused') : run.state === 'loading' ? 'loading' : run.state === 'closing' ? 'closing' : 'on';
     this.deps.signs.show(this.offered ? { look, refused } : null, this.placeholder());

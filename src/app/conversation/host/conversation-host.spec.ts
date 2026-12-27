@@ -155,7 +155,7 @@ function world(initial: readonly ConversationTarget[]) {
     holdTurns: () => {
       hold = true;
     },
-    parts: { targets: () => targets, strips: () => strips, dictation: () => null, microphone: () => Promise.resolve('allowed' as const), partsOf: () => null, onChange: () => () => undefined },
+    parts: { targets: () => targets, strips: () => strips, dictation: () => null, microphone: () => Promise.resolve('allowed' as const), dialog: { open: () => false, onChange: () => () => undefined }, partsOf: () => null, onChange: () => () => undefined },
     strips,
     select: (id: string, topic?: string, chat?: string | null) => selectListener(id, topic, chat),
     register: (target: ConversationTarget) => {

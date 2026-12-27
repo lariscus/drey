@@ -1555,10 +1555,23 @@ input.assistant-picker-input {
 }
 
 .assistant-composer .send {
+  position: relative;
   width: 28px;
   height: 28px;
   margin-left: 2px;
   border-radius: var(--radius-control);
+}
+
+/* A pause runs in a conversation by voice (ADR-0185): the message goes when the ring is closed. */
+.assistant-composer .send .send-ring {
+  position: absolute;
+  inset: -3px;
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke: var(--toggle-on);
+  stroke-width: 2px;
+  pointer-events: none;
 }
 
 .assistant-panel {
