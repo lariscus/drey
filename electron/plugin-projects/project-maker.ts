@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rmdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { renameWithRetry, isEntryInUseError } from '../../shared/node/held-files';
 import type { WorkspaceGit } from '../workspace';
 import { ELECTRON_BYTES, hasElectron, isPackageLine, packageCount, PACKAGE_BYTES, watchLargest, type FetchedNote } from './downloads';
+import { dropFolder, moveInto, WORK_PREFIX } from './folders';
 import type { KitArchive } from './kit-archive';
 import type { NodeStore } from './node-store';
 import type { NodeProgram } from './plugin-tools';
@@ -36,6 +36,7 @@ export interface MakerDeps {
   readonly env: () => Promise<NodeJS.ProcessEnv>;
   /** Called with the folder everything is made in, and with null once it is gone. */
   readonly working: (folder: string | null) => Promise<void>;
+  readonly log: (message: string, level?: 'info' | 'warn' | 'error') => void;
 }
 
 export interface WantedProject {
@@ -62,19 +63,27 @@ export class ProjectMaker {
   async make(wanted: WantedProject, tell: Tell, signal: AbortSignal): Promise<void> {
     const parent = path.dirname(wanted.mainFolder);
     const made = await mkdir(parent, { recursive: true });
-    const work = await mkdtemp(path.join(parent, '.new-plugin-'));
+    const work = await mkdtemp(path.join(parent, WORK_PREFIX));
     try {
       await this.deps.working(work);
       await this.fill(work, wanted, tell, signal);
       signal.throwIfAborted();
-      await rmdir(wanted.mainFolder).catch(() => undefined);
-      await moved(path.join(work, 'workspace'), wanted.mainFolder);
+      await moveInto(path.join(work, 'workspace'), wanted.mainFolder);
     } finally {
-      await dropFolder(work);
-      await this.deps.working(null);
+      await this.cleared(work);
       if (made !== undefined) {
         await rmdir(parent).catch(() => undefined); // empty only when nothing came of it
       }
+    }
+  }
+
+  /** What cannot be deleted now is no reason to fail: the note of it stays, and the next start deletes it. */
+  private async cleared(work: string): Promise<void> {
+    try {
+      await dropFolder(work);
+      await this.deps.working(null);
+    } catch (error) {
+      this.deps.log(`new plugin: ${String(error)}`, 'warn');
     }
   }
 
@@ -89,13 +98,14 @@ export class ProjectMaker {
     before += missing.node;
     const main = path.join(work, 'workspace');
     const project = path.join(main, wanted.id);
-    const run = await this.runner(node, project, path.join(work, 'temp'), signal);
+    const temp = path.join(work, 'temp');
+    const run = await this.runner(node, project, temp, signal);
     await mkdir(project, { recursive: true });
     await kit.withCommand((command) => run([command, kit.file, '--new', project, '--id', wanted.id, '--name', wanted.name]));
     await this.packages(project, run, node, step(missing.packages));
     before += missing.packages;
     await run(['tools/use-drey.mjs', kit.file, '--take']);
-    await this.electron(project, path.join(work, 'temp'), run, step(missing.electron));
+    await this.electron(project, temp, run, step(missing.electron));
     tell(total, total);
     signal.throwIfAborted();
     const committed = await git.startRepository(project);
@@ -162,24 +172,4 @@ async function writeAbout(main: string, { id, name }: WantedProject, own: NodePr
   };
   await mkdir(path.join(main, '.drey'), { recursive: true });
   await writeFile(path.join(main, '.drey', PROJECT_FILE), `${JSON.stringify(about, null, 2)}\n`);
-}
-
-/** Links in it, such as the one to the kit, go without what they lead to. */
-export const dropFolder = (folder: string): Promise<void> => rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-
-const PAUSE_MS = 500;
-const TRIES = 20;
-
-/** A virus scanner still reads the thousands of new files: a folder of them cannot be renamed until it is through. */
-async function moved(from: string, to: string): Promise<void> {
-  for (let tried = 1; ; tried++) {
-    try {
-      return await renameWithRetry(from, to);
-    } catch (error) {
-      if (tried === TRIES || !isEntryInUseError(error)) {
-        throw error;
-      }
-      await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
-    }
-  }
 }

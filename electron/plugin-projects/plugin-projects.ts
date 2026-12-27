@@ -1,5 +1,4 @@
 /** *New plugin…*: what a name would become, and the making of its project and workspace (ADR-0197). */
-import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { NewPluginLook, NewPluginProgress, NewPluginResult } from '../../shared/ipc/plugin-projects';
@@ -7,21 +6,21 @@ import { i18n } from '../../shared/i18n';
 import { LoadError } from '../../shared/node/file-loader';
 import { workspaceFolderName } from '../../shared/workspace-location';
 import type { WorkspaceManager } from '../workspace';
+import { dropFolder, dropLeft, isRunning, isTaken, WORK_PREFIX } from './folders';
 import { pluginIdOf } from './plugin-id';
-import { dropFolder, ProjectMaker, type MakerDeps } from './project-maker';
+import { ProjectMaker, type MakerDeps } from './project-maker';
 import { ProgramFailed } from './run-program';
 
 export interface PluginProjectsDeps extends Omit<MakerDeps, 'working'> {
   /** Drey's folder for what it fetched for building plugins. */
   readonly tools: string;
-  readonly workspaces: Pick<WorkspaceManager, 'state' | 'create'>;
+  readonly workspaces: Pick<WorkspaceManager, 'state' | 'create' | 'forget'>;
   /** The name of the plugin that has this id already, null when it is free. */
   readonly pluginNamed: (id: string) => Promise<string | null>;
   readonly hasGit: () => Promise<boolean>;
   /** Makes a Node that Drey fetched known to the terminals in Drey. */
   readonly offerNode: (folder: string) => void;
   readonly packaged: boolean;
-  readonly log: (message: string, level?: 'info' | 'warn' | 'error') => void;
 }
 
 /** npm's codes for a registry it cannot reach. */
@@ -71,9 +70,9 @@ export class PluginProjects {
   /** Clears what a Drey left that was ended while it made a project. */
   async sweep(): Promise<void> {
     const note = path.join(this.deps.tools, WORK_NOTE);
-    const left = await readFile(note, 'utf8').then((text) => JSON.parse(text) as { readonly folder: string; readonly pid: number }, () => null);
+    const left = await readFile(note, 'utf8').then((text) => JSON.parse(text) as { readonly folder?: string; readonly pid: number }).catch(() => null);
     if (left !== null && this.running === null && !isRunning(left.pid)) {
-      await dropFolder(left.folder);
+      await dropLeft(left.folder ?? '', WORK_PREFIX);
       await rm(note, { force: true });
     }
   }
@@ -84,24 +83,39 @@ export class PluginProjects {
       if (problem !== null || name === '') {
         return { status: 'failed', message: problem ?? i18n.t('new_plugin.no_name') };
       }
-      const id = pluginIdOf(name);
-      await this.maker.make({ id, name, mainFolder: folder }, (loaded, total) => tell({ loaded, total }), signal);
-      const made = await this.deps.workspaces.create({ name, mainFolder: folder, existingFolder: true, folders: [path.join(folder, id)], readOnlyFolders: [] });
+      await this.maker.make({ id: pluginIdOf(name), name, mainFolder: folder }, (loaded, total) => tell({ loaded, total }), signal);
+      const result = await this.opened(name, folder, signal);
       const own = this.deps.nodes.fetched();
       if (own !== null) {
         this.deps.offerNode(own.folder);
       }
-      if (made.ok) {
-        return { status: 'made', workspaceId: made.id };
-      }
-      await dropFolder(folder);
-      return { status: 'failed', message: made.error };
+      return result;
     } catch (error) {
       if (signal.aborted) {
         return { status: 'stopped' };
       }
       this.deps.log(`new plugin "${name}": ${error instanceof ProgramFailed ? error.lines.join('\n') : String(error)}`, 'warn');
       return { status: 'failed', message: messageOf(error) };
+    }
+  }
+
+  /** The workspace of the project that is in its place. When there is none in the end, the project goes too. */
+  private async opened(name: string, folder: string, signal: AbortSignal): Promise<NewPluginResult> {
+    const { workspaces } = this.deps;
+    try {
+      signal.throwIfAborted();
+      const made = await workspaces.create({ name, mainFolder: folder, existingFolder: true, folders: [path.join(folder, pluginIdOf(name))], readOnlyFolders: [] });
+      if (!made.ok) {
+        throw new Error(made.error);
+      }
+      if (signal.aborted) {
+        workspaces.forget(made.id);
+        signal.throwIfAborted();
+      }
+      return { status: 'made', workspaceId: made.id };
+    } catch (error) {
+      await dropFolder(folder);
+      throw error;
     }
   }
 
@@ -141,23 +155,6 @@ export class PluginProjects {
     }
     await mkdir(this.deps.tools, { recursive: true });
     await writeFile(file, JSON.stringify({ folder, pid: process.pid }));
-  }
-}
-
-function isTaken(folder: string): boolean {
-  try {
-    return existsSync(folder) && readdirSync(folder).length > 0;
-  } catch {
-    return true; // a file, or a folder that cannot be read
-  }
-}
-
-function isRunning(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
   }
 }
 

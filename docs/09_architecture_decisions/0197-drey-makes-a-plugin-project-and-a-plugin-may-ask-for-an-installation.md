@@ -63,7 +63,7 @@ outside* decided against C.
    kit, which names a checksum for each. The Electron comes through its own package, which checks
    it against checksums it carries.
 3. Everything is made in a folder beside its place and moved there when it is whole. A stop, an
-   error or a crash leaves no project and no workspace.
+   error or a crash leaves no project and no workspace. The move replaces nothing that is there.
 4. A file in the workspace, `.drey/plugin-project.json`, says what was made: the project's folder
    and its commands. A plugin that wants to go on from there reads it. It is text in a folder, so a
    plugin that starts a command from it asks the same as for any other command it did not write.

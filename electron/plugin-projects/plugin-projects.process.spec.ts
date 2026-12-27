@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +20,7 @@ let workspacesIn: string;
 let kit: FakeDevKit;
 let created: { request: NewWorkspaceRequest; about: string }[];
 let answer: NewWorkspaceResult;
+let forgotten: string[];
 
 function projects(over: Partial<PluginProjectsDeps> = {}): PluginProjects {
   const tools = path.join(root, 'tools');
@@ -35,6 +36,7 @@ function projects(over: Partial<PluginProjectsDeps> = {}): PluginProjects {
         created.push({ request, about: readFileSync(path.join(request.mainFolder!, '.drey', 'plugin-project.json'), 'utf8') });
         return Promise.resolve(answer);
       },
+      forget: (id) => (forgotten.push(id), undefined as never),
     },
     env: () => Promise.resolve({ ...process.env, npm_config_cache: path.join(root, 'npm-cache') }),
     pluginNamed: (id) => Promise.resolve(id === 'tags' ? 'Tags' : null),
@@ -53,6 +55,7 @@ beforeEach(async () => {
   workspacesIn = path.join(root, 'Drey');
   vi.stubEnv('electron_config_cache', path.join(root, 'electron-cache'));
   created = [];
+  forgotten = [];
   answer = { ok: true, id: 'revisit' };
   kit = await new FakeDevKit(root).start();
 });
@@ -131,8 +134,47 @@ describe('a new plugin', () => {
     expect(left()).toEqual([]);
   }, 60_000);
 
+  it('leaves a file alone that got its name meanwhile', async () => {
+    const own = path.join(workspacesIn, 'Revisit');
+    const git = { startRepository: () => (writeFileSync(own, 'mine'), Promise.resolve({ ok: true } as const)) };
+    expect(await projects({ git: git as never }).create('Revisit', null, () => undefined)).toEqual({ status: 'failed', message: 'Folder is not empty' });
+    expect([readFileSync(own, 'utf8'), left()]).toEqual(['mine', ['Revisit']]);
+  }, 60_000);
+
+  it('goes again when its workspace cannot be made, or Cancel comes while it is', async () => {
+    const all = projects();
+    const state = (): never => ({ workspaces: [], newWorkspacesIn: workspacesIn }) as never;
+    const forget = (id: string): never => forgotten.push(id) as never;
+    const broken = projects({ workspaces: { state, forget, create: () => Promise.reject(new Error('EPERM')) } });
+    expect(await broken.create('Revisit', null, () => undefined)).toEqual({ status: 'failed', message: 'EPERM' });
+    expect(left()).toEqual([]);
+    const late: PluginProjects = projects({ workspaces: { state, forget, create: () => (void late.stop(), Promise.resolve(answer)) } });
+    expect(await late.create('Revisit', null, () => undefined)).toEqual({ status: 'stopped' });
+    expect([left(), forgotten, (await all.look('Revisit', null)).problem]).toEqual([[], ['revisit'], null]);
+  }, 60_000);
+
+  it('is made also when the folder it was made in cannot be cleared', async () => {
+    const note = path.join(root, 'tools', 'working.json');
+    const git = { startRepository: () => (rmSync(note), mkdirSync(path.join(note, 'held'), { recursive: true }), Promise.resolve({ ok: true } as const)) };
+    expect(await projects({ git: git as never }).create('Revisit', null, () => undefined)).toMatchObject({ status: 'made' });
+  }, 60_000);
+
+  it('is all that the next start clears, whatever the note of it names', async () => {
+    const own = path.join(root, 'his folder');
+    const link = path.join(root, '.new-plugin-abcDE1');
+    mkdirSync(own);
+    writeFileSync(path.join(own, 'a.md'), '');
+    symlinkSync(own, link, 'junction');
+    mkdirSync(path.join(root, 'tools'));
+    for (const folder of [own, link, undefined]) {
+      writeFileSync(path.join(root, 'tools', 'working.json'), JSON.stringify({ folder, pid: 2 ** 30 }));
+      await projects().sweep();
+    }
+    expect([readdirSync(own), existsSync(link), readdirSync(path.join(root, 'tools'))]).toEqual([['a.md'], true, []]);
+  });
+
   it('of a Drey that was ended is cleared at the next start, and that of another one that runs is not', async () => {
-    const work = path.join(root, '.new-plugin-abc');
+    const work = path.join(root, '.new-plugin-abcDE1');
     mkdirSync(path.join(root, 'tools'));
     const note = (pid: number): void => writeFileSync(path.join(root, 'tools', 'working.json'), JSON.stringify({ folder: work, pid }));
     mkdirSync(work);
