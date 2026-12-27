@@ -37,6 +37,13 @@ describe('what a tool entry holds of files', () => {
     expect(written).toEqual(expect.arrayContaining(['vault_read', 'vault_propose', 'errand_write', 'repo_grep', 'tasks_list', 'template_list', 'guide_read', 'web_fetch', 'web_needs_you', 'web_tabs_list', 'web_tab_read', 'question', 'propose_view', 'skill_draft', 'build']));
   });
 
+  it('may be fetched again only where the tool reads: a new one that says `again` is named here', () => {
+    const root = path.resolve(__dirname, '../../..').replace(/\\/g, '/');
+    const texts = ROOTS.flatMap((dir) => sources(`${root}/${dir}`)).map((file) => readFileSync(file, 'utf-8'));
+    const named = texts.flatMap((text) => [...text.matchAll(/\bname: ([\w.']+),(?:(?!\bname: )[\s\S]){0,3000}?\bagain: true,/g)].map(([, name]) => name!));
+    expect(named.sort()).toEqual(["'template_list'", "'template_read'", 'GIT_LOG', 'GUIDE_READ_TOOL', 'REPO_GREP', 'REPO_LIST', 'REPO_READ', 'SKILL_READ_TOOL', 'TASKS_LIST_TOOL_NAME', 'TOOL.propsGet', 'TOOL.sceneInfo', 'WEB_FETCH_TOOL_NAME', 'WEB_PICTURE_TOOL_NAME', 'WEB_SEARCH_TOOL_NAME', 'WEB_TABS_LIST_TOOL_NAME']);
+  });
+
   it('a drawing holds the text of its file, and a new one also that of the note it was made for', () => {
     const files = (name: string, args: object, answer: string) => toolSteps({ tool: entries(name, args, answer) }).flatMap((step) => step.files);
     expect(files('vault_drawing', { path: 'a.drawio' }, 'a.drawio.\nBoxes (1):')).toEqual([{ path: 'a.drawio' }]);

@@ -17,7 +17,7 @@
  *   read (`parseTextToolCalls`);
  * - when the round budget is used up the model gets one closing round
  *   that asks for the answer without tools, instead of an empty reply; the same before the model's context window is
- *   outgrown, where the caller names it (`LoopRoom`);
+ *   outgrown, where the caller names it and sending old results shorter is not enough (`LoopRoom`);
  * - a round that fails after tools have run says what they did (`withPartial`);
  * - an endpoint that refuses the very first request with tools attached
  *   is retried without them, and the result says so;
@@ -274,7 +274,7 @@ export async function runToolLoop(
   const convo: ChatMessage[] = [...messages];
   const toolTrace: ChatMessage[] = [];
   const usage: LlmUsage = {};
-  const room = new LoopRoom(options.room, messages, options.tools ?? []);
+  const room = new LoopRoom(options.room, convo, options.tools ?? []);
   let mode: ToolMode = specs.size > 0 && options.onToolCall !== undefined ? 'tools' : 'plain';
   let toolsDropped = false;
   let budgetExhausted = false;

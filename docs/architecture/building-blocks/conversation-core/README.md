@@ -125,7 +125,7 @@ A plugin registers a named group of tools once in `ConversationTools`. A model c
 
 ### `assemble`: a prompt within a budget
 
-`assemble` is one pure function: layers of text and a token budget in, messages and a record of what was dropped out. When the prompt is too large it drops the oldest turns first and then the layers that carry a drop rank. It never drops who the model is or the owner's words. The responder decides the layers; a change to the drop order belongs here.
+`assemble` is one pure function: layers of text and a token budget in, messages and a record of what was dropped out. When the prompt is too large it drops the oldest turns first and then the layers that carry a drop rank. A caller that names the tools whose answers can be fetched again gets old results shortened before that (`shortResults`). It never drops who the model is or the owner's words. The responder decides the layers; a change to the drop order belongs here.
 
 ## Runtime view
 
@@ -218,7 +218,7 @@ The block stores no model settings and no access lists. It asks for them when a 
 
 **The transcript draws generic entries and nothing else.** A plugin turns its own data into entries, so one look and one code path serve all partners. The cost is that a new kind of block needs a new entry kind in the SDK or a block the plugin draws itself ([ADR-0110](../../../09_architecture_decisions/0110-the-chat-transcript-is-a-base-component.md)).
 
-**One assembler, layers per responder.** The same layers and budget give the same prompt, and the unchanged beginning stays at the front, where providers can cache it. The cost is that the token count is an estimate and is taken once, before the tool loop adds its results ([ADR-0133](../../../09_architecture_decisions/0133-one-conversation-core-in-the-base.md)).
+**One assembler, layers per responder.** The same layers and budget give the same prompt, and the unchanged beginning stays at the front, where providers can cache it. The cost is that the token count is an estimate and is taken once, before the tool loop adds its results; the loop watches those itself ([ADR-0133](../../../09_architecture_decisions/0133-one-conversation-core-in-the-base.md)).
 
 ## Risks and technical debt
 

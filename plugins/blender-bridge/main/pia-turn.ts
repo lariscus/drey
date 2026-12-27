@@ -13,7 +13,7 @@
  * by the CLI provider, which has no tools. A provider without pictures
  * gets the tools and a notice in the thread instead of a silent failure.
  */
-import { assemble, budgetOf, type ChatMessage, type ContextLayer, type HistoryTurn, type LlmCapabilities, type LlmChatResult, type ToolSpec } from '../../../shared/llm';
+import { againOf, assemble, budgetOf, type ChatMessage, type ContextLayer, type HistoryTurn, type LlmCapabilities, type LlmChatResult, type ToolSpec } from '../../../shared/llm';
 import { seedIdentity } from '../../../packages/companion/src';
 import type { CompanionLayer, CompanionLayersProvider } from '../../../shared/plugin-api';
 import { DROPPED_PICTURE_NOTE, blenderLayerText, pictureTurnText } from '../shared/prompt';
@@ -39,6 +39,8 @@ export interface TurnPorts extends RecordPorts {
   /** ADR-0141: whether the connection this turn runs on may read *Private* (its flag, the model it routes to). */
   readsPrivate(): boolean;
   contextWindow(): Promise<number>;
+  /** Whether that window is known and not assumed; absent: assumed. */
+  windowKnown?(): Promise<boolean>;
   /** Whether something of a *Private* folder went into the running Blender; rejects when none answers. */
   scenePrivate(): Promise<boolean>;
   runBlenderTool(name: string, args: Readonly<Record<string, unknown>>, caller: ToolCaller): Promise<string>;
@@ -202,6 +204,7 @@ export class PiaTurnHost {
     const assembly = assemble(
       { system, history: historyTurnsOf(thread.history), turn: [{ id: 'message', group: 'turn', text: turnText }] },
       budgetOf({ contextTokens: contextWindow, maxOutputTokens: MAX_OUTPUT, tools }),
+      (await this.ports.windowKnown?.()) === true ? againOf(tools) : undefined,
     );
     const vaultId = this.ports.vaultId();
     // Read right before the call, which routes to the same connection: Settings may have changed since the turn began.

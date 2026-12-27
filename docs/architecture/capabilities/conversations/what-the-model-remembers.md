@@ -8,7 +8,7 @@ A model gets a text and writes the next words. Then it has forgotten everything.
 
 This has three limits, and most of this page is about them:
 
-**It gets longer.** A model can take in only a certain amount of text at once, its **context window**. When the conversation no longer fits, the oldest turns stay behind.
+**It gets longer.** A model can take in only a certain amount of text at once, its **context window**. When a conversation fills it, old results of tools give way first, and only then the oldest turns.
 
 **It costs.** Many providers charge less for a beginning that they have seen before. So Drey tries to send the earlier part word for word as it was sent the last time.
 
@@ -35,7 +35,8 @@ flowchart LR
 | `buildReplayMessages` | in which form an earlier turn is sent again | how many of them |
 | `ChatSessions` | which messages it still has word for word, and whether a session may go on | what is in the note |
 | `judgeReplay` | which files of earlier turns this model may still see | |
-| `assemble` | what is left out if it is too long | what a part says |
+| `assemble` | what is shortened and left out if it is too long | what a part says |
+| `shortResults` | what stands in place of an old result of a tool | when that is needed |
 | `HarnessSessionStore` | which session of an agent program belongs to a chat with Pia | whether it still fits the chat |
 
 ## What is sent again
@@ -49,7 +50,7 @@ The Assistant sends the whole chat, but not everything in the form it once had:
 | An attached file | its text, or its name if it is long and the model reads files itself. The text is that of then, as long as Drey still has the message in memory, and after that the file as it is now, or a remark that it is gone |
 | A picture | its path |
 | The answer | unchanged, from the note. If it was a change to a note, a line that says so, with the whole new text only if no tool was used |
-| The result of a tool | the first 2,000 characters, and a remark that the tool can be called again. If it holds the text or the name of a file that is closed to this model now, or the text of one that is gone, only a line that says so. Of the web tabs you have open yourself the note keeps no text. The text of any other web page is sent again, also when you blocked its site since |
+| The result of a tool | the first 2,000 characters, and a remark that the tool can be called again. In a long chat less ([below](#when-it-gets-too-long)). If it holds the text or the name of a file that is closed to this model now, or the text of one that is gone, only a line that says so. Of the web tabs you have open yourself the note keeps no text. The text of any other web page is sent again, also when you blocked its site since |
 | The thinking of the model | nothing |
 | A question at the end that never got an answer | nothing. As soon as a later turn follows, it is part of the conversation again |
 
@@ -63,7 +64,9 @@ Blender keeps its thread in memory, with the tool calls, and shortens it in the 
 
 ```mermaid
 flowchart TD
-    B["Window of the model<br/>minus room for the answer<br/>and the tools"] --> A{"Does it fit?"}
+    B["Window of the model<br/>minus room for the answer<br/>and the tools"] --> Q{"Known, and three<br/>quarters full?"}
+    Q -->|yes| R["Shorten old results of tools,<br/>oldest first"] --> A{"Does it fit?"}
+    Q -->|no| A
     A -->|yes| S["Send"]
     A -->|no| O{"Old turns left?"}
     O -->|yes| D["Leave out the oldest"] --> A
@@ -76,7 +79,17 @@ flowchart TD
 
 `assemble` does this for all partners. It keeps room for the answer and the descriptions of the tools, at most half of the window. A question and its answer go together. If the rest is still too long, it is sent all the same, and the provider may refuse it.
 
-The size of the window comes from Settings. Without an entry, Drey assumes one for each kind of provider ([the numbers](../../building-blocks/plugins/assistant/capabilities/the-prompt.md#the-flow)). The length is an estimate, and it is measured once, before the model begins. Results of tools that arrive during the turn can still make it too long.
+The size of the window comes from Settings. Without an entry, Drey assumes one for each kind of provider ([the numbers](../../building-blocks/plugins/assistant/capabilities/the-prompt.md#the-flow)). The length is an estimate, and it is measured once, before the model begins. The rounds of one answer are watched for themselves, with the same rule (`LoopRoom`).
+
+**Old results of tools go first.** They are most of a long chat, and most of them can be had again. A note you asked about this morning is then only a line: `[Left out to save room: what vault_read {"path":"crane.md"} answered. Call it again if you need it.]` The words of both sides stay.
+
+- It begins when three quarters of the room are full, and frees a quarter at a time. So the beginning of the conversation stays the same for many questions, and the provider can reuse its work. Each clearing costs one request without that.
+- Only a tool that says of itself that it reads and does nothing else (`ToolSpec.again`) is replaced by such a line. Of any other the first 500 characters stay, and nothing tells the model to call it again: the call may have sent something.
+- Results up to 800 characters stay. Those of the last turn stay while the whole fits, those of the round that runs always.
+- It happens only where the window is known: from your entry in Settings, or for Anthropic's models.
+- Where the thinking of the model goes back with its signature, nothing is shortened. The signature holds only while everything before it is unchanged, and the provider would refuse the request. Drey's own providers send no thinking back, Crew's engine does.
+
+The chat note keeps every result. What a conversation read of others or of a *Private* folder stands in the note too, not in the text that is sent, so it holds although the text is gone.
 
 **Drey does not summarise.** A turn that was left out is unknown to the model, and the chat does not tell you. You see it only in the answer's *Details*. The note keeps everything. If something from the beginning matters, say it again or start a new chat with it.
 
@@ -123,6 +136,8 @@ You ask, get an answer, change three sentences and ask again. The model can read
 |---|---|---|
 | **Judge the files of earlier turns for this turn's model.** | A folder that you closed at noon would still go out in the afternoon. | `chat-engine-binding.spec.ts` |
 | **Everything in memory can be built again from the note.** | A restart would change what the model knows. | `chat-engine-turns.spec.ts` and `engine.spec.ts` for the replay. For new state: *nothing* |
+| **Shorten old results before you leave out words, and only in what is sent.** | The chat would forget what you said to keep a page it can read again. | `context-assembler-results.spec.ts`, `loop-room-clearing.spec.ts`, `chat-engine-old-results.spec.ts` |
+| **Never tell the model to repeat a call that does something.** | It would send or change it twice. | `short-results.spec.ts`; `tool-files.spec.ts` names every tool that may be repeated |
 | **Leave out whole turns, oldest first.** | Half a turn is refused by some providers and misleads the others. | `context-assembler.spec.ts` |
 | **A session goes on only if it has seen nothing that is closed now.** | It cannot forget. | `chat-engine-binding.spec.ts` |
 | **Never cut your last message.** | An answer to half a question is worse than none. | `context-assembler.spec.ts` |

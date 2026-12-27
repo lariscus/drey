@@ -5,6 +5,7 @@ import {
   toAnthropicTools,
   toOpenAiTools,
 } from './index';
+import { shortResults } from './short-results';
 import { ChatMessage, ToolSpec } from './index';
 
 const spec: ToolSpec = {
@@ -94,6 +95,27 @@ describe('toAnthropicMessages', () => {
         content: [{ type: 'text', text: 'daily/2026-09-10.md:12 — Mill' }],
       },
     ]);
+  });
+
+  it('keeps a call and its result a pair where the result is sent as a line, its pictures too', () => {
+    const calls = [{ id: 'c1', type: 'function' as const, function: { name: 'vault_look', arguments: '{"path":"a.pdf"}' } }];
+    const messages: ChatMessage[] = [
+      { role: 'user', content: 'Look' },
+      { role: 'assistant', content: null, tool_calls: calls },
+      { role: 'tool', tool_call_id: 'c1', content: 'x'.repeat(2000) },
+      { role: 'user', content: 'The pictures.', pictures: [{ kind: 'image', mediaType: 'image/png', base64: 'QUJD' }] },
+    ];
+    const short = shortResults(messages, new Set(['vault_look']));
+    const { messages: out } = toAnthropicMessages(messages.map((message, at) => short.get(at) ?? message));
+    expect(out.map(({ role }) => role)).toEqual(['user', 'assistant', 'user']);
+    expect(out[1].content[0]).toMatchObject({ type: 'tool_use', id: 'c1' });
+    expect(out[2].content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'c1', content: [{ type: 'text', text: expect.stringContaining('[Left out') }] });
+    expect(JSON.stringify(out)).not.toContain('QUJD');
+  });
+
+  it('never sends a provider that a tool may be asked again', () => {
+    const spec = { name: 'read', description: 'Read.', parameters: { type: 'object' as const, properties: {} }, again: true as const };
+    expect(JSON.stringify([toOpenAiTools([spec]), toAnthropicTools([spec])])).not.toContain('again');
   });
 
   it('merges consecutive same-role messages instead of letting them alternate-break', () => {

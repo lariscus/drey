@@ -34,6 +34,7 @@ export const TASKS_LIST_SPEC: ToolSpec = {
     'a #tag, pass the tag argument. Call with NO filters only when the question is ' +
     'about the whole task set. If a result does not cover the question, call again ' +
     'with other arguments.',
+  again: true,
   parameters: {
     type: 'object',
     properties: {

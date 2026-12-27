@@ -236,6 +236,13 @@ describe('VaultTools — what a caller is offered', () => {
     ]);
   });
 
+  it('says of the reading ones alone that the same call brings the answer again', () => {
+    const specs = harness().tools.toolSpecs({ write: 'confirm' });
+    const again = specs.filter((spec) => spec.again === true).map(({ name }) => name);
+    expect(again).toEqual(['vault_list', 'vault_search', 'vault_read', 'vault_comments']);
+    expect(specs.length).toBeGreaterThan(again.length);
+  });
+
   it('leaves the changing tools and tasks_list out of the assistant set when writing is off', () => {
     const h = harness();
     expect(h.tools.toolSpecs({ write: 'off' }).map((tool) => tool.name)).toEqual([

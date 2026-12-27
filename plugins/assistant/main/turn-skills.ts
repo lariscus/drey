@@ -15,6 +15,7 @@ export const SKILL_READ_TOOL = 'owner_skill_read';
 const SKILL_READ_SPEC: ToolSpec = {
   name: SKILL_READ_TOOL,
   description: `Read the full text of one of the owner's skills by its name from the list in your instructions. At most ${SKILLS_MAX} for one answer.`,
+  again: true,
   parameters: { type: 'object', properties: { name: { type: 'string', description: 'The name exactly as the list has it, without the part after the colon.' } }, required: ['name'] },
 };
 
@@ -56,7 +57,7 @@ export class TurnSkills {
 
   constructor(
     private readonly ports: { readonly skills: PluginSkills | undefined; readonly mayReadPrivate: boolean; readonly reads: SkillReads },
-    picked: readonly GivenSkill[],
+    private readonly picked: readonly GivenSkill[],
     /** The lines of the skills the model may take by itself; none on a call without tools. */
     readonly lines: readonly string[],
   ) {
@@ -76,7 +77,12 @@ export class TurnSkills {
     if (name === null) {
       return 'Error: `name` is missing. Pass the name of a skill from the list.';
     }
-    if (this.given.some((skill) => nameKey(skill.name) === nameKey(name))) {
+    const had = this.given.find((skill) => nameKey(skill.name) === nameKey(name));
+    if (had !== undefined && !this.picked.includes(had)) {
+      // In a long answer the first reading may no longer stand in what the model gets (req-608).
+      return had.text;
+    }
+    if (had !== undefined) {
       return `You already have the text of "${name}" in this conversation: follow it.`;
     }
     if (this.given.length >= SKILLS_MAX) {

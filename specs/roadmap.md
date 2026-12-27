@@ -13,4 +13,4 @@ Every row was read against the code on 2026-12-24. Ids like `req-505` are the ol
 - req-601e: the hosts of `~/.ssh/config` are offered as terminal profiles ([details](../docs/design/open/terminal-find-and-links.md)).
 - req-732: redo the manual's screenshots after the polish pass.
 - tabs-behind-a-company-proxy: the Assistant's tabs load nothing on a computer that reaches the web only through a proxy; the tab says so. The gate would hand each checked connection on to that proxy, and the check of the address then rests on the proxy's own look-up (ADR-0177).
-- req-608: conversation compaction, deterministic first, summary in a sidecar ([details](../docs/design/open/chat-compaction.md)).
+- req-608: a summary, in a sidecar, of the turns of a long chat that no longer fit ([details](../docs/design/open/chat-compaction.md)).

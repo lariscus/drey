@@ -230,6 +230,7 @@ function buildSpecs(dir: string): readonly ToolSpec[] {
         'blocks the owner inserts into notes via the slash menu or Mod+T. ' +
         'Call this before creating a template so you do not duplicate one, and to ' +
         'find fitting names and categories.',
+      again: true,
       parameters: { type: 'object', properties: {} },
     },
     {
@@ -238,6 +239,7 @@ function buildSpecs(dir: string): readonly ToolSpec[] {
         "Read one template's Markdown source from the library. Pass \"name\" relative to " +
         'the library root, subfolders allowed, ".md" optional, e.g. "meeting-notes" or ' +
         '"meetings/retro".',
+      again: true,
       parameters: {
         type: 'object',
         properties: {

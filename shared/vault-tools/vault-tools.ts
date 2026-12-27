@@ -182,6 +182,7 @@ export class VaultTools {
       name: def.name,
       description: def.description,
       parameters: def.inputSchema,
+      ...(CHANGING.has(def.name) ? {} : { again: true as const }),
     }));
   }
 
