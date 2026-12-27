@@ -1219,7 +1219,7 @@ ${openCommentsBlock(noteFile.path, openComments)}`
 
     // 6 · The assistant turn: text, meta, and the tool trace as drey-tool
     // entries — this is what makes the NEXT turn able to replay the loop.
-    // The reply's stamp is also its turn manifest's (req-581): the record under the usage line
+    // The reply's stamp is also its turn manifest's (req-581): the record in the answer's Details
     // finds the manifest by it.
     const endedAt = new Date();
     const assistantTurn: ChatNoteTurn = {

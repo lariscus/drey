@@ -3,7 +3,7 @@
  * conversation's card names one, the base transcript holding the place. Each draws what the Assistant's own thread
  * draws today, from the same functions: the vault-context chip, the task block (a step of the steps fold), the
  * written-in-section line, the view a turn proposed, and the chat questions with their one Send and its busy
- * gate. The usage line under an answer is the base's since req-962. A card's data is the renderer's own shape (`card-data.ts`), checked before it is drawn;
+ * gate. The Details of an answer are the base's. A card's data is the renderer's own shape (`card-data.ts`), checked before it is drawn;
  * what a renderer keeps — a chip's fold, a view's choice, what he ticked — lives here for the session, and its
  * `version` tells the host to redraw.
  *

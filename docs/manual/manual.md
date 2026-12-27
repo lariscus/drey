@@ -781,7 +781,9 @@ A code block in an answer has its own copy button. Characters you could not see,
 such as marks that turn the reading direction, are shown there as codes
 (`\u202e`) and copied like that.
 
-Under an answer you find *Copy*, *Retry* and *Insert into note*. **Replay from
+Under an answer you find *Copy*, *Retry* and *Insert into note*, and *Details*
+(the three dots), which opens the time, the model, the duration and the token
+counts. **Replay from
 here** under a question of yours removes that question and everything after it
 from the chat and puts the question back into the field, so that you can change
 it.

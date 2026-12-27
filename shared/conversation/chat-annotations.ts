@@ -1,6 +1,6 @@
 /**
  * What a responder adds to the base's read of its chat note (req-945, ADR-0133): data it keeps apart from the note —
- * the Assistant's turn manifests, the usage line's hover record (req-581), which live on this machine, never in the
+ * the Assistant's turn manifests, the record in an answer's Details (req-581), which live on this machine, never in the
  * note. The base asks only the responder that owns the conversation, after the read, and takes only what parses here:
  * a missing, throwing, slow or malformed answer leaves the chat drawn without it.
  */

@@ -627,7 +627,8 @@ details[open] > summary > .tx-think-preview {
 
 .tx-you:hover .tx-actions,
 .tx-answer:hover .tx-actions,
-.tx-actions:focus-within {
+.tx-actions:focus-within,
+.tx-actions:has([aria-expanded='true']) {
   opacity: 1;
   pointer-events: auto;
 }
