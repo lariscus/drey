@@ -22,6 +22,8 @@ export interface ConfirmationRequest {
 /** One question and who waits for its answer. */
 interface Question {
   readonly shown: ConfirmationRequest;
+  /** It is on the screen, no longer behind another. */
+  onScreen?(): void;
   answer(confirmed: boolean): void;
 }
 
@@ -35,9 +37,13 @@ interface Question {
 export class ConfirmationService {
   private readonly queue = signal<readonly Question[]>([]);
   readonly pending = computed(() => this.queue()[0]?.shown ?? null);
+  private told: Question | undefined;
 
-  /** `withdrawn`: nobody waits for the answer any more, so the question goes; it resolves to no. */
-  request(req: ConfirmationRequest, withdrawn?: AbortSignal): Promise<boolean> {
+  /**
+   * `withdrawn`: nobody waits for the answer any more, so the question goes; it resolves to no. `onScreen`: called once
+   * the question is the one he sees.
+   */
+  request(req: ConfirmationRequest, withdrawn?: AbortSignal, onScreen?: () => void): Promise<boolean> {
     if (withdrawn?.aborted === true) {
       return Promise.resolve(false);
     }
@@ -45,13 +51,14 @@ export class ConfirmationService {
       const back = (): void => this.settle(question, false);
       const question: Question = {
         shown: req,
+        onScreen,
         answer: (confirmed) => {
           withdrawn?.removeEventListener('abort', back);
           resolve(confirmed);
         },
       };
       withdrawn?.addEventListener('abort', back, { once: true });
-      this.queue.update((queue) => [...queue, question]);
+      this.change((queue) => [...queue, question]);
     });
   }
 
@@ -68,7 +75,16 @@ export class ConfirmationService {
     if (question === undefined) {
       return;
     }
-    this.queue.update((queue) => queue.filter((other) => other !== question));
+    this.change((queue) => queue.filter((other) => other !== question));
     question.answer(confirmed);
+  }
+
+  private change(to: (queue: readonly Question[]) => readonly Question[]): void {
+    this.queue.update(to);
+    const [first] = this.queue();
+    if (first !== this.told) {
+      this.told = first;
+      first?.onScreen?.();
+    }
   }
 }

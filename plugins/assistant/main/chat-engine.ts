@@ -577,15 +577,16 @@ export class ChatEngine {
    */
   private readonly turns = new Map<string, Promise<unknown>>();
 
-  ask(request: AskRequest, taskId?: string): Promise<ChatAskResult> {
+  /** `signal`: Stop. The generation under `taskId` is cancelled by its host; this ends what waits for the owner after it. */
+  ask(request: AskRequest, taskId?: string, signal?: AbortSignal): Promise<ChatAskResult> {
     const chatPath = request.chatPath;
     if (chatPath === null) {
       // A new chat is held from the moment its note is there: a comment's answer finds it in the list at once.
-      const opening: Promise<ChatAskResult> = this.askNow(request, taskId, (created) => this.holdTurn(created, opening));
+      const opening: Promise<ChatAskResult> = this.askNow(request, { taskId, signal }, (created) => this.holdTurn(created, opening));
       return opening;
     }
     const before = this.turns.get(chatPath) ?? Promise.resolve();
-    const turn = before.catch(() => undefined).then(() => this.askNow(request, taskId));
+    const turn = before.catch(() => undefined).then(() => this.askNow(request, { taskId, signal }));
     this.holdTurn(chatPath, turn);
     return turn;
   }
@@ -600,7 +601,7 @@ export class ChatEngine {
     this.turns.set(chatPath, settled);
   }
 
-  private async askNow(asked: AskRequest, taskId?: string, onCreated?: (chatPath: string) => void): Promise<ChatAskResult> {
+  private async askNow(asked: AskRequest, { taskId, signal: stop }: { readonly taskId?: string; readonly signal?: AbortSignal }, onCreated?: (chatPath: string) => void): Promise<ChatAskResult> {
     const config = this.getConfig();
     if (!config.llm.enabled) {
       throw new Error('Language models are off.');
@@ -1359,9 +1360,13 @@ ${openCommentsBlock(noteFile.path, openComments)}`
     // ADR-0141 rule 3: what Drey would write into the note's comments itself is asked first, as the tools ask.
     const words = await confirmWords(
       this.ports,
-      { note: request.note, action, tools: canCall && result.toolsDropped !== true && !this.toolsRefused(config), bound: boundNow(), foreign: foreign.sources(), access: turnAccess, activeVaultId, prose: proseOutsideFences(result.text) },
+      { note: request.note, action, tools: canCall && result.toolsDropped !== true && !this.toolsRefused(config), bound: boundNow(), foreign: foreign.sources(), access: turnAccess, activeVaultId, prose: proseOutsideFences(result.text), ...(stop === undefined ? {} : { signal: stop }) },
       outcome,
-    );
+    ).catch(async (error: unknown) => {
+      await dropAsked();
+      await writeManifest(new Date(), calledToolsOf(result.toolTrace), result.usage);
+      throw error;
+    });
     outcome = words.outcome;
     // What the user reads — the task matching below anchors to it, never
     // to a rejected fence's document text.

@@ -49,7 +49,7 @@ A.
 3. In later answers a result goes back as it stood. Only when the window fills up are the oldest cleared, as before.
 4. **Unknown window**, and a program connected over MCP: 20,000 for a result, 12,000 for one read, 2,000 in later answers.
 5. **A question to the owner waits** until he answers. Stop, the end of the chat, closing the window and quitting take it away.
-6. A program connected over MCP gets an end after two minutes: it stops waiting by itself, and a later yes would act behind its back.
+6. A program connected over MCP gets an end two minutes after its question is shown: it stops waiting by itself, and a later yes would act behind its back.
 7. *Declined* is said only after his no. Every other end is told as what it was. All of this stands in one file, `electron/ipc/owner-questions.ts`.
 
 ## Consequences

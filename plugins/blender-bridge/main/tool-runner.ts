@@ -5,6 +5,7 @@
  * says how to do better (SDK 1.23).
  */
 import { createHash } from 'node:crypto';
+import { isAbortError } from '../../../shared/abort';
 import { HAND_OVER_BOUND } from '../../../shared/vault-tools';
 import { ApprovalPolicy, scriptSubject } from '../shared/approvals';
 import { isAddonProperty } from '../shared/protocol';
@@ -41,6 +42,9 @@ export class ToolRunner {
     try {
       return await this.dispatch(name, args, caller);
     } catch (error) {
+      if (caller.signal?.aborted === true && isAbortError(error)) {
+        throw error;
+      }
       const message = error instanceof Error ? error.message : String(error);
       return `Error: ${message}`;
     }
@@ -93,11 +97,11 @@ export class ToolRunner {
   }
 
   /** Null when the render may be saved at `target`; the refusal when the owner declined it (rule 3). */
-  private async privateRefusal(target: VaultFile, bound: boolean): Promise<string | null> {
+  private async privateRefusal(target: VaultFile, { bound, signal }: ToolCaller): Promise<string | null> {
     if (!bound || !(await this.ports.privateAsks(target))) {
       return null;
     }
-    return (await this.ports.confirmPrivate(target)) ? null : RENDER_DECLINED;
+    return (await this.ports.confirmPrivate(target, signal)) ? null : RENDER_DECLINED;
   }
 
   private async renderProof(args: Args, caller: ToolCaller): Promise<string> {
@@ -105,7 +109,7 @@ export class ToolRunner {
     if (target === null) {
       return 'Error: there is no vault to save the render in.';
     }
-    const refused = await this.privateRefusal(target, caller.bound);
+    const refused = await this.privateRefusal(target, caller);
     if (refused !== null) {
       return refused;
     }
@@ -122,7 +126,7 @@ export class ToolRunner {
     if (target === null) {
       return 'Error: there is no vault to save the render in.';
     }
-    const refused = await this.privateRefusal(target, caller.bound);
+    const refused = await this.privateRefusal(target, caller);
     if (refused !== null) {
       return refused;
     }
@@ -172,7 +176,7 @@ export class ToolRunner {
     // What is asked about is what runs: the content read here is sent, not the path.
     const source = await this.project.readText(file);
     const subject = scriptSubject(file.vaultId, file.path, createHash('sha256').update(source).digest('hex'));
-    const instance = await this.approved({ kind: 'script', path: file.path, code: source.replace(/^\uFEFF/, ''), privateRead: caller.bound || verdict.private, foreign: [...(caller.foreign ?? []), ...others] }, subject);
+    const instance = await this.approved({ kind: 'script', path: file.path, code: source.replace(/^\uFEFF/, ''), privateRead: caller.bound || verdict.private, foreign: [...(caller.foreign ?? []), ...others] }, subject, caller.signal);
     if (instance === null) {
       return 'Error: the owner declined to run this script.';
     }
@@ -190,12 +194,12 @@ export class ToolRunner {
   /** After text from others was read, the owner is asked with all that the call hands on; null: it may go on. */
   private async refusedCall(tool: string, args: Args, caller: ToolCaller): Promise<string | null> {
     const foreign = caller.foreign ?? [];
-    const refused = foreign.length === 0 ? null : await this.ports.confirmCall({ tool, args, foreign });
+    const refused = foreign.length === 0 ? null : await this.ports.confirmCall({ tool, args, foreign, ...(caller.signal === undefined ? {} : { signal: caller.signal }) });
     return refused ?? (caller.current() ? null : CONVERSATION_ENDED);
   }
 
   /** The Blender the code may run in, once the owner allowed it there; null when they declined. */
-  private async approved(question: Omit<ApprovalQuestion, 'blender'>, subject: string): Promise<string | null> {
+  private async approved(question: Omit<ApprovalQuestion, 'blender'>, subject: string, signal: AbortSignal | undefined): Promise<string | null> {
     const instance = await this.blender.instance();
     const connection = `${this.blender.address}#${instance.id}`;
     const { kind } = question;
@@ -204,7 +208,7 @@ export class ToolRunner {
     if (!this.approvals.needsAsk(connection, kind, subject, everyTime)) {
       return instance.id;
     }
-    const answer = await this.ports.ask({ ...question, blender: instance.version });
+    const answer = await this.ports.ask({ ...question, blender: instance.version }, signal);
     return this.approvals.record(connection, kind, subject, answer, everyTime) ? instance.id : null;
   }
 
@@ -231,7 +235,7 @@ export class ToolRunner {
     if (code.trim() === '') {
       return 'Error: code is empty.';
     }
-    const instance = await this.approved({ kind: 'execute', path: '', code, privateRead: caller.bound, foreign: caller.foreign ?? [] }, '');
+    const instance = await this.approved({ kind: 'execute', path: '', code, privateRead: caller.bound, foreign: caller.foreign ?? [] }, '', caller.signal);
     if (instance === null) {
       return 'Error: the owner declined to run this code. Ask what they want instead, or use blender_set_prop / blender_run_script.';
     }
@@ -259,7 +263,7 @@ export class ToolRunner {
     if (refused !== null) {
       return refused;
     }
-    const ok = await this.ports.makeTicket(title, description, picture);
+    const ok = await this.ports.makeTicket({ title, description, imageBase64: picture }, caller.signal);
     // The hand-over is one way: Crew creates the ticket after this and tells the owner itself.
     return ok ? `The ticket "${title}" was handed to the Crew plugin, which shows the owner the new ticket or why it could not be made.` : 'Error: the Crew plugin is not available, so no ticket was made.';
   }

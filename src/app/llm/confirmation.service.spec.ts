@@ -33,3 +33,14 @@ describe('ConfirmationService', () => {
     expect(await second).toBe(true);
   });
 });
+
+it('ConfirmationService says when a question is on the screen, once', () => {
+  const confirm = TestBed.inject(ConfirmationService);
+  const seen: string[] = [];
+  void confirm.request(change('first'), undefined, () => seen.push('first'));
+  void confirm.request(change('second'), undefined, () => seen.push('second'));
+  expect(seen).toEqual(['first']);
+  confirm.confirm();
+  expect(seen).toEqual(['first', 'second']);
+  confirm.cancel();
+});

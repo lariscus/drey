@@ -20,7 +20,7 @@ import { askOfTurn } from '../shared/ask-turn.js';
 import type { ChatAskResult } from './chat-engine';
 
 export interface AssistantResponderDeps {
-  readonly ask: (request: AskRequest, taskId: string) => Promise<ChatAskResult>;
+  readonly ask: (request: AskRequest, taskId: string, signal: AbortSignal) => Promise<ChatAskResult>;
   /** Cancels the generation running (or about to run) under the task id. */
   readonly cancel: (taskId: string) => void;
   /** req-581, req-945: the turn manifests of a chat note, kept on this machine — its annotations for the base's read. */
@@ -64,7 +64,7 @@ export class AssistantResponder implements ResponderImpl {
     signal.addEventListener('abort', onAbort, { once: true });
     this.sinks.set(taskId, sink);
     try {
-      const result = await this.deps.ask(request, taskId);
+      const result = await this.deps.ask(request, taskId, signal);
       const text = result.outcome.kind === 'answer' ? result.outcome.text : result.outcome.summary;
       // D-314: the turn is written; what failed after it rides beside the answer.
       // An image sent as data has no file in the vault: the ask cannot carry it.

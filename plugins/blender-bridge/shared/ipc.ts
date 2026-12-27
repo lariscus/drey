@@ -96,5 +96,7 @@ export interface BridgeEvents {
   picture: PictureView | null;
   thread: ThreadState;
   approval: ApprovalRequest;
+  /** The turn that asked was stopped: its question goes. */
+  withdrawn: { id: string };
   ticket: TicketRequest;
 }

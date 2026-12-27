@@ -73,16 +73,19 @@ describe('McpBridgeService — the reason of a rule-3 confirm', () => {
 it('McpBridgeService takes the dialog away when main waits no longer', async () => {
   let push: ((request: McpWriteRequest) => void) | undefined;
   let withdraw: ((id: number) => void) | undefined;
+  const shown: number[] = [];
   (window as unknown as { dreyApi: unknown }).dreyApi = {
     onMcpWriteRequest: (listener: typeof push) => (push = listener),
     onMcpWriteWithdrawn: (listener: typeof withdraw) => (withdraw = listener),
     resolveMcpWrite: async () => undefined,
+    mcpWriteShown: async (id: number) => void shown.push(id),
   };
   TestBed.resetTestingModule();
   TestBed.inject(McpBridgeService).start();
   push?.({ id: 7, path: 'open/a.md', before: 'a', after: 'b', mode: 'overwrite', origin: 'assistant' });
   const confirm = TestBed.inject(ConfirmationService);
   expect(confirm.pending()).not.toBeNull();
+  expect(shown).toEqual([7]);
   withdraw?.(7);
   expect(confirm.pending()).toBeNull();
   delete (window as unknown as { dreyApi?: unknown }).dreyApi;

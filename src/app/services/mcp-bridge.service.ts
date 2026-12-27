@@ -75,7 +75,7 @@ export class McpBridgeService {
         previewStyle: pickPreviewStyle(request.before, request.after),
         before: request.before,
         after: request.after,
-      }, withdrawn.signal);
+      }, withdrawn.signal, () => void window.dreyApi?.mcpWriteShown?.(request.id));
     } finally {
       this.open.delete(request.id);
       await window.dreyApi?.resolveMcpWrite?.(request.id, approved);

@@ -73,7 +73,7 @@ The stdio bridge is a small script that a client starts itself. It passes each l
 
 ### `McpWriteBridge` and `ToolApprovalBridge`: asking the owner
 
-`McpWriteBridge` asks the owner before a change, with the text before and after and the name of the program's key. If no window is open, or a program gets no answer within two minutes, the change is not made, and the program is told why. A question of the Assistant waits until it is answered or stopped. *Declined* is said only after a no (`OwnerQuestions`). A deletion and a move that needs an answer go through `ToolApprovalBridge`, which shows the tool and its arguments; the [model connection](../model-connection/README.md) uses the same bridge for its external tools. The setting "write without asking" skips the question for changes until a program has read [text from others](../../capabilities/text-from-others.md) through Drey (`ForeignReads`, for all programs until Drey ends), but not for deletions, nor for a move whose target cannot be told.
+`McpWriteBridge` asks the owner before a change, with the text before and after and the name of the program's key. If no window is open, or a program gets no answer within two minutes from the moment its question is shown, the change is not made, and the program is told why. A question of the Assistant waits until it is answered or stopped. *Declined* is said only after a no (`OwnerQuestions`). A deletion and a move that needs an answer go through `ToolApprovalBridge`, which shows the tool and its arguments; the [model connection](../model-connection/README.md) uses the same bridge for its external tools. The setting "write without asking" skips the question for changes until a program has read [text from others](../../capabilities/text-from-others.md) through Drey (`ForeignReads`, for all programs until Drey ends), but not for deletions, nor for a move whose target cannot be told.
 
 ### `syncMcpHttpTransport`: on or off
 
@@ -102,7 +102,7 @@ sequenceDiagram
     T-->>P: result text
 ```
 
-A closed path is refused before anyone is asked. No window and no answer count as a decline. After the owner has accepted, the toolset reads the file again and writes only if it is unchanged. With "write without asking" there is no second read. A change goes into the open tab of the file, if there is one, and is saved.
+A closed path is refused before anyone is asked. No window and no answer count as a decline. After the owner has accepted, the toolset reads the file again and writes only if it is unchanged. A deletion reads the file again too, and asks anew if the text has changed. With "write without asking" there is no second read. A change goes into the open tab of the file, if there is one, and is saved.
 
 ## Crosscutting concepts
 
@@ -113,7 +113,7 @@ A closed path is refused before anyone is asked. No window and no answer count a
 | Switches, port, write without asking | Settings | Missing values mean off. |
 | Keys, each with its name and the day of its last use | Settings, the key encrypted by the operating system; readable in the configuration of its client | Never written in plain text by Drey: where a key cannot be encrypted, it is not made. A lost key refuses its program until the owner makes a new one. |
 | Registered plugin tools | Memory | Gone at quit, plugins register again. |
-| Open questions to the owner | Memory | Ended without an answer when the turn stops or the window goes, and for a program after two minutes. |
+| Open questions to the owner | Memory | Ended without an answer when the turn stops or the window goes, and for a program two minutes after it is shown. |
 
 The server keeps no sessions and no log of calls.
 

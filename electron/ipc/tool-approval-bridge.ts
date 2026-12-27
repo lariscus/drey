@@ -22,4 +22,9 @@ export class ToolApprovalBridge {
   resolveDecision(id: number, approved: boolean): void {
     this.questions.answer(id, approved);
   }
+
+  /** The window put the question on the screen. */
+  shown(id: number): void {
+    this.questions.shown(id);
+  }
 }

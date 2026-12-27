@@ -30,32 +30,42 @@ async function codeBlock(api: DreyPluginApi, code: string): Promise<HTMLElement>
 
 /** Shows each approval question; the returned function stops that and closes the open ones as denied. */
 export function registerApprovals(api: DreyPluginApi, t: Translate, bridge: Bridge): () => void {
-  const open = new Set<() => void>();
-  const off = bridge.on('approval', (request) => {
-    const deny = showApproval(api, t, bridge, request, () => open.delete(deny));
-    open.add(deny);
-  });
+  const open = new Map<string, Shown>();
+  const offs = [
+    bridge.on('approval', (request) => void open.set(request.id, showApproval(api, t, bridge, request, () => open.delete(request.id)))),
+    bridge.on('withdrawn', ({ id }) => open.get(id)?.withdraw()),
+  ];
   return () => {
-    off();
-    [...open].forEach((deny) => deny());
+    offs.forEach((off) => off());
+    [...open.values()].forEach(({ deny }) => deny());
   };
 }
 
-function showApproval(api: DreyPluginApi, t: Translate, bridge: Bridge, request: ApprovalRequest, done: () => void): () => void {
+/** One open question. */
+interface Shown {
+  deny(): void;
+  /** Its turn was stopped: it closes, and nobody waits for an answer. */
+  withdraw(): void;
+}
+
+function showApproval(api: DreyPluginApi, t: Translate, bridge: Bridge, request: ApprovalRequest, done: () => void): Shown {
   const execute = request.kind === 'execute';
   let answered = false;
   let close: () => void = () => undefined;
 
-  const answer = (value: ApprovalAnswer): void => {
+  const end = (value: ApprovalAnswer | null): void => {
     if (answered) {
       return;
     }
     answered = true;
     document.removeEventListener('keydown', onKey, true);
-    void bridge.call('approvalAnswer', { id: request.id, answer: value }).catch(() => undefined);
+    if (value !== null) {
+      void bridge.call('approvalAnswer', { id: request.id, answer: value }).catch(() => undefined);
+    }
     close();
     done();
   };
+  const answer = (value: ApprovalAnswer): void => end(value);
   const onKey = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -100,5 +110,5 @@ function showApproval(api: DreyPluginApi, t: Translate, bridge: Bridge, request:
     document.addEventListener('keydown', onKey, true);
     queueMicrotask(() => primary.focus());
   }, { onClose: () => answer('deny') }); // closed without a button is a denial too
-  return () => answer('deny');
+  return { deny: () => answer('deny'), withdraw: () => end(null) };
 }

@@ -1,11 +1,18 @@
 /**
  * The questions of the main process that wait for the owner in the window. A question waits until he answers. It ends
  * without an answer when the turn stops, when the window goes or loads anew, and for a program connected over MCP
- * after {@link PROGRAM_WAIT_MS}: such a program stops waiting by itself, and a later yes would act behind its back.
+ * {@link PROGRAM_WAIT_MS} after it came onto the screen ({@link OwnerQuestions.shown}; before that another question stands
+ * in front of it): such a program stops waiting by itself, and a later yes would act behind its back.
  * Without an answer the wait rejects: a model must never read that the owner declined what he never answered.
  */
 import type { WebContents } from 'electron';
 import { cancelledError } from '../../shared/abort';
+
+/** One question that waits. */
+interface Waiting {
+  answer(approved: boolean): void;
+  shown(): void;
+}
 
 const PROGRAM_WAIT_MS = 120_000;
 
@@ -31,7 +38,7 @@ export interface OwnerQuestion {
 const GONE = ['destroyed', 'render-process-gone', 'did-navigate'] as const;
 
 export class OwnerQuestions {
-  private readonly pending = new Map<number, (approved: boolean) => void>();
+  private readonly pending = new Map<number, Waiting>();
   private seq = 0;
 
   constructor(private readonly window: () => WebContents | null) {}
@@ -46,6 +53,7 @@ export class OwnerQuestions {
     }
     const id = ++this.seq;
     return new Promise<boolean>((resolve, reject) => {
+      let timer: NodeJS.Timeout | undefined;
       const end = (): void => {
         this.pending.delete(id);
         clearTimeout(timer);
@@ -61,18 +69,27 @@ export class OwnerQuestions {
       };
       const stopped = (): void => withdraw(cancelledError());
       const gone = (): void => withdraw(new NotAnsweredError(WINDOW_GONE));
-      const timer = ofProgram ? setTimeout(() => withdraw(new NotAnsweredError(TOO_LATE)), PROGRAM_WAIT_MS) : undefined;
       signal?.addEventListener('abort', stopped, { once: true });
       GONE.forEach((event) => contents.on(event as 'destroyed', gone));
-      this.pending.set(id, (approved) => {
-        end();
-        resolve(approved);
+      this.pending.set(id, {
+        answer: (approved) => {
+          end();
+          resolve(approved);
+        },
+        shown: () => {
+          timer ??= ofProgram ? setTimeout(() => withdraw(new NotAnsweredError(TOO_LATE)), PROGRAM_WAIT_MS) : undefined;
+        },
       });
       contents.send(channels.ask, { id, ...payload });
     });
   }
 
   answer(id: number, approved: boolean): void {
-    this.pending.get(id)?.(approved);
+    this.pending.get(id)?.answer(approved);
+  }
+
+  /** The question stands on the screen now, no longer behind another. */
+  shown(id: number): void {
+    this.pending.get(id)?.shown();
   }
 }

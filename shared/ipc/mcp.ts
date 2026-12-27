@@ -180,6 +180,9 @@ export interface McpIpc {
   /** Answers an `onMcpWriteRequest` (approve / reject the write). */
   resolveMcpWrite(id: number, approved: boolean): Promise<void>;
 
+  /** The question stands on the screen, no longer behind another one: a program's two minutes begin. */
+  mcpWriteShown(id: number): Promise<void>;
+
   /** Connection state of the configured external MCP servers (ADR-0063). */
   getToolsStatus(): Promise<McpClientServerStatus[]>;
   /** Forgets what sites left in the Assistant's tabs and closes them (ADR-0177); false: the plugin with the tabs is off. */
@@ -202,6 +205,9 @@ export interface McpIpc {
   onToolApprovalWithdrawn(listener: (id: number) => void): () => void;
 
   resolveToolApproval(id: number, approved: boolean): Promise<void>;
+
+  /** As `mcpWriteShown`. */
+  toolApprovalShown(id: number): Promise<void>;
 
   /**
    * Subscribes to what the vault tools ask about open tabs (ADR-0071).

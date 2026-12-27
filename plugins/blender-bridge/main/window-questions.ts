@@ -2,10 +2,12 @@
  * The questions the main side puts to the window (an approval, a ticket hand-over), answered by id. No time limit: a
  * question the owner can see waits for him (ADR-0014). One he can no longer see (the window closed, reloaded or
  * crashed, or the plugin stopped in it) is answered with null at once, which every caller reads as refused, so no
- * turn waits for an answer that cannot come.
+ * turn waits for an answer that cannot come. One whose turn was stopped goes out of the window and rejects as the
+ * cancelled turn: nobody declined anything.
  */
 import { randomUUID } from 'node:crypto';
 import type { BrowserWindow } from 'electron';
+import { cancelledError } from '../../../shared/abort';
 
 export interface QuestionPorts {
   emit(event: string, data: unknown): void;
@@ -20,19 +22,30 @@ export class WindowQuestions {
 
   constructor(private readonly ports: QuestionPorts) {}
 
-  /** Resolves with the window's answer; null when nobody can give one, or for one that is not `known` for this question. */
-  ask<T>(event: string, data: Readonly<Record<string, unknown>>, known: readonly T[]): Promise<T | null> {
+  /** Resolves with the window's answer; null when nobody can give one, or for one that is not `known` for this question. `signal`: the turn that asks. */
+  ask<T>(event: string, data: Readonly<Record<string, unknown>>, known: readonly T[], signal?: AbortSignal): Promise<T | null> {
+    if (signal?.aborted === true) {
+      return Promise.reject(cancelledError());
+    }
     if (this.stopped) {
       return Promise.resolve(null);
     }
     const id = randomUUID();
-    return new Promise<T | null>((resolve) => {
+    return new Promise<T | null>((resolve, reject) => {
       const unwatch = this.ports.watchWindow(() => this.answer(id, null));
       if (unwatch === null) {
         resolve(null);
         return;
       }
+      const stopped = (): void => {
+        this.open.delete(id);
+        unwatch();
+        this.ports.emit('withdrawn', { id });
+        reject(cancelledError());
+      };
+      signal?.addEventListener('abort', stopped, { once: true });
       this.open.set(id, (value) => {
+        signal?.removeEventListener('abort', stopped);
         unwatch();
         resolve(known.find((answer) => answer === value) ?? null);
       });

@@ -15,12 +15,18 @@ export class McpWriteBridge {
     this.questions = new OwnerQuestions(() => getMainWindow()?.webContents ?? null);
   }
 
+  /** `origin: 'assistant'` stands on every change of a plugin, also when a connected program called the plugin's tool. */
   requestConfirmation(request: Omit<McpWriteRequest, 'id'>, signal?: AbortSignal): Promise<boolean> {
-    return this.questions.ask({ channels: CHANNELS, payload: request, ofProgram: request.origin !== 'assistant', signal });
+    return this.questions.ask({ channels: CHANNELS, payload: request, ofProgram: request.origin !== 'assistant' || request.program !== undefined, signal });
   }
 
   /** The owner's answer, from the `mcp:write-decision` IPC. */
   resolveDecision(id: number, approved: boolean): void {
     this.questions.answer(id, approved);
+  }
+
+  /** The window put the question on the screen. */
+  shown(id: number): void {
+    this.questions.shown(id);
   }
 }
