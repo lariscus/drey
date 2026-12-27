@@ -24,7 +24,9 @@ export function attachDetailsCard(button: HTMLButtonElement, card: HTMLElement, 
   const place = (): void => {
     const area = areaOf();
     card.style.maxWidth = `${Math.max(0, area.right - area.left)}px`;
-    const size = { width: card.offsetWidth, height: card.offsetHeight };
+    // offsetWidth rounds a fraction away, and the card then ends behind the window's edge.
+    const { width, height } = card.getBoundingClientRect();
+    const size = { width: Math.ceil(width), height: Math.ceil(height) };
     // An area too short for the card (a squeezed dock panel): the window is the area then.
     const fits = area.bottom - area.top >= size.height + 8;
     const at = placeHoverCard(button.getBoundingClientRect(), size, fits ? area : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight });
