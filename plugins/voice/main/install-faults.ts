@@ -1,7 +1,8 @@
 /** Why an installation ended, in the words of the page. */
 import path from 'node:path';
 import type { InstallFault } from '../shared/voice-setup';
-import { LoadError } from './file-loader';
+import { LoadError } from '../../../shared/node/file-loader';
+import type { ListedFile } from './voice-list';
 
 /** A little more than the files, for what the disk needs beside them. */
 export const SPARE = 3_000_000;
@@ -31,7 +32,7 @@ export class NoRoom extends Error {
 export async function faultOf(error: unknown, root: string, room: () => Promise<{ readonly free: number; readonly needed: number }>): Promise<InstallFault | null> {
   if (error instanceof LoadError) {
     const host = new URL(error.file.url).hostname;
-    return error.kind === 'wrong' ? { kind: 'wrong', file: error.file.kind } : { kind: error.kind === 'refused' ? 'refused' : 'unreachable', host };
+    return error.kind === 'wrong' ? { kind: 'wrong', file: (error.file as ListedFile).kind } : { kind: error.kind === 'refused' ? 'refused' : 'unreachable', host };
   }
   if (error instanceof Refused) {
     return error.fault;

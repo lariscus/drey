@@ -1,0 +1,5 @@
+# The parts of this code, by the names of the building block view. Drey's Architecture view shows them. A new part gets a
+# line here.
+parts:
+  main side: [plugin/main]
+  window side: [plugin/renderer]

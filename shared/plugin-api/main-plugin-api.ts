@@ -10,6 +10,7 @@
  *   lives in `plugin-api.ts` and is excluded from that compile);
  * - no Angular types (main has none, and plugins are framework-agnostic).
  */
+import type { InstalledPlugin, PluginInstallAnswer } from './plugin-install';
 import type { SpendReport } from '../budget';
 import type { ErrandPlace } from '../errands';
 /* eslint-disable drey/module-barrel -- the SDK names types only; through the barrel they would lead to Drey's inside (scripts/packages/guards.mjs) */
@@ -769,6 +770,20 @@ export type TakeCertificateRequest = (request: {
 export interface MainPluginContext {
   readonly pluginId: string;
   readonly manifest: PluginManifest;
+
+  /** SDK 1.264 (ADR-0197): the installed plugins. */
+  readonly plugins: {
+    /**
+     * Has Drey install the package at `zip` (a full path). Drey reads it, asks the user in a dialog of its own, which names
+     * the package, its version and the plugin it replaces, and installs exactly what it read. Settings and data of the
+     * plugin stay. Several calls are asked one after another. Never rejects for what is wrong with the package.
+     */
+    install(zip: string, options?: { readonly windowId?: number }): Promise<PluginInstallAnswer>;
+    /** The plugin the user installed under this id, null when there is none. One that Drey brings is not among them. */
+    installed(id: string): Promise<InstalledPlugin | null>;
+    /** Starts Drey again, for a button the user pressed. Drey asks about unsaved notes and running work as with every quit, and stays when the user wants that. */
+    restart(): void;
+  };
 
   readonly app: {
     /** The main window is created after plugins activate — subscribe, don't poll. */

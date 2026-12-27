@@ -5,11 +5,17 @@ import { logFromRenderer, logLine } from '../logger';
 import { localPathFromFileHref, openDocumentInDefaultProgram } from '../open-document';
 
 /**
+ * Starts Drey again. `app.relaunch` holds for whatever quit comes next and cannot be taken back, so it is only called
+ * once this one goes on.
+ */
+export const restartThrough = (quitThen: (step: () => void) => void) => (): void => quitThen(() => app.relaunch({ args: withoutOpenTarget(process.argv.slice(1)) }));
+
+/**
  * App-shell IPC: version info, the frameless-titlebar window controls,
  * the HTML Edit menu's native editing commands, the app-wide
  * the window zoom, `openExternal`, and the renderer -> log-file bridge.
  */
-export function registerAppHandlers(getMainWindow: () => BrowserWindow | null, quitThen: (step: () => void) => void): void {
+export function registerAppHandlers(getMainWindow: () => BrowserWindow | null, restart: () => void): void {
   ipcMain.handle(IPC_CHANNELS.getAppInfo, (): AppInfo => ({
     appVersion: app.getVersion(),
     electronVersion: process.versions.electron,
@@ -19,10 +25,8 @@ export function registerAppHandlers(getMainWindow: () => BrowserWindow | null, q
   }));
 
   // Restart Drey with a fresh process (the offer after a plugin
-  // package install/remove), through the ordinary quit with its questions.
-  // `app.relaunch` holds for whatever quit comes next and cannot be taken
-  // back, so it is only called once this one goes on.
-  ipcMain.handle(IPC_CHANNELS.appRelaunch, (): void => quitThen(() => app.relaunch({ args: withoutOpenTarget(process.argv.slice(1)) })));
+  // package install/remove).
+  ipcMain.handle(IPC_CHANNELS.appRelaunch, (): void => restart());
 
   // Custom-titlebar window controls (the window is frameless).
   ipcMain.handle(IPC_CHANNELS.windowMinimize, (): void => getMainWindow()?.minimize());

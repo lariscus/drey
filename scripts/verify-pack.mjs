@@ -159,6 +159,13 @@ if (fs.existsSync(asarPath)) {
   check(`asar present at ${asarPath}`, false);
 }
 
+// -- 1a. The dev kit New plugin… starts with.
+{
+  const { version } = JSON.parse(asarLib.extractFile(asarPath, 'package.json').toString('utf8'));
+  const name = `drey-dev-kit-${version}-${process.platform}-${process.arch}.tgz`;
+  check('resources: the dev kit of this version', fs.existsSync(path.join(path.dirname(exePath), 'resources', 'dev-kit', name)), name);
+}
+
 // -- 1b. The reader of code with the TypeScript it reads with, `.d.ts` files and licences included.
 {
   const reader = path.join(path.dirname(exePath), 'resources', 'app.asar.unpacked', 'dist-electron', 'code-facts');

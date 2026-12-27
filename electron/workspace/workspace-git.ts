@@ -49,7 +49,7 @@ export class WorkspaceGit {
    * with, the commit is made as `Drey`.
    */
   async initRepository(folder: string): Promise<GitOutcome> {
-    const init = await (await this.run(['init', '-b', 'main'], () => undefined, folder)).done;
+    const init = await this.init(folder);
     if (!init.ok) {
       return init;
     }
@@ -59,6 +59,16 @@ export class WorkspaceGit {
       return first;
     }
     return (await this.run(['-c', 'user.name=Drey', '-c', 'user.email=drey@localhost', ...commit], () => undefined, folder)).done;
+  }
+
+  private async init(folder: string): Promise<GitOutcome> {
+    return (await this.run(['init', '-b', 'main'], () => undefined, folder)).done;
+  }
+
+  /** A new repository of a folder that holds files: they are its first commit. */
+  async startRepository(folder: string): Promise<GitOutcome> {
+    const init = await this.init(folder);
+    return init.ok ? this.firstCommit(folder) : init;
   }
 
   /** *Add remote…* (req-644b): `git remote add origin <url>` in a repository that has none. */

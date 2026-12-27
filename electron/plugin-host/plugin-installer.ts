@@ -26,12 +26,11 @@ import { dialog, shell } from 'electron';
 import { refocusRenderer } from '../focus';
 import { i18n } from '../../shared/i18n';
 import type { PluginHost } from './plugin-host';
-import type { PluginManifest } from '../../shared/plugin-api';
 import type { PluginInstallResult, PluginUninstallResult } from '../../shared/ipc-api';
 import { MAX_ARCHIVE_BYTES } from './plugin-archive';
-import type { ArchiveEntry } from '../../shared/node/zip-entries';
 import { carryOver, writeFileList } from './plugin-data';
-import { readPackage, unpackInto } from './plugin-package';
+import type { PackageProblem } from './package-check';
+import { readPackage, unpackInto, type ReadPackage } from './plugin-package';
 import { clearLeftovers, exchange, isPackage, settleExchange, stagingFolder, takeOut } from './plugin-exchange';
 import { hostVersions } from './plugin-requirements';
 
@@ -45,7 +44,18 @@ export interface PluginInstallerDeps {
 }
 
 export class PluginInstaller {
+  /** The plugins that changed since Drey started: the change applies at the next start. */
+  private readonly changed = new Set<string>();
+  /** What the user picked last, until it is installed. */
+  private picked: string | null = null;
+  private last: Promise<unknown> = Promise.resolve();
+
   constructor(private readonly deps: PluginInstallerDeps) {}
+
+  /** Whether a change waits for a restart: of one plugin, or of any. */
+  isWaiting(id?: string): boolean {
+    return id === undefined ? this.changed.size > 0 : this.changed.has(id);
+  }
 
   /** Native .zip pick; null when the user cancelled. */
   async pickArchive(): Promise<string | null> {
@@ -58,7 +68,16 @@ export class PluginInstaller {
     if (result.canceled || result.filePaths.length === 0) {
       return null;
     }
-    return result.filePaths[0]!;
+    return (this.picked = result.filePaths[0]!);
+  }
+
+  /** For the window, where any plugin can call: only the package the user picked, and once for each pick. */
+  installPicked(zipPath: string): Promise<PluginInstallResult> {
+    if (zipPath !== this.picked) {
+      return Promise.reject(new Error('The user did not pick this package.'));
+    }
+    this.picked = null;
+    return this.install(zipPath);
   }
 
   /**
@@ -66,6 +85,13 @@ export class PluginInstaller {
    * `{ status: 'error' }` the Settings UI can show as-is.
    */
   async install(zipPath: string): Promise<PluginInstallResult> {
+    const read = await this.read(zipPath);
+    return 'problem' in read ? { status: 'error', ...read.problem } : this.put(read);
+  }
+
+  /** What the package at `zipPath` holds, or why Drey does not take it. Nothing is written. */
+  async read(zipPath: string): Promise<ReadPackage | { readonly problem: PackageProblem }> {
+    const err = (reason: PackageProblem['reason'], message: string): { readonly problem: PackageProblem } => ({ problem: { reason, message } });
     let archive: Buffer;
     try {
       const stat = await fs.promises.stat(zipPath);
@@ -80,18 +106,18 @@ export class PluginInstaller {
       return err('io', `Could not read "${path.basename(zipPath)}": ${asString(error)}`);
     }
 
-    const read = readPackage(archive, path.basename(zipPath), {
+    return readPackage(archive, path.basename(zipPath), {
       versions: hostVersions(this.deps.dreyVersion),
       isBuiltin: (id) => this.deps.pluginHost.pluginById(id)?.builtin === true,
     });
-    return 'problem' in read ? { status: 'error', ...read.problem } : this.extract(read.manifest, read.entries);
   }
 
   /** Moves validated entries into the user root, with what an earlier version saved there. */
-  private async extract(
-    manifest: PluginManifest,
-    entries: readonly ArchiveEntry[],
-  ): Promise<PluginInstallResult> {
+  put(read: ReadPackage): Promise<PluginInstallResult> {
+    return this.inTurn(() => this.exchanged(read));
+  }
+
+  private async exchanged({ manifest, entries }: ReadPackage): Promise<PluginInstallResult> {
     const { userRoot, log } = this.deps;
     const target = path.join(userRoot, manifest.id);
     const staging = stagingFolder(userRoot, manifest.id);
@@ -113,6 +139,7 @@ export class PluginInstaller {
       }
       await writeFileList(staging, files);
       await exchange(userRoot, manifest.id, (previous) => carryOver(previous, staging, files), log);
+      this.changed.add(manifest.id);
       log(`plugin package "${manifest.id}" v${manifest.version} installed to ${target}`);
       return {
         status: 'installed',
@@ -135,7 +162,11 @@ export class PluginInstaller {
    * `config.json` lives in the same tree and their code is not here to
    * remove. A folder that holds only settings is no installed plugin.
    */
-  async uninstall(pluginId: string): Promise<PluginUninstallResult> {
+  uninstall(pluginId: string): Promise<PluginUninstallResult> {
+    return this.inTurn(() => this.removed(pluginId));
+  }
+
+  private async removed(pluginId: string): Promise<PluginUninstallResult> {
     const discovered = this.deps.pluginHost.pluginById(pluginId);
     if (discovered?.builtin === true) {
       return {
@@ -168,8 +199,16 @@ export class PluginInstaller {
         message: inUse(pluginId, error) ?? `Removing "${pluginId}" failed: ${asString(error)}`,
       };
     }
+    this.changed.add(pluginId);
     log(`plugin "${pluginId}" removed from ${target}`);
     return { status: 'removed', pluginId };
+  }
+
+  /** One change of the plugins' folder at a time: two of one plugin would share the folder they unpack in. */
+  private inTurn<T>(change: () => Promise<T>): Promise<T> {
+    const next = this.last.then(change);
+    this.last = next.catch(() => undefined);
+    return next;
   }
 }
 

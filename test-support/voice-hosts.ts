@@ -8,7 +8,7 @@ import { createServer, request, type IncomingHttpHeaders, type IncomingMessage, 
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import type { ListedFile, ListedLanguage, VoiceList } from '../plugins/voice/main/voice-list';
-import type { AskWeb } from '../plugins/voice/main/web-request';
+import type { AskWeb } from '../shared/node/web-request';
 import { writeFakeModel } from './fake-speech';
 import { writePluginZip } from './plugin-zip';
 

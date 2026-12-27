@@ -8,7 +8,7 @@ import path from 'node:path';
 import { renameWithRetry } from '../../../shared/node/held-files';
 import type { SpokenLanguage } from '../shared/spoken-words';
 import { LANGUAGES, type InstallEnd, type InstallFault, type LanguageState } from '../shared/voice-setup';
-import { hashOf, LoadError, sizeOf, type FileLoader } from './file-loader';
+import { hashOf, LoadError, sizeOf, type FileLoader } from '../../../shared/node/file-loader';
 import { faultOf, NoRoom, ofProgram, Refused, SPARE } from './install-faults';
 import { OneDrey } from './one-drey';
 import { unpackProgram } from './program-file';

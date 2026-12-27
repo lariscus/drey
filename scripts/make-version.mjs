@@ -49,6 +49,7 @@ const npm = () => path.join(path.dirname(process.execPath), 'node_modules', 'npm
 
 function buildInstaller(copy, version) {
   step('build', copy, [npm(), 'run', 'build']);
+  step('dev kit', copy, ['scripts/build-dev-kit.mjs']);
   step('installer', copy, ['node_modules/electron-builder/cli.js', '--win', 'nsis', '--publish', 'never', '-c.electronDist=node_modules/electron/dist']);
   step('start the packed program once', copy, ['scripts/verify-pack.mjs', '--exe', 'release/win-unpacked/drey.exe']);
   const installer = path.join(copy, 'release', `drey-${version}-setup.exe`);

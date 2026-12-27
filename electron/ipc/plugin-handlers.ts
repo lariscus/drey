@@ -43,8 +43,8 @@ export function registerPluginHandlers(deps: IpcHandlerDeps): void {
     return host.handleInvoke(payload, event.sender.id);
   });
 
-  // Local plugin packages: pick is the native dialog, install
-  // takes a path so e2e can drive it without the dialog. All await
+  // Local plugin packages: pick is the native dialog, install takes
+  // the path that was picked and no other. All await
   // activation — the builtin-collision guard reads the discovery report.
   ipcMain.handle(IPC_CHANNELS.pluginPickPackage, async () => {
     await host.activationDone();
@@ -56,8 +56,10 @@ export function registerPluginHandlers(deps: IpcHandlerDeps): void {
       throw new Error('malformed plugin:install-package payload');
     }
     await host.activationDone();
-    return installer.install(zipPath);
+    return installer.installPicked(zipPath);
   });
+
+  ipcMain.handle(IPC_CHANNELS.pluginChangePending, () => installer.isWaiting());
 
   ipcMain.handle(IPC_CHANNELS.pluginUninstall, async (_event, pluginId: unknown) => {
     if (typeof pluginId !== 'string' || !PLUGIN_ID_PATTERN.test(pluginId)) {

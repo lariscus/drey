@@ -50,7 +50,7 @@ import { Dock, DockService, PanelTabService } from './dock';
 import { ViewService, ViewSpace } from './views';
 import { Titlebar } from './titlebar';
 import { Rail } from './rail';
-import { NewWorkspaceDialog, NoDocument, WorkspaceService } from './workspace';
+import { NewPluginDialog, NewPluginService, NewWorkspaceDialog, NoDocument, WorkspaceService } from './workspace';
 import { LiveBuildsButton } from './live/live-builds-button';
 import { WindowChromeService } from './titlebar';
 import { StatusBar } from './status-bar/status-bar';
@@ -98,6 +98,7 @@ function reportStartupReady(): void {
     Titlebar,
     Rail,
     LiveBuildsButton,
+    NewPluginDialog,
     NewWorkspaceDialog,
     NoDocument,
     Dock,
@@ -530,6 +531,13 @@ export class App {
       id: 'workspace.new',
       label: i18n.t('workspace.new'),
       run: () => workspaces.creating.set(true),
+    });
+
+    const newPlugin = inject(NewPluginService);
+    keys.register({
+      id: 'plugin.new',
+      label: i18n.t('new_plugin.menu'),
+      run: () => newPlugin.open.set(true),
     });
 
     // Zen mode: the chrome-free writing view (titlebar, docks and status

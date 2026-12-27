@@ -9,6 +9,7 @@ export { PluginHost, type PluginHostDeps } from './plugin-host';
 export { PluginDialogs } from './plugin-dialogs';
 export { ManagedVaults } from './managed-vaults';
 export { DocumentRoutes } from './document-routes';
+export { AskedInstalls } from './asked-installs';
 export { PluginInstaller, type PluginInstallerDeps } from './plugin-installer';
 export {
   discoverPlugins,

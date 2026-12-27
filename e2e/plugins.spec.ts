@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { test, expect, type Page, reloadApp } from './fixtures/drey';
+import { test, expect, type ElectronApplication, type Page, reloadApp } from './fixtures/drey';
 import { viewSwitcher } from './fixtures/view-switcher';
 import { openMenu } from './fixtures/menu';
 import { tabSelector } from './fixtures/tabs';
@@ -359,16 +359,22 @@ test.describe('plugin packages', () => {
     };
   }
 
-  function install(page: Page, zipPath: string): Promise<Record<string, unknown>> {
+  /** Picks the package in the system's dialog, which answers by itself here, and installs it. */
+  async function install(page: Page, electronApp: ElectronApplication, zipPath: string): Promise<Record<string, unknown>> {
+    await electronApp.evaluate(({ dialog }, file) => {
+      dialog.showOpenDialog = (() => Promise.resolve({ canceled: false, filePaths: [file] })) as typeof dialog.showOpenDialog;
+    }, zipPath);
+    await page.evaluate(() => window.dreyApi.pickPluginPackage());
     return page.evaluate((p) => window.dreyApi.installPluginPackage(p), zipPath);
   }
 
   test('installs a package under <userData>/plugins; it applies on the next start', async ({
     page,
+    electronApp,
     userDataDir,
   }) => {
     const zipPath = writeZip(packageFiles());
-    const result = await install(page, zipPath);
+    const result = await install(page, electronApp, zipPath);
     expect(result).toMatchObject({ status: 'installed', pluginId: 'e2e-pkg', upgraded: false });
 
     // Extracted to the app-level discovery root, manifest at the folder root,
@@ -385,6 +391,7 @@ test.describe('plugin packages', () => {
 
   test('strips Node module-type markers the way older tutorial revisions packed them', async ({
     page,
+    electronApp,
     userDataDir,
   }) => {
     const zipPath = writeZip(
@@ -393,7 +400,7 @@ test.describe('plugin packages', () => {
         'main/package.json': '{"type":"commonjs"}',
       }),
     );
-    const result = await install(page, zipPath);
+    const result = await install(page, electronApp, zipPath);
     expect(result).toMatchObject({ status: 'installed', pluginId: 'e2e-pkg' });
 
     // A surviving root marker would make Node parse the CommonJS main/shared
@@ -403,19 +410,20 @@ test.describe('plugin packages', () => {
     expect(fs.existsSync(path.join(target, 'main', 'package.json'))).toBe(false);
   });
 
-  test('an upgrade replaces the files but keeps config.json', async ({ page, userDataDir }) => {
+  test('an upgrade replaces the files but keeps config.json', async ({ page, electronApp, userDataDir }) => {
     const existing = path.join(userDataDir, 'plugins', 'e2e-pkg');
     fs.mkdirSync(existing, { recursive: true });
     fs.writeFileSync(path.join(existing, 'plugin.json'), 'not a real manifest');
     fs.writeFileSync(path.join(existing, 'config.json'), '{"greeting":"keep me"}');
 
-    const result = await install(page, writeZip(packageFiles()));
+    const result = await install(page, electronApp, writeZip(packageFiles()));
     expect(result).toMatchObject({ status: 'installed', pluginId: 'e2e-pkg', upgraded: true });
     expect(fs.readFileSync(path.join(existing, 'config.json'), 'utf8')).toBe('{"greeting":"keep me"}');
   });
 
   test('refuses broken packages with a typed error and writes nothing', async ({
     page,
+    electronApp,
     userDataDir,
   }) => {
     const missingMain = packageFiles();
@@ -436,13 +444,13 @@ test.describe('plugin packages', () => {
     ];
     for (const [files, reason] of cases) {
       const zipPath = writeZip(files);
-      const result = await install(page, zipPath);
+      const result = await install(page, electronApp, zipPath);
       expect(result, reason).toMatchObject({ status: 'error', reason });
     }
     // Not a zip at all.
     const notZip = test.info().outputPath('not-a-zip.zip');
     fs.writeFileSync(notZip, 'definitely not a zip archive');
-    expect(await install(page, notZip)).toMatchObject({ status: 'error', reason: 'not-a-zip' });
+    expect(await install(page, electronApp, notZip)).toMatchObject({ status: 'error', reason: 'not-a-zip' });
 
     // Nothing was written to the discovery root through all of that.
     expect(fs.existsSync(path.join(userDataDir, 'plugins', 'e2e-pkg'))).toBe(false);

@@ -39,7 +39,8 @@ import { TabReleases } from './web-tabs/tab-releases';
 import { WebTabs } from './web-tabs/web-tabs';
 import { NoteManager } from './note-manager';
 import { OwnWriteLedger } from './own-write-ledger';
-import { DocumentRoutes, ManagedVaults, PluginConfigStore, PluginHost, PluginInstaller, type PluginHostDeps } from './plugin-host';
+import { createPluginProjects, type PluginProjects } from './plugin-projects';
+import { AskedInstalls, DocumentRoutes, ManagedVaults, PluginConfigStore, PluginDialogs, PluginHost, PluginInstaller, type PluginHostDeps } from './plugin-host';
 import { SessionBackupStore } from './session';
 import { SpellcheckService } from './spellcheck';
 import { WorkerSpellEngine } from './worker-spell-engine';
@@ -76,6 +77,8 @@ export interface AppServicesDeps {
   readonly getMainWindow: () => BrowserWindow | null;
   /** Quits through the exit prompt, makes Drey Service ready for an update, and runs the step once the window is closed. */
   readonly quitToInstall: UpdateServiceDeps['quitThen'];
+  /** Starts Drey again, through the ordinary quit with its questions. */
+  readonly restart: () => void;
   /** Confirms an MCP / plugin vault write with the user (ADR-0021). */
   readonly mcpWriteBridge: McpWriteBridge;
   /** Asks the user about one external tool call (ADR-0063). */
@@ -122,6 +125,8 @@ export interface AppServices {
   readonly blockedSites: BlockedSitesFile;
   readonly pluginHost: PluginHost;
   readonly pluginInstaller: PluginInstaller;
+  /** *New plugin…* (ADR-0197). */
+  readonly pluginProjects: PluginProjects;
   readonly spellcheck: SpellcheckService;
   /** PlantUML through the installed jar (req-654c). */
   readonly plantuml: PlantUmlRenderer;
@@ -563,6 +568,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     // run the same external-change round as an MCP write.
     vaultAnnouncer: () => vaultAnnouncer,
     onPluginActivated: deps.onPluginActivated,
+    pluginsFor: (askedBy) => askedInstalls.contextFor(askedBy),
     log: consoleLog,
   });
   pluginHost = host;
@@ -589,6 +595,15 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     dreyVersion: app.getVersion(),
     log: consoleLog,
   });
+  const askedInstalls = new AskedInstalls({
+    userRoot: pluginsFolder,
+    installer: pluginInstaller,
+    dialogs: new PluginDialogs(deps.getMainWindow),
+    running: (id) => host.listForRenderer().find((plugin) => plugin.id === id && plugin.status === 'active')?.version ?? null,
+    restart: deps.restart,
+  });
+  const pluginProjects = createPluginProjects({ workspaces, gitProgram, pluginNamed: async (id) => (await host.pluginNames()).get(id) ?? null, log: consoleLog });
+  void pluginProjects.sweep().catch((error: unknown) => consoleLog(`new plugin: ${String(error)}`, 'warn'));
   const noteManager = new NoteManager(vaultManager, {
     onNoteSaved: (hook) => host.save.onNoteSaved(hook),
     emitNoteSaved: (event) => host.emitNoteSaved(event),
@@ -655,6 +670,7 @@ export function buildAppServices(deps: AppServicesDeps): AppServices {
     blockedSites,
     pluginHost: host,
     pluginInstaller,
+    pluginProjects,
     spellcheck,
     plantuml,
     sessionBackups,

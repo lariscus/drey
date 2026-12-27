@@ -12,13 +12,45 @@ export interface ReadPackage {
   readonly entries: readonly ArchiveEntry[];
 }
 
+const TOO_LARGE = 'The package expands beyond 1 GB.';
+
+/** The unpacked entries, null when they expand beyond the limit: a small archive can stand for any amount. */
+export function entriesOf(archive: Buffer, most = MAX_UNCOMPRESSED_BYTES): readonly ArchiveEntry[] | null {
+  const entries: ArchiveEntry[] = [];
+  let room = most;
+  try {
+    for (const entry of readZipEntries(archive, () => Math.max(1, room))) {
+      room -= entry.data.length;
+      if (room < 0) {
+        return null;
+      }
+      entries.push(entry);
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') {
+      return null;
+    }
+    throw error;
+  }
+  return entries;
+}
+
+/** A name that comes twice, also in another case: of two files with one place, the one that is judged need not be the one that stays. */
+function firstTwice(names: readonly string[]): string | null {
+  const seen = new Set<string>();
+  return names.find((name) => seen.size === seen.add(name.toLowerCase()).size) ?? null;
+}
+
 /** What a package holds, or the first reason why `host` does not take it; `name` is the archive's, for the message. */
 export function readPackage(archive: Buffer, name: string, host: PackageHost): ReadPackage | { readonly problem: PackageProblem } {
-  let all: ArchiveEntry[];
+  let all: readonly ArchiveEntry[] | null;
   try {
-    all = [...readZipEntries(archive)];
+    all = entriesOf(archive);
   } catch (error) {
     return { problem: { reason: 'not-a-zip', message: `${name}: ${error instanceof Error ? error.message : String(error)}` } };
+  }
+  if (all === null) {
+    return { problem: { reason: 'too-large', message: TOO_LARGE } };
   }
   // Normalize separators (Windows PowerShell's Compress-Archive writes
   // backslash entry names), drop archive junk (Finder's __MACOSX and
@@ -34,6 +66,10 @@ export function readPackage(archive: Buffer, name: string, host: PackageHost): R
     if (classification === 'ok') {
       entries.push({ ...entry, name: entry.name.replace(/\\/g, '/') });
     }
+  }
+  const twice = firstTwice(entries.map((entry) => entry.name));
+  if (twice !== null) {
+    return { problem: { reason: 'unsafe-entry', message: `The package contains "${twice}" twice.` } };
   }
   const read = readManifest(entries.find((entry) => entry.name === 'plugin.json')?.data.toString('utf8'));
   if ('problem' in read) {

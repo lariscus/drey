@@ -154,11 +154,13 @@ Switching on always needs a restart, because activation takes place only once.
 
 ```mermaid
 flowchart TD
-    Z["Package, chosen by you"] --> C{"Manifest right,<br/>version fits, all files<br/>there, no path that<br/>leads outside?"}
+    Z["Package, chosen by you<br/>or handed over by a plugin"] --> C{"Manifest right,<br/>version fits, all files<br/>there, no path that<br/>leads outside, no name twice?"}
     C -->|no| X["Refused, with a reason.<br/>Nothing has changed"]
     C -->|yes| B{"Id of a<br/>shipped plugin?"}
     B -->|yes| X
-    B -->|no| U["Unpack into a folder<br/>beside it, with what the<br/>plugin and you saved"]
+    B -->|no| Q{"Handed over:<br/>do you say yes?"}
+    Q -->|no| X
+    Q -->|"yes, or chosen by you"| U["Unpack into a folder<br/>beside it, with what the<br/>plugin and you saved"]
     U --> R["Rename the old folder,<br/>put the new one<br/>in its place"]
     R -->|fails| K["The old folder<br/>goes back"]
     R --> N["Runs after<br/>the next start"]
@@ -170,7 +172,7 @@ A program in the package gets its execute bit from the zip, which Linux and macO
 
 The code that is running stays in memory until the restart. But what it loads later, for example a part of its page, already comes from the new folder. So restart soon.
 
-A package has no signature. You choose it, and it gets all the rights that Drey has ([plugins are trusted](README.md#architecture-decisions)).
+A package has no signature. You choose it, or say yes to Drey's question when a plugin hands it over (`ctx.plugins.install`), and it gets all the rights that Drey has ([plugins are trusted](README.md#architecture-decisions)).
 
 ## Removed
 

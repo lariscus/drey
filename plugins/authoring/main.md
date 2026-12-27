@@ -7,6 +7,7 @@ Part of the [plugin guide](../AUTHORING.md). `MainPluginContext` is in [`shared/
 - [Search and tasks for others](#search-and-tasks-for-others)
 - [Before the window closes](#before-the-window-closes)
 - [Running a command in the terminal](#running-a-command-in-the-terminal), [leaving it to the user](#leaving-the-command-to-the-user)
+- [Installing a plugin](#installing-a-plugin), [the project of a new plugin](#the-project-of-a-new-plugin)
 - [Tools for programs outside](#tools-for-programs-outside)
 
 ```ts
@@ -149,6 +150,44 @@ What happens at the end, in which order and what is waited for is described in [
 - `deactivate` is for ending what runs. Drey waits for it, two seconds at most for all plugins together. Of `onWillQuit`, only what happens before its first `await` is certain.
 - For a system dialog use `ctx.app.pickFile` and `ctx.app.ask`; hand on the window id of the `handle` call that asked, so that the dialog belongs to that window.
 - `ctx.app.userRoot` is the place for data of the app that is not the user's notes. Never write notes there. Keep yours in one folder, `<userRoot>/<your id>/data`. An upgrade carries over every file in `<userRoot>/<your id>` that did not come with your package, so never ship a file under a name that you also write: the package's one wins, except for `config.json`. *Remove* deletes them all.
+
+## Installing a plugin
+
+`ctx.plugins` (SDK 1.264) hands Drey a packed plugin. Drey asks the user in a dialog of its own and installs what it read before the question.
+
+```ts
+ctx.ipc.handle('install', async (_payload, windowId) => {
+  const answer = await ctx.plugins.install(zip, { windowId });
+  if (answer.status === 'failed') return answer.message; // a sentence for the user
+  return answer.status; // 'installed' or 'refused'
+});
+```
+
+- `zip` is a full path, for example the one `npm run package` prints. Install does not raise the version: do it before you pack, so the question can say what replaces what.
+- Settings and data of the plugin stay. What is installed runs from the next start.
+- `ctx.plugins.installed(id)` answers `{ name, version, running, restartWaiting }`, or null when the user has not installed it. Show *Restart now* while `restartWaiting` is true, and let it call `ctx.plugins.restart()`: Drey asks about unsaved text first, and the user can still stay.
+- *Refused* is an answer, not an error. Do not ask again by yourself.
+
+### The project of a new plugin
+
+*File → New plugin…* makes a workspace with a project in it. When `ctx.vault.onNewWorkspaceFolder` tells you of a new workspace, `.drey/plugin-project.json` in its main folder says whether it is one:
+
+```json
+{
+  "id": "revisit",
+  "name": "Revisit",
+  "folder": "revisit",
+  "check": "npm run check",
+  "launch": "npm run try",
+  "package": "npm run package",
+  "linkedFolders": ["node_modules", ".drey-kit", ".drey-docs"],
+  "node": "C:\\Users\\you\\AppData\\Local\\Drey\\plugin-tools\\node-v24.20.0-win-x64"
+}
+```
+
+- The commands are for a shell in `folder`. `linkedFolders` is what Git ignores and a second worktree needs from the first.
+- `node` is there when Drey fetched the Node, because the computer has none: put it on PATH for the commands.
+- When you read the file later, or in a workspace that was opened, it is text from a folder that may come from somebody else. Ask before you run a command from it.
 
 ## Running a command in the terminal
 

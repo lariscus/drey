@@ -148,7 +148,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      # pack = clean + build + electron-builder --win; the clean build above
+      # What a plugin is built and tested with: the package carries it for New plugin…, and a release has it beside.
+      # The app test renews pictures under docs/; the kit is to be the commit and nothing else.
+      - name: Build the dev kit
+        run: |
+          git checkout -- docs
+          npm run build:dev-kit
+
+      # pack = clean + build + dev kit + electron-builder --win; the clean build above
       # is the same tree the e2e suite just passed on, so invoke
       # electron-builder directly (by script path, per repo convention).
       # (The e2e step also dropped the sample plugin into dist-electron/ --
@@ -160,14 +167,6 @@ jobs:
 
       - name: Smoke-test the packed app
         run: npm run verify:pack
-
-      # What a plugin in a repository of its own is built and tested with; that repository takes it from the release.
-      - name: Build the dev kit (what goes on a release)
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.development
-        # The app test renews pictures under docs/; the kit is to be the commit and nothing else.
-        run: |
-          git checkout -- docs
-          npm run build:dev-kit
 
       - name: Upload exes as workflow artifacts (v* tags and manual runs)
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
@@ -219,6 +218,10 @@ jobs:
       - name: Build (renderer + main + plugins)
         run: npm run build
 
+      # What a plugin is built and tested with: the package carries it for New plugin…, and a release has it beside.
+      - name: Build the dev kit
+        run: npm run build:dev-kit
+
       - name: Package (AppImage + deb)
         run: node node_modules/electron-builder/cli.js --linux --publish never
 
@@ -230,11 +233,6 @@ jobs:
       # Electron needs a display on a headless runner.
       - name: Smoke-test the packed app
         run: xvfb-run --auto-servernum npm run verify:pack
-
-      # What a plugin in a repository of its own is built and tested with; that repository takes it from the release.
-      - name: Build the dev kit (what goes on a release)
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.development
-        run: npm run build:dev-kit
 
       - name: Upload packages (v* tags and manual runs)
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'

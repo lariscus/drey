@@ -307,6 +307,7 @@ export class MenuService {
         SEP,
         // req-494 (ADR-0116): the first workspace is made here by hand; plain vaults keep *Add vault …* until then.
         { kind: 'item', label: this.i18n.t('workspace.new'), run: () => { this.close(); this.workspaces.creating.set(true); } },
+        { kind: 'item', label: this.i18n.t('new_plugin.menu'), run: () => this.run('plugin.new') },
         ...(this.workspaces.enabled()
           ? []
           : [

@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 let userDataDir = '';
 
 vi.mock('electron', () => ({
-  app: { getPath: () => userDataDir, getVersion: () => '0.0.0-test', hasSingleInstanceLock: () => true },
+  app: { getPath: () => userDataDir, getVersion: () => '0.0.0-test', getAppPath: () => userDataDir, hasSingleInstanceLock: () => true },
+  net: {},
   powerMonitor: { on: () => undefined },
   // The default cipher asks safeStorage first; without it the store keeps
   // secrets in plain text, which is what a throwaway dir wants anyway.
@@ -36,6 +37,7 @@ import { WorkspaceManager } from './workspace';
 function deps(): AppServicesDeps {
   return {
     getMainWindow: () => null,
+    restart: () => undefined,
     quitToInstall: () => undefined,
     mcpWriteBridge: { requestConfirmation: vi.fn(async () => false) } as never,
     toolApprovalBridge: { request: vi.fn(async () => false) } as never,

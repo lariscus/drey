@@ -2,16 +2,14 @@
  * The files Drey fetches for the voice: the only source of what is loaded and started. Every address names a fixed
  * version, every file its size and its SHA-256. Program and models: Pocket TTS by Kyutai.
  */
+import type { ListedFile as FetchedFile } from '../../../shared/node/file-loader';
 import type { SpokenLanguage } from '../shared/spoken-words';
 import type { FileKind } from '../shared/voice-setup';
 
-export interface ListedFile {
+export interface ListedFile extends FetchedFile {
   /** Its name in the folder of the language. */
   readonly name: string;
   readonly kind: FileKind;
-  readonly url: string;
-  readonly bytes: number;
-  readonly sha256: string;
 }
 
 export interface ListedEntry {
@@ -94,14 +92,5 @@ export const VOICE_LIST: VoiceList = {
 
 /** Whether the list has a program for this system: only Windows on an ordinary processor so far. */
 export const installableOn = (platform: string, arch: string): boolean => platform === 'win32' && arch === 'x64';
-
-/** Whether a file may be fetched from this address: https alone, a listed host, no port and no sign-in of its own. */
-export function mayFetch(address: string, hosts: readonly string[]): boolean {
-  const url = URL.parse(address);
-  if (url === null || url.protocol !== 'https:' || url.port !== '' || url.username !== '' || url.password !== '') {
-    return false;
-  }
-  return hosts.some((host) => (host.startsWith('.') ? url.hostname.endsWith(host) : url.hostname === host));
-}
 
 export const bytesOf = (files: readonly { readonly bytes: number }[]): number => files.reduce((sum, { bytes }) => sum + bytes, 0);

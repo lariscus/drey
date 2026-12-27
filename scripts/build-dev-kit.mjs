@@ -18,6 +18,7 @@ import { exampleManifest, installedIn } from './dev-kit/example-manifest.mjs';
 import { writeDocs } from './dev-kit/kit-docs.mjs';
 import { commitOf, filesBelow, storedFormats, writeManifest } from './dev-kit/manifest.mjs';
 import { privateProblems } from './dev-kit/private-check.mjs';
+import { writeStarter } from './dev-kit/starter-files.mjs';
 import { copySources, removeCopy } from './dev-kit/source-copy.mjs';
 import { tarOf } from './dev-kit/tar-write.mjs';
 import { writeToolsPackage, writeUseDrey } from './dev-kit/tools-package.mjs';
@@ -59,6 +60,7 @@ async function addTexts(kit, packages) {
   cpSync(path.join(repoRoot, 'scripts/dev-kit/sample'), path.join(kit, 'example'), { recursive: true });
   const example = exampleManifest(readJson('scripts/dev-kit/sample/package.json'), packages, installedIn(repoRoot));
   writeFileSync(path.join(kit, 'example', 'package.json'), `${JSON.stringify(example, null, 2)}\n`);
+  writeStarter(repoRoot, path.join(kit, 'starter'), example);
 }
 
 /** The folders of this machine that could have got into a file: the checkouts, where they lie, the work folder, the home. */

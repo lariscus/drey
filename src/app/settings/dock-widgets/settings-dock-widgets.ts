@@ -135,6 +135,7 @@ export class SettingsDockWidgets {
 
   constructor() {
     void this.catalog.lookInService();
+    void this.catalog.lookForChanges();
   }
 
   /** What of a switched-off plugin still runs; empty when nothing does. */

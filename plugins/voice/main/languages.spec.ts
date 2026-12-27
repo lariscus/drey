@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { writePluginZip } from '../../../test-support/plugin-zip';
 import { cutAfter, fakeVoiceList, reset, sendTo, VoiceHosts } from '../../../test-support/voice-hosts';
-import { FileLoader } from './file-loader';
+import { FileLoader } from '../../../shared/node/file-loader';
 import { Languages, type LanguagesDeps } from './languages';
 import { OneDrey } from './one-drey';
 import type { VoiceList } from './voice-list';

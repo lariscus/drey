@@ -2,7 +2,7 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { renameWithRetry } from '../../../shared/node/held-files';
-import { hashOf, sizeOf } from './file-loader';
+import { hashOf, sizeOf } from '../../../shared/node/file-loader';
 import type { ListedArchive, ListedFile } from './voice-list';
 import { comingTo } from './voice-places';
 
