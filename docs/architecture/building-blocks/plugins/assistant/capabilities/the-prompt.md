@@ -97,7 +97,7 @@ flowchart TD
 
 *Instructions and your message are never cut. If they alone are too long, the provider may refuse the request, and you see its reason.*
 
-A question and its answer always go together, so the conversation never begins with an answer to nothing. Drey does not summarise what it leaves out. The model doesn't know it, and you see it only in the details behind the usage line.
+A question and its answer always go together, so the conversation never begins with an answer to nothing. Drey does not summarise what it leaves out. The model doesn't know it, and you see it only in the answer's *Details*.
 
 If no size is set for a model in Settings, Drey assumes (`defaultContextWindow`) 32,768 tokens (pieces of words) for a server on your own computer, 200,000 for Anthropic and 400,000 for other hosted providers.
 

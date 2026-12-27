@@ -1,11 +1,10 @@
 /**
  * The Assistant's own cards of an answer (req-943, req-962) as they stand in the messages the base makes of its chat
- * note: the context chip, the task block, the written sections, the view, the questions, the comments, above the usage line.
+ * note: the context chip, the task block, the written sections, the view, the questions, the comments.
  */
 import { describe, expect, it } from 'vitest';
 /* eslint-disable @typescript-eslint/no-restricted-imports -- the spec stands in for the host: its catalog and its messages */
 import { i18n } from '../../../shared/i18n';
-import { USAGE_CARD } from '../../../src/app/conversation/host/usage-card';
 import { turnMessages } from '../../../src/app/conversation/model/turn-messages';
 import type { ChatNoteTurn, ChatToolEntry } from '../shared/chat-note.js';
 import { CARD_RENDERER } from './card-renderers';
@@ -18,12 +17,13 @@ const messagesOf = (...turns: ChatNoteTurn[]) => turnMessages(t, 'c', { turns },
 const ids = (...turns: ChatNoteTurn[]): string[] => messagesOf(...turns).map((message) => message.id);
 
 describe("the Assistant's cards of a turn", () => {
-  it("under her answer: the view, the questions and their Send, what it left beside the note, then the base's usage line; his turn's meta draws none", () => {
+  it("under her answer: the view, the questions and their Send, what it left beside the note, and the tokens on the message; his turn's meta draws none", () => {
     const meta = { view: { label: 'Writing', layout: {}, plan: { columns: [] } }, questions: [{ q: 'Platform?', options: ['A', 'B'] }], usage: { inputTokens: 1, outputTokens: 2 } };
     const tool: ChatToolEntry[] = [{ kind: 'call', id: 'c', name: 'vault_comment_add', arguments: { path: 'notes/b.md' } }, { kind: 'result', id: 'c', content: 'Opened' }];
     const [his, hers] = messagesOf(chatTurn('user', 'Hi.', { meta } as never), chatTurn('assistant', 'Hello.', { meta, tool } as never));
     expect(his?.cards ?? []).toEqual([]);
-    expect((hers?.cards ?? []).map((card) => card.render?.renderer ?? card.title)).toEqual([CARD_RENDERER.view, CARD_RENDERER.question, CARD_RENDERER.send, CARD_RENDERER.left, REPORT_RENDERER, USAGE_CARD]);
+    expect((hers?.cards ?? []).map((card) => card.render?.renderer ?? card.title)).toEqual([CARD_RENDERER.view, CARD_RENDERER.question, CARD_RENDERER.send, CARD_RENDERER.left, REPORT_RENDERER]);
+    expect(hers?.usage).toEqual({ input: 1, output: 2 });
   });
 
   it('the button for the web stands below the last answer alone, and keeps an answer that did something', () => {

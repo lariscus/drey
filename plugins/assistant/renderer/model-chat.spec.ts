@@ -114,14 +114,15 @@ const FULL = chatTurn('assistant', 'Done.', {
 });
 
 describe('a full turn, in the order the thread drew it (req-943)', () => {
-  it('chip, thinking, steps, written row, build card, reply, comments line, usage line', () => {
+  it('chip, thinking, steps, written row, build card, reply, comments line', () => {
     const w = modelChatWorld({ turns: [FULL] });
-    expect(keys(w.entries())).toEqual(['0.ctx.card0', '0.think', '0.tools', '0.card0', 'card:0.build', '0.a.text', '0.a.card0', '0.a.card1', '0.a.card2']);
+    expect(keys(w.entries())).toEqual(['0.ctx.card0', '0.think', '0.tools', '0.card0', 'card:0.build', '0.a.text', '0.a.card0', '0.a.card1']);
     expect(drawn(w.entry('0.ctx.card0')).classList.contains('context-chip')).toBe(true);
     expect(drawn(w.entry('0.card0')).textContent).toContain('Plan');
     expect(drawn(w.entry('card:0.build'))).toBe(w.proposal);
     expect(w.calls.handOver).toEqual([['T-0012', 'nuts.md']]);
-    expect(drawn(w.entry('0.a.card2')).classList.contains('usage-line')).toBe(true);
+    const reply = w.entry('0.a.text');
+    expect(reply?.kind === 'reply' ? reply.metaNode?.().classList.contains('tx-details') : null).toBe(true);
   });
 
   it('every message carries the turn stamp for the day labels and the clock under it (req-739, req-809)', () => {
@@ -132,10 +133,15 @@ describe('a full turn, in the order the thread drew it (req-943)', () => {
     expect(unstamped.entries().some((entry) => 'at' in entry && entry.at !== undefined)).toBe(false);
   });
 
-  it("the reply's hover tail is the model and how long it took (req-809)", () => {
+  it("the reply's details hold the time, the model, how long it took and the tokens (req-809)", () => {
     const w = modelChatWorld({ turns: [FULL] });
     const reply = w.entry('0.a.text');
-    expect(reply?.kind === 'reply' ? reply.meta : null).toBe('m · 1 s');
+    const button = reply?.kind === 'reply' ? reply.metaNode?.() : undefined;
+    document.body.append(button!);
+    button!.click();
+    const rows = [...document.body.querySelectorAll('.usage-record .usage-row')].map((row) => row.textContent);
+    expect(rows.slice(1)).toEqual(['Modelm', 'Duration1 s', 'Input tokens10', 'Output tokens5']);
+    document.body.replaceChildren();
   });
 
   it('a comments line opens the note it names — in its vault when the path names one (req-582, req-832)', async () => {

@@ -16,7 +16,6 @@ import { mountPanel, type HeadParts, type PanelHandle } from './panel';
 import { ChatPlace } from './place';
 import { COMMANDS_SLASH_SOURCE, commandsSlashSource } from './slash';
 import { createTargetController } from './targets';
-import { usageCardRenderer } from './usage-card';
 import { ArrivingWords, WordsWatch } from './words-watch';
 
 /**
@@ -49,8 +48,6 @@ export function activateConversationHost(api: ConversationPanelApi, parts: Conve
     void place.go({ holder: id, topic, chat });
     api.ui.revealWidget(CONVERSATION_PANEL);
   });
-
-  api.conversations.registerCardRenderer(usageCardRenderer(api));
 
   // req-784: the chat's commands in the `/` menu — those of the target on screen, for the conversation asked about.
   api.conversations.registerSlashSource(
