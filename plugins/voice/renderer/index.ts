@@ -7,6 +7,7 @@ import { offerDictation } from './dictation.js';
 import { registerVoiceSettings } from './settings-page.js';
 import { SoundQueue } from './sound-queue.js';
 import { Speaker } from './speaker.js';
+import { conversationOf, TalkButtons } from './talk-button.js';
 import { Voice } from './voice.js';
 import { openVoiceSettings, voiceButton } from './voice-button.js';
 
@@ -31,17 +32,22 @@ const plugin: PluginRendererModule = {
       setup: () => api.backend.invoke('setup') as Promise<VoiceSetup>,
       keep: (on) => void api.settings.set('readAnswers', on),
       tell: (words) => api.ui.toast({ text: words === '' ? api.i18n.t('voice.failed') : api.i18n.t('voice.failed_why', { words }), kind: 'error' }),
+      silent: () => conversation.end(),
     });
+    const conversation = conversationOf(api, here);
+    const talk = new TalkButtons(api, here, conversation);
     voice = here;
     api.backend.on('setup', (setup) => here.know(setup as VoiceSetup));
     api.conversations.registerStrip(voiceButton(api, here), 'composer');
-    endDictation = offerDictation(api, here);
+    api.conversations.registerStrip(talk.strip, 'composer');
+    endDictation = offerDictation(api, here, conversation);
     registerVoiceSettings(api, here);
     api.commands.register({
       id: 'voice.readAnswers',
       label: api.i18n.t('voice.command'),
       run: () => (here.setup?.fault != null ? openVoiceSettings(api) : here.press()),
     });
+    api.commands.register({ id: 'voice.talk', label: api.i18n.t('voice.talk.command'), run: () => talk.command() });
     void api.settings
       .get<boolean>('readAnswers')
       .then((on) => here.start(on === true))

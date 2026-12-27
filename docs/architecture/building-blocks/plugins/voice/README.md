@@ -1,6 +1,6 @@
 # Voice
 
-Voice reads an answer aloud, sentence by sentence while it is still being written, and writes down what the owner says into the message field. Both work in German and English, with programs on the owner's own computer. It is a block of its own because it can be switched off, and because only it needs these programs.
+Voice reads an answer aloud, sentence by sentence while it is still being written, and writes down what the owner says into the message field. With both it holds a conversation: a pause sends, the answer is read, the microphone goes on again. All of it works in German and English, with programs on the owner's own computer. It is a block of its own because it can be switched off, and because only it needs these programs.
 
 This page opens the block *Voice* of [Drey](../../../README.md#5-building-block-view), inside [Plugins](../README.md#the-plugins).
 
@@ -14,14 +14,15 @@ This page opens the block *Voice* of [Drey](../../../README.md#5-building-block-
 - turning the Markdown of an answer into sentences that can be said,
 - running the speech program (Pocket TTS) and playing its sound,
 - opening the microphone while the owner dictates, and running the speech recognition (sherpa-onnx with the model Nemotron),
+- the conversation by voice: when the microphone goes on, when a pause sends, when it is over,
 - installing the speech program with the voices of a language, and the speech recognition, when the owner presses *Install*, and removing them,
-- the page in the settings: languages, voices, speed, a sample sentence, the recognition and the language it expects, own files.
+- the page in the settings: languages, voices, speed, a sample sentence, the recognition, the language it expects and the pause that sends, own files.
 
 **It is not responsible for**
 
 - the answer: the [conversation core](../../conversation-core/README.md) says what stands on screen, whichever plugin owns the conversation,
 - own files: a program and a model folder the owner brings are read, never changed,
-- the message field: the conversation core draws the state of a dictation and writes the words; without an installed recognition its microphone starts the [dictation of Windows](../../../capabilities/spelling-and-dictation.md#dictation).
+- the message field: the conversation core draws the state of a dictation or a conversation, writes the words and sends them; cards and dialogs are not seen here, only that one waits; without an installed recognition its microphone starts the [dictation of Windows](../../../capabilities/spelling-and-dictation.md#dictation).
 
 ### Interfaces
 
@@ -31,6 +32,7 @@ This page opens the block *Voice* of [Drey](../../../README.md#5-building-block-
 |---|---|---|
 | A button in the tool row of every composer | Conversation core | Read aloud, stop, or go to what is missing |
 | The command `voice.readAnswers` | Shell | The same with a key |
+| A second button there, and the command `voice.talk` | Conversation core, Shell | Begin and end a conversation by voice |
 | A `DictationSource` | Conversation core | Whether it can listen, and one dictation: state, loudness, words, end |
 | A settings page | Shell | Install and remove a language or the recognition, voices, speed, sample, own files |
 
@@ -38,7 +40,7 @@ This page opens the block *Voice* of [Drey](../../../README.md#5-building-block-
 
 | Neighbour | What for |
 |---|---|
-| [Plugin SDK](../../plugin-host/README.md) | The answer on screen (`ConversationScreen.answer`), settings, dialogs, calls from window to main process |
+| [Plugin SDK](../../plugin-host/README.md) | The answer on screen (`ConversationScreen.answer`), the conversation in the field (`ConversationScreen.talk`), settings, dialogs, calls from window to main process |
 | Pocket TTS, a program Drey installed or the owner brought | Turn a sentence into sound |
 | sherpa-onnx, a library Drey installed | Turn sound into words, in a process of its own ([ADR-0182](../../../../09_architecture_decisions/0182-drey-listens-with-a-recognition-program-of-its-own.md)) |
 | GitHub, Hugging Face and the npm registry | The files of the lists, on a press ([ADR-0178](../../../../09_architecture_decisions/0178-drey-fetches-the-voice-from-a-fixed-list.md)) |
@@ -98,6 +100,19 @@ The model puts about a second of silence around each sentence and speaks slowly,
 `Listening` knows one run at a time, from the press to the last word. It opens the microphone only when the recognition says it is ready, and closes it at every end: the press, a minute without a word, a hidden window, a locked computer, a lost microphone, a recognition that ends, or the plugin that goes. Closing stops the track, so Windows no longer shows the microphone in use. The words that are still on their way after that come. Loud sound for three seconds without a word is told as *unheard*. While somebody dictates, no answer is read aloud: the microphone would hear it.
 
 `openMicrophone` lets a small program on the window's thread for sound (`page/hear.ts`) gather a tenth of a second at a time.
+
+### `Conversation`: when it listens and when it sends
+
+It knows one conversation in the window and what it is doing: listening, sending, waiting for the chat and the voice, waiting for the owner's hand, being corrected, or resting after long work. The [conversation core](../../conversation-core/README.md) owns the field; `Conversation` asks it to listen, to send and to show (`ScreenTalk`), and hears whether the chat rests, works or waits for him.
+
+- After one second of silence it closes the ring around *Send*, after the chosen pause it sends. The message goes out with its last word.
+- When the chat rests and the voice is silent, the microphone goes on again. Not after more than two minutes of work: he may have left the room.
+- While a card or a dialog waits, the microphone is off, and the voice says so once. Of several within ten seconds only the first is said.
+- A run that ends by itself ends the conversation, and so does a voice that fails.
+
+It knows of the voice only what `Voice` offers: that it reads, and one sentence to say. During a conversation answers are read whatever the switch says, and the switch stays as it was.
+
+`Pause` counts the silence in the sound itself. Words come up to a second after they were spoken, on a busy computer later still; the pause would become longer by that. So it counts from the last tenth of a second that was loud. A voice too quiet for that is known by its words, and a fan or a keyboard by the words that do not come.
 
 ### `ListeningService` and `Recognizer`
 
@@ -162,6 +177,27 @@ sequenceDiagram
 
 If the process ends in the middle, the words so far stay in the field and a notice says so. The next press starts a new one.
 
+### A conversation
+
+```mermaid
+stateDiagram-v2
+    [*] --> Listening: a press on the button
+    Listening --> Sending: a pause, or Enter
+    Sending --> Working: the last word stands there, the message goes
+    Listening --> Correcting: he types or clicks into the text
+    Correcting --> Working: he sends
+    Working --> Listening: answered and read
+    Working --> Listening: he presses the microphone
+    Working --> Resting: it took more than two minutes
+    Resting --> Listening: he presses the microphone
+    Listening --> Waiting: a card or a dialog
+    Working --> Waiting: a card or a dialog
+    Waiting --> Working: he decided
+    Listening --> [*]: a press, Esc, a minute without a word
+```
+
+`Esc`, another chat, the end of the chat, a hidden window or a locked computer end it from everywhere.
+
 ### Installing a language
 
 ```mermaid
@@ -192,7 +228,7 @@ Nothing goes on by itself: only a press leaves *Stopped*. A refused program read
 | Whether answers are read | The plugin's settings, per computer | Off |
 | The languages: `program/`, `german/`, `english/`, and `loading/` for what is not complete | `Drey\voice` in the local application data on Windows, `drey/voice` in the data folder on Linux | The owner installs again. Uninstalling Drey deletes it |
 | The recognition: `listening/` | The same folder | The same |
-| Own files and what they read, the voice of each language, speed, the language of the recognition | `voice/choice.json` in Drey's data folder, written only by the main process | The owner chooses again |
+| Own files and what they read, the voice of each language, speed, the language of the recognition, the pause that sends | `voice/choice.json` in Drey's data folder, written only by the main process | The owner chooses again |
 | The descriptions of the models with local places | `.yaml` files beside it | Written again when it is needed |
 | Sentences to read, and sound, spoken or heard | Memory, until they are heard or recognized | Never written to disk or into a log |
 | Recognized words | The message field. Not sent yet, they are a draft like typed ones, which the conversation core keeps in the window's `localStorage` | Never written into a log |
@@ -207,6 +243,7 @@ Nothing goes on by itself: only a press leaves *Stopped*. A refused program read
 | Only listed files from listed hosts are loaded, over `https`, and a file with another checksum is deleted. | A server, a redirect or a proxy could otherwise choose what runs here. | `file-loader.spec.ts` |
 | No installed program starts before every file is checked, and its checksum is checked again in each run of Drey. | Half an installation, or a program somebody exchanged, would run. | `languages.spec.ts` |
 | The microphone is closed at every end of a dictation, and never opened before the recognition is ready. | An open microphone nobody knows of is the worst this plugin could do. | `listening.spec.ts` |
+| While a card or a dialog waits, a conversation keeps the microphone off, and what was about to go out does not. | Nothing that approves or changes something is answered by voice. | `conversation.spec.ts`, `composer-talk.spec.ts` |
 | Nothing of the recognition is loaded outside its process, or before its files are checked. | A crash of the library would take Drey along; an exchanged file would run. | `recognition.spec.ts`; the process: *nothing* |
 | Stopping silences the window first and then ends the program. | The voice must not talk on while a process is being ended. | `voice.spec.ts`, `sound-queue.spec.ts` |
 | Name no conversation and no plugin that owns one. | Every conversation is read the same way. | *nothing* |
@@ -221,6 +258,8 @@ Nothing goes on by itself: only a press leaves *Stopped*. A refused program read
 
 **The recognition runs in a process of its own, and the window gets the microphone only during a dictation.** The reasons and the price are in [ADR-0182](../../../../09_architecture_decisions/0182-drey-listens-with-a-recognition-program-of-its-own.md). `⚠ proposed`
 
+**The plugin holds the conversation, the conversation core the field.** The reasons and the price are in [ADR-0185](../../../../09_architecture_decisions/0185-a-pause-sends-in-a-conversation-by-voice.md). `⚠ proposed`
+
 **Drey unpacks bzip2 with code of its own.** Node cannot, and the program of Windows that can is not on every computer for certain. The price is a decoder of about 250 lines in the plugin. The checksum of each unpacked file says whether it did its work. `⚠ proposed`
 
 **The plugin starts switched off.** It runs programs that are not Drey's.
@@ -234,5 +273,5 @@ Nothing goes on by itself: only a press leaves *Stopped*. A refused program read
 - Voices of other programs cannot be used.
 - An English answer read by a German voice, because English is not installed, sounds German: the list helps single words, not whole sentences.
 - The recognition takes 0.8 to 1.1 GB of memory while it is loaded. On a computer that cannot keep up, the words come later; none is lost.
-- It writes down wrong words where German and English mix, and mostly leaves out the last mark of a sentence.
+- It writes down wrong words where German and English mix, and mostly leaves out the last mark of a sentence. In a conversation they go out with the pause.
 - A larger model can be slower than it is heard on a busy computer. Then gaps come between the sentences.

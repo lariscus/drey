@@ -184,4 +184,23 @@ describe('Voice', () => {
     made.hear(PANEL, answer('Vier ist da.', 'done', 3));
     expect(texts()).toEqual(['Eins ist da.', 'Vier ist da.']);
   });
+
+  it('reads in a conversation whatever the switch says, and leaves the switch as it was', async () => {
+    const { voice: made, texts, keep } = await voice(READY, false);
+    made.converse(true);
+    made.hear(PANEL, answer('Eins ist da. Zwei'));
+    expect(texts()).toEqual(['Eins ist da.']);
+    made.converse(false);
+    expect([made.on, made.reading]).toEqual([false, false]);
+    expect(keep).not.toHaveBeenCalled();
+  });
+
+  it('says in his language that something waits for him, and nothing while it is off', async () => {
+    const { voice: made, texts } = await voice(READY, false);
+    made.announce('Kannst du das bitte machen?');
+    expect(texts()).toEqual([]);
+    made.converse(true);
+    made.announce('Kannst du das bitte machen?');
+    expect(texts()).toEqual(['Ich brauche deine Entscheidung auf dem Bildschirm.']);
+  });
 });
